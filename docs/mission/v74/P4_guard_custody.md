@@ -1,7 +1,33 @@
 # P4 #1 — Guard-Custody Chain (BUILD)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T23:05:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T23:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What this work delivered, and what it explicitly does NOT claim](#1-what-this-work-delivered-and-what-it-explicitly-does-not-claim)
+- [2. Measured starting state (§11.4.262 — machine-produced, needled)](#2-measured-starting-state-114262-machine-produced-needled)
+  - [2.1 The done-claiming population](#21-the-done-claiming-population)
+- [3. The three seams — what is built, what is owed](#3-the-three-seams-what-is-built-what-is-owed)
+- [4. What was built](#4-what-was-built)
+  - [4.1 The chain the gate enforces, link by link](#41-the-chain-the-gate-enforces-link-by-link)
+  - [4.2 Why a sidecar store, and why a SET ratchet](#42-why-a-sidecar-store-and-why-a-set-ratchet)
+  - [4.3 The ratchet's four mechanical fences](#43-the-ratchets-four-mechanical-fences)
+- [5. Verification (§11.4.262 — machine-created evidence)](#5-verification-114262-machine-created-evidence)
+  - [5.1 The paired §1.1 mutation test](#51-the-paired-11-mutation-test)
+  - [5.2 The meta-test was itself mutated (a guard never seen failing is unvalidated)](#52-the-meta-test-was-itself-mutated-a-guard-never-seen-failing-is-unvalidated)
+  - [5.3 Wiring proven end-to-end (not asserted)](#53-wiring-proven-end-to-end-not-asserted)
+  - [5.4 Control needles (§11.4.201(6)(7)(b), §11.4.273)](#54-control-needles-11420167b-114273)
+  - [5.5 §11.4.18 documentation debt did not grow](#55-11418-documentation-debt-did-not-grow)
+- [6. Correction to a premise supplied with this task (reported, not silently repeated)](#6-correction-to-a-premise-supplied-with-this-task-reported-not-silently-repeated)
+- [7. Owed work — stated as gaps, NOT as done](#7-owed-work-stated-as-gaps-not-as-done)
+- [8. Honest boundary (§11.4.6)](#8-honest-boundary-1146)
+- [9. Reproduce this report](#9-reproduce-this-report)
+
 **Phase:** P4 BUILD
 **Mission:** `docs/mission/v74/MISSION.md` (v74 Production-Readiness)
 **Produced by:** P4 #1 guard-custody worker (subagent)

@@ -1,6 +1,22 @@
 # cm_readme_doc_link_rows_complete.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Declared NOT-CHECKED](#declared-not-checked)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-README-DOC-LINK-ROWS-COMPLETE` gate for **§11.4.57**, which mandates a README section whose heading contains

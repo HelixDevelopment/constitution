@@ -1,6 +1,23 @@
 # cm_hub_engine_no_ownorg_nesting.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:27:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:27:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts the **§11.4.28(C) EXTENSION of 2026-10-21**: an owned **hub engine** must not declare, as a nested

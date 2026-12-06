@@ -9,6 +9,21 @@ metadata:
 
 # speckit.superspec.execute
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Usage](#usage)
+- [Process](#process)
+- [Output](#output)
+- [Human Checkpoints](#human-checkpoints)
+- [Superpowers Adaptation](#superpowers-adaptation)
+
 Orchestrate implementation with TDD, subagents, and review gates.
 
 ## Usage

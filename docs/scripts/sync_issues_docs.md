@@ -1,7 +1,21 @@
 # testing / sync_issues_docs.sh
 
-**Revision:** 12
-**Last modified:** 2026-12-05T19:30:35Z
+| Field | Value |
+|---|---|
+| Revision | 12 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-05T19:30:35Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

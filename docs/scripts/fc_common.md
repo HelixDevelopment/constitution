@@ -1,7 +1,25 @@
 # fc_common.sh / fc_common.py
 
-**Revision:** 2
-**Last modified:** 2026-12-05T03:58:32Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T03:58:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Exported surface](#exported-surface)
+  - [`fc_common.sh`](#fc_commonsh)
+  - [`fc_common.py` — importable helpers (no CLI subcommand of their own)](#fc_commonpy-importable-helpers-no-cli-subcommand-of-their-own)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

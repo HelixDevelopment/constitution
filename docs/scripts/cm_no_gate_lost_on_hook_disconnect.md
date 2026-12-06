@@ -1,6 +1,21 @@
 # cm_no_gate_lost_on_hook_disconnect.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T20:59:50Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:59:50Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 The `CM-NO-GATE-LOST-ON-HOOK-DISCONNECT` gate for **§11.4.234(C)**. Clause (B) permits disconnecting

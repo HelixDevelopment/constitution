@@ -1,7 +1,20 @@
 # CON-030 round 5: author report (review r4 K1 to K12, M1 to M6)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What changed, by finding](#what-changed-by-finding)
+- [RED and GREEN](#red-and-green)
+- [Mutation run](#mutation-run)
+- [Mechanisms added in round 4, each with its fixture and paired mutant](#mechanisms-added-in-round-4-each-with-its-fixture-and-paired-mutant)
+- [Class sweep (section 11.4.276(C)): shape D, markers and delimiters found by substring](#class-sweep-section-114276c-shape-d-markers-and-delimiters-found-by-substring)
+- [Honest limits](#honest-limits)
 
 | Field | Value |
 |---|---|

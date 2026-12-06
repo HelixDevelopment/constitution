@@ -1,7 +1,22 @@
 # multitrack_cwd_hook.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Consumer-root precedence (the global-install trap)](#consumer-root-precedence-the-global-install-trap)
+- [Side effects in hook mode (three detached ones)](#side-effects-in-hook-mode-three-detached-ones)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.177 / §11.4.187 / §11.4.119 / §11.4.35 / §11.4.6
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_cwd_hook.sh`
 

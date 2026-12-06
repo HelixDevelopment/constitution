@@ -1,9 +1,22 @@
 # Translation Pipeline Guide — translate a file with the HelixTranslate engine, then prove it
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Task-shaped. If you want the reference (every flag, every exit code) read |
 
-**Status:** active. Task-shaped. If you want the reference (every flag, every exit code) read
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Task 1 — translate one plain Markdown file](#task-1-translate-one-plain-markdown-file)
+- [Task 2 — translate an article without breaking its frontmatter](#task-2-translate-an-article-without-breaking-its-frontmatter)
+- [Task 3 — review the translation with an independent model](#task-3-review-the-translation-with-an-independent-model)
+- [Task 4 — review a whole site's translated articles](#task-4-review-a-whole-sites-translated-articles)
+- [Task 5 — render translated articles to HTML fragments](#task-5-render-translated-articles-to-html-fragments)
+- [What "done" looks like](#what-done-looks-like)
+
 [the manual](../manuals/translation_pipeline_manual.md) instead; if something refused you and you
 want to know why, read [the FAQ](../faq/translation_pipeline_faq.md).
 

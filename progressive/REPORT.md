@@ -1,5 +1,17 @@
 # REPORT — progressive-disclosure delivery (pack 02)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-19T10:41:45Z |
+| Status | active |
+
+## Table of contents
+
+- [Summary](#summary)
+- [Definition of Done (§9) — status per item](#definition-of-done-9-status-per-item)
+
 ## Summary
 
 `Constitution.md` is unchanged and remains canonical. A generated layer now

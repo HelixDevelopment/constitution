@@ -1,6 +1,23 @@
 # cm_helix_deps_manifest_present.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:24:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:24:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts the **§11.4.31 EXTENSION of 2026-10-21**: every **own-org** repository of a project carries a tracked,

@@ -1,5 +1,34 @@
 # Feature Specification: v74 Production-Readiness — the unfinished operator requirements, organised for execution
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:22:19Z |
+| Status | active |
+
+## Table of contents
+
+- [User Scenarios & Testing *(mandatory)*](#user-scenarios-testing-mandatory)
+  - [User Story 1 - A completion claim is provable, not asserted (Priority: P1)](#user-story-1---a-completion-claim-is-provable-not-asserted-priority-p1)
+  - [User Story 2 - The governance corpus says what it means and means one thing (Priority: P1)](#user-story-2---the-governance-corpus-says-what-it-means-and-means-one-thing-priority-p1)
+  - [User Story 3 - No operator requirement is lost, and no issue state is stale (Priority: P1)](#user-story-3---no-operator-requirement-is-lost-and-no-issue-state-is-stale-priority-p1)
+  - [User Story 4 - Every pull request is reviewed and merged (Priority: P2)](#user-story-4---every-pull-request-is-reviewed-and-merged-priority-p2)
+  - [User Story 5 - The command surface exists out of the box (Priority: P2)](#user-story-5---the-command-surface-exists-out-of-the-box-priority-p2)
+  - [User Story 6 - Concurrency and loops are bounded, observable and self-terminating (Priority: P2)](#user-story-6---concurrency-and-loops-are-bounded-observable-and-self-terminating-priority-p2)
+  - [User Story 7 - Release machinery produces evidence, not intention (Priority: P2)](#user-story-7---release-machinery-produces-evidence-not-intention-priority-p2)
+  - [User Story 8 - Domain closures: Jev, CodeGraph/Lumen, HelixQA, test types (Priority: P3)](#user-story-8---domain-closures-jev-codegraphlumen-helixqa-test-types-priority-p3)
+  - [User Story 9 - Documentation obligations carry a verdict, never a silence (Priority: P3)](#user-story-9---documentation-obligations-carry-a-verdict-never-a-silence-priority-p3)
+  - [User Story 10 - The mission's own exit test runs LIVE (Priority: P3)](#user-story-10---the-missions-own-exit-test-runs-live-priority-p3)
+  - [Edge Cases](#edge-cases)
+- [Requirements *(mandatory)*](#requirements-mandatory)
+  - [Functional Requirements](#functional-requirements)
+  - [Deferrals *(explicit — a deferral is never a silent drop)*](#deferrals-explicit-a-deferral-is-never-a-silent-drop)
+  - [Key Entities](#key-entities)
+- [Success Criteria *(mandatory)*](#success-criteria-mandatory)
+  - [Measurable Outcomes](#measurable-outcomes)
+- [Assumptions](#assumptions)
+
 **Feature Branch**: `001-v74-production-readiness` (identifier only — per §11.4.288 the work lands on `main`)
 
 **Created**: 2026-12-06

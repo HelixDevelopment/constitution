@@ -1,7 +1,27 @@
 # codegraph_mcp.sh — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T15:12:30Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-05T02:19:55Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Change log (this script)](#change-log-this-script)
+- [Related](#related)
+- [Cases whose topology is absent (CON-636, 2026-12-04)](#cases-whose-topology-is-absent-con-636-2026-12-04)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_mcp.sh` (140 lines).
 Tests: `constitution/scripts/codegraph/tests/test_codegraph_mcp.sh` (cases W1-W10) and its mutation harness

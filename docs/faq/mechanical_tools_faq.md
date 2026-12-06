@@ -1,8 +1,11 @@
 # Mechanical Tools FAQ — real questions about `scripts/mechanical/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:17:37Z |
+| Status | active |
 Questions users actually ask about `scripts/mechanical/`. Reference detail is in
 [`../manuals/mechanical_tools_manual.md`](../manuals/mechanical_tools_manual.md); the per-tool
 task guide is [`../scripts/mechanical_tools.md`](../scripts/mechanical_tools.md).

@@ -1,7 +1,23 @@
 # test_ux.sh — the hermetic `ux` test-type entry point
 
-**Revision:** 1
-**Last modified:** 2026-12-05T23:35:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T23:35:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why `--skip-live` (the reason the type was unregistrable before)](#why---skip-live-the-reason-the-type-was-unregistrable-before)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it asserts (and why each assertion is load-bearing)](#what-it-asserts-and-why-each-assertion-is-load-bearing)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 

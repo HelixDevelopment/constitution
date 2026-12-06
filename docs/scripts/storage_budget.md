@@ -1,7 +1,24 @@
 # storage_budget.sh — Companion Guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T15:40:17Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:40:17Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Arguments and environment](#arguments-and-environment)
+- [Exit-code contract](#exit-code-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Tests](#tests)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/lib/storage_budget.sh` (384 lines). Companion to
 `Constitution.md` §12.9 (free-space floor, scratch byte budget, no clones in

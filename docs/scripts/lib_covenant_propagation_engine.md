@@ -1,7 +1,24 @@
 # lib_covenant_propagation_engine.sh — the one §11.4.227(B) anchor-block check the whole propagation family shares
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:18:43Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:18:43Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [How §1.1 proves it is not decoration](#how-11-proves-it-is-not-decoration)
+- [Control-needle aspect (§11.4.201(7)(b))](#control-needle-aspect-1142017b)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

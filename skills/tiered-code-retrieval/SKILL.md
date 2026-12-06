@@ -5,6 +5,20 @@ description: Use whenever you are about to search or read code in this repositor
 
 # Tiered code retrieval (CodeGraph → Lumen → native read)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:19:55Z |
+| Status | active |
+
+## Table of contents
+
+- [Decide the tier BEFORE you search](#decide-the-tier-before-you-search)
+- [Procedure](#procedure)
+- [Limits you must state, not paper over](#limits-you-must-state-not-paper-over)
+- [When a tier is unreachable](#when-a-tier-is-unreachable)
+
 Normative source: `docs/guides/TIERED_CODE_RETRIEVAL_POLICY.md`.
 Governing anchors: §11.4.78 (CodeGraph mandate), §11.4.275 (Lumen + universal accessibility),
 §11.4.141 (token efficiency), §11.4.201 (a measurement you did not make is not evidence).

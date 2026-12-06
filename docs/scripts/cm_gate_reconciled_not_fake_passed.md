@@ -6,8 +6,22 @@
 | Anchor | §11.4.227(A) (composes §11.4.32, §11.4.201, §11.4.273) |
 | Script | `scripts/gates/cm_gate_reconciled_not_fake_passed.sh` |
 | Paired mutation test | `scripts/gates/cm_gate_reconciled_not_fake_passed_mutation_test.sh` |
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:56:45Z |
 | Status | implemented |
 | Last verified | 2026-12-08 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

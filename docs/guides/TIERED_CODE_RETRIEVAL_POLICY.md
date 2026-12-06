@@ -1,7 +1,19 @@
 # Tiered code-retrieval policy (CodeGraph → Lumen → native read)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The order](#1-the-order)
+- [2. What each tier actually returns](#2-what-each-tier-actually-returns)
+- [3. Reachability (what "reachable" means, per platform)](#3-reachability-what-reachable-means-per-platform)
+- [4. Honest limits (measured, not assumed)](#4-honest-limits-measured-not-assumed)
+- [5. Enforcement](#5-enforcement)
 
 This document is the **normative retrieval policy** for every agent working in this
 repository (Claude Code, Pi, OpenCode, Codex, and any dispatched subagent). It converts

@@ -1,7 +1,29 @@
 # hooks/label-sync-lib.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Hooks never break the session](#hooks-never-break-the-session)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exported surface](#exported-surface)
+  - [Setup and binary resolution](#setup-and-binary-resolution)
+  - [Payload and identity](#payload-and-identity)
+  - [Label derivation](#label-derivation)
+  - [Output and plumbing](#output-and-plumbing)
+- [Exit codes](#exit-codes)
+- [Side effects](#side-effects)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

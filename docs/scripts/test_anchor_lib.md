@@ -1,7 +1,22 @@
 # `test_anchor_lib.py` — the anchor parser and metadata tests
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [What it pins](#what-it-pins)
+- [Inputs and fixtures](#inputs-and-fixtures)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

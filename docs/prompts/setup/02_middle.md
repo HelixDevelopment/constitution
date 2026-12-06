@@ -1,7 +1,19 @@
 # Helix Constitution Submodule — Reusable Porting & Init Prompt (v70 edition)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-31 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [PROMPT](#prompt)
+- [What changed vs the legacy prompt (pre-v70)](#what-changed-vs-the-legacy-prompt-pre-v70)
+- [When to use this prompt](#when-to-use-this-prompt)
+- [When NOT to use this prompt](#when-not-to-use-this-prompt)
+- [License](#license)
 
 Copy-paste this into any CLI agent (Claude Code, Kimi Code, opencode, pi,
 Cursor, Aider, Codex, Gemini CLI, future LLMs) at the **root of any project**

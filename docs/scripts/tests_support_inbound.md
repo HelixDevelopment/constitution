@@ -1,7 +1,20 @@
 # `tests_support_inbound.py` — the inbound test double
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [What it adds](#what-it-adds)
+- [Edge cases](#edge-cases)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

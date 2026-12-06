@@ -1,7 +1,22 @@
 # Jev calibration loop — does the auto-tuning work, and can it damage our work?
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:14:24Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:14:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Answer](#answer)
+- [The contract found (detail in `09-contract.md`)](#the-contract-found-detail-in-09-contractmd)
+- [Did the loop work? Yes — twice, two labelers](#did-the-loop-work-yes-twice-two-labelers)
+- [Is enforcement safe today?](#is-enforcement-safe-today)
+- [The defect I fixed at root cause](#the-defect-i-fixed-at-root-cause)
+- [Test types covered, and an honest account of the rest](#test-types-covered-and-an-honest-account-of-the-rest)
+- [Evidence in this directory](#evidence-in-this-directory)
+- [What the operator must still do](#what-the-operator-must-still-do)
 
 Item: CON-643. Date: 2026-12-05. All numbers below are measured, captured in this directory.
 

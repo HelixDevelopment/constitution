@@ -3,9 +3,16 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:20:00Z |
 | Status | active |
 | Status summary | Plain-JSON config + the five documented false-positive mechanisms |
+
+
+## Table of contents
+
+- [The rationale, preserved verbatim](#the-rationale-preserved-verbatim)
+- [Declared settings](#declared-settings)
 
 
 **The config itself is deliberately PLAIN JSON with no comments.** Two independent tools read

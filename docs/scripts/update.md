@@ -1,7 +1,24 @@
 # update.sh
 
-**Revision:** 3
-**Last modified:** 2026-12-05T19:09:47Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T19:09:47Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Flags](#flags)
+- [The DECLARED Pi package set (§11.4.304)](#the-declared-pi-package-set-114304)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

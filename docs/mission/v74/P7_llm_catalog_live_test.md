@@ -1,7 +1,46 @@
 # P7 — LLM_CATALOG LIVE INTEGRATION TEST (v74)
 
-**Revision:** 3
-**Last modified:** 2026-12-06T09:53:03Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:53:03Z |
+| Status | active |
+
+## Table of contents
+
+- [0. Verdict](#0-verdict)
+- [1. Pin delta](#1-pin-delta)
+  - [1.1 Recorded state — llm_catalog's gitlink was **drifted**](#11-recorded-state-llm_catalogs-gitlink-was-drifted)
+  - [1.2 How far behind](#12-how-far-behind)
+  - [1.3 The constitution's own `main` is unpublished and was moving during the audit](#13-the-constitutions-own-main-is-unpublished-and-was-moving-during-the-audit)
+- [2. Method](#2-method)
+- [3. Commands run, with real exit codes](#3-commands-run-with-real-exit-codes)
+  - [3.1 Before the bump (pin `52248269`)](#31-before-the-bump-pin-52248269)
+  - [3.2 The bump (sanctioned path)](#32-the-bump-sanctioned-path)
+  - [3.3 After the bump (pin `8c65c8c5`)](#33-after-the-bump-pin-8c65c8c5)
+- [4. Issues](#4-issues)
+  - [Constitution-side (7)](#constitution-side-7)
+  - [llm_catalog-side (3)](#llm_catalog-side-3)
+- [5. Blocked / not run (never reported as PASS)](#5-blocked-not-run-never-reported-as-pass)
+  - [Incidental observation, explicitly **not** filed as a finding](#incidental-observation-explicitly-not-filed-as-a-finding)
+- [6. What this test proves about the acceptance loop](#6-what-this-test-proves-about-the-acceptance-loop)
+- [7. Recommendations (report only — nothing here was fixed)](#7-recommendations-report-only-nothing-here-was-fixed)
+- [8. Provenance](#8-provenance)
+- [9. ROUND 2 (2026-12-06) — re-run at a pin that is now genuinely published](#9-round-2-2026-12-06-re-run-at-a-pin-that-is-now-genuinely-published)
+  - [9.1 Parity verified independently (not taken on report)](#91-parity-verified-independently-not-taken-on-report)
+  - [9.2 Pin bump (sanctioned path, gitlink only)](#92-pin-bump-sanctioned-path-gitlink-only)
+  - [9.3 Round-1 issues, re-tested one by one at the new pin](#93-round-1-issues-re-tested-one-by-one-at-the-new-pin)
+  - [9.4 I5 — I disagree, and here is the evidence](#94-i5-i-disagree-and-here-is-the-evidence)
+  - [9.5 I6 — does not reproduce now, but is MASKED, not fixed](#95-i6-does-not-reproduce-now-but-is-masked-not-fixed)
+  - [9.6 I7 — published now, but the target moves continuously](#96-i7-published-now-but-the-target-moves-continuously)
+  - [9.7 Two NEW regressions found at this pin (absent at `8c65c8c5`)](#97-two-new-regressions-found-at-this-pin-absent-at-8c65c8c5)
+  - [9.8 I3 sharpened — the Readiness gauge cannot see a failing sweep](#98-i3-sharpened-the-readiness-gauge-cannot-see-a-failing-sweep)
+  - [9.9 Tally](#99-tally)
+  - [9.10 Remediation status](#910-remediation-status)
+  - [9.11 Provenance (round 2)](#911-provenance-round-2)
+  - [9.12 Addendum — the tree moved underneath this report (2026-12-06, same session)](#912-addendum-the-tree-moved-underneath-this-report-2026-12-06-same-session)
+
 **Phase:** P7 ACCEPTANCE LOOP
 **Mission:** `docs/mission/v74/MISSION.md` (v74 Production-Readiness)
 **Produced by:** P7 live-test worker (subagent)

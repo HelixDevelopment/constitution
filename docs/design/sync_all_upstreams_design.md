@@ -15,6 +15,16 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [Operator order](#operator-order)
+- [What exists (inventory, measured on 02c10935)](#what-exists-inventory-measured-on-02c10935)
+- [Gaps](#gaps)
+- [The new mechanism](#the-new-mechanism)
+- [Integration](#integration)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+
+
 ## Operator order
 
 2026-11-12 22:26, relayed by the conductor (BACKGROUND, CRITICAL): regularly fetch and pull the latest

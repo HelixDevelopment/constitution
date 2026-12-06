@@ -1,6 +1,23 @@
 # cm_git_hooks_installed.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The §11.4.205 forensic this gate closes](#the-114205-forensic-this-gate-closes)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-GIT-HOOKS-INSTALLED` — the FR-012 **declared-active** check for **§11.4.205**.

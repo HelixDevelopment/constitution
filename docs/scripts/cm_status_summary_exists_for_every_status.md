@@ -1,6 +1,20 @@
 # cm_status_summary_exists_for_every_status.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T19:23:12Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T19:23:12Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS` gate for **§11.4.56**, which gives every integration

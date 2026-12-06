@@ -1,7 +1,22 @@
 # jev-place — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:16:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:16:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Sharp edges worth knowing before reading the code](#sharp-edges-worth-knowing-before-reading-the-code)
+- [Environment (names only)](#environment-names-only)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/jev/jev-place.sh` (see the file; the header documents every subcommand
 and every exit code).

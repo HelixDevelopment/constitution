@@ -1,7 +1,21 @@
 # gate_env_census.py — the static census of ambient environment reads in gate scripts
 
-**Revision:** 2
-**Last modified:** 2026-12-06T14:41:49Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T14:41:49Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Forms covered](#forms-covered)
+- [Which quoted text counts as jq code (row `jq-env`)](#which-quoted-text-counts-as-jq-code-row-jq-env)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

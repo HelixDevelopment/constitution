@@ -12,6 +12,18 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
+## Table of contents
+
+- [Files](#files)
+- [Classes](#classes)
+- [Instrument honesty (§11.4.273)](#instrument-honesty-114273)
+- [Status file](#status-file)
+- [Baseline handling](#baseline-handling)
+- [Hook limits (docs-derived, partly UNKNOWN)](#hook-limits-docs-derived-partly-unknown)
+- [Honest limits](#honest-limits)
+- [Additions (exit 5, cache, dangling)](#additions-exit-5-cache-dangling)
+
+
 ## Files
 
 | File | Role |

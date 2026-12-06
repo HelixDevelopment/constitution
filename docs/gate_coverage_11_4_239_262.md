@@ -1,7 +1,17 @@
 # Gate coverage — §11.4.239 to §11.4.262 (54 mechanism gates)
 
-**Revision:** 2
-**Last modified:** 2026-12-06T20:06:58Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-06T20:06:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Mechanism gates](#mechanism-gates)
+- [Propagation gates in the same range](#propagation-gates-in-the-same-range)
+- [Notes](#notes)
 
 Derived mechanically, not from memory (§11.4.6). Sources, all read at generation time:
 

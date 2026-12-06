@@ -12,6 +12,25 @@
 | Issues | Reviewer list holds only the author account; platform merge-method settings and branch protection could not be read with the current token (HTTP 403); see `docs/qa/pr_delivery_decision_20261116/` and tracker items CON-496 and CON-498. |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy). |
 
+## Table of contents
+
+- [Recorded operator decisions (2026-11-16, second round)](#recorded-operator-decisions-2026-11-16-second-round)
+- [Recorded operator answers (2026-11-16, third round)](#recorded-operator-answers-2026-11-16-third-round)
+- [Where the settings live](#where-the-settings-live)
+  - [Configuration keys](#configuration-keys)
+- [1. One task, one branch](#1-one-task-one-branch)
+- [2. Commit](#2-commit)
+- [3. Push and read back](#3-push-and-read-back)
+- [4. Open or update the pull request (idempotent)](#4-open-or-update-the-pull-request-idempotent)
+- [5. Reviewers: request and read back](#5-reviewers-request-and-read-back)
+- [6. Self-review on the platform](#6-self-review-on-the-platform)
+- [7. Merge conditions, then merge](#7-merge-conditions-then-merge)
+- [8. Read back the landing](#8-read-back-the-landing)
+- [9. Mirrors, then retirement](#9-mirrors-then-retirement)
+- [10. Submodule changes and the pin bump](#10-submodule-changes-and-the-pin-bump)
+- [Enforcement words](#enforcement-words)
+
+
 ## Recorded operator decisions (2026-11-16, second round)
 
 Decision id `OPD-2026-11-16-PR-DELIVERY-R2`, relayed by the conductor; the wording below paraphrases it and is not the operator's verbatim text.

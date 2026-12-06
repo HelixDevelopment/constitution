@@ -1,7 +1,20 @@
 # land_vehicle.sh round 6: shell startup and option channels (class C, R5-C)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [The finding](#the-finding)
+- [The class](#the-class)
+- [Census (control-needled)](#census-control-needled)
+- [Mechanism](#mechanism)
+- [Tests (round 6)](#tests-round-6)
+- [Honest boundary](#honest-boundary)
 
 Status: PROVISIONAL. Evidence class: gate logic only (§11.4.289 clause C(2)).
 

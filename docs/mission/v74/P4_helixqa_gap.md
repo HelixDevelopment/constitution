@@ -1,7 +1,26 @@
 # P4 — Close the HelixQA gap (§11.4.27(B))
 
-**Revision:** 2
-**Last modified:** 2026-12-06T00:05:17Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T00:05:17Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Was it reachable? YES — measured, not assumed](#1-was-it-reachable-yes-measured-not-assumed)
+- [2. What was done](#2-what-was-done)
+  - [2.1 Submodule incorporated (§11.4.27(B) / §11.4.31)](#21-submodule-incorporated-11427b-11431)
+  - [2.2 helix-deps.yaml entry (and the gate that demanded it)](#22-helix-depsyaml-entry-and-the-gate-that-demanded-it)
+  - [2.3 A REAL entry point registered (§11.4.27(B), §11.4.289)](#23-a-real-entry-point-registered-11427b-114289)
+  - [2.4 A gate defect the incorporation EXPOSED, and its paired fix (§11.4.201(1) / §1.1)](#24-a-gate-defect-the-incorporation-exposed-and-its-paired-fix-1142011-11)
+- [3. The REMAINING blocker — stated plainly](#3-the-remaining-blocker-stated-plainly)
+  - [What incorporating it would require (the decision this mission does NOT take)](#what-incorporating-it-would-require-the-decision-this-mission-does-not-take)
+- [4. §11.4.3 SKIP reason code recorded for this type](#4-1143-skip-reason-code-recorded-for-this-type)
+- [5. Files changed](#5-files-changed)
+- [6. Validation and residual findings](#6-validation-and-residual-findings)
+- [7. Owed work (tracked, not silently dropped — §11.4.197 / §11.4.302)](#7-owed-work-tracked-not-silently-dropped-114197-114302)
 
 **Summary (one sentence):** HelixQA **is reachable and is now incorporated** — declared in
 `helix-deps.yaml`, checked out at `submodules/helixqa` at `618b8b4dc1f4f3cc1198d649c72364ef848caeb6`, with a

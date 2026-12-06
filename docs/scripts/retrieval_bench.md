@@ -1,7 +1,22 @@
 # retrieval_bench.py — measured three-route comparison
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:10:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Golden input format](#golden-input-format)
+- [Edge cases](#edge-cases)
+- [Outputs](#outputs)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

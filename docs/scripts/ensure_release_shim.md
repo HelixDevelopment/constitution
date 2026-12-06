@@ -3,10 +3,22 @@
 | Field | Value |
 |---|---|
 | Revision | 10 |
+| Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:04:05Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.177 (inherit by reference), §11.4.28 (decoupling), §11.4.29 (naming), §11.4.18, §11.4.44 govern. |
 | Scope | Operators and installers giving a project its `scripts/release.sh` shim. |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

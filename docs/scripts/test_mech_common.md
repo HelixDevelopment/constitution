@@ -1,6 +1,23 @@
 # mechanical/tests/test_mech_common.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Cases it asserts](#cases-it-asserts)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The test suite for `scripts/mechanical/lib/mech_common.sh`. Two of its cases exist because both defects they guard

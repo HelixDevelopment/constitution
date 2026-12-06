@@ -3,9 +3,21 @@
 | Field | Value |
 |---|---|
 | Revision | 2 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:04:14Z |
 | Status | active |
 | Status summary | The §11.4.44 header gate that had no implementation until now |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related documents and scripts](#related-documents-and-scripts)
+- [Last verified date](#last-verified-date)
+
 
 ## Overview
 

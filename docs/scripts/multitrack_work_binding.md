@@ -1,7 +1,26 @@
 # multitrack_work_binding.sh
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:13Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-07-11 |
+| Last modified | 2026-12-04T14:04:13Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [`resolve` — pure lookup](#resolve-pure-lookup)
+  - [`check` — verdict](#check-verdict)
+- [Outputs / exit codes](#outputs-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Submodule-context DB resolution (§11.4.191 / §11.4.26)](#submodule-context-db-resolution-114191-11426)
+- [Related scripts](#related-scripts)
+- [Decoupling (§11.4.177 / §11.4.28(B))](#decoupling-114177-11428b)
+
 **Authority:** constitution §11.4.191 (work-to-track/branch binding enforcement)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_work_binding.sh`

@@ -1,8 +1,11 @@
 # Follow-ups found while fixing CON-443 / CON-444 (2026-11-16)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
 These are NOT filed in the tracker by this change (the fixer brief limits tracker writes to
 CON-443 and CON-444). Each line is a candidate item for the conductor to file through the
 engine. The ids below are placeholders, not tracker ids.

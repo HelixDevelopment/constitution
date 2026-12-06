@@ -1,6 +1,23 @@
 # cm_anchor_record_complete.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:08:10Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:08:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **task T327 / §11.4.268** contract at the anchor-record level: a written chain anchor carries **both**

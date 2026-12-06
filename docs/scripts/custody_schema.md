@@ -1,6 +1,25 @@
 # custody_schema.sql
-**Revision:** 3
-**Last modified:** 2026-12-06T18:44:24Z
+
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T18:44:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The `closure_kind` axis](#the-closure_kind-axis)
+  - [Why a sidecar database, not tables in the tracker SSoT](#why-a-sidecar-database-not-tables-in-the-tracker-ssot)
+  - [Illegal states are unrepresentable, not merely checked](#illegal-states-are-unrepresentable-not-merely-checked)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+  - [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

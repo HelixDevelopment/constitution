@@ -1,7 +1,19 @@
 # land_vehicle.sh round 6: tracker-id newness (class B, R5-B, R5-A2, R5-A1)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [The finding](#the-finding)
+- [The class](#the-class)
+- [Mechanism (step 3, `mint()` in scripts/release/land_vehicle.sh)](#mechanism-step-3-mint-in-scriptsreleaseland_vehiclesh)
+- [Census of the search sites (control-needled)](#census-of-the-search-sites-control-needled)
+- [Mutants that guard this class](#mutants-that-guard-this-class)
 
 Status: PROVISIONAL. Evidence class: gate logic only (§11.4.289 clause C(2)).
 

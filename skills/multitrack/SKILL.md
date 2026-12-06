@@ -3,6 +3,19 @@ name: multitrack
 description: Automatic multi-track ruler orchestration per §11.4.187 — one conductor session spawning, driving, resuming, monitoring and controlling per-track headless workers with per-subscription auth, rate-limit rebind and crash-resilient supervision. Use when working with parallel development tracks, per-track headless workers, or the multitrack orchestrator, supervisor and bootstrap.
 version: 1.0.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-13 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Registration](#registration)
+- [Activation ceiling and similarity](#activation-ceiling-and-similarity)
+
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
 # consumers ignore unknown YAML keys. Carried forward verbatim from the

@@ -1,6 +1,24 @@
 # cm_unreferenced_gate_bound_or_retired.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T18:58:10Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:58:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The disposition set (closed, first match wins)](#the-disposition-set-closed-first-match-wins)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **FR-019**: a gate that exists on disk but is reached by no seam must be either **BOUND** to a seam or

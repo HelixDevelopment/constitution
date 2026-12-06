@@ -1,7 +1,22 @@
 # resolve2 (runner patch) — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:16Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:16Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [What the tests prove (`tests/test_resolve2.sh`, header lines 3-15)](#what-the-tests-prove-teststest_resolve2sh-header-lines-3-15)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Revision 2 note (2026-11-06, CON-211): resolve2 is now in the default set of the writer
 `codegraph_safe.sh` too (the writer uses the registry default, runner key `<version>-fkidx1-resolve1-resolve2`).

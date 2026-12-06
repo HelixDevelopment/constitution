@@ -1,13 +1,19 @@
 # Dependency-existence verdict: markdown-it-py (CON-423 r7, section 11.4.270)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | recorded (gate-logic, PROVISIONAL, section 11.4.290) |
+
+## Table of contents
+
+- [The dependency](#the-dependency)
+- [Verdict on this host: VERIFIED](#verdict-on-this-host-verified)
+- [Elsewhere: UNKNOWN, fail closed](#elsewhere-unknown-fail-closed)
+- [The second reader](#the-second-reader)
+
 
 ## The dependency
 

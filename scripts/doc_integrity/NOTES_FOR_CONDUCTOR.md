@@ -1,8 +1,21 @@
 # doc-integrity — Notes for the conductor (anchor landing + wiring)
 
-**Revision:** 1
-**Last modified:** 2026-07-08T08:30:00Z
-**Status:** implementation COMPLETE + self-validated; anchor + seam-wiring are the conductor's remaining steps.
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-08 |
+| Last modified | 2026-07-08T08:30:00Z |
+| Status | implementation COMPLETE + self-validated; anchor + seam-wiring are the conductor's remaining steps. |
+
+## Table of contents
+
+- [1. What is built (FACT)](#1-what-is-built-fact)
+- [2. Anchor text (land via §11.4.26 fetch-first)](#2-anchor-text-land-via-11426-fetch-first)
+- [3. Gate + paired §1.1 mutation spec (DESIGN §5.2 / §6)](#3-gate-paired-11-mutation-spec-design-52-6)
+- [4. Seam-wiring TODO (conductor — contention paths, so conductor owns them)](#4-seam-wiring-todo-conductor-contention-paths-so-conductor-owns-them)
+- [5. Consumer checkset (data stream owns the values, NOT this tool)](#5-consumer-checkset-data-stream-owns-the-values-not-this-tool)
+- [6. §11.4.18 external-doc note](#6-11418-external-doc-note)
+
 **Authority:** hand-off note for the T1/main conductor per §11.4.26 (constitution update) + the DESIGN.
 
 ---

@@ -15,6 +15,14 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [General](#general)
+- [Writing the file](#writing-the-file)
+- [Generating the file](#generating-the-file)
+- [Running the checks](#running-the-checks)
+
+
 > Path note: paths written `constitution/scripts/...` in this document are `submodules/constitution/scripts/...` in the standard layout (`constitution/...` is the legacy layout).
 
 Related: [user guide](../guides/dependency_manifest_user_guide.md) · [manual](../manuals/dependency_manifest_manual.md)

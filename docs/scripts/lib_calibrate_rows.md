@@ -1,7 +1,23 @@
 # lib_calibrate_rows — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:24:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:24:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Exports](#exports)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/jev/lib_calibrate_rows.sh` (39 lines).
 Tests: `tests/jev/`; used by [`jev-calibrate`](jev-calibrate.md) and

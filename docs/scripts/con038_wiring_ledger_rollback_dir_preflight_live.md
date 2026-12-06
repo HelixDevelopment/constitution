@@ -1,6 +1,21 @@
 # con038_wiring_ledger_rollback_dir_preflight_live.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T20:33:28Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:33:28Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,20 @@
 # cm_code_retrieval_policy_mutation_test.sh — paired §1.1 mutation
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:15:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:15:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

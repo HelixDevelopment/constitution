@@ -1,6 +1,24 @@
 # cm_zero_findings_monotone_ratchet.sh
-**Revision:** 3
-**Last modified:** 2026-12-06T19:31:58Z
+
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T19:31:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why there are two totals and not one (measured 2026-12-06)](#why-there-are-two-totals-and-not-one-measured-2026-12-06)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **§11.4.261(C)**: neither of the two live finding metrics — the per-class counts, nor the two

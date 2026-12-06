@@ -2421,12 +2421,12 @@ else ko "CON-027 RED: the mutant could not be built (the assertion would be vacu
 
 # =========================================================================== SNAPSHOT: a frozen tree
 # THE DEFECT: the section 11.4.46 marker binds to `HEAD + working-tree status`, so a writer that
-touches the live checkout after the artefact was written turns a correct artefact into STALE and the
-retest into REFUSED-RECENT-WORK (exit 12) mid-flight. --snapshot freezes the tracked tree and runs
-everything there, so the marker keys to the SNAPSHOT's fingerprint. Oracle: SPECIFIED (the wrapper's
-own documented contract). The fixture is a MINI-CONSTITUTION -- it carries the runner, the engine, the
-safe_rm library, its protected list and the recent-work validator, because --snapshot deliberately
-runs the freeze's OWN copies of all of them.
+# touches the live checkout after the artefact was written turns a correct artefact into STALE and
+# the retest into REFUSED-RECENT-WORK (exit 12) mid-flight. --snapshot freezes the tracked tree and
+# runs everything there, so the marker keys to the SNAPSHOT's fingerprint. Oracle: SPECIFIED (the
+# wrapper's own documented contract). The fixture is a MINI-CONSTITUTION -- it carries the runner, the
+# engine, the safe_rm library, its protected list and the recent-work validator, because --snapshot
+# deliberately runs the freeze's OWN copies of all of them.
 snapfix() { # $1 root -> a mini-constitution with one passing unit and one tracker item
   local r=$1
   mkdir -p "$r/scripts/lib" "$r/scripts/testing" "$r/scripts/full_suite" "$r/tests/a" "$r/config" "$r/docs"
@@ -2436,6 +2436,9 @@ snapfix() { # $1 root -> a mini-constitution with one passing unit and one track
   cp "$HERE/scripts/lib/protected_paths.list" "$r/scripts/lib/protected_paths.list"
   cp "$HERE/scripts/testing/recent_work_validate.sh" "$r/scripts/testing/recent_work_validate.sh"
   cp "$HERE/scripts/testing/recent_work_validate.py" "$r/scripts/testing/recent_work_validate.py"
+  # the validator loads this sibling by path (recent_work_validate.py: _load_sibling), so the freeze
+  # carries it too -- otherwise its own --write answers EXIT_INTERNAL inside the snapshot.
+  cp "$HERE/scripts/testing/generate_summaries.py" "$r/scripts/testing/generate_summaries.py"
   sut "$r" tests/a/test_ok.sh 'echo "passed=1 failed=0"'
   printf '# Issues\n\n## ATM-900 a snapshot fixture item\n\n**Status:** In progress\n**Type:** Task\n' > "$r/docs/Issues.md"
   printf '# Fixed\n\nnothing yet\n' > "$r/docs/Fixed.md"
@@ -2462,8 +2465,13 @@ has "SNAPSHOT control: the refusal is REFUSED-RECENT-WORK, unchanged" \
 chk "SNAPSHOT: --snapshot completes on the SAME dirty tree" "$(snaprun "$T/o_s1b" --snapshot)" "0"
 has "SNAPSHOT: it announces the freeze and the source head it froze" \
   "run_full_suite: SNAPSHOT source_head=$s1_head12 snapshot_head=[0-9a-f]{12} snapshot_tree=clean files=[0-9]+ root=/" "$T/o_s1b.log"
-snap_head="$(sed -n 's/.*snapshot_head=\([0-9a-f]\{12\}\).*/\1/p' "$T/o_s1b.log" | head -1)
-snap_path="$(sed -n 's/.* root=\(\/.*\)$/\1/p' "$T/o_s1b.log" | head -1)
+snap_head="$(sed -n 's/.*snapshot_head=\([0-9a-f]\{12\}\).*/\1/p' "$T/o_s1b.log" | head -1)"
+# The freeze location is part of the contract (a private, unguessable path would make --snapshot-keep
+# and --snapshot-refresh unusable), so the test DERIVES it from the documented naming rule and asserts
+# the wrapper used exactly that path.
+snap_path="$FULL_SUITE_SNAPSHOT_DIR/full_suite_snapshot.$(basename "$s1")-$s1_head12"
+has "SNAPSHOT: the freeze lives at the documented <dir>/full_suite_snapshot.<repo>-<source head12> path" \
+  "root=$(printf '%s' "$snap_path" | sed 's/\./\\./g')" "$T/o_s1b.log"
 chk "SNAPSHOT: the freeze is its own commit, not the source head" \
   "$([ -n "$snap_head" ] && [ "$snap_head" != "$s1_head12" ] && echo yes)" "yes"
 has "SNAPSHOT: the recent-work artefact is keyed to the SNAPSHOT fingerprint" \

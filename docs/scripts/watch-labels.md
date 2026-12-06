@@ -1,7 +1,23 @@
 # watch-labels — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:08:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:08:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why it polls `seq` instead of watching files](#why-it-polls-seq-instead-of-watching-files)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/render/watch-labels.sh` (76 lines).
 Tests: `scripts/label-sync/render/tests/test_render.sh`.

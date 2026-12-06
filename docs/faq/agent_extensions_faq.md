@@ -15,6 +15,19 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [Why can't the installer just symlink every extension it finds?](#why-cant-the-installer-just-symlink-every-extension-it-finds)
+- [Why is "declared but absent" a WARN and an "undeclared but present" a FAIL?](#why-is-declared-but-absent-a-warn-and-an-undeclared-but-present-a-fail)
+- [Two subagent packages are installed. Which one is authoritative?](#two-subagent-packages-are-installed-which-one-is-authoritative)
+- [Why is PENDING a separate exit code instead of a FAIL?](#why-is-pending-a-separate-exit-code-instead-of-a-fail)
+- [The audit said Lumen's loader is disabled on Pi. Is Lumen reachable or not?](#the-audit-said-lumens-loader-is-disabled-on-pi-is-lumen-reachable-or-not)
+- [Can I just add a Lumen cell for a platform where I have not verified a mechanism?](#can-i-just-add-a-lumen-cell-for-a-platform-where-i-have-not-verified-a-mechanism)
+- [What did SC-08 (`relinked=0` always) actually break?](#what-did-sc-08-relinked0-always-actually-break)
+- [Why is the capability column `-` for most packages?](#why-is-the-capability-column---for-most-packages)
+- [A new extension appeared in the directory. What do I do?](#a-new-extension-appeared-in-the-directory-what-do-i-do)
+
+
 ## Why can't the installer just symlink every extension it finds?
 
 Because most of them are not ours. `~/.pi/agent/extensions/` is a shared

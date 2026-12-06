@@ -1,15 +1,25 @@
 # CON-234 class, round 13: the network-spawn gate as a byte pin plus a positive-shape analyser
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Round | 13, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO; each round past 5 structural, with a fresh fixer and a fresh reviewer) |
 | Review answered | the round-12 review (NO-GO; F1 critical source-defect, F2 important test-instrumentation, F3 important process-doc; observations O1 to O3), reviewer scratch file `review_fix227_r12.md`, sha256 `18876cf4e1b27c29af188aaf8083e1cc66f604863332650e025367db9e12c2ac` |
 | Base | `dd095a3f` (round 12) |
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | PROVISIONAL (§11.4.290): the independent round-13 review is owed |
 | Evidence class | gate logic and UNIT/fixture (§11.4.289(C)(2)); the oracle runs real bash 5.3, gawk and sqlite3 in a sandbox where every network program is a local recorder; the loopback sshd probe of round 11 is the only LIVE item |
+
+## Table of contents
+
+- [1. What is protected, and against what](#1-what-is-protected-and-against-what)
+- [2. Why the structure changed](#2-why-the-structure-changed)
+- [3. The positive shapes (layer 2)](#3-the-positive-shapes-layer-2)
+- [4. The runtime layer: what was considered](#4-the-runtime-layer-what-was-considered)
+- [5. Residuals (§11.4.6)](#5-residuals-1146)
+- [6. Evidence classes (§11.4.289)](#6-evidence-classes-114289)
+
 
 ## 1. What is protected, and against what
 

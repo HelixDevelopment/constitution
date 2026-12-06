@@ -1,7 +1,22 @@
 # Independent review: vehicle/con033 (CON-033), round 2 of at most 5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-10 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Per-slice verdicts (§11.4.235(D))](#per-slice-verdicts-114235d)
+- [Findings](#findings)
+- [Verification of the round-1 findings](#verification-of-the-round-1-findings)
+- [Mutation runner and the 114-to-31 table (open decision)](#mutation-runner-and-the-114-to-31-table-open-decision)
+- [Differential (same test, same rc on both trees)](#differential-same-test-same-rc-on-both-trees)
+- [Tracker plan (CON-070..075)](#tracker-plan-con-070075)
+- [Required before landing (process, not findings)](#required-before-landing-process-not-findings)
 
 | Field | Value |
 |---|---|

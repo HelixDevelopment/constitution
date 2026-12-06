@@ -1,7 +1,24 @@
 # CON-030 independent review, round 3 (section 11.4.209 / 11.4.142)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-06 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Per-slice verdicts (section 11.4.235(D))](#per-slice-verdicts-section-114235d)
+- [Findings](#findings)
+- [Class enumeration (section 11.4.276(C)), my own, real git](#class-enumeration-section-114276c-my-own-real-git)
+- [Round-2 findings: status](#round-2-findings-status)
+- [RED before, GREEN after](#red-before-green-after)
+- [Mutants](#mutants)
+- [Landing plan (trial measured, not landed)](#landing-plan-trial-measured-not-landed)
+- [Required for GO (round 4)](#required-for-go-round-4)
+- [Evidence (this session, under rv030r3.1XCVj7/)](#evidence-this-session-under-rv030r31xcvj7)
 
 | Field | Value |
 |---|---|

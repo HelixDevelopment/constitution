@@ -1,5 +1,11 @@
 # Alias switching — exact semantics (reference for the label-sync skill)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-12 |
+| Last modified | 2026-10-12T12:30:14Z |
+| Status | active |
 Source of truth: `docs/label-sync/CONTRACT.md` §4. Summary an agent needs:
 
 * `switch-alias --alias A [--model M] [--effort E]` writes the operator's ACTIVE

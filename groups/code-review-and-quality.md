@@ -1,5 +1,11 @@
 # Code Review And Quality
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-10-30T18:00:13Z |
+| Status | active |
 ### §11.4.124 — Dead/unwired-code investigate-before-remove mandate (User mandate, 2026-06-04)
 
 **Forensic anchor — verbatim user mandate (2026-06-04):**

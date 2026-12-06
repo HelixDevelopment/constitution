@@ -1,8 +1,11 @@
 # Lumen Semantic Index — FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** The questions people actually ask about the semantic index, including why a file can never show up, why an empty result is not absence, and which claims in the anchor are not wired yet.
 **Authority:** Constitution §11.4.275, §11.4.141, §11.4.273. Measured statements were captured 2026-12-04 on host `anton` against an isolated `XDG_DATA_HOME`; anything unverified is marked `UNCONFIRMED:`.
 **Scope:** Universal (§11.4.17).

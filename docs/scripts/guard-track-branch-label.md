@@ -1,7 +1,28 @@
 # guard-track-branch-label.sh — §11.4.182 track+branch+alias label guard hook
 
-**Revision:** 12
-**Last modified:** 2026-12-04T14:04:07Z
+| Field | Value |
+|---|---|
+| Revision | 12 |
+| Created | 2026-07-11 |
+| Last modified | 2026-12-04T14:04:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What it enforces](#what-it-enforces)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Agent-type check (§11.4.182 / §11.4.231(F), added Rev 3)](#agent-type-check-114182-114231f-added-rev-3)
+- [Tests / gates](#tests-gates)
+- [Related scripts](#related-scripts)
+- [Model-segment switch (CON-618, added 2026-12-03)](#model-segment-switch-con-618-added-2026-12-03)
+  - [What this hook does under each value](#what-this-hook-does-under-each-value)
+  - [Test coverage](#test-coverage)
+
 **Authority:** constitution submodule §11.4.182 (Track+branch work-stream identity label — extended 2026-07-26 with the `<model>` + `<effort>` fields) · §11.4.231 clause (F) (effort-tier) · §11.4.177 (inherited-by-reference) · §11.4.6 (no-guessing / honest boundary)
 **Classification:** universal (§11.4.17)
 

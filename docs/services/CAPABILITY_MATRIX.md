@@ -3,12 +3,23 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
 | Status | active |
 | Anchor | §11.4.254 (boot-time invariant assertion + capability matrix) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, host tools probed `2026-12-05T09:23:34+01:00` |
 | Measured by | `CON-670`; derived from the code, not from memory — sources listed in §1 |
 | Tracked items | `CON-643` (scheduled-work MCP cannot boot), `CON-644` (submodule-absent capabilities silent), `CON-646` (observability), `CON-648` (no gate binds these documents), `CON-650` (install-path fetch) |
+
+## Table of contents
+
+- [1. How this matrix was derived](#1-how-this-matrix-was-derived)
+- [2. The matrix](#2-the-matrix)
+- [3. Capabilities required FROM others (the upstream inventory)](#3-capabilities-required-from-others-the-upstream-inventory)
+- [4. Measured state on this worktree — what is actually available now](#4-measured-state-on-this-worktree-what-is-actually-available-now)
+- [5. Undeclared dependencies this file exposes](#5-undeclared-dependencies-this-file-exposes)
+- [6. Provenance of this document](#6-provenance-of-this-document)
+
 
 ## 1. How this matrix was derived
 

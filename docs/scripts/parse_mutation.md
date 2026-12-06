@@ -1,6 +1,23 @@
 # catalog-engine/lib/parse_mutation.py
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T14:55:29Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Derivation rules it applies](#derivation-rules-it-applies)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Parses the §1.1 paired-mutation file into **one catalog record per mutation block**. The canonical mutation-block

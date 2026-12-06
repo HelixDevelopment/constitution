@@ -1,7 +1,17 @@
 # CON-402 audit fallout, round 5: follow-up items and honest boundaries
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [FU-6 (carried, status corrected): the same reading class in other census-style gates](#fu-6-carried-status-corrected-the-same-reading-class-in-other-census-style-gates)
+- [FU-7 (carried): computed program text](#fu-7-carried-computed-program-text)
+- [FU-8 (carried, pre-existing): sweep_red golden-good fixture needs a gitignored file](#fu-8-carried-pre-existing-sweep_red-golden-good-fixture-needs-a-gitignored-file)
 
 Status: PROVISIONAL. Every item below is a placeholder for the tracker; NO id is minted here (the lander files them
 after the section 11.4.214 dedupe). Evidence class: gate-logic (hermetic tests of two censuses and a differential test

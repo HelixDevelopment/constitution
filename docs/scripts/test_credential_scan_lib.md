@@ -1,7 +1,23 @@
 # test_credential_scan_lib — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:54:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:54:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Golden-GOOD fixtures (must all be CLEAN — no false positive on a legitimate carrier)](#golden-good-fixtures-must-all-be-clean-no-false-positive-on-a-legitimate-carrier)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/test_credential_scan_lib.sh` (1327 lines).
 Tests under test: [`credential_scan_lib`](credential_scan_lib.md).

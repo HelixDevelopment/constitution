@@ -9,6 +9,21 @@ metadata:
 
 # speckit.superspec.brainstorm
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Usage](#usage)
+- [Process](#process)
+- [Output](#output)
+- [Iteration](#iteration)
+- [Superpowers Adaptation](#superpowers-adaptation)
+
 Deep-dive edge cases and refine a spec document using brainstorming skills.
 
 ## Usage

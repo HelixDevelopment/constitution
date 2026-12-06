@@ -1,7 +1,23 @@
 # cm_helix_deps_manifest_present_mutation_test.sh — the §1.1 proof that every own-org manifest class is classified, and that the engine's own defects are catchable
 
-**Revision:** 1
-**Last modified:** 2026-12-05T04:17:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T04:17:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Part 1 — fixture classification](#part-1-fixture-classification)
+  - [Part 2 — engine mutants](#part-2-engine-mutants)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

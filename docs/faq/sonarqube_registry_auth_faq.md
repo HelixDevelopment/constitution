@@ -12,6 +12,21 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
+## Table of contents
+
+- [Do I have to do anything for it to work?](#do-i-have-to-do-anything-for-it-to-work)
+- [Why Podman first?](#why-podman-first)
+- [Why did `up` stop with exit 2 before pulling?](#why-did-up-stop-with-exit-2-before-pulling)
+- [Why is my username or password rejected with exit 2?](#why-is-my-username-or-password-rejected-with-exit-2)
+- [Can I keep the password in `~/api_keys.sh`?](#can-i-keep-the-password-in-api_keyssh)
+- [I use a credential helper. Does it work?](#i-use-a-credential-helper-does-it-work)
+- [Does discover find my password?](#does-discover-find-my-password)
+- [How do I know it works?](#how-do-i-know-it-works)
+- [Is it tested against a real registry?](#is-it-tested-against-a-real-registry)
+- [Should I log out afterwards?](#should-i-log-out-afterwards)
+- [Known limits](#known-limits)
+
+
 ## Do I have to do anything for it to work?
 
 Only supply your registry data once (env file or `DOCKER_*` variables). `sonarqube_container.sh up` logs in by itself before it pulls images. With nothing supplied it skips with a logged reason.

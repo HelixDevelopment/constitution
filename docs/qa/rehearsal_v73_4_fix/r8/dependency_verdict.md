@@ -1,14 +1,20 @@
 # Dependency-existence verdicts: markdown-it-py and ICU (CON-PENDINGpvl8 r8, section 11.4.270)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | recorded (gate-logic, PROVISIONAL, section 11.4.290) |
 | Replaces | nothing; `../r7/dependency_verdict.md` is kept as recorded (its line "refuses every raw HTML block or inline tag other than a complete comment" no longer holds: round 8 refuses comments too) |
+
+## Table of contents
+
+- [markdown-it-py: unchanged from round 7](#markdown-it-py-unchanged-from-round-7)
+- [ICU: a build-time dependency only, not a run-time one](#icu-a-build-time-dependency-only-not-a-run-time-one)
+- [What happens elsewhere](#what-happens-elsewhere)
+- [Not claimed](#not-claimed)
+
 
 ## markdown-it-py: unchanged from round 7
 

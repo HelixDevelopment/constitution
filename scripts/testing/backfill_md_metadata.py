@@ -151,6 +151,13 @@ HEADER_WINDOW = 40  # matches doc_revision_bump.sh's window
 BOLD_REV = re.compile(r"^\*\*Revision:\*\*\s*(\S.*?)\s*$")
 BOLD_LAST = re.compile(r"^\*\*Last modified:\*\*\s*(\S.*?)\s*$")
 BOLD_STATUS = re.compile(r"^\*\*Status:\*\*\s*(\S.*?)\s*$")
+BOLD_CREATED = re.compile(r"^\*\*Created:\*\*\s*(\S.*?)\s*$")
+BOLD_FIELDS = (
+    ("Revision", BOLD_REV),
+    ("Created", BOLD_CREATED),
+    ("Last modified", BOLD_LAST),
+    ("Status", BOLD_STATUS),
+)
 TABLE_REV = re.compile(r"^\|\s*Revision\s*\|\s*(.*?)\s*\|\s*$")
 H1_RE = re.compile(r"^#\s+(\S.*?)\s*$")
 H23_RE = re.compile(r"^(#{2,3})\s+(\S.*?)\s*$")
@@ -160,7 +167,9 @@ FENCE_RE = re.compile(r"^\s*(```|~~~)")
 def run_git(root, *args):
     return subprocess.run(
         ["git", "-C", root, *args],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -205,8 +214,9 @@ def git_date_map(root):
     yields the same facts in a single pass: the first commit date seen per path is
     its creation, the last is its most recent modification.
     """
-    res = run_git(root, "log", "--reverse", "--format=C %cI", "--name-only",
-                  "--", "*.md")
+    res = run_git(
+        root, "log", "--reverse", "--format=C %cI", "--name-only", "--", "*.md"
+    )
     if res.returncode != 0:
         return {}
     created, modified = {}, {}
@@ -255,7 +265,16 @@ def find_h1(lines):
 
 
 def find_table(lines):
-    """(start, end) of the first Field/Value 4-row table in the header window, else None."""
+    """(start, end, rows) for the first Field/Value table in the header window.
+
+    `rows` maps each MANDATORY row name it found to its line index, and may be
+    INCOMPLETE. An incomplete table is a real and common state — measured on this
+    tree, 266 documents carried a `| Field | Value |` table missing one or more of
+    the four mandatory rows (most often `Created`) — and the correct response is to
+    COMPLETE IT IN PLACE, never to add a second table above it. Returning only
+    complete tables was the defect this docstring records: it made the tool insert
+    a duplicate, which the structural audit caught on 266 files.
+    """
     limit = min(len(lines), HEADER_WINDOW)
     mask = fenced_mask(lines)
     for i in range(limit - 2):
@@ -266,46 +285,155 @@ def find_table(lines):
         found = {}
         j = i + 2
         while j < limit and lines[j].lstrip().startswith("|"):
-            m = TABLE_REV.match(lines[j])
             cell = lines[j].strip()
             for row in MANDATORY_ROWS:
                 if re.match(rf"^\|\s*{re.escape(row)}\s*\|", cell):
                     found[row] = j
-            if m:
-                found.setdefault("Revision", j)
             j += 1
-        if all(r in found for r in MANDATORY_ROWS):
+        if found:
             return i, j, found
     return None
 
 
-def find_bold_pair(lines):
-    """(indices, values) of a CONTIGUOUS bold Revision + Last modified pair in the head."""
+def first_block_after_h1(lines, h1_idx):
+    """Index of the first non-blank, non-fenced line after the H1, or None."""
+    mask = fenced_mask(lines)
+    for i in range(h1_idx + 1, len(lines)):
+        if mask[i] or lines[i].strip() == "":
+            continue
+        return i
+    return None
+
+
+def drop_leading_duplicate(lines, h1_idx):
+    """Remove a duplicate table this tool inserted immediately below the H1.
+
+    The defect this repairs: an earlier run saw only COMPLETE tables as existing,
+    so a document whose table was missing (say) `Created` got a SECOND complete
+    table inserted above the original. The repair drops the leading complete table
+    and any `## Table of contents` inserted with it, so the original table can then
+    be completed IN PLACE and exactly one table remains. Idempotent: once repaired,
+    the condition no longer matches.
+    """
+    first = find_table(lines)
+    if first is None:
+        return lines, False
+    start, end, rows = first
+    if start != first_block_after_h1(lines, h1_idx):
+        return lines, False
+    if not all(r in rows for r in MANDATORY_ROWS):
+        return lines, False
+    # a second Field/Value table must exist further down, else this is the only one
+    mask = fenced_mask(lines)
+    others = [
+        i
+        for i, line in enumerate(lines)
+        if i >= end and not mask[i] and line.strip() == "| Field | Value |"
+    ]
+    if not others:
+        return lines, False
+    drop_to = end
+    toc = find_toc(lines)
+    if (
+        toc is not None
+        and toc[0] >= end
+        and not any(lines[k].strip() for k in range(end, toc[0]))
+    ):
+        drop_to = toc[1]
+    out = list(lines[:start])
+    k = drop_to
+    while k < len(lines) and lines[k].strip() == "":
+        k += 1
+    out.extend(lines[k:])
+    return out, True
+
+
+def complete_table(lines, table, values):
+    """Insert any MISSING mandatory rows into an existing table, in canonical order.
+
+    Existing rows keep their position and value; only the absent ones are added,
+    placed immediately before the first present canonical row that follows them (or
+    appended to the table when nothing follows). Nothing is rewritten, so a table a
+    human ordered differently is preserved.
+    """
+    _start, end, rows = table
+    missing = [r for r in MANDATORY_ROWS if r not in rows]
+    if not missing:
+        return lines
+    out = list(lines)
+    # work from the LAST missing row backwards so earlier indices stay valid
+    for row in reversed(missing):
+        order = list(MANDATORY_ROWS)
+        pos = order.index(row)
+        after = [rows[r] for r in order[pos + 1 :] if r in rows]
+        if after:
+            at = min(after)
+        else:
+            at = max(rows.values()) + 1 if rows else end
+        out.insert(at, _row_line(row, values))
+        # shift every recorded index that sat at or after the insertion point
+        rows = {k: (v + 1 if v >= at else v) for k, v in rows.items()}
+        rows[row] = at
+    return out
+
+
+def _row_line(row, values):
+    return f"| {row} | {values[row]} |\n"
+
+
+def find_bold_header(lines, h1_idx, start_after=None):
+    """The document's OWN bold-field header run, immediately below the H1.
+
+    Returns (indices_to_absorb, values). The run starts at the first bold field line
+    after the H1 and continues while each line is a bold field or blank — the canon
+    allows either shape, and measured on this tree both occur:
+
+        **Revision:** 4          <-- tight
+        **Last modified:** ...       and
+                                     **Revision:** 4
+                                     (blank)
+                                     **Created:** ...
+
+    The run STOPS at the first non-blank non-field line. That boundary is
+    load-bearing: `docs/scripts/sync_wizard_ui_block.md` documents a script by
+    embedding that script's body, so it carries a SECOND `**Revision:**` line as
+    CONTENT a few lines below its own header. Absorbing beyond the document's own
+    run would delete documented content.
+    """
     limit = min(len(lines), HEADER_WINDOW)
-    for i in range(limit):
-        m = BOLD_REV.match(lines[i])
-        if not m:
+    begin = (h1_idx + 1) if start_after is None else max(start_after, h1_idx + 1)
+    first = None
+    for i in range(begin, limit):
+        if any(rx.match(lines[i]) for _n, rx in BOLD_FIELDS):
+            first = i
+            break
+        if lines[i].strip() != "":
+            return None, {}
+    if first is None:
+        return None, {}
+    indices = []
+    values = {}
+    for i in range(first, limit):
+        line = lines[i]
+        if line.strip() == "":
+            indices.append(i)
             continue
-        # look at the immediately following non-blank line only
-        j = i + 1
-        while j < limit and lines[j].strip() == "":
-            j += 1
-        if j >= limit:
-            continue
-        ml = BOLD_LAST.match(lines[j])
-        if not ml:
-            continue
-        values = {"Revision": m.group(1), "Last modified": ml.group(1)}
-        k = j + 1
-        while k < limit and lines[k].strip() == "":
-            k += 1
-        status = None
-        if k < limit:
-            ms = BOLD_STATUS.match(lines[k])
-            if ms:
-                status = ms.group(1)
-        return (i, j, k if status is not None else j), values, status
-    return None, {}, None
+        matched = False
+        for name, rx in BOLD_FIELDS:
+            m = rx.match(line)
+            if m:
+                values.setdefault(name, m.group(1))
+                matched = True
+                break
+        if not matched:
+            break
+        indices.append(i)
+    # never absorb a trailing blank run past the last field line
+    while indices and lines[indices[-1]].strip() == "":
+        indices.pop()
+    if "Revision" not in values:
+        return None, {}
+    return indices, values
 
 
 def headings(lines):
@@ -338,7 +466,11 @@ def toc_block(heads):
 def find_toc(lines):
     """(start, end) of an existing `## Table of contents` block, else None.
 
-    The block ends at the next H2, or at end of file.
+    The block is the ToC heading followed by blank lines and list items ONLY. It
+    ends at the first line that is neither. Ending it at the next H2 instead would
+    swallow whatever prose sits between the ToC and the first section — measured
+    on `docs/BADGES.md`, whose intro paragraphs sit exactly there, which made a
+    freshly generated ToC read as permanently stale.
     """
     mask = fenced_mask(lines)
     start = None
@@ -350,13 +482,16 @@ def find_toc(lines):
             break
     if start is None:
         return None
-    end = len(lines)
+    end = start + 1
     for j in range(start + 1, len(lines)):
-        if mask[j]:
+        stripped = lines[j].strip()
+        if stripped == "" or re.match(r"^\s*[-*]\s+", lines[j]):
+            end = j + 1
             continue
-        if re.match(r"^##\s+", lines[j]):
-            end = j
-            break
+        break
+    # leave trailing blank lines outside the block
+    while end > start + 1 and lines[end - 1].strip() == "":
+        end -= 1
     return start, end
 
 
@@ -373,111 +508,196 @@ def process(root, rel, dates):
 
     h1_idx, _ = find_h1(lines)
     if h1_idx is None:
+        # A tracked `*.md` that is not Markdown at all is a DIFFERENT refusal from a
+        # Markdown document missing its title, and conflating them would hide which
+        # is which. Measured on this tree: the `.pi/todos/*.md` files are JSON state
+        # blobs that merely carry the `.md` extension.
+        stripped = text.lstrip()
+        if stripped[:1] in ("{", "["):
+            try:
+                import json
+
+                json.loads(text)
+                return "skip-not-markdown", None, ""
+            except ValueError:
+                pass
         return "skip-no-h1", None, ""
 
+    actions = []
+
+    # --- self-heal a duplicate table an earlier run inserted --------------------
+    lines, repaired = drop_leading_duplicate(lines, h1_idx)
+    if repaired:
+        actions.append("repair-duplicate")
+
     table = find_table(lines)
-    bold_idx, bold_values, bold_status = find_bold_pair(lines)
+    bold_idx, bold_header = find_bold_header(lines, h1_idx)
+    bold_values = bold_header
+    bold_status = bold_header.get("Status")
     toc = find_toc(lines)
     heads = headings(lines)
     structured = sum(1 for lvl, _ in heads if lvl == 2) >= 2
 
     created, modified = dates.get(rel, ("", ""))
-    actions = []
+    if created and modified and created > modified[:10]:
+        created = modified[:10]
 
-    if table is None:
-        # --- values -----------------------------------------------------
-        revision = bold_values.get("Revision", "1")
-        if not re.fullmatch(r"\d+", revision or ""):
-            revision = "1"
-        last_mod = bold_values.get("Last modified") or modified or "—"
-        status = bold_status or "active"
-        rows = [
-            "| Field | Value |",
-            "|---|---|",
-            f"| Revision | {revision} |",
-            f"| Created | {created or chr(0x2014)} |",
-            f"| Last modified | {last_mod} |",
-            f"| Status | {status} |",
-        ]
-        body = "\n".join(rows) + "\n"
+    # --- table already present: COMPLETE IT IN PLACE, never add a second one ----
+    if table is not None:
+        _start, tend, rows = table
+        default_values = {
+            "Revision": "1",
+            "Created": created or "\u2014",
+            "Last modified": modified or "\u2014",
+            "Status": bold_status or "active",
+        }
+        values = {row: default_values[row] for row in MANDATORY_ROWS}
+        # an existing row keeps its own value
+        for row, idx in rows.items():
+            cell = lines[idx].strip().strip("|").split("|")
+            if len(cell) >= 2:
+                values[row] = cell[-1].strip()
+        if any(r not in rows for r in MANDATORY_ROWS):
+            lines = complete_table(lines, table, values)
+            actions.append("complete-table")
+            table = find_table(lines)
+            if table is None:
+                # unreachable: a table was just written back at the same position.
+                # Named rather than unpacked blind, so a future refactor that breaks
+                # that invariant fails loudly instead of raising TypeError.
+                return "skip-unrepairable", None, ""
+            _start, tend, rows = table
 
-        # --- splice out an absorbed bold pair ---------------------------
-        head_end = h1_idx + 1
-        while head_end < len(lines) and lines[head_end].strip() == "":
-            head_end += 1
-        working = list(lines)
-        if bold_idx:
-            bstart, _bend, _k = bold_idx
-            # drop the bold lines (and the blanks inside the absorbed run)
-            drop = set()
-            for idx in range(bstart, bold_idx[2] + 1):
-                drop.add(idx)
-            working = [ln for i, ln in enumerate(working) if i not in drop]
-            # recompute the position after the H1 in the reduced list
-            head_end = h1_idx + 1
-            while head_end < len(working) and working[head_end].strip() == "":
-                head_end += 1
+        # A document can carry BOTH a canonical table and a pre-existing bold-line
+        # header below it (an earlier pass inserted the table without migrating the
+        # header). Two Revision headers inside the bump tool's 40-line window make
+        # `doc_revision_bump.sh` refuse with "ambiguous, nothing written", so the bold
+        # run is absorbed here too. The bold values WIN over the synthesised cells:
+        # they are the document's own recorded history, the table's are derived.
+        # A ToC inserted by an earlier run sits between the table and the header, so
+        # the scan must start past it — otherwise the ToC heading reads as "content"
+        # and the document's own header is never absorbed (measured on 3 documents).
+        toc2 = find_toc(lines)
+        scan_from = tend
+        if (
+            toc2 is not None
+            and toc2[0] >= tend
+            and not any(lines[k].strip() for k in range(tend, toc2[0]))
+        ):
+            scan_from = toc2[1]
+        lag_idx, lag_values = find_bold_header(lines, h1_idx, start_after=scan_from)
+        if lag_idx:
+            for row, cell_idx in rows.items():
+                if row in lag_values and lag_values[row] != values.get(row):
+                    cell = lines[cell_idx].strip()
+                    parts = cell.strip("|").split("|")
+                    if len(parts) >= 2:
+                        label = parts[0].strip()
+                        value = lag_values[row].strip()
+                        lines[cell_idx] = f"| {label} | {value} |\n"
+            drop = set(lag_idx)
+            lines = [ln for i, ln in enumerate(lines) if i not in drop]
+            actions.append("absorb-bold")
+            table = find_table(lines)
+            if table is not None:
+                _start, tend, rows = table
 
-        prefix = working[:h1_idx + 1]
-        rest = working[head_end:]
-        new_lines = list(prefix)
-        if not prefix or not prefix[-1].endswith("\n"):
-            new_lines[-1] = new_lines[-1].rstrip("\n") + "\n"
-        new_lines.append("\n")
-        new_lines.append(body)
-        actions.append("insert-table")
         if structured and toc is None:
-            new_lines.append("\n" + toc_block(heads) + "\n")
+            pos = tend
+            while pos < len(lines) and lines[pos].strip() == "":
+                pos += 1
+            out = list(lines[:pos])
+            if out and not out[-1].endswith("\n"):
+                out[-1] = out[-1].rstrip("\n") + "\n"
+            if out and out[-1].strip() != "":
+                out.append("\n")
+            out.append(toc_block(heads) + "\n")
+            if pos < len(lines) and lines[pos].strip() != "":
+                out.append("\n")
+            out.extend(lines[pos:])
+            lines = out
             actions.append("insert-toc")
         elif structured and toc is not None:
             actions.append("toc-present")
-        new_lines.extend(rest)
-        new_text = "".join(new_lines)
-        if new_text == text:
+
+        new_text = "".join(lines)
+        if not actions or new_text == text:
+            # nothing structural left to do; fall through to the stale-ToC report
+            if structured and toc is not None:
+                s2, e2 = toc
+                if "".join(lines[s2:e2]).rstrip("\n") != toc_block(heads).rstrip("\n"):
+                    if REFRESH_TOC:
+                        out = list(lines[:s2])
+                        out.append(toc_block(heads) + "\n")
+                        if e2 < len(lines) and lines[e2].strip() != "":
+                            out.append("\n")
+                        out.extend(lines[e2:])
+                        refreshed = "".join(out)
+                        if refreshed != text:
+                            return "refresh-toc", refreshed, ""
+                    return "noop-stale-toc", None, ""
             return "noop", None, ""
         return "+".join(actions), new_text, ""
 
-    # --- table present --------------------------------------------------
+    # --- no table: absorb any bold-line header, then insert the canonical table --
+    revision = bold_values.get("Revision", "1")
+    if not re.fullmatch(r"\d+", revision or ""):
+        revision = "1"
+    if bold_values.get("Created"):
+        # a captured `**Created:**` is the document's own record — preferred over the
+        # git-derived date, which for an uncommitted file can be later than it should.
+        created = bold_values["Created"][:10]
+    # Take the LATER of the two observed instants: a bold `Last modified` is a real
+    # recorded edit and git's last-commit date is a real recorded commit; the
+    # document's most recent known modification is whichever is newer.
+    last_mod = modified or ""
+    prior = bold_values.get("Last modified") or ""
+    if prior and (not last_mod or prior[:10] >= last_mod[:10]):
+        last_mod = prior
+    last_mod = last_mod or "\u2014"
+    if created and last_mod != "\u2014" and created > last_mod[:10]:
+        created = last_mod[:10]
+    status = bold_status or "active"
+    body = "".join(
+        [
+            "| Field | Value |\n",
+            "|---|---|\n",
+            f"| Revision | {revision} |\n",
+            f"| Created | {created or chr(0x2014)} |\n",
+            f"| Last modified | {last_mod} |\n",
+            f"| Status | {status} |\n",
+        ]
+    )
+
+    head_end = h1_idx + 1
+    while head_end < len(lines) and lines[head_end].strip() == "":
+        head_end += 1
+    working = list(lines)
+    if bold_idx:
+        drop = set(bold_idx)
+        working = [ln for i, ln in enumerate(working) if i not in drop]
+        head_end = h1_idx + 1
+        while head_end < len(working) and working[head_end].strip() == "":
+            head_end += 1
+
+    prefix = working[: h1_idx + 1]
+    rest = working[head_end:]
+    new_lines = list(prefix)
+    if not prefix or not prefix[-1].endswith("\n"):
+        new_lines[-1] = new_lines[-1].rstrip("\n") + "\n"
+    new_lines.append("\n")
+    new_lines.append(body)
+    actions.append("insert-table")
     if structured and toc is None:
-        _tstart, tend, _ = table
-        # insert the ToC immediately after the table, skipping following blanks
-        pos = tend
-        while pos < len(lines) and lines[pos].strip() == "":
-            pos += 1
-        new_lines = list(lines[:pos])
-        if new_lines and not new_lines[-1].endswith("\n"):
-            new_lines[-1] = new_lines[-1].rstrip("\n") + "\n"
-        if new_lines and new_lines[-1].strip() != "":
-            new_lines.append("\n")
-        new_lines.append(toc_block(heads) + "\n")
-        if pos < len(lines) and lines[pos].strip() != "":
-            new_lines.append("\n")
-        new_lines.extend(lines[pos:])
-        new_text = "".join(new_lines)
-        if new_text == text:
-            return "noop", None, ""
-        return "insert-toc", new_text, ""
-
-    if structured and toc is not None and REFRESH_TOC:
-        s, e = toc
-        regenerated = toc_block(heads)
-        current = "".join(lines[s:e]).rstrip("\n")
-        if current != regenerated.rstrip("\n"):
-            new_lines = list(lines[:s])
-            new_lines.append(regenerated + "\n")
-            if e < len(lines) and lines[e].strip() != "":
-                new_lines.append("\n")
-            new_lines.extend(lines[e:])
-            new_text = "".join(new_lines)
-            if new_text != text:
-                return "refresh-toc", new_text, ""
+        new_lines.append("\n" + toc_block(heads) + "\n")
+        actions.append("insert-toc")
+    elif structured and toc is not None:
+        actions.append("toc-present")
+    new_lines.extend(rest)
+    new_text = "".join(new_lines)
+    if new_text == text:
         return "noop", None, ""
-
-    if structured and toc is not None:
-        s, e = toc
-        if "".join(lines[s:e]).rstrip("\n") != toc_block(heads).rstrip("\n"):
-            return "noop-stale-toc", None, ""
-    return "noop", None, ""
+    return "+".join(actions), new_text, ""
 
 
 REFRESH_TOC = False
@@ -486,8 +706,12 @@ REFRESH_TOC = False
 def main(argv):
     global REFRESH_TOC
     ap = argparse.ArgumentParser(add_help=True)
-    ap.add_argument("--root", default=os.path.abspath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
+    ap.add_argument(
+        "--root",
+        default=os.path.abspath(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        ),
+    )
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--refresh-toc", action="store_true")
@@ -509,10 +733,14 @@ def main(argv):
     files = in_scope(root)
     dates = git_date_map(root)
     counts = {}
+    skipped_by_dir = {}
     changed = 0
     for rel in files:
         action, new_text, _detail = process(root, rel, dates)
         counts[action] = counts.get(action, 0) + 1
+        if action == "skip-no-h1":
+            top = rel.split("/")[0] if "/" in rel else "(root)"
+            skipped_by_dir[top] = skipped_by_dir.get(top, 0) + 1
         if new_text is not None:
             changed += 1
             if not args.quiet:
@@ -527,12 +755,19 @@ def main(argv):
                 break
 
     print()
-    print("mode:   " + ("apply" if apply_mode else "dry-run")
-          + (" +refresh-toc" if REFRESH_TOC else ""))
+    print(
+        "mode:   "
+        + ("apply" if apply_mode else "dry-run")
+        + (" +refresh-toc" if REFRESH_TOC else "")
+    )
     print(f"root:   {root}")
     print(f"in-scope tracked *.md: {len(files)}")
     for key in sorted(counts):
         print(f"  {key:<18} {counts[key]}")
+    if skipped_by_dir:
+        print("skip-no-h1 composition (top-level dir -> count):")
+        for name, n in sorted(skipped_by_dir.items(), key=lambda kv: -kv[1])[:10]:
+            print(f"  {name:<18} {n}")
     print(f"files changed:         {changed}")
     return 0
 

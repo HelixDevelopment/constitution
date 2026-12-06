@@ -1,6 +1,26 @@
 # testing / recent_work_validate.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:05:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What counts as "recent"](#what-counts-as-recent)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Exit codes](#exit-codes)
+- [Where the artefact lives](#where-the-artefact-lives)
+- [Freshness is content, not mtime](#freshness-is-content-not-mtime)
+- [Command safety](#command-safety)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

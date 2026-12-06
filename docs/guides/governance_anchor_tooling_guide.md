@@ -1,14 +1,24 @@
 # Governance Anchor Tooling Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Audience | A maintainer of the constitution corpus, working on it for the first time. |
 | Reference | [`../manuals/governance_anchor_tooling_manual.md`](../manuals/governance_anchor_tooling_manual.md) — arguments, exit codes, guarantees. |
+
+## Table of contents
+
+- [Task: regenerate the index after editing `Constitution.md`](#task-regenerate-the-index-after-editing-constitutionmd)
+- [Task: tell staleness apart from tampering](#task-tell-staleness-apart-from-tampering)
+- [Task: check that citations still resolve](#task-check-that-citations-still-resolve)
+- [Task: find anchors no consumer implements](#task-find-anchors-no-consumer-implements)
+- [Task: verify the instrumentation before believing a zero](#task-verify-the-instrumentation-before-believing-a-zero)
+- [Task: diagnose "the index has anchors the constitution does not"](#task-diagnose-the-index-has-anchors-the-constitution-does-not)
+- [Task: add a new anchor without breaking anything](#task-add-a-new-anchor-without-breaking-anything)
+
 
 Prerequisite for every task: PyYAML importable.
 

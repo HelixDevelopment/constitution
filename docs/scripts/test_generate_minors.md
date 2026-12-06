@@ -1,7 +1,22 @@
 # `test_generate_minors.py` — regression pins for N-1, N-2, N-5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [How it works](#how-it-works)
+- [Inputs](#inputs)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

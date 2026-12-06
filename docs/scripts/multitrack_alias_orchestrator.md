@@ -1,7 +1,22 @@
 # multitrack_alias_orchestrator.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.187 / §11.4.196 / §11.4.167 / §11.4.119 / §11.4.116 / §11.4.147 / §11.4.10
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_alias_orchestrator.sh`
 

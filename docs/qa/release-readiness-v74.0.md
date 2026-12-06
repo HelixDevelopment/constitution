@@ -1,7 +1,22 @@
 # Release readiness checklist — v74.0 cycle (release candidate `helixconstitution-v73.9`)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Release-mechanics preconditions (must all be GREEN)](#1-release-mechanics-preconditions-must-all-be-green)
+- [2. Repository gates (the operator's own criteria)](#2-repository-gates-the-operators-own-criteria)
+- [3. The one precondition that still needs action: the Readiness gauge](#3-the-one-precondition-that-still-needs-action-the-readiness-gauge)
+- [4. §11.4.40 full-suite retest (the heavy gate)](#4-11440-full-suite-retest-the-heavy-gate)
+- [5. Publisher payload trailing-newline check (§11.4.6 — measured, not asserted)](#5-publisher-payload-trailing-newline-check-1146-measured-not-asserted)
+- [6. Upstream parity (§11.4.299) — merged is not delivered until pushed](#6-upstream-parity-114299-merged-is-not-delivered-until-pushed)
+- [7. Firing order](#7-firing-order)
+- [8. Honest boundary (§11.4.6)](#8-honest-boundary-1146)
 
 This is the list the operator reads before saying "go". Every row is a precondition, every row carries the exact
 command that decides it, and every row states the verdict **measured on 2026-12-05** — a row that has not been

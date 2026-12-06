@@ -1,7 +1,44 @@
 # Action-Directive System — Reference Manual
 
-**Revision:** 3
-**Last modified:** 2026-10-23T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-07-15 |
+| Last modified | 2026-10-23T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the system is](#1-what-the-system-is)
+- [2. File layout](#2-file-layout)
+- [3. Registry schema](#3-registry-schema)
+  - [3.1 Top level](#31-top-level)
+  - [3.2 `grammar:` fields](#32-grammar-fields)
+  - [3.3 `actions\[\]` fields](#33-actions-fields)
+  - [3.4 `subsystems\[\]` fields](#34-subsystems-fields)
+  - [3.5 Registered actions (shipped)](#35-registered-actions-shipped)
+- [4. The grammar (§11.4.140 + §11.4.202)](#4-the-grammar-114140-114202)
+  - [4.1 Six equivalent forms](#41-six-equivalent-forms)
+  - [4.2 Anchoring](#42-anchoring)
+  - [4.3 UPPERCASE only](#43-uppercase-only)
+  - [4.4 Separator spacing — and why it is exactly this](#44-separator-spacing-and-why-it-is-exactly-this)
+  - [4.5 Escape](#45-escape)
+  - [4.6 Unknown grammar-shaped tokens](#46-unknown-grammar-shaped-tokens)
+  - [4.7 Stacking](#47-stacking)
+- [5. The conflict rule (bare `/name` collisions)](#5-the-conflict-rule-bare-name-collisions)
+- [6. Per-agent command mapping](#6-per-agent-command-mapping)
+- [7. Sub-system shortcuts (§11.4.140 extension)](#7-sub-system-shortcuts-114140-extension)
+- [8. The engine — `scripts/action_prefix_lib.sh`](#8-the-engine-scriptsaction_prefix_libsh)
+  - [8.1 Public API](#81-public-api)
+  - [8.2 `apx_expand_prompt` result JSON](#82-apx_expand_prompt-result-json)
+  - [8.3 Resolution order (first match wins)](#83-resolution-order-first-match-wins)
+  - [8.4 Dependencies and the fallback](#84-dependencies-and-the-fallback)
+- [9. Scripts](#9-scripts)
+  - [9.1 The plugin ships **no** hook — deliberately](#91-the-plugin-ships-no-hook-deliberately)
+- [10. Skills](#10-skills)
+- [11. Gates and tests](#11-gates-and-tests)
+- [12. Honest boundaries (§11.4.6)](#12-honest-boundaries-1146)
+
 **Authority:** constitution §11.4.140 (universal action-prefix system) + §11.4.202 (reporting directives) + §11.4.164 (post-update auto-propagation)
 **Maintainer:** constitution submodule (inherited BY REFERENCE per §11.4.28(B) / §11.4.177 — never copied into a consuming project)
 **Scope:** the complete reference for the registry, the grammar, the plugin, the per-agent commands, the skills, and every script that implements them.

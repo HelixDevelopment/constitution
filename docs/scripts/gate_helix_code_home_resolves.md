@@ -1,7 +1,19 @@
 # gate_helix_code_home_resolves.sh — Gate Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:06Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-07-17 |
+| Last modified | 2026-12-04T14:04:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Invariants](#invariants)
+- [Usage](#usage)
+- [Paired §1.1 Mutation](#paired-11-mutation)
+- [Cross-references](#cross-references)
 
 ## Overview
 

@@ -1,7 +1,24 @@
 # codegraph_mcp_probe — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:02Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:04:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_probe.py` (211 lines).
 Citations below are `codegraph_mcp_probe.py:<line>`.

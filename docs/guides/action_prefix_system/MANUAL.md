@@ -10,6 +10,27 @@
 | Audience | constitution maintainers + consuming-project engineers |
 | Inputs | `docs/research/action_prefix_system/{DESIGN.md,GRAMMAR_ADDENDUM.md,IMPLEMENTATION_REPORT.md,RULE_DRAFT.md}` |
 
+## Table of contents
+
+- [1. The two-layer architecture](#1-the-two-layer-architecture)
+  - [LAYER 1 — universal, always-on, self-applied](#layer-1-universal-always-on-self-applied)
+  - [LAYER 2 — mechanical, where the agent exposes a pre-submit seam](#layer-2-mechanical-where-the-agent-exposes-a-pre-submit-seam)
+- [2. Component inventory (verified present)](#2-component-inventory-verified-present)
+- [3. How LAYER 1 + LAYER 2 work (mechanics)](#3-how-layer-1-layer-2-work-mechanics)
+  - [LAYER 1 (recognition instruction)](#layer-1-recognition-instruction)
+  - [LAYER 2 (Claude Code hook)](#layer-2-claude-code-hook)
+  - [YAML reading (+ honest fallback)](#yaml-reading-honest-fallback)
+- [4. The registry schema](#4-the-registry-schema)
+  - [4.1 Implemented schema (current registry)](#41-implemented-schema-current-registry)
+  - [4.2 Field semantics](#42-field-semantics)
+  - [4.3 Namespace / slash schema additions (spec-only)](#43-namespace-slash-schema-additions-spec-only)
+- [5. Install / wiring (`install_action_prefix.sh`, by reference)](#5-install-wiring-install_action_prefixsh-by-reference)
+- [6. How to add a NEW action (step-by-step)](#6-how-to-add-a-new-action-step-by-step)
+- [7. The conflict rule for the bare slash form (spec-only)](#7-the-conflict-rule-for-the-bare-slash-form-spec-only)
+- [8. Troubleshooting](#8-troubleshooting)
+- [9. Related documents](#9-related-documents)
+
+
 > Anti-bluff (§11.4.6): every component, path, and behaviour below was confirmed
 > against the files present in the constitution submodule at authoring time.
 > Anything designed-but-not-yet-implemented is marked **(spec-only)** with a

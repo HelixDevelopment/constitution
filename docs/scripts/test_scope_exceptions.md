@@ -1,7 +1,22 @@
 # test_scope_exceptions — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T12:19:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:19:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The two-directional requirement](#the-two-directional-requirement)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_scope_exceptions.py` (269 lines).
 Tests under test: the scope-exceptions mechanism in `codegraph_safe_helper.py`'s `cmd_scope`.

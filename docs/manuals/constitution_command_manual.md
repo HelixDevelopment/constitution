@@ -1,17 +1,32 @@
 # Constitution Command Manual — `scripts/constitution_cmd/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active (release 2, workstream E2) |
 | Status summary | Reference for the single engine behind the `/constitution` command family: subcommand table, argument intake, exit codes, timeouts, redaction, interactive routes, and the constraints it enforces on itself. |
 | Authority | The script governs. §11.4.28 (resolver), §11.4.287 (safe delete), §11.4.202 (reporting), §11.4.272 (skill activation), §11.4.228 (extension lifecycle), §11.4.10 (credentials), §11.4.18 (script documentation). Where this document and the script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). The engine carries no project literal; it locates the constitution tree from its own path. |
 | Measured | 2026-12-04, read off `scripts/constitution_cmd/constitution_cmd.sh` and `scripts/constitution_cmd/args_file_read.py`. |
 | Twins | `.html` / `.pdf` not produced: the formats-export switch ships `false` (§11.4.106(E)). |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [Invocation](#invocation)
+- [Subcommand table](#subcommand-table)
+- [Argument intake](#argument-intake)
+  - [`--args-file`](#--args-file)
+- [Exit codes](#exit-codes)
+- [Timeouts](#timeouts)
+- [Interactive routes](#interactive-routes)
+- [Security posture](#security-posture)
+- [Side-effects](#side-effects)
+- [Dependencies](#dependencies)
+- [Companion documents](#companion-documents)
+
 
 ## Purpose
 

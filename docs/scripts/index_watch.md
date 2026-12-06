@@ -1,7 +1,21 @@
 # index_watch.py — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:08Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:04:08Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Cold-start grace (fixed 2026-09-25)](#cold-start-grace-fixed-2026-09-25)
+- [Edge cases and guarantees](#edge-cases-and-guarantees)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Script: `scripts/codegraph/index_watch.py` · tests: `scripts/codegraph/tests/test_watch_startup_race.py` (3 cases) ·
 mutation harness: `scripts/codegraph/tests/test_watch_startup_race_mutations.sh` (golden + 3 mutants).

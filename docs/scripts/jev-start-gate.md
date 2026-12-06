@@ -1,7 +1,23 @@
 # jev-start-gate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:18:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:18:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The defect it closes](#the-defect-it-closes)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/jev/jev-start-gate.sh` (36 lines).
 Tests: exercised indirectly by the `jev-place` suite; the trace seam `JEV_TRACE_FILE` records every

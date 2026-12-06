@@ -1,7 +1,30 @@
 # P4 — Status-Custody Baseline: the measured contract, one real completion, and the structural verdict
 
-**Revision:** 1
-**Last modified:** 2026-12-06T09:32:34Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:32:34Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The contract, quoted (not inferred)](#1-the-contract-quoted-not-inferred)
+  - [1.1 Registry row — `guard_registry` (`scripts/custody/custody_schema.sql:65-79`)](#11-registry-row-guard_registry-scriptscustodycustody_schemasql65-79)
+  - [1.2 Verdict row — `verdicts` (`custody_schema.sql:85-118`)](#12-verdict-row-verdicts-custody_schemasql85-118)
+  - [1.3 Verdict *pair* — `v_custody_verdict_pair` (`custody_schema.sql:127-160`)](#13-verdict-pair-v_custody_verdict_pair-custody_schemasql127-160)
+  - [1.4 What actually gates "complete" — `chain_status()` (`custody_sweep.py:551-684`)](#14-what-actually-gates-complete-chain_status-custody_sweeppy551-684)
+- [2. What was attempted — `CON-260`, end to end](#2-what-was-attempted-con-260-end-to-end)
+  - [Before / after, from the gate itself](#before-after-from-the-gate-itself)
+- [3. A real defect found in the writer, and fixed](#3-a-real-defect-found-in-the-writer-and-fixed)
+- [4. The structural verdict on the remaining 61 rows](#4-the-structural-verdict-on-the-remaining-61-rows)
+  - [4.1 Blocker A (hard, design-level): 26 rows need `runtime`-class evidence and the only writer emits `source`](#41-blocker-a-hard-design-level-26-rows-need-runtime-class-evidence-and-the-only-writer-emits-source)
+  - [4.2 Blocker B (per item): there is no guard mapping and no RED origin for most rows](#42-blocker-b-per-item-there-is-no-guard-mapping-and-no-red-origin-for-most-rows)
+  - [4.3 Blocker C (per item): the sandbox recipe excludes most guards, and 221 guards are not executable](#43-blocker-c-per-item-the-sandbox-recipe-excludes-most-guards-and-221-guards-are-not-executable)
+  - [4.4 Honest forecast](#44-honest-forecast)
+- [5. Files touched this session](#5-files-touched-this-session)
+- [6. Provenance note — a concurrent session committed these changes, not this one](#6-provenance-note-a-concurrent-session-committed-these-changes-not-this-one)
+- [7. Recommended next actions](#7-recommended-next-actions)
 
 Scope: `CM-STATUS-CUSTODY-SWEEP` (§11.4.146(D3) Seam B), the engine
 `scripts/custody/custody_sweep.py`, the schema `scripts/custody/custody_schema.sql`, the

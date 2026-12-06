@@ -1,9 +1,43 @@
 # Full-Suite Runner FAQ — what exit 8/9/10/11 mean, why a test is not in the census, and why a SKIP is not a failure
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Answers derived from the runner's own contract (`scripts/run_full_suite.sh` |
 
-**Status:** active. Answers derived from the runner's own contract (`scripts/run_full_suite.sh`
+## Table of contents
+
+- [Interpreting a run](#interpreting-a-run)
+  - [The run exited 5 with `PARTIAL-DEFAULT-SET`. Is that a pass?](#the-run-exited-5-with-partial-default-set-is-that-a-pass)
+  - [Exit 6 `PARTIAL-SKIPS` — nothing failed, so why is this not green?](#exit-6-partial-skips-nothing-failed-so-why-is-this-not-green)
+  - [Exit 8 vs exit 9 — both are about submodules.](#exit-8-vs-exit-9-both-are-about-submodules)
+  - [Exit 10 `PARTIAL-DIRTY-TREE` — my working tree only has untracked scratch files.](#exit-10-partial-dirty-tree-my-working-tree-only-has-untracked-scratch-files)
+  - [Exit 11 `PARTIAL-EXCLUSIONS-UNACCEPTED` — I did not touch the exclusions.](#exit-11-partial-exclusions-unaccepted-i-did-not-touch-the-exclusions)
+  - [A unit printed `SKIP reason=hardware_not_present` and exited 77. Did we cheat?](#a-unit-printed-skip-reasonhardware_not_present-and-exited-77-did-we-cheat)
+- [Census and manifest](#census-and-manifest)
+  - [My new test exists but the runner does not see it.](#my-new-test-exists-but-the-runner-does-not-see-it)
+  - [A test I wrote is scheduled as `excluded`. Who decided that?](#a-test-i-wrote-is-scheduled-as-excluded-who-decided-that)
+  - [My member is not counted as covered by its entry.](#my-member-is-not-counted-as-covered-by-its-entry)
+  - [My member's failure would be swallowed, and the runner seems to know that.](#my-members-failure-would-be-swallowed-and-the-runner-seems-to-know-that)
+- [Verdicts and determinism](#verdicts-and-determinism)
+  - [A unit exited 0 but the runner calls it FAIL.](#a-unit-exited-0-but-the-runner-calls-it-fail)
+  - [The unit exited 0, printed nothing useful, and the runner says PASS. How much is that worth?](#the-unit-exited-0-printed-nothing-useful-and-the-runner-says-pass-how-much-is-that-worth)
+  - [Why did a re-run not turn a FAIL into a PASS?](#why-did-a-re-run-not-turn-a-fail-into-a-pass)
+  - [`TIMEOUT` vs `ERROR` — the unit was killed by a signal.](#timeout-vs-error-the-unit-was-killed-by-a-signal)
+  - [An output over the log cap became `ERROR log_overflow`.](#an-output-over-the-log-cap-became-error-log_overflow)
+- [Environment and isolation](#environment-and-isolation)
+  - [The unit passes when I run it by hand and fails under the runner.](#the-unit-passes-when-i-run-it-by-hand-and-fails-under-the-runner)
+  - [Where do the results and logs go?](#where-do-the-results-and-logs-go)
+  - [Can I trust the chain as tamper evidence?](#can-i-trust-the-chain-as-tamper-evidence)
+  - [`--check-known-open` exited 2. What is missing?](#--check-known-open-exited-2-what-is-missing)
+  - [A known-failure row says `reason:<code>+tracked` and the unit still FAILs.](#a-known-failure-row-says-reasoncodetracked-and-the-unit-still-fails)
+- [Regenerating documentation and manifests](#regenerating-documentation-and-manifests)
+  - [`--sync-guide` refuses with exit 3 and writes nothing.](#--sync-guide-refuses-with-exit-3-and-writes-nothing)
+  - [Do I have to hand-edit the census line in the guide?](#do-i-have-to-hand-edit-the-census-line-in-the-guide)
+  - [Who may accept an excluded-set change, and can I emulate them?](#who-may-accept-an-excluded-set-change-and-can-i-emulate-them)
+
 header and `scripts/full_suite/run_full_suite.py`) and from the operational guide. Full contract:
 [the manual](../manuals/full_suite_runner_manual.md). Operations:
 [the guide](../guides/full_suite_runner_guide.md).

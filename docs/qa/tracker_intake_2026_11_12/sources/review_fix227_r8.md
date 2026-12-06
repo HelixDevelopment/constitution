@@ -1,7 +1,31 @@
 # Independent review: fix227 round 8 (CON-234), head 4c80482c
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Runs (this session, at `nice -n 10`, one after another)](#1-runs-this-session-at-nice--n-10-one-after-another)
+- [2. Findings](#2-findings)
+  - [F1: IMPORTANT, source-defect. `_rc_env_closefds` leaves every inherited descriptor numbered 10000 or higher open](#f1-important-source-defect-_rc_env_closefds-leaves-every-inherited-descriptor-numbered-10000-or-higher-open)
+  - [F2: minor, test-instrumentation. The descriptor census tests only fd 7 and fd 63](#f2-minor-test-instrumentation-the-descriptor-census-tests-only-fd-7-and-fd-63)
+  - [F3: minor, test-instrumentation. Only one of the stated token shapes is tested](#f3-minor-test-instrumentation-only-one-of-the-stated-token-shapes-is-tested)
+  - [F4: minor, test-instrumentation. Several class shapes are not pinned](#f4-minor-test-instrumentation-several-class-shapes-are-not-pinned)
+  - [F5: minor, test-instrumentation. The N6 class (a skip hidden in the exit status) is not closed everywhere](#f5-minor-test-instrumentation-the-n6-class-a-skip-hidden-in-the-exit-status-is-not-closed-everywhere)
+  - [F6: minor, test-instrumentation. The new empty-line guard in derive is untested](#f6-minor-test-instrumentation-the-new-empty-line-guard-in-derive-is-untested)
+  - [F7: minor, source-defect / process-doc. `RELEASE_ENV_KEEP` can be used in production, and the names it adds bypass the round-8 value check](#f7-minor-source-defect-process-doc-release_env_keep-can-be-used-in-production-and-the-names-it-adds-bypass-the-round-8-value-check)
+  - [F8: nit, source-defect](#f8-nit-source-defect)
+  - [F9: nit, test-instrumentation](#f9-nit-test-instrumentation)
+  - [F10: nit, process-doc. Trailers in the range](#f10-nit-process-doc-trailers-in-the-range)
+- [3. Attempts that held (the round-8 mechanisms worked)](#3-attempts-that-held-the-round-8-mechanisms-worked)
+- [4. Mutants written by me (20; none of them is an author mutant)](#4-mutants-written-by-me-20-none-of-them-is-an-author-mutant)
+- [5. Equivalent mutants claimed by the author](#5-equivalent-mutants-claimed-by-the-author)
+- [6. Hygiene](#6-hygiene)
+- [7. What it takes to reach GO](#7-what-it-takes-to-reach-go)
 
 | Field | Value |
 |---|---|

@@ -1,7 +1,21 @@
 # release_changelog.py — exhaustive, git-derived release log generator
 
-**Revision:** 2
-**Last modified:** 2026-12-04T14:04:15Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T14:04:15Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Companion guide for `scripts/release/release_changelog.py` (§11.4.18).
 

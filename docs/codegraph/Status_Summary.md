@@ -1,7 +1,23 @@
 # CodeGraph — Status Summary
 
-**Revision:** 2
-**Last modified:** 2026-12-05T08:53:42Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-05-21 |
+| Last modified | 2026-12-05T08:53:42Z |
+| Status | active |
+
+## Table of contents
+
+- [Page 1 — for the CodeGraph team](#page-1-for-the-codegraph-team)
+- [Page 2 — for software engineers](#page-2-for-software-engineers)
+  - [Event ledger](#event-ledger)
+  - [Tables](#tables)
+  - [Constitution anchors referenced by the source](#constitution-anchors-referenced-by-the-source)
+  - [Gate names referenced by the source](#gate-names-referenced-by-the-source)
+  - [Commit hashes present in the source](#commit-hashes-present-in-the-source)
+  - [Repository paths cited as evidence](#repository-paths-cited-as-evidence)
+  - [Provenance of this document](#provenance-of-this-document)
 
 ## Page 1 — for the CodeGraph team
 

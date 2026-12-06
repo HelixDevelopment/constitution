@@ -3,10 +3,38 @@
 | Field | Value |
 |---|---|
 | Revision | 19 |
+| Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:12:26Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The eight phases](#the-eight-phases)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Flags](#flags)
+- [Configuration file](#configuration-file)
+- [Targets derived from remotes (no config, or a config with no `TARGET` rows)](#targets-derived-from-remotes-no-config-or-a-config-with-no-target-rows)
+- [Partial provider coverage](#partial-provider-coverage)
+- [Supported Git providers — all ten](#supported-git-providers-all-ten)
+- [Tag derivation and the decimal-carry rule](#tag-derivation-and-the-decimal-carry-rule)
+- [Consent and confirmation](#consent-and-confirmation)
+- [Exhaustive release logs (mechanical, not typed)](#exhaustive-release-logs-mechanical-not-typed)
+- [Publish read-back — the create is a CLAIM, not proof](#publish-read-back-the-create-is-a-claim-not-proof)
+  - [Which providers can be read back](#which-providers-can-be-read-back)
+  - [Honest boundary](#honest-boundary)
+- [Platform contracts](#platform-contracts)
+- [Error handling and fallbacks](#error-handling-and-fallbacks)
+- [Exit codes](#exit-codes)
+- [Evidence report](#evidence-report)
+- [Consumer projects](#consumer-projects)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

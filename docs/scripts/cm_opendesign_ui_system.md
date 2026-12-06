@@ -1,6 +1,24 @@
 # cm_opendesign_ui_system.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Graceful degradation (§11.4.3)](#graceful-degradation-1143)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The `--standalone-canon` SKIP rule](#the---standalone-canon-skip-rule)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-OPENDESIGN-UI-SYSTEM` for **§11.4.162** — the OpenDesign UI design-system mandate.

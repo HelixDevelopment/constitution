@@ -1,7 +1,26 @@
 # affected_set.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [A recorded discrepancy: exit `0` vs `4` for fallback](#a-recorded-discrepancy-exit-0-vs-4-for-fallback)
+- [Selection rules](#selection-rules)
+- [Fallback triggers](#fallback-triggers)
+  - [Why the map is validated at `--base`, not at head](#why-the-map-is-validated-at---base-not-at-head)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

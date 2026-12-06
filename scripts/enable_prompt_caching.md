@@ -3,9 +3,21 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Status | active |
 | Authority | constitution submodule, universal (§11.4.17). Measure **M1** of the §11.4.141 token-efficiency mandate — the PRIMARY, safest, biggest lever. |
+
+## Table of contents
+
+- [0. The one invariant M1 depends on](#0-the-one-invariant-m1-depends-on)
+- [1. Claude Code — native (no API code needed)](#1-claude-code-native-no-api-code-needed)
+- [2. Anthropic-SDK driver (Cursor / Aider / any custom Messages-API caller)](#2-anthropic-sdk-driver-cursor-aider-any-custom-messages-api-caller)
+- [3. Gemini CLI / Qwen Code](#3-gemini-cli-qwen-code)
+- [4. Verification + reversal summary](#4-verification-reversal-summary)
+- [5. Decoupling / reuse (§11.4.28)](#5-decoupling-reuse-11428)
+- [Cross-references](#cross-references)
+
 
 > **What this is.** The exact, **reversible**, **per-agent** procedure to prompt-cache
 > the *static governance prefix* (consumer `CLAUDE.md`/`AGENTS.md`/`QWEN.md` +

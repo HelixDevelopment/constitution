@@ -1,7 +1,21 @@
 # multitrack_host_budget.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [The failure mode this file was fixed for](#the-failure-mode-this-file-was-fixed-for)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.201 / §11.4.196(D) / §11.4.180 / §12.6 / §12.7 / §12.8 / §12.12
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_host_budget.sh`
 

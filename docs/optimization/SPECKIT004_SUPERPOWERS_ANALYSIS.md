@@ -1,12 +1,11 @@
 # SpecKit-004 + Superpowers Development Cycle: An Exhaustive Analysis
 
-**Revision:** 4
-
-**Created:** 2026-09-27T17:33:54Z
-
-**Last modified:** 2026-12-05T01:15:49Z
-
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-09-27T17:33:54Z |
+| Last modified | 2026-12-05T01:15:49Z |
+| Status | active |
 
 **Scope:** this document analyses the SpecKit "004-fast-dev-cycles" feature cycle — its
 methodology, its real-time execution, its verified measurements, and the governance

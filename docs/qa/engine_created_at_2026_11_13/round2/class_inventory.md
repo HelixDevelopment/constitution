@@ -1,14 +1,21 @@
 # Class inventory, round 2 (CON-339, restore-created-at)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 4
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
-| Revision | 3 (round 4: status line updated; round 3 and round 4 described in `../round3/README.md` and `../round4/README.md`) |
 | Created | 2026-11-14 |
 | Status | PROVISIONAL. Independent round-3 review: NO-GO (F1, F2 important); round 4 remediation in `../round4/README.md`, its independent review not yet done |
 | Roadmap-Item | CON-PENDING-ENGINE-CREATEDAT |
+
+## Table of contents
+
+- [Class 1: every writer of `items` rows](#class-1-every-writer-of-items-rows)
+- [Class 2: every path that can rewrite a stored timestamp](#class-2-every-path-that-can-rewrite-a-stored-timestamp)
+- [Class 3: every refusal code of `restore-created-at` (23)](#class-3-every-refusal-code-of-restore-created-at-23)
+- [Class 4: the plan applier's refusals (`apply_restore_plan.sh`)](#class-4-the-plan-appliers-refusals-apply_restore_plansh)
+
 
 Written before the round-2 fixes, as the structural round requires (§11.4.276(C)): every member of each class is
 listed, with how it is covered. Measured on the vehicle head with `git grep` over

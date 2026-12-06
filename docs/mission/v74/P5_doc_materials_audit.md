@@ -1,7 +1,32 @@
 # P5 — Documentation and Materials Audit (machine evidence)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:09:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:09:06Z |
+| Status | active |
+
+## Table of contents
+
+- [0. Verdict vocabulary used in this document (anti-bluff, §11.4.201)](#0-verdict-vocabulary-used-in-this-document-anti-bluff-114201)
+- [1. Method and measurement window](#1-method-and-measurement-window)
+- [2. Per-obligation table](#2-per-obligation-table)
+- [3. Which obligations FAIL — exact missing artefacts](#3-which-obligations-fail-exact-missing-artefacts)
+  - [3.1 §11.4.44 — 5 documents with no canonical revision header (FAIL)](#31-11444-5-documents-with-no-canonical-revision-header-fail)
+  - [3.2 §11.4.18 — script documentation debt GREW by 5 (FAIL)](#32-11418-script-documentation-debt-grew-by-5-fail)
+  - [3.3 §11.4.257 — three gates assert nothing (PASS-VACUOUS, not PASS)](#33-114257-three-gates-assert-nothing-pass-vacuous-not-pass)
+  - [3.4 §11.4.257 — components with no user manual (content gap)](#34-114257-components-with-no-user-manual-content-gap)
+  - [3.5 SQL not documented (1 of 5)](#35-sql-not-documented-1-of-5)
+  - [3.6 Templates not documented (3 of 6 in `templates/`, no index)](#36-templates-not-documented-3-of-6-in-templates-no-index)
+- [4. Obligations that are NOT-RUN (deferred gates) — never counted as PASS](#4-obligations-that-are-not-run-deferred-gates-never-counted-as-pass)
+- [5. Cross-check corrections made during this audit (§11.4.273 / §11.4.6)](#5-cross-check-corrections-made-during-this-audit-114273-1146)
+  - [5.1 My first revision-header scan reported 314 missing — it was a FALSE POSITIVE](#51-my-first-revision-header-scan-reported-314-missing-it-was-a-false-positive)
+  - [5.2 Reachability moved during the window because the mission index landed concurrently](#52-reachability-moved-during-the-window-because-the-mission-index-landed-concurrently)
+  - [5.3 The badge-row mismatch was real, then closed concurrently](#53-the-badge-row-mismatch-was-real-then-closed-concurrently)
+  - [5.4 My independent `missing_insource` count (198) disagrees with the gate's (19) — the gate is authoritative](#54-my-independent-missing_insource-count-198-disagrees-with-the-gates-19-the-gate-is-authoritative)
+- [6. What this means for P5's exit criterion](#6-what-this-means-for-p5s-exit-criterion)
+- [7. Recommended next actions, cheapest-first](#7-recommended-next-actions-cheapest-first)
 
 Mission phase: **P5 DOCS** (`MISSION.md`). Anchor scope: §11.4.44 / §11.4.45 /
 §11.4.53 / §11.4.56 / §11.4.57 / §11.4.59 / §11.4.60 / §11.4.212 / §11.4.257 /

@@ -1,6 +1,23 @@
 # cm_issues_sync_pipeline_proof.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The guarded `DOCS_CHAIN_BIN` (a measured forgery)](#the-guarded-docs_chain_bin-a-measured-forgery)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-ISSUES-SYNC-PIPELINE-PROOF` for **§11.4.300** (the facade and the inbound C7 rule; section 1.1 paired

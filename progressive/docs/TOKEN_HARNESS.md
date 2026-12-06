@@ -1,5 +1,18 @@
 # Token harness
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-19T10:41:45Z |
+| Status | active |
+
+## Table of contents
+
+- [What is measured deterministically (no model call)](#what-is-measured-deterministically-no-model-call)
+- [Real provider measurement (DONE 2026-10-19)](#real-provider-measurement-done-2026-10-19)
+- [Reproduce](#reproduce)
+
 ## What is measured deterministically (no model call)
 
 | Metric | Tool | Measured |

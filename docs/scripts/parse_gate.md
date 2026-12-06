@@ -1,6 +1,22 @@
 # catalog-engine/lib/parse_gate.py
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Parses a pre-build verification gate file into **one catalog record per `CM-*` gate**. It is the module that decides

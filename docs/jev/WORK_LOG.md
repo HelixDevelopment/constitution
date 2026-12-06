@@ -1,7 +1,24 @@
 # Jev activation — WORK_LOG
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [2026-12-02 07:20 — update.sh round 5 NO-GO (R_max); setup fixer](#2026-12-02-0720-updatesh-round-5-no-go-r_max-setup-fixer)
+- [2026-12-03 18:30 UTC — AUTONOMOUS OVERNIGHT MODE (operator AFK 10 h+)](#2026-12-03-1830-utc-autonomous-overnight-mode-operator-afk-10-h)
+  - [Landed on `main` during this cycle (each pushed to all 9 upstreams, verified CURRENT)](#landed-on-main-during-this-cycle-each-pushed-to-all-9-upstreams-verified-current)
+  - [Backlog state](#backlog-state)
+  - [Two real defects the triage exposed (open, being worked)](#two-real-defects-the-triage-exposed-open-being-worked)
+  - [Agents in flight at write time](#agents-in-flight-at-write-time)
+  - [Next when these land](#next-when-these-land)
+- [2026-12-03 21:35 — overnight cycle: bootstrap trio complete, doc-sync chain repaired, two producers of the lumen warning separated](#2026-12-03-2135-overnight-cycle-bootstrap-trio-complete-doc-sync-chain-repaired-two-producers-of-the-lumen-warning-separated)
+- [2026-12-03 23:59 — overnight cycle, second entry: five agents, seven closures, one incident of my own](#2026-12-03-2359-overnight-cycle-second-entry-five-agents-seven-closures-one-incident-of-my-own)
+- [2026-12-04 00:55 — third entry: the doc chain closed end to end, and two more gates turned green](#2026-12-04-0055-third-entry-the-doc-chain-closed-end-to-end-and-two-more-gates-turned-green)
 
 - 23:50 Round-1 hotfix review NO-GO -> fixed (uncommitted, claude_toolkit); round-2 Opus review running; full toolkit re-run in progress (~/.cache/claude-tmp/hotfix-rerun1.txt).
 - 23:50 update.sh (wt-update d6233859) review NO-GO -> fixer running.

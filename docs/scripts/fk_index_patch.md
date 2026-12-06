@@ -1,7 +1,31 @@
 # fk_index_patch — guide
 
-**Revision:** 14
-**Last modified:** 2026-12-04T14:04:06Z
+| Field | Value |
+|---|---|
+| Revision | 14 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [How the patch set is selected and applied](#how-the-patch-set-is-selected-and-applied)
+  - [Selection (`runner_patches/__init__.py`)](#selection-runner_patches__init__py)
+  - [Application (`plan_all`, lines 126-146; `common.py`)](#application-plan_all-lines-126-146-commonpy)
+  - [The six patches and how they relate](#the-six-patches-and-how-they-relate)
+- [Reuse, rebuild and replacement (lines 206-246)](#reuse-rebuild-and-replacement-lines-206-246)
+- [Edge cases](#edge-cases)
+- [Known discrepancies and gaps (observed 2026-09-26)](#known-discrepancies-and-gaps-observed-2026-09-26)
+- [Internal behaviour (function map)](#internal-behaviour-function-map)
+- [Tests and mutation evidence](#tests-and-mutation-evidence)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Revision 6 note (2026-11-11, CON-211): `codegraph_safe.sh` no longer carries its own patch list; its
 default `default` passes no `--patches`, so the writer and this tool share ONE default, the registry default

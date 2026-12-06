@@ -1,7 +1,21 @@
 # tower_detector_run.py
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:27:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:27:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Internal behaviour](#internal-behaviour)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

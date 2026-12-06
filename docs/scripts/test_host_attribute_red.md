@@ -1,7 +1,22 @@
 # test_host_attribute_red.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-06T14:26:59Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T14:26:59Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The `77` environment-gap SKIP (CON-100)](#the-77-environment-gap-skip-con-100)
+- [Internal behaviour](#internal-behaviour)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

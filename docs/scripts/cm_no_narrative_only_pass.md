@@ -1,6 +1,23 @@
 # cm_no_narrative_only_pass.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:18:50Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:18:50Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **§11.4.262(C)**: a claimed PASS/success must cite a **machine-created** evidence artefact. A free-text

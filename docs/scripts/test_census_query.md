@@ -1,6 +1,23 @@
 # mechanical/tests/test_census_query.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Cases it asserts](#cases-it-asserts)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The test suite for `scripts/mechanical/census_query.sh` — the control-needled census (§11.4.273). It exists to pin

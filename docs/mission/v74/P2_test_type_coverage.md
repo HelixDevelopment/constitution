@@ -1,7 +1,26 @@
 # P4 #6 — Test-Type Coverage: which of the 15 required types exist AND actually run
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:35:50Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:35:50Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Per-type coverage table](#1-per-type-coverage-table)
+- [2. The measured failures](#2-the-measured-failures)
+  - [2.1 e2e — `exit=1`: a REAL defect, deterministic, and it is the installer contradicting itself](#21-e2e-exit1-a-real-defect-deterministic-and-it-is-the-installer-contradicting-itself)
+  - [2.2 full-automation — `exit=124`: timeout, insufficient budget (not a pass, not a defect)](#22-full-automation-exit124-timeout-insufficient-budget-not-a-pass-not-a-defect)
+  - [2.3 stress — `exit=124`: **correcting the earlier capture** — it PASSES](#23-stress-exit124-correcting-the-earlier-capture-it-passes)
+- [3. Zero-coverage types and whether that is legitimate (§11.4.3 requires a reason)](#3-zero-coverage-types-and-whether-that-is-legitimate-1143-requires-a-reason)
+  - [3.1 ux — manifest 0, but a real UX harness EXISTS and RUNS → **NOT legitimate**](#31-ux-manifest-0-but-a-real-ux-harness-exists-and-runs-not-legitimate)
+  - [3.2 benchmarking — manifest 0, and no golden input in-tree → **NOT legitimate**](#32-benchmarking-manifest-0-and-no-golden-input-in-tree-not-legitimate)
+  - [3.3 Challenges — root repo 0; exists only in submodules → **NOT legitimate against §11.4.27(B)**](#33-challenges-root-repo-0-exists-only-in-submodules-not-legitimate-against-11427b)
+  - [3.4 HelixQA — entirely absent → **clear violation, zero legitimate reason**](#34-helixqa-entirely-absent-clear-violation-zero-legitimate-reason)
+- [4. Findings ranked](#4-findings-ranked)
+- [5. What was NOT verified (honest boundary)](#5-what-was-not-verified-honest-boundary)
 
 Scope: the root repository's declared test corpus — `config/full_suite_manifest.tsv` (1251 entries after the
 `#`-comment header) — plus a live sample run per type. Mandate: §11.4.27(B) / §11.4.169 (15 required types).

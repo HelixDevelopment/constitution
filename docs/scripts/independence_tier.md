@@ -1,7 +1,21 @@
 # independence_tier.sh — measures what independence tier was ACHIEVED on this host, with a control needle before any absence
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The measurement](#the-measurement)
+- [The detector's own control needle (§11.4.201(7)(b)) — load-bearing](#the-detectors-own-control-needle-1142017b-load-bearing)
+- [Return-code contract](#return-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

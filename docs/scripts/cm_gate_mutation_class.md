@@ -1,7 +1,26 @@
 # cm_gate_mutation_class.sh — does a paired mutation test mutate the CONDITION or only the ARTEFACT?
 
-**Revision:** 1
-**Last modified:** 2026-12-06T21:20:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:20:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why this exists](#why-this-exists)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [How it decides — and what it refuses to decide](#how-it-decides-and-what-it-refuses-to-decide)
+- [The ratchet](#the-ratchet)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution submodule `docs/research/root_cause_mistake_pattern.md` §4.1–4.2 · §11.4.249 (gate ≠ verifier) · §11.4.201(1), §11.4.201(6)–(8) · §11.4.240 · §11.4.6 · §11.4.135 · §1.1
 **Classification:** universal (§11.4.17)
 

@@ -1,8 +1,11 @@
 # Spawn-site inventory, round 11 (R10-1): every command position of the release scripts, by class
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
 Generated from the census scanner (`tests/release/channel_census.py`, function `scan`) and the `env` column of
 `tests/release/channels.tsv`, over `scripts/release/tag_and_release.sh`, `scripts/release/derive_release_facts.sh`,
 `scripts/release_publish_gitea.sh` and `scripts/release/redact_cut.sh`. Regenerate with `make_spawn_sites.py` beside

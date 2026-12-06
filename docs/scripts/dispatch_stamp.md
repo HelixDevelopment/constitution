@@ -1,7 +1,25 @@
 # dispatch_stamp.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The environment rule, and why it is one rule rather than a list](#the-environment-rule-and-why-it-is-one-rule-rather-than-a-list)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The honest `item=?` form](#the-honest-item-form)
+  - [Tier caps](#tier-caps)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,26 @@
 # Independent review: gitenv-class vehicle, round 4 merged onto main (whole vehicle)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Runs (this session, on fd799642 unless stated)](#1-runs-this-session-on-fd799642-unless-stated)
+- [2. R4-1 and every r3 finding, re-verified with the r3 reviewer's probes (sentinel harness `tools/sent.sh`, copied unchanged)](#2-r4-1-and-every-r3-finding-re-verified-with-the-r3-reviewers-probes-sentinel-harness-toolssentsh-copied-unchanged)
+- [3. Class-exhaustive hunt with my own instrument](#3-class-exhaustive-hunt-with-my-own-instrument)
+- [4. Exemption rows](#4-exemption-rows)
+- [5. Merge regressions and F9 / F11](#5-merge-regressions-and-f9-f11)
+- [6. Mutants](#6-mutants)
+  - [My own (none written by the author), census + `--only-census` (out/r5_mut.tsv)](#my-own-none-written-by-the-author-census---only-census-outr5_muttsv)
+  - [Release tooling mutation sample (F10)](#release-tooling-mutation-sample-f10)
+- [7. Findings](#7-findings)
+- [8. Merge dry-run and what the lander must do](#8-merge-dry-run-and-what-the-lander-must-do)
+- [9. Safety](#9-safety)
+- [10. Verdict](#10-verdict)
 
 | Field | Value |
 |---|---|

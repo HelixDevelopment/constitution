@@ -1,7 +1,18 @@
 # Mutants of round 12
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Round-11 gate mutants (GN1-GN6), re-applied to the round-12 gate](#round-11-gate-mutants-gn1-gn6-re-applied-to-the-round-12-gate)
+- [Own mutants of the round-12 fixer (NR1-NR33; NR31 is not used)](#own-mutants-of-the-round-12-fixer-nr1-nr33-nr31-is-not-used)
+- [Mutants of the round-11 reviewer, adopted verbatim](#mutants-of-the-round-11-reviewer-adopted-verbatim)
+- [Reviewer mutants not adopted](#reviewer-mutants-not-adopted)
 
 Each mutant is an `mp` line of `tests/release/test_release_tooling_mutations.sh`: it counts as killed only when
 its suite fails AND a FAIL line matches the regex in the third column (the property it targets). Run one by one

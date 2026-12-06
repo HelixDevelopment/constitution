@@ -1,17 +1,36 @@
 # label-sync CLI-agent adapters
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 6
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/ADAPTERS.md` |
-| Revision | 5 (2026-11-04) — wrapper exit status: readiness taken before `wait`, a forwarded-signal `wait` repeated, lost status decided from bash's own error not from the value 127, delay seams bounded (§5); revision 4 (2026-10-15) — re-review 3: a signal is forwarded only after the child reports ready (USR1), so it can no longer be lost in the fork window (§5); revision 3 (2026-10-14) — re-review: a signal in the spawn window reaches the agent (§5); revision 2 (2026-10-14) — second-review fixes: exact rollback + idempotency from existing configs, 0600 backups without duplicates, quoted/encoded paths, metacharacter refusal, option-value check, wrapper signal handling (§4, §5) |
+| Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); capability level per agent below — read it before relying on an agent |
 | Implements | §11.4.182 (label), §11.4.228 (cross-agent extension lifecycle: detect, wire, self-validate, idempotent, dry-run), §11.4.164, §11.4.233 (level-triggered), §11.4.18 |
 | Code | `scripts/label-sync/adapters/` (lib, per-agent adapters, `install_adapters.sh`, `_edit_config.py`) |
 | Tests | `adapters/tests/test_adapters.sh` (hermetic, 198 assertions, measured 2026-11-04), `adapters/tests/test_real_agents.sh` (real agents, 17 checks), `scripts/label-sync/prove_adapter_mutations.sh` (38 mutants, 38 killed, measured 2026-11-04), gate `scripts/gates/cm_label_sync_adapters.sh` |
 | Builds on | [`CONTRACT.md`](CONTRACT.md), [`HOOKS.md`](HOOKS.md) (Claude Code), [`RENDERERS.md`](RENDERERS.md) |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What an adapter does](#1-what-an-adapter-does)
+- [2. Detection on this host and capability levels](#2-detection-on-this-host-and-capability-levels)
+- [3. Per-agent mechanism, evidence and gaps](#3-per-agent-mechanism-evidence-and-gaps)
+  - [Kimi Code CLI — `adapters/kimi/kimi-hook.sh`](#kimi-code-cli-adapterskimikimi-hooksh)
+  - [OpenCode — `adapters/opencode/label-sync.mjs`](#opencode-adaptersopencodelabel-syncmjs)
+  - [Crush — `adapters/crush/crush-hook.sh`](#crush-adapterscrushcrush-hooksh)
+  - [Aider — `adapters/aider/aider-notify.sh`, `aider-labelled.sh`](#aider-adaptersaideraider-notifysh-aider-labelledsh)
+  - [Codex, Gemini CLI, Qwen Code — UNCONFIRMED](#codex-gemini-cli-qwen-code-unconfirmed)
+  - [Cursor](#cursor)
+- [4. Install, dry-run, rollback](#4-install-dry-run-rollback)
+- [5. The guaranteed fallback: the generic wrapper](#5-the-guaranteed-fallback-the-generic-wrapper)
+- [6. Identity model, environment, privacy](#6-identity-model-environment-privacy)
+- [7. Where the label is shown](#7-where-the-label-is-shown)
+- [8. UNCONFIRMED items](#8-unconfirmed-items)
+
 
 ## Contents
 

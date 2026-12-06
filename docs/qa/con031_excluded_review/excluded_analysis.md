@@ -1,7 +1,19 @@
 # CON-031 full-suite excluded list: investigation (2026-11-05)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [What was measured, and how](#what-was-measured-and-how)
+- [Root-cause classes used](#root-cause-classes-used)
+- [Table: the 44 rows of the accepted lock, plus 2 new rows and the wave-2 row](#table-the-44-rows-of-the-accepted-lock-plus-2-new-rows-and-the-wave-2-row)
+- [Defects found on the way (registered through the engine, vehicle commit 35e8d53f)](#defects-found-on-the-way-registered-through-the-engine-vehicle-commit-35e8d53f)
+- [Trace evidence (partial: the batch was stopped at the coordinator's request)](#trace-evidence-partial-the-batch-was-stopped-at-the-coordinators-request)
 
 > Archived 2026-11-05 at the landing of vehicle/con031-excluded on main, copied unchanged from the session scratchpad except for bracketed corrections marked "corrected at landing". Local scratch paths in the text are not part of the repository. Item ids in this file are the vehicle ids; on main they are: CON-064/CON-070 -> CON-083, CON-065/CON-071 -> CON-084, CON-066/CON-072 -> CON-085, CON-067/CON-073 -> CON-086; follow-ups FU-1 -> CON-087, FU-2 -> CON-088, FU-3 -> CON-089, FU-4 -> CON-090, X2 -> CON-091.
 

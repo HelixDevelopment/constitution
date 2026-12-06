@@ -1,9 +1,39 @@
 # CON-661 — full-suite failure classification (evidence report)
 
-**Revision:** 5
-**Last modified:** 2026-12-05T08:32:49Z
-**Revision:** 7
-**Last modified:** 2026-12-05T10:57:49Z
+| Field | Value |
+|---|---|
+| Revision | 7 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:57:49Z |
+| Status | active |
+
+## Table of contents
+
+- [0. The suite could not be run as a suite (§11.4.40 gate is closed)](#0-the-suite-could-not-be-run-as-a-suite-11440-gate-is-closed)
+  - [Two harness artefacts were disproven before any verdict was trusted](#two-harness-artefacts-were-disproven-before-any-verdict-was-trusted)
+- [1. Real defects found](#1-real-defects-found)
+  - [D1 (fixed) — vue subset re-probed on every resolve; a cached-subset guarantee silently lost](#d1-fixed-vue-subset-re-probed-on-every-resolve-a-cached-subset-guarantee-silently-lost)
+  - [D2 (fixed) — the codegraph guard gate was RED on the real tree](#d2-fixed-the-codegraph-guard-gate-was-red-on-the-real-tree)
+  - [D3 (fixed) — a SKIP the runner reads as a FAIL](#d3-fixed-a-skip-the-runner-reads-as-a-fail)
+  - [D4 (fixed, doc-sync) — CHANGELOG twins stale (§11.4.60); Twins badge RED -> Readiness BLOCKED](#d4-fixed-doc-sync-changelog-twins-stale-11460-twins-badge-red---readiness-blocked)
+  - [D5 (fixed) — an UNALLOWLISTED ambient environment read in a gate closure (§11.4.201(6)-(8))](#d5-fixed-an-unallowlisted-ambient-environment-read-in-a-gate-closure-1142016-8)
+  - [D6 (fixed, but see D16) — a unit that flips on host noise (§11.4.50 non-determinism)](#d6-fixed-but-see-d16-a-unit-that-flips-on-host-noise-11450-non-determinism)
+  - [D7 (not fixed — pre-existing mutation survivor, needs the patch owner)](#d7-not-fixed-pre-existing-mutation-survivor-needs-the-patch-owner)
+  - [D8 (fixed) — a second unit whose SKIP the runner reads as a FAIL](#d8-fixed-a-second-unit-whose-skip-the-runner-reads-as-a-fail)
+  - [D9 (fixed) — a missing PREREQUISITE reported as a FAIL (installed-extension provenance)](#d9-fixed-a-missing-prerequisite-reported-as-a-fail-installed-extension-provenance)
+  - [D10 (fixed) — §11.4.44 revision headers missing on 6 committed documents](#d10-fixed-11444-revision-headers-missing-on-6-committed-documents)
+  - [D11 (not fixed — operator/other agent) — 4 orphan documents (§11.4.212)](#d11-not-fixed-operatorother-agent-4-orphan-documents-114212)
+  - [D12 (not fixed — needs an owner decision) — README badge row is stale and claims readiness it does not have](#d12-not-fixed-needs-an-owner-decision-readme-badge-row-is-stale-and-claims-readiness-it-does-not-have)
+  - [D14 (FIXED for jev; three others re-classified from measurement) — the "5 long units" were being CUT OFF, and the cut hid real failures](#d14-fixed-for-jev-three-others-re-classified-from-measurement-the-5-long-units-were-being-cut-off-and-the-cut-hid-real-failures)
+  - [D13 (not fixed — cause UNCONFIRMED, needs the pi-constitution suite owner)](#d13-not-fixed-cause-unconfirmed-needs-the-pi-constitution-suite-owner)
+  - [D15 (not fixed — reported, needs a design decision)](#d15-not-fixed-reported-needs-a-design-decision)
+  - [D16 (not fixed — performance budgets that fail under host load, needs each owner)](#d16-not-fixed-performance-budgets-that-fail-under-host-load-needs-each-owner)
+  - [D17 (NEW — found only because D14's truncation was removed) — two real, reproducible defects inside the units the sweep had reported as TIMEOUT](#d17-new-found-only-because-d14s-truncation-was-removed-two-real-reproducible-defects-inside-the-units-the-sweep-had-reported-as-timeout)
+  - [D18 (NEW — suite mechanics) — a member cut at its own bound is reported FAIL by `run_all.sh`, while the runner would have given it 900 s](#d18-new-suite-mechanics-a-member-cut-at-its-own-bound-is-reported-fail-by-run_allsh-while-the-runner-would-have-given-it-900-s)
+- [1a. Remediation of D12 / D15 / D16 (CON-668, 2026-12-05)](#1a-remediation-of-d12-d15-d16-con-668-2026-12-05)
+- [2. Classes, counts](#2-classes-counts)
+- [3. Coverage of this classification, stated honestly](#3-coverage-of-this-classification-stated-honestly)
+
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure

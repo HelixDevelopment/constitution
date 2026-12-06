@@ -11,6 +11,15 @@
 | Scope | Anyone adding the Helix Constitution to a git project. |
 | Issues | none |
 
+## Table of contents
+
+- [1. Preview](#1-preview)
+- [2. Install](#2-install)
+- [3. Check](#3-check)
+- [4. Commit and update later](#4-commit-and-update-later)
+- [If something goes wrong](#if-something-goes-wrong)
+
+
 ## 1. Preview
 
 ```bash

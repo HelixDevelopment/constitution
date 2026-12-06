@@ -1,7 +1,26 @@
 # mechanical-work tools — user guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:13Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-10 |
+| Last modified | 2026-12-04T14:04:13Z |
+| Status | active |
+
+## Table of contents
+
+- [What this document is, and what it is not](#what-this-document-is-and-what-it-is-not)
+- [The six tools, and the question each answers](#the-six-tools-and-the-question-each-answers)
+- [The exit-code vocabulary — read this before reading any result](#the-exit-code-vocabulary-read-this-before-reading-any-result)
+- [Task: prove a gate is real (paired §1.1 mutation)](#task-prove-a-gate-is-real-paired-11-mutation)
+- [Task: count something without lying about it](#task-count-something-without-lying-about-it)
+- [Task: wait for something to finish](#task-wait-for-something-to-finish)
+- [Task: check nothing leaked before a commit](#task-check-nothing-leaked-before-a-commit)
+- [Task: verify governance carriers are in lockstep](#task-verify-governance-carriers-are-in-lockstep)
+- [Running the tools' own tests](#running-the-tools-own-tests)
+- [Honest boundaries (§11.4.6)](#honest-boundaries-1146)
+- [Related](#related)
+
 **Authority:** constitution §11.4.274 (mechanical work belongs in a script) · §11.4.273 (measuring-instrument verification) · §11.4.201 (a guard asserts the REAL condition)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for every script under `constitution/scripts/mechanical/`

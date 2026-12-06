@@ -1,6 +1,22 @@
 # cm_workable_items_db_present_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T18:30:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T18:30:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Cases](#cases)
+- [Paired mutations](#paired-mutations)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The paired **§1.1** meta-test for [`cm_workable_items_db_present.sh`](cm_workable_items_db_present.md) — the `CM-WORKABLE-ITEMS-DB-PRESENT` gate for

@@ -1,16 +1,42 @@
 # Gate System Guide — task by task
 
-**Revision:** 5
-**Last modified:** 2026-12-06T19:31:57Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-06T20:56:39Z |
 | Status | active |
 | Status summary | The jobs people actually do with `scripts/gates/`: run one gate, read a failure, add a gate, pair it with a mutation, register a deferral, unblock a red ratchet. |
 | Authority | The scripts govern; this guide is organised by task. Read [the manual](../manuals/gate_system_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Task 1 — Run a single gate and read its answer](#task-1-run-a-single-gate-and-read-its-answer)
+- [Task 2 — A gate is failing and I do not know why](#task-2-a-gate-is-failing-and-i-do-not-know-why)
+- [Task 3 — Add a new gate](#task-3-add-a-new-gate)
+  - [Step 1 — decide whether the gate is really new](#step-1-decide-whether-the-gate-is-really-new)
+  - [Step 2 — write `cm_<name>.sh`](#step-2-write-cm_namesh)
+  - [Step 3 — pair it with a mutation test](#step-3-pair-it-with-a-mutation-test)
+  - [Step 4 — write the §11.4.18 companion doc](#step-4-write-the-11418-companion-doc)
+  - [Step 5 — check the ledger](#step-5-check-the-ledger)
+- [Task 4 — Pair the new gate with a mutation test](#task-4-pair-the-new-gate-with-a-mutation-test)
+  - [Option A — use the shared harness (preferred)](#option-a-use-the-shared-harness-preferred)
+  - [Option B — a fixture-based test](#option-b-a-fixture-based-test)
+  - [The mutation must be behavioural](#the-mutation-must-be-behavioural)
+  - [Do not mutate the tracked tree](#do-not-mutate-the-tracked-tree)
+- [Task 5 — The ledger says my gate name is UNIMPLEMENTED](#task-5-the-ledger-says-my-gate-name-is-unimplemented)
+- [Task 6 — Register a deferral instead of landing the gate today](#task-6-register-a-deferral-instead-of-landing-the-gate-today)
+- [Task 7 — The ratchet is red because a name vanished](#task-7-the-ratchet-is-red-because-a-name-vanished)
+- [Task 8 — Run the whole anchor-propagation family](#task-8-run-the-whole-anchor-propagation-family)
+- [Task 9 — A propagation gate reports DIVERGENT](#task-9-a-propagation-gate-reports-divergent)
+- [Task 10 — Add an anchor to the propagation family](#task-10-add-an-anchor-to-the-propagation-family)
+- [Task 11 — My gate reads an environment variable](#task-11-my-gate-reads-an-environment-variable)
+- [Task 12 — A gate reports SKIP / exit 2 and I need to know if that is fine](#task-12-a-gate-reports-skip-exit-2-and-i-need-to-know-if-that-is-fine)
+- [Task 13 — Read a batch suite's output without being fooled](#task-13-read-a-batch-suites-output-without-being-fooled)
+
 
 Related: [gate system manual](../manuals/gate_system_manual.md) · [gate system FAQ](../faq/gate_system_faq.md)
 

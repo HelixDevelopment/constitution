@@ -1,7 +1,21 @@
 # cg_fp — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:45:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:45:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/cg_fp.py` (97 lines).
 Used by: the read-only-MCP test suites (`test_codegraph_mcp.sh`, `test_mcp_readonly.sh`).

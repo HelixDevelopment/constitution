@@ -1,7 +1,22 @@
 # `test_wiring_audit_us4.py` — the wiring-gap report tests
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [What it pins](#what-it-pins)
+- [Inputs](#inputs)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

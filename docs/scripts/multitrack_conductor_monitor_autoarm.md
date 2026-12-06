@@ -1,7 +1,20 @@
 # multitrack_conductor_monitor_autoarm.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Behaviour you must not misread](#behaviour-you-must-not-misread)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.187 / §11.4.177 / §11.4.128 / §11.4.6
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_conductor_monitor_autoarm.sh`
 

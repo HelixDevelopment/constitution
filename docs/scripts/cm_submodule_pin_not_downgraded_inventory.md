@@ -1,6 +1,24 @@
 # cm_submodule_pin_not_downgraded_inventory.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Columns (TAB-separated)](#columns-tab-separated)
+- [The `need` column — the closed direction vocabulary](#the-need-column-the-closed-direction-vocabulary)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The **guard inventory** for `CM-SUBMODULE-PIN-NOT-DOWNGRADED` — a data table, not a script.

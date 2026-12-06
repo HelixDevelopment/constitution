@@ -1,7 +1,23 @@
 # cm_covenant_114_303_propagation_mutation_test.sh — §1.1 paired-mutation meta-test for `CM-COVENANT-114-303-PROPAGATION`
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:23Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:23Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What the shared harness actually plants](#what-the-shared-harness-actually-plants)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

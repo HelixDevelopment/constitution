@@ -1,6 +1,23 @@
 # cm_oracle_strategy_named_and_independent.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T14:59:56Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The convention (the machine-checkable contract)](#the-convention-the-machine-checkable-contract)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT` for **§11.4.245**.

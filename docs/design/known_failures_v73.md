@@ -9,6 +9,15 @@
 | Source | CHANGELOG.md v72.2, known imperfection 6 (41 failing entries of the §11.4.40 run) |
 | Base | main at 9d78ce7 (merge of origin/main), working tree with the fixes named below |
 
+## Table of contents
+
+- [Fixed (committed in bd4d09c and 6412589; hardened in 210505f and 380e692)](#fixed-committed-in-bd4d09c-and-6412589-hardened-in-210505f-and-380e692)
+- [Fixed upstream by another session (not by this pass)](#fixed-upstream-by-another-session-not-by-this-pass)
+- [Remaining](#remaining)
+- [Known limit carried: CLI-agent plugin installer containment](#known-limit-carried-cli-agent-plugin-installer-containment)
+- [Follow-ups recorded 2026-11-02 (review findings; tracked, not fixed here)](#follow-ups-recorded-2026-11-02-review-findings-tracked-not-fixed-here)
+
+
 Ranking: impact first (false refusal of a correct tree, then real defect), then effort. "PROVEN" means reproduced in this session with the command shown; anything else is marked UNCONFIRMED.
 
 ## Fixed (committed in bd4d09c and 6412589; hardened in 210505f and 380e692)

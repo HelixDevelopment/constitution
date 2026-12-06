@@ -1,7 +1,20 @@
 # CodeGraph + Lumen: efficiency state and the measured blockers
 
-**Revision:** 1
-**Last modified:** 2026-12-06T01:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Summary](#summary)
+- [CodeGraph](#codegraph)
+- [Lumen](#lumen)
+- [Efficiency: both halves, never only the favourable one](#efficiency-both-halves-never-only-the-favourable-one)
+- [Re-index attempt: refused by the host-safety floor (correctly)](#re-index-attempt-refused-by-the-host-safety-floor-correctly)
+- [Follow-ups (tracked, not silently dropped)](#follow-ups-tracked-not-silently-dropped)
 
 Operator mandate: *"Make sure we use Codegraph and Lumen with maximal efficiency !!! ALWAYS !!!"*
 

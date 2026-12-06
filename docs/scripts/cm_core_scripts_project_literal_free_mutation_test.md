@@ -1,7 +1,23 @@
 # cm_core_scripts_project_literal_free_mutation_test.sh — the §1.1 proof that the constitution layer carries no consumer literal
 
-**Revision:** 1
-**Last modified:** 2026-12-05T04:12:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T04:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Scope is a declared guard set, not a whole-tree sweep](#scope-is-a-declared-guard-set-not-a-whole-tree-sweep)
+  - [The literal class is a run-time alternation, not a hand-written list](#the-literal-class-is-a-run-time-alternation-not-a-hand-written-list)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

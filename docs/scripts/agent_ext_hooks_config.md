@@ -3,11 +3,24 @@
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T17:30:00Z |
 | Status | active |
 | Authority | §11.4.287, §11.4.228(D), §11.4.280, §11.4.200, §11.4.177, §11.4.18 |
 | Script | `scripts/agent_extensions/agent_ext_hooks_config.py` |
 | Docs | this file, [`../guides/guard_hook_registration.md`](../guides/guard_hook_registration.md), [`../extensions/EXTENSIONS_CATALOG.md`](../extensions/EXTENSIONS_CATALOG.md) |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Outputs and exit codes](#outputs-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

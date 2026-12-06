@@ -1,7 +1,22 @@
 # resolve1 (runner patch) — guide
 
-**Revision:** 14
-**Last modified:** 2026-12-05T08:12:55Z
+| Field | Value |
+|---|---|
+| Revision | 14 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-05T08:12:55Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [What the test proves (`tests/test_resolve1.sh`, header lines 3-20)](#what-the-test-proves-teststest_resolve1sh-header-lines-3-20)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/runner_patches/resolve1.py` (116 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `resolve1.py:<line>` unless another file is named. Machinery guide:

@@ -3,10 +3,22 @@
 | Field | Value |
 |---|---|
 | Revision | 4 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T21:38:39Z |
 | Status | active |
 | Applies to | every release of this repository; last released tag `helixconstitution-v73.6` (tag object `94be1545`, commit `553e82cc`), open candidate `helixconstitution-v73.7` |
 | Corrects | Revision 2, which told the operator the full suite was blocked by an excluded-set act. It is not. |
+
+## Table of contents
+
+- [What changed since revision 2 — read this before following it](#what-changed-since-revision-2-read-this-before-following-it)
+- [1. The supported path — `scripts/release.sh`](#1-the-supported-path-scriptsreleasesh)
+- [2. What the engine enforces itself — you do not have to check these by hand](#2-what-the-engine-enforces-itself-you-do-not-have-to-check-these-by-hand)
+- [3. The manual fallback — only when the engine cannot run](#3-the-manual-fallback-only-when-the-engine-cannot-run)
+- [4. What is honestly NOT proven at the time of writing](#4-what-is-honestly-not-proven-at-the-time-of-writing)
+- [5. Two decisions waiting on you (not release blockers, but they gate later cycles)](#5-two-decisions-waiting-on-you-not-release-blockers-but-they-gate-later-cycles)
+- [6. If something fails](#6-if-something-fails)
+
 
 ## What changed since revision 2 — read this before following it
 

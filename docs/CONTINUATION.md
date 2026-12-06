@@ -3,10 +3,45 @@
 | Field | Value |
 |---|---|
 | Revision | 15 |
+| Created | 2026-11-05 |
 | Last modified | 2026-12-06T19:32:15Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
+
+## Table of contents
+
+- [READ THIS FIRST](#read-this-first)
+- [CURRENT STATE](#current-state)
+  - [The two findings that change the picture](#the-two-findings-that-change-the-picture)
+  - [Why NO release tag yet](#why-no-release-tag-yet)
+  - [Standing constraint on every parallel wave](#standing-constraint-on-every-parallel-wave)
+  - [Release state of `helixconstitution-v73.6`](#release-state-of-helixconstitution-v736)
+  - [What the last cycles actually did (`git log --oneline -25`)](#what-the-last-cycles-actually-did-git-log---oneline--25)
+  - [Outstanding work — counted, not remembered](#outstanding-work-counted-not-remembered)
+  - [Known blockers (stated honestly)](#known-blockers-stated-honestly)
+- [RESUMPTION CHECKLIST — run these before acting on anything above](#resumption-checklist-run-these-before-acting-on-anything-above)
+- [HISTORY — dated records, kept for the decision trail, NOT current state](#history-dated-records-kept-for-the-decision-trail-not-current-state)
+- [HISTORY — REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state remediation)](#history-rev-12-2026-12-04-2145-utc-114294-reproduction-state-remediation)
+- [HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)](#history-revision-7-body-2026-12-03-2229-utc-superseded)
+  - [RESTART NOTE (read first)](#restart-note-read-first)
+  - [OPERATOR CONSTRAINT IN FORCE](#operator-constraint-in-force)
+  - [State at write time (rev 7)](#state-at-write-time-rev-7)
+  - [In flight at write time (rev 7)](#in-flight-at-write-time-rev-7)
+  - [Owed at write time (rev 7), in priority order](#owed-at-write-time-rev-7-in-priority-order)
+  - [Host facts (rev 7)](#host-facts-rev-7)
+- [HISTORY — REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification wave)](#history-rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave)
+- [HISTORY — REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)](#history-rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk)
+  - [Landed since rev 7](#landed-since-rev-7)
+  - [Owed at rev 8, in priority order](#owed-at-rev-8-in-priority-order)
+  - [Needed the OPERATOR at rev 8 (as recorded then)](#needed-the-operator-at-rev-8-as-recorded-then)
+- [HISTORY — REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)](#history-rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch)
+  - [Landed since rev 8 — the release was then code-complete](#landed-since-rev-8-the-release-was-then-code-complete)
+  - [Gate state at rev 9](#gate-state-at-rev-9)
+  - [Release v73.5 as it then stood: three operator acts (`docs/qa/release-runbook.md`)](#release-v735-as-it-then-stood-three-operator-acts-docsqarelease-runbookmd)
+  - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
+- [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
+
 
 ## READ THIS FIRST
 

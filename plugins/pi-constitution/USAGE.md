@@ -1,5 +1,11 @@
 # pi-constitution — Usage Guide
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-26 |
+| Last modified | 2026-11-26T00:16:13Z |
+| Status | active |
 **Version:** 1.0.0 · **Audience:** developers and operators using pi-constitution in daily Pi sessions
 
 This guide covers day-to-day usage: what happens automatically, how to run

@@ -1,7 +1,19 @@
 # Step 5 — the destructive-path guard still protects (sandbox only)
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Refusals — every dangerous target in the brief, refused before `rm`](#refusals-every-dangerous-target-in-the-brief-refused-before-rm)
+- [The control that makes the zeros mean something](#the-control-that-makes-the-zeros-mean-something)
+- [The relative-path case — measured, not assumed](#the-relative-path-case-measured-not-assumed)
+- [Verdict](#verdict)
+- [Caveat that belongs with this verdict](#caveat-that-belongs-with-this-verdict)
 
 Raw captures: `raw/05*.log`. Library under test:
 `submodules/constitution/scripts/lib/safe_rm.sh`, sha256 `47458c7f…30947c72`.

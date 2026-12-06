@@ -1,7 +1,25 @@
 # gen_lumenignore.py — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T17:17:48Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T17:17:48Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Findings](#findings)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/lumen/gen_lumenignore.py` (93 lines).
 Tests: `constitution/scripts/lumen/tests/test_gen_lumenignore.sh` (uses `tests/fake_ollama.py`).

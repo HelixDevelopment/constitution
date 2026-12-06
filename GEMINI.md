@@ -13,6 +13,18 @@
 | Fixed summary | Carrier created in lockstep with the Constitution.md §11.4.140 + §11.4.141 additions. |
 | Continuation | — |
 
+## Table of contents
+
+- [How inheritance works](#how-inheritance-works)
+- [Action-prefix recognition (§11.4.140 — LAYER-1)](#action-prefix-recognition-114140-layer-1)
+- [Token-efficiency mandate (§11.4.141)](#token-efficiency-mandate-114141)
+  - [§11.4.27 — No-Fakes-Beyond-Unit-Tests + 100%-Test-Type-Coverage Mandate (User mandate, 2026-05-15)](#11427-no-fakes-beyond-unit-tests-100-test-type-coverage-mandate-user-mandate-2026-05-15)
+  - [§11.4.268 — Tamper-evident evidence chain + periodic anchor record: deletion, reordering, and tail-truncation of an accepted evidence record are DETECTED, not merely content-mutation (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)](#114268-tamper-evident-evidence-chain-periodic-anchor-record-deletion-reordering-and-tail-truncation-of-an-accepted-evidence-record-are-detected-not-merely-content-mutation-spec-derived-speckit-002-anti-slop-enforcement-2026-08-26)
+  - [§11.4.269 — Critic/consensus advisory-only ban AT THE EVIDENCE-ACCEPTANCE SEAM: an ungoverned confidence/consensus signal MAY inform but MUST NEVER substitute for a receipt or adjudicate producer-verifier disagreement; role recorded `advisory`, never entered into an evidence chain — the CONSTITUTION'S MANDATORY INDEPENDENT-REVIEW-VERDICT FAMILY (§11.4.125/.134/.142/.165/.209/.237/.256) IS UNWEAKENED (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)](#114269-criticconsensus-advisory-only-ban-at-the-evidence-acceptance-seam-an-ungoverned-confidenceconsensus-signal-may-inform-but-must-never-substitute-for-a-receipt-or-adjudicate-producer-verifier-disagreement-role-recorded-advisory-never-entered-into-an-evidence-chain-the-constitutions-mandatory-independent-review-verdict-family-114125134142165209237256-is-unweakened-spec-derived-speckit-002-anti-slop-enforcement-2026-08-26)
+  - [§11.4.270 — Dependency-existence-verdict register: every proposed dependency carries a closed-set existence verdict {VERIFIED, AMBIGUOUS, UNVERIFIED} with citable evidence; adoption is gated behind resolution and behind the wiring-sweep result (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)](#114270-dependency-existence-verdict-register-every-proposed-dependency-carries-a-closed-set-existence-verdict-verified-ambiguous-unverified-with-citable-evidence-adoption-is-gated-behind-resolution-and-behind-the-wiring-sweep-result-spec-derived-speckit-002-anti-slop-enforcement-2026-08-26)
+  - [§11.4.271 — Waiver mechanism: the strict FORMALIZATION of allow-with-tracked-debt (unifying §11.4.234(D)'s recorded-deferral, §11.4.236(4)'s explicit-operator-override, and §11.4.248(A)'s deadline-bound quarantine into ONE roster + expiry + tracked-item schema), distinct from refusal (§11.4.21) and closure (§11.4.90) vocabulary (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)](#114271-waiver-mechanism-the-strict-formalization-of-allow-with-tracked-debt-unifying-114234ds-recorded-deferral-1142364s-explicit-operator-override-and-114248as-deadline-bound-quarantine-into-one-roster-expiry-tracked-item-schema-distinct-from-refusal-11421-and-closure-11490-vocabulary-spec-derived-speckit-002-anti-slop-enforcement-2026-08-26)
+
+
 ## How inheritance works
 
 This GEMINI.md is the **Gemini CLI carrier** of the Helix Constitution

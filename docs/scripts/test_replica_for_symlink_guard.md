@@ -1,6 +1,21 @@
 # test_replica_for_symlink_guard.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T10:48:16Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T10:48:16Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases (the cases it drives)](#edge-cases-the-cases-it-drives)
+- [Internal behaviour](#internal-behaviour)
+  - [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

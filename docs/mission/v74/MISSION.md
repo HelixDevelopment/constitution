@@ -1,7 +1,19 @@
 # v74 Production-Readiness Mission
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:22Z |
+| Status | active |
+
+## Table of contents
+
+- [Scope](#scope)
+- [Phases](#phases)
+- [Measured blockers (P0) — CORRECTED after verification (Revision 2)](#measured-blockers-p0-corrected-after-verification-revision-2)
+- [Measured state of the work queue (P1)](#measured-state-of-the-work-queue-p1)
+- [Rules](#rules)
 
 ## Scope
 Constitution + LLM Catalog (`/mnt/DATA1TB/projects/llm_catalog`) both production-ready,

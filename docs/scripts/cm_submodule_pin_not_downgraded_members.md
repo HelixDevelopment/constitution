@@ -1,6 +1,24 @@
 # cm_submodule_pin_not_downgraded_members.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why it exists (§11.4.274 / §11.4.194(6)(d) / §11.4.276(C))](#why-it-exists-114274-1141946d-114276c)
+  - [What it enumerates — a closed operator set](#what-it-enumerates-a-closed-operator-set)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Generated-table columns](#generated-table-columns)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The **mechanical member-mutant generator** for `CM-SUBMODULE-PIN-NOT-DOWNGRADED`, shipped as two files that share

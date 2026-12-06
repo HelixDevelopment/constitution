@@ -1,7 +1,18 @@
 # Round 12 mutants, jev-place.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Reviewer mutants (review_jev_r11.md section 5)](#reviewer-mutants-review_jev_r11md-section-5)
+- [Own mutants (13)](#own-mutants-13)
+- [Equivalence arguments and honest survivors](#equivalence-arguments-and-honest-survivors)
+- [Census mutants (git_env_class_census.py, R11-C)](#census-mutants-git_env_class_censuspy-r11-c)
 
 | Field | Value |
 |---|---|

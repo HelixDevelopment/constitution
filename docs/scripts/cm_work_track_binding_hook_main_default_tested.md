@@ -1,6 +1,23 @@
 # cm_work_track_binding_hook_main_default_tested.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What the condition is](#what-the-condition-is)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED` gate for the **§11.4.191 amendment** relayed in **§11.4.288**

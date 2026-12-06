@@ -1,7 +1,22 @@
 # preflight.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The checks](#the-checks)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Library: `scripts/pr/lib/preflight.sh` (sourced by `scripts/pr/lib/steps.sh`; never executed on its own).
 Engine guide: `docs/scripts/pr_deliver.md`. Manual: `docs/manuals/pr_delivery_engine_manual.md`.

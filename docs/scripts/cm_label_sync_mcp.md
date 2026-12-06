@@ -1,6 +1,24 @@
 # cm_label_sync_mcp.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [(1) Structural — always, fixture-mutation-tested](#1-structural-always-fixture-mutation-tested)
+  - [(2) Runtime — skipped with `--structural-only`; honest SKIP when `go`/`jq` absent](#2-runtime-skipped-with---structural-only-honest-skip-when-gojq-absent)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-LABEL-SYNC-MCP` for the **§11.4.182** label-sync MCP server (`scripts/label-sync/mcp/label-mcp/`).

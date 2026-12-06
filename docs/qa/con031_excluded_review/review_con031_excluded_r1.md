@@ -1,7 +1,26 @@
 # CON-031 excluded-list vehicle: independent review, round 1 of at most 5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict per slice](#1-verdict-per-slice)
+- [2. Findings](#2-findings)
+- [3. The six verification points](#3-the-six-verification-points)
+  - [(1) Classification of the 44 locked rows, the 2 new rows and the wave-2 row](#1-classification-of-the-44-locked-rows-the-2-new-rows-and-the-wave-2-row)
+  - [(2) `test_parse_mutation.sh`](#2-test_parse_mutationsh)
+  - [(3) `capture_fc_timer_triplet.sh` fix](#3-capture_fc_timer_tripletsh-fix)
+  - [(4) Manifest](#4-manifest)
+  - [(5) Tracker items](#5-tracker-items)
+  - [(6) Open facts, and static against dynamic evidence](#6-open-facts-and-static-against-dynamic-evidence)
+- [4. Merge with main `efe2cc6c`](#4-merge-with-main-efe2cc6c)
+- [5. Landing steps (conductor)](#5-landing-steps-conductor)
+- [6. Decision brief for the operator (O1 to O4)](#6-decision-brief-for-the-operator-o1-to-o4)
 
 > Archived 2026-11-05 at the landing of vehicle/con031-excluded on main, copied unchanged from the session scratchpad except for bracketed corrections marked "corrected at landing". Local scratch paths in the text are not part of the repository. Item ids in this file are the vehicle ids; on main they are: CON-064/CON-070 -> CON-083, CON-065/CON-071 -> CON-084, CON-066/CON-072 -> CON-085, CON-067/CON-073 -> CON-086; follow-ups FU-1 -> CON-087, FU-2 -> CON-088, FU-3 -> CON-089, FU-4 -> CON-090, X2 -> CON-091.
 

@@ -1,7 +1,22 @@
 # Translations — Mandatory HelixTranslate Standard (§11.4.133)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-06-25 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [The mandate (in one sentence)](#the-mandate-in-one-sentence)
+- [What it covers](#what-it-covers)
+- [The four hard rules](#the-four-hard-rules)
+- [The canonical pipeline](#the-canonical-pipeline)
+- [Provider routing (explicit, recorded)](#provider-routing-explicit-recorded)
+- [Validation workflow](#validation-workflow)
+- [Inheritance](#inheritance)
+- [Mandatory independent review (§11.4.256)](#mandatory-independent-review-114256)
 
 This document summarizes the inherited translation mandate, the canonical pipeline,
 and the validation workflow in human-readable form. The authoritative source is

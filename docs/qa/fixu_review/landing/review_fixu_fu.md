@@ -1,7 +1,19 @@
 # Independent review: fixu landing follow-ups 65383536 (CON-186..CON-188) on main 9cd7cacd
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: GO-with-follow-ups](#verdict-go-with-follow-ups)
+- [Checks run in this session](#checks-run-in-this-session)
+- [Own mutants of check_known_open (§11.4.194(6)(d)), not written by the author](#own-mutants-of-check_known_open-1141946d-not-written-by-the-author)
+- [Findings](#findings)
+- [Not checked](#not-checked)
 
 Reviewer: independent subagent, not the author (§11.4.142 / §11.4.209). Model: Opus 5.5 according to the harness.
 Effort: not reported to me and not verifiable (§11.4.231(F.2)).

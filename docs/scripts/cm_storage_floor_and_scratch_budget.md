@@ -1,6 +1,22 @@
 # cm_storage_floor_and_scratch_budget.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T15:17:11Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:17:11Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 ## Overview
 Proves that the §12.9 DISK guard — the sanctioned mechanism `scripts/lib/storage_budget.sh` — is not only
 **present** but actually **refuses**. It is the runtime half of §12.9 (`CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET`).

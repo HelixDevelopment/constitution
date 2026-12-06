@@ -1,7 +1,27 @@
 # hooks/request_history_append.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Opt-in only](#opt-in-only)
+  - [Secrets are redacted before the append (§11.4.10)](#secrets-are-redacted-before-the-append-11410)
+  - [Large prompts, and why they never travel as an argument](#large-prompts-and-why-they-never-travel-as-an-argument)
+  - [Exactly-once, with a stated limit](#exactly-once-with-a-stated-limit)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [`prompt_kind` values](#prompt_kind-values)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

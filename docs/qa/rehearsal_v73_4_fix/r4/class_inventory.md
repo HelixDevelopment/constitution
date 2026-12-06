@@ -1,7 +1,19 @@
 # CON-423 r4: class definition and member inventory, revision 2
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [The class](#the-class)
+- [Character classes (generated; the test compares this list with `pvl_inventory.py --classes` both ways)](#character-classes-generated-the-test-compares-this-list-with-pvl_inventorypy---classes-both-ways)
+- [Lexical axes (kept from r3, every member has a case in `tests/release/pvl_grid.py`)](#lexical-axes-kept-from-r3-every-member-has-a-case-in-testsreleasepvl_gridpy)
+- [Scoped out (stated, not closed)](#scoped-out-stated-not-closed)
+- [Golden FALSE kept (section 11.4.201(1))](#golden-false-kept-section-1142011)
 
 | Field | Value |
 |---|---|

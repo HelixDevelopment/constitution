@@ -1,7 +1,24 @@
 # cm_unchecked_throwing_call_ratchet — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T20:10:48Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T20:10:48Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why a ratchet, and not "wrap them all"](#why-a-ratchet-and-not-wrap-them-all)
+  - [Why an AST census, and not a regex or an ast-grep rule](#why-an-ast-census-and-not-a-regex-or-an-ast-grep-rule)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/gates/cm_unchecked_throwing_call_ratchet.sh`.
 Paired mutation test: [`cm_unchecked_throwing_call_ratchet_mutation_test`](cm_unchecked_throwing_call_ratchet_mutation_test.md).

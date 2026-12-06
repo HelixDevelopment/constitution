@@ -1,7 +1,18 @@
 # CON-234 class, round 9: every inheritable descriptor closed, RELEASE_ENV_KEEP bounded, the missing tests added
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the round-8 review found, and the round-9 answer](#1-what-the-round-8-review-found-and-the-round-9-answer)
+- [2. Why the descriptor close is now class-wide](#2-why-the-descriptor-close-is-now-class-wide)
+- [3. Honest limits (§11.4.6)](#3-honest-limits-1146)
+- [4. Mutation run](#4-mutation-run)
 
 | Field | Value |
 |---|---|

@@ -1,6 +1,23 @@
 # cm_rule_binds_to_seam.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T18:58:10Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:58:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **FR-010 / FR-011 / FR-018**: every *newly declared* enforcement rule resolves to a named seam that can

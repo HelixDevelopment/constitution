@@ -1,7 +1,19 @@
 # Incident J7: an unscoped `pkill` in the round-4 fixer's session
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What happened](#what-happened)
+- [Why it matters](#why-it-matters)
+- [What is known and what is not](#what-is-known-and-what-is-not)
+- [The rule, restated for every dispatch](#the-rule-restated-for-every-dispatch)
+- [What round 5 did differently](#what-round-5-did-differently)
 
 | Field | Value |
 |---|---|

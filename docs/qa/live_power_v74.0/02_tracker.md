@@ -1,7 +1,18 @@
 # Step 2 — the tracker works in the consumer
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:29:59Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:29:59Z |
+| Status | active |
+
+## Table of contents
+
+- [2a — the consumer has NO tracker state](#2a-the-consumer-has-no-tracker-state)
+- [2a — BROKEN: `validate` anchors evidence paths to the process CWD, not to the DB](#2a-broken-validate-anchors-evidence-paths-to-the-process-cwd-not-to-the-db)
+- [2b — `add` then `validate` works (scratch copy; the live DB is never mutated)](#2b-add-then-validate-works-scratch-copy-the-live-db-is-never-mutated)
+- [Verdict](#verdict)
 
 Raw captures: `raw/02*.log`.
 

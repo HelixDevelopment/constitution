@@ -1,5 +1,11 @@
 # pi-constitution — Constitution Compliance Traceability
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-26 |
+| Last modified | 2026-11-26T00:16:13Z |
+| Status | active |
 **Version:** 1.0.0 · **Classification:** universal (per §11.4.17) · **Owner:** Constitution submodule
 
 This document traces every rule this plugin implements or complies with, to the

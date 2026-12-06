@@ -1,7 +1,19 @@
 # Independent review: fixu landing (3bd34494, e6b16598, 2e8cfb90)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: GO-with-follow-ups](#verdict-go-with-follow-ups)
+- [What I checked, with results (run in this session)](#what-i-checked-with-results-run-in-this-session)
+- [Mutants (§11.4.194(6)(d)), authored by me, against the merged run_full_suite.py, run with `bash tests/test_run_full_suite.sh`](#mutants-1141946d-authored-by-me-against-the-merged-run_full_suitepy-run-with-bash-teststest_run_full_suitesh)
+- [Findings](#findings)
+- [Not checked](#not-checked)
 
 Reviewer: independent subagent (not the author), §11.4.142 / §11.4.209. Model: Opus 5.5 per the harness.
 Effort: not reported to me and not verifiable (§11.4.231(F.2)).

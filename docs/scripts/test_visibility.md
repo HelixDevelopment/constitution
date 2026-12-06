@@ -1,7 +1,20 @@
 # `test_visibility.py` — unit tests of the routing and visibility rule
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Exit codes](#exit-codes)
+- [What it pins](#what-it-pins)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

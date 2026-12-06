@@ -3,11 +3,23 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-03T20:05:00Z |
+| Status | active |
 | Item(s) | CON-612, CON-613 |
 | Tree verified | worktree `wt-update`, branch `feat/update-sh`, HEAD `c9cc5d5f`, merged to `main` as `f0fcc609` |
 | Reviewer | independent agent (did not write the code) |
 | Method | own fixtures, own mutations, live before/after contrast |
+
+## Table of contents
+
+- [R2-1 — uncommitted edit to an `assume-unchanged` file (data loss)](#r2-1-uncommitted-edit-to-an-assume-unchanged-file-data-loss)
+- [R2-2 — fail-open walk reads (a missing subtree reported as OK)](#r2-2-fail-open-walk-reads-a-missing-subtree-reported-as-ok)
+- [Reviewer mutants (all three now KILLED)](#reviewer-mutants-all-three-now-killed)
+- [Suite results](#suite-results)
+- [Residuals (carried as follow-ups, not waived)](#residuals-carried-as-follow-ups-not-waived)
+- [Verdict](#verdict)
+
 
 ## R2-1 — uncommitted edit to an `assume-unchanged` file (data loss)
 

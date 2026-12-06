@@ -1,7 +1,21 @@
 # Proposal — make the model segment optional in the agent-type NAME (§11.4.182 extension (8))
 
-**Revision:** 1
-**Last modified:** 2026-12-03T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-03T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Why the default stays OFF](#why-the-default-stays-off)
+- [The exact canon sentence that must change to flip the default](#the-exact-canon-sentence-that-must-change-to-flip-the-default)
+- [The one-line flip](#the-one-line-flip)
+- [What is already covered by tests (so the flip is safe in one commit)](#what-is-already-covered-by-tests-so-the-flip-is-safe-in-one-commit)
+- [Consumers and how each handles both shapes](#consumers-and-how-each-handles-both-shapes)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+
 **Authority:** §11.4.182 extension (8) · §11.4.231(F) · §11.4.209 / §11.4.211 (opus-xhigh substrate) · §11.4.26 (governance change workflow) · §11.4.17 (classification) · §11.4.6 (honest boundary)
 **Status:** the SWITCH is implemented and both shapes are fully supported; the DEFAULT is unchanged. Flipping the default is an OPERATOR decision that needs the canon sentence below amended first.
 **Classification:** universal (§11.4.17)

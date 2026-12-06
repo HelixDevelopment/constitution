@@ -1,7 +1,19 @@
 # P2 — Gate crash scan: 5 dead gates found, 8 suspects cleared, 1 real ratchet failure
 
-**Revision:** 2
-**Last modified:** 2026-12-06T10:39:20Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T10:39:20Z |
+| Status | active |
+
+## Table of contents
+
+- [The defect class](#the-defect-class)
+- [Confirmed dead (found by accident, then fixed)](#confirmed-dead-found-by-accident-then-fixed)
+- [Suspects cleared by execution, not by inspection](#suspects-cleared-by-execution-not-by-inspection)
+- [One real failure the scan surfaced](#one-real-failure-the-scan-surfaced)
+- [Method note](#method-note)
 
 ## The defect class
 

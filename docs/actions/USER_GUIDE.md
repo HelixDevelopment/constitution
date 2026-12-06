@@ -1,7 +1,25 @@
 # Action Directives — User Guide
 
-**Revision:** 1
-**Last modified:** 2026-07-14T21:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-14 |
+| Last modified | 2026-07-14T21:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The idea in one sentence](#1-the-idea-in-one-sentence)
+- [2. The five directives](#2-the-five-directives)
+- [3. How to invoke — six equivalent forms](#3-how-to-invoke-six-equivalent-forms)
+  - [Worked examples](#worked-examples)
+- [4. Escaping — talking about a directive without firing it](#4-escaping-talking-about-a-directive-without-firing-it)
+- [5. The collision: `/bug` vs `/helix:bug` vs `/default-bug`](#5-the-collision-bug-vs-helixbug-vs-default-bug)
+- [6. What happens if you type a token that is not registered](#6-what-happens-if-you-type-a-token-that-is-not-registered)
+- [7. Sub-system shortcuts](#7-sub-system-shortcuts)
+- [8. How to see what is registered](#8-how-to-see-what-is-registered)
+- [9. If a directive does not seem to fire](#9-if-a-directive-does-not-seem-to-fire)
+
 **Authority:** constitution §11.4.140 (action-prefix system) + §11.4.202 (reporting directives)
 **Maintainer:** constitution submodule
 **Scope:** for anyone *using* the directives. If you are wiring them into a project, read [ADMIN_MANUAL.md](ADMIN_MANUAL.md) instead.

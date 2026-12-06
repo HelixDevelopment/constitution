@@ -1,5 +1,19 @@
 # Helix Constitution — lean core (Layer 1)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [Inheritance](#inheritance)
+- [Anti-bluff covenant (compressed §11.4)](#anti-bluff-covenant-compressed-114)
+- [Cross-cutting invariants](#cross-cutting-invariants)
+- [How to use this layer](#how-to-use-this-layer)
+
 This file is the ONLY constitution text an agent needs loaded up front. It is
 deliberately small and byte-stable (it is a prompt-cache prefix). Everything else
 lives on disk and is loaded on demand.

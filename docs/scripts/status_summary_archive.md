@@ -1,7 +1,25 @@
 # status_summary_archive.py — Companion Guide
 
-**Revision:** 11
-**Last modified:** 2026-12-05T10:54:21Z
+| Field | Value |
+|---|---|
+| Revision | 11 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T10:54:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does, step by step](#what-it-does-step-by-step)
+- [Independent proof helper](#independent-proof-helper)
+- [Exit codes](#exit-codes)
+- [Rotation workflow (when the cell grows again)](#rotation-workflow-when-the-cell-grows-again)
+- [Guards around it](#guards-around-it)
+- [Honest limits](#honest-limits)
+- [Cross-references](#cross-references)
+- [Type-honesty fixes (CON-674, 2026-12-05)](#type-honesty-fixes-con-674-2026-12-05)
 
 Source: `constitution/scripts/amendment_log/status_summary_archive.py`.
 Test: `constitution/scripts/amendment_log/tests/test_status_summary_archive.sh`.

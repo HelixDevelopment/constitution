@@ -12,6 +12,16 @@
 | Issues | CON-PENDINGpvl8 (rounds 5 to 10 of the checker; evidence under `docs/qa/rehearsal_v73_4_fix/`) |
 | Generated twins | .html / .pdf / .docx not generated for this revision (honestly absent, §11.4.106(E)). |
 
+## Table of contents
+
+- [What it is for](#what-it-is-for)
+- [Run it](#run-it)
+- [What makes the checker refuse a body](#what-makes-the-checker-refuse-a-body)
+- [Placeholders: write them as a NAME, or inside a ``` fence](#placeholders-write-them-as-a-name-or-inside-a-fence)
+- [What this costs on the real tracker](#what-this-costs-on-the-real-tracker)
+- [Limits](#limits)
+
+
 ## What it is for
 
 Under §11.4.290 an item in Status `Ready for testing` or `In testing` is PROVISIONAL-DONE. It needs a scheduled

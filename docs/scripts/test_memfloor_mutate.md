@@ -1,7 +1,22 @@
 # test_memfloor_mutate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The knob and why it has a floor](#the-knob-and-why-it-has-a-floor)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_memfloor_mutate.py` (97 lines).
 Used by: [`test_memfloor_mutations`](test_memfloor_mutations.md).

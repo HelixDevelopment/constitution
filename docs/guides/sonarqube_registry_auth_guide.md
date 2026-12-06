@@ -12,6 +12,15 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
+## Table of contents
+
+- [What it is for](#what-it-is-for)
+- [Quick start (out of the box)](#quick-start-out-of-the-box)
+- [Modes](#modes)
+- [Security rules (operator checklist)](#security-rules-operator-checklist)
+- [Honest limits](#honest-limits)
+
+
 ## What it is for
 
 A SonarQube scan that pulls container images from a private registry fails with `unauthorized` unless the engine is logged in first. `registry_login.sh` does that login non-interactively, for Podman (preferred, rootless per §11.4.161) or Docker. The only place the shared tooling pulls images is `sonarqube_container.sh up` (the compose stack); it calls the login automatically right before the pull. `sonarqube_run_scan.sh` runs the host `sonar-scanner` and pulls nothing, so it does not log in. Any other pull site of yours (a scanner image, a CI step) must call `registry_login.sh login` itself first. Nothing about your project is built into the constitution: registry host, user and secret are your data.

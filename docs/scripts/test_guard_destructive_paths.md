@@ -1,7 +1,22 @@
 # test_guard_destructive_paths — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/test_guard_destructive_paths.sh` (164 lines).
 Tests under test: [`guard-destructive-paths`](guard-destructive-paths.md).

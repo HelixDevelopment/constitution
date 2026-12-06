@@ -1,7 +1,19 @@
 # Measured route comparison — CodeGraph vs Lumen vs grep+read
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Per-question](#per-question)
+- [Aggregates (from `summary.txt`)](#aggregates-from-summarytxt)
+- [Reading the table honestly](#reading-the-table-honestly)
+- [Consequence for the policy](#consequence-for-the-policy)
+- [Evidence packaging](#evidence-packaging)
 
 Host: load average ≈ 29 (64 CPUs, other projects' embedding servers resident). Repo: this
 constitution checkout at `c648427f`. Determinism: **IDENTICAL over n=3 repeats**

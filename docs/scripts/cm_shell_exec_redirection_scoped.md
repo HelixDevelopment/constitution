@@ -1,6 +1,22 @@
 # cm_shell_exec_redirection_scoped.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Declared NOT-CHECKED](#declared-not-checked)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-SHELL-EXEC-REDIRECTION-SCOPED` gate for **§11.4.67(6)**, which the anchor states verbatim: a command-less

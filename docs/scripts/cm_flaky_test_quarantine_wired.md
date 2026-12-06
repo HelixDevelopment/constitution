@@ -1,6 +1,21 @@
 # cm_flaky_test_quarantine_wired.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T20:59:50Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:59:50Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 The `CM-FLAKY-TEST-QUARANTINE-WIRED` gate for **§11.4.248(A)**. Flaky tests are the silent anti-bluff

@@ -1,6 +1,22 @@
 # mechanical/tests/test_anchor_census.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The test suite for `scripts/mechanical/anchor_census.sh`. It asserts the census's counting, exactly-once and

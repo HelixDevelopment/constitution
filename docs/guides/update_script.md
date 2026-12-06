@@ -15,6 +15,22 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [What it does](#what-it-does)
+- [Quick start](#quick-start)
+- [Policy per repository](#policy-per-repository)
+- [Flags](#flags)
+- [Exit codes](#exit-codes)
+- [Safety and fallbacks](#safety-and-fallbacks)
+- [Conflicts](#conflicts)
+- [The parent pointer](#the-parent-pointer)
+- [Recovery](#recovery)
+- [Overlap with the other tools (audit, 2026-12-01)](#overlap-with-the-other-tools-audit-2026-12-01)
+- [FAQ](#faq)
+- [Honest limits (UNCONFIRMED where stated)](#honest-limits-unconfirmed-where-stated)
+
+
 Related: [README](../../README.md) · [sync-upstreams guide](sync_upstreams_user_guide.md) · [installer user guide](installer_user_guide.md) · [tutorial 03 update](../tutorials/03_update_to_latest.md)
 
 ## What it does

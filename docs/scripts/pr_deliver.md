@@ -1,7 +1,24 @@
 # pr_deliver.sh — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-05
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05 |
+| Status | active |
+
+## Table of contents
+
+- [Why](#why)
+- [State machine](#state-machine)
+- [Usage](#usage)
+  - [The reviewer verdict file](#the-reviewer-verdict-file)
+  - [The author ≠ reviewer invariant (§11.4.240 producer ≠ verifier)](#the-author-reviewer-invariant-114240-producer-verifier)
+- [Exit codes (closed set)](#exit-codes-closed-set)
+- [Refusal and blocking codes](#refusal-and-blocking-codes)
+- [Why an APPROVE event is not the gate](#why-an-approve-event-is-not-the-gate)
+- [Honest boundary (section 11.4.6)](#honest-boundary-section-1146)
+- [Evidence](#evidence)
 
 Engine: `scripts/pr/pr_deliver.sh`. Libraries: `scripts/pr/lib/{common,config,journal,lock,provider,provider_github,provider_rest,preflight,steps}.sh`.
 Declaration it reads: `config/delivery.conf` (§11.4.297(A)). Operator guide: `docs/guides/pr_delivery_engine_guide.md`.

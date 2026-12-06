@@ -1,7 +1,21 @@
 # gate_mutation_harness.sh — the shared §1.1 driver: named-assertion flip, surgical guard, restore, untouched-file proof
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:39:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:39:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The five steps a valid pair must demonstrate](#the-five-steps-a-valid-pair-must-demonstrate)
+- [Behavioural, not textual (§11.4.115(F))](#behavioural-not-textual-114115f)
+- [Public surface](#public-surface)
+- [Consumers](#consumers)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

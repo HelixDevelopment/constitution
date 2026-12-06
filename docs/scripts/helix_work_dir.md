@@ -3,9 +3,24 @@
 | Field | Value |
 |---|---|
 | Revision | 9 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:08Z |
+| Status | active |
 | Purpose | One resolved place for large, disposable work data so nothing lands on `/` |
 | Applies to | every Helix script that writes scratch, logs, evidence or temp dirs |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Resolution order (first usable match wins)](#resolution-order-first-usable-match-wins)
+- [API](#api)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

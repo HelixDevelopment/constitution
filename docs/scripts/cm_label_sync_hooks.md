@@ -1,6 +1,25 @@
 # cm_label_sync_hooks.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [(1) Structural — always, fixture-mutation-tested](#1-structural-always-fixture-mutation-tested)
+  - [(2) Behavioural — no daemon or binaries needed](#2-behavioural-no-daemon-or-binaries-needed)
+  - [(3) Runtime — needs `jq` + `go` (or `LS_TEST_BIN`)](#3-runtime-needs-jq-go-or-ls_test_bin)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-LABEL-SYNC-HOOKS` for the label-sync **hooks + wiring** stream: **§11.4.182** (labels), **§11.4.208 /

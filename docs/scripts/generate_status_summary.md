@@ -1,6 +1,24 @@
 # testing / generate_status_summary.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:10:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Exit codes](#exit-codes)
+- [Preserving hand-curated prose](#preserving-hand-curated-prose)
+- [What is derived, from what](#what-is-derived-from-what)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

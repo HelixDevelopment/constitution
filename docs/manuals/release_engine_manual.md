@@ -1,17 +1,44 @@
 # Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)
 
-**Revision:** 2
-**Last modified:** 2026-12-06T16:50:34Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-06T16:53:21Z |
 | Status | active |
 | Status summary | Reference for the one-command release engine: the eight phases and what each proves, dry-run versus `--yes`, `--production` versus provisional, `--platforms` and partial-provider semantics, the generated per-release log, and — stated plainly — which providers create a real release object and which only have their tag verified. |
 | Authority | The scripts govern. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.30 (never publish an artefact), §11.4.41 (`docs/changelogs/<tag>.md`), §11.4.201 (a SKIP is never a PASS), §11.4.18 / §11.4.44 / §11.4.257. Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). Any project that incorporates the Constitution, and the Constitution itself. Nothing here names project hardware; the project supplies `config/release.conf` and `~/api_keys.sh` as DATA. |
 | Measured | 2026-12-04, at the revision of this document: `bash scripts/release.sh --help`; `bash scripts/release.sh --dry-run` (exit 0, 141 lines, quoted in §2.3); the source of `release_all.sh`, `release_changelog.py`, `changelog_edit.py`, `ensure_release_shim.sh`, `tag_and_release.sh`. No command in this document publishes, pushes, installs or mutates anything. |
 | Twins | none exist. Measured 2026-12-06: `docs/manuals/` holds zero `.html` / `.pdf` / `.docx` files, so this document has no siblings at all — nothing is stale, because there is nothing to be stale. `formats_export=false` in `config/formats_export.conf` (operator order 2026-10-26) and manuals are not one of the eight §11.4.60 class instances, so no exporter produces them; the absence is announced here rather than left silent (§11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What the engine is](#1-what-the-engine-is)
+- [2. Interface: invocation, flags, exit codes](#2-interface-invocation-flags-exit-codes)
+  - [2.1 Flags](#21-flags)
+  - [2.2 Exit status](#22-exit-status)
+  - [2.3 A real dry run, quoted](#23-a-real-dry-run-quoted)
+- [3. The eight phases, and what each one proves](#3-the-eight-phases-and-what-each-one-proves)
+- [4. Release class: `--production` versus provisional](#4-release-class---production-versus-provisional)
+- [5. Targets, `--platforms`, and partial-provider semantics](#5-targets---platforms-and-partial-provider-semantics)
+  - [5.1 How targets are resolved](#51-how-targets-are-resolved)
+  - [5.2 Partial-provider semantics — a SKIP is never a failure](#52-partial-provider-semantics-a-skip-is-never-a-failure)
+  - [5.3 What each target result word means](#53-what-each-target-result-word-means)
+- [6. Per-provider publication reality](#6-per-provider-publication-reality)
+- [7. The exhaustive per-release log](#7-the-exhaustive-per-release-log)
+- [8. Changelog promotion and handover](#8-changelog-promotion-and-handover)
+- [9. Version derivation](#9-version-derivation)
+- [10. Configuration reference (`config/release.conf`)](#10-configuration-reference-configreleaseconf)
+- [11. Evidence artefacts](#11-evidence-artefacts)
+- [12. Installing the shim](#12-installing-the-shim)
+- [13. Recovering from a partial release](#13-recovering-from-a-partial-release)
+- [14. Honest limits](#14-honest-limits)
+- [15. Reference tables](#15-reference-tables)
+  - [15.1 Exit codes seen by a caller](#151-exit-codes-seen-by-a-caller)
+  - [15.2 Files the engine writes on a real run](#152-files-the-engine-writes-on-a-real-run)
+
 
 Related: [release runbook](../qa/release-runbook.md) · [release publishing guide](../guides/release_publishing_guide.md) · [multi-forge release guide](../guides/multiforge_release_guide.md) · [release engine FAQ](../faq/release_engine_faq.md) · script companions [`release_all.md`](../scripts/release_all.md) · [`release_changelog.md`](../scripts/release_changelog.md) · [`ensure_release_shim.md`](../scripts/ensure_release_shim.md)
 

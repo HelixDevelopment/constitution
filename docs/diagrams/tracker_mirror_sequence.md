@@ -1,14 +1,29 @@
 # Workable-item mirror to external trackers — plan, guard, apply, verify, inbound
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:59:18Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:24:33Z |
 | Status | draft |
 | Scope | The §11.4.300 mirror engine: the per-command sequence (`plan`, `apply`, `verify`, `status`, `reconcile`, `pull`), the per-item classification that decides an action, the three gates that run before any write, and the inbound tracker-edit guard that can refuse an `apply`. |
 | Authority | Documentation only; no new anchor. §11.4.258 (the four diagram classes) governs; §11.4.300 and §11.4.296 are the anchors being drawn. |
 | Grounding | Read from `scripts/issue_sync/*.py`, `scripts/issue_sync.sh`, `scripts/verify_issues_sync.sh`, first on 2026-12-04 and **re-verified line by line on 2026-12-05** against the tree at `91be5058`. The engine is **default OFF in this repository** and that status is measured below, not assumed. |
+
+## Table of contents
+
+- [Verification record (2026-12-05)](#verification-record-2026-12-05)
+- [Status in this repository, measured](#status-in-this-repository-measured)
+- [1. The outbound sequence: plan → guard → apply → verify](#1-the-outbound-sequence-plan-guard-apply-verify)
+  - [Source of truth — the sequence](#source-of-truth-the-sequence)
+- [2. The per-item classification — what "one item" becomes](#2-the-per-item-classification-what-one-item-becomes)
+  - [Source of truth — the classification](#source-of-truth-the-classification)
+- [3. Inbound: the tracker-edit guard that can refuse an `apply`](#3-inbound-the-tracker-edit-guard-that-can-refuse-an-apply)
+  - [Source of truth — the inbound half](#source-of-truth-the-inbound-half)
+- [4. What is refused](#4-what-is-refused)
+- [Rendering verification](#rendering-verification)
+- [What is deliberately not drawn here](#what-is-deliberately-not-drawn-here)
+
 
 ## Verification record (2026-12-05)
 

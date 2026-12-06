@@ -1,5 +1,22 @@
 # cm_codegraph_wired.sh
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:56:39Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 ## Overview
 Implements **CM-CODEGRAPH-WIRED** (§11.4.78 / §11.4.80(5)): the structural CodeGraph index is
 reachable by an agent as a registered MCP tool through the sanctioned in-repo wrapper. A

@@ -1,7 +1,31 @@
 # v74 P2 — Danger Zones and Weak Spots
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:22Z |
+| Status | active |
+
+## Table of contents
+
+- [Method and instrument honesty](#method-and-instrument-honesty)
+- [Findings, severity-ranked](#findings-severity-ranked)
+  - [D1 — CRITICAL — the `danger_zone` detector exempts 84 % of the corpus by file, not by site](#d1-critical-the-danger_zone-detector-exempts-84-of-the-corpus-by-file-not-by-site)
+  - [D2 — MEDIUM — `prove_adapter_mutations.sh`: unguarded `mktemp` base, recursive deletes at root paths](#d2-medium-prove_adapter_mutationssh-unguarded-mktemp-base-recursive-deletes-at-root-paths)
+  - [D3 — MEDIUM — `prove_mcp_mutations.sh`: identical defect](#d3-medium-prove_mcp_mutationssh-identical-defect)
+  - [D4 — LOW — `report_item.sh`: unguarded `mktemp` base feeds root-path writes](#d4-low-report_itemsh-unguarded-mktemp-base-feeds-root-path-writes)
+  - [D5 — LOW — `mutation_harness.sh`: derived `$WORK` from an un-rechecked `cd`](#d5-low-mutation_harnesssh-derived-work-from-an-un-rechecked-cd)
+  - [D6 — LOW — `retrieval_bench.py`: `killpg` without an explicit `pgid > 1` assertion](#d6-low-retrieval_benchpy-killpg-without-an-explicit-pgid-1-assertion)
+- [Axis verdicts](#axis-verdicts)
+  - [1. Destructive operations (§11.4.287) — **1 CRITICAL, 2 MEDIUM, 2 LOW**](#1-destructive-operations-114287-1-critical-2-medium-2-low)
+  - [2. Secrets (§11.4.10) — **no finding**](#2-secrets-11410-no-finding)
+  - [3. Process-group signals (§11.4.263) — **1 LOW (D6)**](#3-process-group-signals-114263-1-low-d6)
+  - [4. Irreversible git (§11.4.113) — **no finding**](#4-irreversible-git-114113-no-finding)
+  - [5. Fail-open (§11.4.252) — **no finding**](#5-fail-open-114252-no-finding)
+  - [6. SQL built from non-constant input — **no finding**](#6-sql-built-from-non-constant-input-no-finding)
+- [The single most dangerous unguarded path](#the-single-most-dangerous-unguarded-path)
+- [Residual risks / not fully swept](#residual-risks-not-fully-swept)
 
 Phase: P2 GAP (danger zones / weak spots). Adversarial hunt for genuine blast-radius
 risk — not style. Authoritative rules: §11.4.287 (destructive paths), §11.4.263

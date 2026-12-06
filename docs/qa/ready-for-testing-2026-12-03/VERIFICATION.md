@@ -3,10 +3,19 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T01:00:00Z |
+| Status | active |
 | Items | CON-023, CON-144 |
 | Tree | `main` after `ddd8ffaf` |
 | Method | run the exact artefact each item names, on the current tree |
+
+## Table of contents
+
+- [CON-023 — `test_gate_env_overrides_guarded.sh` reported 116 passed / 1 failed](#con-023-test_gate_env_overrides_guardedsh-reported-116-passed-1-failed)
+- [CON-144 — `CM-GATE-ENV-READS-ALLOWLISTED` failed on main with "BLK read-before-assign"](#con-144-cm-gate-env-reads-allowlisted-failed-on-main-with-blk-read-before-assign)
+- [Honest limits](#honest-limits)
+
 
 ## CON-023 — `test_gate_env_overrides_guarded.sh` reported 116 passed / 1 failed
 

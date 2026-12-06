@@ -1,7 +1,23 @@
 # enumerate_decision_mutants — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The honest scope, stated by the tool itself](#the-honest-scope-stated-by-the-tool-itself)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/enumerate_decision_mutants.py` (559 lines).
 Tests: [`test_enumerate_decision_mutants`](test_enumerate_decision_mutants.md) (fast guard) and

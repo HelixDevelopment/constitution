@@ -1,7 +1,21 @@
 # gates / cm_docs_composite_sync.sh
 
-**Revision:** 4
-**Last modified:** 2026-12-04T14:03:57Z
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

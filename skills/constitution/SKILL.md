@@ -20,6 +20,12 @@ compatibility:
 
 # /constitution
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-31 |
+| Last modified | 2026-10-31T14:40:54Z |
+| Status | active |
 Pass the user's arguments in a FILE so no shell ever sees the user's text (a heredoc has a
 delimiter a pasted payload could contain; a file has none).
 

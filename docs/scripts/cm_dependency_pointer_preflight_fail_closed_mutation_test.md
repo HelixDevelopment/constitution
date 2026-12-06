@@ -3,7 +3,23 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:45:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why this gate needed a seam before it could be wired](#why-this-gate-needed-a-seam-before-it-could-be-wired)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What is asserted](#what-is-asserted)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Cross-references](#cross-references)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

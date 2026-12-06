@@ -1,5 +1,11 @@
 # Validation matrix
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
 Every gate, its mutation, the command that proves the mutation fails, and the
 evidence path. Executed by `progressive/mutation_matrix.py` (20/20 PASS).
 

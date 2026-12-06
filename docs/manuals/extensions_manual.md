@@ -11,6 +11,17 @@
 | Scope | Reference for `scripts/constitution_ext/constitution_ext.sh`. |
 | Issues | none |
 
+## Table of contents
+
+- [Synopsis](#synopsis)
+- [Layout](#layout)
+- [Transactions, locking, recovery](#transactions-locking-recovery)
+- [Security rules (summary)](#security-rules-summary)
+- [YAML subset](#yaml-subset)
+- [Honest limits (UNCONFIRMED / not done)](#honest-limits-unconfirmed-not-done)
+  - [Known limits added in round 12 (not fixed)](#known-limits-added-in-round-12-not-fixed)
+
+
 Source of truth: `constitution_ext.sh --help` and `scripts/constitution_ext/README.md` (rules R1 to R22). Requires bash, python3 3.8+ (stdlib only) and git.
 
 ## Synopsis

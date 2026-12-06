@@ -1,7 +1,38 @@
 # Agent / extension / tooling stack conflict audit — 2026-12-05 (CON-653)
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:21:32Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:21:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Method (what makes these rows evidence rather than theory)](#method-what-makes-these-rows-evidence-rather-than-theory)
+- [Findings table](#findings-table)
+- [BLOCKER](#blocker)
+  - [SC-01 — Two installers ping-pong the same skill links; the host-baked form is committed](#sc-01-two-installers-ping-pong-the-same-skill-links-the-host-baked-form-is-committed)
+  - [SC-02 — The live CodeGraph MCP server runs the watcher; the safety wrapper does not exist](#sc-02-the-live-codegraph-mcp-server-runs-the-watcher-the-safety-wrapper-does-not-exist)
+  - [SC-03 — `codegraph_sync.sh` is a second writer of the index](#sc-03-codegraph_syncsh-is-a-second-writer-of-the-index)
+- [IMPORTANT](#important)
+  - [SC-04 — `enableAllProjectMcpServers: true` fails open on MCP server launch](#sc-04-enableallprojectmcpservers-true-fails-open-on-mcp-server-launch)
+  - [SC-05 — Qwen: auto-trust of the whole home directory, all permissions auto-granted](#sc-05-qwen-auto-trust-of-the-whole-home-directory-all-permissions-auto-granted)
+  - [SC-06 — opencode: two config files with incompatible MCP schemas, two Jev plugins](#sc-06-opencode-two-config-files-with-incompatible-mcp-schemas-two-jev-plugins)
+  - [SC-07 — No platform can reach all three indexes; Lumen's only route has its loader disabled](#sc-07-no-platform-can-reach-all-three-indexes-lumens-only-route-has-its-loader-disabled)
+  - [SC-08 — `N_RELINKED` is a dead counter: the summary always reports `relinked=0`](#sc-08-n_relinked-is-a-dead-counter-the-summary-always-reports-relinked0)
+  - [SC-09 — The post-update hook cannot fail on an agent-wiring failure](#sc-09-the-post-update-hook-cannot-fail-on-an-agent-wiring-failure)
+  - [SC-10 — 13 tracked `.pi/**` symlinks store absolute host paths](#sc-10-13-tracked-pi-symlinks-store-absolute-host-paths)
+  - [SC-11 — Two Pi subagent packages installed simultaneously](#sc-11-two-pi-subagent-packages-installed-simultaneously)
+  - [SC-12 — Claude Code MCP state in four places; a permission grant and a hook point at a server the repo never declares](#sc-12-claude-code-mcp-state-in-four-places-a-permission-grant-and-a-hook-point-at-a-server-the-repo-never-declares)
+- [MINOR](#minor)
+  - [SC-13 — Plaintext password in `~/.config/opencode/service.json`](#sc-13-plaintext-password-in-configopencodeservicejson)
+  - [SC-14 — No `timeout` on any Claude Code hook](#sc-14-no-timeout-on-any-claude-code-hook)
+  - [SC-15 — Pi compaction: disabled, but fully configured](#sc-15-pi-compaction-disabled-but-fully-configured)
+  - [SC-16 — `docs/qa/README.md` document count is stale and unreconcilable](#sc-16-docsqareadmemd-document-count-is-stale-and-unreconcilable)
+- [Cleared suspicions (with the reason each is fine)](#cleared-suspicions-with-the-reason-each-is-fine)
+- [Proposed gate additions (each with a paired §1.1 mutation)](#proposed-gate-additions-each-with-a-paired-11-mutation)
+- [Artefacts](#artefacts)
 
 Read-only adversarial audit of the host's agent configuration stack and of this repository's own
 wiring machinery. Nothing was changed by this audit: every row below is a finding plus a proposed

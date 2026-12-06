@@ -1,5 +1,45 @@
 # Git And Data Safety
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-12-05T19:38:15Z |
+| Status | active |
+
+## Table of contents
+
+  - [2.1 Multi-upstream push is the norm](#21-multi-upstream-push-is-the-norm)
+- [3. Submodule changes propagate through submodule commits first](#3-submodule-changes-propagate-through-submodule-commits-first)
+- [4. Every tag on the main repo MUST be mirrored on every owned submodule](#4-every-tag-on-the-main-repo-must-be-mirrored-on-every-owned-submodule)
+- [5. Changelog discipline and multi-format export](#5-changelog-discipline-and-multi-format-export)
+- [6. Documentation up to the nano-details](#6-documentation-up-to-the-nano-details)
+- [7. Making false-success results literally impossible](#7-making-false-success-results-literally-impossible)
+  - [§9.1 Mandatory safety protocol for destructive operations](#91-mandatory-safety-protocol-for-destructive-operations)
+  - [§9.2 Force-push requires explicit user authorization every time](#92-force-push-requires-explicit-user-authorization-every-time)
+  - [§9.3 Hardlinked backup is the standard — there is no excuse](#93-hardlinked-backup-is-the-standard-there-is-no-excuse)
+  - [§9.4 Commit-message audit trail for history rewrites](#94-commit-message-audit-trail-for-history-rewrites)
+- [§10. Enforcement](#10-enforcement)
+- [§11. End-user quality covenant](#11-end-user-quality-covenant)
+  - [§11.4.10 — Credentials-handling mandate](#11410-credentials-handling-mandate)
+  - [§11.4.10.A — Pre-store credential leak audit (User mandate, 2026-05-17)](#11410a-pre-store-credential-leak-audit-user-mandate-2026-05-17)
+  - [§11.4.30 — .gitignore + No-Versioned-Build-Artifacts Mandate (User mandate, 2026-05-15)](#11430-gitignore-no-versioned-build-artifacts-mandate-user-mandate-2026-05-15)
+  - [§11.4.36 — Mandatory install_upstreams on clone/add Mandate (User mandate, 2026-05-15)](#11436-mandatory-install_upstreams-on-cloneadd-mandate-user-mandate-2026-05-15)
+  - [§11.4.37 — Fetch-before-edit mandate (User mandate, 2026-05-15)](#11437-fetch-before-edit-mandate-user-mandate-2026-05-15)
+  - [§11.4.41 — Pre-Force-Push Merge-First Mandate (User mandate, 2026-05-17)](#11441-pre-force-push-merge-first-mandate-user-mandate-2026-05-17)
+  - [§11.4.71 — Pre-Push Fetch + Investigate + Integrate Mandate (User mandate, 2026-05-20)](#11471-pre-push-fetch-investigate-integrate-mandate-user-mandate-2026-05-20)
+  - [§11.4.84 — Working-tree quiescence rule for subagent commits (User mandate, 2026-05-22)](#11484-working-tree-quiescence-rule-for-subagent-commits-user-mandate-2026-05-22)
+  - [§11.4.88 — Background-push mandate: commit-lock release immediately after commit, push runs detached (User mandate, 2026-05-26)](#11488-background-push-mandate-commit-lock-release-immediately-after-commit-push-runs-detached-user-mandate-2026-05-26)
+  - [§11.4.113 — Absolute no-force-push + merge-onto-latest-main mandate (User mandate, 2026-06-03)](#114113-absolute-no-force-push-merge-onto-latest-main-mandate-user-mandate-2026-06-03)
+  - [§11.4.121 — No-commit-while-build-writes-tracked-artifacts mandate (1.1.8-dev remediation, 2026-06-03)](#114121-no-commit-while-build-writes-tracked-artifacts-mandate-118-dev-remediation-2026-06-03)
+  - [§11.4.195 — Branch-structure governance: taxonomy + merge-after-live-QA + flavor/product non-merge (User mandate, 2026-07-14)](#114195-branch-structure-governance-taxonomy-merge-after-live-qa-flavorproduct-non-merge-user-mandate-2026-07-14)
+  - [§11.4.234 — Dedicated hook-validation script: hook checks run as an explicit stage of a dedicated commit/push script, and the commit/push mechanism is ALWAYS unblocked (operator mandate, 2026-07-26)](#114234-dedicated-hook-validation-script-hook-checks-run-as-an-explicit-stage-of-a-dedicated-commitpush-script-and-the-commitpush-mechanism-is-always-unblocked-operator-mandate-2026-07-26)
+  - [§11.4.252 — Fail-closed-on-dangerous-combination for mutating / credential surfaces (research-derived, 2026-08-15)](#114252-fail-closed-on-dangerous-combination-for-mutating-credential-surfaces-research-derived-2026-08-15)
+  - [§11.4.253 — Idempotency under retry + DB-level durable uniqueness guard (research-derived, 2026-08-15)](#114253-idempotency-under-retry-db-level-durable-uniqueness-guard-research-derived-2026-08-15)
+  - [§11.4.288 — All work on `main`, recursively: every current and future change in the project root and in every own-org submodule and constitution hub engine it uses is made on `main` and lands on `main` as soon as it holds its source-correctness GO (fetch, merge onto the latest `main`, fast-forward push to every upstream, never force); manual QA tests builds cut from `main` and gates the release tag, not the landing; product and flavor variants live on `main` as data packs; a branch, worktree or clone is a vehicle used only when strictly necessary, fast-forwarded into `main` and retired before the work is reported done; a submodule commit is followed in the same wave by the parent pointer bump on `main` (User mandate, 2026-10-26)](#114288-all-work-on-main-recursively-every-current-and-future-change-in-the-project-root-and-in-every-own-org-submodule-and-constitution-hub-engine-it-uses-is-made-on-main-and-lands-on-main-as-soon-as-it-holds-its-source-correctness-go-fetch-merge-onto-the-latest-main-fast-forward-push-to-every-upstream-never-force-manual-qa-tests-builds-cut-from-main-and-gates-the-release-tag-not-the-landing-product-and-flavor-variants-live-on-main-as-data-packs-a-branch-worktree-or-clone-is-a-vehicle-used-only-when-strictly-necessary-fast-forwarded-into-main-and-retired-before-the-work-is-reported-done-a-submodule-commit-is-followed-in-the-same-wave-by-the-parent-pointer-bump-on-main-user-mandate-2026-10-26)
+  - [§11.4.297 — Pull-request delivery: a project that declares it by a recorded operator decision delivers each task on one task branch with one pull request per task id at a time; the pull request is assigned to the project's configured reviewers (requested and read back from the hosting platform; no account is named in this constitution), self-reviewed on the platform by its author agent and merged by that agent (or, where the project configures a human merge gate, by the human merger) only after its source-correctness GO and only in a form that keeps every reviewed commit on `main`, read back and then retired; evidence it cites resolves from its head tree; a submodule change lands as its own pull request before the parent pin bump, with mirror parity read back; every enforcement claim carries ENFORCED, PROVISIONAL or UNCONFIRMED (User mandate, 2026-11-07)](#114297-pull-request-delivery-a-project-that-declares-it-by-a-recorded-operator-decision-delivers-each-task-on-one-task-branch-with-one-pull-request-per-task-id-at-a-time-the-pull-request-is-assigned-to-the-projects-configured-reviewers-requested-and-read-back-from-the-hosting-platform-no-account-is-named-in-this-constitution-self-reviewed-on-the-platform-by-its-author-agent-and-merged-by-that-agent-or-where-the-project-configures-a-human-merge-gate-by-the-human-merger-only-after-its-source-correctness-go-and-only-in-a-form-that-keeps-every-reviewed-commit-on-main-read-back-and-then-retired-evidence-it-cites-resolves-from-its-head-tree-a-submodule-change-lands-as-its-own-pull-request-before-the-parent-pin-bump-with-mirror-parity-read-back-every-enforcement-claim-carries-enforced-provisional-or-unconfirmed-user-mandate-2026-11-07)
+  - [§11.4.299 — Merged is not delivered until pushed: after every merge into `main`, in the project root and in every own-org submodule touched, the merged `main` is fast-forward pushed to EVERY declared upstream and read back per upstream with `git ls-remote` before the work is reported done or the parent pointer moves; a partial push is a defect; a blocked push is reported BLOCKED, never bypassed (User mandate, 2026-11-24)](#114299-merged-is-not-delivered-until-pushed-after-every-merge-into-main-in-the-project-root-and-in-every-own-org-submodule-touched-the-merged-main-is-fast-forward-pushed-to-every-declared-upstream-and-read-back-per-upstream-with-git-ls-remote-before-the-work-is-reported-done-or-the-parent-pointer-moves-a-partial-push-is-a-defect-a-blocked-push-is-reported-blocked-never-bypassed-user-mandate-2026-11-24)
+
 ### 2.1 Multi-upstream push is the norm
 
 Every project hosted on multiple Git providers (GitHub primary,

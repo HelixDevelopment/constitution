@@ -1,7 +1,26 @@
 # Independent review: fix227 vehicle (CON-234), round 10
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict and why](#1-verdict-and-why)
+- [2. Counts measured in this session (§11.4.5)](#2-counts-measured-in-this-session-1145)
+- [3. Findings](#3-findings)
+  - [R10-1: `_rc_env_sendenv` fails open, so an opted-in value leaves the host (important, security surface; not minor-class)](#r10-1-_rc_env_sendenv-fails-open-so-an-opted-in-value-leaves-the-host-important-security-surface-not-minor-class)
+  - [R10-2: reviewer mutants on the new fail-closed code survive every suite (important, security surface; §11.4.194(6)(d), §11.4.235(D))](#r10-2-reviewer-mutants-on-the-new-fail-closed-code-survive-every-suite-important-security-surface-1141946d-114235d)
+  - [R10-3: the round-10 security claims are false as written (minor, but on the security surface, so not follow-up eligible)](#r10-3-the-round-10-security-claims-are-false-as-written-minor-but-on-the-security-surface-so-not-follow-up-eligible)
+  - [R10-4: the credential-word list misses common secret names (minor, security surface)](#r10-4-the-credential-word-list-misses-common-secret-names-minor-security-surface)
+  - [Nits](#nits)
+- [4. Reviewer mutant table (§11.4.194(6)(d))](#4-reviewer-mutant-table-1141946d)
+- [5. Evidence-class check (§11.4.289)](#5-evidence-class-check-114289)
+- [6. UNCONFIRMED](#6-unconfirmed)
+- [7. Artefacts (all under `rev_fix227_r10.G0OC/`)](#7-artefacts-all-under-rev_fix227_r10g0oc)
 
 | Field | Value |
 |---|---|

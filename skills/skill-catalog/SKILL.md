@@ -5,6 +5,21 @@ description: Lists every skill available to this project — including ones not 
 
 # Skill catalogue — see and activate what is not loaded
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-07 |
+| Last modified | 2026-09-07T12:34:49Z |
+| Status | active |
+
+## Table of contents
+
+- [See everything that exists](#see-everything-that-exists)
+- [Activate one, then use it](#activate-one-then-use-it)
+- [Release it when done](#release-it-when-done)
+- [Nothing here has been deleted](#nothing-here-has-been-deleted)
+- [Obligation](#obligation)
+
 Most skills are deliberately NOT active, to keep the per-turn token cost of the
 available-skills list minimal. They are all still one command away, and this
 skill is the index that keeps them findable.

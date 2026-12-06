@@ -1,7 +1,22 @@
 # cm_antimess_invariant_catalogue.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does NOT check](#what-it-does-not-check)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-ANTIMESS-INVARIANT-CATALOGUE` enforces §11.4.233(A): the anti-mess invariant catalogue

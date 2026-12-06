@@ -1,7 +1,22 @@
 # prove_mcp_mutations — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:42:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:42:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/mcp/prove_mcp_mutations.sh` (105 lines).
 Tests under test: the label-sync MCP server (`mcp/label-mcp/server.go`).

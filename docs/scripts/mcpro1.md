@@ -1,7 +1,24 @@
 # mcpro1 (runner patch) — guide
 
-**Revision:** 12
-**Last modified:** 2026-12-04T15:01:36Z
+| Field | Value |
+|---|---|
+| Revision | 12 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T15:01:36Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Three code shapes: A (1.6.0), B (>= 1.6.2) and C (>= 1.6.4) — C added in Revision 12](#three-code-shapes-a-160-b-162-and-c-164-c-added-in-revision-12)
+  - [Shape C (CodeGraph >= 1.6.4) — CON-637, measured 2026-12-04 on the installed v1.6.4](#shape-c-codegraph-164-con-637-measured-2026-12-04-on-the-installed-v164)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What the test proves (`tests/test_mcp_readonly.sh`, header lines 3-25)](#what-the-test-proves-teststest_mcp_readonlysh-header-lines-3-25)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/runner_patches/mcpro1.py` (282 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `mcpro1.py:<line>` unless another file is named (Revision 2 added shape B, see below; the shape-A line citations in the

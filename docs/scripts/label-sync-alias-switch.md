@@ -1,7 +1,23 @@
 # label-sync-alias-switch — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:46:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:46:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why a single signal is enough](#why-a-single-signal-is-enough)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/hooks/label-sync-alias-switch.sh` (47 lines).
 Tests: `scripts/hooks/test_label_sync_hooks.sh`.

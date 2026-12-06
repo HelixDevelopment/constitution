@@ -1,7 +1,21 @@
 # CON-030 independent review, round 7 (sections 11.4.142 / 11.4.209 / 11.4.194(6))
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Findings](#findings)
+- [Prior findings (review r6), checked on the head](#prior-findings-review-r6-checked-on-the-head)
+- [Runs on the head (3b919187)](#runs-on-the-head-3b919187)
+- [My mutants (section 11.4.194(6)(d)), none written by the author](#my-mutants-section-1141946d-none-written-by-the-author)
+- [Adversarial guide inputs on the head (probe7_head.txt, sha256 73ca19c886cb007de32ac8334f6b2a06480045693d0a87060780ed5668ec477e)](#adversarial-guide-inputs-on-the-head-probe7_headtxt-sha256-73ca19c886cb007de32ac8334f6b2a06480045693d0a87060780ed5668ec477e)
+- [Needed for GO](#needed-for-go)
 
 | Field | Value |
 |---|---|

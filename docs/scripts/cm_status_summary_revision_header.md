@@ -1,9 +1,25 @@
 # cm_status_summary_revision_header
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why](#why)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_status_summary_revision_header.sh`  
 **Gate:** `CM-STATUS-SUMMARY-REVISION-HEADER` (§11.4.56 gate contract + §11.4.44)  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:07Z
 
 ## Overview
 Every `docs/**/Status_Summary.md` must carry the §11.4.44 revision header — a

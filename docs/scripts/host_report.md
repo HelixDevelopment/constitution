@@ -1,7 +1,25 @@
 # host_report.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Subcommands](#subcommands)
+- [Exit codes](#exit-codes)
+  - [The `attribute` BLIND rule](#the-attribute-blind-rule)
+- [A measurement trap worth knowing](#a-measurement-trap-worth-knowing)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

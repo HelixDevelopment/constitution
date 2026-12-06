@@ -1,7 +1,23 @@
 # scheduled-work-engine — DESIGN
 
-**Revision:** 1
-**Last modified:** 2026-07-02T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-02 |
+| Last modified | 2026-09-13T20:27:33Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Goal & scope](#1-goal-scope)
+- [2. Architecture](#2-architecture)
+  - [Current libraries (researched — §11.4.8/§11.4.99, verified 2026-07-02)](#current-libraries-researched-114811499-verified-2026-07-02)
+- [3. Store choice — JSON file (justification, §11.4.6)](#3-store-choice-json-file-justification-1146)
+- [4. ACP surface — honesty note (§11.4.6 / §11.4.99)](#4-acp-surface-honesty-note-1146-11499)
+- [5. Anti-bluff test coverage (§11.4 / §11.4.27 / §1.1)](#5-anti-bluff-test-coverage-114-11427-11)
+- [6. Consumer wiring](#6-consumer-wiring)
+- [7. Proposed governance-anchor handoff (for the conductor — NOT applied here)](#7-proposed-governance-anchor-handoff-for-the-conductor-not-applied-here)
+- [8. Cross-references](#8-cross-references)
 
 ## 1. Goal & scope
 

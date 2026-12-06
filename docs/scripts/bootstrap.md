@@ -1,7 +1,24 @@
 # bootstrap.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:10:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract (§11.4.279(G); 2 is never a pass)](#exit-codes-failure-contract-114279g-2-is-never-a-pass)
+- [The fail-open regression this stage exists to prevent](#the-fail-open-regression-this-stage-exists-to-prevent)
+- [Consent boundaries — nothing happens silently](#consent-boundaries-nothing-happens-silently)
+- [Idempotency](#idempotency)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/jev/bootstrap.sh` (1040 lines).
 Tests: `tests/jev/` (detection, fallback-chain ranking, gate-logic fixtures); gate

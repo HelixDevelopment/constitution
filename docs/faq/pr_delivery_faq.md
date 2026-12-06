@@ -1,7 +1,45 @@
 # Pull-request delivery engine FAQ
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:07:51Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:07:51Z |
+| Status | active |
+
+## Table of contents
+
+- [Preflight](#preflight)
+  - [Why does preflight refuse, and what is it protecting me from?](#why-does-preflight-refuse-and-what-is-it-protecting-me-from)
+  - [Is a `SKIP` in the preflight output a pass?](#is-a-skip-in-the-preflight-output-a-pass)
+  - [Why did it stop with exit 5 on a machine with no network?](#why-did-it-stop-with-exit-5-on-a-machine-with-no-network)
+- [Review and approval](#review-and-approval)
+  - [Why is an APPROVE event not the gate?](#why-is-an-approve-event-not-the-gate)
+  - [Can the author review their own pull request?](#can-the-author-review-their-own-pull-request)
+  - [The reviewer cannot be assigned / the reviewer request is refused. What now?](#the-reviewer-cannot-be-assigned-the-reviewer-request-is-refused-what-now)
+  - [My review was posted but the engine still says `review_not_landed`.](#my-review-was-posted-but-the-engine-still-says-review_not_landed)
+  - [Can a reviewer reuse a verdict after the author pushes a fix?](#can-a-reviewer-reuse-a-verdict-after-the-author-pushes-a-fix)
+  - [Does one PASS verdict suffice?](#does-one-pass-verdict-suffice)
+- [Repository shapes](#repository-shapes)
+  - [My repository only allows squash merges. What happens?](#my-repository-only-allows-squash-merges-what-happens)
+  - [What happens when the task branch is stale?](#what-happens-when-the-task-branch-is-stale)
+  - [Someone opened a second pull request for my task. And what about a draft?](#someone-opened-a-second-pull-request-for-my-task-and-what-about-a-draft)
+  - [Can it deliver a pull request whose head lives in a fork?](#can-it-deliver-a-pull-request-whose-head-lives-in-a-fork)
+- [Concurrency, state and recovery](#concurrency-state-and-recovery)
+  - [Two agents ran `create` on the same task. What happened?](#two-agents-ran-create-on-the-same-task-what-happened)
+  - [Can I put the journal in the repository?](#can-i-put-the-journal-in-the-repository)
+  - [The run died half way. Do I lose the pull request?](#the-run-died-half-way-do-i-lose-the-pull-request)
+  - [Why did merge answer `BLOCKED mirror_lag` after a successful merge?](#why-did-merge-answer-blocked-mirror_lag-after-a-successful-merge)
+  - [`reap` lists my pull request as an orphan. Will it close it?](#reap-lists-my-pull-request-as-an-orphan-will-it-close-it)
+- [Behaviour people find surprising](#behaviour-people-find-surprising)
+  - [I passed two roadmap items and it refused before committing.](#i-passed-two-roadmap-items-and-it-refused-before-committing)
+  - [It says `no_changes_to_deliver`. I thought it would commit for me.](#it-says-no_changes_to_deliver-i-thought-it-would-commit-for-me)
+  - [The provider returned an error on create, yet a pull request exists.](#the-provider-returned-an-error-on-create-yet-a-pull-request-exists)
+  - [Why does `merge` re-run preflight when it says preflight is informational there?](#why-does-merge-re-run-preflight-when-it-says-preflight-is-informational-there)
+  - [`RESULT: OK` but the journal is not at `done`. Is it delivered?](#result-ok-but-the-journal-is-not-at-done-is-it-delivered)
+  - [Does this engine prove my change is correct?](#does-this-engine-prove-my-change-is-correct)
+- [Where these answers come from](#where-these-answers-come-from)
+- [Last verified](#last-verified)
 
 Manual: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md). Task guide:
 [`docs/guides/pr_delivery_task_guide.md`](../guides/pr_delivery_task_guide.md). Operator guide:

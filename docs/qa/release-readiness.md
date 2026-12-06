@@ -8,6 +8,20 @@
 | Status | preparation only — no tag has been cut, no §11.4.40 retest has run |
 | Snapshot | `main` at `22fd0ef081c02489513a0dea02dd02a50c2ff046` (`22fd0ef0`), 2026-12-03T20:58Z |
 
+## Table of contents
+
+- [What this document is, and what it is not](#what-this-document-is-and-what-it-is-not)
+- [1. The next tag is `helixconstitution-v73.5` — and how that was derived](#1-the-next-tag-is-helixconstitution-v735-and-how-that-was-derived)
+- [2. Gates, their exact commands, and the measured status](#2-gates-their-exact-commands-and-the-measured-status)
+  - [Row 1 changed while this was being written](#row-1-changed-while-this-was-being-written)
+- [3. Why the failing rows are not surprises](#3-why-the-failing-rows-are-not-surprises)
+- [4. What remains, in cut order](#4-what-remains-in-cut-order)
+- [Honest boundary (`§11.4.6`)](#honest-boundary-1146)
+- [Amendment — 2026-12-04 01:05 UTC (state after the overnight cycle's fixes)](#amendment-2026-12-04-0105-utc-state-after-the-overnight-cycles-fixes)
+- [Amendment 2 — 2026-12-04 01:20 UTC (claims audit results applied)](#amendment-2-2026-12-04-0120-utc-claims-audit-results-applied)
+  - [The full-suite retest: two runs, neither green, both diagnosed](#the-full-suite-retest-two-runs-neither-green-both-diagnosed)
+
+
 ## What this document is, and what it is not
 
 This is the gate checklist a human reads before cutting the next tag. Every row names the exact

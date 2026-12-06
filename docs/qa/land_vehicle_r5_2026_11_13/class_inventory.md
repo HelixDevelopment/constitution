@@ -1,15 +1,27 @@
 # land_vehicle.sh round 5: class inventory
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | fixer working document, awaiting independent review (no GO is claimed) |
 | Rule | §11.4.276(C) and (E): name each class, enumerate every member with a control-needled instrument, then close every member or scope it out explicitly |
 | Lander | `scripts/release/land_vehicle.sh` (round 5) |
 | Test | `tests/release/test_land_vehicle.sh` (round 5) |
+
+## Table of contents
+
+- [Instruments (with control needles, §11.4.273)](#instruments-with-control-needles-114273)
+- [Class A: check, then use (the clone or an input can change in between)](#class-a-check-then-use-the-clone-or-an-input-can-change-in-between)
+- [Class B: minting an id, and showing it is new](#class-b-minting-an-id-and-showing-it-is-new)
+- [Class C: ambient git configuration and environment](#class-c-ambient-git-configuration-and-environment)
+  - [Environment](#environment)
+  - [Config, by section (all 94 sections of `git help --config`)](#config-by-section-all-94-sections-of-git-help---config)
+- [Class D: input parsing](#class-d-input-parsing)
+- [Class E: commit identity](#class-e-commit-identity)
+- [Honest boundaries (open on purpose, documented in the header)](#honest-boundaries-open-on-purpose-documented-in-the-header)
+
 
 The round-4 review (NO-GO, F1-F13) reported five classes. This file lists every member found in each class, not only the reported ones. Each member has one of three dispositions:
 

@@ -1,7 +1,31 @@
 # Independent review: fixu vehicle (bdc3ac43..270e4867, 12 commits)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdicts](#verdicts)
+- [Per-item review](#per-item-review)
+  - [CON-108: `scripts/fastcycle/tests/lib/review_record_genuine.sh` (GO)](#con-108-scriptsfastcycletestslibreview_record_genuinesh-go)
+  - [CON-109: ruler suite discovery and redpin RED_MODE (NO-GO)](#con-109-ruler-suite-discovery-and-redpin-red_mode-no-go)
+  - [CON-110: persistent-launch `XDG_RUNTIME_DIR` (GO-with-follow-ups)](#con-110-persistent-launch-xdg_runtime_dir-go-with-follow-ups)
+  - [CON-111: AF_UNIX socket (GO)](#con-111-af_unix-socket-go)
+  - [CON-112: `select_sample.py` restored symbols (GO-with-follow-ups)](#con-112-select_samplepy-restored-symbols-go-with-follow-ups)
+  - [CON-113: env-census allowlist row for `<eval>` (GO-with-follow-ups)](#con-113-env-census-allowlist-row-for-eval-go-with-follow-ups)
+  - [CON-047: known rows `reason:rc_3` (GO)](#con-047-known-rows-reasonrc_3-go)
+  - [CON-114: `sa_session_alive` under pipefail (GO-with-follow-ups)](#con-114-sa_session_alive-under-pipefail-go-with-follow-ups)
+  - [CON-089: lumen absent prerequisite (GO-with-follow-ups)](#con-089-lumen-absent-prerequisite-go-with-follow-ups)
+  - [CON-099: slicer case-insensitive (GO-with-follow-ups)](#con-099-slicer-case-insensitive-go-with-follow-ups)
+  - [CON-119: round8 fixture `.gitignore` (GO)](#con-119-round8-fixture-gitignore-go)
+  - [Tracker commit (7b51c4bf) and tracker rows (GO-with-follow-ups)](#tracker-commit-7b51c4bf-and-tracker-rows-go-with-follow-ups)
+- [Proposal: `fixu/resolve1_lock_diff_PROPOSED.txt` (assessed, not applied to any real tree)](#proposal-fixuresolve1_lock_diff_proposedtxt-assessed-not-applied-to-any-real-tree)
+- [Findings by severity](#findings-by-severity)
+- [Appendix: CON-112 downstream runs](#appendix-con-112-downstream-runs)
 
 | Field | Value |
 |---|---|

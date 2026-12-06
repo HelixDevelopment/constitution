@@ -1,6 +1,22 @@
 # cm_protected_regression_spec_gate.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T20:59:50Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:59:50Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+- [Honest boundary](#honest-boundary)
 
 ## Overview
 The `CM-PROTECTED-REGRESSION-SPEC-GATE` gate for **§11.4.248(B)**. A regression test that codifies a

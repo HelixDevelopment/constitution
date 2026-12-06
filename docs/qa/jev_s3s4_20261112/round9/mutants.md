@@ -1,15 +1,21 @@
 # Round 9 mutants of `scripts/jev/jev-place.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | evidence (gate-logic only, §11.4.289(C)(2); PROVISIONAL) |
 | Producer | snapshot s3, byte-equal in s4 (`frozen_s3.sha256`, `frozen_s4.sha256`) |
 | Generator | `tools/mkmut9.py.txt` (sha256 fce9a4d4ac7514fc…); runner `tools/runmut9.sh.txt` (95a116c6c0045567…); table `tools/mkmutmd.py.txt` |
+
+## Table of contents
+
+- [Totals](#totals)
+- [The two equivalent mutants](#the-two-equivalent-mutants)
+- [Incident: O9-13 survived on s3 (a test defect, fixed)](#incident-o9-13-survived-on-s3-a-test-defect-fixed)
+- [Incident: the first mutant run was invalid](#incident-the-first-mutant-run-was-invalid)
+
 
 Every mutant is a FULL copy of `scripts/jev` with one change (every substitution asserted to match exactly once). Each
 runs the suites r9, r8, r7, r6, placement in that order against a frozen snapshot and stops at the first suite that

@@ -1,7 +1,34 @@
 # Independent review: tracker-intake vehicle, round 4
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. Verdict and why](#1-verdict-and-why)
+- [2. Findings](#2-findings)
+  - [R4-1 (important, source-defect): a MERGE writes columns the vehicle did not change](#r4-1-important-source-defect-a-merge-writes-columns-the-vehicle-did-not-change)
+  - [R4-2 (important, test-instrumentation; source-defect under §11.4.235(D) for RV1, RV4, RV6): 7 of 8 reviewer mutants of `remint_ids.py` survive](#r4-2-important-test-instrumentation-source-defect-under-114235d-for-rv1-rv4-rv6-7-of-8-reviewer-mutants-of-remint_idspy-survive)
+  - [R4-3 (minor severity, source-defect; security surface, therefore not minor-class under §11.4.276(G.2)): lint pattern gaps for credential and display-control shapes](#r4-3-minor-severity-source-defect-security-surface-therefore-not-minor-class-under-114276g2-lint-pattern-gaps-for-credential-and-display-control-shapes)
+  - [R4-4 (minor, source-defect; minor-class): spaced en dash and worded partly-moved ranges are rewritten token by token](#r4-4-minor-source-defect-minor-class-spaced-en-dash-and-worded-partly-moved-ranges-are-rewritten-token-by-token)
+  - [R4-5 (minor, source-defect; minor-class): non-ASCII digits are accepted as own ids](#r4-5-minor-source-defect-minor-class-non-ascii-digits-are-accepted-as-own-ids)
+  - [R4-6 (minor, test-instrumentation; minor-class): two lint mutants survive](#r4-6-minor-test-instrumentation-minor-class-two-lint-mutants-survive)
+  - [R4-7 (nit, process-doc): `final_lint.txt` shows a command that does not run](#r4-7-nit-process-doc-final_linttxt-shows-a-command-that-does-not-run)
+  - [R4-8 (minor, process-doc; minor-class): red commands omit the preconditions they need (§11.4.292(C), §11.4.199(4))](#r4-8-minor-process-doc-minor-class-red-commands-omit-the-preconditions-they-need-114292c-1141994)
+  - [R4-9 (nit, source-defect): sidecar and URI hygiene](#r4-9-nit-source-defect-sidecar-and-uri-hygiene)
+  - [Observations (not findings)](#observations-not-findings)
+- [3. Closure of the round-3 findings](#3-closure-of-the-round-3-findings)
+- [4. Landing simulations](#4-landing-simulations)
+- [5. Data integrity](#5-data-integrity)
+- [6. Suites, static checks, secrets](#6-suites-static-checks-secrets)
+- [7. Reviewer mutants](#7-reviewer-mutants)
+- [8. Probes](#8-probes)
+- [9. UNCONFIRMED / UNKNOWN](#9-unconfirmed-unknown)
 
 | Field | Value |
 |---|---|

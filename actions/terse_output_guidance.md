@@ -3,9 +3,18 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Status | active |
 | Authority | constitution submodule, universal (§11.4.17). Measure **M5** of §11.4.141 — output is ~5× input price, so terseness is cost-leveraged. |
+
+## Table of contents
+
+- [The snippet (paste verbatim)](#the-snippet-paste-verbatim)
+- [Why it cannot lower quality](#why-it-cannot-lower-quality)
+- [Decoupling / reuse (§11.4.28)](#decoupling-reuse-11428)
+- [Cross-references](#cross-references)
+
 
 > **Reusable instruction snippet.** Paste verbatim into a subagent dispatch / system
 > instruction / agent-config to apply the §11.4.141 low-effort, concise-output discipline.

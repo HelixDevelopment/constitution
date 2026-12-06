@@ -1,8 +1,11 @@
 # Hooks FAQ — real questions about the PreToolUse guards
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
 Questions users actually ask about `scripts/hooks/`. Reference detail is in
 [`../manuals/hooks_manual.md`](../manuals/hooks_manual.md); walkthroughs in [`../guides/hooks_guide.md`](../guides/hooks_guide.md).
 

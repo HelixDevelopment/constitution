@@ -1,7 +1,26 @@
 # Agent-stack posture — FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Why does this repository care how MY agent is configured?](#why-does-this-repository-care-how-my-agent-is-configured)
+- [Is `enableAllProjectMcpServers: false` going to break my project servers?](#is-enableallprojectmcpservers-false-going-to-break-my-project-servers)
+- [The gate says my host has findings. Is my build blocked?](#the-gate-says-my-host-has-findings-is-my-build-blocked)
+- [Why is a missing `timeout` on a hook such a big deal?](#why-is-a-missing-timeout-on-a-hook-such-a-big-deal)
+- [My installer failed during a pull. Why did the pull exit 3?](#my-installer-failed-during-a-pull-why-did-the-pull-exit-3)
+- [Why not make every wiring failure fatal, then?](#why-not-make-every-wiring-failure-fatal-then)
+- [The applier moved my `opencode.jsonc`. Where did it go?](#the-applier-moved-my-opencodejsonc-where-did-it-go)
+- [Why two config files at all — can't opencode just read both?](#why-two-config-files-at-all-cant-opencode-just-read-both)
+- [What if I need a permissive setting for a specific experiment?](#what-if-i-need-a-permissive-setting-for-a-specific-experiment)
+- [Does any of this touch my credentials?](#does-any-of-this-touch-my-credentials)
+- [How do I know the checker itself is not bluffing?](#how-do-i-know-the-checker-itself-is-not-bluffing)
+
 **Authority:** §11.4.252 · §11.4.201 · §11.4.232 · §11.4.106 · §11.4.287 · CON-656
 
 ## Why does this repository care how MY agent is configured?

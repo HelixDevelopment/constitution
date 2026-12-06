@@ -9,6 +9,26 @@
 | Source | commit 39ad2ce (scanner gates scan the canon itself by default) |
 | Base | main at 7c0bcc9 |
 
+## Table of contents
+
+- [1. How the gates were scoped (no gate edited)](#1-how-the-gates-were-scoped-no-gate-edited)
+- [2. CM-DANGEROUS-COMBINATION-FAIL-CLOSED on first-party source](#2-cm-dangerous-combination-fail-closed-on-first-party-source)
+  - [Classification](#classification)
+  - [Suggested gate repair (a separate work item, not done)](#suggested-gate-repair-a-separate-work-item-not-done)
+- [3. CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT](#3-cm-oracle-strategy-named-and-independent)
+  - [Is the annotation grammar realistic?](#is-the-annotation-grammar-realistic)
+  - [Staged adoption plan (ratchet, per §11.4.224(E) / §11.4.135 style)](#staged-adoption-plan-ratchet-per-114224e-114135-style)
+- [4. Honest boundaries](#4-honest-boundaries)
+- [5. Follow-up: the three "reviewer's second look" items, investigated (2026-10-31)](#5-follow-up-the-three-reviewers-second-look-items-investigated-2026-10-31)
+- [6. Note 2026-11-01: third-party prune narrowed (operator decision)](#6-note-2026-11-01-third-party-prune-narrowed-operator-decision)
+- [7. Note 2026-11-01: nested third_party marking, and what it did not change](#7-note-2026-11-01-nested-third_party-marking-and-what-it-did-not-change)
+- [Addendum 2026-11-01 — helix-deps.yaml third-party entries](#addendum-2026-11-01-helix-depsyaml-third-party-entries)
+- [Addendum 2026-11-01 (2) — eight more third-party entries, continuum pin, nested-path gate](#addendum-2026-11-01-2-eight-more-third-party-entries-continuum-pin-nested-path-gate)
+- [Addendum 2026-11-01: remaining hand-written helix-deps.yaml readers converted](#addendum-2026-11-01-remaining-hand-written-helix-depsyaml-readers-converted)
+- [Round-5 (last §11.4.276 round) 2026-11-01](#round-5-last-114276-round-2026-11-01)
+- [Follow-up round 2026-11-03](#follow-up-round-2026-11-03)
+
+
 Evidence logs (all under `/home/milosvasic/.cache/claude-tmp/`): `dcfc_first_party.log`, `oracle_first_party.log`, `oracle_default.log`. "PROVEN" means measured in this session with the command shown. Anything else is marked UNCONFIRMED.
 
 ## 1. How the gates were scoped (no gate edited)

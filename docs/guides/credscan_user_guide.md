@@ -12,6 +12,15 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
+## Table of contents
+
+- [What it is for](#what-it-is-for)
+- [Quick start](#quick-start)
+- [Run it on a timer (systemd user, low priority)](#run-it-on-a-timer-systemd-user-low-priority)
+- [Reading "skipped"](#reading-skipped)
+- [The optional prompt hook](#the-optional-prompt-hook)
+
+
 ## What it is for
 
 Agent transcripts (`~/.claude-shared/projects`), prompt history (`~/.claude-shared/history.jsonl`) and scratch secret directories persist whatever was typed or printed. credscan counts credential-SHAPED strings in those places. It never prints a value, a prefix or a hash. It does not remove anything: it makes sure the count never grows silently.

@@ -1,6 +1,23 @@
 # cm_badge_machine_derived_source.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Provenance manifest format (consumer-owned DATA, §11.4.28 / §11.4.35)](#provenance-manifest-format-consumer-owned-data-11428-11435)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-BADGE-MACHINE-DERIVED-SOURCE` gate for **§11.4.259**. That anchor requires every README badge to be

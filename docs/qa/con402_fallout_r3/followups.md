@@ -1,7 +1,19 @@
 # CON-402 audit fallout, round 3: follow-up items and honest boundaries
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [FU-1 (corrected per review R2-5): attributes inherited from a sourcing parent or BASH_ENV](#fu-1-corrected-per-review-r2-5-attributes-inherited-from-a-sourcing-parent-or-bash_env)
+- [FU-2: CLOSED in round 3 by the unset allow-list](#fu-2-closed-in-round-3-by-the-unset-allow-list)
+- [FU-3 (carried over, pre-existing): two here-documents opened on one line](#fu-3-carried-over-pre-existing-two-here-documents-opened-on-one-line)
+- [FU-4 (carried over): N6 in fc_supervisor.py](#fu-4-carried-over-n6-in-fc_supervisorpy)
+- [FU-5 (corrected per review R2-8): work-directory mode drift on this host](#fu-5-corrected-per-review-r2-8-work-directory-mode-drift-on-this-host)
 
 Status: PROVISIONAL. Every item below is a placeholder for the tracker (no id minted here). Evidence class:
 gate-logic (hermetic tests of a census and of test layers), not a live product run. This file supersedes

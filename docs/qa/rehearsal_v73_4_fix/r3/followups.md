@@ -1,7 +1,17 @@
 # CON-423 r3: follow-ups and operator questions (nothing here is filed; section 11.4.214 dedupe first)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [I1 (review r2 info): forge/lib/credentials.sh token shape without LC_ALL=C](#i1-review-r2-info-forgelibcredentialssh-token-shape-without-lc_allc)
+- [F1 (review r2 process): Ready-for-testing items that say "no scheduler entry exists" (OPERATOR QUESTION)](#f1-review-r2-process-ready-for-testing-items-that-say-no-scheduler-entry-exists-operator-question)
+- [Id collision with the Jev r12 bundle](#id-collision-with-the-jev-r12-bundle)
 
 ## I1 (review r2 info): forge/lib/credentials.sh token shape without LC_ALL=C
 

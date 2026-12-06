@@ -1,7 +1,19 @@
 # CON-234 class, round 4 (structural): threat model, design and census
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Threat model (what can carry a secret)](#1-threat-model-what-can-carry-a-secret)
+- [2. Design (closes the class by construction)](#2-design-closes-the-class-by-construction)
+- [3. What is left (honest limits, also in the helper header)](#3-what-is-left-honest-limits-also-in-the-helper-header)
+- [4. Census (§11.4.273, control needles)](#4-census-114273-control-needles)
+- [5. Mutation run](#5-mutation-run)
 
 | Field | Value |
 |---|---|

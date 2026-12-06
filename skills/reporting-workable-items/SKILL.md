@@ -3,6 +3,23 @@ name: reporting-workable-items
 description: 'Use whenever anything trackable is reported or discovered — a bug, a defect, a regression, a feature request, an internal task, a gap, "this is broken", "we should add X", "remember to do Y" — or when the operator invokes /issue, /bug, /task (or their /helix: and /default- forms, or the ISSUE/BUG/TASK action prefixes). Use it BEFORE answering a report in prose, and use it to check whether a report you are about to acknowledge has actually been turned into a real tracked item.'
 version: 1.2.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-15 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [The three report directives](#the-three-report-directives)
+- [Classification is a closed set (§11.4.16)](#classification-is-a-closed-set-11416)
+- [What a GOOD report contains](#what-a-good-report-contains)
+- [What creating an item actually does](#what-creating-an-item-actually-does)
+- [Anti-bluff on every step (§11.4 / §11.4.6)](#anti-bluff-on-every-step-114-1146)
+- [After the item exists](#after-the-item-exists)
+
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
 # consumers ignore unknown YAML keys. Carried forward verbatim from the

@@ -1,7 +1,19 @@
 # Step 3 — the gate suite runs in the consumer
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:29:59Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:29:59Z |
+| Status | active |
+
+## Table of contents
+
+- [3a — default invocation (no `--root`): the gates measure the CONSTITUTION, not the consumer](#3a-default-invocation-no---root-the-gates-measure-the-constitution-not-the-consumer)
+- [3b — pointed at the consumer with `--root`: two work, two fail, one is BROKEN](#3b-pointed-at-the-consumer-with---root-two-work-two-fail-one-is-broken)
+  - [BROKEN — `cm_doc_reachability --root <consumer>` refuses on a consumer](#broken-cm_doc_reachability---root-consumer-refuses-on-a-consumer)
+- [Verdict](#verdict)
+- [NOT wired in a consumer (step-3 scope)](#not-wired-in-a-consumer-step-3-scope)
 
 Raw captures: `raw/03*.log`. Every gate was invoked from the consumer's own constitution copy
 (`submodules/constitution/scripts/gates/`), with cwd = the consumer root.

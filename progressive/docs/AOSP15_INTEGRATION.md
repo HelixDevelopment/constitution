@@ -1,5 +1,11 @@
 # AOSP 15 consumer integration
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-18T02:42:48Z |
+| Status | active |
 The constitution is a **developer/agent tooling** layer. It never enters an OS
 partition.
 

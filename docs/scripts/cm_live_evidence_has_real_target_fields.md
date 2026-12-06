@@ -1,6 +1,22 @@
 # cm_live_evidence_has_real_target_fields.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T21:01:38Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:01:38Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [What it checks](#what-it-checks)
+- [Control needle](#control-needle)
+- [Honest boundary](#honest-boundary)
+- [Exit codes](#exit-codes)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **§11.4.289(D)**: a record labelled **live** must carry machine fields proving a **real

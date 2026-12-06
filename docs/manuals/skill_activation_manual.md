@@ -1,9 +1,34 @@
 # Skill Activation Manual — `scripts/skill_activation/` (commands, manifest, claims, budget gate, exit codes)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Reference manual for the dynamic skill-activation engine (§11.4.272). |
 
-**Status:** active. Reference manual for the dynamic skill-activation engine (§11.4.272).
+## Table of contents
+
+- [1. Purpose, in one paragraph](#1-purpose-in-one-paragraph)
+- [2. Pieces](#2-pieces)
+- [3. Where state lives](#3-where-state-lives)
+- [4. Commands](#4-commands)
+  - [4.1 `list`](#41-list)
+  - [4.2 `status`](#42-status)
+  - [4.3 `activate NAME`](#43-activate-name)
+  - [4.4 `deactivate NAME`](#44-deactivate-name)
+  - [4.5 `prune`](#45-prune)
+  - [4.6 `session-init`](#46-session-init)
+  - [4.7 `gc`](#47-gc)
+- [5. The manifest (consumer DATA)](#5-the-manifest-consumer-data)
+- [6. Prune is the default, and it is not a §11.4.122 removal](#6-prune-is-the-default-and-it-is-not-a-114122-removal)
+- [7. Session identity and claims](#7-session-identity-and-claims)
+- [8. `resolve_engine.sh` — both modes](#8-resolve_enginesh-both-modes)
+- [9. The budget gate](#9-the-budget-gate)
+- [10. Exit codes (all pieces)](#10-exit-codes-all-pieces)
+- [11. Known limitations (§11.4.6)](#11-known-limitations-1146)
+- [12. Related documents](#12-related-documents)
+
 Task-shaped instructions: [the skill activation guide](../guides/skill_activation_guide.md).
 Recurring confusion: [the skill activation FAQ](../faq/skill_activation_faq.md).
 

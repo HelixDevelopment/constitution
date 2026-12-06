@@ -1,6 +1,21 @@
 # cm_payg_default_cheap_tier.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T12:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 Enforces **§11.4.301 — cost-tier default-deny**. A pay-as-you-go (metered API-key) provider alias

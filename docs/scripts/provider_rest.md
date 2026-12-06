@@ -1,7 +1,22 @@
 # provider_rest.sh — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:12:43Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:12:43Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [HONEST BOUNDARY (§11.4.6)](#honest-boundary-1146)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Adapter: `scripts/pr/lib/provider_rest.sh` (sourced by `scripts/pr/lib/provider.sh`; never executed on its
 own). Engine guide: `docs/scripts/pr_deliver.md`. Manual:

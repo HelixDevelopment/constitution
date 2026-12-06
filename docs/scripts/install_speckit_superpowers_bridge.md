@@ -1,7 +1,21 @@
 # install_speckit_superpowers_bridge.sh — HXC-159 Bridge layer installer (L3 + L4)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:10:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T15:49:56Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

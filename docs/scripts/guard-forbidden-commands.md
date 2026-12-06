@@ -1,7 +1,24 @@
 # guard-forbidden-commands.sh
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:07Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-07-11 |
+| Last modified | 2026-12-04T14:04:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Scope / forbidden classes (four, exactly as coded)](#scope-forbidden-classes-four-exactly-as-coded)
+- [Behaviour matrix](#behaviour-matrix)
+- [The force-push detection specifics (2026-07-11 fix)](#the-force-push-detection-specifics-2026-07-11-fix)
+- [Edge cases](#edge-cases)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related scripts](#related-scripts)
+- [Testing](#testing)
 
 **Rev 2 change (BOB-099 / 2026-08-19)** — closed the CARRIER-vs-INVOCATION
 false-positive class (§11.4.196(D) / §11.4.201(7)(a)) for the emulator,

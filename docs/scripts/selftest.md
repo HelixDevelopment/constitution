@@ -1,7 +1,21 @@
 # selftest.sh — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-05T01:07:52Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:07:52Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Script: `scripts/pr/selftest.sh`. Companion: [`selftest_mutations.sh`](selftest_mutations.md). Engine guide:
 [`pr_deliver.md`](pr_deliver.md), manual: `docs/manuals/pr_delivery_engine_manual.md`, task guide:

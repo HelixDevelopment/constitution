@@ -1,7 +1,21 @@
 # covenant_propagation_engine.sh — the one engine behind all 111 `CM-COVENANT-114-N-PROPAGATION` gates
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:34:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:34:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The check](#the-check)
+- [Exit-code contract](#exit-code-contract)
+- [Measured state on this tree (2026-12-05)](#measured-state-on-this-tree-2026-12-05)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,22 @@
 # Release log — helix_translate-2.3.1
 
-**Revision:** 1
-**Last modified:** 2026-06-15T19:11:59Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Changes by type](#changes-by-type)
+  - [Features (30)](#features-30)
+  - [Fixes (2)](#fixes-2)
+  - [Documentation (3)](#documentation-3)
+  - [Chores and maintenance (1)](#chores-and-maintenance-1)
+  - [Other changes (116)](#other-changes-116)
+- [Full commit list (152 commits, newest first)](#full-commit-list-152-commits-newest-first)
+- [Verification](#verification)
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

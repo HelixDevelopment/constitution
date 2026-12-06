@@ -1,15 +1,20 @@
 # Calibration status file — the one shared schema
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-12-03 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | active |
 | Owner | `scripts/jev/jev-calibrate.sh` (producer); `scripts/jev/jev-status.sh` (the only reader of the raw file) |
 | Contract test | `tests/jev/test_jev_calibration_contract.sh` (real producer, no hand-written consumer fixture, paired mutations) |
+
+## Table of contents
+
+- [The file](#the-file)
+- [What consumers read (`jev-status.sh --json`)](#what-consumers-read-jev-statussh---json)
+- [Changing the schema](#changing-the-schema)
+
 
 Why this document exists: the producer wrote `last_run_ts` and `per_type.<type>.{promoted,agreement}`, but the banner and the
 report read `.last_run`, `.promoted[]` and `.agreement`. The tests fed the consumers a file in the consumers' assumed shape,

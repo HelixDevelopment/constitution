@@ -1,5 +1,18 @@
 # Jev live test matrix (J-07)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-03T15:42:46Z |
+| Status | active |
+
+## Table of contents
+
+- [Test types](#test-types)
+- [Scenario matrix](#scenario-matrix)
+- [Honest limits](#honest-limits)
+
 Runner: `tests/jev_live/run_matrix.sh [--only <section regex>]` (`KEEP=1` keeps the sandbox). Evidence:
 `tests/jev_live/evidence/<UTC>/{verdicts/*.json,artifacts/*,results.tsv,summary.json}`; each verdict JSON carries
 test id, type, evidence class, verdict, producing command, artifact sha256 and timestamp. Credentials are referenced by

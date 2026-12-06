@@ -1,15 +1,37 @@
 # Supported git providers for the release engine
 
-**Revision:** 2
-**Last modified:** 2026-12-04T22:09:51Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:13:01Z |
 | Status | active |
 | Status summary | One page per provider for `scripts/release/release_all.sh`: the `TARGET=` line shape, the token variable, what "release" actually means on that platform, and the hostname auto-detected from a git remote. |
 | Scope | Operators who run `/release` or `scripts/release.sh` and need the platform leg to publish; contributors adding a platform the engine does not support yet. |
 | Authority | Tool documentation. No new anchor and no new CM-* token. §11.4.10 (credentials by name only), §11.4.18 (script documentation), §11.4.289 (evidence classes), §11.4.299 (a release whose commits are not on every upstream is not released) govern. |
 | Source of truth | `scripts/release/release_all.sh` at the revision this guide was read from. If the script and this page disagree, the script wins. |
+
+## Table of contents
+
+- [What the engine actually supports](#what-the-engine-actually-supports)
+- [Summary](#summary)
+- [Where the target list comes from](#where-the-target-list-comes-from)
+  - [`TARGET=` row shape](#target-row-shape)
+- [Provider-by-provider](#provider-by-provider)
+  - [GitHub](#github)
+  - [GitLab](#gitlab)
+  - [Codeberg (Forgejo) and git.m3w.org (Gitea)](#codeberg-forgejo-and-gitm3worg-gitea)
+  - [GitVerse](#gitverse)
+  - [GitFlic](#gitflic)
+  - [Bitbucket Cloud — no release object](#bitbucket-cloud-no-release-object)
+  - [Azure Repos — no release object](#azure-repos-no-release-object)
+  - [AWS CodeCommit — no release object, and not an HTTP-token service](#aws-codecommit-no-release-object-and-not-an-http-token-service)
+  - [Gitee](#gitee)
+- [Partial configuration — the common case](#partial-configuration-the-common-case)
+- [Adding a provider this engine does not support](#adding-a-provider-this-engine-does-not-support)
+- [What is and is not verified](#what-is-and-is-not-verified)
+- [Cross-references](#cross-references)
+
 
 ## What the engine actually supports
 

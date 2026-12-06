@@ -1,6 +1,25 @@
 # cm_multitrack_engine_in_constitution.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [1. PRESENCE](#1-presence)
+  - [2. DECOUPLING](#2-decoupling)
+  - [3. PARSEABILITY (§11.4.67)](#3-parseability-11467)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-MULTITRACK-ENGINE-IN-CONSTITUTION` for **§11.4.187** (automatic multi-track ruler orchestration).

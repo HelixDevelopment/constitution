@@ -1,7 +1,24 @@
 # git_env_class_census — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:27:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:27:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The methodological lesson (round 3, review of 005bcfd1, R3-1)](#the-methodological-lesson-round-3-review-of-005bcfd1-r3-1)
+- [Why this is a correctness bug, not a hygiene issue](#why-this-is-a-correctness-bug-not-a-hygiene-issue)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/git_env_class_census.py` (1536 lines).
 

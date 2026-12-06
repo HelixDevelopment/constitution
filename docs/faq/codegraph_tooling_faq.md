@@ -1,16 +1,73 @@
 # CodeGraph Tooling FAQ
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:45:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-05T00:53:36Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/codegraph/`, each tied to the script or registry that settles it. |
 | Authority | The scripts govern. §11.4.78 / §11.4.80 (indexing), §11.4.201 (guard honesty), §11.4.232 (liveness), §11.4.263 (signal safety), §11.4.273 (instrument honesty), §12.6 / §12.12 (host budgets). |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Why this layer exists at all](#why-this-layer-exists-at-all)
+  - [Why can't I just run `codegraph index`?](#why-cant-i-just-run-codegraph-index)
+  - [What is actually patched?](#what-is-actually-patched)
+  - [Which patches run by default?](#which-patches-run-by-default)
+  - [Does `--list-patches` list all six?](#does---list-patches-list-all-six)
+  - [Is this layer the index, or a wrapper?](#is-this-layer-the-index-or-a-wrapper)
+- [The writer entry](#the-writer-entry)
+  - [`codegraph_safe.sh` returned 0 but nothing happened?](#codegraph_safesh-returned-0-but-nothing-happened)
+  - [When is a `sync` incremental and when is it bulk?](#when-is-a-sync-incremental-and-when-is-it-bulk)
+  - [Is the pending count a `COUNT(*)`?](#is-the-pending-count-a-count)
+  - [Why does `preflight` refuse on my machine?](#why-does-preflight-refuse-on-my-machine)
+  - [How do I lower the memory floor?](#how-do-i-lower-the-memory-floor)
+  - [What are `CG_SAFE_TEST_*` and can I use them to get past the check?](#what-are-cg_safe_test_-and-can-i-use-them-to-get-past-the-check)
+  - [May a second script `sync` the same index?](#may-a-second-script-sync-the-same-index)
+- [The read-only MCP server](#the-read-only-mcp-server)
+  - [Why not `codegraph serve --mcp` directly?](#why-not-codegraph-serve---mcp-directly)
+  - [How does it decide a writer is live?](#how-does-it-decide-a-writer-is-live)
+  - [My host config still registers `codegraph serve --mcp`. How do I fix it?](#my-host-config-still-registers-codegraph-serve---mcp-how-do-i-fix-it)
+  - [`--dry-run` returned `"ok": true`. Is the server safe to leave running?](#--dry-run-returned-ok-true-is-the-server-safe-to-leave-running)
+  - [Why does it refuse `index`/`sync`/`init`?](#why-does-it-refuse-indexsyncinit)
+  - [Exit 3 says there is no index. Can't the server create one?](#exit-3-says-there-is-no-index-cant-the-server-create-one)
+  - [The preflight says P7 FAIL about `~/.claude.json`. What is that?](#the-preflight-says-p7-fail-about-claudejson-what-is-that)
+  - [Do P2/P3/P7 look at everything?](#do-p2p3p7-look-at-everything)
+- [The patches and the runner](#the-patches-and-the-runner)
+  - [What is a "runner key"?](#what-is-a-runner-key)
+  - [Where do runners live?](#where-do-runners-live)
+  - [Why is `mcpro1` exclusive?](#why-is-mcpro1-exclusive)
+  - [`fk_index_patch.py` exited 3. Is that a failure?](#fk_index_patchpy-exited-3-is-that-a-failure)
+  - [`--print-bin` printed nothing but exited 0?](#--print-bin-printed-nothing-but-exited-0)
+  - [Can I point the tooling at a specific runner?](#can-i-point-the-tooling-at-a-specific-runner)
+  - [How do I add a patch?](#how-do-i-add-a-patch)
+- [Stalls, tripping and locks](#stalls-tripping-and-locks)
+  - [A "STALL" was detected. Is my indexer killed?](#a-stall-was-detected-is-my-indexer-killed)
+  - [The tripwire fired. Did I lose the run?](#the-tripwire-fired-did-i-lose-the-run)
+  - [Can the tripwire signal the wrong process?](#can-the-tripwire-signal-the-wrong-process)
+  - [Should I delete `codegraph.lock`?](#should-i-delete-codegraphlock)
+  - [Why was my second invocation refused with exit 3?](#why-was-my-second-invocation-refused-with-exit-3)
+- [Scope and verification](#scope-and-verification)
+  - [`verify` failed with `SCOPE FAIL`. What now?](#verify-failed-with-scope-fail-what-now)
+  - [Does an absent `scope_exceptions.txt` widen or narrow scope?](#does-an-absent-scope_exceptionstxt-widen-or-narrow-scope)
+  - [Can I hand-edit the generated `codegraph.json`?](#can-i-hand-edit-the-generated-codegraphjson)
+  - [`verify` failed on `pending_zero` but I did not touch refs.](#verify-failed-on-pending_zero-but-i-did-not-touch-refs)
+  - [Does a green `verify` mean the index is good?](#does-a-green-verify-mean-the-index-is-good)
+  - [`--expected-count` — why zero tolerance by default?](#--expected-count-why-zero-tolerance-by-default)
+- [What this tooling does *not* do](#what-this-tooling-does-not-do)
+  - [Does it prevent a slow-but-progressing index from taking hours?](#does-it-prevent-a-slow-but-progressing-index-from-taking-hours)
+  - [Does `codegraph_guard.sh` understand intent?](#does-codegraph_guardsh-understand-intent)
+  - [`codegraph_guard.sh` is red on a test file I did not touch. Is the guard broken?](#codegraph_guardsh-is-red-on-a-test-file-i-did-not-touch-is-the-guard-broken)
+  - [Does the manual's `tests/run_all.sh` exist?](#does-the-manuals-testsrun_allsh-exist)
+  - [Is every tool here tested?](#is-every-tool-here-tested)
+  - [Does the tooling run `codegraph upgrade` for me?](#does-the-tooling-run-codegraph-upgrade-for-me)
+  - [Does anything here index the index (metadata about the index)?](#does-anything-here-index-the-index-metadata-about-the-index)
+  - [Is the read-only server actually proven read-only, permanently?](#is-the-read-only-server-actually-proven-read-only-permanently)
+
 
 Related: [codegraph manual](../manuals/codegraph_tooling_manual.md) · [codegraph guide](../guides/codegraph_tooling_guide.md)
 

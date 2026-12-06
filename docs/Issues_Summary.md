@@ -1,7 +1,16 @@
 # Issues_Summary
 
-**Revision:** 34
-**Last modified:** 2026-12-06T14:59:37Z
+| Field | Value |
+|---|---|
+| Revision | 34 |
+| Created | 2026-11-04 |
+| Last modified | 2026-12-06T14:59:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Counts by Type × Status](#counts-by-type-status)
+- [Items](#items)
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 

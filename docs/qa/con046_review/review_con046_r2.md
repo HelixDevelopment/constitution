@@ -1,7 +1,28 @@
 # Independent re-review, round 2: vehicle/con046 (CM-SUBMODULE-PIN-NOT-DOWNGRADED)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Merge onto current main](#merge-onto-current-main)
+- [Prior findings: re-verified with my own probes](#prior-findings-re-verified-with-my-own-probes)
+- [Findings](#findings)
+  - [R2-I1 important (source-defect): a waiver stays valid in HEAD and silently allows a later downgrade of the same kind as the incident; the header says it is single-commit](#r2-i1-important-source-defect-a-waiver-stays-valid-in-head-and-silently-allows-a-later-downgrade-of-the-same-kind-as-the-incident-the-header-says-it-is-single-commit)
+  - [R2-m1 minor (source-defect): in a shallow submodule, a forward bump that can be proven is refused as BLIND](#r2-m1-minor-source-defect-in-a-shallow-submodule-a-forward-bump-that-can-be-proven-is-refused-as-blind)
+  - [R2-m2 minor (source-defect): two fail-open paths when the gate is run directly (the hook path is not affected)](#r2-m2-minor-source-defect-two-fail-open-paths-when-the-gate-is-run-directly-the-hook-path-is-not-affected)
+  - [R2-m3 minor (source-defect / claim): the authoriser-versus-committer check is weaker than stated](#r2-m3-minor-source-defect-claim-the-authoriser-versus-committer-check-is-weaker-than-stated)
+  - [R2-m4 minor (source-defect / claim): the waiver item key is fixed to `CON-NNN`, but the gate and hook are called universal and supported when vendored](#r2-m4-minor-source-defect-claim-the-waiver-item-key-is-fixed-to-con-nnn-but-the-gate-and-hook-are-called-universal-and-supported-when-vendored)
+  - [R2-m5 minor (test-instrumentation): five reviewer-written mutants survive the author's suite (11.4.194(6)(d))](#r2-m5-minor-test-instrumentation-five-reviewer-written-mutants-survive-the-authors-suite-1141946d)
+  - [R2-m6 minor (process-doc / test-instrumentation): the hook-level RED was never shown; the worktree fixture is not a real submodule](#r2-m6-minor-process-doc-test-instrumentation-the-hook-level-red-was-never-shown-the-worktree-fixture-is-not-a-real-submodule)
+  - [Nits](#nits)
+- [Heuristic-tower check (11.4.250)](#heuristic-tower-check-114250)
+- [Does the gate claim more than it enforces?](#does-the-gate-claim-more-than-it-enforces)
+- [Evidence files (scratchpad)](#evidence-files-scratchpad)
 
 | Field | Value |
 |---|---|

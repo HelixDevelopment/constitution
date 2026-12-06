@@ -1,14 +1,19 @@
 # /constitution per-agent wiring plan
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-10-31 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | investigation only; nothing here is wired by this document |
 | Scope | scripts/install_cli_agent_plugins.sh, scripts/post_update_hook.sh (read, not edited) |
+
+## Table of contents
+
+- [What exists (read from source, this session)](#what-exists-read-from-source-this-session)
+- [Per agent](#per-agent)
+- [Proposed work (not done)](#proposed-work-not-done)
+
 
 ## What exists (read from source, this session)
 

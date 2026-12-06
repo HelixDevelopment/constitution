@@ -1,7 +1,21 @@
 # pointer_carrier.sh — the fence-aware §11.4.35 pointer-inheritance predicate
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:42:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:42:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [It exists to close a measured divergence](#it-exists-to-close-a-measured-divergence)
+- [The predicate — fence-aware, not substring (§11.4.201(7)(a))](#the-predicate-fence-aware-not-substring-1142017a)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

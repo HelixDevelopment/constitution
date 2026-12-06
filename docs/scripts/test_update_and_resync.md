@@ -1,7 +1,23 @@
 # test_update_and_resync — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T12:29:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:29:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why the routing assertion is the important one](#why-the-routing-assertion-is-the-important-one)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_update_and_resync.sh` (97 lines).
 Tests under test: `scripts/codegraph_update_and_resync.sh`.

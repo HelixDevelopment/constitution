@@ -1,7 +1,21 @@
 # test_consumer_enumerate_red.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-06T19:28:06Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T19:28:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Internal behaviour](#internal-behaviour)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

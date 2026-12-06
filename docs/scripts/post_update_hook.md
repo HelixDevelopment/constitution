@@ -1,7 +1,22 @@
 # `scripts/post_update_hook.sh`
 
-**Revision:** 11
-**Last modified:** 2026-12-04T23:12:56Z
+| Field | Value |
+|---|---|
+| Revision | 11 |
+| Created | 2026-07-15 |
+| Last modified | 2026-12-04T23:12:56Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Internal behaviour](#internal-behaviour)
+- [Edge cases](#edge-cases)
+- [Two defects fixed on 2026-07-15 (both silently disabled this seam)](#two-defects-fixed-on-2026-07-15-both-silently-disabled-this-seam)
+- [Related](#related)
+
 **Authority:** §11.4.164 (post-update auto-propagation) · §11.4.140 (action directives) · §11.4.28 / §11.4.80 (inherit by reference)
 
 ## Overview

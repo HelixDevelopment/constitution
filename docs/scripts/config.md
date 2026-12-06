@@ -1,7 +1,25 @@
 # config.py
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:29Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T21:12:29Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Two strictness details worth knowing](#two-strictness-details-worth-knowing)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exported surface](#exported-surface)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [The other `config` — `scripts/pr/lib/config.sh` (different file, same basename)](#the-other-config-scriptsprlibconfigsh-different-file-same-basename)
+- [Last verified](#last-verified)
 
 ## Overview
 

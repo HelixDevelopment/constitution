@@ -3,11 +3,25 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-03T20:10:00Z |
+| Status | active |
 | Item | CON-614 |
 | Tree verified | worktree `wt-setup`, branch `feat/setup-sh`, HEAD `f720680d`, merged to `main` as `7503b594` |
 | Reviewer | independent agent (did not write the code) |
 | Method | own fixtures, own mutations, live before/after contrast, two full suite runs |
+
+## Table of contents
+
+- [C1 (CRITICAL, data loss) — `--ref` rollback must never delete a pre-existing repository](#c1-critical-data-loss---ref-rollback-must-never-delete-a-pre-existing-repository)
+- [I1 — identity is checked on content that SETUP ITSELF brings in](#i1-identity-is-checked-on-content-that-setup-itself-brings-in)
+- [I2 — a marker block whose `@` pointer dangles does not count as inheriting](#i2-a-marker-block-whose-pointer-dangles-does-not-count-as-inheriting)
+- [I3 — a standalone nested clone is updated but never staged](#i3-a-standalone-nested-clone-is-updated-but-never-staged)
+- [I4 — the codegraph step no longer claims completion it did not observe](#i4-the-codegraph-step-no-longer-claims-completion-it-did-not-observe)
+- [Suite results](#suite-results)
+- [Residuals (carried as follow-ups)](#residuals-carried-as-follow-ups)
+- [Verdict](#verdict)
+
 
 ## C1 (CRITICAL, data loss) — `--ref` rollback must never delete a pre-existing repository
 

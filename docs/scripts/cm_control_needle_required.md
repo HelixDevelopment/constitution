@@ -1,6 +1,23 @@
 # cm_control_needle_required.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:13:20Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:13:20Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **FR-005 / FR-006** — the general control-needle rule behind **§11.4.201(7)(b)** and **§11.4.273**: a

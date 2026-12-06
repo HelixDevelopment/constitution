@@ -1,5 +1,33 @@
 # pi-constitution — Technical Specification
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-26 |
+| Last modified | 2026-11-26T00:16:13Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Extension identity](#1-extension-identity)
+- [2. ExtensionAPI surface used](#2-extensionapi-surface-used)
+  - [Not used (deliberately)](#not-used-deliberately)
+- [3. Types](#3-types)
+  - [3.1 Triase codes](#31-triase-codes)
+  - [3.2 Collaboration packets](#32-collaboration-packets)
+  - [3.3 Audit result](#33-audit-result)
+  - [3.4 Custom tool: `pi-constitution-doctor`](#34-custom-tool-pi-constitution-doctor)
+- [4. Event contracts](#4-event-contracts)
+  - [4.1 `session_start`](#41-session_start)
+  - [4.2 `tool_call` (bash)](#42-tool_call-bash)
+- [5. Behavior specification](#5-behavior-specification)
+  - [5.1 session_start flow](#51-session_start-flow)
+  - [5.2 tool_call guard flow](#52-tool_call-guard-flow)
+- [6. Error handling & triage codes](#6-error-handling-triage-codes)
+- [7. Security & trust boundary](#7-security-trust-boundary)
+- [8. Performance characteristics](#8-performance-characteristics)
+- [9. Compliance with best-practices-pi-extension](#9-compliance-with-best-practices-pi-extension)
+
 **Version:** 1.0.0 · **Schema:** `pi.extension.v1` · **Status:** active
 
 This document is the authoritative technical specification for the `pi-constitution`

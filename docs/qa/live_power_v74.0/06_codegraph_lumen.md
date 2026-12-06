@@ -1,7 +1,18 @@
 # Step 6 — CodeGraph / Lumen reachability in the consumer
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [CodeGraph — WIRED and LIVE](#codegraph-wired-and-live)
+- [Lumen — installed and health-OK, but NOT registered and NOT usable for the consumer](#lumen-installed-and-health-ok-but-not-registered-and-not-usable-for-the-consumer)
+  - [The `index_status` answer is a FALSE-NULL shape and is NOT read as evidence](#the-index_status-answer-is-a-false-null-shape-and-is-not-read-as-evidence)
+- [Verdict](#verdict)
 
 Raw captures: `raw/06*.log`, `raw/06b_mcp_tools_list.json`.
 

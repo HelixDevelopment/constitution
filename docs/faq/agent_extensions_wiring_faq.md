@@ -3,9 +3,24 @@
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |
 | Status | active |
 | Authority | §11.4.228, §11.4.280, §11.4.275, §11.4.257 |
+
+## Table of contents
+
+- ["It says `unsupported` for codex — is Codex broken?"](#it-says-unsupported-for-codex-is-codex-broken)
+- ["Why does gemini say `unsupported` when its MCP entry was written?"](#why-does-gemini-say-unsupported-when-its-mcp-entry-was-written)
+- ["Why is there only ONE instruction block when eight agents were detected?"](#why-is-there-only-one-instruction-block-when-eight-agents-were-detected)
+- ["Is my existing MCP server going to be lost?"](#is-my-existing-mcp-server-going-to-be-lost)
+- ["Does the CodeGraph MCP server write the index while my build is running?"](#does-the-codegraph-mcp-server-write-the-index-while-my-build-is-running)
+- ["Why isn't `~/.claude.json` wired?"](#why-isnt-claudejson-wired)
+- ["Second run reported `installed=0 already=93` — did it do anything?"](#second-run-reported-installed0-already93-did-it-do-anything)
+- ["Can I wire only one axis?"](#can-i-wire-only-one-axis)
+- ["How do I know what is actually wired vs merely intended?"](#how-do-i-know-what-is-actually-wired-vs-merely-intended)
+- [Related](#related)
+
 
 Questions operators actually ask after running
 `scripts/agent_extensions/install_agent_extensions.sh`.

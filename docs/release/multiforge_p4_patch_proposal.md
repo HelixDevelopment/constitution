@@ -1,14 +1,23 @@
 # P4 proposal: wire scripts/forge/forge.sh into scripts/release/tag_and_release.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 3
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
-| Revision | 2 (2026-11-12: exit 5 UNVERIFIED-COMMIT and INTERRUPTED rows added) |
 | Created | 2026-11-12 |
 | Status | PROPOSAL, NOT APPLIED, NOT TESTED. Written against the fix227 vehicle's `tag_and_release.sh` (vehicle/fix227 round 7, merge commit b13d2c97). Apply only after fix227 lands on `main`, re-base the hunks on the landed text, test-first. |
 | Authority | Phase P4 of the multi-forge design; no new anchor. §11.4.288 (lands on `main`), §11.4.224 (test first), §11.4.142 / §11.4.209 (independent review) apply. |
+
+## Table of contents
+
+- [Goal](#goal)
+- [Mapping of forge.sh results](#mapping-of-forgesh-results)
+- [Environment](#environment)
+- [Hunks (sketch against the fix227 text)](#hunks-sketch-against-the-fix227-text)
+- [Tests owed with the patch (test first)](#tests-owed-with-the-patch-test-first)
+- [Tracker items the lander registers (no ids minted here)](#tracker-items-the-lander-registers-no-ids-minted-here)
+
 
 ## Goal
 

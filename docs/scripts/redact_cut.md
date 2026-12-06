@@ -1,7 +1,23 @@
 # redact_cut — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:08:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:08:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why a class word instead of a truncated message](#why-a-class-word-instead-of-a-truncated-message)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/release/redact_cut.sh` (490 lines).
 Tests: `tests/release/`; channel census in `tests/release/channels.tsv` and the threat models under

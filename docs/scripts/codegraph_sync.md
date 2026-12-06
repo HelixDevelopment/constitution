@@ -1,6 +1,21 @@
 # codegraph_sync.sh — RETIRED (script deleted 2026-12-05, CON-654)
-**Revision:** 3
-**Last modified:** 2026-12-05T00:45:15Z
+
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T00:45:15Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why it was deleted](#why-it-was-deleted)
+- [Where the mechanism went](#where-the-mechanism-went)
+- [How the regression is prevented](#how-the-regression-is-prevented)
+- [Manual / operator note](#manual-operator-note)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 **The script no longer exists.** `scripts/codegraph_sync.sh` was **deleted** on 2026-12-05 because it was a

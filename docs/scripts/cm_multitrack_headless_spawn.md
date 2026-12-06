@@ -1,6 +1,23 @@
 # cm_multitrack_headless_spawn.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T21:31:49Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:31:49Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it checks (six required tokens in `multitrack_sessions.sh`)](#what-it-checks-six-required-tokens-in-multitrack_sessionssh)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary](#honest-boundary)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-MULTITRACK-HEADLESS-SPAWN` for **§11.4.187(1)(2)** (automatic multi-track ruler orchestration).

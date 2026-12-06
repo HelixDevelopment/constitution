@@ -1,7 +1,17 @@
 # Input provenance — CON-650
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:14:24Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T09:52:46Z |
+| Status | active |
+
+## Table of contents
+
+- [Checksums](#checksums)
+- [Why these six](#why-these-six)
+- [Honest gaps in this input set](#honest-gaps-in-this-input-set)
 
 Every payload is a **real artefact from this repository**, not synthetic filler.
 Each was chosen to represent one class of content an agent actually pays for.

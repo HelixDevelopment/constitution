@@ -1,6 +1,24 @@
 # cm_label_sync_adapters.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Structural (always; fixture-mutation-tested)](#structural-always-fixture-mutation-tested)
+  - [Runtime (skipped by `--structural-only`; honest SKIP when `jq`/`python3` absent)](#runtime-skipped-by---structural-only-honest-skip-when-jqpython3-absent)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-LABEL-SYNC-ADAPTERS` for the **§11.4.182** label-sync CLI-agent adapters (`scripts/label-sync/adapters/`).

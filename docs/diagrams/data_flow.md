@@ -1,15 +1,28 @@
 # Data flow
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:59:17Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:24:33Z |
 | Status | draft |
 | Status summary | The five data flows this repository actually has: the rule path, the work-item path, the evidence path, the release path, the sync paths. Every arrow traced to a file that was opened; unverified stages are named as gaps, not drawn. |
 | Authority | Documentation only; no new anchor. §11.4.258 (architecture / data-flow / state-machine / sequence diagrams) governs. |
 | Scope | This repository (the constitution hub itself): `Constitution.md`, `progressive/`, `constitution_index.yaml`, `scripts/gates/`, `scripts/badges/`, `docs/`, `scripts/release/`, `scripts/sync/`. |
 | Issues | none |
+
+## Table of contents
+
+- [0. Overview — how the five flows relate](#0-overview-how-the-five-flows-relate)
+- [1. The rule path — `Constitution.md` to the README badge row](#1-the-rule-path-constitutionmd-to-the-readme-badge-row)
+- [2. The work-item path — a report to rendered documents](#2-the-work-item-path-a-report-to-rendered-documents)
+- [3. The evidence path — a verdict to an admissible closure](#3-the-evidence-path-a-verdict-to-an-admissible-closure)
+- [4. The release path — source to tag to published release](#4-the-release-path-source-to-tag-to-published-release)
+- [5. The sync paths — who pushes to whom, and what runs after a pull](#5-the-sync-paths-who-pushes-to-whom-and-what-runs-after-a-pull)
+- [What is deliberately not drawn](#what-is-deliberately-not-drawn)
+- [Rendering verification](#rendering-verification)
+- [Related diagrams](#related-diagrams)
+
 
 This is not a web application, so "data flow" here means something narrower and checkable:
 **how a governance rule becomes enforceable state**, and **how work items, evidence, releases and

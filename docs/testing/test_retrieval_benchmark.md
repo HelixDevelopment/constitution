@@ -1,7 +1,23 @@
 # test_retrieval_benchmark.sh — the `benchmarking` test-type entry point
 
-**Revision:** 1
-**Last modified:** 2026-12-05T23:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T23:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it asserts](#what-it-asserts)
+- [Measured baseline (2026-12-05, this checkout)](#measured-baseline-2026-12-05-this-checkout)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 

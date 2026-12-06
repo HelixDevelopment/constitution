@@ -12,6 +12,16 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy). |
 
+## Table of contents
+
+- [Safety](#safety)
+- [Layout and migration](#layout-and-migration)
+- [Agents, models and cost](#agents-models-and-cost)
+- [Environment](#environment)
+- [Updating and removing](#updating-and-removing)
+- [Troubleshooting by exit code](#troubleshooting-by-exit-code)
+
+
 Answers describe the behavior of `install_constitution.sh 1.0.0`. Read the script's `--help` for the version you downloaded.
 
 ## Safety

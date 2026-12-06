@@ -1,7 +1,21 @@
 # p_rv7_fresh.sh — a reviewer probe driving three gate members the suite never exercises with a distinguishing input
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:53:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:53:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

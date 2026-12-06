@@ -1,7 +1,23 @@
 # fkidx1 (runner patch) — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:06Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [Edge cases](#edge-cases)
+- [Internal behaviour / oracle](#internal-behaviour-oracle)
+- [Tests](#tests)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/runner_patches/fkidx1.py` (107 lines). It is a **module driven by
 `fk_index_patch.py`**, not a command: nothing in it is run directly. Citations are `fkidx1.py:<line>` unless

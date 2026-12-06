@@ -1,5 +1,11 @@
 # Rollout
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-19T10:41:45Z |
+| Status | active |
 | Stage | Action | Go/no-go |
 |---|---|---|
 | 0 | Land the generated layer + validators (this delivery) | structure/behavior/submodule PASS, matrix 20/20 |

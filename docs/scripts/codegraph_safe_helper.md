@@ -1,7 +1,30 @@
 # codegraph_safe_helper — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:03Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:04:03Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [identity](#identity)
+  - [scan](#scan)
+  - [dbinfo](#dbinfo)
+  - [pending](#pending)
+  - [verify](#verify)
+  - [scope](#scope)
+  - [receipt](#receipt)
+- [Inputs](#inputs)
+- [Outputs and exit codes](#outputs-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_safe_helper.py` (446 lines).
 Citations below are `codegraph_safe_helper.py:<line>`.

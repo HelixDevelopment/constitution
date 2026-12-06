@@ -1,7 +1,29 @@
 # Hooks Manual — `scripts/hooks/` (PreToolUse guards, git-native hooks, exit contracts)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Purpose](#1-purpose)
+- [2. Two families](#2-two-families)
+- [3. PreToolUse exit contract (identical for every guard)](#3-pretooluse-exit-contract-identical-for-every-guard)
+- [4. Guard inventory](#4-guard-inventory)
+  - [4.1 `guard-forbidden-commands.sh`](#41-guard-forbidden-commandssh)
+  - [4.2 `guard-destructive-paths.py`](#42-guard-destructive-pathspy)
+  - [4.3 `guard-branch-consistency.sh`](#43-guard-branch-consistencysh)
+  - [4.4 `guard-work-track-binding.sh`](#44-guard-work-track-bindingsh)
+  - [4.5 `guard-track-branch-label.sh`](#45-guard-track-branch-labelsh)
+  - [4.6 `guard-evidence-store-write.sh`](#46-guard-evidence-store-writesh)
+  - [4.7 git-native hooks](#47-git-native-hooks)
+  - [4.8 Test suites (`test_*`)](#48-test-suites-test_)
+- [5. Configuration](#5-configuration)
+- [6. Contracts and exit codes](#6-contracts-and-exit-codes)
+- [7. Honest limits](#7-honest-limits)
 
 Reference documentation for every hook in `scripts/hooks/`. For task-shaped walkthroughs see
 [`../guides/hooks_guide.md`](../guides/hooks_guide.md); for recurring confusion see

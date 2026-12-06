@@ -11,6 +11,21 @@
 | Scope | Operators who add, verify and wire extensions with `scripts/constitution_ext/constitution_ext.sh`. |
 | Issues | none |
 
+## Table of contents
+
+- [What an extension is](#what-an-extension-is)
+- [Safety in one paragraph](#safety-in-one-paragraph)
+- [Everyday commands](#everyday-commands)
+- [Wiring per agent](#wiring-per-agent)
+- [Fresh clones](#fresh-clones)
+- [Ownership ledger (ownership redesign, wave 1)](#ownership-ledger-ownership-redesign-wave-1)
+- [Known limits](#known-limits)
+- [pi-constitution — Pi extension binding](#pi-constitution-pi-extension-binding)
+  - [Install](#install)
+  - [Verify](#verify)
+  - [Governance](#governance)
+
+
 > Status: experimental, dormant, not independently GO'd (rounds 10 and 11 fixes landed, round 11 fixes and the round 12 A3 staging-pid fix (c252eed) pending independent re-review). The `/constitution` command exists and `/constitution extensions ...` delegates to this engine (`install-extension` maps to `add`); installer integration of extensions and post-update wiring are UNCONFIRMED. Everything below is the engine's own CLI.
 
 See also the [extensions catalogue](../extensions/EXTENSIONS_CATALOG.md) (every shipped extension, provenance, per-platform compatibility).

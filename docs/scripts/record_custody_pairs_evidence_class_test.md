@@ -1,6 +1,22 @@
 # record_custody_pairs_evidence_class_test.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T17:20:31Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T17:20:31Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [What each discriminator proves](#what-each-discriminator-proves)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

@@ -1,7 +1,18 @@
 # CON-234 round 13: the mutants of the network-spawn gate
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Where the round-12 review's mutants went](#where-the-round-12-reviews-mutants-went)
+- [Recorded equivalent: PN13](#recorded-equivalent-pn13)
+- [NR8 and the control O70](#nr8-and-the-control-o70)
+- [AN34, AN37 and the controls O72, O73](#an34-an37-and-the-controls-o72-o73)
 
 | Field | Value |
 |---|---|

@@ -1,7 +1,35 @@
 # Independent review of fixu fix round 2 (§11.4.209 / §11.4.142)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict per item](#1-verdict-per-item)
+- [2. Closure of the round-1 findings](#2-closure-of-the-round-1-findings)
+- [3. New findings](#3-new-findings)
+  - [F099-2 (important): C2a's shellcheck leg matches the pack's configuration, not a finding](#f099-2-important-c2as-shellcheck-leg-matches-the-packs-configuration-not-a-finding)
+  - [F099-3 (minor): false FAIL when shellcheck is not on PATH](#f099-3-minor-false-fail-when-shellcheck-is-not-on-path)
+  - [F117-1 (minor): two `user_bus_env.sh` mutants survive the unit test](#f117-1-minor-two-user_bus_envsh-mutants-survive-the-unit-test)
+  - [F109-4 (minor) and N109-1 (nit)](#f109-4-minor-and-n109-1-nit)
+  - [F120-1 (minor) and N120-1..3 (nits)](#f120-1-minor-and-n120-13-nits)
+  - [F121-1 (minor): the `immutable=1` needle is blind to rows that are still in the WAL](#f121-1-minor-the-immutable1-needle-is-blind-to-rows-that-are-still-in-the-wal)
+  - [F121-2 (minor): the standalone-DB fallback fires too broadly](#f121-2-minor-the-standalone-db-fallback-fires-too-broadly)
+  - [F113-2 (minor): the eval pin covers the first physical line only](#f113-2-minor-the-eval-pin-covers-the-first-physical-line-only)
+  - [F113-3 (minor, process-doc): one row can cover several statements](#f113-3-minor-process-doc-one-row-can-cover-several-statements)
+  - [N113-1 (nit)](#n113-1-nit)
+  - [F047-3 (minor): `--check-known-open` misses a closure that is still in the WAL](#f047-3-minor---check-known-open-misses-a-closure-that-is-still-in-the-wal)
+  - [F047-4 (minor): two reviewer mutants survive the full-suite self-test](#f047-4-minor-two-reviewer-mutants-survive-the-full-suite-self-test)
+  - [N047-1, N047-2 (nits)](#n047-1-n047-2-nits)
+- [4. Class recurrences (§11.4.276(C), (E))](#4-class-recurrences-114276c-e)
+- [5. Mutants run by the reviewer](#5-mutants-run-by-the-reviewer)
+- [6. Host safety and test doubles](#6-host-safety-and-test-doubles)
+- [7. What I did not re-run](#7-what-i-did-not-re-run)
+- [8. Summary for the conductor](#8-summary-for-the-conductor)
 
 | Field | Value |
 |---|---|

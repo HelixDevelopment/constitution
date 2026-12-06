@@ -3,10 +3,29 @@
 | Field | Value |
 |---|---|
 | Revision | 2 |
+| Created | 2026-12-04 |
 | Last modified | 2026-12-04T13:27:20Z |
 | Status | active |
 | Authority | Task guide; no new anchor. §11.4.257 (guides), §11.4.151 (version naming), §11.4.299 (upstream parity), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.10 (credentials), §11.4.44 govern. |
 | Scope | A human or an agent cutting a release of any project that incorporates the Constitution. |
+
+## Table of contents
+
+- [The three ways a release can legitimately end](#the-three-ways-a-release-can-legitimately-end)
+- [1. First-time setup: give the project its shim](#1-first-time-setup-give-the-project-its-shim)
+- [2. Make sure the tokens are where the engine looks](#2-make-sure-the-tokens-are-where-the-engine-looks)
+- [3. Dry run first, and read it](#3-dry-run-first-and-read-it)
+- [4. Cut the release](#4-cut-the-release)
+- [5. What to expect in each phase](#5-what-to-expect-in-each-phase)
+- [6. Verify, then tell the truth about it](#6-verify-then-tell-the-truth-about-it)
+- [7. Re-publish a single platform after fixing its token](#7-re-publish-a-single-platform-after-fixing-its-token)
+- [8. Release only some platforms](#8-release-only-some-platforms)
+- [8a. Releasing with only some providers configured (the normal case)](#8a-releasing-with-only-some-providers-configured-the-normal-case)
+- [9. When a platform FAILs](#9-when-a-platform-fails)
+- [10. What the release does not do](#10-what-the-release-does-not-do)
+- [Cheat sheet](#cheat-sheet)
+- [Related](#related)
+
 
 This guide is the practical path from "work is done" to "released, and I know exactly what happened".
 The reference for every flag and every contract is `docs/scripts/release_all.md`; the shim step has its

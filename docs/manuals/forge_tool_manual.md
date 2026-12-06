@@ -11,6 +11,17 @@
 | Scope | Universal (§11.4.17): any project that pushes to these forges supplies its own `config/forge/hosts.tsv` as DATA. |
 | Issues | none |
 
+## Table of contents
+
+- [Files](#files)
+- [Options](#options)
+- [Output lines (stdout)](#output-lines-stdout)
+- [Exit codes and reasons](#exit-codes-and-reasons)
+- [Hosts map format](#hosts-map-format)
+- [live_probe.sh](#live_probesh)
+- [Limits](#limits)
+
+
 Guide: [multiforge_release_guide.md](../guides/multiforge_release_guide.md). FAQ: [forge_tool_faq.md](../faq/forge_tool_faq.md).
 
 ## Files

@@ -1,16 +1,51 @@
 # CodeGraph Tooling Guide — task by task
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:45:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-05T00:53:36Z |
 | Status | active |
 | Status summary | The jobs people actually do with `scripts/codegraph/`: refresh an index, understand a refusal, prove the MCP path, change the scope, read a stall, find out which tooling owes a test. |
 | Authority | The scripts govern; this guide is organised by task. Read [the manual](../manuals/codegraph_tooling_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Task 1 — Refresh the index (or create it)](#task-1-refresh-the-index-or-create-it)
+  - [First time (no database yet)](#first-time-no-database-yet)
+  - [Subsequent refreshes](#subsequent-refreshes)
+  - [Verify it worked](#verify-it-worked)
+- [Task 2 — The runner refuses to build](#task-2-the-runner-refuses-to-build)
+- [Task 3 — The writer refuses before doing anything (exit 3, 4, 5 or 6)](#task-3-the-writer-refuses-before-doing-anything-exit-3-4-5-or-6)
+  - [Exit 3 — a live writer](#exit-3-a-live-writer)
+  - [Exit 4 — a stale lock](#exit-4-a-stale-lock)
+  - [Exit 5 — no safe runner](#exit-5-no-safe-runner)
+  - [Exit 6 — host preflight failed](#exit-6-host-preflight-failed)
+- [Task 4 — The index is stale, or a sync seems to do nothing](#task-4-the-index-is-stale-or-a-sync-seems-to-do-nothing)
+  - ["I synced and nothing changed"](#i-synced-and-nothing-changed)
+  - ["The index does not contain a file I know exists"](#the-index-does-not-contain-a-file-i-know-exists)
+  - ["verify says FAIL but the index looks fine"](#verify-says-fail-but-the-index-looks-fine)
+- [Task 5 — A run stalls, or the disk tripwire fires](#task-5-a-run-stalls-or-the-disk-tripwire-fires)
+  - [Exit 7 — STALL](#exit-7-stall)
+  - [Exit 8 / tripwire TRIPPED](#exit-8-tripwire-tripped)
+- [Task 6 — Let an agent query the index read-only](#task-6-let-an-agent-query-the-index-read-only)
+  - [Check what you are about to start, without starting it](#check-what-you-are-about-to-start-without-starting-it)
+  - [Register it with an MCP client](#register-it-with-an-mcp-client)
+  - [Understand the refusals](#understand-the-refusals)
+- [Task 7 — Prove the MCP path is wired and working](#task-7-prove-the-mcp-path-is-wired-and-working)
+- [Task 8 — Change what gets indexed (scope)](#task-8-change-what-gets-indexed-scope)
+  - [Adding a narrow exception for a secret-named file](#adding-a-narrow-exception-for-a-secret-named-file)
+- [Task 9 — `codegraph_guard.sh` flags my script](#task-9-codegraph_guardsh-flags-my-script)
+  - [If the invocation is genuinely legitimate](#if-the-invocation-is-genuinely-legitimate)
+  - [If it is an oversight](#if-it-is-an-oversight)
+  - [Check the guard itself first](#check-the-guard-itself-first)
+- [Task 10 — Find out which tooling owes tests or a guide](#task-10-find-out-which-tooling-owes-tests-or-a-guide)
+- [Task 11 — After a CodeGraph upgrade](#task-11-after-a-codegraph-upgrade)
+- [Task 12 — A long refresh that must survive my shell](#task-12-a-long-refresh-that-must-survive-my-shell)
+
 
 Related: [codegraph manual](../manuals/codegraph_tooling_manual.md) · [codegraph FAQ](../faq/codegraph_tooling_faq.md) · [CodeGraph status ledger](../codegraph/Status.md)
 

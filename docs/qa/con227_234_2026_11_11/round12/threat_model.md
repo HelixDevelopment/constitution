@@ -1,15 +1,24 @@
 # CON-234 class, round 12: the network-spawn gate becomes default-deny by syntax
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Round | 12, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO); fresh fixer instance |
 | Review answered | the round-11 review (NO-GO; F1 IMPORTANT, F2 minor, F3 nit), reviewer scratch file `review_fix227_r11.md` |
 | Base | `fed933c0` (round 11) |
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | PROVISIONAL (§11.4.290): the independent round-12 review is owed |
 | Evidence class | gate logic and UNIT/fixture (§11.4.289), plus the LIVE loopback sshd probe of round 11, re-run |
+
+## Table of contents
+
+- [1. What the round-11 review found, and the round-12 answer](#1-what-the-round-11-review-found-and-the-round-12-answer)
+- [2. The structural change: a parser, default deny](#2-the-structural-change-a-parser-default-deny)
+- [3. Answers to the class question (§11.4.276(C))](#3-answers-to-the-class-question-114276c)
+- [4. Honest limits (§11.4.6)](#4-honest-limits-1146)
+- [5. Evidence classes (§11.4.289)](#5-evidence-classes-114289)
+
 
 *Correction (2026-11-13, round 13, F3 of the round-12 review):* the round-12 gate was not default-deny. Its parser read constructs it did not model without an error (here-document line joining, here-documents across `$(`, process substitution inside `[[ ]]`), and its rules for builtins, local programs and state were deny-lists: 32 reviewer fixtures in K2, K3, K4, K6 and K7 started a network program and passed it, and 8 of the reviewer's 11 narrowing mutants survived every suite (the round-12 review, F1 and F2). The message `unclassified command (default deny)` meant only that a command name outside the closed name lists is a finding. Round 13 replaces the gate with a byte pin of the reviewed scripts and a positive-shape analyser (`../round13/README.md`); this file is kept as it was, with this note. The title, section 2 ("A construct it does not model is a parse error", rule 5, "a finding in every form", "in any arithmetic context") and the limit "A construct outside it is a parse error" in section 4 are not true of the round-12 gate.
 

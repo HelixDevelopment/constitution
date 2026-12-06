@@ -3,8 +3,17 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-03T23:32:17Z |
+| Status | active |
 | Tree | `207f9c77` |
+
+## Table of contents
+
+- [Result](#result)
+- [What was verified](#what-was-verified)
+- [Honest limit](#honest-limit)
+
 
 ## Result
 

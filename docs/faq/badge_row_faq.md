@@ -1,8 +1,11 @@
 # Badge Row FAQ — real questions about the computed README badges
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:17:37Z |
+| Status | active |
 Questions users actually ask about `scripts/badges/`. Reference detail is in
 [`../manuals/badge_row_manual.md`](../manuals/badge_row_manual.md); walkthroughs in
 [`../guides/badge_row_guide.md`](../guides/badge_row_guide.md).

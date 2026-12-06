@@ -1,7 +1,16 @@
 # Release helixconstitution-v73.7
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Platforms](#platforms)
+- [Next candidate](#next-candidate)
 
 - project: `constitution`
 - class: `prerelease`

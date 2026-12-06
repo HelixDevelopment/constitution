@@ -1,9 +1,26 @@
 # tests/test_type_coverage.sh — user guide (§11.4.18)
 
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T19:31:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+  - [The `PROOF` column and `UNPROVEN` (added 2026-12-06)](#the-proof-column-and-unproven-added-2026-12-06)
+  - [Known false-positive guard (§11.4.201(7)(a))](#known-false-positive-guard-1142017a)
+- [Internal behaviour](#internal-behaviour)
+- [Related documents and scripts](#related-documents-and-scripts)
+- [Last verified date](#last-verified-date)
+
 **Script:** `tests/test_type_coverage.sh`
 **Companion record:** [`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md)
-**Revision:** 4
-**Last modified:** 2026-12-06T19:31:58Z
 
 ## Overview
 

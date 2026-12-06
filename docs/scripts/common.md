@@ -1,7 +1,25 @@
 # common.sh (scripts/forge/lib)
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:29Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T21:12:29Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Contract — what a caller must set, what it may read](#contract-what-a-caller-must-set-what-it-may-read)
+- [Function reference](#function-reference)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [The other `common.sh` — `scripts/pr/lib/common.sh` (different file, same basename)](#the-other-commonsh-scriptsprlibcommonsh-different-file-same-basename)
+- [Last verified](#last-verified)
 
 ## Overview
 

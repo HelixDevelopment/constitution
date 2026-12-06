@@ -1,7 +1,22 @@
 # cm_anchor_seam_coverage.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:46:02Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:46:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Invariants](#invariants)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Gate `CM-ANCHOR-SEAM-COVERAGE` — the ANCHOR layer of the §11.4.227(A) custody
 regime. It asserts that every anchor in `scripts/gates/anchor_seam_coverage.tsv`

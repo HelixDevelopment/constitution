@@ -1,7 +1,21 @@
 # v74 P4 #3 — Danger-Zone Sites: Triage and Remediation
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:53:14Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:53:14Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What changed in the instrument, and why the number moved](#1-what-changed-in-the-instrument-and-why-the-number-moved)
+- [2. The triage rule — what is actually dangerous](#2-the-triage-rule-what-is-actually-dangerous)
+- [3. Fixed — the 40 dangerous sites](#3-fixed-the-40-dangerous-sites)
+- [4. Documented allowlist — the 170 benign-by-construction sites](#4-documented-allowlist-the-170-benign-by-construction-sites)
+  - [4.1 Per-site table](#41-per-site-table)
+- [5. Validation](#5-validation)
+- [6. Residual risk and what remains owed](#6-residual-risk-and-what-remains-owed)
 
 Phase: P4 remediation of the `danger_zone` finding class reported by
 `scripts/audit/zero_findings_sweep.sh`.

@@ -1,7 +1,18 @@
 # Custody runtime batch — CON-436 (measured, NOT closed)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T23:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T23:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [What was delivered](#what-was-delivered)
+- [Verified (GREEN direction, HEAD artifact)](#verified-green-direction-head-artifact)
+- [Why no pair was recorded — measured instrument limit, not a guess](#why-no-pair-was-recorded-measured-instrument-limit-not-a-guess)
+- [Next step (one bounded action)](#next-step-one-bounded-action)
 
 Status: **OPEN — no pair recorded.** This note records measured facts so the next
 worker starts from evidence instead of re-deriving it. Nothing here claims a

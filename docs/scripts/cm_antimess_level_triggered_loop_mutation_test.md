@@ -3,10 +3,21 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-07T23:30:00Z |
 | Status | active |
 | Anchor | §11.4.233(B) |
 | Script | `scripts/gates/cm_antimess_level_triggered_loop_mutation_test.sh` |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Sub-cases](#sub-cases)
+- [Verdict contract](#verdict-contract)
+- [Usage](#usage)
+- [Prerequisites](#prerequisites)
+- [Related](#related)
+
 
 ## Overview
 

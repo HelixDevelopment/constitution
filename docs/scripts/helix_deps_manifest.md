@@ -1,6 +1,25 @@
 # deps_manifest/helix_deps_manifest.py
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Own-org determination](#own-org-determination)
+- [Walk order](#walk-order)
+- [Usage examples](#usage-examples)
+- [Verdicts](#verdicts)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The canonical engine behind `verify_helix_deps_manifests.sh` (constitution §11.4.31). It verifies that every own-org

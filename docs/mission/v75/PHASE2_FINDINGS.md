@@ -3,9 +3,30 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:45:00Z |
 | Status | active |
 | Status summary | The gates that were reported green are proxies; four of them measure an artefact instead of the tree |
+
+## Table of contents
+
+- [1. The headline: four "green" gates are measuring an artefact, not the tree](#1-the-headline-four-green-gates-are-measuring-an-artefact-not-the-tree)
+  - [1a. Zero-findings ratchet — breached +602, and never wired](#1a-zero-findings-ratchet-breached-602-and-never-wired)
+  - [1b. §11.4.27 test-type coverage gate — proven bluff](#1b-11427-test-type-coverage-gate-proven-bluff)
+  - [1c. The `Challenges` test type has ZERO tests](#1c-the-challenges-test-type-has-zero-tests)
+- [2. README "Facts at a glance" — 9 of 11 rows are wrong](#2-readme-facts-at-a-glance-9-of-11-rows-are-wrong)
+- [3. Tests that cannot catch the bug (six, five proven by execution)](#3-tests-that-cannot-catch-the-bug-six-five-proven-by-execution)
+- [4. Documentation that lies (the specific, actionable ones)](#4-documentation-that-lies-the-specific-actionable-ones)
+- [5. Real work with no tracker item](#5-real-work-with-no-tracker-item)
+- [6. A methodological finding that invalidates part of my own plan](#6-a-methodological-finding-that-invalidates-part-of-my-own-plan)
+- [7. What this changes about the plan](#7-what-this-changes-about-the-plan)
+- [8. Ranked fix queue (highest value first)](#8-ranked-fix-queue-highest-value-first)
+- [9. Wave 18 complete (8/9 lanes) — and the census dispute resolved](#9-wave-18-complete-89-lanes-and-the-census-dispute-resolved)
+  - [Two more real defects the arch lanes found that I had not seen](#two-more-real-defects-the-arch-lanes-found-that-i-had-not-seen)
+- [10. The largest finding class is a registry echo, not a measurement](#10-the-largest-finding-class-is-a-registry-echo-not-a-measurement)
+  - [Why this matters more than the number](#why-this-matters-more-than-the-number)
+  - [The honest fix, not yet applied](#the-honest-fix-not-yet-applied)
+
 
 Lanes consolidated: `audit-docs` (641b9183), `audit-open-markers` (8f60146e), `arch-a`
 (2a91f61a), `audit-tests` (c877dbed), `arch-b` (9ba88223). Still running: `arch-c`, `arch-d`,

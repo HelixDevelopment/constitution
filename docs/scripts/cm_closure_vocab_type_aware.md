@@ -1,6 +1,20 @@
 # cm_closure_vocab_type_aware.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T19:23:12Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T19:23:12Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The `CM-CLOSURE-VOCAB-TYPE-AWARE` gate for **§11.4.33**, which binds the §11.4.15 lifecycle Status to the

@@ -1,7 +1,19 @@
 # INTEGRATION — llmslim, OPTIONAL and OFF by default (CON-650)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:14:24Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:14:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Hard rules for any use of this](#hard-rules-for-any-use-of-this)
+- [Installing for evaluation (never system-wide)](#installing-for-evaluation-never-system-wide)
+- [Per-platform wiring (each opt-in, none default)](#per-platform-wiring-each-opt-in-none-default)
+- [Rollback](#rollback)
+- [What this repository will NOT do](#what-this-repository-will-not-do)
 
 Status: **not enabled anywhere.** Nothing in this repository routes agent traffic
 through llmslim, Tokan, or any other third-party proxy. This document exists so

@@ -1,9 +1,37 @@
 # Full-Suite Runner Manual — `scripts/run_full_suite.sh` + `scripts/full_suite/` (classes, verdicts, exit codes, resume)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Reference manual for the §11.4.40 full-suite retest runner. Task-shaped: |
 
-**Status:** active. Reference manual for the §11.4.40 full-suite retest runner. Task-shaped:
+## Table of contents
+
+- [1. What the runner is for, and the one thing it proves](#1-what-the-runner-is-for-and-the-one-thing-it-proves)
+- [2. Pieces](#2-pieces)
+- [3. Coverage model](#3-coverage-model)
+  - [3.1 The census](#31-the-census)
+  - [3.2 Census problems (all exit 3, nothing runs)](#32-census-problems-all-exit-3-nothing-runs)
+  - [3.3 The manifest](#33-the-manifest)
+  - [3.4 Membership is proved by structure, never by a name in a comment](#34-membership-is-proved-by-structure-never-by-a-name-in-a-comment)
+  - [3.5 Tier](#35-tier)
+  - [3.6 `run_all.sh` modes](#36-run_allsh-modes)
+- [4. The excluded lock and the operator roster](#4-the-excluded-lock-and-the-operator-roster)
+- [5. Topology](#5-topology)
+- [6. Identity](#6-identity)
+- [7. Verdicts](#7-verdicts)
+  - [7.1 The rc-0 verdict parser](#71-the-rc-0-verdict-parser)
+  - [7.2 Go units](#72-go-units)
+- [8. Isolation](#8-isolation)
+- [9. Results, resume, determinism](#9-results-resume-determinism)
+- [10. Exit codes and RESULT lines](#10-exit-codes-and-result-lines)
+- [11. Usage](#11-usage)
+- [12. Known failures table](#12-known-failures-table)
+- [13. Regenerating the manifest after adding a test](#13-regenerating-the-manifest-after-adding-a-test)
+- [14. Related documents](#14-related-documents)
+
 [the full-suite guide](../guides/full_suite_runner_guide.md) — that guide is the authoritative
 operational document and carries the generated census block. Recurring questions:
 [the full-suite FAQ](../faq/full_suite_runner_faq.md).

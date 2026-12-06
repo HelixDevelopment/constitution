@@ -1,7 +1,26 @@
 # Pull-request delivery engine manual — contract, phases, exit codes, reason codes, configuration
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:07:52Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:48:05Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What this manual is](#1-what-this-manual-is)
+- [2. The output contract](#2-the-output-contract)
+- [3. Exit codes (closed set)](#3-exit-codes-closed-set)
+- [4. Phases (the closed state machine)](#4-phases-the-closed-state-machine)
+- [5. Configuration reference](#5-configuration-reference)
+  - [5.1 Keys](#51-keys)
+  - [5.2 Validation a declaration must survive](#52-validation-a-declaration-must-survive)
+- [6. Reason codes (closed inventory)](#6-reason-codes-closed-inventory)
+- [7. Provider support](#7-provider-support)
+- [8. Testing and evidence](#8-testing-and-evidence)
+- [9. Known gaps (stated, not hidden)](#9-known-gaps-stated-not-hidden)
+- [10. Honest boundary (§11.4.6)](#10-honest-boundary-1146)
 
 | Field | Value |
 |---|---|

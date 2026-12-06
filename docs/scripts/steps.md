@@ -1,7 +1,21 @@
 # steps.sh — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:12:42Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:12:42Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 State machine: `scripts/pr/lib/steps.sh` (sourced by `scripts/pr/pr_deliver.sh`; never executed on its own).
 Engine guide: `docs/scripts/pr_deliver.md`. Manual: `docs/manuals/pr_delivery_engine_manual.md`.

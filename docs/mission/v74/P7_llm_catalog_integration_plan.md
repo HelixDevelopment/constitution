@@ -1,7 +1,33 @@
 # P7 — LLM Catalog LIVE Integration Plan
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:22Z |
+| Status | active |
+
+## Table of contents
+
+- [0. Executive correction — the P0 blocker premise is false](#0-executive-correction-the-p0-blocker-premise-is-false)
+- [1. What `llm_catalog` IS](#1-what-llm_catalog-is)
+- [2. Surfaces](#2-surfaces)
+- [3. How it is SUPPOSED to consume the Constitution](#3-how-it-is-supposed-to-consume-the-constitution)
+  - [The §11.4.31 manifest requirement](#the-11431-manifest-requirement)
+- [4. Does it already have AGENTS.md / CLAUDE.md / helix-deps.yaml?](#4-does-it-already-have-agentsmd-claudemd-helix-depsyaml)
+- [5. The two real gaps](#5-the-two-real-gaps)
+  - [Gap A — the integration surface is uncommitted (highest priority)](#gap-a-the-integration-surface-is-uncommitted-highest-priority)
+  - [Gap B — the hub pin is 94 commits stale](#gap-b-the-hub-pin-is-94-commits-stale)
+- [6. Ordered integration plan](#6-ordered-integration-plan)
+  - [Phase A — Verify current state (read-only, safe to run first)](#phase-a-verify-current-state-read-only-safe-to-run-first)
+  - [Phase B — Commit the existing integration surface](#phase-b-commit-the-existing-integration-surface)
+  - [Phase C — Fast-forward the hub to the pushed v74-era main](#phase-c-fast-forward-the-hub-to-the-pushed-v74-era-main)
+  - [Phase D — Re-run setup against the new pin, then commit the bump](#phase-d-re-run-setup-against-the-new-pin-then-commit-the-bump)
+  - [Phase E — Gates](#phase-e-gates)
+- [7. Gate commands `llm_catalog` can run once integrated](#7-gate-commands-llm_catalog-can-run-once-integrated)
+- [8. Risks and residual unknowns](#8-risks-and-residual-unknowns)
+- [9. Anti-bluff ledger](#9-anti-bluff-ledger)
+
 Phase: P7 LIVE (see `docs/mission/v74/MISSION.md`)
 Subject repository: `/mnt/DATA1TB/projects/llm_catalog` @ `c6f9223`
 Constitution checkout of record: `/home/milosvasic/Projects/constitution` @ `3be2181c`

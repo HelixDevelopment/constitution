@@ -1,17 +1,39 @@
 # DeepWiki Badge Engine Manual — `scripts/deepwiki/` (verdicts, contract, wiring, evidence)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:59:48Z |
 | Status | active |
 | Status summary | Reference for the "Ask DeepWiki" badge engine: the four-value detect verdict and the three-value sync verdict, why `CANNOT_DETERMINE` must never be read as "not indexed", the measured MCP-endpoint contract (the web UI is blind), the shields.io image versus the DeepWiki link, the consumer config, the `post_update_hook.sh` STEP 5d modes, and idempotency. |
 | Authority | The scripts govern. §11.4.6 (no guessing), §11.4.69 (SKIP-with-reason, closed set), §11.4.201 / §11.4.273 (a null needs a control needle), §11.4.259 (badges), §11.4.28 / §11.4.177 (inherit by reference), §11.4.18 / §11.4.44 / §11.4.257. Where this document and `deepwiki.py` disagree, the script is right. |
 | Scope | Universal (§11.4.17). No project literal: the badge image host, the MCP endpoint, the control needle and the candidate precedence are documented defaults overridable by consumer DATA. |
 | Measured | 2026-12-04, at the revision of this document: `bash scripts/deepwiki/deepwiki.sh --help`; `candidates --root .`; `badge HelixDevelopment/HelixConstitution`; `detect facebook/react` (control); `detect zzz-no-such-owner-9f3a/zzz-no-such-repo-9f3a`; `detect a/b/c`; `sync --root . --dry-run`. Every transcript below is a real run; the only network calls were read-only wiki-structure reads. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What the engine answers](#1-what-the-engine-answers)
+- [2. Invocation](#2-invocation)
+  - [2.1 Options per subcommand](#21-options-per-subcommand)
+- [3. The detect verdict — four values, not two](#3-the-detect-verdict-four-values-not-two)
+- [4. The measured oracle contract](#4-the-measured-oracle-contract)
+- [5. The sync verdict and its preconditions](#5-the-sync-verdict-and-its-preconditions)
+  - [5.1 Preconditions, checked in this order, all before any network work](#51-preconditions-checked-in-this-order-all-before-any-network-work)
+- [6. The badge line, the markers and the six actions](#6-the-badge-line-the-markers-and-the-six-actions)
+- [7. Candidate resolution](#7-candidate-resolution)
+- [8. Consumer configuration and precedence](#8-consumer-configuration-and-precedence)
+- [9. Hook wiring — `post_update_hook.sh` STEP 5d](#9-hook-wiring-post_update_hooksh-step-5d)
+- [10. Idempotency](#10-idempotency)
+- [11. Evidence: verdict lines and a real run](#11-evidence-verdict-lines-and-a-real-run)
+  - [11.1 Transcripts, measured at this revision](#111-transcripts-measured-at-this-revision)
+- [12. Honest limits](#12-honest-limits)
+- [13. Reference tables](#13-reference-tables)
+  - [13.1 Exit codes](#131-exit-codes)
+  - [13.2 Files and locations](#132-files-and-locations)
+
 
 Related: [DeepWiki badge guide](../guides/deepwiki_badge.md) · [DeepWiki badge FAQ](../faq/deepwiki_badge_faq.md) · script companions [`deepwiki.md`](../scripts/deepwiki.md) · [`deepwiki_py.md`](../scripts/deepwiki_py.md) · [`README badge images`](../../README.md)
 

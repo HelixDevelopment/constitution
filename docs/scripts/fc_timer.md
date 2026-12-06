@@ -1,7 +1,27 @@
 # fc_timer.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-04T23:08:56Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T23:08:56Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exported surface](#exported-surface)
+  - [Control](#control)
+  - [Timing pairs](#timing-pairs)
+  - [Introspection](#introspection)
+- [Row shape](#row-shape)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

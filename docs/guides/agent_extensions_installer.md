@@ -9,6 +9,25 @@
 | Authority | §11.4.228 (A)-(D), §11.4.280, §11.4.272, §11.4.201, §11.4.18, §11.4.289 |
 | Last verified | 2026-12-05 — installer exercised against `mktemp -d` fixture homes (18 assertions, run 3x identically + 5 paired mutants), and `--list`/`--dry-run`/`--status` against the real host home (read-only) |
 
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Reading the report](#reading-the-report)
+- [The ONE link authority (CON-655 — read this before changing any wiring)](#the-one-link-authority-con-655-read-this-before-changing-any-wiring)
+- [Edge cases and what the installer does](#edge-cases-and-what-the-installer-does)
+- [Wiring a NEW platform (consumer DATA, §11.4.35)](#wiring-a-new-platform-consumer-data-11435)
+- [Rolling back](#rolling-back)
+- [Internal behaviour](#internal-behaviour)
+- [Per-platform wiring (measured 2026-12-05)](#per-platform-wiring-measured-2026-12-05)
+  - [Applying it](#applying-it)
+  - [Why a platform can be "unsupported" and still useful](#why-a-platform-can-be-unsupported-and-still-useful)
+- [The host surface the installer does NOT own (and the gate that says so)](#the-host-surface-the-installer-does-not-own-and-the-gate-that-says-so)
+- [Counter semantics in the SUMMARY line (SC-08)](#counter-semantics-in-the-summary-line-sc-08)
+- [Related](#related)
+
+
 ## Overview
 
 `scripts/agent_extensions/install_agent_extensions.sh` makes this repository's

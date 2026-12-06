@@ -1,7 +1,22 @@
 # helix_code_home.sh — Companion Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:07Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-07-17 |
+| Last modified | 2026-12-04T14:04:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Environment Variables](#environment-variables)
+- [Resolution Order](#resolution-order)
+- [Edge Cases](#edge-cases)
+- [Related Scripts](#related-scripts)
+- [Cross-references](#cross-references)
 
 ## Overview
 

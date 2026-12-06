@@ -1,9 +1,33 @@
 # Translation Pipeline Manual — `scripts/translation/` (engine wiring, modes, exit codes, evidence)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Reference manual for the three scripts and one library in `scripts/translation/`. |
 
-**Status:** active. Reference manual for the three scripts and one library in `scripts/translation/`.
+## Table of contents
+
+- [1. What this directory is](#1-what-this-directory-is)
+- [2. `translate-pipeline.sh`](#2-translate-pipelinesh)
+  - [2.1 Invocation](#21-invocation)
+  - [2.2 Modes](#22-modes)
+  - [2.3 Languages and scripts](#23-languages-and-scripts)
+  - [2.4 Engine and provider routing (closed, not configurable by flag)](#24-engine-and-provider-routing-closed-not-configurable-by-flag)
+  - [2.5 Environment](#25-environment)
+  - [2.6 Evidence written](#26-evidence-written)
+  - [2.7 Exit codes](#27-exit-codes)
+  - [2.8 Output contract](#28-output-contract)
+- [3. `render-articles.sh`](#3-render-articlessh)
+- [4. `review_translation.py`](#4-review_translationpy)
+- [5. What this directory does not do](#5-what-this-directory-does-not-do)
+- [6. Known limitations, stated rather than hidden](#6-known-limitations-stated-rather-than-hidden)
+  - [6.1 `review-translations.sh` is not host-portable as shipped](#61-review-translationssh-is-not-host-portable-as-shipped)
+  - [6.2 The directory README cites the wrong anchor](#62-the-directory-readme-cites-the-wrong-anchor)
+  - [6.3 Article frontmatter is preserved, not validated](#63-article-frontmatter-is-preserved-not-validated)
+- [7. Related documents](#7-related-documents)
+
 Task-shaped instructions live in [the translation guide](../guides/translation_pipeline_guide.md);
 the questions operators actually ask are in [the translation FAQ](../faq/translation_pipeline_faq.md).
 

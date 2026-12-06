@@ -1,7 +1,19 @@
 # CON-270 verification — the named gate is now a REGISTERED DEFERRAL
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:57:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:57:06Z |
+| Status | active |
+
+## Table of contents
+
+- [The claim under test](#the-claim-under-test)
+- [Captured evidence (measured 2026-12-04, in this working tree)](#captured-evidence-measured-2026-12-04-in-this-working-tree)
+- [Verdict](#verdict)
+- [Non-claims (§11.4.6)](#non-claims-1146)
+- [Method and limits](#method-and-limits)
 
 ## The claim under test
 

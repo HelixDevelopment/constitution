@@ -1,7 +1,24 @@
 # fk_cascade_probe — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:05Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:05Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Exit codes](#exit-codes)
+  - [Output](#output)
+  - [Examples (each was run; output observed on 2026-09-26)](#examples-each-was-run-output-observed-on-2026-09-26)
+- [Edge cases and guarantees](#edge-cases-and-guarantees)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/fk_cascade_probe.py` (288 lines). Citations below are `fk_cascade_probe.py:<line>`.
 Tests: `scripts/codegraph/tests/test_fk_cascade_probe.py` (42 tests). Paired mutation harness:

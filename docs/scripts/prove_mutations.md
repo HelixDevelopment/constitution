@@ -1,7 +1,25 @@
 # prove_mutations.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The kill criterion](#the-kill-criterion)
+- [Output](#output)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+  - [The renderer variant (`render/prove_mutations.sh`)](#the-renderer-variant-renderprove_mutationssh)
+- [Last verified](#last-verified)
 
 ## Overview
 

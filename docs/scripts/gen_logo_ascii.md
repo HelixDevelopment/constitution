@@ -1,7 +1,24 @@
 # `scripts/lib/gen_logo_ascii.py` — logo → ASCII art generator
 
-**Revision:** 1
-**Last modified:** 2026-12-05T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The transparency problem (why this exists)](#the-transparency-problem-why-this-exists)
+- [Tonal spread](#tonal-spread)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Outputs](#outputs)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

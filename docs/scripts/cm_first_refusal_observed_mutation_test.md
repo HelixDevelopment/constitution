@@ -1,7 +1,22 @@
 # cm_first_refusal_observed_mutation_test.sh — the §1.1 proof that FR-022's first-refusal mechanism can refuse, by meaning and not by accident
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Honest boundary (§11.4.6, stated by the script itself)](#honest-boundary-1146-stated-by-the-script-itself)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

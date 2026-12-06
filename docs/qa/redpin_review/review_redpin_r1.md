@@ -1,7 +1,41 @@
 # Independent review: vehicle/redpin, round 1 of 5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: NO-GO](#verdict-no-go)
+- [What I verified, and the results](#what-i-verified-and-the-results)
+  - [V1. RED_PIN is the right pre-fix commit and is reachable](#v1-red_pin-is-the-right-pre-fix-commit-and-is-reachable)
+  - [V2. RED before, GREEN after, same command](#v2-red-before-green-after-same-command)
+  - [V3. The fail-closed paths work](#v3-the-fail-closed-paths-work)
+  - [V4. My own product mutants (not written by the author)](#v4-my-own-product-mutants-not-written-by-the-author)
+  - [V5. The author's mutation suite](#v5-the-authors-mutation-suite)
+  - [V6. The SKIP is honest](#v6-the-skip-is-honest)
+  - [V7. `--verify-manifest`](#v7---verify-manifest)
+  - [V8. supervisor_wiring no longer writes outside the checkout](#v8-supervisor_wiring-no-longer-writes-outside-the-checkout)
+  - [V9. Parse and lint](#v9-parse-and-lint)
+  - [V10. Deletes](#v10-deletes)
+  - [V11. Census for other live instances of the HEAD-builder class](#v11-census-for-other-live-instances-of-the-head-builder-class)
+  - [V12. Follow-up 3 is correctly out of scope](#v12-follow-up-3-is-correctly-out-of-scope)
+- [Findings](#findings)
+  - [F1. The census guard fails on the committed tree](#f1-the-census-guard-fails-on-the-committed-tree)
+  - [F2. The pinned sibling host_budget makes the RED legs depend on host state](#f2-the-pinned-sibling-host_budget-makes-the-red-legs-depend-on-host-state)
+  - [F3. Detector blind spots](#f3-detector-blind-spots)
+  - [F4. Two tests always SKIP in the canonical repository](#f4-two-tests-always-skip-in-the-canonical-repository)
+  - [F5. RB-05 verdicts are not labelled UNIT-CLASS](#f5-rb-05-verdicts-are-not-labelled-unit-class)
+  - [F6. The report misattributes outside writes](#f6-the-report-misattributes-outside-writes)
+  - [F7. Roadmap-Item trailer is a placeholder](#f7-roadmap-item-trailer-is-a-placeholder)
+  - [F8. Short sha in CTRL_REV](#f8-short-sha-in-ctrl_rev)
+  - [F9. Bare `rm -rf "$WORK"` in the five tests](#f9-bare-rm--rf-work-in-the-five-tests)
+  - [F10. The default tier needs full history](#f10-the-default-tier-needs-full-history)
+- [Required for GO in the next round](#required-for-go-in-the-next-round)
+- [Not claimed](#not-claimed)
 
 | Field | Value |
 |---|---|

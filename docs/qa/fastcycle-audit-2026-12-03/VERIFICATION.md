@@ -3,10 +3,19 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T01:15:00Z |
+| Status | active |
 | Items | CON-092, CON-093, CON-097, CON-099, CON-119, CON-127, CON-128, CON-129 |
 | Tree | `main` after merge `d9d58e8c` |
 | Method | reproduction-first (§11.4.292): each item's OWN test driven on the current tree |
+
+## Table of contents
+
+- [The one fix — `test_io_trace_build_map_r6_regression.sh` (CON-099)](#the-one-fix-test_io_trace_build_map_r6_regressionsh-con-099)
+- [Cross-checks that the older fixes are real (not vacuous passes)](#cross-checks-that-the-older-fixes-are-real-not-vacuous-passes)
+- [Honest limits](#honest-limits)
+
 
 Seven of the eight were already fixed by later work; one was still broken and is fixed here; one has a verified
 half and an unconfirmed half and is therefore NOT closed. Every proof below is a command that a reader can re-run.

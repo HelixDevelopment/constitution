@@ -1,14 +1,25 @@
 # Badge Row Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Audience | A first-time user of `scripts/badges/`. No prior reading assumed. |
 | Reference | [`../manuals/badge_row_manual.md`](../manuals/badge_row_manual.md) — the badge list, colour rules and exit codes. |
+
+## Table of contents
+
+- [Before anything: what state are you in?](#before-anything-what-state-are-you-in)
+- [Task: refresh the committed row](#task-refresh-the-committed-row)
+- [Task: fix a red badge](#task-fix-a-red-badge)
+- [Task: add a static (link) badge](#task-add-a-static-link-badge)
+- [Task: turn formats export on or off for one run](#task-turn-formats-export-on-or-off-for-one-run)
+- [Task: prove the computer still works before trusting it](#task-prove-the-computer-still-works-before-trusting-it)
+- [Task: diagnose BLIND (exit 2)](#task-diagnose-blind-exit-2)
+- [Task: verify the provenance document still matches](#task-verify-the-provenance-document-still-matches)
+
 
 Every task below ends with **how to know it worked**. A step you cannot verify is a step you have
 not done.

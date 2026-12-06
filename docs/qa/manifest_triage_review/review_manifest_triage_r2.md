@@ -1,7 +1,26 @@
 # Review round 2: manifest-triage vehicle, fix round 2
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [1. Merge with main 1e0c9cbb (throwaway clone `merge_wt`, not committed)](#1-merge-with-main-1e0c9cbb-throwaway-clone-merge_wt-not-committed)
+- [2. Round-1 blockers: my own RED and GREEN](#2-round-1-blockers-my-own-red-and-green)
+- [3. My own mutants (13; none written by the author)](#3-my-own-mutants-13-none-written-by-the-author)
+- [4. Claim "the merge took main's pid_status / supervisor_wiring versions"](#4-claim-the-merge-took-mains-pid_status-supervisor_wiring-versions)
+- [5. Tracker CON-100..CON-109 (read-only from the vehicle DB)](#5-tracker-con-100con-109-read-only-from-the-vehicle-db)
+- [6. Roadmap-Item trailers (§11.4.293(A))](#6-roadmap-item-trailers-114293a)
+- [7. Install suite on the vehicle head](#7-install-suite-on-the-vehicle-head)
+- [8. Findings](#8-findings)
+- [9. Per-slice verdicts](#9-per-slice-verdicts)
+- [10. Follow-up items to register (parent: the vehicle's Roadmap item, R2-9)](#10-follow-up-items-to-register-parent-the-vehicles-roadmap-item-r2-9)
+- [11. Not checked (honest boundary)](#11-not-checked-honest-boundary)
 
 | Field | Value |
 |---|---|

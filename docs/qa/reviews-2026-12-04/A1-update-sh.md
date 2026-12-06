@@ -1,7 +1,17 @@
 # Independent review: `scripts/update.sh` (2026-12-04)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:19:30Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:19:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Findings](#findings)
+- [What I verified and how](#what-i-verified-and-how)
+- [UNCONFIRMED](#unconfirmed)
 
 VERDICT: GO
 

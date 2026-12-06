@@ -1,7 +1,21 @@
 # v74 P1 INTAKE round 2 — Prompt archaeology: requirements the first pass did not record
 
-**Revision:** 1
-**Last modified:** 2026-12-06T10:41:03Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T11:31:06Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What round 2 did that round 1 did not](#1-what-round-2-did-that-round-1-did-not)
+- [2. The sessions that carried the new requirements](#2-the-sessions-that-carried-the-new-requirements)
+- [3. Cross-check against round 1's 82 rows](#3-cross-check-against-round-1s-82-rows)
+- [4. Newly found requirements](#4-newly-found-requirements)
+- [5. Counts](#5-counts)
+- [6. What this means for the mission (measured, not editorial)](#6-what-this-means-for-the-mission-measured-not-editorial)
+- [7. Anti-bluff notes (§11.4.6 / §11.4.273)](#7-anti-bluff-notes-1146-114273)
 
 | Field | Value |
 |---|---|

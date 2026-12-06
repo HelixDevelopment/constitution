@@ -1,6 +1,23 @@
 # cm_mermaid_renders.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T02:10:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [The oracle, and why it is needled first](#the-oracle-and-why-it-is-needled-first)
+- [Internal behaviour](#internal-behaviour)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-MERMAID-RENDERS` for **§11.4.258** — a diagram must be "rendered non-blank and non-degenerate".

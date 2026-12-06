@@ -1,7 +1,21 @@
 # test_mcp_project_resolution.sh — CodeGraph MCP project resolution tests
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:20:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:20:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Cases](#cases)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

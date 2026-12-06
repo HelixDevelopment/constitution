@@ -3,10 +3,20 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |
 | Status | active |
 | Paired gate | `CM-DISCOVERY-CHANNEL-RECORD-COMPLETE` (`scripts/gates/cm_discovery_channel_record_complete.sh`) |
 | Anchor | §1.1 (paired mutation), §11.4.238(C)/(E), §11.4.240 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Internals](#internals)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

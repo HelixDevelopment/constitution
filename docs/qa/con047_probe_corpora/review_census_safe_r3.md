@@ -1,7 +1,26 @@
 # Independent re-review, round 3: vehicle/census-safe (head 2e5f352)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What was run (this session, captured output)](#1-what-was-run-this-session-captured-output)
+- [2. Status of the round-2 findings](#2-status-of-the-round-2-findings)
+- [3. kcase: is the signature checked both ways, and can a known failure hide a new regression?](#3-kcase-is-the-signature-checked-both-ways-and-can-a-known-failure-hide-a-new-regression)
+- [4. The separator: monotonicity, real tree, and the K5 net effect](#4-the-separator-monotonicity-real-tree-and-the-k5-net-effect)
+- [5. Reviewer mutants (none is in the author's set)](#5-reviewer-mutants-none-is-in-the-authors-set)
+- [6. Tracker](#6-tracker)
+- [7. Allowlist mutation test (pristine clone of the head, background)](#7-allowlist-mutation-test-pristine-clone-of-the-head-background)
+- [8. Commits](#8-commits)
+- [9. Heuristic tower (11.4.250) and the round-3 structural trigger (11.4.276(E)(1))](#9-heuristic-tower-114250-and-the-round-3-structural-trigger-114276e1)
+- [10. New findings (round 3)](#10-new-findings-round-3)
+- [11. Verdict](#11-verdict)
+- [12. Landing notes](#12-landing-notes)
 
 | Field | Value |
 |---|---|

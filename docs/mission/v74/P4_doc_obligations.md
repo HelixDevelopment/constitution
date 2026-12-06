@@ -1,7 +1,20 @@
 # v74 P4 — Documentation obligations that measurably failed, and what was repaired
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:41:51Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:41:51Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Summary](#1-summary)
+- [2. Obligation A — §11.4.44 revision headers (5 documents)](#2-obligation-a-11444-revision-headers-5-documents)
+- [3. Obligation B — §11.4.18, the five missing script guides](#3-obligation-b-11418-the-five-missing-script-guides)
+- [4. Why the ratchet as a whole still reds, and why that is not this phase's residue](#4-why-the-ratchet-as-a-whole-still-reds-and-why-that-is-not-this-phases-residue)
+- [5. What a reviewer should re-run](#5-what-a-reviewer-should-re-run)
+- [6. Honest boundary](#6-honest-boundary)
 
 Mission phase: P4 (documentation obligations). Two obligations were measured failing with exact
 artefacts in `docs/mission/v74/P5_doc_materials_audit.md`; this phase repairs both and re-measures.

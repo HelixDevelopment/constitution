@@ -1,6 +1,23 @@
 # cm_doc_integrity_validation.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What the condition is](#what-the-condition-is)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-DOC-INTEGRITY-VALIDATION` gate for **§11.4.186**. §11.4.41 step 3 requires **zero conflict markers

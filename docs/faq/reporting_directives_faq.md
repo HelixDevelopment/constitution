@@ -1,9 +1,42 @@
 # Reporting Directives FAQ — no config, a refused `--kind issue`, why a tracker SKIPs, and why exit 0 is not "everything mirrored"
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Answers derived from the actual code paths in `scripts/reporting/report_item.sh` |
 
-**Status:** active. Answers derived from the actual code paths in `scripts/reporting/report_item.sh`
+## Table of contents
+
+- [Setting it up](#setting-it-up)
+  - [`report_item: config not found` and exit 2. Where does it look?](#report_item-config-not-found-and-exit-2-where-does-it-look)
+  - ["binary not resolvable", exit 3. I did not change anything.](#binary-not-resolvable-exit-3-i-did-not-change-anything)
+  - [The `db:` path exists as a directory, or the file is empty. Is that OK?](#the-db-path-exists-as-a-directory-or-the-file-is-empty-is-that-ok)
+- [Creating items](#creating-items)
+  - [`--kind issue` was refused with exit 64 even though I named a type in the text.](#--kind-issue-was-refused-with-exit-64-even-though-i-named-a-type-in-the-text)
+  - [I re-ran the engine after a failure and now there are two items for one report.](#i-re-ran-the-engine-after-a-failure-and-now-there-are-two-items-for-one-report)
+  - [Some sections of the description say `UNKNOWN:`. Did the engine lose my text?](#some-sections-of-the-description-say-unknown-did-the-engine-lose-my-text)
+  - [Can I pass a fourth type, like `Improvement`?](#can-i-pass-a-fourth-type-like-improvement)
+- [Trackers and mirrors](#trackers-and-mirrors)
+  - [A tracker reports `SKIP credentials_absent: unset env: X`. Is that a failure?](#a-tracker-reports-skip-credentials_absent-unset-env-x-is-that-a-failure)
+  - [A tracker reports `SKIP tracker_client_absent`. What should be true here?](#a-tracker-reports-skip-tracker_client_absent-what-should-be-true-here)
+  - [Exit was 0 but every tracker SKIPped. Can I report "synced to all trackers"?](#exit-was-0-but-every-tracker-skipped-can-i-report-synced-to-all-trackers)
+  - [A tracker FAILs. Where do I look?](#a-tracker-fails-where-do-i-look)
+  - [What are `{db}` and `{id}` in a tracker command or `env_passthrough`?](#what-are-db-and-id-in-a-tracker-command-or-env_passthrough)
+- [Sync and documents](#sync-and-documents)
+  - [Exit 5 — "sync command failed". The item exists; are the documents wrong?](#exit-5-sync-command-failed-the-item-exists-are-the-documents-wrong)
+  - [My `sync_command` is empty and the documents never update.](#my-sync_command-is-empty-and-the-documents-never-update)
+  - [The `sync_command` needs to regenerate HTML/PDF/DOCX too. Is that the engine's job?](#the-sync_command-needs-to-regenerate-htmlpdfdocx-too-is-that-the-engines-job)
+- [Directives and grammar](#directives-and-grammar)
+  - [I typed `TODO: something` and it was not turned into an item. Why not?](#i-typed-todo-something-and-it-was-not-turned-into-an-item-why-not)
+  - [`/bug …` did nothing, but `/DEFAULT::BUG …` worked.](#bug-did-nothing-but-defaultbug-worked)
+  - [Does the directive exist for every agent platform?](#does-the-directive-exist-for-every-agent-platform)
+- [Governance](#governance)
+  - [Why is a prose acknowledgement of my report considered a violation?](#why-is-a-prose-acknowledgement-of-my-report-considered-a-violation)
+  - [Can I edit the engine to hardcode my project's DB path?](#can-i-edit-the-engine-to-hardcode-my-projects-db-path)
+  - [Does this engine also import GitHub issues, or publish items to upstream Issues?](#does-this-engine-also-import-github-issues-or-publish-items-to-upstream-issues)
+
 and its shipped config template. Full contract: [the manual](../manuals/reporting_directives_manual.md).
 Task walkthrough: [the guide](../guides/reporting_directives_guide.md).
 

@@ -1,7 +1,22 @@
 # cm_production_readiness_gauge.sh — top-of-README readiness gauge (§11.4.259)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Consumer DATA (§11.4.35) and the defaults that make it work out of the box](#consumer-data-11435-and-the-defaults-that-make-it-work-out-of-the-box)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

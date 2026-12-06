@@ -1,5 +1,22 @@
 # cm_llmctl_only_acquisition.sh
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:56:39Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 ## Overview
 Implements **CM-LLMCTL-ONLY-ACQUISITION** (§11.4.277(C)): models are acquired and run only
 through the vendored llmctl, never through an ad-hoc `llama-server`/`llama-cli` launch, a

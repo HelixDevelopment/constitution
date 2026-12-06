@@ -1,7 +1,26 @@
 # guard-work-track-binding.sh
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:07Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-07-11 |
+| Last modified | 2026-12-04T14:04:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Scope (two handled classes; every other tool ⇒ exit 0)](#scope-two-handled-classes-every-other-tool-exit-0)
+- [Behaviour matrix](#behaviour-matrix)
+- [Edge cases](#edge-cases)
+- [Submodule-context DB resolution (§11.4.26 / §11.4.191)](#submodule-context-db-resolution-11426-114191)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Testing](#testing)
+
 **Authority:** constitution §11.4.191 (work-to-track/branch binding enforcement)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/hooks/guard-work-track-binding.sh`

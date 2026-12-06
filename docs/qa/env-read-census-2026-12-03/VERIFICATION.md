@@ -3,10 +3,19 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T00:50:00Z |
+| Status | active |
 | Items | CON-631, CON-630 |
 | Tree | `main` after merge `3aa72e7f` |
 | Method | reproduction-first; two DIFFERENT dispositions decided from measured behaviour |
+
+## Table of contents
+
+- [CON-631 — the two remaining uncovered environment reads](#con-631-the-two-remaining-uncovered-environment-reads)
+- [CON-630 — the ledger row for the conductor's duplicate-badge-tool escape](#con-630-the-ledger-row-for-the-conductors-duplicate-badge-tool-escape)
+- [Honest limits](#honest-limits)
+
 
 ## CON-631 — the two remaining uncovered environment reads
 

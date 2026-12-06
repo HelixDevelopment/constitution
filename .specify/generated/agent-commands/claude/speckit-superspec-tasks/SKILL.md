@@ -9,6 +9,21 @@ metadata:
 
 # speckit.superspec.tasks
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Usage](#usage)
+- [Process](#process)
+- [Output](#output)
+- [Execution Markers](#execution-markers)
+- [Superpowers Adaptation](#superpowers-adaptation)
+
 Generate a phased task breakdown using writing-plans skills.
 
 ## Usage

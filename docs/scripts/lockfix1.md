@@ -1,7 +1,22 @@
 # lockfix1 (runner patch) — guide
 
-**Revision:** 11
-**Last modified:** 2026-12-04T14:04:08Z
+| Field | Value |
+|---|---|
+| Revision | 11 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:08Z |
+| Status | active |
+
+## Table of contents
+
+- [FINDING FIRST: this patch has no behavioural test](#finding-first-this-patch-has-no-behavioural-test)
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Revision 2 note: since 2026-11-05 (CON-164, operator decision Option A) this patch is also out of
 `fk_index_patch.py`'s own default set (`UNTESTED` in `runner_patches/__init__.py`); it is applied only when named

@@ -1,7 +1,24 @@
 # dec23_key_ref.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [⚠ Not the copy the test loads](#-not-the-copy-the-test-loads)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Envelope contract](#envelope-contract)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

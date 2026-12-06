@@ -1,7 +1,35 @@
 # Claim-vs-reality ledger (§11.4.266)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T21:35:36Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Why this ledger exists, and why it is keyed on CLAIMS](#1-why-this-ledger-exists-and-why-it-is-keyed-on-claims)
+- [2. Advertised surfaces declared (§11.4.266(A), consumer DATA per §11.4.35)](#2-advertised-surfaces-declared-114266a-consumer-data-per-11435)
+- [3. Schema](#3-schema)
+  - [3.1 Status vocabulary](#31-status-vocabulary)
+  - [3.2 The routing rule (§11.4.266(C)) — why typing is mandatory](#32-the-routing-rule-114266c-why-typing-is-mandatory)
+- [4. The ledger](#4-the-ledger)
+  - [4.1 Badge row (surface S1)](#41-badge-row-surface-s1)
+  - [4.2 "Facts at a glance" table (surface S2)](#42-facts-at-a-glance-table-surface-s2)
+  - [4.3 Install / update (surface S3)](#43-install-update-surface-s3)
+  - [4.4 Progressive-disclosure layer (surface S4)](#44-progressive-disclosure-layer-surface-s4)
+  - [4.5 Decision layer (surface S5)](#45-decision-layer-surface-s5)
+  - [4.6 Tooling map and machinery (surface S6)](#46-tooling-map-and-machinery-surface-s6)
+  - [4.7 Documentation, reachability and evidence (surface S9)](#47-documentation-reachability-and-evidence-surface-s9)
+  - [4.8 Anchor-level mandates advertised on the README (surfaces S5, S7)](#48-anchor-level-mandates-advertised-on-the-readme-surfaces-s5-s7)
+- [5. Findings, counted](#5-findings-counted)
+  - [5.1 The release blockers (§11.4.266(D) — no passing challenge)](#51-the-release-blockers-114266d-no-passing-challenge)
+  - [5.2 The single most valuable finding, stated plainly](#52-the-single-most-valuable-finding-stated-plainly)
+  - [5.3 What is genuinely in good shape](#53-what-is-genuinely-in-good-shape)
+- [6. Honest boundary (§11.4.6)](#6-honest-boundary-1146)
+- [7. How to re-run every challenge](#7-how-to-re-run-every-challenge)
+- [8. Open items and how they are tracked](#8-open-items-and-how-they-are-tracked)
 
 **Measured at:** commit `7b259dd38c04` (`main`), in a clean isolated worktree of that commit.
 **Mandate:** `Constitution.md` §11.4.266 — *"every advertised capability is a row with a Bluff type and a severity, and a capability with no passing challenge is a release blocker."*

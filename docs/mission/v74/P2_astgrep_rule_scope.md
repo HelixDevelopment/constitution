@@ -1,7 +1,19 @@
 # P2 — Why 66 "unchecked throwing call" findings on robustness_checks.py are not defects
 
-**Revision:** 3
-**Last modified:** 2026-12-06T14:40:44Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T14:40:44Z |
+| Status | active |
+
+## Table of contents
+
+- [The claim](#the-claim)
+- [Three independent reasons it is not a defect](#three-independent-reasons-it-is-not-a-defect)
+- [The specific lines, inspected](#the-specific-lines-inspected)
+- [Disposition](#disposition)
+- [Empirical falsification of the rule's own premise](#empirical-falsification-of-the-rules-own-premise)
 
 ## The claim
 

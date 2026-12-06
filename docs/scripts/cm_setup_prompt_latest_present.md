@@ -1,6 +1,26 @@
 # cm_setup_prompt_latest_present.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [(2) One shared extractor, deliberately](#2-one-shared-extractor-deliberately)
+  - [(3) Citation resolution](#3-citation-resolution)
+  - [(4) The `legacy` marker](#4-the-legacy-marker)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The control needle, and why FAIL wins](#the-control-needle-and-why-fail-wins)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-SETUP-PROMPT-LATEST-PRESENT`.

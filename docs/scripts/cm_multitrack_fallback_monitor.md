@@ -1,6 +1,23 @@
 # cm_multitrack_fallback_monitor.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T21:31:49Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:31:49Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it checks (4 tokens in `multitrack_fallback_monitor.sh`)](#what-it-checks-4-tokens-in-multitrack_fallback_monitorsh)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary](#honest-boundary)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-MULTITRACK-FALLBACK-MONITOR` for **§11.4.187(2)** / **§11.4.196(B)**.

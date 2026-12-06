@@ -1,6 +1,22 @@
 # cm_covenant_12_9_propagation.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T15:17:11Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:17:11Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 ## Overview
 Enforces that the **DISK axis of §12 travels whole** into the governance carriers
 (`CM-COVENANT-12-9-PROPAGATION`).

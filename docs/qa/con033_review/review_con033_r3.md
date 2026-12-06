@@ -1,7 +1,23 @@
 # Independent review: vehicle/con033 (CON-033), round 3 of at most 5 (delta review)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-10 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Per-slice verdicts (§11.4.235(D))](#per-slice-verdicts-114235d)
+- [Findings](#findings)
+- [Verification of the round-2 findings (my own RED/GREEN)](#verification-of-the-round-2-findings-my-own-redgreen)
+- [The r4 capability-leg gap (control_proof_legs_skipped)](#the-r4-capability-leg-gap-control_proof_legs_skipped)
+- [Equivalence spot-check (behavioural differential, not reading)](#equivalence-spot-check-behavioural-differential-not-reading)
+- [Reviewer-authored mutants per touched component (§11.4.194(6)(d))](#reviewer-authored-mutants-per-touched-component-1141946d)
+- [Notes and observations](#notes-and-observations)
+- [Required before landing (process, not findings)](#required-before-landing-process-not-findings)
 
 | Field | Value |
 |---|---|

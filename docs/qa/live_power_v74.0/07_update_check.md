@@ -1,7 +1,17 @@
 # Step 7 — `update_constitution.sh --check` in the consumer
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:30:01Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:30:01Z |
+| Status | active |
+
+## Table of contents
+
+- [Output](#output)
+- [Reading](#reading)
+- [Verdict](#verdict)
 
 Raw capture: `raw/07_update_check.log`. Run from the consumer root.
 

@@ -371,10 +371,17 @@ if [ "$rws_run" -eq 1 ]; then
         if [ "$rws_rc" -ne 0 ] && [ -n "$snap_root" ]; then
             printf 'run_full_suite: SNAPSHOT recent-work artefact missing/stale for %s -- writing it inside the freeze (the validator\x27s own tests run there).\n' \
                 "$(printf '%s' "$snap_head" | cut -c1-12)" >&2
-            rws_write_out="$(bash "$rws_validator" --write --root "$rws_root" 2>&1)"
-            rws_write_rc=$?
-            printf '%s\n' "$rws_write_out" | tail -n 1 >&2
-            printf 'run_full_suite: SNAPSHOT recent-work --write rc=%s\n' "$rws_write_rc" >&2
+            # STREAM the validator's own progress to stderr. The recent-work tests can take many minutes,
+            # and a long op that prints nothing is indistinguishable from a hung one (section 11.4.232(C));
+            # the log is also kept so the verdict line can be re-read. pipefail inside the subshell keeps
+            # the VALIDATOR's status (a bare pipeline would report tee's).
+            rws_write_log="$(dirname "$snap_root")/.recent_work_write.$$.log"
+            rws_write_rc=0
+            ( set -o pipefail; bash "$rws_validator" --write --root "$rws_root" 2>&1 | tee "$rws_write_log" >&2 ) \
+                || rws_write_rc=$?
+            printf 'run_full_suite: SNAPSHOT recent-work --write rc=%s last: %s\n' "$rws_write_rc" \
+                "$(tail -n 1 "$rws_write_log" 2>/dev/null)" >&2
+            rm -f "${rws_write_log:?}"
             rws_out="$(bash "$rws_validator" --check --root "$rws_root" 2>&1)"
             rws_rc=$?
         fi

@@ -3,12 +3,27 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |
 | Status | active |
 | Gate | `CM-DEVICE-LOCK-DEADLOCK-FREE` |
 | Anchor | §11.4.176(B), §11.4.119 |
 | Script | `scripts/gates/cm_device_lock_deadlock_free.sh` |
 | Paired test | `scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh` |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it actually checks](#what-it-actually-checks)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation test (§1.1)](#paired-mutation-test-11)
+- [Related scripts](#related-scripts)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

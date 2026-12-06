@@ -1,6 +1,23 @@
 # cm_jev_detection.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:37:10Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:37:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts the **decision-model detection record** required by **§11.4.279(D)**, **§11.4.282(D)** and **§11.4.286(D)**: it

@@ -1,8 +1,11 @@
 # Lumen Semantic Index — User Manual
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** Reference manual for the semantic index tooling in `scripts/lumen/`: how the semantic index differs from the structural one, the scope and its generator, the on-disk index schema, the supported file types, the CLI, and the exit codes.
 **Authority:** Constitution §11.4.275 (semantic index), §11.4.78 (structural index, for the contrast only), §11.4.273 (control needles), §11.4.141 (routing). The `lumen` binary and this directory's scripts govern where this manual and they disagree.
 **Scope:** Universal (§11.4.17). Every project-specific value — index roots, allow list, deny patterns, accepted counts — is consumer DATA.

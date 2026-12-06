@@ -1,7 +1,22 @@
 # install_pi_required_packages.sh — assert the DECLARED Pi package set on a host
 
-**Revision:** 2
-**Last modified:** 2026-12-05T19:09:48Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T19:09:48Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The declaration (DATA)](#the-declaration-data)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

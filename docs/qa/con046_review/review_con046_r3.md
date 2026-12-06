@@ -1,7 +1,28 @@
 # Independent re-review, CON-046 round 3 (vehicle/con046)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What was checked and what held](#1-what-was-checked-and-what-held)
+  - [R2-I1 replay through the real hook: FIXED for single-parent commits](#r2-i1-replay-through-the-real-hook-fixed-for-single-parent-commits)
+  - [Prior findings status](#prior-findings-status)
+  - [Decision table, independent fixtures (p4): all correct](#decision-table-independent-fixtures-p4-all-correct)
+  - [Other checks](#other-checks)
+- [2. Findings](#2-findings)
+  - [R3-I1 important (finding_layer: source-defect): a waiver row consumed on a branch is "new" again when that branch is integrated, so it silently permits a later downgrade of the same pin; the header claim is false for merges and squashes](#r3-i1-important-finding_layer-source-defect-a-waiver-row-consumed-on-a-branch-is-new-again-when-that-branch-is-integrated-so-it-silently-permits-a-later-downgrade-of-the-same-pin-the-header-claim-is-false-for-merges-and-squashes)
+  - [R3-m1 minor (source-defect): legacy `info/grafts` in the submodule turns a downgrade into DIVERGED (WARN, exit 0), and it lands through the real hook](#r3-m1-minor-source-defect-legacy-infografts-in-the-submodule-turns-a-downgrade-into-diverged-warn-exit-0-and-it-lands-through-the-real-hook)
+  - [R3-m2 minor (process-doc, same class as R3-I1): a leftover row in the worktree is picked up by a later snapshot commit](#r3-m2-minor-process-doc-same-class-as-r3-i1-a-leftover-row-in-the-worktree-is-picked-up-by-a-later-snapshot-commit)
+  - [R3-m3 minor (test-instrumentation): 7 reviewer-written mutants survive the author's suite (11.4.194(6)(d))](#r3-m3-minor-test-instrumentation-7-reviewer-written-mutants-survive-the-authors-suite-1141946d)
+  - [Nits](#nits)
+- [3. Classification and verdict](#3-classification-and-verdict)
+- [4. Full paired mutation suite (author's, unmodified, at 0b79d0c)](#4-full-paired-mutation-suite-authors-unmodified-at-0b79d0c)
+- [5. Evidence (all under the scratchpad directory)](#5-evidence-all-under-the-scratchpad-directory)
 
 | Field | Value |
 |---|---|

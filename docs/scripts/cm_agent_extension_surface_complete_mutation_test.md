@@ -1,7 +1,22 @@
 # cm_agent_extension_surface_complete_mutation_test.sh — proves the surface gate is load-bearing
 
-**Revision:** 1
-**Last modified:** 2026-12-05T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [The mutants](#the-mutants)
+- [Edge cases / anti-tautology checks](#edge-cases-anti-tautology-checks)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 

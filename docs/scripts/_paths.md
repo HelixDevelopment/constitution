@@ -1,7 +1,21 @@
 # `_paths.py` — location-independent paths for the anchors tests
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Exported names](#exported-names)
+- [Caller contract](#caller-contract)
+- [Edge case worth knowing](#edge-case-worth-knowing)
+- [Why this is a guide and not just a helper](#why-this-is-a-guide-and-not-just-a-helper)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

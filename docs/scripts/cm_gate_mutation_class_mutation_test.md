@@ -1,7 +1,23 @@
 # cm_gate_mutation_class_mutation_test.sh — §1.1 proof that the classifier cannot be fooled
 
-**Revision:** 1
-**Last modified:** 2026-12-06T21:20:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:20:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Sub-cases](#sub-cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §1.1 (a gate without a paired mutation is decoration) · §11.4.201(1) (a false-positive refusal is a FAIL-bluff) · §11.4.249 · §11.4.84 (disposable scratch tree) · §11.4.287 (no recursive delete outside a sandbox)
 **Classification:** universal (§11.4.17)
 

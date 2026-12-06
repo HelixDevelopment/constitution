@@ -1,7 +1,23 @@
 # credential_scan_lib — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:26:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:26:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Sharp edges](#sharp-edges)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/credential_scan_lib.sh` (1106 lines).
 Tests: `test_credential_scan_lib.sh` (golden-good / golden-bad fixtures both directions),

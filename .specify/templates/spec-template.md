@@ -1,5 +1,26 @@
 # Feature Specification: [FEATURE NAME]
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [User Scenarios & Testing *(mandatory)*](#user-scenarios-testing-mandatory)
+  - [User Story 1 - \[Brief Title\] (Priority: P1)](#user-story-1---brief-title-priority-p1)
+  - [User Story 2 - \[Brief Title\] (Priority: P2)](#user-story-2---brief-title-priority-p2)
+  - [User Story 3 - \[Brief Title\] (Priority: P3)](#user-story-3---brief-title-priority-p3)
+  - [Edge Cases](#edge-cases)
+- [Requirements *(mandatory)*](#requirements-mandatory)
+  - [Functional Requirements](#functional-requirements)
+  - [Key Entities *(include if feature involves data)*](#key-entities-include-if-feature-involves-data)
+- [Success Criteria *(mandatory)*](#success-criteria-mandatory)
+  - [Measurable Outcomes](#measurable-outcomes)
+- [Assumptions](#assumptions)
+
 **Feature Branch**: `[###-feature-name]`
 
 **Created**: [DATE]

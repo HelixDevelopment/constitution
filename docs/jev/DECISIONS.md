@@ -1,7 +1,28 @@
 # Jev activation — DECISIONS (autonomous, 2026-12-01 overnight)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [D14 (2026-12-02, operator order 13:14) — final LIVE acceptance on /mnt/DATA1TB/projects/naked_but](#d14-2026-12-02-operator-order-1314-final-live-acceptance-on-mntdata1tbprojectsnaked_but)
+- [D15 (2026-12-02) — J-15 open questions, agent decisions (autonomous mode; unconfirmed by operator, per D14 order text)](#d15-2026-12-02-j-15-open-questions-agent-decisions-autonomous-mode-unconfirmed-by-operator-per-d14-order-text)
+- [D16 (2026-12-02) — J-15 sourcing decisions (agent, unconfirmed by operator; research in scratchpad J15_sources.md)](#d16-2026-12-02-j-15-sourcing-decisions-agent-unconfirmed-by-operator-research-in-scratchpad-j15_sourcesmd)
+- [D19 (2026-12-03, W1 autonomous, headless; unconfirmed by operator) — round-2 fixes of the independent Opus-xhigh review](#d19-2026-12-03-w1-autonomous-headless-unconfirmed-by-operator-round-2-fixes-of-the-independent-opus-xhigh-review)
+- [D20 (2026-12-03, OPERATOR ORDER — verbatim) — claude native aliases FORBIDDEN in this repository's runs](#d20-2026-12-03-operator-order-verbatim-claude-native-aliases-forbidden-in-this-repositorys-runs)
+- [D21 (2026-12-03) — the "Constitution submodule missing" alarm: root cause + fix + honest limit](#d21-2026-12-03-the-constitution-submodule-missing-alarm-root-cause-fix-honest-limit)
+- [D22 — CON-618 ships as a DEFAULT-OFF switch, not a behaviour change (2026-12-03)](#d22-con-618-ships-as-a-default-off-switch-not-a-behaviour-change-2026-12-03)
+- [D23 — the lumen warning: keep the capability, document the mechanism (2026-12-03)](#d23-the-lumen-warning-keep-the-capability-document-the-mechanism-2026-12-03)
+- [D24 — land by branch + `--no-ff` merge while `gh pr create` is blocked (2026-12-03)](#d24-land-by-branch---no-ff-merge-while-gh-pr-create-is-blocked-2026-12-03)
+- [D25 — my badge generator was a duplicate; retracting its premise (2026-12-03)](#d25-my-badge-generator-was-a-duplicate-retracting-its-premise-2026-12-03)
+- [D26 — `git reset --hard` destroyed uncommitted work; never use it as a commit-message fix (2026-12-03)](#d26-git-reset---hard-destroyed-uncommitted-work-never-use-it-as-a-commit-message-fix-2026-12-03)
+- [D27 — D17 relocation covers large scratch, NOT sqlite-backed tooling (2026-12-03)](#d27-d17-relocation-covers-large-scratch-not-sqlite-backed-tooling-2026-12-03)
+- [D28 — reviews run on every provider/model at our disposal, not only Claude (operator authorisation 2026-12-04)](#d28-reviews-run-on-every-providermodel-at-our-disposal-not-only-claude-operator-authorisation-2026-12-04)
+  - [D28 addendum — measured provider availability on this host (2026-12-04 23:05 UTC)](#d28-addendum-measured-provider-availability-on-this-host-2026-12-04-2305-utc)
 
 Targets are the MASTER_TODO.md backlog (J-01..J-14, U-01, S-01, U-02).
 | # | Decision | Reason |

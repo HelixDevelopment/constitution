@@ -1,7 +1,21 @@
 # multitrack_config.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Caller contract](#caller-contract)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.167 / §11.4.111 / §11.4.10 / §11.4.133
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_config.sh`
 

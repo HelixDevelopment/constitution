@@ -1,8 +1,11 @@
 # For the lander: after the six vehicle items are re-minted
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
 This round does not mint ids: `main` holds other items under CON-423 to CON-428, and ids are minted only through the
 workable-items engine, by whoever lands the vehicle. The steps below are what this round would have done with ids; they
 are NOT run here and nothing below claims they were.

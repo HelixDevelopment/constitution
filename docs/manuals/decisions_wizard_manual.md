@@ -1,9 +1,26 @@
 # Decisions Wizard Manual — `scripts/decisions/` (decision-key catalogue, layers, files, locks, exit codes)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Reference manual for `scripts/decisions/constitution_decisions.sh` and its engine |
 
-**Status:** active. Reference manual for `scripts/decisions/constitution_decisions.sh` and its engine
+## Table of contents
+
+- [1. Purpose](#1-purpose)
+- [2. Pieces](#2-pieces)
+- [3. Invocation](#3-invocation)
+- [4. The decision catalogue](#4-the-decision-catalogue)
+- [5. Layers and inheritance](#5-layers-and-inheritance)
+- [6. Files written](#6-files-written)
+- [7. Safety properties](#7-safety-properties)
+- [8. `--accept-env`](#8---accept-env)
+- [9. Exit codes](#9-exit-codes)
+- [10. Environment variables](#10-environment-variables)
+- [11. Related documents](#11-related-documents)
+
 `decisions_engine.py`. Task-shaped: [the decisions wizard guide](../guides/decisions_wizard_guide.md).
 Recurring questions: [the decisions wizard FAQ](../faq/decisions_wizard_faq.md).
 

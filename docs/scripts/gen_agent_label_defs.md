@@ -1,7 +1,22 @@
 # gen_agent_label_defs.sh — agent-type label definition generator
 
-**Revision:** 11
-**Last modified:** 2026-12-04T14:04:06Z
+| Field | Value |
+|---|---|
+| Revision | 11 |
+| Created | 2026-10-15 |
+| Last modified | 2026-12-04T14:04:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Why](#why)
+- [The model segment in the type name (Rev 3, CON-618)](#the-model-segment-in-the-type-name-rev-3-con-618)
+- [Usage](#usage)
+- [Generated file form](#generated-file-form)
+- [Safety](#safety)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Tests / gates](#tests-gates)
+
 **Authority:** constitution submodule §11.4.182 (work-stream label, agent-type extension) · §11.4.231(F) (effort tiering) · §11.4.209 / §11.4.211 (reviewer / merge-conflict pins) · §11.4.18 (script docs)
 **Classification:** universal (§11.4.17)
 

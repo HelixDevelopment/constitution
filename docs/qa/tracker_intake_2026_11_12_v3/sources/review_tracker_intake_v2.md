@@ -1,7 +1,34 @@
 # Independent review, round 2: tracker-intake vehicle (head 63f80e52 on 1a307322, base 02c10935)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: NO-GO, one important finding (cheap to fix)](#verdict-no-go-one-important-finding-cheap-to-fix)
+- [Checks run (output captured this session)](#checks-run-output-captured-this-session)
+- [Round-1 findings: status](#round-1-findings-status)
+- [Findings](#findings)
+  - [R2-1 (important): CON-308 closed onto one of two open heads](#r2-1-important-con-308-closed-onto-one-of-two-open-heads)
+  - [R2-2 (minor): XREF misses the round-1 CON-332 form](#r2-2-minor-xref-misses-the-round-1-con-332-form)
+  - [R2-3 (minor): SECRET control needles cover one pattern of nine](#r2-3-minor-secret-control-needles-cover-one-pattern-of-nine)
+  - [R2-4 (minor): EPHEMERAL misses the default `mktemp -d` shape](#r2-4-minor-ephemeral-misses-the-default-mktemp--d-shape)
+  - [R2-5 (minor): BODY-SYNC checks only one direction](#r2-5-minor-body-sync-checks-only-one-direction)
+  - [R2-6 (minor): DUP-SAME-OPEN head check, UNDECIDED untested, engine accepts a dangling superseding id](#r2-6-minor-dup-same-open-head-check-undecided-untested-engine-accepts-a-dangling-superseding-id)
+  - [R2-7 (minor): the re-mint plan is not mechanical](#r2-7-minor-the-re-mint-plan-is-not-mechanical)
+  - [R2-8 (nit): edge cases of the lint CLI](#r2-8-nit-edge-cases-of-the-lint-cli)
+  - [R2-9 (nit, pre-existing engine): `close` and `reopen` side effects](#r2-9-nit-pre-existing-engine-close-and-reopen-side-effects)
+  - [R2-10 (nit): the suite ignores a refused cleanup](#r2-10-nit-the-suite-ignores-a-refused-cleanup)
+  - [R2-11 (nit, pre-existing schema limit): no sha256 in the state lines](#r2-11-nit-pre-existing-schema-limit-no-sha256-in-the-state-lines)
+- [Reviewer-authored mutants (the author wrote none of these)](#reviewer-authored-mutants-the-author-wrote-none-of-these)
+  - [Data mutants](#data-mutants)
+  - [Code mutants](#code-mutants)
+- [Reproduction (paths under the scratchpad `rev_trackintake_v2.Q8Lr/`)](#reproduction-paths-under-the-scratchpad-rev_trackintake_v2q8lr)
+- [UNCONFIRMED / UNKNOWN](#unconfirmed-unknown)
 
 Reviewer: a fresh independent subagent, Opus 5.5. Effort cannot be set or read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed. The live checkout was not touched: no fetch, no read of its git state.
 

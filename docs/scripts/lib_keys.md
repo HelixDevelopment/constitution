@@ -1,7 +1,23 @@
 # lib_keys — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:22:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:22:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Keys-file precedence](#keys-file-precedence)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/jev/lib_keys.sh` (183 lines).
 Tests: `tests/jev/`; shared by [`bootstrap`](bootstrap.md), [`jev-probe`](jev-probe.md) and gate

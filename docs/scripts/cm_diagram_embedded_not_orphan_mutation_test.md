@@ -1,7 +1,21 @@
 # cm_diagram_embedded_not_orphan_mutation_test.sh — the §1.1 proof that a reachability break one hop up still fails
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:41:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:41:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,21 @@
 # `test_status.py` — unit tests of the offline pending-change report
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Exit codes](#exit-codes)
+- [Edge cases it pins](#edge-cases-it-pins)
+- [Why it matters](#why-it-matters)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

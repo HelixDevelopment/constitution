@@ -1,7 +1,20 @@
 # Independent review: GitLab pre-release leg of scripts/release/tag_and_release.sh (bundle head ed50c71e)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: GO-with-follow-ups (§11.4.276(G)), for ed50c71e on base 02c10935](#verdict-go-with-follow-ups-114276g-for-ed50c71e-on-base-02c10935)
+- [1. What the change does with --prerelease on GitLab](#1-what-the-change-does-with---prerelease-on-gitlab)
+- [2. Tests run (nice -n 10, one at a time)](#2-tests-run-nice--n-10-one-at-a-time)
+- [3. Own mutants: 21 written, 13 killed, 8 survived](#3-own-mutants-21-written-13-killed-8-survived)
+- [4. Findings](#4-findings)
+- [5. Re-application on fix227 (4c80482c; round 9 still in progress)](#5-re-application-on-fix227-4c80482c-round-9-still-in-progress)
 
 Reviewer: Claude Opus 5.5 (subagent). I did not write this change. Effort: UNCONFIRMED (the dispatch path does not report it, §11.4.231(F.2)).
 Date: 2026-11-12. Bundle sha256 2cf628684ef269b98ac76cd5d699b8da7b5c4d37ff05d8945db89c471c49e35e: matches. One commit, ed50c71e, on base 02c10935.

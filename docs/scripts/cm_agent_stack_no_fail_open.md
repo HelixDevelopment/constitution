@@ -1,7 +1,22 @@
 # cm_agent_stack_no_fail_open.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.252 / §11.4.201(1)(6)(7) / §11.4.232 / §11.4.106 / §11.4.224
 **Scope:** §11.4.18 companion doc for `constitution/scripts/gates/cm_agent_stack_no_fail_open.sh`
 

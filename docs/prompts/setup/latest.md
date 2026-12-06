@@ -12,6 +12,18 @@
 | Issues | The installer and update script ship from the release that adds this prompt; on an older pin they are absent and the prompt falls back to the manual steps (stated in the prompt). |
 | Previous versions | [`01_old.md`](01_old.md), [`02_middle.md`](02_middle.md) (history, never modified). Rotation: `scripts/prompts/rotate_setup_prompt.sh`. |
 
+## Table of contents
+
+- [PROMPT](#prompt)
+- [What changed against \[`02_middle.md`\](02_middle.md)](#what-changed-against-02_middlemd02_middlemd)
+- [Review round 3 (revision 3)](#review-round-3-revision-3)
+- [Review round 4 (revision 4)](#review-round-4-revision-4)
+- [Review round 5 (revision 5)](#review-round-5-revision-5)
+- [Review round 7 (revision 6)](#review-round-7-revision-6)
+- [When not to use this prompt](#when-not-to-use-this-prompt)
+- [License](#license)
+
+
 Paste the block under **PROMPT** into any CLI agent (Claude Code, Kimi Code,
 opencode, pi, Gemini CLI, Qwen Code, Codex, Aider, Cursor, others) started at
 the **root of the project** you want to bring under the Helix Constitution.

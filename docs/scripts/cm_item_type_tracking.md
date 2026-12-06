@@ -1,6 +1,20 @@
 # cm_item_type_tracking.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T19:23:12Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T19:23:12Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The `CM-ITEM-TYPE-TRACKING` gate for **§11.4.16**, which requires that every active item in a project's

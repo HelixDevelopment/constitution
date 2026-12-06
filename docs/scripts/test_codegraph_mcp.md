@@ -1,7 +1,23 @@
 # test_codegraph_mcp — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:10:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why "no daemon left behind" is a first-class assertion](#why-no-daemon-left-behind-is-a-first-class-assertion)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_codegraph_mcp.sh` (194 lines).
 Tests under test: [`codegraph_mcp`](../codegraph_mcp.md) — the sanctioned read-only MCP entry.

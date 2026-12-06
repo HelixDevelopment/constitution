@@ -1,7 +1,20 @@
 # cm_readme_badges_match_computed.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T19:30:35Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T19:30:35Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
 
 Asserts that the README badge row **is** the row the badge computer derives, and
 that no generated artifact records a stale source digest.

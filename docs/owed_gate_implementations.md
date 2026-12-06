@@ -1,7 +1,103 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
-**Revision:** 29
-**Last modified:** 2026-12-06T21:02:29Z
+| Field | Value |
+|---|---|
+| Revision | 29 |
+| Created | 2026-08-20 |
+| Last modified | 2026-12-06T21:02:29Z |
+| Status | active |
+
+## Table of contents
+
+- [Why this document exists](#why-this-document-exists)
+- [Acceptance criteria (apply to every `OWED-GATE-*` item)](#acceptance-criteria-apply-to-every-owed-gate--item)
+- [A. Owed gate implementations](#a-owed-gate-implementations)
+  - [§11.4.27](#11427)
+  - [§11.4.33](#11433)
+  - [§11.4.148](#114148)
+  - [§11.4.169](#114169)
+  - [§11.4.233](#114233)
+  - [§11.4.234](#114234)
+  - [§11.4.236](#114236)
+  - [§11.4.237](#114237)
+  - [§11.4.238](#114238)
+  - [§11.4.239](#114239)
+  - [§11.4.240](#114240)
+  - [§11.4.241](#114241)
+  - [§11.4.242](#114242)
+  - [§11.4.243](#114243)
+  - [§11.4.244](#114244)
+  - [§11.4.245](#114245)
+  - [§11.4.246](#114246)
+  - [§11.4.247](#114247)
+  - [§11.4.248](#114248)
+  - [§11.4.249](#114249)
+  - [§11.4.250](#114250)
+  - [§11.4.251](#114251)
+  - [§11.4.252](#114252)
+  - [§11.4.253](#114253)
+  - [§11.4.254](#114254)
+  - [§11.4.257](#114257)
+  - [§11.4.258](#114258)
+  - [§11.4.259](#114259)
+  - [§11.4.260](#114260)
+  - [§11.4.261](#114261)
+  - [§11.4.262](#114262)
+  - [§11.4.264](#114264)
+  - [§11.4.265](#114265)
+  - [§11.4.266](#114266)
+  - [§11.4.267](#114267)
+- [B. Token-extraction artifacts — not real gate names](#b-token-extraction-artifacts-not-real-gate-names)
+  - [B.1 Prose-range artifacts (Constitution.md line 9)](#b1-prose-range-artifacts-constitutionmd-line-9)
+  - [B.2 Hyphen line-wrap artifacts (mirror files)](#b2-hyphen-line-wrap-artifacts-mirror-files)
+- [Note on `CM-COVENANT-114-27-PROPAGATION`](#note-on-cm-covenant-114-27-propagation)
+- [B. Landed-but-not-wired: the 29 engine-driven propagation gates](#b-landed-but-not-wired-the-29-engine-driven-propagation-gates)
+  - [B.1 Findings from the independent adversarial verification (2026-08-20)](#b1-findings-from-the-independent-adversarial-verification-2026-08-20)
+- [C. Merge-introduced deferrals (§11.4.263, arrived 2026-08-20 via upstream 502586c)](#c-merge-introduced-deferrals-114263-arrived-2026-08-20-via-upstream-502586c)
+- [D. Deferrals registered 2026-08-26 — the 15 `OWED-GATE-*` ids that pointed at no tracked item](#d-deferrals-registered-2026-08-26-the-15-owed-gate--ids-that-pointed-at-no-tracked-item)
+  - [§11.4.176](#114176)
+  - [§11.4.269](#114269)
+  - [§11.4.270](#114270)
+  - [§11.4.238](#114238)
+  - [§11.4.268](#114268)
+  - [§11.4.115](#114115)
+  - [§11.4.240](#114240)
+  - [§11.4.271](#114271)
+  - [§11.4.275 (registered 2026-09-28 — the 10 recommended gates the anchor's own landing left named-but-undeferred, discovered by CM-GATE-LEDGER-RATCHET going 403→412 with zero rows added to `gate_ledger_deferrals.tsv` for the new names)](#114275-registered-2026-09-28-the-10-recommended-gates-the-anchors-own-landing-left-named-but-undeferred-discovered-by-cm-gate-ledger-ratchet-going-403412-with-zero-rows-added-to-gate_ledger_deferralstsv-for-the-new-names)
+  - [§11.4.235(D) (registered 2026-10-03 — added 2026-10-05, currency check: this row existed in `gate_ledger_deferrals.tsv` but was never documented here)](#114235d-registered-2026-10-03-added-2026-10-05-currency-check-this-row-existed-in-gate_ledger_deferralstsv-but-was-never-documented-here)
+  - [§11.4.230(D) (registered 2026-10-04 — added 2026-10-05, currency check: these four rows existed in `gate_ledger_deferrals.tsv` but were never documented here)](#114230d-registered-2026-10-04-added-2026-10-05-currency-check-these-four-rows-existed-in-gate_ledger_deferralstsv-but-were-never-documented-here)
+  - [§11.4.276 (registered 2026-10-05 — landed the SAME session as this currency check, per the operator CRITICAL mandate on excessive review-round counts)](#114276-registered-2026-10-05-landed-the-same-session-as-this-currency-check-per-the-operator-critical-mandate-on-excessive-review-round-counts)
+  - [§11.4.235(E) (registered 2026-10-09 — documented here 2026-10-12 as a currency fix; the TSV row predated this entry)](#114235e-registered-2026-10-09-documented-here-2026-10-12-as-a-currency-fix-the-tsv-row-predated-this-entry)
+  - [§11.4.230(E) (registered 2026-10-12 — operator CRITICAL mandate: quick visible results, hardening tracked to production readiness)](#114230e-registered-2026-10-12-operator-critical-mandate-quick-visible-results-hardening-tracked-to-production-readiness)
+  - [§11.4.277 (registered 2026-10-13 — landed with the anchor; gate code is a separate work item)](#114277-registered-2026-10-13-landed-with-the-anchor-gate-code-is-a-separate-work-item)
+  - [§11.4.278 (registered 2026-10-13 — landed with the anchor; gate code is a separate work item)](#114278-registered-2026-10-13-landed-with-the-anchor-gate-code-is-a-separate-work-item)
+  - [§11.4.278(L) (registered 2026-10-21 — landed with the Vision model identity and tiers clause; gate code is a separate work item)](#114278l-registered-2026-10-21-landed-with-the-vision-model-identity-and-tiers-clause-gate-code-is-a-separate-work-item)
+  - [§11.4.141 M2/M3 (named 2026-10-17 in f9290df without deferral rows; registered 2026-10-21 to restore the §11.4.227(A) ratchet)](#114141-m2m3-named-2026-10-17-in-f9290df-without-deferral-rows-registered-2026-10-21-to-restore-the-114227a-ratchet)
+  - [§11.4.287 destructive-path safeguard (registered 2026-10-24 — checks owed; no gate name is minted until its seam exists)](#114287-destructive-path-safeguard-registered-2026-10-24-checks-owed-no-gate-name-is-minted-until-its-seam-exists)
+  - [§11.4.288 all work on `main`, recursively (registered 2026-10-26)](#114288-all-work-on-main-recursively-registered-2026-10-26)
+  - [§11.4.288 fix round: default destination and citation gates (registered 2026-10-26)](#114288-fix-round-default-destination-and-citation-gates-registered-2026-10-26)
+  - [§11.4.289 no stubs or mocks as evidence (registered 2026-10-26)](#114289-no-stubs-or-mocks-as-evidence-registered-2026-10-26)
+  - [§11.4.291 capacity-aware decision-model placement (registered 2026-10-28)](#114291-capacity-aware-decision-model-placement-registered-2026-10-28)
+  - [§11.4.230(F) continuous release train and §11.4.276(G) round cap (registered 2026-10-30)](#114230f-continuous-release-train-and-114276g-round-cap-registered-2026-10-30)
+  - [§11.4.292 reproduce first (registered 2026-11-03)](#114292-reproduce-first-registered-2026-11-03)
+  - [§11.4.293 scope discipline and image no-worse proof (registered 2026-11-03)](#114293-scope-discipline-and-image-no-worse-proof-registered-2026-11-03)
+  - [§11.4.294 reproduction and investigation states as workable-item fields (registered 2026-11-03)](#114294-reproduction-and-investigation-states-as-workable-item-fields-registered-2026-11-03)
+  - [§11.4.295 substitute app, same verdict (registered 2026-11-03)](#114295-substitute-app-same-verdict-registered-2026-11-03)
+  - [§11.4.296 GitHub Issues as a source of workable items (registered 2026-11-05)](#114296-github-issues-as-a-source-of-workable-items-registered-2026-11-05)
+  - [§11.4.297 Pull-request delivery (registered 2026-11-07)](#114297-pull-request-delivery-registered-2026-11-07)
+  - [§11.4.298 Release gate per product (registered 2026-11-07)](#114298-release-gate-per-product-registered-2026-11-07)
+  - [§11.4.298(H), hosted static files (registered 2026-12-01)](#114298h-hosted-static-files-registered-2026-12-01)
+  - [§11.4.288 amendment note, landing parity on every upstream (registered 2026-11-24)](#114288-amendment-note-landing-parity-on-every-upstream-registered-2026-11-24)
+  - [§11.4.302 every spotted issue is fixed, never left behind (registered 2026-12-01)](#114302-every-spotted-issue-is-fixed-never-left-behind-registered-2026-12-01)
+  - [§11.4.303 sensitive data in a private nested submodule (registered 2026-11-30)](#114303-sensitive-data-in-a-private-nested-submodule-registered-2026-11-30)
+  - [Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)](#follow-up-duplicate-deferral-ids-accepted-by-the-ledger-ratchet-recorded-2026-10-28-not-a-gate)
+  - [Follow-up: a recovered `stopping` set can stay running with no owner (recorded 2026-10-28, round-4 review U1, not a gate)](#follow-up-a-recovered-stopping-set-can-stay-running-with-no-owner-recorded-2026-10-28-round-4-review-u1-not-a-gate)
+  - [v74 / P4 — the 19 anchor-level silent-debt anchors (registered 2026-12-05)](#v74-p4-the-19-anchor-level-silent-debt-anchors-registered-2026-12-05)
+- [OWED-GATE-191 — §11.4.* propagation gates with no generated wrapper (137 gates)](#owed-gate-191-114-propagation-gates-with-no-generated-wrapper-137-gates)
+- [OWED-GATE-192 — named gates with no executable seam (266 gates)](#owed-gate-192-named-gates-with-no-executable-seam-266-gates)
+- [R20 (2026-12-06) — five custody-store gates IMPLEMENTED, deferral rows removed](#r20-2026-12-06-five-custody-store-gates-implemented-deferral-rows-removed)
+- [R21 (2026-12-07) — three gate names IMPLEMENTED, deferral rows removed](#r21-2026-12-07-three-gate-names-implemented-deferral-rows-removed)
+
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
 
@@ -340,15 +436,29 @@ An item is discharged when **all** hold:
 
 ### §11.4.260
 
-- **OWED-GATE-066** — `CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES`
+- **OWED-GATE-066** — `CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES` — **LANDED 2026-12-08**
+  - **Landed as:** `scripts/gates/cm_correlation_id_threaded_across_boundaries.sh` (+ paired mutation test), registered in `config/constitution_rules_sweep.tsv`; the deferral row was removed from `scripts/gates/gate_ledger_deferrals.tsv` ONCE the gate file was TRACKED (measured: `IMPLEMENTED`).
+  - **Decided condition:** for every surface in the consumer-declared inventory, a correlation-id FIELD is declared and every declared async hop carries it. A hop declaring `survives=no` FAILs — declaring the defect is not fixing it. `na` is legal only for a surface with no async hop.
+  - **Deliberately NOT asserted (declared gap):** that the declaration matches the running system. The inventory is consumer DATA (`config/observability_signals.tsv`); an undeclared surface, or a queue that drops the id in practise while the inventory says `yes`, is a §11.4.226 evidence-class matter.
+  - **Measured 2026-12-08:** exit 3 SKIP on this repository (no inventory declared — honest absence, never a PASS); exit 0 with a valid inventory on a scratch root, exit 1 for `survives=no` and for a blank id field; mutation suite `SUMMARY pass=12 fail=0`, `MUTATION PAIR VALID` (both SKIP paths proven load-bearing by GM2/GM5).
   - **Must assert:** asserts a declared request or trace id is emitted by every signal and survives every async hop - queue, worker and scheduled sweep; a hop that drops it FAILs
   - **Blocked on:** this repo ships no running services emitting signals across async hops, so it needs a consumer service and signal inventory as DATA
   - **Paired 1.1 mutation:** drop the correlation id at the queue boundary and the gate MUST FAIL; golden-FALSE per 11.4.201(1) - a surface with genuinely no async hop and no crash-reporting channel, honestly 11.4.3 SKIP-with-reason, MUST NOT fire it
-- **OWED-GATE-067** — `CM-CRASH-FREE-RELEASE-GATE`
+- **OWED-GATE-067** — `CM-CRASH-FREE-RELEASE-GATE` — **IMPLEMENTED 2026-12-08, AWAITING COMMIT**
+  - **Implemented as:** `scripts/gates/cm_crash_free_release_gate.sh` (+ paired mutation test), guide `docs/scripts/cm_crash_free_release_gate.md`, registered in `config/constitution_rules_sweep.tsv`.
+  - **NOT yet a deferral removal, and the reason is MEASURED:** the gate file is still UNTRACKED in the index, and `gate_ledger.sh` counts only TRACKED `*.sh` as an implementation site (a fresh clone would not have it). Measured 2026-12-08: with no deferral row the ledger reports `CM-CRASH-FREE-RELEASE-GATE UNIMPLEMENTED`; the name is therefore registered as DEFERRED against this item until the file is committed.
+  - **Decided condition:** the declared gate must be COMPLETE and UNSOFTENED — `new_signature_blocks=yes` is unconditional (a new signature after a deploy blocks at ANY volume), `threshold_pct` must be numeric, and `calibration_record` must cite the local calibration, because §11.4.260(B)(2) forbids a constitutional numeric.
+  - **Deliberately NOT asserted (declared gap):** reads no crash data, computes no crash-free percentage, and does not verify the calibration's fitness for the product.
+  - **Measured 2026-12-08:** exit 3 SKIP here (no config declared); exit 0 valid, exit 1 for `new_signature_blocks=no`, exit 1 for a missing calibration record, exit 1 for a non-numeric threshold; mutation suite `SUMMARY pass=12 fail=0`, `MUTATION PAIR VALID`.
   - **Must assert:** asserts a crash-free users or sessions gate exists with a declared, locally-calibrated threshold, and that a crash signature new at the release boundary blocks regardless of volume
   - **Blocked on:** requires a crash-reporting backend and a calibrated per-project threshold, neither available in this project-agnostic repo; the anchor mandates that the gate exists and that its threshold is declared locally, never a constitutional numeric value
   - **Paired 1.1 mutation:** admit a release carrying a new crash signature at low volume and the gate MUST FAIL; golden-FALSE per 11.4.201(1) - a surface with no crash-reporting channel, honestly 11.4.3 SKIP-with-reason, MUST NOT fire it
-- **OWED-GATE-016** — `CM-CUTTING-EDGE-POSTURE-ALWAYS-ON`
+- **OWED-GATE-016** — `CM-CUTTING-EDGE-POSTURE-ALWAYS-ON` — **LANDED 2026-12-08**
+  - **Landed as:** `scripts/gates/cm_cutting_edge_posture_always_on.sh` (+ paired mutation test), registered in `config/constitution_rules_sweep.tsv`; the deferral row was removed from `scripts/gates/gate_ledger_deferrals.tsv` ONCE the gate file was TRACKED (measured: `gate_ledger.sh generate` reports it `IMPLEMENTED`).
+  - **Blocker expired, measured:** the original blocker was "depends on the production-readiness tracker landing first". `CM-PRODUCTION-READINESS-TRACKER-PRESENT` landed, so the blocker no longer holds.
+  - **Decided condition:** every declared component has EVALUATED all ten closed invariants — C2 requires the matrix header to declare all ten tokens; C3/C4 require a legal symbol `{G,A,R,N/A,UNK}` in every invariant column of every component row. A BLANK cell is an unexamined invariant and FAILs. Zero declared components ⇒ SKIP (exit 3), never a PASS on absence.
+  - **Deliberately NOT asserted (declared gap):** that any cell's claim is TRUE. A `G` citing evidence that does not exist, or a stale cell, is §11.4.262 / §11.4.226 and is not caught here.
+  - **Measured 2026-12-08:** gate exit 0 on this repository (21 component rows, ten legal invariants each); mutation suite `SUMMARY pass=11 fail=0`, `MUTATION PAIR VALID`, including one EQUIVALENT mutant recorded by measurement (disabling C1's absence test does not change the exit code because C2 independently rejects a tracker with no declaring header).
   - **Must assert:** asserts the ten production-readiness invariants are evaluated for every change
   - **Blocked on:** depends on the production-readiness tracker landing first
 - **OWED-GATE-043** — `CM-PRODUCTION-READINESS-TRACKER-PRESENT` — **LANDED 2026-12-06**

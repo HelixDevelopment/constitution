@@ -1,13 +1,21 @@
 # gitenv-class round 2: follow-up drafts (F5)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | DRAFT tracker text; no tracker row was written by this vehicle (no tracker access in the scratch copy) |
 | Roadmap item | CON-402 round 2 |
+
+## Table of contents
+
+- [FU-1 (Task): run the git-env class census at the pull seam](#fu-1-task-run-the-git-env-class-census-at-the-pull-seam)
+- [FU-2 (Task): scrub `scripts/workable-items/cmd/workable-items/group.go` together with a reviewed binary rebuild](#fu-2-task-scrub-scriptsworkable-itemscmdworkable-itemsgroupgo-together-with-a-reviewed-binary-rebuild)
+- [FU-4 (Task): widen the census from `scripts/` to `tests/`](#fu-4-task-widen-the-census-from-scripts-to-tests)
+- [FU-5 (Bug, pre-existing): `meta_test_verification.sh` leaves its scratch root when TERM lands before its traps](#fu-5-bug-pre-existing-meta_test_verificationsh-leaves-its-scratch-root-when-term-lands-before-its-traps)
+- [FU-3 (note, latent): staged-gitlink readers and `GIT_INDEX_FILE`](#fu-3-note-latent-staged-gitlink-readers-and-git_index_file)
+
 
 These are drafts for the workable-items tracker. Each one keeps the §11.4.148 shape: what, scope, reproduction, acceptance. None of them is claimed done.
 

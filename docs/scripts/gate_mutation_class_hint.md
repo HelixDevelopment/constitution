@@ -1,7 +1,23 @@
 # gate_mutation_class_hint.py — mechanical hint engine for CM-GATE-MUTATION-CLASS
 
-**Revision:** 1
-**Last modified:** 2026-12-06T21:20:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:20:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why it is not allowed to author a classification](#why-it-is-not-allowed-to-author-a-classification)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases, all resolved in the safe direction](#edge-cases-all-resolved-in-the-safe-direction)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution submodule `docs/research/root_cause_mistake_pattern.md` §4.1 · §11.4.201(1), §11.4.201(6)–(8) · §11.4.249 · §11.4.273 · §11.4.6 · §1.1
 **Classification:** universal (§11.4.17)
 

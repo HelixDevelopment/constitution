@@ -10,6 +10,15 @@
 | Audience | maintainers + engineers (companion to USER_GUIDE.md + MANUAL.md) |
 | Inputs | `docs/research/action_prefix_system/{DESIGN.md,GRAMMAR_ADDENDUM.md,IMPLEMENTATION_REPORT.md}` |
 
+## Table of contents
+
+- [1. Expansion flow (prompt → prefix match → registry lookup → expand → execute)](#1-expansion-flow-prompt-prefix-match-registry-lookup-expand-execute)
+- [2. Two-layer architecture across CLI agents](#2-two-layer-architecture-across-cli-agents)
+- [3. The 5-form grammar decision tree](#3-the-5-form-grammar-decision-tree)
+- [4. Add-a-new-action sequence](#4-add-a-new-action-sequence)
+- [5. Related documents](#5-related-documents)
+
+
 > Anti-bluff (§11.4.6): the diagrams depict only the design + the verified
 > implementation. All five forms — including the `DEFAULT::` namespace forms 2/4
 > and the arrow form 5 (` ---> `) — are implemented and verified (grammar suite

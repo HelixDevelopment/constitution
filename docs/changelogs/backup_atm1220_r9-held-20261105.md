@@ -1,7 +1,21 @@
 # Release log — backup/atm1220_r9-held-20261105
 
-**Revision:** 1
-**Last modified:** 2026-10-14T09:54:42Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Changes by type](#changes-by-type)
+  - [Fixes (10)](#fixes-10)
+  - [Documentation (1)](#documentation-1)
+  - [Chores and maintenance (4)](#chores-and-maintenance-4)
+  - [Other changes (13)](#other-changes-13)
+- [Full commit list (28 commits, newest first)](#full-commit-list-28-commits-newest-first)
+- [Verification](#verification)
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

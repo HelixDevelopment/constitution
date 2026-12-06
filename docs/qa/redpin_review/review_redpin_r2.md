@@ -1,7 +1,47 @@
 # Independent review: vehicle/redpin, round 2 of 5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [What I verified, and the results](#what-i-verified-and-the-results)
+  - [V1. F1: the census guard passes on its committed tree](#v1-f1-the-census-guard-passes-on-its-committed-tree)
+  - [V2. F2: the RED legs are carrier-immune](#v2-f2-the-red-legs-are-carrier-immune)
+  - [V3. RED before, GREEN after, same command](#v3-red-before-green-after-same-command)
+  - [V4. The 8 round-1 shapes are adopted](#v4-the-8-round-1-shapes-are-adopted)
+  - [V5. rc 77 semantics, and how the runner judges them](#v5-rc-77-semantics-and-how-the-runner-judges-them)
+  - [V6. F9: deletes go through safe_rm_rf](#v6-f9-deletes-go-through-safe_rm_rf)
+  - [V7. F5: UNIT-CLASS labelling](#v7-f5-unit-class-labelling)
+  - [V8. F6, F7, F8, F10](#v8-f6-f7-f8-f10)
+  - [V9. Manifest problems](#v9-manifest-problems)
+  - [V10. Main's new env gate stays green on the merge](#v10-mains-new-env-gate-stays-green-on-the-merge)
+  - [V11. The merge `d0b4527` dropped nothing](#v11-the-merge-d0b4527-dropped-nothing)
+  - [V12. Tracker through the engine (apart from the collision)](#v12-tracker-through-the-engine-apart-from-the-collision)
+  - [V13. Parse and lint](#v13-parse-and-lint)
+  - [V14. Out-of-scope edit](#v14-out-of-scope-edit)
+- [Findings](#findings)
+  - [R2-1. Tracker ids collide with main](#r2-1-tracker-ids-collide-with-main)
+  - [R2-2. Third self-carrier of the census guard](#r2-2-third-self-carrier-of-the-census-guard)
+  - [R2-3. Surviving reviewer mutant RM-1: the census file filter](#r2-3-surviving-reviewer-mutant-rm-1-the-census-file-filter)
+  - [R2-4. Census scope is narrower than the runner's census](#r2-4-census-scope-is-narrower-than-the-runners-census)
+  - [R2-5. Detector blind spots: the class is still closed one instance at a time](#r2-5-detector-blind-spots-the-class-is-still-closed-one-instance-at-a-time)
+  - [R2-6. Surviving reviewer mutant RM-3: the F4 fix has no guard](#r2-6-surviving-reviewer-mutant-rm-3-the-f4-fix-has-no-guard)
+  - [R2-7. CON-064 body is short of §11.4.148 and §11.4.292](#r2-7-con-064-body-is-short-of-114148-and-114292)
+  - [R2-8. RM-2: the worker half of `CARRIER_IMMUNE` is an equivalent mutant](#r2-8-rm-2-the-worker-half-of-carrier_immune-is-an-equivalent-mutant)
+  - [R2-9. The carrier control needle is tautological](#r2-9-the-carrier-control-needle-is-tautological)
+  - [R2-10. Stale manifest timing note](#r2-10-stale-manifest-timing-note)
+  - [R2-11. The carrier is visible host-wide](#r2-11-the-carrier-is-visible-host-wide)
+- [Observation outside the vehicle's scope (not a finding against it)](#observation-outside-the-vehicles-scope-not-a-finding-against-it)
+- [Required for landing](#required-for-landing)
+- [Follow-ups (§11.4.276(G.2))](#follow-ups-114276g2)
+- [Reviewer mutants written in this round (not written by the author)](#reviewer-mutants-written-in-this-round-not-written-by-the-author)
+- [Not claimed](#not-claimed)
 
 | Field | Value |
 |---|---|

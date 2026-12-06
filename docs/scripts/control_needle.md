@@ -1,7 +1,20 @@
 # control_needle.sh — the E4 control-result evaluator: does a recorded certification actually certify its zero?
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:33:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:33:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Public API (the contract T216 asserts)](#public-api-the-contract-t216-asserts)
+- [Return-code contract](#return-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,26 @@
 # codegraph_scope_guard.py — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:04Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:04Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Runner resolution](#runner-resolution)
+  - [Examples](#examples)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_scope_guard.py` (433 lines).
 Tests: `constitution/scripts/codegraph/tests/run_scope_tests.sh`, which runs `t_scope_cases.py` (cases T01-T17) and

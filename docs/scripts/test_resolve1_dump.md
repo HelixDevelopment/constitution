@@ -1,7 +1,21 @@
 # test_resolve1_dump — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T12:02:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:02:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why canonical sorting is not cosmetic](#why-canonical-sorting-is-not-cosmetic)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_resolve1_dump.py` (19 lines).
 Used by: [`test_resolve1`](test_resolve1.md).

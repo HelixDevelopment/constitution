@@ -71,7 +71,7 @@ while [ $# -gt 0 ]; do
 		--registry) shift; REGISTRY="$1" ;;
 		--engine)   shift; ENGINE="$1" ;;
 		--quiet)    QUIET=1 ;;
-		*) printf '%s: unknown arg: %s\n' "$GATE" "$1" >&2; exit 2 ;;
+		*) printf '%s: unknown arg: %s\n' "$GATE" "$1" >&2; exit 64 ;;
 	esac
 	shift
 done

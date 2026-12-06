@@ -1,7 +1,19 @@
 # CON-030 round 4: author report (structural round, review r3 H1 to H6)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-10 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What changed, by finding](#what-changed-by-finding)
+- [RED and GREEN (round-4 self-test against three engines)](#red-and-green-round-4-self-test-against-three-engines)
+- [Mutation runs](#mutation-runs)
+- [Class inventory (section 11.4.276(C), section 11.4.273)](#class-inventory-section-114276c-section-114273)
+- [Honest limits](#honest-limits)
 
 | Field | Value |
 |---|---|

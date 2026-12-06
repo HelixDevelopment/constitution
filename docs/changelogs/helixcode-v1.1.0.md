@@ -1,7 +1,22 @@
 # Release log — helixcode-v1.1.0
 
-**Revision:** 1
-**Last modified:** 2026-06-22T21:33:25Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Changes by type](#changes-by-type)
+  - [Features (11)](#features-11)
+  - [Fixes (4)](#fixes-4)
+  - [Documentation (1)](#documentation-1)
+  - [Chores and maintenance (3)](#chores-and-maintenance-3)
+  - [Other changes (9)](#other-changes-9)
+- [Full commit list (28 commits, newest first)](#full-commit-list-28-commits-newest-first)
+- [Verification](#verification)
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

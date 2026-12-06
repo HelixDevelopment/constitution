@@ -1,0 +1,6 @@
+# reopens_docs_ratchet.tsv — §11.4.55 per-item Reopens.md debt ratchet (MONOTONE-DECREASING).
+# Schema (parsed by scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh):
+#   <class>\t<item-id>     one row per identity already in debt; NEW identities FAIL.
+# Regenerate with --print-baseline after a repair: the baseline may only SHRINK.
+MISSING-DOC	CON-255
+MISSING-DOC	CON-257

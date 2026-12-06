@@ -1,7 +1,24 @@
 # disk_tripwire.sh — Companion Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:05Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:04:05Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+  - [Arguments (lines 38-46)](#arguments-lines-38-46)
+  - [Test-only environment variable](#test-only-environment-variable)
+- [Exit codes (header lines 22-27, verified against code)](#exit-codes-header-lines-22-27-verified-against-code)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/disk_tripwire.sh` (105 lines). Every
 statement below cites `disk_tripwire.sh:<line>`.

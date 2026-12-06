@@ -1,5 +1,11 @@
 # Evidence index
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
 `EVIDENCE/INDEX.json` is the machine-parseable index (sha256 per artifact);
 this table is its human companion. `validate_evidence.py` fails if an artifact is
 missing, unindexed, stale, or differs from its recorded sha256.

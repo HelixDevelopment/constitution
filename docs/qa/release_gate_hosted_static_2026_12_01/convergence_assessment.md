@@ -1,7 +1,26 @@
 # Convergence assessment and structural round: §11.4.298(H), hosted static files
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-01 |
+| Last modified | 2026-12-05T22:40:22Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The two earlier rounds, in summary](#1-the-two-earlier-rounds-in-summary)
+- [2. Classification (§11.4.276(E)(1))](#2-classification-114276e1)
+- [3. What was replaced](#3-what-was-replaced)
+- [4. Class enumerations](#4-class-enumerations)
+  - [(i) Routes by which excluded things enter](#i-routes-by-which-excluded-things-enter)
+  - [(ii) Routes by which a test or verdict leaves](#ii-routes-by-which-a-test-or-verdict-leaves)
+  - [(iii) States and events](#iii-states-and-events)
+  - [(iv) Statements about other text](#iv-statements-about-other-text)
+  - [(v) Derived texts](#v-derived-texts)
+- [5. New defects found in this round](#5-new-defects-found-in-this-round)
+- [6. Costs and open limits](#6-costs-and-open-limits)
+- [Addendum: rounds 3 and 4, and the deferral id](#addendum-rounds-3-and-4-and-the-deferral-id)
 
 Required by §11.4.276(E)(1) at review round 3. Author: a fresh fixer that wrote none of rounds 1 and 2.
 Item: RELEASE-GATE-HOSTED-STATIC-2026-12-01. Round budget: 5 (§11.4.276(G.1), no declared extension).

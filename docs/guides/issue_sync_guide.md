@@ -1,17 +1,37 @@
 # Issue Sync Guide — turning the mirror on, checking drift, and fixing it
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:59:48Z |
 | Status | active |
 | Status summary | Task-oriented walkthrough for the workable-items Issues mirror: enable it safely, read the plan, apply in tiers, verify, classify and fix drift, capture inbound proposals, and run the whole chain. Reference detail lives in the manual. |
 | Authority | The scripts govern. §11.4.300 (the mirror), §11.4.93 / §11.4.95 (the database is the source of truth), §11.4.106 / §11.4.60 (doc sync), §11.4.156 (never in CI/CD), §11.4.296 (inbound intake), §11.4.289 (live evidence), §11.4.257. |
 | Scope | Universal (§11.4.17). A consuming project supplies `.workable-items-sync.yaml` and its tokens (by variable NAME) as DATA. |
 | Measured | 2026-12-04, at the revision of this document: `bash scripts/issue_sync.sh --help`; `bash scripts/issue_sync.sh status --owner-repo github.com/HelixDevelopment/HelixConstitution` (the mechanism is OFF in this repository — transcript in §1); `bash scripts/testing/sync_issues_docs.sh --check` (transcript in §6). No command in this guide wrote to a tracker or to the database. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. Before you start](#1-before-you-start)
+- [2. Step 1 — find out whether it is even on](#2-step-1-find-out-whether-it-is-even-on)
+- [3. Step 2 — declare the mirror (and keep it OFF)](#3-step-2-declare-the-mirror-and-keep-it-off)
+- [4. Step 3 — read the plan before anything writes](#4-step-3-read-the-plan-before-anything-writes)
+- [5. Step 4 — decide whether you may write at all](#5-step-4-decide-whether-you-may-write-at-all)
+- [6. Step 5 — apply in tiers](#6-step-5-apply-in-tiers)
+- [7. Step 6 — verify, and read the three-valued answer](#7-step-6-verify-and-read-the-three-valued-answer)
+- [8. Step 7 — classify and fix drift](#8-step-7-classify-and-fix-drift)
+  - [8.1 Classify it (read-only)](#81-classify-it-read-only)
+  - [8.2 Preserve the human's text, then apply](#82-preserve-the-humans-text-then-apply)
+  - [8.3 The other direction — the documents](#83-the-other-direction-the-documents)
+- [9. Step 8 — capture inbound proposals](#9-step-8-capture-inbound-proposals)
+- [10. Step 9 — the whole chain in one command](#10-step-9-the-whole-chain-in-one-command)
+- [11. Step 10 — wire the hooks and the schedule](#11-step-10-wire-the-hooks-and-the-schedule)
+- [12. What it synchronises, and what it never does](#12-what-it-synchronises-and-what-it-never-does)
+- [13. Troubleshooting](#13-troubleshooting)
+
 
 Related: [issue_sync manual](../manuals/issue_sync_manual.md) · [issue_sync FAQ](../faq/issue_sync_faq.md) · [workable-items tracker](../Issues.md) · script companions [`sync_issues_docs.md`](../scripts/sync_issues_docs.md)
 

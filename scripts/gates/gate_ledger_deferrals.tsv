@@ -33,6 +33,29 @@
 #
 #
 # --- 2026-12-06: four rows REMOVED because their gates are now IMPLEMENTED ---
+# --- 2026-12-08: §11.4.257/258/259/260 docs+readiness family ---
+# Two rows REMOVED because their gates are now TRACKED executable gate sites
+# (§11.4.227(A): "does an executable gate site contain this token", never prose):
+#   CM-CUTTING-EDGE-POSTURE-ALWAYS-ON           -> scripts/gates/cm_cutting_edge_posture_always_on.sh
+#                                                  + _mutation_test.sh (11 cases incl. 4 mutants, 1 recorded
+#                                                  EQUIVALENT mutant) + docs/scripts/*.md + sweep row
+#                                                  MEASURED: gate exit 0 (21 component rows, ten invariants each)
+#   CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES -> scripts/gates/cm_correlation_id_threaded_across_boundaries.sh
+#                                                  + _mutation_test.sh (12 cases incl. 5 mutants) + guide + sweep row
+#                                                  MEASURED: exit 3 SKIP here (no consumer inventory declared);
+#                                                  0/1 on scratch roots with a valid/dropping inventory
+# One row was ADDED and then REMOVED again within this change, and the reason is
+# MEASURED rather than assumed: CM-CRASH-FREE-RELEASE-GATE was implemented on
+# disk while its file was still UNTRACKED, and gate_ledger.sh counts only
+# TRACKED *.sh as an implementation site (a fresh clone would not have it), so
+# with no deferral row the name read UNIMPLEMENTED. It was registered DEFERRED
+# against OWED-GATE-067; once a concurrent commit made the file TRACKED the
+# ledger reported it IMPLEMENTED, so the row was removed for the same reason the
+# other two were. Both states were read out of the ledger, not assumed.
+# Ledger measurement after these edits: unimplemented 14 -> 13 (see the run log
+# in the accompanying hand-off; the baseline is 0, so 13 pre-existing
+# UNIMPLEMENTED names remain owed work, none of them added by this change).
+
 # A row is deleted only when a real, FAIL-capable gate exists (§11.4.227(A)). Each
 # removal below names the implementation and its paired §1.1 mutation test:
 #   CM-CONSTITUTION-AUTO-PROPAGATION   -> scripts/gates/cm_constitution_auto_propagation.sh
@@ -161,9 +184,7 @@ CM-CAN-I-DEPLOY-GATE-WIRED	OWED-GATE-009	asserts deploy is blocked unless the pr
 CM-CANARY-ANALYSIS-INCLUDES-BUSINESS-METRIC	OWED-GATE-064	asserts the declared canary metric set contains at least one business or domain outcome metric and not exclusively infrastructure metrics, so an infra-only analysis FAILs; blocked: depends on the progressive-delivery strategy declaration landing first, since the metric set is a field of that declaration
 CM-CHARACTERIZATION-BEFORE-LEGACY-MODIFICATION	OWED-GATE-011	asserts behaviour-changing edits to legacy code are preceded by a landed green characterization baseline; blocked: needs a legacy-classification rule and a baseline-precedence record
 CM-CONTRACT-TESTS-BOTH-SIDES	OWED-GATE-014	asserts each changed cross-boundary carries consumer-published and provider-verified contract tests on both sides; blocked: requires a contract broker and a boundary inventory
-CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES	OWED-GATE-066	asserts a declared request or trace id is emitted by every signal and survives every async hop including queue, worker and scheduled sweep, so a hop that drops it FAILs; blocked: this repo ships no running services emitting signals across async hops, so it needs a consumer service and signal inventory as DATA
 CM-CRITICAL-INVARIANT-FAILURE-PATH-DOD	OWED-GATE-015	asserts every change touching money, safety, availability or integrity carries explicit failure-path scenarios as passing tests mapped to verdict pairs; blocked: needs a consumer criticality classification and wiring into the 11.4.146(D3) status-custody chain
-CM-CUTTING-EDGE-POSTURE-ALWAYS-ON	OWED-GATE-016	asserts the ten production-readiness invariants are evaluated for every change; blocked: depends on the production-readiness tracker landing first
 CM-DELTA-DEBUG-MINIMAL-CASE	OWED-GATE-068	asserts an investigation of a non-monotone or non-commit-discriminated failure records the narrowed axis and its minimal failing case and uses that case as the RED test input, so a fix designed against an un-narrowed failing input FAILs; blocked: needs the same per-investigation evidence record format still owed by OWED-GATE-005, none adopted yet
 CM-DEPLOY-CONFIG-INJECTED-NOT-BAKED	OWED-GATE-070	asserts no environment-specific endpoint, secret or flag is materialised into the artifact at build time, so a per-environment build argument that changes artifact bytes FAILs; blocked: proving byte-equality across two environment configurations requires a real build pipeline able to produce artifacts twice, which this repo does not have
 CM-EVIDENCE-LAYER-MATCH-108	OWED-GATE-023	asserts each 11.4.108 layer PASS cites evidence produced AT that layer, rejecting wrong-layer echo; blocked: requires a four-layer verdict store

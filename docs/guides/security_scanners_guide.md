@@ -1,16 +1,30 @@
 # Security Scanners Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | The jobs people actually do with the four §11.4.184(I) scanner wrappers: prove a tool is installed, run each scan, read its answer without being fooled, keep the evidence, and say honestly what was and was not covered. |
 | Authority | The scripts govern; this guide is organised by task. Read [the manual](../manuals/security_scanners_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). Commands are written for a project that consumed this submodule; the constitution's own paths are shown as `submodules/constitution/...` where a consumer needs them. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Task 1 — Prove a scanner is installed before blaming a scan](#task-1-prove-a-scanner-is-installed-before-blaming-a-scan)
+- [Task 2 — Scan a repository for secrets across its full history](#task-2-scan-a-repository-for-secrets-across-its-full-history)
+- [Task 3 — Read a gitleaks verdict without being fooled](#task-3-read-a-gitleaks-verdict-without-being-fooled)
+- [Task 4 — Scan dependencies for vulnerabilities at a severity you chose](#task-4-scan-dependencies-for-vulnerabilities-at-a-severity-you-chose)
+- [Task 5 — Scan a locally running web target with ZAP](#task-5-scan-a-locally-running-web-target-with-zap)
+- [Task 6 — Decide whether HawkScan applies, and set it up](#task-6-decide-whether-hawkscan-applies-and-set-it-up)
+- [Task 7 — Pick the right secret-scanning tool of the two](#task-7-pick-the-right-secret-scanning-tool-of-the-two)
+- [Task 8 — Keep and re-read the evidence a month later](#task-8-keep-and-re-read-the-evidence-a-month-later)
+- [Task 9 — State coverage honestly in a report or a release note](#task-9-state-coverage-honestly-in-a-report-or-a-release-note)
+- [Task 10 — Fix a scan that reports zero findings suspiciously fast](#task-10-fix-a-scan-that-reports-zero-findings-suspiciously-fast)
+
 
 Related: [security scanners manual](../manuals/security_scanners_manual.md) · [security scanners FAQ](../faq/security_scanners_faq.md) · [security hardening scripts](security_hardening_scripts.md) (the *other* security tools under `scripts/security/`, a different set)
 

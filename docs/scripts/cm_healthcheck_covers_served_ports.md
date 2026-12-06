@@ -1,6 +1,25 @@
 # cm_healthcheck_covers_served_ports.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Forensic anchor (BOB-138, measured 2026-08-20)](#forensic-anchor-bob-138-measured-2026-08-20)
+  - [Why the served set is DECLARED, not DERIVED (§11.4.6 / §11.4.201(1))](#why-the-served-set-is-declared-not-derived-1146-1142011)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [The BLIND-is-a-FAIL rule — this gate's defining behaviour](#the-blind-is-a-fail-rule-this-gates-defining-behaviour)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-HEALTHCHECK-COVERS-SERVED-PORTS` for **§11.4.201** (a guard asserts the real condition) and **§11.4.254**

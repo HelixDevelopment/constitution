@@ -1,7 +1,22 @@
 # cm_antimess_control_data_plane_split.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does NOT check — the honest boundary](#what-it-does-not-check-the-honest-boundary)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-ANTIMESS-CONTROL-DATA-PLANE-SPLIT` enforces §11.4.233(F): the control plane detects and

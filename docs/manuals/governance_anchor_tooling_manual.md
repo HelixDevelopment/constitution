@@ -1,17 +1,33 @@
 # Governance Anchor Tooling Manual — `scripts/anchors/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Status summary | Reference for the four tools that turn `Constitution.md` into a queryable index and check it: the generator, the citation link checker, the wiring-gap auditor, and the shared parser. Exit codes, arguments, guarantees and honest limits. |
 | Authority | The scripts govern. §11.4.227(B) (anchor-block integrity), §11.4.186 (cross-document consistency), §11.4.54 (ids never reused), §11.4.273 (a census must prove it can see), §11.4.201 (a missing source must not read as clean), §11.4.18 (script documentation), §11.4.259 (the Anchors / Groups / Progressive badges this feeds). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | The governance corpus of the constitution submodule: `Constitution.md` → `groups/*.md` + `constitution_index.yaml`, and the citations that point at them. |
 | Measured | 2026-12-04, read off `constitution_generate.py`, `constitution_link_check.py`, `constitution_wiring_audit.py`, `anchor_lib.py` and `check_deps.sh`. |
 | Twins | `.html` / `.pdf` not produced: the formats-export switch ships `false` (§11.4.106(E)). |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [The pieces](#the-pieces)
+- [`constitution_generate.py`](#constitution_generatepy)
+  - [Exit codes — `generate` / `check`](#exit-codes-generate-check)
+- [`constitution_link_check.py`](#constitution_link_checkpy)
+  - [Scope, stated explicitly because it is easy to over-read](#scope-stated-explicitly-because-it-is-easy-to-over-read)
+  - [Resolution order](#resolution-order)
+  - [`--selftest`](#--selftest)
+- [`constitution_wiring_audit.py`](#constitution_wiring_auditpy)
+  - [Why one pass, not one per anchor](#why-one-pass-not-one-per-anchor)
+  - [Control needles](#control-needles)
+- [`check_deps.sh`](#check_depssh)
+- [Companion documents](#companion-documents)
+
 
 ## Purpose
 

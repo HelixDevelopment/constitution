@@ -13,6 +13,18 @@
 | Authority | §11.4.197 (no requirement lost), §11.4.210 (zero-loss intake), §11.4.202 (items through `scripts/reporting/report_item.sh`), §11.4.214 (an id minted on a base may be re-minted by the lander), §11.4.6 (anything not proven is marked UNCONFIRMED) |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy) |
 
+## Table of contents
+
+- [Contents](#contents)
+- [1. What this record is](#1-what-this-record-is)
+- [2. How another session continues](#2-how-another-session-continues)
+- [3. Open requests](#3-open-requests)
+- [4. Landed requests](#4-landed-requests)
+- [5. Superseded, not a root change, or otherwise resolved](#5-superseded-not-a-root-change-or-otherwise-resolved)
+- [6. Consumer-side asks that are not changes of this repository](#6-consumer-side-asks-that-are-not-changes-of-this-repository)
+- [7. Method, sources and limits](#7-method-sources-and-limits)
+
+
 ## Contents
 
 - [1. What this record is](#1-what-this-record-is)

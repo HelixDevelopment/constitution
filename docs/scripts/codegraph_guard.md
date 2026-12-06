@@ -1,7 +1,26 @@
 # codegraph_guard.sh — Companion Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:03:58Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:03:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+  - [Flags (lines 36-44)](#flags-lines-36-44)
+  - [Default roots (lines 152-156)](#default-roots-lines-152-156)
+- [Output](#output)
+- [Exit codes](#exit-codes)
+- [What is scanned (lines 53-77, 83-104)](#what-is-scanned-lines-53-77-83-104)
+- [Edge cases](#edge-cases)
+- [Self-test (lines 117-150)](#self-test-lines-117-150)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_guard.sh` (159 lines).
 Every statement below cites `codegraph_guard.sh:<line>`.

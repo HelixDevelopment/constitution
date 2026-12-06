@@ -3,9 +3,23 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:31:44Z |
 | Status | active |
 | Status summary | Paired §1.1 mutation test for the CM-SESSION-RESUMPTION-FILE-PRESENT gate |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it exercises](#what-it-exercises)
+- [Mutations (the asserted condition is what changes)](#mutations-the-asserted-condition-is-what-changes)
+- [Control needles (the false-positive guards)](#control-needles-the-false-positive-guards)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 
 ## Overview
 

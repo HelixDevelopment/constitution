@@ -1,7 +1,28 @@
 # P6 — Release readiness for v74.0: dry-run verdict, every blocker, the tag it would create
 
-**Revision:** 3
-**Last modified:** 2026-12-06T09:38:03Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:38:03Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What was run (and what it proved)](#1-what-was-run-and-what-it-proved)
+- [2. The tag](#2-the-tag)
+- [3. Blocking findings (7)](#3-blocking-findings-7)
+  - [B1 — `--production` is REFUSED today: no §11.4.40 retest record and no §11.4.185 manual-QA record (HARD, engine)](#b1---production-is-refused-today-no-11440-retest-record-and-no-114185-manual-qa-record-hard-engine)
+  - [B2 — The tag identity is a decision, not a default (HARD, decision)](#b2-the-tag-identity-is-a-decision-not-a-default-hard-decision)
+  - [B3 — §11.4.302: 21 branches sit outside `main` with no pull request and no recorded exemption (HARD, mission rule)](#b3-114302-21-branches-sit-outside-main-with-no-pull-request-and-no-recorded-exemption-hard-mission-rule)
+  - [B4 — `compute_badges.sh --check` FAILS on the current tree (CONDITIONAL — repaired by PREPARE)](#b4-compute_badgessh---check-fails-on-the-current-tree-conditional-repaired-by-prepare)
+  - [B5 — `run_full_suite.sh --verify-manifest` FAILS on the current tree (CONDITIONAL — repaired by PREPARE)](#b5-run_full_suitesh---verify-manifest-fails-on-the-current-tree-conditional-repaired-by-prepare)
+  - [B6 — The tree is not quiescent: parallel work-streams are committing during the audit (CONDITIONAL — environmental)](#b6-the-tree-is-not-quiescent-parallel-work-streams-are-committing-during-the-audit-conditional-environmental)
+  - [B7 — The promoted CHANGELOG release section would be EMPTY (documentation defect, measured)](#b7-the-promoted-changelog-release-section-would-be-empty-documentation-defect-measured)
+- [4. Version / badge surface audit for a v74.0 bump](#4-version-badge-surface-audit-for-a-v740-bump)
+- [5. Verified GREEN (do not re-litigate)](#5-verified-green-do-not-re-litigate)
+- [6. Checklist that must be TRUE before the real release fires](#6-checklist-that-must-be-true-before-the-real-release-fires)
+- [7. Honest boundary](#7-honest-boundary)
 
 **Status summary.** `NOT READY — 7 blocking findings`. No tag was created, nothing was pushed,
 `config/release.conf` was not modified, and `--yes` / `--release` were never passed.

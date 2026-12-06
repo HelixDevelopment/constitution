@@ -1,6 +1,24 @@
 # mechanical/lib/mech_common.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Exported surface](#exported-surface)
+  - [Exit-code vocabulary (§11.4.201) — readonly integers](#exit-code-vocabulary-114201-readonly-integers)
+  - [Functions](#functions)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 A small, dependency-light shell library **sourced** by every tool under `scripts/mechanical/`. It is not a

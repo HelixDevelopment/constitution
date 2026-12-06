@@ -1,7 +1,18 @@
 # Follow-up drafts (not filed; for the conductor to file through the workable-items engine)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [FU-1 (Task, nit): hi_lock_pid / up_lock_pid check-then-open race (review F-6)](#fu-1-task-nit-hi_lock_pid-up_lock_pid-check-then-open-race-review-f-6)
+- [FU-2 (Task): python3 without -I outside the six install scripts](#fu-2-task-python3-without--i-outside-the-six-install-scripts)
+- [FU-3 (Bug): no-push gate SOURCE-FAILED on relative --file paths](#fu-3-bug-no-push-gate-source-failed-on-relative---file-paths)
+- [FU-4 (Task): timeout sites the census cannot see](#fu-4-task-timeout-sites-the-census-cannot-see)
 
 ## FU-1 (Task, nit): hi_lock_pid / up_lock_pid check-then-open race (review F-6)
 - What: `[ -f "$f" ] && [ ! -L "$f" ]` and `timeout 5 head -c 20 -- "$f"` are separate steps; a lock path swapped

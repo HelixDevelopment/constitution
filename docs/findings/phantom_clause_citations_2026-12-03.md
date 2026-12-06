@@ -1,7 +1,17 @@
 # Phantom clause citations — 6 measured, not 17, not 0
 
-**Revision:** 1
-**Last modified:** 2026-12-03T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T22:18:44Z |
+| Status | active |
+
+## Table of contents
+
+- [The finding](#the-finding)
+- [Provenance (D44: a number with no provenance is a guess)](#provenance-d44-a-number-with-no-provenance-is-a-guess)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
 
 ## The finding
 

@@ -1,7 +1,35 @@
 # Action Directives — Administrator Manual
 
-**Revision:** 2
-**Last modified:** 2026-07-14T22:05:00Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-07-15 |
+| Last modified | 2026-09-13T20:27:33Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Install](#1-install)
+  - [1.1 Flags](#11-flags)
+- [2. Verify](#2-verify)
+- [3. The two installers — one entry point, two owners](#3-the-two-installers-one-entry-point-two-owners)
+- [4. How each agent discovers the commands](#4-how-each-agent-discovers-the-commands)
+- [5. Auto-load on constitution pull (§11.4.164)](#5-auto-load-on-constitution-pull-114164)
+- [6. Adding a NEW directive — a registry row, never code](#6-adding-a-new-directive-a-registry-row-never-code)
+  - [6.1 If the new name collides with a host command](#61-if-the-new-name-collides-with-a-host-command)
+- [7. Troubleshooting](#7-troubleshooting)
+  - [A command does not appear in Claude Code](#a-command-does-not-appear-in-claude-code)
+  - [A bare `/name` runs the wrong thing](#a-bare-name-runs-the-wrong-thing)
+  - [A skill does not load](#a-skill-does-not-load)
+  - [A command file was left untouched (WARN)](#a-command-file-was-left-untouched-warn)
+  - [The `claude` CLI is absent](#the-claude-cli-is-absent)
+  - [Prompts are expanded twice](#prompts-are-expanded-twice)
+  - [An unregistered `NAME:` line did nothing](#an-unregistered-name-line-did-nothing)
+  - [Sub-system shortcuts do not resolve](#sub-system-shortcuts-do-not-resolve)
+- [8. Fixed defects (changelog)](#8-fixed-defects-changelog)
+  - [`post_update_hook.sh` — `detect_changes()` lost every change (FIXED)](#post_update_hooksh-detect_changes-lost-every-change-fixed)
+- [9. Uninstall](#9-uninstall)
+
 **Authority:** constitution §11.4.140 (action-prefix system) + §11.4.202 (reporting directives) + §11.4.164 (post-update auto-propagation) + §11.4.75 (mechanical enforcement)
 **Maintainer:** constitution submodule (inherited BY REFERENCE per §11.4.28(B) / §11.4.177)
 **Scope:** for whoever wires the directive system into a consuming project — install, verify, auto-load, extend, troubleshoot, uninstall.

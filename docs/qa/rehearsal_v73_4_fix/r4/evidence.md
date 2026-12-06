@@ -1,8 +1,11 @@
 # CON-423 r4: evidence table
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
 All runs were made on 2026-11-16 in a scratch clone on one host, with Python 3.14 and Unicode 16.0.0. Evidence class:
 gate-logic, PROVISIONAL (section 11.4.289(C)(2)). Every number below was read from the file named in its row. The
 logs name scratch paths (`/mnt/DATA1TB/claude-work/...`), as the r3 logs do; these are not credentials.

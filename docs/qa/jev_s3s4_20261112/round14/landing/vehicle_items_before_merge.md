@@ -1,7 +1,20 @@
 # The six Jev vehicle items as rendered by the engine at the vehicle head 9442791d, before the merge with main
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [CON-423 — Jev S3/S4: honest bootstrap exit codes, default-on wiring, capacity-gated local placement, per-endpoint calibration, status control view](#con-423-jev-s3s4-honest-bootstrap-exit-codes-default-on-wiring-capacity-gated-local-placement-per-endpoint-calibration-status-control-view)
+- [CON-424 — Intermittent failure of tests/jev/test_review_fixes_r2.sh P2 (bootstrap row), root cause UNKNOWN](#con-424-intermittent-failure-of-testsjevtest_review_fixes_r2sh-p2-bootstrap-row-root-cause-unknown)
+- [CON-425 — Jev bootstrap.sh and jev-calibrate.sh stamp record times with the process-start clock after long work](#con-425-jev-bootstrapsh-and-jev-calibratesh-stamp-record-times-with-the-process-start-clock-after-long-work)
+- [CON-426 — Jev placement: ages on wall time where no monotonic source exists (decide fail-closed or a visible warning)](#con-426-jev-placement-ages-on-wall-time-where-no-monotonic-source-exists-decide-fail-closed-or-a-visible-warning)
+- [CON-427 — helix-deps.yaml llmctl ref is stale: records 3877467 while the recorded gitlink is 391d8177](#con-427-helix-depsyaml-llmctl-ref-is-stale-records-3877467-while-the-recorded-gitlink-is-391d8177)
+- [CON-428 — Jev placement: a third acquire adopts a constitution-started unit as operator-started after a dispose deleted its set before a slow start was recorded (R12-F1)](#con-428-jev-placement-a-third-acquire-adopts-a-constitution-started-unit-as-operator-started-after-a-dispose-deleted-its-set-before-a-slow-start-was-recorded-r12-f1)
 
 These sections are copied verbatim from `docs/Issues.md` at the round-13 vehicle head `9442791d` (rendered by the
 workable-items engine from the vehicle's `docs/workable_items.db`). `main` (ebd8818c) holds different items under the

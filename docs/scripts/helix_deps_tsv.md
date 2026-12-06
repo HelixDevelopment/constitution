@@ -1,6 +1,24 @@
 # deps_manifest/helix_deps_tsv.py
-**Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output](#output)
+- [Exit codes — Python reader](#exit-codes-python-reader)
+- [Exit codes — sourced bash wrapper `cm_hdeps_tsv`](#exit-codes-sourced-bash-wrapper-cm_hdeps_tsv)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The ONE structural `helix-deps.yaml` reader for bash consumers (constitution §11.4.31). It emits one record per

@@ -1,7 +1,23 @@
 # test_unit_safe — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T08:25:27Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:25:27Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [What the branches are, and why they matter](#what-the-branches-are-and-why-they-matter)
+- [U42: the `dbinfo` bound is a hang guard, not a performance assertion](#u42-the-dbinfo-bound-is-a-hang-guard-not-a-performance-assertion)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_unit_safe.sh` (945 lines).
 Tests under test: [`codegraph_safe`](../codegraph_safe.md) — the single writer entry.

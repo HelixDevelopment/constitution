@@ -1,7 +1,24 @@
 # test_enumerate_decision_mutants_r2_regression — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:31:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:31:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [n1 — leaked processes poisoned the next mutant](#n1-leaked-processes-poisoned-the-next-mutant)
+- [n2 — a stale "equivalent" became a false exemption](#n2-a-stale-equivalent-became-a-false-exemption)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/test_enumerate_decision_mutants_r2_regression.sh` (165 lines).
 Tests under test: [`enumerate_decision_mutants`](enumerate_decision_mutants.md).

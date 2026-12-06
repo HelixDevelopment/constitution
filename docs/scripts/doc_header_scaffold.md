@@ -1,7 +1,24 @@
 # doc_header_scaffold.py — user guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T18:21:04Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:21:04Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [What is in scope](#what-is-in-scope)
+- [Edge cases](#edge-cases)
+- [The no-H1 exemption list](#the-no-h1-exemption-list)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Description:** §11.4.44 header scaffold + offset-timestamp normaliser
 **Scope:** documents under `docs/` of a governed project
 

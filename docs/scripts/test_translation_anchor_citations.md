@@ -1,7 +1,21 @@
 # `test_translation_anchor_citations.py` — stale translation-sense 140/141 citations
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [What it pins, with its own fixtures first](#what-it-pins-with-its-own-fixtures-first)
+- [Why the fixtures come first](#why-the-fixtures-come-first)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [Related documents](#related-documents)
 
 ## Overview
 

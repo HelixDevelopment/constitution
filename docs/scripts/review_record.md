@@ -1,7 +1,25 @@
 # review_record.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+  - [Why `?` is an acceptable effort and a fabricated `xhigh` is not](#why-is-an-acceptable-effort-and-a-fabricated-xhigh-is-not)
+  - [Refusal conditions (exit `1`)](#refusal-conditions-exit-1)
+- [The classifier: three closed classes](#the-classifier-three-closed-classes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,23 @@
 # test_tripwire — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T12:23:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:23:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why `pid <= 1` is a test case, and not a nicety](#why-pid-1-is-a-test-case-and-not-a-nicety)
+- [(b) the carrier case](#b-the-carrier-case)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_tripwire.sh` (147 lines).
 Tests under test: [`disk_tripwire`](../disk_tripwire.md) (§11.4.263 / §11.4.174 / §12).

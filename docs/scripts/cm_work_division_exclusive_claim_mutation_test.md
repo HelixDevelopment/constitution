@@ -3,10 +3,20 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |
 | Status | active |
 | Paired gate | `CM-WORK-DIVISION-EXCLUSIVE-CLAIM` (`scripts/gates/cm_work_division_exclusive_claim.sh`) |
 | Anchor | §1.1 (paired mutation), §11.4.176(A), §11.4.58 L3, §11.4.119 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Internals](#internals)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

@@ -1,7 +1,23 @@
 # CON-636 — codegraph suite entries SKIP-with-closed-reason when topology is absent
 
-**Revision:** 1
-**Last modified:** 2026-12-04T15:36:34Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:36:34Z |
+| Status | active |
+
+## Table of contents
+
+- [What the defect was](#what-the-defect-was)
+- [Root cause (one sentence)](#root-cause-one-sentence)
+- [Commands run and verbatim output](#commands-run-and-verbatim-output)
+  - [1. `bash scripts/codegraph/tests/test_codegraph_mcp.sh`](#1-bash-scriptscodegraphteststest_codegraph_mcpsh)
+  - [2. `bash scripts/codegraph/tests/test_codegraph_mcp_mutations.sh`](#2-bash-scriptscodegraphteststest_codegraph_mcp_mutationssh)
+  - [3. `bash scripts/codegraph/tests/run_scope_tests.sh`](#3-bash-scriptscodegraphtestsrun_scope_testssh)
+  - [4. `bash scripts/codegraph/tests/test_mcpro1_shape.sh` (the CON-637 subject, run here because W1/W3/W4 depend on a producible runner)](#4-bash-scriptscodegraphteststest_mcpro1_shapesh-the-con-637-subject-run-here-because-w1w3w4-depend-on-a-producible-runner)
+- [Commits that landed the fix](#commits-that-landed-the-fix)
+- [Non-claims — what this evidence does NOT prove](#non-claims-what-this-evidence-does-not-prove)
 
 ## What the defect was
 

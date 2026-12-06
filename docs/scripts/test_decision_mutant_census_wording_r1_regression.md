@@ -1,7 +1,24 @@
 # test_decision_mutant_census_wording_r1_regression — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:34:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:34:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Method — greps over the REAL files, with control needles](#method-greps-over-the-real-files-with-control-needles)
+- [What it pins](#what-it-pins)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/test_decision_mutant_census_wording_r1_regression.sh` (74 lines).
 Tests under test: the **documentation** of [`enumerate_decision_mutants`](enumerate_decision_mutants.md).

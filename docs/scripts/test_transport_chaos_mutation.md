@@ -1,7 +1,22 @@
 # `test_transport_chaos_mutation.py` — paired §1.1 mutation proof for the transport chaos suite
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:10:40Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:10:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases covered](#edge-cases-covered)
+- [Internal behaviour](#internal-behaviour)
+- [Honest limits](#honest-limits)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

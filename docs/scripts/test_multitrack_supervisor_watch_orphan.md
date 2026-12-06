@@ -1,6 +1,21 @@
 # test_multitrack_supervisor_watch_orphan.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T10:48:16Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T10:48:16Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+  - [Environment inputs (all optional)](#environment-inputs-all-optional)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

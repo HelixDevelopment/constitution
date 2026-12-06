@@ -1,7 +1,32 @@
 # Independent review: CON-030 vehicle (round 1 of max 5)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What was verified (with this session's evidence)](#what-was-verified-with-this-sessions-evidence)
+- [Required for GO (round 2)](#required-for-go-round-2)
+- [Findings](#findings)
+  - [F1 — IMPORTANT, finding_layer source-defect, REGRESSION introduced by this change: a describe that contains `(` or `)` is swallowed into the path](#f1-important-finding_layer-source-defect-regression-introduced-by-this-change-a-describe-that-contains-or-is-swallowed-into-the-path)
+  - [F2 — MINOR, source-defect, same class, pre-existing and not closed: `str.splitlines()` splits paths on characters other than `\n`](#f2-minor-source-defect-same-class-pre-existing-and-not-closed-strsplitlines-splits-paths-on-characters-other-than-n)
+  - [F3 — MINOR, process-doc (false factual claim, section 11.4.6): "git cannot record a newline in .gitmodules (measured)"](#f3-minor-process-doc-false-factual-claim-section-1146-git-cannot-record-a-newline-in-gitmodules-measured)
+  - [F4 — MINOR, source-defect, same file and same class; the root-cause note calls it "safe": `submodule_paths()`](#f4-minor-source-defect-same-file-and-same-class-the-root-cause-note-calls-it-safe-submodule_paths)
+  - [F5 — IMPORTANT (pre-existing, outside this diff; registered follow-up required, not a fix in this vehicle), source-defect in other tools: the class inventory (section 11.4.276(C), 11.4.273) is incomplete](#f5-important-pre-existing-outside-this-diff-registered-follow-up-required-not-a-fix-in-this-vehicle-source-defect-in-other-tools-the-class-inventory-section-114276c-114273-is-incomplete)
+  - [F6 — MINOR, test-instrumentation: three of my six reviewer mutants survive (section 11.4.194(6)(d))](#f6-minor-test-instrumentation-three-of-my-six-reviewer-mutants-survive-section-1141946d)
+  - [F7 — MINOR, process-doc: the new gap type is not documented](#f7-minor-process-doc-the-new-gap-type-is-not-documented)
+  - [F8 — NIT, pre-existing, out of scope (the author noted the first): in-band sentinels in the quick identity](#f8-nit-pre-existing-out-of-scope-the-author-noted-the-first-in-band-sentinels-in-the-quick-identity)
+  - [F9 — NIT, test-instrumentation](#f9-nit-test-instrumentation)
+  - [F11 — MINOR, test-instrumentation, found by the full mutation-file run: the old reviewer mutant R2 SURVIVES, and its real effect is a false PASS-FULL](#f11-minor-test-instrumentation-found-by-the-full-mutation-file-run-the-old-reviewer-mutant-r2-survives-and-its-real-effect-is-a-false-pass-full)
+  - [F10 — NIT, process-doc](#f10-nit-process-doc)
+- [Section 11.4.250 and 11.4.289 checks](#section-114250-and-114289-checks)
+- [Mutants](#mutants)
+- [RED run](#red-run)
+- [Evidence (this session)](#evidence-this-session)
 
 | Field | Value |
 |---|---|

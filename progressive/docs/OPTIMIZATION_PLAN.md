@@ -1,5 +1,18 @@
 # Optimization plan (progressive disclosure)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-19T10:41:45Z |
+| Status | active |
+
+## Table of contents
+
+- [Phases and acceptance criteria](#phases-and-acceptance-criteria)
+- [Rollback](#rollback)
+- [Owners](#owners)
+
 Source: `docs/requests/optimizations/02_quality_optimization.md`.
 Canonical text is **never modified**: `Constitution.md` stays byte-identical to
 its baseline; the split artifacts are generated from it.

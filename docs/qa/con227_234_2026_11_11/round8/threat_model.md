@@ -1,7 +1,20 @@
 # CON-234 class, round 8 (structural): exact allow-list with value checks, closed descriptors, no re-exec loop
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the round-7 review found](#1-what-the-round-7-review-found)
+- [2. The allow-list as a class (N1)](#2-the-allow-list-as-a-class-n1)
+- [3. Tests that drive it](#3-tests-that-drive-it)
+- [4. Known limits (not claimed closed)](#4-known-limits-not-claimed-closed)
+- [5. CON-310 scope addition (N8) — for the lander](#5-con-310-scope-addition-n8-for-the-lander)
+- [6. Equivalent mutants (justified one by one)](#6-equivalent-mutants-justified-one-by-one)
 
 | Field | Value |
 |---|---|

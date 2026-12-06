@@ -11,6 +11,21 @@
 | Items changed | CON-030, CON-033, CON-046, CON-146, CON-147, CON-158, CON-172, CON-188, CON-211, CON-213, CON-226, CON-229, CON-235 |
 | Items created | CON-237, CON-238, CON-239, CON-240 |
 
+## Table of contents
+
+- [Decisions](#decisions)
+  - [1. Review rounds for CON-030, CON-033 and CON-046](#1-review-rounds-for-con-030-con-033-and-con-046)
+  - [2. CON-146, CON-147, CON-158 move to In progress](#2-con-146-con-147-con-158-move-to-in-progress)
+  - [3. CON-172 and CON-213 (codegraph writer default)](#3-con-172-and-con-213-codegraph-writer-default)
+  - [4. Release v73.4](#4-release-v734)
+  - [5. CON-235 (symlinked excluded-set lock)](#5-con-235-symlinked-excluded-set-lock)
+  - [6. CON-033 / CON-046: excluded-lock rows, pin-gate hook, live checkout pull](#6-con-033-con-046-excluded-lock-rows-pin-gate-hook-live-checkout-pull)
+  - [7. G4-1, `vendor/` of undecidable ownership](#7-g4-1-vendor-of-undecidable-ownership)
+  - [8. Pull-request delivery mode](#8-pull-request-delivery-mode)
+  - [9. New Queued items (Task, Low)](#9-new-queued-items-task-low)
+- [What this record does not do](#what-this-record-does-not-do)
+
+
 This record is the §11.4.66 decision record for the questions below. The answers were given by the
 operator in an interactive session and relayed by the conductor; they are not quoted verbatim, and
 where this record maps an answer to an item, the mapping is the lander's (marked UNCONFIRMED where

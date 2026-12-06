@@ -1,7 +1,23 @@
 # tag_and_release — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:52:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:52:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The atomicity guarantee](#the-atomicity-guarantee)
+- [When a remote counts as OK](#when-a-remote-counts-as-ok)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/release/tag_and_release.sh` (see the file; the header documents the
 full guarantee list).

@@ -1,7 +1,23 @@
 # `test_generate_us1_full.py` — the same round-trip, over ALL anchors
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [When to run it](#when-to-run-it)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

@@ -3,7 +3,22 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What is asserted](#what-is-asserted)
+- [Edge cases and test-design traps found while writing it](#edge-cases-and-test-design-traps-found-while-writing-it)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Cross-references](#cross-references)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

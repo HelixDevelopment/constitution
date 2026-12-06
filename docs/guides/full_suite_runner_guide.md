@@ -13,6 +13,25 @@
 | Known failures | `config/full_suite_known_failures.tsv` |
 | Self-test | `bash tests/test_run_full_suite.sh`; paired mutations `bash tests/test_run_full_suite_mutations.sh` |
 
+## Table of contents
+
+- [What is covered, exactly](#what-is-covered-exactly)
+- [Manifest classes](#manifest-classes)
+- [Excluded rows](#excluded-rows)
+- [Topology preflight](#topology-preflight)
+- [Dirty tree and identity](#dirty-tree-and-identity)
+- [Verdicts](#verdicts)
+- [Topology the units need (§11.4.69)](#topology-the-units-need-11469)
+- [Preparing Go units (module cache)](#preparing-go-units-module-cache)
+- [Isolation](#isolation)
+- [Known failures](#known-failures)
+- [Results file and resume](#results-file-and-resume)
+- [Usage](#usage)
+- [Frozen snapshots (`--snapshot`): a retest target that cannot move under the run](#frozen-snapshots---snapshot-a-retest-target-that-cannot-move-under-the-run)
+- [Exit status and RESULT line](#exit-status-and-result-line)
+- [Limits](#limits)
+
+
 ## What is covered, exactly
 
 The runner covers the test entry points that a **census** finds and the **manifest** declares. Nothing else.

@@ -9,6 +9,17 @@
 | Applies to | `scripts/fastcycle/cycle/baseline_replay.sh`, `scripts/fastcycle/cycle/fc_supervisor.py safepath` |
 | Source | T048 V4 rounds 12–14 (`docs/qa/v4_round6_20261012/`, `docs/qa/v4_round7_20261012/`, `docs/qa/v4_round8_20261013/`) |
 
+## Table of contents
+
+- [What the rule is](#what-the-rule-is)
+- [What happens when a directory fails the rule](#what-happens-when-a-directory-fails-the-rule)
+- [Lock files](#lock-files)
+- [Boundary (what the rule cannot see)](#boundary-what-the-rule-cannot-see)
+- [For developers: the census](#for-developers-the-census)
+- [Stop signals in front of the exec (ATM-1220)](#stop-signals-in-front-of-the-exec-atm-1220)
+- [Test-host limits and the measured r6 paired-mutation run (carry review round 2)](#test-host-limits-and-the-measured-r6-paired-mutation-run-carry-review-round-2)
+
+
 ## What the rule is
 
 Every directory `baseline_replay.sh` creates, writes into or removes outside its own private temporary directory

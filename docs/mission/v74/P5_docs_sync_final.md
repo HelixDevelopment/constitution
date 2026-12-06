@@ -1,7 +1,28 @@
 # P5 — Documentation and Materials Sync (final, machine evidence)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T09:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [0. Verdict vocabulary (§11.4.201, unchanged from the opening audit)](#0-verdict-vocabulary-114201-unchanged-from-the-opening-audit)
+- [1. Twins status (§11.4.59 / §11.4.60) — `PASS`](#1-twins-status-11459-11460-pass)
+- [2. README export status (§11.4.59) — `PASS`](#2-readme-export-status-11459-pass)
+- [3. README doc-link rows + badge drift (§11.4.57 / §11.4.259)](#3-readme-doc-link-rows-badge-drift-11457-114259)
+- [4. Diagram materials (§11.4.258) — `PASS`](#4-diagram-materials-114258-pass)
+  - [4.1 Spot-check of referenced code paths (5 diagrams, not 3 — the extra two are the largest)](#41-spot-check-of-referenced-code-paths-5-diagrams-not-3-the-extra-two-are-the-largest)
+- [5. SQL definitions and their doc coverage (§11.4.18) — 5 of 6 own-tree covered, **1 OUT OF SYNC**](#5-sql-definitions-and-their-doc-coverage-11418-5-of-6-own-tree-covered-1-out-of-sync)
+- [6. Templates](#6-templates)
+  - [6.1 `.specify/templates/` — 5 files](#61-specifytemplates-5-files)
+  - [6.2 `templates/` — 5 templates + `docs_chain/`, **no index**](#62-templates-5-templates-docs_chain-no-index)
+- [7. Carried-forward material debt re-measured in this window](#7-carried-forward-material-debt-re-measured-in-this-window)
+- [8. OUT-OF-SYNC ledger — 7 found in this window, 6 open at close](#8-out-of-sync-ledger-7-found-in-this-window-6-open-at-close)
+- [9. What this run did NOT touch (scope, §11.4.293)](#9-what-this-run-did-not-touch-scope-114293)
+- [10. Reproduce every number in this record](#10-reproduce-every-number-in-this-record)
 
 Mission phase: **P5 DOCS** (`MISSION.md`). This is the CLOSING record of the P5 sync
 run: it re-runs every sync producer and every material check, reports the measured

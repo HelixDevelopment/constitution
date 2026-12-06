@@ -1,7 +1,23 @@
 # test_multitrack_host_budget_rb02_pgrep.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [How to run](#how-to-run)
+- [Two evidence layers, both required for GREEN](#two-evidence-layers-both-required-for-green)
+- [What RED vs GREEN prove](#what-red-vs-green-prove)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.201 / §11.4.196(D) / §11.4.180 / §12.12 / §1.1
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/test_multitrack_host_budget_rb02_pgrep.sh`
 

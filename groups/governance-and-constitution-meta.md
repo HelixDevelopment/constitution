@@ -1,5 +1,11 @@
 # Governance And Constitution Meta
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-12-05T19:22:21Z |
+| Status | active |
 ### §11.4.11 — File-layout discipline
 
 Project files MUST be organised by purpose, not by historical

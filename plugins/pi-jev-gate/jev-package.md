@@ -1,5 +1,11 @@
 # pi decision-layer integration (§11.4.280)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T23:06:35Z |
+| Status | active |
 Installed by `plugins/pi-jev-gate/` — a Pi extension that intercepts tool calls and
 consults a Jev decision model before a judgement-shaped call executes.
 

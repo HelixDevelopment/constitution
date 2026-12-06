@@ -1,14 +1,24 @@
 # The /constitution command family
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-10-31 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | active (release 2, workstream E2) |
 | Engine | `scripts/constitution_cmd/constitution_cmd.sh` |
+
+## Table of contents
+
+- [Contents](#contents)
+- [What it is](#what-it-is)
+- [How each agent reaches it](#how-each-agent-reaches-it)
+- [Subcommands](#subcommands)
+- [Exit codes](#exit-codes)
+- [Security model](#security-model)
+- [Troubleshooting](#troubleshooting)
+- [Honest boundaries](#honest-boundaries)
+
 
 ## Contents
 

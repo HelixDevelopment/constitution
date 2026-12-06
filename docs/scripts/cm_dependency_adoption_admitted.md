@@ -1,6 +1,25 @@
 # cm_dependency_adoption_admitted.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why A4 insists the covering rule is *named*](#why-a4-insists-the-covering-rule-is-named)
+  - [Why A5 treats a missing sweep result as a *refusal*](#why-a5-treats-a-missing-sweep-result-as-a-refusal)
+  - [Why A6 is not optional](#why-a6-is-not-optional)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-DEPENDENCY-ADOPTION-ADMITTED` (T233) for the **adoption side** of **FR-014 / FR-020 / FR-021**, formalised

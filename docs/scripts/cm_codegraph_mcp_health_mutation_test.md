@@ -1,7 +1,23 @@
 # cm_codegraph_mcp_health_mutation_test.sh — the §1.1 proof for `CM-CODEGRAPH-MCP-HEALTH`, and the verdict taxonomy the gate uses
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:27:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:27:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Part 1 — the verdict taxonomy (every verdict asserted)](#part-1-the-verdict-taxonomy-every-verdict-asserted)
+  - [Part 2 — mutants](#part-2-mutants)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

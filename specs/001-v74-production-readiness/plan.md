@@ -1,5 +1,36 @@
 # Implementation Plan: v74 Production-Readiness — unfinished operator requirements
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:39:26Z |
+| Status | active |
+
+## Table of contents
+
+- [Summary](#summary)
+- [Technical Context](#technical-context)
+- [Constitution Check](#constitution-check)
+- [Project Structure](#project-structure)
+  - [Documentation (this feature)](#documentation-this-feature)
+  - [Source Code (repository root)](#source-code-repository-root)
+- [Phases](#phases)
+  - [Phase 0 — Research (complete)](#phase-0-research-complete)
+  - [Phase A — Setup (T001–T004)](#phase-a-setup-t001t004)
+  - [Phase B — Foundational (T005–T009)](#phase-b-foundational-t005t009)
+  - [Phase C — US1 custody closure (T010–T016)](#phase-c-us1-custody-closure-t010t016)
+  - [Phase D — US2 corpus integrity (T017–T023) — parallel with C](#phase-d-us2-corpus-integrity-t017t023-parallel-with-c)
+  - [Phase E — US3 intake truth (T024–T026) — parallel with C and D](#phase-e-us3-intake-truth-t024t026-parallel-with-c-and-d)
+  - [Phase F — US4 PR delivery (T027–T030)](#phase-f-us4-pr-delivery-t027t030)
+  - [Phase G — Independent surfaces (T031–T054), four parallel lanes](#phase-g-independent-surfaces-t031t054-four-parallel-lanes)
+  - [Phase H — US9 documentation verdicts (T055–T056) — parallel with G](#phase-h-us9-documentation-verdicts-t055t056-parallel-with-g)
+  - [Phase I — US10 mission closure (T057) — after release](#phase-i-us10-mission-closure-t057-after-release)
+  - [Phase J — Release & delivery (T058–T060)](#phase-j-release-delivery-t058t060)
+- [Delivery rules that shape the plan](#delivery-rules-that-shape-the-plan)
+- [Complexity Tracking](#complexity-tracking)
+- [Constitution Check — re-evaluation after Phase 1 design](#constitution-check-re-evaluation-after-phase-1-design)
+
 **Branch**: `001-v74-production-readiness` (identifier only; landing is on `main` per §11.4.288) | **Date**: 2026-12-06 | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `specs/001-v74-production-readiness/spec.md`

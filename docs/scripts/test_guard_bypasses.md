@@ -1,7 +1,26 @@
 # test_guard_bypasses — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-05T10:21:21Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:21:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Case classes](#case-classes)
+- [How the performance cases are bounded](#how-the-performance-cases-are-bounded)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Three decisions a future editor must not undo (CON-674)](#three-decisions-a-future-editor-must-not-undo-con-674)
+- [How the cleanup was proven behaviour-preserving](#how-the-cleanup-was-proven-behaviour-preserving)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/test_guard_bypasses.py` (1860 lines).
 Tests under test: [`guard-destructive-paths`](guard-destructive-paths.md).

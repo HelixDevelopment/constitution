@@ -1,7 +1,22 @@
 # Independent review: landing commit e389b069 (CON-402 gitenv vehicle onto main e90d4aea)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Findings](#findings)
+  - [F1 detail (recommend fixing before the push)](#f1-detail-recommend-fixing-before-the-push)
+- [Claim-by-claim check](#claim-by-claim-check)
+  - [Claim 1: vehicle paths](#claim-1-vehicle-paths)
+  - [Claim 2: integration of CON-401 code](#claim-2-integration-of-con-401-code)
+  - [Claim 3: CON-402 row](#claim-3-con-402-row)
+  - [Claim 4: re-runs](#claim-4-re-runs)
+- [Not checked](#not-checked)
 
 | Field | Value |
 |---|---|

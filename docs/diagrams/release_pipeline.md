@@ -1,14 +1,35 @@
 # Release pipeline — eight phases, the evidence gate, and the publish read-back
 
-**Revision:** 3
-**Last modified:** 2026-12-05T00:59:17Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:24:33Z |
 | Status | draft |
 | Scope | The executed release pipeline: the eight phases of `scripts/release/release_all.sh`, every abort and skip edge between them, the FULL-versus-PROVISIONAL evidence gate, the publish read-back and its three verdicts, and the final verdict/exit-code tree. |
 | Authority | Documentation only; no new anchor. §11.4.258 (the four diagram classes) governs; the release *state* vocabulary and the id lattice are drawn in [lifecycles.md](lifecycles.md) §4 and are not repeated here. |
 | Grounding | Every phase, edge and exit code below was re-read from `scripts/release/release_all.sh` on **2026-12-05**, cited by line. Where a behaviour is surprising it is stated as measured, not inferred. Zero `UNCONFIRMED` claims about this repository; the one external-target uncertainty (how a hosting web UI renders a release object) is labelled in place. |
+
+## Table of contents
+
+- [What changed in this revision (and why the previous one was stale)](#what-changed-in-this-revision-and-why-the-previous-one-was-stale)
+- [How to read this document](#how-to-read-this-document)
+- [1. The eight phases, with every skip and abort edge](#1-the-eight-phases-with-every-skip-and-abort-edge)
+  - [Source of truth](#source-of-truth)
+- [2. State machine: the FULL-versus-PROVISIONAL evidence gate](#2-state-machine-the-full-versus-provisional-evidence-gate)
+  - [The two halves, and who may write them](#the-two-halves-and-who-may-write-them)
+  - [What is refused](#what-is-refused)
+- [3. The publish fan-out: ten platforms, four verdicts, three definitions of "published"](#3-the-publish-fan-out-ten-platforms-four-verdicts-three-definitions-of-published)
+  - [Source of truth](#source-of-truth)
+  - [The gate-to-release seam this phase does *not* close](#the-gate-to-release-seam-this-phase-does-not-close)
+- [4. Sequence: the publish read-back](#4-sequence-the-publish-read-back)
+  - [The five checks, and the verdict each can produce](#the-five-checks-and-the-verdict-each-can-produce)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+- [5. What is refused](#5-what-is-refused)
+- [Rendering verification](#rendering-verification)
+- [What is deliberately not drawn here](#what-is-deliberately-not-drawn-here)
+
 
 ## What changed in this revision (and why the previous one was stale)
 

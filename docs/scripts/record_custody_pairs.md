@@ -1,6 +1,25 @@
 # record_custody_pairs.sh
-**Revision:** 4
-**Last modified:** 2026-12-06T18:04:36Z
+
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T18:04:36Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Evidence classes (§11.4.226(1)/(2), §11.4.289(D))](#evidence-classes-11422612-114289d)
+  - [The `--runtime-probe` contract](#the---runtime-probe-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+  - [Declared items (this repository's DATA)](#declared-items-this-repositorys-data)
+  - [Refusals this harness performs](#refusals-this-harness-performs)
+  - [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
 
 ## Overview
 

@@ -1,7 +1,22 @@
 # apply_agent_stack_policy.py
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.252 / §11.4.101 / §11.4.10 / §11.4.106 / §11.4.232
 **Scope:** §11.4.18 companion doc for `constitution/scripts/agent_stack/apply_agent_stack_policy.py`
 

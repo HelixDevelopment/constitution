@@ -1,7 +1,24 @@
 # install_agent_extensions.sh — wire this repository's extensions into every agent on the host
 
-**Revision:** 3
-**Last modified:** 2026-12-05T19:09:55Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T19:09:55Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [The DECLARED Pi package set (§11.4.304)](#the-declared-pi-package-set-114304)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+- [The SUMMARY counters (SC-08)](#the-summary-counters-sc-08)
+- [What the installer does NOT manage](#what-the-installer-does-not-manage)
 
 ## Overview
 

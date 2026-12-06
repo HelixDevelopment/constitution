@@ -1,7 +1,23 @@
 # kimi-hook — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:23:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:23:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases — the three platform quirks that shape this file](#edge-cases-the-three-platform-quirks-that-shape-this-file)
+- [Configuration is TOML, not JSON](#configuration-is-toml-not-json)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/adapters/kimi/kimi-hook.sh` (54 lines).
 Tests: [`test_real_agents`](test_real_agents.md).

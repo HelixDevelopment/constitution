@@ -1,7 +1,34 @@
 # codegraph_safe.sh — Companion Guide
 
-**Revision:** 14
-**Last modified:** 2026-12-04T14:04:04Z
+| Field | Value |
+|---|---|
+| Revision | 14 |
+| Created | 2026-09-25 |
+| Last modified | 2026-12-04T14:04:04Z |
+| Status | active |
+
+## Table of contents
+
+- [Known limitation: strict limits-file grammar (2026-10-12)](#known-limitation-strict-limits-file-grammar-2026-10-12)
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+  - [Host-adaptive V8 heap budget (added 2026-09-25, BOB-XXX)](#host-adaptive-v8-heap-budget-added-2026-09-25-bob-xxx)
+- [Usage examples](#usage-examples)
+- [Operations (lines 34-36, 571-700)](#operations-lines-34-36-571-700)
+- [Options (lines 37-62, 250-295)](#options-lines-37-62-250-295)
+  - [Patch set (lines 63-68)](#patch-set-lines-63-68)
+  - [Environment (lines 69-88)](#environment-lines-69-88)
+- [Sync classification: BULK vs INCREMENTAL (lines 598-618)](#sync-classification-bulk-vs-incremental-lines-598-618)
+- [Bulk path (lines 636-700)](#bulk-path-lines-636-700)
+  - [Supervisor (lines 146-211)](#supervisor-lines-146-211)
+- [Preflight thresholds (lines 380-460)](#preflight-thresholds-lines-380-460)
+- [Lock handling (lines 462-527)](#lock-handling-lines-462-527)
+- [Exit codes (header lines 94-107)](#exit-codes-header-lines-94-107)
+- [Files written under `<P>/.codegraph/index_runs/`](#files-written-under-pcodegraphindex_runs)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Tests](#tests)
+- [Last verified](#last-verified)
 
 Revision 6 note (2026-11-06, CON-211): the wrapper no longer carries a patch list of its own. Its default is `default`, which passes no `--patches` to `fk_index_patch.py`, so the writer always uses the patch tool's registry default (`runner_patches/__init__.py`, today `fkidx1,resolve1,resolve2`, runner key `<version>-fkidx1-resolve1-resolve2`). `all` is kept as a synonym of `default`. The old list `fkidx1,resolve1` existed only because the registry default then still contained the untested lockfix1 and datafrag1; resolve2 (the swift-objc bridge heap-OOM fix) was never deliberately excluded. Guard: U38 in `tests/test_unit_safe.sh` (the default call is `patch_tool --print-bin`) and mutants MB4, MB5, MB5b in `tests/test_bulk_classify_mutate.py`. Line numbers cited below are those of revision 5; the CON-211 edit added 5 header lines (measured with `git diff -U0`), so every citation after line 77 is now 5 higher.
 

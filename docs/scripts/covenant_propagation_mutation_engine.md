@@ -1,7 +1,20 @@
 # covenant_propagation_mutation_engine.sh — the §1.1 harness shared by all 111 propagation mutation tests
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:35:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:35:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The fixture set](#the-fixture-set)
+- [Exit-code contract](#exit-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

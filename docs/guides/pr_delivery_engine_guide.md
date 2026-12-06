@@ -1,7 +1,29 @@
 # Pull-request delivery engine — operator guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05 |
+| Status | active |
+
+## Table of contents
+
+- [1. What this is for](#1-what-this-is-for)
+- [2. The flow, end to end](#2-the-flow-end-to-end)
+  - [Who does what](#who-does-what)
+  - [2.1 The author ≠ reviewer invariant, and why it shapes the whole flow](#21-the-author-reviewer-invariant-and-why-it-shapes-the-whole-flow)
+- [3. Enabling it for a consumer project](#3-enabling-it-for-a-consumer-project)
+- [4. Wiring](#4-wiring)
+  - [4.1 The commit/push entry point](#41-the-commitpush-entry-point)
+  - [4.2 A periodic recovery action](#42-a-periodic-recovery-action)
+  - [4.3 A pre-build gate](#43-a-pre-build-gate)
+- [5. Exit codes](#5-exit-codes)
+- [6. Recovering a stuck pull request](#6-recovering-a-stuck-pull-request)
+- [7. Provider support](#7-provider-support)
+- [8. What this engine deliberately does NOT do](#8-what-this-engine-deliberately-does-not-do)
+- [9. UNCONFIRMED (stated, never guessed)](#9-unconfirmed-stated-never-guessed)
+- [10. Evidence](#10-evidence)
 
 Engine: `scripts/pr/pr_deliver.sh` (guide `docs/scripts/pr_deliver.md`). Declaration: `config/delivery.conf`
 (§11.4.297(A)). Policy guide: `docs/guides/pr_delivery_landing_guide.md` (the manual steps this engine

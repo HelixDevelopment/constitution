@@ -8,6 +8,18 @@
 | Status | active |
 | Authority | §11.4.287, §11.4.228(D), §11.4.280, §11.4.200, §11.4.201 |
 
+## Table of contents
+
+- [Why did my project suddenly get a `.claude/settings.json`?](#why-did-my-project-suddenly-get-a-claudesettingsjson)
+- [Will it overwrite my existing hooks, env block or permissions?](#will-it-overwrite-my-existing-hooks-env-block-or-permissions)
+- [How do I know it is actually protecting anything?](#how-do-i-know-it-is-actually-protecting-anything)
+- [I use Pi / OpenCode / Gemini / Qwen. Why does it say `unsupported`?](#i-use-pi-opencode-gemini-qwen-why-does-it-say-unsupported)
+- [Something refused a command I know is safe. What now?](#something-refused-a-command-i-know-is-safe-what-now)
+- [Can I get just one guard?](#can-i-get-just-one-guard)
+- [How do I remove the registration?](#how-do-i-remove-the-registration)
+- [Does a second pull re-write the file and create diff noise?](#does-a-second-pull-re-write-the-file-and-create-diff-noise)
+
+
 Questions operators ask after a project pulls the constitution and sees guard
 wiring in the setup output. Guide:
 [guard-hook registration](../guides/guard_hook_registration.md).

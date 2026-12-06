@@ -1,7 +1,27 @@
 # Independent review: vehicle/census-safe (cb31e32..dbe1b65)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What was run (this session, throwaway copy)](#1-what-was-run-this-session-throwaway-copy)
+- [2. Findings](#2-findings)
+  - [F1 (important, source-defect, BLOCKING) — the change disarms real jq programs that main's census reports (a fail-open regression in a fail-closed fix)](#f1-important-source-defect-blocking-the-change-disarms-real-jq-programs-that-mains-census-reports-a-fail-open-regression-in-a-fail-closed-fix)
+  - [F2 (important, source-defect per 11.4.235(D) — a reviewer-authored mutation of this batch's proving guard survives) — the interpreter word boundary is not pinned](#f2-important-source-defect-per-114235d-a-reviewer-authored-mutation-of-this-batchs-proving-guard-survives-the-interpreter-word-boundary-is-not-pinned)
+  - [F3 (important, test-instrumentation, minor-class under 11.4.276(G.2), must be a tracked follow-up or fixed with F1) — the KNOWN-FAIL accepts ANY failure of the case, so a genuine regression of the property the case guards passes as "known"](#f3-important-test-instrumentation-minor-class-under-114276g2-must-be-a-tracked-follow-up-or-fixed-with-f1-the-known-fail-accepts-any-failure-of-the-case-so-a-genuine-regression-of-the-property-the-case-guards-passes-as-known)
+  - [F4 (minor, process-doc) — CON-047 depends on scratch-only artefacts](#f4-minor-process-doc-con-047-depends-on-scratch-only-artefacts)
+  - [F5 (minor, test-instrumentation, pre-existing) — the proving guard of CON-015/016 is run by no seam](#f5-minor-test-instrumentation-pre-existing-the-proving-guard-of-con-015016-is-run-by-no-seam)
+  - [F6 (minor, test-instrumentation, pre-existing) — `cen` kills have no unmutated baseline](#f6-minor-test-instrumentation-pre-existing-cen-kills-have-no-unmutated-baseline)
+  - [F7 (minor, source-defect, pre-existing, outside this diff's class) — adjacent quoted regions are glued together](#f7-minor-source-defect-pre-existing-outside-this-diffs-class-adjacent-quoted-regions-are-glued-together)
+  - [F8 (nit) — CON-047 history attribution and state fields](#f8-nit-con-047-history-attribution-and-state-fields)
+- [3. Checks that passed](#3-checks-that-passed)
+- [4. Reviewer-authored mutants (none of them is in the author's set)](#4-reviewer-authored-mutants-none-of-them-is-in-the-authors-set)
+- [5. Verdict](#5-verdict)
 
 | Field | Value |
 |---|---|

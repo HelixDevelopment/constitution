@@ -1,7 +1,21 @@
 # helix_code_services.md — Services Guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:08Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-07-17 |
+| Last modified | 2026-12-04T14:04:08Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Quick Start](#quick-start)
+- [Functions](#functions)
+- [Service Ports](#service-ports)
+- [Safety](#safety)
+- [Cross-references](#cross-references)
 
 ## Overview
 

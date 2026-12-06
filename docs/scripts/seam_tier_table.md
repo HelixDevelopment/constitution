@@ -1,7 +1,20 @@
 # seam_tier_table.sh — exact-match lookup, and the deliberate fail-open/fail-closed asymmetry
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:44:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:44:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The deliberate asymmetry — commented here, at the lookup](#the-deliberate-asymmetry-commented-here-at-the-lookup)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

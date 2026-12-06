@@ -11,6 +11,16 @@
 | Scope | Operators who record decision-model choices (Jev decision layer and other decision models) for a project or a user. |
 | Issues | The `/jev_decisions`-style agent commands are a registry-row proposal (`scripts/decisions/registry_rows_proposal.yaml`), not wired: UNCONFIRMED that any agent command exists. |
 
+## Table of contents
+
+- [What it does](#what-it-does)
+- [Commands](#commands)
+- [Exit codes](#exit-codes)
+- [Observed in a sandbox (2026-10-30, re-run 2026-10-31)](#observed-in-a-sandbox-2026-10-30-re-run-2026-10-31)
+- [Files and backups](#files-and-backups)
+- [Safety](#safety)
+
+
 ## What it does
 
 Records decision-model choices as LOCAL PROJECT OVERRIDES that inherit from the constitution (§11.4.35). Output: `<project>/.constitution/decisions.yml` plus a marker-delimited block in the project's `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / `QWEN.md` (only files that already exist). A locked constitution rule can only be kept or tightened; a weakening override is refused. It makes no network call, calls no LLM, never edits `settings.json` and never runs `scripts/jev/bootstrap.sh` (it prints the command instead).

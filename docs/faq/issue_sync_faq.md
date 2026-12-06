@@ -1,16 +1,25 @@
 # Issue Sync FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:59:48Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about the workable-items Issues mirror and its document chain, each tied to the command, the config key or the exit code that settles it. |
 | Authority | The scripts govern. §11.4.300, §11.4.93 / §11.4.95, §11.4.106 / §11.4.60, §11.4.156, §11.4.296, §11.4.289, §11.4.257. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Turning it on](#turning-it-on)
+- [What it does and does not do](#what-it-does-and-does-not-do)
+- [Drift](#drift)
+- [Inbound](#inbound)
+- [Running and scheduling](#running-and-scheduling)
+- [Honesty](#honesty)
+
 
 Related: [issue_sync guide](../guides/issue_sync_guide.md) · [issue_sync manual](../manuals/issue_sync_manual.md)
 

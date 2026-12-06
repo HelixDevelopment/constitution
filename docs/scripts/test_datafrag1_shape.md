@@ -1,7 +1,21 @@
 # test_datafrag1_shape — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:34:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:34:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_datafrag1_shape.sh` (337 lines).
 Tests under test: patch `datafrag1` and its application by `fk_index_patch.py`.

@@ -1,7 +1,22 @@
 # agent_stack policy module (fail-open defaults · duplicate authority · unbounded hooks)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The pieces](#the-pieces)
+- [The safe defaults, and why each one](#the-safe-defaults-and-why-each-one)
+- [Usage](#usage)
+- [What the applier deliberately will not do](#what-the-applier-deliberately-will-not-do)
+- [The verifier's control needle (§11.4.201(7)(b))](#the-verifiers-control-needle-1142017b)
+- [Honest boundary](#honest-boundary)
+
 **Authority:** constitution §11.4.252 (fail-closed on dangerous combinations) · §11.4.201(1)(6)(7) (both-direction guards, control needles) · §11.4.232 (bounded hooks) · §11.4.106 (one authority per fact) · §11.4.287 (blast radius) · §11.4.224 (test-first, class gates) · §11.4.18
 **Scope:** `scripts/agent_stack/` (the analyzer, the verifier, the applier, the policy DATA file), `scripts/lib/agent_wiring_verdict.sh`, `scripts/gates/cm_agent_stack_no_fail_open.sh`
 **Roadmap item:** CON-656 — the fix for audit rows SC-04, SC-05, SC-06, SC-12, SC-14 in `docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md`

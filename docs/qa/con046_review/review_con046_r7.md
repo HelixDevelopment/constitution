@@ -1,7 +1,30 @@
 # CON-046 review, structural round CON-108 (round 1 of a fresh budget; 7th review overall): uncommitted working tree
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Finding the subject, setup and integrity](#1-finding-the-subject-setup-and-integrity)
+- [2. RED / GREEN](#2-red-green)
+- [3. The round-6 findings, closed or not](#3-the-round-6-findings-closed-or-not)
+- [4. My runs of the author's suite (frozen subject, unmodified unless stated)](#4-my-runs-of-the-authors-suite-frozen-subject-unmodified-unless-stated)
+- [5. R7-1: a true downgrade passes as WARN when the submodule has a commit-graph (real git, no double)](#5-r7-1-a-true-downgrade-passes-as-warn-when-the-submodule-has-a-commit-graph-real-git-no-double)
+- [6. R7-2: all three "UNCONFIRMED-equivalent" claims are false (the mutants are not equivalent)](#6-r7-2-all-three-unconfirmed-equivalent-claims-are-false-the-mutants-are-not-equivalent)
+- [7. R7-3: fresh reviewer mutants on members below the lint's floor (§11.4.194(6)(d))](#7-r7-3-fresh-reviewer-mutants-on-members-below-the-lints-floor-1141946d)
+- [8. R7-4: the dynamic lint's zero has no control needle (CON-108 acceptance "control needles for every zero")](#8-r7-4-the-dynamic-lints-zero-has-no-control-needle-con-108-acceptance-control-needles-for-every-zero)
+- [9. R7-5: landing nits (ids, base, manifest)](#9-r7-5-landing-nits-ids-base-manifest)
+- [10. R7-6: the round's work is not committed, and no full run of the suite has a valid result](#10-r7-6-the-rounds-work-is-not-committed-and-no-full-run-of-the-suite-has-a-valid-result)
+- [11. R7-7: the suite's verdict depends on the calendar day (a run across midnight hides survivors)](#11-r7-7-the-suites-verdict-depends-on-the-calendar-day-a-run-across-midnight-hides-survivors)
+- [12. R7-8: the submitted suite is RED on its own subject, even on one day](#12-r7-8-the-submitted-suite-is-red-on-its-own-subject-even-on-one-day)
+- [13. R7-9: one full run needs about 22 GiB of temporary disk](#13-r7-9-one-full-run-needs-about-22-gib-of-temporary-disk)
+- [14. Per-slice verdicts](#14-per-slice-verdicts)
+- [15. Is the hook safe to install?](#15-is-the-hook-safe-to-install)
+- [16. Evidence (R = `S/rv046r7.tMNcDq`, S = the session scratchpad of the dispatch)](#16-evidence-r-srv046r7tmncdq-s-the-session-scratchpad-of-the-dispatch)
 
 | Field | Value |
 |---|---|

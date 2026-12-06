@@ -5,6 +5,20 @@ description: Load any Helix Constitution rule on demand (progressive disclosure)
 
 # Helix Constitution (3-level progressive disclosure)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-18T02:42:48Z |
+| Status | active |
+
+## Table of contents
+
+- [Level 1 — metadata (always loaded)](#level-1-metadata-always-loaded)
+- [Level 2 — body (loaded on invocation)](#level-2-body-loaded-on-invocation)
+- [Level 3 — just-in-time files](#level-3-just-in-time-files)
+- [Double-load guard](#double-load-guard)
+
 ## Level 1 — metadata (always loaded)
 
 | Need | Tool |

@@ -1,7 +1,30 @@
 # gates / cm_script_docs_ratchet.sh
 
-**Revision:** 3
-**Last modified:** 2026-12-04T17:44:06Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T20:56:39Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [What counts as documented — the two floors](#what-counts-as-documented-the-two-floors)
+- [Exclusion fence (closed set, §11.4.224(E))](#exclusion-fence-closed-set-114224e)
+- [Baseline format and provenance](#baseline-format-and-provenance)
+- [Measured baseline (2026-12-04)](#measured-baseline-2026-12-04)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Relationship to the independent audit of 2026-12-04](#relationship-to-the-independent-audit-of-2026-12-04)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

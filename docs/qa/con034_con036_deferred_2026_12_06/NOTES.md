@@ -3,9 +3,16 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:22:00Z |
 | Status | active |
 | Status summary | Evidence record; header authored retroactively for §11.4.44 |
+
+
+## Table of contents
+
+- [CON-034 — "atm1217 redirect-target class: appends to /dev/stdin or "$0" are credited by the baseline-delta check"](#con-034-atm1217-redirect-target-class-appends-to-devstdin-or-0-are-credited-by-the-baseline-delta-check)
+- [CON-036 — "census blind spots: (1) sed-produced jq program run later; (2) bash -c with an inner single quote inside](#con-036-census-blind-spots-1-sed-produced-jq-program-run-later-2-bash--c-with-an-inner-single-quote-inside)
 
 
 Neither item was reproduced inside its 6-minute budget. Both are left OPEN (Status Queued) with the exact commands and

@@ -1,7 +1,28 @@
 # Jev activation — MASTER_TODO
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Root causes (evidence: 2026-12-01 live host)](#root-causes-evidence-2026-12-01-live-host)
+- [Operator decisions (2026-12-01)](#operator-decisions-2026-12-01)
+- [Backlog](#backlog)
+- [Log](#log)
+- [Operator order 2026-12-01 22:56 (BACKGROUND :: IMPORTANT) - update/setup scripts](#operator-order-2026-12-01-2256-background-important---updatesetup-scripts)
+- [TMP-LEAK investigation 2026-12-02 (stale dirs in ~/.cache/claude-tmp; read-only root-cause pass; findings tracked, NOT fixed)](#tmp-leak-investigation-2026-12-02-stale-dirs-in-cacheclaude-tmp-read-only-root-cause-pass-findings-tracked-not-fixed)
+  - [TMP-LEAK fix status 2026-12-02 (not committed)](#tmp-leak-fix-status-2026-12-02-not-committed)
+- [CYCLE 2026-12-03 (resumed after the quota wrap-up of 2026-12-02)](#cycle-2026-12-03-resumed-after-the-quota-wrap-up-of-2026-12-02)
+  - [D17 (2026-12-03, operator order) — storage relocation to /mnt/DATA7TB](#d17-2026-12-03-operator-order-storage-relocation-to-mntdata7tb)
+  - [D18 (2026-12-03) — this cycle's fan-out (all briefs in ~/.cache/jev-safety/briefs, logs in ~/.cache/jev-safety/logs)](#d18-2026-12-03-this-cycles-fan-out-all-briefs-in-cachejev-safetybriefs-logs-in-cachejev-safetylogs)
+  - [Wave results (2026-12-03, evidence in /mnt/DATA7TB/helix-work/reports/)](#wave-results-2026-12-03-evidence-in-mntdata7tbhelix-workreports)
+- [2026-12-03 — OPERATOR DIRECTIVE: PR-ONLY DELIVERY + agent approval/merge](#2026-12-03-operator-directive-pr-only-delivery-agent-approvalmerge)
+  - [BLOCKER-TOKEN (operator action, §11.4.21)](#blocker-token-operator-action-11421)
+- [2026-12-04 — overnight autonomous cycle: state of the queue](#2026-12-04-overnight-autonomous-cycle-state-of-the-queue)
 
 Revision 1 · 2026-12-01 · owner: conductor (Claude, Sonnet 5.5) · status: ACTIVE
 

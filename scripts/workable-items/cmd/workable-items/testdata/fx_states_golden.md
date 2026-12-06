@@ -1,5 +1,22 @@
 # Issues
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-04 |
+| Last modified | 2026-11-04T21:17:13Z |
+| Status | active |
+
+## Table of contents
+
+- [WIT-801 — never assessed bug carries no record](#wit-801-never-assessed-bug-carries-no-record)
+- [WIT-802 — planned reproduction not yet run](#wit-802-planned-reproduction-not-yet-run)
+- [WIT-803 — host fixture reproduction with a complete record](#wit-803-host-fixture-reproduction-with-a-complete-record)
+- [WIT-804 — reproduction blocked on a device without a capture rig](#wit-804-reproduction-blocked-on-a-device-without-a-capture-rig)
+- [WIT-805 — legacy prose lines stay prose](#wit-805-legacy-prose-lines-stay-prose)
+- [WIT-806 — live reproduction missing env stays UNREPRODUCED](#wit-806-live-reproduction-missing-env-stays-unreproduced)
+  - [Sub-component notes](#sub-component-notes)
+
 Preamble prose that is not a workable item — kept verbatim as a raw segment.
 
 ## WIT-801 — never assessed bug carries no record

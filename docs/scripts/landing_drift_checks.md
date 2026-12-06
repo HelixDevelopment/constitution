@@ -1,7 +1,23 @@
 # landing_drift_checks — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:06:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:06:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why "required if in base OR head"](#why-required-if-in-base-or-head)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/release/lib/landing_drift_checks.sh` (62 lines).
 Consumers: [`land_vehicle`](land_vehicle.md) publish step 6b, and

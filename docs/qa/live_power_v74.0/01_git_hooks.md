@@ -1,7 +1,19 @@
 # Step 1 — the post-install git hooks actually run
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:29:58Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:29:58Z |
+| Status | active |
+
+## Table of contents
+
+- [What the installer actually installs — measured](#what-the-installer-actually-installs-measured)
+- [1a — a plain `git commit` fires NO constitution hook](#1a-a-plain-git-commit-fires-no-constitution-hook)
+- [1b — the installed `post-merge` hook is LIVE (control-needled fire test)](#1b-the-installed-post-merge-hook-is-live-control-needled-fire-test)
+- [Verdict](#verdict)
+- [NOT wired in a consumer (step-1 scope)](#not-wired-in-a-consumer-step-1-scope)
 
 Consumer: `/mnt/DATA1TB/projects/llm_catalog` (constitution at `submodules/constitution`, HEAD `52248269f22d`).
 All commands run in the consumer. Raw captures: `raw/01*.log`.

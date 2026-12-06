@@ -1,7 +1,22 @@
 # `tests/deepwiki/test_deepwiki_hook_wiring.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:18:40Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:18:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The eight cases](#the-eight-cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+
 **Authority:** §11.4.196(F) (configured is not in use) · §11.4.164 (post-update auto-propagation) · §11.4.273 (control needles)
 
 ## Overview

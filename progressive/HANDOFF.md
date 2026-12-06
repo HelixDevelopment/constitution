@@ -1,5 +1,19 @@
 # HANDOFF
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [For consumers: nothing to do](#for-consumers-nothing-to-do)
+- [Emergency rollback](#emergency-rollback)
+- [Where things live](#where-things-live)
+- [Items still open](#items-still-open)
+
 ## For consumers: nothing to do
 
 With the submodule present, the surfaces (`surfaces/skills`,

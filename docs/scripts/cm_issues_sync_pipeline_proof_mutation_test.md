@@ -1,7 +1,22 @@
 # cm_issues_sync_pipeline_proof_mutation_test.sh — the §1.1 proof that the sync facade and its inbound path cannot leak, overwrite or bypass dry-run
 
-**Revision:** 1
-**Last modified:** 2026-12-05T04:29:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T04:29:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The P8 honest boundary](#the-p8-honest-boundary)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

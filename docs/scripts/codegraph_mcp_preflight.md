@@ -1,7 +1,26 @@
 # codegraph_mcp_preflight.sh — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:00Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Findings (things in the tool or its tests that do not match)](#findings-things-in-the-tool-or-its-tests-that-do-not-match)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_preflight.sh` (255 lines) and, since Revision 2, the launch-target
 classifier `constitution/scripts/codegraph/codegraph_launch_class.py` (see [codegraph_launch_class](codegraph_launch_class.md)).

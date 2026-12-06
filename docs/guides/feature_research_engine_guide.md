@@ -1,14 +1,26 @@
 # Feature Research Engine Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Audience | A first-time user. No prior reading assumed. |
 | Reference | [`../manuals/feature_research_engine_manual.md`](../manuals/feature_research_engine_manual.md) — config schema, exit codes, outputs. |
+
+## Table of contents
+
+- [What this engine is for, in one paragraph](#what-this-engine-is-for-in-one-paragraph)
+- [Task: schedule a feature for the first time](#task-schedule-a-feature-for-the-first-time)
+- [Task: schedule from a long or quote-heavy description](#task-schedule-from-a-long-or-quote-heavy-description)
+- [Task: check what a run would do without creating anything](#task-check-what-a-run-would-do-without-creating-anything)
+- [Task: find out why scheduling refused](#task-find-out-why-scheduling-refused)
+- [Task: attach an external tracker](#task-attach-an-external-tracker)
+- [Task: keep a scheduled request from being forgotten](#task-keep-a-scheduled-request-from-being-forgotten)
+- [Task: turn off the sync or the tracker for one run](#task-turn-off-the-sync-or-the-tracker-for-one-run)
+- [Task: recover when the research was never done](#task-recover-when-the-research-was-never-done)
+
 
 Every task ends with **how to know it worked**. If you cannot check it, it did not happen.
 

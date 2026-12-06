@@ -1,7 +1,21 @@
 # testing / export_docs_formats.sh
 
-**Revision:** 4
-**Last modified:** 2026-12-04T14:04:05Z
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T14:04:05Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

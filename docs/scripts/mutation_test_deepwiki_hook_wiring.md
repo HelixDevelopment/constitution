@@ -1,7 +1,23 @@
 # `tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:18:40Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:18:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The mutants](#the-mutants)
+- [Control (golden-FALSE, §11.4.201(1))](#control-golden-false-1142011)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+
 **Authority:** §1.1 (mutation-paired gates) · §11.4.115(F) (verdicts must be able to fail) · §11.4.201(1) (golden-FALSE)
 
 ## Overview

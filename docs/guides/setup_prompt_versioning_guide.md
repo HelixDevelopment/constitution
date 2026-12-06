@@ -12,6 +12,13 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy). |
 
+## Table of contents
+
+- [Files](#files)
+- [Rotating a new prompt in](#rotating-a-new-prompt-in)
+- [Rules](#rules)
+
+
 ## Files
 
 `docs/prompts/setup/` holds `01_old.md`, `02_middle.md` (history, never modified) and `latest.md` (the current prompt, always this name, no number prefix). Follow-up prompts live in `docs/prompts/setup/followups/NN_*.md` (currently `01_verify_incorporation.md`, `02_wire_decision_layer_optional.md`, `03_final_report.md`).

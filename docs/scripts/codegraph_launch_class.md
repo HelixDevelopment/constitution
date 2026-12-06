@@ -1,7 +1,26 @@
 # codegraph_launch_class.py — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:03:59Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T14:03:59Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [What it resolves](#what-it-resolves)
+- [What it cannot see (static boundary, constitution §11.4.6)](#what-it-cannot-see-static-boundary-constitution-1146)
+- [Outputs and secret hygiene](#outputs-and-secret-hygiene)
+- [Edge cases](#edge-cases)
+- [Exit codes (CLI)](#exit-codes-cli)
+- [Tests and mutation coverage](#tests-and-mutation-coverage)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_launch_class.py` (476 lines, Python 3 standard library only).
 Tests: `constitution/scripts/codegraph/tests/test_codegraph_launch_class.py` (91 table cases) and, through the preflight,

@@ -1,7 +1,23 @@
 # CON-030 independent review, round 4 (section 11.4.209 / 11.4.142)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-10 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Per-slice verdicts (section 11.4.235(D))](#per-slice-verdicts-section-114235d)
+- [Findings](#findings)
+- [Class enumeration (section 11.4.276(C)), my own](#class-enumeration-section-114276c-my-own)
+- [Round-3 findings: status](#round-3-findings-status)
+- [RED before, GREEN after](#red-before-green-after)
+- [Mutants (section 11.4.194(6)(d))](#mutants-section-1141946d)
+- [Landing plan (sections 11.4.288, 11.4.297, 11.4.211)](#landing-plan-sections-114288-114297-114211)
+- [Evidence (this session, under rv030r4.enJNzd/)](#evidence-this-session-under-rv030r4enjnzd)
 
 | Field | Value |
 |---|---|

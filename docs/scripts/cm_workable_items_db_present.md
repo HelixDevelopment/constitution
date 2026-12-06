@@ -1,6 +1,21 @@
 # cm_workable_items_db_present.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T18:30:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T18:30:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why test files are excluded from the extraction](#why-test-files-are-excluded-from-the-extraction)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The `CM-WORKABLE-ITEMS-DB-PRESENT` gate for **§11.4.93**, which names it as *"DB regen mechanism per

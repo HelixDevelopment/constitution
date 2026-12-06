@@ -1,7 +1,16 @@
 # Class inventory, round 6 (CON-PENDING-SYNC-UPSTREAMS)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Class 1: a write unit is interrupted, killed or limited](#class-1-a-write-unit-is-interrupted-killed-or-limited)
+- [Class 2: a mutation of this batch's guards survives](#class-2-a-mutation-of-this-batchs-guards-survives)
 
 Two classes are named and enumerated in full (§11.4.276(C)). Each member names the test or mutant that holds it.
 Evidence class: PROVISIONAL, gate-logic class (hermetic local repositories, no network, §11.4.289(C)(2)).

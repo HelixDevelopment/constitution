@@ -1,7 +1,18 @@
 # Round 9 census: "a mark, lease or stamp held across several bounded calls, or a clock read before a wait"
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The class](#1-the-class)
+- [2. Static table (every site in snapshot s3)](#2-static-table-every-site-in-snapshot-s3)
+- [3. Members of the class that remain, and why they are harmless](#3-members-of-the-class-that-remain-and-why-they-are-harmless)
+- [4. Dynamic check](#4-dynamic-check)
 
 | Field | Value |
 |---|---|

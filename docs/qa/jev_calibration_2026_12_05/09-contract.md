@@ -1,7 +1,19 @@
 # The calibration contract, as read from the code (not assumed)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:14:24Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:14:24Z |
+| Status | active |
+
+## Table of contents
+
+- [The loop](#the-loop)
+- [The numbers §11.4.285 fixes, and where they come from](#the-numbers-114285-fixes-and-where-they-come-from)
+- [What makes a row calibratable (and why most real rows are not)](#what-makes-a-row-calibratable-and-why-most-real-rows-are-not)
+- [What actually gates enforcement at runtime](#what-actually-gates-enforcement-at-runtime)
+- [§11.4.285's two recalibration triggers — found MISSING, now implemented](#114285s-two-recalibration-triggers-found-missing-now-implemented)
 
 Source of truth: `scripts/jev/jev-calibrate.sh` header + body, `scripts/jev/lib_calibrate_rows.sh`,
 `scripts/jev/lib_decide.sh`, `scripts/jev/jev-calibrate-schedule.sh`.

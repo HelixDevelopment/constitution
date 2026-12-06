@@ -1,7 +1,24 @@
 # sync_all_upstreams.sh / sync_all_upstreams.py
 
-**Revision:** 2
-**Last modified:** 2026-12-06T15:35:01Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T15:35:01Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Safety properties (what it will not do)](#safety-properties-what-it-will-not-do)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Outputs and evidence](#outputs-and-evidence)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,27 @@
 # CON-030 independent review, round 2 (section 11.4.209 / 11.4.142)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Per-slice verdicts (section 11.4.235(D))](#per-slice-verdicts-section-114235d)
+- [Landing preconditions (process steps for the conductor, not code changes)](#landing-preconditions-process-steps-for-the-conductor-not-code-changes)
+- [Findings](#findings)
+- [Required for GO (round 3)](#required-for-go-round-3)
+- [Round-1 findings: status](#round-1-findings-status)
+- [Class enumeration (section 11.4.276(C)), real git](#class-enumeration-section-114276c-real-git)
+- [Section 11.4.289 (tests drive the real engine)](#section-114289-tests-drive-the-real-engine)
+- [RED before, GREEN after](#red-before-green-after)
+- [Mutants](#mutants)
+- [Differential on the real repository (read-only)](#differential-on-the-real-repository-read-only)
+- [Other users of the same git output (census)](#other-users-of-the-same-git-output-census)
+- [Evidence (this session, under rv030r2.cNaLMS/)](#evidence-this-session-under-rv030r2cnalms)
 
 | Field | Value |
 |---|---|

@@ -1,7 +1,21 @@
 # run_all_toon_tests.sh (`tests/toon/run_all.sh`)
 
-**Revision:** 3
-**Last modified:** 2026-12-05T08:11:41Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:11:41Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

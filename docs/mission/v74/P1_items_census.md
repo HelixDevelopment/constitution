@@ -1,7 +1,35 @@
 # P1 INTAKE — Workable-Items Census (v74)
 
-**Revision:** 4
-**Last modified:** 2026-12-05T22:02:36Z
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:02:36Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Method — the project's own engine, not hand-reading](#1-method-the-projects-own-engine-not-hand-reading)
+- [2. Control needle (§11.4.201(7)(b), §11.4.273) — the instrument is proven to see items](#2-control-needle-1142017b-114273-the-instrument-is-proven-to-see-items)
+- [3. Count tables](#3-count-tables)
+  - [3.1 By Status (engine `report --by-status`; identical to the raw dump)](#31-by-status-engine-report---by-status-identical-to-the-raw-dump)
+  - [3.2 By Type](#32-by-type)
+  - [3.3 By Type × Status (full matrix, raw dump)](#33-by-type-status-full-matrix-raw-dump)
+  - [3.4 By Severity (normalised — two spellings `High`/`high` are both in the DB; a §11.4.15 vocabulary drift finding, reported in §8)](#34-by-severity-normalised-two-spellings-highhigh-are-both-in-the-db-a-11415-vocabulary-drift-finding-reported-in-8)
+  - [3.5 Owner / actor (created_by, and assigned_to)](#35-owner-actor-created_by-and-assigned_to)
+  - [3.6 Reproduction / investigation state (§11.4.294 vocabulary, present in this DB)](#36-reproduction-investigation-state-114294-vocabulary-present-in-this-db)
+- [4. Cross-check against the Markdown trackers](#4-cross-check-against-the-markdown-trackers)
+- [5. Classification results (headline numbers)](#5-classification-results-headline-numbers)
+- [6. Detail lists](#6-detail-lists)
+  - [6.1 (b) PROVISIONAL-DONE — 16 items (§11.4.290)](#61-b-provisional-done-16-items-114290)
+  - [6.2 (c) + (d) + (e) — Reopened, Operator-blocked, and reopens_count > 0](#62-c-d-e-reopened-operator-blocked-and-reopens_count-0)
+  - [6.3 (f) Done-claiming items with no registered guard (§11.4.146(D3) / §11.4.226)](#63-f-done-claiming-items-with-no-registered-guard-114146d3-114226)
+- [7. Full not-terminal list — all 564 Issues-located items](#7-full-not-terminal-list-all-564-issues-located-items)
+- [7.1 Appendix — complete registry dump, all 616 items](#71-appendix-complete-registry-dump-all-616-items)
+- [8. Findings handed to P2 (found during the census; NOT fixed here)](#8-findings-handed-to-p2-found-during-the-census-not-fixed-here)
+- [9. Evidence ledger](#9-evidence-ledger)
+- [10. Honest boundary (§11.4.6)](#10-honest-boundary-1146)
+
 **Phase:** P1 INTAKE
 **Mission:** `docs/mission/v74/MISSION.md` (v74 Production-Readiness)
 **Produced by:** P1 census worker (subagent)

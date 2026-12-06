@@ -1,6 +1,25 @@
 # cm_no_nested_markdown_fence_leak.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The defect](#the-defect)
+  - [Why the gate exists](#why-the-gate-exists)
+  - [Provenance of the detection logic](#provenance-of-the-detection-logic)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-NO-NESTED-MARKDOWN-FENCE-LEAK` (HXC-159 T-P9.03 F-19) — the permanent **§11.4.135 regression guard** for a

@@ -1,7 +1,20 @@
 # cm_readme_badges_match_computed_mutation_test.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T19:30:36Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T19:30:36Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
 
 The §1.1 paired mutation test for `cm_readme_badges_match_computed.sh`.
 

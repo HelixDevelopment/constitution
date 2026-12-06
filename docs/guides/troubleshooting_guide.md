@@ -11,6 +11,16 @@
 | Scope | Anyone whose install, update, hook or extension command failed. |
 | Issues | none |
 
+## Table of contents
+
+- [Installer (`install_constitution.sh`)](#installer-install_constitutionsh)
+- [Updater (`update_constitution.sh`)](#updater-update_constitutionsh)
+- [Hooks (`setup.sh`)](#hooks-setupsh)
+- [Extensions (`constitution_ext.sh`)](#extensions-constitution_extsh)
+- [Setup prompt rotation](#setup-prompt-rotation)
+- [Decisions wizard](#decisions-wizard)
+
+
 Start with the exit code, then the last message printed. Backups are in `.constitution-install-backup/<timestamp>/`.
 
 ## Installer (`install_constitution.sh`)

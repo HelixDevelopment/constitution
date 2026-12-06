@@ -1,5 +1,20 @@
 # Discrepancies (measured, not guessed)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
+
+## Table of contents
+
+- [D-1 — twin files reference anchors the canon does not define](#d-1-twin-files-reference-anchors-the-canon-does-not-define)
+- [D-2 — the literal "catalog ≤5000 tokens" target is NOT met; the cause is the id+description+path+title+tags contract, not the digests](#d-2-the-literal-catalog-5000-tokens-target-is-not-met-the-cause-is-the-iddescriptionpathtitletags-contract-not-the-digests)
+- [D-3 — provider measurements absent — RESOLVED 2026-10-19](#d-3-provider-measurements-absent-resolved-2026-10-19)
+- [D-4 — two genuine clause definitions are absent from the catalog](#d-4-two-genuine-clause-definitions-are-absent-from-the-catalog)
+- [D-5 — the 8 line-start tokens are references, not definitions (verified)](#d-5-the-8-line-start-tokens-are-references-not-definitions-verified)
+
 All token figures are `tiktoken` `cl100k_base` counts taken on 2026-10-19 from the
 files named; commands are in `progressive/REPORT.md` and reproducible with the
 validators.

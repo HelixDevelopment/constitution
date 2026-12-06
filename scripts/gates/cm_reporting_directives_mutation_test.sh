@@ -138,6 +138,39 @@ fresh m6
 sed -i 's|^PROJECT_ROOT=\$(find_project_root)|PROJECT_ROOT=/mnt/track1/atmosphere-t1|' "$WORK/m6/report_item.sh"
 run_gate m6; report "M6" fail $?
 
+# ── M7 — the CONTROL NEEDLE is load-bearing: break the shared presence
+# detector and the gate MUST go BLIND (2), never PASS and never FAIL. Without
+# this case the needle would be decorative (an untested instrument, §11.4.201).
+# The gate itself is copied before mutating, so the real gate is untouched.
+mkdir -p "$WORK/m7"
+python3 - "$GATE" "$WORK/m7/gate.sh" <<'PYEOF'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src, encoding="utf-8").read()
+needle = 'grep -qE "^[[:space:]]*-[[:space:]]*name:[[:space:]]*$1[[:space:]]*$" "$2"'
+if needle not in s:
+    sys.stderr.write("mutation target (the shared detector) not found - the gate changed shape\n")
+    sys.exit(3)
+open(dst, "w", encoding="utf-8").write(s.replace(needle, 'grep -qE "^NEVER_MATCHES_ANYTHING$" "$2"'))
+PYEOF
+if [ $? -ne 0 ]; then
+	printf '  BLUFF %-4s could not build the broken-detector mutant (target moved)\n' "M7" >&2
+	RC=1
+else
+	chmod +x "$WORK/m7/gate.sh"
+	"$WORK/m7/gate.sh" --quiet \
+		--lib "$WORK/ctrl/action_prefix_lib.sh" \
+		--registry "$WORK/ctrl/registry.yaml" \
+		--engine "$WORK/ctrl/report_item.sh" >/dev/null 2>&1
+	m7_rc=$?
+	if [ "$m7_rc" -eq 2 ]; then
+		printf '  OK    %-4s gate went BLIND (2) on a broken detector (needle is load-bearing)\n' "M7"
+	else
+		printf '  BLUFF %-4s expected gate to go BLIND (2), but it exited %d — the control needle cannot certify the detector\n' "M7" "$m7_rc" >&2
+		RC=1
+	fi
+fi
+
 if [ "$RC" -eq 0 ]; then
 	printf 'cm_reporting_directives_mutation_test: PASS (gate is genuine — every mutation caught)\n'
 else

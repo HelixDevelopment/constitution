@@ -1,7 +1,23 @@
 # test_gen_agent_label_defs.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [How to run](#how-to-run)
+- [What it covers](#what-it-covers)
+- [Exit codes](#exit-codes)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.182 / §11.4.231(F) / §11.4.224(A) / §11.4.201
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/test_gen_agent_label_defs.sh`
 

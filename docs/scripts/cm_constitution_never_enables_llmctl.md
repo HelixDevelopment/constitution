@@ -1,6 +1,23 @@
 # cm_constitution_never_enables_llmctl.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary](#honest-boundary)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 The `CM-CONSTITUTION-NEVER-ENABLES-LLMCTL` gate for **§11.4.291(G)**. Constitution automation may `llmctl

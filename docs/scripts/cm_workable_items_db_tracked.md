@@ -1,6 +1,20 @@
 # cm_workable_items_db_tracked.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T18:30:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T18:30:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
 
 ## Overview
 The `CM-WORKABLE-ITEMS-DB-TRACKED` gate for **§11.4.95**. The anchor states both the assertion and its

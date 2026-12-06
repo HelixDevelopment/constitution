@@ -3,10 +3,20 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |
 | Status | active |
 | Paired gate | `CM-DEVICE-LOCK-DEADLOCK-FREE` (`scripts/gates/cm_device_lock_deadlock_free.sh`) |
 | Anchor | §1.1 (paired mutation), §11.4.176(B), §11.4.119 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Internals](#internals)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

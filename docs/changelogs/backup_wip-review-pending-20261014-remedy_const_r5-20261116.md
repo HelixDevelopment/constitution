@@ -1,7 +1,18 @@
 # Release log — backup/wip-review-pending-20261014-remedy_const_r5-20261116
 
-**Revision:** 1
-**Last modified:** 2026-10-14T12:51:53Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Changes by type](#changes-by-type)
+  - [Other changes (2)](#other-changes-2)
+- [Full commit list (2 commits, newest first)](#full-commit-list-2-commits-newest-first)
+- [Verification](#verification)
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

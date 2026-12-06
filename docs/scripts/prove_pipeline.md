@@ -1,7 +1,21 @@
 # `prove_pipeline.py` — the §1.1 mutation proof of the facade and inbound code
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Exit codes](#exit-codes)
+- [What the checks pin](#what-the-checks-pin)
+- [Edge cases](#edge-cases)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

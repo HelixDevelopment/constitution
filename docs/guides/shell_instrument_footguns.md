@@ -9,6 +9,27 @@
 | Authority | Constitution §11.4.201(7)(12) + §11.4.67(6). Consulted by EVERY §11.4.142/§11.4.209 code review that touches a shell-based test, gate, guard, or measurement. |
 | Scope | Universal (§11.4.17) — inherited by reference (§11.4.28/§11.4.177), never copied per project. |
 
+## Table of contents
+
+- [Purpose](#purpose)
+- [Part A — Instrument-side footguns (the measurement lies)](#part-a-instrument-side-footguns-the-measurement-lies)
+  - [I1. Exec-wrapper commands cannot run shell functions or aliases](#i1-exec-wrapper-commands-cannot-run-shell-functions-or-aliases)
+  - [I2. `pgrep -f` / `pkill -f` match the probing script's own command line (carrier match)](#i2-pgrep--f-pkill--f-match-the-probing-scripts-own-command-line-carrier-match)
+  - [I3. Structural-delimiter text extractors truncate the unit under test (FALSE PASS)](#i3-structural-delimiter-text-extractors-truncate-the-unit-under-test-false-pass)
+  - [I4. `bash -x` (xtrace) is blinded when the code under test redirects stderr](#i4-bash--x-xtrace-is-blinded-when-the-code-under-test-redirects-stderr)
+  - [I5. Pipeline exit status is the LAST stage's (verdict discarded)](#i5-pipeline-exit-status-is-the-last-stages-verdict-discarded)
+  - [I6. Regex/quoting dialect drift (the query searches a string nobody wrote)](#i6-regexquoting-dialect-drift-the-query-searches-a-string-nobody-wrote)
+  - [I7. A watchdog subshell spawned inside `$(...)` holds the pipe write-end — the substitution stalls to the FULL budget after instant work](#i7-a-watchdog-subshell-spawned-inside-holds-the-pipe-write-end-the-substitution-stalls-to-the-full-budget-after-instant-work)
+  - [I8. A path-exclusion filter that also excludes the CONTROL NEEDLE's own path — the needle reports FALSE BLINDNESS](#i8-a-path-exclusion-filter-that-also-excludes-the-control-needles-own-path-the-needle-reports-false-blindness)
+  - [I9. A RELATIVE date predicate errors out, and behind `2>/dev/null` its error reads as "nothing changed"](#i9-a-relative-date-predicate-errors-out-and-behind-2devnull-its-error-reads-as-nothing-changed)
+  - [I10. `grep -qv` returns the WRONG exit status whenever any line matches](#i10-grep--qv-returns-the-wrong-exit-status-whenever-any-line-matches)
+  - [I11. A greedy `sed` capture spans past its own delimiter and merges two fields into one](#i11-a-greedy-sed-capture-spans-past-its-own-delimiter-and-merges-two-fields-into-one)
+  - [Cross-references, not restatements (§11.4.227)](#cross-references-not-restatements-114227)
+- [Part B — Code-side footguns (the shipped shell code lies to its host)](#part-b-code-side-footguns-the-shipped-shell-code-lies-to-its-host)
+  - [C1. Bare `exec` with side redirections in a SOURCED function mutates the caller's shell permanently](#c1-bare-exec-with-side-redirections-in-a-sourced-function-mutates-the-callers-shell-permanently)
+- [Sources / evidence](#sources-evidence)
+
+
 ## Purpose
 
 Every entry below is a shell construct that returns a **clean, confident, WRONG answer without crashing** — so §11.4.1's script-bug clause (crashes-into-FAIL) never fires and §11.4.67's parse-check (parse-time only) cannot see it. Each entry was either captured in a real forensic incident or re-demonstrated under control conditions (dates cited). Per §11.4.201(7)(b), **no zero / absence / PASS produced by a shell instrument is evidence until a class-matched control needle has proven the instrument can see through the SAME path.**

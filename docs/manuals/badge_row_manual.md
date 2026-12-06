@@ -1,17 +1,30 @@
 # README Badge Row Manual — `scripts/badges/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Status summary | Reference for the computed README badge row: the nine derived badges, the three colour rules, the static-badge list, the formats-export switch, the four modes, and the exit codes. |
 | Authority | The scripts govern. §11.4.259 (the badge mandate this implements), §11.4.6 (no guessing — no hand-typed colour), §11.4.107(10) (self-validated analyzer), §11.4.201 (a missing source must never read as green), §11.4.212 (reachability), §11.4.290 (a provisional release never turns the gauge green), §11.4.106(E) (honest staleness). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | This repository's own README (`§11.4.259` applied to the constitution itself). A consumer project computes its own row from its own sources; the shape is universal, the badge set is not. |
 | Measured | 2026-12-04, read off `scripts/badges/compute_badges.sh`, `docs/BADGES.md`, `config/static_badges.list`, `config/formats_export.conf`. No value below is recalled from prose that the code contradicts. |
 | Twins | `.html` / `.pdf` not produced: the formats-export switch ships `false` (`config/formats_export.conf`), so only `.md` documents exist (§11.4.106(E) — announced, not silent). |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [The pieces](#the-pieces)
+- [The four modes](#the-four-modes)
+- [The nine derived badges](#the-nine-derived-badges)
+- [Static badges](#static-badges)
+- [The formats-export switch](#the-formats-export-switch)
+- [Exit codes](#exit-codes)
+- [Self-validation](#self-validation)
+- [Contracts](#contracts)
+- [Companion documents](#companion-documents)
+
 
 ## Purpose
 

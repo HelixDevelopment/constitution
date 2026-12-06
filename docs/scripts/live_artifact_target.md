@@ -1,6 +1,24 @@
 # live_artifact_target.py
-**Revision:** 1
-**Last modified:** 2026-12-06T20:06:47Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:06:47Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Answers](#answers)
+- [Edge cases](#edge-cases)
+- [Files written](#files-written)
+- [Exit codes](#exit-codes)
+- [Honest boundary](#honest-boundary)
+- [Related scripts](#related-scripts)
+- [Cross-references](#cross-references)
 
 ## Overview
 

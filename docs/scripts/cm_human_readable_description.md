@@ -1,9 +1,25 @@
 # cm_human_readable_description
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:18Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why](#why)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_human_readable_description.sh`  
 **Gate:** `CM-HUMAN-READABLE-DESCRIPTION`  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:18Z
 
 ## Overview
 Every workable-item heading in `docs/Issues.md` / `docs/Fixed.md` must carry a

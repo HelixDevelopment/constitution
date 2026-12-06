@@ -1,15 +1,22 @@
 # Follow-up draft: K8 N2 accepts the loop-guard mutant B2 under a soft descriptor limit of 1024
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | DRAFT follow-up (Type Task, test-instrumentation; §11.4.276(G.2), §11.4.261). Not yet minted in the tracker database: this vehicle is a scratch clone; the item is minted at the landing on `main` (§11.4.214: link it to CON-234, never a second id for the same weakness) |
 | Parent | CON-234 (round-13 review F3, `review_fix227_r13.md`) |
 | Layer | test-instrumentation (`tests/release/test_redact_cut.sh`, case K8 N2); no release script is wrong |
 | Reproduction | `reproduced-live` by the round-13 review: `--only B2`, soft NOFILE 1024 2/2 "killed, but not by its property", soft NOFILE 524288 2/2 "killed by its property"; round 13 `b2_investigation/` |
 | Investigation | `root-cause-found-with-evidence` for the toggle (the soft limit flips the verdict, two-way, 2/2 each); the mechanism line ("Too many open files" at the exec redirection) is stated by the round-13 producer probes and UNCONFIRMED by the reviewer |
+
+## Table of contents
+
+- [What is weak](#what-is-weak)
+- [Proposed fix (to be done test-first, §11.4.224)](#proposed-fix-to-be-done-test-first-114224)
+- [Related nit (round-13 review F4, second half)](#related-nit-round-13-review-f4-second-half)
+
 
 ## What is weak
 

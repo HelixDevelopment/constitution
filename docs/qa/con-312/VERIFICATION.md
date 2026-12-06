@@ -1,7 +1,22 @@
 # CON-312 verification — RED on the pre-fix artifact, GREEN at HEAD, host-only
 
-**Revision:** 3
-**Last modified:** 2026-12-04T18:12:00Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [The item](#the-item)
+- [The fix commit and its pre-fix parent](#the-fix-commit-and-its-pre-fix-parent)
+- [IMPORTANT: the pre-fix tree has no `test_sigpipe.sh`](#important-the-pre-fix-tree-has-no-test_sigpipesh)
+- [RED — pre-fix installer, commit 763726e0](#red-pre-fix-installer-commit-763726e0)
+- [GREEN — HEAD installer, commit 05344682](#green-head-installer-commit-05344682)
+- [GREEN suite at HEAD — three iterations, identical](#green-suite-at-head-three-iterations-identical)
+- [Environment the RED and GREEN were observed in](#environment-the-red-and-green-were-observed-in)
+- [Non-claims](#non-claims)
 
 ## The item
 

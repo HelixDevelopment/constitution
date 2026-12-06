@@ -1,7 +1,22 @@
 # cm_anchor_seam_coverage_mutation_test.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:46:02Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:46:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Cases](#cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Paired §1.1 mutation test for `CM-ANCHOR-SEAM-COVERAGE`.
 

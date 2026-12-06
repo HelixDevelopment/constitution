@@ -3,9 +3,19 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:22:00Z |
 | Status | active |
 | Status summary | Evidence record; header authored retroactively for §11.4.44 |
+
+
+## Table of contents
+
+- [1. Reproduction (RED, on the pre-fix instrument)](#1-reproduction-red-on-the-pre-fix-instrument)
+- [2. Fix (root cause, not the instance)](#2-fix-root-cause-not-the-instance)
+- [3. Blast radius (like-for-like, both instruments run from the SAME location)](#3-blast-radius-like-for-like-both-instruments-run-from-the-same-location)
+- [4. Test](#4-test)
+- [5. Honest boundary / open findings](#5-honest-boundary-open-findings)
 
 
 Instrument: `scripts/gates/lib/gate_env_census.py` (the §11.4.201(6)-(8) ambient-environment census).

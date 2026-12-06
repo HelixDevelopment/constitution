@@ -1,7 +1,24 @@
 # `scripts/net/capability_matrix.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T23:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:34:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Environment](#environment)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Measures, per endpoint, whether HTTP/3 is **usable** (not merely advertised) and
 whether Brotli / Zstandard / gzip are **honoured** (not merely tolerated), with

@@ -1,7 +1,22 @@
 # P4 — e2e FALSE-FAILURE SIGNAL: `curl|bash update exit 0` (v74)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [The symptom (as reported)](#the-symptom-as-reported)
+- [Root cause — the failing check (located, not guessed)](#root-cause-the-failing-check-located-not-guessed)
+- [The fix](#the-fix)
+- [Verification (LIVE re-run, not claimed)](#verification-live-re-run-not-claimed)
+- [Honest residual risk / what a reviewer should check](#honest-residual-risk-what-a-reviewer-should-check)
+- [Files changed](#files-changed)
+  - [Landing state (factual, as observed)](#landing-state-factual-as-observed)
+
 **Phase:** P4 (LIVE-test remediation)
 **Status:** FIXED — root cause located, fix landed and verified by re-running the real update path
 **Type:** Bug

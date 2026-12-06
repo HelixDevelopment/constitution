@@ -1,7 +1,22 @@
 # cm_wrapper_stale_lock_auto_reap.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-08T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-08T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does NOT check](#what-it-does-not-check)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-WRAPPER-STALE-LOCK-AUTO-REAP` asserts the three properties that make an owner/checkout lock

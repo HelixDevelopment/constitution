@@ -1,7 +1,21 @@
 # testing / generate_summaries.sh
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:06Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-04T14:04:06Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,21 @@
 # Independent review: follow-up bundle fu_c (CON-186..CON-191) on main fc57ad0c
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Overall verdict: GO-with-follow-ups](#overall-verdict-go-with-follow-ups)
+- [Bundle integrity](#bundle-integrity)
+- [Checks run this session](#checks-run-this-session)
+- [Own mutants (§11.4.194(6)(d)) on `check_known_open`, run against the bundle's suite](#own-mutants-1141946d-on-check_known_open-run-against-the-bundles-suite)
+- [Per-item verdicts](#per-item-verdicts)
+- [Findings](#findings)
+- [Not checked](#not-checked)
 
 Reviewer: a fresh independent subagent, not the author (§11.4.142 / §11.4.209 / §11.4.194(6)). Model: Opus 5.5, as the harness reports it. Effort: not reported to me, so I cannot verify it (§11.4.231(F.2)).
 

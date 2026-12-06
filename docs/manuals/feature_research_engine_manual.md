@@ -1,17 +1,31 @@
 # Feature Research Engine Manual — `scripts/feature/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Status summary | Reference for the §11.4.213 `FEATURE` directive engine: the schedule-never-execute flow, the consumer config schema, the CLI surface, exit codes, outputs and evidence. |
 | Authority | The script governs. §11.4.213 (this mandate), §11.4.202 (the delegated item-creation engine), §11.4.197 (a started research effort never evaporates), §11.4.140 (the directive grammar), §11.4.93 / §11.4.95 (DB single source of truth), §11.4.28 / §11.4.177 (decoupling, inherited by reference), §11.4.35 (consumer-owned data), §11.4.6 (no guessing), §11.4.10 (credentials). Where this document and the script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). The engine carries **zero** project literals; every project-specific value is consumer config data. |
 | Measured | 2026-12-04, read off `scripts/feature/schedule_feature_research.sh` and `scripts/feature/feature.example.yaml`. |
 | Twins | `.html` / `.pdf` not produced: the formats-export switch ships `false` (§11.4.106(E)). |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [The pieces](#the-pieces)
+- [Usage](#usage)
+- [Configuration](#configuration)
+  - [`trackers\[\]` entries](#trackers-entries)
+- [Exit codes](#exit-codes)
+- [Outputs](#outputs)
+- [Side-effects](#side-effects)
+- [Decoupling](#decoupling)
+- [Dependencies](#dependencies)
+- [Companion documents](#companion-documents)
+
 
 ## Purpose
 

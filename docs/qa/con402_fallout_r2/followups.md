@@ -1,7 +1,19 @@
 # CON-402 audit fallout, round 2: follow-up items and honest boundaries
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [FU-1 (from F1-A, corrected scope): attributes inherited from a sourcing parent or BASH_ENV](#fu-1-from-f1-a-corrected-scope-attributes-inherited-from-a-sourcing-parent-or-bash_env)
+- [FU-2 (F1-E residual): `unset -f` of other functions of the file is not modelled](#fu-2-f1-e-residual-unset--f-of-other-functions-of-the-file-is-not-modelled)
+- [FU-3 (F1-D, pre-existing, record only, as the review asked)](#fu-3-f1-d-pre-existing-record-only-as-the-review-asked)
+- [FU-4 (N6): unchanged in round 2](#fu-4-n6-unchanged-in-round-2)
+- [FU-5: work-directory mode drift on this host](#fu-5-work-directory-mode-drift-on-this-host)
 
 Status: PROVISIONAL. Every item below is a placeholder for the tracker (no id minted here). Evidence class:
 gate-logic (hermetic tests of a census and of test layers), not a live product run.

@@ -1,17 +1,34 @@
 # llm-alias-health Manual — the alias health engine (`scripts/llm-alias-health/`)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Reference for `llm-alias-health`: the four flags, the YAML config schema and its validation rules, the closed status vocabulary, the health/evidence/event artefacts, the native-preferred ranking, and the exit-code contract. |
 | Authority | The Go source governs. §11.4.196(A) (native-alias-first priority), §11.4.196(B) (per-alias real-signal limit tracking), §11.4.187 (multi-track ruler orchestration), §11.4.28(C) (exec-decoupling), §11.4.69 (evidence), §11.4.116 (event stream), §11.4.10 (credentials), §11.4.6 (no-guessing). Where this document and the source disagree, the source is right and this document is wrong. |
 | Scope | Universal (§11.4.17). It is project-agnostic by construction: every alias, path and credential variable *name* comes from a consumer-owned YAML config, never from the binary. |
 | Measured | 2026-12-04, read from `cmd/llm-alias-health/` at the revision of this document. Flag names, defaults, ranking tables and validation errors are quoted from the source, not recalled. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What the engine is for](#1-what-the-engine-is-for)
+- [2. The two processes, and why it is not a library](#2-the-two-processes-and-why-it-is-not-a-library)
+- [3. Command reference](#3-command-reference)
+- [4. Config schema](#4-config-schema)
+- [5. Config validation, in full](#5-config-validation-in-full)
+- [6. The status vocabulary](#6-the-status-vocabulary)
+- [7. `health.json` and its ranking](#7-healthjson-and-its-ranking)
+  - [7.1 The ranking](#71-the-ranking)
+- [8. Evidence and the event stream](#8-evidence-and-the-event-stream)
+- [9. The bridge protocol](#9-the-bridge-protocol)
+- [10. Exit codes](#10-exit-codes)
+- [11. Build and test](#11-build-and-test)
+- [12. Honest limits](#12-honest-limits)
+
 
 Related: [alias health guide](../guides/llm_alias_health_guide.md) · [alias health FAQ](../faq/llm_alias_health_faq.md) · [multitrack manual](multitrack_manual.md) · [script companion docs](../scripts/README.md)
 

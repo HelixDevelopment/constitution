@@ -1,7 +1,22 @@
 # test_codegraph_mcp_preflight_mutate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:20:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:20:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The two mutants worth studying](#the-two-mutants-worth-studying)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_codegraph_mcp_preflight_mutate.py` (53 lines).
 Used by: [`test_codegraph_mcp_preflight_mutations`](test_codegraph_mcp_preflight_mutations.md).

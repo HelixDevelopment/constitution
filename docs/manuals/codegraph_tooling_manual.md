@@ -1,17 +1,46 @@
 # CodeGraph Tooling Manual — `scripts/codegraph/`
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:45:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-05T00:53:36Z |
 | Status | active |
 | Status summary | Reference for the CodeGraph wrapper layer: the single writer entry, the read-only MCP server, the runner patch machinery, the scope guard, the watchers, and the exit-code contract that makes each refusal legible. |
 | Authority | The scripts govern. §11.4.78 / §11.4.80 (indexing mechanism, consumed by reference), §11.4.201 (guards assert the real condition), §11.4.232 (long-op liveness), §11.4.263 (signal safety), §11.4.273 (instrument honesty), §11.4.289 (live vs fixture evidence), §12.6 / §12.12 (host budgets). Where this document and a script disagree, the script is right. |
 | Scope | Universal (§11.4.17). The tooling carries no project literal; every project supplies its own scope data, limits file and index. |
 | Measured | 2026-12-04, against `scripts/codegraph/` at the revision of this document. Every command shown below was run on that tree; every exit code shown was observed. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What this is, and the six incidents behind it](#1-what-this-is-and-the-six-incidents-behind-it)
+- [2. The model a newcomer must hold](#2-the-model-a-newcomer-must-hold)
+  - [2.1 The stock CLI is unsafe for writers, and the fix lives in a patched copy](#21-the-stock-cli-is-unsafe-for-writers-and-the-fix-lives-in-a-patched-copy)
+  - [2.2 Two runner *kinds*, and one of them is exclusive](#22-two-runner-kinds-and-one-of-them-is-exclusive)
+  - [2.3 The default patch set is the TESTED set, not the full registry](#23-the-default-patch-set-is-the-tested-set-not-the-full-registry)
+  - [2.4 The wrapper is the *only* sanctioned entry, and it holds a flock](#24-the-wrapper-is-the-only-sanctioned-entry-and-it-holds-a-flock)
+  - [2.5 Liveness is proven, never inferred](#25-liveness-is-proven-never-inferred)
+- [3. File map](#3-file-map)
+- [4. `codegraph_safe.sh` — the only writer entry](#4-codegraph_safesh-the-only-writer-entry)
+  - [4.1 Options](#41-options)
+  - [4.2 Environment](#42-environment)
+  - [4.3 The `sync` classification](#43-the-sync-classification)
+  - [4.4 Read ops and utilities](#44-read-ops-and-utilities)
+- [5. `codegraph_mcp.sh` — the only read-only server entry](#5-codegraph_mcpsh-the-only-read-only-server-entry)
+- [6. The runner patch machinery](#6-the-runner-patch-machinery)
+- [7. Supporting tools](#7-supporting-tools)
+- [8. Exit-code reference](#8-exit-code-reference)
+  - [`codegraph_safe.sh`](#codegraph_safesh)
+  - [`codegraph_mcp.sh`](#codegraph_mcpsh)
+  - [Others](#others)
+- [9. Data and state files](#9-data-and-state-files)
+- [10. Honest limits](#10-honest-limits)
+- [11. Reference tables](#11-reference-tables)
+  - [11.1 Every entry point in one place](#111-every-entry-point-in-one-place)
+  - [11.2 The two runner kinds at a glance](#112-the-two-runner-kinds-at-a-glance)
+
 
 Related: [codegraph task guide](../guides/codegraph_tooling_guide.md) · [codegraph FAQ](../faq/codegraph_tooling_faq.md) · [CodeGraph status ledger](../codegraph/Status.md) · [script companion docs](../scripts/README.md)
 

@@ -1,6 +1,23 @@
 # cm_multitrack_ruler_supervisor_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T21:31:49Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:31:49Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Cases](#cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 §1.1 paired mutation test for `cm_multitrack_ruler_supervisor.sh`. It proves the gate CAN fail by mutating the CONDITION the

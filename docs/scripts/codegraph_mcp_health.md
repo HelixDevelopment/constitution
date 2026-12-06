@@ -1,7 +1,34 @@
 # codegraph_mcp_health — guide
 
-**Revision:** 11
-**Last modified:** 2026-12-04T14:03:59Z
+| Field | Value |
+|---|---|
+| Revision | 11 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T14:03:59Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The incident that defines it (2026-10-27)](#the-incident-that-defines-it-2026-10-27)
+- [The stock `serve --mcp` entry: measured mitigations, refined root cause, supported path (Revision 3)](#the-stock-serve---mcp-entry-measured-mitigations-refined-root-cause-supported-path-revision-3)
+  - [Experiment: does `CODEGRAPH_NO_WATCH=1` make the stock daemon usable?](#experiment-does-codegraph_no_watch1-make-the-stock-daemon-usable)
+  - [Refined root cause of cause B](#refined-root-cause-of-cause-b)
+  - [Do the project's include/exclude rules fix the stock daemon on this tree?](#do-the-projects-includeexclude-rules-fix-the-stock-daemon-on-this-tree)
+  - [Operator instructions for a user-scope stock entry (documented, NOT applied by any tool or agent)](#operator-instructions-for-a-user-scope-stock-entry-documented-not-applied-by-any-tool-or-agent)
+  - [A second defect found while measuring: unanchored and file-valued seeds](#a-second-defect-found-while-measuring-unanchored-and-file-valued-seeds)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Checks](#checks)
+- [Heal actions (`--heal`)](#heal-actions---heal)
+- [Exit codes](#exit-codes)
+- [The gate: `CM-CODEGRAPH-MCP-HEALTH`](#the-gate-cm-codegraph-mcp-health)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Registering the gate so the §11.4.227(A) ratchet counts it (Revision 3: patches prepared, NOT applied)](#registering-the-gate-so-the-114227a-ratchet-counts-it-revision-3-patches-prepared-not-applied)
+- [The scope data file (`config/index/scope.yaml`)](#the-scope-data-file-configindexscopeyaml)
+- [Honest boundaries](#honest-boundaries)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_health.py` (696 lines), gate wrapper
 `constitution/scripts/gates/cm_codegraph_mcp_health.sh` (65 lines), paired mutation test

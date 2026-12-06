@@ -9,6 +9,15 @@
 | Status summary | The four classes named by the round-4 review (§11.4.276(E) structural round): every member, how it is closed, the test that proves it, or the stated reason it is out of scope. |
 | Authority | §11.4.276(E), §11.4.6, §11.4.84, §11.4.263, §11.4.289. |
 
+## Table of contents
+
+- [(a) User state that changes between inspection and the write](#a-user-state-that-changes-between-inspection-and-the-write)
+- [(b) Streams and resources a remote (or a hostile repository) can supply](#b-streams-and-resources-a-remote-or-a-hostile-repository-can-supply)
+- [(c) Process lifecycle under signals](#c-process-lifecycle-under-signals)
+- [(d) Environment and configuration that can re-enable prompts, protocols, helpers, hooks or commands](#d-environment-and-configuration-that-can-re-enable-prompts-protocols-helpers-hooks-or-commands)
+- [(e) The run's own evidence directory (RV4-8, RV4-12)](#e-the-runs-own-evidence-directory-rv4-8-rv4-12)
+
+
 Engine: `scripts/sync/sync_all_upstreams.py` at the round-5 head of `vehicle/sync-upstreams-r5`.
 Ground truth for class (d): `ground_truth/git_precedence_experiments.py` (rows D1–D22, runs 1 and 2 identical)
 and `ground_truth/git_uploadpack_experiment.py` (rows D23–D24, runs 1 and 2 identical), git 2.53.0, real git

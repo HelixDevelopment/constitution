@@ -1,7 +1,21 @@
 # cm_doc_reachability_mutation_test.sh — paired §1.1 mutation test guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:42:31Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T15:42:31Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

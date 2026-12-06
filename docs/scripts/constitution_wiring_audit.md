@@ -1,7 +1,24 @@
 # `constitution_wiring_audit.py` — the per-anchor wiring-gap report
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [The control needles](#the-control-needles)
+- [Side-effects, and the performance decision](#side-effects-and-the-performance-decision)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

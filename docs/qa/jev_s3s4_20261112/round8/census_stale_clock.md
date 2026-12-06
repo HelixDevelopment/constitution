@@ -1,7 +1,16 @@
 # Census: a time or age field stamped from a stale clock (round 8, 2026-11-14)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Instrument and control needles (§11.4.273)](#instrument-and-control-needles-114273)
+- [Classification](#classification)
 
 Class (from review R7-A): a script reads the clock once into a global at process start and later writes that value
 into an age-bearing field, or judges an age with it, after work that may take long (a slow llmctl call, a lock wait,

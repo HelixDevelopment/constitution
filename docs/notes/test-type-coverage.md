@@ -1,7 +1,22 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 10
-**Last modified:** 2026-12-06T19:37:03Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T19:37:03Z |
+| Status | active |
+
+## Table of contents
+
+- [How the numbers were measured](#how-the-numbers-were-measured)
+- [Coverage matrix](#coverage-matrix)
+- [What made each previously non-COVERED type covered, and what is still open](#what-made-each-previously-non-covered-type-covered-and-what-is-still-open)
+- [Manifest rows this document depends on (all LANDED)](#manifest-rows-this-document-depends-on-all-landed)
+- [The dependency-submodule probe changed on 2026-12-06 (and why)](#the-dependency-submodule-probe-changed-on-2026-12-06-and-why)
+- [2026-12-06: the proof-of-failure pass (unit, integration, security, ddos, scaling) and two honest PARTIALs](#2026-12-06-the-proof-of-failure-pass-unit-integration-security-ddos-scaling-and-two-honest-partials)
+- [2026-12-06 (later the same day): the remaining seven types PROVEN — unproven 11 -> 0](#2026-12-06-later-the-same-day-the-remaining-seven-types-proven-unproven-11---0)
+- [Cross-references](#cross-references)
 
 **Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1287 rows),
 **13 of the 15 §11.4.27 test types are COVERED, 2 are PARTIAL and 0 are SKIPPED** — `ddos` and `scaling`

@@ -1,7 +1,18 @@
 # Independent review: retest-failure-items vehicle (NEW-1..NEW-4)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What I ran (sequential, nice 10, short TMPDIR, stdin /dev/null; load 25-30)](#what-i-ran-sequential-nice-10-short-tmpdir-stdin-devnull-load-25-30)
+- [Reviewer-authored mutants (none of these were written by the author)](#reviewer-authored-mutants-none-of-these-were-written-by-the-author)
+- [Findings](#findings)
+- [Verdict](#verdict)
 
 | Field | Value |
 |---|---|

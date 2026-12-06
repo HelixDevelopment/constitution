@@ -1,7 +1,21 @@
 # Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [Suites (measured on head `4118f145`, this session)](#suites-measured-on-head-4118f145-this-session)
+- [Round-7 findings](#round-7-findings)
+- [The 21 registered equivalents](#the-21-registered-equivalents)
+- [My mutants (section 11.4.194(6)(d)), all outside the sweep catalogue](#my-mutants-section-1141946d-all-outside-the-sweep-catalogue)
+- [Findings](#findings)
+- [Safety](#safety)
 
 | Field | Value |
 |---|---|

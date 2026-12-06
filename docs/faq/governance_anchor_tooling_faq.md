@@ -1,8 +1,11 @@
 # Governance Anchor Tooling FAQ — real questions about `scripts/anchors/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:17:37Z |
+| Status | active |
 Questions maintainers actually ask about `scripts/anchors/`. Reference detail is in
 [`../manuals/governance_anchor_tooling_manual.md`](../manuals/governance_anchor_tooling_manual.md);
 walkthroughs in

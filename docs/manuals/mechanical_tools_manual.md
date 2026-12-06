@@ -1,17 +1,32 @@
 # Mechanical Tools Manual — `scripts/mechanical/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:39:28Z |
 | Status | active |
 | Status summary | Reference for the six deterministic tools that replace hand-executed mechanical loops: shared exit vocabulary, per-tool synopsis and flags, the control-needle discipline, the shared library, and the honest boundaries each tool refuses to cross. |
 | Authority | The scripts govern. §11.4.274 (mechanical work belongs in a script), §11.4.273 (a census must prove it can see), §11.4.201 (a timeout must not read as success), §11.4.227(B) (anchor-block counting), §11.4.84 (mutation residue), §1.1 (paired mutations), §11.4.177 / §11.4.28 (inherited by reference). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). Every tool names its tree explicitly; none hardcodes a project path. |
 | Measured | 2026-12-04, read off the six scripts, `lib/mech_common.sh` and the directory README. |
 | Twins | `.html` / `.pdf` not produced: the formats-export switch ships `false` (§11.4.106(E)). |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [The six tools](#the-six-tools)
+- [Shared exit vocabulary](#shared-exit-vocabulary)
+- [Control needles](#control-needles)
+- [`await_condition.sh`](#await_conditionsh)
+- [`anchor_census.sh`](#anchor_censussh)
+- [`census_query.sh`](#census_querysh)
+- [`mutation_harness.sh`](#mutation_harnesssh)
+- [`residue_scan.sh`](#residue_scansh)
+- [`suite_fanout.sh`](#suite_fanoutsh)
+- [Tests and cadence](#tests-and-cadence)
+- [Companion documents](#companion-documents)
+
 
 ## Purpose
 

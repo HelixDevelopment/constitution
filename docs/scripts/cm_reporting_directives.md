@@ -1,6 +1,23 @@
 # cm_reporting_directives.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Control needle (§11.4.201(7)(b))](#control-needle-1142017b)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-REPORTING-DIRECTIVES` for **§11.4.202**.
@@ -50,11 +67,21 @@ Flags: `--lib <path>`, `--registry <path>`, `--engine <path>`, `--quiet`, `-h|--
 | --- | --- |
 | `0` | All five invariants hold. |
 | `1` | At least one invariant FAILed. |
-| `2` | Usage error — unknown argument, or an override flag without its value. |
+| `2` | **BLIND** — the control needle could not certify the presence detector (§11.4.201(7)(b)). Nothing is claimed: no PASS, no FAIL. |
+| `64` | Usage error — unknown argument, or an override flag without its value. |
 
-There is **no BLIND exit**: every input is a tracked artefact of the constitution itself, so a missing library,
-registry or engine is the wiring defect this gate exists to catch — a **FAIL (1)**, not an undecidable read. Exit
-2 is your command line only. Do not report exit 1 here as "the gate was blind".
+There is **no SKIP exit (3)** here: every input is a tracked artefact of the constitution itself, so an absent library,
+registry or engine is the wiring defect this gate exists to catch — a **FAIL (1)**, not an honest absence the way an
+absent consumer-owned `docs/Issues.md` is for the tracker gates. Exit `2` is reserved for BLIND and is emitted only
+by the control needle; a bad command line exits `64` so it can never be mistaken for blindness. Do not report exit 1
+here as "the gate was blind".
+
+## Control needle (§11.4.201(7)(b))
+Before any claim, the gate plants a known violation and confirms the shared presence detector sees it, then confirms
+the detector goes negative once the violation is planted out. The needle builds its own **synthetic fixture**, never
+a copy of the real registry: a needle coupled to the subject would report BLIND whenever the registry is genuinely
+deficient, replacing a real FAIL with a false-positive refusal (§11.4.201(1)). It mutates only a file under `$TMPDIR`
+— the real tree is never touched (§11.4.84). If the detector cannot be certified the gate exits `2`.
 
 ## Edge cases
 - **Prose must be a NO-OP, never an ASK.** `TODO:` and `FIXME:` appear in ordinary English; treating them as
@@ -74,20 +101,23 @@ registry or engine is the wiring defect this gate exists to catch — a **FAIL (
   imported item's content is correct — those stay §11.4.202's runtime obligations and the per-tracker gates.
 
 ## Internal behaviour
-Parses the four overrides, reads the registry via `python3`, then runs invariants 1–5 in order. Invariant 4
-sources `action_prefix_lib.sh` in a subshell and drives the expansion functions against both accepted forms plus
-prose, registered-token and escaped-directive controls; invariant 3 greps the engine against a closed literal
-denylist; invariant 5 checks for the two honest SKIP reason names and for the absence of an ungated tracker-PASS
-path. Each prints a PASS/FAIL line; `--quiet` suppresses passes. Exit 1 on any failure, else 0.
+Parses the four overrides, runs the C0 control needle (synthetic fixture, §11.4.201(7)(b)), then reads the registry
+via `python3` and runs invariants 1–5 in order. Invariant 4 sources `action_prefix_lib.sh` in a subshell and drives
+the expansion functions against both accepted forms plus prose, registered-token and escaped-directive controls;
+invariant 3 greps the engine against a closed literal denylist; invariant 5 checks for the two honest SKIP reason
+names and for the absence of an ungated tracker-PASS path. Each prints a PASS/FAIL line; `--quiet` suppresses
+passes. Exit 2 on an uncertified detector, exit 1 on any failure, else 0.
 
 ## Related scripts
 - `scripts/action_prefix_lib.sh` — the §11.4.140 grammar invariant 4 drives.
 - `scripts/reporting/report_item.sh` — the engine under test (and the §11.4.202 item-creation/sync/tracker-push
   machinery that `cm_feature_directive.sh` requires delegation to).
 - `scripts/gates/cm_reporting_directives_mutation_test.sh` — the paired §1.1 mutation test; it mutates a library,
-  registry and engine copy and proves the gate flips to exit 1.
+  registry and engine copy and proves the gate flips to exit 1, plus M7 which breaks the shared detector and proves
+  the gate flips to exit 2 (the control needle is load-bearing, not decorative).
 - Docs: `docs/scripts/action_prefix_lib.md`.
 
 ## Last verified
-2026-12-04 — the five invariants, the prose/registered/escaped controls, flags and exit contract read from
-`scripts/gates/cm_reporting_directives.sh` (190 lines) in this worktree.
+2026-12-06 — the five invariants, the prose/registered/escaped controls, the C0 control needle, flags and the
+0/1/2/64 exit contract read from `scripts/gates/cm_reporting_directives.sh` (238 lines) in this worktree;
+baseline `bash scripts/gates/cm_reporting_directives.sh` exit 0 and mutation test 8/8 GREEN at 2026-12-06T22:46Z.

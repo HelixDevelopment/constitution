@@ -1,6 +1,24 @@
 # custody_sweep.py
-**Revision:** 4
-**Last modified:** 2026-12-06T19:31:58Z
+
+| Field | Value |
+|---|---|
+| Revision | 4 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T19:31:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The second closure shape — `closure_kind`](#the-second-closure-shape-closure_kind)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+  - [Exit codes](#exit-codes)
+- [Output shape](#output-shape)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

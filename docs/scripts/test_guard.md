@@ -1,7 +1,24 @@
 # test_guard — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:06:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:06:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Case classes](#case-classes)
+- [Why the carrier cases are load-bearing here](#why-the-carrier-cases-are-load-bearing-here)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_guard.sh` (92 lines).
 Tests under test: [`codegraph_guard`](../codegraph_guard.md) — the future gate

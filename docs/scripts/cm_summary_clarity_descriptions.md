@@ -1,9 +1,25 @@
 # cm_summary_clarity_descriptions
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:18Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why](#why)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_summary_clarity_descriptions.sh`  
 **Gate:** `CM-SUMMARY-CLARITY-DESCRIPTIONS`  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:18Z
 
 ## Overview
 Every description cell of every item table in every `docs/**/*_Summary.md` must be a

@@ -1,7 +1,23 @@
 # test_render — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T08:25:27Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:25:27Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [What it pins that a naive suite misses](#what-it-pins-that-a-naive-suite-misses)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/render/tests/test_render.sh` (693 lines).
 Tests under test: the label-sync **renderers** — statusline, title, shell integration, labelrun,

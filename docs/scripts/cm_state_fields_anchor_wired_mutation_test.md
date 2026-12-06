@@ -1,7 +1,21 @@
 # cm_state_fields_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.294's wiring, including all nine transition rows and both six-value vocabularies
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:05:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

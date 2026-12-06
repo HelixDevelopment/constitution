@@ -1,7 +1,19 @@
 # P4 — Why CON-411 cannot be closed by the custody chain, and why that is correct
 
-**Revision:** 2
-**Last modified:** 2026-12-06T10:26:36Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T10:26:36Z |
+| Status | active |
+
+## Table of contents
+
+- [What I tried](#what-i-tried)
+- [Why — and this is the correct behaviour](#why-and-this-is-the-correct-behaviour)
+- [What CON-411 actually needs](#what-con-411-actually-needs)
+- [CON-313 has a different, structural blocker](#con-313-has-a-different-structural-blocker)
+- [Honest verdict](#honest-verdict)
 
 ## What I tried
 

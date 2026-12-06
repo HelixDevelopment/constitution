@@ -1,7 +1,21 @@
 # scope_enumerate.js
 
-**Revision:** 1
-**Last modified:** 2026-12-05T04:45:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-05T04:45:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

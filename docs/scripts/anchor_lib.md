@@ -1,7 +1,22 @@
 # `anchor_lib.py` — the single anchor parser and group classifier
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Exported functions (this is a library, not a CLI)](#exported-functions-this-is-a-library-not-a-cli)
+- [The forms it must recognise, and why each is there](#the-forms-it-must-recognise-and-why-each-is-there)
+- [Errors](#errors)
+- [Inputs and outputs](#inputs-and-outputs)
+- [Side-effects](#side-effects)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

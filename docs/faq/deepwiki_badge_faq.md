@@ -1,16 +1,24 @@
 # DeepWiki Badge FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:59:48Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about the "Ask DeepWiki" badge engine, each tied to the measured contract, the verdict or the script that settles it. |
 | Authority | The scripts govern. §11.4.6, §11.4.69, §11.4.201 / §11.4.273, §11.4.259, §11.4.28 / §11.4.177, §11.4.18, §11.4.257. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [The verdict](#the-verdict)
+- [The badge](#the-badge)
+- [Running it](#running-it)
+- [Wiring and configuration](#wiring-and-configuration)
+- [Honesty](#honesty)
+
 
 Related: [DeepWiki badge manual](../manuals/deepwiki_badge_manual.md) · [DeepWiki badge guide](../guides/deepwiki_badge.md)
 

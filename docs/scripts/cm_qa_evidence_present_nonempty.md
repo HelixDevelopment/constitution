@@ -1,7 +1,22 @@
 # cm_qa_evidence_present_nonempty.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:46:02Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:46:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Invariants](#invariants)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Gate `CM-QA-EVIDENCE-PRESENT-NONEMPTY` — the decidable core of §11.4.83.
 

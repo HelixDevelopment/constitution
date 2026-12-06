@@ -1,7 +1,24 @@
 # GitVerse HTTP 415 — root cause, measured 13 ways
 
-**Revision:** 1
-**Last modified:** 2026-12-06T22:46:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T22:46:00Z |
+| Status | active |
+
+## Table of contents
+
+- [The finding](#the-finding)
+- [Method](#method)
+- [Request matrix](#request-matrix)
+- [How exact the accepted token must be](#how-exact-the-accepted-token-must-be)
+- [What the server says it accepts](#what-the-server-says-it-accepts)
+- [Second, independent defect: a trailing newline changes the answer](#second-independent-defect-a-trailing-newline-changes-the-answer)
+- [Why it blocked release uploads](#why-it-blocked-release-uploads)
+- [The prior artefact was itself broken (why this was re-probed)](#the-prior-artefact-was-itself-broken-why-this-was-re-probed)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Evidence](#evidence)
 
 ## The finding
 

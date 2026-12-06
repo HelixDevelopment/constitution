@@ -1,7 +1,22 @@
 # Independent review: CON-046 round 8 (CON-146), CM-SUBMODULE-PIN-NOT-DOWNGRADED
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Setup and integrity](#1-setup-and-integrity)
+- [2. Round-7 items](#2-round-7-items)
+- [3. Reviewer-authored mutants (§11.4.194(6)(d))](#3-reviewer-authored-mutants-1141946d)
+- [4. Attack on the 13 equivalence claims in `members_eq.tsv`](#4-attack-on-the-13-equivalence-claims-in-members_eqtsv)
+- [5. Findings](#5-findings)
+- [6. Per-slice verdict](#6-per-slice-verdict)
+- [7. Recommended remedies (class-wide, not instance)](#7-recommended-remedies-class-wide-not-instance)
+- [8. Evidence (sha256)](#8-evidence-sha256)
 
 | Field | Value |
 |---|---|

@@ -3,12 +3,24 @@
 | Field | Value |
 |---|---|
 | Revision | 2 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:32:07Z |
 | Status | active |
 | Anchor | §11.4.260 (cutting-edge enterprise quality + production-deployment readiness: a per-component tracker for a closed invariant set) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, `2026-12-05` |
 | Measured by | `CON-670`, from the code, the gates, the tests and the tracker; every cell names its evidence pointer |
 | Tracked items | `CON-642` (no retest evidence), `CON-641` (SLSA), `CON-643`, `CON-644`, `CON-646` (observability), `CON-647` (this tracker has no machine gate), `CON-648`, `CON-649`, `CON-650` |
+
+## Table of contents
+
+- [1. What this document is, and what it is not](#1-what-this-document-is-and-what-it-is-not)
+- [2. Legend, and the evidence rule](#2-legend-and-the-evidence-rule)
+- [3. The closed invariant set (§11.4.260)](#3-the-closed-invariant-set-114260)
+- [4. The matrix](#4-the-matrix)
+- [5. Why each non-green cell is non-green (evidence, or the absence of it)](#5-why-each-non-green-cell-is-non-green-evidence-or-the-absence-of-it)
+- [6. Aggregate verdict, and what blocks a production label](#6-aggregate-verdict-and-what-blocks-a-production-label)
+- [7. Maintenance contract](#7-maintenance-contract)
+
 
 ## 1. What this document is, and what it is not
 

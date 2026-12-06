@@ -1,7 +1,20 @@
 # Quick Start — How do I report a bug, an issue, or a task?
 
-**Revision:** 1
-**Last modified:** 2026-07-14T21:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-14 |
+| Last modified | 2026-07-14T21:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [The three commands](#the-three-commands)
+- [What makes a good report](#what-makes-a-good-report)
+- [What the system does with it](#what-the-system-does-with-it)
+- [What it reports back to you](#what-it-reports-back-to-you)
+- [The guarantee](#the-guarantee)
+
 **Authority:** constitution §11.4.202 (reporting directives) + §11.4.140 (action-prefix grammar)
 **Maintainer:** constitution submodule
 **Scope:** the one-page version. Full detail: [USER_GUIDE.md](USER_GUIDE.md) · [REFERENCE.md](REFERENCE.md)

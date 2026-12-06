@@ -1,7 +1,22 @@
 # cm_dangerous_combination_fail_closed_mutation_test.sh — the §1.1 proof that the fail-open detector is not blind in five different ways
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:31:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:31:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The later fixtures, and why they exist](#the-later-fixtures-and-why-they-exist)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

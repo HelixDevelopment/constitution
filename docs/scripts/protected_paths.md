@@ -1,7 +1,24 @@
 # protected_paths.list
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:15:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:15:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Format](#format)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Contents (as shipped)](#contents-as-shipped)
+- [Edge cases](#edge-cases)
+- [Internal behaviour (how the consumer applies it)](#internal-behaviour-how-the-consumer-applies-it)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

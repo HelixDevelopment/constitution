@@ -1,5 +1,11 @@
 # pi-constitution — Installation Guide
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-26 |
+| Last modified | 2026-11-26T00:16:13Z |
+| Status | active |
 **Version:** 1.0.0 · **Audience:** operators adding pi-constitution to a consuming Pi project
 
 This guide walks through installing the pi-constitution Pi extension into a project

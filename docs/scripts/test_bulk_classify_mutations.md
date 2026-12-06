@@ -1,7 +1,22 @@
 # test_bulk_classify_mutations — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:48:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:48:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_bulk_classify_mutations.sh` (62 lines).
 Tests under test: [`test_unit_safe`](test_unit_safe.md), via

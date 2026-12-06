@@ -1,7 +1,19 @@
 # Research: v74 Production-Readiness — the gathered knowledge this feature consumes
 
-**Revision:** 1
-**Last modified:** 2026-12-06T01:20:11Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:20:11Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Source corpus (the gathered knowledge, all in-tree)](#1-source-corpus-the-gathered-knowledge-all-in-tree)
+- [2. Bridge state re-measured for this phase (not copied)](#2-bridge-state-re-measured-for-this-phase-not-copied)
+- [3. Facts re-measured on `44d49e65` that change the archaeology's framing](#3-facts-re-measured-on-44d49e65-that-change-the-archaeologys-framing)
+- [4. What this phase deliberately did NOT decide](#4-what-this-phase-deliberately-did-not-decide)
+- [5. Anti-bluff notes on this file (§11.4.6 / §11.4.262 / §11.4.273)](#5-anti-bluff-notes-on-this-file-1146-114262-114273)
 
 **Feature**: `specs/001-v74-production-readiness/` (spec.md, plan.md, tasks.md)
 **Mission**: `docs/mission/v74/MISSION.md`

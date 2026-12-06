@@ -3,10 +3,23 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-07T23:30:00Z |
 | Status | active |
 | Anchor | §11.4.233(D) |
 | Script | `scripts/gates/cm_antimess_saga_forward_no_loss.sh` |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Checks](#checks)
+- [Edge cases](#edge-cases)
+- [Honest boundary](#honest-boundary)
+- [Verdict contract](#verdict-contract)
+- [Usage](#usage)
+- [Prerequisites](#prerequisites)
+- [Related](#related)
+
 
 ## Overview
 

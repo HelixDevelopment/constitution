@@ -1,5 +1,22 @@
 # `cm_commit_push_always_unblocked.sh` — user guide (§11.4.18)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:22:38Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [What this gate does NOT prove (§11.4.6)](#what-this-gate-does-not-prove-1146)
+
 **Gate:** `CM-COMMIT-PUSH-ALWAYS-UNBLOCKED`
 **Anchor:** §11.4.234(B), (C), (D)
 **Script:** `scripts/gates/cm_commit_push_always_unblocked.sh`

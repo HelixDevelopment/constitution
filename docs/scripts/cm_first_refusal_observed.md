@@ -1,6 +1,23 @@
 # cm_first_refusal_observed.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:01:20Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:01:20Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **FR-022** under **§11.4.115(F)**: a gate token newly bound to a seam contributes **no PASS** to any suite

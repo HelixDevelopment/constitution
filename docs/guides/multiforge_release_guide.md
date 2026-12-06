@@ -11,6 +11,17 @@
 | Scope | Operators and agents who publish a `helixconstitution-vN` release, and any consumer project that pushes to the same forges. |
 | Issues | Codeberg repository has its Releases unit off; GitVerse release API answers 404 for an existing repository (see "Forge notes"). |
 
+## Table of contents
+
+- [What the tool does](#what-the-tool-does)
+- [Quick start](#quick-start)
+- [Credentials](#credentials)
+- [Writing a release](#writing-a-release)
+- [Forge notes (measured 2026-11-12, read-only)](#forge-notes-measured-2026-11-12-read-only)
+- [Evidence](#evidence)
+- [Honest limits](#honest-limits)
+
+
 ## What the tool does
 
 `scripts/forge/forge.sh` is one entry point for the release APIs of every forge this project pushes to.

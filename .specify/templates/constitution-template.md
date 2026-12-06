@@ -1,4 +1,24 @@
 # [PROJECT_NAME] Constitution
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Core Principles](#core-principles)
+  - [\[PRINCIPLE_1_NAME\]](#principle_1_name)
+  - [\[PRINCIPLE_2_NAME\]](#principle_2_name)
+  - [\[PRINCIPLE_3_NAME\]](#principle_3_name)
+  - [\[PRINCIPLE_4_NAME\]](#principle_4_name)
+  - [\[PRINCIPLE_5_NAME\]](#principle_5_name)
+- [\[SECTION_2_NAME\]](#section_2_name)
+- [\[SECTION_3_NAME\]](#section_3_name)
+- [Governance](#governance)
+
 <!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
 
 ## Core Principles

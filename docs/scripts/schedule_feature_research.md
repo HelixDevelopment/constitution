@@ -9,6 +9,17 @@
 | Script | `constitution/scripts/feature/schedule_feature_research.sh` |
 | Authority | `constitution/Constitution.md` §11.4.213 |
 
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases (all honest, none faked)](#edge-cases-all-honest-none-faked)
+- [Internal behaviour](#internal-behaviour)
+- [Decoupling (§11.4.28 / §11.4.177)](#decoupling-11428-114177)
+- [Related](#related)
+
+
 ## Overview
 
 `schedule_feature_research.sh` turns a plain-language FEATURE DESCRIPTION —

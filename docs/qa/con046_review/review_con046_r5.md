@@ -1,7 +1,25 @@
 # CON-046 review, round 5 of 5 (final round of the 11.4.276(G) budget): vehicle/con046
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Setup and integrity](#1-setup-and-integrity)
+- [2. RED, GREEN, static gates](#2-red-green-static-gates)
+- [3. Mutants m31–m72, completed by the reviewer](#3-mutants-m31m72-completed-by-the-reviewer)
+- [4. The round-5 fixes, checked one by one](#4-the-round-5-fixes-checked-one-by-one)
+- [5. Adversarial mutants written by the reviewer (11.4.194(6)(d))](#5-adversarial-mutants-written-by-the-reviewer-1141946d)
+- [6. Adversarial behaviour probes on the real gate](#6-adversarial-behaviour-probes-on-the-real-gate)
+- [7. Class inventory (11.4.276(C)) for spent(), blob() and the N-4 and shallow lines](#7-class-inventory-114276c-for-spent-blob-and-the-n-4-and-shallow-lines)
+- [8. Findings](#8-findings)
+- [9. CON-070 and landing](#9-con-070-and-landing)
+- [10. Verdict and operator decision (11.4.276(E)(3) at `R_max` = 5)](#10-verdict-and-operator-decision-114276e3-at-r_max-5)
+- [11. Evidence](#11-evidence)
 
 | Field | Value |
 |---|---|

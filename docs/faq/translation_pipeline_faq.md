@@ -1,9 +1,41 @@
 # Translation Pipeline FAQ — engine missing, exit 3 in article mode, `ERROR` from the reviewer, and why a green exit is not a translation
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Answers are derived from the scripts' actual failure paths in |
 
-**Status:** active. Answers are derived from the scripts' actual failure paths in
+## Table of contents
+
+- [Setup and prerequisites](#setup-and-prerequisites)
+  - [The script says `ERROR: engine not executable:` and exits 2. What is it looking for?](#the-script-says-error-engine-not-executable-and-exits-2-what-is-it-looking-for)
+  - [I set `GROQ_API_KEY` but the translator still fails. Why?](#i-set-groq_api_key-but-the-translator-still-fails-why)
+  - [Can I translate to German, Kazakh or Chinese?](#can-i-translate-to-german-kazakh-or-chinese)
+- [The translation itself](#the-translation-itself)
+  - [It exits 1 and there is no output file. Did it half-write something?](#it-exits-1-and-there-is-no-output-file-did-it-half-write-something)
+  - [Exit 3 in `--article` mode, and nothing written. Which precondition failed?](#exit-3-in---article-mode-and-nothing-written-which-precondition-failed)
+  - [Why is the translated article's head still English?](#why-is-the-translated-articles-head-still-english)
+  - [The whole file came back identical to the source. Is that "no translation needed"?](#the-whole-file-came-back-identical-to-the-source-is-that-no-translation-needed)
+  - [How do I know which provider actually translated my file?](#how-do-i-know-which-provider-actually-translated-my-file)
+  - [Where does the log go, and can I move it?](#where-does-the-log-go-and-can-i-move-it)
+  - [Can two translations run at once?](#can-two-translations-run-at-once)
+- [The review](#the-review)
+  - [`missing GROQ_API_KEY` — the translation worked, so why is the review broken?](#missing-groq_api_key-the-translation-worked-so-why-is-the-review-broken)
+  - [The reviewer said PASS, but the translation is obviously awkward. How?](#the-reviewer-said-pass-but-the-translation-is-obviously-awkward-how)
+  - [Is it acceptable to review with the same provider that translated?](#is-it-acceptable-to-review-with-the-same-provider-that-translated)
+  - [`review-translations.sh` errors on every file. Is the reviewer broken?](#review-translationssh-errors-on-every-file-is-the-reviewer-broken)
+  - [The driver printed `PASS=0 FAIL=0 ERROR=7` and still exited 0. Is that a pass?](#the-driver-printed-pass0-fail0-error7-and-still-exited-0-is-that-a-pass)
+- [Rendering](#rendering)
+  - [`render-articles.sh` exited 0 and wrote no HTML. Why?](#render-articlessh-exited-0-and-wrote-no-html-why)
+  - [`pandoc required` — where does that come from?](#pandoc-required-where-does-that-come-from)
+  - [`skip (no src dir)` for one of my languages. Failure?](#skip-no-src-dir-for-one-of-my-languages-failure)
+- [Governance and policy](#governance-and-policy)
+  - [Someone says I may use DeepL / Google Translate "just this once". May I?](#someone-says-i-may-use-deepl-google-translate-just-this-once-may-i)
+  - [The translation is missing entirely but nothing failed. What happened?](#the-translation-is-missing-entirely-but-nothing-failed-what-happened)
+  - [Which anchors actually govern this directory?](#which-anchors-actually-govern-this-directory)
+
 `scripts/translation/` — read [the manual](../manuals/translation_pipeline_manual.md) for the full
 contract and [the guide](../guides/translation_pipeline_guide.md) for the task walkthrough.
 

@@ -1,7 +1,23 @@
 # guard-branch-consistency — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:24:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:24:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What it blocks](#what-it-blocks)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases and the honest coverage boundary](#edge-cases-and-the-honest-coverage-boundary)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/guard-branch-consistency.sh` (352 lines).
 Tests: `constitution/scripts/hooks/test_guard_branch_consistency.sh`.

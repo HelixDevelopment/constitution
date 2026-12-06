@@ -1,7 +1,28 @@
 # Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: GO-with-follow-ups. 0 critical, 0 important, 3 minor, 4 nit](#verdict-go-with-follow-ups-0-critical-0-important-3-minor-4-nit)
+- [What I ran](#what-i-ran)
+- [The four round-6 fixes](#the-four-round-6-fixes)
+- [The six equivalence claims, attacked](#the-six-equivalence-claims-attacked)
+- [Reviewer-authored mutants (§11.4.194(6)(d)): 13 run. 7 killed, 2 equivalent (Y3, Y7). 3 survive in code this round did not change (Y4 to Y6). 2 survive in the changed `stash_index_unpatched` (Y12, Y14): the verdict is unchanged, only the message differs.](#reviewer-authored-mutants-1141946d-13-run-7-killed-2-equivalent-y3-y7-3-survive-in-code-this-round-did-not-change-y4-to-y6-2-survive-in-the-changed-stash_index_unpatched-y12-y14-the-verdict-is-unchanged-only-the-message-differs)
+- [Findings](#findings)
+  - [m1: minor, process-doc (CON-158). "Every decision point" overstates the census's reach](#m1-minor-process-doc-con-158-every-decision-point-overstates-the-censuss-reach)
+  - [m2: minor, test-instrumentation (CON-146). `stash_index_unpatched`'s True/None distinction is not pinned (Y12 survives)](#m2-minor-test-instrumentation-con-146-stash_index_unpatcheds-truenone-distinction-is-not-pinned-y12-survives)
+  - [m3: minor, test-instrumentation (pre-existing, outside this round; CON-147 neighbourhood). `probe_thread_headroom`'s arithmetic and its `thr is None` guard have no canon-runnable test](#m3-minor-test-instrumentation-pre-existing-outside-this-round-con-147-neighbourhood-probe_thread_headrooms-arithmetic-and-its-thr-is-none-guard-have-no-canon-runnable-test)
+  - [n1: nit. The census can report KILLED on any non-zero exit, and its timeout kill misses `timeout`'s own process groups](#n1-nit-the-census-can-report-killed-on-any-non-zero-exit-and-its-timeout-kill-misses-timeouts-own-process-groups)
+  - [n2: nit. The ledger can rot in one direction](#n2-nit-the-ledger-can-rot-in-one-direction)
+  - [n3: nit. `stash_index_unpatched` uses porcelain `git diff --quiet`](#n3-nit-stash_index_unpatched-uses-porcelain-git-diff---quiet)
+  - [n4: nit, process-doc](#n4-nit-process-doc)
+- [Not re-verified](#not-re-verified)
 
 | Field | Value |
 |---|---|

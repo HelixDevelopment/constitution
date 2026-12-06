@@ -1,7 +1,19 @@
 # `base.py` — the adapter contract and the real HTTPS transport
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:10:41Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T00:10:41Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Edge cases](#edge-cases)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

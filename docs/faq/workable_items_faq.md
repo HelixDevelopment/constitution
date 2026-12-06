@@ -1,8 +1,11 @@
 # Workable-Item Tracker — FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** Concrete answers to recurring questions about `scripts/workable-items/`, including the honest "this does not do X" answers and the known limits.
 **Authority:** Constitution §11.4.93 and the composed anchors named in the [manual](../manuals/workable_items_manual.md). Measured statements below were captured on 2026-12-04 from the binary, the source and a copy of the live database; anything I could not verify is marked `UNCONFIRMED:`.
 **Scope:** Universal (§11.4.17).

@@ -1,17 +1,26 @@
 # label-sync MCP server (`label-mcp`)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 5
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/MCP.md` |
-| Revision | 4 (2026-10-15) — re-review 3: the walk-up stops only at a directory holding the prefix AND `.mcp.json`; the sh entry measured with the real client. Revision 3 (2026-10-14) — re-review: the consumer entry is launched through `sh` and finds the project root from ANY start directory; the prover reports a non-compiling mutant as UNDETERMINED (exit 2). Revision 2 — explicit alias pins, 4 MiB line cap, no guessed `type`, consumer-resolvable path |
+| Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed) |
 | Implements | §11.4.182 (label), §11.4.116 (bus), §11.4.228(D) (MCP registration seam), §11.4.18 |
 | Code | `scripts/label-sync/mcp/label-mcp/` (Go, stdlib only) + launcher `scripts/label-sync/mcp/label-mcp.sh` |
 | Config | `mcp/label-sync-mcp.json` |
 | Tests | `scripts/label-sync/mcp/label-mcp/server_test.go` (`go test -race`), mutation proof `scripts/label-sync/mcp/prove_mcp_mutations.sh` (14 mutants, each killed by a `--- FAIL:` line), gate `scripts/gates/cm_label_sync_mcp.sh` |
+
+## Table of contents
+
+- [What it is](#what-it-is)
+- [Run / register](#run-register)
+- [Tools](#tools)
+- [Protocol behaviour (all covered by tests)](#protocol-behaviour-all-covered-by-tests)
+- [Honest limits](#honest-limits)
+
 
 ## What it is
 

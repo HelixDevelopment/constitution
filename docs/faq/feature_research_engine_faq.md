@@ -1,8 +1,11 @@
 # Feature Research Engine FAQ — real questions about §11.4.213 scheduling
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:17:37Z |
+| Status | active |
 Questions users actually ask about `scripts/feature/`. Reference detail is in
 [`../manuals/feature_research_engine_manual.md`](../manuals/feature_research_engine_manual.md);
 walkthroughs in [`../guides/feature_research_engine_guide.md`](../guides/feature_research_engine_guide.md).

@@ -1,7 +1,20 @@
 # Round 13 mutants
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Producer (`scripts/jev/jev-place.sh`)](#producer-scriptsjevjev-placesh)
+  - [R06 (reviewer): the first run survived](#r06-reviewer-the-first-run-survived)
+  - [F15: equivalent, measured](#f15-equivalent-measured)
+- [Census (`scripts/validation/git_env_class_census.py`)](#census-scriptsvalidationgit_env_class_censuspy)
+  - [A test defect found by the `_noST` runs](#a-test-defect-found-by-the-_nost-runs)
+  - [CMR4 (reviewer): survives, judged harmless](#cmr4-reviewer-survives-judged-harmless)
 
 Every mutant is built by `tools/mkmut13.py.txt` as a copy of `scripts/jev` (or of `scripts/validation`) with ONE exact
 substitution, matched exactly once (the build refuses any other match count). The reviewer's mutants (R0x, RCTRL, CMR1

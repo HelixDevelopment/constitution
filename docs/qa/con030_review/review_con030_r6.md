@@ -1,7 +1,20 @@
 # CON-030 independent review, round 6 (sections 11.4.142 / 11.4.209 / 11.4.194(6))
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Findings](#findings)
+- [Prior findings (review r5), checked on the head](#prior-findings-review-r5-checked-on-the-head)
+- [Runs on the head (10ad4e05)](#runs-on-the-head-10ad4e05)
+- [My mutants (section 11.4.194(6)(d)), none written by the author](#my-mutants-section-1141946d-none-written-by-the-author)
+- [Needed for GO](#needed-for-go)
 
 | Field | Value |
 |---|---|

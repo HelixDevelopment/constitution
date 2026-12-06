@@ -8,6 +8,16 @@
 | Status | active |
 | Status summary | Every member of the classes the round-5 review (of `5a9e72be`) named, mapped to the code site and the test row that covers it. |
 
+## Table of contents
+
+- [Class 1 — R5-2: the endpoint cache must be a view of the lease registry, not a second state](#class-1-r5-2-the-endpoint-cache-must-be-a-view-of-the-lease-registry-not-a-second-state)
+- [Class 2 — R5-1: no start after a start; the record step has one explicit rule](#class-2-r5-1-no-start-after-a-start-the-record-step-has-one-explicit-rule)
+- [Class 3 — R5-14 / R5-6 / R5-3 / R5-4 / R5-5 / R5-7 / R5-8 / R5-13: single-site defects](#class-3-r5-14-r5-6-r5-3-r5-4-r5-5-r5-7-r5-8-r5-13-single-site-defects)
+- [Class 4 — llmctl call sites (all bounded, all outside the lock: P43, P48, P67)](#class-4-llmctl-call-sites-all-bounded-all-outside-the-lock-p43-p48-p67)
+- [Class 5 — defaults and knobs](#class-5-defaults-and-knobs)
+- [Deviations from the canon wording, flagged for the independent review](#deviations-from-the-canon-wording-flagged-for-the-independent-review)
+
+
 Producer: `scripts/jev/jev-place.sh` (round-6 working tree). Line numbers are those of the round-6 commit. Evidence class
 for every row below: gate-logic against the stub llmctl `tests/jev/fixtures/bin-place/llmctl` (§11.4.289(C)(2)); no
 live llmctl was run in this round.

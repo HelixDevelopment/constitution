@@ -1,7 +1,19 @@
 # CON-030 root cause (read-only investigation, 11.4.102 / 11.4.292)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Live reproduction (reproduced-host-fixture; host-only code)](#live-reproduction-reproduced-host-fixture-host-only-code)
+- [Exact lines (scripts/full_suite/run_full_suite.py on main)](#exact-lines-scriptsfull_suiterun_full_suitepy-on-main)
+- [Root cause](#root-cause)
+- [Proposed fix (test first): con030.patch](#proposed-fix-test-first-con030patch)
+- [Same word-splitting class elsewhere (control-needled, 11.4.273)](#same-word-splitting-class-elsewhere-control-needled-114273)
 
 NOTE: the runner is Python. scripts/run_full_suite.sh is a thin wrapper; the code is
 scripts/full_suite/run_full_suite.py (identical sub_paths on main, vehicle/con023 and the wip branches).

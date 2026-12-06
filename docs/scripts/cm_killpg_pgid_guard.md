@@ -1,6 +1,24 @@
 # cm_killpg_pgid_guard.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T15:31:50Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T15:31:50Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The incident](#the-incident)
+  - [Design — strings are code-bearing by default (round 4, structural, §11.4.276(E))](#design-strings-are-code-bearing-by-default-round-4-structural-114276e)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-KILLPG-PGID-GUARD` for **§11.4.263** (the BOB-126 forensic anchor).

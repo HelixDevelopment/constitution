@@ -9,6 +9,21 @@ metadata:
 
 # speckit.superspec.review
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Usage](#usage)
+- [Process](#process)
+- [Output](#output)
+- [Finding Format](#finding-format)
+- [Superpowers Adaptation](#superpowers-adaptation)
+
 Run code review against spec requirements using review skills.
 
 ## Usage

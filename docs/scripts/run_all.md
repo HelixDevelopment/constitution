@@ -1,7 +1,20 @@
 # `run_all.sh` — the test harnesses (three scripts, one name)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [`scripts/anchors/tests/run_all.sh`](#scriptsanchorstestsrun_allsh)
+- [`scripts/fastcycle/tests/run_all.sh`](#scriptsfastcycletestsrun_allsh)
+- [`scripts/mechanical/tests/run_all.sh`](#scriptsmechanicaltestsrun_allsh)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

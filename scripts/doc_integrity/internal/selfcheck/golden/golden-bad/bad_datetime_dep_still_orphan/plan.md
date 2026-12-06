@@ -1,5 +1,11 @@
 # Golden-BAD date-plus-orphan-in-deps (MUST FAIL INTEG-01 — ATM-687)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-08 |
+| Last modified | 2026-07-08T11:15:06Z |
+| Status | active |
 | № | Ticket | Task | Scope | Start | Deadline | Deps |
 |---|--------|------|-------|-------|----------|------|
 | 5.0.1 | ATM-600 | Base capsule item | base | 2026-08-01 | 2026-08-10 | |

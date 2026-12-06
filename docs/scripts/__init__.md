@@ -1,7 +1,20 @@
 # `__init__.py` — the package initialisers the ratchet credits to this guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The one that does something: the runner-patch registry](#the-one-that-does-something-the-runner-patch-registry)
+- [Scope, and the by-basename lookup](#scope-and-the-by-basename-lookup)
+- [Caller contract](#caller-contract)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

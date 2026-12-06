@@ -1,7 +1,21 @@
 # Jev decision-layer wiring audit — every agent platform on this host
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:48:05Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:48:05Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Per-platform table](#1-per-platform-table)
+  - [Audit-trail facts that change the picture](#audit-trail-facts-that-change-the-picture)
+- [2. Does anything actually call the Jev API today?](#2-does-anything-actually-call-the-jev-api-today)
+- [3. Honest coverage gaps (§11.4.280 — per platform)](#3-honest-coverage-gaps-114280-per-platform)
+- [4. Shortest list of what must be DONE, per platform](#4-shortest-list-of-what-must-be-done-per-platform)
+- [5. Explicit UNCONFIRMED list (never guessed)](#5-explicit-unconfirmed-list-never-guessed)
+
 **Scope:** read-only audit, CON-643, operator report *"Decision model(s) MUST BE used during regular development from all coding agents! Claude Code, Pi, OpenCode, and any other!"*
 **Method:** config reads, on-disk existence/executable checks, and aggregation of the gate's own evidence log (~/.local/state/jev/decisions.jsonl, 208,656 records, 0 unparseable). No config was changed, nothing was installed, no credential value is reproduced here.
 

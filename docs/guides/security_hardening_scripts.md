@@ -12,6 +12,20 @@
 | Issues | Codeberg force-push blocking is UNCONFIRMED (no read-back field). How Gitea/Forgejo order a glob rule against an exact rule is UNCONFIRMED (a glob rule is reported, exit 6). A live run of the scan with the real gitleaks binary is owed (§11.4.289); whether the real gitleaks runs git with the inherited `GIT_NO_REPLACE_OBJECTS=1` is UNCONFIRMED (CON-425). The effect of disabling Actions on Dependabot for `terminator` is UNCONFIRMED. Round 3 (2026-11-12) is not yet independently reviewed. |
 | Generated twins | .html / .pdf / .docx not generated for this revision (honestly absent, §11.4.106(E)). |
 
+## Table of contents
+
+- [Agent-stack posture (fail-open defaults, duplicate authority, unbounded hooks)](#agent-stack-posture-fail-open-defaults-duplicate-authority-unbounded-hooks)
+- [The three tools](#the-three-tools)
+- [Operator decisions (2026-11-12)](#operator-decisions-2026-11-12)
+- [Branch protection](#branch-protection)
+  - [Codeberg: force-push blocking is UNCONFIRMED](#codeberg-force-push-blocking-is-unconfirmed)
+  - [How protection is verified (no force-push leg)](#how-protection-is-verified-no-force-push-leg)
+- [Actions inventory and disable](#actions-inventory-and-disable)
+- [History secret scan](#history-secret-scan)
+- [Credentials](#credentials)
+- [Tests](#tests)
+
+
 ## Agent-stack posture (fail-open defaults, duplicate authority, unbounded hooks)
 
 The 2026-12-05 stack-conflict audit (`docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md`)

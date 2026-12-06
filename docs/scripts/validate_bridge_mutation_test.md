@@ -1,7 +1,21 @@
 # validate_bridge_mutation_test.sh — paired §1.1 mutation for `validate_bridge.sh` check 6
 
-**Revision:** 3
-**Last modified:** 2026-12-05T22:12:09Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:12:09Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

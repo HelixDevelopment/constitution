@@ -1,7 +1,22 @@
 # test_resolve1_mutate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T12:06:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:06:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why the table is a Python file, not shell](#why-the-table-is-a-python-file-not-shell)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_resolve1_mutate.py` (60 lines).
 Used by: [`test_resolve1_mutations`](test_resolve1_mutations.md).

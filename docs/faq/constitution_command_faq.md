@@ -1,8 +1,11 @@
 # Constitution Command FAQ — real questions about `/constitution`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:17:37Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:17:37Z |
+| Status | active |
 Questions users actually ask about `scripts/constitution_cmd/`. Reference detail is in
 [`../manuals/constitution_command_manual.md`](../manuals/constitution_command_manual.md);
 walkthroughs in [`../guides/constitution_command_guide.md`](../guides/constitution_command_guide.md).

@@ -1,17 +1,34 @@
 # label-sync hooks and wiring
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 6
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/HOOKS.md` |
-| Revision | 5 (2026-10-15) — re-review 3: every changed skill attempted and each failed link an ERROR, a failed git-hook copy an ERROR too, MCP walk-up needs `.mcp.json`, array/NUL-safe keys and dedupe, content-digest binary staleness; revision 4 (2026-10-14) — re-review: errexit inside every post-update step, MCP launcher walks up to the project root, `<synthetic>` never a model, tree-keyed binary staleness; revision 3 (2026-10-14) — second-review fixes, see [§12](#12-second-review-fixes-revision-3); revision 2 (2026-10-12) — independent-review fixes (findings 1–11), see [§11](#11-review-findings-addressed-revision-2) |
+| Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); live delivery inside a real Claude Code session is UNCONFIRMED (see §2) |
 | Implements | §11.4.182 (label), §11.4.208 / §11.4.210 (request ledger auto-capture), §11.4.228(D) / §11.4.164 (auto-wiring on pull), §11.4.233 (level-triggered), §11.4.18 (script docs) |
 | Builds on | [`CONTRACT.md`](CONTRACT.md) (data contract), [`README.md`](README.md) (core quick start) |
 | Code | `scripts/label-sync/hooks/`, `scripts/label-sync/toolkit/`, `scripts/label-sync/install_label_sync.sh` |
 | Tests | `scripts/hooks/test_label_sync_hooks.sh` (530 assertions, measured 2026-10-15), `scripts/label-sync/prove_hook_mutations.sh` + table `scripts/label-sync/hook_mutants.py` (69 mutants; a kill needs a `❌ FAIL` assertion line, else UNDETERMINED, exit 2), gate `scripts/gates/cm_label_sync_hooks.sh` |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What the hooks do](#1-what-the-hooks-do)
+- [2. Hook events: CONFIRMED vs UNCONFIRMED](#2-hook-events-confirmed-vs-unconfirmed)
+- [3. Every hook, event and payload field used](#3-every-hook-event-and-payload-field-used)
+- [4. The alias-switch signal and the claude toolkit](#4-the-alias-switch-signal-and-the-claude-toolkit)
+- [5. The request-history ledger](#5-the-request-history-ledger)
+- [6. The installer](#6-the-installer)
+- [7. Auto-wiring on constitution pull](#7-auto-wiring-on-constitution-pull)
+- [8. Rollback](#8-rollback)
+- [9. Environment variables](#9-environment-variables)
+- [10. Performance, failure behaviour, limits](#10-performance-failure-behaviour-limits)
+- [11. Review findings addressed (revision 2)](#11-review-findings-addressed-revision-2)
+- [12. Second-review fixes (revision 3)](#12-second-review-fixes-revision-3)
+
 
 ## Contents
 

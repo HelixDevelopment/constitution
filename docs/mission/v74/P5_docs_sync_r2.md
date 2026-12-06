@@ -1,7 +1,25 @@
 # P5 — Documentation and Materials Sync, round 2 (machine evidence)
 
-**Revision:** 2
-**Last modified:** 2026-12-06T10:53:18Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T10:53:18Z |
+| Status | active |
+
+## Table of contents
+
+- [0. Verdict vocabulary (unchanged from round 1)](#0-verdict-vocabulary-unchanged-from-round-1)
+- [1. Sync producers — measured before and after](#1-sync-producers-measured-before-and-after)
+- [2. What was stale, and what regenerated](#2-what-was-stale-and-what-regenerated)
+- [3. FINDING — the tracker §11.4.44 header is never bumped, and a manual bump is REGRESSED](#3-finding-the-tracker-11444-header-is-never-bumped-and-a-manual-bump-is-regressed)
+- [4. Diagram materials (§11.4.258) — `PASS`](#4-diagram-materials-114258-pass)
+- [5. SQL definitions and their doc coverage](#5-sql-definitions-and-their-doc-coverage)
+- [6. Templates](#6-templates)
+- [7. §11.4.18 script documentation debt — measured FAILING, then PAID](#7-11418-script-documentation-debt-measured-failing-then-paid)
+- [8. Round 1's open ledger, re-measured](#8-round-1s-open-ledger-re-measured)
+- [9. OUT-OF-SYNC ledger at close — 6 open](#9-out-of-sync-ledger-at-close-6-open)
+- [10. Reproduce every number in this record](#10-reproduce-every-number-in-this-record)
 
 Mission phase: **P5 DOCS** (`MISSION.md`), round 2. This record re-runs every sync
 producer and every material check, reports what was stale, what was regenerated, and

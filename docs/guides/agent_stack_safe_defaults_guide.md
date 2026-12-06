@@ -1,7 +1,21 @@
 # Agent-stack safe defaults — the guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Why you are here](#why-you-are-here)
+- [The safe defaults, in one table](#the-safe-defaults-in-one-table)
+- [Do it in three commands](#do-it-in-three-commands)
+- [How to opt out of a safe default on purpose](#how-to-opt-out-of-a-safe-default-on-purpose)
+- [Rolling back](#rolling-back)
+- [What to keep in mind afterwards](#what-to-keep-in-mind-afterwards)
+
 **Audience:** an operator (or an agent acting for one) who has just pulled this
 constitution onto a host whose agent stack was wired by hand.
 

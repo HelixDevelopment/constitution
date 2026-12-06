@@ -1,7 +1,21 @@
 # wiring_sweep_precondition.sh — one predicate, and the scope boundary that keeps it honest
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:46:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:46:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The scope boundary — read this before looking for the adoption gate here](#the-scope-boundary-read-this-before-looking-for-the-adoption-gate-here)
+- [The contract the consuming gate must implement](#the-contract-the-consuming-gate-must-implement)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

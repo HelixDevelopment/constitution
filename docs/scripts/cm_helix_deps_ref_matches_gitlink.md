@@ -1,6 +1,23 @@
 # cm_helix_deps_ref_matches_gitlink.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:24:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:24:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Asserts **§11.4.31 / §11.4.201**: the `ref:` each `helix-deps.yaml` entry records is **exactly** the commit the git

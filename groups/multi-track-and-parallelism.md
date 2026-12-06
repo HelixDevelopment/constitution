@@ -1,5 +1,11 @@
 # Multi Track And Parallelism
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-11-03T16:29:14Z |
+| Status | active |
 ### §11.4.103 — Continuous parallel-stream working routine (User mandate, 2026-05-29)
 
 **Short tag:** `continuous-parallel-stream-routine`.

@@ -1,7 +1,27 @@
 # v74 P3 SPEC TOOLING — Speckit ↔ Superpowers bridge repair
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:09:35Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:09:35Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [Root cause of the headline 0/7 — the instrument, not the extensions](#root-cause-of-the-headline-07-the-instrument-not-the-extensions)
+- [What I actually ran (the (A) half)](#what-i-actually-ran-the-a-half)
+  - [On the question "do the speckit-* extensions ship from `submodules/superspec`?"](#on-the-question-do-the-speckit--extensions-ship-from-submodulessuperspec)
+- [Before / after (verbatim)](#before-after-verbatim)
+- [Instrument defects found and fixed (both observed RED first)](#instrument-defects-found-and-fixed-both-observed-red-first)
+- [Remaining blockers — exact operator action + proving command](#remaining-blockers-exact-operator-action-proving-command)
+  - [Check 6 — `superb` extension (BLOCKED-EXTERNAL, needs a decision, not just a command)](#check-6-superb-extension-blocked-external-needs-a-decision-not-just-a-command)
+  - [Check 7 — Helix LLM Gateway on `https://localhost:8443` (BLOCKED-EXTERNAL)](#check-7-helix-llm-gateway-on-httpslocalhost8443-blocked-external)
+  - [Check 8 — llama.cpp RPC backend (BLOCKED-EXTERNAL, host provisioning)](#check-8-llamacpp-rpc-backend-blocked-external-host-provisioning)
+- [Findings recorded and deliberately NOT fixed](#findings-recorded-and-deliberately-not-fixed)
+- [Evidence index](#evidence-index)
+- [What this does NOT prove](#what-this-does-not-prove)
 
 ## Verdict
 

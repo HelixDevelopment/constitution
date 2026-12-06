@@ -1,7 +1,25 @@
 # forge_branch_protect.md — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T21:39:40Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T21:39:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Status](#status)
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Per-provider behaviour (what actually gets sent)](#per-provider-behaviour-what-actually-gets-sent)
+- [Edge cases — what a reader gets wrong](#edge-cases-what-a-reader-gets-wrong)
+- [Side effects](#side-effects)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `scripts/security/forge_branch_protect.sh` (a CLI in `scripts/security/`).
 

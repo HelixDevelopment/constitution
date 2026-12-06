@@ -1,7 +1,24 @@
 # Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)
 
-**Revision:** 3
-**Last modified:** 2026-12-04T21:39:16Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T21:39:16Z |
+| Status | active |
+
+## Table of contents
+
+- [0. The decision is the operator's — this document does not make it](#0-the-decision-is-the-operators-this-document-does-not-make-it)
+- [1. What the metric counts (read from the gate, with line numbers)](#1-what-the-metric-counts-read-from-the-gate-with-line-numbers)
+- [2. The measured current value(s), with the exact commands](#2-the-measured-current-values-with-the-exact-commands)
+- [3. Does the underlying record set exist? Partly — and the part that matters does not](#3-does-the-underlying-record-set-exist-partly-and-the-part-that-matters-does-not)
+- [4. What a baseline would actually enforce today: nothing](#4-what-a-baseline-would-actually-enforce-today-nothing)
+- [5. Options for the operator (§11.4.66) — cost, protection, and what each does not cover](#5-options-for-the-operator-11466-cost-protection-and-what-each-does-not-cover)
+- [6. Two adjacent defects measured while producing this evidence](#6-two-adjacent-defects-measured-while-producing-this-evidence)
+- [7. Reproduction](#7-reproduction)
+- [8. Honest boundary (§11.4.6)](#8-honest-boundary-1146)
+- [9. Related records](#9-related-records)
 
 ## 0. The decision is the operator's — this document does not make it
 

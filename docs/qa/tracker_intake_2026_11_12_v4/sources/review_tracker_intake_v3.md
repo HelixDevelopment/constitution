@@ -1,7 +1,32 @@
 # Independent review: tracker-intake vehicle, round 3
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict and why](#1-verdict-and-why)
+  - [What the instruments report for each defect](#what-the-instruments-report-for-each-defect)
+  - [What happens next](#what-happens-next)
+- [2. Findings](#2-findings)
+  - [R3-1 (important, source-defect): the re-mint landing carries only own items; the vehicle's changes to base items are lost, and every instrument stays green](#r3-1-important-source-defect-the-re-mint-landing-carries-only-own-items-the-vehicles-changes-to-base-items-are-lost-and-every-instrument-stays-green)
+  - [R3-2 (important, source-defect): replay scopes the foreign-id set per column, so a foreign id in a title is re-minted onto an unrelated item; `verify` cannot see this because it is the producer re-run](#r3-2-important-source-defect-replay-scopes-the-foreign-id-set-per-column-so-a-foreign-id-in-a-title-is-re-minted-onto-an-unrelated-item-verify-cannot-see-this-because-it-is-the-producer-re-run)
+  - [R3-3 (important, credential class): SECRET and EPHEMERAL scan only `title` + `description`; the state columns and the `body_md` header are published unscanned](#r3-3-important-credential-class-secret-and-ephemeral-scan-only-title-description-the-state-columns-and-the-body_md-header-are-published-unscanned)
+  - [Minor-class findings (follow-ups if the operator chooses GO-with-follow-ups after escalation)](#minor-class-findings-follow-ups-if-the-operator-chooses-go-with-follow-ups-after-escalation)
+  - [Nits](#nits)
+- [3. Per-finding verdict on R2-1..R2-11](#3-per-finding-verdict-on-r2-1r2-11)
+- [4. Evidence](#4-evidence)
+  - [4.1 Commands and results](#41-commands-and-results)
+  - [4.2 Reviewer data mutants (on copies of the head database)](#42-reviewer-data-mutants-on-copies-of-the-head-database)
+  - [4.3 Reviewer code mutants (my own, not the author's)](#43-reviewer-code-mutants-my-own-not-the-authors)
+  - [4.4 Author mutants (representative subset, re-run by me at concurrency 1)](#44-author-mutants-representative-subset-re-run-by-me-at-concurrency-1)
+- [5. Structural judgment (§11.4.276(C) / (E))](#5-structural-judgment-114276c-e)
+- [6. Recommendation (for the escalation, §11.4.276(E)(3))](#6-recommendation-for-the-escalation-114276e3)
+- [7. UNCONFIRMED / UNKNOWN](#7-unconfirmed-unknown)
 
 | Field | Value |
 |---|---|

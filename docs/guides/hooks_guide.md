@@ -1,7 +1,20 @@
 # Hooks Guide — getting a guard to allow your work, and knowing which one blocked you
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Task 1 — "I want to register the guards in my project"](#task-1-i-want-to-register-the-guards-in-my-project)
+- [Task 2 — "A hook blocked me and I need to know which rule"](#task-2-a-hook-blocked-me-and-i-need-to-know-which-rule)
+- [Task 3 — "I need the documented exception, not a workaround"](#task-3-i-need-the-documented-exception-not-a-workaround)
+- [Task 4 — "My dispatch has no label and I do not know my alias"](#task-4-my-dispatch-has-no-label-and-i-do-not-know-my-alias)
+- [Task 5 — "I want to prove a guard is not a bluff gate"](#task-5-i-want-to-prove-a-guard-is-not-a-bluff-gate)
+- [Task 6 — "A guard is failing me on legitimate work"](#task-6-a-guard-is-failing-me-on-legitimate-work)
 
 Task-shaped walkthroughs for `scripts/hooks/`. Reference detail (classes, contracts, exit codes) is in
 [`../manuals/hooks_manual.md`](../manuals/hooks_manual.md); recurring confusion is in

@@ -1,6 +1,23 @@
 # custody_sweep_mutation_test.sh
-**Revision:** 3
-**Last modified:** 2026-12-06T18:44:24Z
+
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T18:44:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+  - [Exit codes](#exit-codes)
+- [Proven genuine — measured, not asserted](#proven-genuine-measured-not-asserted)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

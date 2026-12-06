@@ -1,7 +1,18 @@
 # scoped_read.sh — Companion Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:17Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-07-18 |
+| Last modified | 2026-12-04T14:04:17Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Functions](#functions)
+- [Usage](#usage)
+- [Cross-references](#cross-references)
 
 ## Overview
 

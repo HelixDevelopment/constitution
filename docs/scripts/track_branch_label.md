@@ -1,7 +1,26 @@
 # track_branch_label.sh — §11.4.182 track+branch+alias+model+effort work-stream label
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:24Z
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-07-26 |
+| Last modified | 2026-12-04T14:04:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Fields (all deterministic; every `?` fallback is honest, never guessed — §11.4.6)](#fields-all-deterministic-every-fallback-is-honest-never-guessed-1146)
+  - [`<model>` derivation — a closed two-case split on the shape of `<alias>`](#model-derivation-a-closed-two-case-split-on-the-shape-of-alias)
+  - [`<effort>` derivation — precedence-ordered, first-present-authoritative](#effort-derivation-precedence-ordered-first-present-authoritative)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Honest limitations (§11.4.6 — stated, never hidden)](#honest-limitations-1146-stated-never-hidden)
+- [Divergent-labeler note (§11.4.182 EXTENSION clause (6) / §11.4.227)](#divergent-labeler-note-114182-extension-clause-6-114227)
+- [Related scripts](#related-scripts)
+- [Constitutional cross-references](#constitutional-cross-references)
+
 **Authority:** constitution submodule §11.4.182 (Track+branch work-stream identity label + the 2026-07-26 `<model>`/`<effort>` EXTENSION) · §11.4.231 clause (F) (effort-tier) · §11.4.178 (track-qualified identity) · §11.4.177 (inherited-by-reference) · §11.4.6 (no-guessing / honest boundary)
 **Classification:** universal (§11.4.17)
 

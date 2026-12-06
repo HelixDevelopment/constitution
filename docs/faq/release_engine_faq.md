@@ -1,16 +1,26 @@
 # Release Engine FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:59:48Z |
 | Status | active |
 | Status summary | Short answers to the questions operators and agents actually ask about `scripts/release/`, each tied to the script, the flag or the measured run that settles it. |
 | Authority | The scripts govern. §11.4.151, §11.4.230(F), §11.4.290, §11.4.299, §11.4.10, §11.4.30, §11.4.41, §11.4.201, §11.4.18, §11.4.257. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Modes and safety](#modes-and-safety)
+- [Phases and refusals](#phases-and-refusals)
+- [Publishing](#publishing)
+- [Versions and changelog](#versions-and-changelog)
+- [Credentials and configuration](#credentials-and-configuration)
+- [Evidence and recovery](#evidence-and-recovery)
+- [Honest limits](#honest-limits)
+
 
 Related: [release engine manual](../manuals/release_engine_manual.md) · [release runbook](../qa/release-runbook.md) · [release publishing guide](../guides/release_publishing_guide.md) · [multi-forge release guide](../guides/multiforge_release_guide.md)
 

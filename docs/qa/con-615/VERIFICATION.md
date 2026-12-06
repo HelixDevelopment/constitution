@@ -1,7 +1,17 @@
 # CON-615 verification — §12.9 the DISK axis of §12
 
-**Revision:** 1
-**Last modified:** 2026-12-04T15:00:15Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:00:15Z |
+| Status | active |
+
+## Table of contents
+
+- [What landed](#what-landed)
+- [Captured evidence](#captured-evidence)
+- [Commits](#commits)
 
 ## What landed
 

@@ -1,7 +1,23 @@
 # p_safedir.sh — a reviewer probe for the `safe.directory` keep-list members, using git's own foreign-owner switch
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:54:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:54:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The shape it constructs](#the-shape-it-constructs)
+- [The failure it pins](#the-failure-it-pins)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

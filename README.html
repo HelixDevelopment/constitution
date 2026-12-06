@@ -247,15 +247,15 @@
 alt="Version" /> <img
 src="https://img.shields.io/badge/anchors-316-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
-<img src="https://img.shields.io/badge/gates-249%2F249_paired-green"
+<img src="https://img.shields.io/badge/gates-338%2F338_paired-green"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-258-green"
+src="https://img.shields.io/badge/mutation__tests-347-green"
 alt="Mutation" /> <img
 src="https://img.shields.io/badge/progressive-316_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-29%2F29_linked-green"
 alt="Submodules" /> <img
-src="https://img.shields.io/badge/twins-6%2F7_current-red"
+src="https://img.shields.io/badge/twins-5%2F7_current-red"
 alt="Twins" /> <img
 src="https://img.shields.io/badge/readiness-blocked-red"
 alt="Readiness" /> <a
@@ -714,7 +714,7 @@ column.</p>
 </tr>
 <tr>
 <td>Canon</td>
-<td><code>Constitution.md</code>, revision 99, 13,522 lines, 2,386,135
+<td><code>Constitution.md</code>, revision 99, 13,543 lines, 2,387,531
 bytes</td>
 <td><code>wc -l</code>, <code>wc -c</code>, the header
 <code>Revision</code> row</td>
@@ -800,9 +800,9 @@ lockstep per §11.4.157)</td>
 </tr>
 <tr>
 <td>Mechanism gates</td>
-<td><strong>249</strong> <code>cm_*</code> gates in
-<code>scripts/gates/</code>, <strong>249</strong> with a paired mutation
-test or outside self-test; <strong>258</strong> mutation tests in total
+<td><strong>338</strong> <code>cm_*</code> gates in
+<code>scripts/gates/</code>, <strong>338</strong> with a paired mutation
+test or outside self-test; <strong>347</strong> mutation tests in total
 (a dated measurement taken with the badge row — the fleet grows every
 wave, so re-derive rather than quote)</td>
 <td><code>GATES</code> / <code>GATES_PAIRED</code> /
@@ -820,16 +820,20 @@ line per gate; not counted by
 </tr>
 <tr>
 <td>Shell scripts</td>
-<td>1,270 <code>*.sh</code> under <code>scripts/</code></td>
+<td>1,470 <code>*.sh</code> under <code>scripts/</code></td>
 <td><code>find scripts -name '*.sh'</code> (one line per file)</td>
 </tr>
 <tr>
 <td>Submodules</td>
 <td><strong>29</strong> declared, <strong>29</strong> recorded gitlinks
 (12 own-org — 10 <code>vasic-digital</code>, 2
-<code>HelixDevelopment</code>; 17 third-party), the split taken from
-remote organisation and cross-checked against the
-<code>third_party:</code> flags in <code>helix-deps.yaml</code></td>
+<code>HelixDevelopment</code>; 17 third-party), the split taken from the
+remote organisation; the <code>third_party:</code> flags in
+<code>helix-deps.yaml</code> agree in count (17) but not in membership —
+two flagged entries (<code>colibri</code>, <code>llama.cpp</code>) are
+gitlinks nested inside <code>llmctl</code>, and two root third-party
+submodules (<code>video-quality-mcp</code>, <code>wave-dpctf</code>)
+carry no manifest entry — so the organisation is the authority here</td>
 <td><code>SUBMODULES_DECLARED</code> / <code>SUBMODULES_LINKED</code>
 from <code>compute_badges.sh --facts</code>;
 <code>git config -f .gitmodules --get-regexp url</code>;
@@ -847,8 +851,10 @@ the same repository</td>
 <tr>
 <td>Index freshness</td>
 <td>the index and the progressive catalog both carry the canon’s SHA-256
-(<code>e6210185…</code>, <code>cm_constitution_index_fresh.sh</code>,
-<code>progressive/generate_split.py --check</code>)</td>
+(<code>e248e71e…</code>, <code>cm_constitution_index_fresh.sh</code>,
+<code>progressive/generate_split.py --check</code>); both are
+regenerated from the canon whenever it changes, never edited by
+hand</td>
 <td><code>CANON_SHA</code> = <code>INDEX_SHA</code> =
 <code>CATALOG_SHA</code> from <code>compute_badges.sh --facts</code>;
 <code>cm_constitution_index_fresh.sh</code></td>
@@ -1113,7 +1119,8 @@ keeps working.</p>
 <tr>
 <td>Rule files, one per anchor</td>
 <td><code>progressive/rules/&lt;id&gt;.md</code></td>
-<td>289 files; largest is §11.4.230 at 20,442 tokens</td>
+<td>316 files; largest is §11.4.230 (98,554 bytes, about 20.4k
+tokens)</td>
 </tr>
 <tr>
 <td>Digests and line ranges</td>

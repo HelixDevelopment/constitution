@@ -13,6 +13,15 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [SUBAGENT CONSTITUTIONAL PREAMBLE](#subagent-constitutional-preamble)
+- [ORCHESTRATOR PRE-ACTION CHECKLIST](#orchestrator-pre-action-checklist)
+- [CodeGraph tool selection (§11.4.78/§11.4.79)](#codegraph-tool-selection-1147811479)
+- [Documented-exception escape hatch](#documented-exception-escape-hatch)
+- [Hostile third-party plugin hooks](#hostile-third-party-plugin-hooks)
+
+
 **Classification:** universal (§11.4.17) — the preamble + checklist pattern is reusable
 across any HelixConstitution-consuming project; the §-clause numbers are Lava-specific
 examples and map to `CLAUDE.md`.

@@ -1,14 +1,22 @@
 # Follow-up register, round 2 (drafts of tracked items)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 3
+**Last modified:** 2026-12-06T15:28:20Z
 
 | Field | Value |
 |---|---|
-| Revision | 2 (round 3: R2-F4, R2-F5 and the fastcycle temporary-directory leak added) |
 | Created | 2026-11-14 |
 | Status | DRAFTS: none of these is in the tracker yet; ids are placeholders `CON-PENDING-*` |
 | Roadmap-Item | CON-PENDING-ENGINE-CREATEDAT |
+
+## Table of contents
+
+- [CON-PENDING-MDRT-DATALOSS (Bug): an md round trip rewrites descriptions and nulls severities](#con-pending-mdrt-dataloss-bug-an-md-round-trip-rewrites-descriptions-and-nulls-severities)
+- [CON-PENDING-226-ROWS (Task): decide the 226 rows whose created_at is later than their first event](#con-pending-226-rows-task-decide-the-226-rows-whose-created_at-is-later-than-their-first-event)
+- [CON-PENDING-CON243-NONUNIFORM (Task): CON-243 is restored, its same-second siblings are not](#con-pending-con243-nonuniform-task-con-243-is-restored-its-same-second-siblings-are-not)
+- [CON-PENDING-EVIDENCE-PROVENANCE (Task): read restore evidence from a git blob](#con-pending-evidence-provenance-task-read-restore-evidence-from-a-git-blob)
+- [CON-PENDING-FOUND-DEFECTS (Bug): defects found while working on CON-339](#con-pending-found-defects-bug-defects-found-while-working-on-con-339)
+
 
 These drafts answer finding F4 of the round-1 review. They were not filed in the tracker because this vehicle works
 on a copy and must not touch the real tracker database; the lander files each one through the engine (`add`), with

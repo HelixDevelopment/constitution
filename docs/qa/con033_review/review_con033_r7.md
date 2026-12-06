@@ -1,7 +1,23 @@
 # Independent review: vehicle/con033 (CON-033), review round 7 (structural round past R_max, operator decision 2026-11-11)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Prior findings (round 6): closure check](#prior-findings-round-6-closure-check)
+- [Call-site class (mutate_tier_legs.py)](#call-site-class-mutate_tier_legspy)
+- [Reviewer-authored mutants (§11.4.194(6)(d)): 7 of my own + 2 replays, every STAGE2 suite, control all rc 0](#reviewer-authored-mutants-1141946d-7-of-my-own-2-replays-every-stage2-suite-control-all-rc-0)
+- [--verify-manifest (not accepted, nothing run)](#--verify-manifest-not-accepted-nothing-run)
+- [Trial merge with origin/main b20736f8 (`git merge-tree --write-tree`, no working tree)](#trial-merge-with-originmain-b20736f8-git-merge-tree---write-tree-no-working-tree)
+- [Findings this round](#findings-this-round)
+- [Structural judgment (§11.4.276(E)(3))](#structural-judgment-114276e3)
+- [Condition: what the lander MUST verify for the kill ledger before landing](#condition-what-the-lander-must-verify-for-the-kill-ledger-before-landing)
+- [Not run by me](#not-run-by-me)
 
 | Field | Value |
 |---|---|

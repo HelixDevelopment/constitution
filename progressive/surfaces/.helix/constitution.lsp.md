@@ -18,5 +18,11 @@ capabilities:
 
 # Helix Constitution LSP frontmatter
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-18T02:42:48Z |
+| Status | active |
 One symbol per anchor, declared by the heading regex above, hover text from the
 catalog. No LSP code is shipped; other tooling reads this declaration.

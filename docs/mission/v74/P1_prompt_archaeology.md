@@ -1,7 +1,27 @@
 # v74 P1 INTAKE — Prompt archaeology: every requirement the operator gave, and what is unfinished
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:53:56Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What this file is, and how status was decided](#1-what-this-file-is-and-how-status-was-decided)
+- [2. Sources that are NOT readable from this host (stated, not silently skipped)](#2-sources-that-are-not-readable-from-this-host-stated-not-silently-skipped)
+- [3. Counts](#3-counts)
+- [4. The requirement table](#4-the-requirement-table)
+  - [4.1 Operator session 2026-11-24/25 and the request ledger](#41-operator-session-2026-11-2425-and-the-request-ledger)
+  - [4.2 The consumer backlog that is still open (`docs/requests/constitution_requests.md` §3 + `docs/workable_items.db`)](#42-the-consumer-backlog-that-is-still-open-docsrequestsconstitution_requestsmd-3-docsworkable_itemsdb)
+  - [4.3 The Jev activation plan (`docs/jev/MASTER_TODO.md`)](#43-the-jev-activation-plan-docsjevmaster_todomd)
+  - [4.4 Operator-sourced decisions (`docs/jev/DECISIONS.md`) and the owed list (`docs/CONTINUATION.md`)](#44-operator-sourced-decisions-docsjevdecisionsmd-and-the-owed-list-docscontinuationmd)
+  - [4.5 The operator's own prompt stream, 2026-12-03 → 2026-12-05 (session `01a23b90`)](#45-the-operators-own-prompt-stream-2026-12-03-2026-12-05-session-01a23b90)
+  - [4.6 Aggregate](#46-aggregate)
+- [5. The ten most significant `unknown` / `unfinished` items](#5-the-ten-most-significant-unknown-unfinished-items)
+- [6. Two measured findings that contradict records currently in the tree](#6-two-measured-findings-that-contradict-records-currently-in-the-tree)
+- [7. Anti-bluff notes on this document](#7-anti-bluff-notes-on-this-document)
 
 | Field | Value |
 |---|---|

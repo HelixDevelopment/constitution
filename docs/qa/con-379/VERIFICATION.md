@@ -1,7 +1,18 @@
 # CON-379 verification — superseded by work that landed
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:18:05Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:18:05Z |
+| Status | active |
+
+## Table of contents
+
+- [The claim under test](#the-claim-under-test)
+- [Captured evidence (re-measured by the conductor, not taken from the reporting agent)](#captured-evidence-re-measured-by-the-conductor-not-taken-from-the-reporting-agent)
+- [Verdict](#verdict)
+- [Non-claims](#non-claims)
 
 ## The claim under test
 

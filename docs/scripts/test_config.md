@@ -1,7 +1,19 @@
 # `test_config.py` — unit tests of the `.workable-items-sync.yaml` loader
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:25:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

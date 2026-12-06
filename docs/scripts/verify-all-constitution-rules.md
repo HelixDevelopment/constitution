@@ -1,6 +1,24 @@
 # `scripts/verify-all-constitution-rules.sh`
-**Revision:** 1
-**Last modified:** 2026-12-05T08:52:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:52:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The naming gap this does not hide](#the-naming-gap-this-does-not-hide)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Honest boundary](#honest-boundary)
+- [Last verified](#last-verified)
 
 The §11.4.32 post-constitution-pull validation sweep: it runs every declared rule
 check, aggregates one machine-readable verdict, and refuses to report PASS unless

@@ -1,7 +1,18 @@
 # cm_gitlink_on_remote — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04
+| Field | Value |
+|---|---|
+| Revision | 10 |
+| Created | 2026-10-28 |
+| Last modified | 2026-12-04 |
+| Status | active |
+
+## Table of contents
+
+- [Why](#why)
+- [Verdicts](#verdicts)
+- [Honest boundary (section 11.4.6)](#honest-boundary-section-1146)
+- [Evidence](#evidence)
 
 Gate `scripts/gates/cm_gitlink_on_remote.sh` (CM-GITLINK-ON-REMOTE), paired mutation test `scripts/gates/cm_gitlink_on_remote_mutation_test.sh`.
 

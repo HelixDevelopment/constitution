@@ -1,7 +1,23 @@
 # cm_unchecked_throwing_call_ratchet_mutation_test — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T20:10:48Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T20:10:48Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [The 11 cases](#the-11-cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh`.
 Gate under test: [`cm_unchecked_throwing_call_ratchet`](cm_unchecked_throwing_call_ratchet.md).

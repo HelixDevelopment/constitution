@@ -3,9 +3,33 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:00:00Z |
 | Status | active |
 | Status summary | Phase 0 inventory complete; phases 1-8 planned |
+
+## Table of contents
+
+- [The mandate (operator, 2026-12-06)](#the-mandate-operator-2026-12-06)
+- [Phase 0 — Inventory (COMPLETE)](#phase-0-inventory-complete)
+  - [Finding F0-1 (real defect, found during inventory)](#finding-f0-1-real-defect-found-during-inventory)
+- [Phase 1 — Prompt archaeology (every prompt, every request)](#phase-1-prompt-archaeology-every-prompt-every-request)
+- [Phase 2 — Gap / danger-zone audit](#phase-2-gap-danger-zone-audit)
+- [Phase 3 — Consolidate into SpecKit + Superspec phases](#phase-3-consolidate-into-speckit-superspec-phases)
+- [Phase 4 — Execute cycles](#phase-4-execute-cycles)
+- [Phase 5 — Verify](#phase-5-verify)
+- [Phase 6 — Release](#phase-6-release)
+- [Phase 7 — LLM Catalog loop](#phase-7-llm-catalog-loop)
+- [Phase 8 — Merge both to main via PRs](#phase-8-merge-both-to-main-via-prs)
+- [Honest boundaries](#honest-boundaries)
+- [Phase 0 finding F0-1 — resolved to CON-645, with new measurement](#phase-0-finding-f0-1-resolved-to-con-645-with-new-measurement)
+  - [What I measured (not assumed)](#what-i-measured-not-assumed)
+  - [What I changed (local, and that is the problem)](#what-i-changed-local-and-that-is-the-problem)
+  - [Consequence for this mission](#consequence-for-this-mission)
+- [Spec 001 Phase 1 (Setup) — executed 2026-12-06, evidence captured](#spec-001-phase-1-setup-executed-2026-12-06-evidence-captured)
+  - [T002 is the important row — the fan-out is DEGRADING custody](#t002-is-the-important-row-the-fan-out-is-degrading-custody)
+  - [T001 — the bridge is a mission precondition and it is NOT ready](#t001-the-bridge-is-a-mission-precondition-and-it-is-not-ready)
+
 
 ## The mandate (operator, 2026-12-06)
 

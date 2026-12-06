@@ -1,7 +1,16 @@
 # Round-11 mutants
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [W07: the refused start is never a start (killed by R11-11)](#w07-the-refused-start-is-never-a-start-killed-by-r11-11)
+- [V03 is equivalent (proof by census of the writes)](#v03-is-equivalent-proof-by-census-of-the-writes)
 
 Evidence class: gate-logic / PROVISIONAL. Generator `tools/mkmut_r11.py` (the round-10 reviewer generator
 `mkmut_r10rev.py` with its substitutions re-anchored on the round-11 file, plus the fixer mutants W01 to W09).

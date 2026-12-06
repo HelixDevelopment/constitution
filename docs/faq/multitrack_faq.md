@@ -1,8 +1,11 @@
 # Multitrack Ruler — FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** The questions that actually come up about the multitrack engine, answered with the real behaviour, the exit codes, and the honest limits.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.182, §11.4.187, §11.4.196. Measured statements were captured on 2026-12-04 on host `anton` with an isolated registry; anything unverified is marked `UNCONFIRMED:`.
 **Scope:** Universal (§11.4.17).

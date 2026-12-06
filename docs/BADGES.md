@@ -1,7 +1,23 @@
 # README badge provenance
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-19 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Version](#version)
+- [Anchors](#anchors)
+- [Groups](#groups)
+- [Gates](#gates)
+- [Mutation](#mutation)
+- [Progressive](#progressive)
+- [Submodules](#submodules)
+- [Twins](#twins)
+- [Readiness](#readiness)
 
 Every badge in the top-of-file row of `README.md` is computed, never
 typed (§11.4.259(C)). The computer is `scripts/badges/compute_badges.sh`;

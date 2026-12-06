@@ -1,7 +1,23 @@
 # _edit_config — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:12:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Sharp edges](#sharp-edges)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/adapters/_edit_config.py` (449 lines).
 Tests: `scripts/label-sync/adapters/tests/test_adapters.sh`.

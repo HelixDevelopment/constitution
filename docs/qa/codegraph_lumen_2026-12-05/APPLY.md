@@ -1,7 +1,18 @@
 # APPLY — the operator actions this change cannot perform itself
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:05:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T02:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Claude Code — remove the shadowing user-scope CodeGraph server](#1-claude-code-remove-the-shadowing-user-scope-codegraph-server)
+- [2. Pi — trust the project (otherwise `.pi/mcp.json` is ignored)](#2-pi-trust-the-project-otherwise-pimcpjson-is-ignored)
+- [3. Lumen scope — regenerate the shared index (bulk write, must be exclusive)](#3-lumen-scope-regenerate-the-shared-index-bulk-write-must-be-exclusive)
+- [4. CodeGraph — keep the index current](#4-codegraph-keep-the-index-current)
 
 The repository registers both tiers in its own committed configs. Three things live outside the
 repository (§11.4.35 / §11.4.10 host-local state) and must be done by the operator. Nothing here was

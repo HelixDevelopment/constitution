@@ -1,7 +1,22 @@
 # fixtures/stub_probe_tool — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:04:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:04:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why `CANNOT_EVALUATE` is a first-class verdict](#why-cannot_evaluate-is-a-first-class-verdict)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/fixtures/stub_probe_tool.sh` (7 lines).
 Used by: [`test_unit_safe`](test_unit_safe.md).

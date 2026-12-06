@@ -1,7 +1,19 @@
 # CON-030 fix round 2: author report
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Commits (origin/main..vehicle)](#commits-originmainvehicle)
+- [What changed, finding by finding](#what-changed-finding-by-finding)
+- [Measured results (this session)](#measured-results-this-session)
+- [Known limits (stated, not hidden)](#known-limits-stated-not-hidden)
+- [Real repository](#real-repository)
 
 | Field | Value |
 |---|---|

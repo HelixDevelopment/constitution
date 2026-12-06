@@ -1,7 +1,25 @@
 # v74 P3 SPEC — the SpecKit implementation lifecycle, run on the mission's own findings
 
-**Revision:** 1
-**Last modified:** 2026-12-06T01:20:11Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:39:26Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict in one paragraph](#1-verdict-in-one-paragraph)
+- [2. Bridge state — re-measured, not assumed (§11.4.273)](#2-bridge-state-re-measured-not-assumed-114273)
+- [3. Artefacts produced](#3-artefacts-produced)
+- [4. Traceability — every `unfinished` P1 requirement, one row each](#4-traceability-every-unfinished-p1-requirement-one-row-each)
+- [5. The five requirements the P1 rows did not carry](#5-the-five-requirements-the-p1-rows-did-not-carry)
+- [6. Deferrals — explicit, with unblock conditions](#6-deferrals-explicit-with-unblock-conditions)
+- [7. The 17 `partial` rows and the 1 `unknown` — where each remainder lives](#7-the-17-partial-rows-and-the-1-unknown-where-each-remainder-lives)
+- [8. Counts (the numbers this phase is judged on)](#8-counts-the-numbers-this-phase-is-judged-on)
+- [9. Execution order](#9-execution-order)
+- [10. Anti-bluff notes and honest boundary (§11.4.6 / §11.4.262)](#10-anti-bluff-notes-and-honest-boundary-1146-114262)
+- [11. How to re-verify this document](#11-how-to-re-verify-this-document)
 
 | Field | Value |
 |---|---|

@@ -1,5 +1,20 @@
 # Progressive disclosure — architecture and migration
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-18 |
+| Last modified | 2026-10-19T10:41:45Z |
+| Status | active |
+
+## Table of contents
+
+- [Three layers](#three-layers)
+- [Meta-tools](#meta-tools)
+- [Modes](#modes)
+- [Consumer migration](#consumer-migration)
+- [Double-loading](#double-loading)
+
 ## Three layers
 
 1. **Core (`core.md`, 999 tokens)** — covenant, pointers, cross-cutting

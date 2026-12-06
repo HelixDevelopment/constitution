@@ -1,7 +1,16 @@
 # B2 investigation (2026-11-14): commands
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Files](#files)
+- [Commands (as run)](#commands-as-run)
 
 All runs on the host `anton`, after the reboot of 2026-11-14 12:32 CET, against the standing tree (a detached
 worktree at `8e0ef48b`, commit A). `<D>` is the round-13 scratch directory, `<E>` the investigation directory

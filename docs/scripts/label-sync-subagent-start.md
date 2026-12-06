@@ -1,7 +1,23 @@
 # label-sync-subagent-start — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T08:52:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:52:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why the two-hook split exists](#why-the-two-hook-split-exists)
+- [Edge cases — where the hook refuses to guess](#edge-cases-where-the-hook-refuses-to-guess)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/label-sync/hooks/label-sync-subagent-start.sh` (63 lines).
 Tests: `scripts/hooks/test_label_sync_hooks.sh`.

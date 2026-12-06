@@ -1,5 +1,11 @@
 # Census of git-read captures in scripts/update.sh (U-01c, §11.4.276(C) class-exhaustive)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-02 |
+| Last modified | 2026-12-03T13:40:19Z |
+| Status | active |
 Class: a git read that FAILS (exit 128, lock, damaged object) must never be read as "no" / 0 / absent / empty when the
 answer decides something. Every `$(g …)` capture and process substitution in the script is listed with its handling.
 `tests/update/test_update.sh reads_census` compares this list with the script (control needle included): a capture not

@@ -1,16 +1,72 @@
 # Gate System FAQ
 
-**Revision:** 2
-**Last modified:** 2026-12-06T19:31:57Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-06T20:56:39Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/gates/`, each tied to the script or registry that settles it. |
 | Authority | The scripts govern. §11.4.227(A), §1.1, §11.4.201, §11.4.69, §11.4.18. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Concepts](#concepts)
+  - [What is a "gate", exactly?](#what-is-a-gate-exactly)
+  - [How many gates are there, and how many mutation tests?](#how-many-gates-are-there-and-how-many-mutation-tests)
+  - [Is a gate the same as a test?](#is-a-gate-the-same-as-a-test)
+  - [Why do gates have their own `lib/` directory?](#why-do-gates-have-their-own-lib-directory)
+  - [Where do gate implementations live?](#where-do-gate-implementations-live)
+- [Running gates](#running-gates)
+  - [Is there one command that runs every gate?](#is-there-one-command-that-runs-every-gate)
+  - [The propagation suite exits 1 with one non-zero entry. Which one?](#the-propagation-suite-exits-1-with-one-non-zero-entry-which-one)
+  - [The suite says "only 6 carrier(s) audited". Is that a failure?](#the-suite-says-only-6-carriers-audited-is-that-a-failure)
+  - [How do I see a gate's flags?](#how-do-i-see-a-gates-flags)
+  - [Can I run a gate from anywhere?](#can-i-run-a-gate-from-anywhere)
+- [Exit codes and SKIP](#exit-codes-and-skip)
+  - [What does exit 2 mean?](#what-does-exit-2-mean)
+  - [Is SKIP a pass?](#is-skip-a-pass)
+  - [A gate exited 2 but printed nothing alarming. Was it green?](#a-gate-exited-2-but-printed-nothing-alarming-was-it-green)
+  - [Why do some gates exit 64 and others 2 for the same usage error?](#why-do-some-gates-exit-64-and-others-2-for-the-same-usage-error)
+  - [The ledger exits 1 but the gate exits 1 for a different reason. Confusing?](#the-ledger-exits-1-but-the-gate-exits-1-for-a-different-reason-confusing)
+- [The ledger and the ratchet](#the-ledger-and-the-ratchet)
+  - [What is the ledger actually measuring?](#what-is-the-ledger-actually-measuring)
+  - [`gate_ledger_baseline.txt` contains `0`. Is that unset?](#gate_ledger_baselinetxt-contains-0-is-that-unset)
+  - [Why was a file I wrote ignored as "untracked"?](#why-was-a-file-i-wrote-ignored-as-untracked)
+  - [My file is tracked and has the token. Why still UNIMPLEMENTED?](#my-file-is-tracked-and-has-the-token-why-still-unimplemented)
+  - [What happens if I delete a gate name from the corpus to lower the count?](#what-happens-if-i-delete-a-gate-name-from-the-corpus-to-lower-the-count)
+  - [Can I raise the baseline?](#can-i-raise-the-baseline)
+  - [What are the four non-gate entries?](#what-are-the-four-non-gate-entries)
+  - [How do I see that list myself?](#how-do-i-see-that-list-myself)
+- [Mutation tests](#mutation-tests)
+  - [What makes a mutation pair valid?](#what-makes-a-mutation-pair-valid)
+  - [What does "the mutation must change behaviour" mean?](#what-does-the-mutation-must-change-behaviour-mean)
+  - [Do mutation tests edit the real tree?](#do-mutation-tests-edit-the-real-tree)
+  - [Can I see the mutation harness's interface?](#can-i-see-the-mutation-harnesss-interface)
+  - [What is the canonical mutation for a landed fix?](#what-is-the-canonical-mutation-for-a-landed-fix)
+- [The propagation family](#the-propagation-family)
+  - [Why are there 115 near-identical scripts?](#why-are-there-115-near-identical-scripts)
+  - [Can I edit `cm_covenant_114_162_propagation.sh` directly?](#can-i-edit-cm_covenant_114_162_propagationsh-directly)
+  - [What does POINTER-INHERITANCE-SKIP mean?](#what-does-pointer-inheritance-skip-mean)
+  - [DIVERGENT appeared on three files. What is compared to what?](#divergent-appeared-on-three-files-what-is-compared-to-what)
+  - [The same anchor appears twice in one file. Is that DUPLICATED?](#the-same-anchor-appears-twice-in-one-file-is-that-duplicated)
+- [Adding and changing gates](#adding-and-changing-gates)
+  - [Do I need to register my gate anywhere besides the file?](#do-i-need-to-register-my-gate-anywhere-besides-the-file)
+  - [Must my gate read environment variables in a special way?](#must-my-gate-read-environment-variables-in-a-special-way)
+  - [Every gate has a `docs/scripts/cm_*.md`? I only see four.](#every-gate-has-a-docsscriptscm_md-i-only-see-four)
+  - [Should my gate also print a `VERDICT:` line?](#should-my-gate-also-print-a-verdict-line)
+- [What the system does *not* do](#what-the-system-does-not-do)
+  - [Does a green gate mean the artifact is correct?](#does-a-green-gate-mean-the-artifact-is-correct)
+  - [Does the system enforce that every gate has a mutation test?](#does-the-system-enforce-that-every-gate-has-a-mutation-test)
+  - [Does a first-run STALE verdict on a fresh checkout prove the docs are stale?](#does-a-first-run-stale-verdict-on-a-fresh-checkout-prove-the-docs-are-stale)
+  - [Does the ledger tell me whether a gate's *check* is any good?](#does-the-ledger-tell-me-whether-a-gates-check-is-any-good)
+  - [Does the ledger follow a child process?](#does-the-ledger-follow-a-child-process)
+  - [Will the ledger notice a gate that exists but never runs?](#will-the-ledger-notice-a-gate-that-exists-but-never-runs)
+  - [Is the mutation-score threshold enforced?](#is-the-mutation-score-threshold-enforced)
+
 
 Related: [gate system manual](../manuals/gate_system_manual.md) · [gate system guide](../guides/gate_system_guide.md)
 

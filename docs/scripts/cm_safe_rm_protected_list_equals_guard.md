@@ -1,7 +1,22 @@
 # cm_safe_rm_protected_list_equals_guard.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-08T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-08T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does NOT check](#what-it-does-not-check)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD` makes mechanical the check §11.4.287 states in one

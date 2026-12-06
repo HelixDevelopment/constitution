@@ -1,7 +1,19 @@
 # context_compactor.sh — Companion Guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:04Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-07-17 |
+| Last modified | 2026-12-04T14:04:04Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Functions](#functions)
+- [Usage](#usage)
+- [Invariant](#invariant)
+- [Cross-references](#cross-references)
 
 ## Overview
 

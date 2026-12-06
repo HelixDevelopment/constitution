@@ -1,7 +1,24 @@
 # v74 / P4 — the 19 silent-debt anchors
 
-**Revision:** 3
-**Last modified:** 2026-12-05T22:54:34Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:54:34Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdicts in one line](#verdicts-in-one-line)
+- [Why the audit was right, and what it could not say](#why-the-audit-was-right-and-what-it-could-not-say)
+- [Per-anchor verdicts](#per-anchor-verdicts)
+  - [(a) Already covered under another name — 8](#a-already-covered-under-another-name-8)
+  - [(b) Implemented by this change — 1](#b-implemented-by-this-change-1)
+  - [(c) Genuine deferrals — 10](#c-genuine-deferrals-10)
+- [What was deliberately NOT done](#what-was-deliberately-not-done)
+- [Findings this pass spotted (§11.4.302 — every spotted issue becomes a tracked item)](#findings-this-pass-spotted-114302-every-spotted-issue-becomes-a-tracked-item)
+- [Regenerate rather than trust (§11.4.6, §11.4.274)](#regenerate-rather-than-trust-1146-114274)
+- [Verification (captured 2026-12-05)](#verification-captured-2026-12-05)
 
 > Scope: the v74 P2 audit (`P2_anchor_enforcement_gap.md`, class `SILENT-DEBT`)
 > measured 19 anchors that declare a rule with **no gate token named, no

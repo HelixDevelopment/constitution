@@ -1,6 +1,23 @@
 # cm_full_suite_manifest_complete.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:33:30Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:33:30Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Proves the **full-suite manifest** (`config/full_suite_manifest.tsv`) of a repository's **COMMITTED tree (`HEAD`)**

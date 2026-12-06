@@ -1,16 +1,33 @@
 # label-sync renderers
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 6
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/RENDERERS.md` |
-| Revision | 5 (2026-10-15) — re-review 3: a cd storm is coalesced to ONE refresh worker per shell; a swept shell takes its refresh files with it; revision 4 (2026-10-14) — re-review: shell refreshes are ordered (--seq) and retried once; revision 3 (2026-10-14) — second review: the bash shell entity's track/branch/cwd follow `cd` / `git checkout`; statusline session preference tested; C2 made deterministic. Revision 2 (2026-10-12) — FIX-B1: strict sanitiser, argv0-only secret policy, Ctrl-C reaches labelrun's child, `$_`/errexit-safe hooks, no salt, derived-binding adaptation |
+| Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); zsh + fish integrations written but NOT executed (UNCONFIRMED, see §9) |
 | Implements | §11.4.182 (label shown everywhere, real-time, always in sync), §11.4.116, §11.4.18 |
 | Code | `scripts/label-sync/render/` |
 | Consumes | `docs/label-sync/CONTRACT.md` (state dir, `snapshot.json`, `seq`, follow rules, stale rule) |
+
+## Table of contents
+
+- [1. Files](#1-files)
+- [2. Claude Code statusLine (`statusline.sh`)](#2-claude-code-statusline-statuslinesh)
+- [3. Terminal title (`title.sh`) and shell integration](#3-terminal-title-titlesh-and-shell-integration)
+  - [3.1 The output sanitiser (`lib.sh` `ls_sanitize` / `ls_sanitize_into`)](#31-the-output-sanitiser-libsh-ls_sanitize-ls_sanitize_into)
+  - [bash — `shell-integration.bash`](#bash-shell-integrationbash)
+  - [zsh / fish — UNCONFIRMED](#zsh-fish-unconfirmed)
+  - [What is recorded about a command (secret policy — ARGV0-ONLY)](#what-is-recorded-about-a-command-secret-policy-argv0-only)
+- [4. tmux (`tmux-status.sh`)](#4-tmux-tmux-statussh)
+- [5. `labelrun`](#5-labelrun)
+- [6. `watch-labels.sh`](#6-watch-labelssh)
+- [7. Verification](#7-verification)
+- [8. Behaviour guarantees covered by tests](#8-behaviour-guarantees-covered-by-tests)
+- [9. Honest boundary / UNCONFIRMED (§11.4.6)](#9-honest-boundary-unconfirmed-1146)
+
 
 The renderers DISPLAY the labels the label-sync core computes. They never
 compute a label themselves: every value shown is read from `snapshot.json` (the

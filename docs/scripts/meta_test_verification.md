@@ -1,7 +1,23 @@
 # meta_test_verification — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:17:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:17:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [The property that makes it safe: the checked tree is never modified](#the-property-that-makes-it-safe-the-checked-tree-is-never-modified)
+- [Edge cases — the two mutations must be *real*](#edge-cases-the-two-mutations-must-be-real)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/meta_test_verification.sh` (142 lines).
 Tests: `test_meta_test_verification_r1_regression.sh`.

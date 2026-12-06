@@ -1,7 +1,19 @@
 # `test_adapters.py` / `test_adapters.sh` — the adapter test suites (one name, two suites)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The Python suite: `scripts/issue_sync/tests/test_adapters.py`](#the-python-suite-scriptsissue_syncteststest_adapterspy)
+- [The shell suite: `scripts/label-sync/adapters/tests/test_adapters.sh`](#the-shell-suite-scriptslabel-syncadaptersteststest_adapterssh)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

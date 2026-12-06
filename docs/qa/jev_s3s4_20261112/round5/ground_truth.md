@@ -1,7 +1,17 @@
 # Round 5 ground truth: the `llmctl capacity --json` answer (§11.4.276(B))
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [The answer, field by field](#the-answer-field-by-field)
+- [The behavioural model the producer and the stub now share](#the-behavioural-model-the-producer-and-the-stub-now-share)
+- [What is still not modelled (UNCONFIRMED)](#what-is-still-not-modelled-unconfirmed)
 
 | Field | Value |
 |---|---|

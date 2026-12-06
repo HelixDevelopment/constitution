@@ -1,6 +1,21 @@
 # cm_install_upstreams_on_clone_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T19:21:10Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T19:21:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Honest boundary](#honest-boundary)
 
 ## Overview
 The paired §1.1 meta-test for `cm_install_upstreams_on_clone.sh`

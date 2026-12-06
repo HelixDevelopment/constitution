@@ -1,7 +1,22 @@
 # `test_cwd_independence.py` — the tests must not depend on the cwd
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [The six checks, and what each is for](#the-six-checks-and-what-each-is-for)
+- [Inputs](#inputs)
+- [Side-effects](#side-effects)
+- [Exit codes](#exit-codes)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

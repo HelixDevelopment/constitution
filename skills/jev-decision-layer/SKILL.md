@@ -17,6 +17,21 @@ compatibility:
 
 # Jev decision layer
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-23 |
+| Last modified | 2026-10-24T16:16:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What it is](#what-it-is)
+- [When you MUST consult it (§11.4.284 pre-ladder rule)](#when-you-must-consult-it-114284-pre-ladder-rule)
+- [Modes](#modes)
+- [Status and proof](#status-and-proof)
+- [Honest limitations (never claim otherwise — §7.1)](#honest-limitations-never-claim-otherwise-71)
+
 ## What it is
 
 A routing stage of small decision models (Jev class) behind the systemone wire

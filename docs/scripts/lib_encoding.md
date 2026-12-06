@@ -1,7 +1,23 @@
 # `scripts/net/lib_encoding.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T23:45:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:34:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Environment](#environment)
+- [Outputs and exit codes](#outputs-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Shell client-side transport power features (Brotli / Zstandard / HTTP-3) that
 **degrade, never fail**.

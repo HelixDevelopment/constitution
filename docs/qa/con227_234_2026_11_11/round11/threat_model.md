@@ -1,7 +1,20 @@
 # CON-234 class, round 11: one spawn wrapper for every network child, the SendEnv reader removed
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the round-10 review found, and the round-11 answer](#1-what-the-round-10-review-found-and-the-round-11-answer)
+- [2. The structural change: `rc_net`](#2-the-structural-change-rc_net)
+- [3. The spawn-site inventory and the gate](#3-the-spawn-site-inventory-and-the-gate)
+- [4. The removed parser (§11.4.124)](#4-the-removed-parser-114124)
+- [5. Honest limits (§11.4.6)](#5-honest-limits-1146)
+- [6. Evidence classes (§11.4.289)](#6-evidence-classes-114289)
 
 | Field | Value |
 |---|---|

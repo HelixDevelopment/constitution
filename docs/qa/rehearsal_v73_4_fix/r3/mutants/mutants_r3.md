@@ -1,7 +1,16 @@
 # CON-423 r3 mutant table (gate-logic, PROVISIONAL)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Reviewer mutants (review r2, bin/mutants.py, sha256 5077d92d...c692c4), run against the r3 tree copy](#reviewer-mutants-review-r2-binmutantspy-sha256-5077d92dc692c4-run-against-the-r3-tree-copy)
+- [The fixer's own mutants (not the reviewer's)](#the-fixers-own-mutants-not-the-reviewers)
 
 ## Reviewer mutants (review r2, bin/mutants.py, sha256 5077d92d...c692c4), run against the r3 tree copy
 

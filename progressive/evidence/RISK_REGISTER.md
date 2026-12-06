@@ -1,5 +1,11 @@
 # Risk register
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:45:05Z |
+| Status | active |
 | Risk | Likelihood | Mitigation | Residual |
 |---|---|---|---|
 | Generated layer drifts from source | medium | `--check` reproducibility gate + `rules_manifest.json` hashes | none (gate catches it) |

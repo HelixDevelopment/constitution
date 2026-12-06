@@ -1,7 +1,21 @@
 # Independent review: follow-up bundle fu_b (CON-184, CON-185, CON-183, CON-102 M6 partial)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Overall verdict: GO-with-follow-ups](#overall-verdict-go-with-follow-ups)
+- [Input verification](#input-verification)
+- [Reproduction (RED at base, GREEN at bundle head), mutation harness, bash + dash legs](#reproduction-red-at-base-green-at-bundle-head-mutation-harness-bash-dash-legs)
+- [My own mutants (§11.4.194(6)(d))](#my-own-mutants-1141946d)
+- [Findings](#findings)
+- [Per-item notes](#per-item-notes)
+- [Landing note (2026-11-11)](#landing-note-2026-11-11)
 
 Reviewer: fresh subagent, model Claude Opus 5.5 (claude-opus-5-5). Effort: not verifiable from inside the dispatch (§11.4.231(F.2)).
 Date: 2026-11-11. Scratch clone: `.../74ce2b36-.../scratchpad/rev_fu_b/constitution` (live checkout untouched; no push, no tag).

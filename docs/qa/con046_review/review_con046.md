@@ -1,7 +1,32 @@
 # Independent review: vehicle/con046 (CM-SUBMODULE-PIN-NOT-DOWNGRADED)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What holds (captured this session)](#what-holds-captured-this-session)
+- [Findings](#findings)
+  - [I-1 important (source-defect): every gitlink change is refused (BLIND) when committing from a linked worktree](#i-1-important-source-defect-every-gitlink-change-is-refused-blind-when-committing-from-a-linked-worktree)
+  - [I-2 important (source-defect): ancestry the gate cannot see is reported as "not a downgrade" (fail-open)](#i-2-important-source-defect-ancestry-the-gate-cannot-see-is-reported-as-not-a-downgrade-fail-open)
+  - [I-3 important (source-defect): expiry is not validated; elapsed or garbage expiries are accepted](#i-3-important-source-defect-expiry-is-not-validated-elapsed-or-garbage-expiries-are-accepted)
+  - [I-4 important (source-defect): the waiver is a producer-controlled bypass (authoriser only non-empty, untracked file honoured)](#i-4-important-source-defect-the-waiver-is-a-producer-controlled-bypass-authoriser-only-non-empty-untracked-file-honoured)
+  - [M-1 minor: non-ASCII submodule path is refused (BLIND) on a forward bump](#m-1-minor-non-ascii-submodule-path-is-refused-blind-on-a-forward-bump)
+  - [M-2 minor: symlinked `--root` refuses a forward bump (BLIND)](#m-2-minor-symlinked---root-refuses-a-forward-bump-blind)
+  - [M-3 minor: the hook is constitution-layout only; installed in a consumer it blocks every commit](#m-3-minor-the-hook-is-constitution-layout-only-installed-in-a-consumer-it-blocks-every-commit)
+  - [M-4 minor (process-doc): scope text omits the unguarded commit paths](#m-4-minor-process-doc-scope-text-omits-the-unguarded-commit-paths)
+  - [M-5 minor (test-instrumentation): reviewer mutants survive the suite](#m-5-minor-test-instrumentation-reviewer-mutants-survive-the-suite)
+  - [M-6 minor (test-instrumentation): 11.4.287(C) hygiene in the mutation test](#m-6-minor-test-instrumentation-114287c-hygiene-in-the-mutation-test)
+  - [M-7 minor: BLIND message gives neither cause nor remedy; BLIND has no waiver path](#m-7-minor-blind-message-gives-neither-cause-nor-remedy-blind-has-no-waiver-path)
+  - [M-8 minor (process-doc): test-first order not followed](#m-8-minor-process-doc-test-first-order-not-followed)
+  - [M-9 minor (follow-up): sideways (diverged) moves pass silently](#m-9-minor-follow-up-sideways-diverged-moves-pass-silently)
+  - [Nits](#nits)
+- [Honesty of scope claims](#honesty-of-scope-claims)
+- [Evidence files (scratchpad)](#evidence-files-scratchpad)
 
 | Field | Value |
 |---|---|

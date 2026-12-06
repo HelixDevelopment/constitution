@@ -1,9 +1,24 @@
 # Skill Activation Guide — shrink a session's skill surface, and prove it shrank
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Task-shaped. Reference detail is in |
 
-**Status:** active. Task-shaped. Reference detail is in
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Task 1 — declare your project's core set](#task-1-declare-your-projects-core-set)
+- [Task 2 — activate one skill on demand](#task-2-activate-one-skill-on-demand)
+- [Task 3 — shrink the surface to core (the main event)](#task-3-shrink-the-surface-to-core-the-main-event)
+- [Task 4 — measure what you actually saved](#task-4-measure-what-you-actually-saved)
+- [Task 5 — bring a skill back](#task-5-bring-a-skill-back)
+- [Task 6 — opt out of pruning for a session or a project](#task-6-opt-out-of-pruning-for-a-session-or-a-project)
+- [Task 7 — run the engine on a host without the constitution submodule](#task-7-run-the-engine-on-a-host-without-the-constitution-submodule)
+- [What "done" looks like](#what-done-looks-like)
+
 [the manual](../manuals/skill_activation_manual.md); "why did it refuse me" is in
 [the FAQ](../faq/skill_activation_faq.md).
 

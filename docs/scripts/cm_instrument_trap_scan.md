@@ -1,6 +1,24 @@
 # cm_instrument_trap_scan.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:13:20Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:13:20Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The rule this gate applies to ITSELF](#the-rule-this-gate-applies-to-itself)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Paired mutation](#paired-mutation)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 Scans shell sources for the five **measured** instrument-trap classes using

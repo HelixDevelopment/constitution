@@ -1,7 +1,24 @@
 # cm_storage_floor_and_scratch_budget_mutation_test.sh — the §1.1 proof that a stub returning 0 cannot pass, and eight reviewer mutants the previous gate let through
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:08:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:08:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The stub case — the structural one](#the-stub-case-the-structural-one)
+  - [`M1`..`M8` — the reviewers' mutants, all of which survived the previous gate](#m1m8-the-reviewers-mutants-all-of-which-survived-the-previous-gate)
+  - [`M-B1`..`M-B6` — regressions the fixes could silently reintroduce](#m-b1m-b6-regressions-the-fixes-could-silently-reintroduce)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

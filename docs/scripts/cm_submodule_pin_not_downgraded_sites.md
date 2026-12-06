@@ -1,6 +1,25 @@
 # cm_submodule_pin_not_downgraded_sites.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why it exists (CON-046 round 11; review r10 section 7; §11.4.276(C)/(E)(3))](#why-it-exists-con-046-round-11-review-r10-section-7-114276ce3)
+  - [What a SITE is](#what-a-site-is)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [The static lint's six assertions](#the-static-lints-six-assertions)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 The **site census and site-table lint** for `CM-SUBMODULE-PIN-NOT-DOWNGRADED`, shipped as two files that share this

@@ -1,7 +1,22 @@
 # multitrack_constitution_sync.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Safety contract (why each step is there)](#safety-contract-why-each-step-is-there)
+- [Usage](#usage)
+- [Environment](#environment)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.35 / §11.4.6 / §11.4.28 / §11.4.113
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_constitution_sync.sh`
 

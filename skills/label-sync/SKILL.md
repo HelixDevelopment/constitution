@@ -6,6 +6,22 @@ version: 1.1.0
 
 # label-sync — always-live work-stream labels (§11.4.182)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-12 |
+| Last modified | 2026-10-14T15:47:29Z |
+| Status | active |
+
+## Table of contents
+
+- [The one rule](#the-one-rule)
+- [Reading the bus](#reading-the-bus)
+- [Switching the alias (operator intent)](#switching-the-alias-operator-intent)
+- [Registering yourself (only when you are not already registered)](#registering-yourself-only-when-you-are-not-already-registered)
+- [Troubleshooting (short)](#troubleshooting-short)
+- [Honest scope](#honest-scope)
+
 Every stream, agent, subagent, flow, shell and command shows the same label:
 
 ```

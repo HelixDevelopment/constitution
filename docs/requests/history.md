@@ -3,11 +3,20 @@
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
 | Status | active; **reconstruction** (see §1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |
 | Tracked items | `CON-645` (the capture hook is not wired, which is why §1 exists) |
+
+## Table of contents
+
+- [1. What this file is, and the boundary of the reconstruction](#1-what-this-file-is-and-the-boundary-of-the-reconstruction)
+- [2. The ledger (newest first)](#2-the-ledger-newest-first)
+- [3. What this ledger proves about the project](#3-what-this-ledger-proves-about-the-project)
+- [4. Append protocol (for the next row)](#4-append-protocol-for-the-next-row)
+
 
 ## 1. What this file is, and the boundary of the reconstruction
 

@@ -1,7 +1,22 @@
 # CON-046 review, round 6 of 6 (operator-extended budget; R_max reached): vehicle/con046 at 349f9a12
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Setup and integrity](#1-setup-and-integrity)
+- [2. RED / GREEN, static gates, author runs](#2-red-green-static-gates-author-runs)
+- [3. The round-5 findings, closed or not (my own RED/GREEN)](#3-the-round-5-findings-closed-or-not-my-own-redgreen)
+- [4. Reviewer-authored mutants (§11.4.194(6)(d)), run against the author's own suite](#4-reviewer-authored-mutants-1141946d-run-against-the-authors-own-suite)
+- [5. Findings](#5-findings)
+- [6. Per-slice verdicts](#6-per-slice-verdicts)
+- [7. Is the hook safe to install?](#7-is-the-hook-safe-to-install)
+- [8. Evidence (all under R = `S/scratchpad/rv046r6.8sUslJ`)](#8-evidence-all-under-r-sscratchpadrv046r68suslj)
 
 | Field | Value |
 |---|---|

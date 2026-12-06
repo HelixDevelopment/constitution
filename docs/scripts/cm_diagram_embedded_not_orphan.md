@@ -1,6 +1,22 @@
 # cm_diagram_embedded_not_orphan.sh
-**Revision:** 2
-**Last modified:** 2026-12-05T01:15:46Z
+
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:15:46Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-DIAGRAM-EMBEDDED-NOT-ORPHAN` for **§11.4.258** — every diagram is *incorporated at its point of use* into

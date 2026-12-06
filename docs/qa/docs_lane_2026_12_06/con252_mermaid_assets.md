@@ -1,9 +1,17 @@
 # SPECKIT004 mermaid assets: how `mmd-08` and `mmd-09` were produced (CON-252, 2026-12-06)
 
-**Revision:** 1
-**Created:** 2026-12-06
-**Last modified:** 2026-12-06T15:32:00Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T15:32:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Verification (§11.4.38: the artefact is opened, not assumed)](#verification-11438-the-artefact-is-opened-not-assumed)
+- [Honest boundary](#honest-boundary)
+
 **Status summary:** records how the two missing SPECKIT004 mermaid images were produced and opened for verification; the asset set has no producer or consumer script, stated as the honest boundary.
 **Authority:** §11.4.38 (installable-asset evidence), §11.4.292 (reproduce first), CON-252.
 

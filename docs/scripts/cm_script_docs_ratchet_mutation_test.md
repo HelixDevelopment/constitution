@@ -1,7 +1,24 @@
 # gates / cm_script_docs_ratchet_mutation_test.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-04T17:37:58Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:37:58Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Sub-cases](#sub-cases)
+- [Inputs and outputs](#inputs-and-outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,23 @@
 # scripts/gates/cm_pi_required_extensions_present_mutation_test.sh — §1.1 paired mutation shim for CM-PI-REQUIRED-EXTENSIONS-PRESENT (§11.4.304)
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:23Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:23Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [The mutations the delegated suite plants](#the-mutations-the-delegated-suite-plants)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

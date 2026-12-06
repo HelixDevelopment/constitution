@@ -1,6 +1,22 @@
 # `scripts/lib/constitution_rule_audits.sh`
-**Revision:** 1
-**Last modified:** 2026-12-05T08:55:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:55:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [The exception file](#the-exception-file)
+- [Per-audit behaviour and honest boundaries](#per-audit-behaviour-and-honest-boundaries)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 The four built-in rule audits behind the §11.4.32 sweep: CONST-053 (`.gitignore` /
 no versioned build artefacts), CONST-052 (§11.4.29 naming), CONST-050(A)

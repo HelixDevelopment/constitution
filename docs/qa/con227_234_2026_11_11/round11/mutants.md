@@ -1,7 +1,19 @@
 # CON-234 round 11: mutant table
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The reviewer's round-10 mutants R01-R22](#1-the-reviewers-round-10-mutants-r01-r22)
+- [2. Round-10 mutants K7-K15, retired](#2-round-10-mutants-k7-k15-retired)
+- [3. Re-applied mutants](#3-re-applied-mutants)
+- [4. The fixer's own mutants of the new mechanism](#4-the-fixers-own-mutants-of-the-new-mechanism)
+- [5. Result of the full run](#5-result-of-the-full-run)
 
 Where the results come from: `tests/release/test_release_tooling_mutations.sh`, the partial full run in
 `mutations_full_partial.txt` (this directory; the run was still going at commit time, see §5). The harness applies each mutant to a scratch copy of the tree and runs

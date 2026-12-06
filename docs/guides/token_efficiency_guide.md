@@ -1,16 +1,29 @@
 # Token Efficiency Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | The jobs people actually do with `scripts/token_efficiency/`: replace a full-file read with a scoped one, pick a file worth reading from a batch, cache an expensive grep, express a compaction threshold honestly, and prove a saving instead of asserting one. |
 | Authority | The shell source governs; this guide is organised by task. Read [the manual](../manuals/token_efficiency_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Task 1 — Replace a full-file read with a scoped one](#task-1-replace-a-full-file-read-with-a-scoped-one)
+- [Task 2 — Read one section of a long document](#task-2-read-one-section-of-a-long-document)
+- [Task 3 — Pick which file is worth reading](#task-3-pick-which-file-is-worth-reading)
+- [Task 4 — Stop re-running the same grep](#task-4-stop-re-running-the-same-grep)
+- [Task 5 — Emit a progress line that is a delta](#task-5-emit-a-progress-line-that-is-a-delta)
+- [Task 6 — Express a compaction threshold without pretending to compact](#task-6-express-a-compaction-threshold-without-pretending-to-compact)
+- [Task 7 — Prove a token saving instead of asserting one](#task-7-prove-a-token-saving-instead-of-asserting-one)
+- [Task 8 — Load the libraries without breaking your script](#task-8-load-the-libraries-without-breaking-your-script)
+- [Task 9 — Clear a cache safely](#task-9-clear-a-cache-safely)
+
 
 Related: [token efficiency manual](../manuals/token_efficiency_manual.md) · [token efficiency FAQ](../faq/token_efficiency_faq.md) · [codegraph manual](../manuals/codegraph_tooling_manual.md) (a cheaper first move than grep for structural questions)
 

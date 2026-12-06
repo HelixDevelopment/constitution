@@ -1,5 +1,11 @@
 # Translation And Localization
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-11-03T12:56:42Z |
+| Status | active |
 ### §11.4.237 — Mandatory exhaustive context-and-spirit-aware translation review: every localized artifact independently reviewed for CONTEXT (source) + SPIRIT (target-language idiom/register) + technical/non-translatable fidelity — accuracy necessary, never sufficient (operator mandate, 2026-08-05)
 
 **Forensic anchor (operator mandate, 2026-08-05):** a translated artifact that is merely ACCURATE — every source token faithfully rendered — can still read as stilted, foreign, machine-literal, register-wrong, or idiom-broken to a native speaker of the target language, and a localization pass that silently mangles a technical term or "translates" a non-translatable product/proper name ships a defect worse than untranslated text; the recurring failure mode is a translation that scores green on an accuracy check while a native reader immediately perceives it as non-native. Accuracy is NECESSARY; it is NOT SUFFICIENT for a slick, polished, professional localization.

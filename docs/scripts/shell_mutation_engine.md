@@ -1,7 +1,21 @@
 # shell_mutation_engine.sh — original-work POSIX-shell mutation engine where "zero killed" must be earned
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:45:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:45:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why it exists, honestly](#why-it-exists-honestly)
+- [The load-bearing idea — a zero must be earned](#the-load-bearing-idea-a-zero-must-be-earned)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

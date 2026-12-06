@@ -1,7 +1,24 @@
 # lib_control_needle.sh — judge a RECORDED control result: does this certification actually certify the zero?
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:18:43Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:18:43Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a failure means, and the top three causes](#what-a-failure-means-and-the-top-three-causes)
+- [How §1.1 proves it is not decoration](#how-11-proves-it-is-not-decoration)
+- [Control-needle aspect (§11.4.201(7)(b))](#control-needle-aspect-1142017b)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

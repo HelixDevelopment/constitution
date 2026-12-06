@@ -1,5 +1,42 @@
 # Host And Resource Safety
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-26 |
+| Last modified | 2026-12-05T19:31:20Z |
+| Status | active |
+
+## Table of contents
+
+  - [§11.4.24 — Build-resource stats tracking mandate (User mandate, 2026-05-14)](#11424-build-resource-stats-tracking-mandate-user-mandate-2026-05-14)
+  - [§11.4.58 — Parallel-development methodology (User mandate, 2026-05-19)](#11458-parallel-development-methodology-user-mandate-2026-05-19)
+  - [§11.4.96 — Safe-parallel-work-with-long-build catalogue + mandate (User mandate, 2026-05-27)](#11496-safe-parallel-work-with-long-build-catalogue-mandate-user-mandate-2026-05-27)
+  - [§11.4.111 — Resolve-by-stable-name-not-by-enumeration-index mandate (research-derived, 2026-06-03)](#114111-resolve-by-stable-name-not-by-enumeration-index-mandate-research-derived-2026-06-03)
+  - [§11.4.119 — Single-resource-owner partitioning for parallel hardware testing mandate (1.1.8-dev remediation, 2026-06-03)](#114119-single-resource-owner-partitioning-for-parallel-hardware-testing-mandate-118-dev-remediation-2026-06-03)
+  - [§11.4.128 — Always-on device-recording mandate (User mandate, 2026-06-06)](#114128-always-on-device-recording-mandate-user-mandate-2026-06-06)
+  - [§11.4.144 — Tracked/recorded-device availability-following mandate (User mandate, 2026-06-10)](#114144-trackedrecorded-device-availability-following-mandate-user-mandate-2026-06-10)
+  - [§11.4.147 — Crashed-agent respawn-until-complete + no-work-loss registry mandate (User mandate, 2026-06-10)](#114147-crashed-agent-respawn-until-complete-no-work-loss-registry-mandate-user-mandate-2026-06-10)
+  - [§11.4.154 — Window-scoped capture + fresh-corpus rotation for feature/QA recordings (User mandate, 2026-06-15)](#114154-window-scoped-capture-fresh-corpus-rotation-for-featureqa-recordings-user-mandate-2026-06-15)
+  - [§11.4.155 — Project-name-prefixed feature/QA recording filenames (User mandate, 2026-06-15)](#114155-project-name-prefixed-featureqa-recording-filenames-user-mandate-2026-06-15)
+  - [§11.4.225 — Scheduler-quota burst-throttling telemetry + interactive-scope isolation from bursty fleets: progressive interactive degradation is diagnosed from throttling accounting over time, never from averages, and an interactive-latency-sensitive process never shares a fixed-quota no-burst scope with a bursty fleet (research-derived, 2026-07-23)](#114225-scheduler-quota-burst-throttling-telemetry-interactive-scope-isolation-from-bursty-fleets-progressive-interactive-degradation-is-diagnosed-from-throttling-accounting-over-time-never-from-averages-and-an-interactive-latency-sensitive-process-never-shares-a-fixed-quota-no-burst-scope-with-a-bursty-fleet-research-derived-2026-07-23)
+  - [§11.4.254 — Boot-time invariant assertion + capability matrix (research-derived, 2026-08-15)](#114254-boot-time-invariant-assertion-capability-matrix-research-derived-2026-08-15)
+  - [§11.4.263 — Process-group signal-safety mandate: NEVER signal pgid ≤ 1, NEVER trust a mock-derived pid/pgid — validate as int > 1 before every `killpg` / `kill(-pid, sig)` / `pkill` / `killall` call (BOB-126 forensic anchor, 2026-08-19)](#114263-process-group-signal-safety-mandate-never-signal-pgid-1-never-trust-a-mock-derived-pidpgid-validate-as-int-1-before-every-killpg-kill-pid-sig-pkill-killall-call-bob-126-forensic-anchor-2026-08-19)
+  - [§11.4.287 — Destructive-path safeguard: no agent, script, hook, test or subagent may recursively delete, re-permission or sync-delete the filesystem root, a system directory, /home, a home directory, an ancestor of it or a protected child of it; enforced by a non-overridable PreToolUse guard, a refusing runtime helper and mandatory script hygiene (User mandate, 2026-10-23)](#114287-destructive-path-safeguard-no-agent-script-hook-test-or-subagent-may-recursively-delete-re-permission-or-sync-delete-the-filesystem-root-a-system-directory-home-a-home-directory-an-ancestor-of-it-or-a-protected-child-of-it-enforced-by-a-non-overridable-pretooluse-guard-a-refusing-runtime-helper-and-mandatory-script-hygiene-user-mandate-2026-10-23)
+  - [§11.4.291 — Capacity-aware decision-model placement: a local decision model runs only when the host's LIVE load leaves room for it; otherwise decision traffic falls back, visibly and with a recorded reason, to the hosted endpoint when its key is present (or to a reasoned absence when it is not); the placement is re-evaluated at any time, including while a model runs; the constitution starts and stops llmctl models on demand and never enables them for boot (User mandate, 2026-10-28)](#114291-capacity-aware-decision-model-placement-a-local-decision-model-runs-only-when-the-hosts-live-load-leaves-room-for-it-otherwise-decision-traffic-falls-back-visibly-and-with-a-recorded-reason-to-the-hosted-endpoint-when-its-key-is-present-or-to-a-reasoned-absence-when-it-is-not-the-placement-is-re-evaluated-at-any-time-including-while-a-model-runs-the-constitution-starts-and-stops-llmctl-models-on-demand-and-never-enables-them-for-boot-user-mandate-2026-10-28)
+  - [§11.4.301 — Cost-tier default-deny: a pay-as-you-go provider alias defaults to its CHEAP model tier, and an expensive tier is reachable ONLY through an explicit opt-in whose value is exactly `1` (User mandate, 2026-12-05)](#114301-cost-tier-default-deny-a-pay-as-you-go-provider-alias-defaults-to-its-cheap-model-tier-and-an-expensive-tier-is-reachable-only-through-an-explicit-opt-in-whose-value-is-exactly-1-user-mandate-2026-12-05)
+  - [§11.4.304 — Pi's working spinner is a known CPU sink that makes long sessions appear STUCK; the remedy is a declared Pi extension and every host running Pi for this project MUST carry the declared extension set (User mandate, 2026-12-05)](#114304-pis-working-spinner-is-a-known-cpu-sink-that-makes-long-sessions-appear-stuck-the-remedy-is-a-declared-pi-extension-and-every-host-running-pi-for-this-project-must-carry-the-declared-extension-set-user-mandate-2026-12-05)
+  - [§12.1 Forbidden operations — directly OR indirectly](#121-forbidden-operations-directly-or-indirectly)
+  - [§12.2 Required safeguards](#122-required-safeguards)
+  - [§12.3 Container hygiene](#123-container-hygiene)
+  - [§12.6 Memory-Budget Ceiling — 60% MAXIMUM](#126-memory-budget-ceiling-60-maximum)
+  - [§12.9 Free-space floor, scratch byte budget, no clones in scratch, and one wait — the DISK axis of §12 (User mandate, 2026-11-08)](#129-free-space-floor-scratch-byte-budget-no-clones-in-scratch-and-one-wait-the-disk-axis-of-12-user-mandate-2026-11-08)
+  - [§12.10 Continuation document — sacred invariant](#1210-continuation-document-sacred-invariant)
+  - [§12.11 — Maximal dynamic resource utilization for containerized builds (User mandate, 2026-07-03)](#1211-maximal-dynamic-resource-utilization-for-containerized-builds-user-mandate-2026-07-03)
+  - [§12.12 — Process/thread-limit (RLIMIT_NPROC) awareness for parallel subagent/multi-process work (User mandate, 2026-07-07)](#1212-processthread-limit-rlimit_nproc-awareness-for-parallel-subagentmulti-process-work-user-mandate-2026-07-07)
+- [Appendix A — Mutation testing — academic and industrial foundations](#appendix-a-mutation-testing-academic-and-industrial-foundations)
+- [Appendix B — Recursive inheritance & path-independence](#appendix-b-recursive-inheritance-path-independence)
+
 ### §11.4.24 — Build-resource stats tracking mandate (User mandate, 2026-05-14)
 
 **Forensic anchor — direct user mandate (verbatim, 2026-05-14):**

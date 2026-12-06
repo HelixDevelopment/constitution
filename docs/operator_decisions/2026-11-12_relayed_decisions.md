@@ -13,6 +13,13 @@
 | Revision 2 | round 3 fixer (Opus 5.5): decision 8 (2026-11-13) recorded; question O-1 of section "Owed decisions" answered by it; CON-243 and CON-308 closed duplicate-of CON-262 through the engine; decisions 1 to 7 unchanged |
 | Revision 3 | round 4 fixer (Opus 5.5), answering round-3 review M-10: the "Items changed" row now lists the items revision 2 changed; the O-1 "why it is open" text states the relationship the round-2 review found (CON-308 closed onto CON-262, CON-262 recording CON-243 as its UNDECIDED candidate), re-checked against the database at 63f80e52 (`docs/qa/tracker_intake_2026_11_12_v4/decision_record_facts.txt`); no decision changed |
 
+## Table of contents
+
+- [Decisions](#decisions)
+- [Reminder, 2026-11-13 00:34](#reminder-2026-11-13-0034)
+- [Owed decisions](#owed-decisions)
+
+
 This record is the section 11.4.66 decision record for the answers below. The operator gave them in
 an interactive session and the conductor relayed them; they are not quoted verbatim. Where this
 record maps an answer to an item, the mapping is the recorder's. Every item id here was minted on

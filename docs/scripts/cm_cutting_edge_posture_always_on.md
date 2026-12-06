@@ -1,6 +1,24 @@
 # cm_cutting_edge_posture_always_on.sh
-**Revision:** 1
-**Last modified:** 2026-12-08T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-08T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Control needles (§11.4.201(6)/(7)(b))](#control-needles-11420167b)
+- [Related scripts](#related-scripts)
+- [Declared NOT-CHECKED gap (§11.4.6)](#declared-not-checked-gap-1146)
+- [Last verified](#last-verified)
 
 ## Overview
 The `CM-CUTTING-EDGE-POSTURE-ALWAYS-ON` gate for **§11.4.260**. The anchor mandates that

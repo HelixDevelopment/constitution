@@ -1,7 +1,23 @@
 # multitrack_build.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [The dry-run default is the point](#the-dry-run-default-is-the-point)
+- [Exit codes](#exit-codes)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.167(F) / §11.4.119 / §11.4.116 / §11.4.77 / §11.4.133 / §12.7 / §12.8 / §12.9
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_build.sh`
 

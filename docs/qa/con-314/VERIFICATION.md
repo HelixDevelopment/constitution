@@ -1,7 +1,19 @@
 # CON-314 verification — RED then GREEN captured in-session
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:57:43Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:57:43Z |
+| Status | active |
+
+## Table of contents
+
+- [The item](#the-item)
+- [What was found while verifying it](#what-was-found-while-verifying-it)
+- [Captured evidence — BOTH polarities, this session](#captured-evidence-both-polarities-this-session)
+- [Why the canary mattered](#why-the-canary-mattered)
+- [Non-claims](#non-claims)
 
 ## The item
 

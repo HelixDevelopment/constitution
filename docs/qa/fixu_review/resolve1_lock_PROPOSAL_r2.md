@@ -1,7 +1,17 @@
 # resolve1 excluded-set change: corrected proposal (fixu round 2, review P-1 and P-2)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [What changes](#what-changes)
+- [Procedure (corrected)](#procedure-corrected)
+- [Rehearsal (disposable clone, measured 2026-11-06)](#rehearsal-disposable-clone-measured-2026-11-06)
 
 Status: APPLIED in e6b16598 (lock 53 -> 55 rows); kept unchanged below as the record (section 11.4.215). Original status line: PROPOSAL. Not applied in any tracked tree. `config/full_suite_excluded.lock` is not edited by hand,
 and the acceptance is the operator's act (a rostered reviewer). This replaces

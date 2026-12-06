@@ -1,9 +1,30 @@
 # Reporting Directives Manual — `scripts/reporting/` (`ISSUE`/`BUG`/`TASK` intake, config schema, exit codes)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Reference manual for the §11.4.202 reporting-directive engine. |
 
-**Status:** active. Reference manual for the §11.4.202 reporting-directive engine.
+## Table of contents
+
+- [1. What the engine guarantees](#1-what-the-engine-guarantees)
+- [2. Pieces](#2-pieces)
+- [3. Invocation](#3-invocation)
+  - [3.1 `--kind` and Type mapping](#31---kind-and-type-mapping)
+  - [3.2 Report text precedence](#32-report-text-precedence)
+  - [3.3 Structured sections](#33-structured-sections)
+  - [3.4 Behaviour-changing flags](#34-behaviour-changing-flags)
+- [4. Configuration (consumer-owned DATA)](#4-configuration-consumer-owned-data)
+- [5. Binary resolution](#5-binary-resolution)
+- [6. Outputs](#6-outputs)
+- [7. Exit codes](#7-exit-codes)
+- [8. Verdict vocabulary](#8-verdict-vocabulary)
+- [9. The directive grammar this engine is driven by (§11.4.140)](#9-the-directive-grammar-this-engine-is-driven-by-114140)
+- [10. What this manual does not cover](#10-what-this-manual-does-not-cover)
+- [11. Related documents](#11-related-documents)
+
 Task-shaped: [the reporting guide](../guides/reporting_directives_guide.md). Recurring questions:
 [the reporting FAQ](../faq/reporting_directives_faq.md).
 

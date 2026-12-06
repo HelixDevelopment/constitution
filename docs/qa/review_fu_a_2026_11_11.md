@@ -1,7 +1,33 @@
 # Independent §11.4.142 / §11.4.209 review: fu_a bundle (follow-ups CON-159, CON-160, CON-161, CON-162)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict: GO-with-follow-ups. 0 critical, 0 important, 3 minor, 4 nit](#verdict-go-with-follow-ups-0-critical-0-important-3-minor-4-nit)
+- [What I ran (all in the clone, this session)](#what-i-ran-all-in-the-clone-this-session)
+- [Source re-derivation ("source unchanged, already correct")](#source-re-derivation-source-unchanged-already-correct)
+- [Per-item verdicts](#per-item-verdicts)
+  - [CON-160: GO](#con-160-go)
+  - [CON-161: GO-with-follow-up (m1)](#con-161-go-with-follow-up-m1)
+  - [CON-159: GO (n1)](#con-159-go-n1)
+  - [CON-162: GO-with-follow-ups (m2, m3, n2, n3)](#con-162-go-with-follow-ups-m2-m3-n2-n3)
+- [Reviewer-authored mutants (§11.4.194(6)(d)): 8 run, 4 killed, 4 survived](#reviewer-authored-mutants-1141946d-8-run-4-killed-4-survived)
+- [Findings](#findings)
+  - [m1: minor, test-instrumentation (CON-161). The ps-failure path the parent asked for is still unpinned (RD survives)](#m1-minor-test-instrumentation-con-161-the-ps-failure-path-the-parent-asked-for-is-still-unpinned-rd-survives)
+  - [m2: minor, test-instrumentation (CON-162 n1). The §11.4.263 refusal of `kill_session` is not pinned (RG survives)](#m2-minor-test-instrumentation-con-162-n1-the-114263-refusal-of-kill_session-is-not-pinned-rg-survives)
+  - [m3: minor, test-instrumentation (CON-162 n2). The STALE-on-KILLED wiring in `main()` is untested (RI survives)](#m3-minor-test-instrumentation-con-162-n2-the-stale-on-killed-wiring-in-main-is-untested-ri-survives)
+  - [n1: nit (CON-159). The wording guard is phrase-exact (RH survives)](#n1-nit-con-159-the-wording-guard-is-phrase-exact-rh-survives)
+  - [n2: nit (CON-162 n2). A ledger key whose mutant is `KILLED-TIMEOUT` is not flagged STALE](#n2-nit-con-162-n2-a-ledger-key-whose-mutant-is-killed-timeout-is-not-flagged-stale)
+  - [n3: nit, process-doc (CON-162). n3 stays open inside an item set to Ready for testing](#n3-nit-process-doc-con-162-n3-stays-open-inside-an-item-set-to-ready-for-testing)
+  - [n4: nit, process-doc (all four). Stale description sentence](#n4-nit-process-doc-all-four-stale-description-sentence)
+- [RED baseline for Y6 (the author's record says "no verdict, r1 hung")](#red-baseline-for-y6-the-authors-record-says-no-verdict-r1-hung)
+- [Not re-verified](#not-re-verified)
 
 | Field | Value |
 |---|---|

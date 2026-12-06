@@ -1,5 +1,17 @@
 # Issues
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-05-31 |
+| Last modified | 2026-05-31T06:23:40Z |
+| Status | active |
+
+## Table of contents
+
+- [WIT-501 — participant-attributed item carrying both attribution fields](#wit-501-participant-attributed-item-carrying-both-attribution-fields)
+- [WIT-502 — item attributed to the system agent only](#wit-502-item-attributed-to-the-system-agent-only)
+
 Preamble prose that is not a workable item — kept verbatim as a raw segment.
 
 ## WIT-501 — participant-attributed item carrying both attribution fields

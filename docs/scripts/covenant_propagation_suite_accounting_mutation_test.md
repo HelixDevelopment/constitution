@@ -1,7 +1,24 @@
 # covenant_propagation_suite_accounting_mutation_test.sh — the §1.1 proof that a failing self-test reaches the suite's exit code AND its tally
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:26:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:26:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why it exists — a measured false PASS](#why-it-exists-a-measured-false-pass)
+  - [The five directions](#the-five-directions)
+  - [The seven accounting mutants](#the-seven-accounting-mutants)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

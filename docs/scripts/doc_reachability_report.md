@@ -1,7 +1,24 @@
 # `doc_reachability_report.py` — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:17:23Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Scope](#scope)
+- [What counts as a link](#what-counts-as-a-link)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+- [Cross-references](#cross-references)
 
 ## Overview
 

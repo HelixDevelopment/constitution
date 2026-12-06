@@ -1,8 +1,11 @@
 # Workable-Item Tracker — Task Guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** Task-oriented walkthroughs for the jobs people actually do against `scripts/workable-items/`: open, close, diagnose a refusal, repair drift, re-import state, and audit.
 **Authority:** Constitution §11.4.93 and the composed anchors named in the [manual](../manuals/workable_items_manual.md). The code governs where this guide and it disagree.
 **Scope:** Universal (§11.4.17).

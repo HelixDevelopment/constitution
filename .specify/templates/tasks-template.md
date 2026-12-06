@@ -5,6 +5,41 @@ description: "Task list template for feature implementation"
 
 # Tasks: [FEATURE NAME]
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Format: `\[ID\] \[P?\] \[Story\] Description`](#format-id-p-story-description)
+- [Path Conventions](#path-conventions)
+- [Phase 1: Setup (Shared Infrastructure)](#phase-1-setup-shared-infrastructure)
+- [Phase 2: Foundational (Blocking Prerequisites)](#phase-2-foundational-blocking-prerequisites)
+- [Phase 3: User Story 1 - \[Title\] (Priority: P1) 🎯 MVP](#phase-3-user-story-1---title-priority-p1-mvp)
+  - [Tests for User Story 1 (OPTIONAL - only if tests requested) ⚠️](#tests-for-user-story-1-optional---only-if-tests-requested-)
+  - [Implementation for User Story 1](#implementation-for-user-story-1)
+- [Phase 4: User Story 2 - \[Title\] (Priority: P2)](#phase-4-user-story-2---title-priority-p2)
+  - [Tests for User Story 2 (OPTIONAL - only if tests requested) ⚠️](#tests-for-user-story-2-optional---only-if-tests-requested-)
+  - [Implementation for User Story 2](#implementation-for-user-story-2)
+- [Phase 5: User Story 3 - \[Title\] (Priority: P3)](#phase-5-user-story-3---title-priority-p3)
+  - [Tests for User Story 3 (OPTIONAL - only if tests requested) ⚠️](#tests-for-user-story-3-optional---only-if-tests-requested-)
+  - [Implementation for User Story 3](#implementation-for-user-story-3)
+- [Phase N: Polish & Cross-Cutting Concerns](#phase-n-polish-cross-cutting-concerns)
+- [Dependencies & Execution Order](#dependencies-execution-order)
+  - [Phase Dependencies](#phase-dependencies)
+  - [User Story Dependencies](#user-story-dependencies)
+  - [Within Each User Story](#within-each-user-story)
+  - [Parallel Opportunities](#parallel-opportunities)
+- [Parallel Example: User Story 1](#parallel-example-user-story-1)
+- [Implementation Strategy](#implementation-strategy)
+  - [MVP First (User Story 1 Only)](#mvp-first-user-story-1-only)
+  - [Incremental Delivery](#incremental-delivery)
+  - [Parallel Team Strategy](#parallel-team-strategy)
+- [Notes](#notes)
+
 **Input**: Design documents from `/specs/[###-feature-name]/`
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/

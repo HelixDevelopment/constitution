@@ -1,7 +1,22 @@
 # multitrack_fallback_monitor.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why a transcript tail, and not an exit code](#why-a-transcript-tail-and-not-an-exit-code)
+- [The signature and its sub-classification](#the-signature-and-its-sub-classification)
+- [Usage](#usage)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.187 / §11.4.101 / §11.4.128 / §11.4.6
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/multitrack_fallback_monitor.sh`
 

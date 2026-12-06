@@ -1,6 +1,24 @@
 # cm_installer_no_push_no_force.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [(a) STRUCTURE — a real shell lexer, not a regex](#a-structure-a-real-shell-lexer-not-a-regex)
+  - [(b) ALLOW-LIST OF EXTERNAL COMMANDS](#b-allow-list-of-external-commands)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-INSTALLER-NO-PUSH-NO-FORCE`.

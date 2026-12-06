@@ -11,6 +11,20 @@
 | Scope | Universal (§11.4.17, §11.4.35): the floor, the byte budget and the work root are consumer DATA; nothing here names a project path, a user name or a vendor volume. |
 | Issues | Two recorded gaps, both in "Wire it into your entry point": no production caller, and no consumer declares a floor. One recorded defect in `helix_work_report` ("The provenance report cannot report provenance"). |
 
+## Table of contents
+
+- [What this exists for](#what-this-exists-for)
+- [Task: put large work data somewhere sane](#task-put-large-work-data-somewhere-sane)
+  - [Recorded defect: the provenance report cannot report provenance](#recorded-defect-the-provenance-report-cannot-report-provenance)
+- [Task: refuse a build before it fills the disk](#task-refuse-a-build-before-it-fills-the-disk)
+- [Task: read the exit codes without fooling yourself](#task-read-the-exit-codes-without-fooling-yourself)
+- [Task: budget one scratch area, and catch a clone in it](#task-budget-one-scratch-area-and-catch-a-clone-in-it)
+- [Task: guard a writer that is already running](#task-guard-a-writer-that-is-already-running)
+- [Task: prove the mechanism still refuses](#task-prove-the-mechanism-still-refuses)
+- [Wire it into your entry point — two gaps you must close in your project](#wire-it-into-your-entry-point-two-gaps-you-must-close-in-your-project)
+- [Honest boundaries (§11.4.6)](#honest-boundaries-1146)
+
+
 Reference (manual class): [`../scripts/helix_work_dir.md`](../scripts/helix_work_dir.md) and
 [`../scripts/storage_budget.md`](../scripts/storage_budget.md) are the §11.4.18 reference documents for
 the two libraries — function-by-function, with the declaration table. This guide is the task side of the

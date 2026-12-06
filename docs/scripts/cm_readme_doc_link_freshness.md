@@ -6,8 +6,21 @@
 | Anchor | §11.4.57 |
 | Script | `scripts/gates/cm_readme_doc_link_freshness.sh` |
 | Paired mutation test | `scripts/gates/cm_readme_doc_link_freshness_mutation_test.sh` |
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:43:39Z |
 | Status | implemented |
 | Last verified | 2026-12-07 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+
 
 ## Overview
 

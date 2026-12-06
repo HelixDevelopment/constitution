@@ -3,12 +3,21 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:00:00Z |
 | Status | active |
 | Anchor | §11.4.266 (claim-vs-reality ledger: every ADVERTISED capability is a row, typed from the closed bluff-type vocabulary) |
 | Advertised surface | the README.md badge row (the first `shields.io/badge/` line); static badges declared in `config/static_badges.list` are outside the claim set |
 | Gate | `scripts/gates/cm_claim_reality_ledger_complete.sh` (CM-CLAIM-REALITY-LEDGER-COMPLETE, §11.4.266) |
 | Measured on | `main`, revision 1 of this file |
+
+## Table of contents
+
+- [1. What this file is, and what it is not](#1-what-this-file-is-and-what-it-is-not)
+- [2. The ledger](#2-the-ledger)
+- [3. Known weight of each type in this repository](#3-known-weight-of-each-type-in-this-repository)
+- [4. Provenance](#4-provenance)
+
 
 ## 1. What this file is, and what it is not
 

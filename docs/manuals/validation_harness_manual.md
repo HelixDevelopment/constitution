@@ -1,7 +1,21 @@
 # Validation Harness Manual — `scripts/validation/` (verification run, paired mutation, PVL checker)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Purpose](#1-purpose)
+- [2. Pieces](#2-pieces)
+- [3. `run_verification.sh`](#3-run_verificationsh)
+- [4. `meta_test_verification.sh`](#4-meta_test_verificationsh)
+- [5. `check_provisional_verification_lines.py`](#5-check_provisional_verification_linespy)
+- [6. Configuration](#6-configuration)
+- [7. Honest boundary](#7-honest-boundary)
 
 Reference documentation for `scripts/validation/`. Task-shaped walkthroughs are in
 [`../guides/validation_guide.md`](../guides/validation_guide.md); recurring confusion is in

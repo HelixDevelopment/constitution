@@ -3,12 +3,27 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
 | Status | active |
 | Anchor | §11.4.246 (reproducible + hermetic builds + supply-chain integrity at SLSA Build Level 2 as the fleet-wide minimum) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, host tools probed at `2026-12-05T09:23:34+01:00` |
 | Measured by | `CON-670` (agent session), every claim below carries the command or file:line that produced it |
 | Tracked items | `CON-641` (reach L2), `CON-649` (renderer versions unpinned), `CON-650` (install-time unpinned fetch), `CON-642` (no retest evidence for this tree) |
+
+## Table of contents
+
+- [1. Verdict](#1-verdict)
+- [2. Clause-by-clause, against the published requirements](#2-clause-by-clause-against-the-published-requirements)
+- [3. What is actually hermetic, and what is not](#3-what-is-actually-hermetic-and-what-is-not)
+  - [3.1 Source is byte-pinned — `\[VERIFIED\]`](#31-source-is-byte-pinned-verified)
+  - [3.2 Go dependency inputs — partly pinned, and the unpinned half fails loudly](#32-go-dependency-inputs-partly-pinned-and-the-unpinned-half-fails-loudly)
+  - [3.3 Rendered documents are NOT reproducible across hosts — `CON-649`](#33-rendered-documents-are-not-reproducible-across-hosts-con-649)
+  - [3.4 Install-time network reach with no digest pin — `CON-650`](#34-install-time-network-reach-with-no-digest-pin-con-650)
+- [4. Supply-chain extension (§11.4.246) — dependency provenance](#4-supply-chain-extension-114246-dependency-provenance)
+- [5. What would move this to L2 (the CON-641 remediation)](#5-what-would-move-this-to-l2-the-con-641-remediation)
+- [6. Provenance of this document](#6-provenance-of-this-document)
+
 
 ## 1. Verdict
 

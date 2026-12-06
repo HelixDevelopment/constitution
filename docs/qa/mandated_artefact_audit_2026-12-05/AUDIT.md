@@ -1,7 +1,27 @@
 # Mandated-artefact audit — 2026-12-05 (CON-671)
 
-**Revision:** 1  
-**Last modified:** 2026-12-05T08:24:07Z  
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T08:24:07Z |
+| Status | active |
+
+## Table of contents
+
+- [Scope](#scope)
+- [Why this audit exists](#why-this-audit-exists)
+- [Summary](#summary)
+- [F1 — silent gaps (a rule claimed in force, nothing enforcing or recording it)](#f1-silent-gaps-a-rule-claimed-in-force-nothing-enforcing-or-recording-it)
+  - [F1 evidence](#f1-evidence)
+- [F2 — present but unwired (the file exists; nothing invokes it)](#f2-present-but-unwired-the-file-exists-nothing-invokes-it)
+  - [F2 evidence](#f2-evidence)
+- [F3 — full ledger (all 35 rows)](#f3-full-ledger-all-35-rows)
+- [Evidence appendix](#evidence-appendix)
+- [Method and control needles](#method-and-control-needles)
+- [What would close each gap](#what-would-close-each-gap)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+
 **Roadmap-Item:** CON-671  
 **Status:** read-only audit — no fixes applied
 

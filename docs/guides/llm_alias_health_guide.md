@@ -1,16 +1,29 @@
 # llm-alias-health Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | The jobs people actually do with the alias health engine: build it, write a config, run one sweep, read the ranking, feed a ruler, and debug the three failure shapes (config error, `unknown`, stale snapshot). |
 | Authority | The Go source governs; this guide is organised by task. Read [the manual](../manuals/llm_alias_health_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). Every alias, path and credential variable name below is example DATA; the real values belong to the consumer. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Task 1 — Build the binary](#task-1-build-the-binary)
+- [Task 2 — Write a config for your aliases](#task-2-write-a-config-for-your-aliases)
+- [Task 3 — Run one sweep and read the result](#task-3-run-one-sweep-and-read-the-result)
+- [Task 4 — Read the ranking as a dispatch order](#task-4-read-the-ranking-as-a-dispatch-order)
+- [Task 5 — Find the alias a worker should use right now](#task-5-find-the-alias-a-worker-should-use-right-now)
+- [Task 6 — Diagnose a config error](#task-6-diagnose-a-config-error)
+- [Task 7 — Diagnose every alias being `unknown`](#task-7-diagnose-every-alias-being-unknown)
+- [Task 8 — Wire it into a recurring sweep](#task-8-wire-it-into-a-recurring-sweep)
+- [Task 9 — Report health without overclaiming](#task-9-report-health-without-overclaiming)
+
 
 Related: [alias health manual](../manuals/llm_alias_health_manual.md) · [alias health FAQ](../faq/llm_alias_health_faq.md) · [multitrack guide](multitrack_guide.md)
 

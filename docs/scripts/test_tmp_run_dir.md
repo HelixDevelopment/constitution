@@ -1,7 +1,26 @@
 # test_tmp_run_dir.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-05T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [API surface](#api-surface)
+  - [Suites](#suites)
+  - [Exit codes](#exit-codes)
+  - [Output](#output)
+- [Sharp edges — these look like bugs and are not](#sharp-edges-these-look-like-bugs-and-are-not)
+  - [Known gap (reported, not worked around)](#known-gap-reported-not-worked-around)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

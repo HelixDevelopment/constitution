@@ -1,15 +1,22 @@
 # Draft tracked item: ages on wall time where no monotonic source exists (round 9, R8-6 residue)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Type | Task |
+| Revision | 1 |
+| Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | Queued (draft, minted at landing) |
 | Id | CON-PENDING-MONO-FALLBACK (draft id; the lander mints the real id, §11.4.54) |
 | Source | review of 3bd53782, finding R8-6 (minor); round-9 fix and its honest limit |
 | Reproduction | `UNSET` (a Task, not a defect report) |
+
+## Table of contents
+
+- [What round 9 does](#what-round-9-does)
+- [What is left](#what-is-left)
+- [Acceptance](#acceptance)
+
 
 ## What round 9 does
 

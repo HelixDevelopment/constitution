@@ -1,7 +1,26 @@
 # The "Ask DeepWiki" badge — consumer guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T16:18:40Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:18:40Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the badge looks like](#1-what-the-badge-looks-like)
+- [2. When it runs](#2-when-it-runs)
+- [3. What is wired (the exact snippet, as landed)](#3-what-is-wired-the-exact-snippet-as-landed)
+  - [3b. Registering the periodic run (systemd `--user`, the repo's existing pattern)](#3b-registering-the-periodic-run-systemd---user-the-repos-existing-pattern)
+- [4. Declaring your identity (optional, and only sometimes needed)](#4-declaring-your-identity-optional-and-only-sometimes-needed)
+- [5. Enable it, disable it, and its default](#5-enable-it-disable-it-and-its-default)
+- [5b. What it writes, and how to remove the badge](#5b-what-it-writes-and-how-to-remove-the-badge)
+- [6. How to verify](#6-how-to-verify)
+- [7. Reading the verdicts](#7-reading-the-verdicts)
+- [8. Honest limits](#8-honest-limits)
+- [9. Related documents](#9-related-documents)
+- [Last verified](#last-verified)
 
 **Audience:** any project that incorporates the Helix Constitution and wants the badge, plus the people who wire
 and operate it.

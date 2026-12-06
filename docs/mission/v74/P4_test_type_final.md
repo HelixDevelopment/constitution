@@ -1,7 +1,20 @@
 # P4 — Test-type coverage: the final 15-row table (real gate verdict + recorded exit codes)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T09:29:09Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:29:09Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The tool verdict (real, captured this run)](#1-the-tool-verdict-real-captured-this-run)
+- [2. The 15-row table](#2-the-15-row-table)
+  - [Count of types with a REAL executed PASS](#count-of-types-with-a-real-executed-pass)
+- [3. Types with ZERO tests, and their §11.4.3 SKIP reason](#3-types-with-zero-tests-and-their-1143-skip-reason)
+- [4. What is still open (no fix attempted here)](#4-what-is-still-open-no-fix-attempted-here)
+- [5. Honest boundary](#5-honest-boundary)
 
 Scope: the 15 §11.4.27 test types against `config/full_suite_manifest.tsv`, plus the **real captured exit code**
 already recorded for each type. This document does not re-run the suites: the exit codes below are read from

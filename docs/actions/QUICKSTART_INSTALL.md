@@ -1,7 +1,20 @@
 # Quick Start — How do I install this in a new project?
 
-**Revision:** 2
-**Last modified:** 2026-07-14T22:05:00Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-07-14 |
+| Last modified | 2026-07-14T22:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Prerequisite](#prerequisite)
+- [The one command](#the-one-command)
+- [Verify](#verify)
+- [The one-time step you need only if the `claude` CLI is missing](#the-one-time-step-you-need-only-if-the-claude-cli-is-missing)
+- [After installation](#after-installation)
+
 **Authority:** constitution §11.4.140 + §11.4.164 (post-update auto-propagation) + §11.4.75 (mechanical enforcement)
 **Maintainer:** constitution submodule
 **Scope:** the one-page version. Full detail: [ADMIN_MANUAL.md](ADMIN_MANUAL.md) · [REFERENCE.md](REFERENCE.md)

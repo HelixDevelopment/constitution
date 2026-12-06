@@ -1,7 +1,27 @@
 # `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 zero-findings audit sweep
 
-**Revision:** 15
-**Last modified:** 2026-12-06T20:35:32Z
+| Field | Value |
+|---|---|
+| Revision | 15 |
+| Created | 2026-12-03 |
+| Last modified | 2026-12-06T20:35:32Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Two metrics, not one (measured 2026-12-06)](#two-metrics-not-one-measured-2026-12-06)
+- [The closed ten-class vocabulary (measured on this repository)](#the-closed-ten-class-vocabulary-measured-on-this-repository)
+- [Carrier vs fork candidate in class 9 (measured 2026-12-06)](#carrier-vs-fork-candidate-in-class-9-measured-2026-12-06)
+- [Occurrence vs mention in class 10 (measured 2026-12-07)](#occurrence-vs-mention-in-class-10-measured-2026-12-07)
+- [Marker vs word in class 5 (measured 2026-12-06)](#marker-vs-word-in-class-5-measured-2026-12-06)
+- [Record shape](#record-shape)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

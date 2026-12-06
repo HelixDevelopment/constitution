@@ -1,7 +1,17 @@
 # Auto-commit pin review, 2026-10-31
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-31 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [What changed](#what-changed)
+- [Scans (run over the concatenated `git show` output of the three commits)](#scans-run-over-the-concatenated-git-show-output-of-the-three-commits)
+- [Limits (UNCONFIRMED)](#limits-unconfirmed)
 
 | Field | Value |
 |---|---|

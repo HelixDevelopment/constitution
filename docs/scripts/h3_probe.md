@@ -1,7 +1,23 @@
 # `scripts/net/h3_probe.py`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T23:46:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:34:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Arguments](#arguments)
+- [Outputs and exit codes](#outputs-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Measures whether an endpoint **really serves HTTP/3** — a real QUIC handshake
 with ALPN `h3` plus a real HTTP/3 request — rather than whether it advertises h3.

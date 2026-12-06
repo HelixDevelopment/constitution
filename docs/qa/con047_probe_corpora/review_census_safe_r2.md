@@ -1,7 +1,28 @@
 # Independent re-review, round 2: vehicle/census-safe (head bc788b7)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What was run (this session)](#1-what-was-run-this-session)
+- [2. Status of the round-1 findings](#2-status-of-the-round-1-findings)
+- [3. New findings](#3-new-findings)
+  - [N1 (important, source-defect, proof-of-batch surface, BLOCKING) — a reviewer mutation of the F1 fix survives: keyword-prefixed assignments are unpinned](#n1-important-source-defect-proof-of-batch-surface-blocking-a-reviewer-mutation-of-the-f1-fix-survives-keyword-prefixed-assignments-are-unpinned)
+  - [N2 (minor, source-defect, latent, fail-closed direction) — the reorder adds false positives for option-argument and env-prefix assignments](#n2-minor-source-defect-latent-fail-closed-direction-the-reorder-adds-false-positives-for-option-argument-and-env-prefix-assignments)
+  - [N3 (minor, source-defect, pre-existing, out of this diff's class) — F7 hides real jq programs on lines that DO name jq, and a one-line fix is measured](#n3-minor-source-defect-pre-existing-out-of-this-diffs-class-f7-hides-real-jq-programs-on-lines-that-do-name-jq-and-a-one-line-fix-is-measured)
+  - [N4 (minor, process-doc) — follow-ups and the landing state are not tracked](#n4-minor-process-doc-follow-ups-and-the-landing-state-are-not-tracked)
+  - [N5 (nit, process-doc) — CLASS RULE comment precision](#n5-nit-process-doc-class-rule-comment-precision)
+- [4. Reviewer mutants (round 2; none is in the author's set)](#4-reviewer-mutants-round-2-none-is-in-the-authors-set)
+- [5. Probe matrix (47 shapes, real census CLI, every census rc 0)](#5-probe-matrix-47-shapes-real-census-cli-every-census-rc-0)
+- [6. Heuristic-tower assessment (11.4.250) and the structural approach](#6-heuristic-tower-assessment-114250-and-the-structural-approach)
+- [7. CON-047 evidence, commit 94a1d28](#7-con-047-evidence-commit-94a1d28)
+- [8. Merge with main 8e496db](#8-merge-with-main-8e496db)
+- [9. Verdict](#9-verdict)
 
 | Field | Value |
 |---|---|

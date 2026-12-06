@@ -10,6 +10,22 @@
 | Audience | end users of any CLI agent that includes the constitution submodule |
 | Inputs | `docs/research/action_prefix_system/{DESIGN.md,GRAMMAR_ADDENDUM.md,IMPLEMENTATION_REPORT.md}` |
 
+## Table of contents
+
+- [1. What the action-prefix system is](#1-what-the-action-prefix-system-is)
+- [2. The five equivalent invocation forms](#2-the-five-equivalent-invocation-forms)
+  - [2.1 The separators (do not confuse them)](#21-the-separators-do-not-confuse-them)
+- [3. The `BACKGROUND` action's effect](#3-the-background-actions-effect)
+  - [3.1 The `REMINDER` action's effect](#31-the-reminder-actions-effect)
+- [4. The escape — discussing an action without triggering it](#4-the-escape-discussing-an-action-without-triggering-it)
+- [5. Other grammar rules you should know](#5-other-grammar-rules-you-should-know)
+- [6. Per-agent support matrix](#6-per-agent-support-matrix)
+  - [6.1 Honest §11.4.3 boundary — Claude-Code-only mechanical rewrite](#61-honest-1143-boundary-claude-code-only-mechanical-rewrite)
+- [7. Quick-start — how it loads out-of-the-box](#7-quick-start-how-it-loads-out-of-the-box)
+- [8. What is implemented (read before relying on a form)](#8-what-is-implemented-read-before-relying-on-a-form)
+- [9. Related documents](#9-related-documents)
+
+
 > Anti-bluff (§11.4.6): this guide documents only what the design + the
 > verified implementation actually do. Where a feature is designed but not yet
 > implemented, that is stated explicitly as **(spec-only)** — never implied to

@@ -3,10 +3,20 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |
 | Status | active |
 | Paired gate | `CM-RELEASE-TOGGLE-TRACKED-EXPIRY` (`scripts/gates/cm_release_toggle_tracked_expiry.sh`) |
 | Anchor | §1.1 (paired mutation), §11.4.230(D.2), §11.4.197, §11.4.54 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Internals](#internals)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

@@ -1,7 +1,22 @@
 # selftest_mutations.sh — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-05T01:11:01Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:11:01Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The cases](#the-cases)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Script: `scripts/pr/selftest_mutations.sh`. Case file: `tests/pr/test_pr_mutations.sh`. Companion:
 [`selftest.sh`](selftest.md). Engine guide: [`pr_deliver.md`](pr_deliver.md), manual:

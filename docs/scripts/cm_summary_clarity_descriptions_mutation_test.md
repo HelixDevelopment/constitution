@@ -1,9 +1,23 @@
 # cm_summary_clarity_descriptions_mutation_test
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [What is mutated](#what-is-mutated)
+- [Guarantees](#guarantees)
+- [Usage](#usage)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_summary_clarity_descriptions_mutation_test.sh`  
 **Gate under test:** `scripts/gates/cm_summary_clarity_descriptions.sh`  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:24Z
 
 ## Overview
 The paired §1.1 mutation test for `cm_summary_clarity_descriptions`: it mutates the CONDITION the gate asserts, on

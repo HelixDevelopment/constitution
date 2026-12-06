@@ -1,7 +1,22 @@
 # test_codegraph_mcp_mutate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:12:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why the table is data, separated from the harness](#why-the-table-is-data-separated-from-the-harness)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_codegraph_mcp_mutate.py` (29 lines).
 Used by: [`test_codegraph_mcp_mutations`](test_codegraph_mcp_mutations.md).

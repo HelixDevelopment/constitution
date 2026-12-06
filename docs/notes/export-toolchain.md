@@ -1,7 +1,25 @@
 # Export toolchain — measured state, and how §11.4.60 became enforceable
 
-**Revision:** 1
-**Last modified:** 2026-12-04T13:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T09:00:40Z |
+| Status | active |
+
+## Table of contents
+
+- [Why this note exists](#why-this-note-exists)
+- [1. Toolchain availability (measured, never assumed)](#1-toolchain-availability-measured-never-assumed)
+- [2. Path taken](#2-path-taken)
+- [3. Before / after, proved by two independent validators](#3-before-after-proved-by-two-independent-validators)
+  - [The converter defect that made the first generation malformed](#the-converter-defect-that-made-the-first-generation-malformed)
+  - [BEFORE — the project's own well-formedness walk](#before-the-projects-own-well-formedness-walk)
+  - [AFTER — after the converter fix and regeneration](#after-after-the-converter-fix-and-regeneration)
+- [4. What enforces it now](#4-what-enforces-it-now)
+- [5. Owed (honest gaps, tracked for the operator)](#5-owed-honest-gaps-tracked-for-the-operator)
+- [Related documents](#related-documents)
+- [Last verified](#last-verified)
 
 ## Why this note exists
 

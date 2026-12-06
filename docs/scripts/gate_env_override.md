@@ -1,7 +1,24 @@
 # gate_env_override.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:15:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:15:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The decision table](#the-decision-table)
+- [Contract — what a caller must set, what it may read](#contract-what-a-caller-must-set-what-it-may-read)
+- [Exit codes / return values](#exit-codes-return-values)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

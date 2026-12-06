@@ -1,7 +1,21 @@
 # Release log — helixconstitution-v73.7
 
-**Revision:** 1
-**Last modified:** 2026-12-04T13:13:19Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Changes by type](#changes-by-type)
+  - [Features (1)](#features-1)
+  - [Fixes (2)](#fixes-2)
+  - [Documentation (4)](#documentation-4)
+  - [Chores and maintenance (2)](#chores-and-maintenance-2)
+- [Full commit list (9 commits, newest first)](#full-commit-list-9-commits-newest-first)
+- [Verification](#verification)
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

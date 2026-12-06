@@ -3,9 +3,22 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:31:36Z |
 | Status | active |
 | Status summary | Implements the §11.4.256 independent-review mechanism contract; runnable, closed provider registry, closed verdict vocabulary, fail-closed |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Configuration (consumer DATA — §11.4.35)](#configuration-consumer-data-11435)
+- [Edge cases and honest boundaries](#edge-cases-and-honest-boundaries)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 
 ## Overview
 

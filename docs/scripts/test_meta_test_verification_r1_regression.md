@@ -1,7 +1,24 @@
 # test_meta_test_verification_r1_regression — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:36:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:36:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why "stopped at any moment" is a test, not a nicety](#why-stopped-at-any-moment-is-a-test-not-a-nicety)
+- [Why "a weakened gate that parses" is a test](#why-a-weakened-gate-that-parses-is-a-test)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/test_meta_test_verification_r1_regression.sh` (574 lines).
 Tests under test: [`meta_test_verification`](meta_test_verification.md) — the paired-mutation meta-test

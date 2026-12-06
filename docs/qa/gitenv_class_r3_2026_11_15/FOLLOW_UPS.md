@@ -1,13 +1,25 @@
 # gitenv-class round 3: follow-up drafts
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-11-15 |
+| Last modified | 2026-12-04T16:22:02Z |
 | Status | DRAFT tracker text; no tracker row was written by this vehicle (no tracker access in the scratch copy) |
 | Roadmap item | CON-402 round 3 |
+
+## Table of contents
+
+- [FU-1 (Task): run the census at the pull seam (carried, unchanged)](#fu-1-task-run-the-census-at-the-pull-seam-carried-unchanged)
+- [FU-2 (Task): `group.go` with a reviewed binary rebuild (carried, unchanged)](#fu-2-task-groupgo-with-a-reviewed-binary-rebuild-carried-unchanged)
+- [FU-3 (note, latent): staged-gitlink readers and `GIT_INDEX_FILE` (carried, unchanged)](#fu-3-note-latent-staged-gitlink-readers-and-git_index_file-carried-unchanged)
+- [FU-4: closed by this round](#fu-4-closed-by-this-round)
+- [FU-5 (Bug, pre-existing): `meta_test_verification.sh` TERM race (carried, unchanged)](#fu-5-bug-pre-existing-meta_test_verificationsh-term-race-carried-unchanged)
+- [FU-6 (Bug, pre-existing): `cm_gitlink_on_remote_mutation_test.sh` exits 1 with no ambient variable](#fu-6-bug-pre-existing-cm_gitlink_on_remote_mutation_testsh-exits-1-with-no-ambient-variable)
+- [FU-7 (Bug, pre-existing): `scripts/fastcycle/tests/test_consumer_enumerate_red.sh` does not parse under `sh -n`](#fu-7-bug-pre-existing-scriptsfastcycleteststest_consumer_enumerate_redsh-does-not-parse-under-sh--n)
+- [FU-8 (Task): the honest limits of the closed-world census](#fu-8-task-the-honest-limits-of-the-closed-world-census)
+- [FU-9 (Bug, pre-existing): `tests/jev/test_detection_matrix.sh` leaves a `jev_server.py` fixture running](#fu-9-bug-pre-existing-testsjevtest_detection_matrixsh-leaves-a-jev_serverpy-fixture-running)
+
 
 Drafts for the workable-items tracker, each in the §11.4.148 shape (what, scope, reproduction, acceptance).
 None of them is claimed done. FU-1, FU-2, FU-3 and FU-5 are carried from round 2

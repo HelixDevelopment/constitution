@@ -1,7 +1,22 @@
 # issue_sync_pre_commit — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/issue_sync_pre_commit.sh` (22 lines).
 Tests: `constitution/scripts/hooks/test_issue_sync_hooks.sh`.

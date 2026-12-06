@@ -1,7 +1,20 @@
 # instrument_trap_scan.sh — matchers for the five measured instrument-trap classes
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:41:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:41:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The five classes, each measured on this host](#the-five-classes-each-measured-on-this-host)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

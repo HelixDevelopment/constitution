@@ -12,6 +12,27 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy). |
 
+## Table of contents
+
+- [Requirements and refusals](#requirements-and-refusals)
+- [What it does](#what-it-does)
+- [Quick start](#quick-start)
+- [Inspect before you run](#inspect-before-you-run)
+- [The flow](#the-flow)
+- [Modes](#modes)
+- [Choosing an agent](#choosing-an-agent)
+- [Cost and token controls](#cost-and-token-controls)
+- [What it changes](#what-it-changes)
+- [Updating](#updating)
+  - [helix-deps.yaml (dependency manifest)](#helix-depsyaml-dependency-manifest)
+- [Project root and layout detection](#project-root-and-layout-detection)
+- [No-push source gate: a best-effort tripwire, not a proof](#no-push-source-gate-a-best-effort-tripwire-not-a-proof)
+- [No-push check: fingerprint tool](#no-push-check-fingerprint-tool)
+- [Trust model and opt-outs](#trust-model-and-opt-outs)
+- [Concurrency](#concurrency)
+- [Where to go next](#where-to-go-next)
+
+
 ## Requirements and refusals
 
 bash 4.4 or newer and git (exit 3 otherwise). The installer refuses to run as root unless `--yes`, refuses to install into the constitution repository itself (exit 3; a project that only uses the constitution and has its own `Constitution.md` passes `--not-constitution-repo`), and never pushes. The clone is blobless (full history and tags, file contents on demand; a server without partial-clone support gets a full clone). Network access to at least one upstream is needed for ADD (`--upstream-url` accepts a local path or `file://` URL).

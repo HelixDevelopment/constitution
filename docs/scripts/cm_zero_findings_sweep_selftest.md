@@ -3,7 +3,24 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:05:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+- [Proof it can fail (a gate that cannot fail is decoration)](#proof-it-can-fail-a-gate-that-cannot-fail-is-decoration)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [A mutation that nearly fooled this gate's own author](#a-mutation-that-nearly-fooled-this-gates-own-author)
+- [Related scripts](#related-scripts)
+- [Cross-references](#cross-references)
+- [Last verified](#last-verified)
+
 
 ## Overview
 

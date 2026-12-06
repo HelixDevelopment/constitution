@@ -1,7 +1,21 @@
 # CON-030 independent review, round 5 (section 11.4.142 / 11.4.209)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict in one paragraph](#verdict-in-one-paragraph)
+- [Findings](#findings)
+- [Claimed fixes checked](#claimed-fixes-checked)
+- [Mutants (section 11.4.194(6)(d)), mine](#mutants-section-1141946d-mine)
+- [Is the 31-row subset sufficient?](#is-the-31-row-subset-sufficient)
+- [Needed for round 6](#needed-for-round-6)
+- [Evidence (my sandbox `74ce2b36-.../scratchpad/rev/`)](#evidence-my-sandbox-74ce2b36-scratchpadrev)
 
 | Field | Value |
 |---|---|

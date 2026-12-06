@@ -3,10 +3,26 @@
 | Field | Value |
 |---|---|
 | Revision | 2 |
+| Created | 2026-12-04 |
 | Last modified | 2026-12-04T21:41:25Z |
+| Status | active |
 | Items | CON-023, CON-255, CON-257, CON-631, CON-636, CON-637 |
 | Tree | worktree off `main` at `7b259dd3` |
 | Method | enumerate the gap, then per item decide from evidence that EXISTS (never invent) |
+
+## Table of contents
+
+- [The gap, enumerated rather than trusted](#the-gap-enumerated-rather-than-trusted)
+- [Items WITH captured evidence — state recorded, closure kept](#items-with-captured-evidence-state-recorded-closure-kept)
+  - [CON-023 — `test_gate_env_overrides_guarded.sh` reported 116 passed / 1 failed](#con-023-test_gate_env_overrides_guardedsh-reported-116-passed-1-failed)
+  - [CON-631 — env-read census still red for two gates](#con-631-env-read-census-still-red-for-two-gates)
+  - [CON-636 — three codegraph suite entries FAIL on a pristine checkout](#con-636-three-codegraph-suite-entries-fail-on-a-pristine-checkout)
+  - [CON-637 — mcpro1 runner receipt stale after upstream reshape](#con-637-mcpro1-runner-receipt-stale-after-upstream-reshape)
+- [Items WITHOUT evidence — demoted](#items-without-evidence-demoted)
+  - [CON-255 — `fc_timer_run` keeps an ignored INT/QUIT only for the `SIGINT` spelling (review R2-F1)](#con-255-fc_timer_run-keeps-an-ignored-intquit-only-for-the-sigint-spelling-review-r2-f1)
+  - [CON-257 — review_record suites print NOTE SKIPPED and exit 0, read as PASS (review R2-F3)](#con-257-review_record-suites-print-note-skipped-and-exit-0-read-as-pass-review-r2-f3)
+- [Honest limits — what this document does NOT prove](#honest-limits-what-this-document-does-not-prove)
+
 
 ## The gap, enumerated rather than trusted
 

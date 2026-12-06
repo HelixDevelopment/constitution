@@ -1,7 +1,22 @@
 # agent_wiring_verdict.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.201(1)(6) / §11.4.108 / §11.4.107(10) / §11.4.115(F)
 **Scope:** §11.4.18 companion doc for `constitution/scripts/lib/agent_wiring_verdict.sh`
 

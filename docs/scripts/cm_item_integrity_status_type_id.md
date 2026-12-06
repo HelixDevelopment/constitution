@@ -1,5 +1,22 @@
 # cm_item_integrity_status_type_id.sh
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:56:39Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 ## Overview
 Implements **CM-ITEM-INTEGRITY-STATUS-TYPE-ID** (§11.4.15, §11.4.16, §11.4.33, §11.4.54):
 every row of the workable-items store carries a well-formed unique id, a Type from the closed

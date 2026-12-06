@@ -1,7 +1,23 @@
 # t_scope_fixture — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:53:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:53:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why real submodules, not directories](#why-real-submodules-not-directories)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/t_scope_fixture.py` (138 lines).
 Used by: [`t_scope_cases`](t_scope_cases.md), [`t_scope_mutations`](t_scope_mutations.md).

@@ -1,7 +1,23 @@
 # sync_step_lib.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:15:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:15:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [The mode contract](#the-mode-contract)
+- [Exit codes and the state it sets](#exit-codes-and-the-state-it-sets)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

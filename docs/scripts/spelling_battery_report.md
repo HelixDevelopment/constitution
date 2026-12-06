@@ -1,7 +1,22 @@
 # spelling_battery_report — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:33:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:33:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/spelling_battery_report.py` (39 lines).
 Tests: its totals are asserted equal to the bypass suite's — no separate test file.

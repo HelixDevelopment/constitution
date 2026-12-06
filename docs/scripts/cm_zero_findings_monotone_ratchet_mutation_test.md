@@ -1,7 +1,25 @@
 # cm_zero_findings_monotone_ratchet_mutation_test.sh — the §1.1 proof that the invariant is `<=`, not `<`
 
-**Revision:** 3
-**Last modified:** 2026-12-06T19:15:43Z
+| Field | Value |
+|---|---|
+| Revision | 3 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-06T19:15:43Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The two classes of sub-case — and why both are required](#the-two-classes-of-sub-case-and-why-both-are-required)
+  - [The sub-cases](#the-sub-cases)
+  - [Proving the condition-class cases are load-bearing](#proving-the-condition-class-cases-are-load-bearing)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Exit codes](#exit-codes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

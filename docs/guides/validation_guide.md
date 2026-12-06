@@ -1,7 +1,20 @@
 # Validation Guide — running the verification harness and proving it is not a bluff
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
+
+## Table of contents
+
+- [Task 1 — "I want to run the verification harness"](#task-1-i-want-to-run-the-verification-harness)
+- [Task 2 — "It exited 1 before running anything"](#task-2-it-exited-1-before-running-anything)
+- [Task 3 — "I want to prove the harness actually fails when it should"](#task-3-i-want-to-prove-the-harness-actually-fails-when-it-should)
+- [Task 4 — "There is a leftover scratch directory after a killed run"](#task-4-there-is-a-leftover-scratch-directory-after-a-killed-run)
+- [Task 5 — "I want to check the PROVISIONAL-DONE items name a real verification job"](#task-5-i-want-to-check-the-provisional-done-items-name-a-real-verification-job)
+- [Task 6 — "A check reports FAIL and I do not believe it"](#task-6-a-check-reports-fail-and-i-do-not-believe-it)
 
 Task-shaped walkthroughs for `scripts/validation/`. Reference detail is in
 [`../manuals/validation_harness_manual.md`](../manuals/validation_harness_manual.md); recurring confusion is in

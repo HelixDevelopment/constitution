@@ -1,7 +1,20 @@
 # Review: manifest-triage vehicle, round 1 of 5 (§11.4.209 / §11.4.142 / §11.4.276(G))
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [What I confirmed (positive evidence, this session)](#what-i-confirmed-positive-evidence-this-session)
+- [Findings](#findings)
+- [Per-slice verdicts](#per-slice-verdicts)
+- [Minimal round 2](#minimal-round-2)
+- [Inventory: what is still unexplained (classified)](#inventory-what-is-still-unexplained-classified)
 
 | Field | Value |
 |---|---|

@@ -12,6 +12,15 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
+## Table of contents
+
+- [Variables](#variables)
+- [Behaviour](#behaviour)
+- [Exit codes](#exit-codes)
+- [Tests](#tests)
+- [Limits](#limits)
+
+
 ## Variables
 
 | Name | Meaning |

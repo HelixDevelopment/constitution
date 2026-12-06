@@ -1,15 +1,34 @@
 # label-sync data contract
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 6
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/CONTRACT.md` |
-| Revision | 5 (2026-10-15) — re-review 3: unknown fields carried, `labelctl repair`, bounded unknown/foreign-namespace sweep, mixed-version warning (§6); swept shells take their refresh files (§6); content-digest binary staleness (§7). Revision 4 (2026-10-14) — re-review: PID-namespace-aware sweeper (§6), tree-keyed binary staleness (§7). Revision 3 (2026-10-14) — review-2 fixes: stale sweeper (§6), explicit alias pins (§4.2), bus.addr only after bind + busd exit 3 + hello limit (§1, §3), pid range + patch ids (§2.1, §7), per-checkout binary cache (§7), same-user trust boundary (§8). Revision 2 (2026-10-12) — FIX-A: derived binding, sanitising, compaction, pid start-time, bounded lock, socket fallback |
+| Created | 2026-10-12 |
 | Status | CORE implemented and tested on branch `feature/label-sync` (local, unpushed) |
 | Implements | §11.4.182 (label), §11.4.116 (event stream + atomic status snapshot), §11.4.233 (level-triggered reconcile) |
 | Code | `scripts/label-sync/` (Go, stdlib only) + `scripts/label-sync/labelctl.sh` |
+
+## Table of contents
+
+- [1. State directory](#1-state-directory)
+  - [1.2 Compaction](#12-compaction)
+- [2. Schemas](#2-schemas)
+  - [2.1 Entity](#21-entity)
+  - [2.2 Event (`events.jsonl`)](#22-event-eventsjsonl)
+  - [2.3 Snapshot](#23-snapshot)
+- [3. Real-time transport (decision and justification)](#3-real-time-transport-decision-and-justification)
+- [4. Alias-switch semantics (precise)](#4-alias-switch-semantics-precise)
+  - [4.1 `alias_switch`](#41-alias_switch)
+  - [4.2 Binding rule — DERIVED, never copied](#42-binding-rule-derived-never-copied)
+  - [4.3 Session resumed under another alias](#43-session-resumed-under-another-alias)
+- [5. Label computation](#5-label-computation)
+- [6. Staleness and retention](#6-staleness-and-retention)
+- [7. CLI (`labelctl`) and exit codes](#7-cli-labelctl-and-exit-codes)
+- [8. Trust boundary: same-user spoofing (honest limit, §11.4.6)](#8-trust-boundary-same-user-spoofing-honest-limit-1146)
+
 
 Other streams (hooks, statusline, multitrack registry, agent dispatch) build on
 this document. Where this file and the code disagree, the code's tests win and

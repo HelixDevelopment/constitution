@@ -1,7 +1,17 @@
 # CON-582 fresh reproduction probe — 2026-12-04
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:02:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:02:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [Captured evidence](#captured-evidence)
+- [Non-claims](#non-claims)
 
 ## Purpose
 

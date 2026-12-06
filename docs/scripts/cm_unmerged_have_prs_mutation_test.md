@@ -1,7 +1,23 @@
 # scripts/gates/cm_unmerged_have_prs_mutation_test.sh — §1.1 paired mutation suite for `verify_unmerged_have_prs.sh`
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:40:22Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:40:22Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [The 21 cases, and what each one kills](#the-21-cases-and-what-each-one-kills)
+- [Edge cases this suite pins](#edge-cases-this-suite-pins)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 

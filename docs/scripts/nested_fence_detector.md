@@ -1,7 +1,20 @@
 # nested_fence_detector.py — the promoted, merged CommonMark nested-fence audit, with its two-instrument provenance
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:50:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:50:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Provenance (§11.4.124 investigate-before-remove / promote, not reinvent)](#provenance-114124-investigate-before-remove-promote-not-reinvent)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

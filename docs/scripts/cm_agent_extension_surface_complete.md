@@ -1,7 +1,23 @@
 # cm_agent_extension_surface_complete.sh — every Pi extension surface entry classified, or the gate FAILs
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:08:34Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T01:08:34Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Output and exit codes](#output-and-exit-codes)
+- [What it checks (the invariants)](#what-it-checks-the-invariants)
+- [Edge cases (each is a case in the test suite)](#edge-cases-each-is-a-case-in-the-test-suite)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,7 +1,18 @@
 # CON-234 class, round 10: RELEASE_ENV_KEEP refuses what ssh sends, the locale grammar, the missing proofs added
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the round-9 review found, and the round-10 answer](#1-what-the-round-9-review-found-and-the-round-10-answer)
+- [2. Why the SendEnv refusal is class-wide, and what it cannot see](#2-why-the-sendenv-refusal-is-class-wide-and-what-it-cannot-see)
+- [3. Evidence classes (§11.4.289)](#3-evidence-classes-114289)
+- [4. Mutation run](#4-mutation-run)
 
 | Field | Value |
 |---|---|

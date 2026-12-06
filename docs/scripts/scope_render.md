@@ -1,7 +1,26 @@
 # scope_render.py — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:19Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:19Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Ownership rule](#ownership-rule)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/codegraph/scope_render.py` (446 lines).
 Tests: `constitution/scripts/codegraph/tests/run_scope_tests.sh` (cases T01-T17, mutants M0-M15; the `§1.1-anchor:` markers

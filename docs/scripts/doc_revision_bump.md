@@ -3,8 +3,21 @@
 | Field | Value |
 |---|---|
 | Revision | 9 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:05Z |
 | Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [The header forms it recognises](#the-header-forms-it-recognises)
+- [Usage examples](#usage-examples)
+- [Edge cases and the decisions behind them](#edge-cases-and-the-decisions-behind-them)
+- [Internal behaviour](#internal-behaviour)
+- [Tests](#tests)
+- [Related scripts](#related-scripts)
+
 
 ## Overview
 

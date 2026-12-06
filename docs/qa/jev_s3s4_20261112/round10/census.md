@@ -9,6 +9,14 @@
 | Scope | `scripts/jev/jev-place.sh` at the round-10 commit; class of the round-9 review finding R9-1 |
 | Evidence class | gate-logic (§11.4.289(C)(2)), PROVISIONAL |
 
+## Table of contents
+
+- [The class (named once)](#the-class-named-once)
+- [The rule, one helper](#the-rule-one-helper)
+- [Enumeration (control needle: the grep for `leases_save` returns 19 lines; every function below holds a call site)](#enumeration-control-needle-the-grep-for-leases_save-returns-19-lines-every-function-below-holds-a-call-site)
+- [Honest boundary (§11.4.6)](#honest-boundary-1146)
+
+
 ## The class (named once)
 
 A function that runs after a long operation outside the lock (an `llmctl start`, an `llmctl stop`, a capacity read)

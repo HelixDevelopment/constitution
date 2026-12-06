@@ -1,7 +1,17 @@
 # Lock-timeout sweep census, jev-place.sh, round 12
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [How the census works](#how-the-census-works)
+- [Sites and the rows that time out their lock](#sites-and-the-rows-that-time-out-their-lock)
+- [Honest boundary](#honest-boundary)
 
 | Field | Value |
 |---|---|

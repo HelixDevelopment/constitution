@@ -15,6 +15,18 @@
 | Fixed summary | — |
 | Continuation | — |
 
+## Table of contents
+
+- [What it does in one paragraph](#what-it-does-in-one-paragraph)
+- [1. See where you stand (changes nothing)](#1-see-where-you-stand-changes-nothing)
+- [2. Bring everything up to date](#2-bring-everything-up-to-date)
+- [3. Let it ask you first](#3-let-it-ask-you-first)
+- [4. During first-time setup](#4-during-first-time-setup)
+- [5. After every constitution pull](#5-after-every-constitution-pull)
+- [6. Run it regularly](#6-run-it-regularly)
+- [Reading the result](#reading-the-result)
+
+
 Related: [manual](../manuals/sync_upstreams_manual.md) · [FAQ](../faq/sync_upstreams_faq.md) ·
 [design](../design/sync_all_upstreams_design.md)
 

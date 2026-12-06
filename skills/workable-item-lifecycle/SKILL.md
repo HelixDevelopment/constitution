@@ -3,6 +3,30 @@ name: workable-item-lifecycle
 description: Use when moving a tracked item through its lifecycle — starting work, marking it ready for testing, closing it, reopening it, marking it obsolete or operator-blocked — or when asked which Status/Type value is legal, how to close a Feature vs a Bug, why the Issues/Fixed docs must be regenerated rather than hand-edited, what a reopen must record, what belongs in a per-item testing diary, or whether an item may be counted as done (PROVISIONAL-DONE) before its verification has run.
 version: 1.4.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-15 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Status — closed set (§11.4.15 / §11.4.21 / §11.4.90)](#status-closed-set-11415-11421-11490)
+- [Type — closed set (§11.4.16)](#type-closed-set-11416)
+- [Closure vocabulary is TYPE-AWARE (§11.4.33)](#closure-vocabulary-is-type-aware-11433)
+- [Closure requires captured evidence — always (§11.4.123 / §11.4.108)](#closure-requires-captured-evidence-always-114123-114108)
+- [Reproduce first: the `Reproduction:` record (§11.4.292)](#reproduce-first-the-reproduction-record-114292)
+- [Reproduction and investigation states (§11.4.294)](#reproduction-and-investigation-states-114294)
+- [Reopening (§11.4.34 / §11.4.55)](#reopening-11434-11455)
+- [Provisional-done: optimistic done with background verification (§11.4.290)](#provisional-done-optimistic-done-with-background-verification-114290)
+- [Operator-blocked is a LAST resort (§11.4.21)](#operator-blocked-is-a-last-resort-11421)
+- [Obsolete needs a reason + a triple check (§11.4.90)](#obsolete-needs-a-reason-a-triple-check-11490)
+- [Nothing may sit un-wired forever (§11.4.197)](#nothing-may-sit-un-wired-forever-114197)
+- [Per-item testing diary (§11.4.149)](#per-item-testing-diary-114149)
+- [Practical rules](#practical-rules)
+
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
 # consumers ignore unknown YAML keys. Carried forward verbatim from the

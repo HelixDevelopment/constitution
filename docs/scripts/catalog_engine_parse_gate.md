@@ -1,7 +1,21 @@
 # catalog-engine / parse_gate.py
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:03:56Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T14:03:56Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The three registration forms](#the-three-registration-forms)
+- [Command line](#command-line)
+- [The blind-spot guard](#the-blind-spot-guard)
+- [Effect on the catalog fingerprint](#effect-on-the-catalog-fingerprint)
+- [Tests](#tests)
+  - [The sibling parser parse_mutation.py](#the-sibling-parser-parse_mutationpy)
 
 ## Overview
 

@@ -3,9 +3,20 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Status | active |
 | Authority | constitution submodule, universal (§11.4.17). Measure **M2** of §11.4.141 — the biggest **non-cache** win. |
+
+## Table of contents
+
+- [0. The bright line — what may and may NOT be tiered down](#0-the-bright-line-what-may-and-may-not-be-tiered-down)
+- [1. The registry (data, not code)](#1-the-registry-data-not-code)
+- [2. Per-agent mechanism](#2-per-agent-mechanism)
+- [3. The safety argument (why M2 cannot degrade quality)](#3-the-safety-argument-why-m2-cannot-degrade-quality)
+- [4. Decoupling / reuse (§11.4.28)](#4-decoupling-reuse-11428)
+- [Cross-references](#cross-references)
+
 
 > **What this is.** The rule + mechanism for routing **MECHANICAL, NON-JUDGMENT**
 > subagent work (grep / search / status-probe / simple-edit / parse / doc-export /

@@ -1,7 +1,19 @@
 # CON-234 class, round 7 (structural): child environments built positively
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. What the round-6 review found](#1-what-the-round-6-review-found)
+- [2. Design: rc_env_clean](#2-design-rc_env_clean)
+- [3. L3..L7](#3-l3l7)
+- [4. Instruments and their needles](#4-instruments-and-their-needles)
+- [5. Known limits (not claimed closed)](#5-known-limits-not-claimed-closed)
 
 | Field | Value |
 |---|---|

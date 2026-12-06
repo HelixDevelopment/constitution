@@ -1,7 +1,31 @@
 # Review: fixu round 3, CON-099 slice only (§11.4.209 independent re-review)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-11 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict](#1-verdict)
+- [2. Closure of F099-2 and F099-3](#2-closure-of-f099-2-and-f099-3)
+- [3. Reviewer scenarios against the shipped test (head)](#3-reviewer-scenarios-against-the-shipped-test-head)
+- [4. Reviewer mutants of the test, run through the author's harness](#4-reviewer-mutants-of-the-test-run-through-the-authors-harness)
+- [5. Findings](#5-findings)
+  - [F099-4 (minor, test-instrumentation): the parse leg is still a carrier match](#f099-4-minor-test-instrumentation-the-parse-leg-is-still-a-carrier-match)
+  - [F099-5 (minor, test-instrumentation): the harness does not kill the reviewer's test mutants](#f099-5-minor-test-instrumentation-the-harness-does-not-kill-the-reviewers-test-mutants)
+  - [F099-6 (minor, test-instrumentation, §11.4.199(2)): M1, M2 and M4 never prove they reached their precondition](#f099-6-minor-test-instrumentation-1141992-m1-m2-and-m4-never-prove-they-reached-their-precondition)
+  - [F099-7 (minor, process-doc): a full-suite verdict changes without a word in the commit, the item note or CON-117](#f099-7-minor-process-doc-a-full-suite-verdict-changes-without-a-word-in-the-commit-the-item-note-or-con-117)
+  - [F099-8 (minor, test-instrumentation, host hygiene): an interrupted harness run leaks its temp tree](#f099-8-minor-test-instrumentation-host-hygiene-an-interrupted-harness-run-leaks-its-temp-tree)
+  - [Nits](#nits)
+- [6. Class inventory (§11.4.276(C)), done by the reviewer](#6-class-inventory-114276c-done-by-the-reviewer)
+- [7. Manifest row and guide](#7-manifest-row-and-guide)
+- [8. Tracker commit 5dc6097e](#8-tracker-commit-5dc6097e)
+- [9. Landing notes (for the conductor, not findings of this slice)](#9-landing-notes-for-the-conductor-not-findings-of-this-slice)
+- [10. Host safety and disclosures](#10-host-safety-and-disclosures)
+- [11. Not done, or limited](#11-not-done-or-limited)
 
 | Field | Value |
 |---|---|

@@ -1,7 +1,23 @@
 # test_guard_work_track_binding — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:51:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:51:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Case classes](#case-classes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/test_guard_work_track_binding.sh` (545 lines).
 Tests under test: [`guard-work-track-binding`](guard-work-track-binding.md) and its shared resolver

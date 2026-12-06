@@ -1,7 +1,24 @@
 # Claims Audit — helixconstitution-v73.5 preparation
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [1. CHANGELOG.md top entry (`## Unreleased — 2026-12-03`)](#1-changelogmd-top-entry-unreleased-2026-12-03)
+- [2. `docs/qa/release-readiness.md` amendment table — command re-runs](#2-docsqarelease-readinessmd-amendment-table-command-re-runs)
+- [3. `docs/qa/release-runbook.md` — three operator acts](#3-docsqarelease-runbookmd-three-operator-acts)
+- [4. VERIFICATION.md re-runs (cheapest commands)](#4-verificationmd-re-runs-cheapest-commands)
+- [5. README.md badge row & Documentation Map](#5-readmemd-badge-row-documentation-map)
+- [Summary Table](#summary-table)
+- [Most Important Unsupported Claim](#most-important-unsupported-claim)
+- [UNCONFIRMED](#unconfirmed)
+- [SUBSTRATE](#substrate)
+- [VERDICT](#verdict)
 
 **Audited commit:** `97e7edadd38200d8ab1f1992ed6c1196323521ca` (HEAD at audit time)
 **Auditor substrate:** `fcm-nvidia/nvidia/nemotron-3-ultra-550b-a55b` (per D28)

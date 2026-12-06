@@ -1,7 +1,22 @@
 # `scripts/net/py_encoding.py`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T23:47:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T00:34:24Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [API](#api)
+- [Environment](#environment)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Content-coding negotiation for the Python HTTP clients. Advertises a coding only
 when the decoder is present, and decodes before the JSON parse.

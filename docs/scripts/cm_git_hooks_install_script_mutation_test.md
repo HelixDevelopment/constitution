@@ -1,7 +1,22 @@
 # cm_git_hooks_install_script_mutation_test.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-08T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-08T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Cases](#cases)
+- [What it does NOT check](#what-it-does-not-check)
+- [Edge cases](#edge-cases)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 Paired §1.1 mutation suite for `CM-GIT-HOOKS-INSTALL-SCRIPT` (§11.4.164). §1.1 forbids a gate that cannot fail and

@@ -1,7 +1,17 @@
 # Step 4 — the release engine refuses safely
 
-**Revision:** 2
-**Last modified:** 2026-12-05T15:29:59Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T15:29:59Z |
+| Status | active |
+
+## Table of contents
+
+- [4a — no flags, from the consumer](#4a-no-flags-from-the-consumer)
+- [4b — the consent gate, proved live with zero mutation](#4b-the-consent-gate-proved-live-with-zero-mutation)
+- [Verdict](#verdict)
 
 Raw captures: `raw/04*.log`. **`--yes` was never passed at any point.**
 

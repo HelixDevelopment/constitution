@@ -1,16 +1,60 @@
 # llm-alias-health FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/llm-alias-health/`, each tied to the source file or anchor that settles it. |
 | Authority | The Go source governs. §11.4.196(A)/(B), §11.4.187, §11.4.28(C), §11.4.69, §11.4.116, §11.4.10. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Concepts](#concepts)
+  - [What problem does this solve that a cooldown does not?](#what-problem-does-this-solve-that-a-cooldown-does-not)
+  - [Is it part of the multitrack ruler?](#is-it-part-of-the-multitrack-ruler)
+  - [Why does it shell out instead of calling the provider itself?](#why-does-it-shell-out-instead-of-calling-the-provider-itself)
+  - [Where does the alias list come from?](#where-does-the-alias-list-come-from)
+  - [Does it handle a provider that has no config_dir?](#does-it-handle-a-provider-that-has-no-config_dir)
+- [Config](#config)
+  - [`config error: -config is required` — but I passed a config](#config-error--config-is-required-but-i-passed-a-config)
+  - [Can I put the API key directly in the YAML?](#can-i-put-the-api-key-directly-in-the-yaml)
+  - [Why is `api_key_env` optional when `auth_token_env` is required?](#why-is-api_key_env-optional-when-auth_token_env-is-required)
+  - [What happens if `timeout_seconds` is `0` or negative?](#what-happens-if-timeout_seconds-is-0-or-negative)
+  - [Two aliases with the same name — which wins?](#two-aliases-with-the-same-name-which-wins)
+- [Statuses](#statuses)
+  - [Why is `unknown` separate from `failed`?](#why-is-unknown-separate-from-failed)
+  - [My alias is `unknown`. Should I rebind away from it?](#my-alias-is-unknown-should-i-rebind-away-from-it)
+  - [Which statuses are real limit signals?](#which-statuses-are-real-limit-signals)
+  - [Does a lower-case or differently spelled verdict work?](#does-a-lower-case-or-differently-spelled-verdict-work)
+- [The bridge](#the-bridge)
+  - [How do I know the bridge is the problem and not the alias?](#how-do-i-know-the-bridge-is-the-problem-and-not-the-alias)
+  - [What is the sentinel for?](#what-is-the-sentinel-for)
+  - [Does the engine verify `sentinel_matched`?](#does-the-engine-verify-sentinel_matched)
+  - [The bridge changed a field name and now everything is `unknown`. Why no warning?](#the-bridge-changed-a-field-name-and-now-everything-is-unknown-why-no-warning)
+  - [Can I use a different bridge?](#can-i-use-a-different-bridge)
+- [The snapshot and the ranking](#the-snapshot-and-the-ranking)
+  - [Is it safe to read `health.json` while a sweep is running?](#is-it-safe-to-read-healthjson-while-a-sweep-is-running)
+  - [Two sweeps at once — what happens?](#two-sweeps-at-once-what-happens)
+  - [Why is my provider alias above another native alias?](#why-is-my-provider-alias-above-another-native-alias)
+  - [Can I change the ranking?](#can-i-change-the-ranking)
+  - [What does `retry_after_s` mean?](#what-does-retry_after_s-mean)
+- [Operation](#operation)
+  - [Exit 0 with a `rate_limited` alias — is that a bug?](#exit-0-with-a-rate_limited-alias-is-that-a-bug)
+  - [What creates the evidence directory?](#what-creates-the-evidence-directory)
+  - [Is a failed evidence write fatal?](#is-a-failed-evidence-write-fatal)
+  - [Does the event trail rotate?](#does-the-event-trail-rotate)
+  - [Can I run it in CI?](#can-i-run-it-in-ci)
+- [What it does *not* do](#what-it-does-not-do)
+  - [Does it fix a rate-limited alias?](#does-it-fix-a-rate-limited-alias)
+  - [Does it start or stop local models?](#does-it-start-or-stop-local-models)
+  - [Does it prove an alias actually works for a real task?](#does-it-prove-an-alias-actually-works-for-a-real-task)
+  - [Does a good `health.json` mean the fleet is healthy?](#does-a-good-healthjson-mean-the-fleet-is-healthy)
+
 
 Related: [alias health manual](../manuals/llm_alias_health_manual.md) · [alias health guide](../guides/llm_alias_health_guide.md)
 

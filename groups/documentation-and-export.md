@@ -1,5 +1,9 @@
 # Documentation And Export
 
+| Field | Value |
+|---|---|
+| Created | 2026-09-26 |
+| Status | active |
 ### §11.4.12 — Auto-generated docs sync mandate
 
 Every auto-generated document (Issues_Summary, API reference,
@@ -407,8 +411,8 @@ Optional encouraged fields: `**Description:**`, `**Authority:**`,
 ```markdown
 # Document Title
 
-**Revision:** 47
-**Last modified:** 2026-05-18T13:42:00Z
+**Revision:** 2
+**Last modified:** 2026-10-26T16:02:24Z
 **Description:** Open / in-flight bug + work tracker
 **Authority:** Constitution §11.4 covenant
 **Maintainer:** Operator + AI loop per §11.4.42

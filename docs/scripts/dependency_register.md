@@ -1,7 +1,21 @@
 # dependency_register.sh — the three-axis dependency register: verdict, capability status, gap mapping
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:36:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:36:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why `capability_status` is a separate axis (A-012)](#why-capability_status-is-a-separate-axis-a-012)
+- [Why a name match alone never resolves VERIFIED (FR-015, A-001)](#why-a-name-match-alone-never-resolves-verified-fr-015-a-001)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

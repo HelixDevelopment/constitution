@@ -1,7 +1,27 @@
 # v74 P4 #2 — Jev calibration: shadow → evidence-based enforcement
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:38:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:38:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Verdict](#verdict)
+- [What was run (exact commands and their real output)](#what-was-run-exact-commands-and-their-real-output)
+- [Per-type agreement](#per-type-agreement)
+- [Why nothing is calibratable — root cause chain](#why-nothing-is-calibratable-root-cause-chain)
+  - [Link 1 — the decision log is hashed-only **by design** (correct, and not the defect)](#link-1-the-decision-log-is-hashed-only-by-design-correct-and-not-the-defect)
+  - [Link 2 — the designed material is `calibration-samples.jsonl`, and it has never existed](#link-2-the-designed-material-is-calibration-samplesjsonl-and-it-has-never-existed)
+  - [Link 3 — the code that actually runs has **no** sampling feature](#link-3-the-code-that-actually-runs-has-no-sampling-feature)
+  - [Link 4 — the labeller is NOT the blocker](#link-4-the-labeller-is-not-the-blocker)
+- [Which types qualify for enforcement](#which-types-qualify-for-enforcement)
+- [Can enforce mode be safely enabled? — no, for two independent reasons](#can-enforce-mode-be-safely-enabled-no-for-two-independent-reasons)
+- [Exact path to making calibration possible](#exact-path-to-making-calibration-possible)
+- [Side findings surfaced while measuring (not fixed here)](#side-findings-surfaced-while-measuring-not-fixed-here)
+- [What this report does not claim](#what-this-report-does-not-claim)
 
 ## Verdict
 

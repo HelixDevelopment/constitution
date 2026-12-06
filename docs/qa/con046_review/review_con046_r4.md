@@ -1,7 +1,28 @@
 # Independent re-review, CON-046 round 4 (structural), vehicle/con046
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The new rule, checked independently](#1-the-new-rule-checked-independently)
+  - [Class members: my own fixtures through `git commit`, with the real hook and a real submodule (`R/probes/p9.out`, `p1.out`, `p4.out`, `p5.out`, `p6.out`)](#class-members-my-own-fixtures-through-git-commit-with-the-real-hook-and-a-real-submodule-rprobesp9out-p1out-p4out-p5out-p6out)
+- [2. Findings](#2-findings)
+  - [M-4 IMPORTANT (source-defect, proof of this batch): 6 of 7 reviewer mutants of the new history search survive the author's suite](#m-4-important-source-defect-proof-of-this-batch-6-of-7-reviewer-mutants-of-the-new-history-search-survive-the-authors-suite)
+  - [M-1 minor (source-defect): the spent search fails OPEN when the spender's tree is unreadable, and on a shallow superproject](#m-1-minor-source-defect-the-spent-search-fails-open-when-the-spenders-tree-is-unreadable-and-on-a-shallow-superproject)
+  - [M-2 minor (source-defect, false refusal, 11.4.201(1)): a stash of a staged rollback "spends" its own row](#m-2-minor-source-defect-false-refusal-1142011-a-stash-of-a-staged-rollback-spends-its-own-row)
+  - [M-3 minor (process-doc): the residual list is narrower than the measured residual set, and its most natural member is not named](#m-3-minor-process-doc-the-residual-list-is-narrower-than-the-measured-residual-set-and-its-most-natural-member-is-not-named)
+  - [Nits](#nits)
+  - [Classification](#classification)
+- [3. Environment, ledger, hygiene](#3-environment-ledger-hygiene)
+- [4. The author's suite, run by me](#4-the-authors-suite-run-by-me)
+- [5. What round 5 needs (all small)](#5-what-round-5-needs-all-small)
+- [6. Does the class still recur? (for the operator's 11.4.276(E)(3) view)](#6-does-the-class-still-recur-for-the-operators-114276e3-view)
+- [7. Evidence (all under R = /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)](#7-evidence-all-under-r-homemilosvasiccacheclaude-tmpclaude-1000-home-milosvasic-projects-constitution013b6b97-2330-9750-4ee5-95de77324e46scratchpadrv046r4cjtuj5)
 
 | Field | Value |
 |---|---|

@@ -1,7 +1,23 @@
 # datafrag1 (runner patch) — guide
 
-**Revision:** 12
-**Last modified:** 2026-12-04T15:47:29Z
+| Field | Value |
+|---|---|
+| Revision | 12 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T15:47:29Z |
+| Status | active |
+
+## Table of contents
+
+- [Behavioural test](#behavioural-test)
+- [Overview](#overview)
+- [Upstream shapes (why the patch has two of them)](#upstream-shapes-why-the-patch-has-two-of-them)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Behaviour (source-traced)](#behaviour-source-traced)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 Revision 2 note: since 2026-11-05 (CON-164, operator decision Option A) this patch is also out of
 `fk_index_patch.py`'s own default set (`UNTESTED` in `runner_patches/__init__.py`); it is applied only when named

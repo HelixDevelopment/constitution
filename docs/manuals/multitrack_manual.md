@@ -1,8 +1,11 @@
 # Multitrack Ruler — User Manual
 
-**Revision:** 2
-**Last modified:** 2026-12-06T16:50:33Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T16:50:33Z |
+| Status | active |
 **Status summary:** Reference manual for `scripts/multitrack/`: the alias→track→worktree→device mental model, the per-host config schema, the native-alias-first priority rule with per-class cooldowns, the registry files, and the exit codes.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.181, §11.4.182, §11.4.187, §11.4.192, §11.4.196, §11.4.198, §11.4.290. The scripts govern where this manual and they disagree.
 **Scope:** Universal (§11.4.17). The engine carries no project literal; every host value comes from the consumer's `config/multitrack/<host>.yaml`.

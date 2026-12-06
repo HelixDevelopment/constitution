@@ -1,7 +1,25 @@
 # cm_full_suite_manifest_complete_mutation_test.sh — the §1.1 proof for the manifest gate, over a real throwaway git repository
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:51:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:51:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Green control](#green-control)
+  - [golden-FALSE (must pass)](#golden-false-must-pass)
+  - [RED mutations (must exit `1` and name the problem)](#red-mutations-must-exit-1-and-name-the-problem)
+  - [BLIND (must exit `2`, never `0`)](#blind-must-exit-2-never-0)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

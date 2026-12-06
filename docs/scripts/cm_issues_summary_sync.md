@@ -6,8 +6,21 @@
 | Anchor | §11.4.12 |
 | Script | `scripts/gates/cm_issues_summary_sync.sh` |
 | Paired mutation test | `scripts/gates/cm_issues_summary_sync_mutation_test.sh` |
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:43:39Z |
 | Status | implemented |
 | Last verified | 2026-12-07 |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+
 
 ## Overview
 

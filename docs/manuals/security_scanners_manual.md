@@ -1,17 +1,37 @@
 # Security Scanners Manual — `scripts/gitleaks/`, `scripts/trivy/`, `scripts/zap/`, `scripts/hawkscan/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Reference for the four §11.4.184(I) scanner wrappers: what each script does, the exact commands and environment variables, the exit-code contract per tool, the evidence directory each writes, and what each wrapper deliberately does not do. |
 | Authority | The scripts govern. §11.4.184(I) (the mandate for these four tools), §11.4.69 (sink-side evidence), §11.4.6 (no-guessing / honest boundary), §11.4.10 (credentials), §11.4.161 (rootless containers), §11.4.177 (invocation directory), §11.4.18 (script documentation). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). The wrappers operate on the invocation directory (§11.4.177); every path below is a default, not a hardcoded project. |
 | Measured | 2026-12-04, against the four directories at the revision of this document. Reader notices, exit codes and evidence paths are read from the scripts, not recalled. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What these four directories are](#1-what-these-four-directories-are)
+- [2. The shared five-file shape](#2-the-shared-five-file-shape)
+- [3. Where evidence lands](#3-where-evidence-lands)
+- [4. Common argument contract](#4-common-argument-contract)
+- [5. `gitleaks` — secrets in the full history](#5-gitleaks-secrets-in-the-full-history)
+  - [5.1 The wrapper hardens history reading before the scan](#51-the-wrapper-hardens-history-reading-before-the-scan)
+  - [5.2 Two pre-flight gates, both able to return INCONCLUSIVE](#52-two-pre-flight-gates-both-able-to-return-inconclusive)
+- [6. `trivy` — dependency / IaC vulnerabilities](#6-trivy-dependency-iac-vulnerabilities)
+- [7. `zap` — OWASP ZAP baseline DAST](#7-zap-owasp-zap-baseline-dast)
+- [8. `hawkscan` — StackHawk DAST, fail-open](#8-hawkscan-stackhawk-dast-fail-open)
+- [9. Exit-code matrix](#9-exit-code-matrix)
+- [10. Honest limits](#10-honest-limits)
+- [11. Reference tables](#11-reference-tables)
+  - [Files per directory (measured 2026-12-04)](#files-per-directory-measured-2026-12-04)
+  - [Library functions](#library-functions)
+  - [Where the mandate lives](#where-the-mandate-lives)
+
 
 Related: [security scanners guide](../guides/security_scanners_guide.md) · [security scanners FAQ](../faq/security_scanners_faq.md) · [script companion docs](../scripts/README.md)
 

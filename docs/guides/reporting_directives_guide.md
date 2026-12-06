@@ -1,9 +1,23 @@
 # Reporting Guide — file one report and end up with a tracked, synced, evidenced item
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Task-shaped. Reference: [the manual](../manuals/reporting_directives_manual.md). |
 
-**Status:** active. Task-shaped. Reference: [the manual](../manuals/reporting_directives_manual.md).
+## Table of contents
+
+- [Before you start: three prerequisites](#before-you-start-three-prerequisites)
+- [Task 1 — preview the item without writing it](#task-1-preview-the-item-without-writing-it)
+- [Task 2 — create the item](#task-2-create-the-item)
+- [Task 3 — choose the right `--kind`](#task-3-choose-the-right---kind)
+- [Task 4 — report from a plain-language directive instead of a command](#task-4-report-from-a-plain-language-directive-instead-of-a-command)
+- [Task 5 — recover when the sync step failed (exit 5)](#task-5-recover-when-the-sync-step-failed-exit-5)
+- [Task 6 — run it unattended (CI, an agent, a hook)](#task-6-run-it-unattended-ci-an-agent-a-hook)
+- [What "done" looks like](#what-done-looks-like)
+
 "Why was it refused / why is it a SKIP" : [the FAQ](../faq/reporting_directives_faq.md).
 
 This guide takes a report from "someone said something in chat" to "there is an item with an id, the

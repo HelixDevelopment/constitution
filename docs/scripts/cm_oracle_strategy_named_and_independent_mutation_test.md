@@ -1,7 +1,22 @@
 # cm_oracle_strategy_named_and_independent_mutation_test.sh — the §1.1 proof, with a regression fixture for a real cross-function contamination bug
 
-**Revision:** 1
-**Last modified:** 2026-12-05T04:51:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T04:51:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The regression fixture — the part worth reading](#the-regression-fixture-the-part-worth-reading)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

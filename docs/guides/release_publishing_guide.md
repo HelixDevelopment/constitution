@@ -11,6 +11,14 @@
 | Scope | Operators who cut a `helixconstitution-vN` release. |
 | Issues | none |
 
+## Table of contents
+
+- [Tag rules](#tag-rules)
+- [GitHub and GitLab](#github-and-gitlab)
+- [Gitea (git.m3w.org)](#gitea-gitm3worg)
+- [Exit codes](#exit-codes)
+
+
 ## Tag rules
 
 - Release tags are named `helixconstitution-vN` or `helixconstitution-vN.M` (the installer and updater pick the newest of these; `-rc` pre-release tags are never chosen by default).

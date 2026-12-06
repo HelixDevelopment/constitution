@@ -1,8 +1,11 @@
 # Lumen Semantic Index — Task Guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** Task-oriented walkthroughs for the semantic index: index a repository, regenerate the scope, diagnose a missing file, and run the deterministic benchmark.
 **Authority:** Constitution §11.4.275, §11.4.141, §11.4.273. The `lumen` binary and this directory's scripts govern where this guide and they disagree.
 **Scope:** Universal (§11.4.17).

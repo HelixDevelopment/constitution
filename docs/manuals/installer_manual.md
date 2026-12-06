@@ -12,6 +12,27 @@
 | Issues | none |
 | Generated twins | .html / .pdf / .docx not generated (Markdown-only policy). |
 
+## Table of contents
+
+- [Synopsis](#synopsis)
+- [Flags](#flags)
+- [Exit codes](#exit-codes)
+- [Agent skill/extension links: the one authority (CON-655)](#agent-skillextension-links-the-one-authority-con-655)
+- [Known limits of the CLI-agent plugin installer](#known-limits-of-the-cli-agent-plugin-installer)
+- [Agent permissions and the no-push check](#agent-permissions-and-the-no-push-check)
+- [Report JSON](#report-json)
+- [Environment variables](#environment-variables)
+- [Files touched](#files-touched)
+- [Backups and restore](#backups-and-restore)
+- [Safety model](#safety-model)
+- [Mode detection](#mode-detection)
+- [Token and cost controls](#token-and-cost-controls)
+- [Post-verification (no LLM)](#post-verification-no-llm)
+- [update_constitution.sh](#update_constitutionsh)
+- [Trust model](#trust-model)
+- [Setup prompt](#setup-prompt)
+
+
 ## Synopsis
 
 ```text

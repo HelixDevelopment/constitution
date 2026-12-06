@@ -1,8 +1,11 @@
 # Multitrack Ruler — Task Guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
-**Status:** active
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:56:49Z |
+| Status | active |
 **Status summary:** Task-oriented walkthroughs for `scripts/multitrack/`: add a track, diagnose an idle track, rebuild the agent-label types, handle a rate-limited alias, hand off a device, and install the cwd hook safely.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.182, §11.4.187, §11.4.196, §11.4.290. The scripts govern where this guide and they disagree.
 **Scope:** Universal (§11.4.17).

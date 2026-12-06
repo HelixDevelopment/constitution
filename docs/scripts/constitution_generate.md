@@ -1,7 +1,23 @@
 # `constitution_generate.py` — generate and verify the index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:40:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T22:40:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Caller contract](#caller-contract)
+- [Inputs](#inputs)
+- [Outputs](#outputs)
+- [Side-effects, and the atomicity guarantee](#side-effects-and-the-atomicity-guarantee)
+- [Exit codes (the contract's own table)](#exit-codes-the-contracts-own-table)
+- [Edge cases](#edge-cases)
+- [BLIND vs PASS](#blind-vs-pass)
+- [Related documents](#related-documents)
 
 ## Overview
 

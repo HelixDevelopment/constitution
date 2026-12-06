@@ -1,7 +1,20 @@
 # execution_record.sh — the flight recorder for executed commands, and its reconciler
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:38:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:38:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The field set (FR-045)](#the-field-set-fr-045)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

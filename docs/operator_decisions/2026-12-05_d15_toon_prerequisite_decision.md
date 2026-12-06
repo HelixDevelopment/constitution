@@ -1,7 +1,18 @@
 # D15 decision note — TOON suites vs the absent `toon_format` prerequisite
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:35:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T09:35:00Z |
+| Status | active |
+
+## Table of contents
+
+- [What the finding said](#what-the-finding-said)
+- [What was measured (2026-12-05, this host)](#what-was-measured-2026-12-05-this-host)
+- [Part 1 — FIXED (deterministic defect, one correct answer)](#part-1-fixed-deterministic-defect-one-correct-answer)
+- [Part 2 — OPEN: does the skip path also need to keep asserting the degradation cases?](#part-2-open-does-the-skip-path-also-need-to-keep-asserting-the-degradation-cases)
 
 **Source finding:** CON-661 `docs/reports/CON-661_full_suite_failure_classification.md` §D15.
 **Status:** Part 1 FIXED (deterministic defect, one correct answer). Part 2 OPEN — operator decision

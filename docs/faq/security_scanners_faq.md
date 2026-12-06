@@ -1,16 +1,61 @@
 # Security Scanners FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/gitleaks/`, `scripts/trivy/`, `scripts/zap/` and `scripts/hawkscan/`, each tied to the script or anchor that settles it. |
 | Authority | The scripts govern, and §11.4.184(I) sets the mandate. §11.4.69 (sink-side evidence), §11.4.6 (honest boundary), §11.4.10 (credentials), §11.4.161 (rootless). |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Concepts](#concepts)
+  - [Which four tools does §11.4.184(I) mandate?](#which-four-tools-does-114184i-mandate)
+  - [Why four directories rather than one `scripts/security/`?](#why-four-directories-rather-than-one-scriptssecurity)
+  - [Where is the `*_container.sh` and the compose file the anchor mentions?](#where-is-the-_containersh-and-the-compose-file-the-anchor-mentions)
+  - [Are these git submodules?](#are-these-git-submodules)
+  - [Can an agent "configure" HawkScan?](#can-an-agent-configure-hawkscan)
+- [Running the scans](#running-the-scans)
+  - [Is there one command that runs all four?](#is-there-one-command-that-runs-all-four)
+  - [Do the runners need to run from the repository root?](#do-the-runners-need-to-run-from-the-repository-root)
+  - [How do I pass extra flags to the underlying tool?](#how-do-i-pass-extra-flags-to-the-underlying-tool)
+  - [Can two scanners run at the same time?](#can-two-scanners-run-at-the-same-time)
+  - [Does the ZAP install check change anything?](#does-the-zap-install-check-change-anything)
+- [Exit codes](#exit-codes)
+  - [What does exit 3 mean, and which tool can produce it?](#what-does-exit-3-mean-and-which-tool-can-produce-it)
+  - [Why does the ZAP wrapper return 1 for a WARN when the tool distinguishes WARN from FAIL?](#why-does-the-zap-wrapper-return-1-for-a-warn-when-the-tool-distinguishes-warn-from-fail)
+  - [Trivy found nothing but exited 0 with findings earlier. Why?](#trivy-found-nothing-but-exited-0-with-findings-earlier-why)
+  - [`hawkscan_run_scan.sh` exited 0. Did it scan?](#hawkscan_run_scansh-exited-0-did-it-scan)
+  - [An install check exited 0 for HawkScan. Is HawkScan working?](#an-install-check-exited-0-for-hawkscan-is-hawkscan-working)
+- [gitleaks and history reading](#gitleaks-and-history-reading)
+  - [Why does the wrapper unset git environment variables before scanning?](#why-does-the-wrapper-unset-git-environment-variables-before-scanning)
+  - [What are the "control needles" and why are there four?](#what-are-the-control-needles-and-why-are-there-four)
+  - [Why force `--text --no-textconv -m` at all?](#why-force---text---no-textconv--m-at-all)
+  - [Why set `GIT_GRAFT_FILE` to a path that cannot exist?](#why-set-git_graft_file-to-a-path-that-cannot-exist)
+  - [Can I point it at a different history range?](#can-i-point-it-at-a-different-history-range)
+  - [A shallow clone makes it exit 3. Can I just scan anyway?](#a-shallow-clone-makes-it-exit-3-can-i-just-scan-anyway)
+- [HawkScan and credentials](#hawkscan-and-credentials)
+  - [Where does `HAWK_API_KEY` come from?](#where-does-hawk_api_key-come-from)
+  - [What exactly makes the runner skip?](#what-exactly-makes-the-runner-skip)
+  - [Why is failing open the correct behaviour here?](#why-is-failing-open-the-correct-behaviour-here)
+  - [Where do HawkScan's findings go?](#where-do-hawkscans-findings-go)
+- [Evidence](#evidence)
+  - [What is in a `qa-results/<tool>/<ts>/` directory?](#what-is-in-a-qa-resultstoolts-directory)
+  - [Why does each report carry its own `**Revision:** 1` header?](#why-does-each-report-carry-its-own-revision-1-header)
+  - [Should I commit the evidence directory?](#should-i-commit-the-evidence-directory)
+  - [Is `jq` required?](#is-jq-required)
+- [What these tools do *not* do](#what-these-tools-do-not-do)
+  - [Do these wrappers count as gates?](#do-these-wrappers-count-as-gates)
+  - [Does a clean run mean the project is secure?](#does-a-clean-run-mean-the-project-is-secure)
+  - [Does ZAP actively attack my app?](#does-zap-actively-attack-my-app)
+  - [Does Trivy scan my source code for logic bugs?](#does-trivy-scan-my-source-code-for-logic-bugs)
+  - [Does the gitleaks wrapper replace `credential_scan_lib.sh`?](#does-the-gitleaks-wrapper-replace-credential_scan_libsh)
+
 
 Related: [security scanners manual](../manuals/security_scanners_manual.md) · [security scanners guide](../guides/security_scanners_guide.md)
 

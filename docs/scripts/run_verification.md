@@ -1,7 +1,23 @@
 # run_verification — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:15:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:15:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why a missing submodule is a failure, not a skip](#why-a-missing-submodule-is-a-failure-not-a-skip)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/validation/run_verification.sh` (192 lines).
 Tests: `scripts/validation/meta_test_verification.sh` (the paired-mutation proof) and

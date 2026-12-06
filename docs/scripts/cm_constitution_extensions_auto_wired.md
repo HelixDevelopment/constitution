@@ -1,5 +1,22 @@
 # cm_constitution_extensions_auto_wired.sh
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T20:56:39Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
 ## Overview
 Implements **CM-CONSTITUTION-EXTENSIONS-AUTO-WIRED** (§11.4.228(D), with §11.4.177): every
 detected agent platform's skill surface exposes each constitution skill **by reference**. A copy

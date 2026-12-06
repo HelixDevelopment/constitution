@@ -1,7 +1,22 @@
 # test_mcp_readonly_mutations — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:28:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:28:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_mcp_readonly_mutations.sh` (39 lines).
 Tests under test: [`test_mcp_readonly`](test_mcp_readonly.md), via

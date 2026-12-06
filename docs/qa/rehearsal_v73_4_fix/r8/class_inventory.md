@@ -1,16 +1,25 @@
 # CON-PENDINGpvl8 round 8: class inventory of "what the checker reads differs from what a reader shows"
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
-
 | Field | Value |
 |---|---|
 | Revision | 1 |
 | Created | 2026-11-17 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
 | Item | CON-PENDINGpvl8 (placeholder id; tracker item CON-521 on main; earlier commits call it CON-423) |
 | Round | 8 (structural, sections 11.4.276(C) and 11.4.250), after the r7 NO-GO review |
 | Class | gate-logic, PROVISIONAL (sections 11.4.289(C)(2), 11.4.290); no live claim |
 | Effort | UNKNOWN (not settable or readable on the dispatch path, section 11.4.231(F.2)) |
+
+## Table of contents
+
+- [The class](#the-class)
+- [Members](#members)
+- [The whole grid, RED and GREEN](#the-whole-grid-red-and-green)
+- [Scoped out, with the reason](#scoped-out-with-the-reason)
+- [Narrowings (rules that refuse more than before)](#narrowings-rules-that-refuse-more-than-before)
+- [How the harness can now produce these shapes (review r7 F6)](#how-the-harness-can-now-produce-these-shapes-review-r7-f6)
+
 
 ## The class
 

@@ -1,8 +1,11 @@
 # Validation FAQ — questions real users ask about the verification harness
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:51:21Z
-
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T19:51:21Z |
+| Status | active |
 Questions users actually ask about `scripts/validation/`. Reference detail is in
 [`../manuals/validation_harness_manual.md`](../manuals/validation_harness_manual.md); walkthroughs in
 [`../guides/validation_guide.md`](../guides/validation_guide.md).

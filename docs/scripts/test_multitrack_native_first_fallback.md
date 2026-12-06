@@ -1,7 +1,23 @@
 # test_multitrack_native_first_fallback.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [How to run](#how-to-run)
+- [What each mode proves](#what-each-mode-proves)
+- [Exit codes and evidence](#exit-codes-and-evidence)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.196 / §11.4.111 / §11.4.115 / §1.1
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/test_multitrack_native_first_fallback.sh`
 

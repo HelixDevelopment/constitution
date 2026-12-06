@@ -1,7 +1,23 @@
 # cm_python_lint_ratchet_mutation_test — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T10:58:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T10:58:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Cases](#cases)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/gates/cm_python_lint_ratchet_mutation_test.sh`.
 Gate under test: [`cm_python_lint_ratchet`](cm_python_lint_ratchet.md).

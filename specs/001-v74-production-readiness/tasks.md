@@ -5,6 +5,38 @@ description: "Task list for v74 Production-Readiness — unfinished operator req
 
 # Tasks: v74 Production-Readiness — unfinished operator requirements
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T01:39:26Z |
+| Status | active |
+
+## Table of contents
+
+- [Format: `\[ID\] \[P?\] \[Story\] Description`](#format-id-p-story-description)
+- [Path Conventions](#path-conventions)
+- [Phase 1: Setup (Shared Infrastructure)](#phase-1-setup-shared-infrastructure)
+- [Phase 2: Foundational (Blocking Prerequisites)](#phase-2-foundational-blocking-prerequisites)
+- [Phase 3: User Story 1 — A completion claim is provable, not asserted (Priority: P1) 🎯 MVP](#phase-3-user-story-1-a-completion-claim-is-provable-not-asserted-priority-p1-mvp)
+- [Phase 4: User Story 2 — The corpus says what it means and means one thing (Priority: P1)](#phase-4-user-story-2-the-corpus-says-what-it-means-and-means-one-thing-priority-p1)
+- [Phase 5: User Story 3 — No operator requirement is lost, no issue state stale (Priority: P1)](#phase-5-user-story-3-no-operator-requirement-is-lost-no-issue-state-stale-priority-p1)
+- [Phase 6: User Story 4 — Every pull request reviewed and merged (Priority: P2)](#phase-6-user-story-4-every-pull-request-reviewed-and-merged-priority-p2)
+- [Phase 7: User Story 5 — The command surface exists out of the box (Priority: P2)](#phase-7-user-story-5-the-command-surface-exists-out-of-the-box-priority-p2)
+- [Phase 8: User Story 6 — Concurrency and loops bounded and observable (Priority: P2)](#phase-8-user-story-6-concurrency-and-loops-bounded-and-observable-priority-p2)
+- [Phase 9: User Story 7 — Release machinery produces evidence (Priority: P2)](#phase-9-user-story-7-release-machinery-produces-evidence-priority-p2)
+- [Phase 10: User Story 8 — Domain closures (Priority: P3)](#phase-10-user-story-8-domain-closures-priority-p3)
+- [Phase 11: User Story 9 — Documentation obligations carry a verdict (Priority: P3)](#phase-11-user-story-9-documentation-obligations-carry-a-verdict-priority-p3)
+- [Phase 12: User Story 10 — Mission closure runs LIVE (Priority: P3)](#phase-12-user-story-10-mission-closure-runs-live-priority-p3)
+- [Phase 13: Release & Delivery](#phase-13-release-delivery)
+- [Dependencies & Execution Order](#dependencies-execution-order)
+  - [Phase dependencies](#phase-dependencies)
+  - [Parallel opportunities](#parallel-opportunities)
+- [Implementation Strategy](#implementation-strategy)
+  - [MVP first (US1 only)](#mvp-first-us1-only)
+  - [Incremental delivery](#incremental-delivery)
+  - [Notes for whoever executes this](#notes-for-whoever-executes-this)
+
 **Input**: Design documents from `specs/001-v74-production-readiness/`
 
 **Prerequisites**: `plan.md` (required), `spec.md` (required), `research.md` (required)

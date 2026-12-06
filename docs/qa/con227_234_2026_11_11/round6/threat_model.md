@@ -1,7 +1,21 @@
 # CON-234 class, round 6 (structural): channel census, threat model and design
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-14 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Why the census is per channel now](#1-why-the-census-is-per-channel-now)
+- [2. The instrument and the lint](#2-the-instrument-and-the-lint)
+- [3. What the census found](#3-what-the-census-found)
+- [4. Threat model, round 6 (replaces round-5 section 2)](#4-threat-model-round-6-replaces-round-5-section-2)
+- [5. What is left (honest limits)](#5-what-is-left-honest-limits)
+- [6. Review items (where each is answered)](#6-review-items-where-each-is-answered)
+- [7. Mutation run](#7-mutation-run)
 
 | Field | Value |
 |---|---|

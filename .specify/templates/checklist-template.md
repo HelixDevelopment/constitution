@@ -1,5 +1,18 @@
 # [CHECKLIST TYPE] Checklist: [FEATURE NAME]
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [\[Category 1\]](#category-1)
+- [\[Category 2\]](#category-2)
+- [Notes](#notes)
+
 **Purpose**: [Brief description of what this checklist covers]
 **Created**: [DATE]
 **Feature**: [Link to spec.md or relevant documentation]

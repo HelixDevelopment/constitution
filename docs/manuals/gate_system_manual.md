@@ -1,17 +1,46 @@
 # Gate System Manual — `scripts/gates/` (gates, registries, ledger, mutation pairs)
 
-**Revision:** 2
-**Last modified:** 2026-12-06T19:31:57Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-06T20:56:39Z |
 | Status | active |
 | Status summary | Reference for the mechanical gate system: what a gate is, the two families, the exit-code contract, the registries, the ledger/ratchet, and the paired-mutation requirement. |
 | Authority | The scripts govern. §11.4.227(A) (named-gate ledger + ratchet), §1.1 (mutation-paired gates), §11.4.201 (guards assert the real condition), §11.4.69 (SKIP-with-reason), §11.4.18 (script documentation), §11.4.75 (mechanical enforcement). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). Nothing here names project hardware; every project literally installs this directory. |
 | Measured | 2026-12-06, against `scripts/gates/` at the revision of this document. Numbers below are counts taken with `ls`/`grep`/`compute_badges.sh --facts` on that tree, not recollections — and the gate fleet grows with every wave, so **re-derive before quoting** (each count below names its command). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What a gate is](#1-what-a-gate-is)
+- [2. The two gate families](#2-the-two-gate-families)
+  - [2.1 The anchor-block propagation family (115 wrappers)](#21-the-anchor-block-propagation-family-115-wrappers)
+  - [2.2 The standalone gates (132 scripts)](#22-the-standalone-gates-132-scripts)
+- [3. Directory layout](#3-directory-layout)
+- [4. The exit-code contract](#4-the-exit-code-contract)
+- [5. Command reference](#5-command-reference)
+  - [5.1 `gate_ledger.sh` — the ledger engine](#51-gate_ledgersh-the-ledger-engine)
+  - [5.2 `cm_gate_ledger_ratchet.sh` — the wired gate](#52-cm_gate_ledger_ratchetsh-the-wired-gate)
+  - [5.3 `covenant_propagation_suite.sh` — the batch runner for the family](#53-covenant_propagation_suitesh-the-batch-runner-for-the-family)
+  - [5.4 `suite_verdict_set_check.sh` — read a suite's output, not its tally](#54-suite_verdict_set_checksh-read-a-suites-output-not-its-tally)
+  - [5.5 `cm_gate_env_reads_allowlisted.sh` — the environment census](#55-cm_gate_env_reads_allowlistedsh-the-environment-census)
+  - [5.6 `covenant_propagation_wrappers_generate.sh`](#56-covenant_propagation_wrappers_generatesh)
+  - [5.7 Any individual gate](#57-any-individual-gate)
+- [6. Registries, in full](#6-registries-in-full)
+- [7. The ledger and the ratchet](#7-the-ledger-and-the-ratchet)
+  - [7.1 What counts as an implementation](#71-what-counts-as-an-implementation)
+  - [7.2 What fails `check`](#72-what-fails-check)
+  - [7.3 The denominator](#73-the-denominator)
+- [8. Paired mutation (§1.1) — what a valid pair must show](#8-paired-mutation-11-what-a-valid-pair-must-show)
+- [9. Gate environment discipline](#9-gate-environment-discipline)
+- [10. Honest limits](#10-honest-limits)
+- [11. Reference tables](#11-reference-tables)
+  - [11.1 Every command in one place](#111-every-command-in-one-place)
+  - [11.2 Adding a gate — the shape you must reproduce](#112-adding-a-gate-the-shape-you-must-reproduce)
+
 
 Related: [gate system task guide](../guides/gate_system_guide.md) · [gate system FAQ](../faq/gate_system_faq.md) · [script companion docs](../../docs/scripts/README.md)
 

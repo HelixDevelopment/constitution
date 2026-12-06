@@ -1,8 +1,19 @@
 # DRAFT — Universal anchor §11.4.176: Conflict-free multi-track work-division + exactly-once claim registry + capability-aware deadlock-proof device-lock (REM-17 + REM-02 + REM-03)
 
-**Revision:** 1
-**Last modified:** 2026-07-02T23:45:00Z
-**Status:** READY-TO-LAND draft (NOT yet landed). Conductor lands via §11.4.26 (fetch-first → reconcile final number → paste into the 5 carriers → propagation gate + paired mutation → push all upstreams ff-only §11.4.113). This file is authored by Stream A per §11.4.101 (safe reversible artifact instead of a high-blast-radius half-edit of the 5 live carriers under an active rate-limit).
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-07-03 |
+| Last modified | 2026-07-03T14:28:46Z |
+| Status | READY-TO-LAND draft (NOT yet landed). Conductor lands via §11.4.26 (fetch-first → reconcile final number → paste into the 5 carriers → propagation gate + paired mutation → push all upstreams ff-only §11.4.113). This file is authored by Stream A per §11.4.101 (safe reversible artifact instead of a high-blast-radius half-edit of the 5 live carriers under an active rate-limit). |
+
+## Table of contents
+
+- [Canonical Constitution.md section (paste-ready)](#canonical-constitutionmd-section-paste-ready)
+  - [§11.4.176 — Conflict-free multi-track work-division + exactly-once claim registry + capability-aware deadlock-proof device-lock (User mandate, 2026-07-02)](#114176-conflict-free-multi-track-work-division-exactly-once-claim-registry-capability-aware-deadlock-proof-device-lock-user-mandate-2026-07-02)
+- [Paste-ready compact mirror line (for CLAUDE.md / AGENTS.md / QWEN.md / GEMINI.md anchor-list sections)](#paste-ready-compact-mirror-line-for-claudemd-agentsmd-qwenmd-geminimd-anchor-list-sections)
+- [§11.4.26 conductor landing checklist (do NOT skip a step)](#11426-conductor-landing-checklist-do-not-skip-a-step)
+
 **Classification: universal (§11.4.17)** — a project-neutral multi-track parallel-development safety mechanism reusable by ANY project running N work-streams over M shared resources; the consuming project supplies its concrete claim-store, device pool, and resource-metric sources per §11.4.35. Nothing ATMOSphere-specific lands in the canonical root (REM-03).
 **Proposed number:** §11.4.176 (both §11.4.175 and §11.4.176 verified FREE 2026-07-02; §11.4.175 is P0_PLAN-reserved — conductor reconciles at §11.4.26 fetch-first time).
 

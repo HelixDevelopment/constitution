@@ -1,17 +1,37 @@
 # Token Efficiency Manual — `sr_*`, `te_*` and `cc_*` (`scripts/token_efficiency/`)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Reference for the three sourced libraries behind §11.4.141's token discipline: the twelve public shell functions, what each actually does, their caches and TTLs, and — importantly — the three `cc_*` functions that advise rather than act. |
 | Authority | The shell source governs. §11.4.141 (token efficiency, measures M4/M5/M6/M7), §11.4.198(B) (heavy token-optimization as an always-on default), §11.4.67 (shell instrument discipline), §11.4.287 (destructive-path hygiene), §11.4.18 (script documentation). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). The libraries are project-agnostic: they read the paths you pass and keep their caches under `${TMPDIR:-/tmp}`. |
 | Measured | 2026-12-04, read from the three scripts at the revision of this document. Function signatures, defaults, cache TTLs and cache directories are quoted from the source, not recalled. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [1. What these three files are](#1-what-these-three-files-are)
+- [2. How to load them](#2-how-to-load-them)
+- [3. `scoped_read.sh` — retrieval first (§11.4.141 M4)](#3-scoped_readsh-retrieval-first-114141-m4)
+  - [`sr_grep_then_read <pattern> <file> \[context_lines\]`](#sr_grep_then_read-pattern-file-context_lines)
+  - [`sr_section_read <heading> <file>`](#sr_section_read-heading-file)
+  - [`sr_cached_result <key> <command>`](#sr_cached_result-key-command)
+  - [`sr_clear_cache`](#sr_clear_cache)
+- [4. `token_efficiency_lib.sh` — output reduction (§11.4.141 M5+M6)](#4-token_efficiency_libsh-output-reduction-114141-m5m6)
+  - [`te_status_line <message>`](#te_status_line-message)
+  - [`te_batch_read <file> \[file2\] ...`](#te_batch_read-file-file2-)
+  - [`te_cached_grep <pattern> <file> \[cache_ttl_seconds\]`](#te_cached_grep-pattern-file-cache_ttl_seconds)
+  - [`te_clear_cache`](#te_clear_cache)
+- [5. `context_compactor.sh` — compaction, advisory (§11.4.141 M7)](#5-context_compactorsh-compaction-advisory-114141-m7)
+- [6. Caches and their lifetimes](#6-caches-and-their-lifetimes)
+- [7. What "token efficiency" is measured against](#7-what-token-efficiency-is-measured-against)
+- [8. Honest limits](#8-honest-limits)
+
 
 Related: [token efficiency guide](../guides/token_efficiency_guide.md) · [token efficiency FAQ](../faq/token_efficiency_faq.md) · per-script companions: [`scoped_read.sh`](../scripts/scoped_read.md) · [`token_efficiency_lib.sh`](../scripts/token_efficiency_lib.md) · [`context_compactor.sh`](../scripts/context_compactor.md)
 

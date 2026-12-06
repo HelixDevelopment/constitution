@@ -1,7 +1,21 @@
 # cm_owned_submodule_layout.sh — user guide
 
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [What it does NOT check](#what-it-does-not-check)
+- [Edge cases](#edge-cases)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-OWNED-SUBMODULE-LAYOUT` enforces §11.4.28(C): every dependency consumed lives at

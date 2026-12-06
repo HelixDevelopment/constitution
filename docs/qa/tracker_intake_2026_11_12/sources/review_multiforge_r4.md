@@ -1,7 +1,19 @@
 # Multiforge round 4: independent spot-check review
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Runs (sequential, under nice 10, this session)](#runs-sequential-under-nice-10-this-session)
+- [The m6 source change (`fg_scrub` scrubs a multi-line text line by line)](#the-m6-source-change-fg_scrub-scrubs-a-multi-line-text-line-by-line)
+- [Documentation (revision 4)](#documentation-revision-4)
+- [Findings](#findings)
+- [Verdict](#verdict)
 
 | Field | Value |
 |---|---|

@@ -1,5 +1,23 @@
 # tower_detector -- git-history "patch-tower" (S11.4.250 heuristic-tower) detector
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-10-02 |
+| Last modified | 2026-10-02T20:20:36Z |
+| Status | active |
+
+## Table of contents
+
+- [What it detects](#what-it-detects)
+- [How it decides "item" and "symbol" (real, not invented)](#how-it-decides-item-and-symbol-real-not-invented)
+- [How a commit qualifies as "branch-adding" for a symbol](#how-a-commit-qualifies-as-branch-adding-for-a-symbol)
+- [Usage](#usage)
+- [ADVISORY ONLY -- never a gate (S11.4.269)](#advisory-only----never-a-gate-s114269)
+- [Honest limitations (false-positive / false-negative boundary, S11.4.6)](#honest-limitations-false-positive-false-negative-boundary-s1146)
+- [Recommended response to a flag (S11.4.250 / S11.4.102)](#recommended-response-to-a-flag-s114250-s114102)
+- [Retrospective validation against this session's own real towers](#retrospective-validation-against-this-sessions-own-real-towers)
+
 Companion doc (S11.4.18 script-documentation mandate) for:
 
 - `scripts/fastcycle/review/tower_detector.sh` (sh dispatcher)

@@ -1,7 +1,23 @@
 # guard-destructive-paths — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:12:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T07:12:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract (the load-bearing part)](#exit-codes-failure-contract-the-load-bearing-part)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Sharp edges](#sharp-edges)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/hooks/guard-destructive-paths.py` (3772 lines).
 Tests: `test_guard_destructive_paths.sh` (golden-TRUE / golden-FALSE-carrier / incident replay),

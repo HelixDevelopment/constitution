@@ -1,9 +1,25 @@
 # cm_tracker_sync_idempotent
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:18Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why](#why)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_tracker_sync_idempotent.sh`  
 **Gate:** `CM-TRACKER-SYNC-IDEMPOTENT`  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:18Z
 
 ## Overview
 Regenerating the trackers from the single-source-of-truth database TWICE must produce

@@ -1,7 +1,21 @@
 # chain_control_needle.sh — the shared control-needle helper that makes an absence evidence
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:32:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:32:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why a bare-literal needle is not enough — three measured traps](#why-a-bare-literal-needle-is-not-enough-three-measured-traps)
+- [Public API](#public-api)
+- [Consumed by](#consumed-by)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

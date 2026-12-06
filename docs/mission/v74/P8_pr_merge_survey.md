@@ -1,7 +1,28 @@
 # P8 — PR merge path survey: every branch holding unique commits in Constitution and llm_catalog
 
-**Revision:** 7
-**Last modified:** 2026-12-06T09:54:51Z
+| Field | Value |
+|---|---|
+| Revision | 7 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:54:51Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Delivery mode determination (§11.4.297(A))](#1-delivery-mode-determination-114297a)
+  - [1.1 Constitution — declared `pr`](#11-constitution-declared-pr)
+  - [1.2 llm_catalog — no declaration, therefore `direct`](#12-llm_catalog-no-declaration-therefore-direct)
+- [2. Constitution branch census](#2-constitution-branch-census)
+- [3. Distinct work-sets (deduplicated)](#3-distinct-work-sets-deduplicated)
+  - [3.1 Already-open pull requests (GitHub, read back live)](#31-already-open-pull-requests-github-read-back-live)
+- [4. llm_catalog census](#4-llm_catalog-census)
+- [5. Secondary finding — remote-only refs ahead of `main`](#5-secondary-finding-remote-only-refs-ahead-of-main)
+- [6. Recommended action, ordered](#6-recommended-action-ordered)
+- [7. Honest boundary (§11.4.6)](#7-honest-boundary-1146)
+- [8. Evidence and control needles (§11.4.273)](#8-evidence-and-control-needles-114273)
+- [9. Re-measurement against a moving `main`](#9-re-measurement-against-a-moving-main)
+  - [8.1 Independent corroboration by the mission's own verifier](#81-independent-corroboration-by-the-missions-own-verifier)
+  - [Per-repo totals](#per-repo-totals)
 
 **Status summary.** `SURVEY ONLY — nothing was deleted, merged, pushed, rebased or re-tagged.`
 Constitution delivery mode is **`pr`** (declared); llm_catalog has **no declaration**, so

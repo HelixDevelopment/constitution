@@ -10,6 +10,12 @@
 | Recorded by | fixer subagent (Opus 5.5), scratch clone, from the conductor's relay of 2026-11-17 |
 | Exact wording | UNCONFIRMED: the operator's own words are not in this repository; the text below is the relayed meaning |
 
+## Table of contents
+
+- [Decision (relayed, not verbatim)](#decision-relayed-not-verbatim)
+- [What it does not say](#what-it-does-not-say)
+
+
 This record is the §11.4.66 / §11.4.215 tracked record of one relayed answer. It was written after the review of
 `e5efbf77` (finding F7) found that the release entry template cited decision 8 of
 `docs/operator_decisions/2026-11-11_relayed_decisions.md` for the release landing, a decision that predates and is

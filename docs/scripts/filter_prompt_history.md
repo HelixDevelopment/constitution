@@ -1,7 +1,23 @@
 # filter_prompt_history.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:48:16Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:48:16Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Documentation defect found (reported, not fixed — out of this pass's file scope)](#documentation-defect-found-reported-not-fixed-out-of-this-passs-file-scope)
+- [Last verified](#last-verified)
 
 ## Overview
 

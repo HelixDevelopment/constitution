@@ -1,7 +1,23 @@
 # install_agent_label_defs.sh — install label agent types into a project
 
-**Revision:** 12
-**Last modified:** 2026-12-04T14:04:08Z
+| Field | Value |
+|---|---|
+| Revision | 12 |
+| Created | 2026-10-15 |
+| Last modified | 2026-12-04T14:04:08Z |
+| Status | active |
+
+## Table of contents
+
+- [What it does](#what-it-does)
+- [Usage](#usage)
+- [Safety](#safety)
+- [Wiring](#wiring)
+- [Tests](#tests)
+- [Refusals added in review rounds 3 and 4, and known limits](#refusals-added-in-review-rounds-3-and-4-and-known-limits)
+- [Model-segment switch (CON-618, added 2026-12-03)](#model-segment-switch-con-618-added-2026-12-03)
+  - [Prune interaction](#prune-interaction)
+
 **Authority:** constitution submodule §11.4.182 · §11.4.231(F) · §11.4.164 (post-update registration seam) · §11.4.177 (inherited by reference) · §11.4.18
 **Classification:** universal (§11.4.17)
 

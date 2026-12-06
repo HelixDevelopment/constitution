@@ -3,10 +3,18 @@
 | Field | Value |
 |---|---|
 | Revision | 1 |
+| Created | 2026-12-03 |
 | Last modified | 2026-12-03T23:55:00Z |
+| Status | active |
 | Items | CON-116, CON-117, CON-118, CON-120, CON-121, CON-122, CON-146, CON-312, CON-314 |
 | Tree | `main` at `5d31d82d` |
 | Method | reproduction-first (§11.4.292): each item driven on the CURRENT tree before any verdict |
+
+## Table of contents
+
+- [Verdicts](#verdicts)
+- [Honest limits](#honest-limits)
+
 
 Nine Bug items had sat in "In progress" for weeks. Eight turned out to be already fixed by later work, and one
 (CON-314) does not reproduce on this host's tooling. None of them needed a code change in this cycle, which is

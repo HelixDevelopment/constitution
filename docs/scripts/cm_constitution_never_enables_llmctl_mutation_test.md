@@ -1,6 +1,22 @@
 # cm_constitution_never_enables_llmctl_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-07T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Sub-cases](#sub-cases)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 Paired §1.1 mutation test for the `CM-CONSTITUTION-NEVER-ENABLES-LLMCTL` gate (§11.4.291(G)). It proves the gate is genuinely

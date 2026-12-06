@@ -1,16 +1,59 @@
 # Token Efficiency FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:18:16Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
 | Created | 2026-12-04 |
+| Last modified | 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/token_efficiency/`, each tied to the function or anchor that settles it — including the two places where the header comments overstate what the code does. |
 | Authority | The shell source governs. §11.4.141 (measures M4–M7), §11.4.198(B) (always-on token discipline), §11.4.67, §11.4.287, §11.4.252 (dangerous combinations), §11.4.6. |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+## Table of contents
+
+- [Contents](#contents)
+- [Concepts](#concepts)
+  - [Is there a CLI, or only sourced functions?](#is-there-a-cli-or-only-sourced-functions)
+  - [Which function should I reach for first?](#which-function-should-i-reach-for-first)
+  - [Do these libraries implement §11.4.141?](#do-these-libraries-implement-114141)
+  - [Is `context_compactor.sh` the compaction implementation?](#is-context_compactorsh-the-compaction-implementation)
+  - [Is the `set -euo pipefail` in each file going to break my script?](#is-the-set--euo-pipefail-in-each-file-going-to-break-my-script)
+- [Scoped reads](#scoped-reads)
+  - [`sr_grep_then_read` printed nothing. Did it fail?](#sr_grep_then_read-printed-nothing-did-it-fail)
+  - [Can I use a regex in `sr_grep_then_read`?](#can-i-use-a-regex-in-sr_grep_then_read)
+  - [Why does `sr_section_read` stop at a sub-heading?](#why-does-sr_section_read-stop-at-a-sub-heading)
+  - [Is `sr_section_read` safe with a heading that appears twice?](#is-sr_section_read-safe-with-a-heading-that-appears-twice)
+- [Caching](#caching)
+  - [What is the TTL for `sr_cached_result`?](#what-is-the-ttl-for-sr_cached_result)
+  - [Why is the cache under `/tmp`?](#why-is-the-cache-under-tmp)
+  - [Two files both named `notes.md` — do they share a cache entry?](#two-files-both-named-notesmd-do-they-share-a-cache-entry)
+  - [I edited the file and the cached grep is stale.](#i-edited-the-file-and-the-cached-grep-is-stale)
+  - [`sr_cached_result` cached an empty result and now reports success.](#sr_cached_result-cached-an-empty-result-and-now-reports-success)
+  - [Is the cache clearing dangerous?](#is-the-cache-clearing-dangerous)
+  - [Is `sr_cached_result` safe with any command?](#is-sr_cached_result-safe-with-any-command)
+- [Compaction](#compaction)
+  - [`cc_should_compact` always says no. Why?](#cc_should_compact-always-says-no-why)
+  - [Does `cc_prune_stale_results` prune anything?](#does-cc_prune_stale_results-prune-anything)
+  - [Does `cc_summarize_old_thinking` summarise anything?](#does-cc_summarize_old_thinking-summarise-anything)
+  - [Why is `cc_preserve_governance` an empty function?](#why-is-cc_preserve_governance-an-empty-function)
+  - [Can I use the `cc_*` group as evidence that compaction happened?](#can-i-use-the-cc_-group-as-evidence-that-compaction-happened)
+- [Loading and side effects](#loading-and-side-effects)
+  - [Is sourcing idempotent?](#is-sourcing-idempotent)
+  - [Does sourcing create files?](#does-sourcing-create-files)
+  - [What happens on a system without GNU `stat`?](#what-happens-on-a-system-without-gnu-stat)
+- [Claims and evidence](#claims-and-evidence)
+  - [Can I claim a token saving because I use these libraries?](#can-i-claim-a-token-saving-because-i-use-these-libraries)
+  - [Is a smaller prompt the same as a cheaper run?](#is-a-smaller-prompt-the-same-as-a-cheaper-run)
+  - [Does `te_batch_read` count as reading the files?](#does-te_batch_read-count-as-reading-the-files)
+  - [Are these libraries gated?](#are-these-libraries-gated)
+- [What these libraries do *not* do](#what-these-libraries-do-not-do)
+  - [Do they reduce the size of a model's context window?](#do-they-reduce-the-size-of-a-models-context-window)
+  - [Do they deduplicate or summarise prior tool output?](#do-they-deduplicate-or-summarise-prior-tool-output)
+  - [Do they replace the code-graph tooling?](#do-they-replace-the-code-graph-tooling)
+  - [Do they work outside bash?](#do-they-work-outside-bash)
+
 
 Related: [token efficiency manual](../manuals/token_efficiency_manual.md) · [token efficiency guide](../guides/token_efficiency_guide.md)
 

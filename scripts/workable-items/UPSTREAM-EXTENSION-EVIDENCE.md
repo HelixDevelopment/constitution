@@ -1,7 +1,30 @@
 # workable-items UPSTREAM EXTENSION — §11.4.74 LVA-3 OWED-subcommands + export pipeline
 
-**Revision:** 1
-**Last modified:** 2026-05-31T00:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-05-31 |
+| Last modified | 2026-05-31T00:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Files changed (inside the constitution submodule)](#files-changed-inside-the-constitution-submodule)
+- [New subcommand contracts](#new-subcommand-contracts)
+- [pandoc / weasyprint availability in THIS environment](#pandoc-weasyprint-availability-in-this-environment)
+- [go build (verbatim)](#go-build-verbatim)
+- [go vet (verbatim)](#go-vet-verbatim)
+- [go test (verbatim) — full suite, 35 tests, all PASS (26 pre-existing + 9 new)](#go-test-verbatim-full-suite-35-tests-all-pass-26-pre-existing-9-new)
+- [--help (verbatim)](#--help-verbatim)
+- [End-to-end smoke (real binary, all four new subcommands + export with pandoc PRESENT)](#end-to-end-smoke-real-binary-all-four-new-subcommands-export-with-pandoc-present)
+- [Falsifiability rehearsals (§1.1 / §11.4.43) — each MUTATED → FAIL → reverted → PASS](#falsifiability-rehearsals-11-11443-each-mutated-fail-reverted-pass)
+  - [Rehearsal 1 — `update` history append](#rehearsal-1-update-history-append)
+  - [Rehearsal 2 — `reopen` §11.4.34 attribution guard](#rehearsal-2-reopen-11434-attribution-guard)
+  - [Rehearsal 3 — `block` §11.4.21 empty-details guard](#rehearsal-3-block-11421-empty-details-guard)
+  - [Rehearsal 4 — `export` Issues_Summary open-only filter](#rehearsal-4-export-issues_summary-open-only-filter)
+- [§11.4.84 working-tree quiescence](#11484-working-tree-quiescence)
+- [Bluff-Audit stamp (ready to paste into the CONST-049 commit)](#bluff-audit-stamp-ready-to-paste-into-the-const-049-commit)
+- [MAIN-AGENT ACTION REQUIRED](#main-agent-action-required)
 
 Adds the `update` / `reopen` / `block` subcommands + the `export` documentation
 pipeline that Lava's LVA-3 §11.4.74 migration found OWED. Project-agnostic per

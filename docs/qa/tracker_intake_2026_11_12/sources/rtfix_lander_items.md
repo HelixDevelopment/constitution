@@ -1,7 +1,21 @@
 # Candidate tracker items found while fixing NEW-1..NEW-5 (PREPARED, NOT REGISTERED)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-13 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [C-1 — 58 fastcycle tests resolve the canon as `$ROOT/constitution` (clone-name dependency)](#c-1-58-fastcycle-tests-resolve-the-canon-as-rootconstitution-clone-name-dependency)
+- [C-2 — scripts/fastcycle/tests/run_all.sh counts rc 77 (SKIP) as FAIL](#c-2-scriptsfastcycletestsrun_allsh-counts-rc-77-skip-as-fail)
+- [C-3 — test_anchor_citations_red: the post-needle synthetic sections never run on canon-alone](#c-3-test_anchor_citations_red-the-post-needle-synthetic-sections-never-run-on-canon-alone)
+- [C-4 — test_custody_sweep_red REAL-STATE block reads stash/worktree state of the consumer root](#c-4-test_custody_sweep_red-real-state-block-reads-stashworktree-state-of-the-consumer-root)
+- [C-5 — fastcycle tests that still skip the WHOLE test on missing consumer data (CON-092 class)](#c-5-fastcycle-tests-that-still-skip-the-whole-test-on-missing-consumer-data-con-092-class)
+- [C-6 — test_triple_harness_red: the leftover harness work dir after a full run (temp-dir leak)](#c-6-test_triple_harness_red-the-leftover-harness-work-dir-after-a-full-run-temp-dir-leak)
+- [C-7 — sigwin_check.sh: an empty rig result was reported as `got ''` (fixed here, listed for traceability)](#c-7-sigwin_checksh-an-empty-rig-result-was-reported-as-got-fixed-here-listed-for-traceability)
 
 Mint ids via the workable-items engine (next free CON-312+ after fix227 lands). Do not hand-edit the DB.
 Placeholder trailer used on the fix commit: `Roadmap-Item: CON-PENDING-RETEST`.

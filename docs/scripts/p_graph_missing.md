@@ -1,7 +1,23 @@
 # p_graph_missing.sh — a reviewer probe that builds an incomplete object store behind a commit-graph, with real git only
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:52:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:52:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [The shape it constructs](#the-shape-it-constructs)
+- [The measured git behaviour this probe pins](#the-measured-git-behaviour-this-probe-pins)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

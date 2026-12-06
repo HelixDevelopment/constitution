@@ -1,7 +1,23 @@
 # CON-637 — mcpro1 read-only runner re-derived for codegraph upstream 1.6.4
 
-**Revision:** 1
-**Last modified:** 2026-12-04T15:36:34Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T15:36:34Z |
+| Status | active |
+
+## Table of contents
+
+- [What the defect was](#what-the-defect-was)
+- [Root cause (one sentence)](#root-cause-one-sentence)
+- [Commands run and verbatim output](#commands-run-and-verbatim-output)
+  - [1. `bash scripts/codegraph/tests/test_mcpro1_shape.sh`](#1-bash-scriptscodegraphteststest_mcpro1_shapesh)
+  - [2. `bash scripts/codegraph/tests/test_codegraph_mcp.sh`](#2-bash-scriptscodegraphteststest_codegraph_mcpsh)
+  - [3. `bash scripts/codegraph/tests/test_codegraph_mcp_mutations.sh`](#3-bash-scriptscodegraphteststest_codegraph_mcp_mutationssh)
+  - [4. `python3 scripts/codegraph/fk_index_patch.py --dst /tmp/x`](#4-python3-scriptscodegraphfk_index_patchpy---dst-tmpx)
+- [Commits that landed the fix](#commits-that-landed-the-fix)
+- [Non-claims — what this evidence does NOT prove](#non-claims-what-this-evidence-does-not-prove)
 
 ## What the defect was
 

@@ -1,6 +1,23 @@
 # cm_state_fields_anchor_wired.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [The one-spelling rule, and why it is a count](#the-one-spelling-rule-and-why-it-is-a-count)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-STATE-FIELDS-ANCHOR-WIRED` for **§11.4.294** — reproduction and investigation states are **workable-item

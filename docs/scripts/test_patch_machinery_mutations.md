@@ -1,7 +1,23 @@
 # test_patch_machinery_mutations — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:38:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:38:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Why the skip contract needs a mutation](#why-the-skip-contract-needs-a-mutation)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_patch_machinery_mutations.sh` (79 lines).
 Tests under test: the reuse-manifest and skip-contract cases of

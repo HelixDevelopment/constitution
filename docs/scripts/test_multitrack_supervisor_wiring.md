@@ -1,7 +1,23 @@
 # test_multitrack_supervisor_wiring.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:00:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T17:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [How to run](#how-to-run)
+- [What RED vs GREEN prove](#what-red-vs-green-prove)
+- [Exit codes and evidence](#exit-codes-and-evidence)
+- [Edge cases and failure modes](#edge-cases-and-failure-modes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
 **Authority:** constitution §11.4.115 / §11.4.1 / §11.4.6 / §11.4.84 / §11.4.289
 **Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/test_multitrack_supervisor_wiring.sh`
 

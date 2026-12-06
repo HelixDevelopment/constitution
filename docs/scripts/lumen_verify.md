@@ -1,7 +1,26 @@
 # lumen_verify.sh — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:10Z
+| Field | Value |
+|---|---|
+| Revision | 9 |
+| Created | 2026-09-28 |
+| Last modified | 2026-12-04T14:04:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+  - [Examples](#examples)
+- [Outputs](#outputs)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Side effects](#side-effects)
+- [Internal behaviour](#internal-behaviour)
+- [Findings](#findings)
+- [Related](#related)
+- [Last verified](#last-verified)
 
 Source: `constitution/scripts/lumen/lumen_verify.sh` (109 lines: a bash wrapper, lines 1-50, and an embedded Python program,
 lines 50-108).

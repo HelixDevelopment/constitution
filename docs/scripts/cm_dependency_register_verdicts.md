@@ -1,6 +1,25 @@
 # cm_dependency_register_verdicts.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+  - [Why A4 is the named golden-BAD](#why-a4-is-the-named-golden-bad)
+  - [Why A5 exists](#why-a5-exists)
+  - [Why A6 exists (A-011)](#why-a6-exists-a-011)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit codes](#exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 `CM-DEPENDENCY-REGISTER-VERDICTS` (T232) for **FR-013 / FR-015**, formalised as **§11.4.270(A)–(C)**.

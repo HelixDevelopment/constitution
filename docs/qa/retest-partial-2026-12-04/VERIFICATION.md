@@ -1,7 +1,19 @@
 # Partial §11.4.40 retest — stopped deliberately, and why
 
-**Revision:** 1
-**Last modified:** 2026-12-04T23:30:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T23:30:00Z |
+| Status | active |
+
+## Table of contents
+
+- [What this is](#what-this-is)
+- [Why it was stopped](#why-it-was-stopped)
+- [What this record does NOT claim](#what-this-record-does-not-claim)
+- [Failures captured (verbatim)](#failures-captured-verbatim)
+- [One failure already explained](#one-failure-already-explained)
 
 ## What this is
 

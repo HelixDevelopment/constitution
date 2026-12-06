@@ -1,7 +1,20 @@
 # test_mcp_readonly_mutate — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:26:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T11:26:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 Source: `constitution/scripts/codegraph/tests/test_mcp_readonly_mutate.py` (94 lines).
 Used by: [`test_mcp_readonly_mutations`](test_mcp_readonly_mutations.md).

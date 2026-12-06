@@ -3,6 +3,26 @@ name: session-sync
 description: Syncs Claude Code project data — memories, session transcripts, settings, agent definitions, remember-logs, and handoff documents — between the same project on a remote workstation and the local machine over SSH, so local work can resume exactly where a remote session left off. Use when starting on a new machine, switching workstations, or aligning multi-track session state (§11.4.187).
 version: 1.0.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-09-13 |
+| Last modified | 2026-09-23T12:52:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [When to use](#when-to-use)
+- [How to invoke](#how-to-invoke)
+- [What it syncs](#what-it-syncs)
+- [Options](#options)
+- [Cross-references](#cross-references)
+- [Dependencies](#dependencies)
+- [How it works](#how-it-works)
+- [Registration](#registration)
+
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
 # consumers ignore unknown YAML keys. Carried forward verbatim from the
@@ -15,9 +35,6 @@ requires_isolation: false
 
 # Session Sync Skill — Bidirectional Claude Code Session Import/Export via SSH
 
-**Revision:** 1
-**Last modified:** 2026-07-13T00:00:00Z
-**Status:** active
 
 ## Purpose
 

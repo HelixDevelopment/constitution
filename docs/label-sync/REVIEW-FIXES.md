@@ -1,14 +1,25 @@
 # label-sync — review-2 fix round
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Revision:** 4
+**Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/REVIEW-FIXES.md` |
-| Revision | 3 (2026-10-15) — re-review 3 round added (review 4 below) |
+| Created | 2026-10-14 |
+| Status | active |
 | Branch | `feature/label-sync` (base `c4b7408`, after the merge `3d002e6` of upstream `2e70099`) |
 | Anchors | §11.4.134, §11.4.115, §1.1, §11.4.201, §11.4.6 |
+
+## Table of contents
+
+- [Commits](#commits)
+- [Review 1 — core, renderers, hooks](#review-1-core-renderers-hooks)
+- [Review 2 — adapters, MCP, installer, merge](#review-2-adapters-mcp-installer-merge)
+- [Known limits after this round](#known-limits-after-this-round)
+- [Review 3 — independent re-review of `edb6615..6dfc57a` (NO-GO, 3 MEDIUM)](#review-3-independent-re-review-of-edb66156dfc57a-no-go-3-medium)
+- [Review 4 — independent re-review of `e41d76d..720cad8` (conditional NO-GO, 1 MEDIUM)](#review-4-independent-re-review-of-e41d76d720cad8-conditional-no-go-1-medium)
+
 
 Two independent reviews (Opus, xhigh) returned NO-GO on the branch. This file
 lists every finding of both reviews, the commit that closes it, how it was

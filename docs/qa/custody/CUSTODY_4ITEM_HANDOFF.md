@@ -1,7 +1,21 @@
 # Custody runtime-class closure — 4-item handoff (measured, not closed)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T21:10:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:10:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Baseline (measured)](#baseline-measured)
+- [What was verified for each candidate](#what-was-verified-for-each-candidate)
+  - [CON-038 — READY TO CLOSE (prefix_ref determined)](#con-038-ready-to-close-prefix_ref-determined)
+  - [CON-044 — NOT REPRODUCIBLE, MUST NOT BE CLOSED BY GUARD](#con-044-not-reproducible-must-not-be-closed-by-guard)
+  - [CON-035, CON-037, CON-438 — prefix_ref NOT yet determinable](#con-035-con-037-con-438-prefix_ref-not-yet-determinable)
+- [Why nothing was written to `live_items.tsv`](#why-nothing-was-written-to-live_itemstsv)
+- [Recommended next steps](#recommended-next-steps)
 
 Status: **OPEN — no item closed in this session.** This document exists so the
 next worker starts from measured facts instead of re-deriving them. Nothing here

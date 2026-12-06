@@ -1,7 +1,23 @@
 # P6 — Release evidence records: the exact schema the FULL gate reads, what is populated, what is UNCONFIRMED
 
-**Revision:** 2
-**Last modified:** 2026-12-06T09:58:00Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:58:00Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The reader, quoted](#1-the-reader-quoted)
+  - [Half 1 — `retest-latest.json` (§11.4.40)](#half-1-retest-latestjson-11440)
+  - [Half 2 — `manual-qa-latest.confirmed` (§11.4.185)](#half-2-manual-qa-latestconfirmed-114185)
+- [2. What was created](#2-what-was-created)
+- [3. Populated vs UNCONFIRMED](#3-populated-vs-unconfirmed)
+- [4. Gate verdict — before and after, plus a hazard proof](#4-gate-verdict-before-and-after-plus-a-hazard-proof)
+- [5. Why the continued refusal is the CORRECT outcome](#5-why-the-continued-refusal-is-the-correct-outcome)
+- [6. How to clear it (operator actions only)](#6-how-to-clear-it-operator-actions-only)
+- [7. Anti-bluff statement](#7-anti-bluff-statement)
 
 **Status summary.** `PARTIAL — records scaffolded, zero gate-decisive fields populated`.
 `docs/qa/release-evidence/` now exists with a schema README and two `.TEMPLATE` records. The

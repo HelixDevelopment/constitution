@@ -1,9 +1,25 @@
 # cm_status_summary_two_audience
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T21:02:18Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why](#why)
+- [Prerequisites](#prerequisites)
+- [Usage](#usage)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related](#related)
+- [Last verified](#last-verified)
+
 **Script:** `scripts/gates/cm_status_summary_two_audience.sh`  
 **Gate:** `CM-STATUS-SUMMARY-TWO-AUDIENCE`  
-**Revision:** 1  
-**Last modified:** 2026-12-06T21:02:18Z
 
 ## Overview
 Every `docs/**/Status_Summary.md` must contain BOTH audience headings — `Page 1 …

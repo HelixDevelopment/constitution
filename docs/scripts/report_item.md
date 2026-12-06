@@ -9,6 +9,17 @@
 | Script | `constitution/scripts/reporting/report_item.sh` |
 | Authority | `constitution/Constitution.md` §11.4.202 |
 
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Edge cases (all honest, none faked)](#edge-cases-all-honest-none-faked)
+- [Internal behaviour](#internal-behaviour)
+- [Decoupling (§11.4.28 / §11.4.177)](#decoupling-11428-114177)
+- [Related](#related)
+
+
 ## Overview
 
 `report_item.sh` turns a plain-language REPORT — delivered by the §11.4.140

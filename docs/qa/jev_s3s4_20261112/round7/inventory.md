@@ -8,6 +8,15 @@
 | Status | active |
 | Status summary | Every member of the classes the round-6 review (of `eb29803b`) named, re-derived from the code: the (C) contract table field by field (NF-1), every path from a capacity read to `llmctl start` (NF-2), every place a mark is cleared (NF-3). Each row names the code site and the test row that covers it. |
 
+## Table of contents
+
+- [Class 1 — NF-1: the §11.4.291(C) contract table](#class-1-nf-1-the-114291c-contract-table)
+- [Class 2 — NF-2: every path from a capacity read to `llmctl start`](#class-2-nf-2-every-path-from-a-capacity-read-to-llmctl-start)
+- [Class 3 — NF-3: every place a mark is cleared](#class-3-nf-3-every-place-a-mark-is-cleared)
+- [Other findings](#other-findings)
+- [Deviations from the canon wording (unchanged from round 6, still disclosed)](#deviations-from-the-canon-wording-unchanged-from-round-6-still-disclosed)
+
+
 Producer: `scripts/jev/jev-place.sh` (round-7 working tree). Line numbers are those of the round-7 commit. Evidence class
 for every row below: gate-logic against the stub llmctl `tests/jev/fixtures/bin-place/llmctl` (§11.4.289(C)(2)). No live
 llmctl, gateway, hosted endpoint or model ran in this round. Races are replayed in a fixed order by the test seam

@@ -11,6 +11,32 @@
 | Scope | extensions system, `/constitution` and `/helix:constitution`, per-agent wiring, installer integration |
 | Issues | none |
 
+## Table of contents
+
+- [1. Goal](#1-goal)
+- [2. Facts the plan stands on](#2-facts-the-plan-stands-on)
+- [3. Design](#3-design)
+  - [3.1 Layout](#31-layout)
+  - [3.2 Manifest (SpecKit superset)](#32-manifest-speckit-superset)
+  - [3.3 Security model (all enforced by the engine, each with a test)](#33-security-model-all-enforced-by-the-engine-each-with-a-test)
+  - [3.4 Command family](#34-command-family)
+  - [3.5 Binding to existing tools](#35-binding-to-existing-tools)
+  - [3.6 Token discipline](#36-token-discipline)
+- [4. Workstreams (fan-out, disjoint file ownership)](#4-workstreams-fan-out-disjoint-file-ownership)
+- [5. Test types required (real evidence; doubles only as labelled unit-class)](#5-test-types-required-real-evidence-doubles-only-as-labelled-unit-class)
+- [6. Order of work](#6-order-of-work)
+- [7. Risks and how they are handled](#7-risks-and-how-they-are-handled)
+- [8. Definition of done](#8-definition-of-done)
+- [9. Unconfirmed items carried from the research](#9-unconfirmed-items-carried-from-the-research)
+- [Round 6 note (E1, structural)](#round-6-note-e1-structural)
+- [Round 7 note (E1, last round; allow-lists replace deny-lists)](#round-7-note-e1-last-round-allow-lists-replace-deny-lists)
+- [Round 9 note (E1, structural: a journal acts only on what it can prove it owns)](#round-9-note-e1-structural-a-journal-acts-only-on-what-it-can-prove-it-owns)
+- [Round 10 note (F1, structural: an act on the shared `_installed` root needs proof that THIS project owns the target)](#round-10-note-f1-structural-an-act-on-the-shared-_installed-root-needs-proof-that-this-project-owns-the-target)
+- [Round 11 note (F3 remove needs this checkout's own record, F4 the remove journal is signed)](#round-11-note-f3-remove-needs-this-checkouts-own-record-f4-the-remove-journal-is-signed)
+- [Round 12 note and KNOWN LIMITS (no fix claimed)](#round-12-note-and-known-limits-no-fix-claimed)
+  - [Known limits (honest; not fixed)](#known-limits-honest-not-fixed)
+
+
 ## 1. Goal
 
 Make the constitution usable from inside any CLI agent through a command (`/constitution`, `/helix:constitution`), and let it grow through **extensions** installed under its own `extensions/` directory and bound to the tools and utilities it already ships. The model is SpecKit's extensions, hardened for our rules (pinned shas, consent, no code run at install, live evidence).

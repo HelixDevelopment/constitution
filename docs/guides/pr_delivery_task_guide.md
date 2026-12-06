@@ -1,7 +1,27 @@
 # Task guide — deliver a change as a pull request
 
-**Revision:** 2
-**Last modified:** 2026-12-06T15:31:49Z
+| Field | Value |
+|---|---|
+| Revision | 2 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-06T15:31:49Z |
+| Status | active |
+
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [8 steps](#8-steps)
+  - [1. Prove the delivery is possible (do this first, always)](#1-prove-the-delivery-is-possible-do-this-first-always)
+  - [2. Make your change](#2-make-your-change)
+  - [3. Create the branch, commit, push and open the pull request](#3-create-the-branch-commit-push-and-open-the-pull-request)
+  - [4. Have an INDEPENDENT reviewer review the pull request](#4-have-an-independent-reviewer-review-the-pull-request)
+  - [5. Post the verdict and read it back](#5-post-the-verdict-and-read-it-back)
+  - [6. Merge (every condition is re-checked, then pinned to the reviewed head)](#6-merge-every-condition-is-re-checked-then-pinned-to-the-reviewed-head)
+  - [7. Verify the delivery yourself](#7-verify-the-delivery-yourself)
+  - [8. Report](#8-report)
+- [When it does not go through](#when-it-does-not-go-through)
+- [What "done" looks like](#what-done-looks-like)
+- [Last verified](#last-verified)
 
 Manual: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md) (phases, exit
 codes, reason codes, configuration). FAQ: [`docs/faq/pr_delivery_faq.md`](../faq/pr_delivery_faq.md).

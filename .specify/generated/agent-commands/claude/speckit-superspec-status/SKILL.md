@@ -9,6 +9,20 @@ metadata:
 
 # speckit.superspec.status
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T22:13:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Usage](#usage)
+- [Process](#process)
+- [File Inference Fallback](#file-inference-fallback)
+- [Superpowers Detection](#superpowers-detection)
+
 Show current project progress, feature status, and superpowers detection results.
 
 ## Usage

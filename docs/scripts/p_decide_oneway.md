@@ -1,7 +1,23 @@
 # p_decide_oneway.sh — a reviewer probe that makes the `decide` line fail one-way, using a self-killing git wrapper
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:51:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T05:51:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Why a gate-logic test double is used, deliberately](#why-a-gate-logic-test-double-is-used-deliberately)
+- [The three fixtures](#the-three-fixtures)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a wrong result means](#what-a-wrong-result-means)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

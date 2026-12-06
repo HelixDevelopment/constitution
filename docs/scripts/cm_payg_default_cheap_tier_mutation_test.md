@@ -1,6 +1,21 @@
 # cm_payg_default_cheap_tier_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T12:00:00Z
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T12:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Case inventory (28)](#case-inventory-28)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
 
 ## Overview
 The **paired §1.1 mutation test** for §11.4.301 and for the `CM-PAYG-DEFAULT-CHEAP-TIER` gate. It is

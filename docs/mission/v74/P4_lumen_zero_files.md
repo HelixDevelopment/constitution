@@ -1,7 +1,26 @@
 # v74 P4 — "Lumen indexes zero files": root cause, supported-language set, and the real coverage gap
 
-**Revision:** 1
-**Last modified:** 2026-12-06T09:28:05Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-06 |
+| Last modified | 2026-12-06T09:31:13Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Verdict](#1-verdict)
+- [2. The REAL supported-extension set (read from source, not guessed)](#2-the-real-supported-extension-set-read-from-source-not-guessed)
+- [3. How many in-scope files match that set](#3-how-many-in-scope-files-match-that-set)
+- [4. Root cause: the two reporting false-nulls (F1)](#4-root-cause-the-two-reporting-false-nulls-f1)
+  - [4.1 Path A — "already fresh" reports `0 total in project`](#41-path-a-already-fresh-reports-0-total-in-project)
+  - [4.2 Path B — a signalled run is converted into a clean exit reporting 0 files](#42-path-b-a-signalled-run-is-converted-into-a-clean-exit-reporting-0-files)
+  - [4.3 The recorded incident — exact match](#43-the-recorded-incident-exact-match)
+  - [4.4 Why the runs were signal-killed](#44-why-the-runs-were-signal-killed)
+- [5. The index is healthy — positive evidence](#5-the-index-is-healthy-positive-evidence)
+- [6. F2 — the genuine coverage gap (real, but NOT the cause)](#6-f2-the-genuine-coverage-gap-real-but-not-the-cause)
+- [7. What a correct fix looks like (not applied here)](#7-what-a-correct-fix-looks-like-not-applied-here)
+- [8. Honest boundary](#8-honest-boundary)
 
 | Field | Value |
 |---|---|

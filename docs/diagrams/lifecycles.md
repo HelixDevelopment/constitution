@@ -1,14 +1,45 @@
 # Lifecycles and sequences
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:59:17Z
-
 | Field | Value |
 |---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-05T01:24:33Z |
 | Status | draft |
 | Scope | The four lifecycles and three flows of the Helix Constitution that had no diagram: workable items, long ops, releases; gate-to-evidence-to-release, multi-upstream push, work-item doc sync. |
 | Authority | Documentation only; no new anchor. §11.4.258 (four diagram classes) governs; the data-flow class lives in [data_flow.md](data_flow.md). |
 | Grounding | Every state and every arrow below was read from the file named under its diagram, first on 2026-12-04 and **re-verified line by line on 2026-12-05** (see the verification record below). Two diagrams are drawn from `Constitution.md` alone and are marked **specification only** because no implementing code exists in this repository; that is stated per diagram, not hidden. |
+
+## Table of contents
+
+- [Verification record (2026-12-05)](#verification-record-2026-12-05)
+- [How to read this document](#how-to-read-this-document)
+- [1. Workable-item lifecycle](#1-workable-item-lifecycle)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+  - [PROVISIONAL-DONE versus VERIFIED-DONE (§11.4.290)](#provisional-done-versus-verified-done-114290)
+- [2. Reproduction and investigation states (companion to §1)](#2-reproduction-and-investigation-states-companion-to-1)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+- [3. Long-op lifecycle](#3-long-op-lifecycle)
+  - [Measurement: what is actually implemented](#measurement-what-is-actually-implemented)
+  - [What is refused — in the specification](#what-is-refused-in-the-specification)
+- [4. Release lifecycle](#4-release-lifecycle)
+  - [Source of truth for the states](#source-of-truth-for-the-states)
+  - [The implemented half: the id lattice and the handover](#the-implemented-half-the-id-lattice-and-the-handover)
+  - [Source of truth for the implemented half](#source-of-truth-for-the-implemented-half)
+  - [What is refused](#what-is-refused)
+- [5. Sequence: gate → evidence → release seam](#5-sequence-gate-evidence-release-seam)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+- [6. Sequence: multi-upstream push and parity read-back](#6-sequence-multi-upstream-push-and-parity-read-back)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+- [7. Sequence: work-item document sync, with the drift checks](#7-sequence-work-item-document-sync-with-the-drift-checks)
+  - [Source of truth](#source-of-truth)
+  - [What is refused](#what-is-refused)
+- [What is not in this document, and why](#what-is-not-in-this-document-and-why)
+
 
 ## Verification record (2026-12-05)
 

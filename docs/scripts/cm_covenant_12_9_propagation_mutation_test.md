@@ -1,7 +1,22 @@
 # cm_covenant_12_9_propagation_mutation_test.sh — the §1.1 proof for `CM-COVENANT-12-9-PROPAGATION`, written from a real adversarial review
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:33:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:33:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Anchors are matched verbatim](#anchors-are-matched-verbatim)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

@@ -1,9 +1,40 @@
 # Skill Activation FAQ — why a deactivate was refused, why a prune said KEPT ACTIVE, and what exit 3 means
 
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:06Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T20:59:06Z |
+| Status | active. Answers derived from the actual failure and refusal paths in |
 
-**Status:** active. Answers derived from the actual failure and refusal paths in
+## Table of contents
+
+- [Commands and refusals](#commands-and-refusals)
+  - [`deactivate` said "declared CORE … refusing". How do I actually stop it being active?](#deactivate-said-declared-core-refusing-how-do-i-actually-stop-it-being-active)
+  - [`deactivate` printed "KEPT ACTIVE … still claimed by another live session". But I am the only one here.](#deactivate-printed-kept-active-still-claimed-by-another-live-session-but-i-am-the-only-one-here)
+  - [`activate` exits 1 with "could not be activated (link created but SKILL.md unreadable)".](#activate-exits-1-with-could-not-be-activated-link-created-but-skillmd-unreadable)
+  - [`activate NAME` says "is not in any configured skill source".](#activate-name-says-is-not-in-any-configured-skill-source)
+- [Prune](#prune)
+  - [`prune` printed KEPT ACTIVE for some skills. Is that a failure?](#prune-printed-kept-active-for-some-skills-is-that-a-failure)
+  - [Is prune deleting my skills?](#is-prune-deleting-my-skills)
+  - [I pruned, but the token count in this session did not drop.](#i-pruned-but-the-token-count-in-this-session-did-not-drop)
+  - [`list` got shorter after pruning — did something get destroyed?](#list-got-shorter-after-pruning-did-something-get-destroyed)
+  - [`prune DISABLED … active set left untouched` — why?](#prune-disabled-active-set-left-untouched-why)
+- [Session identity and liveness](#session-identity-and-liveness)
+  - [What session id am I, and why does it look like that?](#what-session-id-am-i-and-why-does-it-look-like-that)
+  - [Does "cannot determine liveness" exist, or is a session always alive or dead?](#does-cannot-determine-liveness-exist-or-is-a-session-always-alive-or-dead)
+  - [`gc` removed claim directories. Could it remove a live session's claim?](#gc-removed-claim-directories-could-it-remove-a-live-sessions-claim)
+- [The budget gate](#the-budget-gate)
+  - [`skill_budget_gate.sh` FAILs on the description render when nothing is wrong with my session.](#skill_budget_gatesh-fails-on-the-description-render-when-nothing-is-wrong-with-my-session)
+  - [Can I raise the limits?](#can-i-raise-the-limits)
+- [Modes and hosts](#modes-and-hosts)
+  - [`resolve_engine.sh` exits 3. What exactly does 3 mean?](#resolve_enginesh-exits-3-what-exactly-does-3-mean)
+  - [Does this work on a project that does not vendor the constitution?](#does-this-work-on-a-project-that-does-not-vendor-the-constitution)
+  - [Why does `status` say "approx tokens" instead of a number?](#why-does-status-say-approx-tokens-instead-of-a-number)
+- [Governance](#governance)
+  - [Someone wants to "fix" pruning out because §11.4.122 forbids removing capabilities. Should they?](#someone-wants-to-fix-pruning-out-because-114122-forbids-removing-capabilities-should-they)
+  - [Is a pruned skill a "gap" I must report?](#is-a-pruned-skill-a-gap-i-must-report)
+
 `scripts/skill_activation/` (mainly `skill_activate.sh` and `skill_activation_lib.sh`). Full
 contract: [the manual](../manuals/skill_activation_manual.md). Task walkthrough:
 [the guide](../guides/skill_activation_guide.md).

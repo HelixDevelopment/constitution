@@ -1,7 +1,20 @@
 # redpin vehicle report (class: default-tier test builds its RED artifact from `git show HEAD:`)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-05 |
+| Last modified | 2026-12-04T16:17:32Z |
+| Status | active |
+
+## Table of contents
+
+- [1. Census (control-needled)](#1-census-control-needled)
+- [2. Reproduce, root cause, fix](#2-reproduce-root-cause-fix)
+- [3. Paired mutations: `scripts/multitrack/test_multitrack_redpin_mutations.sh`](#3-paired-mutations-scriptsmultitracktest_multitrack_redpin_mutationssh)
+- [4. Census guard and its paired mutation](#4-census-guard-and-its-paired-mutation)
+- [5. Manifest](#5-manifest)
+- [Follow-ups (not done here)](#follow-ups-not-done-here)
 
 - Vehicle: branch `vehicle/redpin` from main `8e496db`, in clone `/home/milosvasic/.cache/claude-tmp/redpin.dbLTap/repo` (the real repo was not edited)
 - Head: `2ca4d1b47f0391888b02ff052e4c47d237a95672` (one commit on top of 8e496db)

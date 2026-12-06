@@ -1,7 +1,21 @@
 # CON-423 r5: class definition, the closed grammar, and the member inventory
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-11-16 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [1. The class](#1-the-class)
+- [2. The grammar (ASCII; one U+0020 space where a space is written)](#2-the-grammar-ascii-one-u0020-space-where-a-space-is-written)
+- [3. Members of the complement, by construction (what is refused, and why no list is needed)](#3-members-of-the-complement-by-construction-what-is-refused-and-why-no-list-is-needed)
+- [4. Line model (CommonMark 0.31, checked against pandoc 3.x where pandoc is installed)](#4-line-model-commonmark-031-checked-against-pandoc-3x-where-pandoc-is-installed)
+- [5. Mapping of every reviewer case to this design](#5-mapping-of-every-reviewer-case-to-this-design)
+- [6. Honest limits (stated before the code)](#6-honest-limits-stated-before-the-code)
+- [Changes after the code](#changes-after-the-code)
 
 | Field | Value |
 |---|---|

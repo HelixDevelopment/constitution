@@ -1,7 +1,22 @@
 # cm_agent_type_label_mutation_test.sh — the §1.1 proof for `CM-AGENT-TYPE-LABEL`, with the widest mutant set in the tree
 
-**Revision:** 1
-**Last modified:** 2026-12-05T03:16:00Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-05 |
+| Last modified | 2026-12-05T03:16:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Exit-code contract](#exit-code-contract)
+- [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [Why this is not a tautology (§11.4.115(F))](#why-this-is-not-a-tautology-114115f)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
 
 ## Overview
 

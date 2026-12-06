@@ -1,7 +1,18 @@
 # Release helixconstitution-v73.5
 
-**Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-04 |
+| Last modified | 2026-12-04T16:22:02Z |
+| Status | active |
+
+## Table of contents
+
+- [Published](#published)
+- [Skipped (0)](#skipped-0)
+- [Failures (1)](#failures-1)
+- [Next candidate](#next-candidate)
 
 | Field | Value |
 |---|---|
