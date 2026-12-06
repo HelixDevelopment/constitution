@@ -302,8 +302,12 @@ if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
     trap snap_drop EXIT
     # pipefail inside a subshell: `git archive` and `tar` are one operation, and either half failing
     # must refuse the freeze (a half-extracted tree read as a full one is the section 11.4.201 false pass).
-    if ! ( set -o pipefail; git -C "$snap_src" archive --format=tar HEAD | tar -x -C "$snap_root" ); then
-        printf 'run_full_suite: --snapshot: extracting `git archive HEAD` of %s failed.\n' "$snap_src" >&2
+    # The COMMIT IS THE CAPTURED SHA, never the symbolic `HEAD`: `HEAD` is what a concurrent writer
+    # moves, so `archive HEAD` could freeze the NEW commit while this run still labels the freeze with
+    # the OLD `source_head` -- a snapshot whose reported fingerprint names bytes it does not hold. A
+    # bare sha is immutable, so the freeze and the label are the same tree by construction.
+    if ! ( set -o pipefail; git -C "$snap_src" archive --format=tar "$snap_src_head" | tar -x -C "$snap_root" ); then
+        printf 'run_full_suite: --snapshot: extracting `git archive` of %s failed.\n' "$snap_src_head" >&2
         exit 2
     fi
     # The freeze becomes its own git work tree because the engine's census, topology and identity all
@@ -337,7 +341,14 @@ if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
     snap_head="$(git -C "$snap_root" rev-parse HEAD 2>/dev/null | tr -d '[:space:]')"
     snap_dirty="$(git -C "$snap_root" status --porcelain 2>/dev/null | wc -l | tr -d '[:space:]')"
     snap_files="$(git -C "$snap_root" ls-files 2>/dev/null | wc -l | tr -d '[:space:]')"
-    snap_src_files="$(git -C "$snap_src" ls-files -s 2>/dev/null | awk '$1 != "160000"' | wc -l | tr -d '[:space:]')"
+    # The expectation is counted from the PINNED COMMIT's tree, never from the index: `git ls-files`
+    # reads the INDEX, which a concurrent `git add` mutates without touching any commit, so a writer
+    # that merely STAGED one file made this freeze REFUSE a tree it had extracted correctly (measured:
+    # files=11 source-files=12, exit 2 -- the section 11.4.201(1) false refusal). `ls-tree -r` of an
+    # immutable sha cannot move under the run. KNOWN LIMIT, stated not hidden: `git archive` honours
+    # `export-ignore` attributes, so a repository that declares them counts higher here and would be
+    # refused; this tree declares none, and the refusal message prints both counts so it is diagnosable.
+    snap_src_files="$(git -C "$snap_src" ls-tree -r "$snap_src_head" 2>/dev/null | awk '$1 != "160000"' | wc -l | tr -d '[:space:]')"
     # CONTROL NEEDLES (section 11.4.273): a snapshot that silently lost files, or that does not commit
     # clean, would make every later PASS describe bytes nobody reviewed. Both must hold before the
     # freeze is trusted; a missing gitlink COUNT is not a defect (submodule working trees are not copied
