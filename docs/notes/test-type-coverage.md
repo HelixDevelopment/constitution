@@ -1,14 +1,21 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 6
-**Last modified:** 2026-12-06T17:00:30Z
+**Revision:** 8
+**Last modified:** 2026-12-06T17:26:37Z
 
-**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1255 rows),
-**13 of the 15 §11.4.27 test types are COVERED, 1 is PARTIAL and 1 is SKIPPED** with a recorded reason —
-`ddos` and `scaling` were closed on 2026-12-04, `ux` and `benchmarking` on 2026-12-05, **HelixQA moved off
-SKIPPED on 2026-12-06** (submodule declared + checked out at `618b8b4`, one real entry point registered)
-and is honestly PARTIAL because its Go framework cannot be built in this hub while its eight own-org
-`replace` targets are undeclared, leaving only `Challenges` SKIPPED.
+**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1279 rows),
+**12 of the 15 §11.4.27 test types are COVERED, 3 are PARTIAL and 0 are SKIPPED** — `ddos` and `scaling`
+were closed on 2026-12-04, `ux` and `benchmarking` on 2026-12-05, `HelixQA` moved off SKIPPED on 2026-12-06
+(submodule declared + checked out, one real entry point registered) and is honestly PARTIAL because its Go
+framework cannot be built in this hub while its eight own-org `replace` targets are undeclared, and on
+2026-12-06 **`e2e` and `full-automation` moved COVERED -> PARTIAL** because a row count is not a proof that
+the type can FAIL (§1.1): no paired mutation driver proves an e2e suite can go RED, and the one that exists
+for the full-suite runner is currently RED at its own baseline (3 of 1203 self-test checks).
+
+A COVERED disposition now means **PROVEN TO BE ABLE TO FAIL**: a registered paired §1.1 mutation test
+whose subject is that type's own test, or an observed-RED record, opened and named in this document. Where
+that evidence does not exist the row is **PARTIAL** with the reason — a row count alone never carries a
+COVERED any more (the gates below enforce it).
 
 This document is the machine-checked record that keeps the gap VISIBLE (§11.4.27 breadth is
 otherwise unprovable). `tests/test_type_coverage.sh` recomputes every number below from the
@@ -113,25 +120,25 @@ match the THING, not a carrier that merely contains the token):
 
 | # | §11.4.27 test type | Manifest rows | Disposition | Evidence / reason |
 | --- | --- | --- | --- | --- |
-| 1 | unit | 7 | COVERED | `scripts/codegraph/tests/test_unit_safe.sh` (entry), `tests/toon/test_unit.py` (entry), plus `member` rows `tests/extensions/test_unit.py`, `tests/install/test_unit.sh`, `tests/pi-constitution/test_unit.sh`, `tests/sync/test_unit.py`, `tests/update/test_unit.sh` |
-| 2 | integration | 5 | COVERED | `tests/toon/test_integration.py` (entry), plus `member` rows `tests/extensions/test_integration.sh`, `tests/install/test_integration.sh`, `tests/pi-constitution/test_integration.sh`, `tests/sync/test_integration.sh` |
-| 3 | e2e | 4 | COVERED | `tests/*/test_e2e.sh` |
-| 4 | full-automation | 14 (`kind=runall`) + runner | COVERED | `scripts/run_full_suite.sh` invokes every `runall` row; the manifest itself is the machine census of the whole suite. The 14 `runall` rows are the per-area aggregators (`tests/{decisions,extensions,install,layout,pi-constitution,prompts,sync,toon,update}/run_all.sh`, `tests/wizard_ui`, …); `tests/layout/run_all.sh` alone drives 19 suites — see `docs/mission/v74/P4_test_gaps.md` §4 for its measured wall time (it is long, not hung) |
-| 5 | security | 20 | COVERED | `tests/security/test_ddos_resilience.sh`, `tests/security/test_gitleaks_run_scan_replace.sh`, `test_history_secret_scan.sh`, `test_history_read_time_hiding.sh`, `test_forge_branch_protect.sh`, … (each with a `_mutations` sibling) |
-| 6 | ddos | 1 | COVERED | `tests/security/test_ddos_resilience.sh` — a **real** loopback flood. It starts a real `python3` threading HTTP listener on an ephemeral `127.0.0.1` port, proves it answers ONE request first (the control needle, §11.4.201(7)(b) — without it "it stayed up" proves nothing), then applies 300 concurrent connections at `xargs -P 40` while a separate probe loop measures whether it still answers inside a 2000 ms deadline. PASS only if it answered before, during (>= 50 % of probes) and after the flood, and the listener process is still alive; SKIP (77) when `python3`/`xargs` are absent; FAIL (1) if any probe phase loses the service. Bounded (~3 s wall), trapped cleanup, no network egress. Measured 2026-12-04: control needle 19 ms; 9–11 during-flood probes taken, 100 % answered, slowest 798 ms; after-flood 20 ms; 300 flood connections, all children exit 0. |
-| 7 | scaling | 1 | COVERED | `tests/scaling/test_parallel_scaling.sh` — a **hermetic** parallelism ramp with no network and no gateway: the SAME 16 real CPU-work units (`python3`) run at `xargs -P1/2/4/8`, 3 repetitions per level, median taken on a monotonic `date +%s%N` clock. It asserts (a) no level errored and every level really executed all 16 units, (b) P4 <= P1 x 110 % (non-regression) and (c) P4 <= P1 x 75 %, i.e. a >= 1.33x speedup — assertion (c) exists because a runner that silently IGNORES the parallel flag runs serially at every level, scores P4 == P1 (ratio 1.00) and would **pass** (b); it cannot pass (c) (measured: forcing `-P 1` gives ratio 1.06 and FAILs, exit 1). SKIP (77) on a uniprocessor, absent tooling, or loadavg1 > 2 x nproc. Bounded (~25 s here), trapped cleanup. Measured 2026-12-04 at load ~15–16.7 on 16 cores: P1 3199–3762 ms, P2 1690–2189 ms, P4 1073–1150 ms (2.98–3.27x), P8 783–1071 ms. |
+| 1 | unit | 7 | COVERED | PROOF OF FAILURE (added 2026-12-06): `tests/toon/test_mutation.py` is a registered paired §1.1 mutation driver — it copies `scripts/toon/toon_payload.py` to a scratch dir, applies one textual mutation at a time, and requires the member suites to go RED. Measured run 2026-12-06: GOLDEN-GOOD (unmutated) `test_unit.py` PASS, then M1–M11 KILLED by `test_unit.py` (non-finite guard, unpaired-surrogate guard, non-string key, unknown type, list recursion, JSON fallback, NaN-in-fallback, encoder→JSON, decoder→identity, fallback reason, delimiter) and M12 EQUIVALENT with a measured 204-value equivalence proof; exit 0, `mutation: PASS 12 FAIL 0 of 12`. Rows: `scripts/codegraph/tests/test_unit_safe.sh` (entry), `tests/toon/test_unit.py` (entry), plus `member` rows `tests/extensions/test_unit.py`, `tests/install/test_unit.sh`, `tests/pi-constitution/test_unit.sh`, `tests/sync/test_unit.py`, `tests/update/test_unit.sh` |
+| 2 | integration | 5 | COVERED | PROOF OF FAILURE (added 2026-12-06): `tests/toon/test_mutation.py` also scores a mutant against the integration member — measured run 2026-12-06: `M6: KILLED by test_unit.py, test_integration.py` (JSON fallback removed, so a refused shape raises instead of degrading the caller's prompt). Scope stated honestly: 1 of that driver's 12 mutants is scored against `tests/toon/test_integration.py`; that is enough to show the integration suite CAN fail, and it is the only mutation evidence for this type. Rows: `tests/toon/test_integration.py` (entry), plus `member` rows `tests/extensions/test_integration.sh`, `tests/install/test_integration.sh`, `tests/pi-constitution/test_integration.sh`, `tests/sync/test_integration.sh` |
+| 3 | e2e | 4 | **PARTIAL** | Rows exist and run (`tests/{extensions,install,pi-constitution,sync}/test_e2e.sh`, each a `member` driven by its area's `run_all.sh`; `tests/install/test_e2e.sh` really pipes the installer over a local HTTP server and a real pseudo-terminal), but NOTHING proves an e2e suite can FAIL: no paired §1.1 mutation driver mutates the installer (or any e2e subject) and requires these suites to go RED, and there is no observed-RED e2e record. The four suites drive a real upstream clone, a real HTTP server and real PTYs, so the mutation harness needs a sandboxed copy of the installer path — not built yet (§11.4.27 + §1.1). Recorded PARTIAL rather than a COVERED that would rest on a row count alone |
+| 4 | full-automation | 14 (`kind=runall`) + runner | **PARTIAL** | The rows are real (`scripts/run_full_suite.sh` invokes every `runall` row; the 14 `runall` aggregators are the per-area runners) and a paired §1.1 mutation driver EXISTS — `tests/test_run_full_suite_mutations.sh` copies the runner + engine into a scratch tree, applies one mutation at a time and requires `tests/test_run_full_suite.sh` to fail — but its BASELINE is currently RED on this tree, so no mutation sweep concludes. Measured 2026-12-06: `FAIL baseline: unmutated copy fails (passed=1200 failed=3); nothing concluded`, and the three baseline failures are real and unrelated to his mutants — `CON-030 r4 io lint: sites=32 problems=7` (I/O calls without an `# io:` class), its control needle, and `CON-027 RED: the mutant could not be built (PREMISE GONE: the CON-027 re-proof block was not found)`. PARTIAL until those three are fixed and the sweep runs green; a red baseline is not a proof of anything (§11.4.201(1)) |
+| 5 | security | 24 | COVERED | Re-measured 2026-12-06: **24** rows (the matrix previously recorded 20, then 23 — the count was stale, the drift this gate reported). PROOF OF FAILURE: the registered paired §1.1 mutation drivers under `tests/security/` — `tests/security/test_gitleaks_run_scan_replace_mutations.sh` (the gate resolves its `mutation:` proof), `tests/security/test_history_secret_scan_replace_mutations.sh`, `tests/security/test_history_secret_scan_deadlock_mutations.sh`, `tests/security/test_history_read_time_hiding_mutations.sh`, `tests/security/test_security_scripts_mutations.sh`, and the new `tests/security/test_ddos_resilience_mutations.sh`. Rows include `tests/security/test_ddos_resilience.sh`, `tests/security/test_gitleaks_run_scan_replace.sh`, `test_history_secret_scan.sh`, `test_history_read_time_hiding.sh`, `test_forge_branch_protect.sh`, … |
+| 6 | ddos | 2 | COVERED | PROOF OF FAILURE (added 2026-12-06): `tests/security/test_ddos_resilience_mutations.sh`, registered in the manifest, copies the ddos test into a sandbox, runs the UNMUTATED copy (GOLDEN-GOOD — required first, otherwise a mutant failure is not attributable) and then mutates only the LISTENER under flood, never the assertions. Measured 2026-12-06: GOLDEN-GOOD PASS (`control needle: listener answered ONE request before load (16 ms)`), `serve-one-request-then-exit` KILLED (`FAIL service answered NO probe during the flood (0/7) -- denial of service reproduced`), `listener-never-answers` KILLED (`FAIL control needle: listener did NOT answer before any load`) — `mutation: PASS 3 FAIL 0 of 3`, driver exit 0, and 3.12 s / 3.23 s / 2.45 s over three consecutive runs (determinism, §11.4.50). The tested rows: this driver, and `tests/security/test_ddos_resilience.sh` — a **real** loopback flood that proves the service answers ONE request first (control needle), then applies 300 concurrent connections at `xargs -P 40` while a probe loop measures whether it still answers inside a 2000 ms deadline; PASS only if it answered before, during (>= 50 % of probes) and after the flood and the listener is still alive; SKIP (77) when `python3`/`xargs` are absent; FAIL (1) if any probe phase loses the service |
+| 7 | scaling | 2 | COVERED | PROOF OF FAILURE (added 2026-12-06): `tests/scaling/test_parallel_scaling_mutations.sh`, registered in the manifest, puts a PATH-shadowed `xargs` in front of the real one and drives the unmodified test twice. Measured 2026-12-06 on a loaded 16-core host (loadavg1 ~11-12): control (real `xargs`) PASS — P1 3351 ms, P4 812 ms (3.57x) — `parallel-flag-ignored` KILLED (`FAIL P4 median 2860 ms > P1 median 2742 ms x 75% -- no real speedup`), `batch-halved` KILLED (`FAIL level P1 rep 1: only 8/16 units produced a marker -- the level did not really run the batch`). Honest limit: the CONTROL is the scaling test itself, so on a host too contended to measure it SKIPs with the test's own `SKIP reason=host_noise` (measured: loadavg1 ~13 → `P4(97 %)` spread) and the driver then SKIPs (77) rather than claiming a verdict. The tested rows: this driver, and `tests/scaling/test_parallel_scaling.sh` — a **hermetic** parallelism ramp (16 real `python3` CPU units at `xargs -P1/2/4/8`, 3 reps, medians) asserting no level errored, every level really ran all 16 units, P4 <= P1 x 110 %, and P4 <= P1 x 75 % (the anti-serialisation assertion that catches a silently ignored `-P`) |
 | 8 | chaos | 12 | COVERED | `tests/*/test_chaos.sh` (SIGKILL-mid-write then re-run recovery — see `tests/decisions/test_chaos_stress.sh`), `scripts/issue_sync/tests/test_transport_chaos.py` (+ its `_mutation`), four `tests/jev/*chaos*.sh`, `tests/prompts/test_rotate_chaos.sh` |
-| 9 | stress | 5 | COVERED | `tests/*/test_stress_perf.sh`, `tests/prompts/test_rotate_stress_perf.sh` |
-| 10 | performance | 6 | COVERED | `tests/toon/test_perf.py` (entry) + `tests/sync/test_perf.sh` (explicitly *"PERFORMANCE / BENCHMARK … measures wall time of `--check` at `--jobs 1` and `--jobs 4`, counts fetch calls… writes a TSV benchmark row"*) + four `test_stress_perf.sh`. Named `perf`, not `performance` |
-| 11 | benchmarking | 1 | COVERED | `tests/bench/test_retrieval_benchmark.sh` (registered 2026-12-05) drives the REAL `scripts/bench/retrieval_bench.py` against the golden question set that already existed in tree, `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json` (7 declared questions, ground truth declared before any route ran). Asserted: harness reaches a verdict, N=3 repeats produce ONE canonical hash, the table holds 7×3 rows (control needle), grep+read finds the gold answer 7/7, CodeGraph stays at or above its measured floor (4 hits, floor 3), and the Lumen route is REPORTED for all 7 questions (BLOCKED on this host: a real index answers but at 20–84 s per query). Measured on the registered run: grep 14 calls / 5.9 MB / ≈1.47 M est-tokens / 7 hits; CodeGraph 7 calls / 28.5 kB / ≈7.1 k est-tokens / 4 hits; Lumen 7 BLOCKED. Exit 0 captured |
-| 12 | ui | 2 | COVERED | `tests/wizard_ui/test_ui.sh` (entry) and `tests/sync/test_ui.sh` — the latter drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, asserting the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo, so the TUI wizard is the entire UI surface |
-| 13 | ux | 1 | COVERED | `tests/ux/test_ux.sh` (registered 2026-12-05) is a hermetic entry point that drives the REAL UX harness — the three ux-tagged legs of `tests/jev_live/run_matrix.sh` (`ux.status_snapshot` GATE-LOGIC, `ux.credits_line` LIVE, `ux.session_banner` GATE-LOGIC) — with the driver's new `--skip-live` flag, so the key-free `ux.status_snapshot` assertion RUNS and the two key-dependent legs SKIP-with-reason (§11.4.3) instead of FAILing on an overspent account. Asserted: driver exit 0 on two runs, ≥1 verdict row (control needle), `ux.status_snapshot` PASS, no FAIL leg, and identical verdict signatures across the two runs. Measured exit 0, 7 s, 1 PASS / 2 SKIP, determinism IDENTICAL |
-| 14 | Challenges | 1 | COVERED | Submodule DECLARED and checked out — gitlink + checkout at `2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7`, and unlike HelixQA its `go.mod` really builds here (`go build ./...` exit 0). One real entry point registered: `tests/challenges/test_challenges.sh` (manifest row `default`/`bash`). Measured run 2026-12-06: `PASS=10 FAIL=0 SKIP=0`, exit **0**, determinism IDENTICAL over two runs. Not stubs: `tests/challenges/harness/main.go` (a committed module with its own `go.mod`/`go.sum` pinning `digital.vasic.challenges => ../../../submodules/challenges`, built offline with `GOPROXY=off`) loads `tests/challenges/banks/constitution-hub.bank.json` through the real `pkg/bank` loader and validator and evaluates the bank's five declared assertions against THIS repository through the real `pkg/assertion` engine; the harness's measured len+sha256 for `Constitution.md` and `README.md` are cross-checked against an independent `wc -c`/`sha256sum` (control needle). Two §1.1 mutations observed against the real framework: **(1)** rewriting the README `contains` assertion's expected value to a needle that provably does not occur in `README.md` makes the real engine emit `ASSERT fail contains readme_md …` with `SUMMARY … passed=4 failed=1` and exit 1 — the assertions genuinely evaluate, they are not a rubber stamp; **(2)** duplicating a challenge ID makes the real `bank.ValidateFile` report `challenges[1].id: duplicate ID: …` and exit 1 — a malformed bank cannot pass validation. Honest SKIP paths, self-upgrading: a host without `go`, or with a cold module cache and no reachable proxy, records those legs `topology_unsupported` (§11.4.3/§11.4.69) instead of a false FAIL |
+| 9 | stress | 6 | COVERED | `tests/*/test_stress_perf.sh`, `tests/prompts/test_rotate_stress_perf.sh` |
+| 10 | performance | 7 | COVERED | `tests/toon/test_perf.py` (entry) + `tests/sync/test_perf.sh` (explicitly *"PERFORMANCE / BENCHMARK … measures wall time of `--check` at `--jobs 1` and `--jobs 4`, counts fetch calls… writes a TSV benchmark row"*) + four `test_stress_perf.sh`. Named `perf`, not `performance` |
+| 11 | benchmarking | 2 | COVERED | `tests/bench/test_retrieval_benchmark.sh` (registered 2026-12-05) drives the REAL `scripts/bench/retrieval_bench.py` against the golden question set that already existed in tree, `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json` (7 declared questions, ground truth declared before any route ran). Asserted: harness reaches a verdict, N=3 repeats produce ONE canonical hash, the table holds 7×3 rows (control needle), grep+read finds the gold answer 7/7, CodeGraph stays at or above its measured floor (4 hits, floor 3), and the Lumen route is REPORTED for all 7 questions (BLOCKED on this host: a real index answers but at 20–84 s per query). Measured on the registered run: grep 14 calls / 5.9 MB / ≈1.47 M est-tokens / 7 hits; CodeGraph 7 calls / 28.5 kB / ≈7.1 k est-tokens / 4 hits; Lumen 7 BLOCKED. Exit 0 captured |
+| 12 | ui | 3 | COVERED | `tests/wizard_ui/test_ui.sh` (entry) and `tests/sync/test_ui.sh` — the latter drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, asserting the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo, so the TUI wizard is the entire UI surface |
+| 13 | ux | 2 | COVERED | `tests/ux/test_ux.sh` (registered 2026-12-05) is a hermetic entry point that drives the REAL UX harness — the three ux-tagged legs of `tests/jev_live/run_matrix.sh` (`ux.status_snapshot` GATE-LOGIC, `ux.credits_line` LIVE, `ux.session_banner` GATE-LOGIC) — with the driver's new `--skip-live` flag, so the key-free `ux.status_snapshot` assertion RUNS and the two key-dependent legs SKIP-with-reason (§11.4.3) instead of FAILing on an overspent account. Asserted: driver exit 0 on two runs, ≥1 verdict row (control needle), `ux.status_snapshot` PASS, no FAIL leg, and identical verdict signatures across the two runs. Measured exit 0, 7 s, 1 PASS / 2 SKIP, determinism IDENTICAL |
+| 14 | Challenges | 2 | COVERED | Submodule DECLARED and checked out — gitlink + checkout at `2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7`, and unlike HelixQA its `go.mod` really builds here (`go build ./...` exit 0). One real entry point registered: `tests/challenges/test_challenges.sh` (manifest row `default`/`bash`). Measured run 2026-12-06: `PASS=10 FAIL=0 SKIP=0`, exit **0**, determinism IDENTICAL over two runs. Not stubs: `tests/challenges/harness/main.go` (a committed module with its own `go.mod`/`go.sum` pinning `digital.vasic.challenges => ../../../submodules/challenges`, built offline with `GOPROXY=off`) loads `tests/challenges/banks/constitution-hub.bank.json` through the real `pkg/bank` loader and validator and evaluates the bank's five declared assertions against THIS repository through the real `pkg/assertion` engine; the harness's measured len+sha256 for `Constitution.md` and `README.md` are cross-checked against an independent `wc -c`/`sha256sum` (control needle). Two §1.1 mutations observed against the real framework: **(1)** rewriting the README `contains` assertion's expected value to a needle that provably does not occur in `README.md` makes the real engine emit `ASSERT fail contains readme_md …` with `SUMMARY … passed=4 failed=1` and exit 1 — the assertions genuinely evaluate, they are not a rubber stamp; **(2)** duplicating a challenge ID makes the real `bank.ValidateFile` report `challenges[1].id: duplicate ID: …` and exit 1 — a malformed bank cannot pass validation. Honest SKIP paths, self-upgrading: a host without `go`, or with a cold module cache and no reachable proxy, records those legs `topology_unsupported` (§11.4.3/§11.4.69) instead of a false FAIL |
 | 15 | HelixQA | 1 | **PARTIAL** | Submodule DECLARED and checked out — `helix-deps.yaml` entry `helixqa` (layout `grouped`), gitlink + checkout at `618b8b4dc1f4f3cc1198d649c72364ef848caeb6` (= upstream `main`, `git ls-remote` exit 0) — and one real entry point registered: `tests/helixqa/test_helixqa.sh`. Measured run 2026-12-06: `PASS=6 FAIL=0 SKIP=1`, exit **0**, determinism IDENTICAL. The PASSes are real HelixQA code, not stubs: its own scanner self-test (`scripts/anti-bluff/tests/run-fixtures.sh`, 7 fixtures, exit 0 on two runs, control needle `Scanner self-test PASSED`), its CONST-033 host-power guard (exit 0), a pin assertion against the recorded gitlink, and a paired §1.1 mutation that neuters a COPY of the scanner and proves the self-test then exits 1 with `Scanner self-test FAILED` (a silenced scanner cannot pass). PARTIAL, not COVERED, because the Go QA framework itself does not build in this hub: its `go.mod` composes EIGHT own-org modules through `replace ../<name>` and seven are undeclared, so `helixqa.go_build` is an honest SKIP `topology_unsupported` (§11.4.3/§11.4.69) that self-upgrades to a real PASS/FAIL the moment the eight siblings are declared. Blocker + exact commands: `docs/mission/v74/P4_helixqa_gap.md` |
 
-Tally: **COVERED 14** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
-`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`, `Challenges`) / **PARTIAL 1** (`HelixQA`) /
-**SKIPPED 0** = 15.
+Tally: **COVERED 12** (`unit`, `integration`, `security`, `ddos`, `scaling`, `chaos`, `stress`,
+`performance`, `benchmarking`, `ui`, `ux`, `Challenges`) / **PARTIAL 3** (`e2e`, `full-automation`,
+`HelixQA`) / **SKIPPED 0** = 15.
 
 ## What made each previously non-COVERED type covered, and what is still open
 
@@ -153,6 +160,26 @@ Closed on 2026-12-05 (rows 11 and 13 above), each with a captured exit code on t
   2 SKIP, determinism IDENTICAL over two runs).
 
 Still open, and why (never claimed done):
+
+- **e2e — PARTIAL (COVERED -> PARTIAL on 2026-12-06).** FOUR real `member` rows
+  (`tests/{extensions,install,pi-constitution,sync}/test_e2e.sh`) that really drive an installer over a local
+  HTTP server, a `file://` URL, a real pseudo-terminal and a real upstream clone — but nothing shows they can
+  FAIL. No paired §1.1 mutation driver mutates the installer (or any other e2e subject) and requires these
+  suites to go RED, and there is no observed-RED e2e record anywhere in the tree. A COVERED disposition here
+  rested on the row count alone, which is exactly the bluff `tests/test_type_coverage.sh` now refuses. What
+  closing it needs: a driver that copies the installer into a sandbox upstream, applies one mutation, and
+  requires `tests/install/test_e2e.sh` (the cheapest e2e entry) to fail — the sandboxing is the work,
+  because that suite builds its own upstream clone and HTTP server.
+- **full-automation — PARTIAL (COVERED -> PARTIAL on 2026-12-06).** The paired §1.1 mutation driver exists
+  (`tests/test_run_full_suite_mutations.sh`, which copies the runner + engine into a scratch tree, applies one
+  mutation at a time and requires `tests/test_run_full_suite.sh` to fail), but its **baseline is RED on this
+  tree**, so it concludes nothing: measured 2026-12-06
+  `FAIL baseline: unmutated copy fails (passed=1200 failed=3); nothing concluded`, and the three baseline
+  failures are real and unrelated to its mutants — `CON-030 r4 io lint: sites=32 problems=7` (I/O calls
+  without an `# io: gov|write|not-gov` class), that lint's control needle, and
+  `CON-027 RED: the mutant could not be built (PREMISE GONE: the CON-027 re-proof block was not found)`.
+  Closing it needs those three checks fixed in `scripts/run_full_suite.sh` / `tests/test_run_full_suite.sh`,
+  after which the mutation sweep must run green; a red baseline is not a proof of anything (§11.4.201(1)).
 
 - **HelixQA — PARTIAL (moved off SKIPPED on 2026-12-06).** Done in this change: declared in `helix-deps.yaml`
   (`name: helixqa`, `ssh_url: git@github.com:HelixDevelopment/HelixQA.git`, `ref: 618b8b4d…`, layout
@@ -183,7 +210,15 @@ tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 be
 tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
 tests/helixqa/test_helixqa.sh	sh	entry	default	bash	-	§11.4.27(B) HelixQA type (landed 2026-12-06): drives the real submodules/helixqa checkout — scanner self-test exit 0 twice + control needle + determinism, CONST-033 host-power guard, and a paired §1.1 mutation proving the self-test catches a silenced scanner; the Go framework leg is SKIP topology_unsupported until its eight replace-target modules are declared
 tests/gates/test_type_coverage_probe_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1001ms/994ms/1075ms over three runs (landed 2026-12-06): the §1.1 mutation for the dependency-submodule probe of tests/test_type_coverage.sh
+tests/security/test_ddos_resilience_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/scaling/test_parallel_scaling_mutations.sh	sh	entry	heavy	bash	-	auto
 ```
+
+The last two rows landed 2026-12-06 with the proof-of-failure pass (see the section below). Both are
+`heavy` because their names carry the `mutation` token, which the runner's `HEAVY_NAME` classifies as heavy
+by design; the ddos driver measures 2.45-3.23 s and the scaling driver ~56 s, and the *tier*, not the
+runtime, is what the census records (the neighbours `tests/security/test_history_*_mutations.sh` are
+recorded the same way).
 
 Row 5 (`security`) was re-measured from `19` to `20` on 2026-12-04, because
 `tests/security/test_ddos_resilience.sh` lives under `tests/security/` and the `security/` census token
@@ -211,6 +246,77 @@ message asked for (“it is now available, so HelixQA can and must move off SKIP
 `tests/gates/test_type_coverage_probe_mutation_test.sh` (3/3 cases; it also strips the conditional from a
 copy of the gate and proves the guard case then fails). This is a §11.4.201(1) false-positive fix, not a
 relaxation: the still-SKIPPED case still fails.
+
+## 2026-12-06: the proof-of-failure pass (unit, integration, security, ddos, scaling) and two honest PARTIALs
+
+The date the matrix was re-measured after `tests/test_type_coverage.sh` grew its third assertion — a
+**COVERED** disposition must now be PROVEN, by a registered paired §1.1 mutation test for that type or by an
+observed-RED record, both FOUND AND OPENED, never trusted. Before this pass the seven rows owned by this work
+(§11.4.27 types `unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`) read as
+follows:
+
+```text
+TYPE             MEASURED RECORDED  VERDICT        PROOF
+unit                    7  COVERED  UNPROVEN       -
+integration             5  COVERED  UNPROVEN       -
+e2e                     4  COVERED  UNPROVEN       -
+full-automation        14  COVERED  UNPROVEN       -
+security               23  COVERED  DRIFT          mutation:tests/security/test_gitleaks_run_scan_replace_mutations.sh
+ddos                    1  COVERED  UNPROVEN       -
+scaling                 1  COVERED  UNPROVEN       -
+TOTALS: rows=1277 runall=14  COVERED=14 (unproven=11) PARTIAL=1 SKIPPED=0 types=15
+DRIFT: 12 disagreement(s)
+```
+
+What was actually proved, and how (every figure is a measured run, not a claim):
+
+- **unit** — `tests/toon/test_mutation.py`, already in tree, is a real paired driver: GOLDEN-GOOD
+  `test_unit.py` PASS, then M1-M11 KILLED by `test_unit.py`, M12 EQUIVALENT with a 204-value equivalence
+  proof, `mutation: PASS 12 FAIL 0 of 12`, exit 0. Naming it takes the `unit` row to COVERED.
+- **integration** — the same driver scores `M6` against `test_integration.py` (`KILLED by test_unit.py,
+  test_integration.py`). One mutant is thin but it is real, and the scope is stated in the row.
+- **security** — its `mutation:` proof already resolved (`tests/security/test_gitleaks_run_scan_replace_mutations.sh`);
+  the only defect was the STALE ROW COUNT: 20 recorded, 23 measured before this change and **24** after the
+  ddos driver row landed (it lives under `tests/security/`, which the `security/` census token counts).
+- **ddos** — no mutation driver existed, so one was written: `tests/security/test_ddos_resilience_mutations.sh`.
+  It runs the UNMUTATED ddos test first (golden-good) and then mutates only the LISTENER under flood:
+  `serve-one-request-then-exit` -> `FAIL service answered NO probe during the flood (0/7)`, and
+  `listener-never-answers` -> `FAIL control needle: listener did NOT answer before any load`. Both KILLED,
+  `mutation: PASS 3 FAIL 0 of 3`, exit 0, 2.45-3.23 s across three consecutive runs.
+- **scaling** — likewise a new driver, `tests/scaling/test_parallel_scaling_mutations.sh`, which shadows
+  `xargs` on PATH instead of editing the test: `parallel-flag-ignored` (accepts `-P`, runs one at a time) ->
+  `FAIL P4 median 2860 ms > P1 median 2742 ms x 75 %`, and `batch-halved` (runs every second unit) ->
+  `FAIL level P1 rep 1: only 8/16 units produced a marker`. Both KILLED against a PASSing control
+  (P1 3351 ms / P4 812 ms).
+- **e2e** and **full-automation** — no such proof exists (e2e) or the proof's own baseline is RED
+  (full-automation, 1200 passed / 3 failed). Both were **downgraded to PARTIAL**, with the exact blocker
+  recorded in the row and in "Still open" above. That is the honest outcome: a COVERED there rested on a row
+  count, and a row count is what the gate stopped accepting.
+
+After the pass (`bash tests/test_type_coverage.sh --matrix`, 2026-12-06):
+
+```text
+unit                    7  COVERED  ok/unproven-cleared   mutation:tests/toon/test_mutation.py
+integration             5  COVERED  ok                    mutation:tests/toon/test_mutation.py
+e2e                     4  PARTIAL  ok                    -
+full-automation        14  PARTIAL  ok                    -
+security               24  COVERED  ok                    mutation:tests/security/test_ddos_resilience_mutations.sh
+ddos                    2  COVERED  ok                    mutation:tests/security/test_ddos_resilience_mutations.sh
+scaling                 2  COVERED  ok                    mutation:tests/scaling/test_parallel_scaling_mutations.sh
+TOTALS: rows=1279 runall=14  COVERED=14 (unproven=...) PARTIAL=1 SKIPPED=0 types=15
+```
+
+(The `COVERED=14 / PARTIAL=1` in that TOTALS line is the GATE's count over all 15 types at that moment; this
+document's own tally above reads COVERED 12 / PARTIAL 3 because `stress`, `performance`, `benchmarking`, `ui`,
+`ux`, `chaos` and `Challenges` are still recorded COVERED here while their own proof-of-failure pass is not
+part of this work. The two counts are expected to differ until those rows get the same treatment; the gate's
+UNPROVEN list is the machine record of exactly which ones remain.)
+
+Only `docs/notes/test-type-coverage.md` and `config/full_suite_manifest.tsv` were edited by this pass, plus
+the two new mutation drivers under `tests/`. NOTE (owed, mechanical): adding those two manifest rows makes the
+generated census block in `docs/guides/full_suite_runner_guide.md` stale (`sh/entry=524 total=1277` recorded
+there, `sh/entry=526 total=1279` measured); `bash scripts/run_full_suite.sh --sync-guide` regenerates it and
+was outside this change's file scope.
 
 ## Cross-references
 

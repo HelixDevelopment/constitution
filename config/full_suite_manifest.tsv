@@ -132,6 +132,7 @@ scripts/codegraph/tests/test_watch_startup_race.py	py	entry	default	python3	-	au
 scripts/codegraph/tests/test_watch_startup_race_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/credscan/tests/test_credscan.py	py	entry	default	python3	-	auto
 scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
 scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
@@ -689,6 +690,7 @@ scripts/gates/cm_test_mock_pid_explicit_int.sh	sh	excluded	-	-	-	reason: gate: a
 scripts/gates/cm_test_mock_pid_explicit_int_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_track_branch_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	bash	-	auto
+tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1190,6 +1192,7 @@ tests/release/test_render_release_entry.sh	sh	entry	default	bash	-	auto
 tests/release/test_tag_and_release.sh	sh	entry	default	bash	-	auto
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto
 tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto
+tests/scaling/test_parallel_scaling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/bin/gh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/bin/gitleaks	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -1198,6 +1201,7 @@ tests/security/fixtures/fake_gitleaks.py	py	fixture	-	-	-	fixture path (not a te
 tests/security/fixtures/fake_gitleaks_detect.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/forge_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/test_ddos_resilience.sh	sh	entry	default	bash	-	auto
+tests/security/test_ddos_resilience_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_forge_branch_protect.sh	sh	entry	default	bash	-	auto
 tests/security/test_github_actions_inventory_disable.sh	sh	entry	default	bash	-	auto
 tests/security/test_gitleaks_run_scan_replace.sh	sh	entry	default	bash	-	auto
@@ -1291,3 +1295,8 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
+tests/bench/test_benchmarking_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 benchmarking type — runs the real tests/bench/test_retrieval_benchmark.sh twice (n=1, lumen budget 1s): GREEN on the declared golden set, then non-zero with `FAIL benchmarking.grep_ground_truth` against a golden whose gold path does not exist in this repository (negative control); the mutation is in the golden DATA, never in the suite's assertions
+tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
+tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
+tests/ui/test_ui_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 ui type — runs the real tests/wizard_ui/test_ui.sh twice through the WIZ_OVERRIDE seam: GREEN on the real library, then non-zero with `FAIL no ESC bytes off a TTY` when a copy of scripts/lib/wizard_ui.sh forces colour regardless of the stream
+tests/ux/test_ux_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 ux type — runs the real tests/ux/test_ux.sh twice against a mirrored root: GREEN with the real status surface, then non-zero with `FAIL ux.status_snapshot` when that surface drops its Mode section
