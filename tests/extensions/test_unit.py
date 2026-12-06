@@ -2335,7 +2335,11 @@ class Round7(unittest.TestCase):
         try:
             for attr, val in (("MAX_FILES", 5), ("MAX_TREE_DEPTH", 2), ("MAX_TREE_BYTES", 30), ("MAX_DIRS", 2),
                               ("MAX_FILE_BYTES", 5)):
-                for a, v in zip(("MAX_FILES", "MAX_TREE_DEPTH", "MAX_TREE_BYTES", "MAX_DIRS", "MAX_FILE_BYTES"), saved):
+                # strict=True: `saved` holds the five limits in the order of this name tuple, so the
+                # restore is positional. If a sixth limit is ever added to `saved` (or the order here
+                # drifts) a truncated `zip` would leave one engine limit at the MUTATED value for the
+                # rest of the test class, silently changing every later assertion -- raise instead.
+                for a, v in zip(("MAX_FILES", "MAX_TREE_DEPTH", "MAX_TREE_BYTES", "MAX_DIRS", "MAX_FILE_BYTES"), saved, strict=True):
                     setattr(ext_engine, a, v)
                 setattr(ext_engine, attr, val)
                 with self.assertRaises(ext_engine.EngineError, msg=attr):

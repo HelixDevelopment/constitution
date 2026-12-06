@@ -985,7 +985,14 @@ def check_line(line, ctx):
         return "the fields are not job, checks, layer, target, artifact, due in that order: {}".format(", ".join(names))
     if len(names) == 7 and names[6] != "note":
         return f"a part after due is not a note: {names[6]}"
-    for k, v in zip(FIELDS, values):
+    # strict=False ON PURPOSE, and the intent is decidable from this function: `values` is
+    # allowed to be ONE longer than FIELDS, because a 7th part is the optional `note` field --
+    # `names[6] != "note"` is rejected above and `note_problem(values[6])` validates it just
+    # below. This loop is deliberately over the SIX mandatory fields only. `strict=True` here
+    # would raise ValueError on every grammatically valid line that carries a note, and
+    # `strict=False` cannot hide a short list: `names[:6] != list(FIELDS)` above has already
+    # refused anything shorter, and `SEP.split(..., maxsplit=7)` cannot produce more than 7.
+    for k, v in zip(FIELDS, values, strict=False):
         problem = field_problem(k, v, ctx=ctx)
         if problem:
             return f"field '{k}' {problem}"

@@ -2553,7 +2553,11 @@ def ident_diff(a, b):
     def show(v):
         return "?" if v is None else v[:12]
     return ", ".join(f"{ident_label(k)} {show(va)} -> {show(vb)}"
-                     for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)
+                     # strict=True: the guard immediately above already refused the case where the
+                     # two field lists differ, and the join pairs field k of one identity with
+                     # field k of the other; a truncated `zip` would quietly OMIT a changed field
+                     # from the diff, i.e. report two different builds as identical.
+                     for (k, va), (_k, vb) in zip(fa, fb, strict=True) if va != vb or vb is None)
 
 
 def discarded_members(root, rows, heavy_mode):

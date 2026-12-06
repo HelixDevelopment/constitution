@@ -380,7 +380,10 @@ def _wild(w, h):
     if len(w) != len(h) or w.isascii():
         return False
     asc = sum(1 for c in w if c.isascii())
-    return asc * 2 >= len(w) and all(c == d or not c.isascii() for c, d in zip(w, h))
+    # strict=True: the guard above already returned False unless `len(w) == len(h)`, and the test is
+    # character-in-place (c equals d, or c is a non-ASCII wildcard). A truncated `zip` would accept a
+    # suffix that does not line up, i.e. certify a lookalike that is not a lookalike of the skeleton.
+    return asc * 2 >= len(w) and all(c == d or not c.isascii() for c, d in zip(w, h, strict=True))
 
 
 def word_tier(joined, prev, single=True):

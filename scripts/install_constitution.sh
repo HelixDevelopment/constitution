@@ -1951,8 +1951,9 @@ hi_verify() { # strict: 1 when only installer-controlled changes are expected
     if [ "$shim" = 1 ]; then
       [ "$p" = scripts/release.sh ] && continue
       # git status collapses a wholly untracked directory and keeps its trailing slash: accept it only when
-      # the shim is the sole entry under scripts/
-      if [ "${p%/}" = scripts ] && [ "$(hi_git --no-optional-locks status --porcelain -uall -- scripts 2>/dev/null | wc -l | tr -d ' ')" = 1 ]; then continue; fi
+      # the shim is the SOLE entry under scripts/ (a filesystem read: hi_git's allow-list has no -uall form)
+      if [ "${p%/}" = scripts ] && [ -d "$O_ROOT/scripts" ] \
+         && [ "$(find "$O_ROOT/scripts" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')" = 1 ]; then continue; fi
     fi
     pre=0; for q in ${S_PRESTATUS[@]+"${S_PRESTATUS[@]}"}; do [ "$q" = "$p" ] && { pre=1; break; }; done
     [ "$pre" = 1 ] || unexpected+="$(hi_term_safe "$p") "

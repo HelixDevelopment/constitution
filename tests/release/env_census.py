@@ -285,7 +285,7 @@ def classes(lib):
         return 2
     bad, i = 0, 0
     print("CLASSES ssh={} sendenv={}".format(sshs, " ".join(send) if send else "-"))
-    for n, k in zip(names, rows):
+    for n, k in zip(names, rows, strict=True):
         w = 1 + len(BAD) + k
         row = res[i:i + w]
         i += w
@@ -298,7 +298,7 @@ def classes(lib):
         verdict = "ok" if (good_ok and drops and shape_ok) else "FINDING"
         bad += verdict != "ok"
         print("CLASS %-25s class=%-11s ssh_sendenv=%-3s good=%s %s shape=%s %s" % (
-            n, GOOD[n][0], sent, row[0], " ".join(f"{b[0]}={x}" for b, x in zip(BAD, common)),
+            n, GOOD[n][0], sent, row[0], " ".join(f"{b[0]}={x}" for b, x in zip(BAD, common, strict=True)),
             ",".join(shape) if shape else "n/a", verdict))
     if res[-1] != "D":
         print("FINDING: a name that is not on the list is passed on by _rc_env_shape_ok (not fail closed)")

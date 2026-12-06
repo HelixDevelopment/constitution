@@ -243,7 +243,7 @@ def scan(path):
     finds, exempt = [], []
     for n, line, cmds0, seps0 in parsed:
         em = EXEMPT.search(line)
-        todo = list(zip(cmds0, [None] + cmds0[:-1], [None] + seps0[:-1]))
+        todo = list(zip(cmds0, [None] + cmds0[:-1], [None] + seps0[:-1], strict=True))
         while todo:
             c, prev, sep = todo.pop(0)
             env = {}

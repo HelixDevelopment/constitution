@@ -1137,7 +1137,10 @@ def _like(w, h):
     if not SECRET_WILDCARD or w.isascii() or len(w) != len(h) or len(h) < 5:
         return False
     odd = 0
-    for a, b in zip(w, h):
+    # strict=True: the guard above already returned False unless `len(w) == len(h)`, and the
+    # whole test is character-in-place (w[i] is h[i] or a stand-in for it). A truncated `zip`
+    # would silently compare only a prefix and could certify a lookalike that is NOT in place.
+    for a, b in zip(w, h, strict=True):
         if a == b:
             continue
         if a.isascii() or not a.isalpha():

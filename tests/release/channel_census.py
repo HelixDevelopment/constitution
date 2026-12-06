@@ -126,7 +126,7 @@ def read_table(path):
         if len(f) != len(COLS):
             bad.append(f"table line {n}: {len(f)} fields, want {len(COLS)}")
             continue
-        rows.append(dict(zip(COLS, f), _line=n))
+        rows.append(dict(zip(COLS, f, strict=True), _line=n))
     return rows, bad
 
 

@@ -486,7 +486,12 @@ def assign_table(code_lines, exp_lines):
         names.setdefault(nm, ln)
         if word is not None:
             values.setdefault(nm, []).append(word)
-    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines), 1):
+    # strict=True: `code_lines` and `exp_lines` are the parallel per-line outputs of ONE
+    # `split_code()` call (each list is appended once per physical line), or the same list
+    # passed twice by `assigned_names`. Equal by construction, and a truncated `zip` would
+    # stop scanning at the first unbalanced line and census the rest of the script as carrying
+    # no assignments at all -- an env read that IS assigned would be reported unassigned.
+    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             exp = code  # heredoc body lines carry no code
         consumed = set()
@@ -789,7 +794,10 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
             unresolved.append((ln, word))
         else:
             found.update(r)
-    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines), 1):
+    # strict=True: same construction as `assign_table` above -- one `split_code()` output, one
+    # entry per physical line in both lists. A truncated `zip` would stop at the first
+    # unbalanced line and leave every later `source`/`.` statement UNRESOLVED-and-silent.
+    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             continue
         for m in RE_SRC_CMD.finditer(code):
@@ -944,7 +952,12 @@ def census(path, root, _seen=None):
         rx_alias_dyn = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*(?!['\"])")
     ma = "|".join(re.escape(a) for a in sorted(mod_alias))
     rx_os_bare = re.compile(r"(?<![\w.])(?:" + ma + r")\.environ\b(?!\s*(?:\[|\.get\s*\(|\.setdefault\s*\())")
-    for ln, (e, item) in enumerate(zip(exp, lit), 1):
+    # strict=True: `exp` and `lit` are two of the three parallel per-line lists that ONE
+    # `split_code(text, regions)` call returns (all three are appended together, once per
+    # physical line), so they are equal by construction. A truncated `zip` would stop the
+    # env-API scan at the first unbalanced line and report the rest of the file as reading
+    # no environment variables -- a census that silently misses reads.
+    for ln, (e, item) in enumerate(zip(exp, lit, strict=True), 1):
         for blob in (e, item):
             for rx in RE_ENVAPI:
                 for m in rx.finditer(blob):

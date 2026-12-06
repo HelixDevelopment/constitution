@@ -164,7 +164,7 @@ def sentence(r):
     head = "**Verification:** provisional" + r.choice(("", " (section 11.4.290)"))
     parts = [
         "{}{}{}".format(k, colon if r.random() < 0.8 else r.choice((": ", " ")), v)
-        for k, v in zip(F.ORDER, (job, checks, layer, target, artifact, due))
+        for k, v in zip(F.ORDER, (job, checks, layer, target, artifact, due), strict=True)
     ]
     if r.random() < 0.25:
         parts.append(

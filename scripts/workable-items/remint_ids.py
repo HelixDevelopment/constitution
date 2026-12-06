@@ -2139,13 +2139,22 @@ def v_compare(want_text, got_text, m, fset, prefix):
     sk_w, tk_w = v_split(want_text, prefix)
     sk_g, tk_g = v_split(got_text, prefix)
     if sk_w != sk_g:
-        for k, (x, y) in enumerate(zip(sk_w, sk_g)):
+        # strict=False ON PURPOSE: this loop only NAMES the first differing piece, and the two
+        # piece lists are allowed to differ in LENGTH -- that is a legitimate finding, reported by
+        # the `piece count` message right below when no differing position exists inside the common
+        # prefix. `strict=True` would raise ValueError instead of returning that reason, and the
+        # truncation here cannot hide a real difference: any length mismatch either shows up as a
+        # differing pair inside the overlap or falls through to the explicit piece-count message.
+        for k, (x, y) in enumerate(zip(sk_w, sk_g, strict=False)):
             if x != y:
                 return f"text differs outside the ids near {x[:40]!r}"
         return f"text differs outside the ids (piece count {len(sk_w)} vs {len(sk_g)})"
     if len(tk_w) != len(tk_g):
         return "id count differs"
-    for x, y in zip(tk_w, tk_g):
+    # strict=True: the `id count differs` guard immediately above already refused unequal counts,
+    # and ids are compared position by position; a truncated `zip` would check only a prefix and
+    # certify a rewrite whose tail ids landed wrongly.
+    for x, y in zip(tk_w, tk_g, strict=True):
         e = v_expect(x, m, fset, prefix)
         if y != e:
             return f"id {x} landed as {y}, expected {e}"
@@ -2327,7 +2336,12 @@ def cmd_verify(a):
         # referent identity: every rewritten id must name the same item it named in the vehicle
         _, tw = v_split(norm(want), prefix)
         _, tg = v_split(norm(got), prefix)
-        for x, y in zip(tw, tg):
+        # strict=True: the two id lists are the SAME `v_split` results `v_compare` just compared, and
+        # it returns the reason "id count differs" (so `why` above would be truthy and we would have
+        # returned) whenever those counts disagree. Equal by contract, not by luck: a truncated `zip`
+        # here would check only a prefix of the referents and could accept a rewrite whose tail ids
+        # name a DIFFERENT item.
+        for x, y in zip(tw, tg, strict=True):
             if x != y and "." not in x and "–" not in x and sup.get(x) != y:
                 vr, rr = V.get(x), R.get(y)
                 if (
