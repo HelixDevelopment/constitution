@@ -63,9 +63,9 @@ _ASSIGN = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=(\S.*)$"
 _SH_TOKEN = re.compile(r"[A-Za-z0-9_${}./-]*\.sh")
 _BARE_VAR = re.compile(r'"?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"?')
 _WRAPPER = re.compile(
-    r"^(?:\$\(\s*(?:dirname|cd)\b[^)]*\)"        # $(dirname ...) / $(cd ... && pwd)
-    r"|\$\{[A-Za-z_][A-Za-z0-9_]*[^}]*\}"        # ${VAR} with any modifier
-    r"|\$[A-Za-z_][A-Za-z0-9_]*)"                # $VAR
+    r"^(?:\$\(\s*(?:dirname|cd)\b[^)]*\)"  # $(dirname ...) / $(cd ... && pwd)
+    r"|\$\{[A-Za-z_][A-Za-z0-9_]*[^}]*\}"  # ${VAR} with any modifier
+    r"|\$[A-Za-z_][A-Za-z0-9_]*)"  # $VAR
 )
 
 
@@ -110,7 +110,7 @@ def _peel(word: str) -> str:
         m = _WRAPPER.match(word)
         if not m:
             break
-        word = word[m.end():].lstrip("/")
+        word = word[m.end() :].lstrip("/")
     return word
 
 
@@ -118,8 +118,12 @@ def _resolve(rel: str, src_dir: str, root: str) -> str | None:
     """Resolve a peeled relative target to a repository-relative path, or None."""
     if not rel.endswith(SHELL_SUFFIXES) or rel.startswith(("/", "$")):
         return None
-    for base in (os.path.join(root, src_dir), root, os.path.join(root, "scripts"),
-                 os.path.join(root, "tests")):
+    for base in (
+        os.path.join(root, src_dir),
+        root,
+        os.path.join(root, "scripts"),
+        os.path.join(root, "tests"),
+    ):
         cand = os.path.normpath(os.path.join(base, rel))
         if os.path.isfile(cand):
             try:
@@ -200,23 +204,38 @@ def resolve(root: str, debug: bool = False) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="resolve which shell files the corpus sources")
+    ap = argparse.ArgumentParser(
+        description="resolve which shell files the corpus sources"
+    )
     ap.add_argument("--root", default=".", help="project root (default: .)")
-    ap.add_argument("--debug", action="store_true", help="print each resolution site to stderr")
+    ap.add_argument(
+        "--debug", action="store_true", help="print each resolution site to stderr"
+    )
     args = ap.parse_args(argv)
 
     root = os.path.abspath(args.root)
     if not os.path.isdir(root):
-        print(f"sourced_shell_libs: BLIND — root not a directory: {root}", file=sys.stderr)
+        print(
+            f"sourced_shell_libs: BLIND — root not a directory: {root}", file=sys.stderr
+        )
         return 2
-    if not (os.path.isdir(os.path.join(root, "scripts")) and os.path.isdir(os.path.join(root, "tests"))):
-        print("sourced_shell_libs: BLIND — scripts/ or tests/ missing under the root", file=sys.stderr)
+    if not (
+        os.path.isdir(os.path.join(root, "scripts"))
+        and os.path.isdir(os.path.join(root, "tests"))
+    ):
+        print(
+            "sourced_shell_libs: BLIND — scripts/ or tests/ missing under the root",
+            file=sys.stderr,
+        )
         return 2
     try:
         for rel in resolve(root, args.debug):
             print(rel)
     except SystemExit:
-        print("sourced_shell_libs: BLIND — no shell files found under the root", file=sys.stderr)
+        print(
+            "sourced_shell_libs: BLIND — no shell files found under the root",
+            file=sys.stderr,
+        )
         return 2
     return 0
 
