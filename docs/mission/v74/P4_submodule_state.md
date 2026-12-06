@@ -64,3 +64,47 @@ For each orphaned directory:
 - §11.4.233(G) dependency-pointer preflight (absent / unfetchable / drifted)
 - §11.4.287 destructive-path safeguard
 - §9.2 no commit lost
+
+---
+
+## Appendix — `docs/qa/.../P6_source_read_db.go`: not a defect, an eval input
+
+This file is reported by static analysis as having 17 unresolved symbols
+(`stateRecord`, `resolveInvocationRelative`, the `go-sqlite3` import, `embed` of
+`schema_embed.sql`). It is **not** a defect and must not be "fixed".
+
+Its own manifest explains what it is:
+
+```
+| P6 | `P6_source_read_db.go` | 15,535 | 59,610 | A real source file read, `scripts/workable-items/cmd/...` |
+```
+
+It is a **captured snapshot of a real source file**, used as an INPUT to the proxy
+evaluation — the evaluation asked the proxy to read a real Go file. Its five siblings in
+the same directory follow the same pattern and are all data-extended:
+
+```
+P1_gate_run.log        P2_red_test_log.txt     P3_gotest_verdicts.txt
+P4_findings_ledger.jsonl   P5_codegraph_explore.txt   P6_source_read_db.go
+```
+
+P6 alone carries a code extension, which is why an analyser treats a snapshot as live
+source. The unresolved symbols live in the file's ORIGINAL module
+(`scripts/workable-items/`), not in this directory, and the directory deliberately holds
+only evidence.
+
+**Why it is left exactly as-is:**
+
+1. The filename is load-bearing. `MANIFEST.md`, `tools/assert_verdicts.py`,
+   `tools/dump_outputs.py`, `tools/measure.py` and two `evidence/*.json` files all
+   reference `P6_source_read_db.go` by that exact name, and the manifest pins a sha256
+   against it (`1d079d0a…`). Renaming would break the evaluation's reproducibility.
+2. Adding `//go:build ignore` was ATTEMPTED and made it worse: excluding the file from the
+   build removed its sibling package from scope, producing 17 errors where there had been
+   none. That change was reverted byte-for-byte (commit `c5367d2a`).
+3. The project's own gate already fences this class: `cm_unchecked_throwing_call_ratchet.sh`
+   line 38 — *"L1 captured-evidence — `docs/qa/**`"* — and excludes it by path at line 290.
+
+A static analyser that inspects `docs/qa/**` as live source is reporting on an evidence
+artefact. The correct resolution is the analyser fence, which the project already applies
+in its own tooling; the artefact itself is correct and unchanged.
