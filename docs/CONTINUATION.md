@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 12 |
-| Last modified | 2026-12-04T23:08:56Z |
+| Revision | 13 |
+| Last modified | 2026-12-06T17:09:11Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -21,6 +21,56 @@ exists (a §11.4.44 forwarder to `scripts/testing/doc_revision_bump.sh`) and rec
 was deliberately **not** run afterwards, because it would fight the timestamp written above.
 
 ## CURRENT STATE
+
+
+> **REV 13 (2026-12-06) — mission v75.** The sections below REV 13 are the 2026-12-04 state and are
+> kept for the decision trail. Read this block first: it supersedes their counts.
+
+| Fact | Value | Command |
+|---|---|---|
+| HEAD at this revision | `5a134534` | `git rev-parse --short HEAD` |
+| Mission plan | `docs/mission/v75/MISSION.md` | — |
+| Phase 2 findings | `docs/mission/v75/PHASE2_FINDINGS.md` | — |
+| Spec 001 Phase 1 evidence | `docs/mission/v75/spec001/` (T001–T004) | — |
+| Zero-findings debt, TREE-measured | **1899** | `bash scripts/audit/zero_findings_sweep.sh --out /tmp/f.jsonl && wc -l < /tmp/f.jsonl` |
+| Ratchet | live-by-DEFAULT now; re-baselined 1899; wired into `verify-all-constitution-rules.sh` | `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` |
+| Test types COVERED-with-proof | 4 of 15 (`security`, `chaos`, `Challenges`, `HelixQA`-partial) | `bash tests/test_type_coverage.sh` |
+| Test types UNPROVEN | **11 of 15** | same |
+| Custody | done=102, **complete=4**, incomplete=98 | `bash scripts/gates/cm_status_custody_sweep.sh` |
+| Instrument false positives | recorded so they stop being re-litigated | `docs/research/lens_known_false_positives.md` |
+
+### The two findings that change the picture
+
+**1. Four "green" gates were measuring artefacts, not the tree.** `cm_zero_findings_monotone_ratchet`
+read the checked-in ledger and printed it as `total_live=`; the ledger said 1311 == the ceiling, so it
+PASSed by construction while the tree carried **1899**. It was also **never run by anything** — there is
+no `scripts/pre_build_verification.sh` (a discovery lane cited one that does not exist); the real seam is
+`scripts/verify-all-constitution-rules.sh`, and the gate was absent from its registry. `tests/test_type_coverage.sh`
+validated the manifest's TEXT and reported `ddos 1 COVERED ok` for a file that has never existed.
+`CM-DOC-REVISION-HEADER-PRESENT` was mandated by §11.4.44 and had **no implementation at all**.
+All four are now fixed; the ratchet is live-by-default, registered, and reads 1899 truthfully.
+
+**2. Custody is blocked by an instrument defect, not by discipline.** `config/custody.conf` sets
+`evidence_floor.Bug = runtime` and `evidence_floor.Feature = runtime`, but `record_custody_pairs.sh` — the
+only harness that writes RED/GREEN pairs — hardcodes `evidence_class: source` and accepts no
+`--evidence-class` flag. So **47 of the 86 guard-required items are unclosable by construction**: a
+perfect guard and a perfect pair still trip `L5-EVIDENCE-CLASS-BELOW-FLOOR`. That is why `complete` froze
+at 4 across every remediation wave — those 4 are exactly the `Task` items whose floor is `source`.
+
+### Why NO release tag yet
+
+`helixconstitution-v74.0` is **not** cut. A tag in this state would ship precisely the class of bluff the
+operator originally reported. The preconditions are: custody unblocked and its chain real, the 11 unproven
+test types resolved honestly (registered mutation / observed-RED / PARTIAL-with-reason), and the §11.4.40
+full-suite retest green on the release candidate. Everything landed in this stretch is **instrument
+repair** — the gates now tell the truth. The debt they were hiding is larger than prior reports claimed.
+
+### Standing constraint on every parallel wave
+
+Closing an item without producing its guard row in the SAME unit of work makes the release gate redder.
+Measured: `done` went 88 -> 102 while `complete` stayed at 4. Waves must close+guard atomically.
+
+---
 
 | Fact | Value | Command that produced it |
 |---|---|---|
