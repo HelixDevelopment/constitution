@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 17
-**Last modified:** 2026-12-06T18:49:30Z
+**Revision:** 18
+**Last modified:** 2026-12-07T00:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1657,3 +1657,23 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 | [cm_status_custody_sweep.md](cm_status_custody_sweep.md) | doc |
 | [custody_sweep_mutation_test.md](custody_sweep_mutation_test.md) | doc |
 | [custody_schema.md](custody_schema.md) | script guide |
+
+## Documentation-integrity gates added 2026-12-07 (§11.4.227(A) deferral retirement)
+
+These five implement previously-DEFERRED gate names, each with its paired §1.1
+mutation test and its shared ratchet library. They are listed here so that
+§11.4.212 reachability holds for every one of them.
+
+| Guide | Role |
+|---|---|
+| [cm_commit_docs_exists.md](cm_commit_docs_exists.md) | script guide |
+| [cm_commit_docs_exists_mutation_test.md](cm_commit_docs_exists_mutation_test.md) | script guide |
+| [cm_doc_color_grouping_discipline.md](cm_doc_color_grouping_discipline.md) | script guide |
+| [cm_doc_color_grouping_discipline_mutation_test.md](cm_doc_color_grouping_discipline_mutation_test.md) | script guide |
+| [cm_extracted_tool_documented_and_tested.md](cm_extracted_tool_documented_and_tested.md) | script guide |
+| [cm_extracted_tool_documented_and_tested_mutation_test.md](cm_extracted_tool_documented_and_tested_mutation_test.md) | script guide |
+| [cm_design_doc_provenance_markers.md](cm_design_doc_provenance_markers.md) | script guide |
+| [cm_design_doc_provenance_markers_mutation_test.md](cm_design_doc_provenance_markers_mutation_test.md) | script guide |
+| [cm_state_tracker_mirror.md](cm_state_tracker_mirror.md) | script guide |
+| [cm_state_tracker_mirror_mutation_test.md](cm_state_tracker_mirror_mutation_test.md) | script guide |
+| [lib_invariant_ratchet.md](lib_invariant_ratchet.md) | script guide |

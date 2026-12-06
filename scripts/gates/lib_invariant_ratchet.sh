@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # lib_invariant_ratchet.sh — shared VERDICT + RATCHET tail for the
-# invariant-family gates (CM-COMMIT-DOCS-EXISTS, CM-DOC-COLOR-GROUPING-DISCIPLINE,
-# CM-DESIGN-DOC-PROVENANCE-MARKERS, CM-STATE-TRACKER-MIRROR, ...).
+# documentation-integrity "invariant family" gates.
+#
+# It deliberately does NOT name those gates' CM-* identifiers anywhere: the
+# §11.4.227(A) ledger's structural instrument greps gate scripts for a gate name,
+# and a library that MENTIONS a name is a CARRIER, not an implementation
+# (§11.4.201(7)(a)). Measured 2026-12-07: naming them here made the ledger credit
+# this library as the gate site for two of them.
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # Each gate in this family computes an independent set of named invariants and a

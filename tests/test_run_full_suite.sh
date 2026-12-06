@@ -2507,6 +2507,46 @@ export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999
 chk "SNAPSHOT: the section 12.9 floor is measured and REFUSES" "$(snaprun "$T/o_s1h" --snapshot)" "2"
 has "SNAPSHOT: the floor refusal names the measured free space and the floor" \
   'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"
+# CONCURRENT WRITERS: the archived commit and the control needle are both read from the PINNED sha, so
+# a writer that moves the index or HEAD while the freeze is being built cannot change what runs. Both
+# cases were RED on the first implementation and were measured that way before the fix (2026-12-07):
+# a merely STAGED file made the source-file needle -- then `git ls-files -s`, i.e. the mutable INDEX --
+# disagree with a correct extraction (files=11 source-files=12, exit 2), and `git archive HEAD`
+# followed the MOVING head, freezing a commit that landed mid-run under the OLD source_head label.
+s2="$T/snap2"; mkroot "$s2"; snapfix "$s2"; gen "$s2"
+gitc "$s2" add -A; gitc "$s2" commit -q -m fx
+printf 'staged only\n' > "$s2/STAGED_PROBE.txt"
+gitc "$s2" add STAGED_PROBE.txt
+chk "SNAPSHOT: a concurrent writer that only STAGES a file does not refuse the freeze" \
+  "$(bash "$R" --root "$s2" --out "$T/o_s2a" --snapshot --snapshot-keep >"$T/o_s2a.log" 2>&1; echo $?)" "0"
+s2_snap="$(sed -n 's/^run_full_suite: SNAPSHOT .*root=//p' "$T/o_s2a.log" | head -1)"
+chk "SNAPSHOT: the staged file is not in the freeze (the freeze is the COMMIT, not the index)" \
+  "$([ -n "$s2_snap" ] && [ -d "$s2_snap" ] && [ ! -e "$s2_snap/STAGED_PROBE.txt" ] && echo commit-only || echo index-frozen)" "commit-only"
+[ -n "$s2_snap" ] && TMPDIR="$(dirname "$s2_snap")" safe_rm_rf "${s2_snap:?}" >/dev/null 2>&1
+s3="$T/snap3"; mkroot "$s3"; snapfix "$s3"; gen "$s3"
+gitc "$s3" add -A; gitc "$s3" commit -q -m fx
+s3_captured="$(git -C "$s3" rev-parse HEAD | cut -c1-12)"
+SHIM="$T/gitshim"; mkdir -p "$SHIM"; REALGIT="$(command -v git)"
+cat > "$SHIM/git" <<SHIMEOF
+#!/usr/bin/env bash
+# fires ONCE, on the first `git -C <source> archive`: a writer commits while the freeze is built.
+if [ ! -e "$T/gitshim.fired" ] && [ "\${1:-}" = "-C" ] && [ "\${2:-}" = "$s3" ] && [ "\${3:-}" = "archive" ]; then
+    : > "$T/gitshim.fired"
+    printf 'committed mid-freeze\n' > "$s3/MIDRUN_COMMIT.txt"
+    "$REALGIT" -C "$s3" add MIDRUN_COMMIT.txt
+    "$REALGIT" -C "$s3" -c user.email=a@b -c user.name=t commit -q -m midrun
+fi
+exec "$REALGIT" "\$@"
+SHIMEOF
+chmod +x "$SHIM/git"
+chk "SNAPSHOT: a commit landing mid-freeze does not change the run's outcome" \
+  "$(PATH="$SHIM:$PATH" bash "$R" --root "$s3" --out "$T/o_s3a" --snapshot --snapshot-keep >"$T/o_s3a.log" 2>&1; echo $?)" "0"
+has "SNAPSHOT: the run labels the freeze with the head it CAPTURED, before the mid-run commit" \
+  "SNAPSHOT source_head=$s3_captured snapshot_head=" "$T/o_s3a.log"
+s3_snap="$(sed -n 's/^run_full_suite: SNAPSHOT .*root=//p' "$T/o_s3a.log" | head -1)"
+chk "SNAPSHOT: the freeze holds the CAPTURED commit, not the one that landed mid-run" \
+  "$([ -n "$s3_snap" ] && [ -d "$s3_snap" ] && [ ! -e "$s3_snap/MIDRUN_COMMIT.txt" ] && echo captured || echo moved-head)" "captured"
+[ -n "$s3_snap" ] && TMPDIR="$(dirname "$s3_snap")" safe_rm_rf "${s3_snap:?}" >/dev/null 2>&1
 unset FULL_SUITE_SNAPSHOT_DIR FULL_SUITE_SNAPSHOT_MIN_FREE_MB
 
 echo "passed=$pass failed=$fail"

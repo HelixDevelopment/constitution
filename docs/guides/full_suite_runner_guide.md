@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 16 |
+| Revision | 17 |
 | Created | 2026-11-03 |
 | Last modified | 2026-12-06 (topology honesty of the unit set: the "Topology the units need" section records which family needs which topology and how an absent topology is reported (SKIP, closed §11.4.69 code, exit 77), with the M1/M2 self-check shape that proves a skip never hides a real failure; `scripts/lumen/tests/test_gen_lumenignore.sh` now SKIPs `hardware_not_present` instead of failing, and `tests/release/test_release_all.sh` no longer depends on ambient tokens; previously, 2026-11-11 (CON-030 round 8: the ignorable test is checked against an oracle on every code point, perl absent is an explicit SKIP, CON-294 tracks look-alike and blank glyphs; previously, CON-030 round 7: the near-marker test is one class (white space, Cf, Zs, Default_Ignorable_Code_Point, U+FFFD) over the whole line, and the legal prose is listed; previously, CON-030 round 6: near-markers (trailing text, invisible leading characters) refused; every guide-marker variant pinned by an enumerated matrix; symlinked guide refused, file mode kept; merged with main 9cd7cacd, which brings its revision 8 (Go offline classification)) |
 | Status | draft; CON-030 review rounds 5, 6 and 7 returned NO-GO; this revision is CON-030 round 8, run past R_max by the standing operator decision of 2026-11-10 ("Keep running rounds until GO is reached!", section 11.4.276(E)(3)); independent review owed (section 11.4.142) |
@@ -263,8 +263,12 @@ repository (2026-12-06): `recent_work_validate.sh --check` answered `RECENT-WORK
 
 `--snapshot` adds a second, frozen target alongside that path (the live refusal is unchanged):
 
-1. `git archive HEAD` of the source tree is extracted into
-   `${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}/full_suite_snapshot.<repo>-<source head12>`.
+1. `git archive` of the source tree is extracted into
+   `${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}/full_suite_snapshot.<repo>-<source head12>`. The
+   archive is taken of the **captured source commit** (the sha read once at start), never of the
+   symbolic `HEAD`: `HEAD` is exactly what a concurrent writer moves, so archiving `HEAD` could freeze
+   the NEW commit while the run still labels the freeze with the OLD `source_head` — a snapshot whose
+   reported fingerprint names bytes it does not hold.
 2. The extraction is committed into its own throwaway git work tree with a fixed identity and the
    source commit's own date, so the same source HEAD always freezes to the same commit (measured:
    two independent freezes of `f489be50f2d6` both produced
@@ -274,8 +278,15 @@ repository (2026-12-06): `recent_work_validate.sh --check` answered `RECENT-WORK
    `GIT_CONFIG_SYSTEM` = /dev/null) so a global template, hook or gpg setting cannot change the
    freeze, and `add -A -f` is deliberate: every extracted file is a tracked file, so an ignore rule
    must not drop it.
-3. The freeze is verified before it is trusted: the file sets must be equal (`git ls-files` non-gitlink
-   count vs the freeze's `git ls-files` count) and the snapshot must commit clean; otherwise exit 2.
+3. The freeze is verified before it is trusted: the file sets must be equal (the non-gitlink count of
+   the **pinned source commit's tree**, `git ls-tree -r <source head>`, vs the freeze's `git ls-files`
+   count) and the snapshot must commit clean; otherwise exit 2. The left side is read from the
+   immutable commit and not from `git ls-files` on the source, because that reads the INDEX, which a
+   concurrent `git add` moves without touching any commit — measured: one writer staging one file made
+   a perfectly extracted freeze refuse (`files=11 source-files=12`, exit 2), the section 11.4.201(1)
+   false refusal this mode exists to remove. Known limit: `git archive` honours `export-ignore`
+   attributes, so a source tree that declares them counts higher here and would be refused; this
+   repository declares none, and the refusal prints both counts so a mismatch is diagnosable.
 4. Everything then runs THERE. The recent-work validator invoked is the freeze's own copy, with
    `--root <snapshot>`, so the artefact keys to the SNAPSHOT's fingerprint —
    `~/.cache/helix/recent_work/full_suite_snapshot.<repo>-<head12>-<snapshot head12>/` — and no writer
@@ -294,6 +305,10 @@ engine therefore sees no submodules, and a unit that needs one answers through t
 instead of a fabricated pass.
 
 Limits, stated rather than discovered:
+
+- A concurrent writer cannot invalidate a snapshot run: the archived commit and the control needle are
+  both read from the pinned sha, so moving `HEAD`, staging into the index or dirtying the checkout
+  while the freeze is built changes neither what runs nor the fingerprint its artefact keys to.
 
 - The freeze has ONE commit, so `git blame` on `docs/Fixed.md` collapses to that commit's date and the
   recent-work window becomes a SUPERSET of the true recent set, capped by `--max-items` and reported by
