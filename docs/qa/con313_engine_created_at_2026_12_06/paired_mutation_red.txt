@@ -1,0 +1,135 @@
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+close: moved WIT-001 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/c1.md)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+close: moved WIT-001 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=qa/con339/c2.md)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+close: moved WIT-002 Issues→Fixed (status=Completed (→ Fixed.md), evidence=qa/con339/c3.md)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+update: WIT-002 updated in Issues (status=Queued, type=Task)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+update: WIT-003 updated in Fixed (status=Obsolete (→ Fixed.md), type=Bug)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+reopen: WIT-003 reopened, relocated Fixed→Issues (By:AI On:2026-11-13 Reason:test-failed Evidence:qa/con339/reopen.log)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+move: WIT-003 relocated Fixed→Issues (status=Ready for testing, reason=con339 property case: Fixed to Issues)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+move: WIT-004 relocated Issues→Fixed (status=Obsolete (→ Fixed.md), reason=con339 property case: Issues to Fixed)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+block: WIT-002 set Operator-blocked in Issues (WHAT:needs an operator decision on the fixture)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+obsolete-details: WIT-003 written (Since:2026-11-13 Reason:not-reproducible Superseding:none Evidence:qa/con339/od.md)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+states import: 1 row(s), 1 change(s), 0 unchanged
+  investigation=in-progress 1
+  reproduction=UNREPRODUCED 1
+states import: applied 1 change(s) from states.tsv
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+states freeze: 1 closed item(s) would be exempted (closed before arming, no reproduction record); 0 unconditional closure problem(s) stay reported by validate
+states freeze: gate armed at 2026-11-03T12:00:00Z by conductor; 1 exemption(s) recorded
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+repair-bodies: scanned 4 items — already canonical (0 rewrite, 0 populate, 0 backfill-segment); no changes
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+version-tags: populated 4 item(s) in /mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandversion-tags1112688189/001/workable_items.db
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+group add: created grp-con339 (destination=main priority=3 state=open)
+group set: classified WIT-002 -> group=grp-con339 destination=main
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+correct-history-evidence: WIT-003 history id=5 (Obsolete) evidence_path set to qa/con339/corrected.md (audit row appended)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+diary add: recorded entry_id=1 on WIT-001 (SKIP, tested_by=AI-agent)
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+add: created WIT-005 (Task, status=Queued) in Issues
+add: created WIT-001 (Bug, status=Queued) in Issues
+add: created WIT-002 (Task, status=Queued) in Issues
+add: created WIT-003 (Bug, status=Queued) in Issues
+add: created WIT-004 (Task, status=Queued) in Issues
+close: moved WIT-003 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=qa/con339/WIT-003-close.md)
+wrote /mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandsync-roundtr800245721/003/Issues.md (522 bytes)
+wrote /mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandsync-roundtr800245721/003/Fixed.md (249 bytes)
+/mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandsync-roundtr800245721/003/Issues.md: 3 items, 3 segments
+/mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandsync-roundtr800245721/003/Fixed.md: 1 items, 1 segments
+synced 4 total items into /mnt/DATA7TB/claude-tmp/TestCON339_CreatedAtPreservedByEveryMutatingCommandsync-roundtr800245721/001/workable_items.db
+--- FAIL: TestCON339_CreatedAtPreservedByEveryMutatingCommand (38.39s)
+    --- FAIL: TestCON339_CreatedAtPreservedByEveryMutatingCommand/close-obsolete (1.82s)
+        created_at_preservation_test.go:285: close-obsolete: WIT-001|Fixed|section created_at "2026-12-06 10:14:12", want "2020-01-01 01:01:01" (CON-339: the command rewrote created_at)
+    --- FAIL: TestCON339_CreatedAtPreservedByEveryMutatingCommand/close-fixed (2.04s)
+        created_at_preservation_test.go:285: close-fixed: WIT-001|Fixed|section created_at "2026-12-06 10:14:14", want "2020-01-01 01:01:01" (CON-339: the command rewrote created_at)
+    --- FAIL: TestCON339_CreatedAtPreservedByEveryMutatingCommand/close-completed (2.29s)
+        created_at_preservation_test.go:285: close-completed: WIT-002|Fixed|section created_at "2026-12-06 10:14:16", want "2020-02-02 02:02:02" (CON-339: the command rewrote created_at)
+--- FAIL: TestCON339_ItemsWriteSitesCarryCreatedAt (0.11s)
+    created_at_preservation_test.go:569: crud.go: closeCmd: INSERT INTO items without created_at re-stamps the column default (CON-339)
+FAIL
+FAIL	github.com/HelixDevelopment/HelixConstitution/scripts/workable-items/cmd/workable-items	38.514s
+FAIL

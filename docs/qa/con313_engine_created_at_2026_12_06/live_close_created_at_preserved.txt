@@ -1,0 +1,16 @@
+# CON-313 LIVE reproduction — close preserves items.created_at
+# head: 549451ce962ef8ceb549de2330d68f487d58cc96  date: 2026-12-06T10:15:27Z
+# engine: built from this tree — go build -o /tmp/wit-live ./cmd/workable-items
+
+## BEFORE close (scratch copy of docs/workable_items.db)
+CON-249|Queued|2026-11-06 09:38:10
+
+## close CON-249 --status completed --evidence <file>
+close: moved CON-249 Issues→Fixed (status=Completed (→ Fixed.md), evidence=/tmp/con313live/ev.md)
+close exit=0
+
+## AFTER close
+CON-249|Completed (→ Fixed.md)|2026-11-06 09:38:10|Fixed
+
+## verdict
+created_at 2026-11-06 09:38:10 preserved across the close at 2026-12-06 10:15:27 UTC — the pre-fix defect rewrote it to the command time.

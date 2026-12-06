@@ -2798,5 +2798,110 @@ reviewer’s census script (scratchpad review_tools/census.py) and its
 four mutants. Acceptance: the name is implemented or registered; if
 implemented, a paired mutation test fails when a doc becomes
 unreachable.</p>
+<h2
+id="con-411-full-suite-manifest-lacked-rows-for-the-3-sonarqube-registry-login-tests-on-main-bd0036bd-recurrence-of-the-con-086-class-gate-cm-full-suite-manifest-complete-added-at-the-pull-seam">CON-411
+— Full-suite manifest lacked rows for the 3 sonarqube registry-login
+tests on main bd0036bd (recurrence of the CON-086 class); gate
+CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con411_manifest_verify_2026_12_06/README.md
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
+Opus 5.5 (lander subagent) <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con411_manifest_verify_2026_12_06/live_red_reconstruction.txt</code>
+— red-command
+<code>bash scripts/run_full_suite.sh --root &lt;clean git-archive export of HEAD&gt; --verify-manifest, with the 3 registry_login rows deleted and committed</code>
+— green-command
+<code>bash scripts/run_full_suite.sh --verify-manifest (work tree, HEAD 549451ce)</code>
+— env
+<code>host, clean export of HEAD, ambient git variables cleared</code> —
+signature
+<code>RESULT: MANIFEST-MISMATCH ... nothing was run, naming scripts/sonarqube/tests/test_registry_login*.sh; now RESULT: MANIFEST-OK</code>
+— updated 2026-12-06T10:16:40Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>three test files were committed (ff539dc8) with no config/full_suite_manifest.tsv row; the runner census is manifest-driven, so a tracked test file without a row is not run and the run refuses</code>
+— evidence
+<code>docs/qa/con411_manifest_verify_2026_12_06/README.md</code> —
+updated 2026-12-06T10:16:40Z — by <code>AI</code></p>
+<p>On main bd0036bd, bash scripts/run_full_suite.sh –verify-manifest
+ended RESULT: MANIFEST-MISMATCH (3 problems; nothing was run) because
+scripts/sonarqube/tests/test_registry_login.sh,
+test_registry_login_mutation_test.sh and test_registry_login_wiring.sh
+were committed (ff539dc8) without manifest rows. Same class as CON-086
+(still open, linked per section 11.4.214; minted as a separate item
+because the files and the commit differ, the section 11.4.214(3)
+mint-with-link default). The vehicle adds
+scripts/gates/cm_full_suite_manifest_complete.sh (control-needled
+–verify-manifest of HEAD through a clean export, ambient git variables
+cleared), its paired mutation test, a git-environment sentinel test and
+post_update_hook.sh step 5b wiring. Placeholder id in the vehicle text:
+CON-PENDING-MANIFEST-SONARQUBE. Evidence:
+docs/qa/manifest_sonarqube_2026_11_13/. Independent review round 2:
+GO-with-follow-ups (N1 to N6, minor-class). Status PROVISIONAL (section
+11.4.290). Review: review_manifest_r2.md sha256
+86daee5ebb2bbcc08251f97c746da88bac2b886b4d5df2c504310eb73b950287
+(session scratchpad, not in the tree). Landed inside the CON-402 squash
+(the gitenv vehicle descends from this vehicle head 42fd1288 and carries
+newer versions of its files, which also fix N1 to N6); no separate
+squash.</p>
+<h2
+id="con-313-workable-items-engine-close-and-sync-md-to-db-rewrite-items.created_at-restore-created-at-repairs-rewritten-rows">CON-313
+— workable-items engine: close and sync md-to-db rewrite
+items.created_at; restore-created-at repairs rewritten rows</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con313_engine_created_at_2026_12_06/README.md
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
+Opus 5.5 (lander subagent) <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con313_engine_created_at_2026_12_06/paired_mutation_red.txt</code>
+— red-command
+<code>go test -count=1 -run TestCON339_CreatedAtPreservedByEveryMutatingCommand ./cmd/workable-items/ in a scratch copy of the tree whose closeCmd INSERT INTO items omits created_at (column and value)</code>
+— green-command
+<code>wit close CON-249 --status completed on a scratch copy of docs/workable_items.db; wit sync md-to-db over the real docs/Issues.md and docs/Fixed.md</code>
+— env
+<code>host, scratch copies of the tracker database and of the engine source, real SQLite</code>
+— signature
+<code>close-*: section created_at rewritten to the command time, want the original value</code>
+— updated 2026-12-06T10:16:49Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>close (DELETE from Issues, INSERT into Fixed) and sync md-to-db (replaceDocument delete+re-insert) re-created an items row without naming created_at, so the column DEFAULT datetime(now) stamped the command time over the creation time</code>
+— evidence
+<code>docs/qa/con313_engine_created_at_2026_12_06/README.md</code> —
+updated 2026-12-06T10:16:49Z — by <code>AI</code></p>
+<p>The engine’s close (and sync md-to-db) rewrote items.created_at to
+the time of the command, so a closed item lost its creation time. Fixed
+on the engine vehicle (head fa1c9302, rounds 1-4): close and sync
+md-to-db keep created_at; a new restore-created-at command restores a
+rewritten value from a committed evidence database (sha256-checked,
+audit history row, refuses a value later than the item’s first history
+event); docs/qa/engine_created_at_2026_11_13/apply_restore_plan.sh
+applies restore_plan.tsv (CON-243, CON-308) through it. The vehicle’s
+text calls this item CON-339, a provisional id of the unlanded
+tracker-intake vehicle b48091ea; re-minted at landing on main (section
+11.4.214). Review round 4 GO-with-follow-ups (review_engine_r4.md sha256
+c21872afec82e1bb1471f4f9314efc0990299bfa99c6c312e92cabadac243b6d). go
+test 877 PASS / 0 FAIL / 6 SKIP twice; applier suite 100/0. Evidence:
+docs/qa/engine_created_at_2026_11_13/. Status PROVISIONAL (section
+11.4.290); evidence class gate-logic and unit (section 11.4.289). The
+restore plan was applied in part after landing: commit 464cd498 restored
+CON-243 (created_at 2026-11-11 15:38:57 to 15:34:35, history row 543,
+evidence bd0036bd:docs/workable_items.db sha256
+117126b045a86f4387e3092836867e0dd82b6fa17676e23098ca81c70b2fcbf4). The
+CON-308 row was deliberately not applied: it assumes the tracker-intake
+vehicle’s ids (main’s CON-308 is a different item) and its evidence
+commit 1a307322 is not in this repository; it is tracked as CON-387.
+Follow-up register drafts filed (section 11.4.214, filing wave CON-388):
+CON-PENDING-MDRT-DATALOSS as CON-391, CON-PENDING-226-ROWS (D-05) as
+CON-392, CON-PENDING-CON243-NONUNIFORM as CON-393,
+CON-PENDING-EVIDENCE-PROVENANCE as CON-394, D-01 CON-395, D-02 CON-396,
+D-03 CON-397, D-04 CON-398, D-06 CON-399, D-07 CON-400; D-08 to D-10 are
+CON-370 to CON-372.</p>
+<p>Foreign ids (provisional ids of an unlanded vehicle, named before
+this landing; not the items that hold these numbers after it): CON-308,
+CON-339</p>
 </body>
 </html>

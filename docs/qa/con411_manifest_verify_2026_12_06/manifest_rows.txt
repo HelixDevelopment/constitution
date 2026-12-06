@@ -1,0 +1,3 @@
+808:scripts/sonarqube/tests/test_registry_login.sh	sh	entry	default	bash	-	auto
+809:scripts/sonarqube/tests/test_registry_login_mutation_test.sh	sh	entry	heavy	bash	-	auto
+810:scripts/sonarqube/tests/test_registry_login_wiring.sh	sh	entry	default	bash	-	auto

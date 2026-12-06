@@ -1,0 +1,20 @@
+# CON-313 LIVE reproduction — sync md-to-db preserves items.created_at
+# head: 549451ce962ef8ceb549de2330d68f487d58cc96  date: 2026-12-06T10:15:31Z
+
+rows before sync: 617
+
+## sync md-to-db --issues docs/Issues.md --fixed docs/Fixed.md
+docs/Issues.md: 564 items, 565 segments
+docs/Fixed.md: 52 items, 53 segments
+synced 616 total items into /tmp/con313live/sync.db
+sync exit=0
+
+rows after sync: 616
+
+## created_at diff before/after (atm_id|location|created_at)
+617d616
+< CON-652|Issues|2026-12-06 10:04:44
+diff exit=1  (0 = identical; the only permitted diff is a row the Markdown does not carry)
+
+## verdict
+every re-inserted row kept its stored created_at; the pre-fix defect re-stamped all of them with the command time.

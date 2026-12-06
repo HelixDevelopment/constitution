@@ -1,0 +1,16 @@
+# CON-411 — LIVE RED reconstruction of the defect on a clean export of HEAD 549451ce
+# date: 2026-12-06T10:16:36Z
+# method: git archive HEAD -> /tmp/con411red (clean export, own git history), the three
+#         registry-login rows deleted from config/full_suite_manifest.tsv, committed, then the item's own command run.
+
+MANIFEST: census file without manifest row: scripts/sonarqube/tests/test_registry_login.sh
+MANIFEST: census file without manifest row: scripts/sonarqube/tests/test_registry_login_mutation_test.sh
+MANIFEST: census file without manifest row: scripts/sonarqube/tests/test_registry_login_wiring.sh
+MANIFEST: docs/guides/full_suite_runner_guide.md: census block is stale (run --sync-guide)
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=44 py/excluded=50 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=515 sh/excluded=37 sh/fixture=124 sh/member=406 total=1266
+RESULT: MANIFEST-MISMATCH (4 problem(s); nothing was run)
+
+## verdict
+The three files the item names are reported by name and the run refuses to execute anything:
+the pre-fix state of main bd0036bd, reproduced from the current tree by re-deleting the rows.
+The 4th problem (stale guide census block) is a SECOND guard firing on the row removal, not another defect.

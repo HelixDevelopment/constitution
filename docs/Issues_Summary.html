@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 26 <strong>Last modified:</strong>
-2026-12-05T08:32:32Z</p>
+<p><strong>Revision:</strong> 27 <strong>Last modified:</strong>
+2026-12-06T10:17:01Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,12 +195,12 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>In progress</td>
-<td>19</td>
+<td>17</td>
 </tr>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>130</td>
+<td>131</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>564</strong></td>
+<td><strong>563</strong></td>
 </tr>
 </tbody>
 </table>
@@ -2726,16 +2726,6 @@ after the signal</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-313</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>Medium</td>
-<td>workable-items engine: close and sync md-to-db rewrite
-items.created_at; restore-created-at repairs rewritten rows</td>
-<td>reproduced-host-fixture — UNREPRODUCED (missing env)</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
 <td>CON-315</td>
 <td>Task</td>
 <td>Queued</td>
@@ -3551,17 +3541,6 @@ tag</td>
 <td>git-env class scope note: GIT_CONFIG_COUNT/KEY/VALUE and
 GIT_CONFIG_PARAMETERS stay outside the 14-name class; core.hooksPath
 injection not measured</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-411</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>Medium</td>
-<td>Full-suite manifest lacked rows for the 3 sonarqube registry-login
-tests on main bd0036bd (recurrence of the CON-086 class); gate
-CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -5421,6 +5400,26 @@ pre-build sweep green. <strong>Affected scope / file-scope
 manifest:</strong> scripts/workable-items (export/summary generator);
 docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
 the summary gate</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-652</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>Medium</td>
+<td>Commit fce6556f (a ruff lint cleanup claiming behaviour proven
+unchanged) wrapped the two implicitly concatenated literals of
+tree_ident’s git submodule foreach command in parentheses INSIDE the
+argv list, so git received two arguments instead of one; git
+concatenates them into a broken sh -c command, foreach returns 128,
+tree_ident fail-closes to dirty=unknown and main() returns
+PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised
+submodule, so no such run can ever be a section 11.4.40 full retest.
+Reproduced in isolation on a clean two-commit fixture with one submodule
+(sub dir): two args -&gt; rc 128 ‘run_command returned non-zero status’;
+one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
+assertion reaches rc 10 for this reason.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

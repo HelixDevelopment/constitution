@@ -1,0 +1,2 @@
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=44 py/excluded=50 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=516 sh/excluded=37 sh/fixture=124 sh/member=405 total=1266
+RESULT: MANIFEST-OK

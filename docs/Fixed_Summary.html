@@ -178,8 +178,8 @@
 <h1 class="title">Fixed_Summary</h1>
 </header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 20 <strong>Last modified:</strong>
-2026-12-05T08:32:32Z</p>
+<p><strong>Revision:</strong> 21 <strong>Last modified:</strong>
+2026-12-06T10:17:01Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +195,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>22</td>
+<td>24</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -220,7 +220,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>52</strong></td>
+<td><strong>54</strong></td>
 </tr>
 </tbody>
 </table>
@@ -692,6 +692,17 @@ docs/qa/con-312/VERIFICATION.md.</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
+<td>CON-313 — workable-items engine: close and sync md-to-db rewrite
+items.created_at; restore-created-at repairs rewritten rows</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>39</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
 <td>CON-314 — Installer timeouts hang under uutils timeout when the
 command touches the terminal (SIGTTIN/SIGTTOU not ignored at every
 timeout reachable from install, update, post-update hook and
@@ -700,7 +711,7 @@ bootstrap)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>39</td>
+<td>40</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -712,7 +723,19 @@ of 2026-11-05)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>40</td>
+<td>41</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-411 — Full-suite manifest lacked rows for the 3 sonarqube
+registry-login tests on main bd0036bd (recurrence of the CON-086 class);
+gate CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>42</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -725,7 +748,7 @@ word (rehearsal B-M1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>41</td>
+<td>43</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -737,7 +760,7 @@ included) (rehearsal B-M2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>42</td>
+<td>44</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -748,7 +771,7 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>43</td>
+<td>45</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -761,7 +784,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>44</td>
+<td>46</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -773,7 +796,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>45</td>
+<td>47</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -784,7 +807,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>46</td>
+<td>48</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -795,7 +818,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>47</td>
+<td>49</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -807,7 +830,7 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>48</td>
+<td>50</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -818,7 +841,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>49</td>
+<td>51</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -829,7 +852,7 @@ was fixed</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>50</td>
+<td>52</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -840,7 +863,7 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>51</td>
+<td>53</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -866,7 +889,7 @@ production tag.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>52</td>
+<td>54</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
