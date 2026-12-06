@@ -152,10 +152,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--item", required=True)
     ap.add_argument("--guard", required=True, help="repo-relative guard/test path")
     ap.add_argument("--red-mode", choices=("checkout", "delete"), required=True)
-    ap.add_argument("--red-ref", default="", help="the fix commit (RED uses its parent)")
+    ap.add_argument(
+        "--red-ref", default="", help="the fix commit (RED uses its parent)"
+    )
     ap.add_argument("--source", default="", help="comma-separated pre-fix source paths")
     ap.add_argument("--delete", default="", help="comma-separated data paths to remove")
-    ap.add_argument("--root", default="", help="repo root holding the GUARD (default: this repo)")
+    ap.add_argument(
+        "--root", default="", help="repo root holding the GUARD (default: this repo)"
+    )
     ap.add_argument("--worktree", default="")
     ap.add_argument("--iterations", type=int, default=3)
     ap.add_argument("--red-iterations", type=int, default=1)
@@ -166,7 +170,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--probe", action="store_true")
     args = ap.parse_args(argv)
 
-    root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[3]
+    root = (
+        Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[3]
+    )
     worktree = (
         Path(args.worktree).resolve()
         if args.worktree
@@ -298,7 +304,9 @@ def main(argv: list[str]) -> int:
         )
         return EXIT_NO_PAIR
     if red_fp == green_fp:
-        print(f"PAIR: {args.item} GREEN=0 RED={red_rcs[0]} fingerprints=equal verdict=NO-PAIR")
+        print(
+            f"PAIR: {args.item} GREEN=0 RED={red_rcs[0]} fingerprints=equal verdict=NO-PAIR"
+        )
         print(
             "PAIR-REASON: identical fingerprints — the fix was never in the artifact "
             "(§11.4.115(F)(2))"
@@ -313,9 +321,7 @@ def main(argv: list[str]) -> int:
 
     if args.record:
         custody_db = (
-            Path(args.custody_db)
-            if args.custody_db
-            else root / "docs" / "custody.db"
+            Path(args.custody_db) if args.custody_db else root / "docs" / "custody.db"
         )
         rc, out = record_rows(custody_db, args.item, record)
         if rc != 0:
