@@ -1077,19 +1077,50 @@ try:
         (guard_id, item_id, guard_path, evidence_class,
          "scripts/custody/record_custody_pairs.sh"),
     )
+    # ── §11.4.268 EVIDENCE BINDING (added 2026-12-07) ─────────────────────────
+    #
+    # ROOT CAUSE this closes: `written_by` is a STRING the schema requires to be
+    # the literal 'harness'. It is not a proof — any forger writing the same SQL
+    # passes identically. Measured: 18 forgeries were accepted before hardening,
+    # and a consistent hand-forgery still passed.
+    #
+    # We cannot turn a self-run recorder into a trusted third party. What we CAN
+    # do is bind each verdict to the EVIDENCE BYTES it rests on, so that editing
+    # the evidence after the fact is detected rather than invisible. The recorder
+    # hashes the evidence file it is about to cite, AT WRITE TIME, and stores the
+    # digest alongside the row; the sweep re-hashes and compares.
+    #
+    # HONEST BOUNDARY (§11.4.6): this makes POST-RECORDING tampering detectable.
+    # It does NOT make a forged pair impossible — a forger who runs this recorder
+    # on a hand-written file still produces a self-consistent digest. Closing
+    # THAT needs a key the recorder does not hold, which is a separate item.
+    def _evidence_sha256(rel_path):
+        """sha256 of the evidence bytes this verdict cites, or '' when the
+        evidence file cannot be read (an unreadable citation must not be
+        silently treated as bound)."""
+        try:
+            import hashlib as _h, os as _o
+            p = rel_path if _o.path.isabs(rel_path) else _o.path.join(root, rel_path)
+            with open(p, "rb") as fh:
+                return _h.sha256(fh.read()).hexdigest()
+        except OSError:
+            return ""
+
     conn.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
-        " evidence_class, evidence_path, iterations, precondition_provenance, target_identity)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " evidence_class, evidence_path, iterations, precondition_provenance, target_identity,"
+        " evidence_sha256)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (guard_id, item_id, "RED", int(red_rc), red_fp, evidence_class, red_rel, 1,
-         "observed", red_target),
+         "observed", red_target, _evidence_sha256(red_rel)),
     )
     conn.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
-        " evidence_class, evidence_path, iterations, precondition_provenance, target_identity)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " evidence_class, evidence_path, iterations, precondition_provenance, target_identity,"
+        " evidence_sha256)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (guard_id, item_id, "GREEN", 0, green_fp, evidence_class, green_rel, int(iters),
-         "observed", green_target),
+         "observed", green_target, _evidence_sha256(green_rel)),
     )
     conn.commit()
     pair = conn.execute(

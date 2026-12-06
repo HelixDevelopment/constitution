@@ -1725,3 +1725,28 @@ its guide rather than implied: these gates prove record COMPLETENESS, REGISTRATI
 CONSISTENCY; they do not prove a verdict is TRUE, that the target was the intended one, or that the
 artifact was read at run time — those stay with §11.4.200, §11.4.226 and the still-deferred
 `CM-NO-STUB-IN-LIVE-EVIDENCE`.
+
+## R21 (2026-12-07) — three gate names IMPLEMENTED, deferral rows removed
+
+Landed with executable seams, paired §1.1 mutation tests (each **run**, `MUTATION-TEST: PASS`), a
+`docs/scripts/<gate>.md` guide and a 7-column `config/constitution_rules_sweep.tsv` row; each produces
+`VERDICT: PASS` on the live tree measured 2026-12-07:
+
+- **OWED-GATE-192** — `CM-GIT-HOOKS-SOURCE-DIR` — `scripts/gates/cm_git_hooks_source_dir.sh` (22 tracked hook
+  bodies, all parse-clean: PASS).
+- **OWED-GATE-192** — `CM-DOC-INTEGRITY-VALIDATION` — `scripts/gates/cm_doc_integrity_validation.sh` (5,571
+  in-scope tracked files, 0 conflict markers, 0 CRLF in executable source: PASS).
+- **OWED-GATE-154** — `CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED` —
+  `scripts/gates/cm_work_track_binding_hook_main_default_tested.sh` (both main-default assertions present with
+  the right polarity: PASS).
+
+Each carries control needles (§11.4.201(7)(b), §11.4.273) proving the instrument can see a planted positive
+AND a planted negative through the same code path it uses on the real tree, and each keeps the honest
+three-valued tail: exit 3 SKIP when the subject is legitimately absent (never a PASS) and exit 2 BLIND with
+**no** verdict line when an instrument cannot see. Their deferral rows left `scripts/gates/gate_ledger_deferrals.tsv`
+and each is recorded in `scripts/gates/gate_ledger_removals.tsv` with the change-set citation.
+
+Honest boundaries are stated per gate in its guide rather than implied: hook SOURCE presence/trackedness/parse
+cleanliness is not proof that a hook is installed or correct; marker/CRLF absence in a DECLARED scope is not a
+correctness proof of the documents themselves; and assertion presence with the right polarity is not proof the
+assertions pass — that stays the hook test's own execution (§11.4.115(F)).

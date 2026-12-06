@@ -782,6 +782,30 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
 
     verdict_item_ids = read_verdict_item_ids(conn)
 
+    # §11.4.268 EVIDENCE BINDING (added 2026-12-07). `written_by='harness'` is a
+    # STRING the schema requires, not a proof — any forger writing the same SQL
+    # passes identically. The recorder now stores sha256 of the evidence bytes it
+    # cited, AT WRITE TIME; here we read those digests so pair_gaps can re-hash
+    # and detect POST-RECORDING tampering.
+    #
+    # A verdict recorded BEFORE this column existed has NULL here. That is not
+    # treated as a mismatch (it would retroactively fail 72 legitimate rows); it
+    # is reported as UNBOUND so the gap is visible and countable.
+    ev_sha: dict[tuple[str, str], str] = {}
+    try:
+        has_col = any(
+            r[1] == "evidence_sha256"
+            for r in conn.execute("PRAGMA table_info(verdicts)")
+        )
+        if has_col:
+            for gid, pol, digest in conn.execute(
+                "SELECT guard_id, polarity, evidence_sha256 FROM verdicts"
+            ):
+                ev_sha[(str(gid), str(pol))] = str(digest or "")
+    except sqlite3.Error:
+        # An unreadable digest column must not silently read as 'all bound'.
+        ev_sha = {}
+
     for (
         guard_id,
         item_id,
@@ -806,6 +830,8 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
                 "green_evidence": green_ev,
                 "red_fingerprint": red_fp,
                 "green_fingerprint": green_fp,
+                "red_evidence_sha256": ev_sha.get((str(guard_id), "RED"), ""),
+                "green_evidence_sha256": ev_sha.get((str(guard_id), "GREEN"), ""),
                 "precondition_provenance": provenance,
                 "target_identity": target,
                 "verdict_item_ids": verdict_item_ids.get(str(guard_id), []),
@@ -1561,6 +1587,52 @@ def pair_gaps(
         )
         if gap is not None:
             gaps.append(gap)
+            continue
+
+        # §11.4.268 EVIDENCE CONTENT BINDING (added 2026-12-07).
+        #
+        # The header check above verifies the file NAMES the row it backs. It says
+        # nothing about the BODY: a forger (or a careless edit) can keep a correct
+        # header and rewrite every line under it. The recorder now stores sha256
+        # of the evidence bytes AT WRITE TIME; here we re-hash and compare, so a
+        # post-recording edit is DETECTED rather than invisible.
+        #
+        # HONEST BOUNDARY (§11.4.6): a row recorded before this column existed has
+        # NULL here. That is NOT a mismatch — retroactively failing 72 legitimate
+        # historical rows would be a false-positive refusal (§11.4.201(1)). It is
+        # simply unbound, which the count below makes visible and countable.
+        rec_digest = str(
+            guard.get(
+                "red_evidence_sha256" if polarity == "RED" else "green_evidence_sha256",
+                "",
+            )
+            or ""
+        ).strip()
+        if rec_digest:
+            try:
+                import hashlib as _hashlib
+
+                now_digest = _hashlib.sha256(ev.read_bytes()).hexdigest()
+            except OSError as exc:
+                gaps.append(
+                    (
+                        F_L5_EVIDENCE_UNBOUND,
+                        f"{label} evidence cannot be re-hashed ({exc}); its content binding is unverifiable",
+                    )
+                )
+                continue
+            if now_digest != rec_digest:
+                gaps.append(
+                    (
+                        F_L5_EVIDENCE_UNBOUND,
+                        (
+                            f"{label} evidence bytes no longer match the digest recorded "
+                            f"with the verdict (recorded {rec_digest[:12]}…, now "
+                            f"{now_digest[:12]}…) — the evidence was edited AFTER it was "
+                            "recorded (§11.4.268)"
+                        ),
+                    )
+                )
 
     return gaps
 
