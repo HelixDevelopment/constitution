@@ -1,0 +1,62 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 cb97f74f92a2c57648aa164c90b139214cca93b08455ea2ce36741580dc0481b)
+item_id:               CON-147
+guard_id:              CG-CON-147-1
+guard_path:            scripts/custody/guards/con147_dash_nproc_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:6f5b308e472ca0d4ea4d558c4f0d21234b0c1939704be1c6530a16c6a473db8b
+subject:               scripts/fastcycle/lib/host_guard.sh
+pre-fix origin:        prefix_ref:6e66a766
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3166727 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-147 artifact=/tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-147 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:03:12Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:6f5b308e472ca0d4ea4d558c4f0d21234b0c1939704be1c6530a16c6a473db8b
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-147 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: dc8f267acb4680e93595b59217680db33b44ecbb22a08e68bd5c0094aeb21acb
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3166727 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-147 artifact=/tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh nproc_soft=123692
+fingerprint=6f5b308e472ca0d4ea4d558c4f0d21234b0c1939704be1c6530a16c6a473db8b
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:1e559c70d19b30a1db82e3a8afe0a7f3212aacdd93e2d062c6d9e5f39f6fab5a
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3166727 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-147 artifact=/tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh
+
+## RED output
+PASS N0: control needle -- this process's own soft Max processes value is readable (123692)
+PASS N1: the live /bin/sh (/usr/bin/dash) rejects 'ulimit -u' (rc 2: sh: 1: ulimit: Illegal option -u) -- the pre-fix read had no live source on this host
+PASS N2: the deployed guard ran under the real /bin/sh (rc 0)
+FAIL N3: under the real /bin/sh the guard reports REASON=unreadable_ulimit N=1 -- the live thread limit is still unreadable (the CON-147 defect) | 
+FAIL N4: the guard's N under /bin/sh is 1 -- every shard plan would be serialised (the CON-147 symptom) | 
+FAIL N5: N differs between /bin/sh (1) and bash (64) -- the fix did not make the two shells agree | N=64
+REASON=nproc
+PASS N6: the live observation is repeatable (N=1 REASON=unreadable_ulimit)
+
+VERDICT: FAIL (3 of 7 assertions failed)
+
+## control output
+PASS N0: control needle -- this process's own soft Max processes value is readable (123692)
+PASS N1: the live /bin/sh (/usr/bin/dash) rejects 'ulimit -u' (rc 2: sh: 1: ulimit: Illegal option -u) -- the pre-fix read had no live source on this host
+PASS N2: the deployed guard ran under the real /bin/sh (rc 0)
+PASS N3: under the real /bin/sh the guard reads a live limit (REASON=nproc N=64)
+PASS N4: the guard's N under /bin/sh is 64 (> 1)
+PASS N5: the guard gives the same N under bash (64) as under /bin/sh (64) -- REASON=nproc
+PASS N6: the live observation is repeatable (N=64 REASON=nproc)
+
+VERDICT: PASS (7 assertions; live /bin/sh /usr/bin/dash, live soft Max processes 123692)

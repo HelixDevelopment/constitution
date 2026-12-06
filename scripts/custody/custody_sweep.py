@@ -33,6 +33,49 @@ The chain it checks, link by link
      unreadable evidence is BLIND, never accepted)
 
 ──────────────────────────────────────────────────────────────────────────────
+The second closure shape — `closure_kind`
+──────────────────────────────────────────────────────────────────────────────
+Not every done-claiming item changed executable behaviour. An item whose whole
+content was prose (a README cell, an FAQ line, a documented known limit) or
+bookkeeping (a ledger row, a tracker field) has NO executable subject, so
+forcing an executable guard onto it forces the author to write a script that
+greps the prose just written — a text tautology, i.e. the §11.4 bluff class this
+whole chain exists to remove. `evidence_closures` (see `custody_schema.sql`)
+is that missing shape, with `closure_kind` from the CLOSED set
+`{behaviour, evidence-only}`.
+
+A `behaviour` record DECLARES the item changed executable behaviour and IS a
+bare declaration: it satisfies nothing and the five links above still decide.
+An `evidence-only` record is a real alternative closure, and it is admitted ONLY
+when L1'-L5' below all hold:
+
+  L1'  the ADMISSIBLE kind, re-DERIVED here, is `evidence-only`
+  L2'  `reason_code` ∈ the consumer's declared closed reason set
+  L3'  `justification` ≥ the declared floor (a label is not a justification)
+  L4'  the evidence artifact exists and still hashes to `evidence_sha256`
+  L5'  `subject_paths` EQUALS the path set re-read from `git show` on
+       `commit_ref`, that commit's message names the item id (§11.4.293(A)),
+       and every path in the set is non-executable-class
+
+**Why a behaviour item cannot use it — structurally, not by policy.** The
+admissible kind is NOT read from the record; the record's `closure_kind` is a
+declaration that is CHECKED against a derivation the closing author does not
+control in that row:
+
+  * `Bug` and `Feature` derive `behaviour` unconditionally — §11.4.16 defines
+    both as executable-behaviour claims (“product defect / regression /
+    user-visible broken behaviour”, “new capability not previously offered to
+    end users”);
+  * any item holding a `guard_registry` row derives `behaviour` — a registered
+    executable guard IS proof the subject is executable;
+  * only `Task`-with-no-guard can derive `evidence-only`, and even then L5'
+    makes a prose-only commit the proof: a commit that names the item and
+    touches an executable path is refused.
+
+A contradicted declaration is a HARD FAIL finding (`EVK-KIND-REFUSED`), emitted
+whether or not the item also holds a chain — a wrong record is a wrong record.
+
+──────────────────────────────────────────────────────────────────────────────
 Brownfield adoption ratchet — day one is GREEN, the disease cannot spread
 ──────────────────────────────────────────────────────────────────────────────
 `§11.4.146(D3)(6)` + `§11.4.135(5)`: the PRE-EXISTING unguarded backlog is
@@ -96,12 +139,18 @@ Outputs
 Machine-readable lines on stdout, always exactly these two:
 
     VERDICT: PASS | FAIL | BLIND | SKIP
-    CUSTODY: done=<n> complete=<n> incomplete=<n> ratchet=<n> new=<n>
+    CUSTODY: done=<n> complete=<n> evidence_only=<n> incomplete=<n>
+             ratchet=<n> new=<n>
+
+`complete` and `evidence_only` are SEPARATE counters on purpose: an
+`evidence-only` closure never inflates `complete`, so a reader can tell a
+chain-guarded item from a prose-closed one at a glance (§11.4.242's
+report-two-numbers discipline, applied to closure shapes).
 
 plus one `CUSTODY-FINDING[<class>]: <item> <detail>` line per finding and
-`CUSTODY-INFO[...]` lines for the ratcheted/needle/shrinkable sets. Callers
-MUST parse `VERDICT:` and MUST NOT infer a verdict from the exit code alone
-(see the exit-code notes below).
+`CUSTODY-INFO[...]` lines for the ratcheted/evidence-only/needle/shrinkable
+sets. Callers MUST parse `VERDICT:` and MUST NOT infer a verdict from the exit
+code alone (see the exit-code notes below).
 
 ──────────────────────────────────────────────────────────────────────────────
 Exit codes
@@ -125,7 +174,10 @@ Read-only, with ONE exception: `--write-baseline` rewrites the ratchet file
 ──────────────────────────────────────────────────────────────────────────────
 Dependencies
 ──────────────────────────────────────────────────────────────────────────────
-python3 (stdlib only: sqlite3, argparse, subprocess, json, pathlib).
+python3 (stdlib only: sqlite3, argparse, subprocess, json, pathlib, hashlib).
+`git` (read-only) for the evidence-only commit proof and the ratchet
+anti-widening check; absent git leaves every evidence-only closure
+UNPROVABLE (reported), never accepted.
 
 ──────────────────────────────────────────────────────────────────────────────
 Cross-references
@@ -133,7 +185,8 @@ Cross-references
 `docs/scripts/custody_sweep.md` (§11.4.18 guide), `custody_schema.sql`,
 `custody_sweep_mutation_test.sh` (§1.1 pair), §11.4.146(D3), §11.4.115(F),
 §11.4.226, §11.4.135(5), §11.4.201(6)(7)(b), §11.4.273, §11.4.28, §11.4.35,
-§11.4.93, §11.4.241, §11.4.233(F).
+§11.4.93, §11.4.241, §11.4.233(F), §11.4.293(A) (the commit trailer the
+evidence-only proof reads).
 
 Classification: universal (§11.4.17).
 """
@@ -141,6 +194,7 @@ Classification: universal (§11.4.17).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sqlite3
 import subprocess
@@ -157,6 +211,22 @@ EXIT_SKIP = 3
 # Closed set of evidence classes, ranked (§11.4.226(1): runtime > artifact > source).
 EVIDENCE_RANK = {"source": 0, "artifact": 1, "runtime": 2}
 
+# Closed set of closure kinds (§11.4.17 universal — no consumer may extend it).
+CLOSURE_BEHAVIOUR = "behaviour"
+CLOSURE_EVIDENCE_ONLY = "evidence-only"
+CLOSURE_KINDS = (CLOSURE_BEHAVIOUR, CLOSURE_EVIDENCE_ONLY)
+
+# Item types whose §11.4.16 definition IS an executable-behaviour claim, so the
+# `evidence-only` shape can never be admissible for them. Structural, not
+# policy: this tuple is the derivation, and no field of the closure record can
+# override it.
+BEHAVIOUR_ONLY_TYPES = ("Bug", "Feature")
+
+# The universal anti-label floor for an evidence-only justification: short
+# enough to allow one honest sentence, long enough that "prose" / "n/a" /
+# "docs only" cannot pass. A consumer may RAISE it via config, never lower it.
+EVIDENCE_ONLY_MIN_JUSTIFICATION = 40
+
 # Closed finding vocabulary. Every finding names a DISTINCT broken link so the
 # report tells a maintainer what to build, not merely that something is wrong.
 F_L1_STATUS = "L1-STATUS-UNCLASSIFIED"  # item's status is not in the declared set
@@ -170,6 +240,14 @@ F_L5_CLASS_UNKNOWN = "L5-EVIDENCE-CLASS-UNKNOWN"
 F_RATCHET_GROWTH = "RATCHET-GROWTH"
 F_RATCHET_WIDENED = "RATCHET-WIDENED-UNCOMMITTED"
 F_EXITED_RE_ENTRY = "EXITED-RE-ENTRY"
+# Closure-kind findings. Three DISTINCT classes so the report says which of the
+# two very different things went wrong: an unknown kind is a broken instrument
+# (the schema should make it unrepresentable), a REFUSED kind is the dodge
+# being attempted on a behaviour item, and INCOMPLETE is an evidence-only
+# closure that cannot yet stand on its own evidence.
+F_EVK_KIND_UNKNOWN = "EVK-KIND-UNKNOWN"
+F_EVK_KIND_REFUSED = "EVK-KIND-REFUSED"
+F_EVK_INCOMPLETE = "EVK-CLOSURE-INCOMPLETE"
 
 
 class Blind(Exception):
@@ -272,6 +350,75 @@ class Config:
             raise ConfigError("green_iterations_floor must be >= 1")
         return n
 
+    # ── evidence-only closure DATA (§11.4.35) ─────────────────────────────
+    # These three keys are consulted ONLY when the custody store actually holds
+    # an `evidence_closures` row. Leaving them undeclared is therefore legal
+    # for a consumer that has never used the shape, and a CONFIG ERROR — never
+    # a guessed default — the moment one exists (§11.4.201(4): an unresolvable
+    # signal refuses, it does not assume).
+
+    def evidence_only_reason_codes(self) -> set[str]:
+        """The consumer's CLOSED reason set for an evidence-only closure.
+
+        Why closed and not free text: a free-text reason collapses into a
+        free-text justification, and then neither is checkable. The two are
+        deliberately separate — a machine-checkable CLASS ("was this prose or
+        bookkeeping?") plus the human sentence that says why THIS item is that.
+        """
+        codes = set(self.list_value("evidence_only_reason_codes"))
+        if not codes:
+            raise ConfigError(
+                "the custody store holds evidence_closures rows but "
+                "`evidence_only_reason_codes` is not declared — the closed "
+                "reason set is consumer DATA and is never guessed"
+            )
+        return codes
+
+    def non_executable_extensions(self) -> set[str]:
+        """The CLOSED set of extensions that count as a non-executable surface.
+
+        Conservative by construction: a path whose extension is NOT in this set
+        is executable-class and therefore cannot appear in an evidence-only
+        closure's subject set. An unknown extension is never "probably prose".
+        """
+        exts = set()
+        for raw in self.list_value("non_executable_extensions"):
+            ext = raw.strip().lower()
+            if not ext:
+                continue
+            if not ext.startswith(".") or "/" in ext:
+                raise ConfigError(
+                    f"non_executable_extensions entry {raw!r} is not a dot-prefixed "
+                    "extension (for example `.md`)"
+                )
+            exts.add(ext)
+        if not exts:
+            raise ConfigError(
+                "the custody store holds evidence_closures rows but "
+                "`non_executable_extensions` is not declared — the non-executable "
+                "surface set is consumer DATA and is never guessed"
+            )
+        return exts
+
+    def evidence_only_min_justification(self) -> int:
+        """The consumer's justification floor. May RAISE, never lower."""
+        raw = self.values.get("evidence_only_min_justification", "").strip()
+        if not raw:
+            return EVIDENCE_ONLY_MIN_JUSTIFICATION
+        try:
+            n = int(raw)
+        except ValueError:
+            raise ConfigError(
+                f"evidence_only_min_justification = {raw!r} is not an integer"
+            )
+        if n < EVIDENCE_ONLY_MIN_JUSTIFICATION:
+            raise ConfigError(
+                f"evidence_only_min_justification = {n} is below the universal "
+                f"floor {EVIDENCE_ONLY_MIN_JUSTIFICATION}; a consumer may raise "
+                "it, never lower it"
+            )
+        return n
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Ratchet files — set semantics, shrink-only
@@ -370,7 +517,9 @@ def write_ratchet(path: Path, ids: dict[str, str], root: Path) -> None:
 
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".custody_ratchet.")
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(path.parent), prefix=".custody_ratchet."
+        )
     except OSError:
         return  # the log is optional DATA; its absence never blocks an adoption
     try:
@@ -530,6 +679,328 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
             }
         )
     return facts
+
+
+def read_closures(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
+    """Read the `closure_kind` records into {item_id: record}.
+
+    An ABSENT table is genuinely zero closures — a declaration cannot exist
+    without a place to store it — but it is reported (never silently a fact) so
+    a store that predates the shape is visible rather than invisible
+    (§11.4.201(6): distinguish "no rows" from "cannot see").
+    """
+    try:
+        present = conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master "
+            "WHERE type='table' AND name='evidence_closures'"
+        ).fetchone()[0]
+    except sqlite3.Error as exc:
+        raise Blind(f"cannot read the custody store's schema: {exc}") from exc
+    if not present:
+        return {}
+    try:
+        rows = conn.execute(
+            "SELECT item_id, closure_kind, reason_code, justification, "
+            "       evidence_path, evidence_sha256, subject_paths, commit_ref, "
+            "       recorded_by "
+            "  FROM evidence_closures"
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise Blind(f"cannot read evidence_closures: {exc}") from exc
+    out: dict[str, dict[str, str]] = {}
+    for row in rows:
+        out[str(row[0])] = {
+            "closure_kind": str(row[1] or ""),
+            "reason_code": str(row[2] or ""),
+            "justification": str(row[3] or ""),
+            "evidence_path": str(row[4] or ""),
+            "evidence_sha256": str(row[5] or ""),
+            "subject_paths": str(row[6] or ""),
+            "commit_ref": str(row[7] or ""),
+            "recorded_by": str(row[8] or ""),
+        }
+    return out
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# The closure-kind axis — derivation, not declaration
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def derive_admissible_kind(item: dict[str, str], has_guard: bool) -> tuple[str, str]:
+    """Derive which closure kind is ADMISSIBLE for this item, and why.
+
+    This is the structural half of the escape closure. The derivation reads the
+    item's Type from the tracker SSoT and the presence of an executable guard
+    from the custody store — neither of which the author of a closure record
+    controls from inside that record. A declaration that disagrees with it is
+    refused by `evaluate_closure`; there is no field, flag or override that
+    turns a `behaviour` item into an `evidence-only` one.
+    """
+    item_type = item["type"]
+    if item_type in BEHAVIOUR_ONLY_TYPES:
+        return (
+            CLOSURE_BEHAVIOUR,
+            (
+                f"Type {item_type} is defined by §11.4.16 as an executable-behaviour "
+                "claim, so only `behaviour` is admissible"
+            ),
+        )
+    if has_guard:
+        return (
+            CLOSURE_BEHAVIOUR,
+            (
+                "a guard_registry row is registered for this item — an executable "
+                "guard IS proof the subject is executable, so only `behaviour` is "
+                "admissible"
+            ),
+        )
+    return (
+        CLOSURE_EVIDENCE_ONLY,
+        "no executable guard is registered and the Type does not assert behaviour",
+    )
+
+
+def git_commit_message(root: Path, ref: str) -> str | None:
+    """The commit's full message, or None when the ref does not resolve."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "log", "-1", "--format=%B", f"{ref}^{{commit}}"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def git_commit_paths(root: Path, ref: str) -> set[str] | None:
+    """The set of repository-relative paths the commit changed, or None.
+
+    `--root` makes the names repository-relative even when git is invoked from
+    a subdirectory of a larger work tree, so the comparison against the
+    declared set is like-for-like.
+    """
+    try:
+        proc = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "show",
+                "--root",
+                "--name-only",
+                "--pretty=format:",
+                f"{ref}^{{commit}}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+
+
+def sha256_of(path: Path) -> str | None:
+    """Content digest of a file, or None when it cannot be read."""
+    try:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+    except OSError:
+        return None
+
+
+def is_executable_class(
+    path_text: str, root: Path, allowed_exts: set[str]
+) -> tuple[bool, str]:
+    """Classify one repository-relative path as executable-class or not.
+
+    Executable-class means "cannot appear in an evidence-only subject set".
+    Three independent signals, each sufficient on its own to call it executable:
+
+      1. the extension is not in the consumer's closed non-executable set
+         (conservative: an unknown extension is never assumed to be prose);
+      2. the file exists and carries a `#!` interpreter line (a script wearing
+         a `.txt` hat is still a script);
+      3. the file exists and any execute bit is set (§11.4.241 — the mode is
+         the platform's own answer to "is this runnable").
+    """
+    if path_text.startswith("/") or ".." in Path(path_text).parts:
+        return False, f"{path_text}: not a repository-relative path"
+    suffix = Path(path_text).suffix.lower()
+    if suffix not in allowed_exts:
+        return (
+            False,
+            (
+                f"{path_text}: extension {suffix or '<none>'!r} is not in the declared "
+                "non-executable set, so it is executable-class"
+            ),
+        )
+    on_disk = root / path_text
+    if on_disk.is_file():
+        try:
+            with on_disk.open("rb") as handle:
+                head = handle.read(2)
+        except OSError:
+            head = b""
+        if head == b"#!":
+            return False, f"{path_text}: carries a `#!` interpreter line — a script"
+        if on_disk.stat().st_mode & 0o111:
+            return False, f"{path_text}: has an execute bit set"
+    return True, ""
+
+
+def evaluate_evidence_only(
+    item: dict[str, str],
+    closure: dict[str, str],
+    cfg: Config,
+    root: Path,
+) -> list[tuple[str, str]]:
+    """L2'-L5' for one evidence-only closure. Returns its gaps ([] = satisfied).
+
+    Every field of the record is re-verified against reality (§11.4.200: a
+    record's own fields are not proof of themselves; §11.4.201(7)(b): the
+    re-read is what makes the claim evidence rather than a label).
+    """
+    gaps: list[tuple[str, str]] = []
+
+    # L2' — the reason must be a member of the consumer's CLOSED set.
+    reasons = cfg.evidence_only_reason_codes()
+    if closure["reason_code"] not in reasons:
+        gaps.append(
+            (
+                F_EVK_INCOMPLETE,
+                (
+                    f"reason_code {closure['reason_code']!r} is not in the declared "
+                    f"closed set {sorted(reasons)}"
+                ),
+            )
+        )
+
+    # L3' — a justification, not a label.
+    min_just = cfg.evidence_only_min_justification()
+    justification = closure["justification"].strip()
+    if len(justification) < min_just:
+        gaps.append(
+            (
+                F_EVK_INCOMPLETE,
+                (
+                    f"justification is {len(justification)} chars, below the "
+                    f"declared floor {min_just} — a label is not a justification"
+                ),
+            )
+        )
+
+    # L4' — the artifact that justifies the closure must still be the artifact.
+    exts = cfg.non_executable_extensions()
+    ev_rel = closure["evidence_path"].strip()
+    if not ev_rel:
+        gaps.append((F_EVK_INCOMPLETE, "evidence_path is empty"))
+    else:
+        ev = Path(ev_rel) if Path(ev_rel).is_absolute() else (root / ev_rel)
+        if not ev.is_file():
+            gaps.append((F_EVK_INCOMPLETE, f"evidence file missing: {ev_rel}"))
+        else:
+            actual = sha256_of(ev)
+            if actual is None:
+                gaps.append((F_EVK_INCOMPLETE, f"evidence file unreadable: {ev_rel}"))
+            elif actual != closure["evidence_sha256"].strip().lower():
+                gaps.append(
+                    (
+                        F_EVK_INCOMPLETE,
+                        (
+                            f"evidence digest mismatch: recorded "
+                            f"{closure['evidence_sha256'][:12]}…, actual "
+                            f"{actual[:12]}… — the closure's evidence changed after "
+                            "it was recorded"
+                        ),
+                    )
+                )
+        ok_ev, why_ev = is_executable_class(ev_rel, root, exts)
+        if not ok_ev:
+            gaps.append(
+                (
+                    F_EVK_INCOMPLETE,
+                    f"evidence artifact is not a non-executable surface: {why_ev}",
+                )
+            )
+
+    # L5' — the change record is re-read from git and must agree exactly.
+    declared = {
+        line.strip()
+        for line in closure["subject_paths"].replace(",", "\n").splitlines()
+        if line.strip()
+    }
+    if not declared:
+        gaps.append((F_EVK_INCOMPLETE, "subject_paths is empty"))
+    commit_ref = closure["commit_ref"].strip()
+    message = git_commit_message(root, commit_ref) if commit_ref else None
+    if message is None:
+        gaps.append(
+            (
+                F_EVK_INCOMPLETE,
+                (
+                    f"commit_ref {commit_ref!r} does not resolve to a commit — the "
+                    "change record cannot be re-read (§11.4.293(A))"
+                ),
+            )
+        )
+    else:
+        if item["id"] not in message:
+            gaps.append(
+                (
+                    F_EVK_INCOMPLETE,
+                    (
+                        f"commit {commit_ref} does not name the item id {item['id']} in "
+                        "its message, so it is not this item's change record "
+                        "(§11.4.293(A))"
+                    ),
+                )
+            )
+        actual_paths: set[str] = git_commit_paths(root, commit_ref) or set()
+        if not actual_paths:
+            gaps.append(
+                (
+                    F_EVK_INCOMPLETE,
+                    (
+                        f"commit {commit_ref} changed no paths — it cannot prove a "
+                        "prose-only change"
+                    ),
+                )
+            )
+        elif actual_paths != declared:
+            gaps.append(
+                (
+                    F_EVK_INCOMPLETE,
+                    (
+                        "declared subject_paths differ from the commit's real path set: "
+                        f"undeclared={sorted(actual_paths - declared)} "
+                        f"not-in-commit={sorted(declared - actual_paths)}"
+                    ),
+                )
+            )
+        for path_text in sorted(actual_paths):
+            ok_path, why = is_executable_class(path_text, root, exts)
+            if not ok_path:
+                gaps.append(
+                    (
+                        F_EVK_INCOMPLETE,
+                        f"subject path is not a non-executable surface: {why}",
+                    )
+                )
+
+    return gaps
 
 
 def needle_store_visibility(conn: sqlite3.Connection) -> int:
@@ -734,6 +1205,7 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     try:
         guards_registered = needle_store_visibility(custody_conn)
         chain = read_chain(custody_conn)
+        closures = read_closures(custody_conn)
     finally:
         custody_conn.close()
 
@@ -748,12 +1220,75 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
 
     done_items = [i for i in items if i["status"] in done_ready]
     complete: list[str] = []
+    evidence_only: list[dict[str, str]] = []
     incomplete: list[tuple[dict[str, str], list[tuple[str, str]]]] = []
+    # Record-wrongness findings are kept apart from link findings because they
+    # fail the gate EVEN for an item whose chain is complete: a mis-declared
+    # `closure_kind` is a wrong record, not a missing link.
+    record_findings: list[tuple[str, str, str]] = []
 
     for item in done_items:
+        item_id = item["id"]
+        closure = closures.get(item_id)
+        declared_kind = closure["closure_kind"] if closure is not None else ""
+
+        if closure is not None and declared_kind not in CLOSURE_KINDS:
+            # The schema's CHECK makes this unrepresentable, so reaching it means
+            # a store written by a non-conforming writer: report, never trust.
+            record_findings.append(
+                (
+                    F_EVK_KIND_UNKNOWN,
+                    item_id,
+                    (
+                        f"closure_kind {declared_kind!r} is not in the closed set "
+                        f"{list(CLOSURE_KINDS)}"
+                    ),
+                )
+            )
+            closure = None
+            declared_kind = ""
+
+        if declared_kind == CLOSURE_EVIDENCE_ONLY and closure is not None:
+            admissible, why = derive_admissible_kind(
+                item, bool(chain.get(item_id, {}).get("guards"))
+            )
+            if admissible != CLOSURE_EVIDENCE_ONLY:
+                # THE DODGE, refused: the declaration is not admissible for this
+                # item, so the five-link chain is required exactly as before.
+                record_findings.append(
+                    (
+                        F_EVK_KIND_REFUSED,
+                        item_id,
+                        (
+                            "declared `evidence-only` but only "
+                            f"`{admissible}` is admissible for this item: {why}"
+                        ),
+                    )
+                )
+                ok, gaps = chain_status(item, chain, cfg, root)
+                if ok:
+                    complete.append(item_id)
+                else:
+                    incomplete.append((item, gaps))
+                continue
+            gaps = evaluate_evidence_only(item, closure, cfg, root)
+            if not gaps:
+                evidence_only.append(
+                    {
+                        "id": item_id,
+                        "reason_code": closure["reason_code"],
+                        "evidence_path": closure["evidence_path"],
+                        "commit_ref": closure["commit_ref"],
+                    }
+                )
+            else:
+                incomplete.append((item, gaps))
+            continue
+
+        # `behaviour` (declared) or no declaration at all: the pre-existing shape.
         ok, gaps = chain_status(item, chain, cfg, root)
         if ok:
-            complete.append(item["id"])
+            complete.append(item_id)
         else:
             incomplete.append((item, gaps))
 
@@ -763,16 +1298,23 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     growth = sorted(incomplete_ids - set(ratchet))
     ratcheted = sorted(incomplete_ids & set(ratchet))
     re_entry = sorted(incomplete_ids & set(exited))
-    # Ratchet entries whose item is now a COMPLETE done item are SHRINKABLE
+    # Ratchet entries whose item is now a RESOLVED done item are SHRINKABLE
     # (reported so a maintainer can lower the snapshot; never silently
     # narrowed). Restricted to real, now-complete items: a snapshot row naming
     # an id that is not a done item is NOT "shrinkable debt paid" and saying so
-    # would be a false report.
+    # would be a false report. An `evidence-only` closure is resolved too — the
+    # debt is paid by a real (if non-executable) closure record, not by silence.
     complete_ids = set(complete)
-    shrinkable = sorted(set(ratchet) & complete_ids)
+    evidence_only_ids = {entry["id"] for entry in evidence_only}
+    resolved_ids = complete_ids | evidence_only_ids
+    shrinkable = sorted(set(ratchet) & resolved_ids)
 
     findings: list[tuple[str, str, str]] = []  # (class, item-or-file, detail)
     growth_ids = set(growth)
+
+    # Record-wrongness first: it explains why an item is ALSO in the chain path
+    # below, and it is never ratchet-excused (a wrong record is not old debt).
+    findings.extend(record_findings)
 
     for item, gaps in incomplete:
         item_id = item["id"]
@@ -892,6 +1434,13 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     print(f"NEEDLE: N2-classifier done_ready_statuses={len(done_ready)} ok")
     print(f"NEEDLE: N3-store guards_registered={guards_registered} ok")
 
+    for entry in evidence_only:
+        print(
+            f"CUSTODY-INFO[EVIDENCE-ONLY]: {entry['id']} "
+            f"reason={entry['reason_code']} commit={entry['commit_ref']} "
+            f"evidence={entry['evidence_path']} — closed on evidence, NOT on an "
+            "executable guard; counted separately from `complete`"
+        )
     for item_id in ratcheted:
         print(
             f"CUSTODY-INFO[RATCHETED]: {item_id} accepted brownfield debt "
@@ -899,8 +1448,8 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
         )
     for item_id in shrinkable:
         print(
-            f"CUSTODY-INFO[SHRINKABLE]: {item_id} now holds a complete chain — "
-            "lower the snapshot with --write-baseline"
+            f"CUSTODY-INFO[SHRINKABLE]: {item_id} is now resolved (chain or "
+            "evidence-only closure) — lower the snapshot with --write-baseline"
         )
     if committed is None:
         print(
@@ -913,9 +1462,11 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
 
     n_done = len(done_items)
     n_complete = len(complete)
+    n_evidence_only = len(evidence_only)
     n_incomplete = len(incomplete)
     print(
         f"CUSTODY: done={n_done} complete={n_complete} "
+        f"evidence_only={n_evidence_only} "
         f"incomplete={n_incomplete} ratchet={len(ratcheted)} new={len(growth)}"
     )
 
@@ -987,6 +1538,25 @@ default_evidence_floor = runtime
 # §11.4.50 / §11.4.115(F)(2): a GREEN run iterates at least this many times.
 green_iterations_floor = 3
 
+# ── `closure_kind` / evidence-only closure DATA (§11.4.35) ────────────────
+# Consulted ONLY when the custody store holds an `evidence_closures` row. An
+# undeclared key with a live closure is a CONFIG ERROR (never a guessed
+# default) — the sweep fails closed.
+#
+# The CLOSED reason set for an evidence-only closure. Keep it about the CLASS
+# of non-behaviour change, not the individual item (the free-text justification
+# carries the specifics).
+evidence_only_reason_codes = prose-doc-only,ledger-bookkeeping,tracker-metadata,known-limit-recorded,config-data
+
+# The CLOSED set of extensions that count as a non-executable surface. A path
+# whose extension is not here is executable-class and can never appear in an
+# evidence-only subject set, nor as evidence-only evidence.
+non_executable_extensions = .md,.txt,.rst,.adoc,.json,.jsonl,.csv,.tsv,.yaml,.yml,.log
+
+# How long an evidence-only justification must be. May be RAISED, never lowered
+# below the universal floor of 40 characters.
+evidence_only_min_justification = 40
+
 # §11.4.146(D3)(2) Seam A. Point at the marker your engine writes when its
 # write-time refusal is live. Absent or absent-file reports SEAM-A: UNWIRED.
 # seam_a_marker = config/seam_a_wired.marker
@@ -1020,7 +1590,7 @@ def main(argv: list[str]) -> int:
     cfg_path_raw = args.config or os.environ.get("CUSTODY_CONFIG", "")
     if not cfg_path_raw:
         print("VERDICT: SKIP")
-        print("CUSTODY: done=0 complete=0 incomplete=0 ratchet=0 new=0")
+        print("CUSTODY: done=0 complete=0 evidence_only=0 incomplete=0 ratchet=0 new=0")
         print(
             "CUSTODY-INFO[feature_disabled_by_config]: no --config and no "
             "CUSTODY_CONFIG; custody enforcement is not adopted here "

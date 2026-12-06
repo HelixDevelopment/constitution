@@ -1,0 +1,43 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 cb97f74f92a2c57648aa164c90b139214cca93b08455ea2ce36741580dc0481b)
+item_id:               CON-147
+guard_id:              CG-CON-147-1
+guard_path:            scripts/custody/guards/con147_dash_nproc_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:1e559c70d19b30a1db82e3a8afe0a7f3212aacdd93e2d062c6d9e5f39f6fab5a
+subject:               scripts/fastcycle/lib/host_guard.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3166727 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-147 artifact=/tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-147 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:03:12Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:1e559c70d19b30a1db82e3a8afe0a7f3212aacdd93e2d062c6d9e5f39f6fab5a
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-147 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con147_dash_nproc_live.sh --artifact /tmp/constitution-custody-live/CON-147/scripts/fastcycle/lib/host_guard.sh
+redeployed_from:       runtime:6f5b308e472ca0d4ea4d558c4f0d21234b0c1939704be1c6530a16c6a473db8b (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4778ebfe369c3f6251f188bbaf7412916eb38cedcbb5460c8f639aa730cf426d
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4778ebfe369c3f6251f188bbaf7412916eb38cedcbb5460c8f639aa730cf426d
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4778ebfe369c3f6251f188bbaf7412916eb38cedcbb5460c8f639aa730cf426d
+
+## GREEN output (iteration 1)
+PASS N0: control needle -- this process's own soft Max processes value is readable (123692)
+PASS N1: the live /bin/sh (/usr/bin/dash) rejects 'ulimit -u' (rc 2: sh: 1: ulimit: Illegal option -u) -- the pre-fix read had no live source on this host
+PASS N2: the deployed guard ran under the real /bin/sh (rc 0)
+PASS N3: under the real /bin/sh the guard reads a live limit (REASON=nproc N=64)
+PASS N4: the guard's N under /bin/sh is 64 (> 1)
+PASS N5: the guard gives the same N under bash (64) as under /bin/sh (64) -- REASON=nproc
+PASS N6: the live observation is repeatable (N=64 REASON=nproc)
+
+VERDICT: PASS (7 assertions; live /bin/sh /usr/bin/dash, live soft Max processes 123692)

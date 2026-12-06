@@ -1,0 +1,39 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 717dcf23d2ba9db07d2d871c5af40dfbe8c3ea78e96665387abfa2959d8c8151)
+item_id:               CON-116
+guard_id:              CG-CON-116-1
+guard_path:            scripts/custody/guards/con116_review_record_genuine_dash_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:f07f45cdb1758e3569974eec306572167cccc003d175bb5dda344c2350c66d09
+subject:               scripts/fastcycle/tests/lib/review_record_genuine.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145104 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-116 artifact=/tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-116 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:02:59Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:f07f45cdb1758e3569974eec306572167cccc003d175bb5dda344c2350c66d09
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-116 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
+redeployed_from:       runtime:62e5da1cf1ef9e6418b8bc06b51c3f2e93cf2d00b163968dd3622a91bc479c6a (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=3b3c74997c476e45c59a69c52d2ba2a588f67734b0823c7c5a804e9ac9c07bd2
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=3b3c74997c476e45c59a69c52d2ba2a588f67734b0823c7c5a804e9ac9c07bd2
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=3b3c74997c476e45c59a69c52d2ba2a588f67734b0823c7c5a804e9ac9c07bd2
+
+## GREEN output (iteration 1)
+PASS G0 the artifact under observation is readable (sha256 f07f45cdb1758e35)
+PASS G1 control: the loading instrument loads a POSIX library and sees its functions (rc 0)
+PASS G2.1 dash sources the library without a syntax error (CON-116, rc 0)
+PASS G3.1 every contracted function is defined after the dash load (rr_ledger_row rr_genuine)
+VERDICT: PASS 4 live observation(s) held on /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh (sha256 f07f45cdb1758e35)

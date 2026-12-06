@@ -1,6 +1,6 @@
 # custody_sweep_mutation_test.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T22:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T18:03:11Z
 
 ## Overview
 
@@ -55,6 +55,16 @@ The fixtures exercise every discriminator the gate claims:
 | `SKIP-NO-CONFIG` | `SKIP`, exit 3 |
 | `WRITE-BASELINE-GROW` | `FAIL` — the ratchet may only shrink |
 | `WRITE-BASELINE-SHRINK` | `PASS` and the snapshot actually shrinks to 0 rows |
+| `EVK-GOLDEN-GOOD` | `PASS` + `complete=0 evidence_only=1` + an `EVIDENCE-ONLY` info line — a `Task` closed on evidence, never counted as `complete` |
+| `EVK-DODGE-BUG` / `EVK-DODGE-FEATURE` | `FAIL` + `EVK-KIND-REFUSED` — a **perfect** evidence-only record on a `Bug`/`Feature` |
+| `EVK-DODGE-GUARDED` | `FAIL` + `EVK-KIND-REFUSED` — a `Task` that holds a guard row |
+| `EVK-EVIDENCE-MISSING` / `EVK-EVIDENCE-CHANGED` | `FAIL` — the closure's artifact is gone, or no longer hashes to the recorded digest |
+| `EVK-SUBJECT-EXEC` | `FAIL` — a declared subject path with an executable-class extension |
+| `EVK-SUBJECT-HIDDEN` | `FAIL` — the commit touched a script the record omits, caught by re-reading the commit |
+| `EVK-COMMIT-ABSENT` / `EVK-COMMIT-NO-ID` | `FAIL` — the change record does not resolve, or does not name the item id |
+| `EVK-NO-REASON-SET` | `BLIND`, exit 2 — a live closure with the closed reason set undeclared fails closed |
+| `EVK-SCHEMA-CHECK` | the schema itself refuses an out-of-set `closure_kind`, a sub-floor justification, a non-hex digest and an empty `commit_ref` |
+| `EVK-MUTANT-BUG` / `EVK-MUTANT-GUARDED` | the **same two dodge fixtures** against a copy of the engine with the derivation **disabled** → `PASS` |
 | `WIRING` | the sweep is a declared row of `config/constitution_rules_sweep.tsv` |
 | `WIRING-DEWIRE` | removing that row from a **copy** flips the predicate to "unwired" |
 | `REAL-TREE` | the sweep `PASS`es against this repository's own config |
@@ -67,6 +77,19 @@ Two design points worth calling out:
 - **`REAL-TREE` exists because a gate red on its own repository is not
   shippable.** It asserts the live tree passes, without pinning exact counts
   (those change as items earn custody).
+- **`EVK-MUTANT-BUG` / `EVK-MUTANT-GUARDED` are the §1.1 pair for the closed
+  escape.** A fixture proving "a `Bug` cannot use the evidence-only path" only
+  proves the *fixture* fails, not that the derivation caused it. So the meta-test
+  also loads a copy of the engine with `derive_admissible_kind` replaced by a
+  constant `evidence-only`, re-runs the same two fixtures, and requires them to
+  `PASS`. If the refusals survive the derivation being removed, they were never
+  what killed the dodge.
+- **Each closure fixture varies exactly ONE thing** against the passing baseline
+  of `EVK-GOLDEN-GOOD`, so a failure names its own cause. The
+  `git_touch_commit` helper adds paths **scoped**, so a fixture file created
+  later cannot leak into the fixture's commit and silently widen its path set
+  (measured: with an unscoped `git add -A` the `EVK-MUTANT-GUARDED` case failed
+  for that unrelated reason instead of exercising the derivation).
 
 ## Internal behaviour
 
@@ -115,4 +138,8 @@ failing on the genuine defect is unvalidated instrumentation (§11.4.115(F)(3)).
 
 ## Last verified
 
-2026-12-05 — 38/38 GREEN; mutants A and B both killed; restored GREEN.
+2026-12-06 — **64 pass / 2 fail**. The 2 failures are the PRE-EXISTING
+`REAL-TREE` pair (the live tracker genuinely holds 36 ratchet-growth items);
+they were present identically before the `closure_kind` change (36 pass / 2 fail,
+same two). All 28 added `EVK-*` discriminators are GREEN. Mutants A and B killed;
+both engine-level derivation mutants killed.

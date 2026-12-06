@@ -1,0 +1,6 @@
+RECENT-WORK: MISSING -- no validation artefact at /home/milosvasic/.cache/helix/recent_work/constitution-c620880bf35c/recent_work_validated.json. Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
+RECENT-WORK: MISSING
+run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) -- section 11.4.46 requires the RECENT work to be validated before a full-suite run, and no fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS RUN.
+  Remedy: bash /home/milosvasic/Projects/constitution/scripts/testing/recent_work_validate.sh --write --root /home/milosvasic/Projects/constitution
+  Override (announced, never a section 11.4.40 retest): --allow-unvalidated-recent-work
+EXIT=12

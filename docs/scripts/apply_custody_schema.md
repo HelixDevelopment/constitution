@@ -1,12 +1,18 @@
 # apply_custody_schema.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T22:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T18:03:11Z
 
 ## Overview
 
 Creates or upgrades the **§11.4.146(D3) status-custody store** — the sidecar
 SQLite database carrying the `guard_registry` table, the `verdicts` table and the
-`v_custody_verdict_pair` view that together encode links 2–5 of the custody chain.
+`v_custody_verdict_pair` view that together encode links 2–5 of the custody chain,
+plus the `evidence_closures` table that carries the `closure_kind` axis (the
+`behaviour` / `evidence-only` distinction, and the only shape in which an item
+that changed no executable surface can legitimately close). See
+`docs/scripts/custody_schema.md` for that table's semantics and for why a `Bug`,
+a `Feature` or any item holding a guard row can never use the `evidence-only`
+path.
 
 It is a separate script rather than an inline `sqlite3 < file` inside the sweep
 because **creating schema is a mutation and the sweep is a read**
@@ -28,7 +34,7 @@ argument and carries no project literal. The consumer supplies the path as DATA
 ```bash
 # Create a fresh store
 bash scripts/custody/apply_custody_schema.sh docs/custody.db
-# -> SCHEMA: APPLIED docs/custody.db tables=3 version=1
+# -> SCHEMA: APPLIED docs/custody.db tables=4 version=2
 
 # Re-run: every statement is IF NOT EXISTS, so this is a no-op
 bash scripts/custody/apply_custody_schema.sh docs/custody.db
@@ -73,5 +79,8 @@ bash scripts/custody/apply_custody_schema.sh /tmp/custody.db --schema ./my_schem
 
 ## Last verified
 
-2026-12-05 — applied to `docs/custody.db`, read-back `tables=3 version=1`, exit 0;
-a second run is a verified no-op.
+2026-12-06 — a fresh store applies as `tables=4 version=2` (read-back verified),
+exit 0; a second run is a verified no-op. A simulated v1 store — `evidence_closures`
+dropped and `schema_version` set to `1` — upgrades in place to `tables=4 version=2`
+on the next apply, so a stale store is detected and lifted rather than silently
+accepted. The read-back compares the version, not merely its presence.

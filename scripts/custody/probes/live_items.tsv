@@ -1,0 +1,46 @@
+# scripts/custody/probes/live_items.tsv — the per-item DATA for
+# scripts/custody/probes/live_artifact_probe.sh (§11.4.35, §11.4.251).
+#
+# One probe serves every runtime-class item; what differs per item is HERE, as
+# data, never as a near-identical copy of the probe (§11.4.251 forbids
+# byte-identical forks that differ only in configuration).
+#
+# Columns (TAB-separated, exactly 5, `#` comments and blank lines skipped):
+#   1 id           the custody item id (the value of $CUSTODY_LIVE_ITEM)
+#   2 subject      the repo-relative artifact the live target deploys; its sha256
+#                  IS the `fingerprint=` the target reports
+#   3 guard        the repo-relative (or absolute) guard invoked as
+#                  `<guard> --artifact <installed artifact>`; it must be
+#                  executable (§11.4.146(D3) L3)
+#   4 prefix_ref   the commit that LANDED the item's fix: its PARENT holds the
+#                  pre-fix artifact, so the probe's `red` phase deploys
+#                  `git:<prefix_ref>^:<subject>` — the bytes the guard never
+#                  passed (§11.4.115(F)(2))
+#   5 target_root  the live target's deployment root; one long-lived target
+#                  process per root, reused across the red/ctl/green phases so
+#                  the identity (which includes its pid) is stable
+#
+# Every row below is a Bug: §11.4.226(1) puts a Bug's evidence floor at
+# `runtime`, so each is recorded with
+#   bash scripts/custody/record_custody_pairs.sh --item <id> --evidence-class runtime \
+#     --runtime-probe "env CUSTODY_LIVE_ITEM=<id> bash $PWD/scripts/custody/probes/live_artifact_probe.sh"
+#
+# CON-020 (label-sync pre-trap window) is NOT here: it has its own target and
+# probe from the earlier batch, and this table must not fork them.
+#
+# CON-147 and CON-149 joined in the third runtime batch. Each defect is a property
+# of the REAL /bin/sh process, not of the source text:
+#   CON-147 host_guard.sh asked dash for `ulimit -u`, which dash rejects, so every
+#           shard plan was serialised (N=1 REASON=unreadable_ulimit);
+#   CON-149 the R6 regression test piped a python repr() payload through echo, and
+#           dash's echo expands the literal `\n`, so check 4 failed under /bin/sh
+#           and passed under bash.
+# The pre-fix bytes look correct in either shell, so only a live /bin/sh can tell
+# the two apart — which is exactly why each is recorded at `runtime` class.
+#
+# id	subject	guard	prefix_ref	target_root
+CON-128	scripts/multitrack/multitrack_supervisor.sh	scripts/custody/guards/con128_supervisor_watch_orphan_live.sh	9dc91300	/tmp/constitution-custody-live/CON-128
+CON-071	scripts/multitrack/multitrack_sessions.sh	scripts/custody/guards/con071_sessions_dash_noargs_live.sh	949ea761	/tmp/constitution-custody-live/CON-071
+CON-116	scripts/fastcycle/tests/lib/review_record_genuine.sh	scripts/custody/guards/con116_review_record_genuine_dash_live.sh	64c338e3	/tmp/constitution-custody-live/CON-116
+CON-147	scripts/fastcycle/lib/host_guard.sh	scripts/custody/guards/con147_dash_nproc_live.sh	6e66a766	/tmp/constitution-custody-live/CON-147
+CON-149	scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh	scripts/custody/guards/con149_dash_echo_live.sh	af4924e2	/tmp/constitution-custody-live/CON-149

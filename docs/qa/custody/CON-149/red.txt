@@ -1,0 +1,83 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 cb97f74f92a2c57648aa164c90b139214cca93b08455ea2ce36741580dc0481b)
+item_id:               CON-149
+guard_id:              CG-CON-149-1
+guard_path:            scripts/custody/guards/con149_dash_echo_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:7b656cab005ad06bd11b0703139a1e28de603eeeadd620c8f3a3ffef86758f14
+subject:               scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
+pre-fix origin:        prefix_ref:af4924e2
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3169549 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-149 artifact=/tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-149 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:06:11Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:7b656cab005ad06bd11b0703139a1e28de603eeeadd620c8f3a3ffef86758f14
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-149 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: b1acd5ef6e27f106e65b62a4d0a73045cf00f161883fe5bd9e98540d8b51e56d
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3169549 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-149 artifact=/tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh nproc_soft=123692
+fingerprint=7b656cab005ad06bd11b0703139a1e28de603eeeadd620c8f3a3ffef86758f14
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:7a8a3dc50615904281e4e54ae218cdd19a68e8d5d020a34cb2f9e32267aa698a
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3169549 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-149 artifact=/tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
+
+## RED output
+PASS E0: control needle -- the live /bin/sh (/usr/bin/dash) expands the backslash-n that repr() prints (echo produced 2 lines)
+PASS E1: the station holds the artifact BYTE-IDENTICALLY (sha256 7b656cab005ad06bd11b0703139a1e28de603eeeadd620c8f3a3ffef86758f14)
+  | == T085 Round 6 R5-I1 regression: fc_common.run_gate_reaped() immediately-detaching setsid closure ==
+  | SECTION_A: fails=0/20 mechanism=cgroup last_elapsed=0.017
+  | SECTION_B: rc=0 timed_out=False elapsed=1.038 leaked=True
+  | SECTION_C: rc=0 stdout='stdout-line
+  | ' stderr='stderr-line
+  | ' mechanism=cgroup
+  | SECTION_D: timed_out=True stdout='' stderr=''
+  | PASS: 1: THE FIX -- the Round 5 reviewer's exact immediately-detaching repro leaked 0/20 times under the real, current run_gate_reaped() (R5-I1 closed)
+  | PASS: 2: Section A genuinely exercised the cgroup mechanism (not a weaker fallback -- an apples-to-apples comparison with Section B)
+  | PASS: 3: GUARD-VIABILITY MUTATION -- the OLD pre-fix PIPE+communicate() shape, using the SAME cgroup mechanism, DOES still leak the identical exploit -- proving this round's specific fix (file-capture + wait()-then-reap ordering), not the cgroup mechanism itself, is what closes Section A
+  | FAIL: 4: normal stdout/stderr capture regressed: SECTION_C: rc=0 stdout='stdout-line
+  | PASS: 5: the documented timeout contract (stdout/stderr empty) is preserved unchanged
+  | 
+  | == Summary: ok 4 / NOT ok 1 ==
+FAIL E2: the deployed test failed under the real /bin/sh (rc 1) | 
+PASS E3: the deployed test reported its summary line (it ran to completion)
+FAIL E4: case 4 FAILED under the real /bin/sh -- the repr() payload did not survive the pipe (the CON-149 defect) | FAIL: 4: normal stdout/stderr capture regressed: SECTION_C: rc=0 stdout='stdout-line
+
+VERDICT: FAIL (2 of 5 assertions failed)
+
+## control output
+PASS E0: control needle -- the live /bin/sh (/usr/bin/dash) expands the backslash-n that repr() prints (echo produced 2 lines)
+PASS E1: the station holds the artifact BYTE-IDENTICALLY (sha256 7a8a3dc50615904281e4e54ae218cdd19a68e8d5d020a34cb2f9e32267aa698a)
+  | == T085 Round 6 R5-I1 regression: fc_common.run_gate_reaped() immediately-detaching setsid closure ==
+  | SECTION_A: fails=0/20 mechanism=cgroup last_elapsed=0.017
+  | SECTION_B: rc=0 timed_out=False elapsed=1.037 leaked=True
+  | SECTION_C: rc=0 stdout='stdout-line\n' stderr='stderr-line\n' mechanism=cgroup
+  | SECTION_D: timed_out=True stdout='' stderr=''
+  | PASS: 1: THE FIX -- the Round 5 reviewer's exact immediately-detaching repro leaked 0/20 times under the real, current run_gate_reaped() (R5-I1 closed)
+  | PASS: 2: Section A genuinely exercised the cgroup mechanism (not a weaker fallback -- an apples-to-apples comparison with Section B)
+  | PASS: 3: GUARD-VIABILITY MUTATION -- the OLD pre-fix PIPE+communicate() shape, using the SAME cgroup mechanism, DOES still leak the identical exploit -- proving this round's specific fix (file-capture + wait()-then-reap ordering), not the cgroup mechanism itself, is what closes Section A
+  | PASS: 4: normal stdout/stderr capture is correct and unaffected by the file-based rewrite
+  | PASS: 5: the documented timeout contract (stdout/stderr empty) is preserved unchanged
+  | 
+  | == Summary: ok 5 / NOT ok 0 ==
+PASS E2: the deployed test passed under the real /bin/sh (rc 0)
+PASS E3: the deployed test reported its summary line (it ran to completion)
+PASS E4: case 4 (normal stdout/stderr capture) PASSed under the real /bin/sh -- the repr() payload survived the pipe
+
+VERDICT: PASS (5 assertions; live /bin/sh /usr/bin/dash)

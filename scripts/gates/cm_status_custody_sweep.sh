@@ -25,6 +25,14 @@
 # so this gate is GREEN on day one without any item being falsely claimed
 # guarded.
 #
+# A `Task` that changed NO executable surface (prose, ledger bookkeeping) may
+# instead carry an `evidence-only` closure: a closed reason code, a free-text
+# justification, a hash-verified evidence artifact and a git commit whose
+# changed-path set is re-read and must be entirely non-executable. A `Bug`, a
+# `Feature` or any item holding a guard row can NEVER take that path — the
+# sweep re-derives the admissible kind and refuses the declaration — so the
+# shape cannot be used to dodge a guard.
+#
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   cm_status_custody_sweep.sh [--config <path>] [--root <path>] [sweep args…]
 #
@@ -42,7 +50,11 @@
 # ── Outputs ─────────────────────────────────────────────────────────────────
 #   The engine's machine-readable lines are passed through verbatim:
 #     `VERDICT: PASS|FAIL|BLIND|SKIP` and
-#     `CUSTODY: done=… complete=… incomplete=… ratchet=… new=…`
+#     `CUSTODY: done=… complete=… evidence_only=… incomplete=… ratchet=… new=…`
+#   `complete` and `evidence_only` are separate on purpose: an evidence-only
+#   closure (a `Task` that changed no executable surface, closed on a hashed
+#   artifact plus a prose-only commit) is reported as its own count and never
+#   inflates `complete`, so it is never silently read as chain-guarded.
 #
 # ── Side-effects ────────────────────────────────────────────────────────────
 #   Read-only. (`--write-baseline` is the only mutating mode and is never part

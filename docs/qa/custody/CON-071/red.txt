@@ -1,0 +1,51 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 717dcf23d2ba9db07d2d871c5af40dfbe8c3ea78e96665387abfa2959d8c8151)
+item_id:               CON-071
+guard_id:              CG-CON-071-1
+guard_path:            scripts/custody/guards/con071_sessions_dash_noargs_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:0dfe22ca73b99c6bd82c5c3b23f3cefba3e8136cf59317c1a5c940928f8770da
+subject:               scripts/multitrack/multitrack_sessions.sh
+pre-fix origin:        prefix_ref:949ea761
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145101 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-071 artifact=/tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-071 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:02:52Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con071_sessions_dash_noargs_live.sh --artifact /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:0dfe22ca73b99c6bd82c5c3b23f3cefba3e8136cf59317c1a5c940928f8770da
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-071 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con071_sessions_dash_noargs_live.sh --artifact /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 82e1ec199996582edad0a7bdf2b3ff8be4a1ac6c961032e8dc9656c34ec2c736
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145101 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-071 artifact=/tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh nproc_soft=123692
+fingerprint=0dfe22ca73b99c6bd82c5c3b23f3cefba3e8136cf59317c1a5c940928f8770da
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con071_sessions_dash_noargs_live.sh --artifact /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:bb1fd83eaae202f02f52824998006b4893bde8c1284a7b6519608fcef247332d
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145101 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-071 artifact=/tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con071_sessions_dash_noargs_live.sh --artifact /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh
+
+## RED output
+PASS G0 the artifact under observation is executable (sha256 0dfe22ca73b99c6b)
+PASS G1 control: the artifact starts under its shebang and prints a usage line when asked (rc 0)
+FAIL G2.1 the no-argument call printed no usage text (CON-071) | rc 2, 0 bytes: 
+VERDICT: FAIL 1 of 3 live observation(s) failed on /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh
+
+## control output
+PASS G0 the artifact under observation is executable (sha256 bb1fd83eaae202f0)
+PASS G1 control: the artifact starts under its shebang and prints a usage line when asked (rc 0)
+PASS G2.1 the no-argument call prints the usage text instead of dying on a bare shift (CON-071, rc 2, 489 bytes)
+VERDICT: PASS 3 live observation(s) held on /tmp/constitution-custody-live/CON-071/scripts/multitrack/multitrack_sessions.sh (sha256 bb1fd83eaae202f0)

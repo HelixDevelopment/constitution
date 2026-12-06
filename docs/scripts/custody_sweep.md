@@ -1,6 +1,6 @@
 # custody_sweep.py
-**Revision:** 1
-**Last modified:** 2026-12-05T22:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T18:03:10Z
 
 ## Overview
 
@@ -23,6 +23,48 @@ The five links, evaluated per item:
 | L3 | that guard's `guard_path` exists **and** is executable | §11.4.146(D3)(1) |
 | L4 | a valid RED+GREEN pair: RED exit ≠ 0, GREEN exit = 0, **distinct** fingerprints | §11.4.115(F)(2) |
 | L5 | the pair's evidence class meets the item's defect-layer floor, and both evidence files exist | §11.4.226(1)(2) |
+
+### The second closure shape — `closure_kind`
+
+Not every done-claiming item changed executable behaviour. An item whose whole
+content was prose (a README cell, an FAQ line, a documented known limit) or
+bookkeeping (a ledger row, a tracker field) has **no executable subject**, so
+forcing an executable guard onto it forces the author to write a script that
+greps the prose just written — a text tautology, i.e. the bluff class the whole
+chain exists to remove. The `evidence_closures` table carries that case, with
+`closure_kind` from the **closed** set `{behaviour, evidence-only}`.
+
+A `behaviour` record is a **declaration only**: it satisfies nothing and the
+five links above still decide. An `evidence-only` record is a real alternative
+closure, admitted only when **all** of these hold:
+
+| Link | Requirement |
+| --- | --- |
+| L1' | the **admissible** kind, re-derived by the sweep, is `evidence-only` |
+| L2' | `reason_code` ∈ `evidence_only_reason_codes` (the consumer's closed set) |
+| L3' | `justification` ≥ `evidence_only_min_justification` |
+| L4' | the evidence artifact exists, hashes to `evidence_sha256`, and is itself a non-executable surface |
+| L5' | `subject_paths` **equals** the path set re-read from `git show <commit_ref>`, that commit names the item id (§11.4.293(A)), and every path in it is non-executable-class |
+
+**Why a behaviour item cannot use it — structurally, not by policy.** The
+admissible kind is *not* read from the record. The sweep derives it from data
+the closing author does not control in that row:
+
+- `Bug` and `Feature` derive `behaviour` unconditionally — §11.4.16 defines both
+  as executable-behaviour claims;
+- any item holding a `guard_registry` row derives `behaviour` — a registered
+  executable guard **is** proof of an executable subject;
+- only a `Task` with no guard can derive `evidence-only`, and L5' then makes a
+  prose-only commit the proof: a commit that names the item *and* touches an
+executable path is refused.
+
+A contradicted declaration is a hard `EVK-KIND-REFUSED` finding whether or not
+the item also holds a chain — a wrong record is a wrong record.
+
+**Reported separately, never folded in.** An evidence-only closure counts in
+`evidence_only=`, never in `complete=`, and emits a
+`CUSTODY-INFO[EVIDENCE-ONLY]:` line. A reader can therefore always tell a
+chain-guarded item from a prose-closed one.
 
 ## Prerequisites
 
@@ -74,6 +116,23 @@ python3 scripts/custody/custody_sweep.py --print-example-config
 - **An item listed in the permanent-exit ledger and unguarded again** → `FAIL`,
   even if the snapshot also lists it. Custody, once held and lost, is never
   re-adopted as debt.
+- **An evidence-only closure on a `Bug`, a `Feature`, or an item holding a guard
+  row** → `FAIL` (`EVK-KIND-REFUSED`). The shape is not available to a
+  behaviour item, whatever the record says.
+- **An evidence-only closure whose evidence file is gone or has changed** →
+  `FAIL`. The digest is re-checked every run, so replacing the file silently
+  invalidates the closure.
+- **An evidence-only closure whose declared `subject_paths` omit a path the
+  commit really touched** → `FAIL`. The commit is re-read; a hidden executable
+  path is caught here.
+- **An evidence-only closure with `evidence_only_reason_codes` undeclared** →
+  `BLIND` (config error). The closed set is consumer DATA and is never guessed.
+- **An out-of-set `closure_kind`, a sub-floor justification, a non-hex digest or
+  an empty `commit_ref`** → refused **by the schema itself** (§11.4.241): the
+  illegal states are unrepresentable, not merely checked.
+- **A custody store predating `evidence_closures`** → the table is absent, which
+  is genuinely zero closures (a declaration cannot exist without a place to
+  store it); the sweep runs normally rather than going `BLIND`.
 
 ## Internal behaviour
 
@@ -98,6 +157,16 @@ python3 scripts/custody/custody_sweep.py --print-example-config
 6. **Multi-guard items.** An item with several registered guards is complete
    when **at least one** guard holds the whole chain; a broken extra guard
    neither rescues nor condemns a good one.
+7. **Closure kind is derived, then compared.** Each done/ready item's
+   `closure_kind` record (if any) is checked against a derivation from the
+   item's Type and the presence of a guard row; a mismatch is a
+   `EVK-KIND-REFUSED` / `EVK-KIND-UNKNOWN` record finding, reported before the
+   per-item link findings because it explains why the item is in the chain path
+   at all. Record findings are never ratchet-excused — old debt does not make a
+   wrong record acceptable.
+8. **Record fields are re-verified against reality.** The evidence digest, the
+   commit's existence, its changed-path set and each path's executable class are
+   all re-read (§11.4.200: a record's own fields are not proof of themselves).
 
 ### Exit codes
 
@@ -111,6 +180,31 @@ python3 scripts/custody/custody_sweep.py --print-example-config
 Callers MUST parse the `VERDICT:` line and MUST NOT infer a verdict from the exit
 code alone.
 
+## Output shape
+
+```
+NEEDLE: N1-rows item_rows=<n> ok
+NEEDLE: N2-classifier done_ready_statuses=<n> ok
+NEEDLE: N3-store guards_registered=<n> ok
+CUSTODY-INFO[EVIDENCE-ONLY]: <id> reason=<code> commit=<ref> evidence=<path> — …
+CUSTODY-INFO[RATCHETED]: <id> accepted brownfield debt (<reason>)
+CUSTODY-INFO[SHRINKABLE]: <id> is now resolved (chain or evidence-only closure) — …
+CUSTODY-FINDING[<CLASS>]: <item> <detail>
+CUSTODY: done=<n> complete=<n> evidence_only=<n> incomplete=<n> ratchet=<n> new=<n>
+VERDICT: PASS|FAIL|BLIND|SKIP
+```
+
+`complete` and `evidence_only` are **separate on purpose**: an evidence-only
+closure never inflates `complete`, so a prose-closed item can never be read as
+chain-guarded.
+
+Finding classes: `L1-STATUS-UNCLASSIFIED`, `L2-NO-GUARD`,
+`L3-GUARD-NOT-EXECUTABLE`, `L4-NO-VALID-VERDICT-PAIR`,
+`L4-GREEN-ITERATIONS-BELOW-FLOOR`, `L5-EVIDENCE-CLASS-BELOW-FLOOR`,
+`L5-EVIDENCE-FILE-MISSING`, `L5-EVIDENCE-CLASS-UNKNOWN`, `RATCHET-GROWTH`,
+`RATCHET-WIDENED-UNCOMMITTED`, `EXITED-RE-ENTRY`, `EVK-KIND-UNKNOWN`,
+`EVK-KIND-REFUSED`, `EVK-CLOSURE-INCOMPLETE`.
+
 ## Related scripts
 
 - `scripts/gates/cm_status_custody_sweep.sh` — the gate-site wrapper the
@@ -123,6 +217,9 @@ code alone.
 
 ## Last verified
 
-2026-12-05 — `custody_sweep_mutation_test.sh` 38/38 GREEN; the real tree reports
-`done=65 complete=0 incomplete=65 ratchet=65 new=0`; two independently authored
-mutants both killed.
+2026-12-06 — `custody_sweep_mutation_test.sh` 64 pass / 2 fail; the 2 failures
+are the PRE-EXISTING `REAL-TREE` pair (the live tracker genuinely holds 36
+ratchet-growth items), identical before and after the `closure_kind` change:
+`CUSTODY: done=102 complete=5 evidence_only=0 incomplete=97 ratchet=61 new=36`.
+The 28 added discriminators are all GREEN, including the two engine-level
+mutants that disable the derivation and make both dodge fixtures PASS.

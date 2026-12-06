@@ -51,6 +51,37 @@
 #                         (the ratchet may only shrink)
 #   WRITE-BASELINE-SHRINK `--write-baseline` when every ratcheted item is now
 #                         guarded -> PASS and the file shrinks to 0 rows
+#
+# ── The `closure_kind` axis (evidence-only closures) ──────────────────────
+#   EVK-GOLDEN-GOOD       a `Task` with a complete evidence-only closure ->
+#                         PASS, `complete=0 evidence_only=1`, and an
+#                         `EVIDENCE-ONLY` info line (it is NEVER counted as
+#                         `complete` — that is the whole reporting rule)
+#   EVK-DODGE-BUG         a `Bug` presenting a PERFECT evidence-only closure
+#                         -> FAIL `EVK-KIND-REFUSED`  (structural: §11.4.16
+#                         defines a Bug as executable behaviour)
+#   EVK-DODGE-FEATURE     a `Feature` presenting a perfect one -> FAIL likewise
+#   EVK-DODGE-GUARDED     a `Task` that HOLDS a guard_registry row presenting a
+#                         perfect one -> FAIL `EVK-KIND-REFUSED` (a registered
+#                         executable guard IS proof of an executable subject)
+#   EVK-EVIDENCE-MISSING  evidence artifact absent -> FAIL
+#   EVK-EVIDENCE-CHANGED  evidence file replaced after recording -> FAIL
+#   EVK-SUBJECT-EXEC      the commit really touched and declared `scripts/x.sh`
+#                         -> FAIL (executable-class subject)
+#   EVK-SUBJECT-HIDDEN    the commit touched `scripts/x.sh` but the record
+#                         declares only the prose path -> FAIL (the re-read
+#                         catches the hidden path — the dodge this closes)
+#   EVK-COMMIT-ABSENT     `commit_ref` does not resolve -> FAIL
+#   EVK-COMMIT-NO-ID      the commit does not name the item id -> FAIL
+#   EVK-SCHEMA-CHECK      an out-of-set `closure_kind`, a short justification
+#                         and a non-hex digest are REFUSED BY THE SCHEMA
+#                         (§11.4.241 rung 1: unrepresentable, not merely checked)
+#   EVK-NO-REASON-SET     an evidence-only closure with the closed reason set
+#                         undeclared -> exit 2 (fails closed, never guesses)
+#   EVK-MUTANT-BUG        the SAME Bug fixture against a copy of the engine with
+#   EVK-MUTANT-GUARDED    the derivation DISABLED -> PASS, proving the refusal
+#                         (not some incidental link) is what killed the dodge
+#
 #   WIRING                the sweep is a declared row of config/
 #                         constitution_rules_sweep.tsv, with this file as its
 #                         paired test; and the predicate is PROVEN able to say
@@ -148,10 +179,74 @@ mk_guard_file() { # <dir> <relpath> [executable=1]
     if [ "${3:-1}" -eq 1 ]; then chmod +x "$p"; else chmod -x "$p"; fi
 }
 
-mk_evidence() { # <dir> <relpath>
+mk_evidence() { # <dir> <relpath> [content]
     mkdir -p "$(dirname "$1/$2")"
-    printf 'captured evidence\n' > "$1/$2"
+    printf '%s\n' "${3:-captured evidence}" > "$1/$2"
 }
+
+# add_closure <dir> <item_id> <kind> <reason> <justification> <evidence_rel>
+#             <sha256|auto> <subject_paths> <commit_ref>
+# The record the sweep re-verifies. `auto` computes the real digest so each
+# fixture varies exactly ONE thing against a passing baseline.
+add_closure() {
+    local d="$1" id="$2" kind="$3" reason="$4" just="$5" ev="$6" sha="$7" subj="$8" cref="$9"
+    if [ "$sha" = "auto" ]; then
+        sha="$(sha256sum "$d/$ev" | awk '{print $1}')"
+    fi
+    sqlite3 "$d/custody.db" \
+        "INSERT OR REPLACE INTO evidence_closures(item_id,closure_kind,reason_code,
+             justification,evidence_path,evidence_sha256,subject_paths,commit_ref,recorded_by)
+         VALUES('$id','$kind','$reason','$just','$ev','$sha','$subj','$cref','fixture');" 2>/dev/null
+}
+
+# git_baseline <dir> — make the fixture a git repo with everything committed.
+git_baseline() {
+    local d="$1"
+    (
+        cd "$d" || exit 1
+        git init -q .
+        git -c user.email=meta@example.invalid -c user.name=meta add -A >/dev/null 2>&1
+        git -c user.email=meta@example.invalid -c user.name=meta \
+            commit -qm 'fixture baseline' >/dev/null 2>&1
+    )
+}
+
+# git_touch_commit <dir> <message> <path>... — create and commit EXACTLY those
+# paths (path-scoped add, so a fixture file created later cannot leak into the
+# commit and silently widen its path set), echo the commit sha.
+git_touch_commit() {
+    local d="$1" msg="$2"; shift 2
+    local p
+    for p in "$@"; do
+        mkdir -p "$d/$(dirname "$p")"
+        printf 'fixture prose\n' > "$d/$p"
+    done
+    (
+        cd "$d" || exit 1
+        git -c user.email=meta@example.invalid -c user.name=meta add -A -- "$@" >/dev/null 2>&1
+        git -c user.email=meta@example.invalid -c user.name=meta \
+            commit -qm "$msg" >/dev/null 2>&1
+        git rev-parse HEAD
+    )
+}
+
+# evk_case <dir> <item_id> <type> — the shared baseline for a closure fixture:
+# an item, the closure DATA keys, an empty snapshot, an evidence artifact, and a
+# git baseline. Each fixture then varies exactly one thing.
+evk_case() {
+    local d="$1" id="$2" ty="$3"
+    add_item "$d" "$id" "$ty" "Completed (→ Fixed.md)"
+    write_conf "$d" \
+        "evidence_only_reason_codes = prose-doc-only,ledger-bookkeeping,tracker-metadata,known-limit-recorded,config-data" \
+        "non_executable_extensions = .md,.txt,.json" \
+        "evidence_only_min_justification = 40"
+    mk_ratchet "$d"
+    mk_evidence "$d" "evidence/${id}.closure.md"
+    git_baseline "$d"
+}
+
+EVIDENCE_ONLY_REASONS="prose-doc-only,ledger-bookkeeping,tracker-metadata,known-limit-recorded,config-data"
+JUSTIFICATION="The whole content of this item was a README cell; no executable surface changed."
 
 # write_conf <dir> [extra config lines...]
 write_conf() {
@@ -257,7 +352,7 @@ add_item "$d" FIX-002 Bug "Fixed (→ Fixed.md)"
 mk_complete_chain "$d" FIX-002 runtime
 write_conf "$d"; mk_ratchet "$d"
 expect 0 PASS "GOLDEN-GOOD (complete runtime-class chain -> PASS)" sweep_of "$d"
-expect_line 0 "CUSTODY: done=1 complete=1 incomplete=0 ratchet=0 new=0" \
+expect_line 0 "CUSTODY: done=1 complete=1 evidence_only=0 incomplete=0 ratchet=0 new=0" \
     "GOLDEN-GOOD reports the chain as complete, not merely un-failed" sweep_of "$d"
 
 # ── 3. NEG-CTRL — a Task on source evidence is LEGAL ───────────────────────
@@ -277,7 +372,7 @@ expect 0 PASS "NEG-CTRL-RATCHETED (unguarded item in the snapshot -> PASS, accep
 expect_line 0 "CUSTODY-INFO[RATCHETED]: FIX-004" \
     "NEG-CTRL-RATCHETED reports it as RATCHETED (never silently counted as guarded)" \
     sweep_of "$d"
-expect_line 0 "CUSTODY: done=1 complete=0 incomplete=1 ratchet=1 new=0" \
+expect_line 0 "CUSTODY: done=1 complete=0 evidence_only=0 incomplete=1 ratchet=1 new=0" \
     "NEG-CTRL-RATCHETED still reports complete=0 — a ratchet entry is not a pass claim" \
     sweep_of "$d"
 
@@ -295,7 +390,7 @@ expect 1 FAIL "RATCHET-GROWTH (unguarded item absent from the snapshot -> FAIL)"
 # measured: it SURVIVED before this line existed).
 expect_line 1 "CUSTODY-FINDING[RATCHET-GROWTH]: FIX-005" \
     "RATCHET-GROWTH emits the policy finding for the unratcheted item" sweep_of "$d"
-expect_line 1 "CUSTODY: done=2 complete=1 incomplete=1 ratchet=0 new=1" \
+expect_line 1 "CUSTODY: done=2 complete=1 evidence_only=0 incomplete=1 ratchet=0 new=1" \
     "RATCHET-GROWTH counts exactly one NEW unguarded item" sweep_of "$d"
 
 # ── 6. EXITED-RE-ENTRY — permanence ───────────────────────────────────────
@@ -462,7 +557,206 @@ else
     fail_n=$((fail_n + 1)); rc=1
 fi
 
-# ── 15. WIRING (§11.4.146(D3)(5), §11.4.205(3)) ─────────────────────────
+# ── 15. The `closure_kind` axis — evidence-only closures ─────────────────
+# Every fixture below varies exactly ONE thing against the passing baseline of
+# EVK-GOLDEN-GOOD, so a failure names its own cause.
+
+d="$(new_case evk_good)" || exit 2
+evk_case "$d" EVKX-001 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-001: README cell only" docs/EVKX-001.note.md)"
+add_closure "$d" EVKX-001 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-001.closure.md" auto docs/EVKX-001.note.md "$sha_ref"
+expect 0 PASS "EVK-GOLDEN-GOOD (Task, commit names the item, prose-only paths, real hashed evidence -> PASS)" \
+    sweep_of "$d"
+expect_line 0 "CUSTODY: done=1 complete=0 evidence_only=1 incomplete=0 ratchet=0 new=0" \
+    "EVK-GOLDEN-GOOD counts evidence_only SEPARATELY and leaves complete=0 (an evidence-only closure is never claimed guarded)" \
+    sweep_of "$d"
+expect_line 0 "CUSTODY-INFO[EVIDENCE-ONLY]: EVKX-001" \
+    "EVK-GOLDEN-GOOD reports the closure as EVIDENCE-ONLY, never as complete" \
+    sweep_of "$d"
+
+# EVK-DODGE-BUG — the §1.1 mutation this whole axis exists for. The closure
+# record is PERFECT in every field; only the item's Type makes it inadmissible.
+d="$(new_case evk_dodge_bug)" || exit 2
+evk_case "$d" EVKX-002 Bug
+sha_ref="$(git_touch_commit "$d" "EVKX-002: README cell only" docs/EVKX-002.note.md)"
+add_closure "$d" EVKX-002 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-002.closure.md" auto docs/EVKX-002.note.md "$sha_ref"
+expect 1 FAIL "EVK-DODGE-BUG (a Bug with a PERFECT evidence-only closure -> FAIL: a Bug is executable behaviour by §11.4.16)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[EVK-KIND-REFUSED]: EVKX-002" \
+    "EVK-DODGE-BUG names the refusal (the escape is closed structurally, not by policy)" \
+    sweep_of "$d"
+
+# EVK-DODGE-FEATURE — same, for the other behaviour-defined Type.
+d="$(new_case evk_dodge_feature)" || exit 2
+add_item "$d" EVKX-003 Feature "Implemented (→ Fixed.md)"
+write_conf "$d" \
+    "evidence_only_reason_codes = $EVIDENCE_ONLY_REASONS" \
+    "non_executable_extensions = .md,.txt,.json"
+mk_ratchet "$d"
+mk_evidence "$d" "evidence/EVKX-003.closure.md"
+git_baseline "$d"
+sha_ref="$(git_touch_commit "$d" "EVKX-003: README cell only" docs/EVKX-003.note.md)"
+add_closure "$d" EVKX-003 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-003.closure.md" auto docs/EVKX-003.note.md "$sha_ref"
+expect 1 FAIL "EVK-DODGE-FEATURE (a Feature with a perfect evidence-only closure -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[EVK-KIND-REFUSED]: EVKX-003" \
+    "EVK-DODGE-FEATURE names the refusal" sweep_of "$d"
+
+# EVK-DODGE-GUARDED — a Task that HOLDS a guard row. The guard may be broken
+# (no verdict pair) yet its mere existence proves an executable subject.
+d="$(new_case evk_dodge_guarded)" || exit 2
+evk_case "$d" EVKX-004 Task
+add_guard "$d" G-EVKX-004 EVKX-004 "guards/EVKX-004.sh"
+mk_guard_file "$d" "guards/EVKX-004.sh" 1
+sha_ref="$(git_touch_commit "$d" "EVKX-004: README cell only" docs/EVKX-004.note.md)"
+add_closure "$d" EVKX-004 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-004.closure.md" auto docs/EVKX-004.note.md "$sha_ref"
+expect 1 FAIL "EVK-DODGE-GUARDED (a Task holding a guard_registry row cannot be evidence-only -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[EVK-KIND-REFUSED]: EVKX-004" \
+    "EVK-DODGE-GUARDED names the refusal (a registered executable guard IS proof of an executable subject)" \
+    sweep_of "$d"
+
+# EVK-EVIDENCE-MISSING — the closure's evidence artifact is gone.
+d="$(new_case evk_ev_missing)" || exit 2
+evk_case "$d" EVKX-005 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-005: README cell only" docs/EVKX-005.note.md)"
+add_closure "$d" EVKX-005 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-005.closure.md" auto docs/EVKX-005.note.md "$sha_ref"
+rm -f "$d/evidence/EVKX-005.closure.md"
+expect 1 FAIL "EVK-EVIDENCE-MISSING (the evidence artifact behind an evidence-only closure is absent -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "evidence file missing" \
+    "EVK-EVIDENCE-MISSING says the artifact is absent, not merely that something is wrong" \
+    sweep_of "$d"
+
+# EVK-EVIDENCE-CHANGED — the file was replaced after the closure was recorded.
+d="$(new_case evk_ev_changed)" || exit 2
+evk_case "$d" EVKX-006 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-006: README cell only" docs/EVKX-006.note.md)"
+add_closure "$d" EVKX-006 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-006.closure.md" auto docs/EVKX-006.note.md "$sha_ref"
+printf 'a DIFFERENT capture\n' > "$d/evidence/EVKX-006.closure.md"
+expect 1 FAIL "EVK-EVIDENCE-CHANGED (the evidence file no longer hashes to the recorded digest -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "evidence digest mismatch" \
+    "EVK-EVIDENCE-CHANGED names the digest mismatch" sweep_of "$d"
+
+# EVK-SUBJECT-EXEC — honestly declared executable path.
+d="$(new_case evk_subject_exec)" || exit 2
+evk_case "$d" EVKX-007 Task
+mkdir -p "$d/scripts"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/EVKX-007.sh"
+sha_ref="$(git_touch_commit "$d" "EVKX-007: doc plus a script" docs/EVKX-007.note.md scripts/EVKX-007.sh)"
+add_closure "$d" EVKX-007 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-007.closure.md" auto \
+    "docs/EVKX-007.note.md scripts/EVKX-007.sh" "$sha_ref"
+expect 1 FAIL "EVK-SUBJECT-EXEC (a subject path with an executable-class extension -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "is not a non-executable surface" \
+    "EVK-SUBJECT-EXEC names the executable-class path" sweep_of "$d"
+
+# EVK-SUBJECT-HIDDEN — the dodge that matters: the commit touched a script, the
+# record hides it. Caught by re-reading the commit, not by trusting the record.
+d="$(new_case evk_subject_hidden)" || exit 2
+evk_case "$d" EVKX-008 Task
+mkdir -p "$d/scripts"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/EVKX-008.sh"
+sha_ref="$(git_touch_commit "$d" "EVKX-008: doc plus a script" docs/EVKX-008.note.md scripts/EVKX-008.sh)"
+add_closure "$d" EVKX-008 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-008.closure.md" auto docs/EVKX-008.note.md "$sha_ref"
+expect 1 FAIL "EVK-SUBJECT-HIDDEN (declared paths omit a script the commit really touched -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "declared subject_paths differ from the commit's real path set" \
+    "EVK-SUBJECT-HIDDEN catches the hidden executable path by re-reading the commit" \
+    sweep_of "$d"
+
+# EVK-COMMIT-ABSENT — an evidence-only closure needs a machine-readable change
+# record, and an unresolvable ref is not one.
+d="$(new_case evk_commit_absent)" || exit 2
+evk_case "$d" EVKX-009 Task
+add_closure "$d" EVKX-009 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-009.closure.md" auto docs/EVKX-009.note.md "deadbeefdeadbeef"
+expect 1 FAIL "EVK-COMMIT-ABSENT (commit_ref does not resolve -> FAIL)" sweep_of "$d"
+expect_line 1 "does not resolve to a commit" \
+    "EVK-COMMIT-ABSENT names the unresolvable change record" sweep_of "$d"
+
+# EVK-COMMIT-NO-ID — the commit exists and is prose-only, but it is not THIS
+# item's change record (§11.4.293(A) trailer discipline).
+d="$(new_case evk_commit_no_id)" || exit 2
+evk_case "$d" EVKX-010 Task
+sha_ref="$(git_touch_commit "$d" "unrelated prose edit" docs/EVKX-010.note.md)"
+add_closure "$d" EVKX-010 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-010.closure.md" auto docs/EVKX-010.note.md "$sha_ref"
+expect 1 FAIL "EVK-COMMIT-NO-ID (the commit does not name the item id -> FAIL)" sweep_of "$d"
+expect_line 1 "does not name the item id" \
+    "EVK-COMMIT-NO-ID names the missing item-id binding" sweep_of "$d"
+
+# EVK-NO-REASON-SET — a live closure with the closed set undeclared must FAIL
+# CLOSED (BLIND), never run on an assumed set.
+d="$(new_case evk_no_reason_set)" || exit 2
+add_item "$d" EVKX-011 Task "Completed (→ Fixed.md)"
+write_conf "$d" "non_executable_extensions = .md,.txt,.json"
+mk_ratchet "$d"
+mk_evidence "$d" "evidence/EVKX-011.closure.md"
+git_baseline "$d"
+sha_ref="$(git_touch_commit "$d" "EVKX-011: README cell only" docs/EVKX-011.note.md)"
+add_closure "$d" EVKX-011 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-011.closure.md" auto docs/EVKX-011.note.md "$sha_ref"
+expect 2 BLIND "EVK-NO-REASON-SET (evidence-only closure with the closed reason set undeclared -> exit 2, fails closed)" \
+    sweep_of "$d"
+
+# EVK-SCHEMA-CHECK — §11.4.241 rung 1: the illegal states are UNREPRESENTABLE,
+# so a non-conforming writer cannot even store them.
+d="$(new_case evk_schema_check)" || exit 2
+evk_case "$d" EVKX-012 Task
+refuse_insert() { # <desc> <sql>
+    local desc="$1" sql="$2" rc_i=0
+    sqlite3 "$d/custody.db" "$sql" >/dev/null 2>&1 || rc_i=$?
+    if [ "$rc_i" -ne 0 ]; then
+        note "✅ META OK:   EVK-SCHEMA-CHECK refuses ${desc} (exit ${rc_i})"
+        pass_n=$((pass_n + 1))
+    else
+        note "❌ META FAIL: EVK-SCHEMA-CHECK ACCEPTED ${desc} — the closed vocabulary is not a constraint"
+        fail_n=$((fail_n + 1)); rc=1
+    fi
+}
+refuse_insert "an out-of-set closure_kind" \
+    "INSERT OR REPLACE INTO evidence_closures(item_id,closure_kind,reason_code,justification,evidence_path,evidence_sha256,subject_paths,commit_ref,recorded_by) VALUES('EVKX-012','stub','prose-doc-only','$JUSTIFICATION','evidence/x.md','$(printf 'a%.0s' {1..64})','d.md','abc','fixture');"
+refuse_insert "a justification below the anti-label floor" \
+    "INSERT OR REPLACE INTO evidence_closures(item_id,closure_kind,reason_code,justification,evidence_path,evidence_sha256,subject_paths,commit_ref,recorded_by) VALUES('EVKX-012','evidence-only','prose-doc-only','docs only','evidence/x.md','$(printf 'a%.0s' {1..64})','d.md','abc','fixture');"
+refuse_insert "a non-hex evidence digest" \
+    "INSERT OR REPLACE INTO evidence_closures(item_id,closure_kind,reason_code,justification,evidence_path,evidence_sha256,subject_paths,commit_ref,recorded_by) VALUES('EVKX-012','evidence-only','prose-doc-only','$JUSTIFICATION','evidence/x.md','NOT-A-SHA256-DIGEST','d.md','abc','fixture');"
+refuse_insert "an empty commit_ref" \
+    "INSERT OR REPLACE INTO evidence_closures(item_id,closure_kind,reason_code,justification,evidence_path,evidence_sha256,subject_paths,commit_ref,recorded_by) VALUES('EVKX-012','evidence-only','prose-doc-only','$JUSTIFICATION','evidence/x.md','$(printf 'a%.0s' {1..64})','d.md','','fixture');"
+
+# EVK-MUTANT-BUG / EVK-MUTANT-GUARDED — the §1.1 pair proper. Copy the engine,
+# disable ONLY the derivation, and re-run the SAME fixtures: if they now PASS,
+# the refusal (not some incidental missing link) is what killed the dodge.
+cat > "$TMP/mutant.py" <<'MUT'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("cs", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.derive_admissible_kind = lambda item, has_guard: (
+    "evidence-only", "MUTANT: derivation disabled")
+sys.exit(mod.main(sys.argv[2:]))
+MUT
+
+mutant() { # <dir>
+    python3 "$TMP/mutant.py" "$SWEEP" --config "$1/custody.conf" --root "$1"
+}
+
+for pair in "evk_dodge_bug:EVK-MUTANT-BUG (derivation disabled, the Bug dodge PASSES — the refusal is load-bearing)" \
+            "evk_dodge_guarded:EVK-MUTANT-GUARDED (derivation disabled, the guarded-Task dodge PASSES — the refusal is load-bearing)"; do
+    casedir="${pair%%:*}"; label="${pair#*:}"
+    expect 0 PASS "$label" mutant "$TMP/$casedir"
+done
+
+# ── 16. WIRING (§11.4.146(D3)(5), §11.4.205(3)) ─────────────────────────
 # The predicate must be able to say BOTH "wired" and "unwired" — a checker
 # that can only ever return true is the grep-only meta-assertion the anchor
 # forbids.

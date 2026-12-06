@@ -1,6 +1,6 @@
 # custody_schema.sql
-**Revision:** 1
-**Last modified:** 2026-12-05T22:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T18:03:11Z
 
 ## Overview
 
@@ -19,6 +19,40 @@ It is the schema **only** — project-agnostic (§11.4.28(B)). No item id, guard
 path or project literal appears here; the consumer supplies its SSoT path, status
 sets, evidence floors and ratchet files as DATA through `config/custody.conf`
 (§11.4.35).
+
+### The `closure_kind` axis
+
+Not every done-claiming item changed executable behaviour. An item whose whole
+content was prose (a README cell, an FAQ line, a documented known limit) or
+bookkeeping (a ledger row, a tracker field) has **no executable subject**, so a
+five-link chain cannot express it: link 2 is `NOT NULL` and link 3 re-checks
+executability. `evidence_closures` is that missing shape, with `closure_kind`
+from the closed set `{behaviour, evidence-only}`:
+
+| kind | meaning | what satisfies the sweep |
+| --- | --- | --- |
+| `behaviour` | the item changed executable behaviour | the five-link chain, unchanged — the record is a **declaration only** |
+| `evidence-only` | the item changed no executable surface | the closure record itself, but only after the sweep re-verifies every field |
+
+**The dodge is closed structurally, not by policy.** `closure_kind` is a
+declaration the sweep never trusts: it re-derives the *admissible* kind from the
+item's `Type` in the tracker SSoT and from whether a guard row exists — neither
+of which the closing author controls from inside the closure row. So a `Bug` or
+a `Feature` (§11.4.16 defines both as executable-behaviour claims), or any item
+holding a `guard_registry` row (a registered executable guard *is* proof of an
+executable subject), can never hold an admissible `evidence-only` closure. For
+the one remaining shape — a `Task` with no guard — the declared `subject_paths`
+must **equal** the path set re-read from `git show <commit_ref>`, and every path
+in it must be non-executable-class. The escape therefore requires forging a git
+history, not ticking a box, and a contradicted declaration is a hard
+`EVK-KIND-REFUSED` finding rather than a silently ignored one.
+
+Which checks live in SQL and which in the sweep is deliberate: `closure_kind` is
+a universal closed set (§11.4.17), so it is a `CHECK` here and an out-of-set
+value is **unrepresentable**. `reason_code` is consumer DATA (§11.4.35), so the
+schema can only require non-emptiness — membership is enforced by the sweep
+against `config/custody.conf`, and an undeclared set with a live closure is a
+CONFIG ERROR (fails closed, never an assumed set).
 
 ### Why a sidecar database, not tables in the tracker SSoT
 
@@ -91,6 +125,13 @@ VALUES ('G-ATM-001', 'ATM-001', 'GREEN', 0, 'fp-post-fix', 'runtime',
   requires **at least one** complete chain.
 - **An out-of-set `evidence_class`** — rejected at insert, so a wrong-layer
   oracle cannot be stored (§11.4.226(3)).
+- **An out-of-set `closure_kind`, a sub-floor `justification`, a non-hex
+  `evidence_sha256`, an empty `commit_ref`, `subject_paths` or `item_id`** —
+  each rejected at insert (§11.4.241 rung 1). A non-conforming writer cannot
+  store the illegal state at all.
+- **A store predating `evidence_closures`** — `IF NOT EXISTS` creates the table
+  and the `custody_meta` version is lifted `1 → 2` in place, so the applier's
+  read-back can distinguish a current store from a stale one.
 
 ## Internal behaviour
 
@@ -99,7 +140,8 @@ VALUES ('G-ATM-001', 'ATM-001', 'GREEN', 0, 'fp-post-fix', 'runtime',
 | `guard_registry` | Link 2 — exact-id registration (indexed on `item_id`) |
 | `verdicts` | Links 3–4 — machine-written verdicts with class + fingerprint + iterations |
 | `v_custody_verdict_pair` | The **oracle seam**: a valid RED+GREEN pair, weakest-link evidence class, on distinct fingerprints |
-| `custody_meta` | Applied schema version, so an old store is detectable |
+| `evidence_closures` | The `closure_kind` axis — one record per item; `behaviour` is a declaration, `evidence-only` is a real alternative closure the sweep re-verifies |
+| `custody_meta` | Applied schema version (`2`), so an old store is detectable and is not silently accepted |
 
 The view's `pair_evidence_class` is the pair's **weakest** link: a runtime-class
 GREEN cannot rescue a source-class RED.
@@ -111,6 +153,14 @@ from legally declaring itself hand-authored; it does **not** prove a harness
 wrote it. Provenance against forgery stays with §11.4.115(F) fingerprint
 re-verification and §11.4.268 tamper evidence — layered, not eliminated.
 
+For an `evidence-only` closure the same boundary applies: the sweep proves the
+evidence file still hashes to the recorded digest and that the recorded commit
+touched only non-executable paths. It does **not** prove that commit is the only
+one the item's work landed in — splitting a real fix into an undeclared
+executable commit is forgery that only review and §11.4.268 tamper evidence can
+catch. What the mechanism removes is the **silent** escape: a plain declaration
+with nothing re-verified behind it.
+
 ## Related scripts
 
 - `scripts/custody/apply_custody_schema.sh` — the idempotent applier.
@@ -119,6 +169,9 @@ re-verification and §11.4.268 tamper evidence — layered, not eliminated.
 
 ## Last verified
 
-2026-12-05 — applied to `docs/custody.db`; `tables=3 views=1 version=1`;
-`v_custody_verdict_pair` proven to yield a row for a distinct-fingerprint pair and
-no row for a same-fingerprint pair (fixture `L4-SAME-FINGERPRINT`).
+2026-12-06 — a fresh store applies as `tables=4 views=1 version=2` and re-applies
+byte-identically; a simulated v1 store (table dropped, version `1`) upgrades in
+place to `tables=4 version=2`. `v_custody_verdict_pair` yields a row for a
+distinct-fingerprint pair and none for a same-fingerprint pair (fixture
+`L4-SAME-FINGERPRINT`). Every `evidence_closures` CHECK is exercised by the
+refusal fixtures `EVK-SCHEMA-CHECK` in `custody_sweep_mutation_test.sh`.

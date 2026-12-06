@@ -1,0 +1,38 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 717dcf23d2ba9db07d2d871c5af40dfbe8c3ea78e96665387abfa2959d8c8151)
+item_id:               CON-128
+guard_id:              CG-CON-128-1
+guard_path:            scripts/custody/guards/con128_supervisor_watch_orphan_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:adeb4683f4baff794204890fbdf484c33c124015b8ad13ea542e01a2ff3ca3d1
+subject:               scripts/multitrack/multitrack_supervisor.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3115121 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-128 artifact=/tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-128 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:02:48Z
+repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:adeb4683f4baff794204890fbdf484c33c124015b8ad13ea542e01a2ff3ca3d1
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-128 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh
+redeployed_from:       runtime:00da31598448d41b92cddd6ab8db702576cf3f4f3552070f8acb1cc3e916c548 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71a600f1fc27297b15aa00bbb8785646228cda5d25387bd047cc4d8c8bb70ed0
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71a600f1fc27297b15aa00bbb8785646228cda5d25387bd047cc4d8c8bb70ed0
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71a600f1fc27297b15aa00bbb8785646228cda5d25387bd047cc4d8c8bb70ed0
+
+## GREEN output (iteration 1)
+PASS G0 the artifact under observation is executable (sha256 adeb4683f4baff79)
+PASS G1 control: the artifact runs one watch iteration to completion when no signal arrives (rc 0)
+PASS G2.1 a SIGTERM to the daemon takes its sleep child with it (CON-128, daemon rc 143)
+VERDICT: PASS 3 live observation(s) held on /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh (sha256 adeb4683f4baff79)

@@ -3,7 +3,8 @@
 #
 # ── Purpose ─────────────────────────────────────────────────────────────────
 # Applies `custody_schema.sql` (the guard_registry + verdicts + views of the
-# status-custody chain) to a custody database, idempotently. Kept as its own
+# status-custody chain, plus the `evidence_closures` table that carries the
+# `closure_kind` axis) to a custody database, idempotently. Kept as its own
 # script, rather than an inline `sqlite3 < file` in the sweep, because creating
 # schema is a MUTATION and the sweep is a READ (§11.4.233(F) control-plane /
 # data-plane separation): a gate that writes the store it judges can make its
@@ -110,7 +111,7 @@ err="$("$SQLITE" "$DB" < "$SCHEMA" 2>&1 >/dev/null)" || {
 # promised and read the recorded schema version back out of the store.
 tables="$("$SQLITE" -readonly "$DB" \
     "SELECT COUNT(*) FROM sqlite_master
-      WHERE type='table' AND name IN ('guard_registry','verdicts','custody_meta');" 2>/dev/null)" || {
+      WHERE type='table' AND name IN ('guard_registry','verdicts','evidence_closures','custody_meta');" 2>/dev/null)" || {
     echo "SCHEMA: BLIND cannot read back $DB after apply" >&2; exit 2; }
 views="$("$SQLITE" -readonly "$DB" \
     "SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='v_custody_verdict_pair';" 2>/dev/null)" || {
@@ -119,7 +120,10 @@ version="$("$SQLITE" -readonly "$DB" \
     "SELECT value FROM custody_meta WHERE key='schema_version';" 2>/dev/null)" || {
     echo "SCHEMA: BLIND cannot read schema_version from $DB" >&2; exit 2; }
 
-if [ "${tables:-0}" -ne 3 ] || [ "${views:-0}" -ne 1 ] || [ -z "${version:-}" ]; then
+# The version is compared, not merely read: a store that predates
+# `evidence_closures` must be REPORTED, never silently accepted as current
+# (§11.4.201(6) — an unverifiable read-back is not a pass).
+if [ "${tables:-0}" -ne 4 ] || [ "${views:-0}" -ne 1 ] || [ "${version:-}" != "2" ]; then
     echo "SCHEMA: FAIL read-back mismatch on $DB (tables=$tables views=$views version='${version:-}')"
     exit 1
 fi

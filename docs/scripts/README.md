@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 14
-**Last modified:** 2026-12-06T11:33:36Z
+**Revision:** 15
+**Last modified:** 2026-12-06T18:04:36Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1614,6 +1614,10 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [cm_unchecked_throwing_call_ratchet](cm_unchecked_throwing_call_ratchet.md)
 - [cm_unchecked_throwing_call_ratchet_mutation_test](cm_unchecked_throwing_call_ratchet_mutation_test.md)
 - [record_custody_pairs](record_custody_pairs.md)
+- [live_artifact_probe](live_artifact_probe.md)
+- [con128_supervisor_watch_orphan_live](con128_supervisor_watch_orphan_live.md)
+- [con071_sessions_dash_noargs_live](con071_sessions_dash_noargs_live.md)
+- [con116_review_record_genuine_dash_live](con116_review_record_genuine_dash_live.md)
 - [cm_status_custody_sweep_mutation_test](cm_status_custody_sweep_mutation_test.md)
 - [test_replica_for_symlink_guard](test_replica_for_symlink_guard.md)
 - [test_multitrack_supervisor_watch_orphan](test_multitrack_supervisor_watch_orphan.md)

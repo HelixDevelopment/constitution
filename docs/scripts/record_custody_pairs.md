@@ -1,6 +1,6 @@
 # record_custody_pairs.sh
-**Revision:** 3
-**Last modified:** 2026-12-06T17:41:34Z
+**Revision:** 4
+**Last modified:** 2026-12-06T18:04:36Z
 
 ## Overview
 
@@ -168,6 +168,9 @@ touches another item's rows.
 | Item | Type | Subject | Guard | Evidence class |
 | --- | --- | --- | --- | --- |
 | `CON-020` | Bug | `scripts/label-sync/adapters/generic/label-agent-run.sh` | `scripts/label-sync/adapters/tests/test_pretrap_window_live.sh` | `runtime` (live-target probe) |
+| `CON-128` | Bug | `scripts/multitrack/multitrack_supervisor.sh` | `scripts/custody/guards/con128_supervisor_watch_orphan_live.sh` | `runtime` (live-target probe) |
+| `CON-071` | Bug | `scripts/multitrack/multitrack_sessions.sh` | `scripts/custody/guards/con071_sessions_dash_noargs_live.sh` | `runtime` (live-target probe) |
+| `CON-116` | Bug | `scripts/fastcycle/tests/lib/review_record_genuine.sh` | `scripts/custody/guards/con116_review_record_genuine_dash_live.sh` | `runtime` (live-target probe) |
 | `CON-220` | Task | `enumerate_decision_mutants.py` | `enumerate_decision_mutants_r2_regression.sh` | `source` (default batch) |
 | `CON-236` | Task | `tests/test_run_full_suite_mutations.sh` | `tests/test_run_full_suite_mutations_table.sh` | `source` (default batch) |
 | `CON-256` | Task | `scripts/fastcycle/review/review_record.py` | `test_review_record_store_tier_all_entries_regression.sh` | `source` (default batch) |
@@ -194,6 +197,23 @@ The probe drives a live deployment target
 fingerprint of the artifact it holds, and the guard command; the harness then runs
 that command itself. See `docs/scripts/con020_pretrap_window_probe.md`.
 
+`CON-128`, `CON-071` and `CON-116` are the second runtime batch, declared the same way
+and for the same reason: each is a `Bug` whose defect is a real signal or a real
+execution outcome reaching a real process, so each can only close on `runtime`
+evidence. Unlike `CON-020` they share **one** generic live target and **one** probe,
+driven by the DATA row in `scripts/custody/probes/live_items.tsv` (§11.4.251: the
+variation between items is data, never three near-identical copies of the probe):
+
+```bash
+bash scripts/custody/record_custody_pairs.sh --item CON-128 \
+     --evidence-class runtime \
+     --runtime-probe "env CUSTODY_LIVE_ITEM=CON-128 bash $PWD/scripts/custody/probes/live_artifact_probe.sh"
+```
+
+`CUSTODY_LIVE_ITEM` names the row; it is required, and the probe refuses (exit 2)
+rather than guess. See `docs/scripts/live_artifact_probe.md` and the three guard
+guides.
+
 ### Refusals this harness performs
 
 | Invocation | Result |
@@ -202,6 +222,7 @@ that command itself. See `docs/scripts/con020_pretrap_window_probe.md`.
 | `--evidence-class runtime --runtime-probe <probe that prints no target=>` | FAIL, exit 1, nothing written — the class is derived from a live target identity, so a probe that captures none cannot support it |
 | `--evidence-class runtime --runtime-probe <probe reporting target=none>` | FAIL, exit 1, nothing written — a placeholder is not a live target identity |
 | `--evidence-class runtime --runtime-probe <probe reporting the same fingerprint for RED and GREEN>` | FAIL, exit 1 — the fixed build was never deployed on the target |
+| `--item <a runtime-only item>` with no `--evidence-class runtime` | FAIL, exit 1, nothing written — the item is declared in `ITEM_RUNTIME_ONLY`, and a source/artifact run would record evidence that does not reach its defect at all (§11.4.226(1)) |
 
 ### Exit codes
 

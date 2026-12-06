@@ -206,6 +206,11 @@ declare -A ITEM_SUBJECT=(
     [CON-236]="tests/test_run_full_suite_mutations.sh"
     [CON-256]="scripts/fastcycle/review/review_record.py"
     [CON-260]="scripts/fastcycle/tokens/dispatch_stamp.sh"
+    [CON-128]="scripts/multitrack/multitrack_supervisor.sh"
+    [CON-071]="scripts/multitrack/multitrack_sessions.sh"
+    [CON-116]="scripts/fastcycle/tests/lib/review_record_genuine.sh"
+    [CON-147]="scripts/fastcycle/lib/host_guard.sh"
+    [CON-149]="scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -213,6 +218,11 @@ declare -A ITEM_GUARD=(
     [CON-236]="tests/test_run_full_suite_mutations_table.sh"
     [CON-256]="scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh"
     [CON-260]="scripts/fastcycle/tokens/test_dispatch_stamp_class.sh"
+    [CON-128]="scripts/custody/guards/con128_supervisor_watch_orphan_live.sh"
+    [CON-071]="scripts/custody/guards/con071_sessions_dash_noargs_live.sh"
+    [CON-116]="scripts/custody/guards/con116_review_record_genuine_dash_live.sh"
+    [CON-147]="scripts/custody/guards/con147_dash_nproc_live.sh"
+    [CON-149]="scripts/custody/guards/con149_dash_echo_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -220,6 +230,11 @@ declare -A ITEM_ORIGIN=(
     [CON-236]="prefix_ref:3eae13fc"
     [CON-256]="mutant:RVM-B-store-tier-ledger-dropped"
     [CON-260]="mutant:DSM-B-policy-precedence-swapped"
+    [CON-128]="prefix_ref:9dc91300"
+    [CON-071]="prefix_ref:949ea761"
+    [CON-116]="prefix_ref:64c338e3"
+    [CON-147]="prefix_ref:6e66a766"
+    [CON-149]="prefix_ref:af4924e2"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -234,6 +249,19 @@ declare -A ITEM_ORIGIN=(
 # run cannot honestly record it (an unsupported `--evidence-class runtime` is
 # REFUSED, and a source-class pair would sit below its own floor), so the item is
 # never swept into the default batch — it is opted in explicitly, above.
+#
+# The second runtime batch (CON-128, CON-071, CON-116) is declared the same way
+# and for the same reason: each is a Bug whose defect is a real signal or a real
+# execution outcome reaching a real process, so each can only close on `runtime`
+# evidence (§11.4.226(1)). They share ONE generic live target + probe driven by
+# the DATA row in scripts/custody/probes/live_items.tsv (§11.4.251: the variation
+# between them is data, never three near-identical copies of the probe), e.g.
+#   bash scripts/custody/record_custody_pairs.sh --item CON-128 \
+#        --evidence-class runtime \
+#        --runtime-probe "env CUSTODY_LIVE_ITEM=CON-128 bash $PWD/scripts/custody/probes/live_artifact_probe.sh"
+declare -A ITEM_RUNTIME_ONLY=(
+    [CON-020]=1 [CON-128]=1 [CON-071]=1 [CON-116]=1 [CON-147]=1 [CON-149]=1
+)
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
 selected=()
@@ -696,6 +724,17 @@ for item in "${selected[@]}"; do
     if [ ! -x "${ROOT}/${guard}" ]; then
         echo "PAIR: ${item} FAIL guard is not an executable file: ${guard} (§11.4.146(D3) L3)"
         fail=$((fail + 1)); results+=("${item}:FAIL-L3")
+        continue
+    fi
+
+    # A runtime-only item cannot honestly be recorded below its own floor: its
+    # defect exists only when a real signal / a real execution outcome reaches a
+    # real process, so a source or artifact run would record evidence that does
+    # not reach the defect at all (§11.4.226(1), §11.4.289). Refuse with the
+    # reason instead of failing later on a sandbox it cannot build.
+    if [ -n "${ITEM_RUNTIME_ONLY[$item]:-}" ] && [ "$DERIVED_CLASS" != runtime ]; then
+        echo "PAIR: ${item} FAIL REFUSED: this item is runtime-only (a Bug whose defect needs a live target) and this run observed the '${DERIVED_CLASS}' class; pass --evidence-class runtime with --runtime-probe (§11.4.226(1))"
+        fail=$((fail + 1)); results+=("${item}:REFUSED-CLASS")
         continue
     fi
 

@@ -24,6 +24,47 @@
 -- store it likes without a tracker migration. The join across the two stores
 -- is done by `custody_sweep.py` on the item's exact stable id.
 --
+-- ── The `closure_kind` axis — why a second link-2 shape exists ────────────
+-- Not every done-claiming item changed executable behaviour. An item whose
+-- whole content was prose (a README cell, an FAQ line, a documented known
+-- limit) or bookkeeping (a ledger row, a tracker field) has NO executable
+-- subject, so demanding an executable guard for it forces the author to invent
+-- a script that greps the prose it just wrote — a text tautology, i.e. exactly
+-- the bluff class §11.4/§11.4.1 forbid. The five-link chain above cannot
+-- express that case at all (link 2 is NOT NULL and link 3 re-checks
+-- executability), which is why `done`-claiming items closed by prose keep
+-- piling up as custody debt.
+--
+-- `evidence_closures` is that missing shape. It stores ONE record per item
+-- declaring a `closure_kind` from the CLOSED set `{behaviour, evidence-only}`:
+--
+--   behaviour      the item changed executable behaviour (or is a Bug/Feature,
+--                  which are executable-behaviour claims by §11.4.16's own
+--                  definitions). The five-link chain is STILL the only thing
+--                  that satisfies the sweep; this record is a declaration, not
+--                  a substitute.
+--   evidence-only  the item changed no executable surface. It must carry a
+--                  reason from the consumer's closed reason set, a free-text
+--                  justification, a HASHED evidence artifact (§11.4.226(2): the
+--                  artifact that justifies it, not a label), the subject path
+--                  set, and a git commit that is re-read at sweep time.
+--
+-- ── The dodge is closed structurally, not by policy (§11.4.241) ─────────────
+-- `closure_kind` is a DECLARATION the sweep NEVER trusts. It re-DERIVES the
+-- ADMISSIBLE kind from data the closing author does not control in this row
+-- (the item's Type in the SSoT, and whether an executable guard is registered
+-- for it) and refuses a contradicted declaration. So:
+--   * a `Bug` or a `Feature` can never hold an admissible `evidence-only`
+--     closure — §11.4.16 defines both as executable-behaviour claims;
+--   * an item with ANY `guard_registry` row can never hold one either — a
+--     registered executable guard IS proof the subject is executable;
+--   * for the one remaining shape (`Task`, no guard) the declared subject set
+--     must EQUAL the path set re-read from `git show` on the recorded commit,
+--     and every path in it must be non-executable-class. A prose-only commit
+--     that names only prose cannot carry an executable fix.
+-- The escape therefore requires forging a git history, not ticking a box, and
+-- a contradicted declaration is a hard FAIL finding (never silently ignored).
+--
 -- ── Illegal states are unrepresentable, not merely checked (§11.4.241) ──────
 -- The CHECK constraints below are the "type system / API shape" rungs, not
 -- documentation: a verdict row CANNOT be stored with an empty fingerprint, an
@@ -38,6 +79,14 @@
 -- harness wrote it. Provenance against forgery stays with the §11.4.115(F)
 -- fingerprint re-verification and §11.4.268 tamper evidence, layered — not
 -- eliminated.
+--
+-- For an `evidence-only` closure the same boundary applies and is worth stating:
+-- the sweep proves the recorded evidence file still hashes to the recorded
+-- digest and that the recorded commit touched only non-executable paths. It
+-- does NOT prove the commit is the ONLY commit the item's work landed in — a
+-- split of the real fix into an undeclared executable commit is forgery that
+-- only review/§11.4.268 tamper evidence can catch. What the mechanism removes
+-- is the SILENT escape: a plain declaration with nothing re-verified behind it.
 --
 -- ── Usage ───────────────────────────────────────────────────────────────────
 --   sqlite3 <custody_db> < custody_schema.sql
@@ -117,6 +166,55 @@ CREATE TABLE IF NOT EXISTS verdicts (
 
 CREATE INDEX IF NOT EXISTS verdicts_guard_idx ON verdicts (guard_id, polarity);
 
+-- ── The `closure_kind` declaration + the evidence-only closure record ───────
+-- One record per item (PRIMARY KEY → re-registering REPLACES, so the record is
+-- idempotent and a stale kind cannot linger beside a fresh one).
+--
+-- Which checks live in SQL and which in the sweep is deliberate:
+--   * `closure_kind` is a UNIVERSAL closed set (§11.4.17), so it is a CHECK
+--     here — an out-of-set kind is unrepresentable, not merely rejected.
+--   * `reason_code` is CONSUMER DATA (§11.4.35): the closed reason set lives in
+--     `config/custody.conf`, never as a literal in this project-agnostic file.
+--     The CHECK here can only require non-emptiness; membership is enforced by
+--     the sweep against the consumer's declared set, and an undeclared set with
+--     a live closure is a CONFIG ERROR (fails closed — never an assumed set).
+--   * the digest, the commit and the subject-path classes are re-verified
+--     against reality by the sweep (§11.4.200: a record's own fields are not
+--     proof of themselves); the CHECKs keep the obvious holes shut.
+CREATE TABLE IF NOT EXISTS evidence_closures (
+    -- the item's stable id (§11.4.54); exact match, same join discipline as
+    -- `guard_registry.item_id`.
+    item_id         TEXT PRIMARY KEY CHECK (length(trim(item_id)) > 0),
+    -- the closed vocabulary. `behaviour` is a DECLARATION ONLY: it satisfies
+    -- nothing and the five-link chain still decides. `evidence-only` is the
+    -- alternative closure shape, admissible only where the sweep re-derives it.
+    closure_kind    TEXT NOT NULL
+                    CHECK (closure_kind IN ('behaviour', 'evidence-only')),
+    -- member of the consumer's declared closed reason set (enforced by the
+    -- sweep — see the note above on why no literal set lives here).
+    reason_code     TEXT NOT NULL CHECK (length(trim(reason_code)) > 0),
+    -- REQUIRED free text. The 40-char floor is a universal anti-label floor
+    -- ("prose" and "n/a" are not justifications); a consumer MAY raise it via
+    -- `evidence_only_min_justification` and MAY NOT lower it.
+    justification   TEXT NOT NULL CHECK (length(trim(justification)) >= 40),
+    -- the artifact that justifies the closure (§11.4.226(2): real evidence, not
+    -- a label). Its digest is re-checked on every sweep, so replacing the file
+    -- silently invalidates the closure.
+    evidence_path   TEXT NOT NULL CHECK (length(trim(evidence_path)) > 0),
+    evidence_sha256 TEXT NOT NULL
+                    CHECK (length(evidence_sha256) = 64
+                       AND evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- NEWLINE-separated repository-relative paths the item's change touched.
+    -- Must EQUAL the set re-read from `commit_ref` (see the sweep).
+    subject_paths   TEXT NOT NULL CHECK (length(trim(subject_paths)) > 0),
+    -- the commit whose changed-path set is re-read at sweep time. REQUIRED: an
+    -- evidence-only closure with no machine-readable change record is exactly
+    -- the unverifiable declaration this table exists to replace.
+    commit_ref      TEXT NOT NULL CHECK (length(trim(commit_ref)) > 0),
+    recorded_by     TEXT NOT NULL CHECK (length(trim(recorded_by)) > 0),
+    at              TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- ── The API shape: what counts as a VALID pair, defined exactly once ────────
 -- §11.4.115(F)(2): "GREEN is acceptable only with a prior RED whose exit != 0
 -- on the PRE-fix artifact; GREEN's fingerprint != RED's fingerprint (an
@@ -164,4 +262,11 @@ CREATE TABLE IF NOT EXISTS custody_meta (
     last_modified TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-INSERT OR IGNORE INTO custody_meta (key, value) VALUES ('schema_version', '1');
+INSERT OR IGNORE INTO custody_meta (key, value) VALUES ('schema_version', '2');
+-- Upgrade an older store in place: `IF NOT EXISTS` created the new table above,
+-- and the version is lifted so `apply_custody_schema.sh`'s read-back can tell a
+-- CURRENT store from one that predates `evidence_closures` instead of silently
+-- accepting both. Idempotent: the second run matches nothing.
+UPDATE custody_meta
+   SET value = '2', last_modified = datetime('now')
+ WHERE key = 'schema_version' AND value <> '2';

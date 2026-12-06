@@ -1,6 +1,6 @@
 # cm_status_custody_sweep.sh
-**Revision:** 1
-**Last modified:** 2026-12-05T22:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T18:03:11Z
 
 ## Overview
 
@@ -55,6 +55,10 @@ bash scripts/gates/cm_status_custody_sweep.sh --seam a
    `--config <CUSTODY_CONFIG or config/custody.conf>` only when absent.
 4. `exec python3 <engine> <injected defaults> "$@"` — one process, no wrapper
    state, and the engine's `VERDICT:` / `CUSTODY:` lines pass through verbatim.
+   The counts line is
+   `CUSTODY: done=… complete=… evidence_only=… incomplete=… ratchet=… new=…`;
+   `complete` and `evidence_only` are separate on purpose, so an item closed on
+   evidence rather than on an executable guard is never read as chain-guarded.
 
 ### Exit codes (mapped by the §11.4.32 sweep set)
 
