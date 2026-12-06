@@ -70,12 +70,14 @@
 #   cm_faq_from_real_questions_mutation_test.sh).
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
-#   0 — every declared component's FAQ is OK + fully sourced, or zero
-#       components declared.
+#   0 — every declared component's FAQ is OK + fully sourced.
 #   1 — at least one declared component's FAQ is MISSING/EMPTY/INCOMPLETE, has
 #       zero Source: citations, cites an unresolved id, or its corpus is
 #       missing/empty.
 #   2 — environment error (root not found, or lib_doc_manifest.sh missing).
+#   3 — SKIP: zero components declared. An absent subject is SKIP-with-reason,
+#       NEVER PASS (§11.4.3, §11.4.201(6)) — a PASS there would record a green
+#       where nothing was examined.
 #
 # Classification: universal (§11.4.17).
 

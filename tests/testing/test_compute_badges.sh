@@ -188,7 +188,7 @@ h0="$(sha256sum "$K/README.md" | cut -d' ' -f1)"
 COMPUTE --root "$K" --check >/dev/null 2>&1; check "--check exits 0 on a current row" "$?" "0"
 check "--check wrote nothing to the README" "$(sha256sum "$K/README.md" | cut -d' ' -f1)" "$h0"
 
-printf '# Fixture\n\nStale hand-typed row: ![Gates](https://img.shields.io/badge/gates-201%2F201_paired-green)\n' >"$K/README.md"
+printf '# Fixture\n\nStale hand-typed row: ![Gates](https://img.shields.io/badge/gates-201%%2F201_paired-green)\n' >"$K/README.md"
 h1="$(sha256sum "$K/README.md" | cut -d' ' -f1)"
 COMPUTE --root "$K" --check >/dev/null 2>&1; check "--check exits 1 on a stale row" "$?" "1"
 check "--check wrote nothing on drift" "$(sha256sum "$K/README.md" | cut -d' ' -f1)" "$h1"

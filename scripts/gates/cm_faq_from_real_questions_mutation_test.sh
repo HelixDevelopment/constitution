@@ -23,7 +23,9 @@
 #   T5 — restore, then delete the corpus file -> FAILs, reason=CORPUS_MISSING.
 #   T6 — restore, then empty the FAQ file -> FAILs, reason=EMPTY.
 #   T7 — false-positive guard: header-only manifest (zero components
-#        declared) -> PASSES (gate does not fire on nothing declared).
+#        declared) -> SKIPs (exit 3). An absent subject is SKIP-with-reason,
+#        never PASS (§11.4.3, §11.4.201(6)); asserting exit 3 keeps BOTH
+#        failure modes out — a false PASS (0) and a false-positive refusal (1).
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_faq_from_real_questions_mutation_test.sh
@@ -180,10 +182,18 @@ cat > "$scratch/docs/faq/MANIFEST.tsv" << 'EOF'
 # component_id	faq_path	corpus_path
 EOF
 out="$("$gate" --root "$scratch" 2>&1)"; rc=$?
-if [ "$rc" -eq 0 ]; then
-    echo "MUTATION-TEST: T7 false-positive guard (empty manifest) PASSED as required — gate does not fire on nothing declared"
+# Exit 3 = SKIP (nothing declared). Pinning SKIP rather than merely "not 1"
+# keeps BOTH failure modes out: a false PASS (0) would record a green where
+# nothing was examined (§11.4.201(6)), and a false-positive refusal (1) would
+# refuse a clean project for having declared nothing (§11.4.201(1)).
+if [ "$rc" -eq 3 ]; then
+    echo "MUTATION-TEST: T7 false-positive guard (empty manifest) correctly SKIPped (exit 3) — absent subject is never PASS"
+elif [ "$rc" -eq 0 ]; then
+    echo "MUTATION-TEST-FAIL: T7 false-positive guard: empty manifest returned PASS (exit 0) — a PASS with nothing examined is the §11.4.201(6) false-null"
+    echo "$out"
+    fail_count=$((fail_count + 1))
 else
-    echo "MUTATION-TEST-FAIL: T7 false-positive guard: empty manifest incorrectly FAILED"
+    echo "MUTATION-TEST-FAIL: T7 false-positive guard: empty manifest gave exit ${rc}, expected 3 (SKIP) — a bare refusal of a clean project is a false positive"
     echo "$out"
     fail_count=$((fail_count + 1))
 fi

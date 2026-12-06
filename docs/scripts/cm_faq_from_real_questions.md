@@ -60,10 +60,12 @@ Flags: `--root <dir>`, `--manifest <path>`, `-h|--help`.
 | `0` | Every declared FAQ exists, cites at least one real question, has all citations resolve, and has a non-empty corpus. |
 | `1` | At least one FAQ FAILed — missing/empty/incomplete, zero citations, an unresolvable citation, or a missing/empty corpus. |
 | `2` | **BLIND** — the project root or `lib_doc_manifest.sh` could not be read. |
+| `3` | **SKIP** — zero components declared, so there was no subject to judge. Never a PASS (§11.4.3, §11.4.201(6)). |
 
-Keep BLIND and FAIL apart here: **exit 1 on a fabricated citation is the gate working** — the FAQ claims a
-source that does not exist in the corpus. **Exit 2 means the gate never compared anything**, usually because
-the shared manifest library is missing from the checkout; the FAQs themselves are unjudged.
+Keep BLIND, SKIP, FAIL and PASS apart here: **exit 1 on a fabricated citation is the gate working** — the FAQ
+claims a source that does not exist in the corpus. **Exit 2 means the gate never compared anything**, usually
+because the shared manifest library is missing from the checkout; the FAQs themselves are unjudged. **Exit 3
+means there was nothing to judge at all** — recorded as an honest SKIP, never promoted to a green PASS.
 
 ## Edge cases
 - **A citation that does not resolve is worse than no citation.** Shape (b) alone would accept a single
