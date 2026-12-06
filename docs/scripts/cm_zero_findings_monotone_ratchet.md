@@ -1,6 +1,6 @@
 # cm_zero_findings_monotone_ratchet.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T19:16:40Z
+**Revision:** 2
+**Last modified:** 2026-12-06T17:39:22Z
 
 ## Overview
 Asserts **§11.4.261(C)**: the per-class **and** total finding count in the zero-findings ledger never exceeds its
@@ -15,7 +15,25 @@ Four rules:
    the invariant is `<=`, not `<`.
 3. A class present in the **ledger** but absent from the snapshot has an implicit ceiling of **0** — a new finding
    class must be explicitly ratcheted, even at 0, before any instance is tolerated.
-4. The reserved class name `TOTAL` ceilings the **sum** of all per-class ledger counts.
+4. The **two reserved keys each ceiling ONE metric**, never a shared total:
+   `CODE_TOTAL` ceilings the SUM of the CODEBASE classes and `UNIMPLEMENTED_GATE_DEBT` ceilings the SUM of the
+   REGISTER classes. Each has its own ceiling, so promise-list rows can neither spend code headroom nor mask code
+   growth.
+
+### Why there are two totals and not one (measured 2026-12-06)
+
+§11.4.261(A)'s closed vocabulary mixes two **incompatible** measurements. Nine classes are findings an auditor finds
+by **scanning the tree**; class 2 (`gap`) is the **size of a promise list** — one row per gate name registered as owed
+in `scripts/gates/gate_ledger_deferrals.tsv`, read from a file and never from the codebase. Summing them made the
+single `TOTAL` meaningless as a code-debt number: measured then, **585 of the 1885 rows** the sweep emitted were
+registry rows, i.e. 31% of what was reported as "findings" were not code findings at all.
+
+So `TOTAL` was **decomposed, not re-baselined** — `CODE_TOTAL` (1299) plus `UNIMPLEMENTED_GATE_DEBT` (585) is exactly
+the previous `TOTAL` (1884), with each share now on its own ceiling. Which classes are register-kind is **data**:
+`docs/findings/zero_findings_class_kinds.tsv` (one `<class>\t<kind>` row, kind ∈ `{code, register}`; a class not
+listed counts as `code`, the conservative direction). A snapshot still carrying the retired bare `TOTAL` key is
+**refused** (`LEGACY_TOTAL_KEY_AMBIGUOUS`) because that key does not record which metric its number meant; the fix is
+one line — regenerate from `scripts/audit/zero_findings_sweep.sh --summary-only`.
 
 ## Prerequisites
 - `bash`, `grep`, `sed`.
@@ -24,6 +42,9 @@ Four rules:
   `cm_every_finding_closed_or_tracked.sh`, so both gates read **one shared ledger**).
 - `--ratchet` — ratchet-snapshot TSV, one `<class>\t<max-count>` per line, `#` comments and blank lines tolerated,
   default `docs/findings/zero_findings_ratchet.tsv`.
+- `--class-kinds` — class-kind registry TSV, one `<class>\t<code|register>` per line, default
+  `docs/findings/zero_findings_class_kinds.tsv`. **Required**: without it the code-vs-register split cannot be
+  computed and the gate FAILs `CLASS_KINDS_MISSING` rather than guessing one total.
 - Read-only; nothing is written.
 
 ## Usage examples
@@ -34,19 +55,22 @@ bash scripts/gates/cm_zero_findings_monotone_ratchet.sh
 # a different project root
 bash scripts/gates/cm_zero_findings_monotone_ratchet.sh --root /path/to/project
 
-# explicit ledger and snapshot
+# explicit ledger, snapshot and class-kind registry
 bash scripts/gates/cm_zero_findings_monotone_ratchet.sh --root /path/to/project \
   --ledger docs/findings/zero_findings_ledger.jsonl \
-  --ratchet docs/findings/zero_findings_ratchet.tsv
+  --ratchet docs/findings/zero_findings_ratchet.tsv \
+  --class-kinds docs/findings/zero_findings_class_kinds.tsv
 ```
-Flags are `--root`, `--ledger`, `--ratchet`. There is no `--quiet` and no `--selftest`.
+Flags are `--root`, `--ledger`, `--ratchet`, `--class-kinds`, `--live` (default), `--from-ledger`, `--standalone-canon`.
+There is no `--quiet` and no `--selftest`.
 
 ## Exit codes
 | Code | Meaning |
 | --- | --- |
-| `0` | PASS — every class's live count is within its ceiling (or has zero findings and no entry). |
-| `1` | FAIL — at least one class's live count exceeds its ceiling. |
-| `2` | Environment error — root not found, **or the ratchet-snapshot is missing**. |
+| `0` | PASS — every per-class count and both metric ceilings hold. |
+| `1` | FAIL — a class, `CODE_TOTAL` or `UNIMPLEMENTED_GATE_DEBT` exceeds its ceiling; or the class-kind registry is missing/malformed; or the snapshot carries the retired `TOTAL` key. |
+| `2` | Environment error — root not found, **or the ratchet-snapshot is missing** (in `--live` mode: the sweep is absent or produced no ledger). |
+| `3` | `SKIP` — `--standalone-canon` declared and no snapshot exists (honest SKIP, never a PASS). |
 
 Note the documentation/behaviour nuance: the prose says a missing snapshot is a "hard **FAIL**, never a
 BLIND/skip", while the exit-code table places it under `2`. Read the `SUMMARY`/banner text as well as the code — do
@@ -55,9 +79,12 @@ not infer "PASS" from anything but `0`.
 ## Edge cases
 - **Missing ratchet-snapshot** → exit `2`, never a vacuous PASS. This is the anchor's explicit rule: "we never
   recorded a baseline" is the absence of the mechanism, not compliance.
-- **`TOTAL` is reserved.** A snapshot row for `TOTAL` ceilings the sum, so per-class headroom cannot be played off
-  against a total that is quietly ignored. Conversely, per-class ceilings that did not constrain the total would be
-  decoration — hence both.
+- **`TOTAL` is retired, not reserved.** A snapshot row for the bare `TOTAL` key is refused
+  (`LEGACY_TOTAL_KEY_AMBIGUOUS`): its number does not say whether it meant code findings, register rows, or their
+  sum, and guessing is precisely the ambiguity the split removes. `CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT`
+  replace it — regenerate the snapshot from `scripts/audit/zero_findings_sweep.sh --summary-only`.
+- **A missing class-kind registry is a FAIL** (`CLASS_KINDS_MISSING`), never a single merged total: a consumer
+  ships `docs/findings/zero_findings_class_kinds.tsv` beside its snapshot.
 - **An un-ratcheted class in the ledger** has an implicit ceiling of `0`; the first instance FAILs until the class is
   explicitly ratcheted. This is deliberate: a brand-new class must be declared, not silently absorbed.
 - **Equality passes.** `live == ceiling` is the healthy state, not a warning.
@@ -66,24 +93,31 @@ not infer "PASS" from anything but `0`.
   cross-commit audit is a heavier, separate verification a consuming project may layer on top.
 
 ## Internal behaviour
-1. Resolves `--root`, `--ledger`, `--ratchet`; a missing root or snapshot is exit `2`.
-2. Parses the snapshot TSV into `class → ceiling`, reserving `TOTAL`.
-3. Parses the ledger, counting findings per class, and computes the total.
-4. For each snapshot class, compares the live count with the ceiling; for any ledger class not in the snapshot,
-   compares against an implicit `0`; for `TOTAL`, compares the summed counts.
-5. Prints one `OK`/`FAIL` line per class plus a `SUMMARY ... total_live=<n> fail=<n>` line and the banner.
+1. Resolves `--root`, `--ledger`, `--ratchet`, `--class-kinds`; a missing root or snapshot is exit `2`, a missing
+   registry is exit `1`.
+2. Parses the class-kind registry into a `register`-class set (a malformed kind row is exit `1`).
+3. Parses the snapshot TSV into `class → ceiling`, reserving `CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT` and
+   refusing the retired `TOTAL`.
+4. Parses the ledger, counting findings per class, and splitting them into the code sum and the register sum.
+5. For each snapshot class, compares the live count with the ceiling; for any ledger class not in the snapshot,
+   compares against an implicit `0`; then compares `CODE_TOTAL` with the code sum and `UNIMPLEMENTED_GATE_DEBT` with
+   the register sum.
+6. Prints one `OK`/`FAIL` line per class and per metric, plus a
+   `SUMMARY ... code_total=<n> unimplemented_gate_debt=<n> rows=<n> fail=<n>` line and the banner.
 
 ## Paired mutation
 `scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh` is the §1.1 paired mutation and the file the
-release suite invokes. It adds a ledger row that pushes one class above its ceiling (must FAIL), adds a ledger class
-absent from the snapshot (must FAIL against the implicit 0), and removes the snapshot file (must exit `2`) — proving
-all three rules fire.
+release suite invokes. Besides the ceiling/equality/missing-snapshot cases it carries the **separation** cases
+(`T10`–`T14`): the retired `TOTAL` key is refused, register rows that breach only the debt metric do NOT touch
+`CODE_TOTAL` (`T11`), promise-list debt inside its own ceiling never fails a zero code ceiling (`T12`, the
+false-positive guard), code rows fail the code metric (`T13`), and a missing class-kind registry fails closed (`T14`).
 
 ## Related scripts
 - `scripts/gates/cm_zero_findings_audit_sweep.sh` — the sweep that *emits* the ledger.
 - `scripts/gates/cm_every_finding_closed_or_tracked.sh` — the disposition half, reading the same ledger.
-- `docs/findings/zero_findings_ledger.jsonl`, `docs/findings/zero_findings_ratchet.tsv` — the shared ledger and the
-  checked-in ceilings.
+- `docs/findings/zero_findings_ledger.jsonl`, `docs/findings/zero_findings_ratchet.tsv`,
+  `docs/findings/zero_findings_class_kinds.tsv` — the shared ledger, the checked-in ceilings, and the code-vs-register
+  class-kind registry.
 - `scripts/gates/cm_escape_ratchet.sh` — the §11.4.238 escape-count ratchet, the same pattern for a different metric.
 - `Constitution.md` §11.4.261, §11.4.135, §11.4.66, §11.4.224 — the anchors.
 

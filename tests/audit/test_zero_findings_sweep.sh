@@ -34,6 +34,18 @@
 #       CM-ZERO-FINDINGS-MONOTONE-RATCHET PASS, and planting ONE extra finding
 #       of a ratcheted class (without re-ratcheting) makes it FAIL. A ratchet
 #       that cannot detect growth is decoration.
+#   T20 METRIC SEPARATION (shape): the summary carries exactly ONE `CODE_TOTAL`
+#       and ONE `UNIMPLEMENTED_GATE_DEBT` line, NO bare `TOTAL`, the two metrics
+#       sum to the per-class rows, and a `gap` (register) row lands only in
+#       UNIMPLEMENTED_GATE_DEBT.
+#   T21 METRIC SEPARATION (the load-bearing proof): appending ONE row to a copy
+#       of the deferral registry raises UNIMPLEMENTED_GATE_DEBT by exactly one
+#       while CODE_TOTAL does not move at all — promise-list rows can no longer
+#       inflate the number reported as code findings.
+#   T22 FAIL-CLOSED registry handling: a missing class-kind registry, an
+#       unknown-kind registry, and a registry naming a class outside the closed
+#       vocabulary all exit 2 (`CLASS_KINDS_*`) instead of emitting one
+#       ambiguous total.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   bash tests/audit/test_zero_findings_sweep.sh
@@ -238,19 +250,24 @@ else
 fi
 
 # ── T18 gate integration: ratchet PASSes on its own baseline, FAILs on growth ─
+# A consumer of the ratchet gate ships the class-kind registry beside the
+# snapshot (the gate needs the code-vs-register split and FAILs closed without
+# it), so the fixture carries one too.
 gr="$D/gate"; mkdir -p "$gr/scripts" "$gr/docs/findings"
 printf '#!/usr/bin/env bash\nset -u\n# TODO: planted\n' > "$gr/scripts/t.sh"
+printf '# class\tkind\ngap\tregister\nshortcoming\tcode\nweak_spot\tcode\ndanger_zone\tcode\ntodo_fixme_placeholder\tcode\nskipped_test\tcode\nbluff\tcode\nunresolved_item\tcode\ndivergent_stale_orphan\tcode\nuncatalogued_antipattern\tcode\n' \
+    > "$gr/docs/findings/zero_findings_class_kinds.tsv"
 bash "$sweep" --root "$gr" --out "$gr/docs/findings/zero_findings_ledger.jsonl" --quiet 2>/dev/null
 { echo '# generated from --summary-only'; bash "$sweep" --root "$gr" --summary-only 2>/dev/null; } \
     > "$gr/docs/findings/zero_findings_ratchet.tsv"
-if bash "$ratchet_gate" --root "$gr" >/dev/null 2>&1; then
+if bash "$ratchet_gate" --root "$gr" --from-ledger >/dev/null 2>&1; then
     ok "T18a ratchet gate PASSes on the sweep's own measured baseline"
 else
     bad "T18a ratchet gate FAILED on its own baseline"
 fi
 printf '#!/usr/bin/env bash\nset -u\n# TODO: a second finding\n' > "$gr/scripts/t2.sh"
 bash "$sweep" --root "$gr" --out "$gr/docs/findings/zero_findings_ledger.jsonl" --quiet 2>/dev/null
-if bash "$ratchet_gate" --root "$gr" >/dev/null 2>&1; then
+if bash "$ratchet_gate" --root "$gr" --from-ledger >/dev/null 2>&1; then
     bad "T18b ratchet gate PASSED although one class GREW above its ceiling (decoration)"
 else
     ok "T18b ratchet gate FAILs when a ratcheted class grows (the ratchet is load-bearing)"
@@ -261,6 +278,79 @@ if bash "$sweep_gate" --root "$src" >/dev/null 2>&1; then
     ok "T19 CM-ZERO-FINDINGS-AUDIT-SWEEP PASSes on this repository"
 else
     bad "T19 CM-ZERO-FINDINGS-AUDIT-SWEEP FAILs on this repository"
+fi
+
+# ── T20–T22 the CODE / REGISTER metric separation ───────────────────────────
+# The defect these cases pin down (measured 2026-12-06): the sweep summed NINE
+# codebase-scan classes with ONE promise-list class (`gap` — one row per gate
+# name registered as owed in scripts/gates/gate_ledger_deferrals.tsv), so 585 of
+# the 1885 rows it reported as "findings" were registry rows, never code
+# findings. The summary now reports CODE_TOTAL and UNIMPLEMENTED_GATE_DEBT apart.
+sep="$D/separation"
+mk_sep_tree() { # $1 = number of deferral rows in the tree's registry copy
+    rm -rf "$sep"; mkdir -p "$sep/scripts/gates" "$sep/docs"
+    # one CODE finding (a TODO marker) and nothing else that any detector fires on
+    printf '#!/usr/bin/env bash\nset -u\n# TODO: planted code-side finding\necho ok\n' > "$sep/scripts/todo.sh"
+    printf '## CON-001 (closed) — done\n\n**Status:** Fixed (→ Fixed.md)\n**Type:** Task\n' > "$sep/docs/Issues.md"
+    { printf '# gate\titem\tnote\n'; i=1
+      while [ "$i" -le "$1" ]; do
+          printf 'CM-PLANTED-OWED-%s\tOWED-GATE-9%s\tplanted promise-list row\n' "$i" "$i"
+          i=$((i + 1))
+      done
+    } > "$sep/scripts/gates/gate_ledger_deferrals.tsv"
+}
+summary_of() { bash "$sweep" --root "$1" --summary-only 2>/dev/null; }
+metric_of() { # $1 = summary text, $2 = metric name
+    printf '%s\n' "$1" | awk -F'\t' -v k="$2" '$1 == k { print $2 }'
+}
+
+mk_sep_tree 2
+sep_sum="$(summary_of "$sep")"
+sep_code="$(metric_of "$sep_sum" CODE_TOTAL)"
+sep_debt="$(metric_of "$sep_sum" UNIMPLEMENTED_GATE_DEBT)"
+sep_perclass="$(printf '%s\n' "$sep_sum" | awk -F'\t' '$1 != "CODE_TOTAL" && $1 != "UNIMPLEMENTED_GATE_DEBT" && $1 != "TOTAL"' | grep -c . || true)"
+sep_sum_of_classes="$(printf '%s\n' "$sep_sum" | awk -F'\t' '$1 != "CODE_TOTAL" && $1 != "UNIMPLEMENTED_GATE_DEBT" && $1 != "TOTAL" { s += $2 } END { print s + 0 }')"
+sep_bare_total="$(printf '%s\n' "$sep_sum" | awk -F'\t' '$1 == "TOTAL" { print $2 }')"
+sep_code_lines="$(printf '%s\n' "$sep_sum" | grep -c '^CODE_TOTAL' || true)"
+sep_debt_lines="$(printf '%s\n' "$sep_sum" | grep -c '^UNIMPLEMENTED_GATE_DEBT' || true)"
+if [ "$sep_code" = "1" ] && [ "$sep_debt" = "2" ] \
+   && [ "$sep_perclass" = "10" ] \
+   && [ "$sep_sum_of_classes" = "$((sep_code + sep_debt))" ] \
+   && [ -z "$sep_bare_total" ] \
+   && [ "$sep_code_lines" = "1" ] && [ "$sep_debt_lines" = "1" ]; then
+    ok "T20 summary separates CODE_TOTAL=1 (code marker) from UNIMPLEMENTED_GATE_DEBT=2 (promise-list rows); 10 per-class rows; no bare TOTAL"
+else
+    bad "T20 summary separation wrong: CODE_TOTAL='${sep_code}' UNIMPLEMENTED_GATE_DEBT='${sep_debt}' per-class-rows='${sep_perclass}' classes-sum='${sep_sum_of_classes}' TOTAL='${sep_bare_total}' code-lines='${sep_code_lines}' debt-lines='${sep_debt_lines}'"
+fi
+
+# T21 THE PROOF: append one promise-list row -> the debt metric moves, the code
+# metric does not. The code side of the tree is untouched between the two runs.
+before_sum="$(summary_of "$sep")"
+printf 'CM-PLANTED-OWED-3\tOWED-GATE-93\tappended row\n' >> "$sep/scripts/gates/gate_ledger_deferrals.tsv"
+after_sum="$(summary_of "$sep")"
+b_code="$(metric_of "$before_sum" CODE_TOTAL)";  a_code="$(metric_of "$after_sum" CODE_TOTAL)"
+b_debt="$(metric_of "$before_sum" UNIMPLEMENTED_GATE_DEBT)"; a_debt="$(metric_of "$after_sum" UNIMPLEMENTED_GATE_DEBT)"
+if [ "$a_code" = "$b_code" ] && [ "$a_debt" = "$((b_debt + 1))" ]; then
+    ok "T21 appending one registry row raised UNIMPLEMENTED_GATE_DEBT ${b_debt}->${a_debt} and left CODE_TOTAL unchanged at ${a_code} (the separation is load-bearing)"
+else
+    bad "T21 separation NOT load-bearing: CODE_TOTAL ${b_code}->${a_code} (must not move), UNIMPLEMENTED_GATE_DEBT ${b_debt}->${a_debt} (must rise by 1)"
+fi
+
+# T22 fail-closed class-kind registry (never one ambiguous total)
+mk_sep_tree 1
+sin="$D/kinds_missing.tsv"
+rm -f "$sin"
+out_missing="$(bash "$sweep" --root "$sep" --summary-only --class-kinds "$sin" 2>&1 >/dev/null)"; rc_missing=$?
+printf 'gap\tnot_a_kind\n' > "$D/kinds_bad_kind.tsv"
+out_kind="$(bash "$sweep" --root "$sep" --summary-only --class-kinds "$D/kinds_bad_kind.tsv" 2>&1 >/dev/null)"; rc_kind=$?
+printf 'not_a_class\tregister\n' > "$D/kinds_unknown_class.tsv"
+out_cls="$(bash "$sweep" --root "$sep" --summary-only --class-kinds "$D/kinds_unknown_class.tsv" 2>&1 >/dev/null)"; rc_cls=$?
+if [ "$rc_missing" -eq 2 ] && printf '%s' "$out_missing" | grep -q 'CLASS_KINDS_MISSING' \
+   && [ "$rc_kind" -eq 2 ] && printf '%s' "$out_kind" | grep -q 'CLASS_KINDS_MALFORMED' \
+   && [ "$rc_cls" -eq 2 ] && printf '%s' "$out_cls" | grep -q 'CLASS_KINDS_UNKNOWN_CLASS'; then
+    ok "T22 missing / unknown-kind / unknown-class registry each exit 2 with CLASS_KINDS_* (fail closed, no guessed total)"
+else
+    bad "T22 registry fail-closed wrong: missing(rc=${rc_missing}) kind(rc=${rc_kind}) class(rc=${rc_cls}) out='${out_missing}'|'${out_kind}'|'${out_cls}'"
 fi
 
 echo "# test_zero_findings_sweep: pass=$pass fail=$fail"

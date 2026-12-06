@@ -16,6 +16,9 @@
 #    2. gap                          a CM-* gate NAMED in the corpus that has
 #                                    no implementation site and is registered
 #                                    as owed debt in gate_ledger_deferrals.tsv
+#                                    — a REGISTER class: ONE row per promise
+#                                    list entry, NOT a codebase scan (see the
+#                                    METRICS section: it never enters CODE_TOTAL)
 #    3. weak_spot                    shell script that never enables `set -u`
 #                                    (unset-variable fragility, the §11.4.287
 #                                    incident's root hazard)
@@ -91,12 +94,22 @@
 #                         own location — never from the caller's cwd).
 #     --out <file>        write the JSONL ledger to <file> ATOMICALLY
 #                         (temp file + rename). Default: ledger on stdout.
-#     --summary           print `<class>\t<count>` lines to STDERR after the
-#                         run (informational; does not change the ledger).
-#     --summary-only      print only `<class>\t<count>` lines (sorted by the
-#                         closed vocabulary order, plus a TOTAL line) to
-#                         STDOUT; emits no ledger. This is the mode the ratchet
-#                         snapshot is generated from.
+#     --summary           print the summary (the `<class>\t<count>` lines plus
+#                         the two METRIC lines, below) to STDERR after the run
+#                         (informational; does not change the ledger).
+#     --summary-only      print only the summary — `<class>\t<count>` lines in
+#                         closed vocabulary order, then `CODE_TOTAL` and
+#                         `UNIMPLEMENTED_GATE_DEBT` — to STDOUT; emits no
+#                         ledger. This is the mode the ratchet snapshot is
+#                         generated from.
+#     --class-kinds <f>   the class-kind registry (default:
+#                         <this repo>/docs/findings/zero_findings_class_kinds.tsv,
+#                         resolved from the SCRIPT's own repository, never from
+#                         --root: the kind of a class is a property of this
+#                         sweep's vocabulary, not of the tree being scanned).
+#                         Required by --summary / --summary-only; a missing or
+#                         malformed registry exits 2 rather than emitting an
+#                         ambiguous single total (§11.4.6).
 #     --quiet             suppress the informational stderr report.
 #     --selftest          run the golden-good / golden-bad / negative-control
 #                         fixtures (see below) and exit 0 ONLY when the sweep
@@ -120,8 +133,37 @@
 # Exits 0 only when all three hold; otherwise exits 1 and prints which class
 # or which fixture broke the contract. A sweep that reports the same on a
 # clean tree and a dirty tree is the false-negative PASS §11.4.201 forbids.
+# `--selftest` ALSO asserts the METRICS separation below: the golden-bad tree
+# plants exactly one register row, so a regression that folds register debt
+# back into CODE_TOTAL is named here instead of hiding inside one total.
+#
+# ── METRICS — why there is no single TOTAL (§11.4.261(C), measured 2026-12-06) ─
+# The closed vocabulary mixes TWO INCOMPATIBLE measurements, and summing them
+# made the total meaningless as a code-debt number (measured: 585 of the 1885
+# rows were registry rows, i.e. 31% of the "code findings" were not code at
+# all). So the summary reports them apart, and BOTH are honest:
+#
+#   per-class lines            one line per vocabulary class, unchanged — the
+#                              per-class ratchet ceilings keep working
+#   CODE_TOTAL                 sum of the CODEBASE classes (9 of the 10):
+#                              findings an auditor found IN the tree
+#   UNIMPLEMENTED_GATE_DEBT    sum of the REGISTER classes (`gap`): gate names
+#                              promised in gate_ledger_deferrals.tsv with no
+#                              implementation. REAL debt — reported, ratcheted,
+#                              and never called a code finding
+#
+# Which classes are register-kind is DATA (`zero_findings_class_kinds.tsv`,
+# one `<class>\t<kind>` row per vocabulary class, kind ∈ {code, register}); an
+# unlisted class counts as CODE, the conservative direction — a new class then
+# inflates the visible code number instead of hiding inside a register bucket.
+# Both metrics carry their OWN ceiling in the ratchet snapshot; neither can
+# borrow the other's headroom.
 #
 # ── Inputs ───────────────────────────────────────────────────────────────────
+#   <this repo>/docs/findings/zero_findings_class_kinds.tsv
+#                                                   (the code-vs-register
+#                                                   class-kind registry; only
+#                                                   needed for a summary)
 #   <root>/scripts/gates/gate_ledger_deferrals.tsv  (class 2: gap)
 #   <root>/docs/Issues.md                           (class 8: unresolved_item)
 #   all other classes read the root's tracked file set (git ls-files when the
@@ -146,7 +188,8 @@
 #   §11.4.261 (this sweep's mandate: closed vocabulary A, ledger B, ratchet C,
 #   closed-or-tracked D, no-vocabulary-narrowing E), §11.4.107(10)
 #   (self-validated analyzer), §11.4.201 (guard asserts the REAL condition;
-#   carrier vs thing), §11.4.287 (destructive-path safeguard — classes 3/4),
+#   carrier vs thing), §11.4.226 (evidence class, not a label — a register row
+#   is not a code finding), §11.4.287 (destructive-path safeguard — classes 3/4),
 #   §11.4.251 (byte-identical fork — class 9), §11.4.115(F) (a guard that
 #   cannot FAIL — class 7), §11.4.227(A) (the deferral registry — class 2),
 #   §11.4.15/§11.4.33 (item status vocabulary — class 8), §11.4.6 (no bluff,
@@ -156,7 +199,8 @@
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 — sweep completed (findings may exist — the RATCHET decides tolerance).
 #   1 — `--selftest` contract violated (a detector is dead, or a fixture bled).
-#   2 — environment/usage error (bad arg, unreadable root, unwritable --out).
+#   2 — environment/usage error (bad arg, unreadable root, unwritable --out,
+#       missing/malformed/unknown class-kind registry).
 #
 # Classification: universal (§11.4.17) — the closed vocabulary is constitutional
 # (§11.4.261(A)); the concrete paths/patterns are consumer data.
@@ -191,6 +235,63 @@ vocab_index() {
     return 0
 }
 
+# ── class-kind registry: CODE finding vs REGISTER row (the METRICS split) ────
+# §11.4.261(A)'s closed vocabulary is preserved verbatim (all ten classes are
+# still emitted per-class); what changes is only WHICH METRIC each class sums
+# into. The registry is DATA (docs/findings/zero_findings_class_kinds.tsv) and
+# lives with the SWEEP, not with --root: the kind of a class is a property of
+# this vocabulary. One `<class>\t<kind>` row per vocabulary class.
+CLASS_KINDS_REL="docs/findings/zero_findings_class_kinds.tsv"
+class_kinds=""              # --class-kinds override (empty = the default)
+REGISTER_CLASSES=()         # register-kind classes, populated by load_class_kinds
+
+kinds_default() {
+    local d
+    d="$(CDPATH='' cd -- "${here}/../.." 2>/dev/null && pwd -P)" || return 1
+    [ -n "$d" ] || return 1
+    printf '%s/%s\n' "$d" "$CLASS_KINDS_REL"
+}
+
+# load_class_kinds <path>
+#   Populates REGISTER_CLASSES (the register-kind classes). Every other class —
+#   listed as `code`, or unlisted — is a CODEBASE class and sums into
+#   CODE_TOTAL. FAILS CLOSED (returns 1, after an actionable message): an absent
+#   registry, an unknown kind, a duplicate row, or a class the sweep cannot emit
+#   all mean the split cannot be computed — and an ambiguous total is exactly
+#   what this mechanism exists to remove (§11.4.6: never guess a number).
+load_class_kinds() {
+    local path="$1" cls kind seen=" "
+    REGISTER_CLASSES=()
+    if [ ! -f "$path" ]; then
+        printf '%s: CLASS_KINDS_MISSING — no class-kind registry at %s; the code-vs-register split cannot be computed, so NO summary is emitted (never one ambiguous total)\n' "$SWEEP_NAME" "$path" >&2
+        return 1
+    fi
+    while IFS=$'\t' read -r cls kind || [ -n "${cls:-}" ]; do
+        cls="$(printf '%s' "${cls:-}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+        kind="$(printf '%s' "${kind:-}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+        [ -z "$cls" ] && continue
+        case "$cls" in \#*) continue ;; esac
+        case "$kind" in
+            code|register) : ;;
+            *)
+                printf '%s: CLASS_KINDS_MALFORMED — class %s has kind %s outside the closed set {code, register}\n' "$SWEEP_NAME" "$cls" "\"${kind}\"" >&2
+                return 1 ;;
+        esac
+        if [ "$(vocab_index "$cls")" = "99" ]; then
+            printf '%s: CLASS_KINDS_UNKNOWN_CLASS — %s names a class this sweep cannot emit (closed vocabulary drift)\n' "$SWEEP_NAME" "$path" "$cls" >&2
+            return 1
+        fi
+        case "$seen" in
+            *" $cls "*)
+                printf '%s: CLASS_KINDS_DUPLICATE — class %s is registered twice in %s\n' "$SWEEP_NAME" "$cls" "$path" >&2
+                return 1 ;;
+        esac
+        seen="${seen}${cls} "
+        [ "$kind" = "register" ] && REGISTER_CLASSES+=("$cls")
+    done < "$path"
+    return 0
+}
+
 root=""
 out_file=""
 summary=0
@@ -213,6 +314,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --root) [ $# -ge 2 ] || { echo "${SWEEP_NAME}: --root needs a value" >&2; exit 2; }; root="$2"; shift 2 ;;
         --out) [ $# -ge 2 ] || { echo "${SWEEP_NAME}: --out needs a value" >&2; exit 2; }; out_file="$2"; shift 2 ;;
+        --class-kinds) [ $# -ge 2 ] || { echo "${SWEEP_NAME}: --class-kinds needs a value" >&2; exit 2; }; class_kinds="$2"; shift 2 ;;
         --summary) summary=1; shift ;;
         --summary-only) summary_only=1; shift ;;
         --quiet) quiet=1; shift ;;
@@ -527,13 +629,23 @@ rows_to_jsonl() {
         }'
 }
 
-rows_to_summary() { # TSV -> "<class>\t<count>" in vocabulary order + TOTAL
-    awk -F'\t' -v vocab="$(printf '%s\n' "${VOCAB[@]}" | tr '\n' ',')" '
-        { count[$2]++ ; total++ }
+rows_to_summary() { # TSV -> per-class counts in vocabulary order, then CODE_TOTAL, then UNIMPLEMENTED_GATE_DEBT
+    awk -F'\t' -v vocab="$(printf '%s\n' "${VOCAB[@]}" | tr '\n' ',')" \
+               -v register="$(if [ "${#REGISTER_CLASSES[@]}" -gt 0 ]; then printf '%s\n' "${REGISTER_CLASSES[@]}"; fi)" '
+        BEGIN {
+            n = split(register, r, "\n")
+            for (i = 1; i <= n; i++) if (r[i] != "") is_register[r[i]] = 1
+        }
+        {
+            count[$2]++
+            if ($2 in is_register) debt++
+            else code++
+        }
         END {
             n = split(vocab, v, ",")
             for (i = 1; i <= n; i++) if (v[i] != "") printf "%s\t%d\n", v[i], (v[i] in count ? count[v[i]] : 0)
-            printf "TOTAL\t%d\n", (total + 0)
+            printf "CODE_TOTAL\t%d\n", (code + 0)
+            printf "UNIMPLEMENTED_GATE_DEBT\t%d\n", (debt + 0)
         }'
 }
 
@@ -719,6 +831,35 @@ EOF
         rc=1
     fi
 
+    # ---- the CODE and REGISTER metrics stay SEPARATED (§11.4.261(C)) --------
+    # golden_bad plants exactly ONE register row (class 2 `gap`) beside the nine
+    # code classes. The load-bearing honesty assertion is that the register row
+    # lands in UNIMPLEMENTED_GATE_DEBT and NOT in CODE_TOTAL — a regression that
+    # re-merges the two metrics is invisible in any single total, so it is
+    # asserted here BY NAME instead of inferred.
+    # The registry used here is a LOCAL fixture, never the repository's: the
+    # selftest must stay hermetic (it must behave the same when the sweep is
+    # copied elsewhere — a consumer checkout, a mutation-test scratch copy).
+    local kinds_path bad_sum bad_code bad_debt bad_bare want_code want_debt
+    kinds_path="${st}/class_kinds.tsv"
+    printf '# class\tkind\ngap\tregister\n' > "$kinds_path"
+    if ! load_class_kinds "$kinds_path"; then
+        echo "selftest: FAILED — the sweep's own class-kind fixture was rejected: ${kinds_path}" >&2
+        return 1
+    fi
+    bad_sum="$(printf '%s\n' "$bad_rows" | rows_to_summary)"
+    bad_code="$(printf '%s\n' "$bad_sum" | awk -F'\t' '$1 == "CODE_TOTAL" { print $2 }')"
+    bad_debt="$(printf '%s\n' "$bad_sum" | awk -F'\t' '$1 == "UNIMPLEMENTED_GATE_DEBT" { print $2 }')"
+    bad_bare="$(printf '%s\n' "$bad_sum" | awk -F'\t' '$1 == "TOTAL" { print $2 }')"
+    want_debt=1                                   # exactly one planted deferral row
+    want_code=$(( $(printf '%s\n' "$bad_rows" | grep -c . || true) - want_debt ))
+    if [ "$bad_code" = "$want_code" ] && [ "$bad_debt" = "$want_debt" ] && [ -z "$bad_bare" ]; then
+        : # separation holds
+    else
+        echo "selftest: FAILED metrics separation — expected CODE_TOTAL=${want_code} UNIMPLEMENTED_GATE_DEBT=${want_debt} and NO bare TOTAL, got CODE_TOTAL='${bad_code}' UNIMPLEMENTED_GATE_DEBT='${bad_debt}' TOTAL='${bad_bare}'" >&2
+        rc=1
+    fi
+
     # negative-control: false positives must not fire
     local nc_n
     nc_n="$(printf '%s\n' "$nc_rows" | grep -c . || true)"
@@ -755,6 +896,20 @@ fi
 root="$(CDPATH='' cd -- "$root" && pwd -P)"
 
 rows="$(sweep_root "$root")" || { echo "${SWEEP_NAME}: sweep failed" >&2; exit 2; }
+
+# A summary reports TWO metrics, so it needs the class-kind split. Resolved and
+# validated BEFORE any output: a summary that silently guessed the split (or
+# emitted one ambiguous total) is the bluff this split removes (§11.4.6).
+if [ "$summary" -eq 1 ] || [ "$summary_only" -eq 1 ]; then
+    _kinds_path="$class_kinds"
+    if [ -z "$_kinds_path" ]; then
+        _kinds_path="$(kinds_default)" || { echo "${SWEEP_NAME}: cannot resolve the sweep's own repository for the class-kind registry" >&2; exit 2; }
+    elif [ "${_kinds_path#/}" = "$_kinds_path" ]; then
+        _repo_root="$(CDPATH='' cd -- "${here}/../.." && pwd -P)" || { echo "${SWEEP_NAME}: cannot resolve the sweep's own repository" >&2; exit 2; }
+        _kinds_path="${_repo_root}/${_kinds_path}"
+    fi
+    load_class_kinds "$_kinds_path" || exit 2
+fi
 
 if [ "$summary_only" -eq 1 ]; then
     if [ -n "$rows" ]; then printf '%s\n' "$rows"; fi | rows_to_summary

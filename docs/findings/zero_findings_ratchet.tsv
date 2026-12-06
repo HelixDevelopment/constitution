@@ -1,8 +1,19 @@
 # zero_findings_ratchet.tsv — §11.4.261(C) MONOTONE-DECREASING ratchet snapshot.
 # Schema (parsed by scripts/gates/cm_zero_findings_monotone_ratchet.sh):
-#   <class>	<max-count>          per-class ceiling
-#   TOTAL	<max-count>            ceiling on the SUM of all per-class counts
-# Comment and blank lines are inert.
+#   <class>	<max-count>             per-class ceiling
+#   CODE_TOTAL	<max-count>         ceiling on the SUM of the CODEBASE classes
+#   UNIMPLEMENTED_GATE_DEBT	<n>   ceiling on the SUM of the REGISTER classes
+# Comment and blank lines are inert. Each metric has its OWN ceiling and neither
+# borrows the other's headroom. The retired bare `TOTAL` key is REFUSED by the
+# gate (reason=LEGACY_TOTAL_KEY_AMBIGUOUS) because it does not record which
+# metric its number meant.
+#
+# The split exists because the closed vocabulary mixes two INCOMPATIBLE
+# measurements (see docs/findings/zero_findings_class_kinds.tsv): CODE_TOTAL
+# counts findings an auditor found by scanning the tree; UNIMPLEMENTED_GATE_DEBT
+# counts rows of a PROMISE LIST (gate names registered in
+# scripts/gates/gate_ledger_deferrals.tsv with no implementation). Both are real
+# debt; only the first is a code finding.
 #
 # Provenance (§11.4.6, no hand-picked numbers): EVERY value below is the
 # per-class count emitted by `scripts/audit/zero_findings_sweep.sh
@@ -29,6 +40,17 @@
 # gate_ledger_deferrals.tsv (each had a real scripts/gates/*.sh implementation,
 # so listing it as deferred was false debt). gap 594->585, TOTAL 1899->1884.
 # Both are DECREASES; the ratchet only ever tightens.
+#
+# 2026-12-07: the combined TOTAL was DECOMPOSED, not re-baselined. Measured then:
+# of the 1885 rows the sweep emitted, 585 were gate_ledger_deferrals.tsv rows — so
+# "1884 findings" described 1299 code findings plus 585 promise-list rows, a
+# number that could not honestly be called code debt. Both ceilings below are
+# DERIVED from the previous snapshot; neither is hand-picked and neither is raised:
+#   CODE_TOTAL              = 1884 - 585 = 1299   (the code share of the old TOTAL)
+#   UNIMPLEMENTED_GATE_DEBT =           585       (= the `gap` per-class ceiling:
+#                                                  the same debt, the same number)
+# The `gap` per-class ceiling is KEPT at 585 (the sweep reports per-class counts;
+# the metric is its roll-up), so growing promise-list debt now breaks TWO checks.
 shortcoming	5
 gap	585
 weak_spot	189
@@ -39,4 +61,5 @@ bluff	0
 unresolved_item	549
 divergent_stale_orphan	22
 uncatalogued_antipattern	231
-TOTAL	1884
+CODE_TOTAL	1299
+UNIMPLEMENTED_GATE_DEBT	585

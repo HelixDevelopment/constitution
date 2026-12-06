@@ -22,8 +22,32 @@
 #       tolerates zero findings — a brand-new finding class must be
 #       explicitly ratcheted, even at 0, before any instance of it is
 #       tolerated);
-#   (4) the reserved class name `TOTAL` in the ratchet-snapshot ceilings the
-#       SUM of all per-class counts in the ledger.
+#   (4) the TWO reserved ceiling keys each cover ONE metric, NEVER a shared
+#       total (see METRICS below):
+#         CODE_TOTAL               ceilings the SUM of the CODEBASE classes
+#         UNIMPLEMENTED_GATE_DEBT  ceilings the SUM of the REGISTER classes
+#
+# ── METRICS — two ceilings, never one (§11.4.261(C), measured 2026-12-06) ────
+# §11.4.261(A)'s closed vocabulary mixes two INCOMPATIBLE measurements, and a
+# single TOTAL made that number meaningless as a code-debt figure: measured
+# 2026-12-06, 585 of the ledger's 1885 rows were rows of a PROMISE LIST
+# (gate names registered in scripts/gates/gate_ledger_deferrals.tsv with no
+# implementation) rather than findings an auditor found in the tree. So:
+#   CODE_TOTAL               = sum over the CODEBASE classes (the honest
+#                              code-debt number)
+#   UNIMPLEMENTED_GATE_DEBT  = sum over the REGISTER classes (`gap`). REAL
+#                              debt, reported and ratcheted on its own — never
+#                              spent as if it were code headroom, and never used
+#                              to hide code growth.
+# Which classes are register-kind is DATA: the class-kind registry
+# (--class-kinds, default docs/findings/zero_findings_class_kinds.tsv), one
+# `<class>\t<kind>` row with kind ∈ {code, register}; an unlisted class counts
+# as CODE (the conservative direction). A missing/malformed registry is a FAIL,
+# never a silent single total. A ratchet-snapshot still carrying the OLD bare
+# `TOTAL` key also FAILs (reason=LEGACY_TOTAL_KEY_AMBIGUOUS): that key does not
+# say which metric its number meant, and guessing it is exactly the ambiguity
+# this gate now refuses. The fix is one line — regenerate the snapshot from
+# `scripts/audit/zero_findings_sweep.sh --summary-only`, which emits both keys.
 #
 # Honest boundary (§11.4.6): this gate is a STATELESS per-run check — it
 # proves the CURRENT ledger does not exceed the CURRENT checked-in ratchet
@@ -46,6 +70,12 @@
 #                        `#`-comments and blank lines tolerated), relative to
 #                        --root unless absolute (default:
 #                        docs/findings/zero_findings_ratchet.tsv).
+#     --class-kinds <p> the class-kind registry (`<class>\t<code|register>`),
+#                        relative to --root unless absolute (default:
+#                        docs/findings/zero_findings_class_kinds.tsv).
+#                        REQUIRED: without it the code-vs-register split cannot
+#                        be computed and the gate FAILs (exit 1,
+#                        reason=CLASS_KINDS_MISSING) rather than guessing.
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
 #   Per-class OK/FAIL line + final PASS/FAIL banner.
@@ -58,15 +88,19 @@
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §11.4.261 (this gate's mandate — clause C monotone-decreasing ratchet),
-#   §11.4.135 (the ratchet pattern this generalises), §11.4.66/§11.4.224(E)
-#   (brownfield adoption via a one-time snapshot), §11.4.6 (missing snapshot
-#   is a FAIL not a guess), §1.1 (paired mutation test
-#   cm_zero_findings_monotone_ratchet_mutation_test.sh).
+#   §11.4.226 (evidence class, not a label — a register row is not a code
+#   finding, which is why the two metrics have separate ceilings), §11.4.135
+#   (the ratchet pattern this generalises), §11.4.66/§11.4.224(E)
+#   (brownfield adoption via a one-time snapshot), §11.4.6 (missing snapshot or
+#   missing class-kind registry is a FAIL not a guess), §1.1 (paired mutation
+#   test cm_zero_findings_monotone_ratchet_mutation_test.sh).
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 — every class's live count is <= its ratchet ceiling (or the class has
 #       zero live findings and no ratchet entry).
-#   1 — at least one class's live count exceeds its ratchet ceiling.
+#   1 — at least one (class | CODE_TOTAL | UNIMPLEMENTED_GATE_DEBT) exceeds
+#       its ceiling; OR the class-kind registry is missing/malformed; OR the
+#       snapshot carries the retired bare `TOTAL` key.
 #   2 — environment error (root not found, OR ratchet-snapshot missing).
 #
 # Classification: universal (§11.4.17).
@@ -80,6 +114,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 root="${CONSUMER_ROOT:-.}"
 ledger_rel="docs/findings/zero_findings_ledger.jsonl"
 ratchet_rel="docs/findings/zero_findings_ratchet.tsv"
+kinds_rel="docs/findings/zero_findings_class_kinds.tsv"
 live=1        # DEFAULT: measure the TREE via the sweep. Reading the checked-in
               # ledger by default was the bug (§11.4.201(6)-(8)): a ledger nothing
               # regenerates cannot tell a clean tree from a stale one. Measured
@@ -92,6 +127,7 @@ while [ $# -gt 0 ]; do
         --root) root="$2"; shift 2 ;;
         --ledger) ledger_rel="$2"; shift 2 ;;
         --ratchet) ratchet_rel="$2"; shift 2 ;;
+        --class-kinds) kinds_rel="$2"; shift 2 ;;
         --live) live=1; shift ;;
         --from-ledger) live=0; shift ;;
         --standalone-canon) standalone=1; shift ;;
@@ -111,6 +147,10 @@ case "$ratchet_rel" in
     /*) ratchet="$ratchet_rel" ;;
     *) ratchet="${root}/${ratchet_rel}" ;;
 esac
+case "$kinds_rel" in
+    /*) kinds="$kinds_rel" ;;
+    *) kinds="${root}/${kinds_rel}" ;;
+esac
 
 # ---- ratchet-snapshot MUST exist: missing is a hard FAIL, never BLIND ----
 # (§11.4.6 -- "no baseline was ever recorded" is not compliance; the anchor
@@ -128,6 +168,29 @@ json_field() {
     local line="$1" field="$2"
     echo "$line" | grep -oE "\"${field}\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | sed -E "s/^\"${field}\"[[:space:]]*:[[:space:]]*\"//; s/\"\$//"
 }
+
+# ---- class-kind registry MUST exist: the two metrics depend on it -----------
+# (§11.4.6 / §11.4.226: without the split there is ONE ambiguous total, which is
+# the defect this gate now refuses. Never guess which classes are register-kind.)
+if [ ! -f "$kinds" ]; then
+    echo "${GATE}: FAIL class-kinds='${kinds}' reason=CLASS_KINDS_MISSING (§11.4.261(C) — the code-vs-register class split cannot be computed without it; regenerate it or pass --class-kinds)" >&2
+    exit 1
+fi
+declare -A is_register
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+    trimmed="$(echo "$raw_line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    [ -z "$trimmed" ] && continue
+    case "$trimmed" in \#*) continue ;; esac
+    cls="$(echo "$trimmed" | awk -F'\t' '{print $1}')"
+    kind="$(echo "$trimmed" | awk -F'\t' '{print $2}')"
+    case "$kind" in
+        code) : ;;
+        register) is_register["$cls"]=1 ;;
+        *)
+            echo "${GATE}: FAIL class-kinds='${kinds}' reason=CLASS_KINDS_MALFORMED (class '${cls}' has kind '${kind}' outside the closed set {code, register})" >&2
+            exit 1 ;;
+    esac
+done < "$kinds"
 
 # ---- --live: measure the TREE, never the checked-in ledger ------------------
 # §11.4.201(6)-(8): a gate that reads an artefact nothing regenerates cannot
@@ -168,7 +231,9 @@ fi
 
 # ---- read the ratchet-snapshot ceilings ----
 declare -A ceiling
-total_ceiling=""
+code_total_ceiling=""
+debt_ceiling=""
+legacy_total_ceiling=""
 while IFS= read -r raw_line || [ -n "$raw_line" ]; do
     trimmed="$(echo "$raw_line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
     [ -z "$trimmed" ] && continue
@@ -176,14 +241,23 @@ while IFS= read -r raw_line || [ -n "$raw_line" ]; do
     cls="$(echo "$trimmed" | awk -F'\t' '{print $1}')"
     val="$(echo "$trimmed" | awk -F'\t' '{print $2}')"
     [ -z "$cls" ] && continue
-    if [ "$cls" = "TOTAL" ]; then
-        total_ceiling="$val"
-    else
-        ceiling["$cls"]="$val"
-    fi
+    case "$cls" in
+        CODE_TOTAL) code_total_ceiling="$val" ;;
+        UNIMPLEMENTED_GATE_DEBT) debt_ceiling="$val" ;;
+        TOTAL) legacy_total_ceiling="$val" ;;
+        *) ceiling["$cls"]="$val" ;;
+    esac
 done < "$ratchet"
 
 fail=0
+
+# ---- the retired bare `TOTAL` key is refused, never interpreted ------------
+# It does not say WHICH metric its number meant (code findings, register rows,
+# or their sum), and picking one is the ambiguity this split removes.
+if [ -n "$legacy_total_ceiling" ]; then
+    echo "${GATE}: FAIL class='TOTAL' reason=LEGACY_TOTAL_KEY_AMBIGUOUS (the snapshot ceilings the retired combined 'TOTAL'=${legacy_total_ceiling}; which metric it meant is not recorded — regenerate the snapshot from scripts/audit/zero_findings_sweep.sh --summary-only, which emits CODE_TOTAL and UNIMPLEMENTED_GATE_DEBT)"
+    fail=$((fail + 1))
+fi
 
 # ---- per-class check: every ratcheted class ----
 for cls in "${!ceiling[@]}"; do
@@ -208,22 +282,49 @@ for cls in "${!live_count[@]}"; do
     fi
 done
 
-# ---- TOTAL check ----
-if [ -n "$total_ceiling" ]; then
-    if [ "$total_live" -gt "$total_ceiling" ]; then
-        echo "${GATE}: FAIL class='TOTAL' reason=RATCHET_EXCEEDED (live=${total_live} > ceiling=${total_ceiling})"
+# ---- the TWO metric checks: code debt and register debt, each on its OWN ----
+# Never one shared total (§11.4.261(C)): a register row must be unable to spend
+# code headroom, and code growth must be unable to hide behind a shrinking
+# promise list. Both sums are derived from the SAME ledger, split by the
+# class-kind registry.
+code_live=0
+register_live=0
+for cls in "${!live_count[@]}"; do
+    if [ -n "${is_register[$cls]+set}" ]; then
+        register_live=$((register_live + ${live_count[$cls]}))
+    else
+        code_live=$((code_live + ${live_count[$cls]}))
+    fi
+done
+if [ -n "$code_total_ceiling" ]; then
+    if [ "$code_live" -gt "$code_total_ceiling" ]; then
+        echo "${GATE}: FAIL metric='CODE_TOTAL' reason=RATCHET_EXCEEDED (live=${code_live} > ceiling=${code_total_ceiling})"
         fail=$((fail + 1))
     else
-        echo "${GATE}: OK class='TOTAL' live=${total_live} <= ceiling=${total_ceiling}"
+        echo "${GATE}: OK metric='CODE_TOTAL' live=${code_live} <= ceiling=${code_total_ceiling}"
     fi
 fi
+if [ -n "$debt_ceiling" ]; then
+    if [ "$register_live" -gt "$debt_ceiling" ]; then
+        echo "${GATE}: FAIL metric='UNIMPLEMENTED_GATE_DEBT' reason=RATCHET_EXCEEDED (live=${register_live} > ceiling=${debt_ceiling})"
+        fail=$((fail + 1))
+    else
+        echo "${GATE}: OK metric='UNIMPLEMENTED_GATE_DEBT' live=${register_live} <= ceiling=${debt_ceiling}"
+    fi
+fi
+# Absent metric ceilings are DISCLOSED, never silently tolerated: a snapshot
+# carrying per-class rows only still binds every class, but neither metric can
+# grow inside per-class headroom unnoticed — say so rather than read as green.
+if [ -z "$code_total_ceiling" ] && [ -z "$debt_ceiling" ]; then
+    echo "${GATE}: NOTE neither CODE_TOTAL nor UNIMPLEMENTED_GATE_DEBT is declared in '${ratchet}' — no metric ceiling is enforced (per-class ceilings still bind); regenerate the snapshot from scripts/audit/zero_findings_sweep.sh --summary-only to add both"
+fi
 
-echo "${GATE}: SUMMARY ledger=${ledger} ratchet=${ratchet} mode=$([ "$live" -eq 1 ] && echo live-tree || echo checked-in-ledger) total=${total_live} fail=${fail}"
+echo "${GATE}: SUMMARY ledger=${ledger} ratchet=${ratchet} class-kinds=${kinds} mode=$([ "$live" -eq 1 ] && echo live-tree || echo checked-in-ledger) code_total=${code_live} unimplemented_gate_debt=${register_live} rows=${total_live} fail=${fail}"
 
 if [ "$fail" -gt 0 ]; then
-    echo "${GATE}: FAIL — ${fail} class(es) exceed their ratchet ceiling (§${ANCHOR})" >&2
+    echo "${GATE}: FAIL — ${fail} check(s) exceed their ratchet ceiling (§${ANCHOR})" >&2
     exit 1
 fi
 
-echo "${GATE}: PASS — every class's live finding count is within its ratchet ceiling (§${ANCHOR})"
+echo "${GATE}: PASS — every per-class count and both metric ceilings hold: CODE_TOTAL=${code_live} UNIMPLEMENTED_GATE_DEBT=${register_live} (§${ANCHOR})"
 exit 0
