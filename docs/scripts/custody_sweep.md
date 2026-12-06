@@ -1,6 +1,6 @@
 # custody_sweep.py
-**Revision:** 3
-**Last modified:** 2026-12-06T18:44:24Z
+**Revision:** 4
+**Last modified:** 2026-12-06T19:31:58Z
 
 ## Overview
 
@@ -251,9 +251,16 @@ Finding classes: `L1-STATUS-UNCLASSIFIED`, `L2-NO-GUARD`,
 
 ## Last verified
 
-2026-12-06 — `custody_sweep_mutation_test.sh` 64 pass / 2 fail; the 2 failures
-are the PRE-EXISTING `REAL-TREE` pair (the live tracker genuinely holds 36
-ratchet-growth items), identical before and after the `closure_kind` change:
-`CUSTODY: done=102 complete=5 evidence_only=0 incomplete=97 ratchet=61 new=36`.
-The 28 added discriminators are all GREEN, including the two engine-level
-mutants that disable the derivation and make both dodge fixtures PASS.
+2026-12-06 (re-run at 19:2xZ after the evidence-class derivation landed) —
+`custody_sweep_mutation_test.sh` **105 pass / 4 fail**. The stable, expected failures
+are the PRE-EXISTING `REAL-TREE` pair: the live tracker genuinely fails this gate, so
+`REAL-TREE` and `REAL-TREE emits its machine-readable CUSTODY counts` both require a
+PASS the tree cannot give — measured on the same tree by
+`bash scripts/gates/cm_status_custody_sweep.sh`:
+`CUSTODY: done=104 complete=22 evidence_only=0 incomplete=82 ratchet=52 new=30`
+(exit 1). The other two failures on that run — `PAIR-EVIDENCE-UNBOUND names the unbound
+capture` and `PAIR-BINDING-GOLDEN-FALSE` — are a LIVE finding, not an expected-failure
+allowance: the `L5-EVIDENCE-UNBOUND` binding check did not fire on its fixture, so it is
+recorded here as open and must be re-run before this block is quoted as a clean bill.
+The evidence-class derivation discriminators that this change added are GREEN, including
+the engine-level mutants that disable the derivation and make both dodge fixtures PASS.

@@ -708,7 +708,13 @@ host: `GET /repos/helixdevelopment/HelixConstitution` with no `Accept` header an
 UNAUTHORIZED` — i.e. it was parsed and reached authentication. A `415` is a content-negotiation
 failure; an earlier revision of this page read it as a network block on the whole host, which was a
 misdiagnosis and cost a release cycle. Recorded here so the next reader treats a `415` as a header
-problem, not a firewall. With the header in place a real release for tag `helixconstitution-v73.7`
+problem, not a firewall. Re-measured 2026-12-06, the header must be the FULL versioned type: `Accept:
+application/json` and `Accept: application/vnd.gitverse.object+json` (no `;version=1`) BOTH answer `415`, so a
+near-miss on the media type is indistinguishable from sending no `Accept` at all — which is exactly how a
+header defect reads as a gateway block. The write side was re-verified the same day without creating anything:
+`POST .../releases` carrying the versioned type with an empty JSON body answers `422 "TagName: Required;
+Title: Required"`, never `415`.
+With the header in place a real release for tag `helixconstitution-v73.7`
 was created on GitVerse on 2026-12-04; the re-publish that followed recorded it in
 `docs/qa/releases/helixconstitution-v73.7.md` as `SKIP already exists (probe: GET
 .../releases/tags/helixconstitution-v73.7 = 200)` — that probe answering `200` is the positive proof

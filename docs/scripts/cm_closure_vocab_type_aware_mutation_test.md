@@ -1,0 +1,68 @@
+# cm_closure_vocab_type_aware_mutation_test — paired mutation test for `cm_closure_vocab_type_aware`
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T21:20:00Z |
+
+## Overview
+
+The §1.1 paired mutation test for `scripts/gates/cm_closure_vocab_type_aware.sh` (§11.4.33). It proves
+the gate can FAIL: each case mutates the condition the gate asserts and requires
+the gate to reject it, then restores and requires it to pass again. A gate that
+cannot fail is decoration, so this test is what makes `cm_closure_vocab_type_aware` an assertion
+rather than a comment.
+
+## Prerequisites
+
+- `bash` 4+, `mktemp`
+- Read access to the repository tree (cases build scratch fixtures, not in-place edits)
+
+## Usage
+
+```bash
+bash tests/…/$(basename cm_closure_vocab_type_aware_mutation_test).sh     # or directly:
+bash scripts/gates/cm_closure_vocab_type_aware_mutation_test.sh
+```
+
+Exit `0` iff every mutation is caught and every restore passes.
+
+## What is asserted
+
+- **golden-good**: an unmutated, correct input PASSES the gate.
+- **mutations**: each targeted condition change makes the gate FAIL, for the
+  reason the case names (not merely a non-zero exit).
+- **golden-FALSE / negative controls** where present: inputs that are correct
+  but look suspicious MUST NOT trip the gate (§11.4.201(1) — a guard firing on
+  correct code is itself the defect).
+
+## Edge cases
+
+- A mutation that produces no FAIL is the failure mode this file exists to
+  catch: it means the gate's assertion is not load-bearing.
+- Cases that mutate an ARTEFACT the gate reads rather than the CONDITION it
+  asserts are classified `artefact` by
+  `scripts/gates/cm_gate_mutation_class.sh` and are counted as debt — they
+  look rigorous while proving nothing.
+
+## Internal behaviour
+
+Fixtures are built under `mktemp -d`; no case edits the live tree. The summary
+line reports pass/fail counts.
+
+## Related scripts
+
+- `scripts/gates/cm_closure_vocab_type_aware.sh` — the gate under test
+- `scripts/gates/cm_gate_mutation_class.sh` — classifies the mutation as
+  `condition` / `artefact` / `none` / `unknown`
+- `docs/scripts/cm_closure_vocab_type_aware.md` — the gate's own guide
+
+## Cross-references
+
+§1.1 (mutation-paired gates), §11.4.201 (a guard must assert the real
+condition), §11.4.33.
+
+## Last verified
+
+2026-12-06 — added in the §11.4.18 documentation-debt remediation; the test
+itself was executed and reported green by the agent that authored the gate.

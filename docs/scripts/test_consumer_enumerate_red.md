@@ -1,7 +1,7 @@
 # test_consumer_enumerate_red.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:40:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T19:28:06Z
 
 ## Overview
 
@@ -27,7 +27,10 @@ listed is the failure mode this suite exists to catch.
 
 ## Prerequisites
 
-- `/bin/sh`, `python3`, `git`, `mktemp`.
+- `/bin/bash` (the suite uses process substitution `<(...)`, so its shebang declares bash per
+  §11.4.67 clause 4 — before 2026-12-06 it declared `#!/bin/sh` while being bash-only, and
+  `tests/run_all.sh` derives the interpreter from the shebang, so it was rejected at PARSE time), `python3`,
+  `git`, `mktemp`.
 - **A live, authenticated GitHub state.** Section B runs real `gh api` / `gh search code`, so the suite depends
   on network, credentials and rate limit. It is not hermetic by design — the header defends this with §11.4.273
   ("the path is part of the instrument").
@@ -38,7 +41,7 @@ listed is the failure mode this suite exists to catch.
 ## Usage examples
 
 ```bash
-sh scripts/fastcycle/tests/test_consumer_enumerate_red.sh
+bash scripts/fastcycle/tests/test_consumer_enumerate_red.sh
 ```
 
 ```bash

@@ -1,7 +1,7 @@
 # `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 zero-findings audit sweep
 
-**Revision:** 10
-**Last modified:** 2026-12-06T17:39:22Z
+**Revision:** 14
+**Last modified:** 2026-12-06T19:31:58Z
 
 ## Overview
 
@@ -80,8 +80,9 @@ therefore **decomposed, not re-baselined** — `CODE_TOTAL` **1299** + `UNIMPLEM
 
 Both metrics are already in that split; the **register** half keeps growing its own way
 (`gap` rose from 177 at adoption to 585 today while `danger_zone` fell) — which is exactly why
-one number could not describe both. The live values on 2026-12-07 were `CODE_TOTAL` 1164 /
-`UNIMPLEMENTED_GATE_DEBT` 585 (dated measurements, not constants).
+one number could not describe both. The live values move with every wave — at the 2026-12-06T19:30Z
+reading they were `CODE_TOTAL` **695** / `UNIMPLEMENTED_GATE_DEBT` **569** (re-derive them with
+`--summary-only`; a quoted pair without its reading time is already wrong).
 
 Which classes are register-kind is **data**, not code:
 `docs/findings/zero_findings_class_kinds.tsv` (`<class>\t<code|register>`, one row per class; a
@@ -92,8 +93,10 @@ than emit one ambiguous total.
 
 ## The closed ten-class vocabulary (measured on this repository)
 
-These are the numbers of the adoption-day run, quoted from
-`--summary-only` (the ratchet snapshot was generated from the same output):
+These class rows are the numbers of the **adoption-day** run, quoted from
+`--summary-only` (the ratchet snapshot was generated from the same output); the two metric rows below
+the classes carry their own, later reading because those are the numbers this section exists to
+explain. Every value here is a dated measurement — re-derive with `--summary-only` before quoting.
 
 | Class | Count | What the detector actually reads | Known limit |
 |---|---|---|---|
@@ -101,20 +104,45 @@ These are the numbers of the adoption-day run, quoted from
 | `gap` | 177 | rows of `scripts/gates/gate_ledger_deferrals.tsv`: a `CM-*` gate named in the corpus with no implementation site — **register kind**: it is a promise-list size, and it sums into `UNIMPLEMENTED_GATE_DEBT`, never into `CODE_TOTAL` | an invented-but-unregistered gate is invisible |
 | `weak_spot` | 174 | scripts under `scripts/` that never enable `set -u` | `set -u` presence is a proxy for unset-variable safety, not a proof |
 | `danger_zone` | 16 | a **recursive** `rm` whose target token is a bare `$VAR`, in a file with no `safe_rm_rf` / `${VAR:?}` / `mktemp` guard (§11.4.287) | token-level; a delete assembled at run time is invisible, and one guarded delete marks the whole file guarded |
-| `todo_fixme_placeholder` | 137 | `TODO` / `FIXME` anywhere in code; `XXX` / `HACK` / “for now” / “placeholder” on a **comment** line only | prose like “we still need to …” is invisible; a fixture string containing the marker is a candidate, not a fact |
+| `todo_fixme_placeholder` | 137 → **0** | a **marker in marker position** (measured 2026-12-06): `TODO` / `FIXME` / `HACK` / `XXX` as the first token of the line's **first** comment (`x = 1  # TODO: …`, `# FIXME: …`, ` * HACK: …`), or a **bare** `placeholder` / `for now` declaration | prose like “we still need to …” carries no marker; so does a marker written mid-comment (`# see TODO: …`), and one sharing its line with an unbalanced quote |
 | `skipped_test` | 0 | a skip marker (`.skip(`, `t.Skip(`, `@pytest.mark.skip`, `@unittest.skip`, `xit(`, `.pending(`) with no authorisation on the line (`SKIP-OK`, `reason=`, `authoris…`, a **quoted message argument**, or a comment-only mention) | an authorisation stated in a nearby comment or a CI variable reads as unauthorised |
 | `bluff` | 0 | a `scripts/gates/cm_*.sh` that **has** an `exit` and only ever exits `0` (§11.4.115(F): a guard that cannot FAIL) | a gate that fails through a trailing `[ … ]` test's status is deliberately **not** classified — no false positives for the cost of missing that shape |
 | `unresolved_item` | 566 | non-terminal `**Status:**` items in `docs/Issues.md` | reads the checked-in document, not the workable-items database |
-| `divergent_stale_orphan` | 18 | byte-identical duplicate tracked files (§11.4.251 fork candidates) | **exact** duplicates only; near-duplicates are invisible. Generated propagation wrappers and test fixtures show up as candidates that need dispositioning |
+| `divergent_stale_orphan` | 22 → **0** | a byte-identical duplicate of a **maintained source** file (§11.4.251 fork candidate), excluding a **tracked symlink** (a pointer, which `sha256sum` follows) and the closed non-source class list (`tests/fixtures/**`, `docs/qa/**`, `.specify/**`) — measured 2026-12-06; see “Carrier vs fork candidate” below | **exact** duplicates only; near-duplicates are invisible, and a genuine fork of a maintained file placed **inside** a fixture / evidence / scaffolding tree is invisible too |
 | `uncatalogued_antipattern` | 218 → **71** | a closed denylist on code lines: pipe-to-shell, `--no-verify` (the **whole** flag), `git stash`, `chmod 777` — excluding comment-only lines, `guardrails:allow` escapes, and shapes that are only **MENTIONED** (measured 2026-12-07; see “Occurrence vs mention” below) | a denylisted string inside a Python/Go/JS string literal or a heredoc body is still reported (it is a carrier, §11.4.201(7)(a)); any anti-pattern outside the denylist is invisible |
-| **`CODE_TOTAL`** | **1134** | sum of the nine codebase classes above | |
-| **`UNIMPLEMENTED_GATE_DEBT`** | **177** | sum of the register classes (`gap`) | |
+| **`CODE_TOTAL`** | **695** (2026-12-06T19:30Z) | sum of the nine codebase classes above; 1134 when this table was first written, 695 after the class-9 and class-10 carrier fixes. The number moves with every wave — re-derive it | |
+| **`UNIMPLEMENTED_GATE_DEBT`** | **569** (same reading) | sum of the register classes (`gap`): 177 on the adoption day, 569 at this reading | |
 
 Two classes measured `0` on the adoption day (`skipped_test`, `bluff`). That is a
 **measurement**, not a disconnected detector: `--selftest` reports
 `classes_detected=10/10` because every class — including those two — fires on its planted
 violation, and `tests/audit/test_zero_findings_sweep.sh` re-proves each class live-fire in
 its own fixture tree (T3–T12).
+
+## Carrier vs fork candidate in class 9 (measured 2026-12-06)
+
+Class 9 asserts the real condition of a §11.4.251 fork candidate: **two MAINTAINED
+copies of one thing**. Measured on this repository before the fix — all **22** live
+findings were carriers of something else, so the class was counting the repository's
+correct use of two opposite patterns:
+
+| Carrier shape | Count | Why it is not a fork candidate |
+|---|---|---|
+| a **tracked symlink** | 3 | a symlink stores a *pointer*, not a second copy — it is exactly the inherit-by-reference form §11.4.177 **mandates** (`scripts/release.sh -> release/release_all.sh`, `.pi/extensions/*.ts -> plugins/**`). It was reported because `sha256sum` follows the link and so hashed the target's bytes a second time. Git's mode `120000` is authoritative for a tracked file; a non-git root needs no subtraction because its census is `find -type f`, which never lists a link |
+| a **test-fixture copy** | 6 | fixture INPUT data: byte-identity there **is** the controlled variable (`er_unchanged/verifier.sh` must equal `er_changed_input/verifier.sh`, and the handoff fixture's `notes_as_first_written.md` is the pre-tamper baseline its golden-bad twin tampers from) |
+| a **frozen real-sample copy** | 5 | `gate_audit/_shared/real_sample/` freezes 5 live propagation-gate files “copied verbatim — never hand-edited” (its own README states why: the audit test needs a *real-shaped* gate, and a frozen one cannot chase a moving tree) |
+| a **per-run QA evidence copy** | 7 | `docs/qa/**` records a run: identical content across two runs is the **record** of “this run changed nothing”; deleting or linking it would falsify the record |
+| the **SpecKit seed** | 1 | `.specify/` is tool scaffolding owned by `specify init`; `memory/constitution.md` is **by construction** a copy of the `templates/constitution-template.md` it is seeded from |
+
+Both exclusions are pinned by assertion, not by prose: `tests/audit/test_zero_findings_sweep.sh`
+T31 builds a GIT fixture tree holding one genuine `scripts/` fork beside all four carrier
+shapes and requires **exactly one** finding (the real fork); T32 requires the same single
+finding from a non-git copy of that tree; and T33 is the paired §1.1 mutation — with the
+pre-fix census restored (hash everything, no non-source filter) **all four carrier shapes
+fire** (5 findings), which is what makes T31/T32 load-bearing rather than inert.
+
+Invisible by the refined shape: a near-duplicate fork, and a genuine fork of a maintained
+source file placed inside a fixture / evidence / scaffolding tree.
 
 ## Occurrence vs mention in class 10 (measured 2026-12-07)
 
@@ -151,6 +179,42 @@ the token cannot distinguish idiomatic indirection from injection, and the RISK 
 (an eval'd string executing a destructive or forbidden command) is enforced at the runtime
 hook seam, which models the path — `guard-destructive-paths.py` recurses into `eval`
 (§11.4.287(A)) and `guard-forbidden-commands.sh` blocks the forbidden commands.
+
+## Marker vs word in class 5 (measured 2026-12-06)
+
+Class 5 asserts a **marker** — a note the author left for themselves — never the marker
+**word** (§11.4.201(7)(a)). Measured on this repository before the fix: **139 findings,
+139 CARRIERS, 0 real**, so the class was measuring “how often this codebase names TODO
+and placeholder”, not unfinished work. That is a rule firing on correct code, which is
+itself the defect (§11.4.201(1)). Two earlier refinements (case-sensitive open-item
+markers; prose markers confined to comment lines) removed part of the carrier set; what
+remained was every marker NAMED inside a comment ABOUT markers, because detecting
+placeholders is this repository's own subject matter.
+
+The rule now requires **marker position**, judged line by line. Per-refinement yields
+are measured on the 140 findings the previous rule emitted on this tree (139 on the first
+measurement, 140 after concurrent work added one), classified by which refinement
+rejects each:
+
+| Refinement | What it asserts | Findings it rejects |
+|---|---|---|
+| Marker heads the line's FIRST comment | a later `#` is content (TAP's `not ok … # TODO` directive, a quoted word) and a token mid-sentence is the object of a sentence, not a label | 125 |
+| The token is in a comment at all | `PLACEHOLDER_RE = re.compile(…)`, a `sed s/CON-777/CON-XXX/` argument, `for m in … "XXX-MUTATION"` — code and data, not a note | 13 |
+| The comment marker is not inside a literal | quote parity before the marker: `printf '# TODO: …'` WRITES a marker into a fixture, and a `"# placeholder …"` test string is a fixture payload | 2 |
+| Marker label, not an enumeration of words | `TODO/TBD` and `FIXME / xxx+` enumerate the words the code treats as a marker | 0 on the deduped stream (2 on the underlying match lines — both sit later in files that already report an earlier line); retained because it is a distinct assertion, not because it moves today's count |
+
+Both directions are pinned by test: `tests/audit/test_zero_findings_sweep.sh` T28
+asserts every measured carrier form reports nothing, T29 asserts a real marker still
+fires in all five shapes it is written, and T30 is the paired §1.1 mutation — with the
+marker-position rule disabled in a scratch copy, T28's carrier fixture fires (4
+findings), so T28 passes because the rule works, not because the fixture is inert. The
+`--selftest` negative-control tree carries the same carrier forms.
+
+Stated limits (§11.4.6): a marker sharing its line with an unbalanced quote is not seen;
+`--` comments (SQL / Lua / Haskell) are not matched because no scanned extension uses
+them; a marker written mid-comment (`# see TODO: …`) is not a finding. A TODO written as
+prose (“we still need to …”) carries no marker at all — it is tracked through
+`unresolved_item`, not here.
 
 ## Record shape
 
@@ -228,15 +292,21 @@ Constitution anchors: §11.4.261, §11.4.107(10), §11.4.201, §11.4.50, §11.4.
 §11.4.115(F), §11.4.227(A), §11.4.15/§11.4.33, §11.4.6, §1.1, §11.4.18.
 
 ## Last verified date
-2026-12-07 — `--selftest` → `classes_detected=10/10` (it also asserts the metric separation on
-the golden-bad fixture and the class-10 mention carriers on the negative-control fixture);
-`--summary-only` emits ten per-class rows plus `CODE_TOTAL` **1004** (was 1164) and
-`UNIMPLEMENTED_GATE_DEBT` **585**, with **no** bare `TOTAL`; `tests/audit/test_zero_findings_sweep.sh`
-→ `pass=32 fail=0` (T23–T27 cover the class-10 occurrence-vs-mention contract incl. a paired
-mutation); `cm_zero_findings_audit_sweep.sh` → PASS; `cm_zero_findings_monotone_ratchet.sh
---from-ledger` → PASS against the checked-in ledger with every ceiling unchanged (the live
-tree now sits BELOW each ceiling). Two honest residuals: the checked-in
-`docs/findings/zero_findings_ledger.jsonl` predates this refinement (1749 rows; a fresh sweep
-emits 1589 — regenerating it is a separate dispositioning pass), and
-`cm_every_finding_closed_or_tracked.sh` FAILs on the PRE-EXISTING open rows (615 in the
-checked-in ledger, 455 on a fresh sweep) — not caused by, and not fixed by, this change.
+2026-12-06T19:30Z — `--selftest` → `golden-good=OK golden-bad=OK negative-control=OK`,
+`classes_detected=10/10` (it also asserts the metric separation on the golden-bad fixture and the
+class-10 mention carriers on the negative-control fixture); `--summary-only` emits ten per-class rows
+plus `CODE_TOTAL` **695** and `UNIMPLEMENTED_GATE_DEBT` **569**, with **no** bare `TOTAL`;
+`tests/audit/test_zero_findings_sweep.sh` → `pass=43 fail=0` (T23–T33 cover the class-9 fork census,
+the class-10 occurrence-vs-mention contract and their paired mutations);
+`cm_zero_findings_audit_sweep.sh` → PASS.
+
+Those two metrics are **moving**: they read 1164/585, then 1004/585, then 863/581, then 695/569 across
+the same day, because each wave fixes findings or registers/retires gates. Quote them with their
+reading time or not at all.
+
+One residual is NOT a moving number but a red gate: `cm_zero_findings_monotone_ratchet.sh` on the live
+tree is **FAIL** at this reading — `class='shortcoming' live=6 > ceiling=5` — every other class and both
+metrics sit under their ceilings. And `cm_every_finding_closed_or_tracked.sh` FAILs on the PRE-EXISTING
+open rows (the checked-in ledger holds 1749 rows against 1264 on a fresh sweep, so most of those rows
+are stale) — not caused by, and not fixed by, this document. Regenerating
+`docs/findings/zero_findings_ledger.jsonl` is a separate dispositioning pass.

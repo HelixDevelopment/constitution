@@ -1,10 +1,13 @@
 # cm_zero_findings_monotone_ratchet.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T17:39:22Z
+**Revision:** 3
+**Last modified:** 2026-12-06T19:31:58Z
 
 ## Overview
-Asserts **§11.4.261(C)**: the per-class **and** total finding count in the zero-findings ledger never exceeds its
-checked-in **ratchet-snapshot ceiling**. The ratchet is the monotone-decreasing adoption mechanism for brownfield
+Asserts **§11.4.261(C)**: neither of the two live finding metrics — the per-class counts, nor the two
+composite metrics `CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT` that each ceiling one share — ever exceeds
+its checked-in **ratchet-snapshot ceiling**. By default the counts come from a **live sweep of the tree**
+(`--live`, the default since 2026-12-06); `--from-ledger` reads the checked-in JSONL ledger instead. The
+ratchet is the monotone-decreasing adoption mechanism for brownfield
 backlogs (§11.4.66 / §11.4.224(E)) — day one is green against a captured baseline, and the disease cannot silently
 spread.
 
@@ -122,9 +125,21 @@ false-positive guard), code rows fail the code metric (`T13`), and a missing cla
 - `Constitution.md` §11.4.261, §11.4.135, §11.4.66, §11.4.224 — the anchors.
 
 ## Last verified
-2026-12-04T19:16:40Z — `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` → exit `0`:
+2026-12-06T19:33Z — `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` on the live tree → exit `1`
+(the **honest** verdict at this revision: one class genuinely sits over its ceiling):
 
 ```text
-CM-ZERO-FINDINGS-MONOTONE-RATCHET: SUMMARY ledger=.../docs/findings/zero_findings_ledger.jsonl ratchet=.../docs/findings/zero_findings_ratchet.tsv total_live=1311 fail=0
-CM-ZERO-FINDINGS-MONOTONE-RATCHET: PASS — every class's live finding count is within its ratchet ceiling (§11.4.261)
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: OK class='unresolved_item' live=549 <= ceiling=549
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: OK metric='CODE_TOTAL' live=695 <= ceiling=863
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: OK metric='UNIMPLEMENTED_GATE_DEBT' live=569 <= ceiling=581
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: FAIL class='shortcoming' reason=RATCHET_EXCEEDED (live=6 > ceiling=5)
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: SUMMARY ledger=<mktemp> ratchet=.../docs/findings/zero_findings_ratchet.tsv class-kinds=.../docs/findings/zero_findings_class_kinds.tsv mode=live-tree code_total=695 unimplemented_gate_debt=569 rows=1264 fail=1
+CM-ZERO-FINDINGS-MONOTONE-RATCHET: FAIL — 1 check(s) exceed their ratchet ceiling (§11.4.261)
 ```
+
+Read the shape, not only the verdict: there is **no `total_live=` field** any more (an older example in
+this spot showed `total_live=1311 ... PASS`, a single-total contract this gate no longer has, read from
+a ledger rather than the tree), the two metrics are reported **separately**, and `mode=` names which
+source the counts came from. The ≤ ceilings stay at their captured values (863 / 581) and may only
+shrink; the live metrics are **moving** — they read 1164/585, 1004/585, 863/581 and 695/569 within one
+day — so quote them with their reading time or not at all.
