@@ -32,9 +32,14 @@ echo "workdir $W"
 
 make_copy() {
     # make_copy <dir> — copy exactly what test_resolve2.sh needs from the tooling dir
-    rm -rf "$1"; mkdir -p "$1"
-    cp -r "$CG_DIR/runner_patches" "$CG_DIR/tests" "$1/"
-    cp "$CG_DIR"/*.py "$1/" 2>/dev/null
+    # §11.4.287(C)(1): the variable naming the path to delete is expanded
+    # `${_dir:?}` at the DELETE SITE, never bare — a positional parameter is
+    # TAINTED, and an empty value would have made `rm -rf ""` a silent no-op
+    # whose `cp -r` then wrote into the caller's cwd instead of the scratch copy.
+    local _dir="${1:-}"
+    rm -rf "${_dir:?make_copy requires a target dir}"; mkdir -p "$_dir"
+    cp -r "$CG_DIR/runner_patches" "$CG_DIR/tests" "$_dir/"
+    cp "$CG_DIR"/*.py "$_dir/" 2>/dev/null
 }
 
 run_tests() {

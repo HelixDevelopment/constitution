@@ -252,3 +252,53 @@ suggested, and it is ~complete. `docs/mission/v74/P1_prompt_archaeology.md` (82 
 - **The "all badges green" mandate is violated on main** — README carried 2 red badges. I
   verified this myself and fixed it in `bac1489b`; `CM-README-BADGES-MATCH-COMPUTED` went
   FAIL C2 → PASS.
+
+---
+
+## 10. The largest finding class is a registry echo, not a measurement
+
+Wave 20's gap-characterisation lane proved this empirically, and I reproduced the
+identity myself: `scripts/gates/gate_ledger_deferrals.tsv` has **594** non-comment
+rows, and the sweep reports `gap` = **594**. Appending one line to the registry
+moves the count to 595.
+
+Class 2 is not a text scan of the codebase at all. Its entire "detector" is an awk
+one-liner that skips comments and blank lines and emits one finding per surviving
+row. There is no regex, no implementation check, no carrier guard, no corpus check —
+unlike classes 5, 6 and 10, which all carry carrier guards.
+
+| bucket | count | share |
+|---|---|---|
+| phantom — name is not a gate in the corpus at all (line-wrap fragments) | 22 | 3.7% |
+| **implemented** — self-identifying, executable, mutation-tested script on disk | **10** | 1.7% |
+| mention-only — real gate name, appears only as a comment or another gate's reference | 39 | 6.6% |
+| no presence — real gate name, nothing anywhere in scripts/ + tests/ | 523 | 88.0% |
+
+### Why this matters more than the number
+
+**594 of the 1899 total (31%) is a line count of a promise registry**, not a
+finding in the codebase. The total therefore mixes two incompatible things: "how
+many gate names we have promised to implement" and "what is wrong with this code".
+Summing them into one ratchet number was never meaningful.
+
+Two concrete consequences:
+
+1. **The registry is stale.** Ten of the 594 are already implemented — executable,
+   self-identifying, mutation-tested — yet still listed as owed. So the number is
+   wrong in the direction nobody would guess: it over-reports.
+2. **Twenty-two are not gate names at all** — they are line-wrap fragments of other
+   entries. A registry whose parser cannot tell a wrapped line from an entry cannot
+   be counted by line at all.
+
+### The honest fix, not yet applied
+
+`gap` must stop being a findings class and become a separate, explicitly-named
+metric: **unimplemented gate debt**, derived by checking each registry name for a
+real implementation site, and reported distinctly from the code findings. Until that
+change the 1899 total should not be quoted as "findings in the codebase" — the code
+finding count is roughly `1899 - 594 = 1305`, and even that needs the class-5 carrier
+review (§9) before it is trusted.
+
+Note the shape parallel with §1a: there, the ratchet read a ledger instead of the
+tree; here, a findings class reads a registry instead of the tree. **Two different
+files, the same defect: an instrument asserting an artefact rather than a condition.**

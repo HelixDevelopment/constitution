@@ -118,8 +118,12 @@ is_in_list() {  # $1=needle $2="space separated list"
 }
 
 run_plan() {
-    tool="$1"; out_dir="$2"
-    rm -rf "$out_dir"
+    # §11.4.287(C)(1): the variable naming the path to delete is expanded
+    # `${out_dir:?}` at the DELETE SITE, never bare — `$2` is a TAINTED positional
+    # parameter, and an empty value would have made `rm -rf ""` a silent no-op
+    # after which `plan --out-dir ""` writes into the caller's cwd.
+    tool="$1"; out_dir="${2:-}"
+    rm -rf "${out_dir:?run_plan requires an out-dir}"
     python3 "$tool" plan --manifest "$WORK/manifest.json" --n-shards 2 --out-dir "$out_dir" \
         >"$WORK/plan.stdout" 2>"$WORK/plan.stderr"
     return $?

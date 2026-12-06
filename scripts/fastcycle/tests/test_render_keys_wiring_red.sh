@@ -86,11 +86,16 @@ trap 'rm -rf "$SANDBOX"' EXIT INT TERM
 build_sandbox() {
     # $1 = sandbox root. Fresh every call -- one per scenario, never shared,
     # so a scenario's own mtimes/content can never leak into another's.
-    rm -rf "$1"
-    mkdir -p "$1/scripts/testing" "$1/constitution/scripts/fastcycle/docs" "$1/docs"
-    cp "$REAL_EXPORTER" "$1/scripts/testing/sync_all_markdown_exports.sh"
-    cp "$REAL_RENDER_KEYS" "$1/constitution/scripts/fastcycle/docs/render_keys.py"
-    printf '%s\n\n%s\n' '# Test Doc' 'Original content V1.' > "$1/docs/test.md"
+    # §11.4.287(C)(1): the variable naming the path to delete is expanded
+    # `${_sbx:?}` at the DELETE SITE, never bare — `$1` is a TAINTED positional
+    # parameter, and an empty value would have made `rm -rf ""` a silent no-op
+    # whose following `mkdir -p` then fails halfway through the fixture build.
+    _sbx="${1:-}"
+    rm -rf "${_sbx:?build_sandbox requires a sandbox root}"
+    mkdir -p "$_sbx/scripts/testing" "$_sbx/constitution/scripts/fastcycle/docs" "$_sbx/docs"
+    cp "$REAL_EXPORTER" "$_sbx/scripts/testing/sync_all_markdown_exports.sh"
+    cp "$REAL_RENDER_KEYS" "$_sbx/constitution/scripts/fastcycle/docs/render_keys.py"
+    printf '%s\n\n%s\n' '# Test Doc' 'Original content V1.' > "$_sbx/docs/test.md"
 }
 
 run_exporter() {

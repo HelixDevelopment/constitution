@@ -1,6 +1,6 @@
 # record_custody_pairs.sh
-**Revision:** 1
-**Last modified:** 2026-12-06T10:48:16Z
+**Revision:** 2
+**Last modified:** 2026-12-06T17:20:31Z
 
 ## Overview
 
@@ -35,8 +35,9 @@ produced per item, never one:
 ## Prerequisites
 
 - `bash`, `python3` (stdlib `sqlite3`, `hashlib`), and read-only `git`.
-- `config/custody.conf` — the consumer DATA; only `custody_db` is read (the
-  store path), so no path is hard-coded.
+- `config/custody.conf` — the consumer DATA: `custody_db` (the store path) and
+  the optional `evidence_dir` (the evidence root, default `docs/qa/custody`), so
+  no path is hard-coded.
 - `scripts/lib/safe_rm.sh` — the sandbox cleanup helper (§11.4.287).
 - The guards and subjects of the declared items.
 
@@ -52,7 +53,69 @@ bash scripts/custody/record_custody_pairs.sh --check
 # One item, or several (the flag is repeatable)
 bash scripts/custody/record_custody_pairs.sh --item CON-220
 bash scripts/custody/record_custody_pairs.sh --item CON-220 --item CON-236
+
+# Runtime-class evidence: the LIVE target is observed at run time, and the
+# guard is run through the command that observation returns
+bash scripts/custody/record_custody_pairs.sh --item CON-260 \
+  --evidence-class runtime --runtime-probe 'bash scripts/qa/observe-target.sh'
+
+# Artifact-class evidence: a real built artifact, opened and content-hashed
+bash scripts/custody/record_custody_pairs.sh --item CON-260 \
+  --evidence-class artifact --artifact build/app-image.bin
 ```
+
+## Evidence classes (§11.4.226(1)/(2), §11.4.289(D))
+
+The store's `evidence_class` column is a closed, ranked set —
+`source < artifact < runtime` — and `scripts/custody/custody_sweep.py` refuses a
+pair whose class is below its item type's declared floor
+(`evidence_floor.<Type>` in `config/custody.conf`; `Bug` and `Feature` are
+`runtime`, `Task` is `source`). §11.4.226(2) requires the class to be proven by
+**machine fields, never a label**, so this harness DERIVES the class it writes
+from what the run observed:
+
+| Class | What the run must have observed |
+| --- | --- |
+| `source` | the guard ran against the working tree only; the fingerprint is the sha256 of the subject files as they sit in the repository, and the target identity is the repo `HEAD` |
+| `artifact` | the same, plus one or more real built artifacts that the harness OPENED and content-hashed at run time (`--artifact`); their manifest hash is folded into the recorded fingerprint |
+| `runtime` | a LIVE target was observed at run time by `--runtime-probe`, the fingerprint was READ FROM THAT TARGET, and the guard was executed through the target-directing command the observation returned |
+
+Evidence can **raise** the stored class above the declared one (an undeclared
+run that does supply a live probe IS runtime-class). Evidence can never
+**lower** it: `--evidence-class runtime` without a usable probe is REFUSED with
+`CUSTODY-PAIR-REFUSED:` and exit 2. A silent downgrade to `source` would hide
+exactly the gap the caller needs to see (§11.4.1 FAIL-bluff).
+
+The derivation is written into both evidence files as
+`evidence_class_derivation: declared=… observed=… stored=…`, so the claim is
+auditable rather than asserted (§11.4.273).
+
+### The `--runtime-probe` contract
+
+The harness EXECUTES the probe **three times**, once per observation phase, as
+`<command> red`, `<command> ctl`, `<command> green`. Each invocation must exit 0
+and print three `key=value` lines on stdout:
+
+```
+target=<live target identity, read at run time>
+fingerprint=<artifact fingerprint, READ FROM the target>
+guard_cmd=<command that runs the guard against that target>
+```
+
+The harness then executes `guard_cmd` itself and records what happened. A probe
+that omits any of the three is refused (per item, exit 1); a placeholder
+identity such as `target=unknown` is refused. The CTL and GREEN observations
+must report the **same** target, and the RED and GREEN observations must report
+**different** on-target fingerprints — otherwise the fixed build was never
+deployed on the target and no real RED exists.
+
+**Honest boundary (§11.4.6).** The runtime derivation proves that a live target
+identity and an on-target artifact fingerprint were read at run time by the
+harness, that the target reported different fingerprints for RED and GREEN, and
+that the guard failed then passed through commands the live observation
+supplied. The probe is consumer DATA: like the guard itself, a probe that
+fabricates its observations is a forged instrument, which no harness can
+distinguish from a lying guard (§11.4.273, §11.4.201).
 
 ## Edge cases
 
@@ -61,25 +124,41 @@ bash scripts/custody/record_custody_pairs.sh --item CON-220 --item CON-236
 - **An absent control needle**, or a CTL fingerprint that differs from GREEN →
   FAIL. Without it the RED could not be attributed to the artifact.
 - **Identical RED and GREEN fingerprints** → FAIL: the fix was never deployed to
-  the artifact under test (§11.4.115(F)).
+  the artifact under test (§11.4.115(F)). In runtime class the message names the
+  target's own two fingerprints, so the operator sees that the fixed BUILD was
+  never deployed.
 - **A non-deterministic GREEN** across iterations → FAIL (§11.4.50).
 - **A store write that did not land** → FAIL, never a silent success.
+- **`--evidence-class runtime` with no `--runtime-probe`** → REFUSED (exit 2,
+  `CUSTODY-PAIR-REFUSED:`), never downgraded to `source`.
+- **`--evidence-class artifact` with no `--artifact`**, or an `--artifact` that
+  is not a readable regular file → REFUSED (exit 2).
+- **A probe that omits `target=` / `fingerprint=` / `guard_cmd=`, exits
+  non-zero, reports a placeholder identity, or reports the same on-target
+  fingerprint for RED and GREEN** → the item FAILs (exit 1) naming the cause.
 - **No `python3`, no `safe_rm` helper, unreadable config** → exit 2
   (instrument could not run), never 0 (§11.4.201(6)).
 
 ## Internal behaviour
 
-1. Read `custody_db` from `config/custody.conf`; refuse if unreadable.
-2. Build one disposable sandbox per declared item under `mktemp -d`.
-3. Run RED / CTL / GREEN in that sandbox, capturing exit codes, artifact
-   fingerprints (sha256 over `<logical subject path>\t<sha256 of its bytes>`)
-   and the verdict signature.
-4. Refuse the item unless the polarity, the control needle, the fingerprint
+1. Read `custody_db` and the optional `evidence_dir` from
+   `config/custody.conf`; refuse if unreadable.
+2. Derive the evidence class from what the invocation can observe (see above)
+   and REFUSE any declaration the observation cannot support.
+3. Observe the artifact(s) (`--artifact`, content-hashed at run time) and/or the
+   live target (`--runtime-probe`, executed per phase).
+4. Build one disposable sandbox per declared item under `mktemp -d` (source and
+   artifact classes only — runtime class needs no sandbox).
+5. Run RED / CTL / GREEN, capturing exit codes, artifact fingerprints (sha256
+   over `<logical subject path>\t<sha256 of its bytes>`, salted with the artifact
+   manifest in artifact class) and the verdict signature.
+6. Refuse the item unless the polarity, the control needle, the fingerprint
    distinctness and the GREEN determinism all hold.
-5. Write `docs/qa/custody/<ID>/red.txt` and `green.txt`, then one
-   `guard_registry` row plus one RED and one GREEN verdict into the store.
-   Re-running replaces the rows, so the script is idempotent.
-6. Remove every sandbox through `safe_rm_rf`.
+7. Write `<evidence_dir>/<ID>/red.txt` and `green.txt` (default
+   `docs/qa/custody`), then one `guard_registry` row plus one RED and one GREEN
+   verdict into the store. Re-running replaces the rows, so the script is
+   idempotent.
+8. Remove every sandbox through `safe_rm_rf`.
 
 It never edits the repository tree, never runs a git write command, and never
 touches another item's rows.
@@ -98,13 +177,16 @@ touches another item's rows.
 | Code | Meaning |
 | --- | --- |
 | 0 | every declared (or selected) item's pair was observed with the required polarity and written (`--check`: observed only) |
-| 1 | at least one item failed — wrong polarity, absent control needle, identical fingerprints, non-deterministic GREEN, or a store write that did not land |
-| 2 | the instrument could not run — never 0 |
+| 1 | at least one item failed — wrong polarity, absent control needle, identical fingerprints, non-deterministic GREEN, a probe that could not observe, or a store write that did not land |
+| 2 | the instrument could not run, OR an `--evidence-class` declaration is not supported by the evidence the invocation can collect — REFUSED with `CUSTODY-PAIR-REFUSED:`, never 0 and never silently downgraded |
 
 ## Related scripts
 
 - `scripts/custody/custody_sweep.py` — the Seam B sweep these chains satisfy.
 - `scripts/custody/custody_schema.sql` — the schema written.
+- `scripts/custody/record_custody_pairs_evidence_class_test.sh` — the paired
+  end-to-end test for the evidence-class derivation
+  (`docs/scripts/record_custody_pairs_evidence_class_test.md`).
 - `scripts/gates/cm_status_custody_sweep.sh` — the gate path.
 - `docs/scripts/custody_sweep.md`, `docs/scripts/custody_schema.md` — adjacent guides.
 - `docs/mission/v74/P4_custody_progress.md` — the measured result.

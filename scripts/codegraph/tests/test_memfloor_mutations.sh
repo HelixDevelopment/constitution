@@ -31,9 +31,14 @@ ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63"
 
 make_copy() {
     # make_copy <dir> — the whole tooling dir (small), minus caches
-    rm -rf "$1"; mkdir -p "$1"
-    cp -r "$CG_DIR"/. "$1/"
-    rm -rf "$1/__pycache__" "$1/tests/__pycache__"
+    # §11.4.287(C)(1): the variable naming the path to delete is expanded
+    # `${_dir:?}` at the DELETE SITE, never bare — a positional parameter is
+    # TAINTED, and an empty value would have made `rm -rf ""` a silent no-op
+    # whose `cp -r` then wrote into the caller's cwd instead of the scratch copy.
+    local _dir="${1:-}"
+    rm -rf "${_dir:?make_copy requires a target dir}"; mkdir -p "$_dir"
+    cp -r "$CG_DIR"/. "$_dir/"
+    rm -rf "$_dir/__pycache__" "$_dir/tests/__pycache__"
 }
 
 run_cases() {

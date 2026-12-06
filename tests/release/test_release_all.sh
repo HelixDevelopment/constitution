@@ -433,8 +433,12 @@ rbfix() { # dir TARGET-row -> a fixture with exactly that one target
     # NOTE the name: mkfix's own loop assigns to a variable called `row` WITHOUT declaring it local, so bash's
     # dynamic scoping would overwrite a caller variable of that name (measured: the target row silently became
     # the last platform mkfix wrote). `target_row` is not a name mkfix touches.
-    local d="$1" target_row="$2"
-    rm -rf "$d"; mkfix "$d" "$RBTAG"
+    # §11.4.287(C)(1): the variable naming the path to delete is expanded
+    # `${d:?}` at the DELETE SITE, never bare — `$1` is a TAINTED positional
+    # parameter, and an empty value would have made `rm -rf ""` a silent no-op
+    # and `mkfix ""` would then build the fixture in the caller's cwd.
+    local d="${1:-}" target_row="$2"
+    rm -rf "${d:?rbfix requires a fixture dir}"; mkfix "$d" "$RBTAG"
     printf 'TAG_PREFIX=helixconstitution-v\nCHANGELOG=CHANGELOG.md\nTARGET=%s\n' "$target_row" >"$d/config/release.conf"
     ( cd "$d" && git add -A && git commit -qm cfg ) >/dev/null 2>&1
 }
