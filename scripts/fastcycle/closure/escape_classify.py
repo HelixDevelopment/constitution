@@ -48,6 +48,7 @@ here, --classifications parsing); imports `canon`/`body_hash_of` from the
 sibling lib/fc_common.py (C-002), matching cycle_report.py's own import
 pattern.
 """
+
 import argparse
 import datetime
 import hashlib
@@ -84,7 +85,15 @@ EXIT_DB_UNREADABLE = 4
 # data-model.md §6.1 DEC-19 closed list -- exactly this set, in this order
 # (adding a member is a governance change; never invented here).
 ESCAPE_CODES = (
-    "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9",
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E5",
+    "E6",
+    "E7",
+    "E8",
+    "E9",
 )
 
 # §11.4.34 reason vocabulary (data-model.md §6.2 `detection_channel`).
@@ -122,13 +131,18 @@ def load_yaml_config(path):
     try:
         import yaml
     except ImportError:
-        print("escape_classify: PyYAML is required to parse --config (pip install pyyaml)",
-              file=sys.stderr)
+        print(
+            "escape_classify: PyYAML is required to parse --config (pip install pyyaml)",
+            file=sys.stderr,
+        )
         sys.exit(EXIT_USAGE)
     with open(path, "r", encoding="utf-8") as fh:
         cfg = yaml.safe_load(fh)
     if not isinstance(cfg, dict) or "paths" not in cfg:
-        print(f"escape_classify: {path} missing required top-level key 'paths'", file=sys.stderr)
+        print(
+            f"escape_classify: {path} missing required top-level key 'paths'",
+            file=sys.stderr,
+        )
         sys.exit(EXIT_USAGE)
     return cfg
 
@@ -175,7 +189,16 @@ def db_reopened_in_window(conn, frm, to):
         "ORDER BY id",
         (frm, to),
     )
-    cols = ("id", "atm_id", "event_type", "by", "on_date", "reason", "evidence_path", "created_at")
+    cols = (
+        "id",
+        "atm_id",
+        "event_type",
+        "by",
+        "on_date",
+        "reason",
+        "evidence_path",
+        "created_at",
+    )
     # strict=True: `cols` names exactly the eight columns the SELECT above asks for, so a
     # mismatch means the SELECT and this tuple drifted. `dict(zip(...))` would then drop
     # the tail silently and the consumer would read a missing key later (or a `.get()`
@@ -202,12 +225,19 @@ def run_needle(conn):
     found_present = any(r["atm_id"] == NEEDLE_PRESENT_ID for r in rows)
     found_fabricated = any(r["atm_id"] == NEEDLE_FABRICATED_ID for r in rows)
     if found_present and not found_fabricated:
-        return True, f"needle ok: {NEEDLE_PRESENT_ID} {NEEDLE_PRESENT_EVENT}/{NEEDLE_PRESENT_ON_DATE} enumerated, {NEEDLE_FABRICATED_ID} not enumerated"
+        return (
+            True,
+            f"needle ok: {NEEDLE_PRESENT_ID} {NEEDLE_PRESENT_EVENT}/{NEEDLE_PRESENT_ON_DATE} enumerated, {NEEDLE_FABRICATED_ID} not enumerated",
+        )
     problems = []
     if not found_present:
-        problems.append(f"known reopened item {NEEDLE_PRESENT_ID} {NEEDLE_PRESENT_EVENT}/{NEEDLE_PRESENT_ON_DATE} NOT enumerated")
+        problems.append(
+            f"known reopened item {NEEDLE_PRESENT_ID} {NEEDLE_PRESENT_EVENT}/{NEEDLE_PRESENT_ON_DATE} NOT enumerated"
+        )
     if found_fabricated:
-        problems.append(f"fabricated id {NEEDLE_FABRICATED_ID} WAS enumerated (false match)")
+        problems.append(
+            f"fabricated id {NEEDLE_FABRICATED_ID} WAS enumerated (false match)"
+        )
     return False, "needle FAILED: " + "; ".join(problems)
 
 
@@ -219,8 +249,15 @@ def run_needle(conn):
 # history.
 # ---------------------------------------------------------------------------
 def _exact_dup_key(row):
-    return (row["atm_id"], row["event_type"], row.get("by"), row.get("on_date"),
-            row.get("reason"), row.get("evidence_path"), row.get("created_at"))
+    return (
+        row["atm_id"],
+        row["event_type"],
+        row.get("by"),
+        row.get("on_date"),
+        row.get("reason"),
+        row.get("evidence_path"),
+        row.get("created_at"),
+    )
 
 
 def dedup_rows(rows):
@@ -255,21 +292,32 @@ def load_classifications(path):
     try:
         import yaml
     except ImportError:
-        print("escape_classify: PyYAML is required to parse --classifications (pip install pyyaml)",
-              file=sys.stderr)
+        print(
+            "escape_classify: PyYAML is required to parse --classifications (pip install pyyaml)",
+            file=sys.stderr,
+        )
         sys.exit(EXIT_USAGE)
     if not os.path.isfile(path):
-        print(f"escape_classify: --classifications file not found: {path}", file=sys.stderr)
+        print(
+            f"escape_classify: --classifications file not found: {path}",
+            file=sys.stderr,
+        )
         sys.exit(EXIT_USAGE)
     with open(path, "r", encoding="utf-8") as fh:
         try:
             doc = yaml.safe_load(fh)
         except Exception as exc:  # noqa: BLE001 -- PyYAML raises its own exception types
-            print(f"escape_classify: --classifications is not valid YAML: {exc}", file=sys.stderr)
+            print(
+                f"escape_classify: --classifications is not valid YAML: {exc}",
+                file=sys.stderr,
+            )
             sys.exit(EXIT_USAGE)
     if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
-        print("escape_classify: --classifications must be a YAML mapping with a top-level "
-              "'entries' list", file=sys.stderr)
+        print(
+            "escape_classify: --classifications must be a YAML mapping with a top-level "
+            "'entries' list",
+            file=sys.stderr,
+        )
         sys.exit(EXIT_USAGE)
     return doc["entries"]
 
@@ -286,7 +334,8 @@ def validate_entry(entry, root):
     primary = entry.get("primary")
     if primary not in ESCAPE_CODES:
         problems.append(
-            f"{item_id}: primary {primary!r} is not one of the DEC-19 closed-list codes {ESCAPE_CODES}")
+            f"{item_id}: primary {primary!r} is not one of the DEC-19 closed-list codes {ESCAPE_CODES}"
+        )
 
     contributing = entry.get("contributing") or []
     if not isinstance(contributing, list):
@@ -295,14 +344,16 @@ def validate_entry(entry, root):
     for code in contributing:
         if code not in ESCAPE_CODES:
             problems.append(
-                f"{item_id}: contributing code {code!r} is not one of the DEC-19 closed-list codes {ESCAPE_CODES}")
+                f"{item_id}: contributing code {code!r} is not one of the DEC-19 closed-list codes {ESCAPE_CODES}"
+            )
         if code == primary:
             problems.append(f"{item_id}: contributing code {code!r} duplicates primary")
 
     detection_channel = entry.get("detection_channel")
     if detection_channel not in DETECTION_CHANNELS:
         problems.append(
-            f"{item_id}: detection_channel {detection_channel!r} is not one of the §11.4.34 vocabulary {DETECTION_CHANNELS}")
+            f"{item_id}: detection_channel {detection_channel!r} is not one of the §11.4.34 vocabulary {DETECTION_CHANNELS}"
+        )
 
     evidence = entry.get("evidence") or []
     if not isinstance(evidence, list):
@@ -314,17 +365,24 @@ def validate_entry(entry, root):
         if not settling_evidence or not isinstance(settling_evidence, str):
             problems.append(
                 f"{item_id}: E9 unclassifiable requires a non-empty settling_evidence naming the "
-                "missing evidence")
+                "missing evidence"
+            )
     else:
         if len(evidence) < 1:
             problems.append(
                 f"{item_id}: evidence list is empty -- EC-002 requires >=1 EvidencePath that exists "
-                "and hash-matches for any non-E9 entry")
+                "and hash-matches for any non-E9 entry"
+            )
 
     for ev in evidence:
-        if (not isinstance(ev, dict) or not isinstance(ev.get("path"), str)
-                or not isinstance(ev.get("content_address"), str)):
-            problems.append(f"{item_id}: evidence entry {ev!r} is not a {{path, content_address}} EvidencePath")
+        if (
+            not isinstance(ev, dict)
+            or not isinstance(ev.get("path"), str)
+            or not isinstance(ev.get("content_address"), str)
+        ):
+            problems.append(
+                f"{item_id}: evidence entry {ev!r} is not a {{path, content_address}} EvidencePath"
+            )
             continue
         rel_path = ev["path"]
         content_address = ev["content_address"]
@@ -335,14 +393,16 @@ def validate_entry(entry, root):
         m = CONTENT_ADDRESS_RE.fullmatch(content_address or "")
         if not m:
             problems.append(
-                f"{item_id}: evidence content_address for {rel_path} is not sha256:<64 hex>: {content_address!r}")
+                f"{item_id}: evidence content_address for {rel_path} is not sha256:<64 hex>: {content_address!r}"
+            )
             continue
         with open(abs_path, "rb") as fh:
             actual = hashlib.sha256(fh.read()).hexdigest()
         if actual != m.group(1):
             problems.append(
                 f"{item_id}: evidence hash mismatch for {rel_path} (declared {content_address}, actual sha256:{actual}) -- "
-                "STALE_EVIDENCE")
+                "STALE_EVIDENCE"
+            )
 
     return problems
 
@@ -398,12 +458,18 @@ def require_as_of(as_of):
         print("escape_classify: --as-of YYYY-MM-DD is required", file=sys.stderr)
         return False
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", as_of):
-        print(f"escape_classify: --as-of must be YYYY-MM-DD, got {as_of!r}", file=sys.stderr)
+        print(
+            f"escape_classify: --as-of must be YYYY-MM-DD, got {as_of!r}",
+            file=sys.stderr,
+        )
         return False
     try:
         datetime.date.fromisoformat(as_of)
     except ValueError:
-        print(f"escape_classify: --as-of is not a valid calendar date: {as_of!r}", file=sys.stderr)
+        print(
+            f"escape_classify: --as-of is not a valid calendar date: {as_of!r}",
+            file=sys.stderr,
+        )
         return False
     return True
 
@@ -413,7 +479,9 @@ def build_arg_parser():
     # `__doc__.split(...)` can raise before any subparser exists. Narrow it to
     # the empty description argparse accepts (custody_sweep.py's R9b-I1 fix,
     # same sibling rationale).
-    p = argparse.ArgumentParser(prog="escape_classify.py", description=(__doc__ or "").split("\n\n")[0])
+    p = argparse.ArgumentParser(
+        prog="escape_classify.py", description=(__doc__ or "").split("\n\n")[0]
+    )
     p.add_argument("--config", required=True)
     p.add_argument("--as-of", required=True)
     p.add_argument("--window-days", type=int, required=True)
@@ -443,13 +511,23 @@ def run_determinism_check(argv, timeout_s=120):
             # own determinism-check wiring.
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
+                proc = subprocess.run(
+                    cmd, capture_output=True, text=True, timeout=timeout_s, check=False
+                )
             except subprocess.TimeoutExpired:
-                print(f"escape_classify: determinism-check run {int(i)} timed out", file=sys.stderr)
+                print(
+                    f"escape_classify: determinism-check run {int(i)} timed out",
+                    file=sys.stderr,
+                )
                 return 4
-            if proc.returncode not in (0, 1) or (proc.returncode == 0 and not os.path.exists(out_i)):
+            if proc.returncode not in (0, 1) or (
+                proc.returncode == 0 and not os.path.exists(out_i)
+            ):
                 sys.stderr.write(proc.stderr)
-                print(f"escape_classify: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
+                print(
+                    f"escape_classify: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict",
+                    file=sys.stderr,
+                )
                 return 4
             body_hash = None
             if proc.returncode == 0:
@@ -457,7 +535,10 @@ def run_determinism_check(argv, timeout_s=120):
                     body_hash = json.load(fh).get("body_hash")
             runs.append((proc.returncode, body_hash))
     if runs[0] != runs[1]:
-        print(f"escape_classify: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
+        print(
+            f"escape_classify: nondeterministic: run1={runs[0]} run2={runs[1]}",
+            file=sys.stderr,
+        )
         return 1
     print("escape_classify: deterministic (rc={}, body_hash={})".format(*runs[0]))
     return 0
@@ -472,7 +553,10 @@ def main(argv):
     if not require_as_of(args.as_of):
         return EXIT_USAGE
     if args.window_days < 0:
-        print(f"escape_classify: --window-days must be >= 0, got {int(args.window_days)}", file=sys.stderr)
+        print(
+            f"escape_classify: --window-days must be >= 0, got {int(args.window_days)}",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     cfg = load_yaml_config(args.config)
@@ -492,8 +576,10 @@ def main(argv):
         return EXIT_NEEDLE
 
     window = {
-        "from": (datetime.date.fromisoformat(args.as_of) -
-                  datetime.timedelta(days=args.window_days)).isoformat(),
+        "from": (
+            datetime.date.fromisoformat(args.as_of)
+            - datetime.timedelta(days=args.window_days)
+        ).isoformat(),
         "to": args.as_of,
     }
 
@@ -513,16 +599,22 @@ def main(argv):
     malformed = []
     for idx, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            malformed.append(f"entries[{int(idx)}] is not a mapping (got {type(entry).__name__})")
+            malformed.append(
+                f"entries[{int(idx)}] is not a mapping (got {type(entry).__name__})"
+            )
             continue
         # Bind the value ONCE: `entry.get("item_id")` is a fresh call at every
         # use, so pyright cannot carry the isinstance() narrowing from the first
         # operand into the `.strip()` of the second.
         item_id = entry.get("item_id")
         if not isinstance(item_id, str) or not item_id.strip():
-            malformed.append(f'''entries[{int(idx)}] item_id {item_id!r} is not a non-empty string''')
+            malformed.append(
+                f"""entries[{int(idx)}] item_id {item_id!r} is not a non-empty string"""
+            )
     if malformed:
-        print(f"escape_classify: refused -- {len(malformed)} finding(s):", file=sys.stderr)
+        print(
+            f"escape_classify: refused -- {len(malformed)} finding(s):", file=sys.stderr
+        )
         for m in malformed:
             print(f"  - {m}", file=sys.stderr)
         return EXIT_FINDING
@@ -539,13 +631,25 @@ def main(argv):
 
     problems = []
     if dup_input_ids:
-        problems.append("duplicate --classifications entries for item(s): {}".format(", ".join(sorted(set(dup_input_ids)))))
+        problems.append(
+            "duplicate --classifications entries for item(s): {}".format(
+                ", ".join(sorted(set(dup_input_ids)))
+            )
+        )
     if missing:
-        problems.append("missing classification entries (item_id enumerated by the tracker "
-                         "in window [{}, {}] but absent from --classifications): {}".format(window["from"], window["to"], ", ".join(missing)))
+        problems.append(
+            "missing classification entries (item_id enumerated by the tracker "
+            "in window [{}, {}] but absent from --classifications): {}".format(
+                window["from"], window["to"], ", ".join(missing)
+            )
+        )
     if extra:
-        problems.append("extra classification entries (item_id in --classifications but not "
-                         "enumerated by the tracker in window [{}, {}]): {}".format(window["from"], window["to"], ", ".join(extra)))
+        problems.append(
+            "extra classification entries (item_id in --classifications but not "
+            "enumerated by the tracker in window [{}, {}]): {}".format(
+                window["from"], window["to"], ", ".join(extra)
+            )
+        )
 
     # EC-001 (cont.): each matched entry's reopen_events must equal the
     # tracker's own enumerated item_history ids for that item in this
@@ -563,14 +667,23 @@ def main(argv):
         if declared_set != expected_set:
             problems.append(
                 "{}: reopen_events {} does not match the tracker's own enumerated "
-                "item_history ids {} for window [{}, {}]".format(item_id, sorted(declared_set), sorted(expected_set), window["from"], window["to"]))
+                "item_history ids {} for window [{}, {}]".format(
+                    item_id,
+                    sorted(declared_set),
+                    sorted(expected_set),
+                    window["from"],
+                    window["to"],
+                )
+            )
 
     # EC-002: per-entry validity for every matched entry.
     for item_id in matched_ids:
         problems.extend(validate_entry(entries_by_item[item_id], root))
 
     if problems:
-        print(f"escape_classify: refused -- {len(problems)} finding(s):", file=sys.stderr)
+        print(
+            f"escape_classify: refused -- {len(problems)} finding(s):", file=sys.stderr
+        )
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
         return EXIT_FINDING
@@ -609,7 +722,9 @@ def main(argv):
         "distribution": distribution,
     }
     write_out(args.out, body, run_meta)
-    print(f'''escape_classify: wrote {len(out_entries)} entries to {args.out} (distribution sum={int(distribution["sum"])})''')
+    print(
+        f"""escape_classify: wrote {len(out_entries)} entries to {args.out} (distribution sum={int(distribution["sum"])})"""
+    )
     return EXIT_OK
 
 
