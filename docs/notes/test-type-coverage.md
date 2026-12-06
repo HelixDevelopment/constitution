@@ -1,14 +1,14 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 3
-**Last modified:** 2026-12-05T23:30:00Z
+**Revision:** 4
+**Last modified:** 2026-12-06T00:15:00Z
 
-**Summary (one sentence):** as measured on 2026-12-05 against `config/full_suite_manifest.tsv` (1253 rows),
-**13 of the 15 §11.4.27 test types are COVERED and 2 are SKIPPED** with a recorded reason — `ddos` and
-`scaling` were closed on 2026-12-04, `ux` and `benchmarking` were closed on 2026-12-05 by two registered
-real entry points (`tests/ux/test_ux.sh`, `tests/bench/test_retrieval_benchmark.sh`), and the two types
-still SKIPPED are the dependency submodules (`Challenges`, `HelixQA`), absent because those submodules are
-neither declared nor checked out.
+**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1254 rows),
+**13 of the 15 §11.4.27 test types are COVERED, 1 is PARTIAL and 1 is SKIPPED** with a recorded reason —
+`ddos` and `scaling` were closed on 2026-12-04, `ux` and `benchmarking` on 2026-12-05, **HelixQA moved off
+SKIPPED on 2026-12-06** (submodule declared + checked out at `618b8b4`, one real entry point registered)
+and is honestly PARTIAL because its Go framework cannot be built in this hub while its eight own-org
+`replace` targets are undeclared, leaving only `Challenges` SKIPPED.
 
 This document is the machine-checked record that keeps the gap VISIBLE (§11.4.27 breadth is
 otherwise unprovable). `tests/test_type_coverage.sh` recomputes every number below from the
@@ -116,11 +116,11 @@ match the THING, not a carrier that merely contains the token):
 | 12 | ui | 2 | COVERED | `tests/wizard_ui/test_ui.sh` (entry) and `tests/sync/test_ui.sh` — the latter drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, asserting the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo, so the TUI wizard is the entire UI surface |
 | 13 | ux | 1 | COVERED | `tests/ux/test_ux.sh` (registered 2026-12-05) is a hermetic entry point that drives the REAL UX harness — the three ux-tagged legs of `tests/jev_live/run_matrix.sh` (`ux.status_snapshot` GATE-LOGIC, `ux.credits_line` LIVE, `ux.session_banner` GATE-LOGIC) — with the driver's new `--skip-live` flag, so the key-free `ux.status_snapshot` assertion RUNS and the two key-dependent legs SKIP-with-reason (§11.4.3) instead of FAILing on an overspent account. Asserted: driver exit 0 on two runs, ≥1 verdict row (control needle), `ux.status_snapshot` PASS, no FAIL leg, and identical verdict signatures across the two runs. Measured exit 0, 7 s, 1 PASS / 2 SKIP, determinism IDENTICAL |
 | 14 | Challenges | 0 | **SKIPPED** | No Challenges submodule: `grep -iE 'challeng\|helixqa' .gitmodules` → none; `git submodule status \| grep -iE 'challeng\|helixqa'` → none; `ls submodules/` (26 entries) contains no `Challenges`. Capability genuinely absent from this checkout. |
-| 15 | HelixQA | 0 | **SKIPPED** | Not declared and not checked out (`grep -i helixqa .gitmodules` → 0 matches; `ls submodules/` → no HelixQA). The upstream repository DOES exist and is reachable (`git ls-remote --heads git@github.com:HelixDevelopment/HelixQA.git` → exit 0, `main` = `618b8b4dc1f4f3cc1198d649c72364ef848caeb6`), so this is an INCORPORATION gap, not a missing upstream. Incorporating it is a tracked decision (§11.4.27(B)/§11.4.31): declare + clone the submodule at `submodules/helixqa`, add it to `helix-deps.yaml`, then register its runners as manifest rows. See `docs/mission/v74/P4_test_gaps.md` §2 |
+| 15 | HelixQA | 1 | **PARTIAL** | Submodule DECLARED and checked out — `helix-deps.yaml` entry `helixqa` (layout `grouped`), gitlink + checkout at `618b8b4dc1f4f3cc1198d649c72364ef848caeb6` (= upstream `main`, `git ls-remote` exit 0) — and one real entry point registered: `tests/helixqa/test_helixqa.sh`. Measured run 2026-12-06: `PASS=6 FAIL=0 SKIP=1`, exit **0**, determinism IDENTICAL. The PASSes are real HelixQA code, not stubs: its own scanner self-test (`scripts/anti-bluff/tests/run-fixtures.sh`, 7 fixtures, exit 0 on two runs, control needle `Scanner self-test PASSED`), its CONST-033 host-power guard (exit 0), a pin assertion against the recorded gitlink, and a paired §1.1 mutation that neuters a COPY of the scanner and proves the self-test then exits 1 with `Scanner self-test FAILED` (a silenced scanner cannot pass). PARTIAL, not COVERED, because the Go QA framework itself does not build in this hub: its `go.mod` composes EIGHT own-org modules through `replace ../<name>` and seven are undeclared, so `helixqa.go_build` is an honest SKIP `topology_unsupported` (§11.4.3/§11.4.69) that self-upgrades to a real PASS/FAIL the moment the eight siblings are declared. Blocker + exact commands: `docs/mission/v74/P4_helixqa_gap.md` |
 
 Tally: **COVERED 13** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
-`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`) / **PARTIAL 0** / **SKIPPED 2**
-(`Challenges`, `HelixQA`) = 15.
+`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`) / **PARTIAL 1** (`HelixQA`) / **SKIPPED 1**
+(`Challenges`) = 15.
 
 ## What made each previously non-COVERED type covered, and what is still open
 
@@ -143,12 +143,21 @@ Closed on 2026-12-05 (rows 11 and 13 above), each with a captured exit code on t
 
 Still open, and why (never claimed done):
 
-- **Challenges / HelixQA** — declare and check out the two submodules per §11.4.27/§11.4.31
-  (`git@github.com:vasic-digital/Challenges.git`, `git@github.com:HelixDevelopment/HelixQA.git`),
-  add them to `helix-deps.yaml`, then register their runners. Both upstream repositories are reachable;
-  neither is declared or checked out here, so there is no entry point to register yet and adding a manifest
-  row for a test that does not exist would make the census lie. The exact incorporation steps and the
-  measured probe evidence are in `docs/mission/v74/P4_test_gaps.md` §2.
+- **HelixQA — PARTIAL (moved off SKIPPED on 2026-12-06).** Done in this change: declared in `helix-deps.yaml`
+  (`name: helixqa`, `ssh_url: git@github.com:HelixDevelopment/HelixQA.git`, `ref: 618b8b4d…`, layout
+  `grouped`), added as a submodule at `submodules/helixqa`, and given a real entry point
+  (`tests/helixqa/test_helixqa.sh`). NOT done: the Go framework build and therefore any autonomous QA
+  session that needs the `helixqa` binary. Its `go.mod` `replace` block points at eight sibling own-org
+  modules (`challenges`, `containers`, `doc_processor`, `llm_orchestrator`, `llm_provider`,
+  `llms_verifier/llm-verifier`, `security`, `vision_engine`); seven are undeclared here, so the leg is an
+  honest SKIP `topology_unsupported` rather than a manufactured PASS. Declaring those eight flat under
+  `submodules/` (the §11.4.28(C) layout HelixQA's relative `replace` paths require) is the next step and is
+  an operator-scoped decision, recorded in `docs/mission/v74/P4_helixqa_gap.md`.
+- **Challenges** — declare and check out the submodule per §11.4.27/§11.4.31
+  (`git@github.com:vasic-digital/Challenges.git`), add it to `helix-deps.yaml`, then register its runners.
+  The upstream repository is reachable; it is not declared or checked out here, so there is no entry point
+  to register yet and adding a manifest row for a test that does not exist would make the census lie. The
+  exact incorporation steps and the measured probe evidence are in `docs/mission/v74/P4_test_gaps.md` §2.
 
 ## Manifest rows this document depends on (all LANDED)
 

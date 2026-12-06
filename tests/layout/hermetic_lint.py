@@ -243,6 +243,17 @@ def scan(path):
     finds, exempt = [], []
     for n, line, cmds0, seps0 in parsed:
         em = EXEMPT.search(line)
+        # strict=True below rests on `len(seps0) == len(cmds0)`, which `split()` guarantees: it
+        # appends to the two lists in the SAME branch for every command it emits. The one shape
+        # that breaks the PADDING rather than the invariant is a logical line made only of
+        # separators -- a lone `}`, `)`, `;;` -- where `split()` returns two EMPTY lists while
+        # `[None] + cmds0[:-1]` is still one element long. Such a line contributes no command and
+        # therefore no finding, so skipping it is exactly the previous behaviour (the `while todo:`
+        # loop ran zero times) and it keeps `strict=True` proving the real invariant -- without it
+        # `zip` raises ValueError and the lint CRASHES on any script whose closing brace sits on a
+        # line of its own, i.e. on essentially every shell file in this repository.
+        if not cmds0:
+            continue
         todo = list(zip(cmds0, [None] + cmds0[:-1], [None] + seps0[:-1], strict=True))
         while todo:
             c, prev, sep = todo.pop(0)

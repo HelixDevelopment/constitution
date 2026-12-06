@@ -233,14 +233,25 @@ for t in "${ORDER[@]}"; do
   printf '%-16s %8s %8s  %s\n' "$t" "$m" "$record" "$verdict"
 done
 
-# Dependency-submodule probe: the two SKIPPED dependency types are only truthful while the submodules
-# are genuinely absent. If one appears, the matrix must be re-measured (this is real drift).
+# Dependency-submodule probe: a SKIPPED dependency type is only truthful while its submodule is
+# genuinely absent. If one appears, the matrix must be re-measured (this is real drift).
+#
+# The probe fires ONLY while the type is still recorded SKIPPED. Once the type has rows and a recorded
+# disposition off SKIPPED, a present submodule is the EXPECTED state — the incorporation this gate is
+# asking for has happened — and firing here would be a false-positive refusal of a healthy tree
+# (§11.4.201(1)): measured 2026-12-06, after submodules/helixqa was declared and registered, the
+# unconditional form failed the gate on the real repository with three drifts of which two were the
+# stale document (a real, fixable drift) and the third was this probe. Paired mutation:
+# tests/gates/test_type_coverage_probe_mutation_test.sh asserts this conditional is load-bearing.
 for pair in "Challenges:$CHALLENGES_PROBE" "HelixQA:$HELIXQA_PROBE"; do
   t="${pair%%:*}"; p="${pair#*:}"
   printf '%-16s %8s %8s  %s\n' "  submodule" "-" "$p" "$([ "$p" = absent ] && echo ok || echo NOTE)"
   if [ "$p" != "absent" ]; then
-    DRIFT_MSGS+=("$t: submodule probe changed to '$p' — it is now available, so '${t}' can and must move off SKIPPED")
-    DRIFT=$((DRIFT + 1))
+    probe_disp="$(recorded_row "$t" | cut -f2)"
+    if [ "$probe_disp" = "SKIPPED" ]; then
+      DRIFT_MSGS+=("$t: submodule probe changed to '$p' while the matrix still records SKIPPED — it is now available, so '${t}' can and must move off SKIPPED")
+      DRIFT=$((DRIFT + 1))
+    fi
   fi
 done
 
