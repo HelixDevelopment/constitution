@@ -1,0 +1,35 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 b1afc018eea8067d038729694dd32485b9dc29d3d6e98c99e0a09be53f9e9f10)
+item_id:               CON-487
+guard_id:              CG-CON-487-1
+guard_path:            scripts/custody/guards/con487_consumer_section_skip_pair_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  7690f7e0f307587df93bb40d0e8a5364f53bc03f8f6081e6c7e82f2f180b7774
+subject:               scripts/fastcycle/tests/test_consumer_section_con092_red.sh
+target_identity:       git:b4b2c65f6127214674c065df5e11241fa12c5a4e + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:49:55Z
+repo_head:             b4b2c65f6127214674c065df5e11241fa12c5a4e
+command:               bash scripts/custody/guards/con487_consumer_section_skip_pair_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7ebbdf6dd6c0dc7b98beaacd48eaea395b75dfc2eecbf18eac7c7e94047b6206
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7ebbdf6dd6c0dc7b98beaacd48eaea395b75dfc2eecbf18eac7c7e94047b6206
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7ebbdf6dd6c0dc7b98beaacd48eaea395b75dfc2eecbf18eac7c7e94047b6206
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: a3c32329208a686c1c1b1b395a94819368665a5c2878a6f8ad10f219e653c4db
+PASS L0 control-needle-unmutated-helper-passes (rc=0)
+PASS L1-RV4-sticky-section-skip-killed (rc=1x2)
+PASS L1-RV7-skip-count-reset-on-present-section-killed (rc=1x2)
+CASES: pass=3 fail=0
+VERDICT: PASS

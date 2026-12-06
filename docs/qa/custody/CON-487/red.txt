@@ -1,0 +1,68 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 b1afc018eea8067d038729694dd32485b9dc29d3d6e98c99e0a09be53f9e9f10)
+item_id:               CON-487
+guard_id:              CG-CON-487-1
+guard_path:            scripts/custody/guards/con487_consumer_section_skip_pair_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  cce1f45c7520a148d0e1e03fb89a498242de94e010584bb5fd628930650ed65a
+subject:               scripts/fastcycle/tests/test_consumer_section_con092_red.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:49:55Z
+repo_head:             b4b2c65f6127214674c065df5e11241fa12c5a4e
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       7690f7e0f307587df93bb40d0e8a5364f53bc03f8f6081e6c7e82f2f180b7774
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: 8e2b4783b68c582774e1b866452c47d76d2c459e864b789ae452dc87cd13926b
+PASS L0 control-needle-unmutated-helper-passes (rc=0)
+FAIL L1-RV4-sticky-section-skip-killed | the mutant SURVIVED the artifact suite (rc=0): the suite does not exercise this behaviour
+ok C1 absent-path-verdict0-exits-77 (sh:77 bash:77 )
+ok C1 only-section-B-skipped
+ok C1 skip-section-line-names-path-and-root
+ok C1 last-line-reason
+ok C2 present-runs-exit-0 (sh:0 bash:0 )
+ok C3 fail-beats-skip (sh:1 bash:1 )
+ok C4 rc-passthrough (sh:4 bash:4 )
+ok C5 partial-absence-skips (sh:77 bash:77 )
+ok C6 absolute-present (sh:0 bash:0 )
+ok C7 absolute-absent (sh:77 bash:77 )
+ok C8 count-two
+ok C9 bad-verdict-usage-2
+test_consumer_section_con092_red: all ok
+FAIL L1-RV7-skip-count-reset-on-present-section-killed | the mutant SURVIVED the artifact suite (rc=0): the suite does not exercise this behaviour
+ok C1 absent-path-verdict0-exits-77 (sh:77 bash:77 )
+ok C1 only-section-B-skipped
+ok C1 skip-section-line-names-path-and-root
+ok C1 last-line-reason
+ok C2 present-runs-exit-0 (sh:0 bash:0 )
+ok C3 fail-beats-skip (sh:1 bash:1 )
+ok C4 rc-passthrough (sh:4 bash:4 )
+ok C5 partial-absence-skips (sh:77 bash:77 )
+ok C6 absolute-present (sh:0 bash:0 )
+ok C7 absolute-absent (sh:77 bash:77 )
+ok C8 count-two
+ok C9 bad-verdict-usage-2
+test_consumer_section_con092_red: all ok
+CASES: pass=1 fail=2
+VERDICT: FAIL
+
+## control output
+ARTIFACT_SHA256: a3c32329208a686c1c1b1b395a94819368665a5c2878a6f8ad10f219e653c4db
+PASS L0 control-needle-unmutated-helper-passes (rc=0)
+PASS L1-RV4-sticky-section-skip-killed (rc=1x2)
+PASS L1-RV7-skip-count-reset-on-present-section-killed (rc=1x2)
+CASES: pass=3 fail=0
+VERDICT: PASS
