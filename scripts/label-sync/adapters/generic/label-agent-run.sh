@@ -28,10 +28,29 @@
 #           stops it); TERM/HUP are forwarded to the ONE child; INT/QUIT are
 #           forwarded only when the child is NOT in the terminal's foreground
 #           process group (else the tty already delivered them — exactly once).
+#           The dispositions are taken on the FIRST lines of this script, before
+#           any other work (CON-020 / review F-LS5): a signal that arrives while
+#           the wrapper is still starting is remembered, never fatal.
 # Deps    : bash>=4, labelctl.sh.
 # Cross-refs: §11.4.182, §11.4.263, render/labelrun, docs/label-sync/ADAPTERS.md.
 # Classification: universal (§11.4.17).
 set -u
+# CON-020 (review 2026-11-04 F-LS5): a USR1 delivered BEFORE `trap on_ready USR1`
+# killed the wrapper with the default action (rc 138 = 128+USR1); the same window
+# killed it on TERM/INT/QUIT/HUP, without the documented 128+N status path (measured
+# 2026-12-06 on the unmodified script: 10/10 deaths at a 0-10 ms delay, 0/10 at
+# 20 ms — a real ~15 ms window on the shipped path, hit by any external sender).
+# So the dispositions are taken HERE, before the library is sourced and the options
+# are parsed: this first stage only REMEMBERS. USR1 has no meaning before a child
+# exists (the readiness report comes FROM the child), so it is ignored; the other
+# four are replayed through on_sig once the real handlers exist, so they follow the
+# documented path (register, then exit 128+N, never starting the agent).
+early=""
+trap 'early="${early:-TERM}"' TERM
+trap 'early="${early:-INT}"' INT
+trap 'early="${early:-QUIT}"' QUIT
+trap 'early="${early:-HUP}"' HUP
+trap ':' USR1   # MUT:early
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 . "$HERE/../lib/adapter_lib.sh"
 usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -133,6 +152,9 @@ trap 'on_sig QUIT' QUIT
 trap 'on_sig HUP' HUP
 trap on_ready USR1
 trap cleanup EXIT
+# a signal remembered by the first stage (before these handlers existed) is now
+# delivered through the real one, so it takes the same path as any later signal
+[ -n "$early" ] && on_sig "$early"
 
 if al_init; then
   sess="run$$-${EPOCHSECONDS:-0}"

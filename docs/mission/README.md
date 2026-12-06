@@ -21,6 +21,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_jev_calibration.md](v74/P4_jev_calibration.md) | v74 mission artefact |
 | [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
+| [P5_docs_sync_final.md](v74/P5_docs_sync_final.md) | P5 closing sync record: twins/export/badges in sync; 6 material items still out of sync |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |
 | [P7_llm_catalog_live_test.md](v74/P7_llm_catalog_live_test.md) | P7 live integration test against LLM Catalog (§11.4.212 reachability) |
 | [P4_codegraph_lumen_efficiency.md](v74/P4_codegraph_lumen_efficiency.md) | doc |

@@ -1,15 +1,17 @@
 # P8 — PR merge path survey: every branch holding unique commits in Constitution and llm_catalog
 
-**Revision:** 2
-**Last modified:** 2026-12-06T09:52:31Z
+**Revision:** 7
+**Last modified:** 2026-12-06T09:54:51Z
 
 **Status summary.** `SURVEY ONLY — nothing was deleted, merged, pushed, rebased or re-tagged.`
 Constitution delivery mode is **`pr`** (declared); llm_catalog has **no declaration**, so
 §11.4.297(A) leaves it on the `direct` default. **Constitution: 15 of 93 local branches hold
-unique commits vs `main`, resolving to 8 distinct work-sets, of which 4 need a real PR and 2 are
-already covered by an open PR.** **llm_catalog: 0 branches need a PR (1 local branch, `main`), but
-its `main` is 2 commits ahead of every one of its 7 readable upstreams and it carries 29
-uncommitted working-tree paths — that, not a branch, is its merge-path gap.**
+unique commits vs `main`. Those 15 carry 8 distinct-content branches plus 7 byte-identical
+duplicates, and resolve to 7 work-sets A–G — 4 of which need a new PR; the two already-open PRs
+(#48, #49) cover the rest of the genuinely-unmerged work.** **llm_catalog: 1 local branch, 0 with
+unique commits, 0 needing a PR — but its `main` is 2 commits ahead of every one of its 7 readable
+upstreams and it carries 29 uncommitted working-tree paths, which is its merge-path gap, not a
+branch.**
 
 ---
 
@@ -65,10 +67,16 @@ after `git fetch --all --prune`, so 0/false-ahead is impossible.
 are the already-retired or already-landed class and need no action beyond deletion. The **15 that
 hold unique commits** follow.
 
+`main` moved three times while this document was being written (parallel work-streams commit to
+`main` directly). The census was first measured at `564aeb5d` and **re-measured after the document
+was written at `122074e1`**: the ahead set is the *same 15 branches with the same per-branch
+counts*, and the two junk-only verdicts and the set-D overlap re-verified unchanged (§9). The
+"behind" column below is the `564aeb5d` reading and is informational only.
+
 | # | Branch | Unique | Behind | Paths differing | `.pi` junk only? | Class | Recommended action |
 |---|---|---|---|---|---|---|---|
-| 1 | `task/RELEASE-GATE-HOSTED-STATIC-2026-12-01` | 4 | 62 | 22 | no | **(b) genuinely unmerged work** | **PR** (§11.4.298 clause (H)) — remote sibling `…-rebased` also holds 4 |
-| 2 | `pr49` | 3 | 613 | 25 | no | **(a) duplicate of an open PR** — tip `1cebbe16` **is identical** to open PR **#49**'s head | **delete after #49 lands** — no new PR |
+| 1 | `task/RELEASE-GATE-HOSTED-STATIC-2026-12-01` | 4 | 65 | 22 | no | **(b) genuinely unmerged work** | **PR** (§11.4.298 clause (H)) — remote sibling `…-rebased` also holds 4 |
+| 2 | `pr49` | 3 | 616 | 25 | no | **(a) duplicate of an open PR** — tip `1cebbe16` **is identical** to open PR **#49**'s head | **delete after #49 lands** — no new PR |
 | 3 | `fix/con-706-fastcycle-ruff` | 2 | 110 | 71 | no | **(b) genuinely unmerged work** | **PR** (CON-706 ruff fastcycle, 2 commits) |
 | 4 | `fix/ruff-scripts-four-dirs` | 2 | 129 | 3 | no | **(b) unmerged, but overlaps #10** | **one PR for the pair** {#4, #10} — see §3 D |
 | 5 | `y-fix-ruff-scripts-four-dirs` | 2 | 129 | 3 | no | **(c) stale vehicle / duplicate** | same SHAs as #4 → **retire** (§11.4.288(B)(4)) |
@@ -83,18 +91,22 @@ hold unique commits** follow.
 | 14 | `feat/con-691-anchors-gates-ruff-zero` | 1 | 144 | 1 | **yes** (`.pi/todos/fcd0477a.md`) | **(a) already-merged content re-branched** | the anchors/gates lint is in `main`; only an 11-line agent todo file is unique → **delete** |
 | 15 | `pi-agent-033455b0-8436-4f4` | 1 | 144 | 1 | **yes** (same file) | **(c) duplicate vehicle** | duplicate of #14 → **delete** |
 
-Classes in brief: **(a) already-merged content re-branched = 2 branches** (#12, #14 — both hold only
-a `.pi/todos/*.md` scratch file, proven by `git show --stat`: `1 file changed, 18 insertions(+)` and
-`1 file changed, 11 insertions(+)`); **(b) genuinely unmerged = 4 distinct work-sets over 6 branches**
-(#1, #2-is-covered-by-PR#49, #3, #4≡#10, #6); **(c) stale vehicles / duplicates to retire = 7**
-(#5, #7, #8, #9, #11, #13, #15).
+Classes in brief, and the arithmetic is exact — 2 + 6 + 7 = 15: **(a) already-merged content
+re-branched = 2 branches** (#12, #14 — both hold only a `.pi/todos/*.md` scratch file, proven by
+`git show --stat`: `1 file changed, 18 insertions(+)` and `1 file changed, 11 insertions(+)`);
+**(b) genuinely unmerged = 6 branches** (#1, #2, #3, #4, #6, #10) forming **5 work-sets A–E**, of
+which **4 need a new PR** — set B (#2) is already covered by open PR #49; **(c) stale vehicles /
+byte-identical duplicates to retire = 7** (#5, #7, #8, #9, #11, #13, #15).
 
 ---
 
 ## 3. Distinct work-sets (deduplicated)
 
-The 15 ahead branches collapse to **8 distinct work-sets**; five branches are byte-identical
-duplicates of another branch (same commit SHAs, so `git rev-list` and `git cherry` agree):
+The 15 ahead branches carry **8 distinct-content branches and 7 byte-identical duplicates** (the
+duplicate pairs share the same commit SHAs, so `git rev-list`, `git diff` and `git cherry` all agree
+they are one change under different names). Those 8 resolve to **7 labelled work-sets A–G** — eight
+rather than seven only because set D holds **two competing, non-identical variants** (#4 and #10)
+for the same three files:
 
 | Set | Commit(s) | Branches | Needs a real PR? |
 |---|---|---|---|
@@ -201,10 +213,11 @@ which deduplicate to 23 distinct branch names** (each `wip/*` ref is mirrored on
 | `wip/preserve-20261115/agentlabel_r7` | 1 | (c) stale vehicle | retire / `EXEMPT` |
 | `wip/preserve-20261115/issuerule_r7` | 1 | (c) stale vehicle | retire / `EXEMPT` |
 
-The 17 `wip/*` names carry the deliberate `wip/preserve-*` / `wip/review-pending-*` /
-`wip/continue-*` / `wip/evidence-*` naming of preserved refs. They are the `EXEMPT` class the
-verifier's `--exempt FILE` (`<branch glob>\t<reason>`) exists for; **no exemption file exists in the
-tree today** (searched: nearest matches are `config/git_env_class_exemptions.tsv` and
+The 16 `wip/*` names carry the deliberate `wip/preserve-*` / `wip/review-pending-*` /
+`wip/continue-*` / `wip/evidence-*` naming of preserved refs, and are the other 7 of the 23
+distinct names. They are the `EXEMPT` class the verifier's `--exempt FILE`
+(`<branch glob>\t<reason>`) exists for; **no exemption file exists in the tree today** (searched:
+nearest matches are `config/git_env_class_exemptions.tsv` and
 `scripts/testing/doc_header_scaffold_exemptions.tsv`, neither a branch exemption). Until one is
 written with a reason per row, `verify_unmerged_have_prs.sh` reports them as `NO-PR` findings.
 
@@ -249,7 +262,9 @@ written with a reason per row, `verify_unmerged_have_prs.sh` reports them as `NO
   branch was called already-merged on a patch-id coincidence.
 - **`main` was current when the census ran.** `git fetch --all --prune` completed, then all 10
   remote-tracking `main`s resolved to `564aeb5d`, the same commit as local `main`. A stale `main`
-  cannot manufacture a false "unique commits" verdict here.
+  cannot manufacture a false "unique commits" verdict here. `main` then advanced 3 commits from
+  parallel work-streams during the write-up; §9 records the re-measurement at the new tip, which
+  reproduced every count and every verdict in this document.
 - **Not measured:** whether the platform would reject any of these PRs for permission, whether the
   ruff/pyright work in sets C/D/E is still wanted now that `main` has moved 110–146 commits, and
   whether any `wip/*` ref is a required preservation under an operator decision. Each is the
@@ -273,12 +288,72 @@ negative before its result was believed:
 | positive | `git show --stat e3e02cac` | `1 file changed, 18 insertions(+)` | same for CON-699 |
 | positive | `git diff --stat fix/con-702… fix/ruff-scripts-four-dirs -- <3 paths>` | `3 files changed, 52 insertions(+), 82 deletions(-)` | set D's overlap is measured, not assumed |
 | positive | `comm -12` on C-sorted path lists | `∅` (C∩E) and 3 paths (D∩E) | the conflict map distinguishes disjoint from overlapping |
+| positive | `verify_unmerged_have_prs.sh` (the mission's own instrument) | `RESULT: FINDINGS … branches=89 no-pr=21 unknown=0`, true exit `1` | the official classifier reaches the same population as this survey |
 
 Commands used, verbatim, all read-only:
 `git for-each-ref`, `git rev-list --count`, `git log`, `git show --stat`, `git diff --name-only`,
 `git diff --stat`, `git diff --quiet`, `git cherry`, `git rev-parse`, `git ls-remote` (via
 `git fetch --all --prune` and `git rev-parse <remote>/main`), `git status --porcelain`,
 `gh pr list -R HelixDevelopment/constitution --state open`, `comm`.
+
+## 9. Re-measurement against a moving `main`
+
+The census in §2–§5 was measured at `main = 564aeb5d`. During the write-up two parallel
+work-streams committed to `main` (`afc7f5b1`, `481f95f0`) and a third landed the `.go.txt`
+rename (`122074e1`), so every count was **re-run at the new tip**. Result — **nothing in this
+document changed**:
+
+| Check | At `564aeb5d` | At `122074e1` | Verdict |
+|---|---|---|---|
+| non-`main` local branches | 93 | 93 | unchanged |
+| branches with unique commits | 15 | **15** | unchanged |
+| per-branch unique counts | see §2 | identical set and identical counts | unchanged |
+| `feat/con-691-…` paths differing | `.pi/todos/fcd0477a.md` only | `.pi/todos/fcd0477a.md` only | still junk-only |
+| `fix/con-699-…` paths differing | `.pi/todos/d73907a5.md` only | `.pi/todos/d73907a5.md` only | still junk-only |
+| `pr49` tip vs open PR #49 head | `1cebbe16` = `1cebbe16` | `1cebbe16` = `1cebbe16` | still identical |
+| set D overlap on the 3 `scripts/deps_manifest/` files | 3 paths | 3 paths (123 insertions, 82 deletions vs the new `main`) | still overlapping |
+
+**One live observation, recorded as measured and not as a verdict.** The same parallel streams
+pushed their 2 new commits to only **2 of the 10 upstreams**: at the re-measurement instant
+`codeberg` and `gitflic` were at `122074e1` while `github`, `github_helixdevelopment`,
+`github_vasic_digital`, `gitlab_helixdevelopment1`, `gitlab_vasic_digital`, `gitverse`, `m3w` and
+`upstream` were still at `afc7f5b1` (`ahead=2`). A follow-up reading a few minutes later found
+`main` at `ed64d47d` with 5 upstreams at the new tip and 5 lagging `ahead=1`. **The fan-out is
+simply slower than the commit rate, and the lag is closing on its own** — so this is a *transient
+in-flight* state under another work-stream's ownership, not a defect this survey may attribute,
+and not something it may push. It is recorded only because a mission whose exit condition is "both
+projects fully merged to `main` and published" must re-check parity **at the end**, and because a
+10-upstream fan-out is exactly where a partial push hides until someone looks. The lesson for P8 is
+the re-check, not the number.
+
+### 8.1 Independent corroboration by the mission's own verifier
+
+`scripts/sync/verify_unmerged_have_prs.sh --repo . --remote github_helixdevelopment --gh
+HelixDevelopment/constitution` — read-only — reported:
+
+```
+RESULT: FINDINGS remote=github_helixdevelopment git@github.com:HelixDevelopment/HelixConstitution.git branches=89 no-pr=21 unknown=0
+true exit status: 1   (1 = at least one NO-PR; 2 = cannot determine, never a pass)
+```
+
+Its 89 live remote branches split `MERGED 66` / `OPEN-PR 2` / `NO-PR 21`, `unknown=0`. The
+**`OPEN-PR 2` are exactly PR #49 and PR #48** (§3.1), and the **`NO-PR 21` decompose to exactly the
+work-sets this survey classified as needing action**: 4 branch names for the 4 genuinely-unmerged
+local sets (`feat/con-693-ruff-scripts-remainder`, `fix/con-706-fastcycle-ruff`,
+`fix/ruff-scripts-four-dirs`, `fix/con-702-deps-decisions-lint`), 1 remote twin of set A
+(`task/RELEASE-GATE-HOSTED-STATIC-2026-12-01-rebased`), and the 16 preserved `wip/*` refs
+(4 + 1 + 16 = 21). Two independently-written instruments, this survey's `rev-list`/`diff` census and
+the repo's own `ls-remote` classifier, therefore agree on the population — which is the
+cross-check that makes the table in §2 defensible.
+
+The instrument also demonstrates the survey's own conclusion in its exit-code contract: a `NO-PR`
+branch makes it exit **1**, and an unreadable platform makes it exit **2**, which §11.4.302(E)
+records as never a pass.
+
+> Instrument honesty note (§11.4.273(g)): the first invocation printed `EXIT=0`, which was
+> **`tail`'s** status, not the script's — the exit status was read after a pipeline. The run was
+> repeated with the status captured on its own line immediately after the command, yielding the
+> true `1`. The zero was an artefact of the wrapper and was not believed.
 
 ### Per-repo totals
 
