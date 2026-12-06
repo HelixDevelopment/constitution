@@ -84,3 +84,17 @@ proper §11.4.287 guard shape — an empty `TMP` makes `[ -z ]` true, `||` short
 and nothing is deleted. Removing or "fixing" this would break cleanup-on-exit.
 
 Verdict: FALSE POSITIVE. Code correct, unchanged.
+
+## 7. `unchecked-throwing-call` on `scripts/custody/probes/con020_live_target.py`
+
+All 11 cited lines are `with open(path, "rb")` / `os.makedirs(...)` / `with open(incoming, "wb")`.
+The first and third are the CORRECT context-manager pattern the rule claims is missing. The file
+carries handlers at four levels — `try/except OSError` (:95), nested (:163-168),
+`except (ValueError, OSError)` (:217), `except TimeoutError` (:243) — plus three explicit
+`raise ValueError` fail-closed validations. `ruff check` reports "All checks passed!"
+
+Verdict: FALSE POSITIVES.
+
+Note for a PROBE specifically: a probe that swallows an install/read failure and continues
+produces FABRICATED evidence. Fail-closed is the required behaviour here (§11.4.252), so
+"add try/except" is not merely noise on a probe — it is actively the wrong change.
