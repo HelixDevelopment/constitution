@@ -1584,7 +1584,7 @@ def shown(path):
 
 
 def git(root, *args, binary=False, check=True):
-    p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p = subprocess.run(["git", "-C", root] + list(args), capture_output=True, check=False)
     if check and p.returncode != 0:
         raise Fatal(2, "git {} failed: {}".format(" ".join(args), p.stderr.decode(errors="replace").strip()))
     return p.stdout if binary else p.stdout.decode(errors="replace")
@@ -1607,7 +1607,7 @@ def submodule_paths(root):
     character is read whole (CON-030 round 2, review r1 F4; the key holds the submodule name, which may contain a
     space, so splitting `<key> <value>` on whitespace was wrong)."""
     p = subprocess.run(["git", "-C", root, "config", "-f", ".gitmodules", "--null", "--get-regexp",
-                        r"^submodule\..*\.path$"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                        r"^submodule\..*\.path$"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     paths = []
     for rec in os.fsdecode(p.stdout).split("\0"):
         _key, nl, val = rec.partition("\n")
@@ -1666,11 +1666,11 @@ def has_shebang(path):
 def census(root):
     """Return (scripts {rel: kind}, gofiles [rel], problems [str]). Fatal(2) when not a git work tree."""
     if subprocess.run(["git", "-C", root, "rev-parse", "--git-dir"], stdout=subprocess.DEVNULL,
-                      stderr=subprocess.DEVNULL).returncode != 0:
+                      stderr=subprocess.DEVNULL, check=False).returncode != 0:
         raise Fatal(2, f"census impossible: {root} is not a git work tree")
     subs = submodule_paths(root)
     raw = os.fsdecode(git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True))
-    listed = sorted(set(x for x in raw.split("\0") if x))
+    listed = sorted({x for x in raw.split("\0") if x})
     if not listed:
         raise Fatal(3, f"census instrument blind: git ls-files listed nothing under {root} (positive control failed)")
     scripts, gofiles, probs = {}, [], []
@@ -1775,7 +1775,7 @@ def rm_tree(path, scratch):
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TMPDIR": sreal, "SAFE_RM_ALLOWED_ROOTS": sreal,
            "HOME": os.environ.get("HOME", "/nonexistent")}
     p = subprocess.run(["bash", "-c", '. "$1" || exit 2; safe_rm_rf "$2"', "_", SAFE_RM, real], env=env,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False)
     if p.returncode != 0:
         err(f'WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): {p.stderr.decode(errors="replace").strip()}')
 
@@ -1897,7 +1897,7 @@ def generate(root, existing):
         if heavy:
             rows[r][4] = "runall-members"
             rows[r][6] = f"auto: invokes {len(heavy)} heavy member(s)"
-    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None)):
+    for m in sorted({mm for mm in (go_module(root, g) for g in gofiles) if mm is not None}):
         # a *_test.go outside every module gives None and no row; the old `"?" + path` marker also dropped a real
         # module whose directory name starts with `?` (CON-030 round 3 class)
         if m in existing:
@@ -2104,9 +2104,8 @@ def verify(root, rows):
         elif kind == "runall":
             if cls != "entry" or not runner.startswith("runall-"):
                 probs.append(f"{path}: run_all rows are entry/runall-*")
-        elif cls == "entry":
-            if runner not in KIND_RUNNERS.get(kind, ()) or cover != "-":
-                probs.append(f"{path}: entry {kind} row has runner {runner} covered_by {cover}")
+        elif cls == "entry" and (runner not in KIND_RUNNERS.get(kind, ()) or cover != "-"):
+            probs.append(f"{path}: entry {kind} row has runner {runner} covered_by {cover}")
         if cls == "member":
             if runner != "-":
                 probs.append(f"{path}: member rows take runner '-'")
@@ -2198,9 +2197,9 @@ def read_roster(root, path):
         return set(), f"no operator roster {path} (one `id<TAB>who` line per operator, committed)"
     rel = os.path.relpath(path, root)
     t = subprocess.run(["git", "-C", root, "ls-files", "--error-unmatch", "--", rel], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, check=False)
     d = subprocess.run(["git", "-C", root, "diff", "--quiet", "HEAD", "--", rel], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, check=False)
     ids = set()
     try:
         lines = gov_lines(path)
@@ -2325,7 +2324,7 @@ def known_sub_paths(root):
     while todo:
         rel = todo.pop()
         p = subprocess.run(["git", "-C", os.path.join(root, rel) if rel else root, "ls-files", "-s", "-z"],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
         if p.returncode != 0:
             continue
         for rec in os.fsdecode(p.stdout).split("\0"):
@@ -2378,10 +2377,9 @@ def topology(root):
     drifted (`+`: checked out at another commit than the superproject records) submodules, submodules whose
     recorded commit is absent from their object store, and a failing `git submodule status` (fail closed)."""
     sup = subprocess.run(["git", "-C", root, "rev-parse", "--show-superproject-working-tree"], stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL).stdout.decode(errors="replace").strip()
+                         stderr=subprocess.DEVNULL, check=False).stdout.decode(errors="replace").strip()
     layout = f"consumer (inside {sup})" if sup else "standalone"
-    p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
-                       stderr=subprocess.PIPE)
+    p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], capture_output=True, check=False)
     gaps, n, known, seen = [], 0, known_sub_paths(root), set()
     for path in sorted(x for x in known if "\n" in x):
         # git prints such a path across lines, so its own status cannot be read, and its fragments may each equal a
@@ -2412,7 +2410,7 @@ def topology(root):
             gaps.append(f"submodule {shown(path)}: unknown status flag {flag!r}")
             continue
         q = subprocess.run(["git", "-C", os.path.join(root, path), "cat-file", "-e", sha + "^{commit}"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if q.returncode != 0:
             gaps.append(f"submodule {shown(path)}: recorded commit {sha[:12]} is not in its object store")
     if p.returncode != 0:
@@ -2428,19 +2426,19 @@ def tree_ident(root):
     included) plus the same inside every submodule (recursive). Ignored files are not counted as dirty
     (they are hashed into the tree hash). Any git failure here reads as dirty=unknown (fail closed)."""
     head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL)
+                          stderr=subprocess.DEVNULL, check=False)
     head_s = head.stdout.decode(errors="replace").strip() if head.returncode == 0 else "nogit"
     sub = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL)
+                         stderr=subprocess.DEVNULL, check=False)
     subs = hashlib.sha256(b"\n".join(sorted(entry.strip().encode() for entry in sub.stdout.decode(errors="replace")  # io: not-gov (git submodule output)
                                               .splitlines() if entry.strip()))).hexdigest()[:16] \
         if sub.returncode == 0 else "unknown"
     st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all",
-                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     fe = subprocess.run(["git", "-C", root, "submodule", "foreach", "--recursive", "--quiet",
-                         'o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '
-                         '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"'],
-                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; ')
+                         ('[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"')],
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     dirty = [entry for entry in st.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
     dirty += ["(in submodule) " + entry for entry in fe.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
     if st.returncode != 0 or fe.returncode != 0 or head.returncode != 0:
@@ -2458,7 +2456,7 @@ def tree_ident(root):
 def sub_paths(root):
     """Paths of the initialised submodules (recursive), from `git submodule status --recursive`."""
     p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
-                       stderr=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, check=False)
     out_, known = [], known_sub_paths(root)
     for line in status_lines(p.stdout):
         parsed = parse_sub_status(line, known)
@@ -2485,10 +2483,10 @@ def quick_ident(root, subs):
     heads = []
     for rel in [None] + list(subs):
         q = subprocess.run(["git", "-C", os.path.join(root, rel) if rel is not None else root, "rev-parse", "HEAD"],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
         heads.append((rel, os.fsdecode(q.stdout).strip() if q.returncode == 0 else None))
     st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all",
-                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None
     return QuickIdent(tuple(heads), status, gen_fingerprint(root))
 
@@ -2626,7 +2624,7 @@ def plan(rows, heavy_mode, alone=()):
         return r[3] == "heavy"
 
     for r in rows:
-        path, kind, cls, tier, runner, cover, note = r
+        path, kind, cls, tier, runner, cover, _note = r
         if cls in ("fixture", "excluded"):
             continue
         if cls == "member":
@@ -2944,7 +2942,7 @@ def judge_exit0(text, kind):
     if any(k == "headfail" for k, _ in cls):
         return "FAIL", "summary_word_FAIL", "summary", None
     sums = [(i, info, summary_verdict(info)) for i, (k, info) in enumerate(cls) if k == "summary"]
-    fails = sorted(set(i for i, (k, _x) in enumerate(cls) if k == "failsig") | rw)
+    fails = sorted({i for i, (k, _x) in enumerate(cls) if k == "failsig"} | rw)
     if sums:
         li, linfo, (lv, lr) = sums[-1]
         counts = dict(linfo["counts"])
@@ -3448,7 +3446,7 @@ def main(argv):
     while a:
         x = a.pop(0)
 
-        def val():
+        def val(x=x):
             if not a or a[0] == "":
                 raise Fatal(2, f"{x} needs a value")
             return a.pop(0)
@@ -3523,13 +3521,13 @@ def main(argv):
             rx = re.compile(only)
         except re.error as e:
             raise Fatal(2, f"bad --only regex: {e}")
-    lockfd = None
+    _lockfd = None
     running = not (gen or verify_only or lst or sync)
     if outdir and running:
         outdir = os.path.realpath(outdir)
         if outdir == root or outdir.startswith(root + os.sep):
             raise Fatal(2, f"--out {outdir} is inside the repository root; suites that scan the tree could read the logs")
-        lockfd = lock_out(outdir)
+        _lockfd = lock_out(outdir)
 
     census_needle(scratch)
     if gen:
@@ -3634,12 +3632,12 @@ def main(argv):
         outdir = os.path.realpath(os.path.join(base, "full_suite_runner", f"{os.path.basename(root)}-{sha[:12]}-{tree[:12]}"))
         if outdir == root or outdir.startswith(root + os.sep):
             raise Fatal(2, f"--out {outdir} is inside the repository root")
-        lockfd = lock_out(outdir)
+        _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
     gomodcache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
-        p = subprocess.run(["go", "env", "GOMODCACHE"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        p = subprocess.run(["go", "env", "GOMODCACHE"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
         gomodcache = p.stdout.decode().strip()
 
     def key_ok(o, u):
@@ -3741,7 +3739,7 @@ def main(argv):
             lines.append("NOT-RUN  {}".format(u["id"]))
             continue
         o = max(mine, key=lambda r: (RANK[r["verdict"]], r["seq"]))  # worst verdict; a resume never upgrades
-        flip = len(set(r["verdict"] for r in mine)) > 1
+        flip = len({r["verdict"] for r in mine}) > 1
         v = o["verdict"]
         cats[v] += 1
         kid = ""

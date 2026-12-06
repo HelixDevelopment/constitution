@@ -445,7 +445,7 @@ precondition_provenance: observed
 written_by:            harness
 at:                    ${at}
 repo_head:             ${head}
-command:               guard executed against the PRE-fix artifact, $2 == red, from a mktemp sandbox
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -460,6 +460,10 @@ ${red_out}
 ## control output
 ${ctl_out}
 EOF
+    if [ ! -s "${evid_dir}/red.txt" ]; then
+        echo "PAIR: ${item} FAIL could not write ${red_rel}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
+    fi
 
     {
         cat <<EOF
@@ -493,6 +497,10 @@ EOF
         done
         printf '\n## GREEN output (iteration 1)\n%s\n' "${green_outs[0]}"
     } > "${evid_dir}/green.txt"
+    if [ ! -s "${evid_dir}/green.txt" ]; then
+        echo "PAIR: ${item} FAIL could not write ${green_rel}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
+    fi
 
     # ── the store rows (idempotent: replace this item's own chain) ─────────
     if ! python3 -I - "$CUSTODY_DB" "$guard_id" "$item" "$guard" "source" \
