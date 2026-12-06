@@ -84,7 +84,18 @@ tree_digest() {
   ( cd "${1:?dir}" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) | sha256sum | cut -d' ' -f1
 }
 
+# summary NAME — print the tally; non-zero iff any assertion failed. T_MIN_ASSERTIONS (opt-in per suite,
+# default 0 = off) is an assertion floor: a run that executes FEWER assertions than it declares has lost
+# coverage and must FAIL, never print a green tally. A non-numeric value is a config error and fails loudly.
 summary() {
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((PASS + FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) printf 'FAIL T_MIN_ASSERTIONS is not a non-negative integer: [%s]\n' "$_min"; FAIL=$((FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         printf 'FAIL assertion floor: %d assertion(s) ran, %d required (T_MIN_ASSERTIONS)\n' "$_ran" "$_min"
+         FAIL=$((FAIL + 1))
+       fi ;;
+  esac
   printf 'RESULT: %s pass=%d fail=%d skip=%d\n' "${1:-suite}" "$PASS" "$FAIL" "$SKIP"
   [ "$FAIL" -eq 0 ]
 }

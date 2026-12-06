@@ -33,5 +33,19 @@ new_project() { # $1 = name; creates a real git project with CLAUDE.md + AGENTS.
   printf '%s' "$p"
 }
 cleanup_sandbox() { [ -n "${SB:-}" ] && [ -d "$SB" ] && safe_rm_rf "${SB:?}"; }
-finish() { printf '%s: pass=%d fail=%d\n' "${1:-suite}" "$PASS" "$FAIL"; [ "$FAIL" -eq 0 ]; }
+# finish NAME — print the tally; non-zero iff any assertion failed. T_MIN_ASSERTIONS (opt-in per suite,
+# default 0 = off) is an assertion floor: a suite that runs FEWER assertions than it declares has lost
+# coverage and must FAIL, never print a green tally. A non-numeric value is a config error and fails loudly.
+finish() {
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((PASS + FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) printf '  FAIL T_MIN_ASSERTIONS is not a non-negative integer: [%s]\n' "$_min"; FAIL=$((FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         printf '  FAIL assertion floor: %d assertion(s) ran, %d required (T_MIN_ASSERTIONS)\n' "$_ran" "$_min"
+         FAIL=$((FAIL + 1))
+       fi ;;
+  esac
+  printf '%s: pass=%d fail=%d\n' "${1:-suite}" "$PASS" "$FAIL"
+  [ "$FAIL" -eq 0 ]
+}
 sha() { sha256sum "$1" | cut -d' ' -f1; }

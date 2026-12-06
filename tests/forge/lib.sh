@@ -96,7 +96,18 @@ ft_ok()   { if [ "$2" = "$3" ]; then FT_PASS=$((FT_PASS + 1)); echo "PASS $1"; e
 ft_has()  { if printf '%s' "$2" | grep -qF -- "$3"; then FT_PASS=$((FT_PASS + 1)); echo "PASS $1"; else FT_FAIL=$((FT_FAIL + 1)); echo "FAIL $1 (missing [$3])"; printf '  out: %s\n  err: %s\n' "$FT_OUT" "$FT_ERR" | head -20; fi; }
 ft_lacks(){ if printf '%s' "$2" | grep -qF -- "$3"; then FT_FAIL=$((FT_FAIL + 1)); echo "FAIL $1 (must not contain [$3])"; else FT_PASS=$((FT_PASS + 1)); echo "PASS $1"; fi; }
 
+# ft_done — print the tally; non-zero iff any assertion failed or NONE was recorded. T_MIN_ASSERTIONS (opt-in
+# per suite, default 0 = off) is an assertion floor: a run that executes FEWER assertions than it declares has
+# lost coverage and must FAIL. A non-numeric value is a config error and fails loudly.
 ft_done() {
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((FT_PASS + FT_FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) echo "FAIL T_MIN_ASSERTIONS is not a non-negative integer: [$_min]"; FT_FAIL=$((FT_FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         echo "FAIL assertion floor: $_ran assertion(s) ran, $_min required (T_MIN_ASSERTIONS)"
+         FT_FAIL=$((FT_FAIL + 1))
+       fi ;;
+  esac
   echo "SUMMARY: $FT_PASS passed, $FT_FAIL failed"
   [ "$FT_FAIL" -eq 0 ] && [ "$FT_PASS" -gt 0 ]
 }

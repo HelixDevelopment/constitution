@@ -107,7 +107,20 @@ tree_state() { # every repo's HEAD + branch + status, for "nothing changed" chec
     echo "$d $(head_of "$d") $(git -C "$d" symbolic-ref -q HEAD || echo detached)"; git -C "$d" status --porcelain; refs_of "$d"
   done
 }
+# finish — print the tally; non-zero iff any assertion failed. T_MIN_ASSERTIONS (opt-in per suite,
+# default 0 = off) is an assertion floor: a suite that runs FEWER assertions than it declares — a
+# scenario silently skipped, a crash mid-run — has lost coverage and must FAIL, never print a green
+# tally (a suite that ran 0 assertions used to exit 0). The value must be a non-negative integer;
+# anything else is a config error and fails loudly instead of disabling the floor.
 finish() {
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((T_PASS + T_FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) printf '  FAIL T_MIN_ASSERTIONS is not a non-negative integer: [%s]\n' "$_min"; T_FAIL=$((T_FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         printf '  FAIL assertion floor: %d assertion(s) ran, %d required (T_MIN_ASSERTIONS)\n' "$_ran" "$_min"
+         T_FAIL=$((T_FAIL + 1))
+       fi ;;
+  esac
   echo "${T_NAME:-update-tests}: pass=$T_PASS fail=$T_FAIL"
   [ "$T_FAIL" -eq 0 ]
 }

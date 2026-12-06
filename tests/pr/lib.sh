@@ -217,7 +217,18 @@ pt_has() { case "$2" in *"$3"*) PT_PASS=$((PT_PASS + 1)) ;; *) PT_FAIL=$((PT_FAI
 pt_lacks() { case "$2" in *"$3"*) PT_FAIL=$((PT_FAIL + 1)); printf 'FAIL %s: output must not carry [%s]\n' "$1" "$3" ;; *) PT_PASS=$((PT_PASS + 1)) ;; esac; }
 pt_eq() { pt_ok "$1" "$2" "$3"; }
 
+# pt_done NAME — print the tally; non-zero iff any assertion failed. T_MIN_ASSERTIONS (opt-in per suite,
+# default 0 = off) is an assertion floor: a suite that runs FEWER assertions than it declares has lost
+# coverage and must FAIL, never print a green tally. A non-numeric value is a config error and fails loudly.
 pt_done() { # pt_done NAME
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((PT_PASS + PT_FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) printf 'FAIL T_MIN_ASSERTIONS is not a non-negative integer: [%s]\n' "$_min"; PT_FAIL=$((PT_FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         printf 'FAIL assertion floor: %d assertion(s) ran, %d required (T_MIN_ASSERTIONS)\n' "$_ran" "$_min"
+         PT_FAIL=$((PT_FAIL + 1))
+       fi ;;
+  esac
   printf '%s: %d passed, %d failed\n' "${1:-suite}" "$PT_PASS" "$PT_FAIL"
   [ "$PT_FAIL" -eq 0 ] || return 1
   return 0

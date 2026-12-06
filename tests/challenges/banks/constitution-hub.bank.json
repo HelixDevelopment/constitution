@@ -1,0 +1,157 @@
+{
+  "version": "1.0",
+  "name": "Constitution Hub Challenges",
+  "description": "Challenges that target THIS repository (the Helix Constitution hub) as their subject. Every assertion is evaluated through the real digital.vasic.challenges assertion engine against a value the harness reads from the repository at run time, never a hard-coded literal (tests/challenges/harness/main.go). The bank itself is loaded and validated by the real submodules/challenges bank loader.",
+  "metadata": {
+    "project": "constitution",
+    "domain": "governance-hub",
+    "framework": "digital.vasic.challenges"
+  },
+  "challenges": [
+    {
+      "id": "constitution-hub-mandate-11-4-27-present",
+      "name": "§11.4.27 test-type mandate is present in the deployed Constitution text",
+      "description": "Verify that the repository's own Constitution.md still carries the §11.4.27 no-fakes-beyond-unit-tests / 100%-test-type-coverage mandate. If the anchor is dropped from the shipped governance text, every consuming project loses the requirement this test type exists to satisfy.",
+      "category": "governance",
+      "estimated_duration": "1s",
+      "inputs": [
+        {
+          "name": "constitution_md",
+          "source": "env",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "constitution_md",
+          "type": "string",
+          "description": "The full text of Constitution.md read from the repository root"
+        }
+      ],
+      "assertions": [
+        {
+          "type": "contains",
+          "target": "constitution_md",
+          "value": "11.4.27",
+          "message": "Constitution.md must carry the §11.4.27 mandate"
+        }
+      ]
+    },
+    {
+      "id": "constitution-hub-constitution-substantial",
+      "name": "Constitution.md is a substantial governance document, not a placeholder",
+      "description": "Verify that Constitution.md is at least 1,000,000 bytes. A truncated, stubbed or placeholder governance file would still satisfy an existence check while carrying none of the anchors; this bounds the size so a hollow replacement is caught.",
+      "category": "governance",
+      "estimated_duration": "1s",
+      "inputs": [
+        {
+          "name": "constitution_md",
+          "source": "env",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "constitution_md",
+          "type": "string",
+          "description": "The full text of Constitution.md read from the repository root"
+        }
+      ],
+      "assertions": [
+        {
+          "type": "min_length",
+          "target": "constitution_md",
+          "value": 1000000,
+          "message": "Constitution.md must be at least 1,000,000 bytes of governance text"
+        }
+      ]
+    },
+    {
+      "id": "constitution-hub-readme-doc-link-section",
+      "name": "README.md carries the §11.4.57 Tracked-Items doc-link section",
+      "description": "Verify that the README — the canonical entry point for all project documentation (§11.4.212) — still carries the `Tracked-Items` doc-link section that §11.4.57 mandates.",
+      "category": "documentation",
+      "estimated_duration": "1s",
+      "inputs": [
+        {
+          "name": "readme_md",
+          "source": "env",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "readme_md",
+          "type": "string",
+          "description": "The full text of README.md read from the repository root"
+        }
+      ],
+      "assertions": [
+        {
+          "type": "contains",
+          "target": "readme_md",
+          "value": "Tracked-Items",
+          "message": "README.md must carry the Tracked-Items doc-link section (§11.4.57)"
+        }
+      ]
+    },
+    {
+      "id": "constitution-hub-governance-triad",
+      "name": "The governance triad (Constitution.md, CLAUDE.md, AGENTS.md) is complete",
+      "description": "Verify that exactly three of the three canonical root governance files are present at the repository root. The canonical-root inheritance rule (§11.4.35) is unenforceable if any member of the triad is missing.",
+      "category": "governance",
+      "estimated_duration": "1s",
+      "inputs": [
+        {
+          "name": "governance_triad_count",
+          "source": "env",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "governance_triad_count",
+          "type": "integer",
+          "description": "How many of Constitution.md, CLAUDE.md and AGENTS.md exist at the repository root"
+        }
+      ],
+      "assertions": [
+        {
+          "type": "exact_count",
+          "target": "governance_triad_count",
+          "value": 3,
+          "message": "all three canonical governance files must exist at the repository root"
+        }
+      ]
+    },
+    {
+      "id": "constitution-hub-framework-packages-present",
+      "name": "The pinned Challenges framework exposes its documented package set",
+      "description": "Verify that the pinned submodules/challenges checkout carries at least five package directories under pkg/. The harness imports pkg/bank and pkg/assertion and would fail to compile without them; this assertion records the broader documented package surface so a gutted checkout is detected rather than silently tolerated.",
+      "category": "framework",
+      "estimated_duration": "1s",
+      "inputs": [
+        {
+          "name": "framework_pkg_count",
+          "source": "env",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "framework_pkg_count",
+          "type": "integer",
+          "description": "Number of directories directly under submodules/challenges/pkg"
+        }
+      ],
+      "assertions": [
+        {
+          "type": "min_count",
+          "target": "framework_pkg_count",
+          "value": 5,
+          "message": "the pinned Challenges checkout must expose at least five pkg/ packages"
+        }
+      ]
+    }
+  ]
+}

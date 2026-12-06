@@ -9,6 +9,18 @@
 #   exactly like a type with coverage, so the honest gap was invisible. This gate makes the gap
 #   machine-checked and stops the recorded matrix from silently rotting as the manifest changes.
 #
+#   Two conditions were added 2026-12-06 after this gate was measured validating TEXT and no test
+#   (§11.4.201: assert the real condition, never echo a claim):
+#     1. EVERY manifest row must name a real entry point. Rows were counted by path SUBSTRING and no
+#        path was ever opened, so a manifest of ghost paths read as full coverage — measured on a
+#        fixture whose only rows were `tests/unit/test_unit_ghost.sh`,
+#        `tests/security/test_DOES_NOT_EXIST.sh` and `tests/ddos/test_ghost.sh` (none on disk):
+#        `security 1 COVERED ok`, `ddos 1 COVERED ok`, exit 0 "OK". An absent path is now a CONFIG
+#        ERROR (exit 2), never a silent pass.
+#     2. A type may read COVERED only when a registered paired §1.1 mutation test for it, or an
+#        observed-RED record, is found and OPENED. A row count proves rows exist; it never proves the
+#        type is covered. Without such evidence the verdict is UNPROVEN and the gate FAILs.
+#
 # Usage
 #   tests/test_type_coverage.sh            # verify; exit 0 on perfect agreement
 #   tests/test_type_coverage.sh --matrix   # print the measured matrix and exit 0 (no assertion)
@@ -22,12 +34,15 @@
 #   Environment: TEST_TYPE_COVERAGE_ROOT (optional repo root override; default = this file's repo)
 #
 # Outputs
-#   stdout: one line per test type "<type>\t<measured>\t<recorded>\t<verdict>", a final TOTALS line,
-#           and on drift a "DRIFT:" line naming every disagreement.
+#   stdout: one line per test type "<type> <measured> <recorded> <verdict> <proof>", where <proof> is
+#           "mutation:<path>" / "red-record:<path>" / "-"; a final TOTALS line; and on drift a
+#           "DRIFT:" line naming every disagreement.
 #   Exit codes: 0 = measured reality matches the recorded matrix (or --matrix/--help)
-#               1 = DRIFT (a recorded COVERED type lost all its rows, a recorded SKIPPED type gained
-#                   rows, a dependency submodule appeared/disappeared, or the doc lacks a type)
-#               2 = CONFIG ERROR (manifest or doc missing/unreadable, or a manifest row is malformed)
+#               1 = DRIFT (a recorded COVERED type lost all its rows, a recorded COVERED type has no
+#                   proving mutation test or observed-RED record (UNPROVEN), a recorded SKIPPED type
+#                   gained rows, a dependency submodule appeared/disappeared, or the doc lacks a type)
+#               2 = CONFIG ERROR (manifest or doc missing/unreadable, a manifest row is malformed, or a
+#                   manifest row names a path that does not exist)
 #   No files are written except inside a mktemp -d scratch that is removed by an EXIT trap.
 #
 # Side-effects
@@ -49,13 +64,20 @@
 #   §11.4.289 nothing here claims a live result; a zero row count is reported as a gap, never as a pass
 #   §11.4.6   every cause is a measured count or an observed file, never a guess
 #   §11.4.3   SKIPPED is a recorded terminal outcome with a reason, not a failure to be hidden
-#   §11.4.201 the gate asserts the REAL condition (manifest rows) and fails closed on an unreadable input
+#   §11.4.201 the gate asserts the REAL condition (manifest rows that resolve to files on disk) and
+#             fails closed on an unreadable input; §11.4.201(1) it must not refuse a healthy row (the
+#             dangling-symlink fixture) and must not pass a ghost one
+#   §11.4.201(7)(a) the mutation/RED probes match a path SEGMENT/stem, never a carrier substring
+#   §1.1      the paired mutation test that proves these guards load-bearing:
+#             tests/gates/test_type_coverage_probe_mutation_test.sh
+#   §11.4.15  the mutation test is itself registered in config/full_suite_manifest.tsv
 #   §11.4.18  this documentation block; the external user guide is docs/testing/test_type_coverage.md
 #   §11.4.40  the manifest and scripts/run_full_suite.sh it feeds
 #   docs/notes/test-type-coverage.md  the recorded matrix this gate binds
 #   docs/testing/test_type_coverage.md  the external user guide (§11.4.18 part 2)
 #
-# Last verified: 2026-12-04 (measured 9 COVERED / 2 PARTIAL / 4 SKIPPED, exit 0)
+# Last verified: 2026-12-06 (row-existence + proof-of-COVERED guards added; measured on the real
+#   repository: 13 COVERED claimed, 2 proven, 11 UNPROVEN — reported, never silently passed)
 set -uo pipefail
 
 ROOT="${TEST_TYPE_COVERAGE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -107,6 +129,35 @@ bad=$(awk -F'\t' 'NF<7{print NR": "NF" fields: "$0}' "$BODY")
 $bad"
 
 TOTAL_ROWS=$(wc -l < "$BODY" | tr -d ' ')
+
+# --- row existence: a counted row is not a test --------------------------------------------------
+# Every manifest row must name a real entry point. Before this check the gate counted rows by path
+# SUBSTRING and opened none, so a manifest of ghost paths read as full coverage (measured 2026-12-06:
+# a fixture whose only rows were `tests/unit/test_unit_ghost.sh`,
+# `tests/security/test_DOES_NOT_EXIST.sh` and `tests/ddos/test_ghost.sh`, none of them on disk, printed
+# `security 1 COVERED ok`, `ddos 1 COVERED ok` and exited 0 "OK").
+#
+# A path is present when the entry EXISTS **or** IS A SYMLINK. This repository carries a deliberate
+# dangling-symlink fixture (`scripts/fastcycle/tests/fixtures/resume_revalidate/
+# rr_r6_dangling_symlink_dep/tree_current/dep_a/broken_link -> /nonexistent/target/does/not/exist`),
+# so `-e` alone would refuse a healthy row — the §11.4.201(1) false positive this guard must not be.
+# A row naming a directory is present too: five manifest rows are `go`-kind package directories.
+MISSING_PATHS=()
+while IFS= read -r row_path; do
+  if [ -z "$row_path" ]; then
+    MISSING_PATHS+=("[empty path column]")
+    continue
+  fi
+  if [ ! -e "$ROOT/$row_path" ] && [ ! -L "$ROOT/$row_path" ]; then
+    MISSING_PATHS+=("$row_path")
+  fi
+done < <(cut -f1 "$BODY")
+if [ "${#MISSING_PATHS[@]}" -gt 0 ]; then
+  printf 'CONFIG ERROR: %d manifest row(s) name a path that does not exist (a counted row is not a test):\n' \
+    "${#MISSING_PATHS[@]}" >&2
+  printf '  - %s\n' "${MISSING_PATHS[@]}" >&2
+  exit 2
+fi
 
 # count_type <token...> — number of rows whose PATH column (lowercased) contains any given token.
 count_type() {
@@ -170,6 +221,90 @@ recorded_row() {
       print n "\t" disp; exit }' "$DOC"
 }
 
+# --- proof evidence: a disposition is a CLAIM, not a fact -----------------------------------------
+# Assertion 3 below lets a type read COVERED only when at least one of these is FOUND AND OPENED
+# (§11.4.201 fail-closed; §11.4.115(F) machine-written verdicts rather than prose):
+#   mutation:<path>    a REGISTERED manifest row that is a paired §1.1 mutation test for this type — its
+#                      path carries the type token AND a mutation token, so its existence was proven
+#                      by the census above and the suite really runs it;
+#   red-record:<path>  an observed-RED record named by this type's row in the matrix evidence column
+#                      (the 6th pipe field), existing and non-empty, whose file name carries a RED
+#                      token (`..._red_...`, `observed-red...`, `red_baseline...`) — the capture that
+#                      the type's test was seen FAILING before it was made to pass.
+# A mutation test named by the evidence column is accepted the same way: the cell's claim is opened,
+# never trusted. Anything else is UNPROVEN, and an UNPROVEN type cannot stand as COVERED.
+#
+# Attribution matches a path TOKEN (§11.4.201(7)(a)), never a bare carrier substring: the type token
+# and the mutation/RED token must both occur in the path, in either order. `full-automation` is
+# attributed by its manifest `kind=runall` column, with no path token of its own.
+MUTATION_TOKEN="mutation"
+RED_TOKEN_RE='(^|[^a-z])red([^a-z]|$)'
+
+# proof_token <type> -> the token that attributes a proof artefact to the type ("" when it has none)
+proof_token() {
+  case "$1" in
+    full-automation) echo "runall" ;;
+    Challenges)      echo "challeng" ;;
+    HelixQA)         echo "helixqa" ;;
+    *)               echo "${TOK[$1]:-}" ;;
+  esac
+}
+
+# evidence_cell <type> -> the matrix "Evidence / reason" cell (6th pipe field) for the type, or ""
+evidence_cell() {
+  awk -F'|' -v t="$1" '
+    { ty = $3; gsub(/^[ \t]+|[ \t]+$/, "", ty)
+      if (ty != t) next
+      print $6; exit }' "$DOC"
+}
+
+# registered_mutation_for <type> -> first registered manifest row that is a mutation test of the type
+registered_mutation_for() {
+  local tok p low
+  tok="$(proof_token "$1")"
+  [ -n "$tok" ] || return 1
+  while IFS= read -r p; do
+    low="$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')"
+    case "$low" in
+      *"$tok"*"$MUTATION_TOKEN"*|*"$MUTATION_TOKEN"*"$tok"*) printf '%s\n' "$p"; return 0 ;;
+    esac
+  done < <(cut -f1 "$BODY")
+  return 1
+}
+
+# declared_proof_for <type> -> a mutation test or observed-RED record NAMED by the matrix evidence
+# column and proven to exist on disk. Globs are skipped: a pattern is not a record.
+declared_proof_for() {
+  local cell span p low base
+  cell="$(evidence_cell "$1")"
+  [ -n "$cell" ] || return 1
+  while IFS= read -r span; do
+    [ -n "$span" ] || continue
+    case "$span" in *'*'*|*'?'*|*'['*) continue ;; esac
+    p="${span%% *}"
+    [ -n "$p" ] || continue
+    case "$p" in /*) p="${p#/}" ;; esac
+    { [ -e "$ROOT/$p" ] || [ -L "$ROOT/$p" ]; } || continue
+    low="$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')"
+    base="${low##*/}"
+    case "$base" in
+      *"$MUTATION_TOKEN"*) printf 'mutation:%s\n' "$p"; return 0 ;;
+    esac
+    if printf '%s' "$base" | grep -qE "$RED_TOKEN_RE"; then
+      if [ -f "$ROOT/$p" ] && [ -s "$ROOT/$p" ]; then printf 'red-record:%s\n' "$p"; return 0; fi
+    fi
+  done < <(printf '%s' "$cell" | grep -oE '`[^`]+`' | tr -d '`')
+  return 1
+}
+
+# proof_for <type> -> "<kind>:<path>" for the first proof found, non-zero when there is none
+proof_for() {
+  local p
+  if p="$(registered_mutation_for "$1")"; then printf 'mutation:%s\n' "$p"; return 0; fi
+  if p="$(declared_proof_for "$1")"; then printf '%s\n' "$p"; return 0; fi
+  return 1
+}
+
 # --- submodule probes (keep the SKIP reasons truthful) ------------------------------------------
 gitmodules_names() { [ -r "$GITMODULES" ] && grep -oE '^[[:space:]]*path[[:space:]]*=.*' "$GITMODULES" | sed 's/.*=[[:space:]]*//' || true; }
 probe_submodule() { # probe_submodule <name> -> present|declared-not-checked-out|absent
@@ -182,11 +317,11 @@ CHALLENGES_PROBE="$(probe_submodule challenges)"
 HELIXQA_PROBE="$(probe_submodule helixqa)"
 
 # --- report -------------------------------------------------------------------------------------
-printf '%-16s %8s %8s  %s\n' "TYPE" "MEASURED" "RECORDED" "VERDICT"
+printf '%-16s %8s %8s  %-14s %s\n' "TYPE" "MEASURED" "RECORDED" "VERDICT" "PROOF"
 DRIFT=0
 DRIFT_MSGS=()
 MISSING_DOC=0
-n_cov=0; n_part=0; n_skip=0
+n_cov=0; n_part=0; n_skip=0; n_unproven=0
 
 for t in "${ORDER[@]}"; do
   m="$(measure "$t")"
@@ -196,6 +331,7 @@ for t in "${ORDER[@]}"; do
   doc_rows="${rec_line%%$'\t'*}"
   [ "$rec_line" = "$rec" ] && rec=""   # no TAB => type absent from the doc
   verdict="ok"
+  proof=""
   if [ -z "$rec" ]; then
     MISSING_DOC=$((MISSING_DOC + 1))
     DRIFT_MSGS+=("$t: absent from the recorded matrix in docs/notes/test-type-coverage.md")
@@ -203,6 +339,11 @@ for t in "${ORDER[@]}"; do
     record="(absent)"
   else
     record="$rec"
+    # A COVERED claim is the only disposition that asserts the type is covered, so it is the only one
+    # that owes proof. Look the evidence up once, here, and print it in the PROOF column either way.
+    if [ "$rec" = "COVERED" ]; then
+      if proof="$(proof_for "$t")"; then :; else proof=""; fi
+    fi
     case "$rec" in
       COVERED) n_cov=$((n_cov + 1)) ;;
       PARTIAL) n_part=$((n_part + 1)) ;;
@@ -229,8 +370,19 @@ for t in "${ORDER[@]}"; do
                  [ "$verdict" = ok ] && verdict="DRIFT"; DRIFT=$((DRIFT + 1))
                fi ;;
     esac
+    # Assertion 3: COVERED must be PROVEN by a test that can fail. A row count says rows exist; it
+    # never says the type is covered. Accepted proof is a registered paired §1.1 mutation test for the
+    # type, or an observed-RED record named in the matrix (both opened, never trusted — see the proof
+    # block above). Without one the type cannot read COVERED: it is UNPROVEN and the gate FAILs.
+    if [ "$rec" = "COVERED" ] && [ -z "$proof" ]; then
+      n_unproven=$((n_unproven + 1))
+      DRIFT_MSGS+=("$t: recorded COVERED but nothing proves it — no registered paired §1.1 mutation test names this type and the matrix names no observed-RED record; a row count is not proof. Register a '<type>_mutations' test in config/full_suite_manifest.tsv, name an observed-RED record (a file whose name carries a RED token) in the matrix evidence column, or record this type PARTIAL")
+      [ "$verdict" = ok ] && verdict="UNPROVEN"
+      DRIFT=$((DRIFT + 1))
+    fi
   fi
-  printf '%-16s %8s %8s  %s\n' "$t" "$m" "$record" "$verdict"
+  [ -n "$proof" ] || proof="-"
+  printf '%-16s %8s %8s  %-14s %s\n' "$t" "$m" "$record" "$verdict" "$proof"
 done
 
 # Dependency-submodule probe: a SKIPPED dependency type is only truthful while its submodule is
@@ -255,7 +407,7 @@ for pair in "Challenges:$CHALLENGES_PROBE" "HelixQA:$HELIXQA_PROBE"; do
   fi
 done
 
-echo "TOTALS: rows=$TOTAL_ROWS runall=$RUNALL_ROWS  COVERED=$n_cov PARTIAL=$n_part SKIPPED=$n_skip types=${#ORDER[@]}"
+echo "TOTALS: rows=$TOTAL_ROWS runall=$RUNALL_ROWS  COVERED=$n_cov (unproven=$n_unproven) PARTIAL=$n_part SKIPPED=$n_skip types=${#ORDER[@]}"
 
 if [ "$MODE" = "matrix" ]; then
   echo "(--matrix: measurement only, no assertion)"
@@ -269,5 +421,5 @@ if [ "$DRIFT" -ne 0 ] || [ "$MISSING_DOC" -ne 0 ]; then
   exit 1
 fi
 
-echo "OK: measured reality matches the recorded §11.4.27 test-type matrix"
+echo "OK: measured reality matches the recorded §11.4.27 test-type matrix (every manifest path exists; every COVERED type is proven by a mutation test or an observed-RED record)"
 exit 0

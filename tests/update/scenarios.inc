@@ -1531,7 +1531,24 @@ sc_apply_index_fallback() { # NM10: the staged state cannot be re-applied (the i
   eq "apply_index_fallback: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
 SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int hidden_edit hidden_unreadable hidden_late third_hidden walk_unreadable failsweep_cfg gitpath_fail dry_merge_objects restore_fields restore_advice snapshot_unwritable unmerged_noop"
-run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
+run_scenario() { # NAME — run one scenario by name. A scenario that CANNOT be run, or that records NO
+  # assertion, is a FAILURE and never silence: `test_update.sh <typo>` used to print `sc_<typo>: command
+  # not found`, report `pass=0 fail=0` and exit 0 — a run that proved nothing, reported as a green suite.
+  # A non-zero exit WITH assertions recorded is not flagged here: those scenarios already failed or passed
+  # on their own assertions, and some legitimately end on a command that returns non-zero (sc_state_dir
+  # ends on `wait` after killing its lock holder, which returns 143).
+  local name="$1" before=$((T_PASS + T_FAIL)) rc=0
+  if ! declare -F "sc_$name" >/dev/null 2>&1; then
+    nok "unknown scenario: $name (no sc_$name function)"
+    return 0
+  fi
+  echo "--- scenario: $name"
+  "sc_$name" || rc=$?
+  if [ $((T_PASS + T_FAIL)) -eq "$before" ]; then
+    nok "scenario $name recorded no assertion (exit $rc): a scenario that asserts nothing proves nothing"
+  fi
+  return 0
+}
 # ── round 7 (U-01c): the failure class — a deciding git read that FAILS (exit 128, not a signal) must fail CLOSED ──
 # _fs_shim K: a git shim that counts the calls ($S/n) and makes call number K exit 128 ("fatal: simulated failure"); K=0 = never
 _fs_shim() {

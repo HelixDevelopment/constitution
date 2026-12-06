@@ -11,9 +11,22 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMITTER_NAME 
 . "$(dirname "$0")/lib.sh"
 new_sandbox
 T_NAME=security
+# Opt-in assertion floor (T_MIN_ASSERTIONS, see lib.sh): S0 2 + S1 1 + S2 1 + S3 1 + S4 4 + S5 2.
+T_MIN_ASSERTIONS=11
 
 PLUGIN_JSON="$REPO/plugins/pi-constitution/plugin.json"
 PLUGIN_TS="$REPO/plugins/pi-constitution/pi-constitution.ts"
+
+# --- S0: the fixtures every property below is asserted against exist ----------
+# Without this, each `if [ -f … ]` guard below silently skipped its whole property and the
+# suite exited green having asserted nothing at all (measured 2026-12-10: a tree without these
+# two files printed `security: PASS 0 FAIL 0` and exited 0). A missing fixture is a FAILURE of
+# this suite, never an unasserted property.
+for _f in "$PLUGIN_JSON" "$PLUGIN_TS"; do
+  if [ -f "$_f" ]; then ok "fixture present: ${_f#"$REPO"/}"
+  else nok "fixture missing: ${_f#"$REPO"/} (its security property below is unasserted)"; fi
+done
+unset _f
 
 # --- S1: No secrets in plugin.json --------------------------------------------
 if [ -f "$PLUGIN_JSON" ]; then
@@ -63,11 +76,42 @@ if [ -f "$PLUGIN_TS" ]; then
 fi
 
 # --- S5: No shell injection vectors in command construction -------------------
-# The plugin uses pi.exec with array args (not shell strings) for all commands.
+# The property is: pi.exec is always given its ARGUMENT VECTOR as an array, so no shell string is
+# built and re-parsed (no injection surface). It is asserted as two facts, both of which can fail:
+#   (a) at least one call site exists — a floor, so a plugin with no subprocess at all, or a scan
+#       that finds none, can never be reported as "all use array args";
+#   (b) no call site passes a QUOTED STRING as its argument vector (`pi.exec(cmd, "git " + p)`).
+# A line whose first non-blank characters are `//` or `*` is prose, not a call site (the plugin
+# documents this rule in a comment that mentions pi.exec), so such lines are excluded.
+# Scope, stated honestly: this is a line-oriented scan. A call site written across several lines is
+# not recognised; the floor in (a) then FAILS loudly (never passes silently) and the fix is to scan
+# the multi-line form.
 if [ -f "$PLUGIN_TS" ]; then
-  # pi.exec calls should pass args as arrays, not shell strings
-  SHELL_RUN=$(grep -c 'pi.exec(' "$PLUGIN_TS" || true)
-  ok "pi.exec call sites: $SHELL_RUN (all use array args per TypeScript API)"
+  PI_EXEC_SITES=0
+  PI_EXEC_STRING_ARG=""
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    _text="$_line"
+    _trim="${_text#"${_text%%[![:space:]]*}"}"
+    case "$_trim" in '//'*|'*'*) continue ;; esac
+    case "$_text" in *'pi.exec('*) ;; *) continue ;; esac
+    PI_EXEC_SITES=$((PI_EXEC_SITES + 1))
+    # the second top-level argument (the argument vector) must not be a quoted string
+    _rest="${_text#*pi.exec(}"
+    if [[ "$_rest" =~ ^[^,]+,[[:space:]]*[\"\'\`] ]]; then
+      PI_EXEC_STRING_ARG+=" ${_rest}"
+    fi
+  done <"$PLUGIN_TS"
+  unset _line _text _trim _rest
+  if [ "$PI_EXEC_SITES" -ge 1 ]; then
+    ok "pi.exec call sites found: $PI_EXEC_SITES"
+  else
+    nok "no pi.exec call site recognised in pi-constitution.ts (the array-args property is unasserted)"
+  fi
+  if [ -z "$PI_EXEC_STRING_ARG" ]; then
+    ok "every pi.exec call passes its argument vector as an array (no shell string)"
+  else
+    nok "pi.exec call passes a quoted shell string:$(printf '%s' "$PI_EXEC_STRING_ARG" | head -c 200)"
+  fi
 fi
 
 finish

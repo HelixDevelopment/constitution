@@ -37,7 +37,18 @@ check() { # description command... — passes when the command exits 0
 eq() { # description expected actual
   if [ "$2" = "$3" ]; then ok "$1"; else nok "$1 (expected [$2] got [$3])"; fi
 }
+# finish — print the tally; non-zero iff any assertion failed. T_MIN_ASSERTIONS (opt-in per suite,
+# default 0 = off) is an assertion floor: a suite that runs FEWER assertions than it declares has lost
+# coverage and must FAIL, never print a green tally. A non-numeric value is a config error and fails loudly.
 finish() {
+  local _min="${T_MIN_ASSERTIONS:-0}" _ran=$((T_PASS + T_FAIL))
+  case "$_min" in
+    ''|*[!0-9]*) printf '  FAIL T_MIN_ASSERTIONS is not a non-negative integer: [%s]\n' "$_min"; T_FAIL=$((T_FAIL + 1)) ;;
+    *) if [ "$_min" -gt 0 ] && [ "$_ran" -lt "$_min" ]; then
+         printf '  FAIL assertion floor: %d assertion(s) ran, %d required (T_MIN_ASSERTIONS)\n' "$_ran" "$_min"
+         T_FAIL=$((T_FAIL + 1))
+       fi ;;
+  esac
   printf '%s: PASS %d FAIL %d\n' "$T_NAME" "$T_PASS" "$T_FAIL"
   [ "$T_FAIL" -eq 0 ]
 }
