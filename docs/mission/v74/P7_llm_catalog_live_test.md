@@ -1,7 +1,7 @@
 # P7 — LLM_CATALOG LIVE INTEGRATION TEST (v74)
 
-**Revision:** 1
-**Last modified:** 2026-12-06T01:43:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T09:50:56Z
 **Phase:** P7 ACCEPTANCE LOOP
 **Mission:** `docs/mission/v74/MISSION.md` (v74 Production-Readiness)
 **Produced by:** P7 live-test worker (subagent)
@@ -385,3 +385,183 @@ Because I5 is unfixed at three snapshots, and because I1/I2 leave no trustworthy
 - llm_catalog pre-existing staged files `QWEN.md`, `helix-deps.yaml` left untouched and uncommitted on purpose.
 - No constitution defect was fixed; the constitution working tree was not written to by this task. (During the audit, three files — `docs/custody.db`, `scripts/custody/record_custody_pairs.sh`, `scripts/full_suite/run_full_suite.py` — were modified by a **concurrent** writer, not by this task, and local `main` advanced three times; see I7.)
 - Concrete claims cite a command and its captured output; anything that could not be established is marked **UNCONFIRMED** or **BLOCKED** in §5 rather than assumed.
+
+---
+
+## 9. ROUND 2 (2026-12-06) — re-run at a pin that is now genuinely published
+
+Round 1 refused to pin llm_catalog to the constitution's local HEAD because that HEAD was 44 commits ahead of **every** upstream and published nowhere (I7) — a pin there would have produced an UNFETCHABLE gitlink (§11.4.288(D) / §11.4.233(G)). That work has since been published, so the target is real. This round re-pins and re-tests every round-1 finding at the new pin.
+
+### 9.1 Parity verified independently (not taken on report)
+
+Measured from the constitution clone against all **10** configured remotes. The parse is strict (`^[0-9a-f]{40}\s+refs/heads/main$`) because a first attempt using a bare `awk '{print $1}'` mis-read `gitflic` as `DIFFERS` — it had captured the `**` of ssh's post-quantum warning banner instead of the SHA. That was my own instrument's artifact, and a raw re-read proved `gitflic` carries the same commit as the other nine. (§11.4.201(7)(b) / §11.4.273 — the null/false-match lesson applied to my own census.)
+
+| Remote | `refs/heads/main` at bump time | Verdict |
+|---|---|---|
+| codeberg, gitflic, github, github_helixdevelopment, github_vasic_digital, gitlab_helixdevelopment1, gitlab_vasic_digital, gitverse, m3w, upstream | `d24ed403e6d42e489ac6c8bfa8f0afcfb1793823` | **10/10 exact parity** |
+
+`git rev-list --count <remote>/main..HEAD` = **0** on all ten after `fetch --all --prune`. Target confirmed fetchable **from llm_catalog's own submodule clone** before the bump (object present locally; the clone's single `origin` carries it).
+
+### 9.2 Pin bump (sanctioned path, gitlink only)
+
+| Item | Value |
+|---|---|
+| Before | `8c65c8c5a879dd2f8c0f57492dd236838b1d27dc` |
+| **After** | **`d24ed403e6d42e489ac6c8bfa8f0afcfb1793823`** (+45 commits) |
+| Method | `update_constitution.sh --ref d24ed403e6d4…` (check first: `UPDATE_AVAILABLE=yes`, 45 new commits) |
+| llm_catalog commit | `2a00b2b924f039b6206393b076cc3dadad4c9307` — **1 file changed** (the gitlink) |
+| llm_catalog push | 6/6 upstreams `PUSHED` then read back `CURRENT` at `2a00b2b924f0` |
+| Post-bump containment | pin is an **ancestor** of `main` on **10/10** constitution upstreams ⇒ permanently fetchable |
+
+Pre-existing staged `QWEN.md` + `helix-deps.yaml` were again left staged and uncommitted (§11.4.293 scope; I9).
+
+### 9.3 Round-1 issues, re-tested one by one at the new pin
+
+| Id | Claim | Reproduces at `d24ed403`? | Exact command → observed output |
+|---|---|---|---|
+| I1 | `update_constitution.sh` targets a stale release tag | **YES** | `update_constitution.sh --check` → `target: helixconstitution-v73.8 = 7fa68731…` / `UPDATE_AVAILABLE=no` / `already up to date: current d24ed403… is ahead of helixconstitution-v73.8` (exit 0) |
+| I2 | `verify_constitution_latest.sh` fails a perfect pin | **YES, worse** | `verify_constitution_latest.sh --root .` → `NESTED 32 submodule row(s), 22 not initialised/at pin` / `RESULT: NOT-LATEST (23 finding(s), 0 undetermined)` exit 1 (round 1: 21 findings) |
+| I3 | README badges diverge from computed values | **YES, worse** | `cm_readme_badges_match_computed.sh` exit 1 — computed `gates-231/231`, `mutation-240`, `submodules-28/28`, `twins-7/7`, `readiness-ready-green` vs README `gates-228/228`, `mutation-236`, `submodules-27/27`, `twins-6/7-red`, `readiness-blocked-red` |
+| I4 | `CM-FULL-SUITE-MANIFEST-COMPLETE` fails its own tree | **YES, worse** | `cm_full_suite_manifest_complete.sh` exit 1 — **11** manifest problems (round 1: 7), incl. 3 new ones (`cm_qa_evidence_present_nonempty_mutation_test.sh`, `cm_status_custody_sweep_mutation_test.sh`, `tests/jev/test_pi_gate_calibration_sample.sh`) |
+| I5 | Stray `package main` `.go` files break Go consumers | **YES — and the round-2 "disproof" is wrong** | see §9.4 |
+| I6 | Extension gate fails a consumer over another checkout | **NO — but MASKED, not fixed** | see §9.5 |
+| I7 | Constitution `main` unpublished | **CHANGED FORM — now published, but moving continuously** | see §9.6 |
+| I8 | Gitlink drift (staged bump never committed) | **NO — RESOLVED** | `ls-tree HEAD` = `ls-files -s` = `rev-parse HEAD` = `d24ed403…`, all three agree |
+| I9 | `helix-deps.yaml` + `QWEN.md` staged, never committed | **YES** | `git cat-file -e HEAD:helix-deps.yaml` → absent; `git ls-files -s helix-deps.yaml` → `100644 da9864fc…`; same for `QWEN.md` (`69720ba5…`) |
+| I10 | No sanctioned commit wrapper | **YES** | `scripts/commit_all.sh` absent in llm_catalog **and** in the constitution; still no compliant commit path |
+
+### 9.4 I5 — I disagree, and here is the evidence
+
+The round-2 briefing stated I5 was disproved because *"there is no root `go.mod`, the repo has 5 per-component modules, and there is no `pkg/` or `cmd/` at root — so `go list ./...` failing at the root is CORRECT."*
+
+**Every one of those three facts is true — of the CONSTITUTION. Every one is false — of llm_catalog.** The disproof reasoned about the wrong repository.
+
+| Proposition | llm_catalog | Constitution |
+|---|---|---|
+| root `go.mod` exists | **YES** — `module llm-catalog`, `go 1.26.0` | no |
+| number of go.mod | 1 tracked (`./go.mod`; + `submodules/simkl-service/go.mod`) | **5** (`scripts/{doc_integrity,label-sync,llm-alias-health,scheduled-work-engine,workable-items}`) |
+| `pkg/` at root | **YES** | no |
+| `cmd/` at root | **YES** | no |
+
+Because llm_catalog *is* a Go module at its root, `go list ./...` / `go build ./...` / `go vet ./...` / `go test ./...` are single-module commands over the whole tree — and `submodules/constitution` has no `go.mod`, so Go does not exclude it and descends into it. Reproduced at the new pin:
+
+```
+$ go list ./...            # from /mnt/DATA1TB/projects/llm_catalog
+exit=1  pkgs-listed=0  err-lines=4  constitution-caused=4
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_default/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_mcp_optin/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/tokan/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+
+$ go list ./pkg/...        # control needle -> exit 0, 3 packages (llm-catalog/pkg/{plugin,provider,sdk})
+$ go build ./pkg/... ./cmd/...   # control needle -> exit 0
+$ bash scripts/ci-local.sh  # exit 1
+  go build FAIL | go vet FAIL | go test FAIL  (gofmt/api-contract/logo/shellcheck PASS)
+```
+
+The failure is **entirely** attributable to the constitution's four files; the instrument and llm_catalog's own code are healthy (§11.4.201(7)(b) controls above).
+
+**The fix is not `//go:build ignore`** (commit `81d753c9`, reverted in `c5367d2a` — correctly, because the tag removes a file from the build and the language server then loses its sibling package, reporting 17 phantom errors). The idiomatic fix is the one **the constitution already uses for its own five component modules**: give the fixture subtree a `go.mod`. Measured — a `go.mod` in a nested directory excludes it from the parent module's `./...`:
+
+| constitution subtree | has `go.mod` | descended into by llm_catalog's `./...` |
+|---|---|---|
+| `scripts/workable-items` (and the other 4 components) | PRESENT | **no** — 0 errors |
+| `docs/qa/proxy_eval_2026_12_05` | **ABSENT** | **yes** — 4 errors |
+
+So I5 remains a real, blocking, generic defect, and the constitution is internally inconsistent about the very convention that prevents it.
+
+**Sub-claim re-checked (control-needled):** no gate guards this. Control needle `CM-HELIX-DEPS-MANIFEST-PRESENT` → 2 gate files; negative control (invented token) → 0; target searches for module-membership / stray-`.go` gates → **none**. The 11 gate files that mention `go.mod` do so to assert some component *has* one (`cm_continuum_resume_engine_present.sh`, `cm_label_sync_core.sh`) or to build fixtures — none asserts that every tracked `.go` belongs to a module.
+
+### 9.5 I6 — does not reproduce now, but is MASKED, not fixed
+
+`cm_agent_extension_surface_complete.sh` now returns `VERDICT:PENDING` (exit 5) with `GAP lumen/qwen`, `GAP codegraph/opencode`, `GAP jev/gemini`, `GAP jev/qwen` — the round-1 `FAIL A2` line (host extension content ≠ consumer's submodule copy) **no longer appears**: `PASS A6 jev on pi: every declared mechanism resolves`.
+
+It passes **only because this round pinned llm_catalog to the dev checkout's own commit**, making the two trees byte-identical:
+
+```
+dev checkout : 8a34f1e3…   consumer pin : d24ed403…
+pi-jev-gate.ts sha256 (dev)      = ef72cf101fd47cbfdad8121aaf8eeac197311cd4bc82773787d06f5f66ba6104
+pi-jev-gate.ts sha256 (consumer) = ef72cf101fd47cbfdad8121aaf8eeac197311cd4bc82773787d06f5f66ba6104   <- identical
+same file at OLD pin 8c65c8c5    = b8ad74289c9dfd1ee5a9d2d5158f7040ab1507fde83b3f4eb829f5b9c0a3e461   <- differs
+```
+
+The defect is therefore **latent**: it fires whenever the host-resolved checkout differs from the consumer's pin in that file, which was true at the old pin. A host-global extension can still point at only one checkout, so byte-equality against every consumer's submodule remains unsatisfiable on a multi-project host. Not fixed; unobservable at this pin by coincidence.
+
+### 9.6 I7 — published now, but the target moves continuously
+
+Round 1's *unpublished* condition is gone: all 10 upstreams read parity at bump time. But the constitution's `main` advanced **three more times during this single session** as a concurrent writer landed work:
+
+```
+c5367d2a  (session start)  ->  d24ed403  (-- )  ->  8a34f1e3  ->  564aeb5d  (observed minutes apart)
+```
+
+Each move was published to all 10 upstreams within the observation window (`8a34f1e3` read 10/10 parity immediately after appearing). So "pin to current HEAD" remains **racy**, not impossible. This pin (`d24ed403`) is stale-but-fetchable, which is legitimate — §11.4.299's test is containment (`git merge-base --is-ancestor <pin> <upstream>/main`), and it passes **10/10**. Re-pinning is a choice, not a correctness requirement; the round-1 blocker (unfetchable) does not recur.
+
+### 9.7 Two NEW regressions found at this pin (absent at `8c65c8c5`)
+
+**I11 — consumer manifest verification regressed `PASS` → `BLIND`.**
+
+```
+$ verify_helix_deps_manifests.sh --root .
+BLIND  submodules/constitution/submodules/helixqa  leaf  own-org repository not checked out (git submodule update --init -- …); cannot verify
+VERDICT: BLIND (pass=12 fail=0 blind=1 skip_third_party=19 known=0)   exit 2
+$ cm_helix_deps_manifest_present.sh   ->  same BLIND, exit 2
+```
+
+Round 1 recorded `VERDICT: PASS (pass=12 fail=0 blind=0 …)` exit **0** for both. Cause: commit `94300fbac` ("incorporate HelixQA") added `submodules/helixqa` = `git@github.com:HelixDevelopment/HelixQA.git` to the constitution's `.gitmodules` (0 helixqa entries at the old pin, 3 now). It is own-org, so a manifest is required; the consumer never initialises the constitution's nested submodules, so the row cannot be verified. The gate is *honest* (BLIND is not a PASS), but a consumer-facing check that passed now refuses. Same root cause class as I2: **the constitution's own uninitialised nested inventory is charged to the consumer.**
+
+**I12 — `CONST-053-gitignore` FAILs on the constitution's own tree.**
+
+```
+FAIL: CONST-053 — a generated log tracked at config/custody_ratchet_adoptions.log
+SWEEP|CONST-053-gitignore|FAIL|1|§11.4.32(2) / CONST-053 / §11.4.30
+```
+
+`config/custody_ratchet_adoptions.log` is tracked at `d24ed403` and **absent** at `8c65c8c5` (added by `49dec3f6e`). A generated log under version control is a §11.4.30 violation. This is why the §11.4.32 sweep went from `checks=7 pass=6 fail=1` to `checks=8 pass=6 fail=2`.
+
+### 9.8 I3 sharpened — the Readiness gauge cannot see a failing sweep
+
+The round-1 framing ("badge says ready while a gate FAILs") is now **inverted**: the README was manually corrected to `readiness-blocked-red`, while the badge **computer** emits `readiness-ready-green`. Reading `scripts/badges/compute_badges.sh:209-215`, the gauge aggregates **only the other eight badge colours**:
+
+```bash
+local gauge=green c
+for c in $c_ver $c_anc $c_grp $c_gat $c_mut $c_prog $c_sub $c_twin; do
+    if [ "$c" = red ]; then gauge=red; break; fi
+    [ "$c" = amber ] && gauge=amber
+done
+```
+
+No sweep result and no gate FAIL is an input. At this pin all eight inputs happen to be green (231/231 gates paired, 240 mutation, 28/28 submodules, 7/7 twins) while **two §11.4.32 checks FAIL** — so the production-release signal reads `ready` on a tree that fails its own sweep. That is structurally incapable of being correct, not merely stale, and it is the §11.4.259 PASS-bluff the gate's own header (`cm_readme_badges_match_computed.sh:5-10`) says it exists to forbid.
+
+### 9.9 Tally
+
+| Category | Count | Ids |
+|---|---|---|
+| Reproduce exactly as reported | **7** | I1, I2, I3, I4, I5, I9, I10 |
+| Reproduce in a changed form | **1** | I7 (published now, still moving) |
+| Masked at this pin, unfixed | **1** | I6 |
+| Resolved | **1** | I8 |
+| **New at this pin** | **2** | I11, I12 |
+| **Live defects now** | **10** | I1–I7, I9–I12 |
+
+**Answer to "how many of the 10 issues still reproduce": 7 reproduce exactly, 8 remain live (incl. I7 in changed form); only I8 is genuinely closed; I6 is masked. Two new regressions (I11, I12) mean the tree is no worse by count only because I8 closed.**
+
+### 9.10 Remediation status
+
+Two constitution fixes landed **during** this work (by the concurrent writer, not by this task), and both confirm the two highest-value defects:
+
+| Commit | What it did | Effect on this round |
+|---|---|---|
+| `81d753c9` → reverted in `c5367d2a` | added `//go:build ignore` to the 4 QA files | **wrong fix**, correctly reverted; see §9.4 for the right one (`go.mod`) |
+| `8a34f1e3` | "add the comma my ISC004 change dropped, **and sync the guide census block**" | touches the I4 manifest/guide area — I4 nevertheless still reports 11 problems at `d24ed403` |
+
+The five recommendations that would move the most weight, in order: **I5** (`go.mod` in `docs/qa/proxy_eval_2026_12_05/`, matching the constitution's own five component modules, plus a gate) → **I12** (untrack the log) → **I3** (feed the sweep into the Readiness gauge) → **I2/I11** (stop charging the consumer for the constitution's uninitialised nested inventory) → **I1** (make upstream `main` the default target).
+
+### 9.11 Provenance (round 2)
+
+- Constitution pin: `8c65c8c5a879…` → **`d24ed403e6d42e489ac6c8bfa8f0afcfb1793823`**, published and ancestor-of-`main` on 10/10 upstreams.
+- llm_catalog commit `2a00b2b924f039b6206393b076cc3dadad4c9307` (gitlink only), pushed 6/6, read back `CURRENT`.
+- llm_catalog's pre-existing staged `QWEN.md` + `helix-deps.yaml` untouched.
+- No constitution file was written by this round; every constitution-side observation was read-only (`show`, `ls-files`, `cat-file`, gate invocations).
+- Environment: `GOCACHE=/mnt/DATA7TB/llm_catalog/gocache`, `TMPDIR`/`GOTMPDIR=/mnt/DATA7TB/llm_catalog/tmp`, matching `scripts/ci-local.sh`, so nothing wrote to `/`.
+- All counts are control-needled; the one false reading this round (gitflic `DIFFERS`) was my own parse artifact and is recorded in §9.1 rather than quietly corrected.
