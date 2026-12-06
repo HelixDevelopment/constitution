@@ -78,7 +78,14 @@ def recorded_row(payload_prefix: str) -> dict:
     path = HERE / "evidence" / "table_final.json"
     if not path.exists():
         return {}
-    table = json.loads(path.read_text())
+    try:
+        table = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        # An unreadable or corrupt recorded table is the same class as an absent one:
+        # recorded_row()'s contract is "the recorded row, or {} when there is none".
+        # The verdict is NOT silently passed either way - a caller that finds no row
+        # reports UNCONFIRMED, never PASS.
+        return {}
     return next((row for row in table.get("table", [])
                  if row["payload"].startswith(payload_prefix)), {})
 

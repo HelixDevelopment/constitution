@@ -871,8 +871,14 @@ def _py_aliases(blob):
 
 
 def census(path, root, _seen=None):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError as exc:
+        # Name the file in the error. The CALLER (main, below) catches this per file and
+        # records it in `unresolved`, so one unreadable file neither aborts the whole
+        # census nor vanishes silently - the run still exits 2 and names it on stderr.
+        raise OSError(f"cannot read {path}: {exc}") from exc
     regions = []
     exp, lit, code = split_code(text, regions)
     # a region assigned to a variable is disowned only when that variable is expanded, and every expansion is on a command
@@ -1020,7 +1026,15 @@ def main(argv):
         files = closure(files, root, unresolved)
     for p in files:
         rel = os.path.relpath(p, root)
-        for var, kind, ln in census(p, root):
+        try:
+            found = list(census(p, root))
+        except OSError as exc:
+            # One unreadable file MUST NOT abort the whole census, and MUST NOT be
+            # silently absent either. It joins `unresolved`, which prints to stderr and
+            # makes the run exit 2 -- loud, per-file, and without losing the other files.
+            unresolved.append((rel, 0, f"unreadable: {exc}"))
+            continue
+        for var, kind, ln in found:
             print(f"{rel}\t{var}\t{kind}\t{ln}")
     if unresolved:
         for rel, ln, w in unresolved:
