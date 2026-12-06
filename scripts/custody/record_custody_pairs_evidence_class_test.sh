@@ -95,6 +95,19 @@ SCHEMA="${ROOT}/scripts/custody/custody_schema.sql"
 REAL_CONF="${ROOT}/config/custody.conf"
 REAL_DB="${ROOT}/docs/custody.db"
 
+# The real store's shape BEFORE this test does anything. "This test must never
+# write the real store" is an INVARIANT between two measurements, not a literal:
+# the store legitimately grows whenever a real pair is recorded (CON-020's
+# runtime pair, for one), so a hard-coded row count would fail on a legitimate
+# change while proving nothing about this test (§11.4.273). The before/after
+# comparison below is what actually catches a test that writes the real store.
+REAL_ROWS_BEFORE=""
+REAL_RT_BEFORE=""
+if [ -f "$REAL_DB" ]; then
+    REAL_ROWS_BEFORE="$(sqlite3 "$REAL_DB" "SELECT count(*) FROM verdicts;" 2>/dev/null)"
+    REAL_RT_BEFORE="$(sqlite3 "$REAL_DB" "SELECT count(*) FROM verdicts WHERE evidence_class='runtime';" 2>/dev/null)"
+fi
+
 for f in "$RECORDER" "$SWEEP" "$SCHEMA"; do
     if [ ! -f "$f" ]; then
         echo "META: FAIL — required file missing: $f"
@@ -483,10 +496,10 @@ if [ -f "$REAL_CONF" ] && [ -f "$REAL_DB" ]; then
     fi
     n_rows="$(sqlite3 "$REAL_DB" "SELECT count(*) FROM verdicts;")"
     n_rt="$(sqlite3 "$REAL_DB" "SELECT count(*) FROM verdicts WHERE evidence_class='runtime';")"
-    if [ "${n_rows:-0}" -eq 8 ] && [ "${n_rt:-1}" -eq 0 ]; then
-        ok "ZERO-REGRESSION-STORE the real store is untouched (8 verdict rows, none rewritten as runtime)"
+    if [ "${n_rows:-x}" = "${REAL_ROWS_BEFORE:-y}" ] && [ "${n_rt:-x}" = "${REAL_RT_BEFORE:-y}" ]; then
+        ok "ZERO-REGRESSION-STORE the real store is untouched (${n_rows} verdict rows / ${n_rt} runtime before and after — this test must never write it)"
     else
-        bad "ZERO-REGRESSION-STORE real store rows=${n_rows:-?} runtime=${n_rt:-?} (wanted 8 and 0 — this test must never write it)"
+        bad "ZERO-REGRESSION-STORE real store rows=${n_rows:-?} runtime=${n_rt:-?} but before the test ${REAL_ROWS_BEFORE:-?} / ${REAL_RT_BEFORE:-?} — this test must never write it"
     fi
 else
     echo "⏭  ZERO-REGRESSION-REAL-TREE skipped (no config/custody.conf or docs/custody.db)"

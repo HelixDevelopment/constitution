@@ -63,7 +63,7 @@ cleanup() {
     sleep 0.2
     for p in $PIDS; do kill -9 "$p" 2>/dev/null; done
     wait 2>/dev/null
-    rm -rf -- "$W"
+    rm -rf -- "${W:?must be non-empty}"
 }
 trap cleanup EXIT INT TERM
 

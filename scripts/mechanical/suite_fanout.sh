@@ -86,7 +86,7 @@ LOGDIR="$(mktemp -d "${TMPDIR:-/tmp}/mech-fanout-logs.XXXXXX")" || mech_die "can
 # individually, but /tmp is tmpfs here, so they are RAM, and they accumulate
 # once per invocation forever (§11.4.14: a test that does not clean up is a
 # defect, not a tidiness preference).
-trap 'rm -f "$RESULTS"; [ -n "${KEEP_LOGS:-}" ] || rm -rf "$LOGDIR"' EXIT
+trap 'rm -f "$RESULTS"; [ -n "${KEEP_LOGS:-}" ] || rm -rf "${LOGDIR:?must be non-empty}"' EXIT
 
 INSTRUMENT_FAILED=0
 printf '%-58s %5s %7s %7s\n' SUITE RC PASSED FAILED

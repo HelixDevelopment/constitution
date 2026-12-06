@@ -50,7 +50,7 @@ bad()  { fails=$((fails+1));  printf 'FAIL  %s\n' "$1"; }
 SAND="$(mktemp -d "${TMPDIR:-/tmp}/cm-payg-301.XXXXXX")" || { echo "FAIL  mktemp" >&2; exit 1; }
 # §11.4.287: refuse to remove anything that is not our own sandbox child.
 case "$SAND" in "${TMPDIR:-/tmp}"/cm-payg-301.*) ;; *) echo "FAIL  unsafe sandbox $SAND" >&2; exit 1 ;; esac
-cleanup() { rm -rf -- "$SAND"; }
+cleanup() { rm -rf -- "${SAND:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 
 mk() {  # mk <dir> <alias> <model> [fast]

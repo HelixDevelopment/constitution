@@ -352,7 +352,7 @@ if [ "$D3B_RC" -eq 0 ] && [ "$D3B_GH_DEGRADED" = "0" ]; then
 else
     bad "D3b R3 finding 10 negative control: a genuine per-repo 404 was wrongly flagged (rc=$D3B_RC github_degraded=$D3B_GH_DEGRADED out=$D3B_OUT)"
 fi
-rm -rf "$D_FAKEBIN_404B" 2>/dev/null || true
+rm -rf "${D_FAKEBIN_404B:?must be non-empty}" 2>/dev/null || true
 rm -rf "$D_FAKEBIN" "$D_FAKEBIN_404" 2>/dev/null || true
 
 # =============================================================================

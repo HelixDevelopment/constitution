@@ -65,7 +65,7 @@ cleanup_all() {
       kill -KILL "$p" 2>/dev/null
     fi
   done
-  rm -rf "$WORK"
+  rm -rf "${WORK:?must be non-empty}"
 }
 trap cleanup_all EXIT
 

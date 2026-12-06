@@ -60,7 +60,7 @@ TMP=$(mktemp -d)
 HOLDER_PID=""
 cleanup() {
     if [ -n "$HOLDER_PID" ]; then kill "$HOLDER_PID" 2>/dev/null; fi
-    rm -rf "$TMP"
+    rm -rf "${TMP:?must be non-empty}"
 }
 trap cleanup EXIT INT TERM
 # Gate review round 6 (H6 flake): this suite's large-lint lock is PRIVATE to the run -- concurrent copies

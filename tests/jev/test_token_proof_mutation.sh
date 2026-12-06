@@ -29,7 +29,7 @@ SCRIPT="$REPO/scripts/jev/jev-token-proof.sh"
 STUB_SUITE="$HERE/test_token_proof_stub.sh"
 UNIT_SUITE="$HERE/test_token_proof_unit.sh"
 [ -f "$SCRIPT" ] || { echo "missing harness: $SCRIPT" >&2; exit 1; }
-cleanup() { tp_stop; rm -rf "$TP_TMP"; }
+cleanup() { tp_stop; rm -rf "${TP_TMP:?must be non-empty}"; }
 trap cleanup EXIT
 command -v jq >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit 0; }
 command -v python3 >/dev/null 2>&1 || { assert_skip "python3 absent (the mutator needs it)"; finish; exit 0; }

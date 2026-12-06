@@ -68,7 +68,7 @@ LIB="${SCRIPT_DIR}/../lib/critical_blocker_gate.sh"
 [ -f "$LIB" ]  || { echo "META: classifier library missing: $LIB" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cmwaiver_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 AT="2026-06-01T00:00:00Z"

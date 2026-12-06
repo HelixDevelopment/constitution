@@ -96,7 +96,7 @@ kill_tree() {
 # shellcheck disable=SC2329  # invoked via `trap cleanup EXIT` on the very next line (bareword trap +
 # this script's own unconditional trailing `exit $fail` hides the trap-call from static analysis --
 # same root cause as the SC2329 false-positives fixed this cycle in the sibling test files)
-cleanup() { local p; for p in $(jobs -rp); do kill_tree "$p"; done; wait 2>/dev/null; rm -rf "$W"; }
+cleanup() { local p; for p in $(jobs -rp); do kill_tree "$p"; done; wait 2>/dev/null; rm -rf "${W:?must be non-empty}"; }
 trap cleanup EXIT
 trap 'cleanup; exit 2' HUP INT TERM
 fails=0

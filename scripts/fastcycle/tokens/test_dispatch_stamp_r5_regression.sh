@@ -327,7 +327,7 @@ printf 'HELIX_RELEASE_PREFIX=helix_standalone_fixture_r5_expected\n' > "$STANDAL
 
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_standalone_fixture() { rm -rf "$STANDALONE_ROOT"; }
+cleanup_standalone_fixture() { rm -rf "${STANDALONE_ROOT:?must be non-empty}"; }
 trap cleanup_standalone_fixture EXIT
 
 if [ ! -d "$STANDALONE_DIR/.git" ] || [ ! -f "$STANDALONE_DIR/.env" ] || [ ! -f "$STANDALONE_DIR/scripts/release_prefix.sh" ]; then

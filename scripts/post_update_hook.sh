@@ -1181,7 +1181,7 @@ run_step() {
     while IFS= read -r -d '' x; do WARNINGS+=("$x"); done <"$st/w" 2>/dev/null || :
     while IFS= read -r -d '' x; do ERRORS+=("$x"); done <"$st/e" 2>/dev/null || :
     while IFS= read -r -d '' x; do DEFECTS+=("$x"); done <"$st/d" 2>/dev/null || :
-    rm -rf -- "$st"
+    rm -rf -- "${st:?must be non-empty}"
     if [ "${POST_UPDATE_HOOK_TEST_MODE:-}" = 1 ] && [ "${POST_UPDATE_HOOK_FAULT_STEP:-}" = "$fn" ]; then rc=97; fi
     if [ "$rc" -ne 0 ]; then
         error "step $fn FAILED (exit $rc) — its first failing command ended it; recorded as an ERROR, the next step still runs"

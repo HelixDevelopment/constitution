@@ -133,7 +133,7 @@ if t_want S4; then
     # Fail-closed negative control: an upstream in which the daemon opt-out exists nowhere we know
     # how to patch must REFUSE the build. Silently skipping that guarantee would leave a "read-only"
     # runner that can still spawn a writing daemon.
-    CUT="$W/cut"; rm -rf "$CUT"; cp -a "$STOCK_SRC" "$CUT" 2>/dev/null
+    CUT="$W/cut"; rm -rf "${CUT:?must be non-empty}"; cp -a "$STOCK_SRC" "$CUT" 2>/dev/null
     python3 - "$CUT" <<'PY'
 import os, sys
 cut = sys.argv[1]

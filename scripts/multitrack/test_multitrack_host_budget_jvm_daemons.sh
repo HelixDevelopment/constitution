@@ -140,7 +140,7 @@ mkdir -p "$EV"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mt_hbjvm_test.XXXXXX")
 FAKEBIN="$WORK/fakebin"; mkdir -p "$FAKEBIN"
-cleanup() { rm -rf "$WORK" 2>/dev/null || true; }
+cleanup() { rm -rf "${WORK:?must be non-empty}" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 PASS=0; FAIL=0; SKIP=0

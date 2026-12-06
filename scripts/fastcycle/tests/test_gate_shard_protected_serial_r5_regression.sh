@@ -186,7 +186,7 @@ if [ "$MUTATE_RC" -ne 0 ]; then
 else
     ok "D setup: scratch copy mutated -- protected shards now backgrounded (& + wait), every other line untouched"
 
-    rm -rf "$TIMING_DIR"
+    rm -rf "${TIMING_DIR:?must be non-empty}"
     mkdir -p "$TIMING_DIR"
     sh "$SCRATCH/gate_runner.sh" --mode shard --manifest "$WORK/manifest_dual_protected.json" --n-shards 2 \
         >/dev/null 2>"$WORK/d.stderr"

@@ -193,25 +193,48 @@ ARTIFACT_PATHS=()
 #               behaviour: the catalogued §1.1 mutant the item names, verbatim
 #   subject     the file(s) whose sha256 IS the recorded artifact fingerprint
 #   guard       the executable guard that must fail RED and pass GREEN
+#
+# CON-020 is the runtime-class member: its defect is a real signal reaching a
+# real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
+# floor is runtime). Its RED artifact is the same `prefix_ref^` blob, but the
+# deployment of that blob, the fingerprint and the guard invocation all come from
+# the live target the `--runtime-probe` drives — see
+# scripts/custody/probes/con020_pretrap_window_probe.sh.
 declare -A ITEM_SUBJECT=(
+    [CON-020]="scripts/label-sync/adapters/generic/label-agent-run.sh"
     [CON-220]="scripts/validation/enumerate_decision_mutants.py"
     [CON-236]="tests/test_run_full_suite_mutations.sh"
     [CON-256]="scripts/fastcycle/review/review_record.py"
     [CON-260]="scripts/fastcycle/tokens/dispatch_stamp.sh"
 )
 declare -A ITEM_GUARD=(
+    [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
     [CON-220]="scripts/validation/test_enumerate_decision_mutants_r2_regression.sh"
     [CON-236]="tests/test_run_full_suite_mutations_table.sh"
     [CON-256]="scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh"
     [CON-260]="scripts/fastcycle/tokens/test_dispatch_stamp_class.sh"
 )
 declare -A ITEM_ORIGIN=(
+    [CON-020]="prefix_ref:c2f6b3cb"
     [CON-220]="prefix_ref:1c6c4f37"
     [CON-236]="prefix_ref:3eae13fc"
     [CON-256]="mutant:RVM-B-store-tier-ledger-dropped"
     [CON-260]="mutant:DSM-B-policy-precedence-swapped"
 )
-DECLARED=(CON-220 CON-236 CON-256 CON-260)
+# CON-020 is the runtime-class member: its defect is a real signal reaching a
+# real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
+# floor is runtime). Its RED artifact is the same `prefix_ref^` blob, but the
+# deployment of that blob, the fingerprint and the guard invocation all come from
+# the live target the `--runtime-probe` drives — see
+# scripts/custody/probes/con020_pretrap_window_probe.sh, and record it with:
+#   bash scripts/custody/record_custody_pairs.sh --item CON-020 \
+#        --evidence-class runtime \
+#        --runtime-probe "bash $PWD/scripts/custody/probes/con020_pretrap_window_probe.sh"
+# It is DELIBERATELY absent from DEFAULT_DECLARED below: a source-class default
+# run cannot honestly record it (an unsupported `--evidence-class runtime` is
+# REFUSED, and a source-class pair would sit below its own floor), so the item is
+# never swept into the default batch — it is opted in explicitly, above.
+DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
 selected=()
 while [ $# -gt 0 ]; do
@@ -233,12 +256,12 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-if [ "${#selected[@]}" -eq 0 ]; then selected=("${DECLARED[@]}"); fi
+if [ "${#selected[@]}" -eq 0 ]; then selected=("${DEFAULT_DECLARED[@]}"); fi
 
 for it in "${selected[@]}"; do
     if [ -z "${ITEM_GUARD[$it]:-}" ]; then
         echo "VERDICT: FAIL"
-        echo "CUSTODY-PAIR-UNDECLARED: $it is not a declared item (declared: ${DECLARED[*]})"
+        echo "CUSTODY-PAIR-UNDECLARED: $it is not a declared item (declared: ${!ITEM_GUARD[*]})"
         exit 2
     fi
 done

@@ -95,7 +95,7 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/rb02.XXXXXX") || { echo "FATAL: mktemp" >&2; e
 DECOY_PIDS=""
 cleanup() {
     for _p in $DECOY_PIDS; do kill "$_p" 2>/dev/null || true; done
-    rm -rf "$WORK" 2>/dev/null || true
+    rm -rf "${WORK:?must be non-empty}" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 

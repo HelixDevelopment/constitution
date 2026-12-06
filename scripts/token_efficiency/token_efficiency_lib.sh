@@ -90,6 +90,6 @@ te_cached_grep() {
 # te_clear_cache
 # Clear the token efficiency cache.
 te_clear_cache() {
-    rm -rf "$_TE_CACHE_DIR" 2>/dev/null || true
+    rm -rf "${_TE_CACHE_DIR:?must be non-empty}" 2>/dev/null || true
     mkdir -p "$_TE_CACHE_DIR" 2>/dev/null || true
 }

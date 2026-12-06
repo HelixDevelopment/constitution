@@ -30,7 +30,7 @@ restore() {
   local now; now="$(sha256sum "$REAL" | cut -d' ' -f1)"
   [ "$now" = "$ORIG_SUM" ] || { printf 'HARNESS-BROKEN: %s was NOT restored (sha %s != %s)\n' "$REAL" "$now" "$ORIG_SUM"; BROKEN=1; }
 }
-trap 'restore; rm -rf -- "$WORK"' EXIT
+trap 'restore; rm -rf -- "${WORK:?must be non-empty}"' EXIT
 
 run_case() { bash "$TEST" > "$WORK/out.log" 2>&1; }
 expect() { # expect <rc> <PASS|FAIL> <id> <what>

@@ -177,7 +177,7 @@ fi
 
 TMP="$(mktemp -d)" || { echo "cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }
 reap_children() { pkill -KILL -f "$TMP" 2>/dev/null; return 0; }
-trap 'reap_children; rm -rf "$TMP"' EXIT
+trap 'reap_children; rm -rf "${TMP:?must be non-empty}"' EXIT
 trap 'reap_children; rm -rf "$TMP"; exit 130' INT
 trap 'reap_children; rm -rf "$TMP"; exit 143' TERM
 

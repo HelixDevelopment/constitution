@@ -27,7 +27,7 @@ reap_children() {
   for _v in SL1 SL2 SL3 SL4 SL5; do eval "_n=\${$_v:-}"; [ -n "$_n" ] && pkill -KILL -x -f "sleep $_n" 2>/dev/null; done
   return 0
 }
-trap 'reap_children; rm -rf "$TMP"' EXIT
+trap 'reap_children; rm -rf "${TMP:?must be non-empty}"' EXIT
 trap 'reap_children; rm -rf "$TMP"; exit 130' INT
 trap 'reap_children; rm -rf "$TMP"; exit 143' TERM
 FAIL=0; N=0

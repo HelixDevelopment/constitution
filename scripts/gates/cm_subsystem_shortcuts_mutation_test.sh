@@ -55,7 +55,7 @@ for f in "$GATE" "$REAL_LIB" "$REAL_REG"; do
 done
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_subsys_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

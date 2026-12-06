@@ -322,7 +322,7 @@ dr_selftest() {
     case $_o in *VERIFIED*) printf 'SELFTEST %-38s ok   (exact match resolves VERIFIED)\n' NC-resolve-exact ;;
         *) printf 'SELFTEST %-38s BAD  got [%s]\n' NC-resolve-exact "$_o"; _st_bad=$((_st_bad+1)) ;; esac
 
-    rm -rf "$_st_d"
+    rm -rf "${_st_d:?must be non-empty}"
     printf 'SELFTEST-SUMMARY bad=%s\n' "$_st_bad"
     [ "$_st_bad" -eq 0 ] || return 1
     return 0

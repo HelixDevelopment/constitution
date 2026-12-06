@@ -56,7 +56,7 @@ SCRIPT="${FC_BR_UNDER_TEST:-$FC/cycle/baseline_replay.sh}"
 [ -f "$SUP" ] || { echo "NOT ok supervisor under test not found: $SUP"; exit 1; }
 [ -f "$SCRIPT" ] || { echo "NOT ok baseline_replay.sh under test not found: $SCRIPT"; exit 1; }
 WORK="$(mktemp -d)"
-trap 'chmod -R u+rwx "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT
+trap 'chmod -R u+rwx "$WORK" 2>/dev/null; rm -rf "${WORK:?must be non-empty}"' EXIT
 
 SUP="$SUP" SCRIPT="$SCRIPT" WORK="$WORK" python3 -I - <<'PY'
 import ast, atexit, ctypes, json, os, shutil, signal, subprocess, sys, threading, time

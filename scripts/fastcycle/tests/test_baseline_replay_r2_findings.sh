@@ -132,7 +132,7 @@ reap_marker() {
 cleanup_all() {
   reap_marker
   case "$HOLDER_PID" in ''|*[!0-9]*) ;; *) [ "$HOLDER_PID" -gt 1 ] && kill -KILL "$HOLDER_PID" 2>/dev/null ;; esac
-  rm -rf "$WORK"
+  rm -rf "${WORK:?must be non-empty}"
 }
 trap cleanup_all EXIT
 

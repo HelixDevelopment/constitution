@@ -53,7 +53,7 @@ NEEDLE_FABRICATED="CM-FASTCYCLE-FABRICATED-NEEDLE-T015-DOES-NOT-EXIST"
 BANNER_RE='^[^A-Za-z0-9]*[Ss][Ee][Cc][Tt][Ii][Oo][Nn][[:space:]]+[A-Za-z0-9][A-Za-z0-9-]*'
 
 TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM

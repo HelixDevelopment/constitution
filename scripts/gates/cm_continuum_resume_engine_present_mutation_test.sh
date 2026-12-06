@@ -52,7 +52,7 @@ GATE="${SCRIPT_DIR}/cm_continuum_resume_engine_present.sh"
 [ -f "$GATE" ] || { echo "META: gate script missing: $GATE" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_continuum_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

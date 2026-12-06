@@ -59,7 +59,7 @@ CITE='git log --follow -- scripts/gates/cm_retired.sh :: 3f2a91c wired at the pr
 
 # build_fixture <citation-text> [extra-unbound-gate-name]
 build_fixture() {
-    rm -rf "$F"; mkdir -p "$F/g" "$F/root/seams"
+    rm -rf "${F:?must be non-empty}"; mkdir -p "$F/g" "$F/root/seams"
     printf '#!/bin/sh\n# seam\nseam_body=1\nbash "$D/cm_wired.sh"\n' > "$F/root/seams/pb.sh"
     printf '# hdr\npre-build\tseams/pb.sh\n' > "$F/g/seams.tsv"
     printf '# hdr\n' > "$F/g/dispatch.tsv"

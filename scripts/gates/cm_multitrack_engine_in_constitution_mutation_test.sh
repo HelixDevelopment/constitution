@@ -81,7 +81,7 @@ GATE="${SCRIPT_DIR}/cm_multitrack_engine_in_constitution.sh"
 [ -f "$GATE" ] || { echo "META: gate script missing: $GATE" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_mtec_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

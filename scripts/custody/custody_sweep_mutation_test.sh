@@ -100,7 +100,7 @@ done
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/custody_meta.XXXXXX")"
 # shellcheck disable=SC2329  # invoked indirectly via `trap cleanup EXIT`
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

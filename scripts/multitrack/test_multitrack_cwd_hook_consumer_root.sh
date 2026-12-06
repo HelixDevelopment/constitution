@@ -65,7 +65,7 @@ TMP="$(mktemp -d)" || exit 1
 # because the resolver's guard requires findmnt(mount) to succeed.
 WT_A="$(mktemp -d -p /tmp cwhroot_aaa.XXXXXX)" || exit 1
 WT_B="$(mktemp -d -p /tmp cwhroot_bbb.XXXXXX)" || exit 1
-cleanup() { rm -rf "$TMP" "$WT_A" "$WT_B" 2>/dev/null; }
+cleanup() { rm -rf "${TMP:?must be non-empty}" "${WT_A:?must be non-empty}" "${WT_B:?must be non-empty}" 2>/dev/null; }
 trap cleanup EXIT INT TERM
 
 SUB_A="$(basename "$WT_A")"

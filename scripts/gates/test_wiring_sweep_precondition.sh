@@ -41,7 +41,7 @@ LIB="$SELF_DIR/lib/wiring_sweep_precondition.sh"
 . "$LIB"
 
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: mktemp failed"; exit 2; }
-trap 'chmod -R u+rwX "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT INT TERM HUP
+trap 'chmod -R u+rwX "$TMP" 2>/dev/null; rm -rf "${TMP:?must be non-empty}"' EXIT INT TERM HUP
 
 pass=0; fail=0; skip=0
 ok()   { printf 'PASS  %s\n' "$1"; pass=$((pass + 1)); }

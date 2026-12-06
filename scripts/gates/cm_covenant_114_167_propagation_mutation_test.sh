@@ -43,7 +43,7 @@ GATE="${SCRIPT_DIR}/cm_covenant_114_167_propagation.sh"
 [ -f "$GATE" ] || { echo "META: gate script missing: $GATE" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm167_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

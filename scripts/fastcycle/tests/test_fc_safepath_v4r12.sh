@@ -62,7 +62,7 @@ chmod 755 "$WORK"            # traversable by the subordinate uid that plays "an
 export FC_REPLAY_LOCK_DIR="$WORK/locks"
 mkdir -p "$FC_REPLAY_LOCK_DIR"
 cleanup() {
-  "${NS[@]}" rm -rf "$WORK" >/dev/null 2>&1
+  "${NS[@]}" rm -rf "${WORK:?must be non-empty}" >/dev/null 2>&1
   chmod -R u+rwx "$WORK" >/dev/null 2>&1
   rm -rf "$WORK"
 }

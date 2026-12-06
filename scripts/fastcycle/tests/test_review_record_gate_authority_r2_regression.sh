@@ -60,7 +60,7 @@ skip() { # skip "LEG [LEG...]" WHY
 }
 
 S=$(mktemp -d) || { echo "cannot create temp dir" >&2; exit 2; }
-trap 'chmod -R u+w "$S" 2>/dev/null; rm -rf "$S"' EXIT INT TERM
+trap 'chmod -R u+w "$S" 2>/dev/null; rm -rf "${S:?must be non-empty}"' EXIT INT TERM
 RR_WORK="$S/work"; mkdir -p "$RR_WORK"
 NONE='[]'
 SD='[{"id":"F1","severity":"BLOCKING","finding_layer":"source-defect"}]'

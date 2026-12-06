@@ -67,7 +67,7 @@ cleanup() {
     for u in $UNITS_TO_STOP; do
         systemctl --user stop "$u" >/dev/null 2>&1 || true
     done
-    rm -rf "$TMP" 2>/dev/null
+    rm -rf "${TMP:?must be non-empty}" 2>/dev/null
     return 0
 }
 trap cleanup EXIT INT TERM

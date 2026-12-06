@@ -1,0 +1,49 @@
+# zero_findings_class_kinds.tsv — §11.4.261 finding CLASS-KIND registry.
+# Schema (parsed by scripts/audit/zero_findings_sweep.sh and
+# scripts/gates/cm_zero_findings_monotone_ratchet.sh):
+#   <class>	<kind>          kind ∈ {code, register}
+# Comment and blank lines are inert. One row per class of the sweep's closed
+# vocabulary (all TEN are listed, so the vocabulary→metric mapping is complete
+# and reviewable in one place).
+#
+# WHY THIS FILE EXISTS (§11.4.261(C), measured 2026-12-06):
+# §11.4.261(A)'s closed vocabulary mixes TWO INCOMPATIBLE measurements, and
+# summing them into one number made that number meaningless as a code-debt
+# figure — 585 of the 1885 rows the sweep emitted were registry rows, i.e. 31%
+# of the reported "code findings" were not code findings at all:
+#
+#   code      a finding an auditor FOUND IN THE TREE by scanning it. Sums into
+#             CODE_TOTAL — the number that is honestly describable as code debt.
+#   register  the SIZE OF A PROMISE LIST: one row per gate name registered as
+#             owed in scripts/gates/gate_ledger_deferrals.tsv, read from a
+#             file — never from the codebase. Sums into
+#             UNIMPLEMENTED_GATE_DEBT. This is REAL debt (a promised gate that
+#             does not exist), it is reported, and it is ratcheted by its own
+#             ceiling — but it is not a code finding and must not inflate one.
+#
+# Both metrics carry their OWN ceiling in docs/findings/zero_findings_ratchet.tsv
+# (`CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT`); neither can borrow the other's
+# headroom, so the promise list can neither grow invisibly nor mask code debt.
+#
+# A class NOT listed here counts as `code` — the conservative direction (a new
+# class then inflates the visible code number rather than hiding inside a
+# register bucket). Both consumers FAIL closed on a missing, malformed,
+# duplicate or unknown-class registry: an ambiguous total is the defect this
+# mechanism removes, so it is never guessed (§11.4.6).
+#
+# Provenance of the current numbers: measured, not hand-picked — the register
+# kind is a property of class 2's detector, whose entire input is
+# gate_ledger_deferrals.tsv (proof: append one row to that file and
+# UNIMPLEMENTED_GATE_DEBT rises by one while CODE_TOTAL does not move; see
+# tests/audit/test_zero_findings_sweep.sh T21).
+
+gap	register
+shortcoming	code
+weak_spot	code
+danger_zone	code
+todo_fixme_placeholder	code
+skipped_test	code
+bluff	code
+unresolved_item	code
+divergent_stale_orphan	code
+uncatalogued_antipattern	code

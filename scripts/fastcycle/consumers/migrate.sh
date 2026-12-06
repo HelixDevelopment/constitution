@@ -2583,7 +2583,7 @@ if [ "$ALREADY_AT_TARGET" -ne 1 ]; then
     # the raw SHA directly and needs no ref pointing at it, so no
     # temporary ref is created or needs cleanup.
     FC_SUB_FETCH_BARE="$MIGRATE_SCRATCH/sub_fetch.git"
-    rm -rf "$FC_SUB_FETCH_BARE"
+    rm -rf "${FC_SUB_FETCH_BARE:?must be non-empty}"
     if ! git init --bare -q "$FC_SUB_FETCH_BARE" 2>"$MIGRATE_SCRATCH/migrate_submodule_fetch.err"; then
         not_migrated_after_write "fetch" "unreachable" "constitution-submodule-fetch-failed"
     fi

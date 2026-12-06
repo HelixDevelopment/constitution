@@ -32,7 +32,7 @@ if [ "$UNMEASURED" -eq 1 ]; then
   printf 'INSTRUMENT FAILURE: a suite produced no parseable summary (logs: %s)\n' "$LOGDIR"
   exit "$MECH_EXIT_CANNOT_RUN"
 fi
-rm -rf "$LOGDIR"
+rm -rf "${LOGDIR:?must be non-empty}"
 if [ "$TOTAL_F" -eq 0 ]; then
   printf 'ALL SUITES: %d passed, 0 failed\n' "$TOTAL_P"
   exit "$MECH_EXIT_OK"

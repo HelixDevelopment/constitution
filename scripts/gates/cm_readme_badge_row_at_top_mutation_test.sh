@@ -44,7 +44,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_readme_badge_row_at_top.sh"
 
 scratch="$(mktemp -d)"
-cleanup() { rm -rf "$scratch"; }
+cleanup() { rm -rf "${scratch:?must be non-empty}"; }
 trap cleanup EXIT
 
 fail_count=0

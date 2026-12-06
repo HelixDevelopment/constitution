@@ -1164,7 +1164,7 @@ else
         # empty isolated directory, and capture both streams to files
         # instead of discarding them.
         CRED_ISOLATED_DIR="$WORK/cred_isolated_run"
-        rm -rf "$CRED_ISOLATED_DIR"
+        rm -rf "${CRED_ISOLATED_DIR:?must be non-empty}"
         mkdir -p "$CRED_ISOLATED_DIR"
         DB="$CRED_ISOLATED_DIR/telemetry_e.db"
         STDOUT_CAP="$CRED_ISOLATED_DIR/.ingest_stdout.log"

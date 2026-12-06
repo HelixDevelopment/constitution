@@ -119,6 +119,6 @@ sr_cached_result() {
 # sr_clear_cache
 # Clear the scoped read cache.
 sr_clear_cache() {
-    rm -rf "$_SR_CACHE_DIR" 2>/dev/null || true
+    rm -rf "${_SR_CACHE_DIR:?must be non-empty}" 2>/dev/null || true
     mkdir -p "$_SR_CACHE_DIR" 2>/dev/null || true
 }

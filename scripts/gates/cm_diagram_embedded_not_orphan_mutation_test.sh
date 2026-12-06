@@ -58,7 +58,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_diagram_embedded_not_orphan.sh"
 
 scratch="$(mktemp -d)"
-cleanup() { rm -rf "$scratch"; }
+cleanup() { rm -rf "${scratch:?must be non-empty}"; }
 trap cleanup EXIT
 
 fail_count=0

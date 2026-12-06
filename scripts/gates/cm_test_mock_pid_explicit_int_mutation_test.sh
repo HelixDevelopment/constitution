@@ -47,7 +47,7 @@ GATE="${SCRIPT_DIR}/cm_test_mock_pid_explicit_int.sh"
 [ -f "$GATE" ] || { echo "META: gate script missing: $GATE" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/mockpid_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

@@ -125,7 +125,7 @@ if ! command -v "$MERMAID_CMD" >/dev/null 2>&1; then
 fi
 
 tmp="$(mktemp -d)"
-cleanup() { rm -rf "$tmp"; }
+cleanup() { rm -rf "${tmp:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 
 # Chromium's unprivileged sandbox is unavailable in the container this runs in;

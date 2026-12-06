@@ -30,7 +30,7 @@ GATE="$REPO/scripts/gates/cm_jev_token_reduction.sh"
 TP_TMP="$(mktemp -d)"
 # shellcheck source=lib_token_proof.sh
 . "$HERE/lib_token_proof.sh"
-cleanup() { tp_stop; rm -rf "$TP_TMP"; }
+cleanup() { tp_stop; rm -rf "${TP_TMP:?must be non-empty}"; }
 trap cleanup EXIT
 command -v python3 >/dev/null 2>&1 || { assert_skip "python3 absent: the stub server cannot run"; finish; exit 0; }
 command -v curl    >/dev/null 2>&1 || { assert_skip "curl absent"; finish; exit 0; }

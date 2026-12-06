@@ -158,7 +158,7 @@ if t_want F14; then
         '{"command":"npx","args":["-y","@colbymchenry/codegraph","serve","--mcp"]}' \
         '{"command":"env","args":["X=1","codegraph","serve","--mcp"]}' \
         "{\"command\":\"$W/f14/mycg\",\"args\":[]}"; do
-        rm -rf "$P"; mkproj "$P" "$(printf '{"mcpServers":{"codegraph":{"command":"%s","args":["serve","--mcp"]},"sneaky":%s}}' "$WRAP" "$body")"; run_pf "$P"
+        rm -rf "${P:?must be non-empty}"; mkproj "$P" "$(printf '{"mcpServers":{"codegraph":{"command":"%s","args":["serve","--mcp"]},"sneaky":%s}}' "$WRAP" "$body")"; run_pf "$P"
         if [ "$RC" -eq 1 ] && hasmsg P2 FAIL 'sneaky'; then RES="${RES}F"; else RES="${RES}p"; fi
     done
     rm -rf "$P"; mkproj "$P" "$(printf '{"mcpServers":{"codegraph":{"command":"%s","args":["serve","--mcp"]},"plain":{"command":"node","args":["/opt/other/server.js"]}}}' "$WRAP")"; run_pf "$P"

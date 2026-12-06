@@ -262,7 +262,7 @@ cleanup() {
             esac
         done
     done
-    rm -rf "$_BACKUP_DIR" 2>/dev/null
+    rm -rf "${_BACKUP_DIR:?must be non-empty}" 2>/dev/null
 }
 trap cleanup EXIT
 

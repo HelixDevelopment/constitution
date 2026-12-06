@@ -38,7 +38,7 @@ ROOT="$(git -C "$CANON" rev-parse --show-superproject-working-tree 2>/dev/null)"
 FC_TIMER="${FC_TIMER_SELFTEST_LIB:-$HERE/fc_timer.sh}"
 
 TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 # round-5 F-F class: die BY the signal after cleaning up (never an `exit 128+N` look-alike).
 trap 'cleanup; trap - INT; kill -s INT "$BASHPID"; exit 130' INT

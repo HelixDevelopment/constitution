@@ -209,7 +209,7 @@ export_one() { # <md> -- export html+pdf atomically and verify both
     if ! pandoc --standalone -f markdown-yaml_metadata_block -t html5 \
             --metadata "title=$title" -o "${tmpd}/raw.html" "$md" 2>"${tmpd}/pandoc.err"; then
         err "pandoc failed for $md: $(tr '\n' ' ' <"${tmpd}/pandoc.err" | cut -c1-300)"
-        rm -rf "$tmpd"; return 1
+        rm -rf "${tmpd:?must be non-empty}"; return 1
     fi
     # Sanitize: escape NON-HTML placeholder tags the source Markdown contains as
     # literal text (<pid>, <N>, <real uid>, <CANONICAL_PATCH_OPTS>, ...), which

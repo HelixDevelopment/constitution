@@ -58,7 +58,7 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/caa.XXXXXX") || { echo "FATAL: mktemp" >&2; ex
 
 ALIAS_NONCE="claudeTEST$$"
 STUB_TAG="multitrack_fallback_monitor.sh --daemon --alias $ALIAS_NONCE"
-cleanup() { pkill -f "$STUB_TAG" 2>/dev/null || true; rm -rf "$WORK" 2>/dev/null || true; }
+cleanup() { pkill -f "$STUB_TAG" 2>/dev/null || true; rm -rf "${WORK:?must be non-empty}" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 # --- stub monitor (long-lived sleeper; records each invocation) --------------

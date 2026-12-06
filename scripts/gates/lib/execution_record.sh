@@ -273,7 +273,7 @@ _xr_selftest() {
         _x_bad "redaction state is inconsistent with the stream on disk (stream_redacted=$_xr_red2)"
     fi
 
-    rm -rf "$_xr_tmp"
+    rm -rf "${_xr_tmp:?must be non-empty}"
     if [ "$_xr_trc" -eq 0 ]; then
         printf 'EXECUTION-RECORD SELFTEST PASS — full field set recorded, digests taken over the FULL stream before truncation (and provably able to DISAGREE), exit status never defaulted, lookup distinguishes found / not-found / BLIND, credential-shaped streams redacted in place\n'
     else

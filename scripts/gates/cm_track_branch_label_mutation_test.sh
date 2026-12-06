@@ -52,7 +52,7 @@ REAL_DOC="${SCRIPT_DIR}/../../docs/scripts/guard-track-branch-label.md"
 [ -f "$REAL_LABELER" ]|| { echo "META: real labeler missing: $REAL_LABELER" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_tbl_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

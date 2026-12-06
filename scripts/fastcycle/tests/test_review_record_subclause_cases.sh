@@ -44,7 +44,7 @@ skip() { # skip "LEG [LEG...]" WHY
 expect() { if [ "$2" = "$3" ]; then ok "$1: $4"; else bad "$1: got '$2' want '$3' ($4)"; fi; }
 
 S=$(mktemp -d) || { echo "cannot create temp dir" >&2; exit 2; }
-trap 'chmod -R u+rwx "$S" 2>/dev/null; rm -rf "$S"' EXIT INT TERM
+trap 'chmod -R u+rwx "$S" 2>/dev/null; rm -rf "${S:?must be non-empty}"' EXIT INT TERM
 chmod 755 "$S"
 RR_WORK="$S/work"; mkdir -p "$RR_WORK"
 NONE='[]'

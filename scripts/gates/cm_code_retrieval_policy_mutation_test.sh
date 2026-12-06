@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -x "$GATE" ] || { echo "gate not executable: $GATE" >&2; exit 2; }
-SCRATCH="$(mktemp -d)"; trap '[ "$KEEP" = 1 ] && echo "kept: $SCRATCH" || rm -rf "$SCRATCH"' EXIT
+SCRATCH="$(mktemp -d)"; trap '[ "$KEEP" = 1 ] && echo "kept: $SCRATCH" || rm -rf "${SCRATCH:?must be non-empty}"' EXIT
 BAD=0; N=0
 
 fixture() { # build a fresh, KNOWN-GOOD copy of the audited surface

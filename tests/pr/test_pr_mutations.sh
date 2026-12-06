@@ -19,7 +19,7 @@ verdict() { printf 'VERDICT: PASS\nHEAD: %s\nREVIEWER: %s\nSUBSTRATE: opus-xhigh
 # mutate NAME PYFILE: build a copy of scripts/pr with one python patch applied; prints the copy's root
 mutate() {
   local patch="$2" root="$PT_SBX/mutants/$1"
-  rm -rf "$root"; mkdir -p "$root/scripts" "$root/config"
+  rm -rf "${root:?must be non-empty}"; mkdir -p "$root/scripts" "$root/config"
   cp -a "$PT_ROOT/scripts/pr" "$root/scripts/pr"
   if [ -d "$PT_ROOT/config/forge" ]; then cp -a "$PT_ROOT/config/forge" "$root/config/forge"; fi
   if [ -d "$PT_ROOT/scripts/sync" ]; then mkdir -p "$root/scripts"; cp -a "$PT_ROOT/scripts/sync" "$root/scripts/sync"; fi

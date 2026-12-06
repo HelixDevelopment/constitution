@@ -261,7 +261,7 @@ bash "$HK/label-sync-alias-switch.sh" claude3 --bogus >/dev/null 2>&1; eq "alias
 
 # =========================================================================
 echo "== 6. RESUMED under a DIFFERENT alias: the session re-pins to its own new alias =="
-rm -rf "$LABEL_SYNC_DIR"
+rm -rf "${LABEL_SYNC_DIR:?must be non-empty}"
 SID="22222222-aaaa-bbbb-cccc-000000000002"
 CFG1="$(mk_cfg claude1 claude-opus-4-8)"; CFG2="$(mk_cfg claude2 claude-sonnet-5)"
 export CLAUDE_CONFIG_DIR="$CFG1"; SE="session:$SID"
@@ -505,7 +505,7 @@ check "unrelated PreToolUse * guard hook preserved" bash -c "jq -e '[.hooks.PreT
 check "unrelated Agent|Task hook preserved" bash -c "jq -e '[.hooks.PreToolUse[].hooks[].command]|index(\"bash /opt/other-agent-hook.sh\")' '$SETT' >/dev/null"
 check "unrelated Stop user hook preserved" bash -c "jq -e '[.hooks.Stop[].hooks[].command]|index(\"echo stop-user-hook\")' '$SETT' >/dev/null"
 for ev in SessionStart UserPromptSubmit PreToolUse SubagentStart SubagentStop Stop SessionEnd; do
-  check "event $ev wired" bash -c "jq -e '[.hooks.$ev[].hooks[].command]|map(select(test(\"label-sync/hooks/label-sync-\")))|length>=1' '$SETT' >/dev/null"
+  check "event $ev wired" bash -c "jq -e '[.hooks.${ev}[].hooks[].command]|map(select(test(\"label-sync/hooks/label-sync-\")))|length>=1' '$SETT' >/dev/null"
 done
 check "PreToolUse label hook uses the Agent|Task matcher" bash -c "jq -e '[.hooks.PreToolUse[]|select(.hooks[].command|test(\"label-sync-agent-register\"))|.matcher]|.[0]==\"Agent|Task\"' '$SETT' >/dev/null"
 check "statusLine wired to the renderer" bash -c "jq -e '.statusLine.command|test(\"statusline.sh\")' '$SETT' >/dev/null"

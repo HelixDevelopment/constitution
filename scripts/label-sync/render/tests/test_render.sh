@@ -35,7 +35,7 @@ BUSD_PIDS=()
 cleanup() {
   local p
   for p in "${BUSD_PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done   # only OUR daemons
-  rm -rf "$TMPD"
+  rm -rf "${TMPD:?must be non-empty}"
 }
 trap cleanup EXIT
 

@@ -220,7 +220,7 @@ _itier_selftest() {
         # exit path of this fixture and can never clobber a caller's EXIT trap
         # when this file is SOURCED (§11.4.14 cleanup, without the sourced-
         # library global-trap hazard that §11.4.67(6) names for `exec`).
-        trap 'chmod 0700 "$_itier_ro_dir" 2>/dev/null; rm -rf "$_itier_ro_dir"' EXIT
+        trap 'chmod 0700 "$_itier_ro_dir" 2>/dev/null; rm -rf "${_itier_ro_dir:?must be non-empty}"' EXIT
         mkdir -p "$_itier_ro_dir" 2>/dev/null || exit 3
         : > "$_itier_ro_dir/store.jsonl" 2>/dev/null || exit 3
         chmod 0444 "$_itier_ro_dir/store.jsonl" 2>/dev/null || exit 3

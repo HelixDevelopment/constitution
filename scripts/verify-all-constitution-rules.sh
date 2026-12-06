@@ -206,7 +206,7 @@ probe_executor() {
     # thing proved is the thing that runs.
     run_check gate "$tmpd/zz_probe_pass.sh" "" >/dev/null 2>&1; rc=$?
     v="$(verdict_of gate "$rc")"
-    [ "$v" = "PASS" ] || { PROBE_FAIL="executor mapped a passing runner (rc=$rc) to $v"; rm -rf -- "$tmpd"; return 2; }
+    [ "$v" = "PASS" ] || { PROBE_FAIL="executor mapped a passing runner (rc=$rc) to $v"; rm -rf -- "${tmpd:?must be non-empty}"; return 2; }
     run_check gate "$tmpd/zz_probe_fail.sh" "" >/dev/null 2>&1; rc=$?
     v="$(verdict_of gate "$rc")"
     [ "$v" = "FAIL" ] || { PROBE_FAIL="executor mapped a failing runner (rc=$rc) to $v"; rm -rf -- "$tmpd"; return 2; }

@@ -124,7 +124,7 @@ pair ME6 \
 # never a silent rc 1 under `set -e` and never a PASS over a partial set. ME7 restores the old silent path.
 blind_case() { # $1 label -> sets brc/bout for a root holding the carriers plus an unreadable directory
     local fx="$TMPD/blindroot"
-    rm -rf "$fx"; mkdir -p "$fx/sub/locked"
+    rm -rf "${fx:?must be non-empty}"; mkdir -p "$fx/sub/locked"
     cp "$HERE/../../CLAUDE.md" "$HERE/../../AGENTS.md" "$HERE/../../QWEN.md" "$HERE/../../GEMINI.md" "$fx/" 2>/dev/null
     chmod 000 "$fx/sub/locked"
     bout="$(env -u COVENANT_PROPAGATION_CARRIERS -u COVENANT_PROPAGATION_ANCHORS bash "$SB/$(basename "$WRAP")" --root "$fx" --quiet 2>&1)"; brc=$?

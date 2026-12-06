@@ -51,7 +51,7 @@ GATE="${SCRIPT_DIR}/cm_build_on_source_proven_not_test_side.sh"
 [ -f "$GATE" ] || { echo "META: gate script missing: $GATE" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cmbps_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

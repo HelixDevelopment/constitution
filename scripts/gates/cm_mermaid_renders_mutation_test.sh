@@ -84,7 +84,7 @@ if [ ! -x "$gate" ]; then
 fi
 
 scratch="$(mktemp -d)"
-cleanup() { rm -rf "$scratch"; }
+cleanup() { rm -rf "${scratch:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 
 pass=0

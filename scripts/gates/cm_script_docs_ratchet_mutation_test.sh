@@ -158,7 +158,7 @@ BASE_EOF
 }
 
 build_golden_good() {
-    rm -rf "$ROOT"
+    rm -rf "${ROOT:?must be non-empty}"
     mkdir -p "${ROOT}/scripts/alpha" "${ROOT}/scripts/beta" "${ROOT}/scripts/gates" \
              "${ROOT}/docs/scripts" "$(dirname "${ROOT}/${BASE_REL}")"
     # one fully documented script ...

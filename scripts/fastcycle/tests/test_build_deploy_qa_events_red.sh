@@ -366,7 +366,7 @@ PYMAL
                 bad "malformed-$m: exit=$MRC stdout-lines=$MLINES stdout='$MOUT' stderr-tail='$(tail -c 160 "$MALDIR/$m.err")' -- an input json cannot decode escaped as a traceback"
             fi
         done
-        rm -rf "$MALDIR"
+        rm -rf "${MALDIR:?must be non-empty}"
         # Closed class list: an extra golden-bad-* directory nobody checks above is
         # a coverage claim with no assertion behind it.
         for d in "$FIXDIR"/golden-bad-*; do

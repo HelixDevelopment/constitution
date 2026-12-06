@@ -33,7 +33,7 @@ W=$(mktemp -d) || exit 2
 grp=""; sp=""; dog=""; canpid=""
 # gone <pgid|pid>: never signal a value that is not a plain integer > 1 (kill -- -1 is every process: 11.4.263).
 gone() { case $1 in ''|*[!0-9]*) return 0 ;; esac; [ "$1" -gt 1 ] || return 0; kill -s KILL -- "-$1" 2>/dev/null; kill -s KILL "$1" 2>/dev/null; }
-fin() { [ -z "$grp" ] || gone "$grp"; [ -z "$sp" ] || gone "$sp"; [ -z "$canpid" ] || gone "$canpid"; [ -z "$dog" ] || kill -s KILL "$dog" 2>/dev/null; rm -rf "$W"; }
+fin() { [ -z "$grp" ] || gone "$grp"; [ -z "$sp" ] || gone "$sp"; [ -z "$canpid" ] || gone "$canpid"; [ -z "$dog" ] || kill -s KILL "$dog" 2>/dev/null; rm -rf "${W:?must be non-empty}"; }
 trap fin EXIT
 REALT=$(command -v timeout)
 ZSHB=""

@@ -59,7 +59,7 @@ pr_lock_acquire() {
       fi
       # provably dead: reap, then retry once
       pr_say "lock: reaping the stale lock of a dead holder (pid $pid)"
-      rm -rf -- "$p" 2>/dev/null || true
+      rm -rf -- "${p:?must be non-empty}" 2>/dev/null || true
       continue
     fi
     # a lock directory with no readable pid: treat as HELD (never steal an unreadable lock)

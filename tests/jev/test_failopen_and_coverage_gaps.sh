@@ -42,7 +42,7 @@ assert_contains "$HOST_P/hook.out" "even with --defer" "A2 total failure is logg
 
 # ---- A3 ---------------------------------------------------------------------
 GATE="${JEV_GATE_SCRIPT:-}"
-[ -z "$GATE" ] && for c in "$REPO/submodules/claude_toolkit/scripts/jev-gate.sh"; do [ -s "$c" ] && GATE="$c"; done
+[ -z "$GATE" ] && { c="$REPO/submodules/claude_toolkit/scripts/jev-gate.sh"; [ -s "$c" ] && GATE="$c"; }
 if [ -n "$GATE" ] && [ -f "$GATE" ] && [ "$(grep -vc '^#' "$GATE")" -gt 3 ]; then
   out="$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | JEV_BASE_URL="http://127.0.0.1:1" JEV_MODE=enforce timeout 15 bash "$GATE" 2>/dev/null)"; grc=$?
   assert_rc 0 "$grc" "A3 jev-gate exits 0 when the decision endpoint is unreachable (fail-open)"
@@ -60,7 +60,7 @@ done
 
 # ---- B ----------------------------------------------------------------------
 for tool in jq; do command -v $tool >/dev/null 2>&1 || { assert_skip "$tool absent: B skipped"; finish; exit $?; }; done
-SBX="$(mktemp -d)"; trap 'rm -rf "$SBX"; for h in "${HOSTS[@]:-}"; do [ -n "$h" ] && rm -rf "$(dirname "$h")"; done' EXIT
+SBX="$(mktemp -d)"; trap 'rm -rf "${SBX:?must be non-empty}"; for h in "${HOSTS[@]:-}"; do [ -n "$h" ] && rm -rf "$(dirname "$h")"; done' EXIT
 mkdir -p "$SBX/.config/opencode"
 JEV_CONFIG_DIR="$SBX/.config/jev" JEV_HOME="$SBX" bash "$REPO/skills/jev-decision-layer/register.sh" >/dev/null 2>&1
 assert_rc 0 "$?" "B register.sh rc 0"

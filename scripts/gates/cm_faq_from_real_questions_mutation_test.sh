@@ -57,7 +57,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_faq_from_real_questions.sh"
 
 scratch="$(mktemp -d)"
-cleanup() { rm -rf "$scratch"; }
+cleanup() { rm -rf "${scratch:?must be non-empty}"; }
 trap cleanup EXIT
 
 fail_count=0

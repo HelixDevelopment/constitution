@@ -100,7 +100,7 @@ if [ "$CANDCOUNT" = "1" ] && [ "$SUBJECT" = "ATM-103 fix the thing" ]; then
 else
     bad "B2 (baseline_replay.sh git_subject_freeze): wrong match -- count=$CANDCOUNT subject='$SUBJECT'"
 fi
-rm -rf "$REPO" "$OUT"
+rm -rf "${REPO:?must be non-empty}" "${OUT:?must be non-empty}"
 
 # --- cycle_report.py's sibling function ---
 # T048 restart round 1 (R6-F16): this used to assert only that

@@ -145,7 +145,7 @@ if [ "$alias_bad" -eq 0 ]; then ok "GRAMMAR-HONOUR: all ${alias_seen} declared c
 
 # ── Invariant 4: FUNCTIONAL (source + run the lib against a temp fixture) ─────
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_subsys_gate.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 mkdir -p "$TMP/proj"
 # Generic fixture submodule (no project literal): FOO_WIDGET must resolve via

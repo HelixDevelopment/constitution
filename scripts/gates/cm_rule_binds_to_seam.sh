@@ -369,7 +369,7 @@ run_selftest() {
     printf '420\n' > "$sgates/baseline.txt"
 
     mk_repo() {
-        r="$TMP/$1"; rm -rf "$r"; mkdir -p "$r"
+        r="$TMP/$1"; rm -rf "${r:?must be non-empty}"; mkdir -p "$r"
         ( cd "$r" && $GIT init -q . && printf '### \302\2478.1 — base rule\n' > C.md \
           && $GIT add C.md && $GIT commit -qm base ) >/dev/null 2>&1
         printf '%s' "$r"

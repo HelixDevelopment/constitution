@@ -137,7 +137,7 @@ fi
 # see the T048 ROUND 21 note near the top of this file and the ROUND-21
 # ARCHITECTURE note above section (d) below.
 TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM

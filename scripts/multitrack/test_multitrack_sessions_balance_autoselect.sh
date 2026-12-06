@@ -123,7 +123,7 @@ EV="${MT_BAT_TEST_EVIDENCE_DIR:-$PROJECT_ROOT/qa-results/multitrack/balance_auto
 mkdir -p "$EV"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mt_bat_test.XXXXXX")
-cleanup() { rm -rf "$WORK" 2>/dev/null || true; }
+cleanup() { rm -rf "${WORK:?must be non-empty}" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 FAKEBIN="$WORK/bin"; mkdir -p "$FAKEBIN"

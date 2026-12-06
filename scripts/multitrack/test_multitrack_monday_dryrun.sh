@@ -160,7 +160,7 @@ EV="${MT_RB13_TEST_EVIDENCE_DIR:-$REPO_ROOT/qa-results/multitrack/rb13_test_${RU
 mkdir -p "$EV"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mt_rb13_test.XXXXXX")
-cleanup() { rm -rf "$WORK" 2>/dev/null || true; }
+cleanup() { rm -rf "${WORK:?must be non-empty}" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 PASS=0; FAIL=0; SKIP=0

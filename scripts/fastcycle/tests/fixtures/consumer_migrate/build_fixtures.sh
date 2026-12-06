@@ -25,7 +25,7 @@ export GIT_CONFIG_NOSYSTEM=1
 # --- mini "constitution" bare repo: two real commits, old (what every
 # fixture consumer starts pointed at) and new (the migration target).
 MINI_CONST_BARE="$TARGET/mini_constitution.git"
-rm -rf "$MINI_CONST_BARE"
+rm -rf "${MINI_CONST_BARE:?must be non-empty}"
 git init --bare -q -b main "$MINI_CONST_BARE"
 MC_WORK=$(mktemp -d)
 git init -q -b main "$MC_WORK" >/dev/null

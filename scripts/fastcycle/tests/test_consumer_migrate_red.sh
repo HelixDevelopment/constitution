@@ -632,7 +632,7 @@ echo "diverged by a concurrent pusher" >> "$C4G_SEED/CLAUDE.md"
 git -C "$C4G_SEED" commit -q -am "diverge the remote (simulates a concurrent pusher)"
 git -C "$C4G_SEED" push -q origin main
 C4G_DIVERGED_TIP=$(git -C "$C4G_BARE" rev-parse refs/heads/main 2>/dev/null)
-rm -rf "$C4G_SEED"
+rm -rf "${C4G_SEED:?must be non-empty}"
 C4G_REVIEW_REF=$(make_review_ref "fixture/section_c4g_force_accepting_remote" "$NEW_SHA" "$(git -C "$C4G_CHECKOUT" rev-parse HEAD)")
 C4G_OUT=$(run_tool --config "$CFG" --project "fixture/section_c4g_force_accepting_remote" \
     --workdir "$C4G_CHECKOUT" --out "$WORK/c4g_migration.json" --apply --review-ref "$C4G_REVIEW_REF"); C4G_RC=$?

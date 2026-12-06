@@ -62,7 +62,7 @@ out=$(PATH="$T" "$SUT" 2>&1); rc=$?
 echo "$out" | grep -q "timeout" || { echo "FAIL timeout-absent: timeout not named"; failx; }
 echo "$out" | grep -q "^FOUND.*command not found" && { echo "FAIL timeout-absent: garbage FOUND"; failx; }
 echo "$out" | grep -q "/jobs" && { echo "FAIL timeout-absent: cleanup wrote to a stray path (/jobs)"; failx; }
-rm -rf "$T"
+rm -rf "${T:?must be non-empty}"
 # F15/MR8: a HANGING tool must be reported MISSING with rc=124 (timeout), not hang the probe.
 H=$(mktemp -d); mkpath "$H" git
 printf '#!/bin/sh\nsleep 60\n' >"$H/git"; chmod +x "$H/git"

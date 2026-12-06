@@ -1,0 +1,52 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 2e5aae7a306ead2aef19086e8623d5eb823591b0bbd166b4d00d424563ef6b19)
+item_id:               CON-020
+guard_id:              CG-CON-020-1
+guard_path:            scripts/label-sync/adapters/tests/test_pretrap_window_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:e4a6832f92275c4b9996b3011b0e33aee39460bf0600d0df7b4755d5197b48bb
+subject:               scripts/label-sync/adapters/generic/label-agent-run.sh
+pre-fix origin:        prefix_ref:c2f6b3cb
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (identity read at run time by: bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T17:38:22Z
+repo_head:             4f5eaba4991f49ff4e4140b650195fd8c9a44289
+command:               bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:e4a6832f92275c4b9996b3011b0e33aee39460bf0600d0df7b4755d5197b48bb
+runtime_probe:         bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 1fdcbb278b3f918fc895ad8cd62c0ea8389640c0d134438e7ee4713668ac1a28
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+fingerprint=e4a6832f92275c4b9996b3011b0e33aee39460bf0600d0df7b4755d5197b48bb
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:64ad126a522a38cb7a5076139abe5004e08c8945c3dc62613820c2d4894e865b
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+
+## RED output
+PASS G0 the station holds the artifact byte-identically (sha256 e4a6832f92275c4b)
+PASS G1 control: the artifact runs the agent to completion when no signal arrives (rc 0)
+/home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh: line 130: 2411708 User defined signal 1      bash "$DEPLOYED" --agent codex -- true > /dev/null 2>&1
+FAIL G2.1 a USR1 in the pre-trap window killed the wrapper (CON-020) | rc 138 (want 0; 138 = 128+USR1, the default action)
+VERDICT: FAIL 1 of 3 live observation(s) failed on /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+
+## control output
+PASS G0 the station holds the artifact byte-identically (sha256 64ad126a522a38cb)
+PASS G1 control: the artifact runs the agent to completion when no signal arrives (rc 0)
+PASS G2.1 a USR1 in the pre-trap window leaves the wrapper alive and exiting 0 (CON-020)
+VERDICT: PASS 3 live observation(s) held on /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (sha256 64ad126a522a38cb)

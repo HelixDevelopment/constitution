@@ -254,7 +254,7 @@ _selftest() {
     # the switch-OFF behaviour (GRAY, nothing probed) is asserted separately further down.
     # golden-good: a consistent fixture must render ONLY green badges
     _mk "$tmp/good"
-    DOCS_EXPORT=1 compute_facts "$tmp/good" >"$tmp/good.facts" 2>/dev/null || { echo "selftest FAIL golden-good: facts rc!=0"; rm -rf "$tmp"; return 1; }
+    DOCS_EXPORT=1 compute_facts "$tmp/good" >"$tmp/good.facts" 2>/dev/null || { echo "selftest FAIL golden-good: facts rc!=0"; rm -rf "${tmp:?must be non-empty}"; return 1; }
     out="$(row_from_facts "$tmp/good.facts")"
     case "$out" in *-red*|*-amber*) echo "selftest FAIL golden-good: non-green badge in $out"; rc=1 ;; esac
     case "$out" in *"Anchors"*"-green"*) : ;; *) echo "selftest FAIL golden-good: Anchors badge not green"; rc=1 ;; esac

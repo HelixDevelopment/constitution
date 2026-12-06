@@ -61,7 +61,7 @@ bad()  { printf '  FAIL  [%s] %s\n' "$NAME" "$*" >&2; FAILS=$((FAILS + 1)); }
 [ -x "$GATE" ] || { printf 'FATAL: gate not executable: %s\n' "$GATE" >&2; exit 2; }
 
 TMP=$(mktemp -d) || { printf 'FATAL: mktemp failed\n' >&2; exit 2; }
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 
 PRISTINE="$TMP/pristine"

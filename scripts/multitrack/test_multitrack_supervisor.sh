@@ -211,7 +211,7 @@ run_battery() {
         _pre_r1=$(ls "$_sess/tracks" 2>/dev/null | wc -l | tr -d ' ')
         spawn_fake_ruler; _rp1="$RULER_PID"
         kill_fake_ruler "$_rp1"
-        rm -rf "$_sess"   # simulate the tmpfs-class registry area getting wiped
+        rm -rf "${_sess:?must be non-empty}"   # simulate the tmpfs-class registry area getting wiped
         _post_r1=0
         [ -d "$_sess/tracks" ] && _post_r1=$(ls "$_sess/tracks" 2>/dev/null | wc -l | tr -d ' ')
         _ev_r1="$EV/r1_iter${_iter}.txt"

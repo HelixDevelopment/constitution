@@ -58,7 +58,7 @@ mkdir -p "$PROBE_DIR" || { echo "RED: cannot create probe dir under repo (needs 
 : > "$PROBE_DIR/p.bin"
 sync
 if ! command -v btrfs >/dev/null 2>&1 || ! btrfs filesystem du -s --raw "$PROBE_DIR/p.bin" >/dev/null 2>&1; then
-  rm -rf "$PROBE_DIR"
+  rm -rf "${PROBE_DIR:?must be non-empty}"
   skip "btrfs filesystem du unavailable on this host/path -- T141 needs a btrfs volume, honest SKIP"
   echo "SUMMARY pass=$PASS fail=0 (SKIPPED, environment gap)"; exit 0
 fi

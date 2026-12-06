@@ -86,7 +86,7 @@ printf '420\n' > "$sgates/base420.txt"
 printf '0\n'   > "$sgates/base0.txt"
 
 mk_repo() {
-    _r="$TMP/$1"; rm -rf "$_r"; mkdir -p "$_r"
+    _r="$TMP/$1"; rm -rf "${_r:?must be non-empty}"; mkdir -p "$_r"
     ( cd "$_r" && $GIT init -q . && printf '### \302\2478.1 — base rule\n' > C.md \
       && $GIT add C.md && $GIT commit -qm base ) >/dev/null 2>&1
     printf '%s' "$_r"

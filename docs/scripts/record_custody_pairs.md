@@ -1,6 +1,6 @@
 # record_custody_pairs.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T17:20:31Z
+**Revision:** 3
+**Last modified:** 2026-12-06T17:41:34Z
 
 ## Overview
 
@@ -165,12 +165,43 @@ touches another item's rows.
 
 ### Declared items (this repository's DATA)
 
-| Item | Subject | Guard |
-| --- | --- | --- |
-| `CON-220` | `enumerate_decision_mutants.py` | `enumerate_decision_mutants_r2_regression.sh` |
-| `CON-236` | `tests/test_run_full_suite_mutations.sh` | `tests/test_run_full_suite_mutations_table.sh` |
-| `CON-256` | `scripts/fastcycle/review/review_record.py` | `test_review_record_store_tier_all_entries_regression.sh` |
-| `CON-260` | `scripts/fastcycle/tokens/dispatch_stamp.sh` | `scripts/fastcycle/tokens/test_dispatch_stamp_class.sh` |
+| Item | Type | Subject | Guard | Evidence class |
+| --- | --- | --- | --- | --- |
+| `CON-020` | Bug | `scripts/label-sync/adapters/generic/label-agent-run.sh` | `scripts/label-sync/adapters/tests/test_pretrap_window_live.sh` | `runtime` (live-target probe) |
+| `CON-220` | Task | `enumerate_decision_mutants.py` | `enumerate_decision_mutants_r2_regression.sh` | `source` (default batch) |
+| `CON-236` | Task | `tests/test_run_full_suite_mutations.sh` | `tests/test_run_full_suite_mutations_table.sh` | `source` (default batch) |
+| `CON-256` | Task | `scripts/fastcycle/review/review_record.py` | `test_review_record_store_tier_all_entries_regression.sh` | `source` (default batch) |
+| `CON-260` | Task | `scripts/fastcycle/tokens/dispatch_stamp.sh` | `scripts/fastcycle/tokens/test_dispatch_stamp_class.sh` | `source` (default batch) |
+
+`CON-220`/`CON-236`/`CON-256`/`CON-260` form the **default batch** (`DEFAULT_DECLARED`):
+invoking the script with no `--item` records exactly those four at `source` class,
+byte-for-byte as before CON-020 was declared.
+
+`CON-020` is declared but **deliberately not in the default batch**. Its defect is a
+real signal reaching a real process, so its `Bug` floor (`runtime`, per
+`config/custody.conf`) cannot be satisfied by a source-class run — a source-class
+default would either be refused or leave the item below its own floor. Record it
+explicitly:
+
+```bash
+bash scripts/custody/record_custody_pairs.sh --item CON-020 \
+     --evidence-class runtime \
+     --runtime-probe "bash $PWD/scripts/custody/probes/con020_pretrap_window_probe.sh"
+```
+
+The probe drives a live deployment target
+(`scripts/custody/probes/con020_live_target.py`) that reports its own identity, the
+fingerprint of the artifact it holds, and the guard command; the harness then runs
+that command itself. See `docs/scripts/con020_pretrap_window_probe.md`.
+
+### Refusals this harness performs
+
+| Invocation | Result |
+| --- | --- |
+| `--evidence-class runtime` with no `--runtime-probe` | REFUSED, exit 2 — never a silent downgrade to `source` |
+| `--evidence-class runtime --runtime-probe <probe that prints no target=>` | FAIL, exit 1, nothing written — the class is derived from a live target identity, so a probe that captures none cannot support it |
+| `--evidence-class runtime --runtime-probe <probe reporting target=none>` | FAIL, exit 1, nothing written — a placeholder is not a live target identity |
+| `--evidence-class runtime --runtime-probe <probe reporting the same fingerprint for RED and GREEN>` | FAIL, exit 1 — the fixed build was never deployed on the target |
 
 ### Exit codes
 

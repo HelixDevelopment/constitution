@@ -183,7 +183,7 @@ mut() { # mut <operator> <relative file> <args...>  (operates on the scratch tre
     local op="$1" rel="$2"; shift 2
     python3 "$PY" "$op" "$W/$rel" "$@" || { say "SETUP FAILURE: operator '$op $rel' failed (a no-op mutation is a test bug)"; exit 2; }
 }
-fresh() { rm -rf "$W"; cp -a "$BASE" "$W" || { say "SETUP FAILURE: scratch copy failed"; exit 2; }; }
+fresh() { rm -rf "${W:?must be non-empty}"; cp -a "$BASE" "$W" || { say "SETUP FAILURE: scratch copy failed"; exit 2; }; }
 run_gate() { bash "$GATE" --root "$W" 2>&1; }
 
 # expect_red <label> <exact failing line>

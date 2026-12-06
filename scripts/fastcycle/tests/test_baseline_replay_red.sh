@@ -158,7 +158,7 @@ SH
   else
     bad "replay --determinism-check: golden-GOOD gate-cmd was reported non-deterministic or errored (rc=$GOOD_RC deterministic=$GOOD_DET) -- $(cat "$TMP/det_good.out")"
   fi
-  rm -rf "$SREPO"
+  rm -rf "${SREPO:?must be non-empty}"
 
   # Golden-BAD control needle (§11.4.201/§11.4.107(10)): a gate-cmd that
   # deliberately flips its exit code between the two internal

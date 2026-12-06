@@ -127,7 +127,7 @@ fail=0; undet=0; killed=0; total=0
 CTL="$TMP/control"; mkdir -p "$CTL" && cp -R "$SELF/." "$CTL/" || exit 2
 if run_tests "$CTL" "$TMP/control.log"; then echo "CONTROL   unmutated module: tests PASS"
 else echo "CONTROL   FAILED — unmutated tests do not pass (see $TMP/control.log)"; tail -20 "$TMP/control.log"; exit 1; fi
-rm -rf "$CTL"
+rm -rf "${CTL:?must be non-empty}"
 
 for m in "${MUTANTS[@]}"; do
   name="${m%%|*}"; rest="${m#*|}"; file="${rest%%|*}"; expr="${rest#*|}"

@@ -45,7 +45,7 @@ ALL_OK=0
 i=1
 while [ "$i" -le "$ITER" ]; do
     W="$EVID/iter$i"
-    rm -rf "$W"; mkdir -p "$W"
+    rm -rf "${W:?must be non-empty}"; mkdir -p "$W"
     SCOPE_WORK="$W/cases" python3 "$HERE/t_scope_cases.py" > "$W/cases.out" 2>&1
     RC1=$?
     SCOPE_WORK="$W/mut" python3 "$HERE/t_scope_mutations.py" > "$W/mut.out" 2>&1

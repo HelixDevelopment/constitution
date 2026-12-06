@@ -27,7 +27,7 @@ CGD="$(cd "$here/../codegraph" && pwd)"
 GATE="$here/cm_codegraph_mcp_health.sh"; TOOL="$CGD/codegraph_mcp_health.py"
 for f in "$GATE" "$TOOL" "$CGD/codegraph_mcp.sh" "$CGD/tests/test_mcp_readonly.sh"; do [ -r "$f" ] || { echo "META BLIND: missing $f" >&2; exit 2; }; done
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/cg_health_meta.XXXXXX")"
-PIDS=""; trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; rm -rf "$tmp"' EXIT
+PIDS=""; trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; rm -rf "${tmp:?must be non-empty}"' EXIT
 export CODEGRAPH_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 CODEGRAPH_TELEMETRY=0
 export HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/cfg"; mkdir -p "$HOME" "$CLAUDE_CONFIG_DIR"
 unset CODEGRAPH_NO_DAEMON CODEGRAPH_NO_WATCH CODEGRAPH_MCP_TOOLS CODEGRAPH_QUERY_POOL_SIZE CODEGRAPH_MCP_READONLY CODEGRAPH_MCP_PROJECT HELIX_CODEGRAPH_MCP_RUNNER

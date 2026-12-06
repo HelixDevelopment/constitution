@@ -571,7 +571,7 @@ if [ -n "$GAWK_ABS" ] && [ "$NOJQ_AVAILABLE" -eq 1 ]; then
   check "P2 control needle: the second stand-in awk yields a multi-byte %c" "$([ "$SHIM_BYTE" = multi-byte ] && echo 0 || echo 1)" "got $SHIM_BYTE (needs a C.UTF-8 locale on this host)"
   printf '%s' "$P2_TAGGED" | PATH="$SHIM_BIN" FC_DISPATCH_ITEM_ID_RE='ATM-[0-9]+' "$BASH_ABS" "$TOOL" >/dev/null 2>&1; P2_RC=$?
   check "P2: an awk whose %c is not a single byte makes the guard refuse (exit 2)" "$([ "$P2_RC" = 2 ] && echo 0 || echo 1)" "rc=$P2_RC"
-  rm -rf "$SHIM_BIN"
+  rm -rf "${SHIM_BIN:?must be non-empty}"
 else
   echo "SKIP: gawk or the jq-less PATH is unavailable; the non-gawk awk cases cannot run."
 fi

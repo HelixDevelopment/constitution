@@ -382,7 +382,7 @@ GATE_SCRIPT="${SCRIPT_DIR}/cm_dangerous_combination_fail_closed.sh"
 [ -f "$GATE_SCRIPT" ] || { echo "META: gate script missing: $GATE_SCRIPT" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/dcfc_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

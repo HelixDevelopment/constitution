@@ -130,7 +130,7 @@ t_workdir_cleanup() {
     while IFS= read -r d; do
         case "$d" in
             ""|/|*/..|*/.) continue ;;
-            */cg_safe_tests/?*) rm -rf -- "$d" ;;
+            */cg_safe_tests/?*) rm -rf -- "${d:?must be non-empty}" ;;
         esac
     done < "$f"
     rm -f -- "$f"

@@ -179,7 +179,7 @@ PY
 runtime_run() {
     local dst="$1" mode="$2" tag="$3" rc
     local fx="$W/fx_$3" out="$W/$tag"
-    rm -rf "$fx"
+    rm -rf "${fx:?must be non-empty}"
     python3 "$W/mkfx.py" "$mode" "$fx" || { printf 'fixture generator failed'; return 1; }
     node "$W/drive.js" "$dst/lib/dist" "$fx" "$mode" > "$out.out" 2> "$out.err"; rc=$?
     if [ "$rc" -ne 0 ]; then

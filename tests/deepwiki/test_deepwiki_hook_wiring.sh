@@ -65,7 +65,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/deepwiki_wiring.XXXXXX")" || { echo "env: mkte
 cleanup() {
     [ -n "${SRV_PID:-}" ] && kill "$SRV_PID" 2>/dev/null
     [ -n "${CNT_PID:-}" ] && kill "$CNT_PID" 2>/dev/null
-    if [ "${DEEPWIKI_WIRING_KEEP:-0}" = 1 ]; then echo "keeping $tmp" >&2; else rm -rf -- "$tmp"; fi
+    if [ "${DEEPWIKI_WIRING_KEEP:-0}" = 1 ]; then echo "keeping $tmp" >&2; else rm -rf -- "${tmp:?must be non-empty}"; fi
 }
 trap cleanup EXIT
 SRV_PID=""

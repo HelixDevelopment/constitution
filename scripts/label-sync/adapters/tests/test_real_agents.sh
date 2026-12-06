@@ -31,7 +31,7 @@ AD="$(cd "$HERE/.." && pwd)"; LS="$AD/.."
 only=""; [ "${1:-}" = "--only" ] && only="${2:-}"
 for b in jq python3 curl; do command -v "$b" >/dev/null || { echo "test_real_agents: $b missing" >&2; exit 2; }; done
 ROOT="$(mktemp -d)"; PIDS=()
-cleanup() { local p; for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; rm -rf "$ROOT"; }
+cleanup() { local p; for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; rm -rf "${ROOT:?must be non-empty}"; }
 trap cleanup EXIT
 REAL_BIN="$("$LS/labelctl.sh" --build 2>/dev/null | tail -1)"
 export LABEL_SYNC_BIN="$REAL_BIN" LABEL_SYNC_LABELER="$LS/../multitrack/track_branch_label.sh" BROWSER=/bin/true

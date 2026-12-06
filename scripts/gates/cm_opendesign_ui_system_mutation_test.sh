@@ -48,7 +48,7 @@ for g in "$PROP_GATE" "$UI_GATE"; do
 done
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/od_mut.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

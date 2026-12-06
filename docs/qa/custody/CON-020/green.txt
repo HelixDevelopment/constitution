@@ -1,0 +1,38 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 2e5aae7a306ead2aef19086e8623d5eb823591b0bbd166b4d00d424563ef6b19)
+item_id:               CON-020
+guard_id:              CG-CON-020-1
+guard_path:            scripts/label-sync/adapters/tests/test_pretrap_window_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:64ad126a522a38cb7a5076139abe5004e08c8945c3dc62613820c2d4894e865b
+subject:               scripts/label-sync/adapters/generic/label-agent-run.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (identity read at run time by: bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T17:38:22Z
+repo_head:             4f5eaba4991f49ff4e4140b650195fd8c9a44289
+command:               bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:64ad126a522a38cb7a5076139abe5004e08c8945c3dc62613820c2d4894e865b
+runtime_probe:         bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+redeployed_from:       runtime:e4a6832f92275c4b9996b3011b0e33aee39460bf0600d0df7b4755d5197b48bb (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=fabb0365c7e5b75ccefac9bf6fd3f0e80f09ce11d66faad03206c2d90ddfacb1
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=fabb0365c7e5b75ccefac9bf6fd3f0e80f09ce11d66faad03206c2d90ddfacb1
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=fabb0365c7e5b75ccefac9bf6fd3f0e80f09ce11d66faad03206c2d90ddfacb1
+
+## GREEN output (iteration 1)
+PASS G0 the station holds the artifact byte-identically (sha256 64ad126a522a38cb)
+PASS G1 control: the artifact runs the agent to completion when no signal arrives (rc 0)
+PASS G2.1 a USR1 in the pre-trap window leaves the wrapper alive and exiting 0 (CON-020)
+VERDICT: PASS 3 live observation(s) held on /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (sha256 64ad126a522a38cb)

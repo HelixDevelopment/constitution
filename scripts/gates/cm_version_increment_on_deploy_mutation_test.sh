@@ -83,7 +83,7 @@ GATE="${SCRIPT_DIR}/cm_version_increment_on_deploy.sh"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cmvid_mut.XXXXXX")"
 # shellcheck disable=SC2329  # invoked indirectly via `trap cleanup EXIT`
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

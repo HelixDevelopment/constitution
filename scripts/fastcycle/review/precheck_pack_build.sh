@@ -289,7 +289,7 @@ SCRATCH=$(mktemp -d "$WT_ROOT/scratch.XXXXXX")
 # shellcheck disable=SC2329 # invoked indirectly via `trap cleanup ...` below
 cleanup() {
     git -C "$REPO" worktree remove --force "$WT_PATH" >/dev/null 2>&1
-    rm -rf "$WT_PATH" "$SCRATCH"
+    rm -rf "${WT_PATH:?must be non-empty}" "${SCRATCH:?must be non-empty}"
     git -C "$REPO" worktree prune >/dev/null 2>&1
 }
 trap cleanup EXIT INT TERM

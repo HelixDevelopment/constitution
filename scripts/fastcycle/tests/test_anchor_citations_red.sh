@@ -134,7 +134,7 @@ fi
 fi
 
 TMP=$(mktemp -d) || { echo "BLIND: mktemp failed" >&2; exit 4; }
-trap 'chmod -R u+rwx "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
+trap 'chmod -R u+rwx "$TMP" 2>/dev/null; rm -rf "${TMP:?must be non-empty}"' EXIT
 
 if [ "$CONSUMER_DATA" -eq 1 ]; then
 # --- Step A: self-validate the control-needle DESIGN, live, independent of anchor_citations.py ---

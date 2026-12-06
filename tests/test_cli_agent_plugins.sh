@@ -93,7 +93,7 @@ note() {
 }
 
 TMP=$(mktemp -d) || { printf 'FATAL: mktemp failed\n' >&2; exit 2; }
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 
 # A PATH with NO `claude` on it — so nothing in this suite can ever reach the

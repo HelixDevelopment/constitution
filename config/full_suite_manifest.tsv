@@ -945,6 +945,7 @@ tests/install/test_chaos.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run
 tests/install/test_detection.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_determinism.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_e2e.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_e2e_mutations.sh	sh	entry	heavy	bash	-	auto: §11.4.27 e2e proof-of-failure driver; mutates scripts/install_constitution.sh inside a seeded fixture upstream and requires tests/install/test_e2e.sh to go RED (§1.1)
 tests/install/test_git_wrapper.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_integration.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_lock.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh

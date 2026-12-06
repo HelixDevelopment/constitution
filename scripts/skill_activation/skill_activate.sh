@@ -94,7 +94,7 @@ case "$cmd" in
       exit 0
     fi
     if [ -e "$link" ] || [ -L "$link" ]; then
-      rm -rf "$link" && sa_info "DEACTIVATED: $name (unlinked)"
+      rm -rf "${link:?must be non-empty}" && sa_info "DEACTIVATED: $name (unlinked)"
     else
       sa_info "not active: $name (nothing to unlink)"
     fi

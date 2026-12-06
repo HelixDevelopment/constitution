@@ -185,6 +185,6 @@ cl_control_needle() {
         idx="$(cl_col_index "$hdr" bluff_type type)"
         [ -n "$idx" ] || rc=1
     done
-    rm -rf "$d"
+    rm -rf "${d:?must be non-empty}"
     return "$rc"
 }

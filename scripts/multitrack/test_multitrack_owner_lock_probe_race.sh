@@ -52,7 +52,7 @@ HOLDER_PID=""
 cleanup() {
     [ -n "$HOLDER_PID" ] && kill "$HOLDER_PID" 2>/dev/null
     wait 2>/dev/null
-    rm -rf "$TMP" 2>/dev/null
+    rm -rf "${TMP:?must be non-empty}" 2>/dev/null
     return 0
 }
 trap cleanup EXIT INT TERM

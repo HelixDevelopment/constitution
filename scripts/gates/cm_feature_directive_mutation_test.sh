@@ -59,7 +59,7 @@ SRC_REG="$CONST_DIR/actions/registry.yaml"
 SRC_ENG="$CONST_DIR/scripts/feature/schedule_feature_research.sh"
 
 WORK=$(mktemp -d)
-cleanup() { rm -rf "$WORK"; }
+cleanup() { rm -rf "${WORK:?must be non-empty}"; }
 trap cleanup EXIT
 
 RC=0

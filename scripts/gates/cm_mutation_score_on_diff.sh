@@ -312,7 +312,7 @@ EOD
         ( cd "$_d" && run_gate "$_d/the.diff" "$_th" "$_map" "$_cwd" ) > "$_d/o" 2>&1
         _got=$?
         cp "$_d/o" "$_d/log$_ci.txt"
-        rm -rf "$_cwd"
+        rm -rf "${_cwd:?must be non-empty}"
         _ok=1
         [ "$_got" -eq "$_want" ] || _ok=0
         if [ -n "$_need" ]; then

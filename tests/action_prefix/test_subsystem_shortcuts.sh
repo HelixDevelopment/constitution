@@ -72,7 +72,7 @@ N_ITER="${AB_N_ITER:-3}"
 
 # ── Deterministic fixture project root (§11.4.50) ────────────────────────────
 FIX="$(mktemp -d "${TMPDIR:-/tmp}/subsys_fixture.XXXXXX")"
-cleanup() { rm -rf "$FIX"; }
+cleanup() { rm -rf "${FIX:?must be non-empty}"; }
 trap cleanup EXIT INT TERM
 cat > "$FIX/.gitmodules" <<'GM'
 [submodule "foo_widget"]

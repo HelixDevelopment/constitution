@@ -271,7 +271,7 @@ lo_kill() { for p in $(lo_pids "$1"); do [ "$p" -gt 1 ] && kill -s KILL "$p" 2>/
 # credit a bareword `trap NAME SIGNAL` action as invoking NAME (verified false positive: same class as
 # check_deps.sh's cleanup() and test_run_all.sh's sigclean() -- a trailing unconditional `exit` later
 # in this file is what makes the linter lose the trap-dispatch call site).
-r6clean() { for m in r6a r6b r6c r6d; do lo_kill "$m$$"; done; rm -rf "$TD"; }
+r6clean() { for m in r6a r6b r6c r6d; do lo_kill "$m$$"; done; rm -rf "${TD:?must be non-empty}"; }
 trap r6clean EXIT
 env FC_ORPH=r6c$$ sleep 30 & r6c=$!
 i=0; while [ -z "$(lo_pids r6c$$)" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done

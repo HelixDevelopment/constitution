@@ -61,7 +61,7 @@ REVIEW="${SCRIPT_DIR}/../firebase/review_round.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cmfbcad_mut.XXXXXX")"
 # Invoked by the EXIT trap below; shellcheck cannot see through the trap.
 # shellcheck disable=SC2329
-cleanup() { rm -rf "$TMP"; }
+cleanup() { rm -rf "${TMP:?must be non-empty}"; }
 trap cleanup EXIT
 
 rc=0

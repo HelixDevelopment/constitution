@@ -192,7 +192,7 @@ lo_kill() { for p in $(lo_pids "$1"); do [ "$p" -gt 1 ] && kill -s KILL "$p" 2>/
 # credit a bareword `trap NAME SIGNAL` action as invoking NAME (verified false positive: reproduced by
 # minimal repro -- adding a trailing unconditional `exit` after `trap NAME EXIT` is what makes the
 # linter flag NAME as unused, even though `trap` genuinely dispatches to it at shell exit).
-sigclean() { lo_kill "r8ra$$"; lo_kill "r8rb$$"; rm -rf "$tmp"; }
+sigclean() { lo_kill "r8ra$$"; lo_kill "r8rb$$"; rm -rf "${tmp:?must be non-empty}"; }
 trap sigclean EXIT
 mkdir "$tmp/sig" "$tmp/sigtmp"; printf '#!/bin/sh\nexec sleep 47\n' >"$tmp/sig/test_slow.sh"
 # R8b-A8: the runner's final `wait` (after the KILLs) is what makes its exit mean "the killed job is reaped". A stand-in

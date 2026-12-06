@@ -1,7 +1,7 @@
 # cm_zero_findings_monotone_ratchet_mutation_test.sh — the §1.1 proof that the invariant is `<=`, not `<`
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:24:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T17:39:22Z
 
 ## Overview
 
@@ -22,6 +22,11 @@ Nine sub-cases in a disposable `mktemp -d` scratch tree (§11.4.84):
 | `T7` | restore | PASS |
 | `T8` | a class's live count set **exactly equal** to its ceiling | **PASS** |
 | `T9` | restore | PASS |
+| `T10` | the snapshot ceilings the **retired** bare `TOTAL` key | `LEGACY_TOTAL_KEY_AMBIGUOUS` |
+| `T11` | register rows (`gap`) breach `UNIMPLEMENTED_GATE_DEBT` only | `RATCHET_EXCEEDED` on the **debt metric**, `CODE_TOTAL` untouched |
+| `T12` | the **same** register rows within the debt ceiling, code ceiling `0` | **PASS** (false-positive guard) |
+| `T13` | code rows breach `CODE_TOTAL`, debt ceiling has headroom | `RATCHET_EXCEEDED` on the **code metric** |
+| `T14` | the class-kind registry **deleted** | `CLASS_KINDS_MISSING` — never a silently merged single total |
 
 Two of these are the reason the file exists:
 
@@ -34,6 +39,11 @@ Two of these are the reason the file exists:
 
 `T4` is the implicit-ceiling rule: a class that appears for the first time has a ceiling of `0`, so the first
 finding of a new class is a violation until the snapshot is deliberately extended.
+
+`T11`–`T13` are the **separation** proof for the two metrics (`CODE_TOTAL` vs `UNIMPLEMENTED_GATE_DEBT`,
+measured 2026-12-06: 585 of the 1885 rows the sweep emitted were promise-list rows, not code findings). Their shape
+is deliberately symmetric — the same promise-list debt must fail the DEBT metric and pass the CODE metric, and code
+debt must do the reverse — so a regression that folds the two back into one number cannot hide.
 
 ## Prerequisites
 
@@ -59,17 +69,24 @@ bash scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh
    at its accepted debt level is blocked.
 2. **`T6` passed** — a missing ratchet snapshot is accepted, so the ceilings vanish and the ratchet is
    unenforced while reading green.
-3. **`T4` passed** — a brand-new finding class has no ceiling, so new classes can be introduced without
-   ratifying the debt.
+3. **`T11` or `T12` failed** — the code-vs-register separation is broken: either promise-list rows are inflating
+   `CODE_TOTAL` (the defect the split removed) or a legitimately-ratcheted promise list is blocking the code metric.
+
+## Exit codes
+
+`0` — all sub-cases behaved. `1` — at least one did not. The suite's tail prints
+`MUTATION-TEST-SUMMARY: pass=16 fail=0` for the full-suite runner to parse.
 
 ## Related scripts
 
 - `scripts/gates/cm_zero_findings_monotone_ratchet.sh` — the gate.
+- `docs/findings/zero_findings_class_kinds.tsv` — the class-kind registry the separation depends on.
 - `scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh`, `cm_every_finding_closed_or_tracked_mutation_test.sh` — the rest of the §11.4.261 family.
 - `scripts/gates/cm_script_docs_ratchet_mutation_test.sh`, `cm_gate_ledger_ratchet_mutation_test.sh` — the other monotone-decreasing ratchets, same ratchet family.
-- `Constitution.md` §1.1, §11.4.261(C), §11.4.135, §11.4.201(1).
+- `Constitution.md` §11.4.261(C), §11.4.226, §11.4.135, §11.4.201(1).
 
 ## Last verified
 
-2026-12-05T05:24:00Z — read directly from
-`scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh` (lines 1–40 and the tail). Not executed here.
+2026-12-07 — executed: `bash scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh` →
+`MUTATION-TEST: ALL SUB-CASES PASSED`, `MUTATION-TEST-SUMMARY: pass=16 fail=0` (the `T10`–`T14` separation cases
+included).

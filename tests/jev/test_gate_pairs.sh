@@ -114,7 +114,7 @@ if [ -f "$TMPP/gates/covenant_propagation_wrappers_generate.sh" ]; then
     say "FAIL: generator --check accepted a tampered wrapper (cannot fail)"; fails=$((fails+1))
   else say "NEG OK: generator --check rejects a tampered wrapper"; fi
 fi
-rm -rf "$TMPP"
+rm -rf "${TMPP:?must be non-empty}"
 
 if [ "$fails" -eq 0 ]; then say "PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent)"; exit 0; fi
 say "FAIL ($fails failures)"; exit 1

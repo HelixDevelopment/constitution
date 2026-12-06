@@ -45,7 +45,7 @@ suite="$here/tests/deepwiki/test_deepwiki_hook_wiring.sh"
 command -v python3 >/dev/null 2>&1 || { echo "env: python3 not found" >&2; exit 2; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/deepwiki_wiring_mut.XXXXXX")" || { echo "env: mktemp failed" >&2; exit 2; }
-trap '[ "${DEEPWIKI_WIRING_KEEP:-0}" = 1 ] && echo "keeping $tmp" >&2 || rm -rf -- "$tmp"' EXIT
+trap '[ "${DEEPWIKI_WIRING_KEEP:-0}" = 1 ] && echo "keeping $tmp" >&2 || rm -rf -- "${tmp:?must be non-empty}"' EXIT
 
 fail=0
 # run_suite <label> <hook-path>: runs the wiring suite against that hook; sets $SUITE_RC and $SUITE_OUT.

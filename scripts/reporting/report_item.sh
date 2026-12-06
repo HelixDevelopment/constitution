@@ -497,7 +497,7 @@ fi
 EVID="$EVIDENCE_DIR/${ITEM_ID}_${RUN_TS}"
 mkdir -p "$EVID"
 cp "$CREATE_LOG" "$EVID/create.log"
-rm -rf "$TMP_EVID"
+rm -rf "${TMP_EVID:?must be non-empty}"
 log "(1) CREATED $ITEM_ID  type=$TYPE  severity=$SEVERITY  status=$ITEM_STATUS_LABEL"
 
 # ---------------------------------------------------------------------------

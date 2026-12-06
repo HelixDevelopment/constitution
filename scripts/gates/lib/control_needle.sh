@@ -309,7 +309,7 @@ cn_e4_selftest() {
         _st_bad=$((_st_bad + 1))
     fi
 
-    rm -rf "$_st_d"
+    rm -rf "${_st_d:?must be non-empty}"
     printf 'SELFTEST-SUMMARY bad=%s\n' "$_st_bad"
     [ "$_st_bad" -eq 0 ] || return 1
     return 0

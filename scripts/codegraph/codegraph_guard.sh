@@ -161,7 +161,7 @@ if [ "$SELFTEST" -eq 1 ]; then
     if printf '%s' "$out" | grep -q 'codegraph_safe.sh:'; then
         echo "SELFTEST FAIL launcher flagged: $out"; ok=1
     else echo "SELFTEST PASS codegraph_safe.sh not flagged"; fi
-    rm -rf "$T"
+    rm -rf "${T:?must be non-empty}"
     [ "$ok" -eq 0 ] && { echo "SELFTEST PASS"; exit 0; }
     echo "SELFTEST FAIL"; exit 1
 fi

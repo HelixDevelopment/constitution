@@ -43,7 +43,7 @@ mkroot() { # mkroot <dir>: scratch root with the REAL anchors scripts and a fres
 }
 run_cases() { # run_cases <gate>
   local g=$1 r out rc
-  r="$TMP/g1"; rm -rf "$r"; mkroot "$r"
+  r="$TMP/g1"; rm -rf "${r:?must be non-empty}"; mkroot "$r"
   out=$(bash "$g" --root "$r" 2>&1); rc=$?
   if [ "$rc" -eq 0 ]; then ok "G1 golden-true: a fresh generation passes"; else bad "G1 fresh: rc=$rc out=[$out]"; fi
   r="$TMP/g2"; rm -rf "$r"; mkroot "$r"
