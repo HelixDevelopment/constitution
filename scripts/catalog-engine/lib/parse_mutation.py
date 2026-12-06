@@ -25,9 +25,7 @@ import re
 # Canonical mutation-DEFINITION idiom (em-dash banner, NOT the gate cross-ref
 # comment).  Example:  echo; echo "— CM-MC20 mutation: remove INVISIBLE … —"
 # Captures (1) the gate id it pairs with, (2) the "what the mutation does".
-_RE_MUT_DEF = re.compile(
-    r"—\s*(CM-[A-Z0-9_-]+)\s+mutation:\s*(.*?)\s*(?:—|$)"
-)
+_RE_MUT_DEF = re.compile(r"—\s*(CM-[A-Z0-9_-]+)\s+mutation:\s*(.*?)\s*(?:—|$)")
 # Secondary header idiom that precedes a block:  # ---- Gate CM-<ID>: <desc>
 _RE_GATE_HDR = re.compile(r"^#\s*-{2,}\s*Gate\s+(CM-[A-Z0-9_-]+):\s*(.*?)\s*-*\s*$")
 # The assertion that proves the mutation makes the gate FAIL (§1.1 contract).
@@ -77,7 +75,7 @@ def parse_mutation_file(path, type_root):
     repo_rel_basename = os.path.basename(path)
     lines = _read_lines(path)
     records = []
-    seen = {}                  # gate_id -> record (first block wins)
+    seen = {}  # gate_id -> record (first block wins)
     # pre-index the gate-header comments so a mutation can inherit the gate desc
     gate_hdr_desc = {}
     for ln in lines:
@@ -95,7 +93,7 @@ def parse_mutation_file(path, type_root):
             continue
         # confirm the §1.1 contract: an expect_prebuild_fail in the next 12 lines
         proves_fail = False
-        for look in lines[lineno:lineno + 12]:
+        for look in lines[lineno : lineno + 12]:
             if _RE_EXPECT_FAIL.search(look):
                 proves_fail = True
                 break
@@ -103,15 +101,16 @@ def parse_mutation_file(path, type_root):
         atm_id = f"ATM-{matm.group(1)}" if matm else None
         gate_desc = gate_hdr_desc.get(gate_id, "")
 
-        steps = [{
-            "what": "mutate source so the paired gate's invariant breaks: %s"
-                    % (what or gate_id),
-            "how": "in-place mutation + expect_prebuild_fail + restore",
-            "achieved": "paired gate FAILs under mutation"
-                        if proves_fail else "",
-            "result": "FAIL-asserted" if proves_fail else "",
-            "source": "mutation-block",
-        }]
+        steps = [
+            {
+                "what": "mutate source so the paired gate's invariant breaks: %s"
+                % (what or gate_id),
+                "how": "in-place mutation + expect_prebuild_fail + restore",
+                "achieved": "paired gate FAILs under mutation" if proves_fail else "",
+                "result": "FAIL-asserted" if proves_fail else "",
+                "source": "mutation-block",
+            }
+        ]
 
         derivation_gaps = []
         if not what:
@@ -123,9 +122,8 @@ def parse_mutation_file(path, type_root):
 
         rec = {
             "id": f"{gate_id}-mutation",
-            "name": f"{gate_id} mutation — {what}" if what
-                    else f"{gate_id} mutation",
-            "type": type_root,                  # "meta-test-mutation"
+            "name": f"{gate_id} mutation — {what}" if what else f"{gate_id} mutation",
+            "type": type_root,  # "meta-test-mutation"
             "subtypes": ["paired_mutation"],
             "description": what,
             "description_quality": "mutation-banner" if what else "header-only",
@@ -137,7 +135,8 @@ def parse_mutation_file(path, type_root):
             # genuinely forces the gate to FAIL) — that IS the anti-bluff seam.
             "bluff_proofed": proves_fail,
             "bluff_proofed_reasons": (
-                ["expect_prebuild_fail(§1.1 pair-proof)"] if proves_fail else []),
+                ["expect_prebuild_fail(§1.1 pair-proof)"] if proves_fail else []
+            ),
             "physical_evidence": False,
             "physical_evidence_which": [],
             "feature_class": None,
@@ -145,7 +144,7 @@ def parse_mutation_file(path, type_root):
             "atm_id": atm_id,
             "status": "meta_test_mutation",
             "sources_anti_bluff": False,
-            "source_path": None,                # filled by scan.py
+            "source_path": None,  # filled by scan.py
             "source_line": lineno,
             "source_file": repo_rel_basename,
             "derivation_gaps": derivation_gaps,

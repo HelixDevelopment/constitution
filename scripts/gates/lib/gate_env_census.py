@@ -77,7 +77,67 @@ import os
 import re
 import sys
 
-SPECIAL = {"BASH_SOURCE", "BASH_LINENO", "BASH_REMATCH", "BASHPID", "BASH_VERSION", "BASH_VERSINFO", "BASH", "BASH_ARGV", "BASH_ARGC", "BASH_COMMAND", "BASH_SUBSHELL", "FUNCNAME", "LINENO", "RANDOM", "SECONDS", "PIPESTATUS", "IFS", "OPTIND", "OPTARG", "OPTERR", "PPID", "UID", "EUID", "GROUPS", "HOSTNAME", "HOSTTYPE", "OSTYPE", "MACHTYPE", "PWD", "OLDPWD", "HOME", "PATH", "SHELL", "USER", "LOGNAME", "TERM", "LANG", "LC_ALL", "LC_CTYPE", "LC_COLLATE", "TZ", "SHLVL", "REPLY", "COLUMNS", "LINES", "EPOCHSECONDS", "EPOCHREALTIME", "SRANDOM", "TMPDIR", "ZSH_EVAL_CONTEXT", "ZSH_VERSION", "BASHOPTS", "SHELLOPTS", "PS4", "HISTFILE", "COMP_WORDS", "MAPFILE", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME"}
+SPECIAL = {
+    "BASH_SOURCE",
+    "BASH_LINENO",
+    "BASH_REMATCH",
+    "BASHPID",
+    "BASH_VERSION",
+    "BASH_VERSINFO",
+    "BASH",
+    "BASH_ARGV",
+    "BASH_ARGC",
+    "BASH_COMMAND",
+    "BASH_SUBSHELL",
+    "FUNCNAME",
+    "LINENO",
+    "RANDOM",
+    "SECONDS",
+    "PIPESTATUS",
+    "IFS",
+    "OPTIND",
+    "OPTARG",
+    "OPTERR",
+    "PPID",
+    "UID",
+    "EUID",
+    "GROUPS",
+    "HOSTNAME",
+    "HOSTTYPE",
+    "OSTYPE",
+    "MACHTYPE",
+    "PWD",
+    "OLDPWD",
+    "HOME",
+    "PATH",
+    "SHELL",
+    "USER",
+    "LOGNAME",
+    "TERM",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "LC_COLLATE",
+    "TZ",
+    "SHLVL",
+    "REPLY",
+    "COLUMNS",
+    "LINES",
+    "EPOCHSECONDS",
+    "EPOCHREALTIME",
+    "SRANDOM",
+    "TMPDIR",
+    "ZSH_EVAL_CONTEXT",
+    "ZSH_VERSION",
+    "BASHOPTS",
+    "SHELLOPTS",
+    "PS4",
+    "HISTFILE",
+    "COMP_WORDS",
+    "MAPFILE",
+    "XDG_RUNTIME_DIR",
+    "XDG_CACHE_HOME",
+}
 
 NAME = r"[A-Za-z_][A-Za-z0-9_]*"
 # assignment forms other than NAME=value / local / declare / export / readonly / for (those go through assign_table)
@@ -280,7 +340,7 @@ def dq_jq_program(raw):
         c = raw[i]
         if c == "\\" and i + 1 < n:
             nx = raw[i + 1]
-            if nx not in "$`\\\"":
+            if nx not in '$`\\"':
                 return None
             out.append(nx)
             i += 2
@@ -292,8 +352,75 @@ def dq_jq_program(raw):
     return "".join(out)
 
 
+def _dq_child_program(raw):
+    """The program strings a `...sh -c "..."` child shell actually receives from the double-quoted region body `raw`.
+    Returns (text, reads): `text` is what the CHILD parses (each `\\$` the outer shell did not expand becomes `$`), and
+    `reads` is `text` with the child's OWN single-quoted spans blanked, because the child does not expand inside them.
+    Two texts are needed because one shape is a read and the other is not: `bash -c "echo \\$X"` makes the child expand
+    `$X` (a read of THIS file's environment, CON-036 cast 2, measured quiet before this), while `bash -c "jq -n '\\$ENV'"`
+    hands jq the literal `$ENV` (the jq whole-environment object, not a shell read). Unbalanced quotes and a trailing
+    backslash are returned as-is: the region is then undecidable, so the readers fail closed on their own rules."""
+    out, i, n = [], 0, len(raw)
+    while i < n:
+        c = raw[i]
+        if c == "\\" and i + 1 < n:
+            nx = raw[i + 1]
+            if nx in '$`\\"':
+                out.append(nx)
+                i += 2
+                continue
+            return raw, raw
+        out.append(c)
+        i += 1
+    text = "".join(out)
+    return text, _blank_child_sq(text)
+
+
+def _blank_child_sq(text):
+    """`text` with every single-quoted span blanked to spaces (the child shell does not expand inside them). A span with
+    no closing quote runs to the end of the text, which is the shell's own reading of it."""
+    out, i, n, q = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if c == "\\" and q is False and i + 1 < n:
+            out.append(text[i : i + 2])
+            i += 2
+            continue
+        if c == "'":
+            q = not q
+            out.append(" ")
+            i += 1
+            continue
+        out.append(" " if q else c)
+        i += 1
+    return "".join(out)
+
+
+def child_runs_jq(prog):
+    """True when the LAST simple command of a `...sh -c` program `prog` runs jq/yq/gojq: the child program is code the
+    child shell executes, so a jq env dump in it is a dump whatever quoting carried it there. The FIRST-token test keeps
+    a program that merely echoes jq text quiet (`bash -c "echo 'jq -n env|'"`), which is the golden-FALSE carrier."""
+    toks = _segment(prog).split()
+    return bool(toks) and RE_JQ_ANY.search(toks[0]) is not None
+
+
+def has_jq_env_dump(text):
+    """True when `text` holds a jq whole-environment dump (the same closed pattern set the region rule uses)."""
+    return any(rx.search(text) for rx in RE_JQ_ENV_DUMP)
+
+
+# A redirect target that is NOT a foreign program file: the running script itself (`$0`, `${BASH_SOURCE[0]}`) and a
+# per-process descriptor path (`/dev/stdin|stdout|stderr`, `/dev/fd/N`, `/proc/self/fd/N`). Text written there becomes
+# script source (it is appended to the script) or is re-read by a later consumer of this script's stdin, so it never
+# disowns the region it carries (CON-034, measured quiet before this: `printf '%s\n' 'jq -n "env|"' >> "$0"`).
+RE_SELF_OR_FD_TARGET = re.compile(
+    r"^(?:\$0|\$\{0\}|\$\{?BASH_SOURCE(?:\[0\])?\}?|/dev/std(?:in|out|err)|/dev/fd/\d+|/proc/(?:self|\d+)/fd/\d+)$"
+)
+
+
 # text written to a file by cat/tee/printf/echo (`cat >FILE <<'EOF'`, `echo '..' >>FILE`, `tee FILE`): a generated file is
-# someone else's program unless FILE is a jq-looking name or is named on a jq command line (checked in census())
+# someone else's program unless FILE is a jq-looking name, is named on a jq command line, or receives the script's own
+# text (checked in census())
 RE_OUT_FILE = re.compile(
     r"\b(?:cat|printf|echo)\b[^|;&]*?>>?\s*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)|\btee\s+(?:-[a-z]+\s+)*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)"
 )
@@ -386,6 +513,7 @@ def split_code(text, regions=None, shc=None):
         rl_sh = []  # shell-child program regions of THIS line (see RE_SH_CHILD)
         shc_buf = None  # text buffer of the region currently open, when it is a `...sh -c` program
         dq_prog = False  # the double-quoted region opening next is the program operand of a jq invocation (CON-066)
+        dq_shc = False  # the double-quoted region opening next is the PROGRAM of a `...sh -c` command word (CON-036)
         dq_start = 0  # index of the body of that region (the character after its opening quote)
         pending = []
         j, n = 0, len(line)
@@ -500,12 +628,26 @@ def split_code(text, regions=None, shc=None):
                         prog = dq_jq_program(line[dq_start:j])
                         if prog is not None:
                             rl.append((("jq",), prog))
-                            rl.append((("jq",), "\n"))  # region separator: two regions are never glued (see docstring)
+                            rl.append(
+                                (("jq",), "\n")
+                            )  # region separator: two regions are never glued (see docstring)
                         dq_prog = False
+                    elif dq_shc:
+                        # the child shell PARSES this body, so both of its readings are censused (CON-036 cast 2): the
+                        # reads the child expands, and a jq env dump the child hands to jq
+                        text, reads = _dq_child_program(line[dq_start:j])
+                        rl_sh.append(reads)
+                        if child_runs_jq(text) and has_jq_env_dump(text):
+                            rl.append((("jq",), text))
+                            rl.append((("jq",), "\n"))
+                        dq_shc = False
                     stack.pop()
                 else:
                     stack.append("dq")
                     dq_prog = is_jq_program(logical, cont + line[:j])
+                    dq_shc = (not dq_prog) and is_sh_child_program(
+                        logical, cont + line[:j]
+                    )
                     dq_start = j + 1
                 emit(c)
                 j += 1
@@ -1163,10 +1305,38 @@ def census(path, root, _seen=None):
     for lg in logical:
         for nm in set(re.findall(r"\$\{?[#!]?([A-Za-z_]\w*)", lg)):
             var_lines.setdefault(nm, []).append(lg)
-    nonjq_vars = {
-        nm for nm, lgs in var_lines.items() if all(_runs_nonjq(lg) for lg in lgs)
-    }
     jq_text = "\n".join(lg for lg in logical if RE_JQ_WORD.search(lg))
+
+    def _file_armed(t):
+        """A generated file (`cat >F`, `echo '..' >F`, `tee F`) is a foreign program file -- its text is NOT jq code of
+        this file -- unless it looks like a jq program, a jq command line of this file names it, or it is not a file at
+        all: the running script and a per-process descriptor path receive text this script executes or re-reads, so they
+        never disown (CON-034)."""
+        return (
+            RE_SELF_OR_FD_TARGET.match(t) is not None
+            or re.search(r"jq|yq", t, re.IGNORECASE) is not None
+            or (t != "" and t in jq_text)
+        )
+
+    def _forwards_to_foreign_file(lg, nm):
+        """True when `lg` sends the value of $nm into a redirect target that is a foreign program file: the value leaves
+        this script into a file nothing here runs as jq code, which is the two-hop `V -> file -> awk -f file` shape of
+        CON-047 (the awk classifier SHAWK is forwarded by `printf '%s\n' "$SHAWK" > "$SHAWKF"` and run by
+        `awk -f "$SHAWKF"`, so no line that expands SHAWK runs an interpreter). An undecidable target stays ARMED, so
+        this can only ever disown a value that provably never reaches jq."""
+        pat = re.compile(r"\$\{?" + re.escape(nm) + r"\b")
+        for m in RE_OUT_FILE.finditer(lg):
+            if pat.search(m.group(0)) and not _file_armed(
+                _norm_target(m.group(1) or m.group(2))
+            ):
+                return True
+        return False
+
+    nonjq_vars = {
+        nm
+        for nm, lgs in var_lines.items()
+        if all(_runs_nonjq(lg) or _forwards_to_foreign_file(lg, nm) for lg in lgs)
+    }
 
     def _armed(o):
         if o[0] in ("jq", "other"):
@@ -1176,9 +1346,7 @@ def census(path, root, _seen=None):
         if (
             o[0] == "file"
         ):  # generated file: armed when it looks like a jq program or a jq command line names it
-            return bool(re.search(r"jq|yq", o[1], re.IGNORECASE)) or (
-                o[1] != "" and o[1] in jq_text
-            )
+            return _file_armed(o[1])
         return False
 
     jqlit = ["".join(t for o, t in rl if _armed(o)) for rl in regions]

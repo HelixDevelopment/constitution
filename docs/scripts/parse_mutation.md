@@ -37,6 +37,12 @@ Measured from the module's header and its companion test:
 - **ATM id extraction**: an `ATM-NNN` ticket id present in the block is carried onto the record.
 - **Gate-header description inheritance**: when the block does not restate a description, it inherits the paired
   gate header's description.
+- **The shell quote that closes the banner is not description text (CON-085).** The banner lives inside a shell
+  string (`echo "— CM-X mutation: …"`), so the character after the description is the string terminator. When the
+  banner carries its closing em-dash the description is bounded before that quote; when it does **not**, the
+  end-of-line branch is the only bound and the closing quote would be captured (`remove the guard"`). The module
+  strips a trailing quote only when it leaves its own kind **unbalanced** in the captured text, so a description
+  that legitimately ends with a balanced pair (`rename "guard" to "check"`) is kept intact.
 - **An unreadable path is refused**, not silently treated as zero mutations.
 
 ## Exit codes

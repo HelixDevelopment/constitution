@@ -562,6 +562,16 @@ FIXEOF
     #      children read before the signal must all be gone afterwards. The
     #      positive control is that the token scan sees the daemon and its
     #      sleep before the signal (a blind scan would read 0 both times).
+    #
+    #      CON-096 -- the intermittent failure this bounded wait removes: the
+    #      daemon's loop prints its 'WATCH:'/'REHYDRATE:' line FIRST and only
+    #      THEN background-spawns `sleep "$_interval"` (multitrack_supervisor.sh
+    #      cmd_watch: the printf precedes `sleep ... &`). A scan taken the
+    #      instant the (f) loop above sees that log line therefore races the
+    #      sleep's birth and can read ONE token process -- the daemon alone --
+    #      which failed the >=2 control and diverged the determinism re-run.
+    #      The expectation is derived from that code order instead of assumed:
+    #      wait, bounded, until the sleep child is observable, then scan once.
     _fkids=""
     [ -n "$_fwatchpid" ] && _fkids=$(_children "$_fwatchpid" | tr '\n' ' ')
     _fbefore=$(_count_tok "$_fintv")

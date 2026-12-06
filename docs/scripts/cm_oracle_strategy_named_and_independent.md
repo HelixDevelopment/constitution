@@ -98,6 +98,19 @@ meaningless.
 - **Honest scope (§11.4.6).** A PASS proves every scanned test **names** a closed-set strategy. It does **not**
   prove the named oracle is genuinely **structurally independent** of the code under test — that judgement is the
   §11.4.245 reviewer's, and the anchor's own text names it as the third thing an §11.4.194 review verifies.
+- **The `# basis: <text>` line is deliberately NOT enforced (CON-044).** Some annotations carry a separate comment
+  line stating where the expected value comes from; 115 such lines exist in 8 files under `submodules/llmctl/tests/py`
+  (oracle waves b2/b3), always ABOVE a bare `# oracle: X`, while the other 554 annotations put their justification
+  in the `# oracle: X (reason)` parenthetical. The gate accepts both and requires neither, because a presence-only
+  check cannot tell whether the basis text is TRUE or independent of the code under test (§11.4.245 leaves
+  independence to the reviewer), so enforcing it would reward filler (the "presence ≥ 1" pattern §11.4.227 warns
+  against) and would fail the 554 parenthetical-form annotations. `# basis:` is defined in no anchor, guide or doc;
+  making it mandatory (and fixing its grammar) is an operator decision (§11.4.66), to be written into the anchor
+  before the gate changes. One consequence is a real rule: **order matters** — the basis line goes ABOVE the oracle
+  line, because it occupies one of the 3 window slots (`# basis:` then `# oracle: X` then up to two decorators then
+  `def` PASSes; oracle above basis with two decorators FAILs). A lone `# basis:` line is not an annotation, even
+  when it carries a strategy token. Pinned by section 8 of the mutation test, which kills the require-basis and
+  accept-basis-as-keyword gate variants.
 
 ## Internal behaviour
 Parses the flag set and validates combinations (exit 2). It resolves `root` (exit 2 if none), guards the

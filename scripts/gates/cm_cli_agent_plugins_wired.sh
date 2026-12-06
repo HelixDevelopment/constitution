@@ -375,7 +375,35 @@ else
 						drift=$((drift + 1))
 					fi
 				fi
-				[ "$drift" -eq 0 ] && pass "8/drift: committed commands + plugin README are byte-identical to a fresh generation from the registry"
+				# The actions/generated/ tree (one dir per agent CLI) is generated output
+				# too. It used to be OUTSIDE this drift check, and a per-platform file went
+				# missing exactly there (qwen held 25 of 26 while gemini/codex held 26) with
+				# every assertion green (CON-082). Compare the SET and every hash.
+				if [ -d "$TMP/actions/generated" ] && [ -d "$ROOT/actions/generated" ]; then
+					real_gen=$( (cd "$ROOT/actions/generated" && find . -type f | sort) )
+					want_gen=$( (cd "$TMP/actions/generated" && find . -type f | sort) )
+					if [ "$real_gen" != "$want_gen" ]; then
+						fail "8/drift: actions/generated SET differs from a fresh generation (stale/extra/missing file)"
+						printf '%s\n' "$real_gen" > "$TMP/gen_committed.list"
+						printf '%s\n' "$want_gen" > "$TMP/gen_fresh.list"
+						printf '        only committed: %s\n' "$(grep -vxF -f "$TMP/gen_fresh.list" "$TMP/gen_committed.list" | tr '\n' ' ')" >&2
+						printf '        only generated: %s\n' "$(grep -vxF -f "$TMP/gen_committed.list" "$TMP/gen_fresh.list" | tr '\n' ' ')" >&2
+						drift=$((drift + 1))
+					else
+						for f in $want_gen; do
+							h1=$(sha256sum "$ROOT/actions/generated/$f" | cut -d' ' -f1)
+							h2=$(sha256sum "$TMP/actions/generated/$f" | cut -d' ' -f1)
+							if [ "$h1" != "$h2" ]; then
+								fail "8/drift: actions/generated/$f differs from a fresh generation (stale or hand-edited)"
+								drift=$((drift + 1))
+							fi
+						done
+					fi
+				else
+					fail "8/drift: cannot compare actions/generated (committed or sandbox tree missing)"
+					drift=$((drift + 1))
+				fi
+				[ "$drift" -eq 0 ] && pass "8/drift: committed commands + plugin README + actions/generated are byte-identical to a fresh generation from the registry"
 			fi
 		else
 			fail "8/drift: the generator FAILED to run in the sandbox"
