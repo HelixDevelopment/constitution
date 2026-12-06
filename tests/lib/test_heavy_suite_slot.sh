@@ -95,8 +95,20 @@ done
 sleep 1
 out=$( export HEAVY_SUITE_LOCK_DIR="$d" HEAVY_SUITE_SLOTS=2 HEAVY_SUITE_WAIT_S=1
        source "$LIB"; heavy_suite_acquire "third" 2>&1 ); rc=$?
-chk "third contender refused when 2 of 2 slots held (got $rc)" "[ $rc -eq 75 ]"
-chk "third contender's refusal NAMES the guard, not a bare status" "printf '%s' \"\$out\" | grep -q 'REFUSED'"
+# Direct assertions, not chk/eval: the eval indirection hid `out` from shellcheck
+# (SC2034 "appears unused") because the usage lived inside a string that only
+# eval expands. Removing the indirection makes the assertion visible to the
+# linter AND to a reader, which is what the §11.4.224 test-first spirit wants.
+if [ "$rc" -eq 75 ]; then
+  ok "third contender refused when 2 of 2 slots held (got $rc)"
+else
+  no "third contender refused when 2 of 2 slots held (got $rc)"
+fi
+if printf '%s' "$out" | grep -q 'REFUSED'; then
+  ok "third contender's refusal NAMES the guard, not a bare status"
+else
+  no "third contender's refusal NAMES the guard, not a bare status"
+fi
 wait 2>/dev/null
 
 echo
