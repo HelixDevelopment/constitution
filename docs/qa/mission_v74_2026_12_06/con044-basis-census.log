@@ -1,0 +1,15 @@
+# CON-044 — '# basis:' census + decision pin, HEAD 3e9297ca, 2026-12-06T14:59:05Z
+# own tracked *.py outside submodules/ (489 files): 414 '# oracle:' annotations, 0 '# basis:' lines; control 752 'def test_'
+# submodules/llmctl/tests/py (17 files): 235 annotations, 115 '# basis:' lines in 8 files; control 235 'def test_'
+# governance scan: grep -c '# basis' Constitution.md AGENTS.md CLAUDE.md -> 0 0 0; control 'oracle' inside the 11.4.245 anchor -> 3 hits
+# --- mutation test (decision pinned) ---
+✅ META OK:   --help documents the '# basis:' decision (CON-044)
+✅ META OK:   annotation without a basis line (basis not required) — gate correctly PASSed on clean fixture
+✅ META OK:   lone '# basis:' without 'oracle:' is not an annotation — gate correctly FAILed on the mutation
+✅ META OK:   annotation followed by a basis line is still accepted — gate correctly PASSed on clean fixture
+✅ META OK:   llmctl form: '# basis:' line above a bare '# oracle: X' (method in a class) — gate correctly PASSed on clean fixture
+✅ META OK:   lone '# basis: DERIVED' (a strategy token, but no 'oracle:') is not an annotation — gate correctly FAILed on the mutation
+✅ META OK:   basis ABOVE oracle with two decorators passes (documented order) — gate correctly PASSed on clean fixture
+✅ META OK:   oracle ABOVE basis with two decorators FAILs (basis line eats a window slot; documented order is basis first) — gate correctly FAILed on the mutation
+✅ META OK:   require-basis mutant is killed (annotation without basis now fails, pin detects)
+✅ META PASS — CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT FAILs-on-mutation AND PASSes-on-clean for every fixture, including the cross-contamination regression (§1.1 proof holds)

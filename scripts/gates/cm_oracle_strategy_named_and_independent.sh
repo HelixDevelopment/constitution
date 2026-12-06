@@ -188,22 +188,30 @@
 #
 # ── The basis line (CON-044): deliberately NOT enforced ─────────────────────
 # Some annotations carry a separate comment line `# basis: <text>` stating where the expected value comes from.
-# That line is NOT part of this gate's annotation grammar and is NOT enforced. Measured facts (base feacc507, scan
-# scope = own-org submodules included, which is why the llmctl numbers matter; §11.4.273 control-needled):
-#   - `# basis:` is defined in no anchor, guide or doc (§11.4.245 requires a NAMED strategy and leaves independence
-#     to the reviewer). It IS used: 115 lines in 8 files under submodules/llmctl/tests/py (llmctl oracle waves b2/b3,
-#     2026-11-05), always as a free-text line ABOVE a bare `# oracle: X`. The other 554 of the 669 annotations use
-#     `# oracle: X (reason)`, the justification in the parenthetical.
-#   - ORDER MATTERS with the gate's 3-line window: the basis line goes ABOVE the oracle line. `# basis:` then
-#     `# oracle: X` then up to two decorators then `def` PASSes; `# oracle: X` then `# basis:` then two decorators
-#     then `def` FAILs, because the basis line uses a window slot.
-# Why it is not enforced:
+# That line is NOT part of this gate's annotation grammar and is NOT enforced.
+# Why it is not enforced (the decision is documented here AND pinned by the mutation test, so the claim is never
+# left without its check — CON-044):
+#   (a) `# basis:` is defined in NO GOVERNING ANCHOR: §11.4.245 mandates a NAMED strategy and leaves structural
+#       independence to the reviewer (§11.4.194/§11.4.142). Its only definition anywhere is this header and its
+#       companion guide docs/scripts/cm_oracle_strategy_named_and_independent.md -- a convention no canonical text
+#       establishes, so a gate cannot enforce a grammar the anchor does not define.
 #   (b) the gate can check only that the text is PRESENT, not that it is TRUE or independent of the code under test
 #       (§11.4.245 independence stays §11.4.194/§11.4.142 reviewer territory), so a presence-only check would reward
 #       filler text, the "presence >= 1" pattern §11.4.227 warns against;
-#   (c) a MANDATORY basis line would fail the 554 parenthetical-form annotations and would need a baseline or grammar
-#       decision. An either-form rule ("justification as parenthetical OR as basis line") would fail none of the 669
-#       today, but it is still presence-only, so (b) applies to it too.
+#   (c) a MANDATORY basis line would fail every parenthetical-form annotation in the corpus today (measured below).
+#       An either-form rule ("justification as parenthetical OR as basis line") would fail none of them, but it is
+#       still presence-only, so (b) applies to it too.
+# Measured 2026-12-06 at HEAD, every scan control-needled (§11.4.273: the same instrument finds the control token, so
+# a zero is a real zero and not a blind one):
+#   - this repository, every tracked *.py outside submodules/ (489 files): 414 `# oracle:` annotations, ALL 414 in the
+#     parenthetical form (`# oracle: X (reason)`), and ZERO `# basis:` lines. Control: 752 `def test_` definitions.
+#   - submodules/llmctl/tests/py (17 files): 235 `# oracle:` annotations and 115 `# basis:` lines in 8 files, always a
+#     free-text line ABOVE a bare `# oracle: X`. Control: 235 `def test_` definitions.
+#   So a mandatory basis line would fail 414 annotations today; an either-form rule would fail none. The superseded
+#   "554 of 669 at base feacc507" figures were measured on the superproject (a wider scope).
+#   ORDER MATTERS with the gate's 3-line window: the basis line goes ABOVE the oracle line. `# basis:` then
+#     `# oracle: X` then up to two decorators then `def` PASSes; `# oracle: X` then `# basis:` then two decorators
+#     then `def` FAILs, because the basis line uses a window slot.
 # Whether to enforce it (and in which form) remains an operator decision (§11.4.66); if so, define the grammar in the
 # anchor first, then extend this gate.
 # Pinned by the mutation test (section 8): an annotation without a basis line PASSes; the llmctl form (basis above a

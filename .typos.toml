@@ -42,13 +42,16 @@ extend-ignore-words = [
   "constiotution",
   "Submopdule",
   "Maximall",
-  # NOT quote-related - hyphenation artefacts. The checker splits a hyphenated compound and
-  # reads the prefix as a word:
+  # HYPHENATION ARTEFACT, not a quote: the checker splits a hyphenated compound and reads
+  # the prefix as a word.
   #   "mis-placed" / "mis-placement"  -> flagged as "mis"   (§11.4.191, §11.4.288)
-  #   "I/O" style fragments           -> flagged as "iof"
-  # These are legitimate compounds in the governance text, not misspellings.
   "mis",
+  # VERBATIM QUOTE typos, from the §11.4.230(F) CONTINUOUS RELEASE TRAIN mandate, whose own
+  # text says "quoted exactly as typed, typos preserved [sic]":
+  #   "...preparation iof next better version that is goinf to be released..."
+  # "iof" = "of", "goinf" = "going". Both preserved.
   "iof",
+  "goinf",
   # Regex fragments, not words: scripts/gates/lib/gate_env_census.py line ~184 contains
   # r"(?:ba|z|da|k)?sh\s+-c)" - "ba" is the first half of "bash" inside an alternation that
   # matches bash/zsh/dash/ksh. The checker reads the fragment as a word.

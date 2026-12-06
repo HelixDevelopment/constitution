@@ -1,0 +1,22 @@
+# CON-071 — regression guard run at HEAD 3e9297ca, 2026-12-06T14:59:05Z
+# command: bash scripts/multitrack/test_multitrack_sessions_dash_empty_args.sh
+# plus the direct reproduction: sh scripts/multitrack/multitrack_sessions.sh (no args)
+usage: multitrack_sessions.sh <command> [args]
+  spawn  <track-alias> [--cwd DIR] [--alias A] [--config-dir DIR] [-- <claude args>]
+  drive  <session_id>  [--cwd DIR] [--config-dir DIR] [-- <claude args>]
+  resume <session_id>  [--cwd DIR] [--config-dir DIR] [-- <claude args>]
+  status [<track-alias>]
+  stop   <track-alias|session_id>
+  -h | --help
+env selector (RB-06 sets these; NO alias is hardcoded here):
+  MT_WORKER_ALIAS  MT_WORKER_CONFIG_DIR  MT_WORKER_OAUTH_TOKEN  MT_WORKER_CWD
+# --- guard test ---
+PASS: premise: sh aborts on an empty-list failed shift (CON-071 shape is live)
+PASS: no arguments prints usage (rc=2, contains 'usage: multitrack_sessions.sh')
+PASS: bare spawn reports the missing track alias (rc=2, contains 'spawn: missing <track-alias>')
+PASS: bare drive reports the missing session id (rc=2, contains 'missing <session_id>')
+PASS: bare resume reports the missing session id (rc=2, contains 'missing <session_id>')
+PASS: -h prints usage (rc=0, contains 'usage: multitrack_sessions.sh')
+PASS: mutation: restoring the pre-fix shift makes this suite RED (rc=1) — the guard bites
+MTS_SESSIONS=/home/milosvasic/Projects/constitution/scripts/multitrack/multitrack_sessions.sh SHELL=sh
+PASS=7 FAIL=0 SKIP=0

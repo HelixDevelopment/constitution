@@ -948,17 +948,6 @@ Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, secti
 
 **Verification:** provisional (section 11.4.290) -- job: bash tests/gates/test_oracle_frozen_exclusions.sh; bash tests/gates/test_oracle_ratchet_and_consumer_skips.sh; bash scripts/gates/cm_oracle_strategy_named_and_independent.sh -- checks: tests/gates/test_oracle_frozen_exclusions.sh fail=0; tests/gates/test_oracle_ratchet_and_consumer_skips.sh fail=0; scripts/gates/cm_oracle_strategy_named_and_independent.sh fail=0 verdict=PASS -- layer: host-only plus gate-logic -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
 
-## CON-044 — the '# basis:' line is not enforced by cm_oracle_strategy_named_and_independent.sh
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-The gate cm_oracle_strategy_named_and_independent.sh does not enforce the '# basis:' line. Enforce it or document why not.
-
-**Affected scope / file-scope manifest:**
-scripts/gates/cm_oracle_strategy_named_and_independent.sh
-
 ## CON-045 — re-run Sonnet-reviewed independent reviews on Opus-xhigh (§11.4.209)
 
 **Status:** Queued
@@ -1065,15 +1054,6 @@ An explicit --exclusions path with a typo, or one naming a directory or a FIFO, 
 **Created-By:** Conductor
 
 A voided entry with no candidate files and no remote main gives BLIND no_nonsliding_base (rc 2) instead of a FAIL that names the void. Non-zero and fail-closed, but the reported reason is not the real cause. When a void is the only problem, report it before rule 3 (base resolution). Nit, source-defect (diagnosis only). review report scratchpad/review_con043_r2.md (vehicle/con043 head f8a45db), evidence in scratchpad/review_con043_r2_evidence/. Origin: independent-review follow-up, section 11.4.276(G.2), CON-043 round 2. Scope: scripts/gates/cm_oracle_strategy_named_and_independent.sh and tests/gates/test_oracle_frozen_exclusions.sh. Parent: CON-043.
-
-## CON-054 — five default-tier multitrack guard tests build their RED artifact from 'git show HEAD:' and fail on main
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-**Created-By:** Conductor
-
-Five default-tier tests exit non-zero on main 8e496db, on vehicle/con043 and in a shallow clone, so the full suite is red; this predates CON-043. Two classes. HEAD-RED proper: scripts/multitrack/test_multitrack_orchestrator_reconcile.sh (rc 94), test_multitrack_orchestrator_reconcile_rc.sh (rc 94), test_multitrack_sessions_argparse.sh (rc 1, PASS=1 FAIL=6): the HEAD copy already holds the fix, so the RED construct is absent; each passes with RED_MODE=0. Consumer-layout precondition: test_multitrack_sessions_pid_status.sh (rc 90, no outer project root) and test_multitrack_supervisor_wiring.sh (rc 91, missing consumer fixture rb05_fixtures/mock_claude.sh); the HEAD-RED construct is latent behind the precondition. Census with control needles: 16 files match the HEAD: read query, 5 are runtime RED builders. A candidate fix exists, unreviewed and unlanded: vehicle/redpin commit 2ca4d1b (bundle redpin.bundle in the session directory, report scratchpad/redpin_report.md) pins the RED artifacts to e60cbde. Reproduce first (section 11.4.292), get the independent review, then land. Origin: observation in the CON-043 round-2 review, review report scratchpad/review_con043_r2.md (vehicle/con043 head f8a45db), evidence in scratchpad/review_con043_r2_evidence/.
 
 ## CON-055 — atm1217-base FU-1 (R2-1): widen the shell= directive value list in precheck_pack_run.py to the table measured against shellcheck, with a bats parse rule
 
@@ -1356,26 +1336,6 @@ Round-3 review of vehicle/census-safe, nits (section 11.4.276(G.2), process-doc)
 **Affected scope / file-scope manifest:**
 scripts/gates/lib/gate_env_census.py (comment); scripts/workable-items (engine, optional)
 
-## CON-071 — multitrack_sessions.sh: 'shift 2>/dev/null || true' is fatal under dash on an empty argument list, so the no-argument call prints nothing
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-**Created-By:** Conductor
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con071_reproduction_2026_11_05.txt` — red-command `sh scripts/multitrack/multitrack_sessions.sh; echo rc=$?` — green-command `sh scripts/multitrack/multitrack_sessions.sh; echo rc=$? (stderr carries the usage text)` — env `host anton, dash 0.5.12-12ubuntu3, file blob 2650500c4ffb1eb6440876f2ef36a913dc2f2485 (sha256 8a84d647c26ab9506f640dc75c7a095dbe1494cdcace2c2870fe3c6bc9bf1b63)` — signature `under sh (dash) the no-argument call exits 2 with zero stderr bytes (usage never printed)` — updated 2026-11-05T17:53:34Z — by `Conductor`
-**Investigation:** root-cause-found-with-evidence — root-cause `dash treats shift on an empty positional list as a special-builtin error that exits the non-interactive shell; '2>/dev/null || true' cannot catch a shell exit. Toggle: guarded '[ $# -gt 0 ] && shift' survives, unguarded aborts (decisive experiment in the record).` — evidence `docs/qa/con071_reproduction_2026_11_05.txt` — updated 2026-11-05T17:53:34Z — by `Conductor`
-
-What: under sh (dash) scripts/multitrack/multitrack_sessions.sh run with no arguments exits 2 with no output; bash prints the usage text on stderr and exits 2. main() does _cmd="${1:-}"; shift 2>/dev/null || true. In dash a shift with no positional parameters is a special-builtin error that exits the non-interactive shell, so the redirect and the || true cannot catch it. The same shape sits at three sites: lines 327 (cmd_spawn), 472 (cmd_drive/resume) and 588 (main). test_multitrack_sessions_pid_status.sh works around it by sourcing with a 'help' argument (C3). Found by the round-1 independent review of vehicle/redpin (docs/qa/redpin_review/review_redpin_r1.md, V12) and the redpin author report (docs/qa/redpin_review/redpin_author_report_r1.md, follow-up 3). Out of scope for the test-only redpin change (section 11.4.293(A)). Supersedes the id CON-064/CON-065 that commit ce775c9 on vehicle/redpin gave this item (those ids belong to other items on main; review R2-1, section 11.4.54). Attribution note: created by an agent (redpin landing subagent) through the engine; if item_history records a different opener, that is the engine default of this intake path and this note is the correction (history is append-only).
-
-**Reproduction / context:**
-reproduced-live on the host (the code runs only on the host), record docs/qa/con071_reproduction_2026_11_05.txt: RED 'sh scripts/multitrack/multitrack_sessions.sh' rc=2 with 0 stderr bytes, 3 of 3 runs; control under bash rc=2 with 490 stderr bytes starting 'usage: multitrack_sessions.sh <command> [args]'. Decisive experiment in the same record: sh -c 'shift 2>/dev/null || true; echo survived' prints nothing (rc 2); sh -c '[ $# -gt 0 ] && shift; echo survived' prints survived (rc 0); bash prints survived for both.
-
-**Acceptance criteria:**
-(1) All three sites use a guarded shift ([ $# -gt 0 ] && shift, or an equivalent that never runs shift on an empty list), class-wide per section 11.4.276(C): every 'shift ... || true' site in scripts/multitrack/ is enumerated with a control-needled scan and fixed or scoped out. (2) A dash regression test that is RED on the current file (no-argument call under sh prints no usage) and GREEN after the fix with the same command, the same host and the same signature (section 11.4.292(E)), plus a paired mutation that restores the unguarded shift and makes the test FAIL. (3) The C3 'help' workaround in test_multitrack_sessions_pid_status.sh is removed or kept with a reason.
-
-**Affected scope / file-scope manifest:**
-scripts/multitrack/multitrack_sessions.sh lines 327, 472, 588; scripts/multitrack/test_multitrack_sessions_pid_status.sh (C3 workaround)
-
 ## CON-072 — Vendor the RB-05 mock claude into the constitution so the two mock-driven multitrack guards and the redpin carrier legs run standalone
 
 **Status:** Queued
@@ -1617,17 +1577,6 @@ Parent: CON-031 (manifest-triage vehicle). Id history (§11.4.214): minted in ve
 **Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
 
 Parent: CON-031 (manifest-triage vehicle). Id history (§11.4.214): minted in vehicle/manifest-triage as CON-100..CON-109 (CON-092 was CON-100, and so on in order), re-minted at landing because main already owns CON-064..CON-091. What: finding F11 of review round 1 of vehicle/manifest-triage (docs/qa/manifest_triage_review/review_manifest_triage_r1.md). scripts/fastcycle/tests/test_batch_bisect_r3_regression.sh hard-codes a chain of 40 '../' and its victim file is a shared name /tmp/m1_escape_probe*.txt. A TMPDIR deeper than 40 levels breaks the probe, and concurrent runs share the victim. Acceptance: the depth is computed from the real TMPDIR depth plus a margin, the victim is a per-run mktemp name outside the sandbox root, and the test is RED on the pre-fix bisect code and GREEN on the current one at TMPDIR depths 5 and 60.
-
-## CON-096 — Two multitrack RED tests pinned to history fail when their dependency is present (review F12)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-**Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
-**Reproduction:** none — UNREPRODUCED — updated 2026-11-05T19:43:29Z — by `Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)`
-**Investigation:** not-started — updated 2026-11-05T19:43:29Z — by `Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)`
-
-Parent: CON-031 (manifest-triage vehicle). Id history (§11.4.214): minted in vehicle/manifest-triage as CON-100..CON-109 (CON-092 was CON-100, and so on in order), re-minted at landing because main already owns CON-064..CON-091. What: finding F12 of review round 1 of vehicle/manifest-triage (docs/qa/manifest_triage_review/review_manifest_triage_r1.md). With the RB-05 mock and project root present, scripts/multitrack/test_multitrack_sessions_pid_status.sh gives rc 94 and scripts/multitrack/test_multitrack_supervisor_wiring.sh fails 'RED(A) headhit=3'. They are RED tests pinned to history (same class as orchestrator_reconcile); on canon alone the SKIP hides them. Reporter: the reviewer's own runs with the dependency present but a broken mock; not reproduced by the author. Reproduction: run each with MT_TEST_MOCK_CLAUDE pointing at the real consumer mock. Acceptance: reproduce live (section 11.4.292), find the root cause, and either fix the pin or re-anchor the RED leg to a recorded commit, with a deterministic live test.
 
 ## CON-098 — Eleven fastcycle tests pass alone but fail in the batch (inventory class B)
 
@@ -7689,4 +7638,13 @@ Commit fce6556f (a ruff lint cleanup claiming behaviour proven unchanged) wrappe
 **Investigation:** root-cause-found-with-evidence — root-cause `no seam runs the census: only tests/test_git_env_class.sh (a full-suite manifest entry) invokes it, so 160 files added and 11 files edited after the CON-402 landing joined the class unchecked` — evidence `docs/qa/gitenv_census_drift_2026_12_06/README.md` — updated 2026-12-06T10:19:26Z — by `AI`
 
 REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0): python3 scripts/validation/git_env_class_census.py exits 1 with members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572, tracked=accounted, unclassified=0), and tests/test_git_env_class.sh --only-census case C1 FAILs ('census of this tree exit 1'); every other case (C1b/C1c/C1d independent-instrument needles) is green, so the instrument sees. WHAT: the class CON-402 closed is open again in the whole-tree sense. SCOPE: 117 shell, 50 python, 2 js and 2 ts files; by kind 113 'mentions git, no file-level scrub and no exemption row', 46 real git writers with no scrub, 4 python scrubs in the ineffective form, 3 scrub lines whose list differs from CL_GIT_SCRUB_VARS, 2 files refused on a U+001B control character, 1 writer reached through a wrapper (pr_git) that does not scrub, 2 TypeScript files for which the census defines no canonical scrub form. ROOT CAUSE (measured): of the 171, 160 were added after the CON-402 landing e90d4aea and the remaining 11 existed at it but were each edited since (1 to 17 commits each), and nothing re-checked them, because the census is invoked only by tests/test_git_env_class.sh (a full-suite manifest entry) -- no pre-build, pull-seam or commit-seam gate runs it. The census was PASS at its landing (docs/qa/gitenv_class_r4_2026_11_15/README.md: members=551 hermetic=470 exempt=81 unscrubbed=0); the universe has since grown 1694 -> 2572. This is the section 11.4.205 failure one level up from the bug it guards: a check that runs only when someone runs the full suite. ACCEPTANCE: the census exits 0 on main with a control needle, each of the 171 either scrubbed or carrying a justified exemption row from the closed reason set, and a seam (post_update_hook step and the pre-build gate list) runs the census so the count cannot grow again; the paired mutation proves the seam FAILs on a newly unscrubbed file. NOT the same item as CON-402 (whose source fix, scrub mechanism and census instrument are landed and live-verified: a scrubbed gate leaves a sentinel repository UNCHANGED under an ambient GIT_DIR) nor CON-403 to CON-410/CON-450/CON-493/CON-592 (per-finding follow-ups of the census instrument's precision), and not a duplicate of CON-086 or CON-411 (full-suite manifest rows). Source: this session's live census run; transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument's own evidence.
+
+## CON-654 — cm_oracle_strategy_named_and_independent.sh is permanently RED: 221 files are above the committed ratchet baseline at HEAD
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** medium
+**Created-By:** AI
+
+Spotted while closing CON-044 (mission v74, 2026-12-06). Running 'bash scripts/gates/cm_oracle_strategy_named_and_independent.sh --quiet' at HEAD d023688a prints 'ratchet total=3166 files_over_baseline=221 new_or_modified_unannotated=0 lowerable=0 stale_entries=0 excluded=3' and ORACLE-VERDICT FAIL mode=ratchet over=221. The ratchet is therefore permanently above baseline, so the gate cannot act as a guard (§11.4.135 coverage semantics: a gate that is always red is not a check). Because the base is the oldest merge-base, rule 3 reports 0 new/modified unannotated functions, so nothing here is a fresh regression; the baseline entries are stale relative to the merged tree. Resolution is either annotation work on the 221 files or a recorded operator decision (§11.4.66) to re-baseline; never a silent 'it was already red'. Not fixed in the CON-044 change, which touches only the gate's documented '# basis:' decision.
 

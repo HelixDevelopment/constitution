@@ -100,13 +100,18 @@ meaningless.
   §11.4.245 reviewer's, and the anchor's own text names it as the third thing an §11.4.194 review verifies.
 - **The `# basis: <text>` line is deliberately NOT enforced (CON-044).** Some annotations carry a separate comment
   line stating where the expected value comes from; 115 such lines exist in 8 files under `submodules/llmctl/tests/py`
-  (oracle waves b2/b3), always ABOVE a bare `# oracle: X`, while the other 554 annotations put their justification
-  in the `# oracle: X (reason)` parenthetical. The gate accepts both and requires neither, because a presence-only
-  check cannot tell whether the basis text is TRUE or independent of the code under test (§11.4.245 leaves
-  independence to the reviewer), so enforcing it would reward filler (the "presence ≥ 1" pattern §11.4.227 warns
-  against) and would fail the 554 parenthetical-form annotations. `# basis:` is defined in no anchor, guide or doc;
-  making it mandatory (and fixing its grammar) is an operator decision (§11.4.66), to be written into the anchor
-  before the gate changes. One consequence is a real rule: **order matters** — the basis line goes ABOVE the oracle
+  (oracle waves b2/b3), always ABOVE a bare `# oracle: X`, while every annotation in this repository's own tracked
+  `*.py` files (414 of them, 2026-12-06) puts its justification in the `# oracle: X (reason)` parenthetical. The gate
+  accepts both and requires neither, because a presence-only check cannot tell whether the basis text is TRUE or
+  independent of the code under test (§11.4.245 leaves independence to the reviewer), so enforcing it would reward
+  filler (the "presence ≥ 1" pattern §11.4.227 warns against) and would fail all 414 parenthetical-form annotations.
+  **Neither the anchor nor any other governance file defines `# basis:`** — the only definition is the gate's own
+  header and this guide, so a gate cannot enforce a grammar the canonical text does not establish; making it
+  mandatory (and fixing its grammar) is an operator decision (§11.4.66), to be written into the anchor before the
+  gate changes. The decision is documented AND pinned, never a claim left without its check. The counts are
+  control-needled (§11.4.273): the same scan finds 752 `def test_` definitions in this repository and 235 in the
+  llmctl files, so the zero `# basis:` lines outside `submodules/` is a real zero, not a blind one.
+  One consequence is a real rule: **order matters** — the basis line goes ABOVE the oracle
   line, because it occupies one of the 3 window slots (`# basis:` then `# oracle: X` then up to two decorators then
   `def` PASSes; oracle above basis with two decorators FAILs). A lone `# basis:` line is not an annotation, even
   when it carries a strategy token. Pinned by section 8 of the mutation test, which kills the require-basis and

@@ -1,0 +1,13 @@
+# CON-096 — supervisor_wiring polarity, HEAD 3e9297ca, 2026-12-06T14:59:05Z
+# dependency present: MT_TEST_MOCK_CLAUDE=<rb05-contract stand-in> (the real consumer fixture is CON-072)
+# PRE-FIX shape (bounded wait removed), 4 runs:
+MUT run1: 0 FAIL(s) | 
+MUT run2: 0 FAIL(s) | 
+MUT run3: 2 FAIL(s) | FAIL: GREEN(f3): children before TERM=[] still alive after TERM=[] token processes before=2 [evidence: /mnt/DA
+MUT run4: 0 FAIL(s) | 
+# POST-FIX shape (bounded wait), 5 runs:
+run1: RED_MODE=both  PASS=34 FAIL=0 SKIP=0
+run2: RED_MODE=both  PASS=34 FAIL=0 SKIP=0
+run3: RED_MODE=both  PASS=34 FAIL=0 SKIP=0
+run4: RED_MODE=both  PASS=34 FAIL=0 SKIP=0
+run5: RED_MODE=both  PASS=34 FAIL=0 SKIP=0

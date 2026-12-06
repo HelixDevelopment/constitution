@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 33
-**Last modified:** 2026-12-06T14:45:12Z
+**Revision:** 34
+**Last modified:** 2026-12-06T14:59:37Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,7 +10,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 17 |
-| Bug | Queued | 125 |
+| Bug | Queued | 122 |
 | Bug | Ready for testing | 1 |
 | Bug | Reopened | 2 |
 | Feature | In progress | 1 |
@@ -19,7 +19,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Task | Operator-blocked | 2 |
 | Task | Queued | 357 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **557** |
+| **TOTAL** | | **554** |
 
 ## Items
 
@@ -62,7 +62,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-040 | Task | Queued | Low | ownership wave 1 M3: mutants N2, N3, N4, N8, N10, N11 survive | UNSET | UNSET |
 | CON-042 | Task | Queued | Low | ownership wave 1 F6: TOCTOU only narrowed; refs never pruned; gc/doctor handling of X.refs (wave 4) | UNSET | UNSET |
 | CON-043 | Task | Ready for testing | Medium | frozen-evidence exclusion gate for the 64 oracle-baseline entries (implemented, PROVISIONAL-DONE) | UNSET | UNSET |
-| CON-044 | Bug | Queued | Medium | the '# basis:' line is not enforced by cm_oracle_strategy_named_and_independent.sh | UNSET | UNSET |
 | CON-045 | Task | Queued | Medium | re-run Sonnet-reviewed independent reviews on Opus-xhigh (§11.4.209) | UNSET | UNSET |
 | CON-046 | Bug | Queued | Medium | auto-commit tooling downgraded the Containers submodule pin (724d818); restored in 84084a2 | none — UNREPRODUCED | in-progress |
 | CON-047 | Bug | Queued | Medium | Env census false positive: awk -f program attributed to jq (closure N3 negative) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
@@ -71,7 +70,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-051 | Task | Queued | Low | CON-043 FU-3 (NF3): the RED steps in test_oracle_frozen_exclusions.sh assert the exit code, not the reason | UNSET | UNSET |
 | CON-052 | Task | Queued | Low | CON-043 FU-4 (NF4): print a stderr NOTE when an explicit --exclusions path is not a regular file | UNSET | UNSET |
 | CON-053 | Task | Queued | Low | CON-043 FU-5 (NF5): report a voided exclusion entry before rule 3 resolves the base | UNSET | UNSET |
-| CON-054 | Bug | Queued | Medium | five default-tier multitrack guard tests build their RED artifact from 'git show HEAD:' and fail on main | UNSET | UNSET |
 | CON-055 | Task | Queued | Medium | atm1217-base FU-1 (R2-1): widen the shell= directive value list in precheck_pack_run.py to the table measured against shellcheck, with a bats parse rule | UNSET | UNSET |
 | CON-056 | Task | Queued | Medium | atm1217-base FU-2 (R2-2 and R2-5): map shebang ash to dash and busybox sh to busybox, adopt reviewer mutant NM5 | UNSET | UNSET |
 | CON-057 | Task | Queued | Medium | atm1217-base FU-3 (R2-3 and R2-4): adopt reviewer mutants NM1, NM2 and NM3 verbatim as killing cases | UNSET | UNSET |
@@ -87,7 +85,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-068 | Task | Queued | Low | CON-047 census FU-4 (R3-12): durable evidence for the census-safe rounds (bundle ref, probe corpora) | UNSET | UNSET |
 | CON-069 | Task | Queued | Low | CON-047 census FU-5 (R3-8 to R3-11): nits from review round 3 of vehicle/census-safe | UNSET | UNSET |
 | CON-070 | Bug | Queued | Medium | CON-030 class follow-up: whitespace and line splitting of git submodule names/paths in validate_submodule.py, three gates, baseline_replay.sh and helix_deps_manifest.py | UNSET | UNSET |
-| CON-071 | Bug | Queued | Medium | multitrack_sessions.sh: 'shift 2>/dev/null \|\| true' is fatal under dash on an empty argument list, so the no-argument call prints nothing | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
 | CON-072 | Task | Queued | Low | Vendor the RB-05 mock claude into the constitution so the two mock-driven multitrack guards and the redpin carrier legs run standalone | UNSET | UNSET |
 | CON-073 | Task | Queued | Low | Census guard tests/test_no_head_red_builder.sh scans its own positive-control copies when TMPDIR is inside tests/ (third self-carrier, review R2-2) | UNSET | UNSET |
 | CON-074 | Task | Queued | Low | Adopt reviewer mutant RM-1 (census file filter drops _mutation_test.sh) as a leg of the census mutation test (review R2-3) | UNSET | UNSET |
@@ -108,7 +105,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-091 | Task | Operator-blocked | Low | CON-031 excluded X2: two orphan reference copies under scripts/fastcycle/lib/ diverge from the copies the test uses (awaiting operator decision O2) | UNSET | UNSET |
 | CON-094 | Task | Queued | Low | Manifest-triage wording nits: 24 not 26 tests, census 844 not 843, row order (review F10) | UNSET | UNSET |
 | CON-095 | Task | Queued | Low | Bisect escape probe: compute the ../ depth from TMPDIR and use a per-run victim file (review F11) | UNSET | UNSET |
-| CON-096 | Bug | Queued | Medium | Two multitrack RED tests pinned to history fail when their dependency is present (review F12) | none — UNREPRODUCED | not-started |
 | CON-098 | Bug | Queued | Medium | Eleven fastcycle tests pass alone but fail in the batch (inventory class B) | none — UNREPRODUCED | not-started |
 | CON-101 | Bug | Queued | Low | test_precheck_shellcheck_red.sh times out under load with an M11 mutation-flip traceback (inventory class D2) | none — UNREPRODUCED | not-started |
 | CON-102 | Task | Queued | Low | Fastcycle consumer-data helper test: directory case, absolute-path-with-space, pin commit_stage/prebuild_tsv/metatest_r4/monday effective paths (review R2-1, R2-2) | UNSET | UNSET |
@@ -582,3 +578,4 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-651 | Bug | Queued | Medium | Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the canonical document-sync engine (scripts/reporting/report_item.sh, which invokes the configured sync_command 'scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats') regenerated docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44 header: the committed versions began '# Issues_Summary' then '**Revision:** 23' and '**Last modified:** 2026-12-04T21:39:08Z' (and '# Fixed_Summary' with Revision 17), and after the export those two lines were gone (git diff HEAD~1 -- docs/Fixed_Summary.md shows exactly '-**Revision:** 17 / -**Last modified:** ...' as the only removals). docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is specific to the two SUMMARY generators, not to the exporter as a whole. Consequences: §11.4.44 requires every IN-scope tracked Markdown document to carry the header, and §11.4.53/§11.4.19 make these summaries mandatory companions regenerated on every change — so the canonical, mandated path (regenerate from the DB) produces a document that violates a pre-build gate, and the only way to keep the gate green is to hand-author a header the generator will strip again on the next run. scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED with 'no §11.4.44 Revision header within the first 40 lines — nothing written (this script never creates a header)'. Fix: make the summary generation emit the header (revision carried forward and incremented, timestamp set at generation), so that regeneration is idempotent with respect to §11.4.44; add a paired regression test that runs the export twice and asserts the header survives with a rising revision; and add the header assertion to the summary generator's own gate rather than relying on a downstream check. Acceptance: the export, run twice on the same tree, leaves both summaries with a §11.4.44 header and a strictly increasing Revision, and no human hand-edit is needed to keep the pre-build sweep green.  **Affected scope / file-scope manifest:** scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test; the summary gate | UNSET | UNSET |
 | CON-652 | Bug | Queued | Medium | Commit fce6556f (a ruff lint cleanup claiming behaviour proven unchanged) wrapped the two implicitly concatenated literals of tree_ident's git submodule foreach command in parentheses INSIDE the argv list, so git received two arguments instead of one; git concatenates them into a broken sh -c command, foreach returns 128, tree_ident fail-closes to dirty=unknown and main() returns PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised submodule, so no such run can ever be a section 11.4.40 full retest. Reproduced in isolation on a clean two-commit fixture with one submodule (sub dir): two args -> rc 128 'run_command returned non-zero status'; one arg -> rc 0. Found while closing CON-030, whose own end-to-end assertion reaches rc 10 for this reason. | UNSET | UNSET |
 | CON-653 | Bug | Queued | High | REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0): python3 scripts/validation/git_env_class_census.py exits 1 with members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572, tracked=accounted, unclassified=0), and tests/test_git_env_class.sh --only-census case C1 FAILs ('census of this tree exit 1'); every other case (C1b/C1c/C1d independent-instrument needles) is green, so the instrument sees. WHAT: the class CON-402 closed is open again in the whole-tree sense. SCOPE: 117 shell, 50 python, 2 js and 2 ts files; by kind 113 'mentions git, no file-level scrub and no exemption row', 46 real git writers with no scrub, 4 python scrubs in the ineffective form, 3 scrub lines whose list differs from CL_GIT_SCRUB_VARS, 2 files refused on a U+001B control character, 1 writer reached through a wrapper (pr_git) that does not scrub, 2 TypeScript files for which the census defines no canonical scrub form. ROOT CAUSE (measured): of the 171, 160 were added after the CON-402 landing e90d4aea and the remaining 11 existed at it but were each edited since (1 to 17 commits each), and nothing re-checked them, because the census is invoked only by tests/test_git_env_class.sh (a full-suite manifest entry) -- no pre-build, pull-seam or commit-seam gate runs it. The census was PASS at its landing (docs/qa/gitenv_class_r4_2026_11_15/README.md: members=551 hermetic=470 exempt=81 unscrubbed=0); the universe has since grown 1694 -> 2572. This is the section 11.4.205 failure one level up from the bug it guards: a check that runs only when someone runs the full suite. ACCEPTANCE: the census exits 0 on main with a control needle, each of the 171 either scrubbed or carrying a justified exemption row from the closed reason set, and a seam (post_update_hook step and the pre-build gate list) runs the census so the count cannot grow again; the paired mutation proves the seam FAILs on a newly unscrubbed file. NOT the same item as CON-402 (whose source fix, scrub mechanism and census instrument are landed and live-verified: a scrubbed gate leaves a sentinel repository UNCHANGED under an ambient GIT_DIR) nor CON-403 to CON-410/CON-450/CON-493/CON-592 (per-finding follow-ups of the census instrument's precision), and not a duplicate of CON-086 or CON-411 (full-suite manifest rows). Source: this session's live census run; transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument's own evidence. | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| CON-654 | Bug | Queued | medium | Spotted while closing CON-044 (mission v74, 2026-12-06). Running 'bash scripts/gates/cm_oracle_strategy_named_and_independent.sh --quiet' at HEAD d023688a prints 'ratchet total=3166 files_over_baseline=221 new_or_modified_unannotated=0 lowerable=0 stale_entries=0 excluded=3' and ORACLE-VERDICT FAIL mode=ratchet over=221. The ratchet is therefore permanently above baseline, so the gate cannot act as a guard (§11.4.135 coverage semantics: a gate that is always red is not a check). Because the base is the oldest merge-base, rule 3 reports 0 new/modified unannotated functions, so nothing here is a fresh regression; the baseline entries are stale relative to the merged tree. Resolution is either annotation work on the 221 files or a recorded operator decision (§11.4.66) to re-baseline; never a silent 'it was already red'. Not fixed in the CON-044 change, which touches only the gate's documented '# basis:' decision. | UNSET | UNSET |
