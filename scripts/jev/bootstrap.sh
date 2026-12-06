@@ -726,7 +726,9 @@ if stage_begin 3 "detect-models" "$S3_KEY"; then
   endpoints_json="$(jq -Rn --argjson now "$NOW" --arg gwr "$gw_running" '[inputs | select(length > 0) | split("\t") |
       {id:.[0], source:.[1], model:.[2],
        reachable:(if .[3]=="true" then true elif .[3]=="false" then false else null end),
-       parallel:((.[4] | tonumber? ) // 1), probed_at:$now, reason:null}
+       # probed_at records WHEN this run DETERMINED reachability, never when the record was generated (CON-507,
+       # section 11.4.289(D)): a cache row is CACHED, not probed, so its determination time is UNKNOWN -> null.
+       parallel:((.[4] | tonumber? ) // 1), probed_at:(if .[3]=="null" then null else $now end), reason:null}
       + (if (.[5] // "") != "" then {url:.[5]} else {} end)
       + (if (.[7] // "") != "" then {ca_file:.[7]} else {} end)
       + (if (.[8] // "") != "" then {key_var:.[8]} else {} end)
@@ -743,9 +745,11 @@ if stage_begin 3 "detect-models" "$S3_KEY"; then
       _cpath="$(jq -r --arg kv "$_ckv" '[(.hosted // {})[] | select(.key_var == $kv) | .systemone_path][0] // "/v1/systemone"' "$PINS_FILE" 2>/dev/null || echo /v1/systemone)"
       _ccls="$(auth_probe_memo "$_ckv" "${_curl%/}${_cpath}" "$_cmodel")"
       case "$_ccls" in 2xx) _creach=true ;; unavailable|refused) _creach=null ;; *) _creach=false ;; esac   # reachable = answered 2xx ONLY (S3)
-      endpoints_json="$(jq -c --arg id "$_cid" --arg cls "$_ccls" --arg r "$_creach" --arg pp "$_cpath" \
+      endpoints_json="$(jq -c --arg id "$_cid" --arg cls "$_ccls" --arg r "$_creach" --arg pp "$_cpath" --argjson now "$NOW" \
         'map(if .id == $id then . + {reachable:(if $r=="true" then true elif $r=="false" then false else null end), auth_status_class:$cls, probe_path:$pp,
-                                     reachable_basis:(if $r=="null" then "probe-unavailable" else "probe" end)} else . end)' <<<"$endpoints_json")"
+                                     reachable_basis:(if $r=="null" then "probe-unavailable" else "probe" end),
+                                     # a probe that could not answer determined nothing: no determination time (CON-507)
+                                     probed_at:(if $r=="null" then null else $now end)} else . end)' <<<"$endpoints_json")"
     done < <(printf '%s' "$endpoints_json" | jq -r '.[] | select(.source == "toolkit-cache" and (.key_var // "") != "") | [.id, .key_var, (.url // ""), .model] | @tsv' | tr '\t' '\037')
   fi
   # Hosted endpoints discovered through the operator's keys file (key variable NAMES from the provider pins).
@@ -777,7 +781,8 @@ if stage_begin 3 "detect-models" "$S3_KEY"; then
       if [ -n "${!_v:-}" ]; then _src="environment"; else _src="api-keys-file"; fi
       hosted_json="$(jq -c --arg id "hosted-$_n" --arg m "$_m" --arg u "$_u" --arg kv "$_v" --arg cls "$_cls" --arg r "$_reach" --arg src "$_src" --arg pp "$_p" --argjson now "$NOW" \
         '. + [{id:$id, source:$src, model:$m, reachable:(if $r=="true" then true elif $r=="false" then false else null end),
-               parallel:1, probed_at:$now, reason:null, url:$u, key_var:$kv, auth_status_class:$cls, probe_path:$pp,
+               parallel:1, probed_at:(if $r=="null" then null else $now end),   # no probe attempted / no answer => no determination time (CON-507)
+               reason:null, url:$u, key_var:$kv, auth_status_class:$cls, probe_path:$pp,
                reachable_basis:(if $r=="null" then "probe-unavailable" else "probe" end)}]' <<<"$hosted_json")"
     done <<<"${PIN_VARS//$'\t'/$'\x1f'}"
     endpoints_json="$(jq -c --argjson h "$hosted_json" '. + $h' <<<"$endpoints_json")"

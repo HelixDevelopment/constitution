@@ -293,6 +293,9 @@ m O3 "$DRF" 'if [ -e "$QFAIL" ]; then' 'if false; then'
 m O4 "$DRF" 'q() { sqlite3 -safe -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'q() { sqlite3 -safe -readonly -batch -noheader "$DB" "$1"; }'
 m O7 "$DRF" 'qa() { sqlite3 -safe -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'qa() { sqlite3 -safe -readonly -batch -noheader -ascii "$DB" "$1"; }'
 m O5 "$DRF" 'exec 4>&1 >"$DBDIR/out"' 'exec 4>&1'
+# --- CON-300: a shallow clone holds a truncated history; rev-list --count returns a short value with exit 0, so
+# the refusal is the only thing between the release entry and a silently wrong commit count ---
+m CON300a "$DRF" '  true) die "the repository is shallow (git rev-parse --is-shallow-repository): the counts since $PREV would be truncated; run in a full clone (git fetch --unshallow)" 3 ;;' '  true) : ;;'
 m O6 "$RRE" '    if unrendered:' '    if False:'
 # --- round 2: F1, R2, R5, F6, R6 (re-applied to the round-5 lines) ---
 m F1 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s\n'"'"' "$x_fetch" | rc_redact_cut 400; abort "fetch of $r main failed"; }'   # the round-4 design: redacted message printed

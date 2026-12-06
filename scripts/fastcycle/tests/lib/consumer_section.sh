@@ -22,7 +22,17 @@
 # fc_consumer_exit <rc>
 #   rc != 0: exit rc (a FAIL is never turned into a SKIP). rc = 0 and at least one section was skipped:
 #   prints "SKIP: <n> consumer-data section(s) skipped ... reason=topology_unsupported" and exits 77 (the run
-#   is not a full PASS). rc = 0 and nothing skipped: exit 0.
+#   is not a full PASS). rc = 0 and nothing skipped: exit 0. A counter that is not a non-negative integer is a
+#   usage error (exit 2), never a PASS.
+#
+# The skip counter is OWNED by this library, never inherited (CON-488): it starts at 0 the first time the
+# library is sourced in a shell and is then left alone (a second sourcing keeps the count this library made),
+# so a value in the caller's environment can neither turn one real skip into a PASS (an inherited -1 plus one
+# skip read as 0) nor fabricate a SKIP (an inherited 1 with nothing skipped).
+if [ -z "${_FC_CONSUMER_SECTION_OWNS_COUNTER:-}" ]; then
+  FC_CONSUMER_SECTIONS_SKIPPED=0
+  _FC_CONSUMER_SECTION_OWNS_COUNTER=1
+fi
 fc_consumer_section() {
   _fcs_label=$1; shift
   _fcs_root=$(cd "$(dirname "$0")/../../../.." 2>/dev/null && pwd) || _fcs_root=""
@@ -44,6 +54,8 @@ fc_consumer_section() {
 fc_consumer_exit() {
   case ${1:-} in ''|*[!0-9]*) echo "fc_consumer_exit: rc must be a non-negative integer, got '${1:-}'" >&2; exit 2 ;; esac
   [ "$1" -eq 0 ] || exit "$1"
+  case ${FC_CONSUMER_SECTIONS_SKIPPED:-0} in ''|*[!0-9]*)
+    echo "fc_consumer_exit: FC_CONSUMER_SECTIONS_SKIPPED must be a non-negative integer, got '${FC_CONSUMER_SECTIONS_SKIPPED:-}'" >&2; exit 2 ;; esac
   if [ "${FC_CONSUMER_SECTIONS_SKIPPED:-0}" -gt 0 ]; then
     echo "SKIP: $FC_CONSUMER_SECTIONS_SKIPPED consumer-data section(s) skipped, every other section passed (not a full PASS) reason=topology_unsupported"
     exit 77

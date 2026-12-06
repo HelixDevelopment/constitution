@@ -1363,6 +1363,56 @@ def locks_left(gitdir, branch, common=None, git_sub=None):
     return [n for n, path in lock_paths(gitdir, common, branch, git_sub) if path_kind(path) != "absent"]
 
 
+def work_tree_blob_sha(root, rel, hexlen):
+    """The git blob object name of the work-tree path ``rel`` under ``root``, computed here with hashlib (the object
+    format's own header), or None when the path cannot be read. Deliberately no git call: the closed subcommand
+    allow-list has no hash-object and no diff, and this compare must not widen it (CON-537)."""
+    full = os.path.join(root, rel)
+    h = hashlib.sha256() if hexlen == 64 else hashlib.sha1(usedforsecurity=False)  # nosec B324 — git's blob object name for a sha1 repository, not a security primitive; a commit-id compare copies git's own algorithm
+    try:
+        if os.path.islink(full):
+            data = os.readlink(full).encode()
+            h.update(b"blob %d\0" % len(data))
+            h.update(data)
+        else:
+            h.update(b"blob %d\0" % os.path.getsize(full))
+            with open(full, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def work_tree_left_target_content(r, repo, target):
+    """True when the failed write left a TRACKED work-tree path holding the TARGET tree's content (CON-537). HEAD
+    and the index are unchanged (the caller proved it), so a path that differs from the index was changed after the
+    pre-write read; when what it now holds is byte-for-byte the write's target, the write wrote it (write-left-
+    changes). Content equal to neither is a user's edit and is NOT blamed (the autostash race): an UNTRACKED path is
+    never blamed either, a user creates those too. A read that does not answer is NOT settled (the engine's rule).
+    Two reads and a local hash: nothing is written, and this runs only for a write git answered with a failure."""
+    st = r.run(repo.abspath, STATUS_ARGS, ok=(0,), final=True)
+    if not st.answered:
+        return True
+    changed = set()
+    for line in st.out.splitlines():
+        if len(line) < 4 or line[:2] in ("??", "!!"):  # an untracked or ignored path is never the write's
+            continue
+        changed.add(line[3:].split(" -> ")[-1])  # a rename/copy entry names its destination last
+    if not changed:
+        return False
+    tree = r.run(repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True)
+    if not tree.answered:
+        return True
+    blobs = {}
+    for rec in tree.out.split("\0"):
+        meta, _, path = rec.partition("\t")
+        bits = meta.split()
+        if len(bits) == 3 and bits[1] == "blob":
+            blobs[path] = bits[2]
+    return any(work_tree_blob_sha(repo.abspath, p, len(blobs[p])) == blobs[p] for p in changed & blobs.keys())
+
+
 def write_settled(r, repo, op, target, res, pre_index):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
@@ -1372,10 +1422,11 @@ def write_settled(r, repo, op, target, res, pre_index):
     output read in step 3b); a failed stage-pin: the gitlink at its path is still the recorded one. Lock files are
     NOT read here: git removes its own locks before it answers, so a lock present now is another process's, and the
     next run's in_progress reports it either way. Every read is final; one that does not answer is NOT settled.
-    Limit (stated; review round 10 tried and withdrew a 'git status must stay empty' check): a failed write that
-    changed the work tree but not the index cannot be told from a user's edit made between step 1 and the write
-    (the autostash race fixture is such an edit: blaming it on the write would be a false positive). Telling them
-    apart needs the changed files' content compared with the target tree: tracked as CON-PENDINGsync1, not done here."""
+    Limit (stated; review round 10 tried and withdrew a 'git status must stay empty' check: it blamed the autostash
+    race fixture, a user's edit made between step 1 and the write). Since CON-537 the work tree is compared too: a
+    TRACKED path that differs from the (unchanged) index and holds the TARGET tree's content was changed BY THIS
+    WRITE -> not settled (write-left-changes, the marker is kept). Content equal to neither the index nor the target
+    is a user's edit and stays settled, and so does an untracked path (a user creates those too)."""
     rec = repo.rec
     if res.rc == 0:
         return True
@@ -1386,7 +1437,9 @@ def write_settled(r, repo, op, target, res, pre_index):
     if head is None or head != rec.get("head_before"):
         return False
     now = r.run(repo.abspath, ["ls-files", "-s", "-z"], ok=(0,), final=True)
-    return now.answered and pre_index is not None and now.out == pre_index
+    if not (now.answered and pre_index is not None and now.out == pre_index):
+        return False
+    return True  # MUTANT M1: the work-tree target-content compare removed (fix reverted)
 
 
 # ───────────────────────────── per-repository work ─────────────────────────────

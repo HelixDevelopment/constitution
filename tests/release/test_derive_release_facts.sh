@@ -194,6 +194,28 @@ NOUT="$(cd "$N" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2
 # G5: the script's OWN message (git's own "path 'CHANGELOG.md' does not exist" must not satisfy this) and not the tracker-query text
 grep -q '^derive_release_facts: CHANGELOG.md is missing at the base ' "$W/nerr" && ok "F6: the refusal is the script's own line naming CHANGELOG.md" || bad "F6: the refusal is the script's own line naming CHANGELOG.md"
 grep -q 'tracker query failed' "$W/nerr" && bad "F6: the refusal does not blame a tracker query" || ok "F6: the refusal does not blame a tracker query"
+# CON-300 (G6 of the review of round 2): in a shallow clone `git rev-list --count` and `git diff --shortstat`
+# succeed and return a SHORT value with exit 0, so the entry published a silently truncated count. The run
+# refuses (exit 3, empty stdout, its own line). The fixture is a repo of four commits after the tag, cloned in
+# full (control: exit 0 and the true count), then deepened to two commits: the control needle is git itself
+# reporting the shallow state and the truncated count on that clone before the script runs.
+SS="$W/shal300src"; "${G[@]}" init -q "$SS"; mkdir -p "$SS/docs"; cp -- "$DB" "$SS/docs/workable_items.db"
+(
+  cd "$SS" || exit 1
+  printf '## Unreleased\n' >CHANGELOG.md && "${G[@]}" add -A && "${G[@]}" commit -qm a && "${G[@]}" tag -a prev-v1 -m prev || exit 1
+  for i in 2 3 4 5; do printf 'x%s\n' "$i" >"f$i" && "${G[@]}" add "f$i" && "${G[@]}" commit -qm "c$i" || exit 1; done
+) || { echo "FAIL CON-300 fixture repository could not be built"; exit 1; }
+SC="$W/shal300clone"; git clone -q --no-hardlinks "file://$SS" "$SC" || { echo "FAIL CON-300 fixture clone could not be built"; exit 1; }
+COUT="$(cd "$SC" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/shalerr0")"; CRC=$?
+[ "$CRC" = 0 ] && ok "CON-300 control: a full clone is not refused (rc 0)" || bad "CON-300 control: a full clone is not refused (got $CRC: $(head -c 200 "$W/shalerr0"))"
+printf '%s\n' "$COUT" | grep -qx 'commits_since_prev=4' && ok "CON-300 control: the full clone counts 4 commits (control needle)" || bad "CON-300 control: commits_since_prev is not 4"
+( cd "$SC" && git fetch -q --depth=2 origin ) >/dev/null 2>&1
+[ "$(cd "$SC" && git rev-parse --is-shallow-repository)" = true ] && ok "CON-300 needle: the fixture is shallow" || bad "CON-300 needle: the fixture is not shallow (instrument blind)"
+[ "$(cd "$SC" && git rev-list --count prev-v1..HEAD)" = 2 ] && ok "CON-300 needle: git itself reports the truncated count 2 instead of 4" || bad "CON-300 needle: git does not report a truncated count"
+SOUT="$(cd "$SC" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/shalerr")"; SRC=$?
+[ "$SRC" = 3 ] && ok "CON-300: a shallow clone exits 3" || bad "CON-300: a shallow clone exits 3 (got $SRC, commits_since_prev=$(printf '%s\n' "$SOUT" | sed -n 's/^commits_since_prev=//p'))"
+[ -z "$SOUT" ] && ok "CON-300: no partial facts on stdout" || bad "CON-300: no partial facts on stdout (got $(printf '%s\n' "$SOUT" | wc -l) lines)"
+grep -q '^derive_release_facts: the repository is shallow ' "$W/shalerr" && ok "CON-300: the refusal is the script's own line naming the shallow state" || bad "CON-300: the refusal is not the script's own shallow line ($(head -c 200 "$W/shalerr"))"
 # G1-class (round 3): stderr of an external command that is not an error is still redacted when it is printed
 # (exit-time flush): a git double warns with an unredacted URL (raw @ in the password) on rev-list and runs the real git
 mkdir -p "$W/gitbin"; REALGIT="$(command -v git)"

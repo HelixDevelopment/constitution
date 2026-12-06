@@ -76,15 +76,16 @@ append scripts/gates/cm_killpg_pgid_guard.sh; printf '%s\n' 'builtin source "$1"
 [ "$rc" = 2 ] && grep -q 'UNRESOLVED-SOURCE' <<<"$OUT"; chk $? "N3 builtin source of an unresolvable word is BLIND (rc=$rc)"
 # negatives stay negative: prose / arguments that merely contain the words do not trigger
 append scripts/gates/cm_killpg_pgid_guard.sh; printf '%s\n' 'echo "a command . b"; jq -e . "$0" >/dev/null; # eval ". x"' >>"$sb/w/scripts/gates/cm_killpg_pgid_guard.sh"; run "$sb/w"; rc=$?
-# KNOWN-FAIL (CON-047): the census attributes the awk classifier of cm_killpg_pgid_guard.sh (a quoted heredoc written to a
-# file and run as `awk -f "$SHAWKF"`) to jq once the file also runs jq, and reports it as jq-env. Not counted as PASS.
-# Pinned to CON-047's exact signature (review F3): rc 1, exactly one UNCOVERED line and it is a jq-env row of
-# cm_killpg_pgid_guard.sh, and no UNRESOLVED-SOURCE (a BLIND rc 2 would mean the echo/comment source-detection clauses regressed).
+# CON-047 CLOSED (2026-12-06): the two-hop `V -> file -> awk -f file` disown in the census (a value forwarded into a
+# foreign program file is not jq code) makes this case quiet, so its KNOWN-FAIL pin is removed and it is a plain positive
+# check again. The case can still be RED for a DIFFERENT, PRE-EXISTING reason: the real tree itself is BLIND (rc 2) on
+# scripts/gates/cm_tracked_symlink_not_absolute.sh:372 `. "$ROOT/$LIB_REL"`, an unresolvable source of the tree, so the
+# copied tree can never reach a verdict. That is reported as itself and is NOT absorbed into a known-fail.
 nunc="$(grep -c 'UNCOVERED' <<<"$OUT")"
-if [ "$rc" = 0 ]; then kchk 0 CON-047 "N3 negative (rc=0)"
-elif [ "$rc" = 1 ] && [ "$nunc" = 1 ] && grep -Eq 'UNCOVERED scripts/gates/cm_killpg_pgid_guard\.sh:[0-9]+ jq-env' <<<"$OUT" && ! grep -q 'UNRESOLVED-SOURCE' <<<"$OUT"; then
-  kchk 1 CON-047 "N3 negative: words in echo/jq argument/comment do not trigger (rc=$rc, signature matches CON-047)"
-else chk 1 "N3 negative: failure does NOT match CON-047's signature (rc=$rc uncovered=$nunc): $(printf '%s' "$OUT" | head -c 300)"; fi
+if [ "$rc" = 0 ]; then chk 0 "N3 negative (rc=0)"
+elif [ "$rc" = 2 ] && [ "$nunc" = 0 ] && grep -q 'UNRESOLVED-SOURCE scripts/gates/cm_tracked_symlink_not_absolute\.sh:372' <<<"$OUT"; then
+  chk 1 "N3 negative: dominated by the TREE's own pre-existing BLIND (UNRESOLVED-SOURCE cm_tracked_symlink_not_absolute.sh:372), no jq-env false positive (rc=$rc)"
+else chk 1 "N3 negative: failure is NOT the known tree BLIND (rc=$rc uncovered=$nunc): $(printf '%s' "$OUT" | head -c 300)"; fi
 fresh
 # review F1 end to end: a variable-held jq program whose assignment line also runs sed must be UNCOVERED (main's census FAILs it)
 append scripts/gates/cm_repro_first_anchor_wired.sh; printf '%s\n' "P='\$ENV'; x=\$(sed -n 1p /dev/null)" 'jq -n "$P" >/dev/null' >>"$sb/w/scripts/gates/cm_repro_first_anchor_wired.sh"; run "$sb/w"; rc=$?

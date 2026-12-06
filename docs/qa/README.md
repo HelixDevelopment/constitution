@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 13
-**Last modified:** 2026-12-06T14:45:04Z
+**Revision:** 14
+**Last modified:** 2026-12-06T15:25:13Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -871,3 +871,4 @@ against the same rule.)
 - [con034_con036_con047_con066_2026_12_06/CON-066.md](con034_con036_con047_con066_2026_12_06/CON-066.md) — census shape: reproduction + golden pair
 | [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |
 | [release_gate_hosted_static_2026_12_01/convergence_assessment](release_gate_hosted_static_2026_12_01/convergence_assessment.md) | PR #50 convergence assessment for §11.4.298 clause (H): the hosted-static release gate, what it replaces, and what it gives up. |
+- [con009_con011_census_2026_12_06/CON-009_CON-011.md](con009_con011_census_2026_12_06/CON-009_CON-011.md) — atm1220 mutant rows replayed out of tree: CON-009 (A/C/G/H/I) and CON-011 (N8) proved KILLED; CON-013 RW6 recorded as SURVIVED

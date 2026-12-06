@@ -42,6 +42,22 @@ if t_want G3; then tree g3
     t_check G3 "'codegraph … || true' masking -> exit 1" $? "rc=$RC out=$OUT"
 fi
 
+if t_want G3b; then tree g3b   # CON-018: a variable / expansion subcommand is undecidable, so the mask rule stays ARMED
+    printf '#!/bin/sh\nOP=sync\ncodegraph "$OP" . || true\n' > "$W/scripts/varq.sh"  # codegraph-guard: allow planted guard-test fixture
+    printf '#!/bin/sh\ncodegraph $OP init . || :\n' > "$W/scripts/varu.sh"  # codegraph-guard: allow planted guard-test fixture
+    printf '#!/bin/sh\ncodegraph "${OP:-index}" . || true\n' > "$W/scripts/varbr.sh"  # codegraph-guard: allow planted guard-test fixture
+    guard
+    [ "$RC" -eq 1 ] && printf '%s' "$OUT" | grep -q 'scripts/varq.sh:3' && printf '%s' "$OUT" | grep -q 'scripts/varu.sh:2' && printf '%s' "$OUT" | grep -q 'scripts/varbr.sh:2'
+    t_check G3b "variable/expansion subcommand masked with '|| true' -> exit 1 for every form (armed when the subcommand is undecidable)" $? "rc=$RC out=$OUT"
+fi
+
+if t_want G3c; then tree g3c   # golden-FALSE-with-carrier: probes are not masked invocations
+    printf '#!/bin/sh\nSTOCK="$(command -v codegraph 2>/dev/null || true)"\n' > "$W/scripts/probe.sh"  # codegraph-guard: allow planted guard-test fixture
+    printf '#!/bin/sh\ntype codegraph || true\n' > "$W/scripts/typep.sh"  # codegraph-guard: allow planted guard-test fixture
+    guard
+    t_check G3c "carrier: 'command -v codegraph || true' and 'type codegraph || true' are NOT flagged (exit 0)" "$RC" "rc=$RC out=$OUT"
+fi
+
 if t_want G4; then tree g4
     printf '#!/bin/sh\n# never run codegraph index directly here\necho ok\n' > "$W/scripts/c.sh"  # codegraph-guard: allow planted guard-test fixture
     printf 'import os\n# codegraph init is wrapped\nprint(1)\n' > "$W/scripts/c.py"  # codegraph-guard: allow planted guard-test fixture

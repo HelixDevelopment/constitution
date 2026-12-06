@@ -85,6 +85,14 @@ real scan ran and found nothing.
   best effort. A PASS means no unguarded group kill was *textually visible*; it is the pre-build layer only. The
   other three layers (§11.4.263(D) grep gate, runtime kernel audit rule, paired mutation regression) and the
   §11.4.287 runtime guard remain necessary. Do not present this as a security boundary.
+- **A checkout under a name that is not recorded in `.gitmodules` is scanned, never pruned** (CON-008, review
+  N-2). The prune rule is the *exact recorded-gitlink* rule: a submodule is pruned only when its directory path is
+  an exact `.gitmodules` path with an unambiguous entry, and only when that repository chain's own tracked
+  `helix-deps.yaml` marks it `third_party: true`. A module directory that exists under a different name than its
+  recorded path, or with no recorded name at all, therefore does not match and is **scanned** — the limit costs scan
+  time (and can raise findings in vendored code), never a miss. **Decision recorded (2026-12-06):** the threat model
+  does not widen for this shape, because the failure direction is fail-closed (scan more). If the threat model ever
+  widens to index/HEAD/`.git` edits outside the worktree-only model, this note is the place to re-open it.
 
 ## Internal behaviour
 Parses the argument set and validates `--window` and each `--exclude` through `exclude_glob_ok`, resolving the

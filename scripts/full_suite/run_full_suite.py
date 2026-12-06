@@ -2419,12 +2419,42 @@ def topology(root):
     return layout, n, gaps
 
 
+def ignored_digest(root):
+    """`<count>:<sha256 16 hex>` over the ignored files the tree hash covers (relative name + content identity),
+    or None when git cannot list them. CON-024: an ignored file can SHADOW a committed module and so change the
+    code that runs while `git status` stays clean, so a digest of those files belongs in the identity of the code
+    that ran. The set and the exclusions are the tree hash's (IGNORED_NOT_HASHED), so the two can never disagree
+    about which ignored file was planted."""
+    p = subprocess.run(["git", "-C", root, "ls-files", "-o", "-i", "--exclude-standard", "-z"],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    if p.returncode != 0:
+        return None
+    h, n = hashlib.sha256(), 0
+    for f in sorted(x for x in p.stdout.split(b"\0") if x):
+        if any(rx.search(os.fsdecode(f)) for rx in IGNORED_NOT_HASHED):
+            continue
+        n += 1
+        hrec(h, b"I", f)
+        hrec(h, b"D", file_digest(os.path.join(os.fsencode(root), f)))
+    return f"{n}:{h.hexdigest()[:16]}"
+
+
+def ident_core(ident):
+    """The identity without its trailing `ign=` field: the fields that describe a DIFFERENCE from HEAD (head,
+    subs, dirty). The end-of-run comparison uses this, never the whole identity: a unit that writes an ignored
+    file (a build cache, a coverage file) changes ign= but is not a change of the code under test, and aborting a
+    run for it would turn a tolerated write into a hard FAIL. CON-024."""
+    return ident.split(" ign=")[0]
+
+
 def tree_ident(root):
     """Identity of the code that is about to run (F1, review r4): HEAD, the commits the submodules are
-    actually checked out at, and whether anything differs from them. Returns (ident string, dirty paths).
-    dirty = `git status --porcelain` of the root (untracked files, modified or drifted submodules
-    included) plus the same inside every submodule (recursive). Ignored files are not counted as dirty
-    (they are hashed into the tree hash). Any git failure here reads as dirty=unknown (fail closed)."""
+    actually checked out at, whether anything differs from them, and the ignored files. Returns (ident string,
+    dirty paths). dirty = `git status --porcelain` of the root (untracked files, modified or drifted submodules
+    included) plus the same inside every submodule (recursive). Ignored files are not counted as dirty and cannot
+    be: they are not a difference from HEAD. They ARE named in the identity as `ign=<count>:<hash>` (CON-024: a
+    planted ignored file can shadow a committed module and change the code that runs while the tree reads clean).
+    Any git failure here reads as dirty=unknown / ign=unknown (fail closed)."""
     head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, check=False)
     head_s = head.stdout.decode(errors="replace").strip() if head.returncode == 0 else "nogit"
@@ -2454,7 +2484,8 @@ def tree_ident(root):
         dh = h.hexdigest()[:16]
     else:
         dh = "clean"
-    return f"head={head_s[:12]} subs={subs} dirty={dh}", dirty
+    ign = ignored_digest(root) if st.returncode == 0 else None
+    return f"head={head_s[:12]} subs={subs} dirty={dh} ign={ign if ign is not None else 'unknown'}", dirty
 
 
 def sub_paths(root):
@@ -2689,6 +2720,33 @@ def rec_matches(o, u, sha, tree, rhash, ctx):
     (path, args), HEAD sha, working-tree hash, runner hash and context hash. The display id is never compared."""
     return (rec_key(o) == u["key"] and o["sha"] == sha and o["tree"] == tree and o["runner_hash"] == rhash
             and o["ctx"] == ctx)
+
+
+def resume_problem(o, u, outdir):
+    """CON-027: a record that THIS run will resume or count must be re-provable from its own artifacts, because
+    the hash chain of results.jsonl proves only that the file was not edited in place -- a forger who recomputes
+    seq and prev writes a chain that verifies, and the record would then be resumed without anyone re-judging the
+    log it claims to summarise. Returns "" when the record is as trustworthy as the moment it was written, or a
+    problem sentence. Two checks, both cheap and both decisive:
+      * the log it names exists and hashes to its log_sha256 (a rewritten log, or a deleted log, is caught here);
+      * when the verdict was DECIDED by judge() from the log (`exit-code`, `exit-code-only`, `summary`), the log
+        re-judges to the same verdict at the recorded rc. A record written by another decider (a runner timer, a
+        log-cap overflow, a runner-absent SKIP, the go-test network reclassification) is not re-judged: its
+        verdict comes from a fact the log does not carry, so re-judging would report a false integrity error."""
+    if not o["log"]:
+        return ""
+    body = file_bytes(os.path.join(outdir, o["log"]))
+    if body is None:
+        return f'its log {o["log"]} is missing'
+    if hashlib.sha256(body).hexdigest() != o["log_sha256"]:
+        return f'its log {o["log"]} does not hash to its recorded log_sha256'
+    if o["verdict_source"] not in ("exit-code", "exit-code-only", "summary"):
+        return ""
+    verdict, _reason, _source, _counts = judge(o["rc"], o["reason"] == "per_unit_timeout_reached",
+                                               body[-TAIL_BYTES:].decode("utf-8", errors="replace"), u["runner"])
+    if verdict != o["verdict"]:
+        return f'its log re-judges to {verdict} at rc {o["rc"]}, not the recorded {o["verdict"]}'
+    return ""
 
 
 # ----------------------------------------------------------------------------- verdict parsing
@@ -3647,6 +3705,20 @@ def main(argv):
     def key_ok(o, u):
         return rec_matches(o, u, sha, tree, rhash, ctx)
 
+    # CON-027: every record this run may resume from, or count in its summary, is re-proved from its own log
+    # BEFORE the first unit runs. The chain check in Results proves the file was not edited in place; only this
+    # proves the record still says what its log says.
+    for o_ in res.recs:
+        if o_["verdict"] not in EXECUTED:
+            continue
+        u_ = next((x for x in units if key_ok(o_, x)), None)
+        if u_ is None:
+            continue
+        prob = resume_problem(o_, u_, outdir)
+        if prob:
+            raise Fatal(2, f'results integrity: {res.path} line {o_["seq"] + 1} ({u_["id"]}, {o_["verdict"]}) '
+                           f'cannot be re-proved: {prob}')
+
     mode = "full" if heavy else "default"
     out(f"full-suite runner  sha={sha[:12]} tree={tree[:12]} ctx={ctx} mode={mode} out={outdir}")
     out(cline)
@@ -3776,7 +3848,7 @@ def main(argv):
         ident_end = tree_ident(root)[0]
         if qid != qid0 or ident_unknown(qid):
             id_changed = f"at the end of the run: {ident_diff(qid0, qid)}"
-        elif ident_end != ident:
+        elif ident_core(ident_end) != ident_core(ident):
             id_changed = f"at the end of the run: {ident} -> {ident_end}"
     summ = [f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}", cline, f'units={total} (run in this mode={sum(u["run"] for u in units)}, heavy not run={sum(not u["run"] for u in units)}); known-failures table: {known_state} ({known})']
     for v in VERDICTS:

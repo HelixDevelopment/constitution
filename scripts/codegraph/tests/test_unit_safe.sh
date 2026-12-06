@@ -883,8 +883,14 @@ if t_want U58; then setup u58; rich_setup
     t_check U58 "untrusted env / path (missing AND existing file) / file values are sanitised before echo: no forged 'PREFLIGHT PASS' / 'heap_mb=' line, no ESC byte" $bad "$why"
 fi
 if t_want U59; then setup u59; rich_setup
+    # The convention file's ABSOLUTE path is echoed through san (cut -c1-200), so the case must compare against that
+    # truncated text (CON-212): the project is placed deep enough that the path IS truncated, which makes the case
+    # pin the truncation itself instead of depending on how deep the host's TMPDIR happens to be.
+    DP="$W/$(printf 'd%.0s' $(seq 1 120))/$(printf 'e%.0s' $(seq 1 120))/proj"; mkdir -p "$DP"; cp -a "$P/." "$DP/"; P="$DP"
     mkdir -p "$P/config/index"; printf 'min_mem_avail_gib: 20\n' > "$P/config/index/writer_limits.yaml"
-    rich_pf $((19 * GK)); r1=0; has_line "min_mem_avail_kb=$((20 * GK))" && has_txt 'config/index/writer_limits.yaml min_mem_avail_gib' || r1=1
+    conv="$P/config/index/writer_limits.yaml"
+    rich_pf $((19 * GK)); r1=0
+    { [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1
     printf 'min_mem_avail_gib: 24\n' > "$W/other.yaml"; rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$W/other.yaml"; r2=0; has_line "min_mem_avail_kb=$((24 * GK))" || r2=1
     rm -f "$P/config/index/writer_limits.yaml"; mkdir "$P/config/index/writer_limits.yaml"; rich_pf $((64 * GK)); r3=0; refused && has_txt 'not a regular file' || r3=1
     rmdir "$P/config/index/writer_limits.yaml"; r4=0

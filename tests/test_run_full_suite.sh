@@ -932,7 +932,8 @@ run "$TD" "$T/o_td0" --include-heavy
 chk "F1: clean committed tree -> rc 0 (golden-FALSE)" "$RC" "0"
 has "F1: identity in the PASS-FULL RESULT line" '^RESULT: PASS-FULL .*head=[0-9a-f]{12} subs=[0-9a-f]{16} dirty=clean' "$T/o_td0.log"
 has "F1: identity in summary.txt" '^identity of the code that ran: head=' "$T/o_td0/summary.txt"
-chk "F1: each record carries the identity" "$(rec "$T/o_td0" tests/a/test_td.sh ident | sed 's/head=[0-9a-f]*/H/')" "H subs=$(rec "$T/o_td0" tests/a/test_td.sh ident | sed 's/.*subs=\([0-9a-f]*\).*/\1/') dirty=clean"
+chk "F1: each record carries the identity" "$(rec "$T/o_td0" tests/a/test_td.sh ident | sed 's/head=[0-9a-f]*/H/; s/ ign=.*//')" "H subs=$(rec "$T/o_td0" tests/a/test_td.sh ident | sed 's/.*subs=\([0-9a-f]*\).*/\1/') dirty=clean"
+has "F1: the identity names the ignored files too (CON-024)" 'ign=[0-9]+:[0-9a-f]{16}|ign=unknown' "$T/o_td0/summary.txt"
 echo z > "$TD/sub/g"; gitc "$TD/sub" add g; gitc "$TD/sub" commit -q -m drift
 run "$TD" "$T/o_td1" --include-heavy
 chk "F1: drifted submodule (+) refused -> rc 9" "$RC" "9"
@@ -2270,6 +2271,102 @@ if command -v go >/dev/null 2>&1; then
   has "CON-030 r5 K9: verify names the plan refusal" '^MANIFEST: plan \(default mode\): plan: two different units are both shown as' "$T/h1_v.log"
   vfy "$T/h1c" "$T/h1c_v.log"; chk "CON-030 r5 K9 control: verify on the x/gomod control -> rc 0" "$RC" "0"
 else echo "SKIP CON-030 r5 K9 cases: reason go_not_installed"; fi
+
+# =========================================================================== CON-024: the identity names the ignored files
+# An ignored file can SHADOW a committed module and so change the code that runs while `git status` stays clean.
+# The identity of the code that ran must therefore change when one is planted; `dirty` must NOT (it is not a
+# difference from HEAD), so the assertion below fails for exactly one reason and names it.
+c24="$T/c24"; mkroot "$c24"; sut "$c24" tests/a/test_a.sh 'echo "passed=1 failed=0"'
+printf 'ignored_cache/\n' > "$c24/.gitignore"
+gen "$c24"; gitc "$c24" add -A; gitc "$c24" commit -q -m fx
+ident_of() { # $1 engine $2 root -> the whole identity line of tree_ident
+  python3 -I - "$1" "$2" <<'PY'
+import sys, importlib.util
+s = importlib.util.spec_from_file_location("e", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.tree_ident(sys.argv[2])[0])
+PY
+}
+id0=$(ident_of "$ENGINE" "$c24")
+chk "CON-024: the identity is stable on an unchanged tree (so a later difference is the plant)" "$(ident_of "$ENGINE" "$c24")" "$id0"
+mkdir -p "$c24/ignored_cache"; printf 'SHADOW = 1\n' > "$c24/ignored_cache/pkg.py"
+# control needles: the plant really is invisible to git (else the next check would prove nothing about ignores)
+chk "CON-024 control: git status is empty, so the plant is really an IGNORED file" \
+  "$(git -C "$c24" status --porcelain=v1 --untracked-files=all | wc -l)" "0"
+id1=$(ident_of "$ENGINE" "$c24")
+chk "CON-024: the plant leaves dirty=clean (it is not a difference from HEAD)" \
+  "$(printf '%s' "$id1" | grep -o 'dirty=[^ ]*')" "dirty=clean"
+chk "CON-024: the identity CHANGES when an ignored file is planted" "$([ "$id0" != "$id1" ] && echo changed || echo same)" "changed"
+# RED: the pre-fix identity (no ign= field) cannot tell the two trees apart, so the check above is load-bearing.
+M24="$T/m24/full_suite/run_full_suite.py"; mkdir -p "$(dirname "$M24")"
+python3 -I - "$ENGINE" "$M24" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+fix = ' ign={ign if ign is not None else \'unknown\'}"
+if src.count(fix) != 1:
+    sys.exit("PREMISE GONE: the ign= field of the identity was not found exactly once")
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(fix, '"'))
+PY
+if [ -f "$M24" ]; then
+  rm -f "$c24/ignored_cache/pkg.py"; rmdir "$c24/ignored_cache"
+  m0=$(ident_of "$M24" "$c24"); mkdir -p "$c24/ignored_cache"; printf 'SHADOW = 1\n' > "$c24/ignored_cache/pkg.py"
+  chk "CON-024 RED: without the ign= field the planted ignored file leaves the identity identical" \
+    "$([ "$(ident_of "$M24" "$c24")" = "$m0" ] && echo same || echo changed)" "same"
+else ko "CON-024 RED: the mutant could not be built (the assertion would be vacuous)"; fi
+
+# =========================================================================== CON-027: a re-chained record is re-proved
+# results.jsonl's hash chain proves only that the file was not edited IN PLACE: a forger who recomputes seq and
+# prev, and keeps the genuine log, writes a chain that verifies. On resume such a record was consumed without its
+# log being re-judged, so a FAIL could be resumed as a PASS. The guard re-judges: the log must match log_sha256
+# and (when the verdict came from judge()) must re-judge to the recorded verdict.
+forge() { # $1 results.jsonl $2 unit path -> flip that unit's FIRST record to PASS and re-chain the whole file
+  python3 -I - "$1" "$2" <<'PY'
+import hashlib, json, sys
+p, want = sys.argv[1], sys.argv[2]
+recs = [json.loads(l) for l in open(p, encoding="utf-8").read().split("\n") if l]
+hit = [o for o in recs if o.get("path") == want]
+if not hit:
+    sys.exit("PREMISE GONE: no record for " + want)
+hit[0]["verdict"], hit[0]["reason"], hit[0]["verdict_source"] = "PASS", "", "exit-code"
+out, prev = [], "0" * 64
+for i, o in enumerate(recs):
+    o["seq"] = i; o["prev"] = prev
+    raw = json.dumps(o, sort_keys=True); out.append(raw); prev = hashlib.sha256(raw.encode()).hexdigest()
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PY
+}
+c27() { # $1 runner $2 out -> RC of a run against the existing out dir (resume)
+  bash "$1" --root "$c27r" --out "$2" >"$2.log" 2>&1; echo $?
+}
+c27r="$T/c27"; mkroot "$c27r"; sut "$c27r" tests/a/test_bad.sh 'echo "passed=0 failed=1"' 'exit 1'
+sut "$c27r" tests/a/test_ok.sh 'echo "passed=1 failed=0"'
+gen "$c27r"; gitc "$c27r" add -A; gitc "$c27r" commit -q -m fx
+chk "CON-027 control: the fixture's failing unit really FAILs on a first run" "$(c27 "$R" "$T/o_c27a")" "1"
+# GREEN control: an HONEST record set is resumed (a guard that refused every resume would break resume altogether)
+chk "CON-027 control: a second run resumes the honest records (still FAIL from the genuine bad unit)" "$(c27 "$R" "$T/o_c27a")" "1"
+chk "CON-027 control: it says so for the PASS unit" "$(grep -c 'resumed tests/a/test_ok.sh (PASS)' "$T/o_c27a.log")" "1"
+forge "$T/o_c27a/results.jsonl" tests/a/test_bad.sh
+chk "CON-027: a forged re-chained PASS record refuses the resume (rc 2)" "$(c27 "$R" "$T/o_c27a")" "2"
+has "CON-027: the refusal is a results integrity error naming the re-judged verdict" \
+  'results integrity: .*results\.jsonl line [0-9]+ \(tests/a/test_bad\.sh, PASS\) cannot be re-proved: its log re-judges to FAIL' "$T/o_c27a.log"
+# RED: the pre-fix engine (no re-proof) resumes the forged record and reports it as a PASS.
+M27="$T/m27/full_suite/run_full_suite.py"; mkdir -p "$(dirname "$M27")"
+python3 -I - "$ENGINE" "$M27" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+begin = "    # CON-027: every record this run may resume from"
+end = "                           f'cannot be re-proved: {prob}')\n"
+i, j = src.find(begin), src.find(end)
+if i < 0 or j < 0:
+    sys.exit("PREMISE GONE: the CON-027 re-proof block was not found")
+open(sys.argv[2], "w", encoding="utf-8").write(src[:i] + src[j + len(end):])
+PY
+if [ -f "$M27" ]; then
+  M27R="$T/m27/run_full_suite.sh"; cp "$R" "$M27R"; chmod +x "$M27R"
+  chk "CON-027 RED control: the mutant FAILs the fixture on a first run (same fixture, same verdict)" "$(c27 "$M27R" "$T/o_c27b")" "1"
+  forge "$T/o_c27b/results.jsonl" tests/a/test_bad.sh
+  chk "CON-027 RED: without the re-proof the forged PASS record is resumed and the run is green" "$(c27 "$M27R" "$T/o_c27b")" "0"
+  has "CON-027 RED: the mutant resumes the forged record" 'resumed tests/a/test_bad.sh \(PASS\)' "$T/o_c27b.log"
+else ko "CON-027 RED: the mutant could not be built (the assertion would be vacuous)"; fi
 
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

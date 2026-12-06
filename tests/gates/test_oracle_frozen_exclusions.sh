@@ -62,12 +62,16 @@ FROZEN='def test_a():
 def test_b():
     assert 2
 '
+# The blob id exactly as the OWNING repository computes it -- its object format and its filters -- mirroring the gate's
+# excl_blob_id(). `git hash-object` without -C uses the object format of the repository that contains the CWD, so a
+# caller cwd inside a sha256 repository would otherwise record a 64-hex id for a sha1 fixture (CON-050).
+own_blob() { git -C "$1" hash-object --path="$2" -- "$2" 2>/dev/null; }
 mkrepo() { # $1 dir ; $2 ceiling ; $3 class (default frozen-red-evidence); entry for frozen/test_frozen.py with its real blob sha
     local d="$1" sha
     mkdir -p "$d/config" "$d/frozen"; git -C "$d" init -q 2>/dev/null
     printf '%s' "$FROZEN" > "$d/frozen/test_frozen.py"
     printf '# baseline\n' > "$d/config/oracle_ratchet_baseline.txt"
-    sha=$(git hash-object --no-filters "$d/frozen/test_frozen.py")
+    sha=$(own_blob "$d" frozen/test_frozen.py)
     printf '# frozen evidence exclusions\n# ceiling: %s\nfrozen/test_frozen.py\t%s\t%s\tarchived RED evidence, cannot run\n' "$2" "${3:-frozen-red-evidence}" "$sha" > "$d/$EXC"
     printf 'one\n' > "$d/README.md"; commit "$d" c1; printf 'two\n' >> "$d/README.md"; commit "$d" c2
 }
@@ -208,7 +212,7 @@ mknested() { # $1 dir ; $2 mode: crlf | eolcrlf | ident | sha256 ; sets NESTED_B
 writelist() { printf '# ceiling: 1\nfrozen/test_frozen.py\tfrozen-red-evidence\t%s\tarchived RED evidence, cannot run\n' "$2" > "$1/$EXC"; commit "$1" list; }
 for mode in crlf eolcrlf ident; do
     mknested "$sb/f3_$mode" "$mode"; writelist "$sb/f3_$mode" "$NESTED_BLOB"
-    raw=$(git hash-object --no-filters "$sb/f3_$mode/frozen/test_frozen.py")
+    raw=$(git -C "$sb/f3_$mode/frozen" hash-object --no-filters -- test_frozen.py)
     # control needles: the checkout really changed the bytes, and git itself calls the file unmodified
     [ "$raw" != "$NESTED_BLOB" ] && [ -z "$(git -C "$sb/f3_$mode/frozen" status --porcelain)" ]; chk $? "F3 $mode: control: worktree bytes differ from the blob (raw $raw) and git status is clean"
     run "$sb/g_new" "$sb/f3_$mode" --quiet
@@ -220,13 +224,27 @@ mknested "$sb/f3_s256" sha256; writelist "$sb/f3_s256" "$NESTED_BLOB"
 [ "${#NESTED_BLOB}" = 64 ]; chk $? "F3 sha256: control: the owning repository reports a 64-hex blob id (${#NESTED_BLOB})"
 run "$sb/g_new" "$sb/f3_s256" --quiet
 [ "$RC" = 0 ] && grep -q $'\texcluded=1\tvoided=0\t' <<<"$OUT"; chk $? "F3 sha256 owning repo: its 64-hex blob id is accepted (rc=$RC)"
-writelist "$sb/f3_s256" "$(git hash-object --no-filters "$sb/f3_s256/frozen/test_frozen.py")"
+# the SAME bytes hashed by a sha1 repository: that 40-hex id must be rejected. The id is produced in a sha1 scratch repo
+# by an explicit -C, so it stays a sha1 id whatever the caller's cwd object format is (CON-050).
+mkdir -p "$sb/sh1/frozen"; git init -q "$sb/sh1" 2>/dev/null
+cp "$sb/f3_s256/frozen/test_frozen.py" "$sb/sh1/frozen/test_frozen.py"
+sha1id=$(own_blob "$sb/sh1" frozen/test_frozen.py)
+[ "${#sha1id}" = 40 ] && [ "${#NESTED_BLOB}" = 64 ]; chk $? "F3 sha256: control: the same bytes also hash to a 40-hex id in a sha1 repository (${#sha1id})"
+writelist "$sb/f3_s256" "$sha1id"
 run "$sb/g_new" "$sb/f3_s256" --quiet
 [ "$RC" = 1 ] && grep -q 'VOIDED' <<<"$OUT"; chk $? "F3 sha256 owning repo: a sha1 id of the same bytes is VOIDED, rc=1 (rc=$RC)"
 # the caller's cwd is irrelevant: run from inside a sha256-format repository
 mkdir -p "$sb/cwd256"; git init -q --object-format=sha256 "$sb/cwd256" 2>/dev/null
 RUNCWD="$sb/cwd256" run "$sb/g_new" "$sb/r1" --quiet
 [ "$RC" = 0 ] && grep -q $'\texcluded=1\tvoided=0\t' <<<"$OUT"; chk $? "F3 cwd: running from inside a sha256 repository does not void a sha1 entry (rc=$RC)"
+# CON-050 guard: the FIXTURE BUILDER must hash in the owning repository too, never in the caller's cwd. Build the same
+# fixture with the process cwd inside a sha256-format repository: the recorded id must still be the owning repo's sha1,
+# so the entry stays excluded. A `git hash-object` without -C records a 64-hex id from that cwd, the gate voids the
+# entry (its id is the owning repo's sha1) and this leg fails.
+( cd "$sb/cwd256" && mkrepo "$sb/r_cwd256" 1 )
+[ -f "$sb/r_cwd256/$EXC" ]; chk $? "CON-050 guard: the fixture builder ran with the cwd inside a sha256 repository (control)"
+run "$sb/g_new" "$sb/r_cwd256" --quiet
+[ "$RC" = 0 ] && grep -q $'\texcluded=1\tvoided=0\t' <<<"$OUT"; chk $? "CON-050 guard: a fixture built with the cwd inside a sha256 repository is NOT voided (excluded=1 voided=0, rc=$RC)"
 
 # ── paired mutations: each mutant gate must be caught by the cases above ────────────────────────────────────────
 mut() { # $1 name ; $2 sed ; $3 repo ; $4 expected rc that the REAL gate gives ; $5 desc ; [$6 ERE the REAL output contains] ; [rest: extra gate args]
@@ -263,14 +281,22 @@ mut F8 's#^excl_refuse_write[(][)] [{]#excl_refuse_write() { return 1;#' "$sb/r2
 
 # ── Part B: the premise, on the REAL tree: no runner executes the 3 frozen files ───────────────────────────────
 L="$src/submodules/llmctl"; P=specs/009-jev-decision-models/evidence/p1-red-original/harness/py
-if [ ! -f "$L/$P/n_tests.py" ]; then
-    echo "SKIP part B: submodules/llmctl not checked out (topology_unsupported)"
+# The premise needs llmctl to be an INITIALISED submodule: its gitlink blob oracle reads the submodule's own object
+# store. The worktree files can be present while the repository metadata is gone (`git submodule status` reports it
+# with a leading '-'): `git -C submodules/llmctl` then walks UP to the parent repository, which holds a gitlink entry,
+# not the llmctl blobs, so the gitlink oracle reports a false FAIL for objects it cannot read at all (section
+# 11.4.201(1)). A submodule is its own repository only when git resolves its toplevel TO ITSELF -- `rev-parse
+# --git-dir` is not a discriminator here, it succeeds via the parent's discovery.
+lm_top=$(git -C "$L" rev-parse --show-toplevel 2>/dev/null); lm_ok=0
+[ -n "$lm_top" ] && [ "$lm_top" = "$(cd "$L" 2>/dev/null && pwd)" ] && lm_ok=1
+if [ ! -f "$L/$P/n_tests.py" ] || [ "$lm_ok" = 0 ]; then
+    echo "SKIP part B: submodules/llmctl is not an initialised git submodule (premise file present=$([ -f "$L/$P/n_tests.py" ] && echo yes || echo no), toplevel=${lm_top:-none}) (topology_unsupported)"
 else
     # real list covers exactly the 3 frozen files; every recorded id equals (a) the blob in llmctl at the gitlink the
     # parent records (independent oracle: git's own object store) and (b) the id the gate computes for the worktree file
     gl=$(git -C "$src" ls-tree HEAD submodules/llmctl | awk '{print $3}')
     n=0; allok=0
-    while IFS=$'\t' read -r p c s r; do
+    while IFS=$'\t' read -r p _ s _; do
         case "$p" in ''|'#'*) continue ;; esac
         n=$((n+1)); rp="${p#submodules/llmctl/}"
         [ -n "$gl" ] && [ "$(git -C "$L" rev-parse "$gl:$rp" 2>/dev/null)" = "$s" ] || allok=1

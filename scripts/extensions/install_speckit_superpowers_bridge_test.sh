@@ -140,6 +140,25 @@ fi
 
 TMP=$(mktemp -d) || { bad "mktemp -d failed"; exit 1; }
 
+# ── N5 / CON-002: the MEASURED network state, never a guess: up | down | undetermined.
+#    undetermined (NEVER "down") when the instrument cannot decide (§11.4.201(4): an unresolvable signal is not a
+#    state): the probe's own tools (getent, timeout) are missing, or an operator/ambient BRIDGE_NET_PROBE_HOST
+#    override does not resolve while the reference host DOES resolve through the same instrument on this host (a
+#    leaked or mistyped override — reading that as "the network is down" would turn every build failure into a
+#    network-absent SKIP). A caller treats only `down` as "no network"; undetermined and up are both "other".
+NET_PROBE_DEFAULT_HOST=github.com
+net_probe_state() {
+	local ref="${NET_PROBE_DEFAULT_HOST:-github.com}" host="${BRIDGE_NET_PROBE_HOST:-${NET_PROBE_DEFAULT_HOST:-github.com}}"
+	command -v getent  >/dev/null 2>&1 || { echo undetermined; return 0; }
+	command -v timeout >/dev/null 2>&1 || { echo undetermined; return 0; }
+	timeout 10 getent ahosts "$host" >/dev/null 2>&1 && { echo up; return 0; }
+	if [ -n "${BRIDGE_NET_PROBE_HOST:-}" ] && [ "$host" != "$ref" ] \
+		&& timeout 10 getent ahosts "$ref" >/dev/null 2>&1; then
+		echo undetermined; return 0
+	fi
+	echo down
+}
+
 # ── N3: the reduced fixture-only seam (BRIDGE_TEST_LIVE_FIXTURE_ONLY) is honoured ONLY together with a nonce that a
 #    parent run of this suite wrote into its own mktemp dir (BRIDGE_TEST_LIVE_FIXTURE_NONCE_FILE, see
 #    run_reduced_child). A seam value leaked into the ambient environment (no nonce file, a stale one of a finished
@@ -152,7 +171,10 @@ if [ -n "${BRIDGE_TEST_LIVE_FIXTURE_ONLY:-}" ]; then
 	if [ "${#BRIDGE_TEST_LIVE_FIXTURE_ONLY}" -ge 32 ] && [ -n "$_nf" ] && [ -f "$_nf" ] \
 		&& [ "$(cat -- "$_nf" 2>/dev/null)" = "$BRIDGE_TEST_LIVE_FIXTURE_ONLY" ]; then
 		REDUCED=1
-		printf '== %s: REDUCED MODE (fixture-only seam authorised by a parent run; only the live-fixture cases run, this is NOT the full suite) ==\n' "$NAME" >&2
+		# N5 / CON-003: the reduced child RECORDS its own measured network state, so the parent that put it in a
+		# network namespace can assert the child really ran without network (a child run with network passes every
+		# other live-fixture check identically).
+		printf '== %s: REDUCED MODE (fixture-only seam authorised by a parent run; only the live-fixture cases run, this is NOT the full suite; net_probe_state=%s) ==\n' "$NAME" "$(net_probe_state)" >&2
 	else
 		bad "SEAM-GUARD: BRIDGE_TEST_LIVE_FIXTURE_ONLY is set without a valid parent nonce (nonce file '${_nf:-unset}'); refusing to run a silently reduced suite (ambient leak?). Unset BRIDGE_TEST_LIVE_FIXTURE_ONLY and BRIDGE_TEST_LIVE_FIXTURE_NONCE_FILE."
 		printf '== %s: FAIL (seam guard) ==\n' "$NAME" >&2
@@ -400,9 +422,15 @@ full_auto_verdict() {
 
 # ── INTEGRATION-1 (real root: SKIP when no .specify/) ───────────────────────
 REAL_HAS_SPECIFY=0; [ -d "$ROOT/.specify" ] && [ "$REDUCED" -eq 0 ] && REAL_HAS_SPECIFY=1
+# The real-root cases need a root that is itself BRIDGE-READY (L1/L2 WIRED). When the real root is not — e.g. a carrier
+# missing from THIS repo, which the installer correctly REFUSES — the happy path cannot be exercised at all, so it is an
+# honest SKIP-with-reason (§11.4.3 / §11.4.69 topology_unsupported), NOT a bridge FAIL: the REFUSAL path on a not-ready
+# root is already pinned by UNIT-1 / UNIT-2 and by the GATELOGIC-1M mutation, which assert exactly that refusal.
+real_root_not_ready() { grep -q 'L1/L2 precondition unmet' "$1" 2>/dev/null; }
 if [ "$REAL_HAS_SPECIFY" -eq 1 ]; then
 	v=$(integration_verdict "$ROOT" "$TMP/integration1.out")
 	if [ "$v" = PASS ]; then okl "INTEGRATION-1: real run against the real repo root PASSes, evidence written under $(latest_run_dir "$ROOT")"
+	elif real_root_not_ready "$TMP/integration1.out"; then skip "INTEGRATION-1 (real root): reason=topology_unsupported (the real root $ROOT is not L1/L2-WIRED, so the installer correctly REFUSES; the refusal path is pinned by UNIT-1/UNIT-2/GATELOGIC-1M). Detail: $(grep -m1 'FATAL' "$TMP/integration1.out" 2>/dev/null)"
 	else bad "INTEGRATION-1: real run did not PASS correctly; output:"; sed 's/^/         /' "$TMP/integration1.out" >&2; fi
 elif [ "$REDUCED" -eq 1 ]; then
 	skip "INTEGRATION-1 (real root): not run in the REDUCED fixture-only mode (only the live-fixture cases run here)"
@@ -416,41 +444,61 @@ fi
 #    prerequisite is absent the LIVE cases SKIP honestly (topology_unsupported), never fall back to a stub.
 find_superspec_src() {
 	local c
-	for c in "${SUPERSPEC_SRC:-}" "$ROOT/submodules/superspec" "$ROOT/constitution/submodules/superspec" "$SELF_DIR/../../submodules/superspec"; do
-		[ -n "$c" ] && [ -f "$c/extension.yml" ] && { ( cd "$c" && pwd ); return 0; }
+	# An EXPLICIT operator source is honoured as given: a declared-but-unusable source is a FINDING, never a SKIP
+	# (META-1 pins that).
+	if [ -n "${SUPERSPEC_SRC:-}" ] && [ -f "${SUPERSPEC_SRC}/extension.yml" ]; then ( cd "$SUPERSPEC_SRC" && pwd ); return 0; fi
+	# AUTO-DISCOVERED candidates must be a USABLE checkout — a real git work tree — because the live fixture runs a real
+	# `git submodule add` from it. A directory that only LOOKS like a checkout (an UNINITIALISED submodule: the files
+	# are there, `.git` is not) is an ABSENT dependency (§11.4.233(G) / §11.4.289(E)), so the live cases SKIP with a
+	# recorded reason instead of reporting a build FINDING against a dependency that was never usable. Measured on this
+	# repo's own tree: submodules/superspec had extension.yml and no .git, and `git submodule add` answered
+	# "fatal: repository '...' does not exist" — captured as the `submodule` step's output (CON-004).
+	for c in "$ROOT/submodules/superspec" "$ROOT/constitution/submodules/superspec" "$SELF_DIR/../../submodules/superspec"; do
+		[ -n "$c" ] && [ -f "$c/extension.yml" ] && [ -e "$c/.git" ] && { ( cd "$c" && pwd ); return 0; }
 	done
 	return 1
 }
 make_live_fixture() {
-	# make_live_fixture <root> <superspec-src> -> 0 only when every real step succeeded
+	# make_live_fixture <root> <superspec-src> -> 0 only when every real step succeeded.
+	# CON-004: EVERY step's output is captured to <root>.<step>.out and the FIRST failing step's name is written to
+	# <root>.failstep, so the network classifier reads the FAILING step's output only — a network-signature warning
+	# from a step that SUCCEEDED can otherwise launder an unrelated later failure into a network-absent SKIP.
 	local r="$1" s="$2" f
 	mkdir -p "$r" || return 1
-	( cd "$r" && git init -q -b main \
-		&& PATH="$LIVE_PATH" timeout 180 specify init . --here --force --non-interactive --integration claude --ignore-agent-tools >"$r.init.out" 2>&1 \
-		&& for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md CRUSH.md; do echo "# $f" > "$f"; done \
-		&& PATH="$LIVE_PATH" timeout 120 specify extension add --dev "$s" >"$r.ext.out" 2>&1 \
-		&& mkdir -p submodules && git -c protocol.file.allow=always submodule add -q "$s" submodules/superspec >/dev/null 2>&1 \
-		&& git add -A && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.email=t@t -c user.name=t commit -q -m live-fixture ) >/dev/null 2>&1 || return 1
+	rm -f "$r.failstep"
+	(
+		record() { printf '%s' "$1" >"$r.failstep"; exit 1; }
+		cd "$r" || record mkdir
+		git init -q -b main >"$r.init.out" 2>&1 || record init
+		PATH="$LIVE_PATH" timeout 180 specify init . --here --force --non-interactive --integration claude --ignore-agent-tools >>"$r.init.out" 2>&1 || record init
+		for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md CRUSH.md; do echo "# $f" > "$f"; done
+		PATH="$LIVE_PATH" timeout 120 specify extension add --dev "$s" >"$r.ext.out" 2>&1 || record ext
+		mkdir -p submodules || record submodule
+		git -c protocol.file.allow=always submodule add -q "$s" submodules/superspec >"$r.submodule.out" 2>&1 || record submodule
+		git add -A >"$r.commit.out" 2>&1 || record commit
+		GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.email=t@t -c user.name=t commit -q -m live-fixture >>"$r.commit.out" 2>&1 || record commit
+	) >/dev/null 2>&1 || return 1
 	[ -d "$r/.specify" ] && [ -f "$r/.specify/extensions/superspec/extension.yml" ] && [ -f "$r/submodules/superspec/extension.yml" ]
 }
-# N5: classify a failed live-fixture build. Prints "network" ONLY when the build output carries a network-error
-# signature AND the independently measured network state ($3) is "down"; otherwise "other" (a FAIL). A signature alone,
-# or a down network alone, is a proxy signal and never turns a failure into a SKIP (§11.4.201, §11.4.289(E)).
+# N5 / CON-004: classify a FAILED live-fixture build from the output of the step that ACTUALLY FAILED.
+# fixture_failure_class <root-prefix> <measured-network-state> -> network|other
+# Prints "network" ONLY when the network state is "down" AND the recorded failing step's OWN output carries a
+# network-error signature. A signature in a different (successful) step, an unrecorded failing step, a missing output
+# file and an undetermined probe all print "other" (a FAIL): each of those alone is a proxy signal and never turns a
+# failure into a SKIP (§11.4.201, §11.4.289(E)).
 fixture_failure_class() {
-	local init_out="$1" ext_out="$2" net="$3" f
-	if [ "$net" = down ]; then
-		for f in "$init_out" "$ext_out"; do
-			[ -f "$f" ] && grep -qiE 'Temporary failure in name resolution|Name or service not known|nodename nor servname|getaddrinfo failed|Could not resolve host|Network is unreachable|No route to host|ConnectError|ConnectTimeout|Max retries exceeded|Failed to establish a new connection' "$f" && { echo network; return 0; }
-		done
-	fi
+	local prefix="$1" net="$2" step f
+	[ "$net" = down ] || { echo other; return 0; }
+	step=$(cat -- "$prefix.failstep" 2>/dev/null)
+	case "$step" in init|ext|submodule|commit) ;; *) echo other; return 0 ;; esac
+	f="$prefix.$step.out"
+	[ -f "$f" ] && grep -qiE 'Temporary failure in name resolution|Name or service not known|nodename nor servname|getaddrinfo failed|Could not resolve host|Network is unreachable|No route to host|ConnectError|ConnectTimeout|Max retries exceeded|Failed to establish a new connection' "$f" && { echo network; return 0; }
 	echo other
 }
-# N5: measured network state, "down" only when a DNS lookup of a well-known host fails within 10 s.
-net_probe_state() { if timeout 10 getent ahosts "${BRIDGE_NET_PROBE_HOST:-github.com}" >/dev/null 2>&1; then echo up; else echo down; fi; }
 LIVE_FX_OK=0; LIVE_SKIP_WHY=""; LIVE_FX_BUILD_FAILED=0
 SSRC=$(find_superspec_src) || SSRC=""
 if [ -z "$LIVE_SPECIFY" ]; then LIVE_SKIP_WHY="missing dependency: no real specify CLI on PATH (no closed-set dependency-absent code exists, so topology_unsupported is used)"
-elif [ -z "$SSRC" ]; then LIVE_SKIP_WHY="missing dependency: no local superspec checkout (extension.yml) found; set SUPERSPEC_SRC (no dependency-absent code in the closed set, so topology_unsupported)"
+elif [ -z "$SSRC" ]; then LIVE_SKIP_WHY="missing dependency: no USABLE local superspec checkout found (needs extension.yml AND a real git work tree; an uninitialised submodule directory is an absent dependency, §11.4.233(G)); set SUPERSPEC_SRC to a real checkout (no dependency-absent code exists in the closed reason set, so topology_unsupported is used)"
 elif make_live_fixture "$TMP/live_fixture" "$SSRC"; then LIVE_FX_OK=1; LIVE_ID="$LIVE_ID superspec_src=$SSRC"
 else LIVE_FX_BUILD_FAILED=1; fi
 
@@ -469,13 +517,17 @@ if [ "$LIVE_FX_OK" -eq 1 ]; then
 	if [ "$v" = FAIL ] && grep -q "L1 (developer workstation)" "$TMP/integration1lm.out"; then
 		okl "INTEGRATION-1L-MUT: real specify project with a carrier removed -> verdict FAIL naming L1 (live verdict is falsifiable)"
 	else bad "INTEGRATION-1L-MUT: mutated live project did not FAIL as required (verdict=$v)"; fi
-elif [ "$LIVE_FX_BUILD_FAILED" -eq 1 ] && [ "$(fixture_failure_class "$TMP/live_fixture.init.out" "$TMP/live_fixture.ext.out" "$(net_probe_state)")" = network ]; then
-	skip "INTEGRATION-1L / FULL-AUTOMATION-1L / INTEGRATION-1L-MUT (live specify-init fixture): reason=topology_unsupported (network-absent: the real fixture build failed with a network-error signature and the network probe found no network; §11.4.289(E))"
+elif [ "$LIVE_FX_BUILD_FAILED" -eq 1 ] && [ "$(fixture_failure_class "$TMP/live_fixture" "$(net_probe_state)")" = network ]; then
+	skip "INTEGRATION-1L / FULL-AUTOMATION-1L / INTEGRATION-1L-MUT (live specify-init fixture): reason=topology_unsupported (network-absent: the FAILING step '$(cat -- "$TMP/live_fixture.failstep" 2>/dev/null)' carried a network-error signature and the network probe measured the network down; §11.4.289(E))"
 elif [ "$LIVE_FX_BUILD_FAILED" -eq 1 ]; then
 	# Both real prerequisites ARE present, so the topology is supported: a fixture that cannot be built means the real
 	# dependency (or the fixture recipe) is broken, which is a finding, never a skip (§11.4.289(J), §11.4.3).
-	bad "LIVE-FIXTURE-BUILD: real specify ($LIVE_SPECIFY) and a superspec checkout ($SSRC) are present but the real fixture build (specify init / extension add --dev / submodule add) failed; see $TMP/live_fixture.init.out and $TMP/live_fixture.ext.out"
-	for _f in "$TMP/live_fixture.init.out" "$TMP/live_fixture.ext.out"; do [ -f "$_f" ] && sed 's/^/         /' "$_f" >&2; done
+	bad "LIVE-FIXTURE-BUILD: real specify ($LIVE_SPECIFY) and a superspec checkout ($SSRC) are present but the real fixture build failed at step '$(cat -- "$TMP/live_fixture.failstep" 2>/dev/null || true)' (network probe=$(net_probe_state)); every step's captured output follows"
+	for _f in "$TMP/live_fixture.init.out" "$TMP/live_fixture.ext.out" "$TMP/live_fixture.submodule.out" "$TMP/live_fixture.commit.out"; do
+		[ -f "$_f" ] || continue
+		printf '         --- %s ---\n' "$(basename -- "$_f")" >&2; sed 's/^/         /' "$_f" >&2
+	done
+	unset _f
 else
 	skip "INTEGRATION-1L / FULL-AUTOMATION-1L / INTEGRATION-1L-MUT (live specify-init fixture): reason=topology_unsupported ($LIVE_SKIP_WHY)"
 fi
@@ -502,10 +554,11 @@ run_reduced_child() {
 if [ "$REDUCED" -eq 0 ] && [ -n "$LIVE_SPECIFY" ]; then
 	mkdir -p "$TMP/badsrc" && echo "id: badsrc" > "$TMP/badsrc/extension.yml"
 	run_reduced_child "$TMP/meta_home" "$TMP/meta1.out" SUPERSPEC_SRC="$TMP/badsrc"; rc=$?
-	if [ "$rc" -ne 0 ] && grep -q "LIVE-FIXTURE-BUILD" "$TMP/meta1.out" && grep -q "REDUCED MODE" "$TMP/meta1.out"; then
-		ok "META-1: real specify + an unusable superspec checkout -> the suite FAILs (LIVE-FIXTURE-BUILD), it does not SKIP, and the child announced REDUCED MODE (rc=$rc)"
+	if [ "$rc" -ne 0 ] && grep -q "LIVE-FIXTURE-BUILD" "$TMP/meta1.out" && grep -q "REDUCED MODE" "$TMP/meta1.out" \
+		&& grep -qE "failed at step '[a-z]+" "$TMP/meta1.out"; then
+		ok "META-1: real specify + an unusable superspec checkout -> the suite FAILs (LIVE-FIXTURE-BUILD) NAMING the failing step, it does not SKIP, and the child announced REDUCED MODE (rc=$rc)"
 	else
-		bad "META-1: an unusable superspec checkout did not fail the suite with a REDUCED MODE banner (rc=$rc); output:"; sed 's/^/         /' "$TMP/meta1.out" >&2
+		bad "META-1: an unusable superspec checkout did not fail the suite naming the failing step with a REDUCED MODE banner (rc=$rc); output:"; sed 's/^/         /' "$TMP/meta1.out" >&2
 	fi
 fi
 
@@ -529,26 +582,112 @@ if [ "$REDUCED" -eq 0 ]; then
 	unset _m2fail _stale
 fi
 
-# ── NET-CLASS (N5, gate-logic / stub-class): the LIVE-FIXTURE-BUILD failure classifier. A build failure is a
-#    network-absent SKIP (§11.4.289(E)) ONLY when BOTH the build output carries a network-error signature AND an
-#    independent probe found the network down; any other combination is a FAIL (a finding, §11.4.201: no proxy signal).
+# ── NET-CLASS (N5 / CON-004, gate-logic / stub-class): the LIVE-FIXTURE-BUILD failure classifier. A build failure is a
+#    network-absent SKIP (§11.4.289(E)) ONLY when the output of the step that ACTUALLY FAILED carries a network-error
+#    signature AND an independent probe measured the network down; any other combination is a FAIL (a finding,
+#    §11.4.201: no proxy signal). The decisive case is `succeeded-step-signature`: a network warning left behind by a
+#    step that SUCCEEDED must never launder an unrelated later failure into a SKIP.
 if [ "$REDUCED" -eq 0 ]; then
 	NC="$TMP/netclass"; mkdir -p "$NC"
-	printf 'Error: httpx.ConnectError: [Errno -3] Temporary failure in name resolution\n' > "$NC/net.out"
-	printf 'Error: template directory not found\n' > "$NC/other.out"
-	: > "$NC/empty.out"
+	sig='Error: httpx.ConnectError: [Errno -3] Temporary failure in name resolution'
+	nosig='Error: template directory not found'
+	# c1: failing step init, its own output carries the signature
+	printf '%s\n' "$sig" >"$NC/c1.init.out"; printf '%s' init >"$NC/c1.failstep"
+	# c2: failing step ext
+	: >"$NC/c2.init.out"; printf '%s\n' "$sig" >"$NC/c2.ext.out"; printf '%s' ext >"$NC/c2.failstep"
+	# c3: failing step submodule (output now captured; before CON-004 the submodule step had NO captured output at all)
+	printf '%s\n' "$sig" >"$NC/c3.submodule.out"; printf '%s' submodule >"$NC/c3.failstep"
+	# c4: failing step commit
+	printf '%s\n' "$sig" >"$NC/c4.commit.out"; printf '%s' commit >"$NC/c4.failstep"
+	# c5: the CON-004 regression: init SUCCEEDED but left a network warning behind; commit failed without one
+	printf '%s\n' "$sig" >"$NC/c5.init.out"; printf '%s\n' "$nosig" >"$NC/c5.commit.out"; printf '%s' commit >"$NC/c5.failstep"
+	# c6: no failing step recorded at all
+	printf '%s\n' "$sig" >"$NC/c6.init.out"
+	# c7: failing step recorded but its output file is missing
+	printf '%s' ext >"$NC/c7.failstep"
 	_ncfail=""
-	[ "$(fixture_failure_class "$NC/net.out" "$NC/empty.out" down)" = network ] || _ncfail="$_ncfail sig+down!=network"
-	[ "$(fixture_failure_class "$NC/empty.out" "$NC/net.out" down)" = network ] || _ncfail="$_ncfail ext-sig+down!=network"
-	[ "$(fixture_failure_class "$NC/net.out" "$NC/empty.out" up)" = other ] || _ncfail="$_ncfail sig+up!=other"
-	[ "$(fixture_failure_class "$NC/other.out" "$NC/empty.out" down)" = other ] || _ncfail="$_ncfail nosig+down!=other"
-	[ "$(fixture_failure_class "$NC/missing.out" "$NC/also_missing.out" down)" = other ] || _ncfail="$_ncfail no-output+down!=other"
+	[ "$(fixture_failure_class "$NC/c1" down)" = network ] || _ncfail="$_ncfail init-sig+down!=network"
+	[ "$(fixture_failure_class "$NC/c2" down)" = network ] || _ncfail="$_ncfail ext-sig+down!=network"
+	[ "$(fixture_failure_class "$NC/c3" down)" = network ] || _ncfail="$_ncfail submodule-sig+down!=network"
+	[ "$(fixture_failure_class "$NC/c4" down)" = network ] || _ncfail="$_ncfail commit-sig+down!=network"
+	[ "$(fixture_failure_class "$NC/c1" up)" = other ] || _ncfail="$_ncfail sig+up!=other"
+	[ "$(fixture_failure_class "$NC/c1" undetermined)" = other ] || _ncfail="$_ncfail sig+undetermined!=other"
+	[ "$(fixture_failure_class "$NC/c5" down)" = other ] || _ncfail="$_ncfail succeeded-step-signature!=other"
+	[ "$(fixture_failure_class "$NC/c6" down)" = other ] || _ncfail="$_ncfail no-failing-step!=other"
+	[ "$(fixture_failure_class "$NC/c7" down)" = other ] || _ncfail="$_ncfail missing-step-output!=other"
 	if [ -z "$_ncfail" ]; then
-		ok "NET-CLASS: fixture-build failure is classified network-absent only with a network signature AND a down network probe; every other case is a FAIL"
+		ok "NET-CLASS: the failure classifier reads ONLY the failing step's captured output (init/ext/submodule/commit) and needs a down probe; a network signature from a SUCCEEDED step, an unrecorded failing step, a missing step output, an up or undetermined probe are all FAILs"
 	else
 		bad "NET-CLASS: classifier wrong:$_ncfail"
 	fi
-	unset _ncfail
+	unset _ncfail sig nosig
+fi
+
+# ── NET-PROBE (N5 / CON-002, stub-class where it manipulates PATH): the network INSTRUMENT itself. A probe that cannot
+#    DECIDE must report undetermined, never "down" (§11.4.201(4)) — a false "down" turns every build failure into a
+#    network-absent SKIP, and a probe pinned to "always down" (reviewer mutant M7) is killed by both the undetermined
+#    cases and the golden-TRUE up case. Golden-TRUE: on a host the INDEPENDENT python3 resolver reports as networked,
+#    net_probe_state MUST report up.
+if [ "$REDUCED" -eq 0 ]; then
+	_npfail=""
+	_real_getent=$(command -v getent 2>/dev/null || true)
+	_real_timeout=$(command -v timeout 2>/dev/null || true)
+	_bash_bin=$(command -v bash 2>/dev/null || echo /bin/bash)
+	_py_net=$(python3 -c 'import socket,sys
+try:
+    socket.getaddrinfo(sys.argv[1], 443); print("up")
+except Exception:
+    print("down")' github.com 2>/dev/null || echo unknown)
+	# instrument-absent cases: a PATH carrying only one of the two tools the probe needs
+	mkdir -p "$TMP/np_nogetent" "$TMP/np_notimeout"
+	[ -z "$_real_timeout" ] || printf '#!/bin/bash\nexec %s "$@"\n' "$_real_timeout" >"$TMP/np_nogetent/timeout"
+	[ -z "$_real_getent" ]  || printf '#!/bin/bash\nexec %s "$@"\n' "$_real_getent"  >"$TMP/np_notimeout/getent"
+	chmod +x "$TMP/np_nogetent/timeout" "$TMP/np_notimeout/getent" 2>/dev/null || true
+	[ "$(env PATH="$TMP/np_nogetent" "$_bash_bin" -c "$(declare -f net_probe_state); net_probe_state")" = undetermined ] \
+		|| _npfail="$_npfail missing-getent!=undetermined"
+	[ "$(env PATH="$TMP/np_notimeout" "$_bash_bin" -c "$(declare -f net_probe_state); net_probe_state")" = undetermined ] \
+		|| _npfail="$_npfail missing-timeout!=undetermined"
+	_np_networked=0
+	if [ "$_py_net" = up ]; then
+		_np_networked=1
+		[ "$(net_probe_state)" = up ] || _npfail="$_npfail networked-host!=up"
+		# a leaked/ mistyped override that does not resolve while the reference host DOES is undetermined, not down
+		[ "$(env BRIDGE_NET_PROBE_HOST=x.invalid "$_bash_bin" -c "$(declare -f net_probe_state); net_probe_state")" = undetermined ] \
+			|| _npfail="$_npfail leaked-override!=undetermined"
+	fi
+	if [ -n "$_npfail" ]; then
+		bad "NET-PROBE: the network probe reported a state it could not know:$_npfail (independent python3 resolver says '$_py_net'; probe on this host says '$(net_probe_state)')"
+	elif [ "$_np_networked" -eq 1 ]; then
+		ok "NET-PROBE: golden-TRUE on a networked host (independent python3 resolver=up, probe=up); missing getent / missing timeout / a leaked unresolvable BRIDGE_NET_PROBE_HOST all report undetermined, never down"
+	else
+		skip "NET-PROBE golden-TRUE (up): reason=topology_unsupported (the independent python3 resolver also reports no network on this host, so 'up' cannot be observed); the undetermined cases still held"
+	fi
+	unset _npfail _real_getent _real_timeout _py_net _np_networked _bash_bin
+fi
+
+# ── NET-LIVE-PROBE (N5 / CON-001 + CON-003, LIVE): the reduced child, run inside a network namespace with NO network
+#    (bwrap --unshare-net), MUST record its OWN measured network state as down (CON-003: without this a child run WITH
+#    network — reviewer mutant M8 — passes every other live-fixture check identically) AND label its PASS verdict line
+#    as REDUCED (CON-001: mutant M3 drops that label and survives otherwise). Needs only bwrap — the live-fixture cases
+#    inside the child SKIP when no superspec checkout is usable, and the child still prints both lines under test.
+if [ "$REDUCED" -eq 0 ]; then
+	if ! command -v bwrap >/dev/null 2>&1 || ! bwrap --dev-bind / / --unshare-net true >/dev/null 2>&1; then
+		skip "NET-LIVE-PROBE: reason=topology_unsupported (no usable bwrap --unshare-net on this host to remove the network)"
+	elif [ "$(bwrap --dev-bind / / --unshare-net bash -c "$(declare -f net_probe_state); net_probe_state")" != down ]; then
+		bad "NET-LIVE-PROBE: control failed: inside bwrap --unshare-net the network probe did NOT report down, so the namespace cannot be trusted to remove the network"
+	else
+		run_reduced_child "$TMP/netlivep_home" "$TMP/netlivep.out" -- bwrap --dev-bind / / --unshare-net; rc=$?
+		_nlpfail=""
+		[ "$rc" -eq 0 ] || _nlpfail="$_nlpfail child-rc=$rc"
+		grep -q 'net_probe_state=down' "$TMP/netlivep.out" || _nlpfail="$_nlpfail child-net_probe_state!=down"
+		grep -q 'REDUCED fixture-only mode, NOT the full suite' "$TMP/netlivep.out" || _nlpfail="$_nlpfail verdict-line-not-labelled-REDUCED"
+		if [ -z "$_nlpfail" ]; then
+			okl "NET-LIVE-PROBE: the network-isolated reduced child recorded net_probe_state=down (it MEASURED the namespace) and labelled its PASS verdict line REDUCED (probe outside=$(net_probe_state))"
+		else
+			bad "NET-LIVE-PROBE:$_nlpfail; child output:"; sed 's/^/         /' "$TMP/netlivep.out" >&2
+		fi
+		unset _nlpfail
+	fi
 fi
 
 # ── NET-LIVE (N5, LIVE): the REAL fixture build (real specify init + real extension add --dev + real submodule add)
@@ -565,6 +704,8 @@ if [ "$REDUCED" -eq 0 ]; then
 	else
 		run_reduced_child "$TMP/netlive_home" "$TMP/netlive.out" SUPERSPEC_SRC="$SSRC" -- bwrap --dev-bind / / --unshare-net; rc=$?
 		if [ "$rc" -eq 0 ] && ! grep -q "LIVE-FIXTURE-BUILD" "$TMP/netlive.out" \
+			&& grep -q 'net_probe_state=down' "$TMP/netlive.out" \
+			&& grep -q 'REDUCED fixture-only mode, NOT the full suite' "$TMP/netlive.out" \
 			&& { grep -q "PASS .*INTEGRATION-1L:" "$TMP/netlive.out" || grep -q "network-absent" "$TMP/netlive.out"; }; then
 			if grep -q "PASS .*INTEGRATION-1L:" "$TMP/netlive.out"; then
 				okl "NET-LIVE: with NO network (bwrap --unshare-net; probe inside=down, outside=$(net_probe_state)) the real specify init + extension add --dev fixture still BUILDS and the live cases PASS (so a fixture-build failure is never a network-absent case for this specify)"
@@ -572,7 +713,7 @@ if [ "$REDUCED" -eq 0 ]; then
 				okl "NET-LIVE: with NO network the real fixture build failed with a network signature and the child SKIPped it as network-absent (not a LIVE-FIXTURE-BUILD FAIL)"
 			fi
 		else
-			bad "NET-LIVE: network-isolated child did not build-or-skip cleanly (rc=$rc); output:"; sed 's/^/         /' "$TMP/netlive.out" >&2
+			bad "NET-LIVE: network-isolated child did not build-or-skip cleanly, or did not record net_probe_state=down, or did not label its verdict REDUCED (rc=$rc); output:"; sed 's/^/         /' "$TMP/netlive.out" >&2
 		fi
 	fi
 fi
@@ -664,10 +805,15 @@ w1run() { ( cd "$W1/caller" && SUPERSPEC_SHA_OVERRIDE="$R2PIN" SPECIFY_BIN="$W1/
 _w1fail=""
 w1run "nothere/superb.zip" missing; grep -q "abs_local_source: WARNING.*nothere/superb.zip.*does not exist" "$W1/missing.out" || _w1fail="$_w1fail missing-relative-not-warned"
 w1run "u@h:p" scp; grep -q "abs_local_source: WARNING.*u@h:p.*scp-style" "$W1/scp.out" || _w1fail="$_w1fail existing-scp-shaped-not-warned"
+# CON-005: the advice must be the one that WORKS. `./u@h:p` still matches `*@*:*`, so the old "use ./<value>" advice
+# sent the operator in a circle; only an absolute path is accepted by the classifier.
+[ -z "$_w1fail" ] && { grep -qE 'use an ABSOLUTE path' "$W1/scp.out" || _w1fail="$_w1fail scp-warning-does-not-advise-an-absolute-path"; }
+[ -z "$_w1fail" ] && { ! grep -qE 'use \./' "$W1/scp.out" || _w1fail="$_w1fail scp-warning-still-advises-dot-slash"; }
+w1run "$W1/caller/u@h:p" scpabs; ! grep -q "abs_local_source: WARNING" "$W1/scpabs.out" || _w1fail="$_w1fail advised-absolute-path-falsely-warned"
 w1run "pkg/superb.zip" exists; ! grep -q "abs_local_source: WARNING" "$W1/exists.out" || _w1fail="$_w1fail existing-relative-falsely-warned"
 w1run "https://example.invalid/superb.zip" url; ! grep -q "abs_local_source: WARNING" "$W1/url.out" || _w1fail="$_w1fail url-falsely-warned"
 if [ -z "$_w1fail" ]; then
-	ok "WARN-1: unresolved relative --superb-from values (missing path, existing scp-shaped path) are warned on stderr; an existing relative path and a URL are not"
+	ok "WARN-1: unresolved relative --superb-from values (missing path, existing scp-shaped path) are warned on stderr, the scp warning advises an ABSOLUTE path (the only form the classifier accepts — the advised value is accepted with no warning); an existing relative path and a URL are not"
 else
 	bad "WARN-1:$_w1fail; outputs:"; sed 's/^/         /' "$W1"/*.out >&2
 fi
@@ -720,7 +866,7 @@ if [ "$REAL_HAS_SPECIFY" -eq 1 ]; then
 	r=$(full_auto_verdict "$ROOT" real)
 	case "$r" in
 		PASS:*) okl "FULL-AUTOMATION-1: two consecutive fully-autonomous real runs both PASS with identical per-layer status ('${r#PASS:}') — idempotent re-run proven" ;;
-		*) bad "FULL-AUTOMATION-1: ${r#FAIL:}" ;;
+		*) if real_root_not_ready "$TMP/fa_real.out"; then skip "FULL-AUTOMATION-1 (real root): reason=topology_unsupported (the real root $ROOT is not L1/L2-WIRED; see INTEGRATION-1)"; else bad "FULL-AUTOMATION-1: ${r#FAIL:}"; fi ;;
 	esac
 else
 	skip "FULL-AUTOMATION-1 (real root): reason=topology_unsupported (no .specify/ under $ROOT)"

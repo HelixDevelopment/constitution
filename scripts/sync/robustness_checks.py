@@ -2357,8 +2357,9 @@ def c_work_tree_only_half_write(box):
     git ANSWERS with a failure that left HEAD and the index unchanged but changed the WORK TREE (fixture model: the
     write leaves an untracked file, then git refuses at a held index.lock / ORIG_HEAD.lock) is read as settled: the
     marker is removed and the run is FAILED (exit 1). Nothing is lost: the file stays, and the next run reports the
-    tree dirty. Golden-FALSE: the same refusal with no work-tree change, identical outcome. When the follow-up
-    (content compared with the target tree) lands, the 'worktree_changed' rows flip to marker_kept."""
+    tree dirty. Golden-FALSE: the same refusal with no work-tree change, identical outcome. This row class stays
+    settled for an UNTRACKED file (a user may create one too); the class whose content IS the target's is pinned by
+    wt_target below (CON-537)."""
     for i, (rel, wt) in enumerate((("index.lock", True), ("ORIG_HEAD.lock", True), ("index.lock", False))):
         tag = "wt_only.{}.{}".format(rel.replace(".", "_"), "worktree_changed_known_limit" if wt else "golden_false")
         b = Box(f"wto_{i}")
@@ -2379,6 +2380,59 @@ def c_work_tree_only_half_write(box):
                 reasons = [y for x in (rep2 or {}).get("repos", []) for y in (x.get("reasons") or [])]
                 ok(tag + ".next_run_sees_dirty", any("dirty" in y for y in reasons), reasons)
                 ok(tag + ".file_kept", os.path.isfile(os.path.join(repo_dir, "stray_by_write.txt")))
+        except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
+            ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
+        finally:
+            b.cleanup()
+
+
+# ───────────────────────── CON-537: work-tree changes that ARE the target's content ─────────────────────────
+
+def c_worktree_target_content_half_write(box):
+    """CON-537. write_settled() read a FAILED write as settled whenever HEAD and the index were unchanged, so a
+    write that left a TRACKED work-tree path holding the TARGET tree's content was attributed to nobody: the marker
+    was removed and the next run had only 'the tree is dirty' to go on. The acceptance is the content compare: a
+    path that differs from the (unchanged) index but NOT from the write's target tree holds what the write put
+    there -> write-left-changes, marker kept. Golden-FALSE: a USER edit in the same path (content equal to neither
+    the index nor the target) is never blamed -> settled, marker removed (the autostash-race false positive)."""
+    for i, (model, blame) in enumerate((("wt-target", True), ("wt-user", False))):
+        tag = f"wt_target.{'write_left_changes' if blame else 'user_edit_golden_false'}"
+        b = Box(f"wtt_{i}")
+        try:
+            # The ff site's own tree (site_tree's steps) with one difference: the upstream commit MODIFIES a path the
+            # clone already tracks, so the write's target content of that path is readable in both trees (sx_commit
+            # adds CHANGES, which a fresh clone does not track, so it can model neither class).
+            r_url, r_seed = b.bare("HelixDevelopment", f"wtc{i}")
+            work = b.clone(r_url, f"wtc{i}")
+            with open(os.path.join(r_seed, "README"), "w", encoding="utf-8") as f_:
+                f_.write("changed by the upstream")  # no trailing newline: git show's text is compared verbatim
+            b.git(r_seed, "commit", "-aqm", "upstream changes README")
+            b.git(r_seed, "push", "-q", "origin", "main")
+            repo_dir, gd, args = work, os.path.join(work, ".git"), ["--apply"]
+            b.git(repo_dir, "fetch", "-q", "origin")  # the target's content is readable from the clone
+            want_target = b.git(repo_dir, "show", "origin/main:README")
+            rc, _so, se, _drv, rep = inproc(b, f"lockspawn:index.lock:ff:{model}",
+                                            *(args + ["--root", work, "--quiet"]))
+            st = b.git(repo_dir, "status", "--porcelain=v1", "--untracked-files=no")
+            ok(tag + ".fixture_effect", st.strip() == "M README", repr(st))
+            with open(os.path.join(repo_dir, "README"), encoding="utf-8") as f_:
+                got = f_.read()
+            ok(tag + ".fixture_content", (got == want_target) is blame,
+               f"work tree {'holds' if got == want_target else 'does not hold'} the target's content")
+            ok(tag + ".head_not_moved", b.git(repo_dir, "rev-parse", "HEAD") != b.git(repo_dir, "rev-parse",
+                                                                                         "origin/main"))
+            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
+            left = [w for w in whys if "write-left-changes" in w]
+            ok(tag + ".reported" if blame else tag + ".not_reported", bool(left) is blame, whys)
+            ok(tag + ".marker_kept" if blame else tag + ".marker_removed",
+               os.path.lexists(os.path.join(gd, MARKER)) is blame)
+            ok(tag + ".exit_failed", rc == 1, f"rc={rc} {se[-300:]}")
+            if blame:  # nothing is lost: the target content stays and the next run sees the tree dirty
+                with open(os.path.join(repo_dir, "README"), encoding="utf-8") as f_:
+                    ok(tag + ".content_kept", f_.read() == want_target)
+                _rc2, _so2, _se2, rep2, _ = b.run("--check", "--no-fetch", "--root", work, "--quiet", timeout=300)
+                reasons = [y for x in (rep2 or {}).get("repos", []) for y in (x.get("reasons") or [])]
+                ok(tag + ".next_run_sees_dirty", any("dirty" in y for y in reasons), reasons)
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -3154,7 +3208,7 @@ CHECKS = [
     # review round 10
     ("branch_lock", c_branch_lock_class), ("wt_param", c_worktree_param_class), ("run_lock", c_run_lock_common),
     ("write_race", c_write_time_lock_race), ("marker_read", c_marker_read_status_class),
-    ("wt_only", c_work_tree_only_half_write),
+    ("wt_only", c_work_tree_only_half_write), ("wt_target", c_worktree_target_content_half_write),
     # review round 11
     ("branch_shape", c_branch_name_shapes), ("branch_param", c_branch_param_shapes),
     ("marker_foreign", c_marker_foreign_op),

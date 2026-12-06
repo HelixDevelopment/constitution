@@ -15,6 +15,7 @@ derive_release_facts.sh	date	649cfe2c	fixed	allowlist	none	none	local
 derive_release_facts.sh	grep	0d3cc75c	validated-data	allowlist	pipe-local	none	local	
 derive_release_facts.sh	git	feb7dd5a	validated-data	net-allowlist	none	none	local	
 derive_release_facts.sh	git	3e591f2d	validated-data	net-allowlist	none	none	local	
+derive_release_facts.sh	git	385dde42	fixed	net-allowlist	none	none	local	
 derive_release_facts.sh	mktemp	c8d72438	validated-data	allowlist	none	temp-create	local	
 derive_release_facts.sh	chmod	ef2b8a65	validated-data	allowlist	none	rundir	local	
 derive_release_facts.sh	unlink	3c484663	validated-data	allowlist	none	temp-remove	local	

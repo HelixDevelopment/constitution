@@ -6,6 +6,9 @@
 #              codegraph_safe.sh: (a) a direct stock `codegraph init|index`
 #              (also the `npx … @colbymchenry/codegraph index` and python
 #              argv-list forms), and (b) `codegraph … || true` failure masking.
+#              (b) also stays ARMED when the subcommand is a variable or an
+#              expansion (`codegraph "$OP" . || true`), where the word is
+#              undecidable from the text (CON-018).
 #              Both were the root of the 2026-09-23 incident (bulk-window FK-cascade hazard
 #              reached through a legacy one-liner that masked every failure).
 # Usage        codegraph_guard.sh [--root DIR]... [--self-test]
@@ -50,6 +53,11 @@ import os, re, sys
 
 CMD = re.compile(r'(?:(?<![A-Za-z0-9_.-])|(?<=\\n))(?:npx\s+(?:-y\s+)?@colbymchenry/)?codegraph["\']?[\s,]+["\']?(init|index)(?=$|[\s"\'`;)|&])')
 MASK_CMD = re.compile(r'(?:(?<![A-Za-z0-9_.-])|(?<=\\n))codegraph["\']?\s+[a-z]')
+# A variable / expansion / brace subcommand is UNDECIDABLE from the text, so the mask rule stays ARMED for it (CON-018):
+# `codegraph "$OP" . || true` hides exactly the failure the rule exists for, and a bare-word pattern cannot see it at all.
+# Anchored at COMMAND POSITION (line start, or after a shell separator) so a quoted message that merely mentions the
+# launcher invocation, e.g. hs_run_codegraph "codegraph $op (writer entry)" … || true, stays a carrier (§11.4.201(1)).
+MASK_CMD_VAR = re.compile(r'(?:^|[;&|({])\s*codegraph["\']?\s+["\'$`{]', re.M)
 MASK = re.compile(r'\|\|\s*(true|:)(?![A-Za-z0-9_])')
 ALLOW = re.compile(r'codegraph-guard:\s*allow[ \t]+(?=\S)(?!\\n)[A-Za-z0-9]')
 EXTS = (".sh", ".bash", ".py", ".js", ".mjs", ".ts", ".yml", ".yaml", ".md")
@@ -101,7 +109,7 @@ for root in sys.argv[1:]:
                 continue
             if CMD.search(ln):
                 offenders.append(f"{rel}:{i}: direct-stock-init-index: {s[:160]}")
-            elif MASK_CMD.search(ln) and MASK.search(ln):
+            elif (MASK_CMD.search(ln) or MASK_CMD_VAR.search(ln)) and MASK.search(ln):
                 offenders.append(f"{rel}:{i}: masked-codegraph-failure: {s[:160]}")
     total_files += n
     if n == 0:
@@ -142,6 +150,13 @@ if [ "$SELFTEST" -eq 1 ]; then
     if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'scripts/mask.sh:2'; then
         echo "SELFTEST PASS masking '|| true' found at scripts/mask.sh:2"
     else echo "SELFTEST FAIL masking missed (rc=$rc): $out"; ok=1; fi
+    # golden-true: masking with an UNDECIDABLE (variable) subcommand stays armed (CON-018)
+    printf '#!/bin/sh\nOP=sync\ncodegraph "$OP" . || true\n' > "$T/scripts/maskvar.sh"  # codegraph-guard: allow self-test fixture text
+    out="$(scan "$T")"; rc=$?
+    if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'scripts/maskvar.sh:3'; then
+        echo "SELFTEST PASS masking with a variable subcommand found at scripts/maskvar.sh:3"  # codegraph-guard: allow self-test fixture text
+    else echo "SELFTEST FAIL variable-subcommand masking missed (rc=$rc): $out"; ok=1; fi
+    rm -f "$T/scripts/maskvar.sh"
     # the launcher itself must not be flagged
     if printf '%s' "$out" | grep -q 'codegraph_safe.sh:'; then
         echo "SELFTEST FAIL launcher flagged: $out"; ok=1

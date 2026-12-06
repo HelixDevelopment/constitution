@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-10-29 |
-| Last modified | 2026-11-05T18:00:00Z |
+| Last modified | 2026-12-06T15:19:08Z |
 | Status | draft |
 | Status summary | Engine (E1) implemented with its own tests; experimental, dormant, not independently GO'd (rounds 10 and 11 fixes landed, round 11 fixes and the round 12 A3 staging-pid fix (c252eed) pending independent re-review). `/constitution extensions ...` delegates to it (`constitution_cmd.sh`; `install-extension` maps to `add`); installer and post-update-hook wiring of extensions is UNCONFIRMED; shim formats other than Claude are UNCONFIRMED against live agents. Written 2026-10-29 from `constitution_ext.sh --help` and `scripts/constitution_ext/README.md`. |
 | Authority | Tool documentation for `scripts/constitution_ext/`; design in `docs/design/constitution_extensions_plan.md`. §11.4.228, §11.4.272, §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -29,7 +29,7 @@
 
 **9. Can I remove a bundled extension?** No; `remove` only deletes installed ones. Use `disable`.
 
-**10. Is there a `/constitution` slash command?** Planned (design plan), not landed: UNCONFIRMED.
+**10. Is there a `/constitution` slash command?** Yes, shipped. The slash command is the plugin command `plugins/helix/commands/constitution.md` (and `default-constitution.md`), which passes the user's arguments in a file to the dispatcher `scripts/constitution_cmd/constitution_cmd.sh --args-file <file>`; the dispatcher itself generates the subcommand list it accepts (`skills`, `extensions`, `jev`, `release-notes`, …) and the `extensions` route is the one item 12b describes. It is covered by `tests/constitution_cmd/` (`test_constitution_cmd.sh`, `test_constitution_cmd_pty.sh` and the shard mutation tests). What stays UNCONFIRMED is the per-agent plugin/installer wiring, not the command (item 5).
 
 **11. Exit codes?** 0 ok, 1 failure, 2 usage, 3 refused by policy, 5 verification failed.
 

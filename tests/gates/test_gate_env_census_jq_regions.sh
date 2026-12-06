@@ -347,6 +347,69 @@ EOF
 kcase_ K5 1 "jq -n '.a' 'env' (a data argument of jq, not its program)" <<'EOF'
 jq -n '.a' 'env'
 EOF
+# --- CON-034 / CON-036 cast 2 / CON-047 closures (2026-12-06) --------------------------------------------------------
+# CON-034: text a redirect sends into the RUNNING SCRIPT or into this script's stdin is script source (it is appended to
+# the script, or re-read by a later consumer of its stdin), never a foreign program file, so the region it carries is not
+# disowned. MEASURED RED on HEAD (16dc0e2): R1 was quiet because `>> "$0"` took the `file` owner and `$0` is not a
+# jq-looking name. R2 is the golden-FALSE carrier for the same value and the same writer: a foreign target is inert.
+case_ R1 fire "a jq dump appended to the running script (>> \"\$0\") stays armed" <<'EOF'
+P='env|'
+printf '%s\n' "$P" >> "$0"
+jq --version
+EOF
+case_ R2 quiet "the same value written to an ordinary log file is inert (carrier)" <<'EOF'
+P='env|'
+printf '%s\n' "$P" > "$log"
+jq --version
+EOF
+# CON-036 cast 2: a DOUBLE-quoted `...sh -c` program is parsed by the CHILD shell, so a jq env dump inside it is a dump
+# (MEASURED RED on HEAD: P12 was quiet) and an escaped `\$NAME` in it is a child read of this file's environment (P13 in
+# test_gate_env_census_shell_child.sh). N9 is the golden-FALSE carrier: a child program whose own first word only ECHOES
+# jq text must stay quiet, so the rule cannot degrade into "the word jq appears in a double-quoted string".
+case_ P12 fire "bash -c \"jq -n '\\\$ENV'\" (jq program in a double-quoted sh -c program)" <<'EOF'
+bash -c "jq -n '\$ENV'"
+EOF
+case_ N9 quiet "bash -c \"echo 'jq -n env|'\" (a child program that only echoes jq text)" <<'EOF'
+bash -c "echo 'jq -n env|'"
+jq --version
+EOF
+# CON-047: a value FORWARDED into a foreign program file is not jq code, which is the two-hop `V -> file -> awk -f file`
+# shape (MEASURED RED on HEAD: C1 fired a jq-env row inside the awk classifier). C2 is the golden-FALSE carrier: the same
+# two-hop shape with jq as the consumer must stay ARMED, so the narrowing cannot disown a generated jq program.
+case_ C1 quiet "two-hop V -> file -> awk -f file (the awk classifier shape)" <<'EOF'
+read -r -d '' SHAWK <<'AWKEOF' || true
+pv ~ /^(sudo|env|command)$/
+AWKEOF
+printf '%s\n' "$SHAWK" > "$SHAWKF"
+awk -f "$SHAWKF" /dev/null
+jq -e . "$0" >/dev/null
+EOF
+case_ C2 fire "two-hop V -> file -> jq -f file stays armed (carrier)" <<'EOF'
+read -r -d '' Q <<'X' || true
+env | keys
+X
+printf '%s\n' "$Q" > "$QF"
+jq -n -f "$QF" >/dev/null
+EOF
+# --- paired §1.1 mutations for the three closures --------------------------------------------------------------------
+# Each mutation disables exactly ONE new rule in a copy of the real census and requires the matching golden-TRUE case to go
+# QUIET, so every case above is load-bearing. A mutant that does not change the file (rule line moved) is a FAIL, not a
+# silent pass.
+MUT="$sb/mutated_census.py"
+mut() { # <name> <sed -e expr> <fixture> <want after mutation: fire|quiet>
+  local name="$1" expr="$2" f="$3" want="$4" out got rc
+  sed "$expr" "$CEN" >"$MUT" || { fail=$((fail+1)); echo "FAIL MUT-$name (sed failed)"; return; }
+  if cmp -s "$CEN" "$MUT"; then fail=$((fail+1)); echo "FAIL MUT-$name (mutation did not apply: the rule line moved)"; return; fi
+  out="$(python3 -I "$MUT" --root "$sb" "$f" 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail=$((fail+1)); echo "FAIL MUT-$name (census rc=$rc: $out)"; return; fi
+  if grep -qP '\tjq-env\tindirect\t' <<<"$out"; then got=fire; else got=quiet; fi
+  [ "$got" = "$want" ]; chk $? "MUT-$name (mutation applied, want=$want got=$got)"
+}
+mut CON-034 's#RE_SELF_OR_FD_TARGET.match(t) is not None#False#' "$sb/R1.sh" quiet
+mut CON-036 's#^                    elif dq_shc:#                    elif False:#' "$sb/P12.sh" quiet
+mut CON-047 's# or _forwards_to_foreign_file(lg, nm)##' "$sb/C1.sh" fire
+# control: the CON-047 mutation is not simply breaking the instrument -- a plain jq program still fires under it
+mut control-instrument-alive 's# or _forwards_to_foreign_file(lg, nm)##' "$sb/P1.sh" fire
 echo "== $pass passed, $fail failed, $known known-failure =="
 [ "$fail" = 0 ] || exit 1
 [ "$known" = 0 ] || exit 3

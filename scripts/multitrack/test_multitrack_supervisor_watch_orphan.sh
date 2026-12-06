@@ -29,6 +29,19 @@
 #   the daemon's OWN children read from /proc, so it goes RED on the pre-fix
 #   artifact (proven below, from real git history) and GREEN on the fix.
 #
+#   MUTANT PHASE (CON-138, review F120-1 / N120-1..3). A GREEN battery that only
+#   ever signals SIGTERM cannot see a mutant that removes ONE trap: the wiring
+#   test sent only SIGTERM, so `noint` (the INT trap deleted) survived it. This
+#   test therefore also builds a mutant of the CURRENT supervisor for EACH of
+#   the three signals -- that signal's `trap` line deleted, nothing else --
+#   launches it under `env --default-signal=...`, signals it, and REQUIRES the
+#   orphan to appear. A mutant that does NOT orphan means the corresponding
+#   GREEN case could have passed without its trap (the guard would be
+#   decoration), so the mutant phase fails closed. Each mutant is proved to be
+#   a real single-line mutation before it runs (exactly one line removed and
+#   the copy still parses, section 11.4.115(F): a mutation that did not apply
+#   must never be reported as a killed mutant).
+#
 #   HONEST LIMIT, MEASURED, NOT ASSUMED (section 11.4.201(1) -- a guard must
 #   not assert a condition the platform makes impossible): POSIX says signals
 #   ignored on entry to a NON-INTERACTIVE shell cannot be trapped, and a
@@ -56,6 +69,9 @@
 #                   parent of 9dc91300 (the commit that introduced the traps
 #                   and the backgrounded sleep). An unreachable pin FAILs
 #                   closed -- it never silently degrades into a GREEN-only run.
+#   MUT_PHASE       1 (default) runs the per-signal mutant phase, 0 skips it
+#                   (diagnostics only: a skipped mutant phase is reported as a
+#                   SKIP, never as a PASS).
 #   WATCH_ORPHAN_EVIDENCE_DIR   override the evidence directory.
 #
 # Outputs:
@@ -80,6 +96,7 @@
 # Cross-references:
 #   scripts/multitrack/multitrack_supervisor.sh (cmd_watch, _sup_watch_stop)
 #   scripts/multitrack/test_multitrack_supervisor_wiring.sh (step f3)
+#   review F120-1 / N120-1..3 (the wiring test signalled only SIGTERM)
 #   Constitution section 11.4.292 (reproduce first), section 11.4.115
 #   (RED on the broken artifact), section 11.4.50 (determinism), section
 #   11.4.263 (signal safety), section 11.4.287 (delete safety).
@@ -132,6 +149,22 @@ fi
 # _children <pid>: the direct children of <pid> (Linux /proc), one per line.
 _children() {
     cat /proc/"$1"/task/*/children 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+$' || true
+}
+# _sleep_kids <daemon-pid> <token>: the daemon's OWN children whose command line
+# is exactly `sleep <token>`. A raw /proc children snapshot also lists
+# TRANSIENT pipeline pids (`head`, `grep`, a command substitution), and such a
+# pid is gone microseconds later, so classifying "kids_left" from the raw
+# snapshot can read a real orphan as clean -- a false GREEN, the section
+# 11.4.201(6) false-null measured while reproducing CON-138 (a mutant that had
+# orphaned its sleep was reported clean when the sampled child happened to be a
+# transient). The token is unique to this run, so identifying the sleep child
+# by its own command line is deterministic.
+_sleep_kids() {
+    for _sk_c in $(_children "$1"); do
+        case "$(tr '\0' ' ' < /proc/"$_sk_c"/cmdline 2>/dev/null)" in
+            "sleep $2 "*) printf '%s\n' "$_sk_c" ;;
+        esac
+    done
 }
 # _ppid <pid>: the current parent pid of <pid>, or empty when it is gone.
 _ppid() {
@@ -252,7 +285,7 @@ _run_case() {
         sleep 0.5 2>/dev/null || sleep 1
         _rc_i=$((_rc_i+1))
     done
-    _rc_kids=$(_children "$_rc_pid" | tr '\n' ' ')
+    _rc_kids=$(_sleep_kids "$_rc_pid" "$_rc_tok" | tr '\n' ' ')
     if [ "$_rc_seen" != "1" ] || [ -z "$_rc_kids" ]; then
         printf 'nocontrol seen=%s kids=[%s] log=%s\n' "$_rc_seen" "$_rc_kids" "$_rc_log"
         _kill_ours TERM "$_rc_pid"; sleep 1 2>/dev/null || true; _kill_ours KILL "$_rc_pid"
@@ -409,8 +442,53 @@ case " $PHASES " in
     else
         fail "determinism: expected 9 matching result lines over 3 distinct signals, got $_total lines / $_uniq distinct" "$NORMALIZED"
     fi
-    ;;
+    ;; 
 esac
+
+# =============================================================================
+# MUTANT PHASE (CON-138) -- each signal's `trap` line deleted in turn.
+#   The paired mutation for a trap is "delete THAT trap": the daemon then dies
+#   on that signal and its `sleep` child survives, which is the CON-128 defect.
+#   The guard must therefore observe an ORPHAN for every removed trap; a mutant
+#   that stays clean means the GREEN case for that signal passes without the
+#   trap it is supposed to defend (decoration, section 11.4.201(1)).
+#   Every mutation is first proved real: exactly ONE line removed and the copy
+#   still parses. A mutation that did not apply FAILs -- it is never reported as
+#   a killed mutant (section 11.4.115(F)).
+# =============================================================================
+if [ "${MUT_PHASE:-1}" != "1" ]; then
+    skip "mutant phase: MUT_PHASE=0 requested, so no per-signal trap mutant was run (diagnostics only -- never a PASS)" "mut_phase_disabled" "$SUP"
+else
+    _sup_src_lines=$(wc -l < "$SUP")
+    for _mu in TERM:143:0 INT:130:$CLEAR_INT HUP:129:0; do
+        _mu_sig=${_mu%%:*}; _mu_rest=${_mu#*:}; _mu_rc=${_mu_rest%%:*}; _mu_clear=${_mu_rest##*:}
+        if [ "$_mu_sig" = "INT" ] && [ "$CLEAR_INT" != "1" ]; then
+            skip "mutant SIGINT (INT trap deleted): the mutant's trap cannot be exercised because 'env --default-signal' is unavailable" "env_default_signal_absent" "$SUP"
+            continue
+        fi
+        _mu_dir="$WORK/mut_${_mu_sig}"
+        mkdir -p "$_mu_dir"
+        _mu_sup="$_mu_dir/multitrack_supervisor.sh"
+        grep -vF "trap '_sup_watch_stop ${_mu_rc}' ${_mu_sig}" "$SUP" > "$_mu_sup"
+        _mu_removed=$(( _sup_src_lines - $(wc -l < "$_mu_sup") ))
+        if [ "$_mu_removed" -ne 1 ]; then
+            fail "mutant SIG$_mu_sig: deleting the '$_mu_sig' trap removed $_mu_removed lines, expected exactly 1 -- the mutation did not apply, so nothing about the guard was proved" "$_mu_sup"
+            continue
+        fi
+        if ! sh -n "$_mu_sup" 2>/dev/null; then
+            fail "mutant SIG$_mu_sig: the mutated copy fails sh -n, so this mutant proves nothing" "$_mu_sup"
+            continue
+        fi
+        _mu_out=$(_run_case "mut_${_mu_sig}" "$_mu_sup" "$_mu_sig" orphan "$_mu_clear")
+        _mu_rc_got=$?
+        printf '%s\n' "$_mu_out" > "$EV/mutant_${_mu_sig}.txt"
+        if [ "$_mu_rc_got" = "0" ]; then
+            pass "mutant SIG$_mu_sig: with ONLY the '$_mu_sig' trap deleted the daemon dies and leaves its sleep child alive (reparented), so the GREEN SIG$_mu_sig case cannot pass without that trap (the mutant is killed) -- $_mu_out" "$EV/mutant_${_mu_sig}.txt"
+        else
+            fail "mutant SIG$_mu_sig: deleting the '$_mu_sig' trap did NOT orphan the sleep child, so the GREEN SIG$_mu_sig case does not depend on the trap -- the mutant survives and the guard is decoration. got: $_mu_out" "$EV/mutant_${_mu_sig}.txt"
+        fi
+    done
+fi
 
 printf '\n=== %s: pass=%s fail=%s skip=%s (RED_MODE=%s) ===\n' \
     "$(basename "$0")" "$PASS" "$FAIL" "$SKIP" "$RED_MODE" | tee -a "$RESULTS"

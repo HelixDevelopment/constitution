@@ -62,6 +62,13 @@ Each is a candidate item of its own; the lander may split them.
 - D-04: `subtask add` and `subtask status` are not dispatched by `main()`.
 - D-05: the 226 rows above (tracked as CON-PENDING-226-ROWS).
 - D-06: `apply_restore_plan.sh` applies rows one by one (not atomic across rows); stated in its header, not changed.
+  **Decision recorded (round 2, re-affirmed 2026-12-06, CON-399):** the per-row behaviour STANDS and the applier is not
+  made atomic. Reason: every row is idempotent, so a re-run after a refusal answers `already` for the rows that were
+  applied and writes only the missing ones, which makes a part-way application recoverable by re-running; making the
+  cross-row apply atomic needs a new engine mode (one transaction over a list of rows), which is engine work, not an
+  applier edit. Residual risk accepted and named: a run that fails part way leaves the tracker in a state where some
+  rows are restored and some are not until the applier is re-run, and a BLIND condition stops the run at that row.
+  Documented in the applier header (lines "Rows are applied ONE BY ONE").
 - D-07: `restore-created-at --dry-run` needs write access to the live database (it opens it like a real run);
   documented, not changed.
 - D-08 (round-2 review R2-F4, nit, source-defect, by reading only, not run): with `--root /` the applier's pattern

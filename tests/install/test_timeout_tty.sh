@@ -150,7 +150,19 @@ FN = re.compile(r"^\s*(?:function\s+)?([A-Za-z_][\w:-]*)\s*\(\)\s*\{")
 REF = re.compile(r"([A-Za-z0-9_.-]+\.(?:sh|bash|py))\b")
 VREF = re.compile(r"\$\{?([A-Za-z_]\w*)\}?\.(sh|bash|py)\b")
 LOOP = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;&|]+?)\s*(?:;|$)")
-IGN = "trap \x27\x27 TTIN TTOU"
+# The ignore is credited by MEANING, not by spelling: `trap '' TTIN TTOU` (the reviewed form), `trap "" SIGTTIN
+# SIGTTOU` (double quotes, SIG prefix), `trap '' TTOU TTIN` (reversed) and any list that covers BOTH signals are the
+# same statement to bash. A list with ONE of them is not: the kernel sends either signal to the background group.
+TRAP = re.compile(r"trap\s+(?:\x27\x27|\x22\x22)\s+([A-Za-z0-9_]+(?:\s+[A-Za-z0-9_]+)*)")
+STMT = re.compile(r"trap\s+(?:\x27\x27|\x22\x22)\s+([A-Za-z0-9_]+(?:\s+[A-Za-z0-9_]+)*)\s*$")
+def covers(m):
+    if not m: return False
+    s = set(w[3:] if w.startswith("SIG") else w for w in (x.upper() for x in m.group(1).split()))
+    return "TTIN" in s and "TTOU" in s
+def ignores(text):   # an ignore statement anywhere in text
+    return any(covers(m) for m in TRAP.finditer(text))
+def is_ignore_stmt(line):   # the whole line is nothing but the ignore statement
+    return covers(STMT.match(line.strip()))
 SKIP = (".git", "submodules", "node_modules", "tests")
 def nocomment(line):
     # drop a trailing comment: an unquoted # at the start or after a blank (a file named there is not run)
@@ -204,10 +216,10 @@ def scan(root, f):
         if line.lstrip().startswith("#"): continue
         for s in SITE.finditer(line):
             if line[s.end():].startswith("--foreground"): cls = "fg"
-            elif IGN in line[:s.start()] or seen_ign: cls = "yes"   # an ignore AFTER the timeout never counts
+            elif (line[:s.start()] and ignores(line[:s.start()])) or seen_ign: cls = "yes"   # an ignore AFTER the timeout never counts
             else: cls = "no"
             out.append((f, here, cls, n, line.strip()[:150]))
-        if line.strip() == IGN: seen_ign = True   # only a statement of its own covers later lines of the function
+        if is_ignore_stmt(line): seen_ign = True   # only a statement of its own covers later lines of the function
     return out
 root = sys.argv[1]
 for f in closure(root, sys.argv[2:]):
@@ -224,9 +236,17 @@ printf '%s\n' "fa() {" "  trap '' TTIN TTOU" '  timeout 5 x' "}" "fb() {" '  tim
   '. "$(dirname "$0")/lib/b.sh"' 'bash tests/e.sh' '# d.sh is not run from here' \
   'true  # d.sh is named only in a trailing comment' 'bash lib/f.sh  # a trailing comment after a real reference' \
   "printf '%s # ' x; bash lib/g.sh" >"$CN/a.sh"
+# Control needles for the SPELLING of the ignore (the census credits it by meaning, not by exact text): b.sh's fd
+# writes it with double quotes and the SIG prefix, fe reverses the two names, fh adds both prefixed names on the
+# timeout's own line — all three are the same statement to bash and must read `yes`; fg names ONE signal only and
+# must still read `no`, so the needles fail in both directions.
 printf '%s\n' "fc() {" "  { trap '' TTIN TTOU; timeout 5 z; } | cat" '  timeout 5 w | cat' \
   "  { timeout 5 v; trap '' TTIN TTOU; } | cat" '  timeout --foreground 5 f' '  _to="timeout 5"' "}" \
-  'for g in c; do bash "$R/scripts/x/$g.sh"; done' >"$CN/lib/b.sh"
+  'for g in c; do bash "$R/scripts/x/$g.sh"; done' \
+  'fd() {' '  trap "" SIGTTIN SIGTTOU' '  timeout 5 q' '}' \
+  'fe() {' "  trap '' TTOU TTIN" '  timeout 5 r' '}' \
+  'ff() {' "  trap '' TTIN" '  timeout 5 s' '}' \
+  "fg() {" "  trap '' TTIN TTOU SIGTTIN SIGTTOU; timeout 5 t" '}' >"$CN/lib/b.sh"
 printf '%s\n' 'timeout 5 cc' >"$CN/scripts/x/c.sh"
 printf '%s\n' 'timeout 5 dd' >"$CN/d.sh"
 printf '%s\n' 'timeout 5 ff' >"$CN/lib/f.sh"
@@ -234,10 +254,11 @@ printf '%s\n' 'timeout 5 gg' >"$CN/lib/g.sh"
 printf '%s\n' 'timeout 5 ee' >"$CN/tests/e.sh"
 ndl_got="$( (cd "$CN" && python3 -I -c "$census" . a.sh) | awk -F'\t' '{ print $1 "|" $2 "|" $3 }')"
 ndl_want="$(printf '%s\n' 'a.sh|fa|yes' 'a.sh|fb|no' 'lib/b.sh|fc|yes' 'lib/b.sh|fc|no' 'lib/b.sh|fc|no' \
-  'lib/b.sh|fc|fg' 'lib/b.sh|fc|no' 'lib/f.sh|-|no' 'lib/g.sh|-|no' 'scripts/x/c.sh|-|no')"
+  'lib/b.sh|fc|fg' 'lib/b.sh|fc|no' 'lib/b.sh|fd|yes' 'lib/b.sh|fe|yes' 'lib/b.sh|ff|no' 'lib/b.sh|fg|yes' \
+  'lib/f.sh|-|no' 'lib/g.sh|-|no' 'scripts/x/c.sh|-|no')"
 ENTRIES=(scripts/install_constitution.sh scripts/update_constitution.sh scripts/post_update_hook.sh scripts/jev/bootstrap.sh)
 if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census" . "${ENTRIES[@]}")" && [ -n "$sites" ]; then
-  ok "timeout census control needles: reachability, ignored / bare / --foreground / ignore-after-timeout sites told apart"
+  ok "timeout census control needles: reachability, ignored / bare / --foreground / ignore-after-timeout sites told apart, and the ignore read by meaning (quotes, SIG prefix, reversed order, one-signal refused)"
   got="$(printf '%s\n' "$sites" | awk -F'\t' '{ print $1 "|" $2 "|" $3 }')"
   want="$(printf '%s\n' \
     'scripts/gates/cm_jev_detection.sh|-|yes' \

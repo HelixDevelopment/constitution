@@ -55,6 +55,12 @@ Review round 10 (RV9-6):
   lockspawn:<lock>:<site>:wt  as lockspawn, and the write also leaves an untracked work-tree file
                          (stray_by_write.txt) before git refuses: a failed write that changed ONLY the work tree
                          (a model of the class; git 2.53 itself was not measured to do this)
+CON-537:
+  lockspawn:<lock>:ff:wt-target  as lockspawn, and the write put the TARGET tree's content of a TRACKED path
+                         (README) into the work tree before git refused: a failed write whose work-tree change IS
+                         the target's content, so it can be attributed to the write
+  lockspawn:<lock>:ff:wt-user  as lockspawn, and a USER edit (content equal to neither the index nor the target)
+                         landed in that tracked path before git refused: never attributable to the write
 """
 
 import errno
@@ -390,6 +396,21 @@ def main(argv):
                 ]:  # the write changed the work tree only, then failed (RV9-6 model)
                     with open(os.path.join(repo, "stray_by_write.txt"), "w") as f_:
                         f_.write("left by a failed write\n")
+                if lockspawn[3:] in (["wt-target"], ["wt-user"]):  # CON-537: a TRACKED work-tree change, then a
+                    tgt = args_[2].removesuffix("^{commit}") if args_[0] == "merge" else ""  # the write's target
+                    want = (
+                        subprocess.run(
+                            [git_bin, "-C", repo, "show", tgt + ":README"],
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL,
+                            check=False,
+                        ).stdout
+                        if lockspawn[3:] == ["wt-target"]
+                        else b"a user edit\n"
+                    )
+                    with open(os.path.join(repo, "README"), "wb") as f_:
+                        f_.write(want)
                 try:
                     return real_run_git(git_bin, repo, args_, env, limit, level)
                 finally:

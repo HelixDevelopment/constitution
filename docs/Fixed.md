@@ -1078,3 +1078,100 @@ The gate cm_oracle_strategy_named_and_independent.sh does not enforce the '# bas
 **Affected scope / file-scope manifest:**
 scripts/gates/cm_oracle_strategy_named_and_independent.sh
 
+## CON-111 — ownership wave 2 FU (round 4): extensions FAQ item 10 still says the /constitution command is planned, not landed
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/docs_lane_2026_12_06/run.txt
+**Severity:** Low
+**Created-By:** Conductor
+
+First minted on the vehicle as CON-073, re-minted at landing as CON-111. Found while documenting review round 3 N1 (vehicle/ownership-wave2, round 4). docs/faq/extensions_faq.md item 10 says the /constitution slash command is planned and not landed (UNCONFIRMED), but scripts/constitution_cmd/constitution_cmd.sh ships the extensions route and FAQ 12b (added in round 4) describes it. Acceptance: item 10 states what is shipped (the dispatcher and its generated commands) with a pointer to the dispatcher and its tests, and no longer calls it planned.
+
+**Affected scope / file-scope manifest:**
+docs/faq/extensions_faq.md
+
+## CON-272 — README-link review F4: README Fixed header cell lists revisions only up to R14 (R15 to R23 missing)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/docs_lane_2026_12_06/run.txt
+**Severity:** Low
+**Created-By:** Claude
+
+F4, nit, process-doc. The README metadata table Fixed cell records rounds only up to R14; R15 to R23 are not recorded there. Pre-existing staleness. Bring the cell up to date or rotate it per 11.4.61(A).
+
+## CON-428 — CON-423 evidence README: the RED note (4/16 pass, 16 vs 17 cases) is unclear (review F4)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/docs_lane_2026_12_06/run.txt
+**Severity:** Low
+**Created-By:** AI
+
+What: review finding F4 (relayed): docs/qa/secscan_deadlock_2026_11_16/README.md says the RED run passed 4/16 while GREEN has 17 cases; the README should state which case set the RED ran, that case 17 was added after the RED, and that case 1 is the one that proves the deadlock. Scope: that README. Acceptance: the note names the case count of each run and the red/green pair per section 11.4.292(E).
+
+## CON-269 — README-link review F1: 164 docs/*.md are not linked from README, contradicting the R18 'no orphan under docs/' claim (section 11.4.212)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/docs_lane_2026_12_06/con269_reachability.txt
+**Severity:** Low
+**Created-By:** Claude
+
+Review readme_link_v2 (GO-with-follow-ups; docs/qa copy not made, report at scratchpad review_readme_link.md). F1, minor, process-doc. 164 tracked docs/*.md are not reachable by any Markdown link path from README (research 49, scripts 46, qa 26, label-sync 7, jev 6, actions 5, amendment-log 5, guides 3, prompts 3, codegraph 2, release 2, plus Issues.md, Issues_Summary.md, Fixed.md, Fixed_Summary.md, CONTINUATION.md, BADGES.md, AGENT_GUARDRAILS.md, owed_gate_implementations.md, translations.md, optimization 1); many are named only as backtick paths. Pre-existing (165 at base b20736f8). Decide the reachability definition for 11.4.212 (link versus path mention), then link them or correct the R18 sentence in the README Status summary. Acceptance: census (census.py) reports 0 unreached under the chosen definition, or the R18 claim is corrected.
+
+## CON-009 — atm1220 surviving reviewer mutants A, C, G, H, I (baseline_replay trusted parent)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/con009_con011_census_2026_12_06/CON-009_CON-011.md
+**Severity:** Low
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-04T22:00:36Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Review r4 of the ATM-1220 carry (GO-with-follow-ups) ran 6 own mutants against the v4r5 suite (96 tests); F was killed and these SURVIVE: A both mask tests 4007->4003 (QUIT bit dropped: a caller that blocks HUP,INT,TERM but not QUIT is treated as already blocked, no re-exec; the most meaningful); C probe check '= 0' -> '-le 1'; G malformed SigBlk read treated as blocked (4007); H probe TERM trap exit 143 -> exit 0; I re-exec "$BASH" -> bash (PATH lookup). C and G are near-equivalent on real hosts. Severity minor, test-instrumentation. Suggested rows: SigBlk lacking only QUIT (A); a TERM-during-probe row (H); a PATH-shadow row (I).
+
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md
+
+Origin: independent-review follow-up, section 11.4.276(G.2).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle baseline_replay trusted-parent tests (v4r5)
+
+**Reproduction / context:**
+Apply mutants A, C, G, H, I to baseline_replay.sh and run the v4r5 suite.
+
+**Acceptance criteria:**
+Each of A, C, G, H, I is killed (or documented as equivalent with evidence) by a suite row.
+
+## CON-011 — atm1220 N8: census SH_EXEMPT row trusts $BASH without proving it
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/con009_con011_census_2026_12_06/CON-009_CON-011.md
+**Severity:** Low
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-04T22:00:37Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Review r3 finding N8 (minor, test-instrumentation): the census SH_EXEMPT row trusts "$BASH" unproved. A mutant that adds BASH="$1" at the top passes the census with 0 violations while the exempt re-exec runs an argument-chosen program. The environment cannot set BASH (bash overrides it) and the shipped code never assigns it, so it is not live. The census should detect an assignment to BASH.
+
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r3.md (N8); carried as tracked in review_atm1220_carry_r4.md
+
+Origin: independent-review follow-up, section 11.4.276(G.2).
+
+**Affected scope / file-scope manifest:**
+safepath / mutation anchor census (check_safepath_census)
+
+**Reproduction / context:**
+Mutant adding BASH="$1" at the top of the exempt script.
+
+**Acceptance criteria:**
+Census FAILs on any assignment to BASH in an exempt script; control needle recorded.
+

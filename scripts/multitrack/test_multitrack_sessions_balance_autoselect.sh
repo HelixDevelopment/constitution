@@ -39,7 +39,16 @@
 #   sh constitution/scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh
 #
 # Inputs: MT_TEST_CONST_ROOT, MT_TEST_PROJECT_ROOT (optional overrides, same
-#   convention as the sibling test_multitrack_sessions_{argparse,pid_status}.sh).
+#   convention as the sibling test_multitrack_sessions_{argparse,pid_status}.sh),
+#   MT_TEST_MOCK_CLAUDE (optional path to the RB-05 mock claude; when unset the
+#   mock is looked up in the outer project, scripts/multitrack/rb05_fixtures/
+#   mock_claude.sh, exactly as the siblings do).
+#
+#   Without a reachable mock the battery is NOT run: the test reports an honest
+#   SKIP (rc 77, last line `SKIP reason=topology_unsupported`, section 11.4.69)
+#   instead of the FATAL 91 it used to raise (CON-104, review R2-4: a missing
+#   test fixture is absent topology, not a broken primitive, and a FATAL made
+#   the unit read FAIL on every standalone clone).
 #
 # Outputs: PASS/FAIL lines on stdout + $EV/results.log. Exit 0 iff FAIL==0.
 #
@@ -51,7 +60,8 @@
 #
 # Cross-references: multitrack_sessions.sh (cmd_spawn's I2 opt-in balance
 #   block); multitrack_balance.sh (mt_balance_select/mark_spawn/mark_done);
-#   scripts/multitrack/rb05_fixtures/mock_claude.sh (reused mock);
+#   scripts/multitrack/rb05_fixtures/mock_claude.sh (reused mock; located
+#   through MT_TEST_MOCK_CLAUDE when that is set);
 #   qa-results/multitrack/RB_FOUNDATION_REVIEW_report.md (finding I2);
 #   §11.4.124 (investigate-before-remove/wire discipline); §11.4.50; §11.4.67.
 # =============================================================================
@@ -87,9 +97,22 @@ PROJECT_ROOT=$(_bat_project_root)
 
 SESSIONS="$CONST_ROOT/scripts/multitrack/multitrack_sessions.sh"
 BALANCE="$CONST_ROOT/scripts/multitrack/multitrack_balance.sh"
-MOCK="$PROJECT_ROOT/scripts/multitrack/rb05_fixtures/mock_claude.sh"
+MOCK=""
+if [ -n "${MT_TEST_MOCK_CLAUDE:-}" ]; then
+    MOCK=$MT_TEST_MOCK_CLAUDE
+else
+    MOCK="$PROJECT_ROOT/scripts/multitrack/rb05_fixtures/mock_claude.sh"
+fi
 [ -f "$SESSIONS" ] || { echo "FATAL: primitive not found: $SESSIONS" >&2; exit 91; }
 [ -f "$BALANCE" ] || { echo "FATAL: balance lib not found: $BALANCE" >&2; exit 91; }
+[ -f "$MOCK" ] || {
+    # Absent test fixture = absent topology, never a broken primitive and never a
+    # PASS (section 11.4.3 / 11.4.69; CON-104, CON-105). The runner reads the
+    # LAST non-empty line as `reason=<code>`, so the code goes there alone.
+    echo "the RB-05 mock claude is not reachable (no MT_TEST_MOCK_CLAUDE; looked for '$MOCK'); this battery needs the consumer fixture scripts/multitrack/rb05_fixtures/mock_claude.sh"
+    echo "SKIP reason=topology_unsupported"
+    exit 77
+}
 [ -f "$MOCK" ] || { echo "FATAL: RB-05 mock not found: $MOCK" >&2; exit 91; }
 sh -n "$SESSIONS" 2>/dev/null || { echo "FATAL: primitive fails sh -n" >&2; exit 92; }
 sh -n "$BALANCE" 2>/dev/null || { echo "FATAL: balance lib fails sh -n" >&2; exit 92; }

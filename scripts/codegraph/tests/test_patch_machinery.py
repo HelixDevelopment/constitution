@@ -135,6 +135,13 @@ def case_p1(base):
     rc, _out, _err = run(src, dst)
     check("P1c", rc == 2 and not os.path.exists(dst),
           f"duplicated list declaration refuses with no runner (rc={rc}, dst_exists={os.path.exists(dst)})")
+    # CON-170 / review I1-2: a commented OPENER with NO closer merges into ONE regex match with the real list,
+    # so a count of matches says "exactly once" while two openers exist. The openers must be counted instead.
+    src = make_pkg(os.path.join(base, "p1d"), pre="// static BULK_PARSE_INDEX_NAMES = [\n")
+    dst = os.path.join(base, "p1d", "run")
+    rc, _out, _err = run(src, dst)
+    check("P1d", rc == 2 and not os.path.exists(dst),
+          f"commented OPENER without a closer refuses with no runner (rc={rc}, dst_exists={os.path.exists(dst)})")
 
 
 def case_p2(base):
@@ -215,6 +222,26 @@ def case_p2(base):
     target = os.readlink(link) if os.path.islink(link) else None
     check("P2j", shipped and rc == 0 and status(out) == "CREATED" and target == "other.js",
           f"a retargeted shipped symlink is NOT reused (shipped={shipped}, status={status(out)}, target={target!r})")
+    # CON-176 / review round 3 PM3-1 (reviewer mutant RP3): the manifest must pin the LAUNCHER'S CONTENT, not only
+    # its presence and its exec bit — P2d only deletes the launcher, so a launcher that is rewritten while staying
+    # executable survived. Rewrite the launcher, expect a rebuild and the SOURCE content back.
+    src = make_pkg(os.path.join(base, "p2k"))
+    dst = os.path.join(base, "p2k", "run")
+    run(src, dst)
+    launcher = os.path.join(dst, "bin", "codegraph")
+    with open(os.path.join(src, "bin", "codegraph")) as _fh:
+        want = _fh.read()
+    with open(launcher, "w") as _fh:
+        _fh.write("#!/bin/sh\necho hijacked\n")
+    os.chmod(launcher, 0o755)
+    rc, out, _ = run(src, dst)
+    if os.path.isfile(launcher):
+        with open(launcher) as _fh:
+            got = _fh.read()
+    else:
+        got = None
+    check("P2k", rc == 0 and status(out) == "CREATED" and got == want,
+          f"a REWRITTEN (still executable) launcher is NOT reused (status={status(out)}, restored={got == want})")
 
 
 def case_p3():

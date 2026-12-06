@@ -96,6 +96,19 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # clears a caller's value. git honours any value; measured on git 2.53.0 it also wins over
 # core.useReplaceRefs=true (in -c, in GIT_CONFIG_PARAMETERS and in the repository config).
 export GIT_NO_REPLACE_OBJECTS=1
+# CON-438: no caller CONFIG source reaches any git call either. The list above is the
+# REPOSITORY-LOCATING class; this is the CONFIG-SOURCE class, a separate one on purpose. A caller
+# config can move the scan to another repository: with `[url "file://<decoy>"] insteadOf =
+# file://<real>` in GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, GIT_CONFIG_PARAMETERS or
+# GIT_CONFIG_COUNT/KEY_n/VALUE_n the clone read the decoy and the run reported a CLEAN verdict
+# (exit 0, value counted 0 times) about a repository it was never asked about (measured, git
+# 2.53.0). GIT_ATTR_SOURCE selects the attribute source the scanner's `git log -p` reads, so it is
+# cleared too; the scan's own --text --no-textconv keep attributes from hiding content whatever the
+# source. An empty config file and no system file mean: no caller config at all. A URL that only
+# resolves through the caller's own url.*.insteadOf now fails loudly (exit 7), never silently.
+unset GIT_CONFIG_PARAMETERS GIT_ATTR_SOURCE
+for _ge_c in $(compgen -v GIT_CONFIG_KEY_ || true) $(compgen -v GIT_CONFIG_VALUE_ || true); do unset "$_ge_c"; done; unset _ge_c GIT_CONFIG_COUNT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
 trap 'echo "ERROR: unexpected failure at line $LINENO" >&2; exit 7' ERR
 fail(){ local c=$1; shift; echo "$*" >&2; exit "$c"; }
 
@@ -145,6 +158,14 @@ git clone -q --mirror "${URLS[0]}" "$M" 2>"$WORK/git.err" || fail 7 "git error: 
 i=0
 for u in "${URLS[@]:1}"; do
   i=$((i+1))
+  # CON-436: `clone --mirror` copies remote #1's refs VERBATIM, so remote #1 can already hold a ref in
+  # the very namespace this forced fetch writes into. Measured: remote #1 named
+  # refs/fetched/r1/heads/x, remote #2 had a branch x, the forced fetch overwrote the ref, and the
+  # commit reachable only from it was never scanned -- findings=0 with exit 0, a clean verdict, while
+  # the token sat in that commit (every control needle found; the same remote #1 alone gave exit 1).
+  # A forced fetch into an occupied namespace can only hide history, so it is refused, never run.
+  held=$(git -C "$M" for-each-ref --format='%(refname)' "refs/fetched/r$i/" 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
+  [ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/r$i/ (first: $(printf '%s\n' "$held" | head -1)): the forced fetch of remote #$((i+1)) would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
   git -C "$M" fetch -q --no-tags "$u" "+refs/heads/*:refs/fetched/r$i/heads/*" "+refs/tags/*:refs/fetched/r$i/tags/*" "+refs/replace/*:refs/fetched/r$i/replace/*" 2>"$WORK/git.err" \
     || fail 7 "git error: fetch of remote #$((i+1)) failed"
 done
@@ -166,6 +187,11 @@ rh=$(wc -l < "$RPL")
 echo "replace refs: $rh -> $RPL (each would show another object in place of the one named; this scan read the stored objects; classify each)"
 
 # ---- control needles inside the mirror ---------------------------------------------------------
+# CON-436, second collision site: the needle refs below are created with update-ref, so a mirror that
+# already holds a ref under refs/fetched/needle/ (remote #1 can name anything) would have it
+# overwritten -- the same hiding effect in the other direction. Refused for the same reason.
+held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/needle/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
+[ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/needle/ (first: $(printf '%s\n' "$held" | head -1)): the control needles would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
 export GIT_AUTHOR_NAME=hss-needle GIT_AUTHOR_EMAIL=needle@invalid GIT_COMMITTER_NAME=hss-needle GIT_COMMITTER_EMAIL=needle@invalid
 export GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' GIT_COMMITTER_DATE='2000-01-01T00:00:00Z'
 rnd(){ python3 -I -c 'import secrets,string,sys;a=string.ascii_letters+string.digits;print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }

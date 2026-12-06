@@ -14,6 +14,10 @@
 #             N1a  tree_manifest ignores directory symlinks     -> P2i
 #             N1b  a link entry records "" instead of its target -> P2j
 #             N1c  the skip path exits 0 and drops the reason    -> P5
+#             RP3  the whole-tree manifest skips the launcher    -> P2k (CON-176)
+#             I1-2a  list anchors counted by NAME, not by opener -> P1d (CON-170)
+#           A mutant's target is `tool` (fk_index_patch.py), `test` (the test file) or `patch`
+#           (runner_patches/fkidx1.py, which fkidx1 lives in).
 # Usage     bash scripts/codegraph/tests/test_patch_machinery_mutations.sh [ID...]
 # Exit      0 baseline passes and every selected mutant is killed; 1 otherwise
 # Side effects  one mktemp -d tree, removed with safe_rm_rf on exit
@@ -33,6 +37,8 @@ MUTANTS=$(cat <<'EOF'
 N1a	tool	sorted(filenames) + sorted(d for d in dirnames if os.path.islink(os.path.join(dirpath, d)))	sorted(filenames)
 N1b	tool	out[rel] = ("l", os.readlink(full))	out[rel] = ("l", "")
 N1c	test	        print(line + " reason=topology_unsupported")\n        return 77	        print(line)\n        return 0
+RP3	tool	            if rel == RECEIPT_NAME:	            if rel in (RECEIPT_NAME, "bin/codegraph"):
+I1-2a	patch	        openers[om.group(1)] = openers.get(om.group(1), 0) + 1	        openers[om.group(1)] = 1
 EOF
 )
 
@@ -56,7 +62,7 @@ while IFS= read -r line; do
   id=${line%%$'\t'*}; rest=${line#*$'\t'}; tgt=${rest%%$'\t'*}; rest=${rest#*$'\t'}; old=${rest%%$'\t'*}; new=${rest#*$'\t'}
   if [ $# -gt 0 ]; then case " $* " in *" $id "*) ;; *) continue;; esac; fi
   d="$W/$id"; prep "$d"
-  f="$d/fk_index_patch.py"; [ "$tgt" = test ] && f="$d/test_patch_machinery.py"
+  f="$d/fk_index_patch.py"; [ "$tgt" = test ] && f="$d/test_patch_machinery.py"; [ "$tgt" = patch ] && f="$d/runner_patches/fkidx1.py"
   if ! python3 -I - "$f" "$old" "$new" <<'PY'
 import sys
 p, old, new = sys.argv[1], sys.argv[2].encode().decode("unicode_escape"), sys.argv[3].encode().decode("unicode_escape")

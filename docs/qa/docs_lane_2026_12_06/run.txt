@@ -1,0 +1,43 @@
+# docs-lane run record 2026-12-06 (CON-111, CON-272, CON-428, CON-271, CON-008, CON-399, CON-429-guide)
+
+## check.sh on the fixed tree (all assertions)
+PASS con111-item10
+PASS con111-dispatcher-pointer
+PASS con111-tests-pointer
+PASS con111-dispatcher-exists
+PASS con111-tests-exist
+PASS con272-fixed-cell
+PASS con428-red-count
+PASS con428-red-passes
+PASS con428-green-count
+PASS con428-case17-added
+PASS con428-case1-proves
+PASS con428-pair-section
+PASS con271-rule-stated
+PASS con271-token-named
+PASS con271-doc-only-rule
+PASS con008-limit
+PASS con008-decision
+PASS con399-header
+PASS con399-decision
+PASS con429-pipe-buffer
+PASS con429-measured
+PASS con429-no-fixed-count
+RESULT: PASS
+rc=0
+
+## mutate.sh: each mutant reverts ONE fix; KILLED = the guard caught the reversion
+## (a mutation is the durable RED: it does not depend on the commit state of HEAD, §CON-054)
+KILLED m1-item10-planned -> FAIL con111-item10: item 10 still says the command is planned and not landed
+KILLED m2-item10-no-pointer -> FAIL con111-dispatcher-pointer: item 10 does not name the dispatcher scripts/constitution_cmd/constitution_cmd.sh
+KILLED m3-fixed-cell-truncated -> FAIL con272-fixed-cell: the Fixed cell does not record: R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25
+KILLED m4-red-row-ambiguous -> FAIL con428-red-count: the RED row does not name the 16-case set the RED ran
+KILLED m5-case17-line-removed -> FAIL con428-case17-added: the note does not say case 17 was added after the RED run
+KILLED m6-pair-section-removed -> FAIL con428-pair-section: the note has no RED/GREEN pair section (§11.4.292(E))
+KILLED m7-roadmap-token-rule-removed -> FAIL con271-rule-stated: the guide does not state that Roadmap-Item must be a real item id
+KILLED m8-killpg-limit-removed -> FAIL con008-limit: the guide does not document the unrecorded-name (N-2) limit
+KILLED m9-con399-decision-removed -> FAIL con399-decision: the register records no decision for D-06
+KILLED m10-con429-fixed-count-restored -> FAIL con429-pipe-buffer: the guide does not say the threshold depends on the pipe buffer size
+CONTROL PASS (unmutated copy passes, so the guard is not a blanket refuser)
+RESULT: killed=10 survived=0
+rc=0

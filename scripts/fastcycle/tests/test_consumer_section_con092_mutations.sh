@@ -21,12 +21,35 @@ H2 skipped-exits-0|    exit 77
   fi
   exit 0
 H3 fail-turned-into-skip|  [ "$1" -eq 0 ] || exit "$1"
-  if [ "${FC_CONSUMER_SECTIONS_SKIPPED:-0}" -gt 0 ]; then=>  if [ "${FC_CONSUMER_SECTIONS_SKIPPED:-0}" -gt 0 ]; then
+  case ${FC_CONSUMER_SECTIONS_SKIPPED:-0} in=>  case ${FC_CONSUMER_SECTIONS_SKIPPED:-0} in
 H4 skip-not-counted|    FC_CONSUMER_SECTIONS_SKIPPED=$(( ${FC_CONSUMER_SECTIONS_SKIPPED:-0} + 1 ))=>    :
 H5 no-reason-code|$_fcs_missing reason=topology_unsupported"=>$_fcs_missing"
 H6 dir-counts-as-absent|    [ -e "$_fcs_abs" ] || _fcs_missing=>    [ -f "$_fcs_abs" ] || _fcs_missing
 H7 absolute-under-root|    case $_fcs_p in /*) _fcs_abs=$_fcs_p ;;=>    case $_fcs_p in /*) _fcs_abs=$_fcs_root$_fcs_p ;;
 H8 always-skip|  if [ "${FC_CONSUMER_SECTIONS_SKIPPED:-0}" -gt 0 ]; then=>  if [ "${FC_CONSUMER_SECTIONS_SKIPPED:-0}" -ge 0 ]; then
+H9 sticky-section-skip (reviewer RV4)|    unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+    return 1
+  fi
+  unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+  return 0=>    unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+    _fcs_skipped_once=1
+    return 1
+  fi
+  unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+  [ -z "${_fcs_skipped_once:-}" ] || return 1
+  return 0
+H10 skip-count-reset-on-present-section (reviewer RV7)|  unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+  return 0
+}=>  unset _fcs_label _fcs_root _fcs_missing _fcs_p _fcs_abs
+  FC_CONSUMER_SECTIONS_SKIPPED=0
+  return 0
+}
+H11 counter-not-owned-so-inherited (CON-488)|if [ -z "${_FC_CONSUMER_SECTION_OWNS_COUNTER:-}" ]; then
+  FC_CONSUMER_SECTIONS_SKIPPED=0
+  _FC_CONSUMER_SECTION_OWNS_COUNTER=1
+fi=>:
+H12 corrupted-counter-reads-as-zero (CON-488)|  case ${FC_CONSUMER_SECTIONS_SKIPPED:-0} in ''|*[!0-9]*)
+    echo "fc_consumer_exit: FC_CONSUMER_SECTIONS_SKIPPED must be a non-negative integer, got '${FC_CONSUMER_SECTIONS_SKIPPED:-}'" >&2; exit 2 ;; esac=>  :
 EOM
 python3 - "$tmp/mutants" "$tmp" <<'PY'
 import sys,re

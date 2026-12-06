@@ -95,6 +95,16 @@ printf '%s' "$TODAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || die "--today m
 command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 is required" 3
 B="$(rc_net git rev-parse -q --verify "$BASE^{commit}")" || die "base $BASE is not a commit" 3
 P="$(rc_net git rev-parse -q --verify "refs/tags/$PREV^{commit}")" || die "tag $PREV not found" 3
+# CON-300 (G6 of the review of round 2): a shallow clone (git clone --depth, a CI checkout) holds a TRUNCATED
+# history, and `git rev-list --count` and `git diff --shortstat` then succeed and return a SHORT value with exit 0,
+# so the entry would publish a wrong commit count and the run would look correct. No later check can tell a
+# truncated count from a real one, so the run refuses before any fact is read; a full clone (git fetch
+# --unshallow) is required. An answer that is neither true nor false refuses too (a failed or absent git).
+case "$(rc_net git rev-parse --is-shallow-repository 2>/dev/null)" in
+  false) : ;;
+  true) die "the repository is shallow (git rev-parse --is-shallow-repository): the counts since $PREV would be truncated; run in a full clone (git fetch --unshallow)" 3 ;;
+  *) die "cannot determine whether the repository is shallow (git rev-parse --is-shallow-repository printed neither true nor false)" 3 ;;
+esac
 DBDIR="$(mktemp -d "${TMPDIR:-/tmp}/rf_db.XXXXXX")" || die "cannot create a temp dir" 3
 DB="${DBDIR:?}/items.db"; chmod 700 "$DBDIR"
 # a WAL-mode database leaves -shm/-wal side files even when opened read-only; remove exactly those

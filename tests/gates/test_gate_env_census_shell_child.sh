@@ -70,6 +70,12 @@ case_fire env-prefix AMBIENT_ENVPFX <<'X'
 #!/usr/bin/env bash
 FOO=1 bash -c 'echo "$AMBIENT_ENVPFX"'
 X
+# 5b. CON-036 cast 2 (2026-12-06): a DOUBLE-quoted `sh -c` program. The outer shell does not expand `\$NAME`, the CHILD
+# does, so it is an ambient read of this file's environment. MEASURED RED on HEAD (16dc0e2): quiet.
+case_fire dq-child-escaped AMBIENT_DQ_CHILD <<'X'
+#!/usr/bin/env bash
+bash -c "echo \$AMBIENT_DQ_CHILD"
+X
 
 # --- golden-FALSE-with-carrier cases: the name appears, but nothing runs it as a child program ---
 # 6. a string literal that merely MENTIONS `bash -c` (the `'` inside the double quotes opens no region)
@@ -93,6 +99,13 @@ case_quiet heredoc AMBIENT_HEREDOC <<'X'
 cat <<'EOF'
 bash -c 'echo $AMBIENT_HEREDOC'
 EOF
+X
+# 10. golden-FALSE carrier for the double-quoted child program: the child's OWN single quotes suppress the expansion, so
+# `bash -c "jq -n '\$ENV'"` hands jq the literal `$ENV` (a jq object, not a shell read). The census reports the jq dump
+# instead (test_gate_env_census_jq_regions.sh P12); it must NOT also report a phantom `ENV` ambient read.
+case_quiet dq-child-sq-suppresses ENV <<'X'
+#!/usr/bin/env bash
+bash -c "jq -n '\$ENV'"
 X
 
 # --- paired §1.1 mutation: disable the shell-child scan and the golden-TRUE cases must go QUIET ---

@@ -21,6 +21,7 @@ TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", re.D
 FK_RE = re.compile(r"FOREIGN KEY\s*\(\s*(\w+)\s*\)\s*REFERENCES\s+nodes\s*\(\s*id\s*\)", re.IGNORECASE)
 IDX_RE = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)", re.IGNORECASE)
 LIST_RE = re.compile(r"(static\s+BULK_[A-Z_]+_NAMES\s*=\s*\[)(.*?)(\];)", re.DOTALL)
+OPENER_RE = re.compile(r"static\s+(BULK_[A-Z_]+_NAMES)\s*=\s*\[")
 
 
 def derive_keep_set(schema):
@@ -38,7 +39,12 @@ def derive_keep_set(schema):
 
 
 def parse_lists(dbjs):
-    lists, seen = {}, {}
+    lists, seen, openers = {}, {}, {}
+    # Count list OPENERS as well as full matches: with DOTALL and a lazy body, a commented opener that has no closer
+    # (`// static BULK_PARSE_INDEX_NAMES = [`) merges with the real list into ONE match, so counting matches alone
+    # reports "exactly once" while two declarations exist and the edit lands inside the merged span (CON-170).
+    for om in OPENER_RE.finditer(dbjs):
+        openers[om.group(1)] = openers.get(om.group(1), 0) + 1
     for m in LIST_RE.finditer(dbjs):
         _nm = re.search(r"BULK_[A-Z_]+_NAMES", m.group(1))
         if _nm is None:
@@ -46,12 +52,13 @@ def parse_lists(dbjs):
         nm = _nm.group(0)
         seen[nm] = seen.get(nm, 0) + 1
         lists[nm] = re.findall(r"'(idx_[A-Za-z0-9_]+)'", m.group(2))
-    # Every list anchor must occur EXACTLY once (fail-closed): a commented-out copy or a
-    # duplicated declaration would make the edit land on whichever copy is found first.
-    dup = sorted(k for k, n in seen.items() if n != 1)
+    # Every list anchor must be ONE opener and ONE declaration (fail-closed): a commented-out copy, an opener whose
+    # closer is missing, or a duplicated declaration would make the edit land on whichever copy is found first.
+    dup = sorted(k for k in set(openers) | set(seen)
+                 if openers.get(k, 0) != 1 or seen.get(k, 0) != 1)
     if dup:
-        raise Refuse("db/index.js: list anchor(s) occur more than once: "
-                     + ", ".join(f"static {k} = [...] x{seen[k]}" for k in dup)
+        raise Refuse("db/index.js: list anchor(s) do not occur exactly once as a declaration: "
+                     + ", ".join(f"static {k} = [...] openers={openers.get(k, 0)} lists={seen.get(k, 0)}" for k in dup)
                      + " — upstream shape changed or a commented copy exists")
     for need in ("BULK_PARSE_INDEX_NAMES", "BULK_REF_INDEX_NAMES", "BULK_EDGE_INDEX_NAMES"):
         if not lists.get(need):

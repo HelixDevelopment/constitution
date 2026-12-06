@@ -147,7 +147,9 @@ abs_local_source() {
 	case "$1" in
 		''|/*|*://*) printf '%s' "$1" ;;
 		*@*:*)
-			[ ! -e "$1" ] || printf 'abs_local_source: WARNING: %s=%s exists as a local path in %s but has the scp-style user@host:path shape; it is treated as REMOTE and passed unchanged (use ./%s or an absolute path for the local one)\n' "$2" "$1" "$(pwd)" "$1" >&2
+			# CON-005: the only advice that WORKS is an absolute path — `./user@host:path` still matches `*@*:*` and is
+			# treated as remote, so the old "./" suggestion sent the operator in a circle.
+			[ ! -e "$1" ] || printf 'abs_local_source: WARNING: %s=%s exists as a local path in %s but has the scp-style user@host:path shape; it is treated as REMOTE and passed unchanged (use an ABSOLUTE path for the local one — a ./ relative form still matches user@host:path and is treated as remote too)\n' "$2" "$1" "$(pwd)" >&2
 			printf '%s' "$1" ;;
 		*) if [ -e "$1" ]; then printf '%s/%s' "$(pwd)" "${1#./}"
 		   else

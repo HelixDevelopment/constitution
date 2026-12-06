@@ -55,6 +55,16 @@ RESULT: OK
 Add `--message "…"` for a custom commit title, and `--multi-task-reason "…"` when you pass more than one
 `--roadmap-item`.
 
+#### The `Roadmap-Item:` trailer must be a real item id (§11.4.293(A))
+
+Every commit carries `Roadmap-Item: <id>`, and `<id>` is the id of a tracked workable item. Documentation-only
+work is no exception: register it as its own item (the §11.4.202 reporting directive or the tracker CLI) **before**
+the work starts, and pass that id. A free-text token such as `none-doc-only` is not an item id and must not be used:
+the trailer then names no work, so the commit cannot be joined to the roadmap (this is CON-271, a process-doc finding
+against two commits that carried `Roadmap-Item: none-doc-only`). Honest limit: `pr_deliver.sh` does not validate the
+value today, it copies whatever `--roadmap-item` receives into the trailer, so the rule is enforced by the author and
+by review, not by the tool; a validation gate is tracked separately.
+
 ### 4. Have an INDEPENDENT reviewer review the pull request
 
 The reviewer — a different agent, never the author — produces a verdict file:
