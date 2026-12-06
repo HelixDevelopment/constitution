@@ -325,7 +325,11 @@ _mts_run_worker() {
 # spawn
 # ---------------------------------------------------------------------------
 cmd_spawn() {
-    _alias_track="${1:-}"; shift 2>/dev/null || true
+    # CON-071: a BARE `shift` is FATAL (shell exits, `|| true` never runs) on
+    # dash when $# == 0 -- `shift` is a POSIX special builtin, so its error
+    # terminates a non-interactive shell before the `||` list is evaluated.
+    # Guard with $# first; never `shift ... || true`.
+    _alias_track="${1:-}"; if [ $# -gt 0 ]; then shift; fi
     [ -n "$_alias_track" ] || { echo "spawn: missing <track-alias>" >&2; return 2; }
     _opt_cwd=""; _opt_cfg="${MT_WORKER_CONFIG_DIR:-}"; _opt_alias="${MT_WORKER_ALIAS:-}"
     _opt_tok="${MT_WORKER_OAUTH_TOKEN:-}"
@@ -470,7 +474,11 @@ cmd_spawn() {
 # resume -- reuse the SAME cwd + config-dir as the spawn (the §1 gotcha).
 # ---------------------------------------------------------------------------
 cmd_resume() {
-    _sid="${1:-}"; shift 2>/dev/null || true
+    # CON-071: a BARE `shift` is FATAL (shell exits, `|| true` never runs) on
+    # dash when $# == 0 -- `shift` is a POSIX special builtin, so its error
+    # terminates a non-interactive shell before the `||` list is evaluated.
+    # Guard with $# first; never `shift ... || true`.
+    _sid="${1:-}"; if [ $# -gt 0 ]; then shift; fi
     [ -n "$_sid" ] || { echo "resume: missing <session_id>" >&2; return 2; }
     _opt_cwd=""; _opt_cfg="${MT_WORKER_CONFIG_DIR:-}"; _opt_tok="${MT_WORKER_OAUTH_TOKEN:-}"; _track=""
     # C1 fix -- see cmd_spawn's identical comment: bounded shift, never a
@@ -586,7 +594,11 @@ USG
 }
 
 main() {
-    _cmd="${1:-}"; shift 2>/dev/null || true
+    # CON-071: a BARE `shift` is FATAL (shell exits, `|| true` never runs) on
+    # dash when $# == 0 -- `shift` is a POSIX special builtin, so its error
+    # terminates a non-interactive shell before the `||` list is evaluated.
+    # Guard with $# first; never `shift ... || true`.
+    _cmd="${1:-}"; if [ $# -gt 0 ]; then shift; fi
     case "$_cmd" in
         spawn)  cmd_spawn  "$@" ;;
         drive)  cmd_drive  "$@" ;;

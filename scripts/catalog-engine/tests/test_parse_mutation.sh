@@ -73,6 +73,59 @@ expect_prebuild_fail_count 1 "CM-PM-EDGE"
 echo "— CM-PM-BARE mutation: —"
 FIX
 
+# ---- CON-085 fixture: banners written inside a shell string with NO closing em-dash ---------------------------------
+# The description must not carry the shell quote that closes the echo string. A balanced quote pair in the description
+# text itself is kept.
+cat >"$WORK/meta_quotes.sh" <<'QFIX'
+#!/usr/bin/env bash
+echo; echo "— CM-PM-NOEM mutation: remove the guard"
+expect_prebuild_fail "CM-PM-NOEM"
+echo '— CM-PM-SINGLE mutation: drop the probe'
+expect_prebuild_fail "CM-PM-SINGLE"
+echo "— CM-PM-BALANCED mutation: rename "guard" to "check""
+expect_prebuild_fail "CM-PM-BALANCED"
+echo; echo "— CM-PM-DASHED mutation: keep the em-dash form clean —"
+expect_prebuild_fail "CM-PM-DASHED"
+QFIX
+
+cat >"$WORK/check_quotes.py" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+recs = {r["pairs_gate"]: r for r in d["recs"]}
+want = {
+    "CM-PM-NOEM": "remove the guard",             # CON-085: no trailing double quote
+    "CM-PM-SINGLE": "drop the probe",             # ... and no trailing single quote
+    "CM-PM-BALANCED": 'rename "guard" to "check"',  # a balanced pair is description text, kept
+    "CM-PM-DASHED": "keep the em-dash form clean",  # control: the em-dash form never leaked
+}
+fails = []
+for gate, expected in want.items():
+    got = recs.get(gate, {}).get("description")
+    if got != expected:
+        fails.append("%s=%r (want %r)" % (gate, got, expected))
+leaked = [g for g, r in recs.items()
+          if (r.get("description") or "").endswith(('"', "'"))]
+if leaked:
+    fails.append("description-ends-with-shell-quote:" + ",".join(sorted(leaked)))
+print("FAILED:" + ";".join(fails) if fails else "ALL-OK")
+sys.exit(1 if fails else 0)
+PY
+
+cat >"$WORK/dump_quotes.py" <<'PY'
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("pm_under_test", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(json.dumps({"recs": m.parse_mutation_file(sys.argv[2], "meta-test-mutation")}, ensure_ascii=False))
+PY
+
+run_quote_checks() { # run_quote_checks <parser.py> <outdir> ; rc 0 = the CON-085 checks hold
+  local tool="$1" d="$2"
+  mkdir -p "$d"
+  python3 -I "$WORK/dump_quotes.py" "$tool" "$WORK/meta_quotes.sh" >"$d/out.json" 2>"$d/err" \
+    || { echo "LOAD-FAILED" >"$d/verdict"; return 1; }
+  python3 -I "$WORK/check_quotes.py" "$d/out.json" >"$d/verdict" 2>&1
+}
+
 cat >"$WORK/dump.py" <<'PY'
 import importlib.util, json, sys
 tool, fixture = sys.argv[1], sys.argv[2]
@@ -129,6 +182,7 @@ run_checks() { # run_checks <parser.py> <outdir> ; rc 0 = all checks hold
 
 echo "== real parser"
 if run_checks "$TOOL" "$WORK/real"; then ok "real parser: $(cat "$WORK/real/verdict")"; else bad "real parser: $(cat "$WORK/real/verdict")"; fi
+if run_quote_checks "$TOOL" "$WORK/real_quotes"; then ok "real parser, CON-085 shell-quote banners: $(cat "$WORK/real_quotes/verdict")"; else bad "real parser, CON-085 shell-quote banners: $(cat "$WORK/real_quotes/verdict")"; fi
 
 # ---- paired mutants: each must break at least one check -------------------------------------------------------------
 mutant() { # mutant <name> <python expression transforming source text s>
@@ -160,6 +214,29 @@ mutant no_count_form 's.replace("(?:_count)?", "")'
 mutant gap_flip      's.replace("if not proves_fail:\n            # ", "if proves_fail:\n            # ")'
 mutant crash_missing 's.replace("    except OSError:\n        return []", "    except ValueError:\n        return []")'
 mutant line0         's.replace("enumerate(lines, start=1)", "enumerate(lines, start=0)")'
+
+# CON-085 paired mutant: drop the shell-terminator strip -> a no-em-dash banner keeps its closing quote again.
+_mut_quote() { # <name> <python expression transforming source text s>
+  local name="$1" expr="$2" mfile="$WORK/mq_$1.py"
+  python3 -I - "$TOOL" "$mfile" "$expr" <<'PY' || { bad "mutant $name: could not be built"; return; }
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+s = eval(sys.argv[3])
+if s == src:
+    sys.exit(3)
+open(sys.argv[2], "w", encoding="utf-8").write(s)
+PY
+  if run_quote_checks "$mfile" "$WORK/mutq_$name"; then
+    bad "mutant $name SURVIVED (CON-085 checks still pass without the strip)"
+  else
+    ok "mutant $name killed ($(cat "$WORK/mutq_$name/verdict"))"
+  fi
+}
+echo "== CON-085 paired mutant"
+_mut_quote no_quote_strip 's.replace("what = _strip_shell_terminator((m.group(2) or \"\").strip())", "what = (m.group(2) or \"\").strip()")'
+# ... and the unconditional-strip mutant must be killed too: stripping every trailing quote would eat the
+# balanced pair a description legitimately ends with (CM-PM-BALANCED).
+_mut_quote strip_every_quote 's.replace("if text.endswith(quote) and text.count(quote) % 2 == 1:", "if text.endswith(quote):")'
 
 echo
 echo "RESULT: passed=$pass failed=$fail"

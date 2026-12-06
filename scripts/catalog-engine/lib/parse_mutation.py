@@ -35,6 +35,28 @@ _RE_EXPECT_FAIL = re.compile(r"\bexpect_prebuild_fail(?:_count)?\b")
 _RE_ATM = re.compile(r"\bATM-([0-9]+)\b")
 
 
+def _strip_shell_terminator(text):
+    """Drop the shell quote that CLOSES the string the banner is written in.
+
+    The banner idiom is a line of shell — `echo "— CM-X mutation: …"` or
+    `echo '— CM-X mutation: …'` — so the character after the description is
+    the shell string terminator, never part of the description.
+
+    When the banner carries its closing em-dash the description is bounded
+    BEFORE that quote and nothing leaks. When it does NOT (CON-085), the
+    end-of-line branch of `_RE_MUT_DEF` is the only bound and the closing
+    quote would be captured as description text (`remove the guard"`).
+
+    A trailing quote is the terminator only when it leaves its own kind
+    UNBALANCED in the captured text: a balanced pair belongs to the
+    description itself (`rename "guard" to "check"` is untouched).
+    """
+    for quote in ('"', "'"):
+        if text.endswith(quote) and text.count(quote) % 2 == 1:
+            return text[:-1].rstrip()
+    return text
+
+
 def _read_lines(path):
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
@@ -68,7 +90,7 @@ def parse_mutation_file(path, type_root):
         if not m:
             continue
         gate_id = m.group(1)
-        what = (m.group(2) or "").strip()
+        what = _strip_shell_terminator((m.group(2) or "").strip())
         if gate_id in seen:
             continue
         # confirm the §1.1 contract: an expect_prebuild_fail in the next 12 lines

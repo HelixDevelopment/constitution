@@ -28,9 +28,58 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 FC_ROOT=$(cd "$HERE/.." && pwd)
 REPO_ROOT=$(cd "$FC_ROOT/../../.." && pwd)
 TOOL="$FC_ROOT/host/host_report.py"
-FAIL=0; PASS=0
+FAIL=0; PASS=0; SKIP=0
 ok()  { PASS=$((PASS+1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
+skipped() { SKIP=$((SKIP+1)); echo "SKIP: $1 [reason=hardware_not_present: $2]"; }
+
+# --- Environment-gap class, NOT a product failure (§11.4.69 closed reason set,
+# §11.4.201(1) false-positive refusal) -------------------------------------
+# `attribute` runs its own exclusive-bytes control needle FIRST and, when the
+# needle cannot run at all, refuses the whole run with EXIT_NEEDLE(3) and writes
+# no result file (module docstring, contract "Exit codes": "3 needle failed (no
+# result file)"). Two of those refusals are the HOST's environment and say
+# nothing about this product's behaviour: the `btrfs` binary is not installed
+# here (`btrfs_binary_unavailable`), or the needle scratch volume is not a btrfs
+# filesystem at all (`btrfs_filesystem_du_failed: ... not a btrfs filesystem`).
+# Counting them FAIL -- which is what CON-100 reported -- makes a green suite
+# impossible on such a host and asserts a defect that does not exist: a
+# §11.4.201(1) false-positive refusal, in the test rather than in a guard.
+# They are therefore an honest SKIP with a code from the closed §11.4.69 set,
+# reported through the runner's own SKIP status (last non-empty line
+# `SKIP reason=<code>`, exit 77; scripts/run_full_suite.sh and
+# scripts/fastcycle/tests/run_all.sh both count it on a separate line and never
+# as a PASS -- the needle never ran, so nothing was proved).
+#
+# The class is deliberately NARROW, and is checked in BOTH directions by the
+# self-check below: a needle that RAN and DISAGREED with itself
+# (`needle_mismatch_unshared` / `needle_mismatch_reflinked`) or any other needle
+# failure stays a hard FAIL, so the skip can never hide a real instrument or
+# product defect (§11.4.201(1) and (2) are the same obligation).
+env_gap_code() {
+  # env_gap_code <attribute stderr> -> a closed-set §11.4.69 code, or empty (not an env gap)
+  case "${1:-}" in
+    *btrfs_binary_unavailable*)          printf '%s' hardware_not_present ;;
+    *"not a btrfs filesystem"*)          printf '%s' hardware_not_present ;;
+    *) : ;;
+  esac
+}
+
+# Self-check of the classifier itself (gate-logic class, §11.4.289(C)(2); both
+# a positive and a negative control, §11.4.201(1)/(7)(b)): it MUST catch both
+# environment-gap shapes above and MUST NOT catch a real needle mismatch.
+_self_ok=0
+[ "$(env_gap_code 'host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run')" = hardware_not_present ] || _self_ok=1
+[ "$(env_gap_code 'host_report: attribute needle FAILED: btrfs_filesystem_du_failed: ERROR: not a btrfs filesystem: /x -- exclusive-bytes instrument not trustworthy this run')" = hardware_not_present ] || _self_ok=1
+[ -z "$(env_gap_code 'host_report: attribute needle FAILED: needle_mismatch_unshared: total=0 exclusive=0 expected=4096 -- exclusive-bytes instrument not trustworthy this run')" ] || _self_ok=1
+[ -z "$(env_gap_code 'host_report: attribute needle FAILED: needle_mismatch_reflinked: total=4096 exclusive=4096 expected_total=4096 tolerance=0 -- exclusive-bytes instrument not trustworthy this run')" ] || _self_ok=1
+[ -z "$(env_gap_code '')" ] || _self_ok=1
+if [ "$_self_ok" -eq 0 ]; then
+  ok "self-check: env-gap SKIP classifier catches an absent btrfs binary and a non-btrfs volume, and refuses a real needle mismatch"
+else
+  bad "self-check: env-gap SKIP classifier (a real needle mismatch would be skipped, or an env gap would be failed)"
+fi
+unset _self_ok
 
 if [ ! -f "$TOOL" ]; then
   echo "RED: host_report.py absent at $TOOL"
@@ -170,7 +219,12 @@ rc=$?
 rm -rf "${REPO_ROOT:?}/${EMPTY_ROOT_REL:?}" "${REPO_ROOT:?}/${NEEDLE_DIR_REL:?}"
 
 if [ "$rc" -ne 0 ] || [ ! -f "$OUT" ]; then
-  bad "attribute (empty-consumer case) expected exit 0 + output file, got rc=$rc stderr=$(cat "$WORK/stderr.log" 2>/dev/null)"
+  _gap=$(env_gap_code "$(cat "$WORK/stderr.log" 2>/dev/null)")
+  if [ -n "$_gap" ]; then
+    skipped "attribute (empty-consumer case) -- the exclusive-bytes needle never ran, so a zero cannot be proved here" "$(head -1 "$WORK/stderr.log" 2>/dev/null)"
+  else
+    bad "attribute (empty-consumer case) expected exit 0 + output file, got rc=$rc stderr=$(cat "$WORK/stderr.log" 2>/dev/null)"
+  fi
 else
   python3 - "$OUT" "$EMPTY_ROOT_REL" <<'PYEOF'
 import json, sys
@@ -236,7 +290,12 @@ YAML
   rm -rf "$REPO_ROOT/$NEEDLE_DIR_REL2"
 
   if [ "$rc2" -ne 0 ] || [ ! -f "$OUT2" ]; then
-    bad "T153 B4: attribute (absent-root case) expected exit 0 + output file, got rc=$rc2 stderr=$(cat "$WORK/stderr2.log" 2>/dev/null)"
+    _gap=$(env_gap_code "$(cat "$WORK/stderr2.log" 2>/dev/null)")
+    if [ -n "$_gap" ]; then
+      skipped "T153 B4: attribute (absent-root case) -- the exclusive-bytes needle never ran, so an evidence-backed zero cannot be proved here" "$(head -1 "$WORK/stderr2.log" 2>/dev/null)"
+    else
+      bad "T153 B4: attribute (absent-root case) expected exit 0 + output file, got rc=$rc2 stderr=$(cat "$WORK/stderr2.log" 2>/dev/null)"
+    fi
   else
     ok "T153 B4: attribute (absent-root case) exits 0 and writes its output file (was: EXIT_BLIND(4), nothing written)"
     python3 - "$OUT2" "$ABSENT_ROOT_REL" <<'PYEOF'
@@ -342,7 +401,12 @@ YAML
   rm -rf "$REPO_ROOT/$NEEDLE_DIR_REL3" "$REPO_ROOT/$DENIED_PARENT_REL"
 
   if [ "$rc3" -ne 4 ] || [ ! -f "$OUT3" ]; then
-    bad "T153 B4: attribute (permission-denied case) expected exit 4 (BLIND) + output file, got rc=$rc3 stderr=$(cat "$WORK/stderr3.log" 2>/dev/null)"
+    _gap=$(env_gap_code "$(cat "$WORK/stderr3.log" 2>/dev/null)")
+    if [ -n "$_gap" ]; then
+      skipped "T153 B4: attribute (permission-denied case) -- the exclusive-bytes needle never ran, so BLIND-vs-false-zero cannot be proved here" "$(head -1 "$WORK/stderr3.log" 2>/dev/null)"
+    else
+      bad "T153 B4: attribute (permission-denied case) expected exit 4 (BLIND) + output file, got rc=$rc3 stderr=$(cat "$WORK/stderr3.log" 2>/dev/null)"
+    fi
   else
     ok "T153 B4: attribute (permission-denied case) exits 4 (BLIND) and writes its output file (was: exit 0, false zero)"
     python3 - "$OUT3" "$DENIED_ROOT_REL" <<'PYEOF'
@@ -385,5 +449,14 @@ PYEOF
   fi
 fi
 
-echo "SUMMARY pass=$PASS fail=$FAIL"
-[ "$FAIL" -eq 0 ]
+echo "SUMMARY pass=$PASS fail=$FAIL skip=$SKIP"
+# FAIL dominates: a real failure is never downgraded by the presence of a skip.
+[ "$FAIL" -eq 0 ] || exit 1
+# Exit 77 with a closed-set code as the last non-empty line is the runner's SKIP
+# status (§11.4.69 / §11.4.3). Never exit 0 here: a run whose needle never ran
+# proves nothing about `attribute`'s zero-reporting, so it is not a PASS.
+if [ "$SKIP" -gt 0 ]; then
+  echo "SKIP reason=hardware_not_present"
+  exit 77
+fi
+exit 0
