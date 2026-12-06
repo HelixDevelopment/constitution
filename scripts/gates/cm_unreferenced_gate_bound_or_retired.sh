@@ -250,7 +250,7 @@ build_dispatch_set() {
         data "$pk" | while IFS= read -r prow; do
             key=$(printf '%s' "$prow" | cut -f"$kf")
             [ -n "$key" ] || continue
-            case "$strip" in -) slug=$key ;; *) slug=${key#$strip} ;; esac
+            case "$strip" in -) slug=$key ;; *) slug=${key#"$strip"} ;; esac
             printf '%s%s%s\n' "$npre" "$slug" "$nsuf"
         done >> "$TMP/dispatched.txt"
     done < "$TMP/dispatch.txt"
