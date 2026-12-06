@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 6
-**Last modified:** 2026-12-06T10:17:31Z
+**Revision:** 7
+**Last modified:** 2026-12-06T10:22:12Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -859,5 +859,6 @@ against the same rule.)
 - [Reports (generated analysis, not evidence packs)](../reports/README.md)
 - [con313_engine_created_at_2026_12_06](con313_engine_created_at_2026_12_06/README.md) — CON-313 created_at rewrite: live RED/GREEN + paired mutation
 - [con411_manifest_verify_2026_12_06](con411_manifest_verify_2026_12_06/README.md) — CON-411 manifest completeness: gate + mutation evidence
+- [gitenv_census_drift_2026_12_06](gitenv_census_drift_2026_12_06/README.md) — ambient git-env leak census drift: RED + paired mutation evidence
 | [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |
 | [release_gate_hosted_static_2026_12_01/convergence_assessment](release_gate_hosted_static_2026_12_01/convergence_assessment.md) | PR #50 convergence assessment for §11.4.298 clause (H): the hosted-static release gate, what it replaces, and what it gives up. |
