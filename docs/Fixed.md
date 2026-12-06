@@ -992,3 +992,16 @@ The env-census BASH detection misses (a) a line continuation after a builtin, (b
 **Affected scope / file-scope manifest:**
 env-census tooling (UNKNOWN: exact path; locate via grep for the census name)
 
+## CON-100 — test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con100_skip_2026_12_06/README.md` — red-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # pre-fix rc=1, 3 FAIL lines naming btrfs_binary_unavailable` — green-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # post-fix rc=77, 'SKIP reason=hardware_not_present', SUMMARY pass=2 fail=0 skip=3` — env `canonical root /home/milosvasic/Projects/constitution @ a3898ada111e; no btrfs binary on PATH` — signature `FAIL: attribute (empty-consumer case) expected exit 0 + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable` — updated 2026-12-06T14:29:24Z — by `Claude (worker, mission v74 CON-100)`
+**Investigation:** root-cause-found-with-evidence — root-cause `The test counted an ENVIRONMENT gap as a product failure. attribute runs its exclusive-bytes control needle first and refuses the whole run with EXIT_NEEDLE(3) when the needle cannot run (contract Exit codes: 3 needle failed, no result file). Two of those refusals describe the HOST: btrfs_binary_unavailable and 'not a btrfs filesystem'. The test mapped every non-conforming attribute result to bad(), reporting three product defects that do not exist (section 11.4.201(1) false-positive refusal). host_report.py's refusal is contract design (a measurement tool must not emit unverified numbers), so the defect is in the test.` — evidence `docs/qa/con100_skip_2026_12_06/README.md` — updated 2026-12-06T14:29:24Z — by `Claude (worker, mission v74 CON-100)`
+
+test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D)
+
+Link (section 11.4.214, open original, link only; 2026-11-16): the fastcycle vehicle author saw test_host_attribute_red.sh fail with btrfs unavailable on this host again (CON-PENDING-3, linked on CON-264). Source: vehicle follow-up file /mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of vehicle head d5d25e3f, landed on main as merge f090d082.
+

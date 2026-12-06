@@ -1,0 +1,17 @@
+SETUP base_pin=b9cddbefeb7184115b1d4392313ccaf04cf24cfb staged_pin=e504cb3d8b91b224d38c3353a85a80173ad2ba32 c1=e504cb3d8b91b224d38c3353a85a80173ad2ba32 c2=b9cddbefeb7184115b1d4392313ccaf04cf24cfb
+RESULT R1-downgrade-no-waiver rc=1 (expected 1) OK verdict=FAIL/
+RESULT R2-no-change-control rc=0 (expected 0) OK verdict=PASS/
+RESULT R3-downgrade-with-valid-waiver rc=0 (expected 0) OK verdict=WAIVED/PASS/
+RESULT R3a-waiver-expiry-beyond-horizon rc=1 (expected 1) OK verdict=FAIL/
+RESULT R3b-waiver-untracked-item rc=1 (expected 1) OK verdict=FAIL/
+--- r1
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: FAIL submodules/containers — staged pin e504cb3 is an ANCESTOR of the base pin b9cddbe (downgrade; waiver: no waiver data (index :.submodule_pin_waivers)). Advance the submodule checkout to the pin (run submodule update) or stage a valid waiver
+--- r2
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: PASS (0 staged gitlink change(s) inspected)
+--- r3
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: WAIVED submodules/containers b9cddbe -> e504cb3 (waiver row bound to parent 2028efdb921e in index :.submodule_pin_waivers)
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: PASS (1 staged gitlink change(s) inspected)
+--- r3a
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: FAIL submodules/containers — staged pin e504cb3 is an ANCESTOR of the base pin b9cddbe (downgrade; waiver: expiry 2028-01-10 is beyond today + max_waiver_days=30 (2027-01-05)). Advance the submodule checkout to the pin (run submodule update) or stage a valid waiver
+--- r3b
+CM-SUBMODULE-PIN-NOT-DOWNGRADED: FAIL submodules/containers — staged pin e504cb3 is an ANCESTOR of the base pin b9cddbe (downgrade; waiver: tracked item 'test-item' does not match CON-NNN). Advance the submodule checkout to the pin (run submodule update) or stage a valid waiver

@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 30
-**Last modified:** 2026-12-06T10:54:12Z
+**Revision:** 31
+**Last modified:** 2026-12-06T14:30:35Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,7 +10,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 17 |
-| Bug | Queued | 127 |
+| Bug | Queued | 126 |
 | Bug | Ready for testing | 1 |
 | Bug | Reopened | 2 |
 | Feature | In progress | 1 |
@@ -19,7 +19,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Task | Operator-blocked | 2 |
 | Task | Queued | 357 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **559** |
+| **TOTAL** | | **558** |
 
 ## Items
 
@@ -64,7 +64,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-043 | Task | Ready for testing | Medium | frozen-evidence exclusion gate for the 64 oracle-baseline entries (implemented, PROVISIONAL-DONE) | UNSET | UNSET |
 | CON-044 | Bug | Queued | Medium | the '# basis:' line is not enforced by cm_oracle_strategy_named_and_independent.sh | UNSET | UNSET |
 | CON-045 | Task | Queued | Medium | re-run Sonnet-reviewed independent reviews on Opus-xhigh (§11.4.209) | UNSET | UNSET |
-| CON-046 | Bug | Queued | Medium | auto-commit tooling downgraded the Containers submodule pin (724d818); restored in 84084a2 | none — UNREPRODUCED | UNSET |
+| CON-046 | Bug | Queued | Medium | auto-commit tooling downgraded the Containers submodule pin (724d818); restored in 84084a2 | none — UNREPRODUCED | in-progress |
 | CON-047 | Bug | Queued | Medium | Env census false positive: awk -f program attributed to jq (closure N3 negative) | reproduced-host-fixture — REPRODUCED | in-progress |
 | CON-049 | Task | Queued | Medium | CON-043 FU-1 (NF1): adopt reviewer mutants N1-N4 as killing mut() cases in test_oracle_frozen_exclusions.sh | UNSET | UNSET |
 | CON-050 | Task | Queued | Medium | CON-043 FU-2 (NF2): hash fixtures in the owning repository in test_oracle_frozen_exclusions.sh and add a run-from-sha256-cwd case | UNSET | UNSET |
@@ -111,7 +111,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-095 | Task | Queued | Low | Bisect escape probe: compute the ../ depth from TMPDIR and use a per-run victim file (review F11) | UNSET | UNSET |
 | CON-096 | Bug | Queued | Medium | Two multitrack RED tests pinned to history fail when their dependency is present (review F12) | none — UNREPRODUCED | not-started |
 | CON-098 | Bug | Queued | Medium | Eleven fastcycle tests pass alone but fail in the batch (inventory class B) | none — UNREPRODUCED | not-started |
-| CON-100 | Bug | Queued | Low | test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D) | none — UNREPRODUCED | not-started |
 | CON-101 | Bug | Queued | Low | test_precheck_shellcheck_red.sh times out under load with an M11 mutation-flip traceback (inventory class D2) | none — UNREPRODUCED | not-started |
 | CON-102 | Task | Queued | Low | Fastcycle consumer-data helper test: directory case, absolute-path-with-space, pin commit_stage/prebuild_tsv/metatest_r4/monday effective paths (review R2-1, R2-2) | UNSET | UNSET |
 | CON-103 | Task | Queued | Low | Superspec exclusion topology guard: add a blinded-gate layout and a missing-carrier failure layout (review R2-3) | UNSET | UNSET |

@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 9
-**Last modified:** 2026-12-06T11:33:52Z
+**Revision:** 11
+**Last modified:** 2026-12-06T14:32:10Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -863,5 +863,7 @@ against the same rule.)
 - [con034_con036_deferred_2026_12_06](con034_con036_deferred_2026_12_06/NOTES.md) — CON-034/CON-036 deferred: exact commands and what was seen
 - [con035_census_shell_child](con035_census_shell_child/REPORT.md) — CON-035 census shell-child coverage: 11 tests, RED 5/5 goldens
 - [con037_con038_con041_closure_2026_12_07](con037_con038_con041_closure_2026_12_07/README.md) — CON-037/038/041 closure: reproduction + §1.1 mutations
+- [con046_repro_2026_12_06](con046_repro_2026_12_06/README.md) — CON-046 pin-downgrade mechanism reproduced; guard refuses a pin change without an explicit waiver
+- [con100_skip_2026_12_06](con100_skip_2026_12_06/README.md) — CON-100 btrfs-absent now SKIPs with a closed reason instead of FAILing
 | [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |
 | [release_gate_hosted_static_2026_12_01/convergence_assessment](release_gate_hosted_static_2026_12_01/convergence_assessment.md) | PR #50 convergence assessment for §11.4.298 clause (H): the hosted-static release gate, what it replaces, and what it gives up. |

@@ -1,0 +1,11 @@
+PASS: self-check: env-gap SKIP classifier catches an absent btrfs binary and a non-btrfs volume, and refuses a real needle mismatch
+PASS: validate_attribution_doc() rejects a hand-entered (evidence-less) numeric figure
+PASS: validate_attribution_doc() accepts a genuinely measured value with a real evidence object (negative control)
+PASS: validate_attribution_doc() rejects UNMEASURED with no missing_instrument reason
+SUMMARY pass=1 fail=0
+PASS: validate_attribution_doc golden-bad/negative-control/UNMEASURED-reason checks
+SKIP: attribute (empty-consumer case) -- the exclusive-bytes needle never ran, so a zero cannot be proved here [reason=hardware_not_present: host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run]
+SKIP: T153 B4: attribute (absent-root case) -- the exclusive-bytes needle never ran, so an evidence-backed zero cannot be proved here [reason=hardware_not_present: host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run]
+SKIP: T153 B4: attribute (permission-denied case) -- the exclusive-bytes needle never ran, so BLIND-vs-false-zero cannot be proved here [reason=hardware_not_present: host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run]
+SUMMARY pass=2 fail=0 skip=3
+SKIP reason=hardware_not_present

@@ -1390,8 +1390,20 @@ id="con-046-auto-commit-tooling-downgraded-the-containers-submodule-pin-724d818-
 restored in 84084a2</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
 <strong>Severity:</strong> Medium <strong>Reproduction:</strong> none —
-UNREPRODUCED — updated 2026-11-13T11:27:03Z — by
-<code>Claude (tracker-intake round-2 fixer, Opus 5.5)</code></p>
+UNREPRODUCED — evidence
+<code>docs/qa/con046_repro_2026_12_06/README.md</code> — red-command
+<code>bash docs/qa/con046_repro_2026_12_06/repro.sh  # R1: git add -A over a stale submodule checkout stages an ancestor pin -&gt; gate FAIL rc=1</code>
+— green-command
+<code>bash docs/qa/con046_repro_2026_12_06/repro.sh  # R2 no-change control PASS rc=0 / R3 explicit valid waiver WAIVED rc=0 / R3a+R3b invalid waivers FAIL rc=1</code>
+— signature
+<code>CM-SUBMODULE-PIN-NOT-DOWNGRADED: FAIL submodules/containers - staged pin &lt;C1&gt; is an ANCESTOR of the base pin &lt;C2&gt; (downgrade; no waiver data)</code>
+— updated 2026-12-06T14:29:28Z — by
+<code>Claude (worker, mission v74 CON-046)</code>
+<strong>Investigation:</strong> in-progress — root-cause
+<code>UNCONFIRMED for the real tool. Mechanism reproduced (see evidence): a snapshot-style commit (git add -A / commit -a) records each submodule WORKTREE head instead of the pin the superproject recorded, so a stale checkout silently moves the gitlink back to an ancestor - exactly 5ea870a -&gt; 22b4970 in 724d818. No producer of an 'Auto-commit &lt;ms&gt;' message exists in this checkout (grep over scripts/, .claude/, config/ finds only the gate's own comment), and no host script under ~/scripts, ~/.local/bin or ~/bin produces it, so the tool itself remains UNIDENTIFIED.</code>
+— evidence <code>docs/qa/con046_repro_2026_12_06/README.md</code> —
+updated 2026-12-06T14:29:28Z — by
+<code>Claude (worker, mission v74 CON-046)</code></p>
 <p>Operator auto-commit 724d818 regressed submodules/containers from
 5ea870a to 22b4970 (an ancestor); restored in 84084a2. Investigate the
 cause first (§11.4.102), then make the auto-commit tooling not downgrade
@@ -2967,27 +2979,6 @@ test_fastcycle_r6_mutations.sh, test_triple_harness_red.sh and
 test_fc_supervisor_v4r5 / v4r8 / v4r9; test_run_all.sh r7f2 / r7f3
 signal cases failed at load about 37 and passed at about 19, on the
 vehicle tree and on unfixed main. Source: vehicle follow-up file
-/mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of
-vehicle head d5d25e3f, landed on main as merge f090d082.</p>
-<h2
-id="con-100-test_host_attribute_red.sh-fails-btrfs_binary_unavailable-when-the-tool-is-absent-reported-not-reproduced-inventory-class-d">CON-100
-— test_host_attribute_red.sh fails btrfs_binary_unavailable when the
-tool is absent (reported, not reproduced) (inventory class D)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Low <strong>Created-By:</strong> Claude Opus
-5.5 (author subagent, landed by Claude Sonnet 5.5)
-<strong>Reproduction:</strong> none — UNREPRODUCED — updated
-2026-11-05T19:43:29Z — by
-<code>Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)</code>
-<strong>Investigation:</strong> not-started — updated
-2026-11-05T19:43:29Z — by
-<code>Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)</code></p>
-<p>test_host_attribute_red.sh fails btrfs_binary_unavailable when the
-tool is absent (reported, not reproduced) (inventory class D)</p>
-<p>Link (section 11.4.214, open original, link only; 2026-11-16): the
-fastcycle vehicle author saw test_host_attribute_red.sh fail with btrfs
-unavailable on this host again (CON-PENDING-3, linked on CON-264).
-Source: vehicle follow-up file
 /mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of
 vehicle head d5d25e3f, landed on main as merge f090d082.</p>
 <h2

@@ -984,7 +984,8 @@ Each review re-run on Opus-xhigh with captured evidence, or the Opus-unavailabil
 **Status:** Queued
 **Type:** Bug
 **Severity:** Medium
-**Reproduction:** none — UNREPRODUCED — updated 2026-11-13T11:27:03Z — by `Claude (tracker-intake round-2 fixer, Opus 5.5)`
+**Reproduction:** none — UNREPRODUCED — evidence `docs/qa/con046_repro_2026_12_06/README.md` — red-command `bash docs/qa/con046_repro_2026_12_06/repro.sh  # R1: git add -A over a stale submodule checkout stages an ancestor pin -> gate FAIL rc=1` — green-command `bash docs/qa/con046_repro_2026_12_06/repro.sh  # R2 no-change control PASS rc=0 / R3 explicit valid waiver WAIVED rc=0 / R3a+R3b invalid waivers FAIL rc=1` — signature `CM-SUBMODULE-PIN-NOT-DOWNGRADED: FAIL submodules/containers - staged pin <C1> is an ANCESTOR of the base pin <C2> (downgrade; no waiver data)` — updated 2026-12-06T14:29:28Z — by `Claude (worker, mission v74 CON-046)`
+**Investigation:** in-progress — root-cause `UNCONFIRMED for the real tool. Mechanism reproduced (see evidence): a snapshot-style commit (git add -A / commit -a) records each submodule WORKTREE head instead of the pin the superproject recorded, so a stale checkout silently moves the gitlink back to an ancestor - exactly 5ea870a -> 22b4970 in 724d818. No producer of an 'Auto-commit <ms>' message exists in this checkout (grep over scripts/, .claude/, config/ finds only the gate's own comment), and no host script under ~/scripts, ~/.local/bin or ~/bin produces it, so the tool itself remains UNIDENTIFIED.` — evidence `docs/qa/con046_repro_2026_12_06/README.md` — updated 2026-12-06T14:29:28Z — by `Claude (worker, mission v74 CON-046)`
 
 Operator auto-commit 724d818 regressed submodules/containers from 5ea870a to 22b4970 (an ancestor); restored in 84084a2. Investigate the cause first (§11.4.102), then make the auto-commit tooling not downgrade submodule pins (§11.4.288(D)).
 
@@ -1649,19 +1650,6 @@ Parent: CON-031 (manifest-triage vehicle). Id history (§11.4.214): minted in ve
 Eleven fastcycle tests pass alone but fail in the batch (inventory class B)
 
 Link (section 11.4.214, open original, link only; 2026-11-16; author follow-up CON-PENDING-2): measured on a fixed snapshot at load about 37, TIMEOUT at 240 s for test_baseline_replay_r2_findings.sh, test_collect_baseline_red.sh, test_consumer_migrate_red.sh, test_fastcycle_r6_mutations.sh, test_triple_harness_red.sh and test_fc_supervisor_v4r5 / v4r8 / v4r9; test_run_all.sh r7f2 / r7f3 signal cases failed at load about 37 and passed at about 19, on the vehicle tree and on unfixed main. Source: vehicle follow-up file /mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of vehicle head d5d25e3f, landed on main as merge f090d082.
-
-## CON-100 — test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Low
-**Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
-**Reproduction:** none — UNREPRODUCED — updated 2026-11-05T19:43:29Z — by `Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)`
-**Investigation:** not-started — updated 2026-11-05T19:43:29Z — by `Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)`
-
-test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D)
-
-Link (section 11.4.214, open original, link only; 2026-11-16): the fastcycle vehicle author saw test_host_attribute_red.sh fail with btrfs unavailable on this host again (CON-PENDING-3, linked on CON-264). Source: vehicle follow-up file /mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of vehicle head d5d25e3f, landed on main as merge f090d082.
 
 ## CON-101 — test_precheck_shellcheck_red.sh times out under load with an M11 mutation-flip traceback (inventory class D2)
 

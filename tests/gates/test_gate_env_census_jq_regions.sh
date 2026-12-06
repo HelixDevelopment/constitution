@@ -70,6 +70,18 @@ jq -n -f /dev/stdin <<'X'
 env | keys
 X
 EOF
+# --- CON-066: the program OPERAND of a jq invocation is jq code whatever the quoting (measured RED before the fix: both
+# of the next two were quiet on main). The owner is the simple command that owns the quote and the options that consume
+# words are skipped, so a DATA argument in double quotes stays quiet (N4..N7 below are the golden-FALSE carriers).
+case_ P7 fire "double-quoted jq program operand" <<'EOF'
+jq -n "env | keys"
+EOF
+case_ P8 fire "double-quoted jq program with an escaped \$ (jq -n \"\\\$ENV\")" <<'EOF'
+jq -n "\$ENV"
+EOF
+case_ P9 fire "double-quoted program after an --arg name/value pair" <<'EOF'
+jq -n --arg x y "env | keys"
+EOF
 # --- negatives: not jq code, must not be reported ------------------------------------------------------------------
 case_ N1 quiet "awk heredoc read into SHAWK (not passed to jq) in a file that also runs jq" <<'EOF'
 read -r -d '' SHAWK <<'AWKEOF' || true
@@ -84,6 +96,18 @@ jq -e . "$0" >/dev/null
 EOF
 case_ N3 quiet "no jq in the file at all" <<'EOF'
 awk '/^(timeout|env|command)$/'
+EOF
+case_ N4 quiet "a double-quoted word of ANOTHER command on a jq line" <<'EOF'
+jq -r '.a' f | grep -v "env"
+EOF
+case_ N5 quiet "--arg VALUE is a data value, not the program" <<'EOF'
+jq -n --arg x "env" '$x'
+EOF
+case_ N6 quiet "jq -f FILE reads its program from a file; the double-quoted word is data" <<'EOF'
+jq -f prog.jq "env"
+EOF
+case_ N7 quiet "jq -n \"\$ENV\" is shell-expanded text, not the jq program \$ENV" <<'EOF'
+jq -n "$ENV"
 EOF
 # --- CON-015 (F-EC1): jq reached in ways the census cannot resolve must stay ARMED ---------------------------------
 # Control needles (11.4.273): P1/P5 above prove the instrument sees jq code; each A-case below runs the SAME real census.

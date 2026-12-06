@@ -200,6 +200,89 @@ def is_sh_child_program(logical, prefix):
     return RE_SH_CHILD.search((prefix or "").replace('"', "")) is not None
 
 
+# The PROGRAM OPERAND of a jq/yq/gojq invocation (CON-066): the quoted region opening right after the jq command word and
+# its options is the jq program WHATEVER the quoting, because the shell hands jq the same characters from `jq -n "env|"
+# and `jq -n 'env|'`. Ownership is decided on the simple command that owns the quote (`_segment`), and the options that
+# CONSUME the following words are skipped, so `jq -n --arg x "env" ..` (a data value) and `jq -f prog.jq "env"` (a
+# program read from a file) are never mistaken for a program operand.
+RE_JQ_ANY = re.compile(r"jq|yq|gojq")
+JQ_OPTS_TWO_ARGS = {"--arg", "--argjson", "--slurpfile", "--rawfile"}
+JQ_OPTS_ONE_ARG = {"-f", "--from-file", "-L", "--indent", "--argfile", "--library-path"}
+RE_SEGMENT_SEP = re.compile(r"\$\(|`|[;&|(]")
+
+
+def _segment(prefix):
+    """The text of the simple command that owns a region opening after `prefix`: everything after the last command
+    separator OUTSIDE quotes (quote characters are kept as token boundaries, their contents are kept)."""
+    out, i, n, q = [], 0, len(prefix or ""), None
+    while i < n:
+        c = prefix[i]
+        if q is not None:
+            if c == q:
+                q = None
+                out.append(" ")
+            else:
+                out.append(c)
+            i += 1
+            continue
+        if c in "'\"":
+            q = c
+            out.append(" ")
+        else:
+            out.append(c)
+        i += 1
+    txt = "".join(out)
+    last = None
+    for last in RE_SEGMENT_SEP.finditer(txt):
+        pass
+    return txt[last.end() :] if last else txt
+
+
+def is_jq_program(logical, prefix):
+    """True when the quoted region opening at `prefix` is the PROGRAM OPERAND of a jq/yq/gojq invocation (CON-066).
+    `logical` is the backslash-continuation-joined command line, `prefix` the text before the quote on it."""
+    toks = _segment(prefix).split()
+    if not toks or not RE_JQ_ANY.search(toks[0]):
+        return False
+    i = 1
+    while i < len(toks):
+        t = toks[i]
+        if t in JQ_OPTS_TWO_ARGS:
+            i += 3  # the option and its two words (name + value / name + file)
+        elif t in JQ_OPTS_ONE_ARG:
+            if t in ("-f", "--from-file"):
+                return False  # the program is a FILE; a quoted positional after it is a data argument
+            i += 2
+        elif t.startswith("-") and t != "-":
+            i += 1  # a flag that takes no word
+        else:
+            return False  # a positional operand already given: this quote is a data argument
+    return True
+
+
+def dq_jq_program(raw):
+    """The jq program text of a double-quoted region body `raw`, or None when it is not a literal jq program: the outer
+    shell EXPANDS an unescaped `$` or a backquote, so such a region is shell text (`jq -n "$ENV"` passes the shell's
+    expanded value, not the jq program `$ENV`), and an escape other than `$ ` \\ " is not modelled -> undecidable."""
+    if not raw or raw.endswith("\\"):
+        return None
+    out, i, n = [], 0, len(raw)
+    while i < n:
+        c = raw[i]
+        if c == "\\" and i + 1 < n:
+            nx = raw[i + 1]
+            if nx not in "$`\\\"":
+                return None
+            out.append(nx)
+            i += 2
+            continue
+        if c in "$`":
+            return None
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 # text written to a file by cat/tee/printf/echo (`cat >FILE <<'EOF'`, `echo '..' >>FILE`, `tee FILE`): a generated file is
 # someone else's program unless FILE is a jq-looking name or is named on a jq command line (checked in census())
 RE_OUT_FILE = re.compile(
@@ -270,6 +353,8 @@ def split_code(text, regions=None, shc=None):
         rl = []
         rl_sh = []  # shell-child program regions of THIS line (see RE_SH_CHILD)
         shc_buf = None  # text buffer of the region currently open, when it is a `...sh -c` program
+        dq_prog = False  # the double-quoted region opening next is the program operand of a jq invocation (CON-066)
+        dq_start = 0  # index of the body of that region (the character after its opening quote)
         pending = []
         j, n = 0, len(line)
         logical = cont + line
@@ -379,9 +464,17 @@ def split_code(text, regions=None, shc=None):
                 continue
             if c == '"':
                 if top == "dq":
+                    if dq_prog:
+                        prog = dq_jq_program(line[dq_start:j])
+                        if prog is not None:
+                            rl.append((("jq",), prog))
+                            rl.append((("jq",), "\n"))  # region separator: two regions are never glued (see docstring)
+                        dq_prog = False
                     stack.pop()
                 else:
                     stack.append("dq")
+                    dq_prog = is_jq_program(logical, cont + line[:j])
+                    dq_start = j + 1
                 emit(c)
                 j += 1
                 continue

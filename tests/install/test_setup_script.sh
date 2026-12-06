@@ -577,7 +577,10 @@ t21_table_parity() {
 }
 _t22_build_upstream() {   # $1 = source tree (a git checkout), $2 = dest bare repo, $3 = "standin" to swap the hook installer
   local tree="$1" up="$2" mode="${3:-}" w="$SB/real/work.$$.$RANDOM"
-  mkdir -p "$w"; git -C "$tree" archive HEAD | tar -x -C "$w" || return 1
+  # Fixture materialisation, not a RED artifact: this extracts the CURRENT tree
+  # to stand up a throwaway upstream repo for t22, so HEAD-at-run-time is
+  # exactly what is wanted (no pre-fix artifact is being reconstructed).
+  mkdir -p "$w"; git -C "$tree" archive HEAD | tar -x -C "$w" || return 1   # redpin: not-a-red-builder builds an upstream fixture from the current tree
   if [ "$mode" = standin ]; then
     # gate-logic stand-in (§11.4.289): a hook installer that passes; proves setup's own exit path for a green installer
     printf '#!/usr/bin/env bash\nexit 0\n' >"$w/scripts/setup.sh"; chmod +x "$w/scripts/setup.sh"
