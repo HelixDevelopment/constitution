@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 14
-**Last modified:** 2026-12-06T11:34:10Z
+**Revision:** 15
+**Last modified:** 2026-12-06T14:24:32Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -37,4 +37,5 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P8_pr_merge_survey.md](v74/P8_pr_merge_survey.md) | per-branch merge survey for both repos (survey only, nothing merged) |
 | [P4_custody_evidence_floor.md](v74/P4_custody_evidence_floor.md) | why CON-411 cannot close on artifact evidence and CON-313 has no executable guard |
 | [P2_gate_crash_scan.md](v74/P2_gate_crash_scan.md) | 5 dead gates (sh vs bash-only lib), 8 suspects cleared, 254 unbound rules |
+| [P2_astgrep_rule_scope.md](v74/P2_astgrep_rule_scope.md) | why 66 unchecked-throwing-call findings are not defects (3 proofs) |
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing
