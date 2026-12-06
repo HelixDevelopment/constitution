@@ -54,3 +54,18 @@ Verdict: FALSE POSITIVES. Code correct, unchanged.
 
 When two findings on adjacent lines cannot both be satisfied, one of them is
 wrong. Investigate before editing.
+
+## 5. `scripts/full_suite/run_full_suite.py` and `scripts/sync/robustness_checks.py`
+
+Both are cited as long-standing blockers. Both EXIST (5268 and 5175 lines) and
+`ruff check` — the authoritative linter under this repo's declared 407-rule
+standard in `ruff.toml` — reports **"All checks passed!"** on both.
+
+Note the path trap: `scripts/sync/robustness_checks.py` is a DIFFERENT file from
+`scripts/fastcycle/tests/lib/robustness_checks.py` in entry 3 above. A blocker
+that cites a basename rather than a full path cannot be verified against the
+documented entry — always resolve the full path before treating a repeat finding
+as already-covered.
+
+Verdict: FALSE POSITIVES on the same non-throwing-construct class. Code correct,
+unchanged.
