@@ -135,3 +135,31 @@ instrument was sound; I pointed it at the wrong subject. Same shape as:
 the LEAF that owns the work (the deepest child), never the intermediate shell.
 Where the leaf is unknown, walk `ps --ppid` down until the process has no
 children, and sample that.
+
+## The pattern behind four separate defects in one session (2026-12-06)
+
+Four unrelated-looking bugs, one shape: **the instrument was sound; the aim was
+wrong.** Each measured a proxy and treated the proxy as the subject.
+
+| # | What was measured | What should have been measured | Why it mattered |
+|---|---|---|---|
+| 1 | the TEXT `set -u` in a file | the file's ROLE (sourced lib / fixture / entrypoint) | 185 `weak_spot` findings, 180 of them where the advice was inverted or meaningless |
+| 2 | the WORD `placeholder` in a line | a real marker at a comment head | 140 findings, **0 real** — the repo's subject matter is detecting that word |
+| 3 | CPU ticks of the parent SHELL | the leaf process owning the work | I nearly intervened on two healthy test runs; a parent in `do_wait` is 0 CPU *by definition* |
+| 4 | `bash custody_sweep.py` | `python3 custody_sweep.py` | every custody check I reported was a shell syntax error, hidden by `2>/dev/null` |
+
+Instance 4 has a second lesson that is not about aim at all: **`2>/dev/null`
+when you need to know whether a command succeeded converts a loud failure into
+a silent empty result.** An empty result then reads as "zero" and gets reported.
+The sweep had the same disease in its own output (`done=0` on a non-adopted
+state), which is why the fix landed there too.
+
+**The rules this yields:**
+1. Name the subject before choosing the instrument (role, leaf PID, real file
+   type) — not the string you happen to have a tool for.
+2. A null result is not evidence until a control needle proves the instrument
+   could have seen a positive (§11.4.201(7)(b)). This is the rule that would
+   have caught all four.
+3. Never `2>/dev/null` on a command whose success you are about to report.
+4. When a report says "zero", ask what produced the zero. "Nothing to do" and
+   "nothing was measured" must never share a representation.
