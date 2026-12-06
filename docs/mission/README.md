@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 6
-**Last modified:** 2026-12-06T09:25:25Z
+**Revision:** 7
+**Last modified:** 2026-12-06T09:37:55Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -26,3 +26,8 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_codegraph_lumen_efficiency.md](v74/P4_codegraph_lumen_efficiency.md) | doc |
 | [P4_e2e_false_failure.md](v74/P4_e2e_false_failure.md) | doc |
 | [P4_helixqa_gap.md](v74/P4_helixqa_gap.md) | doc |
+| [P4_custody_progress.md](v74/P4_custody_progress.md) | custody chain adoption progress |
+| [P4_lumen_zero_files.md](v74/P4_lumen_zero_files.md) | Lumen '0 files' root cause (reporting false-null, not a coverage limit) |
+| [P4_submodule_state.md](v74/P4_submodule_state.md) | 27 of 29 submodules orphaned (no .git); manifest gate BLIND |
+| [P4_test_type_final.md](v74/P4_test_type_final.md) | 12 of 15 test types with a real executed PASS |
+| [P6_release_readiness.md](v74/P6_release_readiness.md) | release dry-run blockers and tag convention |

@@ -745,6 +745,14 @@ literal read out of that document's own header — not a general index. Reachabi
 assumed: `python3 scripts/testing/doc_reachability_report.py --check` walks the links out of this file
 to a fixpoint and exits non-zero naming every document it cannot reach.
 
+**Mission records (v74 production-readiness).** Every phase artefact — prompt archaeology and item
+census, gap analysis and danger zones, the SpecKit lifecycle, build and test-type coverage,
+documentation sync, release readiness, and the LLM Catalog live-integration loop — is indexed at
+[docs/mission/README.md](docs/mission/README.md). That index is hand maintained and is linked from
+here, OUTSIDE the generated `doc-link-section` block, on purpose: an earlier generator run replaced
+everything between its markers and silently dropped the only link to it, orphaning 24 documents until
+`cm_doc_reachability` caught it (§11.4.212).
+
 ### Start here, by audience
 
 | Audience | Start here |
