@@ -50,13 +50,32 @@ a parse error.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+_GE_VARS = (
+    "_",
+    "_",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_QUARANTINE_PATH",
+    "GIT_INTERNAL_SUPER_PREFIX",
+)
+for _ge_v in _GE_VARS:
     _ge_os.environ.pop(_ge_v, None)
 import bisect
 import hashlib
 import os
 import re
 import sys
+from typing import Any
 
 SECRET = re.compile(r'_rpg_tok|TOKEN_VAR|M3W_GITEA_TOKEN|_tar_reads|\bgtv\b|\$\{!tv')   # B-M2: the tag script's token variable of a gitea spec (gtv, ${!tv}, the READS prescan)
 COLS = ["script", "command", "key", "argv", "env", "stdin", "files", "bound", "note"]
@@ -103,7 +122,9 @@ def parse_errors(path):
 def secret_lines(path):
     name = path.rsplit("/", 1)[-1]
     out = []
-    for i, item in enumerate(open(path).read().split("\n"), 1):
+    with open(path) as _f:
+        _lines = _f.read().split("\n")
+    for i, item in enumerate(_lines, 1):
         t = item.strip()
         if not t or t.startswith("#"):
             continue
@@ -119,7 +140,9 @@ def blank_comments(item):
 
 def read_table(path):
     rows, bad = [], []
-    for n, item in enumerate(open(path).read().split("\n"), 1):
+    with open(path) as _f:
+        _lines2 = _f.read().split("\n")
+    for n, item in enumerate(_lines2, 1):
         if not item.strip() or item.startswith("#"):
             continue
         f = item.split("\t")
@@ -163,13 +186,14 @@ def lint(table, scripts):
         # round 11: env 'net-allowlist' exactly on the rows whose command is reached through rc_net (or nt/net)
         vias = netvia.get((r["script"], r["command"], r["key"]), set())
         if vias and (r["env"] == "net-allowlist") != (vias <= {"rc_net", "nt", "net"}):
-            findings.append("table line %d: env=%s but the command is reached via %s" % (r["_line"], r["env"], ",".join(sorted(v or "-" for v in vias))))
+            findings.append(f"table line {r['_line']}: env={r['env']} but the command is reached via {r['env']}" + ( ",".join(sorted(v or "-" for v in vias))))
         allowed = ALLOWED_SECRET.get((r["script"], r["command"]))
         for col, sv in (("stdin", "token-config"), ("env", "allowlist+token"), ("stdin", "state-pipe")):
             if r[col] == sv and allowed != (col, sv):
                 findings.append(f'table line {r["_line"]}: secret channel {col}={sv} on a row that may not carry the token')
     for s in scripts:
-        lines = open(s).read().split("\n")
+        with open(s) as _f:
+            lines = _f.read().split("\n")
         # round 7: the first command after loading the helper is rc_env_clean (the positive environment)
         lock = next((i for i, item in enumerate(lines, 1) if re.match(r"rc_env_clean\s", item)), None)
         if lock is None and any(item.strip().startswith(". ") and "redact_cut.sh" in item for item in lines):
@@ -1578,9 +1602,10 @@ class Unit:
 
     def __init__(self, path):
         self.path, self.name = path, os.path.basename(path)
-        self.text = open(path, encoding="utf-8", errors="surrogateescape").read()
+        with open(path, encoding="utf-8", errors="surrogateescape") as _f:
+            self.text = _f.read()
         self.lines = self.text.split("\n")
-        self.p = None  # type: Any  # the Parser of the file, set by Gate.load
+        self.p: Any = None  # the Parser of the file, set by Gate.load
         self.srcs, self.lib, self.assoc, self.wsubs = [], False, set(), []
 
 
@@ -2216,7 +2241,8 @@ def read_pin(path):
     """the pin table: F (file sha and lines), L (line keys), S (sites), P (programs), N (names)"""
     pin = {"F": {}, "L": {}, "S": set(), "P": set(), "N": set(), "bad": []}
     try:
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as _f:
+            text = _f.read()
     except OSError as e:
         pin["bad"].append(f"the pin table cannot be read: {e.strerror}")
         return pin
@@ -2264,7 +2290,7 @@ def build_pin(g):
         if name not in first or (u.name, line) < first[name]:
             first[name] = (u.name, line)
     for name in sorted(first):
-        rows.append(("N", name, "%s:%d" % first[name]))
+        rows.append(("N", name, f"{first[name][0]}:{first[name][1]}"))
     return rows
 
 
@@ -2313,7 +2339,7 @@ def netgate(pin_path, scripts, show_sites=False, analyser_only=False):
         pin_findings = list(pin["bad"])
     if show_sites:
         for name, line, prog, via, cls, norm in sorted(g.sites):
-            print("SITE\t%s\t%d\t%s\t%s\t%s" % (name, line, prog, via or "-", cls))
+            print(f"SITE\t{name}\t{line}\t{prog}\t{via or '-'}\t{cls}")
     for f in pin_findings:
         print("FINDING " + f)
     for f in g.findings:
@@ -2353,7 +2379,9 @@ def pin_regen(pin_path, scripts):
 def pin_diff(pin_path, scripts):
     """the rows the pin would gain (+) and lose (-): line keys, sites, programs and names, never script text"""
     try:
-        old = {tuple(item.split("\t")) for item in open(pin_path, encoding="utf-8").read().split("\n")
+        with open(pin_path, encoding="utf-8") as _f:
+            _pin_text = _f.read()
+        old = {tuple(item.split("\t")) for item in _pin_text.split("\n")
                if item and not item.startswith("#")}
     except OSError as e:
         print(f"BLIND: the pin table cannot be read: {e.strerror}")
@@ -2391,10 +2419,10 @@ def main():
     if a[:1] == ["list"]:
         for s in a[1:]:
             for name, i, c, k, norm in invocations(s):
-                print("%s\t%d\t%s\t%s\t%s" % (name, i, c, k, norm[:120]))
+                print(f"{name}\t{i}\t{c}\t{k}\t{norm[:120]}")
         for s in a[1:]:
             for name, i, k, norm in secret_lines(s):
-                print("%s\t%d\t-\t%s\t%s" % (name, i, k, norm[:120]))
+                print(f"{name}\t{i}\t-\t{k}\t{norm[:120]}")
         return 0
     if a[:1] == ["lint"] and len(a) > 2:
         return lint(a[1], a[2:])
