@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-411
+guard_id:              CG-CON-411-1
+guard_path:            scripts/custody/guards/con411_manifest_rows_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:f36ce1af7150e197c81c0d93b7d9b2cd0d43db082dcffe1d87cb10a02bda4840
+subject:               config/full_suite_manifest.tsv
+pre-fix origin:        prefix_ref:0aaf3f95
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2328977 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-411 artifact=/tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-411 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=source observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:42:28Z
+repo_head:             e0b9398feff0da5b2106ead4e69f46d398102cc9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv (the command the live RED observation returned)
+target_fingerprint:    runtime:f36ce1af7150e197c81c0d93b7d9b2cd0d43db082dcffe1d87cb10a02bda4840
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-411 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 3b43c62dd91dfbad2a1465ced7815612c6d18a73c01731955ef151c33f25a3db
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2328977 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-411 artifact=/tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv nproc_soft=123692
+fingerprint=f36ce1af7150e197c81c0d93b7d9b2cd0d43db082dcffe1d87cb10a02bda4840
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:1872ca0d29f6e2595e9f40aeac6b7f10a354b110f56b3527174d190c697f7b1f
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2328977 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-411 artifact=/tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv
+
+## RED output
+PASS E0: control needle -- the deployed manifest parses and names at least one test file that exists, so a missing row below is ABSENCE and not a blind parser
+FAIL L1: the manifest declares NO row for scripts/sonarqube/tests/test_registry_login.sh -- the runner's census skips it, so it is never run | 
+FAIL L1: the manifest declares NO row for scripts/sonarqube/tests/test_registry_login_mutation_test.sh -- the runner's census skips it, so it is never run | 
+FAIL L1: the manifest declares NO row for scripts/sonarqube/tests/test_registry_login_wiring.sh -- the runner's census skips it, so it is never run | 
+ARTIFACT_SHA256: f36ce1af7150e197c81c0d93b7d9b2cd0d43db082dcffe1d87cb10a02bda4840
+VERDICT: FAIL (3 of 4 observations failed)
+
+## control output
+PASS E0: control needle -- the deployed manifest parses and names at least one test file that exists, so a missing row below is ABSENCE and not a blind parser
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login.sh
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login_mutation_test.sh
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login_wiring.sh
+PASS L2: the declared test scripts/sonarqube/tests/test_registry_login.sh ran live and exited 0 (274 passed, 0 failed)
+NOTE L2: scripts/sonarqube/tests/test_registry_login_mutation_test.sh is declared tier=heavy and is not executed in this probe (measured 830 s); its row, file and interpreter are verified instead
+PASS L2: the declared heavy test scripts/sonarqube/tests/test_registry_login_mutation_test.sh exists and its row is present (execution deferred, stated not hidden)
+PASS L2: the declared test scripts/sonarqube/tests/test_registry_login_wiring.sh ran live and exited 0 (40 passed, 0 failed)
+PASS L3: negative control -- a fabricated test path has no row, so the presence test can distinguish
+PASS L4: determinism -- the required-row verdicts are identical on a second parse
+ARTIFACT_SHA256: 1872ca0d29f6e2595e9f40aeac6b7f10a354b110f56b3527174d190c697f7b1f
+VERDICT: PASS

@@ -1,0 +1,46 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-411
+guard_id:              CG-CON-411-1
+guard_path:            scripts/custody/guards/con411_manifest_rows_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:1872ca0d29f6e2595e9f40aeac6b7f10a354b110f56b3527174d190c697f7b1f
+subject:               config/full_suite_manifest.tsv
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2328977 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-411 artifact=/tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-411 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=source observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:42:28Z
+repo_head:             e0b9398feff0da5b2106ead4e69f46d398102cc9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv (the command the live GREEN observation returned)
+target_fingerprint:    runtime:1872ca0d29f6e2595e9f40aeac6b7f10a354b110f56b3527174d190c697f7b1f
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-411 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con411_manifest_rows_live.sh --artifact /tmp/constitution-custody-live/CON-411/config/full_suite_manifest.tsv
+redeployed_from:       runtime:f36ce1af7150e197c81c0d93b7d9b2cd0d43db082dcffe1d87cb10a02bda4840 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8b1c20d352e90d227e54e23e149f3996d5ea45947545c4db2385296e3370582e
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8b1c20d352e90d227e54e23e149f3996d5ea45947545c4db2385296e3370582e
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8b1c20d352e90d227e54e23e149f3996d5ea45947545c4db2385296e3370582e
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the deployed manifest parses and names at least one test file that exists, so a missing row below is ABSENCE and not a blind parser
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login.sh
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login_mutation_test.sh
+PASS L1: the manifest declares a row for scripts/sonarqube/tests/test_registry_login_wiring.sh
+PASS L2: the declared test scripts/sonarqube/tests/test_registry_login.sh ran live and exited 0 (274 passed, 0 failed)
+NOTE L2: scripts/sonarqube/tests/test_registry_login_mutation_test.sh is declared tier=heavy and is not executed in this probe (measured 830 s); its row, file and interpreter are verified instead
+PASS L2: the declared heavy test scripts/sonarqube/tests/test_registry_login_mutation_test.sh exists and its row is present (execution deferred, stated not hidden)
+PASS L2: the declared test scripts/sonarqube/tests/test_registry_login_wiring.sh ran live and exited 0 (40 passed, 0 failed)
+PASS L3: negative control -- a fabricated test path has no row, so the presence test can distinguish
+PASS L4: determinism -- the required-row verdicts are identical on a second parse
+ARTIFACT_SHA256: 1872ca0d29f6e2595e9f40aeac6b7f10a354b110f56b3527174d190c697f7b1f
+VERDICT: PASS

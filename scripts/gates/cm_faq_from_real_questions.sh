@@ -183,5 +183,17 @@ if [ "$fails" -gt 0 ]; then
     exit 1
 fi
 
+# ROOT CAUSE (measured 2026-12-07): this gate used to fall through to PASS with
+# `declared=0 fail=0`. Its own header called that "PASSes vacuously" and wrote it
+# off as an "honest boundary", but a gate that reports PASS because it examined
+# NOTHING is the §11.4.201(6) FALSE-NULL this corpus forbids: absence of
+# detections is not evidence of cleanliness. Per §11.4.3 an absent subject is
+# SKIP-with-reason, never PASS. The distinction is load-bearing — a consumer
+# reading PASS would record a green where nothing was ever verified.
+if [ "$total" -eq 0 ]; then
+    echo "${GATE}: SKIP — 0 declared component FAQ(s) in ${manifest}; absent subject, never PASS (§11.4.3, §11.4.201(6))" >&2
+    exit 3
+fi
+
 echo "${GATE}: PASS — ${total} declared component FAQ(s) all properly derived from real questions (§${ANCHOR})"
 exit 0
