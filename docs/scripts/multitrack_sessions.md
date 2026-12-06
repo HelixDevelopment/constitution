@@ -56,6 +56,19 @@ Key environment: `MT_WORKER_ALIAS` / `MT_WORKER_CONFIG_DIR` (the auth **selector
 
 ## Edge cases and failure modes
 
+- **A bare `shift` on an EMPTY argument list is FATAL under dash (CON-071).**
+  `shift 2>/dev/null || true` is `shift 1` (the `2` binds to the redirection)
+  but the `|| true` cannot rescue it: `shift` is a POSIX special builtin, so on
+  dash a failed `shift` with `$#` = 0 terminates the non-interactive shell
+  BEFORE the `||` list is evaluated — `{ shift ...; } || true` dies too. The
+  symptom was `multitrack_sessions.sh` with no arguments printing nothing and
+  exiting 2, and the same silent death for bare `spawn` / `drive` / `resume`.
+  Every dispatch site now guards with `$#` first
+  (`if [ $# -gt 0 ]; then shift; fi`). Never write `shift ... || true`.
+  Regression guard: `test_multitrack_sessions_dash_empty_args.sh` (it
+  self-checks the fatal-`shift` premise of the shell under test and skips on a
+  shell where the premise does not hold, and it carries a paired mutation that
+  restores the pre-fix form and requires the suite to go RED).
 - **A dangling value-taking flag used to be an unbounded busy-loop.** `spawn t
   --cwd` with no value made `shift 2` a no-op, so `$1` never advanced. It is now
   a clean "missing value" error; the regression guard is
@@ -83,5 +96,7 @@ Key environment: `MT_WORKER_ALIAS` / `MT_WORKER_CONFIG_DIR` (the auth **selector
 
 ## Last verified
 
-2026-12-04 — subcommand dispatch, the auth-selector env names and the
-success-from-`result` rule re-read from the working tree.
+2026-12-06 — empty-argument-list dispatch re-verified under `sh` (dash), the
+regression guard above run RED-then-GREEN. Subcommand dispatch, the
+auth-selector env names and the success-from-`result` rule re-read from the
+working tree.

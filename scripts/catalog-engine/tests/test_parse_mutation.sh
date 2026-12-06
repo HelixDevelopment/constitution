@@ -104,9 +104,15 @@ for gate, expected in want.items():
     if got != expected:
         fails.append("%s=%r (want %r)" % (gate, got, expected))
 leaked = [g for g, r in recs.items()
-          if (r.get("description") or "").endswith(('"', "'"))]
+          if (r.get("description") or "").endswith(('"', "'"))
+          and (r["description"].count(r["description"][-1]) % 2 == 1)]
 if leaked:
-    fails.append("description-ends-with-shell-quote:" + ",".join(sorted(leaked)))
+    fails.append("description-ends-with-unbalanced-shell-quote:" + ",".join(sorted(leaked)))
+# helper-level invariant: a BALANCED trailing pair is the description's own text and must survive (kills a
+# strip-every-trailing-quote variant, which byte-identical-fixture output would otherwise let survive).
+helper_want = ['reject the "x"', 'remove the guard', 'drop the probe', 'keep the em-dash form']
+if d.get("helper") != helper_want:
+    fails.append("helper=%r (want %r)" % (d.get("helper"), helper_want))
 print("FAILED:" + ";".join(fails) if fails else "ALL-OK")
 sys.exit(1 if fails else 0)
 PY
@@ -115,7 +121,12 @@ cat >"$WORK/dump_quotes.py" <<'PY'
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("pm_under_test", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(json.dumps({"recs": m.parse_mutation_file(sys.argv[2], "meta-test-mutation")}, ensure_ascii=False))
+print(json.dumps({"recs": m.parse_mutation_file(sys.argv[2], "meta-test-mutation"),
+                  "helper": [m._strip_shell_terminator(t) for t in
+                             ['reject the "x"',            # balanced pair at the end: description text, keep
+                              'remove the guard"',          # unbalanced: the shell terminator, strip
+                              "drop the probe'",            # same, single quoted
+                              'keep the em-dash form']]}, ensure_ascii=False))
 PY
 
 run_quote_checks() { # run_quote_checks <parser.py> <outdir> ; rc 0 = the CON-085 checks hold
@@ -208,7 +219,10 @@ echo "== paired mutants"
 mutant window11      's.replace("lines[lineno:lineno + 12]", "lines[lineno:lineno + 11]")'
 mutant window13      's.replace("lines[lineno:lineno + 12]", "lines[lineno:lineno + 13]")'
 mutant no_dedup      's.replace("        if gate_id in seen:\n            continue\n", "")'
-mutant no_atm        's.replace("atm_id = \"ATM-%s\" % matm.group(1) if matm else None", "atm_id = None")'
+# Pre-existing breakage found while landing CON-085 (tracked as its own item, Constitution 11.4.302): this mutant's
+# replacement target was the `%s`-formatted assignment, but the parser now builds the id with an f-string, so the
+# mutant never applied and the whole suite reported "could not be built" instead of pinning the ATM extraction.
+mutant no_atm        's.replace("atm_id = f\"ATM-{matm.group(1)}\" if matm else None", "atm_id = None")'
 mutant no_hdr        's.replace("gate_hdr_desc.setdefault(mh.group(1), mh.group(2).strip())", "pass")'
 mutant no_count_form 's.replace("(?:_count)?", "")'
 mutant gap_flip      's.replace("if not proves_fail:\n            # ", "if proves_fail:\n            # ")'
@@ -221,6 +235,7 @@ _mut_quote() { # <name> <python expression transforming source text s>
   python3 -I - "$TOOL" "$mfile" "$expr" <<'PY' || { bad "mutant $name: could not be built"; return; }
 import sys
 src = open(sys.argv[1], encoding="utf-8").read()
+s = src
 s = eval(sys.argv[3])
 if s == src:
     sys.exit(3)

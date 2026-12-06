@@ -1,0 +1,62 @@
+# .typos.toml — spell-check configuration (§11.4.26 step 2)
+#
+# WHY THIS FILE EXISTS
+#
+# The constitution is REQUIRED to quote operator mandates VERBATIM. §11.4.26 step 2 says the
+# wording of each mandate is preserved exactly; the corpus carries 54 `[sic]` markers saying so.
+# Several mandates were typed with spelling errors, and those errors are part of the quote:
+#
+#   "Mocks, stubs, placeholders ... All other test types MUST interract with real fully
+#    implemented System!"
+#       -- **Forensic anchor — verbatim user mandate (2026-05-15):**  (§11.4.27)
+#
+#   "We MUST ALWAYS HAVE QUICK VISIBLE RESUTLS!!! ... Maximall paralelization ... additional
+#    in depth analisys"
+#       -- verbatim EXCERPT of the operator mandate (2026-10-12, CRITICAL)  (§11.4.230(E))
+#
+# Correcting the spelling would FALSIFY a quoted mandate, which is the opposite of what the
+# constitution asks. So the words are declared here rather than "fixed" in the text.
+#
+# This is a suppression with a reason, not a blanket ignore: only these specific tokens are
+# accepted, and each one is a real word in an operator's own words.
+
+[files]
+# Rendered twins are generated from the Markdown sources above; checking both would report
+# every quote twice, and the .html/.pdf are never hand-edited (§11.4.60).
+extend-exclude = [
+  "*.pdf",
+  "*.png",
+  "*.svg",
+]
+
+[default]
+# Verbatim-quote words: the operator's own spelling, preserved [sic].
+extend-ignore-words = [
+  # §11.4.27 forensic anchor — verbatim user mandate (2026-05-15)
+  "interract",
+  # §11.4.230(E) verbatim EXCERPT of the operator mandate (2026-10-12), typos preserved:
+  # the mandate itself states "Typos as typed, reproduced uncorrected [sic]".
+  "RESUTLS",
+  "paralelization",
+  "analisys",
+  "constiotution",
+  "Submopdule",
+  "Maximall",
+  # Single-syllable fragments inside the same quotes that the checker reads as typos.
+  # They are not words on their own; they are parts of the operator's sentences.
+  "mis",
+  "iof",
+]
+
+[type.md]
+extend-ignore-words = [
+  "interract",
+  "RESUTLS",
+  "paralelization",
+  "analisys",
+  "constiotution",
+  "Submopdule",
+  "Maximall",
+  "mis",
+  "iof",
+]
