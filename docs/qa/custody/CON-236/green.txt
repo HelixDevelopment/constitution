@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 efacf2fce8b29c2e1577cbf131bd19f5757b16914f5c89bd8eddcbf0811ea29e)
+item_id:               CON-236
+guard_id:              CG-CON-236-1
+guard_path:            tests/test_run_full_suite_mutations_table.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  480290e39c7875174e67f9f9071a26fc2c5d084ea4d52d0383cc40a1ca363a95
+subject:               tests/test_run_full_suite_mutations.sh
+target_identity:       git:fce6556f749423578afcee2d4f477595f1873bef + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T01:44:05Z
+repo_head:             fce6556f749423578afcee2d4f477595f1873bef
+command:               bash tests/test_run_full_suite_mutations_table.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample).  hashes the exit code plus every verdict-bearing
+## line;  is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=637fb452a5630632649e0cd1adfa56a528c868fa2a1b38fb3979319e32dba21a
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=637fb452a5630632649e0cd1adfa56a528c868fa2a1b38fb3979319e32dba21a
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=637fb452a5630632649e0cd1adfa56a528c868fa2a1b38fb3979319e32dba21a
+
+## GREEN output (iteration 1)
+ok   [real] no duplicate: exit 0
+ok   [real] no duplicate: baseline ran
+ok   [real] no duplicate: M3 killed exactly once
+ok   [real] duplicate (args: 'M3'): exit 2
+ok   [real] duplicate (args: 'M3'): refusal names M3
+ok   [real] duplicate (args: 'M3'): baseline not run
+ok   [real] duplicate (args: 'M3'): no mutant run
+ok   [real] duplicate (args: ''): exit 2
+ok   [real] duplicate (args: ''): refusal names M3
+ok   [real] duplicate (args: ''): baseline not run
+ok   [real] duplicate (args: ''): no mutant run
+ok   real harness: all cases pass
+ok   paired mutant (duplicate-id check removed) is killed: 8 case check(s) fail
+passed=2 failed=0

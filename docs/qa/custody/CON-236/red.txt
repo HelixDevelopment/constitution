@@ -1,0 +1,57 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 efacf2fce8b29c2e1577cbf131bd19f5757b16914f5c89bd8eddcbf0811ea29e)
+item_id:               CON-236
+guard_id:              CG-CON-236-1
+guard_path:            tests/test_run_full_suite_mutations_table.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  9265fac31ec403957b6ddb27cb399a63a263a9f0f44f41eb73b13483f5790306
+subject:               tests/test_run_full_suite_mutations.sh
+pre-fix origin:        prefix_ref:3eae13fc
+target_identity:       prefix_ref:3eae13fc (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T01:44:05Z
+repo_head:             fce6556f749423578afcee2d4f477595f1873bef
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the sandbox.
+ctl_exit_code:         0
+ctl_fingerprint:       480290e39c7875174e67f9f9071a26fc2c5d084ea4d52d0383cc40a1ca363a95
+ctl_equals_green_fp:   yes
+
+## RED output
+ok   [real] no duplicate: exit 0
+ok   [real] no duplicate: baseline ran
+ok   [real] no duplicate: M3 killed exactly once
+FAIL [real] duplicate (args: 'M3'): exit 2 (want '2' got '0')
+FAIL [real] duplicate (args: 'M3'): refusal names M3 (want '1' got '0')
+FAIL [real] duplicate (args: 'M3'): baseline not run (want '0' got '1')
+FAIL [real] duplicate (args: 'M3'): no mutant run (want '0' got '2')
+FAIL [real] duplicate (args: ''): exit 2 (want '2' got '1')
+FAIL [real] duplicate (args: ''): refusal names M3 (want '1' got '0')
+FAIL [real] duplicate (args: ''): baseline not run (want '0' got '1')
+FAIL [real] duplicate (args: ''): no mutant run (want '0' got '106')
+FAIL real harness: 8 case check(s) failed
+FAIL the duplicate-id check line occurs 0 time(s) in /mnt/DATA7TB/claude-tmp/rcp_red.bEs5hV/tests/test_run_full_suite_mutations.sh (want 1)
+passed=0 failed=2
+
+## control output
+ok   [real] no duplicate: exit 0
+ok   [real] no duplicate: baseline ran
+ok   [real] no duplicate: M3 killed exactly once
+ok   [real] duplicate (args: 'M3'): exit 2
+ok   [real] duplicate (args: 'M3'): refusal names M3
+ok   [real] duplicate (args: 'M3'): baseline not run
+ok   [real] duplicate (args: 'M3'): no mutant run
+ok   [real] duplicate (args: ''): exit 2
+ok   [real] duplicate (args: ''): refusal names M3
+ok   [real] duplicate (args: ''): baseline not run
+ok   [real] duplicate (args: ''): no mutant run
+ok   real harness: all cases pass
+ok   paired mutant (duplicate-id check removed) is killed: 8 case check(s) fail
+passed=2 failed=0

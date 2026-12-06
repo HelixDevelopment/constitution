@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 efacf2fce8b29c2e1577cbf131bd19f5757b16914f5c89bd8eddcbf0811ea29e)
+item_id:               CON-256
+guard_id:              CG-CON-256-1
+guard_path:            scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  8b41761c00c6b398b75ac7cd02c992a8eee250d52f6e09e95a7a3d5271b1f3c1
+subject:               scripts/fastcycle/review/review_record.py
+pre-fix origin:        mutant:RVM-B-store-tier-ledger-dropped
+target_identity:       mutant:RVM-B-store-tier-ledger-dropped (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T01:44:10Z
+repo_head:             fce6556f749423578afcee2d4f477595f1873bef
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the sandbox.
+ctl_exit_code:         0
+ctl_fingerprint:       c318d1f4e88afd4a34411fba1eb0964b1eeb9b53ac4182d985a510c9c4aabb78
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS: N: an owner-only store (records, an archive, a sub-directory, a plain file) is capability
+PASS: E1: a group-writable archive (not a record) makes the store instance (instance, naming r1.verdict-evidence)
+PASS: E2: a group-writable sub-directory makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.gYEcxm/records/sub)
+PASS: E2b: a group-writable EMPTY sub-directory (no record below it) makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.gYEcxm/records/drop)
+PASS: E3: an other-writable file without an extension makes the store instance (instance, naming notes)
+PASS: E4: control: a group-writable record makes the store instance (instance, naming r1.json)
+FAIL: L1: a group-writable dispatch ledger makes the store instance -- got 'capability' (), want instance naming /mnt/DATA7TB/claude-tmp/rr_store_tier.gYEcxm/ledger.jsonl
+FAIL: L2: an absent dispatch ledger -- got 'capability' (), want instance naming /mnt/DATA7TB/claude-tmp/rr_store_tier.gYEcxm/ledger.jsonl as not resolving
+FAIL: L3: a ledger resolving to root-owned /etc/passwd -- got 'capability' (), want instance naming it as owned by uid 0
+PASS: D1: a sticky, other-writable records directory makes the store instance, naming the records directory
+PASS: L4c: a ledger symlink in an owner-only directory is capability (control)
+FAIL: L4: a ledger symlink inside a group-writable directory -- got 'capability' (), want instance naming /mnt/DATA7TB/claude-tmp/rr_store_tier.gYEcxm/ldir
+PASS: E5c: a record-tree symlink to an owner-only file in an owner-only directory is capability (control)
+PASS: E5: a record-tree symlink whose target sits in a group-writable directory makes the store instance, naming it
+PASS: N2: after the cases the store is capability again (modes restored)
+== Summary: ok 11 / NOT ok 4 ==
+
+## control output
+PASS: N: an owner-only store (records, an archive, a sub-directory, a plain file) is capability
+PASS: E1: a group-writable archive (not a record) makes the store instance (instance, naming r1.verdict-evidence)
+PASS: E2: a group-writable sub-directory makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.6vfOjY/records/sub)
+PASS: E2b: a group-writable EMPTY sub-directory (no record below it) makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.6vfOjY/records/drop)
+PASS: E3: an other-writable file without an extension makes the store instance (instance, naming notes)
+PASS: E4: control: a group-writable record makes the store instance (instance, naming r1.json)
+PASS: L1: a group-writable dispatch ledger makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.6vfOjY/ledger.jsonl)
+PASS: L2: an absent dispatch ledger makes the store instance (does not resolve, naming the ledger)
+PASS: L3: a ledger that resolves to a file owned by another uid (root) makes the store instance
+PASS: D1: a sticky, other-writable records directory makes the store instance, naming the records directory
+PASS: L4c: a ledger symlink in an owner-only directory is capability (control)
+PASS: L4: a ledger symlink inside a group-writable directory makes the store instance, naming that directory
+PASS: E5c: a record-tree symlink to an owner-only file in an owner-only directory is capability (control)
+PASS: E5: a record-tree symlink whose target sits in a group-writable directory makes the store instance, naming it
+PASS: N2: after the cases the store is capability again (modes restored)
+== Summary: ok 15 / NOT ok 0 ==

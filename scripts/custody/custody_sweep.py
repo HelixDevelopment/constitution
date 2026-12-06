@@ -368,8 +368,11 @@ def write_ratchet(path: Path, ids: dict[str, str], root: Path) -> None:
         lines.append(f"{item_id}\t{ids[item_id]}")
     payload = "\n".join(lines) + "\n"
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".custody_ratchet.")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".custody_ratchet.")
+    except OSError:
+        return  # the log is optional DATA; its absence never blocks an adoption
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload)
@@ -402,12 +405,18 @@ def _append_adoption_log(cfg: Config, root: Path, rows: int, reason: str) -> Non
     if not rel:
         return  # the log is optional DATA; its absence never blocks an adoption
     log_path = Path(rel) if Path(rel).is_absolute() else (root / rel)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # The reason can contain tabs/newlines from a config line; collapse to one.
     flat = " ".join(reason.split())
-    with log_path.open("a", encoding="utf-8") as handle:
-        handle.write(f"{stamp}\trows={rows}\t{flat}\n")
+    try:
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(f"{stamp}\trows={rows}\t{flat}\n")
+    except OSError:
+        return  # optional DATA, as above
 
 
 def open_readonly(path: Path, label: str) -> sqlite3.Connection:
