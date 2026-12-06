@@ -1640,6 +1640,21 @@ def broad_candidate(f):
     return "." not in b and (in_tdir or TEST_KEYWORD.search(b) is not None)
 
 
+def _head_bytes(path, n):
+    """The first n bytes of path, or b"" if unreadable.
+
+    A plain `open(p).read(n)` leaks the file handle: it relies on refcounting to
+    close, which CPython does but no other implementation guarantees, and it never
+    closes on an exception between open and read. This is the one site in this
+    module that was written that way.
+    """
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(n)
+    except OSError:
+        return b""
+
+
 def has_shebang(path):
     try:
         with open(path, "rb") as fh:  # io: not-gov (a script's first bytes, shebang)
@@ -1703,7 +1718,7 @@ def census(root):
             continue
         if not SCRIPT_EXT.search(b) and not has_shebang(p):
             continue
-        if b.lower().endswith(".py") or (not SCRIPT_EXT.search(b) and has_shebang(p) and b"python" in open(p, "rb").read(64)):  # io: not-gov (a script's first bytes)
+        if b.lower().endswith(".py") or (not SCRIPT_EXT.search(b) and has_shebang(p) and b"python" in _head_bytes(p, 64)):  # io: not-gov (a script's first bytes)
             scripts[f] = "py"
         elif b == "run_all.sh":
             scripts[f] = "runall"
