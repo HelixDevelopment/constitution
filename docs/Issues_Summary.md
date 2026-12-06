@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 32
-**Last modified:** 2026-12-06T14:44:12Z
+**Revision:** 33
+**Last modified:** 2026-12-06T14:45:12Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -56,8 +56,8 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-031 | Task | Queued | Medium | OPERATOR ACTION: review the full-suite runner excluded list and run --accept-excluded-change i@mvasic.ru | UNSET | UNSET |
 | CON-032 | Task | Queued | Low | post_update_hook.sh captures CONST_DIR, _pu_owner and PROJECT_ROOT with plain $(...) (newline class) | UNSET | UNSET |
 | CON-033 | Task | Queued | Medium | Retire ref atm1220_r9 (13 unique commits incl. the HELD snapshot) after an operator decision | UNSET | UNSET |
-| CON-034 | Bug | Queued | Medium | atm1217 redirect-target class: appends to /dev/stdin or "$0" are credited by the baseline-delta check | UNSET | UNSET |
-| CON-036 | Bug | Queued | Medium | census blind spots: sed-produced jq program run later; bash -c with inner single quote inside double quotes; per-line interpreter detection; literal-path alias false-disown | UNSET | UNSET |
+| CON-034 | Bug | Queued | Medium | atm1217 redirect-target class: appends to /dev/stdin or "$0" are credited by the baseline-delta check | UNSET | in-progress |
+| CON-036 | Bug | Queued | Medium | census blind spots: sed-produced jq program run later; bash -c with inner single quote inside double quotes; per-line interpreter detection; literal-path alias false-disown | UNSET | in-progress |
 | CON-039 | Task | Queued | Medium | ownership wave 1 M2: mutant N9 survives (guard stopping rollback from unlinking json-entry rows) | UNSET | UNSET |
 | CON-040 | Task | Queued | Low | ownership wave 1 M3: mutants N2, N3, N4, N8, N10, N11 survive | UNSET | UNSET |
 | CON-042 | Task | Queued | Low | ownership wave 1 F6: TOCTOU only narrowed; refs never pruned; gc/doctor handling of X.refs (wave 4) | UNSET | UNSET |
@@ -65,7 +65,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-044 | Bug | Queued | Medium | the '# basis:' line is not enforced by cm_oracle_strategy_named_and_independent.sh | UNSET | UNSET |
 | CON-045 | Task | Queued | Medium | re-run Sonnet-reviewed independent reviews on Opus-xhigh (§11.4.209) | UNSET | UNSET |
 | CON-046 | Bug | Queued | Medium | auto-commit tooling downgraded the Containers submodule pin (724d818); restored in 84084a2 | none — UNREPRODUCED | in-progress |
-| CON-047 | Bug | Queued | Medium | Env census false positive: awk -f program attributed to jq (closure N3 negative) | reproduced-host-fixture — REPRODUCED | in-progress |
+| CON-047 | Bug | Queued | Medium | Env census false positive: awk -f program attributed to jq (closure N3 negative) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-049 | Task | Queued | Medium | CON-043 FU-1 (NF1): adopt reviewer mutants N1-N4 as killing mut() cases in test_oracle_frozen_exclusions.sh | UNSET | UNSET |
 | CON-050 | Task | Queued | Medium | CON-043 FU-2 (NF2): hash fixtures in the owning repository in test_oracle_frozen_exclusions.sh and add a run-from-sha256-cwd case | UNSET | UNSET |
 | CON-051 | Task | Queued | Low | CON-043 FU-3 (NF3): the RED steps in test_oracle_frozen_exclusions.sh assert the exit code, not the reason | UNSET | UNSET |

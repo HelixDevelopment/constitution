@@ -848,6 +848,7 @@ Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11
 **Status:** Queued
 **Type:** Bug
 **Severity:** Medium
+**Investigation:** in-progress — evidence `docs/qa/con034_con036_con047_con066_2026_12_06/CON-034.md` — updated 2026-12-06T14:45:07Z — by `AI (worker, census CON-034/036/047/066 mission)`
 
 The atm1217 census credits 'echo "touch M" >> /dev/stdin' and '>> "$0"' (redirect targets that rewrite the running script or its stdin) via the baseline-delta check. Baseline-delta was ABANDONED and the whole-file check was kept; this item tracks closing the redirect-target class itself (enumerate every member of the class per §11.4.276(C), control-needled).
 
@@ -859,6 +860,7 @@ atm1217 census/check (UNKNOWN: exact script path; locate via git log atm1217 and
 **Status:** Queued
 **Type:** Bug
 **Severity:** Medium
+**Investigation:** in-progress — evidence `docs/qa/con034_con036_con047_con066_2026_12_06/CON-036.md` — updated 2026-12-06T14:45:07Z — by `AI (worker, census CON-034/036/047/066 mission)`
 
 Census blind spots: (1) a jq program produced by sed and run later is not seen; (2) 'bash -c' whose inner script has a single quote inside a double-quoted string is mis-parsed; (3) interpreter detection is per line, not per command: 'awk -f "$F" in; $cmd "$F"' stays quiet, and the pre-existing 'grep -q x f && "$J" -n "$P"' likewise; add a test pinning that shape; (4) a literal-path alias is falsely disowned.
 
@@ -1278,7 +1280,7 @@ The reported behaviour is resolved AND proven by captured physical evidence on a
 **Severity:** Medium
 **Created-By:** AI
 **Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con047_reproduction_2026_11_05.txt` — red-command `append 'echo "a command . b"; jq -e . "$0" >/dev/null; # eval ". x"' to a copy of scripts/gates/cm_killpg_pgid_guard.sh, then bash scripts/gates/cm_gate_env_reads_allowlisted.sh --root <copy> (closure test case N3 negative)` — env `host, python3 -I, census at vehicle/census-safe 7ed1fe7 (sha256 4d98f55f...); control: main 8e496db census gives PASS rc 0` — signature `rc 1, exactly one row: UNCOVERED scripts/gates/cm_killpg_pgid_guard.sh:425 jq-env (indirect)` — updated 2026-11-05T16:53:27Z — by `AI (Claude Sonnet 5.5, landing of vehicle/census-safe; reproduction by Claude Opus 5.5, census round 3)`
-**Investigation:** in-progress — updated 2026-11-05T16:53:27Z — by `AI (Claude Sonnet 5.5, landing of vehicle/census-safe; reproduction by Claude Opus 5.5, census round 3)`
+**Investigation:** root-cause-found-with-evidence — root-cause `the SHAWK awk program is armed because its ONE expansion sits on the forwarding line printf %s "$SHAWK" > "$SHAWKF" (line 1249), which runs no interpreter, so nonjq_vars lacks SHAWK; the awk that consumes the value runs on a different line through a different variable (awk -f "$SHAWKF"). A one-hop awk "$X" is disowned (test N1), a two-hop V->file->awk -f file is not.` — evidence `docs/qa/con034_con036_con047_con066_2026_12_06/CON-047.md` — updated 2026-12-06T14:45:07Z — by `AI (worker, census CON-034/036/047/066 mission)`
 
 What: the env-read census (scripts/gates/lib/gate_env_census.py, gate CM-GATE-ENV-READS-ALLOWLISTED) gives a false positive on the closure test case "N3 negative: words in echo/jq argument/comment do not trigger" (tests/gates/test_gate_env_census_closure.sh). The case appends `echo "a command . b"; jq -e . "$0" >/dev/null; # eval ". x"` to scripts/gates/cm_killpg_pgid_guard.sh. Once that file runs jq, the census reports `UNCOVERED scripts/gates/cm_killpg_pgid_guard.sh:425 jq-env (indirect)`; line 425 is inside the awk classifier SHAWK (a quoted heredoc read at line 357, written to $SHAWKF at line 1110 and run as `awk -f "$SHAWKF"` at line 1237), not jq code. Measured 2026-11-05: with the census of main cb31e32 and the two allowlist rows of the census-safe landing this case gives PASS (rc 0); with the CON-015/CON-016 census change (keep the jq env check armed when region ownership is undecidable) it gives FAIL (rc 1). So the false positive is the cost of that fail-closed change, not a pre-existing defect of main's census. (On main cb31e32 the case also fails, for a different reason: the real tree itself is FAIL with uncovered=2 because two eval rows of the 11.4.294/295 anchor gates are not allowlisted.) In the census-safe landing the case is kept and marked KNOWN-FAIL pinned to this item (never counted as PASS); the closure test then exits 3 (known failure outstanding), not 0, and the allowlist mutation test counts only closure rc 1 as a kill.
 
