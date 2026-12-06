@@ -150,7 +150,10 @@ fi
 hashes=""
 for i in 1 2 3; do
     run_suite "$ARTIFACT"
-    hashes="${hashes}$(printf '%s|%s\n' "$(summary_of)" "$(tail -1 "${STATION}/run.out")" | sha256sum | awk '{print $1}')\n"
+    # the evidence DIRECTORY NAME carries a timestamp, so only the verdict lines
+    # are hashed: they are what a divergence would show up in.
+    sig="$(grep -E '^(PASS|FAIL) ' "${STATION}/run.out" | sha256sum | awk '{print $1}')"
+    hashes="${hashes}${sig}\n"
 done
 distinct="$(printf '%b' "$hashes" | sort -u | wc -l | tr -d ' ')"
 if [ "$distinct" = "1" ]; then

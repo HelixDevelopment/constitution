@@ -1,0 +1,43 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 2ff08c3b7c9a9d580b528edd1811c7ad97b29d57bd0fc0406b387eb0ff5c633f)
+item_id:               CON-054
+guard_id:              CG-CON-054-1
+guard_path:            scripts/custody/guards/con054_head_red_builder_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:4c4ee59f076ee822a0f7666393b35fc61674c99084facda21da82878b156c6b0
+subject:               scripts/multitrack/test_multitrack_sessions_argparse.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3171978 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-054 artifact=/tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-054 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:15:23Z
+repo_head:             0f052b175b85c48eaecf1ad5d3f7a1a82594016a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:4c4ee59f076ee822a0f7666393b35fc61674c99084facda21da82878b156c6b0
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-054 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh
+redeployed_from:       runtime:ef9db3d5bbc511876d78486aab2aa422186a1156eab6da2a5f8027ba895489c8 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8352f8b0bd30b3c0b422e366ece2dcfd89c9709fe4f23bffc926fac3d1df5dfc
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8352f8b0bd30b3c0b422e366ece2dcfd89c9709fe4f23bffc926fac3d1df5dfc
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=8352f8b0bd30b3c0b422e366ece2dcfd89c9709fe4f23bffc926fac3d1df5dfc
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the deployed artifact reports PASS/FAIL itself, so the exit statuses below are its own decision
+PASS L1: the deployed artifact builds no RED artifact from 'git show HEAD:' (0 occurrences)
+PASS L2: the pinned RED_PIN e60cbde2e33e7d0542a937331763f6be7e739c9a is a commit this repository holds, so the RED artifact is reachable
+PASS L3: the deployed suite ran live under MT_TEST_CONST_ROOT and exited 0 (PASS=46 FAIL=0 SKIP=0)
+PASS L4: the live run reports PASS>0 with FAIL=0 (PASS=46 FAIL=0 SKIP=0), so the green is not an empty suite
+PASS L5: mutation control -- with RED_PIN pointed at a sha the repository does not hold the suite exits 93, so its RED leg is live rather than decoration
+PASS L6: determinism -- three live iterations produced an identical verdict signature
+ARTIFACT_SHA256: 4c4ee59f076ee822a0f7666393b35fc61674c99084facda21da82878b156c6b0
+VERDICT: PASS

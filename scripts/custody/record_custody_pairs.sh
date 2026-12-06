@@ -238,6 +238,8 @@ declare -A ITEM_SUBJECT=(
     [CON-436]="scripts/security/history_secret_scan.sh"
     [CON-035]="scripts/gates/lib/gate_env_census.py"
     [CON-011]="scripts/fastcycle/tests/check_safepath_census.py"
+    [CON-054]="scripts/multitrack/test_multitrack_sessions_argparse.sh"
+    [CON-411]="config/full_suite_manifest.tsv"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -277,6 +279,8 @@ declare -A ITEM_GUARD=(
     [CON-436]="scripts/custody/guards/con436_fetched_ref_collision_live.sh"
     [CON-035]="scripts/custody/guards/con035_census_shell_child_live.sh"
     [CON-011]="scripts/custody/guards/con011_safepath_census_bash_identity_live.sh"
+    [CON-054]="scripts/custody/guards/con054_head_red_builder_live.sh"
+    [CON-411]="scripts/custody/guards/con411_manifest_rows_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -316,6 +320,8 @@ declare -A ITEM_ORIGIN=(
     [CON-436]="prefix_ref:ff5f6e16"
     [CON-035]="prefix_ref:d4e3c783"
     [CON-011]="prefix_ref:d717fc6c"
+    [CON-054]="prefix_ref:2ca4d1b4"
+    [CON-411]="prefix_ref:0aaf3f95"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -367,6 +373,8 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-436]=1
     [CON-035]=1
     [CON-011]=1
+    [CON-054]=1
+    [CON-411]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
@@ -1060,13 +1068,16 @@ EOF
     # ── the store rows (idempotent: replace this item's own chain) ─────────
     # The stored `evidence_class` is the DERIVED value, never the declared one,
     # and `target_identity` records what the class was derived FROM.
-    if ! python3 -I - "$CUSTODY_DB" "$guard_id" "$item" "$guard" "$DERIVED_CLASS" \
+    if ! python3 -I - "$ROOT" "$CUSTODY_DB" "$guard_id" "$item" "$guard" "$DERIVED_CLASS" \
             "$red_rc" "$red_fp" "$red_rel" "$green_fp" "$green_rel" "$ITERATIONS" \
             "$red_target_identity" "$green_target_identity" <<'PY'
 import sqlite3, sys
-(db, guard_id, item_id, guard_path, evidence_class,
+# `root` is the repository the evidence paths are relative to; it is passed
+# explicitly because the module-level loop that used to define it does not
+# exist in this heredoc (the NameError that made every store write fail).
+(root, db, guard_id, item_id, guard_path, evidence_class,
  red_rc, red_fp, red_rel, green_fp, green_rel, iters,
- red_target, green_target) = sys.argv[1:14]
+ red_target, green_target) = sys.argv[1:15]
 conn = sqlite3.connect(db)
 try:
     conn.execute("DELETE FROM verdicts WHERE guard_id = ?", (guard_id,))

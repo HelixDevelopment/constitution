@@ -148,3 +148,5 @@ CON-300	scripts/release/derive_release_facts.sh	scripts/custody/guards/con300_re
 CON-436	scripts/security/history_secret_scan.sh	scripts/custody/guards/con436_fetched_ref_collision_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-436	scripts/lib
 CON-035	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con035_census_shell_child_live.sh	d4e3c783	/tmp/constitution-custody-live/CON-035
 CON-011	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con011_safepath_census_bash_identity_live.sh	d717fc6c	/tmp/constitution-custody-live/CON-011	scripts/fastcycle/cycle:scripts/fastcycle/cycle
+CON-054	scripts/multitrack/test_multitrack_sessions_argparse.sh	scripts/custody/guards/con054_head_red_builder_live.sh	2ca4d1b4	/tmp/constitution-custody-live/CON-054
+CON-411	config/full_suite_manifest.tsv	scripts/custody/guards/con411_manifest_rows_live.sh	0aaf3f95	/tmp/constitution-custody-live/CON-411

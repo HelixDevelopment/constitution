@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 2ff08c3b7c9a9d580b528edd1811c7ad97b29d57bd0fc0406b387eb0ff5c633f)
+item_id:               CON-054
+guard_id:              CG-CON-054-1
+guard_path:            scripts/custody/guards/con054_head_red_builder_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:ef9db3d5bbc511876d78486aab2aa422186a1156eab6da2a5f8027ba895489c8
+subject:               scripts/multitrack/test_multitrack_sessions_argparse.sh
+pre-fix origin:        prefix_ref:2ca4d1b4
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3171978 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-054 artifact=/tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-054 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:15:23Z
+repo_head:             0f052b175b85c48eaecf1ad5d3f7a1a82594016a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:ef9db3d5bbc511876d78486aab2aa422186a1156eab6da2a5f8027ba895489c8
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-054 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 33fbcce8f62d541624e440528426e1ab3a6e7109e51032cb9e601462b5df62f4
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3171978 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-054 artifact=/tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh nproc_soft=123692
+fingerprint=ef9db3d5bbc511876d78486aab2aa422186a1156eab6da2a5f8027ba895489c8
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:4c4ee59f076ee822a0f7666393b35fc61674c99084facda21da82878b156c6b0
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3171978 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-054 artifact=/tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con054_head_red_builder_live.sh --artifact /tmp/constitution-custody-live/CON-054/scripts/multitrack/test_multitrack_sessions_argparse.sh
+
+## RED output
+PASS E0: control needle -- the deployed artifact reports PASS/FAIL itself, so the exit statuses below are its own decision
+FAIL L1: the deployed artifact builds its RED artifact from 'git show HEAD:' (2 occurrence(s)) -- once the fix is committed HEAD holds the fix, so the RED leg can never go red | 
+FAIL L2: the deployed artifact declares no pinned RED_PIN -- the RED artifact is not anchored to a recorded revision | 
+FAIL L3: the deployed suite ran live and exited 1 (PASS=1 FAIL=6 SKIP=0) -- a guard that is red on a committed tree is the CON-054 defect | 
+FAIL L4: the live run does not report PASS>0 with FAIL=0 (PASS=1 FAIL=6 SKIP=0) -- an empty or failing suite is not a pass | 
+FAIL L5: mutation control could not run -- there is no RED_PIN to make unreachable | 
+PASS L6: determinism -- three live iterations produced an identical verdict signature
+ARTIFACT_SHA256: ef9db3d5bbc511876d78486aab2aa422186a1156eab6da2a5f8027ba895489c8
+VERDICT: FAIL (5 of 7 observations failed)
+
+## control output
+PASS E0: control needle -- the deployed artifact reports PASS/FAIL itself, so the exit statuses below are its own decision
+PASS L1: the deployed artifact builds no RED artifact from 'git show HEAD:' (0 occurrences)
+PASS L2: the pinned RED_PIN e60cbde2e33e7d0542a937331763f6be7e739c9a is a commit this repository holds, so the RED artifact is reachable
+PASS L3: the deployed suite ran live under MT_TEST_CONST_ROOT and exited 0 (PASS=46 FAIL=0 SKIP=0)
+PASS L4: the live run reports PASS>0 with FAIL=0 (PASS=46 FAIL=0 SKIP=0), so the green is not an empty suite
+PASS L5: mutation control -- with RED_PIN pointed at a sha the repository does not hold the suite exits 93, so its RED leg is live rather than decoration
+PASS L6: determinism -- three live iterations produced an identical verdict signature
+ARTIFACT_SHA256: 4c4ee59f076ee822a0f7666393b35fc61674c99084facda21da82878b156c6b0
+VERDICT: PASS
