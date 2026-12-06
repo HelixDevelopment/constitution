@@ -1,0 +1,6 @@
+== CON-020 USR1 pre-trap window, replay 2026-12-06 ==
+script: scripts/label-sync/adapters/generic/label-agent-run.sh (HEAD 6880453a)
+fixture: byte copy of the wrapper + stub lib 'sleep 0.6; al_init(){ return 1; }'
+
+fixed copy, USR1 at 0.2 s (.6 s window):  rc=0
+mutant (the 5 early trap lines deleted): rc=138 (128+USR1, killed by default action)

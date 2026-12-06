@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 10
-**Last modified:** 2026-12-06T10:26:47Z
+**Revision:** 11
+**Last modified:** 2026-12-06T10:39:20Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -35,3 +35,4 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P6_release_evidence_prep.md](v74/P6_release_evidence_prep.md) | the FULL-gate evidence schema quoted from `release_all.sh`, the two `docs/qa/release-evidence/` templates, and what stays UNCONFIRMED |
 | [P8_pr_merge_survey.md](v74/P8_pr_merge_survey.md) | per-branch merge survey for both repos (survey only, nothing merged) |
 | [P4_custody_evidence_floor.md](v74/P4_custody_evidence_floor.md) | why CON-411 cannot close on artifact evidence and CON-313 has no executable guard |
+| [P2_gate_crash_scan.md](v74/P2_gate_crash_scan.md) | 5 dead gates (sh vs bash-only lib), 8 suspects cleared, 254 unbound rules |
