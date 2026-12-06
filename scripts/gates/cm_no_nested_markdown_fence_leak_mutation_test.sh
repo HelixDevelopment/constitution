@@ -84,7 +84,7 @@ if [ ! -f "$GATE" ]; then
 fi
 
 TMP=""
-cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+cleanup() { [ -z "$TMP" ] || rm -rf "${TMP:?}"; }
 trap cleanup EXIT INT TERM
 TMP=$(mktemp -d) || { bad "mktemp -d failed"; echo "== $NAME: FAIL ==" >&2; exit 1; }
 

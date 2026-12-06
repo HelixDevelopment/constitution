@@ -1,7 +1,7 @@
 # Gate System Manual — `scripts/gates/` (gates, registries, ledger, mutation pairs)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 2
+**Last modified:** 2026-12-06T19:31:57Z
 
 | Field | Value |
 |---|---|
@@ -10,7 +10,7 @@
 | Status summary | Reference for the mechanical gate system: what a gate is, the two families, the exit-code contract, the registries, the ledger/ratchet, and the paired-mutation requirement. |
 | Authority | The scripts govern. §11.4.227(A) (named-gate ledger + ratchet), §1.1 (mutation-paired gates), §11.4.201 (guards assert the real condition), §11.4.69 (SKIP-with-reason), §11.4.18 (script documentation), §11.4.75 (mechanical enforcement). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). Nothing here names project hardware; every project literally installs this directory. |
-| Measured | 2026-12-04, against `scripts/gates/` at the revision of this document. Numbers below are counts taken with `ls`/`grep` on that tree, not recollections. |
+| Measured | 2026-12-06, against `scripts/gates/` at the revision of this document. Numbers below are counts taken with `ls`/`grep`/`compute_badges.sh --facts` on that tree, not recollections — and the gate fleet grows with every wave, so **re-derive before quoting** (each count below names its command). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
 
 Related: [gate system task guide](../guides/gate_system_guide.md) · [gate system FAQ](../faq/gate_system_faq.md) · [script companion docs](../../docs/scripts/README.md)
@@ -53,16 +53,24 @@ for a landed fix, §1.1 requires the fix commit's own revert as the canonical mu
 
 ## 2. The two gate families
 
-Measured: **224 gate scripts** (`scripts/gates/*.sh` minus `*_mutation_test.sh`) and **212
-mutation tests**, 436 `*.sh` files in the directory in total.
+Measured 2026-12-06T19:27Z: **249 gate scripts** (`scripts/gates/cm_*.sh` minus the `*_mutation_test.sh` and
+`*_selftest.sh` companions — the definition the `GATES` badge uses) and **258 mutation tests** (255 under
+`scripts/gates/`, 3 under `tests/gates/`), in a directory holding 522 `*.sh` files in total. Derive them:
+`bash scripts/badges/compute_badges.sh --facts | grep -E '^(GATES|GATES_PAIRED|MUTATION_TESTS)='` —
+the fleet grew by several gates per hour while these lines were written, so a quote without its
+snapshot time is already wrong.
 
-### 2.1 The anchor-block propagation family (203 wrappers)
+### 2.1 The anchor-block propagation family (115 wrappers)
 
 `CM-COVENANT-114-<N>-PROPAGATION`, one per governance anchor that must be present in every
 mirror file. Every one of these is the same check with a different anchor number, so per
 §11.4.251 the logic lives **once** in `lib/covenant_propagation_engine.sh`, the mutation harness
 once in `lib/covenant_propagation_mutation_engine.sh`, and the per-anchor values in the data pack
-`covenant_propagation_anchors.tsv` (110 non-comment rows at this revision). The wrapper file
+`covenant_propagation_anchors.tsv` (114 non-comment rows at this revision). Derive both counts:
+`ls scripts/gates/cm_covenant_114_*_propagation.sh | grep -vc mutation_test` and
+`grep -vc '^#\|^$' scripts/gates/covenant_propagation_anchors.tsv`. (The family has 124
+`*propagation*.sh` scripts once the 9 non-`114_` members are counted; the 115 counted here are the
+per-anchor `114` wrappers.) The wrapper file
 carries **only its own gate name**. It is generated; do not edit it by hand. Regenerate with
 `covenant_propagation_wrappers_generate.sh` (§11.4.77: a generated artifact needs a committed
 regeneration mechanism).
@@ -77,9 +85,12 @@ mirror) legitimately carries zero blocks. That is reported as `POINTER-INHERITAN
 honest zero, and never as `MISSING` (§11.4.201(1): a check that refuses a correct consumer is
 itself the defect).
 
-### 2.2 The standalone gates (21 scripts)
+### 2.2 The standalone gates (132 scripts)
 
-One check each, written directly. Examples that matter: `cm_gate_ledger_ratchet.sh` (§11.4.227(A)),
+Measured 2026-12-06T19:27Z: **132** gates are neither propagation wrappers nor one of the family engines —
+that is every `scripts/gates/cm_*.sh` (minus its `*_mutation_test.sh` / `*_selftest.sh` companion)
+that does not end in `_propagation.sh`. Each is one check, written directly. Examples that matter:
+`cm_gate_ledger_ratchet.sh` (§11.4.227(A)),
 `cm_docs_composite_sync.sh` (§11.4.60), `cm_gate_env_reads_allowlisted.sh` (§11.4.201(6)-(8)),
 `cm_evidence_class_at_closure.sh`, `cm_zero_findings_audit_sweep.sh`.
 
@@ -92,7 +103,7 @@ There is also a set of non-gate scripts in the directory that the ledger deliber
 scripts/gates/
   cm_<name>.sh                  a standalone gate, or a generated propagation wrapper
   cm_<name>_mutation_test.sh    its paired §1.1 mutation test
-  lib/                          shared engines (16 files) — sourced, never run as gates
+  lib/                          shared engines (18 files, 13 of them *.sh) — sourced, never run as gates
   fixtures/                     census / needle / reviewer-corpus fixtures for the tests
   *.tsv *.txt                   registries and data packs (see §6)
 ```
@@ -131,8 +142,9 @@ header, is:
   found yields `SKIPPED (exit 2, UNVERIFIED) — an empty fleet and a clean fleet must not look
   identical` (§11.4.201(6)).
 
-Measured distribution at this revision: **216 of 224** non-mutation scripts contain `exit 2`;
-**19** contain `exit 64`. A few gates use neither for usage and exit `1`; read the header.
+Measured 2026-12-06T19:27Z: **245 of 249** non-mutation scripts contain `exit 2`; **43** contain `exit 64`.
+A few gates use neither for usage and exit `1`; read the header. Both numbers move with the fleet —
+derive them (`grep -l 'exit 64' scripts/gates/cm_*.sh | wc -l`); do not quote them.
 
 `cm_gate_env_reads_allowlisted.sh` and its siblings go further and print a
 `VERDICT: <PASS|FAIL|BLIND> …` line on every run so a consumer parses the verdict rather than the
@@ -214,21 +226,22 @@ Runs every gate named in the data pack, plus three extra entries of its own
 prints one `<gate> <rc> <verdict>` line each. Exit `0` every entry zero · `1` any entry non-zero ·
 `2` environment error.
 
-Verified on this checkout (a non-recursive clone):
+Verified on this checkout 2026-12-06 (the submodules are initialised here, so 47 carriers are
+audited — the earlier non-recursive-clone example below is kept only as a shape):
 
-```
+```text
 $ CONSUMER_ROOT=$PWD bash scripts/gates/covenant_propagation_suite.sh gates --root "$PWD"
 CM-COVENANT-114-299-PROPAGATION      0     4 single-block-PRESENT, 2 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.299) …
-CM-COVENANT-114-176-PROPAGATION      1     4 single-block-PRESENT, 2 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 3 DIVERGENT (anchor 11.4.176) …
-suite(gates): 113 entries, 112 exit-0, 1 non-zero — over 6 carrier(s)
-suite(gates): NOTE — only 6 carrier(s) audited. On a non-recursive clone most
-suite(gates):        carriers live inside uninitialised submodules and are NOT audited.
+suite(gates): 117 entries, 117 exit-0, 0 non-zero — over 47 carrier(s)
 $ echo $?
-1
+0
 ```
 
 The count is part of the claim (§11.4.6): a green suite over six carriers is not a green suite
-over a fully populated checkout. The suite says so itself, on every run.
+over a fully populated checkout. The suite says so itself, on every run — on a **non-recursive
+clone** it prints a NOTE saying most carriers live inside uninitialised submodules and are NOT
+audited, and its line then reads fewer carriers (`over 6 carrier(s)` on such a clone). Whatever the
+carrier count, quote it with the verdict.
 
 ### 5.4 `suite_verdict_set_check.sh` — read a suite's output, not its tally
 
@@ -251,14 +264,22 @@ cm_gate_env_reads_allowlisted.sh [--root DIR] [--allowlist FILE] [-h]
 
 `--root` defaults to the repository the gate lives in; `--allowlist` defaults to
 `<root>/config/gate_env_allowlist.tsv`. Exit `0` PASS · `1` FAIL (uncovered read, or a stale
-allowlist row) · `2` BLIND / config error. Verified run:
+allowlist row) · `2` BLIND / config error. Verified run 2026-12-06:
 
-```
+```text
 $ bash scripts/gates/cm_gate_env_reads_allowlisted.sh
-VERDICT: PASS CM-GATE-ENV-READS-ALLOWLISTED: gates=206 reads=181 guarded=56 allowlisted=125 uncovered=0 stale=0 needle=ok
+UNRESOLVED-SOURCE scripts/gates/cm_tracked_symlink_not_absolute.sh:372 "$ROOT/$LIB_REL"
+VERDICT: BLIND CM-GATE-ENV-READS-ALLOWLISTED: 1 source statement(s) cannot be resolved to a file (UNRESOLVED-SOURCE above): the closure would silently omit them
 $ echo $?
-0
+2
 ```
+
+The passing shape is `VERDICT: PASS CM-GATE-ENV-READS-ALLOWLISTED: gates=<n> reads=<n> guarded=<n>
+allowlisted=<n> uncovered=0 stale=0 needle=ok` with exit `0`; the run above is the honest third
+answer instead — one `( . "$ROOT/$LIB_REL" )` in `cm_tracked_symlink_not_absolute.sh` sources a
+library through a variable the census cannot resolve to a file, so the gate refuses to claim a
+closure it cannot see (§11.4.201(6): “could not resolve” is never a PASS). Re-run it before
+quoting either shape; a stale `gates=206` in this spot was a 2026-12-04 measurement.
 
 ### 5.6 `covenant_propagation_wrappers_generate.sh`
 
@@ -293,9 +314,9 @@ Two real caveats on `--help`:
 
 | File | Schema | Rows at this revision | Consumed by |
 |---|---|---|---|
-| `covenant_propagation_anchors.tsv` | anchor number + role fields for the propagation family | 110 | the wrapper generator, `covenant_propagation_suite.sh` |
+| `covenant_propagation_anchors.tsv` | anchor number + role fields for the propagation family | 114 | the wrapper generator, `covenant_propagation_suite.sh` |
 | `gate_ledger_baseline.txt` | a bare non-negative integer | contents: `0` | `cm_gate_ledger_ratchet.sh` → `gate_ledger.sh check` |
-| `gate_ledger_deferrals.tsv` | `<gate>\t<tracked-item-id>[\t<note>]` | 580 | `gate_ledger.sh generate` (DEFERRED classification) |
+| `gate_ledger_deferrals.tsv` | `<gate>\t<tracked-item-id>[\t<note>]` | 569 | `gate_ledger.sh generate` (DEFERRED classification) |
 | `gate_ledger_prev_names.txt` | one gate name per line (the previous full set) | 599 | `gate_ledger.sh check` (vanished-name detection) |
 | `gate_ledger_removals.tsv` | `<gate>\t<removal-citation>` | 14 | `gate_ledger.sh check` (legal retirement) |
 | `gate_first_refusal.tsv` | first-refusal registry, FR-022 (§11.4.115(F)) | see file | `cm_first_refusal_observed.sh` |
@@ -400,10 +421,12 @@ needle, or zero census rows over the real gates, is BLIND, never PASS.
 
 ## 10. Honest limits
 
-- **Script documentation is incomplete.** §11.4.18 asks for a `docs/scripts/<name>.md` companion
-  per script. Measured 2026-12-04: **4** `docs/scripts/cm_*.md` exist for **224** gates
-  (`cm_covenant_12_9_propagation.md`, `cm_docs_composite_sync.md`, `cm_gitlink_on_remote.md`,
-  `cm_storage_floor_and_scratch_budget.md`). Most gates are documented only by their own header.
+- **Script documentation is now complete; keep it that way.** §11.4.18 asks for a
+  `docs/scripts/<name>.md` companion per script. Measured 2026-12-06T19:27Z: **497** `docs/scripts/cm_*.md`
+  exist and **all 249** gates carry their own companion — the gap that this section used to name is
+  closed. Derive the gap: for each gate `scripts/gates/cm_x.sh`, test for `docs/scripts/cm_x.md`; a gate
+  landed without one re-opens it. (The 2026-12-04 note in this spot claimed **4** documented gates out of
+  224; that count was already wrong when it was written.)
 - **There is no single "run every gate" entry point.** No CI workflow at the repository root
   invokes `scripts/gates/`. The propagation family has a batch runner (§5.3); the other gates are
   invoked individually, or by whatever consumer harness calls them. Whatever aggregate number you

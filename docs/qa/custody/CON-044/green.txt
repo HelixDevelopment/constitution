@@ -1,0 +1,39 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 fe3289820e8f3c99f6b5f14c93711d5bf61ba39ebe17e4bbc77d5fcdeff7ee09)
+item_id:               CON-044
+guard_id:              CG-CON-044-1
+guard_path:            scripts/custody/guards/con044_oracle_basis_line_claim_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:f94dc70455fa8d42672490d650208ef50d386519fbd2f902caaef41cc531979e
+subject:               scripts/gates/cm_oracle_strategy_named_and_independent.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3160508 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-044 artifact=/tmp/constitution-custody-live/CON-044/scripts/gates/cm_oracle_strategy_named_and_independent.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-044 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:57:10Z
+repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con044_oracle_basis_line_claim_live.sh --artifact /tmp/constitution-custody-live/CON-044/scripts/gates/cm_oracle_strategy_named_and_independent.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:f94dc70455fa8d42672490d650208ef50d386519fbd2f902caaef41cc531979e
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-044 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con044_oracle_basis_line_claim_live.sh --artifact /tmp/constitution-custody-live/CON-044/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+redeployed_from:       runtime:812f7fb4376e3be102291fc59e2afed75b164c118b575774a223cf63d84644f5 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=dbe474ba19d0c8c41edd24b4656a5de2655a1f8d0fd1b9d6cf8d41ec0a6fad2c
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=dbe474ba19d0c8c41edd24b4656a5de2655a1f8d0fd1b9d6cf8d41ec0a6fad2c
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=dbe474ba19d0c8c41edd24b4656a5de2655a1f8d0fd1b9d6cf8d41ec0a6fad2c
+
+## GREEN output (iteration 1)
+A1 PASS help states the basis line is deliberately NOT enforced (CON-044)
+A2 PASS the self-falsifying claim is not printed
+A3 PASS control needle: the anchor reference §11.4.245 is present in the captured help
+A4 PASS captured help is 222 lines (not a truncated fragment)
+VERDICT: PASS

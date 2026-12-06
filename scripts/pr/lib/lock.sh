@@ -72,7 +72,7 @@ pr_lock_release() {
   [ -n "$key" ] || return 0
   p="$(pr_lock_path "$key")"
   pid="$(cat "$p/pid" 2>/dev/null || true)"
-  if [ "$pid" = "$$" ]; then rm -rf -- "$p" 2>/dev/null || true; fi
+  if [ "$pid" = "$$" ]; then rm -rf -- "${p:?}" 2>/dev/null || true; fi
   PR_LOCK_HELD=""
   return 0
 }

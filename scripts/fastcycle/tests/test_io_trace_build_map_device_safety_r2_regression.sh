@@ -115,7 +115,7 @@ cat > "$CORPUS_A/rm_rf_danger_gate.sh" <<'EOF'
 #!/bin/sh
 set -eu
 TARGET=/some/absolute/nonscratch/path
-rm -rf "$TARGET"
+rm -rf "${TARGET:?}"
 EOF
 
 cat > "$CORPUS_A/rm_rf_scratch_gate.sh" <<'EOF'

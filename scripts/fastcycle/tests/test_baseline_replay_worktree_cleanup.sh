@@ -134,7 +134,7 @@ run_case() {
       [ -d "$d" ] || continue
       git -C "$REPO" worktree remove --force "$d" >/dev/null 2>&1
     done
-    rm -rf "$wtroot"
+    rm -rf "${wtroot:?}"
   fi
   if [ "$rc" = 4 ] && [ "$RUN_CASE_IS_LEAK" = 0 ] && [ "$RUN_CASE_RECOVERED" = 0 ]; then
     echo "ok $label: exit=$rc (expect 4) worktree-count $before -> $after (unchanged) leftover-dirs=$leftover -- no leak, removed by the worker itself"

@@ -1,7 +1,7 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
-**Revision:** 25
-**Last modified:** 2026-12-05T22:46:01Z
+**Revision:** 28
+**Last modified:** 2026-12-06T19:28:06Z
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
 
@@ -38,6 +38,8 @@
 **R23 (2026-11-07, §11.4.297 audit fixes):** the `OWED-GATE-182` contract now also requires a source-correctness GO recorded for the merged head and the remote base tip, fetched right before the merge, to be an ancestor of the merged head (§11.4.297(C)(2)(a) and (g)); two paired mutations added to match. No row added or removed.
 
 **R12 (2026-10-26, §11.4.288 fix round):** `OWED-GATE-153` to `OWED-GATE-155` (`CM-WORK-TRACK-BINDING-REGISTRY-MAIN-DEFAULT`, `CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED`, `CM-PHANTOM-CLAUSE-CITATION-RESOLVES`) were registered in `gate_ledger_deferrals.tsv` after the independent review of the §11.4.288 change; the section below lists them. The ledger stayed at unimplemented 394 = baseline 394. Also tracked, not done here: the progressive layer (`progressive/rules/` lacks 11.4.285 to 11.4.288 and serves unamended 11.4.195, 11.4.188, 11.4.211 text), `CLAUDE_ANCHORS_FULL.md` (no 11.4.288, still cites the phantom `167(I)`), and the stale html/pdf/docx twins; none regenerated, and the index-freshness gate does not cover progressive output.
+
+**R27 (2026-12-06, gate-debt paydown — four mechanism gates LANDED):** four registered deferrals were paid off and their rows REMOVED from `scripts/gates/gate_ledger_deferrals.tsv` in the same change that landed each gate, its paired §1.1 mutation test (measured green, `MUTATION PAIR VALID`), its §11.4.18 guide, and its row in `config/constitution_rules_sweep.tsv`: `CM-ITEM-TYPE-TRACKING` (§11.4.16, was OWED-GATE-192 → `scripts/gates/cm_item_type_tracking.sh`), `CM-CLOSURE-VOCAB-TYPE-AWARE` (§11.4.33, was OWED-GATE-012 → `scripts/gates/cm_closure_vocab_type_aware.sh`), `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS` (§11.4.56, was OWED-GATE-192 → `scripts/gates/cm_status_summary_exists_for_every_status.sh`) and `CM-ITEM-REOPENED-DETAILS` (§11.4.34, was OWED-GATE-192 → `scripts/gates/cm_item_reopened_details.sh`). All four delegate tracker item-block parsing to ONE extractor, `scripts/gates/lib/issues_item_blocks.py` (§11.4.227 — no second parser). The §11.4.33 blocker recorded below ("the Issues/Fixed tracker DATA is consumer-owned and absent from this project-agnostic repo") turned out NOT to bite: the extractor takes the tracker path as consumer DATA with the corpus's own default, so the gates run here AND in a consumer tree.
 
 ## Why this document exists
 
@@ -99,9 +101,10 @@ An item is discharged when **all** hold:
 
 ### §11.4.33
 
-- **OWED-GATE-012** — `CM-CLOSURE-VOCAB-TYPE-AWARE`
+- **OWED-GATE-012** — `CM-CLOSURE-VOCAB-TYPE-AWARE` — **LANDED 2026-12-06, row removed from `gate_ledger_deferrals.tsv`**
+  - **Landed as:** `scripts/gates/cm_closure_vocab_type_aware.sh` + `..._mutation_test.sh` + `docs/scripts/cm_closure_vocab_type_aware.md`; registered in `config/constitution_rules_sweep.tsv`.
   - **Must assert:** asserts every closed item Status matches its Type - Bug to Fixed, Feature to Implemented, Task to Completed
-  - **Blocked on:** the Issues/Fixed tracker DATA is consumer-owned and absent from this project-agnostic repo
+  - **Blocked on:** nothing — the tracker path is consumer DATA with the corpus default (the earlier "tracker DATA is absent from this repository" blocker did not apply).
 
 ### §11.4.148
 
@@ -348,9 +351,10 @@ An item is discharged when **all** hold:
 - **OWED-GATE-016** — `CM-CUTTING-EDGE-POSTURE-ALWAYS-ON`
   - **Must assert:** asserts the ten production-readiness invariants are evaluated for every change
   - **Blocked on:** depends on the production-readiness tracker landing first
-- **OWED-GATE-043** — `CM-PRODUCTION-READINESS-TRACKER-PRESENT`
-  - **Must assert:** asserts the per-component by invariant by evidence-source readiness tracker exists and is fresh
-  - **Blocked on:** needs a component inventory as consumer DATA
+- **OWED-GATE-043** — `CM-PRODUCTION-READINESS-TRACKER-PRESENT` — **LANDED 2026-12-06**
+  - **Landed as:** `scripts/gates/cm_production_readiness_tracker_present.sh` (+ paired mutation test), registered in `config/constitution_rules_sweep.tsv`; the deferral row is removed from `scripts/gates/gate_ledger_deferrals.tsv`.
+  - **Must assert:** the per-component × invariant × evidence readiness tracker exists and is fresh — landed checks: present at its declared path, tracked in the index, §11.4.44 header, the CLOSED ten-invariant legend, and at least one MULTI-COLUMN matrix row.
+  - **Deliberately NOT asserted (declared gap):** the "is fresh" / "no green cell without evidence" half — that is a per-cell claim check (§11.4.262 / §11.4.226) and is not implemented; do not read this gate as covering it.
 - **OWED-GATE-058** — `CM-ZERO-NASTY-SURPRISES-AUDIT`
   - **Must assert:** asserts no known-broken code ships, no gate is silenced and no test is disabled without a tracked follow-up
   - **Blocked on:** depends on the findings sweep and a tracker
@@ -1559,7 +1563,6 @@ makes it FAIL, and removal of its deferral row.
 - `CM-IDLE-TIME-AUDIT`
 - `CM-IMPACT-RESEARCH-PER-CHANGE`
 - `CM-INDEPENDENT-VERIFICATION-AGENT`
-- `CM-INSTALL-UPSTREAMS-ON-CLONE`
 - `CM-INTENSIVE-RECORDING-COVERAGE`
 - `CM-INTERACTIVE-SCOPE-NOT-QUOTA-STARVED`
 - `CM-ISSUES-SUMMARY-SYNC`
@@ -1567,8 +1570,6 @@ makes it FAIL, and removal of its deferral row.
 - `CM-ITEM-INTEGRITY-STATUS-TYPE-ID`
 - `CM-ITEM-OBSOLETE-DETAILS`
 - `CM-ITEM-OPERATOR-BLOCKED-DETAILS`
-- `CM-ITEM-REOPENED-DETAILS`
-- `CM-ITEM-TYPE-TRACKING`
 - `CM-ITERATION-SPEEDUP-DISCIPLINE`
 - `CM-LIVE-TASK-TRACKER-IN-SYNC`
 - `CM-LONGOP-LIVENESS-HEARTBEAT`
@@ -1649,7 +1650,6 @@ makes it FAIL, and removal of its deferral row.
 - `CM-REOPENS-DOC-REVISION-HEADER`
 - `CM-REPRODUCE-FIRST-THEN-EXTEND`
 - `CM-REQUEST-CAPTURE-HOOK-WIRED`
-- `CM-REQUEST-HISTORY-DOC-PRESENT`
 - `CM-RESEARCH-COMPLETION-TRACKED`
 - `CM-RESOLVE-BY-NAME-NOT-INDEX`
 - `CM-RISK-ORDERED-VALIDATION-PRIORITY`
@@ -1658,7 +1658,6 @@ makes it FAIL, and removal of its deferral row.
 - `CM-RUNTIME-SIGNATURE-REGISTRY`
 - `CM-SCREEN-CATALOGUE-FULL-IA`
 - `CM-SCRIPT-DOCS-SYNC`
-- `CM-SCRIPT-TARGET-SHELL-PARSEABLE`
 - `CM-SEMGREP-WIRED`
 - `CM-SEPOLICY-NEVERALLOW-WIRED`
 - `CM-SESSION-RESUMPTION-FILE-PRESENT`
@@ -1671,7 +1670,6 @@ makes it FAIL, and removal of its deferral row.
 - `CM-SONARQUBE-CLI-INSTALLED`
 - `CM-SPEC-VERSION-DISCIPLINE`
 - `CM-STATUS-CUSTODY`
-- `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS`
 - `CM-STATUS-SUMMARY-REVISION-HEADER`
 - `CM-STATUS-SUMMARY-TWO-AUDIENCE`
 - `CM-SUBAGENT-DELEGATION-AUDIT`

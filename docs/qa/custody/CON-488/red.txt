@@ -1,0 +1,57 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 382eb6bf0eb7a2d3c1652699b1ef8b511c465743230e6fbbf5c599e0f5be17ba)
+item_id:               CON-488
+guard_id:              CG-CON-488-1
+guard_path:            scripts/custody/guards/con488_consumer_section_counter_owned_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:a2c32532689c4bf2857a918c834fad1282fc472d6fe2ae5c7936373a72aed9b0
+subject:               scripts/fastcycle/tests/lib/consumer_section.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1033107 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-488 artifact=/tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-488 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:07:33Z
+repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con488_consumer_section_counter_owned_live.sh --artifact /tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:a2c32532689c4bf2857a918c834fad1282fc472d6fe2ae5c7936373a72aed9b0
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-488 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con488_consumer_section_counter_owned_live.sh --artifact /tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 7ef770f23b48379e414de297a04d8d12da6a55d59dde3df081d6d576c2a06340
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1033107 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-488 artifact=/tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh nproc_soft=123692
+fingerprint=a2c32532689c4bf2857a918c834fad1282fc472d6fe2ae5c7936373a72aed9b0
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con488_consumer_section_counter_owned_live.sh --artifact /tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:419e4be669e285aa1a2a072e88dc41deecbb9a2ecacd9025d15fe5477a9585b1
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1033107 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-488 artifact=/tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con488_consumer_section_counter_owned_live.sh --artifact /tmp/constitution-custody-live/CON-488/scripts/fastcycle/tests/lib/consumer_section.sh
+
+## RED output
+PASS E0: control needle -- sourcing the artifact defines fc_consumer_section and fc_consumer_exit, so the exit status below is the library's own decision
+FAIL L1: an inherited -1 plus one real skip exits 0 -- a run with a skipped section is reported as a FULL PASS (the CON-488 false-PASS direction) | 
+FAIL L2: an inherited 1 with nothing skipped exits 77 -- a complete run is never allowed to pass (the CON-488 false-SKIP direction) | 
+PASS L3: positive control -- a clean environment with no skipped section exits 0, so L2 is not an artifact that can never pass
+PASS L4: negative control -- a clean environment with one real skip exits 77, so a genuine skipped section is still reported as a SKIP (the fix did not stop counting)
+
+VERDICT: FAIL (2 of 5 assertions failed)
+
+## control output
+PASS E0: control needle -- sourcing the artifact defines fc_consumer_section and fc_consumer_exit, so the exit status below is the library's own decision
+PASS L1: an inherited FC_CONSUMER_SECTIONS_SKIPPED=-1 plus one real skip exits 77 (SKIP), so the real skip survives the inherited value
+PASS L2: an inherited FC_CONSUMER_SECTIONS_SKIPPED=1 with nothing skipped exits 0 (PASS), so the caller's value cannot fabricate a SKIP
+PASS L3: positive control -- a clean environment with no skipped section exits 0, so L2 is not an artifact that can never pass
+PASS L4: negative control -- a clean environment with one real skip exits 77, so a genuine skipped section is still reported as a SKIP (the fix did not stop counting)
+
+VERDICT: PASS (5 assertions; sh /usr/bin/sh, artifact 419e4be669e285aa1a2a072e88dc41deecbb9a2ecacd9025d15fe5477a9585b1)

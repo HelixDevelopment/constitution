@@ -1,4 +1,17 @@
 #!/usr/bin/env bash
+# Purpose     : T036 item-id dispatch stamping for the fastcycle work streams. GUARD mode
+#               enforces that every Agent/Task dispatch carries a workable-item id; EXTRACTION
+#               mode prints the item id and nothing else.
+# Usage       : dispatch_stamp.sh [--fc-clean-env] | dispatch_stamp.sh --extract-item-id
+# Inputs      : the allowlisted variables only (PATH HOME FC_DISPATCH_ITEM_ID_RE
+#               FC_DISPATCH_EXTRA_ITEM_PREFIXES HELIX_RELEASE_PREFIX HELIX_PROJECT_ROOT
+#               FC_DISPATCH_TIER_POLICY CLAUDE_PROJECT_DIR); everything else the caller exported is
+#               dropped by the clean-environment re-execution described under "THE ENVIRONMENT".
+# Outputs     : the stamp / extracted id on stdout; a BLOCKED diagnostic on stderr, exit 2, when the
+#               clean re-execution fails (fail closed, never a silent pass).
+# Side-effects: none — it reads a payload and reports; it writes no file.
+# Dependencies: bash, jq, awk, scripts/release/release_prefix.sh.
+# Cross-refs  : §11.4.176 (exactly-once item claim), §11.4.182 (dispatch labelling), §11.4.141.
 { set +o xtrace +o verbose; } 2>/dev/null
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 # THE ENVIRONMENT (T048 restart round 11, RV11-2 / RV11-5; full text in the

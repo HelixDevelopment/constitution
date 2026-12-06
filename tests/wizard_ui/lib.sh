@@ -86,7 +86,7 @@ wu_work() {
 wu_cleanup() {
   [ -n "${WORK:-}" ] && [ -d "$WORK" ] || return 0
   case "$WORK" in */helix-wizard-ui.*) ;; *) return 0 ;; esac
-  rm -rf -- "$WORK"
+  rm -rf -- "${WORK:?}"
 }
 
 # wu_sh SCRIPT — run SCRIPT (bash) with the library sourced, env passed through.

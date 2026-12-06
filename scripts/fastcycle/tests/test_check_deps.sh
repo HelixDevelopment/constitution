@@ -1,4 +1,10 @@
 #!/bin/bash
+# Inputs: check_deps.sh alongside; exercised under a scrubbed PATH and under the full PATH.
+# Outputs: one line per tool reported missing or found; exit 4 when a required tool is absent.
+# Side-effects: none — the case only reads PATH and probes for binaries.
+# Dependencies: bash, coreutils.
+# Cross-refs: §11.4.289 (the real check_deps.sh, never a stub), the fastcycle RUNBOOK's
+#             check_deps section (what a missing tool means operationally).
 # Test for check_deps.sh: scrubbed PATH lacking one tool => exit 4 naming it; full PATH => lists all found (or 4 honestly).
 # fastcycle-timeout-s: 600
 # (measured serial 210 s at load ~35; the 240 s default leaves no margin. 600 s = ~3x, operator-tunable, not a data-derived bound)
@@ -70,7 +76,7 @@ t0=$(date +%s); out=$(FC_PROBE_TIMEOUT_S=1 PATH="$H" timeout 45 "$SUT" 2>&1); rc
 [ "$el" -lt 20 ] || { echo "FAIL hang: probe took ${el}s, FC_PROBE_TIMEOUT_S=1 not honoured"; failx; }
 [ "$rc" -eq 4 ] || { echo "FAIL hang: rc=$rc want 4 (hang => 124 from outer timeout)"; failx; }
 echo "$out" | grep -q "^MISSING git: --version rc=124" || { echo "FAIL hang: git not reported MISSING rc=124"; failx; }
-rm -rf "$H"
+rm -rf "${H:?}"
 # R3-F6: probe timeout 0 / non-numeric refused (exit 2); TERM-ignoring tool is KILLed promptly.
 for v in 0 abc -1 1x ""; do
   FC_PROBE_TIMEOUT_S=$v timeout 20 "$SUT" >"$S/o6" 2>&1; rc=$?
@@ -83,7 +89,7 @@ printf '#!/bin/sh\ntrap "" TERM\nexec sleep 60\n' >"$K/git"; chmod +x "$K/git"
 t0=$(date +%s); out=$(FC_PROBE_TIMEOUT_S=1 PATH="$K" timeout 45 "$SUT" 2>&1); rc=$?; el=$(( $(date +%s) - t0 ))
 [ "$el" -lt 15 ] || { echo "FAIL term-ignorer: probe took ${el}s"; failx; }
 echo "$out" | grep -q "^MISSING git" || { echo "FAIL term-ignorer: git not MISSING"; failx; }
-rm -rf "$K"
+rm -rf "${K:?}"
 # MXL: a present-but-BROKEN timeout must be named as the cause (probe of timeout itself).
 W=$(mktemp -d); mkpath "$W" timeout
 printf '#!/bin/sh\nexit 127\n' >"$W/timeout"; chmod +x "$W/timeout"

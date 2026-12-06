@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 13 |
-| Last modified | 2026-12-06T17:09:11Z |
+| Revision | 15 |
+| Last modified | 2026-12-06T19:32:15Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -23,8 +23,12 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 ## CURRENT STATE
 
 
-> **REV 13 (2026-12-06) — mission v75.** The sections below REV 13 are the 2026-12-04 state and are
-> kept for the decision trail. Read this block first: it supersedes their counts.
+> **REV 13 (2026-12-06) — mission v75; live rows RE-MEASURED at REV 14.** The sections below REV 13 are
+> the 2026-12-04 state and are kept for the decision trail. Read this block first: it supersedes their
+> counts. The zero-findings, ratchet, test-type and custody rows were re-measured at REV 14 because the
+> 2026-12-06 waves replaced the single `TOTAL` with two metrics, proved the remaining seven test types,
+> and moved custody `complete` from 4 to 22 — a resuming session that read the REV 13 numbers would have
+> started from four false premises.
 
 | Fact | Value | Command |
 |---|---|---|
@@ -32,11 +36,10 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 | Mission plan | `docs/mission/v75/MISSION.md` | — |
 | Phase 2 findings | `docs/mission/v75/PHASE2_FINDINGS.md` | — |
 | Spec 001 Phase 1 evidence | `docs/mission/v75/spec001/` (T001–T004) | — |
-| Zero-findings debt, TREE-measured | **1899** | `bash scripts/audit/zero_findings_sweep.sh --out /tmp/f.jsonl && wc -l < /tmp/f.jsonl` |
-| Ratchet | live-by-DEFAULT now; re-baselined 1899; wired into `verify-all-constitution-rules.sh` | `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` |
-| Test types COVERED-with-proof | 4 of 15 (`security`, `chaos`, `Challenges`, `HelixQA`-partial) | `bash tests/test_type_coverage.sh` |
-| Test types UNPROVEN | **11 of 15** | same |
-| Custody | done=102, **complete=4**, incomplete=98 | `bash scripts/gates/cm_status_custody_sweep.sh` |
+| Zero-findings debt | **two metrics, no single `TOTAL`**: `CODE_TOTAL` (findings an auditor found in the tree) + `UNIMPLEMENTED_GATE_DEBT` (gate names registered as owed). Last measured 2026-12-06T19:30Z: `CODE_TOTAL` 695 / `UNIMPLEMENTED_GATE_DEBT` 569. Re-measure — the tree moves every wave | `bash scripts/audit/zero_findings_sweep.sh --summary-only` (emits per-class rows, then `CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT`; a bare `TOTAL` is retired, and `docs/findings/zero_findings_class_kinds.tsv` decides which class is which) |
+| Ratchet | live-by-DEFAULT, re-baselined per metric (`CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT` each with its own ceiling; neither borrows the other's headroom), wired into `verify-all-constitution-rules.sh`. It is **RED at this revision**: `class='shortcoming' live=6 > ceiling=5` — the gate working, not a licence | `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` |
+| Test types COVERED-with-proof | **13 of 15** carry a proof (a paired mutation test or an observed-RED record); **2 PARTIAL** (`full-automation`, `HelixQA`), **0 SKIPPED**, **0 unproven**. The 2026-12-06 proof-of-failure pass took unproven 11 -> 0 | `bash tests/test_type_coverage.sh` |
+| Custody | done=104, **complete=22**, `evidence_only=0`, incomplete=82, ratchet=52, new=30 — the gate is **RED** on this tree | `bash scripts/gates/cm_status_custody_sweep.sh` |
 | Instrument false positives | recorded so they stop being re-litigated | `docs/research/lens_known_false_positives.md` |
 
 ### The two findings that change the picture
@@ -48,7 +51,10 @@ no `scripts/pre_build_verification.sh` (a discovery lane cited one that does not
 `scripts/verify-all-constitution-rules.sh`, and the gate was absent from its registry. `tests/test_type_coverage.sh`
 validated the manifest's TEXT and reported `ddos 1 COVERED ok` for a file that has never existed.
 `CM-DOC-REVISION-HEADER-PRESENT` was mandated by §11.4.44 and had **no implementation at all**.
-All four are now fixed; the ratchet is live-by-default, registered, and reads 1899 truthfully.
+All four are now fixed; the ratchet is live-by-default, registered, and reads the tree truthfully —
+since the 2026-12-06 split it reports **two** metrics (`CODE_TOTAL` + `UNIMPLEMENTED_GATE_DEBT`) and no
+single `TOTAL`, and at this revision it is RED on `class='shortcoming' live=6 > ceiling=5` (see the
+CURRENT STATE table above for the live numbers and the command that re-derives them).
 
 **2. Custody is blocked by an instrument defect, not by discipline.** `config/custody.conf` sets
 `evidence_floor.Bug = runtime` and `evidence_floor.Feature = runtime`, but `record_custody_pairs.sh` — the
@@ -57,13 +63,24 @@ only harness that writes RED/GREEN pairs — hardcodes `evidence_class: source` 
 perfect guard and a perfect pair still trip `L5-EVIDENCE-CLASS-BELOW-FLOOR`. That is why `complete` froze
 at 4 across every remediation wave — those 4 are exactly the `Task` items whose floor is `source`.
 
+> **SUPERSEDED later on 2026-12-06 (kept for the decision trail).** The instrument defect in finding 2
+> was fixed: the harness now **derives** the evidence class from the machine fields it actually
+> observes instead of hardcoding `source`, and the custody blocker was cleared on a real item. Measured
+> since: `complete` 4 → 5 → 10 → 22 (`CUSTODY: done=104 complete=22 evidence_only=0 incomplete=82` in
+> the table above). So "complete froze at 4" describes the earlier state of this revision, not the
+> current one; the sweep is still RED, but now because the live tracker genuinely carries unguarded
+> `done` items, not because the harness cannot record them.
+
 ### Why NO release tag yet
 
 `helixconstitution-v74.0` is **not** cut. A tag in this state would ship precisely the class of bluff the
-operator originally reported. The preconditions are: custody unblocked and its chain real, the 11 unproven
-test types resolved honestly (registered mutation / observed-RED / PARTIAL-with-reason), and the §11.4.40
-full-suite retest green on the release candidate. Everything landed in this stretch is **instrument
-repair** — the gates now tell the truth. The debt they were hiding is larger than prior reports claimed.
+operator originally reported. The preconditions are: custody unblocked and its chain real, every one of
+the 15 test types resolved honestly (registered mutation / observed-RED / PARTIAL-with-reason), and the
+§11.4.40 full-suite retest green on the release candidate. Two of the three have moved since this note
+was written: the test-type matrix is **13 COVERED-with-proof / 2 honest PARTIAL / 0 unproven** (the
+2026-12-06 proof-of-failure pass cleared the 11 unproven), and the custody harness records evidence
+classes again (`complete` 22). Custody itself is still RED on the live tracker, and the release-blocking
+condition that remains is the §11.4.40 retest on a release candidate.
 
 ### Standing constraint on every parallel wave
 

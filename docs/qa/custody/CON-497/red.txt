@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 262a4f90e7c61b14d75bb9ddde6e984303c5d389e977405014f372a517820a10)
+item_id:               CON-497
+guard_id:              CG-CON-497-1
+guard_path:            scripts/custody/guards/con497_selfconsumer_root_config_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
+subject:               scripts/gates/cm_pr_delivery_account_name_free.sh
+pre-fix origin:        prefix_ref:78e3d9fd
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:22:52Z
+repo_head:             d88e7607ae068bfde99356b2ff5ecaa31558fdf9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 6ea875e0f93f6af8f4696209c7a93046128df9baf18f4629648c484f6f2e03c8
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692
+fingerprint=59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+
+## RED output
+ARTIFACT_SHA256: 59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
+PASS N0: control needle -- given the configuration explicitly the deployed gate flags the account name in the corpus (rc 1), so N1 is not a blind scanner
+PASS N4: negative control -- a clean corpus with the same declaration passes (rc 0), so the gate is not blanket-FAIL
+FAIL N1: with the declaration at <root>/config/delivery.conf and no --consumer-config the deployed gate did not flag the account name (rc 3: CM-PR-DELIVERY-ACCOUNT-NAME-FREE: SKIP — no consumer reviewer list was found or given: the structure checks passed (5), the account scan did not run (not a PASS) ) | a repository that is its own consumer is not served, so the gate enforces nothing there (the CON-497 defect)
+FAIL N2: with --changed-since over a changed binary SQLite tracker the deployed gate exited 2 (BLIND is 2): CM-PR-DELIVERY-ACCOUNT-NAME-FREE: BLIND — 1 corpus file(s) hold a NUL byte, so grep would read them as binary and scan nothing in them: tracker.db   | a binary tracker file makes the gate blind about the whole change set, so a changed tree is never checked (the CON-497 defect)
+FAIL N3: with --changed-since and only the declaration changed the deployed gate exited 3: CM-PR-DELIVERY-ACCOUNT-NAME-FREE: SKIP — no consumer reviewer list was found or given: the structure checks passed (5), the account scan did not run (not a PASS)  | the configuration read in this run lands in its own corpus, so the one file that must hold account names is reported as a finding (the CON-497 defect)
+PASS N5: the live observation is repeatable (identical rc and finding count on two runs of the same artifact)
+
+VERDICT: FAIL (3 of 6 assertions failed)
+
+## control output
+ARTIFACT_SHA256: c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
+PASS N0: control needle -- given the configuration explicitly the deployed gate flags the account name in the corpus (rc 1), so N1 is not a blind scanner
+PASS N4: negative control -- a clean corpus with the same declaration passes (rc 0), so the gate is not blanket-FAIL
+PASS N1: the deployed gate reads <root>/config/delivery.conf by default and flags the account name (rc 1)
+PASS N2: with --changed-since over a changed binary SQLite tracker the deployed gate reaches a verdict (rc 0) instead of going BLIND
+PASS N3: with --changed-since and only the declaration changed, the deployed gate passes (rc 0) — the file it just read is left out by its resolved path
+PASS N5: the live observation is repeatable (identical rc and finding count on two runs of the same artifact)
+
+VERDICT: PASS (6 assertions)

@@ -67,7 +67,7 @@ if ! cp --reflink=always "$PROBE_DIR/p.bin" "$PROBE_DIR/p2.bin" 2>/dev/null; the
   skip "cp --reflink=always unavailable on this host/path -- T141 needs reflink support, honest SKIP"
   echo "SUMMARY pass=$PASS fail=0 (SKIPPED, environment gap)"; exit 0
 fi
-rm -rf "$PROBE_DIR"
+rm -rf "${PROBE_DIR:?}"
 
 if [ ! -f "$TOOL" ]; then
   echo "RED: host_report.py absent at $TOOL"
@@ -101,7 +101,7 @@ OUT="$WORK/attribution.json"
 cd "$REPO_ROOT" || { bad "cd to repo root"; echo "SUMMARY pass=$PASS fail=$FAIL"; exit 1; }
 python3 "$TOOL" attribute --config "$CFG" --out "$OUT" >"$WORK/stdout.log" 2>"$WORK/stderr.log"
 rc=$?
-rm -rf "$REPO_ROOT/$NEEDLE_DIR_REL"
+rm -rf "${REPO_ROOT:?}/$NEEDLE_DIR_REL"
 
 if [ ! -f "$TOOL" ]; then
   bad "host_report.py did not exist at invocation time"

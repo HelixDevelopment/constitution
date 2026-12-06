@@ -236,7 +236,7 @@ run_battery() {
             sh "$SUP" snapshot --ruler-pid "$_rp2" >>"$_snap_log" 2>&1
         _pre_r2=$(_track_count_in_state "$_sess2/ruler_state/ruler_state.json")
         kill_fake_ruler "$_rp2"
-        rm -rf "$_sess2"   # wipes BOTH the volatile registry AND the misconfigured "durable" state
+        rm -rf "${_sess2:?}"   # wipes BOTH the volatile registry AND the misconfigured "durable" state
         _watch_log="$EV/r2_watch_iter${_iter}.log"
         MT_SESSIONS_DIR="$_sess2" MT_RULER_STATE_DIR="$_sess2/ruler_state" MT_REPO_ROOT="$WORK" \
             sh "$SUP" watch --once >"$_watch_log" 2>&1 || true
@@ -262,7 +262,7 @@ run_battery() {
         _predeath="$EV/g1_predeath_iter${_iter}.json"
         cp "$_durable/ruler_state.json" "$_predeath" 2>/dev/null || true
         kill_fake_ruler "$_rp"
-        rm -rf "$_sess"   # worst case: the ENTIRE live registry is lost too
+        rm -rf "${_sess:?}"   # worst case: the ENTIRE live registry is lost too
         _watch_log="$EV/g1_watch_iter${_iter}.log"
         MT_SESSIONS_DIR="$_sess" MT_RULER_STATE_DIR="$_durable" MT_REPO_ROOT="$WORK" \
             sh "$SUP" watch --once >"$_watch_log" 2>&1

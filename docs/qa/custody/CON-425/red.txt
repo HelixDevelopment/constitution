@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 12543dcbc5b03c8c3e4515577f1ff2dd4fa26b6214e7d699200db2df1845c1b8)
+item_id:               CON-425
+guard_id:              CG-CON-425-1
+guard_path:            scripts/custody/guards/con425_replace_ref_hides_secret_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:d6bd918ef33e0dbf709e83301390785312ee0ea6b4c841d8f1ea310adc1407f8
+subject:               scripts/security/history_secret_scan.sh
+pre-fix origin:        prefix_ref:778debdb
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1820240 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-425 artifact=/tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-425 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:21:29Z
+repo_head:             0c49e4f6d8bf0f0acac40de652593367d4c5c0a1
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:d6bd918ef33e0dbf709e83301390785312ee0ea6b4c841d8f1ea310adc1407f8
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-425 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 22967cc5c62d2e8826a190df379120b189a6336ccf0de0c3bad5876c519140fc
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1820240 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-425 artifact=/tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh nproc_soft=123692
+fingerprint=d6bd918ef33e0dbf709e83301390785312ee0ea6b4c841d8f1ea310adc1407f8
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1820240 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-425 artifact=/tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh
+
+## RED output
+ARTIFACT_SHA256: d6bd918ef33e0dbf709e83301390785312ee0ea6b4c841d8f1ea310adc1407f8
+PASS L0: control needle -- the deployed script completes a scan of the plain fixture (rc 1), so a 'found nothing' below is a real absence
+PASS L3: positive control -- the deployed script counts MYKEY 1 time in the fixture WITHOUT a replace ref (rc 1), so L1 is not a blind matcher
+PASS L4: negative control -- a random value that is in neither fixture is counted 0 times, so the matcher is not blanket-true
+FAIL L1: the deployed script counted MYKEY 0 times when refs/replace maps its blob to a clean one (rc 0); a secret that really is in the object store was invisible (the CON-425 defect) | the scan read the replacement instead of the stored object, so it reports a clean verdict about a secret it never saw
+FAIL L2: the deployed script left the replace ref unreported (rc 0, replace rows: absent) | a replace ref in a scanned history is a finding to classify by hand, never a silent clean exit (the CON-425 defect)
+PASS L5: the live observation is repeatable (identical rc, count and replace rows on two runs of the same artifact)
+
+VERDICT: FAIL (2 of 6 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+PASS L0: control needle -- the deployed script completes a scan of the plain fixture (rc 1), so a 'found nothing' below is a real absence
+PASS L3: positive control -- the deployed script counts MYKEY 1 time in the fixture WITHOUT a replace ref (rc 1), so L1 is not a blind matcher
+PASS L4: negative control -- a random value that is in neither fixture is counted 0 times, so the matcher is not blanket-true
+PASS L1: the deployed script reads the STORED objects -- MYKEY is counted 1 time even though refs/replace maps its blob to a clean one (rc 1)
+PASS L2: the deployed script reports the replace ref in its report and exits 1 (findings), 1 row(s)
+PASS L5: the live observation is repeatable (identical rc, count and replace rows on two runs of the same artifact)
+
+VERDICT: PASS (6 assertions)

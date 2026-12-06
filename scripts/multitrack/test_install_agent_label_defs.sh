@@ -137,7 +137,7 @@ grep -q 'SKIP     track-1' "$W/out" && bad "I07c built-in default config is not 
 grep -q '^NOTE .*current checkout only' "$W/out" && ok "I07d config-less run says it uses the current checkout only" || bad "I07d config-less run says it uses the current checkout only"
 
 # I08 explicit --out-dir + --models/--efforts passthrough ----------------------------------
-rm -rf "$W/o"; check "I08a custom out-dir/models/efforts" 0 "$(run --out-dir "$W/o" --models opus --efforts xhigh,max)"
+rm -rf "${W:?}/o"; check "I08a custom out-dir/models/efforts" 0 "$(run --out-dir "$W/o" --models opus --efforts xhigh,max)"
 check "I08b 2 files per track = 4" 4 "$(ls "$W/o" | wc -l)"
 check "I08c usage: unknown flag -> 2" 2 "$(run --bogus)"
 
@@ -147,7 +147,7 @@ printf 'stub\n' >"$FC/Constitution.md"
 cp "$CONST/scripts/post_update_hook.sh" "$FC/scripts/"
 cp "$HERE/multitrack_config.sh" "$HERE/track_branch_label.sh" "$HERE/gen_agent_label_defs.sh" "$HERE/install_agent_label_defs.sh" "$HERE/agent_label_colors.tsv" "$HERE/agent_label_frontmatter_check.py" "$FC/scripts/multitrack/"
 git -C "$FC" init -q -b main; git -C "$FC" add -A; git -C "$FC" -c user.email=t@t -c user.name=t commit -q -m c
-rm -rf "$W/hp"; mkproj "$W/hp"; HP="$W/hp"
+rm -rf "${W:?}/hp"; mkproj "$W/hp"; HP="$W/hp"
 # consent (review 2026-11-03, F1): without AGENT_LABEL_DEFS_AUTOWIRE=apply the hook only
 # reports what it WOULD write (dry-run); `off` skips the step; `apply` writes.
 hookrun() { (cd "$HP" && env AGENT_LABEL_DEFS_AUTOWIRE="${AUTOWIRE-apply}" MT_HOST=fixturehost MT_CONFIG_DIR="$HP/config/multitrack" CONST_DIR="$FC" PROJECT_ROOT="$HP" bash "$FC/scripts/post_update_hook.sh" >"$W/hout" 2>"$W/herr"; echo $?); }

@@ -105,7 +105,7 @@ notok() { echo "NOT ok - $1"; fail=$((fail + 1)); }
 [ -f "$engine" ] || { echo "NOT ok - engine missing: $engine"; echo "RESULT: FAIL 0 passed, 1 failed"; exit 1; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/cmdrhp.XXXXXX")" || { echo "NOT ok - mktemp failed"; exit 1; }
-cleanup() { [ -n "${work:-}" ] && [ -d "$work" ] && rm -rf -- "$work"; }
+cleanup() { [ -n "${work:-}" ] && [ -d "$work" ] && rm -rf -- "${work:?}"; }
 trap cleanup EXIT
 
 # ── fixture helpers ──────────────────────────────────────────────────────────

@@ -154,7 +154,7 @@ for m in "${MUTANTS[@]}"; do
       undet=$((undet+1))
     fi
   fi
-  rm -rf "$d"
+  rm -rf "${d:?}"
 done
 echo "----"
 echo "mutants killed: $killed / $total (undetermined: $undet)"

@@ -418,7 +418,7 @@ fi
 # (test_io_trace_red.sh / test_mutation_reuse_red.sh).
 # =============================================================================
 SCRATCH=$(mktemp -d) || { echo "FAIL: cannot create scratch dir"; FAIL=$((FAIL+1)); SCRATCH=""; }
-trap '[ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"' EXIT
+trap '[ -n "${SCRATCH:-}" ] && rm -rf "${SCRATCH:?}"' EXIT
 
 # --- (1) golden-bad: planted selection hole -> DRIFT report, block (exit 1) ---
 HOLE_DIR="$FIXDIR/bs_selection_hole"

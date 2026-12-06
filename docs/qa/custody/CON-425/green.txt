@@ -1,0 +1,43 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 12543dcbc5b03c8c3e4515577f1ff2dd4fa26b6214e7d699200db2df1845c1b8)
+item_id:               CON-425
+guard_id:              CG-CON-425-1
+guard_path:            scripts/custody/guards/con425_replace_ref_hides_secret_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+subject:               scripts/security/history_secret_scan.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1820240 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-425 artifact=/tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-425 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:21:29Z
+repo_head:             0c49e4f6d8bf0f0acac40de652593367d4c5c0a1
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-425 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con425_replace_ref_hides_secret_live.sh --artifact /tmp/constitution-custody-live/CON-425/scripts/security/history_secret_scan.sh
+redeployed_from:       runtime:d6bd918ef33e0dbf709e83301390785312ee0ea6b4c841d8f1ea310adc1407f8 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=131a819ab3b3c18797cdc3365b5ce08afaaaf750470ba926827ccf211ba4c5f2
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=131a819ab3b3c18797cdc3365b5ce08afaaaf750470ba926827ccf211ba4c5f2
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=131a819ab3b3c18797cdc3365b5ce08afaaaf750470ba926827ccf211ba4c5f2
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+PASS L0: control needle -- the deployed script completes a scan of the plain fixture (rc 1), so a 'found nothing' below is a real absence
+PASS L3: positive control -- the deployed script counts MYKEY 1 time in the fixture WITHOUT a replace ref (rc 1), so L1 is not a blind matcher
+PASS L4: negative control -- a random value that is in neither fixture is counted 0 times, so the matcher is not blanket-true
+PASS L1: the deployed script reads the STORED objects -- MYKEY is counted 1 time even though refs/replace maps its blob to a clean one (rc 1)
+PASS L2: the deployed script reports the replace ref in its report and exits 1 (findings), 1 row(s)
+PASS L5: the live observation is repeatable (identical rc, count and replace rows on two runs of the same artifact)
+
+VERDICT: PASS (6 assertions)

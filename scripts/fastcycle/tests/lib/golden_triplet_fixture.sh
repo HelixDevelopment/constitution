@@ -70,7 +70,7 @@ echo "stand-in member=$m TMPDIR=${TMPDIR-unset}"
 # start (as test_stress_chaos_oracles_selfcheck.sh does). Two members sharing
 # one TMPDIR clobber each other; isolated members do not.
 if [ -n "${GT_FIX_COLLIDE:-}" ]; then
-  d="${TMPDIR:-/nonexistent}/gt_shared_evid"; rm -rf "$d"; mkdir -p "$d"
+  d="${TMPDIR:-/nonexistent}/gt_shared_evid"; rm -rf "${d:?}"; mkdir -p "$d"
   echo "$m" > "$d/owner"; sleep "$GT_FIX_COLLIDE"
   if [ "$(cat "$d/owner" 2>/dev/null)" = "$m" ]; then echo "  ✓ CM-SHARED-EVID: own evidence intact"
   else echo "  ✗ ERROR: CM-SHARED-EVID: evidence dir clobbered by a concurrent member"; fi

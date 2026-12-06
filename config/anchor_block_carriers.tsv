@@ -1,0 +1,28 @@
+# config/anchor_block_carriers.tsv — declared governance anchor-block carriers.
+#
+# Read by scripts/gates/cm_anchor_block_integrity.sh (§11.4.227(B)) and
+# scripts/gates/cm_gemini_md_lockstep.sh (§11.4.157). The set is DATA (§11.4.35,
+# §11.4.28): a consuming project supplies its own carrier list; the gates carry
+# no project literal and fail closed when this file is absent or malformed.
+#
+# Why a declaration instead of a hardcoded list: the carrier set is exactly what
+# §11.4.157 says a runtime may extend ("and any other relevant per-agent context
+# file a runtime introduces"). A hardcoded five-file list would silently stop
+# covering a carrier a project adds, and the gates would keep reporting PASS
+# (§11.4.201(6) FALSE-NULL).
+#
+# Layout (TAB-separated, `#` starts a comment line, blanks ignored):
+#   1 path   repository-relative governance file that defines anchors
+#   2 form   heading — `^#{1,6} §11.4.N[.X]` block start (the canonical file)
+#            bold    — `^**§11.4.N[.X]` block start (a compact agent mirror)
+#   3 role   canonical        — the anchor-defining file of record
+#            mirror           — a compact per-agent carrier
+#            lockstep-subject — the carrier §11.4.157 requires to keep pace;
+#                               EXACTLY ONE row must carry this role
+#
+# path	form	role
+Constitution.md	heading	canonical
+AGENTS.md	bold	mirror
+CLAUDE.md	bold	mirror
+QWEN.md	bold	mirror
+GEMINI.md	bold	lockstep-subject

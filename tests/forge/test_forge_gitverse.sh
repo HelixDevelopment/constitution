@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # tests/forge/test_forge_gitverse.sh -- unit tests of the gitverse provider (GitHub-shaped own API with a
-# mandatory versioned Accept header; the release list answers 404 REPO_NOT_FOUND for a repo that exists).
-# CLASS (section 11.4.289(C)(2)): gate-logic / unit against the loopback fixture server; the write paths
-# are LIVE-UNPROVEN.
+# mandatory versioned Accept header). The 404-on-the-release-list anomaly recorded 2026-11-12 is NO LONGER
+# reproducible live (2026-12-06: the list answers 200 with x-total-count, /releases/tags/{tag} answers 200 for a
+# released tag and 404 RELEASE_OR_TAG_NOT_FOUND otherwise), so the GAP path below is tested as the DEFENSIVE
+# branch it is -- by an injected 404 -- not as the live behaviour.
+# CLASS (section 11.4.289(C)(2)): gate-logic / unit against the loopback fixture server; POST /releases is
+# LIVE-PROVEN (release id 549043368), PATCH /releases/{id} is LIVE-UNPROVEN.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=tests/forge/lib.sh
 . "$HERE/lib.sh"
@@ -18,7 +21,8 @@ AMBIG='"GET /repos/o/r/releases":[{"status":404,"body":{"code":"REPO_NOT_FOUND",
 TAG='"GET /repos/o/r/git/matching-refs/tags/v1":[{"status":200,"body":[{"ref":"refs/tags/v1","object":{"type":"commit","sha":"'$SHA'"}}]}]'
 ensure() { ft_run release-ensure --url "$U" --tag v1 --sha "$SHA" --notes-file "$FT_SBX/notes.md" "$@"; }
 
-# V1 the ambiguous 404 is a GAP releases_unsupported_or_empty, never "absent" and never success
+# V1 a 404 on the release LIST is a GAP releases_unsupported_or_empty, never "absent" and never success.
+#    DEFENSIVE branch: the live list answers 200 (2026-12-06), so this is pinned by an injected 404.
 ft_server '{"routes":{'"$REPO"','"$AMBIG"','"$TAG"'}}'; hosts
 ft_run release-get --url "$U" --tag v1
 ft_ok "V1 rc GAP" "$FT_RC" 3

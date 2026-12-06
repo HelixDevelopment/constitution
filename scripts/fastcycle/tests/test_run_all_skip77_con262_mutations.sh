@@ -1,8 +1,15 @@
 #!/bin/sh
+# Inputs: run_all.sh and test_run_all_skip77_con262_red.sh, both alongside this script.
+# Outputs: one line per mutant, then the verdict (`all ok` / `FAILED`).
+# Side-effects: pid-suffixed copies of run_all.sh in a temporary directory, removed on exit.
+# Dependencies: POSIX sh, python3 (in-place edit of the copy), cp.
+# Cross-refs: §1.1 (paired mutation), §11.4.115(F) (a mutant whose edit does not apply is a FAIL,
+#             so no kill is ever vacuous), CON-262.
 # Purpose: paired section 1.1 mutations for the CON-262 exit-77 handling of run_all.sh. Each mutant is a
 #          copy of run_all.sh with one edit; test_run_all_skip77_con262_red.sh must FAIL on every mutant
 #          and PASS on the real file. A mutant whose edit does not apply is a FAIL (no vacuous kill).
 # Usage:   sh test_run_all_skip77_con262_mutations.sh     Exit 0 = real file passes and every mutant killed.
+set -u  # every reference below is assigned here, a default form, or $#/$@ (a set -u safety pass, §11.4.287)
 here=$(cd "$(dirname "$0")" && pwd)
 real="$here/run_all.sh"; red="$here/test_run_all_skip77_con262_red.sh"
 tmp=$(mktemp -d) || exit 2

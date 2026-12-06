@@ -43,8 +43,54 @@
 #   T14 — the class-kind registry is deleted -> FAILs
 #        reason=CLASS_KINDS_MISSING (never a silently merged single total).
 #
+# ── The two CLASSES of sub-case, and why both are required (§11.4.249) ──────
+# T1-T14 and L1/L2 are ARTEFACT-class: they mutate the ledger, the ratchet
+# snapshot, the class-kind registry, or (L1/L2) replace the measurement
+# INSTRUMENT with a stub. All of them prove the gate is falsifiable about its
+# INPUTS. None of them proves those inputs are the right ones: mutate the
+# artefact the gate reads and gate + mutation test change together, so every
+# case passes while the gate still cannot tell a clean tree from a stale ledger
+# (measured 2026-12-06: ledger 1311 == the ceiling, PASS by construction, while
+# the tree carried 1899). That is §11.4.249's third collapse — gate = verifier —
+# and it is invisible to an artefact-class mutation test. Full analysis:
+# docs/research/root_cause_mistake_pattern.md §3.2.
+#
+# C1-C6 are CONDITION-class: they mutate the TREE (the thing the gate is about)
+# and leave the checked-in ledger UNTOUCHED, so the only way the gate can report
+# the change is by actually MEASURING the tree. The sweep used in that tree is a
+# byte copy of this repository's REAL sweep, never a stub: C2/C4/C5 fail if the
+# copy is replaced by a sweep that emits nothing, and C1 fails if it emits a
+# constant, so both directions of a substituted instrument are covered.
+#
+#   C1 — golden-GOOD on a REAL tree: clean scratch tree + a green stale ledger
+#        -> live-tree mode PASSES (the baseline that makes C2 non-vacuous).
+#   C2 — THE CONDITION MUTATION: plant ONE real finding (a `SHORTCOMING:`
+#        marker in a .sh file) in the tree; the checked-in ledger is NOT
+#        touched -> live-tree mode FAILs reason=RATCHET_EXCEEDED class=
+#        'shortcoming', while `--from-ledger` on the SAME tree still PASSES.
+#        The FAIL can only have come from the tree. The case also asserts the
+#        real sweep's own ledger names the planted file, so the verdict is
+#        traceable to the DETECTOR, not to the gate's arithmetic.
+#   C3 — restore (planted file removed) -> live-tree mode PASSES again.
+#   C4 — the METRIC axis reads the tree too: per-class headroom (ceiling 5) but
+#        CODE_TOTAL 0; one planted real finding -> FAIL citing
+#        metric='CODE_TOTAL' and NOT the per-class check.
+#   C5 — an UN-RATCHETED class appears in the TREE (a `scripts/*.sh` with no
+#        `set -u`), with no weak_spot row in the snapshot -> FAIL
+#        reason=UNRATCHETED_CLASS_PRESENT.
+#   C6 — THE REVERSE DIRECTION: the ledger claims 3 shortcomings (a stale RED
+#        ledger) while the tree is clean -> live-tree mode PASSES and
+#        `--from-ledger` FAILs. A stale artefact can neither manufacture a
+#        failure nor hide one.
+#
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_zero_findings_monotone_ratchet_mutation_test.sh
+#
+#   GATE_UNDER_TEST=<path>  run this suite against a COPY of the gate instead of
+#     the sibling script. This is how the condition-class cases are proved
+#     load-bearing: point it at a copy whose live-tree read is removed (e.g.
+#     `live=0` forced at the top) and C2/C4/C5/C6 MUST then FAIL, while a copy
+#     with the read intact passes every case. Never used by the normal run.
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 — every sub-case behaved as required (gate is genuinely load-bearing).
@@ -55,10 +101,13 @@
 set -u
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-gate="${here}/cm_zero_findings_monotone_ratchet.sh"
+repo_root="$(cd "${here}/../.." && pwd)"
+gate="${GATE_UNDER_TEST:-${here}/cm_zero_findings_monotone_ratchet.sh}"
+sweep_src="${repo_root}/scripts/audit/zero_findings_sweep.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+C=""
+trap 'rm -rf -- "${D:?}"; [ -n "${C:-}" ] && rm -rf -- "$C"' EXIT
 mkdir -p "$D/docs/findings"
 LEDGER="$D/docs/findings/zero_findings_ledger.jsonl"
 RATCHET="$D/docs/findings/zero_findings_ratchet.tsv"
@@ -77,7 +126,9 @@ FIXTURE_EOF
 mk_kinds
 
 fail_count=0
-note() { echo "MUTATION-TEST: $*"; }
+notes=0                      # every sub-case emits exactly one note; the
+                             # summary line is DERIVED from it, never hand-typed
+note() { notes=$((notes + 1)); echo "MUTATION-TEST: $*"; }
 
 run_gate() {
     # --from-ledger: this suite fabricates ledgers under a temp --root that has no
@@ -265,10 +316,15 @@ expect_fail "T14 mutation (class-kind registry deleted -- split not guessable)" 
 mk_kinds
 expect_pass "T14b restore (registry back)"
 
-# ---- L1/L2 live-tree mode: prove the gate measures the TREE, not the ledger ----
-# Before 2026-12-06 the gate ALWAYS read the checked-in ledger, so a stale ledger
-# and a clean tree were indistinguishable (measured: ledger 1311 == ceiling, live
-# tree 1899). These two cases make the live path load-bearing.
+# ---- L1/L2 live-tree mode: prove the gate INVOKES a sweep, not that the sweep
+# ---- measures the tree ----------------------------------------------------
+# CLASSIFICATION (§11.4.249, stated so the coverage is not overclaimed): L1 and
+# L2 are ARTEFACT-class. They substitute the measurement INSTRUMENT — the sweep
+# is replaced by a stub that emits a chosen count — so they prove the gate
+# forwards the live path's output into the comparison. They do NOT prove the
+# sweep reads the tree: a stub answers whatever it is told. The CONDITION-class
+# proof (a real finding planted in a real tree, detected by this repository's
+# REAL sweep with the ledger untouched) is C1-C6 below.
 mk_sweep() {  # $1 = number of findings the planted sweep will emit
     mkdir -p "$D/scripts/audit"
     cat > "$D/scripts/audit/zero_findings_sweep.sh" <<SWEEP
@@ -305,11 +361,149 @@ else
 fi
 rm -f "$D/scripts/audit/zero_findings_sweep.sh"
 
+# ═══════════════════════════════════════════════════════════════════════════
+# C1-C6 — CONDITION-class: mutate the TREE, leave the ARTEFACT untouched
+# ═══════════════════════════════════════════════════════════════════════════
+# Every case here changes something the gate is supposed to be ABOUT (a real
+# finding in a real tree) and leaves the thing it READS in the old design (the
+# checked-in ledger) exactly as it was. A gate that still measured the ledger
+# would report the same verdict in C1 and C2; only a gate that measures the tree
+# can tell them apart. The sweep in this tree is this repository's REAL sweep,
+# copied — not the L1/L2 stub (§11.4.289: the real instrument, no stand-in).
+if [ ! -f "$sweep_src" ]; then
+    note "C-section FAIL (the repository's real sweep is missing: ${sweep_src} — the condition-class cases cannot run against a stand-in)"
+    fail_count=$((fail_count + 1))
+else
+    C="$(mktemp -d)"
+    mkdir -p "$C/scripts/audit" "$C/docs/findings" "$C/src"
+    cp "$sweep_src" "$C/scripts/audit/zero_findings_sweep.sh"
+    chmod +x "$C/scripts/audit/zero_findings_sweep.sh"
+    C_LEDGER="$C/docs/findings/zero_findings_ledger.jsonl"
+    C_RATCHET="$C/docs/findings/zero_findings_ratchet.tsv"
+    C_KINDS="$C/docs/findings/zero_findings_class_kinds.tsv"
+    PLANTED_SHORTCOMING="$C/src/planted_shortcoming.sh"
+    PLANTED_WEAK="$C/scripts/planted_weak_spot.sh"
+
+    # Real closed-vocabulary classes: the sweep validates its class-kind registry
+    # against the vocabulary it can actually emit (§11.4.6, no guessed class).
+    printf '# class\tkind\ngap\tregister\nshortcoming\tcode\nweak_spot\tcode\n' > "$C_KINDS"
+    # The STALE ARTEFACT: a ledger that claims the tree is clean. It is written
+    # ONCE and never touched again in this section -- that is the whole point.
+    : > "$C_LEDGER"
+    printf 'shortcoming\t0\nCODE_TOTAL\t0\nUNIMPLEMENTED_GATE_DEBT\t0\n' > "$C_RATCHET"
+
+    # live mode is the gate's DEFAULT (no --live flag passed: the default is
+    # itself part of what is under test); --from-ledger is the explicit opt-out.
+    run_tree_live() { bash "$gate" --root "$C" 2>&1; }
+    run_tree_ledger() { bash "$gate" --root "$C" --from-ledger 2>&1; }
+
+    # ---- C1 golden-GOOD: clean REAL tree + green stale ledger -> PASS ----
+    c_out="$(run_tree_live)"; c_rc=$?
+    if [ "$c_rc" -eq 0 ] && printf '%s' "$c_out" | grep -q 'mode=live-tree'; then
+        note "C1 PASS (clean real tree: live-tree mode PASSes, so the planted-finding case below is not vacuous)"
+    else
+        note "C1 FAIL (rc=$c_rc; expected a PASS in mode=live-tree on a clean tree) -- output:"; echo "$c_out"
+        fail_count=$((fail_count + 1))
+    fi
+
+    # ---- C2 THE CONDITION MUTATION: one real finding in the TREE ----
+    printf '#!/usr/bin/env bash\n# SHORTCOMING: planted by the mutation test (C2)\nexit 0\n' > "$PLANTED_SHORTCOMING"
+    # first: prove the DETECTOR sees the planted condition (not the gate's arithmetic)
+    c2_sweep="$(mktemp)"
+    bash "$C/scripts/audit/zero_findings_sweep.sh" --root "$C" --out "$c2_sweep" >/dev/null 2>&1
+    if grep -q 'src/planted_shortcoming.sh' "$c2_sweep" 2>/dev/null; then
+        note "C2a PASS (the REAL sweep reports the planted finding: src/planted_shortcoming.sh)"
+    else
+        note "C2a FAIL (the real sweep did not report the planted finding -- the detector, not the gate, is what this case needs) -- sweep output:"
+        cat "$c2_sweep"; fail_count=$((fail_count + 1))
+    fi
+    rm -f "$c2_sweep"
+    c_live="$(run_tree_live)"; c_live_rc=$?
+    c_ledger="$(run_tree_ledger)"; c_ledger_rc=$?
+    if [ "$c_live_rc" -eq 1 ] \
+       && printf '%s' "$c_live" | grep -qF "class='shortcoming' reason=RATCHET_EXCEEDED (live=1 > ceiling=0)"; then
+        note "C2b PASS (TREE change noticed: live-tree mode FAILs class='shortcoming' reason=RATCHET_EXCEEDED)"
+    else
+        note "C2b FAIL (rc=$c_live_rc; expected rc=1 and class='shortcoming' RATCHET_EXCEEDED from the TREE alone) -- output:"
+        echo "$c_live"; fail_count=$((fail_count + 1))
+    fi
+    if [ "$c_ledger_rc" -eq 0 ]; then
+        note "C2c PASS (the ARTEFACT did not move: --from-ledger on the same tree still PASSes, so the FAIL above came only from the tree)"
+    else
+        note "C2c FAIL (rc=$c_ledger_rc; the untouched ledger must still PASS -- otherwise this case mutated the artefact too) -- output:"
+        echo "$c_ledger"; fail_count=$((fail_count + 1))
+    fi
+
+    # ---- C3 restore: planted finding removed -> PASS again ----
+    rm -f "$PLANTED_SHORTCOMING"
+    c_out="$(run_tree_live)"; c_rc=$?
+    if [ "$c_rc" -eq 0 ]; then
+        note "C3 PASS (restore: removing the tree finding returns live-tree mode to PASS)"
+    else
+        note "C3 FAIL (rc=$c_rc; expected PASS after removing the planted finding) -- output:"; echo "$c_out"
+        fail_count=$((fail_count + 1))
+    fi
+
+    # ---- C4 the METRIC axis also reads the TREE ----
+    # Per-class headroom (5) leaves the per-class loop green; only the CODE_TOTAL
+    # sum -- derived from the same live ledger -- can catch this planted finding.
+    printf 'shortcoming\t5\nCODE_TOTAL\t0\nUNIMPLEMENTED_GATE_DEBT\t0\n' > "$C_RATCHET"
+    printf '#!/usr/bin/env bash\n# SHORTCOMING: planted by the mutation test (C4)\nexit 0\n' > "$PLANTED_SHORTCOMING"
+    c_out="$(run_tree_live)"; c_rc=$?
+    if [ "$c_rc" -eq 1 ] \
+       && printf '%s' "$c_out" | grep -q "metric='CODE_TOTAL' reason=RATCHET_EXCEEDED (live=1 > ceiling=0)" \
+       && ! printf '%s' "$c_out" | grep -q "FAIL class='shortcoming'"; then
+        note "C4 PASS (the TREE-driven CODE_TOTAL metric FAILs while the per-class check stays under its own ceiling)"
+    else
+        note "C4 FAIL (rc=$c_rc; expected ONLY metric='CODE_TOTAL' RATCHET_EXCEEDED from the tree) -- output:"
+        echo "$c_out"; fail_count=$((fail_count + 1))
+    fi
+    rm -f "$PLANTED_SHORTCOMING"
+
+    # ---- C5 an UN-RATCHETED real class in the TREE ----
+    # A shell script under scripts/ that never enables nounset is a real weak_spot
+    # finding; the snapshot carries no weak_spot row, so its implicit ceiling is 0.
+    # The planted body must NOT mention the nounset option even in a comment: the
+    # detector matches the option's TEXT, so a mention would make the file read as
+    # already enabling it — the carrier-vs-thing shape (§11.4.201(7)(a)) and the
+    # reason this case plants a bare script with no comment about the option.
+    printf 'shortcoming\t0\nCODE_TOTAL\t0\nUNIMPLEMENTED_GATE_DEBT\t0\n' > "$C_RATCHET"
+    printf '#!/usr/bin/env bash\n# planted by the mutation test (C5)\necho planted\n' > "$PLANTED_WEAK"
+    c_out="$(run_tree_live)"; c_rc=$?
+    if [ "$c_rc" -eq 1 ] && printf '%s' "$c_out" | grep -qF "class='weak_spot' reason=UNRATCHETED_CLASS_PRESENT"; then
+        note "C5 PASS (a class absent from the snapshot but present in the TREE FAILs reason=UNRATCHETED_CLASS_PRESENT)"
+    else
+        note "C5 FAIL (rc=$c_rc; expected class='weak_spot' UNRATCHETED_CLASS_PRESENT from the tree) -- output:"
+        echo "$c_out"; fail_count=$((fail_count + 1))
+    fi
+    rm -f "$PLANTED_WEAK"
+
+    # ---- C6 the REVERSE direction: a stale RED artefact cannot fail a clean tree ----
+    { printf '{"finding_id":"S1","class":"shortcoming","status":"open"}\n'
+      printf '{"finding_id":"S2","class":"shortcoming","status":"open"}\n'
+      printf '{"finding_id":"S3","class":"shortcoming","status":"open"}\n'
+    } > "$C_LEDGER"
+    c_live="$(run_tree_live)"; c_live_rc=$?
+    c_ledger="$(run_tree_ledger)"; c_ledger_rc=$?
+    if [ "$c_live_rc" -eq 0 ]; then
+        note "C6a PASS (a stale RED ledger does not manufacture a failure: live-tree mode PASSes on the clean tree)"
+    else
+        note "C6a FAIL (rc=$c_live_rc; a clean TREE must PASS whatever the ledger claims) -- output:"
+        echo "$c_live"; fail_count=$((fail_count + 1))
+    fi
+    if [ "$c_ledger_rc" -eq 1 ]; then
+        note "C6b PASS (control: the same stale ledger read directly via --from-ledger still FAILs, so C6a's PASS is the tree read, not a blind gate)"
+    else
+        note "C6b FAIL (rc=$c_ledger_rc; --from-ledger on the stale RED ledger must FAIL -- otherwise C6a proves nothing) -- output:"
+        echo "$c_ledger"; fail_count=$((fail_count + 1))
+    fi
+fi
+
 echo "======================================================================"
 if [ "$fail_count" -gt 0 ]; then
     echo "MUTATION-TEST: ${fail_count} sub-case(s) FAILED"
     exit 1
 fi
 echo "MUTATION-TEST: ALL SUB-CASES PASSED — CM-ZERO-FINDINGS-MONOTONE-RATCHET is genuinely load-bearing"
-echo "MUTATION-TEST-SUMMARY: pass=16 fail=0"   # a summary the full-suite runner parses (the case lines above carry fail words such as "correctly FAILED"); 16 sub-cases (13 ledger-comparison + 3 live-tree)
+echo "MUTATION-TEST-SUMMARY: pass=$((notes - fail_count)) fail=${fail_count}"   # DERIVED, never hand-typed (a hand-maintained count is the same defect as a hand-typed badge, §11.4.259): `notes` counts every sub-case that emitted a verdict line above, so the summary cannot drift from the cases it claims to summarise
 exit 0

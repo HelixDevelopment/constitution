@@ -1,4 +1,10 @@
 #!/bin/sh
+# Inputs: test_canon_root_rename_con097_red.sh (the RED test) alongside this script.
+# Outputs: one line per mutant (`ok` / `NOT ok`), then the final verdict line.
+# Side-effects: one pid-suffixed copy `.con097_mut_$$.sh` in this directory, removed by an EXIT trap
+#               (an interrupted run cannot run that trap — the docs ratchet's E5 residue class).
+# Dependencies: POSIX sh, python3 (in-place edit of the copy), cp.
+# Cross-refs: §1.1 (paired mutation), §11.4.115(F), docs/scripts/cm_script_docs_ratchet.md (E5).
 # Purpose: paired section 1.1 mutations for test_canon_root_rename_con097_red.sh (CON-097). Each mutant is a copy
 #          of the RED test with one edit (run from this directory so its live half reaches this canon), or the
 #          real RED test run against a mutated copy of the tests (data mutants). Every mutant must make it FAIL.

@@ -312,7 +312,7 @@ for tl in se se_nx; do
   grep -q '"class":"golden-bad".*"ok":false' "$TD/o" || { echo "FAIL r5-f9 $tl: golden-bad line must be ok:false"; failx; }
 done
 # R5-F6: class dir names outside [A-Za-z0-9._-] are refused (exit 2, nothing emitted); legal names still work and emit valid JSON.
-mkcls() { d="$TD/cls$2"; rm -rf "$d"; mkdir -p "$d/golden-good" "$d/golden-bad" "$d/negative-control" "$d/$1"
+mkcls() { d="$TD/cls$2"; rm -rf "${d:?}"; mkdir -p "$d/golden-good" "$d/golden-bad" "$d/negative-control" "$d/$1"
   printf 'rc=0\n' >"$d/golden-good/input"; printf 'rc=0\n' >"$d/negative-control/input"
   for c in golden-bad "$1"; do printf 'rc=1\nsay=rec-1\n' >"$d/$c/input"; printf 'rec-1\n' >"$d/$c/expected"; done; echo "$d"; }
 k=0

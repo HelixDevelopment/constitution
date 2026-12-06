@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 fe3289820e8f3c99f6b5f14c93711d5bf61ba39ebe17e4bbc77d5fcdeff7ee09)
+item_id:               CON-018
+guard_id:              CG-CON-018-1
+guard_path:            scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:1bbf458f56d860fc39e1a9ffd371746d0c4288fcd5203136353f823f4f1b41f4
+subject:               scripts/codegraph/codegraph_guard.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3159624 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-018 artifact=/tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-018 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:57:04Z
+repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh --artifact /tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:1bbf458f56d860fc39e1a9ffd371746d0c4288fcd5203136353f823f4f1b41f4
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-018 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh --artifact /tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 1c2175f702550e835e29466f64fcc8594fa4fd7dc78d6b1e3b4414b3cd03a7b4
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3159624 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-018 artifact=/tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh nproc_soft=123692
+fingerprint=1bbf458f56d860fc39e1a9ffd371746d0c4288fcd5203136353f823f4f1b41f4
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh --artifact /tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:341a6ee466c0866004a014aaf060b6c995cb2573047e5f41fdcfa918ef5dbd88
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3159624 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-018 artifact=/tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh --artifact /tmp/constitution-custody-live/CON-018/scripts/codegraph/codegraph_guard.sh
+
+## RED output
+A1 FAIL variable-subcommand masking NOT reported (rc=1): GUARD FAIL files=4 offenders=1
+A2 PASS control needle: bare-word masking reported at scripts/maskbare.sh:2
+A3 PASS carrier not flagged
+A4 PASS clean file not flagged, scan not blind
+A5 PASS exit status 1 with offenders present
+VERDICT: FAIL
+
+## control output
+A1 PASS variable-subcommand masking reported at scripts/maskvar.sh:3
+A2 PASS control needle: bare-word masking reported at scripts/maskbare.sh:2
+A3 PASS carrier not flagged
+A4 PASS clean file not flagged, scan not blind
+A5 PASS exit status 1 with offenders present
+VERDICT: PASS

@@ -1,0 +1,39 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 d69cb938c93525eb0e2cb5170923555338d0c068a4b6eaa8df0490782bae1c12)
+item_id:               CON-300
+guard_id:              CG-CON-300-1
+guard_path:            scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:e3298fd88a6085efcc3a1372ecb0e66c32e2980d69479481c4235a0d6cd91da4
+subject:               scripts/release/derive_release_facts.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=207077 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-300 artifact=/tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-300 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:37:05Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:e3298fd88a6085efcc3a1372ecb0e66c32e2980d69479481c4235a0d6cd91da4
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-300 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh
+redeployed_from:       runtime:06ee9a07cc7be21bd375ad3fdc043a92a59ef441db43784e8172fe764f9eeeba (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=881ba28f9a5f95e195cdd6341248ce5d544df78c0b6bbc97618c6af27b6df6bc
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=881ba28f9a5f95e195cdd6341248ce5d544df78c0b6bbc97618c6af27b6df6bc
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=881ba28f9a5f95e195cdd6341248ce5d544df78c0b6bbc97618c6af27b6df6bc
+
+## GREEN output (iteration 1)
+PASS L0: fixture control — the shallow clone is shallow and really truncates the range count (helixconstitution-v73.8..HEAD reports 1 at depth 1 against the true 509), so the defect is observable here
+PASS L1: a shallow clone is REFUSED — exit 3, no fact on stdout, and the message names the shallow condition, so no truncated count can be published
+PASS L2: negative control — in a FULL clone the same artifact exits 0 and reports the true count (commits_since_prev=509), so L1's refusal is caused by the shallow condition and not by a blanket refusal
+
+VERDICT: PASS (3 assertions; artifact sha256 e3298fd88a6085efcc3a1372ecb0e66c32e2980d69479481c4235a0d6cd91da4; repo /home/milosvasic/Projects/constitution@c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9; tag helixconstitution-v73.8)

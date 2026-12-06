@@ -1,0 +1,53 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 bc26305d625f5a5ade8eb44ad204357ee20c8bff0b2c97a27f3a06099f7d74ab)
+item_id:               CON-170
+guard_id:              CG-CON-170-1
+guard_path:            scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:ab3e7f4599905b763a453ed2cc2218f1583159ec59c325cd07b7d3052b05b3a5
+subject:               scripts/codegraph/runner_patches/fkidx1.py
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=181117 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-170 artifact=/tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-170 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:32:46Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py (the command the live RED observation returned)
+target_fingerprint:    runtime:ab3e7f4599905b763a453ed2cc2218f1583159ec59c325cd07b7d3052b05b3a5
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-170 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 511fc17456bbc206342efbc1b92154dff1ef99207c014e8ec69e81097d409c2d
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=181117 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-170 artifact=/tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py nproc_soft=123692
+fingerprint=ab3e7f4599905b763a453ed2cc2218f1583159ec59c325cd07b7d3052b05b3a5
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:1def4290911dc2ec57b985d26cf307754c6880cfaa12be65128541c862bd994a
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=181117 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-170 artifact=/tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py
+
+## RED output
+FAIL L1: a commented opener above the real declaration was not refused as a doubly-declared anchor (ACCEPTED: ["BULK_EDGE_INDEX_NAMES", "BULK_PARSE_INDEX_NAMES", "BULK_REF_INDEX_NAMES"]) -- counting full matches alone lets the commented copy merge with the real list, so the patch edits the merged span (the CON-170 defect) | 
+PASS L2: positive control -- a clean db/index.js with all three declarations is still ACCEPTED (["BULK_EDGE_INDEX_NAMES", "BULK_PARSE_INDEX_NAMES", "BULK_REF_INDEX_NAMES"]), so L1's refusal is an anchor check and not a parser that refuses everything
+PASS L3: the missing-declaration refusal is a DISTINCT reason from L1's anchor-count refusal, so L1's finding cannot be produced by the shape check alone
+
+VERDICT: FAIL (1 of 3 assertions failed)
+
+## control output
+PASS L1: the DEPLOYED parser REFUSES a db/index.js carrying a commented opener above the real declaration (Refuse: db/index.js: list anchor(s) do not occur exactly once as a declaration: static BULK_PARSE_INDEX_NAMES = [...] openers=2 ), so the edit can never land inside a merged span
+PASS L2: positive control -- a clean db/index.js with all three declarations is still ACCEPTED (["BULK_EDGE_INDEX_NAMES", "BULK_PARSE_INDEX_NAMES", "BULK_REF_INDEX_NAMES"]), so L1's refusal is an anchor check and not a parser that refuses everything
+PASS L3: the missing-declaration refusal is a DISTINCT reason from L1's anchor-count refusal, so L1's finding cannot be produced by the shape check alone
+
+VERDICT: PASS (3 assertions; python3 3.14, artifact 1def4290911dc2ec57b985d26cf307754c6880cfaa12be65128541c862bd994a)

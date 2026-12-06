@@ -40,7 +40,7 @@ FAIL=0
 SCRATCH=""
 VERDICTS=""
 
-cleanup() { [ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] && rm -rf "$SCRATCH"; }
+cleanup() { [ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] && rm -rf "${SCRATCH:?}"; }
 trap cleanup EXIT
 
 ok()  { PASS=$((PASS+1)); printf '  [PASS] %s\n' "$1"; VERDICTS="${VERDICTS}PASS	$1"$'\n'; }

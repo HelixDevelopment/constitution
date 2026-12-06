@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # =============================================================================
 # T166 RED test (SpecKit-004 "fast-dev-cycles", Phase 10 / User Story 8;
 # plan.md T-G03; FR-024, SC-010).
@@ -353,7 +353,7 @@ else
     bad "D3b R3 finding 10 negative control: a genuine per-repo 404 was wrongly flagged (rc=$D3B_RC github_degraded=$D3B_GH_DEGRADED out=$D3B_OUT)"
 fi
 rm -rf "${D_FAKEBIN_404B:?must be non-empty}" 2>/dev/null || true
-rm -rf "$D_FAKEBIN" "$D_FAKEBIN_404" 2>/dev/null || true
+rm -rf "${D_FAKEBIN:?}" "$D_FAKEBIN_404" 2>/dev/null || true
 
 # =============================================================================
 # D4/D5 -- T177 Round 2 R2-I5(c): the PER-REPO gh_probe_submodule()
@@ -407,7 +407,7 @@ for e in d.get('source_reachability', {}).get('github_degraded') or []:
 else
     bad "D5 R2-I5(c) per-repo probe degraded recorded: enumerate.sh did not write --out at all"
 fi
-rm -rf "$D_FAKEBIN_PROBE" 2>/dev/null || true
+rm -rf "${D_FAKEBIN_PROBE:?}" 2>/dev/null || true
 
 # =============================================================================
 # D6/D7/D8 -- T177 Round 2 R2-I5(a)/(b): hermetic, in-process reproduction

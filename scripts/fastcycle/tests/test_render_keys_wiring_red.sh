@@ -203,7 +203,7 @@ else
         bad "Section D: the paired mutation did not change scenario (B)'s outcome -- Section B's assertion may not actually be exercising the wiring (mutation did not survive to flip the test, §1.1)"
     fi
 fi
-rm -rf "$MUTANT_SANDBOX"
+rm -rf "${MUTANT_SANDBOX:?}"
 
 echo ""
 echo "== Summary: $PASS ok / $FAIL bad =="

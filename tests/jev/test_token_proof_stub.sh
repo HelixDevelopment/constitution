@@ -90,7 +90,7 @@ assert_nonzero "$?" "CM-JEV-TOKEN-REDUCTION REDs on the negative pair (a no-redu
 assert_contains "$TP_TMP/gate2.txt" "no measured reduction" "the gate names the no-reduction clause"
 
 # ---------------------------------------------------------------- 5. --out omitted lands under the evidence root
-rm -rf "$JEV_EVIDENCE_DIR/token-proof"
+rm -rf "${JEV_EVIDENCE_DIR:?}/token-proof"
 tp_fixture_env "$P2"
 bash "$SCRIPT" --max-items 2 --budget-calls 8 > "$TP_TMP/out3.txt" 2>&1
 assert_rc 0 "$?" "run without --out exits 0"

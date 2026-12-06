@@ -1171,7 +1171,7 @@ PY
     else
       ok "mutation $name killed ($(grep -c '^NOT ok' "$TMP/mut_$name.out") failing check(s))"
     fi
-    rm -rf "$root"
+    rm -rf "${root:?}"
   }
   SS=cycle/select_sample.py
   # R5 M2 (reviewer, re-anchored on the exclude-first walk): oldest-N instead of most-recent-N.
@@ -1301,7 +1301,7 @@ PY
     else
       ok "builder mutation $name killed ($(grep -c '^NOT ok' "$TMP/bmut_$name.out") failing check(s))"
     fi
-    rm -rf "$root"
+    rm -rf "${root:?}"
   }
   run_builder_mutant B1_from_drift_alone '    from_day = _iso_day(M_AS_OF, -M_WINDOW_DAYS)' '    from_day = _iso_day(M_AS_OF, -M_WINDOW_DAYS - 5)'
   run_builder_mutant B1_from_drift_plus_closed_from_exclusive '    from_day = _iso_day(M_AS_OF, -M_WINDOW_DAYS)' '    from_day = _iso_day(M_AS_OF, -M_WINDOW_DAYS - 5)' \

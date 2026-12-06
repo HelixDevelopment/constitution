@@ -49,11 +49,15 @@ bash scripts/gates/cm_script_docs_ratchet.sh --root /path/to/project
 # just the numbers, no verdict (INFORMATIONAL — this exit is not a PASS, §11.4.1)
 bash scripts/gates/cm_script_docs_ratchet.sh --census-only --quiet
 
+# WHICH scripts carry the debt, not just how many (INFORMATIONAL — not a PASS):
+# `<path><TAB><missing_insource|missing_guide|missing_both>`, sorted by path
+bash scripts/gates/cm_script_docs_ratchet.sh --list-missing --quiet
+
 # seed / regenerate the checked-in baseline from the CURRENT census
 bash scripts/gates/cm_script_docs_ratchet.sh --print-baseline --quiet \
     > docs/findings/script_docs_ratchet.tsv
 
-# the paired §1.1 mutation test (14 sub-cases, hermetic)
+# the paired §1.1 mutation test (16 sub-cases, hermetic)
 bash scripts/gates/cm_script_docs_ratchet_mutation_test.sh
 ```
 
@@ -99,6 +103,16 @@ real guide, the only one below the floor was a test fixture, which the exclusion
 fence removes from scope anyway. The floor rejects a bare script and passes
 every script a real guide was written for.
 
+**String prefixes on a Python module docstring.** A module docstring may carry
+one (or two) prefix letters — `r"""` for a regex-heavy prose block, `u"""`,
+`b"""`, `rb"""`, `'''` variants and their upper-case forms. The census strips up
+to two such letters before the triple-quote test, because a prefix is not
+documentation-invisible: without the strip a fully documented module reads as
+having NO header block at all. Measured 2026-12-06: `scripts/constitution_ext/
+ext_yaml.py` carries 23 header lines and scored **0** until this was fixed — the
+§11.4.201(1) false-positive refusal, on one file in the whole tree. Pinned by
+mutation case T17.
+
 **Guide floor.** `docs/scripts/<basename>.md` exists as a regular file, carries
 at least **15 non-blank lines**, and contains at least one `# ` H1 heading. This
 is the anti-bluff floor: 1155 empty stub files would otherwise "pay" the whole
@@ -124,6 +138,7 @@ own header comment in a reviewable commit.
 | E2 `generated-code` | first five lines carry a generated-file banner (`Code generated ... DO NOT EDIT`, `@generated`, `THIS FILE IS GENERATED`) — its documentation belongs to its generator (§11.4.77) | 0 |
 | E3 `vendored-third-party` | path under a `third_party/` segment — not ours to document (§11.4.28) | 0 |
 | E4 `symlink-shim` | a symbolic link; `find -type f` never yields one, so a one-line forwarder is judged by the real script it points at, which stays in scope | 2 |
+| E5 `disposable-test-residue` | the BASENAME begins with `.`. A §1.1 mutation test snapshots the script under test to a pid-suffixed copy (for example `scripts/fastcycle/tests/.con097_mut_$$.sh`) and removes it from a `trap ... EXIT`; a SIGKILLed or timed-out run cannot run that trap, so the copy survives as debris. It is a runtime artefact of a tool — the §11.4.30 build-derivative class — never an authored script, and counting it charged the ratchet for a killed test run instead of for documentation debt. Calibration: zero dot-prefixed script basenames are TRACKED under `scripts/` in this tree, so the class takes nothing an author wrote; a NEW script is not dot-prefixed and stays fully in scope, preserving the pre-commit value of the census. Measured 2026-12-06: 2 such orphans present. Pinned by mutation case T18 | 2 |
 
 One further number is reported: `instrument-silent`. A zero-byte file produces
 no record in the awk pass at all (awk never enters its body), so the census is
@@ -179,7 +194,8 @@ The census immediately BEFORE this gate and its own two guides landed:
 population=1225 scripts | fully-documented=70 | NOT fully documented=1155 (94.3%)
   missing_insource=65  missing_guide=1155  missing_both=65
   exclusions: E1 fixtures/golden=130  E2 generated=0  E3 third_party=0
-              E4 symlink-shim=2  instrument-silent(zero-byte)=1
+              E4 symlink-shim=2  E5 dot-prefixed-residue=2
+              instrument-silent(zero-byte)=1
 ```
 
 The checked-in ceiling is the census AFTER those two genuinely written guides
@@ -246,6 +262,15 @@ commit, or the gain can be re-spent by a new undocumented script.
   explicitly, rather than leaving the reader to infer it from silence.
 * **`--census-only`.** Informational. Its exit 0 is NOT a verdict (§11.4.1); a
   caller that treats it as one has misread the flag.
+* **`--list-missing`.** Informational, for the same reason — and it exists so the
+  debt can be PAID without rebuilding the enumeration by hand. A hand-rolled scan
+  (`find scripts/<dir> -name '*.sh'`) diverges from this census on exactly the
+  shapes that matter — scripts one directory deeper (`scripts/<dir>/guards/`),
+  the `.py` population, and the E1–E3 fence — so an operator acting on their own
+  scan silently misses files the gate is counting (§11.4.274: mechanical work
+  belongs in the tool; §11.4.273: an unauditable census is not evidence). It
+  refuses (BLIND, exit 2) if its own row count ever disagrees with `TOTAL`, so
+  the listing and the tally cannot drift apart.
 * **Paths with a tab or CR.** BLIND: the census refuses to mis-pair a row with a
   name rather than emit a corrupted count.
 

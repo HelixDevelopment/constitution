@@ -557,7 +557,7 @@ GATEEOF
       failx
     fi
   fi
-  rm -rf "$DRIVER_EXTRACT_TMP"
+  rm -rf "${DRIVER_EXTRACT_TMP:?}"
 fi
 
 DRIVER_SITES_NOT_BUILTIN="$(grep -cE "^\s+trap '_fc_mut_end; trap - RETURN' RETURN\s*\$" "$MT" 2>/dev/null || true)"

@@ -2,8 +2,8 @@
 
 **Script:** `tests/test_type_coverage.sh`
 **Companion record:** [`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md)
-**Revision:** 3
-**Last modified:** 2026-12-06T16:55:16Z
+**Revision:** 4
+**Last modified:** 2026-12-06T19:31:58Z
 
 ## Overview
 
@@ -45,19 +45,22 @@ TEST_TYPE_COVERAGE_ROOT=/tmp/scratch-root tests/test_type_coverage.sh
 tests/test_type_coverage.sh --help
 ```
 
-Representative output (measured 2026-12-04; the current counts are in
-[`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md), re-measured 2026-12-06):
+Representative output — the real shape, measured 2026-12-06 (the live matrix and its per-type proofs
+are recorded in [`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md); the `PROOF`
+column and the `(unproven=N)` count on the TOTALS line landed the same day, so any example without
+them predates the contract):
 
 ```text
-TYPE             MEASURED RECORDED  VERDICT
-unit                    6  COVERED  ok
+TYPE             MEASURED RECORDED  VERDICT        PROOF
+unit                    7  COVERED  ok             mutation:tests/toon/test_mutation.py
 ...
-ddos                    0  SKIPPED  ok
-scaling                 0  SKIPPED  ok
+ddos                    2  COVERED  ok             mutation:tests/security/test_ddos_resilience_mutations.sh
 ...
-  submodule             -   absent  ok
-TOTALS: rows=1133 runall=12  COVERED=9 PARTIAL=2 SKIPPED=4 types=15
-OK: measured reality matches the recorded §11.4.27 test-type matrix
+full-automation        14  PARTIAL  ok             -
+...
+  submodule             -  present  NOTE
+TOTALS: rows=1287 runall=14  COVERED=13 (unproven=0) PARTIAL=2 SKIPPED=0 types=15
+OK: measured reality matches the recorded §11.4.27 test-type matrix (every manifest path exists; every COVERED type is proven by a mutation test or an observed-RED record)
 ```
 
 ## Edge cases

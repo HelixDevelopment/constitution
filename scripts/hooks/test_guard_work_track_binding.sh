@@ -92,7 +92,7 @@ _new_root() {
   TMP="$(mktemp -d "${phys%/}/gwtb.XXXXXX" 2>/dev/null)" || { TMP=""; FIXTURE_WHY="mktemp could not create a directory under '$phys'"; return 1; }
   return 0
 }
-trap '[ -z "$TMP" ] || rm -rf "$TMP"; [ -z "$TL_FX" ] || rm -rf "$TL_FX"' EXIT
+trap '[ -z "$TMP" ] || rm -rf "${TMP:?}"; [ -z "$TL_FX" ] || rm -rf "$TL_FX"' EXIT
 if _new_root "${TMPDIR:-/tmp}"; then
   if _on_track_mount "$TMP"; then
     UNDER_TRACK="$TMP"; rmdir "$TMP"

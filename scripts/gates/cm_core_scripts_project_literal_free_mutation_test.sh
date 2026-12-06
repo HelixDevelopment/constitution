@@ -318,7 +318,7 @@ else bad "MC $mc_bad of $mc_n consumer-regex needle(s) survived injection"; fi
 if [ -z "${CORE_LITERAL_CD_INNER:-}" ]; then
   CDR="$T/cd"; CDC="$CDR/consumer"; CDK="$CDC/constitution"
   cd_setup() { # $1 sources-tsv mode (ok|comments)  $2 tokens-tsv mode (ok|comments|badre)
-    rm -rf "$CDR"; mkdir -p "$CDC/config" "$CDC/fixture" "$CDK/scripts/gates"
+    rm -rf "${CDR:?}"; mkdir -p "$CDC/config" "$CDC/fixture" "$CDK/scripts/gates"
     local g; for g in $FILES; do mkdir -p "$CDK/$(dirname "$g")"; cp "$ROOT/$g" "$CDK/$g"; done
     cp "$CD_SELF" "$CDK/scripts/gates/$(basename "$0")"
     printf '%s\n' "# fixture consumer regex source" "ZQFIX_LEAK_RE='zqfixproj|zqvendor/[a-z]+'" > "$CDC/fixture/regex_src.sh"

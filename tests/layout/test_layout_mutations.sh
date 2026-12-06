@@ -269,7 +269,7 @@ mutate M60-I3-symlink-lock-not-stale    $T repl "$C" \
 mutate M61-I3-contention-silent         $T repl "$C" \
     '    say "WARNING: the propagation lock $LOCK is held by $LOCK_HOLDER;' '    : "WARNING: the propagation lock $LOCK is held by $LOCK_HOLDER;'
 mutate M62-m6-takeover-not-atomic       $T repl "$C" \
-    '        mv -- "$LOCK" "$u" 2>/dev/null || continue' '        rm -rf -- "$LOCK"; mkdir -p "$u"'
+    '        mv -- "$LOCK" "$u" 2>/dev/null || continue' '        rm -rf -- "${LOCK:?}"; mkdir -p "$u"'
 mutate M63-I6-consumer-no-reachability  $T repl "$C" 'git -C "$c" merge-base --is-ancestor "$new" "$up" 2>/dev/null || \' 'true || \'
 mutate M64-I6-consumer-downgrade-ok     $T repl "$C" 'git -C "$c" merge-base --is-ancestor "$old" "$new" 2>/dev/null || \' 'true || \'
 mutate M65-I6-consumer-env-optout-off   $T repl "$C" '        off|0|false|no) AP_WHY=' '        zzz) AP_WHY='

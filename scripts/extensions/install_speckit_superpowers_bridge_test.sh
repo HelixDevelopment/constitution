@@ -142,7 +142,7 @@ finish() {
 }
 
 TMP=""
-cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+cleanup() { [ -z "$TMP" ] || rm -rf "${TMP:?}"; }
 trap cleanup EXIT INT TERM
 
 if [ ! -f "$INSTALLER" ]; then

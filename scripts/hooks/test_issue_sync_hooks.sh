@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Inputs      : the pre-commit and post-merge issue-sync hooks plus a temporary workable-items config.
+# Outputs     : one PASS / FAIL line per case plus the final verdict.
+# Side-effects: a mktemp directory only; no hook is installed and no repository is touched.
+# Dependencies: bash, coreutils, git.
+# Cross-refs  : §11.4.300(E) (the issue-sync hooks), §11.4.289 (hermetic, against the real hooks).
 # scripts/hooks/test_issue_sync_hooks.sh -- hermetic test of the issue-sync pre-commit and post-merge hooks (anchor §11.4.300(E)).
 # Cases: no config => allow; enabled:false => allow; enabled with pending DB change => refuse; ISSUE_SYNC_ACK=1 => allow; post-merge with mode dry-run => no background job.
 # Usage: test_issue_sync_hooks.sh   Exit 0 all PASS, 1 any FAIL. Side-effects: temp dir only. Classification: universal (§11.4.17).

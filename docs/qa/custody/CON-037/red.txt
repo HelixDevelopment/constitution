@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 bc26305d625f5a5ade8eb44ad204357ee20c8bff0b2c97a27f3a06099f7d74ab)
+item_id:               CON-037
+guard_id:              CG-CON-037-1
+guard_path:            scripts/custody/guards/con037_replica_for_symlink_escape_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:92a26dc45b1b3ee92cd1eb575c200f596b178a0120b11b02e554c7e7079a0eb3
+subject:               scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
+pre-fix origin:        prefix_ref:eee625ce
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=192469 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-037 artifact=/tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-037 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:33:07Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:92a26dc45b1b3ee92cd1eb575c200f596b178a0120b11b02e554c7e7079a0eb3
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-037 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 8fcb045b65ea6ce54d8742c2351c04ad799163827df54c25038b3fa474289094
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=192469 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-037 artifact=/tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh nproc_soft=123692
+fingerprint=92a26dc45b1b3ee92cd1eb575c200f596b178a0120b11b02e554c7e7079a0eb3
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:dd1502a07f3715c14504b468f9d0d4aae4a35dc3ec846be60978e1b861f3a458
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=192469 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-037 artifact=/tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
+
+## RED output
+PASS L3: control needle -- a write through the planted link DOES change the file outside the tree, so the escape L1 tests is real on this filesystem
+FAIL L1: the mutation write followed the symlink and changed the file OUTSIDE the replica (WROTE: /mnt/DATA7TB/claude-tmp/r6mut.03ochiob) -- replica_for built a replica whose target is a link, so the mutation edits the real tree (the CON-037 defect)
+PASS L2: positive control -- a REGULAR mutation target is replicated and the mutation write lands inside the replica, so L1's refusal is a symlink check and not a replica_for that never builds
+SUMMARY pass=2 fail=1
+
+VERDICT: FAIL (1 assertions failed)
+
+## control output
+PASS L3: control needle -- a write through the planted link DOES change the file outside the tree, so the escape L1 tests is real on this filesystem
+PASS L1: driving a SYMLINKED mutation target leaves the file outside the tree untouched (REFUSED: REFUSED (CON-037): the mutation target tests/victim_link.py is a symlink in the replica (lexical=True, resolve), so the runner can never edit the real tree from a replica
+PASS L2: positive control -- a REGULAR mutation target is replicated and the mutation write lands inside the replica, so L1's refusal is a symlink check and not a replica_for that never builds
+SUMMARY pass=3 fail=0
+
+VERDICT: PASS (3 assertions; python3 3.14, artifact dd1502a07f3715c14504b468f9d0d4aae4a35dc3ec846be60978e1b861f3a458)

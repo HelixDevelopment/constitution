@@ -337,7 +337,7 @@ sv_case() { # sv_case NAME SLICE_VERDICTS_JSON -> RR_RC, SV_ERR
   fresh_case "sv_$1"
   RR_SLICES="$S1" RR_SLICE_VERDICTS="$2" rr_genuine "$REC/r1.json" "B-SV$1" "c-sv$1" 1 GO "$NONE" "D-SV$1"
   SV_ERR=$(cat "$RR_WORK/r1/record.err" 2>/dev/null)
-  rm -rf "$RR_WORK/r1"
+  rm -rf "${RR_WORK:?}/r1"
 }
 sv_case list 5
 if [ "$RR_RC" -eq 2 ] && printf '%s' "$SV_ERR" | grep -q "'slice_verdicts' must be a JSON list"; then
@@ -624,7 +624,7 @@ RR_REVIEWER_EFFORT=high rr_genuine "$REC/r1.json" B-RCB c-rcb 1 GO "$NONE" D-RCB
 if [ "$RR_RC" -eq 1 ] && grep -q "disagrees with --tier/--effort" "$RR_WORK/r1/record.err"; then
   ok "G-R-REVIEWER-MATCHES-CLI#2: a reviewer effort (high) that disagrees with --effort xhigh is refused (exit 1)"
 else bad "G-R-REVIEWER-MATCHES-CLI#2: rc=$RR_RC err=$(cat "$RR_WORK/r1/record.err")"; fi
-rm -rf "$RR_WORK/r1"
+rm -rf "${RR_WORK:?}/r1"
 RR_CHANGES='"c"' RR_V_CHANGES='["c"]' rr_genuine "$REC/r1.json" B-RCB c 1 GO "$NONE" D-RCB2
 if [ "$RR_RC" -eq 1 ] && grep -q "covers only what it reviewed" "$RR_WORK/r1/record.err"; then
   ok "G-R-BATCH-CHANGES-OK#1,G-R-BINDING-BATCH#2: a batch whose changes is the STRING \"c\" (sorts to the bound [\"c\"]) is refused"

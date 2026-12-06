@@ -69,7 +69,7 @@ heavy_suite_release() {
   [ -d "$_HEAVY_HELD" ] && rmdir "$_HEAVY_HELD" 2>/dev/null
   # Verify the slot is genuinely gone; if not, force it (it is our own dir
   # under our own lock root, so this cannot touch anything else).
-  [ -d "$_HEAVY_HELD" ] && rm -rf "$_HEAVY_HELD" 2>/dev/null
+  [ -d "$_HEAVY_HELD" ] && rm -rf "${_HEAVY_HELD:?}" 2>/dev/null
   _HEAVY_HELD=""
   return 0
 }

@@ -1,0 +1,53 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 d69cb938c93525eb0e2cb5170923555338d0c068a4b6eaa8df0490782bae1c12)
+item_id:               CON-300
+guard_id:              CG-CON-300-1
+guard_path:            scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:06ee9a07cc7be21bd375ad3fdc043a92a59ef441db43784e8172fe764f9eeeba
+subject:               scripts/release/derive_release_facts.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=207077 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-300 artifact=/tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-300 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:37:05Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:06ee9a07cc7be21bd375ad3fdc043a92a59ef441db43784e8172fe764f9eeeba
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-300 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 83fb508e1e111d4c56553cb9f4022927286ff94fa23c7a03605401b95959335f
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=207077 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-300 artifact=/tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh nproc_soft=123692
+fingerprint=06ee9a07cc7be21bd375ad3fdc043a92a59ef441db43784e8172fe764f9eeeba
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:e3298fd88a6085efcc3a1372ecb0e66c32e2980d69479481c4235a0d6cd91da4
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=207077 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-300 artifact=/tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh --artifact /tmp/constitution-custody-live/CON-300/scripts/release/derive_release_facts.sh
+
+## RED output
+PASS L0: fixture control — the shallow clone is shallow and really truncates the range count (helixconstitution-v73.8..HEAD reports 1 at depth 1 against the true 509), so the defect is observable here
+FAIL L1: the artifact did NOT refuse a shallow clone (exit 0, stdout 54 line(s), fact 'commits_since_prev=1', shallow named in the message: no) — a truncated count is published with exit 0 (the CON-300 defect)
+PASS L2: negative control — in a FULL clone the same artifact exits 0 and reports the true count (commits_since_prev=509), so L1's refusal is caused by the shallow condition and not by a blanket refusal
+
+VERDICT: FAIL (1 of 3 assertions failed; artifact sha256 06ee9a07cc7be21bd375ad3fdc043a92a59ef441db43784e8172fe764f9eeeba)
+
+## control output
+PASS L0: fixture control — the shallow clone is shallow and really truncates the range count (helixconstitution-v73.8..HEAD reports 1 at depth 1 against the true 509), so the defect is observable here
+PASS L1: a shallow clone is REFUSED — exit 3, no fact on stdout, and the message names the shallow condition, so no truncated count can be published
+PASS L2: negative control — in a FULL clone the same artifact exits 0 and reports the true count (commits_since_prev=509), so L1's refusal is caused by the shallow condition and not by a blanket refusal
+
+VERDICT: PASS (3 assertions; artifact sha256 e3298fd88a6085efcc3a1372ecb0e66c32e2980d69479481c4235a0d6cd91da4; repo /home/milosvasic/Projects/constitution@c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9; tag helixconstitution-v73.8)

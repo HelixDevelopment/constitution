@@ -427,7 +427,7 @@ if pruned "$GATE" "$CR" 'submodules/v'; then ok "R6 golden-FALSE: committed CRLF
 # `git` shim first on PATH (PATH is the one variable _cm_tp_git forwards): on the chosen git call it swaps the file once.
 R7REALGIT="$(command -v git)"
 mkshim() { # $1=shim dir $2=trigger ls|hash|lshang $3=action fifo|zero|dir|inplace $4=worktree file $5=source file
-    mkdir -p "$1"; rm -rf -- "${1:?}/flag"
+    mkdir -p "$1"; rm -rf -- "${1:?}:?}:?}/flag"
     {
         printf '#!/bin/bash\ntrig=%q; act=%q; W=%q; SRC=%q; FLAG=%q\n' "$2" "$3" "$4" "${5:-}" "$1/flag"
         cat <<'SH'

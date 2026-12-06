@@ -1,0 +1,43 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 262a4f90e7c61b14d75bb9ddde6e984303c5d389e977405014f372a517820a10)
+item_id:               CON-497
+guard_id:              CG-CON-497-1
+guard_path:            scripts/custody/guards/con497_selfconsumer_root_config_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
+subject:               scripts/gates/cm_pr_delivery_account_name_free.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:22:52Z
+repo_head:             d88e7607ae068bfde99356b2ff5ecaa31558fdf9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+redeployed_from:       runtime:59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=350cd10e8bc4de929b869b4776cdb61bc6c16dc71aecd83d8671f908cd84cd5d
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=350cd10e8bc4de929b869b4776cdb61bc6c16dc71aecd83d8671f908cd84cd5d
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=350cd10e8bc4de929b869b4776cdb61bc6c16dc71aecd83d8671f908cd84cd5d
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
+PASS N0: control needle -- given the configuration explicitly the deployed gate flags the account name in the corpus (rc 1), so N1 is not a blind scanner
+PASS N4: negative control -- a clean corpus with the same declaration passes (rc 0), so the gate is not blanket-FAIL
+PASS N1: the deployed gate reads <root>/config/delivery.conf by default and flags the account name (rc 1)
+PASS N2: with --changed-since over a changed binary SQLite tracker the deployed gate reaches a verdict (rc 0) instead of going BLIND
+PASS N3: with --changed-since and only the declaration changed, the deployed gate passes (rc 0) — the file it just read is left out by its resolved path
+PASS N5: the live observation is repeatable (identical rc and finding count on two runs of the same artifact)
+
+VERDICT: PASS (6 assertions)

@@ -259,7 +259,7 @@ M21b="$(mutant_cli m21b '            if os.path.lexists(os.path.join(d, ".git"))
                 return True' '            if os.path.isdir(os.path.join(d, ".git")):
                 return True')"
 check "mutants M21a M21b built" test -n "$M21a" -a -n "$M21b"
-rm -rf "$WT/.constitution"
+rm -rf "${WT:?}/.constitution"
 run "$M21a" --project-root "$WT" --non-interactive --set calibration.floor=0.95; check "mutant M21a is caught: root with .git FILE refused" test "$RC" = 3
 run "$M21b" --project-root "$WT" --non-interactive --doc nested/x.md --set calibration.floor=0.97; check "mutant M21b is caught: nested .git FILE not foreign" test "$RC" = 0
 # M18: the printed user-backup path with a long segment is shown in full (safe_text, not redact)

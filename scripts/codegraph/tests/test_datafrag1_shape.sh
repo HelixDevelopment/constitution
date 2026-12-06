@@ -259,7 +259,7 @@ if t_want S6; then
     # Fail-closed negative control: an upstream with NEITHER the shape-A/B constant NOR the shape-C
     # require must REFUSE the build. Skipping the fix silently would leave fragment/binary files to
     # time out the parse pool (the exact hazard), so "no known shape" is never a pass.
-    CUT="$W/cut"; rm -rf "$CUT"; cp -a "$STOCK_SRC" "$CUT" 2>/dev/null
+    CUT="$W/cut"; rm -rf "${CUT:?}"; cp -a "$STOCK_SRC" "$CUT" 2>/dev/null
     python3 - "$CUT" <<'PY'
 import os, sys
 p = os.path.join(sys.argv[1], "lib/dist/extraction/index.js")
@@ -292,7 +292,7 @@ if t_want S8; then
     #   shape-c   : shape C no longer recognised  -> the builder must REFUSE (no runner, no silent skip)
     #   fragment  : the size/extension gate is disabled -> S3 and S4 must FAIL (fragment half)
     #   nul       : the NUL check is disabled          -> S3 and S4 must FAIL (binary half)
-    tooling_copy() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches "$1"/ ); rm -rf "$1"/runner_patches/__pycache__; }
+    tooling_copy() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches "$1"/ ); rm -rf "${1:?}"/runner_patches/__pycache__; }
     mutate() { python3 - "$1" "$2" "$3" <<'PY'
 import sys
 mod, old, new = sys.argv[1:4]

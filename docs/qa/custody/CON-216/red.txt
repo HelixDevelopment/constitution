@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 75da615336cc694666ed9d7b7a82b9c3bcf7d2cdcdeda55316b84177b77a9a1f)
+item_id:               CON-216
+guard_id:              CG-CON-216-1
+guard_path:            scripts/custody/guards/con216_host_report_ps_failure_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:cb592f49aa5b0c9aa4badddff8ca7e23c422d8eed18e62f429b95741dac12419
+subject:               scripts/fastcycle/host/host_report.py
+pre-fix origin:        prefix_ref:bf15deeb
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1053815 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-216 artifact=/tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-216 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:10:10Z
+repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con216_host_report_ps_failure_live.sh --artifact /tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py (the command the live RED observation returned)
+target_fingerprint:    runtime:cb592f49aa5b0c9aa4badddff8ca7e23c422d8eed18e62f429b95741dac12419
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-216 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con216_host_report_ps_failure_live.sh --artifact /tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 897f3db9dc9860bb53df804dde2a82ec3cfc71b430e86c7936b1c656e08fd361
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1053815 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-216 artifact=/tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py nproc_soft=123692
+fingerprint=cb592f49aa5b0c9aa4badddff8ca7e23c422d8eed18e62f429b95741dac12419
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con216_host_report_ps_failure_live.sh --artifact /tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:d3aa5eb9c09cf49fd5831e0a09bb6e75a86458617c34ba47fc43fb8481058ce7
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1053815 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-216 artifact=/tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con216_host_report_ps_failure_live.sh --artifact /tmp/constitution-custody-live/CON-216/scripts/fastcycle/host/host_report.py
+
+## RED output
+PASS E0: positive needle -- with the host's REAL ps the module reads 1033 threads, so a measured count is reachable
+FAIL L1: a ps that exits 3 is read as ZERO threads -- the pipeline status belongs to wc, so a failed instrument becomes a measurement (the CON-216 defect) | 
+FAIL L2: with a failing ps the probe reports reason='unreadable_threads' and thread_headroom=50000 instead of reason=unmeasured -- headroom computed from a failed measurement is a false null (§11.4.201(6)) | 
+PASS L3: shim control -- a ps that SUCCEEDS with 3 lines is read as 3 threads, so L1/L2 are about ps FAILING and not about ps being replaced
+
+VERDICT: FAIL (2 of 4 assertions failed)
+
+## control output
+PASS E0: positive needle -- with the host's REAL ps the module reads 1039 threads, so a measured count is reachable
+PASS L1: a ps that exits 3 leaves the thread count UNKNOWN (threads=None), not zero
+PASS L2: with a failing ps the probe reports reason=unmeasured (enforced=None), so the headroom is honestly unknown
+PASS L3: shim control -- a ps that SUCCEEDS with 3 lines is read as 3 threads, so L1/L2 are about ps FAILING and not about ps being replaced
+
+VERDICT: PASS (4 assertions; artifact sha256 d3aa5eb9c09cf49fd5831e0a09bb6e75a86458617c34ba47fc43fb8481058ce7, real-ps threads 1039)

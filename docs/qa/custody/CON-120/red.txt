@@ -1,0 +1,53 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 bc26305d625f5a5ade8eb44ad204357ee20c8bff0b2c97a27f3a06099f7d74ab)
+item_id:               CON-120
+guard_id:              CG-CON-120-1
+guard_path:            scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:3f09b8da12c08e17006b8ce93c18046eef6692a8014230caf78afe72c237294c
+subject:               scripts/fastcycle/cycle/select_sample.py
+pre-fix origin:        prefix_ref:1113e352
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=171144 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-120 artifact=/tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-120 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:32:40Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py (the command the live RED observation returned)
+target_fingerprint:    runtime:3f09b8da12c08e17006b8ce93c18046eef6692a8014230caf78afe72c237294c
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-120 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 1ee1f06d0b7a358a78b3c9f6fa5ba9d506040137f00a93c67dc6def7269f1995
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=171144 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-120 artifact=/tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py nproc_soft=123692
+fingerprint=3f09b8da12c08e17006b8ce93c18046eef6692a8014230caf78afe72c237294c
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:ce14cfa006c05052f8119d7700177650b4786ea770a0cd49b98c3d4793be07fa
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=171144 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-120 artifact=/tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py
+
+## RED output
+FAIL L1: the unparseable-timestamp item got exclusion reason '<none>' -- the pre-fix classifier folded 'unparseable' into 'normal', so a corrupt-timestamp item stayed in the duration statistics without a reason (the CON-120 defect) | 
+PASS L2: positive control -- a genuine retroactive registration (5 s gap) is still flagged (retroactive-registration (Opened->closure db_write gap < 60s)), so L1's finding is not a classifier that never flags anything
+PASS L3: negative control -- a normal one-hour duration stays usable (no exclusion reason), so L1's finding is caused by the tri-state, not by a classifier that excludes every item
+
+VERDICT: FAIL (1 of 3 assertions failed)
+
+## control output
+PASS L1: the DEPLOYED classifier excludes the unparseable-timestamp item WITH the stated reason (unparseable-timestamp (Opened/closure created_at missing or malformed; gap not computable)), so a corrupt timestamp is never silently kept as a usable duration sample
+PASS L2: positive control -- a genuine retroactive registration (5 s gap) is still flagged (retroactive-registration (Opened->closure db_write gap < 60s)), so L1's finding is not a classifier that never flags anything
+PASS L3: negative control -- a normal one-hour duration stays usable (no exclusion reason), so L1's finding is caused by the tri-state, not by a classifier that excludes every item
+
+VERDICT: PASS (3 assertions; python3 3.14, artifact ce14cfa006c05052f8119d7700177650b4786ea770a0cd49b98c3d4793be07fa)

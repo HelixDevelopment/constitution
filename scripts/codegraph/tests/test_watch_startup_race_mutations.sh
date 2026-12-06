@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Inputs      : test_watch_startup_race.py (the RED test) and ../index_watch.py (the tool under test).
+# Outputs     : one PASS / KILLED line per mutant plus a final verdict line.
+# Side-effects: copies the tool into a temporary directory; the live tree is untouched.
+# Dependencies: bash, python3, coreutils.
+# Cross-refs  : §1.1 (paired mutation), §11.4.115(F) (a guard must be able to FAIL).
 # Paired §1.1 mutation proof for the index_watch.py cold-start-grace fix.
 # Golden must PASS; each mutant must be KILLED (test_watch_startup_race.py
 # must exit non-zero against it) -- otherwise the RED-test is a tautology

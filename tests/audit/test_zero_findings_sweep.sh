@@ -46,6 +46,19 @@
 #       unknown-kind registry, and a registry naming a class outside the closed
 #       vocabulary all exit 2 (`CLASS_KINDS_*`) instead of emitting one
 #       ambiguous total.
+#   T31 CLASS 9 asserts the REAL condition: in a GIT fixture tree a byte-identical
+#       pair of MAINTAINED source files fires, while a TRACKED SYMLINK (a
+#       pointer, the inherit-by-reference form §11.4.177 mandates) and copies
+#       under `tests/fixtures/`, `docs/qa/` and `.specify/` do NOT — measured on
+#       this repository 2026-12-06, where all 22 live class-9 findings were
+#       exactly those carrier shapes (§11.4.201(7)(a)) and sha256sum, which
+#       follows links, reported every symlink as a "duplicate" of its target.
+#   T32 the same fixture tree in a NON-git root: a symlink is not a regular file,
+#       so the `find -type f` census never lists it — the same single finding.
+#   T33 PAIRED §1.1 MUTATION: disable the symlink subtraction and the non-source
+#       filter in a scratch copy; the carrier shapes MUST then fire. Without it
+#       T31 could pass because its carrier fixtures are inert rather than because
+#       the detector asserts the real condition.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   bash tests/audit/test_zero_findings_sweep.sh
@@ -433,6 +446,292 @@ if grep -q 'RETIRED entry' "$sweep" && [ -f "$src/scripts/hooks/guard-destructiv
     ok "T27b the retirement cites the runtime seam; guard-destructive-paths.py (which models eval) is present"
 else
     bad "T27b the retirement reason or the cited runtime seam is missing"
+fi
+
+# ── T28–T30 class 5: a MARKER fires, the WORD does not ────────────────────────
+# The defect these cases pin down (measured 2026-12-06 on this repository): all
+# 139 live `todo_fixme_placeholder` findings were CARRIERS — the marker WORD as
+# the domain noun in a comment explaining what the code DETECTS, inside a regex
+# or a fixture string, TAP's own `# TODO` directive, an enumeration of marker
+# words, or a redacted id (`BOB-XXX`). Case-sensitivity and comment-line
+# confinement (both 2026-12-06) removed part of it; what remained was every
+# marker NAMED inside a comment about markers (§11.4.201(1): a rule that fires
+# on correct code IS the defect; §11.4.201(7)(a): match the structure, not the
+# substring). The rule now asserts MARKER POSITION.
+
+# T28 — every carrier form measured on this repository reports ZERO findings.
+c5car="$D/c5_carrier"; rm -rf "$c5car"; mkdir -p "$c5car/scripts"
+printf '#!/usr/bin/env bash\nset -u\n# checks a widget file has no TODO markers\necho ok\n' > "$c5car/scripts/a.sh"
+printf '#!/usr/bin/env bash\nset -u\n# not a TODO (T-B2.02.6).\necho ok\n' > "$c5car/scripts/b.sh"
+printf '#!/usr/bin/env bash\nset -u\n# Purpose (TMP-LEAK-07, docs/jev/MASTER_TODO.md): a script that calls mktemp and deletes\necho ok\n' > "$c5car/scripts/c.sh"
+printf '#!/usr/bin/env bash\nset -u\nprintf %s > "$F/root/seams/pb.sh"\n' "'# TODO: wire the seam here one day'" > "$c5car/scripts/d.sh"
+printf '#!/usr/bin/env bash\nset -u\n# TODO/TBD matched inside a word\necho ok\n' > "$c5car/scripts/e.sh"
+printf '#!/usr/bin/env bash\nset -u\n# FIXME / xxx+ / your[_-]... is a template or fixture\necho ok\n' > "$c5car/scripts/f.sh"
+printf '#!/usr/bin/env bash\nset -u\ncase "$did" in *PLACEHOLDER*|*TODO*|*TBD*|*UNSET*) echo no ;; esac\n' > "$c5car/scripts/g.sh"
+printf '#!/usr/bin/env bash\nset -u\n#   tapfail   a TAP "not ok" line (not # TODO / # SKIP);\n echo ok\n' > "$c5car/scripts/h.sh"
+printf 'PLACEHOLDER_RE = re.compile(r"^[ ]*(UNKNOWN|TODO|TBD|FIXME)\\b", re.IGNORECASE)\nprint(PLACEHOLDER_RE)\n' > "$c5car/scripts/i.py"
+printf 'def f():\n    """The artifact must be NON-DEGENERATE: a real capture, not a placeholder."""\n    return 1\n' > "$c5car/scripts/j.py"
+printf 'for x in items:\n    todo = x  # a lowercase identifier is not a marker\n    print(todo)\n' > "$c5car/scripts/k.py"
+printf 'ROWS = ["1..2\\nok 1 a\\nnot ok 2 b # TODO later", "PASS"]\nprint(ROWS)\n' > "$c5car/scripts/l.py"
+n_c5car="$(count_of "$c5car")"
+if [ "${n_c5car:-1}" -eq 0 ]; then
+    ok "T28 class-5 carriers report zero findings (domain noun, regex, written marker, TAP directive, enumeration of words, redacted id, lowercase identifier)"
+else
+    bad "T28 a class-5 carrier fired (${n_c5car} finding(s)): $(classes_of "$c5car" | tr '\n' ' ')"
+fi
+
+# T29 — a REAL marker still fires, in every shape a marker is written: a trailing
+# comment on a code line, a whole-line comment, a block-comment continuation, an
+# owner/ticket parenthesis, and a bare placeholder/for-now declaration.
+c5real="$D/c5_real"
+for shape in 'x = 1  # TODO: handle the None case' \
+             '# FIXME: the seam is untested' \
+             ' * HACK: works around the ordering bug' \
+             'foo() # XXX(atm-1): remove before release' \
+             '// TODO: port this to the new API'; do
+    rm -rf "$c5real"; mkdir -p "$c5real/scripts"
+    printf '#!/usr/bin/env bash\nset -u\n%s\necho ok\n' "$shape" > "$c5real/scripts/marker.sh"
+    one_class "T29 marker shape: ${shape}" "todo_fixme_placeholder" "$c5real"
+done
+rm -rf "$c5real"; mkdir -p "$c5real/scripts"
+printf '#!/usr/bin/env bash\nset -u\n# placeholder\necho ok\n' > "$c5real/scripts/bare.sh"
+one_class "T29b bare 'placeholder' declaration" "todo_fixme_placeholder" "$c5real"
+
+# T30 — PAIRED §1.1 MUTATION: restore the broad substring judgement in a scratch
+# copy and the carrier fixture MUST fire. Without this T28 could pass because its
+# fixture is inert rather than because the marker-position rule works.
+mut5="$D/mut_c5"; rm -rf "$mut5"; mkdir -p "$mut5"
+cp "$sweep" "$mut5/sweep.sh"
+pre5="$(sha256sum "$mut5/sweep.sh" | cut -d' ' -f1)"
+sed -i 's|^                if (body ~ /\^(TODO\|FIXME\|HACK\|XXX)(\[\^A-Za-z\]\|\$)/) {$|                if (line ~ /(TODO\|FIXME\|HACK\|XXX\|placeholder\|for now)/) {|' "$mut5/sweep.sh"
+post5="$(sha256sum "$mut5/sweep.sh" | cut -d' ' -f1)"
+if [ "$pre5" = "$post5" ]; then
+    bad "T30 FAIL-CLOSED: the mutation could not be applied (the marker-position judgement was not found) — the mutation proves nothing"
+else
+    n_mut5="$(bash "$mut5/sweep.sh" --root "$c5car" 2>/dev/null | grep -c . || true)"
+    if [ "${n_mut5:-0}" -gt 0 ]; then
+        ok "T30 paired mutation caught: with the marker-position rule disabled the carrier fixture fires (${n_mut5} finding(s)) — T28 is load-bearing"
+    else
+        bad "T30 paired mutation SURVIVED: the class-5 carrier fixture stayed silent with the rule disabled"
+    fi
+fi
+
+# ── T31–T33 class 9: a MAINTAINED copy fires, a pointer/frozen copy does not ──
+# The shape needs a GIT root: only `git ls-files` lists a symlink as a tracked
+# entry, and it was that entry that `sha256sum` used to follow and report as a
+# "duplicate" of its own target. Measured on this repository 2026-12-06: all 22
+# live findings were carriers — 3 symlinks, 19 copies byte-identical BY
+# CONSTRUCTION. This fixture is the whole shape in one tree.
+c9="$D/c9_real"; rm -rf "$c9"; mkdir -p "$c9"
+# (1) a GENUINE fork: two maintained copies of one source file (MUST fire)
+mkdir -p "$c9/scripts"
+printf 'print("fork body")\n' > "$c9/scripts/fork_a.py"
+printf 'print("fork body")\n' > "$c9/scripts/fork_b.py"
+# (2) a TRACKED SYMLINK to a real file: a pointer, not a second copy (MUST NOT fire)
+mkdir -p "$c9/plugins/pi-x" "$c9/.pi/extensions"
+printf 'export const x = 1;\n' > "$c9/plugins/pi-x/x.ts"
+ln -s ../../plugins/pi-x/x.ts "$c9/.pi/extensions/x.ts"
+# (3) test-fixture INPUT: byte-identity IS the controlled variable (MUST NOT fire)
+mkdir -p "$c9/tests/fixtures/unchanged" "$c9/tests/fixtures/changed_input"
+printf 'print("fixture verifier")\n' > "$c9/tests/fixtures/unchanged/verifier.py"
+printf 'print("fixture verifier")\n' > "$c9/tests/fixtures/changed_input/verifier.py"
+# (4) per-run QA EVIDENCE: identical content is the record (MUST NOT fire)
+mkdir -p "$c9/docs/qa/run1" "$c9/docs/qa/run2"
+printf '# Run record\n\nno change between the two rounds\n' > "$c9/docs/qa/run1/out.md"
+printf '# Run record\n\nno change between the two rounds\n' > "$c9/docs/qa/run2/out.md"
+# (5) the SPEC-KIT SEED: memory/ is BY CONSTRUCTION a copy of templates/ (MUST NOT fire)
+mkdir -p "$c9/.specify/templates" "$c9/.specify/memory"
+printf '# [PROJECT_NAME] Constitution\n' > "$c9/.specify/templates/constitution-template.md"
+printf '# [PROJECT_NAME] Constitution\n' > "$c9/.specify/memory/constitution.md"
+
+git -C "$c9" init -q 2>/dev/null || true
+git -C "$c9" add -A 2>/dev/null || true
+if ! git -C "$c9" ls-files -s 2>/dev/null | grep -q '^120000'; then
+    bad "T31 FAIL-CLOSED: the fixture symlink is not tracked as mode 120000 — the fixture does not express the shape"
+else
+    c9_files="$(bash "$sweep" --root "$c9" 2>/dev/null | sed -n 's/.*"class":"divergent_stale_orphan".*"file":"\([^"]*\)".*/\1/p')"
+    c9_n="$(printf '%s\n' "$c9_files" | grep -c . || true)"
+    if [ "${c9_n:-0}" -eq 1 ] && [ "$c9_files" = "scripts/fork_b.py" ]; then
+        ok "T31 class 9 fires on the maintained fork (scripts/fork_b.py) and NOT on the symlink, the fixture pair, the QA evidence pair, or the SpecKit seed"
+    else
+        bad "T31 expected exactly 'scripts/fork_b.py', got ${c9_n:-0} finding(s): $(printf '%s' "$c9_files" | tr '\n' ' ')"
+    fi
+fi
+
+# T32 — the SAME tree without git: `find -type f` never lists a symlink, so the
+# non-git census needs no subtraction and yields the same single finding.
+c9ng="$D/c9_nogit"; rm -rf "$c9ng"; cp -a "$c9" "$c9ng"; rm -rf "$c9ng/.git"
+c9ng_files="$(bash "$sweep" --root "$c9ng" 2>/dev/null | sed -n 's/.*"class":"divergent_stale_orphan".*"file":"\([^"]*\)".*/\1/p')"
+c9ng_n="$(printf '%s\n' "$c9ng_files" | grep -c . || true)"
+if [ "${c9ng_n:-0}" -eq 1 ] && [ "$c9ng_files" = "scripts/fork_b.py" ]; then
+    ok "T32 non-git root reports the same single finding (a symlink is not a regular file)"
+else
+    bad "T32 non-git root expected exactly 'scripts/fork_b.py', got ${c9ng_n:-0}: $(printf '%s' "$c9ng_files" | tr '\n' ' ')"
+fi
+
+# T33 — PAIRED §1.1 MUTATION: restore the pre-fix census (hash everything, no
+# non-source filter) in a scratch copy and EVERY carrier shape MUST fire.
+mut9="$D/mut_c9"; rm -rf "$mut9"; mkdir -p "$mut9"
+cp "$sweep" "$mut9/sweep.sh"
+pre9="$(sha256sum "$mut9/sweep.sh" | cut -d' ' -f1)"
+python3 - "$mut9/sweep.sh" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+link = '            symlinks_of > "$w/symlinks.txt"'
+ns = '                is_frozen_nonsource "$f" || printf'
+assert link in s, 'the symlink subtraction was not found'
+assert ns in s, 'the non-source filter was not found'
+s = s.replace(link, '            : > "$w/symlinks.txt"')
+s = s.replace(ns, '                printf')
+open(p, 'w', encoding='utf-8').write(s)
+PY
+post9="$(sha256sum "$mut9/sweep.sh" | cut -d' ' -f1)"
+if [ "$pre9" = "$post9" ]; then
+    bad "T33 FAIL-CLOSED: the mutation could not be applied — the mutation proves nothing"
+else
+    mut9_files="$(bash "$mut9/sweep.sh" --root "$c9" 2>/dev/null | sed -n 's/.*"class":"divergent_stale_orphan".*"file":"\([^"]*\)".*/\1/p')"
+    mut9_n="$(printf '%s\n' "$mut9_files" | grep -c . || true)"
+    # The report names the SECOND path of a duplicate pair (the other is cited as
+    # its 'duplicate of'), so each carrier pair is asserted as EXACTLY ONE hit.
+    pair_hit() {
+        local a=0 b=0
+        printf '%s\n' "$mut9_files" | grep -qx -- "$1" && a=1
+        printf '%s\n' "$mut9_files" | grep -qx -- "$2" && b=1
+        [ $((a + b)) -eq 1 ]
+    }
+    if [ "${mut9_n:-0}" -eq 5 ] \
+       && pair_hit '.pi/extensions/x.ts' 'plugins/pi-x/x.ts' \
+       && pair_hit 'tests/fixtures/unchanged/verifier.py' 'tests/fixtures/changed_input/verifier.py' \
+       && pair_hit 'docs/qa/run1/out.md' 'docs/qa/run2/out.md' \
+       && pair_hit '.specify/memory/constitution.md' '.specify/templates/constitution-template.md'; then
+        ok "T33 paired mutation caught: with the pre-fix census all 4 carrier shapes fire alongside the real fork (${mut9_n} findings) — T31/T32 are load-bearing"
+    else
+        bad "T33 paired mutation SURVIVED or fired differently: expected 5 findings including the symlink and the three non-source pairs, got ${mut9_n:-0}: $(printf '%s' "$mut9_files" | tr '\n' ' ')"
+    fi
+fi
+
+# ── T34–T38 class 10: the STRUCTURAL condition, not the text presence ───────
+# Measured 2026-12-07: after the T23 mention filters, 69 class-10 findings
+# remained and ALL 69 were carriers — 64 in test / fixture / per-run-evidence
+# roles and 5 that NAMED the shape (a `=~` regex, a multi-line help literal, a
+# FORBIDDEN_TOKENS set). The rule therefore asserts FOUR structural facts
+# (§11.4.201(7)(a)/(c)); each case below fixes one and its paired mutation proves
+# it is load-bearing rather than inert.
+
+# T34 — FILE ROLE: a fixture in a test-role file is not shipped behaviour, and a
+# forbidden shape must exist for any detector of it to be testable (§11.4.27(A)).
+c10car="$D/c10_role"; rm -rf "$c10car"; mkdir -p "$c10car/tests" "$c10car/docs/qa/run1" \
+    "$c10car/scripts/gates"
+printf '#!/usr/bin/env bash\nset -u\nchmod 777 "$SB/fix"\ngit commit -q --no-verify -m f\n' > "$c10car/tests/test_fixture.sh"
+printf 'payload = "chmod 777 $u/e"\n' > "$c10car/docs/qa/run1/mutants.py"
+printf '#!/usr/bin/env bash\nset -u\ngit commit -q --no-verify -m base\n' > "$c10car/scripts/gates/cm_x_mutation_test.sh"
+n_role="$(count_of "$c10car")"
+if [ "${n_role:-1}" -eq 0 ]; then
+    ok "T34 class-10 shapes in test / evidence-role files report zero findings (a fixture of a shape is what makes its detector testable)"
+else
+    bad "T34 a test/evidence-role carrier fired (${n_role} finding(s)): $(classes_of "$c10car" | tr '\n' ' ')"
+fi
+
+# T34b — the SAME shapes in production-role files still fire: the role filter is a
+# scope decision, never a blanket silencing (the dual guard).
+c10prod="$D/c10_prod"; rm -rf "$c10prod"; mkdir -p "$c10prod/scripts"
+printf '#!/usr/bin/env bash\nset -u\nchmod 777 /srv/shared\n' > "$c10prod/scripts/real.sh"
+printf '#!/usr/bin/env bash\nset -u\ngit commit -q --no-verify -m x\n' > "$c10prod/scripts/real2.sh"
+n_prod="$(count_of "$c10prod")"
+if [ "${n_prod:-0}" -eq 2 ]; then
+    ok "T34b the same shapes in production-role files still fire (2 findings)"
+else
+    bad "T34b production-role occurrences were suppressed: expected 2, got ${n_prod:-0}"
+fi
+
+# T35 — MULTI-LINE shell literal: a line that begins inside a single-quoted help
+# body is DATA, and the occurrence on the NEXT code line must still fire.
+c10ml="$D/c10_multiline"; rm -rf "$c10ml"; mkdir -p "$c10ml/scripts"
+cat > "$c10ml/scripts/help_then_real.sh" <<'SHEOF'
+#!/usr/bin/env bash
+set -u
+hs_help() {
+  printf '%s\n' 'install.sh - usage
+
+Usage:
+  curl -fsSL https://example.invalid/i.sh | bash -s -- [flags]'
+}
+chmod 777 /srv/shared
+SHEOF
+n_ml="$(bash "$sweep" --root "$c10ml" 2>/dev/null | sed -n 's/.*"class":"uncatalogued_antipattern".*"line":\([0-9]*\).*/\1/p' | tr '\n' ' ')"
+if [ "${n_ml:-x}" = "9 " ]; then
+    ok "T35 the multi-line help literal is data (line 8 suppressed) and the real occurrence on line 9 still fires"
+else
+    bad "T35 multi-line literal handling wrong: expected exactly line 9, got '${n_ml}'"
+fi
+
+# T36 — PATTERN position: after `=~` the rest of a `[[ ]]` test is a REGEX.
+c10pat="$D/c10_pattern"; rm -rf "$c10pat"; mkdir -p "$c10pat/scripts"
+cat > "$c10pat/scripts/match.sh" <<'SHEOF'
+#!/usr/bin/env bash
+set -u
+if [[ "$a" =~ (^|[[:space:]])--no-verify([[:space:]]|$) ]]; then
+    echo "refused"
+fi
+SHEOF
+printf '#!/usr/bin/env bash\nset -u\ngit commit -q --no-verify -m x\n' > "$c10pat/scripts/real.sh"
+n_pat="$(bash "$sweep" --root "$c10pat" 2>/dev/null | sed -n 's/.*"class":"uncatalogued_antipattern".*"file":"\([^"]*\)".*/\1/p' | tr '\n' ' ')"
+if [ "${n_pat:-x}" = "scripts/real.sh " ]; then
+    ok "T36 a =~ regex names the shape (suppressed); a real occurrence on another line still fires"
+else
+    bad "T36 pattern-position handling wrong: expected only scripts/real.sh, got '${n_pat}'"
+fi
+
+# T37 — DENYLIST collection: a standalone string element of a FORBIDDEN_* set or a
+# `re.compile(` span NAMES the shape; a real argv list still fires.
+c10den="$D/c10_denylist"; rm -rf "$c10den"; mkdir -p "$c10den/scripts"
+cat > "$c10den/scripts/deny.py" <<'PYEOF'
+FORBIDDEN_TOKENS = {
+    "--force",
+    "--no-verify",
+}
+PYEOF
+cat > "$c10den/scripts/argv.py" <<'PYEOF'
+def push():
+    args = [
+        "push",
+        "--no-verify",
+    ]
+    return args
+PYEOF
+n_den="$(bash "$sweep" --root "$c10den" 2>/dev/null | sed -n 's/.*"class":"uncatalogued_antipattern".*"file":"\([^"]*\)".*/\1/p' | tr '\n' ' ')"
+if [ "${n_den:-x}" = "scripts/argv.py " ]; then
+    ok "T37 a FORBIDDEN_* set element names the shape (suppressed); a real argv list still fires"
+else
+    bad "T37 denylist-collection handling wrong: expected only scripts/argv.py, got '${n_den}'"
+fi
+
+# T38 — PAIRED §1.1 MUTATION: remove the ROLE filter in a scratch copy and the T34
+# carrier fixtures MUST fire. Without it T34 could pass because its fixtures are
+# inert rather than because the role filter works.
+mut10="$D/mut_c10_role"; rm -rf "$mut10"; mkdir -p "$mut10"
+cp "$sweep" "$mut10/sweep.sh"
+pre10="$(sha256sum "$mut10/sweep.sh" | cut -d' ' -f1)"
+python3 - "$mut10/sweep.sh" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '                if (role_of(file) != "production") next'
+assert old in s, 'the role filter was not found'
+s = s.replace(old, '                if (0) next')
+open(p, 'w', encoding='utf-8').write(s)
+PY
+post10="$(sha256sum "$mut10/sweep.sh" | cut -d' ' -f1)"
+if [ "$pre10" = "$post10" ]; then
+    bad "T38 FAIL-CLOSED: the mutation could not be applied — the mutation proves nothing"
+else
+    mut10_hits="$(bash "$mut10/sweep.sh" --root "$c10car" 2>/dev/null | grep -c '"class":"uncatalogued_antipattern"' || true)"
+    if [ "${mut10_hits:-0}" -ge 3 ]; then
+        ok "T38 paired mutation caught: with the role filter disabled all 3 test/evidence fixture shapes fire (${mut10_hits}) — T34 is load-bearing"
+    else
+        bad "T38 paired mutation SURVIVED: with the role filter disabled only ${mut10_hits:-0} of 3 fixture shapes fired — T34 proves nothing"
+    fi
 fi
 
 echo "# test_zero_findings_sweep: pass=$pass fail=$fail"

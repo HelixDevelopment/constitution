@@ -100,7 +100,7 @@ pass() { say "  PASS  [$GATE] $*"; }
 fail() { printf '  FAIL  [%s] %s\n' "$GATE" "$*" >&2; FAILS=$((FAILS + 1)); }
 
 TMP=""
-cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+cleanup() { [ -z "$TMP" ] || rm -rf "${TMP:?}"; }
 trap cleanup EXIT INT TERM
 
 PLUGIN_NAME="helix"

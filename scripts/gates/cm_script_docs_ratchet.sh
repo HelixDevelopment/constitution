@@ -57,9 +57,9 @@
 # `README` would appear documented by the index).
 #
 # ── Exclusion fence (closed set, §11.4.224(E)) ──────────────────────────────
-# A file under `scripts/` is OUT of scope only under one of these four
+# A file under `scripts/` is OUT of scope only under one of these five
 # justified classes. Every exclusion is named in no other place, and adding a
-# fifth class requires editing this comment in a reviewable commit — the same
+# sixth class requires editing this comment in a reviewable commit — the same
 # fence discipline §11.4.224(E) applies to a coverage corpus:
 #   E1 non-shipping-fixtures-and-golden-assets — any path with a `fixtures`,
 #      `fixture`, `testdata` or `golden` segment. These are synthetic inputs
@@ -78,12 +78,30 @@
 #      one-line forwarding shim (for example `scripts/release.sh` ->
 #      `scripts/release/release_all.sh`) is judged by the real script it points
 #      at, which stays in scope. MEASURED at 2 here.
+#   E5 disposable-test-residue — a path whose BASENAME begins with `.`. A
+#      mutation test snapshots the script under test to a pid-suffixed temp copy
+#      (for example `scripts/fastcycle/tests/.con097_mut_$$.sh`) and removes it
+#      from a `trap ... EXIT`; a SIGKILLed or timed-out run cannot run that trap,
+#      so the copy survives as debris. Such a file is never an authored project
+#      script — it is a runtime artefact of a tool, the §11.4.30 "build
+#      derivative" class — and counting it charged the ratchet for a test run
+#      that was killed rather than for documentation debt, which is exactly the
+#      §11.4.201(1) false-positive REFUSAL that blocks an unrelated build.
+#      CALIBRATION (measured 2026-12-06): zero dot-prefixed `.sh`/`.py`/`.bash`/
+#      `.zsh` basenames are TRACKED under `scripts/` in this tree
+#      (`git ls-files scripts/ | grep -cE '/\.[^/]+\.(sh|py|bash|zsh)$'` = 0),
+#      so this class excludes nothing an author ever wrote: hidden files under
+#      `scripts/` are, by house convention, never project scripts. A NEW script
+#      an author adds is not dot-prefixed and stays fully in scope, so the
+#      pre-commit value of the census (catch an undocumented script the moment
+#      it lands) is preserved.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_script_docs_ratchet.sh [--root <dir>] [--baseline <path>]
 #                             [--needle <relpath>] [--min-header-lines <n>]
 #                             [--min-guide-lines <n>]
-#                             [--census-only] [--print-baseline] [--quiet]
+#                             [--census-only] [--list-missing] [--print-baseline]
+#                             [--quiet]
 #     --root <dir>              project root holding `scripts/` and
 #                               `docs/scripts/` (default: two levels above this
 #                               script, i.e. this constitution checkout; the
@@ -102,6 +120,21 @@
 #     --census-only             print the census and exit 0 WITHOUT a verdict.
 #                               Informational only; a caller that treats this
 #                               as a PASS has misread it (§11.4.1).
+#     --list-missing            print the IDENTITY of every not-fully-documented
+#                               script — `<project-relative path><TAB><kind>`,
+#                               kind in `missing_insource|missing_guide|missing_both`
+#                               — sorted by path, and exit 0 WITHOUT a verdict.
+#                               The census reports COUNTS; a count cannot be
+#                               acted on, so without this every operator who
+#                               wanted to pay the debt had to rebuild the
+#                               enumeration by hand — and a hand-rolled scan
+#                               diverges from this one on exactly the shapes
+#                               that matter (scripts one directory deeper, the
+#                               `.py` population, the E1–E5 fence), silently
+#                               missing files (§11.4.274: mechanical work
+#                               belongs in the tool, never re-derived by hand;
+#                               §11.4.273: an unauditable census is not
+#                               evidence). Informational only — never a PASS.
 #     --print-baseline          emit a baseline TSV for the CURRENT census on
 #                               stdout. Used once to seed the checked-in file
 #                               and to regenerate it after genuine debt is paid.
@@ -176,7 +209,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 root="$(cd "${here}/../.." && pwd)"
 baseline_rel="docs/findings/script_docs_ratchet.tsv"
 needle_rel="scripts/gates/cm_script_docs_ratchet.sh"
-mode="check"      # check | census | print-baseline
+mode="check"      # check | census | list-missing | print-baseline
 quiet=""
 
 usage() {
@@ -194,6 +227,7 @@ while [ $# -gt 0 ]; do
         --min-header-lines) MIN_HEADER_LINES="${2:-}"; shift 2 || { echo "${GATE}: usage — --min-header-lines needs a value" >&2; exit 64; } ;;
         --min-guide-lines)  MIN_GUIDE_LINES="${2:-}"; shift 2 || { echo "${GATE}: usage — --min-guide-lines needs a value" >&2; exit 64; } ;;
         --census-only)      mode="census"; shift ;;
+        --list-missing)     mode="list-missing"; shift ;;
         --print-baseline)   mode="print-baseline"; shift ;;
         --quiet)            quiet="1"; shift ;;
         -h|--help)          usage ;;
@@ -243,10 +277,20 @@ done { next }
     gsub(/^[ \t]+/, "", line); gsub(/[ \t]+$/, "", line)
     if (!seen) {
         if (line == "") next
-        if (line ~ /^"""/ || line ~ /^'''/) {
-            mode = "py"; q = substr(line, 1, 3); seen = 1
-            if (line ~ /^""".*"""$/ || line ~ /^'''.*'''$/) { done = 1; next }
-            if (line != q) n++
+        # A Python module docstring may carry a string PREFIX: `r"""` (raw, used
+        # for regex-heavy prose such as scripts/constitution_ext/ext_yaml.py),
+        # `u"""`, `b"""`, `rb"""`, `'''` variants and their upper-case forms. The
+        # prefix is not documentation-invisible: strip up to two prefix letters
+        # before the triple-quote test, otherwise a fully documented module reads
+        # as having NO header block at all — the §11.4.201(1) false-positive
+        # refusal this gate must never produce (measured 2026-12-06: exactly one
+        # such file in the tree, and it is documented in nine lines).
+        pl = line
+        sub(/^[rRuUbB][rRuUbB]?/, "", pl)
+        if (pl ~ /^"""/ || pl ~ /^'''/) {
+            mode = "py"; q = substr(pl, 1, 3); seen = 1
+            if (pl ~ /^""".*"""$/ || pl ~ /^'''.*'''$/) { done = 1; next }
+            if (pl != q) n++
             next
         }
         if (line ~ /^#/) { mode = "sh"; seen = 1; n++; next }
@@ -260,13 +304,14 @@ done { next }
 END { flush() }
 AWK_EOF
 
-# ── Enumerate the population, excluding the declared fence (E1–E3 at find
-# time; E4 is structural — `-type f` never yields a symlink) ─────────────────
+# ── Enumerate the population, excluding the declared fence (E1–E3 and E5 at
+# find time; E4 is structural — `-type f` never yields a symlink) ────────────
 find "$scripts_dir" -type f \
     \( -name '*.sh' -o -name '*.py' -o -name '*.bash' -o -name '*.zsh' \) \
     -not -path '*/fixtures/*' -not -path '*/fixture/*' \
     -not -path '*/testdata/*' -not -path '*/golden/*' \
     -not -path '*/third_party/*' \
+    -not -name '.*' \
     -print0 > "${tmp_dir}/population.nul"
 find_rc=$?
 if [ "$find_rc" -ne 0 ]; then
@@ -283,7 +328,7 @@ fi
 
 # Count the exclusions that `find` applied structurally, so the fence is
 # REPORTED rather than merely applied (§11.4.224(E): enumerated, never silent).
-excl_fixtures=0; excl_third_party=0; excl_symlink=0
+excl_fixtures=0; excl_third_party=0; excl_symlink=0; excl_dotfile=0
 while IFS= read -r -d '' p; do
     excl_fixtures=$((excl_fixtures + 1))
 done < <(find "$scripts_dir" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.bash' -o -name '*.zsh' \) \
@@ -295,6 +340,10 @@ done < <(find "$scripts_dir" -type f \( -name '*.sh' -o -name '*.py' -o -name '*
 while IFS= read -r -d '' p; do
     excl_symlink=$((excl_symlink + 1))
 done < <(find "$scripts_dir" -type l -print0 2>/dev/null)
+while IFS= read -r -d '' p; do
+    excl_dotfile=$((excl_dotfile + 1))
+done < <(find "$scripts_dir" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.bash' -o -name '*.zsh' \) \
+            -name '.*' -print0 2>/dev/null)
 
 xargs -0 -r awk -f "$awk_prog" < "${tmp_dir}/population.nul" > "$census_tsv"
 awk_rc=$?
@@ -392,6 +441,7 @@ missing_insource=0
 missing_guide=0
 missing_both=0
 fully=0
+missing_rows=()
 declare -A dir_missing=()
 declare -A dir_pop=()
 while IFS=$'\t' read -r path header_lines gen_flag; do
@@ -421,6 +471,11 @@ while IFS=$'\t' read -r path header_lines gen_flag; do
     [ "$gd" -eq 1 ]  || missing_guide=$((missing_guide + 1))
     [ "$ins" -eq 1 ] || [ "$gd" -eq 1 ] || missing_both=$((missing_both + 1))
     dir_missing["$dir"]=$(( ${dir_missing["$dir"]:-0} + 1 ))
+    # Identity, not just the count — see the `--list-missing` usage note.
+    if [ "$ins" -eq 0 ] && [ "$gd" -eq 0 ]; then kind="missing_both"
+    elif [ "$ins" -eq 0 ]; then kind="missing_insource"
+    else kind="missing_guide"; fi
+    missing_rows+=("${rel}"$'\t'"${kind}")
 done < "$census_tsv"
 
 total_missing=$(( missing_insource + missing_guide - missing_both ))
@@ -435,7 +490,7 @@ fi
 
 # ── Baseline emission (seeding / regeneration) ──────────────────────────────
 measured_on="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-pop_extra="excluded: fixtures/golden ${excl_fixtures}, third_party ${excl_third_party}, generated ${excl_generated}, symlink-shim ${excl_symlink}; instrument-silent(zero-byte) ${instrument_silent}"
+pop_extra="excluded: fixtures/golden ${excl_fixtures}, third_party ${excl_third_party}, generated ${excl_generated}, symlink-shim ${excl_symlink}, dot-prefixed-residue ${excl_dotfile}; instrument-silent(zero-byte) ${instrument_silent}"
 
 emit_baseline() {
     echo "# script_docs_ratchet.tsv — §11.4.18 script-documentation debt ratchet (MONOTONE-DECREASING)."
@@ -489,13 +544,30 @@ fi
 echo "${GATE}: census root=${root} needle=${needle_state}"
 echo "${GATE}: population=${population} scripts | fully-documented=${fully} | NOT fully documented=${total_missing} (${pct_of_population})"
 echo "${GATE}:   missing_insource=${missing_insource}  missing_guide=${missing_guide}  missing_both=${missing_both}"
-echo "${GATE}:   exclusions applied — E1 fixtures/golden=${excl_fixtures} E2 generated=${excl_generated} E3 third_party=${excl_third_party} E4 symlink-shim=${excl_symlink}; instrument-silent(zero-byte)=${instrument_silent}"
+echo "${GATE}:   exclusions applied — E1 fixtures/golden=${excl_fixtures} E2 generated=${excl_generated} E3 third_party=${excl_third_party} E4 symlink-shim=${excl_symlink} E5 dot-prefixed-residue=${excl_dotfile}; instrument-silent(zero-byte)=${instrument_silent}"
 echo "${GATE}:   floors — in-source block >= ${MIN_HEADER_LINES} non-blank header lines; guide >= ${MIN_GUIDE_LINES} non-blank lines + an H1 (${guide_total} guide files on disk)"
 if [ -z "$quiet" ] && [ "$total_missing" -gt 0 ]; then
     echo "${GATE}: per-directory debt (TOTAL metric — sequence the work by this, biggest first):"
     while IFS=$'\t' read -r cnt d; do
         printf '%s:     dir:%-26s %5d of %5d missing\n' "$GATE" "$d" "$cnt" "${dir_pop[$d]:-0}"
     done < <(for d in "${!dir_missing[@]}"; do printf '%s\t%s\n' "${dir_missing[$d]}" "$d"; done | sort -rn -k1,1)
+fi
+
+if [ "$mode" = "list-missing" ]; then
+    # The audit trail behind the counts above. Sorted for a stable signature;
+    # the row count is asserted against TOTAL so the list and the tally can
+    # never drift apart (a list that disagrees with the count it explains is
+    # the very ambiguity this mode exists to remove).
+    if [ "${#missing_rows[@]}" -gt 0 ]; then
+        printf '%s\n' "${missing_rows[@]}" | sort
+    fi
+    listed=${#missing_rows[@]}
+    if [ "$listed" -ne "$total_missing" ]; then
+        echo "${GATE}: BLIND — --list-missing produced ${listed} rows for a TOTAL of ${total_missing}; the listing and the census disagree" >&2
+        exit 2
+    fi
+    echo "${GATE}: LIST-MISSING — ${listed} row(s) above (informational; this exit is NOT a PASS, §11.4.1)" >&2
+    exit 0
 fi
 
 if [ "$mode" = "census" ]; then

@@ -209,7 +209,7 @@ worker() { # worker ID -> $S/res/<ID>.tsv : id status n killers
   else
     printf '%s\tSURVIVED\t0\t-\n' "$id" > "$S/res/$id.tsv"
   fi
-  chmod -R u+rwx "$m" 2>/dev/null; rm -rf "$m"
+  chmod -R u+rwx "$m" 2>/dev/null; rm -rf "${m:?}"
 }
 export -f worker build_mirror run_all pass_ids
 export S TOOL ANALYZER SUITES HERE SNAP

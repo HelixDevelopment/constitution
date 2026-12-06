@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Inputs: the store-tier suite alongside; TMPDIR pointed at a NON-canonical path (a "." or ".." component).
+# Outputs: the per-case E2 / E2b / L1 / L2 verdict lines plus the final verdict.
+# Side-effects: a mktemp tree only; the caller's TMPDIR is never modified.
+# Dependencies: bash, coreutils.
+# Cross-refs: CON-033 review finding R5-F2, §11.4.115 (RED-first: the case failed before the fix),
+#             §11.4.289 (the real store-tier suite runs, no doubles).
 # RED-first regression (CON-033 review R5-F2): the store-tier suite must give the
 # same verdicts when TMPDIR is a NON-canonical path (a "." or ".." component), as the
 # tier reason names the resolved path. Before the fix E2/E2b/L1/L2 FAILED there.

@@ -1,0 +1,15 @@
+# SEQUENCE_MANIFEST.tsv — DATA for CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW (§11.4.258).
+# Three TAB-separated fields:  workflow_id<TAB>diagram_path<TAB>participant
+# A participant is matched against a `participant <X>` / `participant <X> as <label>`
+# line INSIDE the sequenceDiagram block, so a name appearing only in prose or only in
+# a message text does not satisfy the gate.
+# This repository's DATA: the participants docs/diagrams/*.md declare, read from the
+# files on 2026-12-07.
+agent-selection	docs/diagrams/agent_selection_sequence.md	User
+agent-selection	docs/diagrams/agent_selection_sequence.md	install_constitution.sh
+agent-selection	docs/diagrams/agent_selection_sequence.md	Detection
+agent-selection	docs/diagrams/agent_selection_sequence.md	Agent
+tracker-outbound	docs/diagrams/tracker_mirror_sequence.md	issue_sync.sh
+tracker-outbound	docs/diagrams/tracker_mirror_sequence.md	issue_sync.cli
+tracker-outbound	docs/diagrams/tracker_mirror_sequence.md	docs/workable_items.db
+tracker-outbound	docs/diagrams/tracker_mirror_sequence.md	tracker API

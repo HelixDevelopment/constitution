@@ -85,7 +85,7 @@ cleanup_worktrees() {
         while IFS= read -r _wt; do
             [ -n "$_wt" ] || continue
             git -C "$CONST_ROOT" worktree remove --force "$_wt" >/dev/null 2>&1
-            rm -rf "$_wt" 2>/dev/null
+            rm -rf "${_wt:?}" 2>/dev/null
         done <"$WT_CLEANUP_LIST"
     fi
 }
@@ -363,7 +363,7 @@ make_disposable_commit() {
         >/dev/null 2>&1
     _sha=$(git -C "$_wt" rev-parse HEAD 2>/dev/null)
     git -C "$CONST_ROOT" worktree remove --force "$_wt" >/dev/null 2>&1
-    rm -rf "$_wt" 2>/dev/null
+    rm -rf "${_wt:?}" 2>/dev/null
     echo "$_sha"
 }
 

@@ -1,7 +1,7 @@
 # Gate System Guide — task by task
 
-**Revision:** 4
-**Last modified:** 2026-12-06T16:51:35Z
+**Revision:** 5
+**Last modified:** 2026-12-06T19:31:57Z
 
 | Field | Value |
 |---|---|
@@ -178,14 +178,15 @@ unvalidated instrumentation; §1.1 forbids shipping it.
 
 ### Step 4 — write the §11.4.18 companion doc
 
-`docs/scripts/cm_my_check.md` — and it is the fleet's norm, not an exception. Measured 2026-12-06: 234
-scripts match `scripts/gates/cm_*.sh` once their 234 `*_mutation_test.sh` companions are excluded, and
-232 of those 234 already carry a `docs/scripts/<same-name>.md`; the 2 without are the just-landed
-`cm_doc_revision_header_present` gate and its mutation test, whose docs are the owed work. `ls
-docs/scripts/cm_*.md` returns 470 — that is one doc per gate, one per mutation test, and four for the
-`cm_submodule_pin_not_downgraded` sub-checks. (The 2026-12-04 note in this spot claimed 4 documented
-gates out of 224; both numbers were wrong.) Re-measure the two counts before quoting them: the fleet
-grows, and a count in prose rots the moment it is written.
+`docs/scripts/cm_my_check.md` — and it is the fleet's norm, not an exception. Measured 2026-12-06T19:27Z: 249
+scripts match `scripts/gates/cm_*.sh` once their 255 `*_mutation_test.sh` and 2 `*_selftest.sh` companions are
+excluded, and **all 249 already carry a `docs/scripts/<same-name>.md`**. `ls docs/scripts/cm_*.md` returns
+497 — one doc per gate, one per mutation test, and a few for multi-part gates. A new gate landed without
+its companion re-opens the gap, so this is a standing obligation, not a one-off cleanup.
+Re-measure before quoting (`bash scripts/badges/compute_badges.sh --facts | grep '^GATES='` and
+`ls docs/scripts/cm_*.md | wc -l`): the fleet grows, and a count in prose rots the moment it is written.
+(The 2026-12-04 note in this spot said 4 documented gates out of 224, and a later one said 232 of 234;
+both were already wrong when they were written.)
 
 ### Step 5 — check the ledger
 
@@ -366,18 +367,24 @@ CONSUMER_ROOT="$PWD" bash scripts/gates/covenant_propagation_suite.sh gates --ro
 
 Exit `0` = every entry `0`. Exit `1` = at least one entry non-zero.
 
-**Read the last four lines, not only the exit code:**
+**Read the last four lines, not only the exit code** (measured 2026-12-06 on a fully initialised
+checkout; on a non-recursive clone the carrier count shrinks and the NOTE below appears):
 
+```text
+suite(gates): 117 entries, 117 exit-0, 0 non-zero — over 47 carrier(s)
 ```
-suite(gates): 113 entries, 112 exit-0, 1 non-zero — over 6 carrier(s)
+
+On a **non-recursive clone** the same command prints the honest scope note instead of a wide count:
+
+```text
 suite(gates): NOTE — only 6 carrier(s) audited. On a non-recursive clone most
 suite(gates):        carriers live inside uninitialised submodules and are NOT audited.
 suite(gates):        A GREEN verdict here covers a far smaller surface than a fully
 suite(gates):        populated checkout (§11.4.6 — the count is part of the claim).
 ```
 
-`113 entries` = the 110 data-pack rows + the suite's own three self-entries. `over 6 carrier(s)` on
-a non-recursive clone is the honest scope of the claim.
+`117 entries` = the 114 data-pack rows + the suite's own three self-entries. The carrier count is the
+honest scope of the claim; re-derive it rather than quoting this one.
 
 To run the paired mutations for the whole family:
 

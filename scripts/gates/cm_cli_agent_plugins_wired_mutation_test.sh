@@ -78,7 +78,7 @@ for s in action_prefix_lib.sh generate_agent_prefix_commands.sh \
 	cp -a "$ROOT/scripts/$s" "$PRISTINE/scripts/$s"
 done
 
-reset_work() { rm -rf "$WORK"; cp -a "$PRISTINE" "$WORK"; }
+reset_work() { rm -rf "${WORK:?}"; cp -a "$PRISTINE" "$WORK"; }
 
 # run_gate <label> — prints combined output, returns the gate's exit code
 run_gate() { bash "$GATE" --root "$WORK" 2>&1; }

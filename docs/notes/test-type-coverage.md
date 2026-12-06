@@ -1,7 +1,7 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 8
-**Last modified:** 2026-12-06T17:26:37Z
+**Revision:** 10
+**Last modified:** 2026-12-06T19:37:03Z
 
 **Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1287 rows),
 **13 of the 15 §11.4.27 test types are COVERED, 2 are PARTIAL and 0 are SKIPPED** — `ddos` and `scaling`
@@ -172,16 +172,38 @@ Still open, and why (never claimed done):
   (`e2e: PASS 31 FAIL 0`), then four installer mutations, each one re-running the UNMODIFIED suite against a
   fresh upstream built from the mutated seed — all four KILLED, `mutation: PASS 5 FAIL 0 of 5`, exit 0, 295 s.
 - **full-automation — still PARTIAL, see its own bullet below.**
-- **full-automation — PARTIAL (COVERED -> PARTIAL on 2026-12-06).** The paired §1.1 mutation driver exists
-  (`tests/test_run_full_suite_mutations.sh`, which copies the runner + engine into a scratch tree, applies one
-  mutation at a time and requires `tests/test_run_full_suite.sh` to fail), but its **baseline is RED on this
-  tree**, so it concludes nothing: measured 2026-12-06
-  `FAIL baseline: unmutated copy fails (passed=1200 failed=3); nothing concluded`, and the three baseline
-  failures are real and unrelated to its mutants — `CON-030 r4 io lint: sites=32 problems=7` (I/O calls
-  without an `# io: gov|write|not-gov` class), that lint's control needle, and
-  `CON-027 RED: the mutant could not be built (PREMISE GONE: the CON-027 re-proof block was not found)`.
-  Closing it needs those three checks fixed in `scripts/run_full_suite.sh` / `tests/test_run_full_suite.sh`,
-  after which the mutation sweep must run green; a red baseline is not a proof of anything (§11.4.201(1)).
+- **full-automation — PARTIAL (COVERED -> PARTIAL on 2026-12-06; baseline repaired 2026-12-07).** The paired §1.1
+  mutation driver exists (`tests/test_run_full_suite_mutations.sh`, which copies the runner + engine into a scratch
+  tree, applies one mutation at a time and requires `tests/test_run_full_suite.sh` to fail). On 2026-12-06 its
+  baseline was RED — `FAIL baseline: unmutated copy fails (passed=1200 failed=3); nothing concluded` — so it
+  concluded nothing. Those three baseline failures are now FIXED. Two were test-instrument defects and none was a
+  product defect, and no failing check, control or assertion was weakened or skipped to reach green:
+  (a) `CON-030 r4 io lint: sites=32 problems=7` — the lint read an `# io:` class only from the I/O call's own
+  lines, but the engine is formatter-wrapped, so a class written on the CLOSING line of the logical statement
+  (`with (` / `  open(p, "rb") as fh` / `):  # io: not-gov`) was invisible to it. All 7 sites were in fact
+  correctly classed. The lint now maps every physical row to the last row of its logical statement (`tokenize`)
+  and keeps the call's own line as the first choice; the positive control (32 sites >= 25) and both control
+  needles are unchanged and still catch their injected defects;
+  (b) `CON-030 r4 io lint control needle: read_roster reading by itself is NOT caught` — a CONSEQUENCE of (a), not
+  an independent defect: the lint prints only `probs[:3]`, and the 7 false positives pushed the needle's own
+  finding to position 8. Fixed by (a), with no change to the needle or its assertion;
+  (c) `CON-027 RED: the mutant could not be built (PREMISE GONE ...)` — the RED-mutant builder cut the re-proof
+  block by an exact trailing literal `f'cannot be re-proved: {prob}')` + newline that the reformatted engine no
+  longer contains (the message is now a double-quoted f-string, closing `)` on its own line). The builder now
+  locates the block STRUCTURALLY — the one `for` loop that calls `resume_problem`, cut by ast
+  `lineno`/`end_lineno` — so reformatting cannot break it, and a genuinely missing guard still fails LOUDLY
+  (PREMISE GONE).
+  Measured 2026-12-07 after the repair: `passed=1205 failed=0`, exit 0, and the driver's own baseline gate is
+  satisfied — `ok   baseline: unmutated copy passes the self-test`.
+  STILL OPEN (a second, separate blocker — NOT a baseline failure): the mutant table's anchors have rotted. Of
+  198 rows, 139 anchor uniquely on the current engine and 59 occur 0 times (measured 2026-12-07 by applying each
+  row's own substitution; e.g. M2's conjuncts are now one-per-line, and M1's message was rewritten from
+  `"rc_%d_without_runner_timeout" % rc` to the f-string `f"rc_{rc}_without_runner_timeout"`, so the targeted
+  behaviour is still present in both). The driver counts a stale anchor as `not_applicable` and exits non-zero on
+  it (`[ "$bad" -eq 0 ]`), so the sweep cannot conclude green until each stale row is re-anchored onto the
+  equivalent current code or retired with a written reason (the header already retires M5 M8 M9b M23 M36 and M13
+  that way). That work is per-mutant and each survivor must be proven killed by its own suite run, so this type
+  stays PARTIAL until it is done: an inconclusive sweep is not a proof of anything (§11.4.201(1)).
 
 - **HelixQA — PARTIAL (moved off SKIPPED on 2026-12-06).** Done in this change: declared in `helix-deps.yaml`
   (`name: helixqa`, `ssh_url: git@github.com:HelixDevelopment/HelixQA.git`, `ref: 618b8b4d…`, layout
@@ -319,6 +341,51 @@ the two new mutation drivers under `tests/`. NOTE (owed, mechanical): adding tho
 generated census block in `docs/guides/full_suite_runner_guide.md` stale (`sh/entry=524 total=1277` recorded
 there, `sh/entry=526 total=1279` measured); `bash scripts/run_full_suite.sh --sync-guide` regenerates it and
 was outside this change's file scope.
+
+## 2026-12-06 (later the same day): the remaining seven types PROVEN — unproven 11 -> 0
+
+This supersedes the "expected to differ" paragraph in the section above, which described the state
+only until the rest of the matrix got the same proof-of-failure treatment. It has now had it:
+`stress`, `performance`, `benchmarking`, `ui`, `ux`, `chaos` and `Challenges` each carry a registered
+paired §1.1 mutation test that the gate FOUNDS AND OPENS, so the gate's own `(unproven=N)` is **0** and
+its count and this document's tally agree.
+
+Measured with `bash tests/test_type_coverage.sh --matrix` (exit 0; the assertion run `bash
+tests/test_type_coverage.sh` is also exit 0 at this revision):
+
+```text
+TYPE             MEASURED RECORDED  VERDICT        PROOF
+unit                    7  COVERED  ok             mutation:tests/toon/test_mutation.py
+integration             5  COVERED  ok             mutation:tests/toon/test_mutation.py
+e2e                     5  COVERED  ok             mutation:tests/install/test_e2e_mutations.sh
+full-automation        14  PARTIAL  ok             -
+security               24  COVERED  ok             mutation:tests/security/test_ddos_resilience_mutations.sh
+ddos                    2  COVERED  ok             mutation:tests/security/test_ddos_resilience_mutations.sh
+scaling                 2  COVERED  ok             mutation:tests/scaling/test_parallel_scaling_mutations.sh
+chaos                  12  COVERED  ok             mutation:scripts/issue_sync/tests/test_transport_chaos_mutation.py
+stress                  6  COVERED  ok             mutation:tests/stress/test_stress_mutations.sh
+performance             7  COVERED  ok             mutation:tests/perf/test_perf_mutations.sh
+benchmarking            2  COVERED  ok             mutation:tests/bench/test_benchmarking_mutations.sh
+ui                      3  COVERED  ok             mutation:tests/ui/test_ui_mutations.sh
+ux                      2  COVERED  ok             mutation:tests/ux/test_ux_mutations.sh
+Challenges              2  COVERED  ok             mutation:tests/challenges/test_challenges_mutations.sh
+HelixQA                 1  PARTIAL  ok             -
+  submodule             -  present  NOTE
+  submodule             -  present  NOTE
+TOTALS: rows=1287 runall=14  COVERED=13 (unproven=0) PARTIAL=2 SKIPPED=0 types=15
+(--matrix: measurement only, no assertion)
+```
+
+So the honest state of §11.4.27 breadth is **13 COVERED-with-proof, 2 PARTIAL, 0 SKIPPED, 0 unproven**:
+`full-automation` (its proof baseline is RED: 1200 passed / 3 failed) and `HelixQA` (one row, no
+paired mutation driver yet) remain the two honest PARTIALs, each with its blocker named in the
+disposition table. Re-derive rather than quoting: the gate's `TOTALS` line is the number of record
+(§11.4.201: this document's tally and the gate's count were allowed to differ only while the
+remaining seven types were unproven).
+
+Two counts in this document are now stale by design and should not be quoted: the manifest census
+block in `docs/guides/full_suite_runner_guide.md` recorded `sh/entry=524 total=1277` and now reads
+`sh/entry=534 total=1287` after `bash scripts/run_full_suite.sh --sync-guide` regenerated it.
 
 ## Cross-references
 

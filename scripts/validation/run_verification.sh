@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Inputs      : every constitution/submodules/* entry that provides V&V capabilities, discovered at run time.
+# Outputs     : per-submodule verdict lines plus a summary; non-zero when any submodule fails.
+# Side-effects: each submodule's own harness writes its own evidence directory (this driver writes none).
+# Dependencies: bash, git, and whatever V&V tool each discovered submodule ships.
+# Cross-refs  : §11.4.2 (recorded evidence), §11.4.108 (four-layer verification), §1.1 (paired mutation).
 # run_verification.sh — Deterministic validation & verification harness
 # Runs all submodules in constitution/submodules/ that provide V&V capabilities.
 # Constitution §11.4.2: Recorded-evidence requirement

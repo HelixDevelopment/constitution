@@ -513,7 +513,11 @@ add it, rather than leaving the question open.
 - [cm_decisions_wizard_safety.sh](cm_decisions_wizard_safety.md)
 - [cm_dependency_adoption_admitted.sh](cm_dependency_adoption_admitted.md)
 - [cm_dependency_register_verdicts.sh](cm_dependency_register_verdicts.md)
+- [cm_architecture_diagram_present_accurate.sh](cm_architecture_diagram_present_accurate.md)
+- [cm_dataflow_diagram_per_service.sh](cm_dataflow_diagram_per_service.md)
 - [cm_diagram_embedded_not_orphan.sh](cm_diagram_embedded_not_orphan.md)
+- [cm_sequence_diagram_per_critical_workflow.sh](cm_sequence_diagram_per_critical_workflow.md)
+- [cm_statemachine_diagram_per_stateful_entity.sh](cm_statemachine_diagram_per_stateful_entity.md)
 - [cm_escape_ratchet.sh](cm_escape_ratchet.md)
 - [cm_escape_ratchet_selftest.sh](cm_escape_ratchet_selftest.md)
 - [cm_every_finding_closed_or_tracked.sh](cm_every_finding_closed_or_tracked.md)
@@ -972,6 +976,10 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_dependency_adoption_admitted_mutation_test](cm_dependency_adoption_admitted_mutation_test.md) | Removes the FR-021 sweep precondition so a missing sweep result reads as "no findings"; three surgical guards must stay green. |
 | [cm_dependency_register_verdicts_mutation_test](cm_dependency_register_verdicts_mutation_test.md) | Collapses the description axis so a name match alone resolves VERIFIED, re-introducing the measured A-001 name-collision failure. |
 | [cm_diagram_embedded_not_orphan_mutation_test](cm_diagram_embedded_not_orphan_mutation_test.md) | Six cases proving a one-hop-up reachability break still fails, not only a broken final link. |
+| [cm_architecture_diagram_present_accurate_mutation_test](cm_architecture_diagram_present_accurate_mutation_test.md) | Six cases: the declared element removed from the diagram, a stub with no edges, an element kept in the inventory but drawn nowhere, the verification field removed, and an empty inventory going BLIND. |
+| [cm_dataflow_diagram_per_service_mutation_test](cm_dataflow_diagram_per_service_mutation_test.md) | Five cases, load-bearing one renaming a service out of the flow block while the name survives in prose. |
+| [cm_statemachine_diagram_per_stateful_entity_mutation_test](cm_statemachine_diagram_per_stateful_entity_mutation_test.md) | Five cases including the whole-token state rule and the wrong-class opener that caught a real gate weakness. |
+| [cm_sequence_diagram_per_critical_workflow_mutation_test](cm_sequence_diagram_per_critical_workflow_mutation_test.md) | Five cases: a declared participant renamed away, a message-less sketch, a wrong-class opener, an empty inventory. |
 | [cm_docs_composite_sync_mutation_test](cm_docs_composite_sync_mutation_test.md) | Five mutations, an equal-mtime golden-FALSE, and S1: DOCS_EXPORT=0 must exit 2, because a disabled switch is not compliance. |
 | [cm_escape_ratchet_mutation_test](cm_escape_ratchet_mutation_test.md) | The coverage-escape ratchet: violation classes must FAIL, and an unmeasured cycle must not lower the baseline. |
 | [cm_every_finding_closed_or_tracked_mutation_test](cm_every_finding_closed_or_tracked_mutation_test.md) | Eleven cases including an absent-ledger vacuous PASS and a closed row whose evidence field is missing rather than empty. |

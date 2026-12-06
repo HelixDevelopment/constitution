@@ -207,7 +207,7 @@ fi
 # than an assertion in a JSON file.
 # =============================================================================
 SCRATCH=$(mktemp -d) || { echo "FAIL: cannot create scratch dir for Section C"; FAIL=$((FAIL+1)); SCRATCH=""; }
-trap '[ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"' EXIT
+trap '[ -n "${SCRATCH:-}" ] && rm -rf "${SCRATCH:?}"' EXIT
 
 if [ -n "${SCRATCH:-}" ]; then
     FLAKY_GATE="$FIXDIR/_shared/gate_flaky_50_50.sh"

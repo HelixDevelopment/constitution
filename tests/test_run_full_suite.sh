@@ -1503,11 +1503,30 @@ PY
 # Control needles: the lint run on a copy of the engine with an unclassed open() and with read_roster reading its
 # file by itself must FAIL; on the engine it must find a known number of classed sites (positive control).
 fsr_io_lint() { python3 -I - "$1" <<'PY'
-import ast, sys
+import ast, io, sys, tokenize
 src = open(sys.argv[1]).read(); L = src.split("\n"); t = ast.parse(src); probs = []; sites = 0
 IO = {"open", "splitlines", "readlines", "readline"}
 GOV = ("read_manifest", "load_known", "read_excl_lock", "read_roster", "guide_parse")  # CON-030 r5: guide_parse is the guide reader
 funcs = {n.name: n for n in ast.walk(t) if isinstance(n, ast.FunctionDef)}
+# CON-030 r7: a formatter-wrapped expression carries its `# io:` class on the CLOSING line of the logical
+# statement (e.g. `with (` / `  open(p, "rb") as fh` / `):  # io: not-gov`), not on the call's own line. Map
+# every physical row to the last row of its logical statement, so the class is found where it is written.
+SKIP = {tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT, tokenize.ENCODING, tokenize.ENDMARKER}
+lend = {}; start = None
+for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+    if tok.type == tokenize.NEWLINE:
+        if start is not None:
+            for r in range(start, tok.start[0] + 1):
+                lend[r] = tok.start[0]
+            start = None
+    elif tok.type not in SKIP and start is None:
+        start = tok.start[0]
+def klass(n):
+    own = [x.split("# io:", 1)[1].strip().split(" ")[0] for x in L[n.lineno - 1:n.end_lineno] if "# io:" in x]
+    if own:
+        return own[0]
+    close = L[lend.get(n.lineno, 0) - 1]
+    return close.split("# io:", 1)[1].strip().split(" ")[0] if "# io:" in close else None
 def io_calls(node):
     for n in ast.walk(node):
         if isinstance(n, ast.Call):
@@ -1517,10 +1536,10 @@ def io_calls(node):
                 yield n
 for n in io_calls(t):
     sites += 1
-    tag = [x.split("# io:", 1)[1].strip().split(" ")[0] for x in L[n.lineno - 1:n.end_lineno] if "# io:" in x]
-    if not tag or tag[0] not in ("gov", "write", "not-gov"):
+    tag = klass(n)
+    if not tag or tag not in ("gov", "write", "not-gov"):
         probs.append("line %d: I/O call without an `# io: gov|write|not-gov` class" % n.lineno)
-    elif tag[0] == "gov" and not (funcs["gov_lines"].lineno <= n.lineno <= funcs["gov_lines"].end_lineno):
+    elif tag == "gov" and not (funcs["gov_lines"].lineno <= n.lineno <= funcs["gov_lines"].end_lineno):
         probs.append("line %d: `io: gov` outside gov_lines" % n.lineno)
 for g in GOV:
     f = funcs.get(g)
@@ -1554,6 +1573,18 @@ case "$(fsr_io_lint "$T/lint/needle_open.py")" in *"I/O call without"*) ok "CON-
   *) ko "CON-030 r4 io lint control needle: an unclassed open() is NOT caught";; esac
 case "$(fsr_io_lint "$T/lint/needle_roster.py")" in *"read_roster does not read through gov_lines"*) ok "CON-030 r4 io lint control needle: read_roster reading by itself is caught";;
   *) ko "CON-030 r4 io lint control needle: read_roster reading by itself is NOT caught";; esac
+# CON-030 r7: the `io: gov` rule (a governance read outside gov_lines) had NO control needle, so any edit to the
+# tag comparison could kill it silently — and did, when the class lookup started returning a string instead of a
+# list and `tag[0] == "gov"` became the first CHARACTER. This needle re-classes one real `io: not-gov` site as
+# `io: gov` and requires the rule to fire on it. A `ko` here means the tag comparison is dead, not the engine.
+python3 -I -c 'import sys
+L = open(sys.argv[1]).read().split("\n")
+hit = [i for i, x in enumerate(L) if "# io: not-gov" in x]
+assert hit, "no # io: not-gov site to re-class"
+L[hit[0]] = L[hit[0]].replace("# io: not-gov", "# io: gov")
+open(sys.argv[2], "w").write("\n".join(L))' "$ENGINE" "$T/lint/needle_gov.py"
+case "$(fsr_io_lint "$T/lint/needle_gov.py")" in *"\`io: gov\` outside gov_lines"*) ok "CON-030 r4 io lint control needle: an \`io: gov\` read outside gov_lines is caught";;
+  *) ko "CON-030 r4 io lint control needle: an \`io: gov\` read outside gov_lines is NOT caught (tag comparison dead?)";; esac
 
 # --- (1) H2 end to end: an operator id hidden behind a NEL / LS / CR in a committed `#` comment line. git shows one
 # comment line; round 3 read `eve` as an operator (accepted, then PASS-FULL accepted_by: eve). Control: a plain space.
@@ -2355,14 +2386,30 @@ has "CON-027: the refusal is a results integrity error naming the re-judged verd
 # RED: the pre-fix engine (no re-proof) resumes the forged record and reports it as a PASS.
 M27="$T/m27/full_suite/run_full_suite.py"; mkdir -p "$(dirname "$M27")"
 python3 -I - "$ENGINE" "$M27" <<'PY'
-import sys
+import ast, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 begin = "    # CON-027: every record this run may resume from"
-end = "                           f'cannot be re-proved: {prob}')\n"
-i, j = src.find(begin), src.find(end)
-if i < 0 or j < 0:
+if begin not in src:
     sys.exit("PREMISE GONE: the CON-027 re-proof block was not found")
-open(sys.argv[2], "w", encoding="utf-8").write(src[:i] + src[j + len(end):])
+# CON-030 r7: the block is located STRUCTURALLY (the one `for` loop that calls resume_problem), not by an exact
+# trailing literal. The block is formatter-wrapped and its message was re-quoted to `f"..."` with the closing
+# `)` on its own line, so the old `f'cannot be re-proved: {prob}')\n` marker no longer existed and the RED mutant
+# became un-buildable — a stale-text premise, not a missing guard. A structural locator survives reformatting and
+# still fails LOUDLY (PREMISE GONE) if the re-proof itself is ever removed or duplicated.
+hits = [
+    n for n in ast.walk(ast.parse(src))
+    if isinstance(n, ast.For)
+    and any(
+        isinstance(c, ast.Call) and getattr(c.func, "id", None) == "resume_problem"
+        for c in ast.walk(n)
+    )
+]
+if len(hits) != 1:
+    sys.exit("PREMISE GONE: the CON-027 re-proof block was not found (%d resume_problem loops)" % len(hits))
+lines = src.split("\n")
+open(sys.argv[2], "w", encoding="utf-8").write(
+    "\n".join(lines[: hits[0].lineno - 1] + lines[hits[0].end_lineno:])
+)
 PY
 if [ -f "$M27" ]; then
   M27R="$T/m27/run_full_suite.sh"; cp "$R" "$M27R"; chmod +x "$M27R"

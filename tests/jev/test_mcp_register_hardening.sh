@@ -21,7 +21,7 @@ command -v jq >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit $?; }
 command -v git >/dev/null 2>&1 || { assert_skip "git absent"; finish; exit $?; }
 REG="$REPO/skills/jev-decision-layer/register.sh"
 ROOTS=()
-cleanup() { local r; for r in "${ROOTS[@]:-}"; do [ -n "$r" ] && rm -rf "$r"; done; }
+cleanup() { local r; for r in "${ROOTS[@]:-}"; do [ -n "$r" ] && rm -rf "${r:?}"; done; }
 trap cleanup EXIT
 mk() { local d; d="$(mktemp -d)"; ROOTS+=("$d"); printf '%s' "$d"; }
 

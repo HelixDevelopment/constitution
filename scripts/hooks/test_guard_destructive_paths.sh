@@ -64,7 +64,7 @@ $RM $RF $HM"
 # ---- the incident, replayed (class H; no marker => BLOCK) ----
 INCIDENT='W="$2"
 export HOME="$W/home"
-rm -rf "$HOME"'
+rm -rf "${HOME:?}"'
 B 2 "incident replay (bash)"   "$INCIDENT"
 W 2 "incident replay (Write)"  "#!/usr/bin/env bash
 $INCIDENT"

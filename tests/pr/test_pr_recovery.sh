@@ -121,7 +121,7 @@ mkdir -p "$LOCK9"; printf '%s\n' "$HOLD_PID" >"$LOCK9/pid"
 pt_run create --task RC9 --roadmap-item RC9
 RC9_FIRST=$PT_RC
 kill "$HOLD_PID" 2>/dev/null; wait "$HOLD_PID" 2>/dev/null
-rm -rf "$LOCK9"
+rm -rf "${LOCK9:?}"
 pt_run create --task RC9 --roadmap-item RC9
 pt_ok "RC9 the blocked run exited LOCKED" "$RC9_FIRST" 7
 pt_ok "RC9 the second run then proceeded" "$PT_RC" 0

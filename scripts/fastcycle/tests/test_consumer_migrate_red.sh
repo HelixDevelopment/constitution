@@ -656,7 +656,7 @@ if [ "$C4G_TIP_AFTER" = "$C4G_DIVERGED_TIP" ]; then
 else
     bad "C4h R2-B1(b) dynamic (the load-bearing assertion): the remote's tip CHANGED from the diverged commit (before=$C4G_DIVERGED_TIP after=$C4G_TIP_AFTER) -- this remote genuinely accepts force, so a changed tip proves a force-push landed"
 fi
-rm -rf "$C4G_ROOT" 2>/dev/null || true
+rm -rf "${C4G_ROOT:?}" 2>/dev/null || true
 
 # --- C5: I6 negative control -- an UNBOUND review-ref (no project_id/
 # target_commit fields, the exact {"verdict":"GO"} shape a prior version
@@ -754,7 +754,7 @@ else
         bad "D3 worktree backup refusal: a .fastcycle_migrate_backup_* directory appeared despite the refusal (before=$D_BACKUP_GLOB_BEFORE after=$D_BACKUP_GLOB_AFTER)"
     fi
 fi
-rm -rf "$D_ROOT" 2>/dev/null || true
+rm -rf "${D_ROOT:?}" 2>/dev/null || true
 
 # =============================================================================
 # Section E -- Gap 2 regression: gitlink-bump must resolve the constitution

@@ -42,12 +42,12 @@ git -C "$MC_WORK" add CLAUDE.md
 git -C "$MC_WORK" commit -q -m "new constitution state (migration target)"
 git -C "$MC_WORK" push -q origin main
 NEW_SHA=$(git -C "$MC_WORK" rev-parse HEAD)
-rm -rf "$MC_WORK"
+rm -rf "${MC_WORK:?}"
 
 build_one() {
     name=$1
     fixdir="$TARGET/$name"
-    rm -rf "$fixdir"
+    rm -rf "${fixdir:?}"
     mkdir -p "$fixdir"
     bare="$fixdir/remote.git"
     git init --bare -q -b main "$bare"

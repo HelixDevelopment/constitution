@@ -42,7 +42,7 @@ A="$S/scripts/label-sync/adapters"
 export LABEL_SYNC_BIN; LABEL_SYNC_BIN="$("$LSROOT/labelctl.sh" --build 2>/dev/null | tail -1)"
 run() { (cd "$S" && nice -n 10 bash "$A/tests/test_adapters.sh" ${1:+--only "$1"} >"$S/out.txt" 2>&1); }
 snap() { mkdir -p "$S/orig"; cp -a "$A/." "$S/orig/"; }
-restore() { rm -rf "$A" && cp -a "$S/orig" "$A"; }
+restore() { rm -rf "${A:?}" && cp -a "$S/orig" "$A"; }
 snap
 rc=0 killed=0 total=0 undet=0
 mutant() { # name  section  file  old  new

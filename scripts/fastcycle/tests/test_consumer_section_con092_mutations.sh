@@ -4,6 +4,7 @@
 #          that does not apply is a FAIL (no vacuous kill). Recorded equivalent mutant (not in the set): dropping
 #          the non-integer check of fc_consumer_exit still exits 2, because `exit abc` is itself a shell error.
 # Usage:   sh test_consumer_section_con092_mutations.sh    Exit 0 = real passes, every mutant killed.
+set -u  # every reference below is assigned here, a default form, or $#/$@ (a set -u safety pass, §11.4.287)
 here=$(cd "$(dirname "$0")" && pwd)
 real="$here/lib/consumer_section.sh"; red="$here/test_consumer_section_con092_red.sh"
 tmp=$(mktemp -d) || exit 2

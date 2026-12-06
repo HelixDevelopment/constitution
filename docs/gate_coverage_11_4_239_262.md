@@ -1,7 +1,7 @@
 # Gate coverage — §11.4.239 to §11.4.262 (54 mechanism gates)
 
-**Revision:** 1
-**Last modified:** 2026-12-03T18:25:13Z
+**Revision:** 2
+**Last modified:** 2026-12-06T20:06:58Z
 
 Derived mechanically, not from memory (§11.4.6). Sources, all read at generation time:
 
@@ -11,7 +11,16 @@ Derived mechanically, not from memory (§11.4.6). Sources, all read at generatio
 
 The range is the 24 anchors §11.4.239–§11.4.262 inclusive (255 and 256 included; §11.4.256 range note). Each anchor also names one `CM-COVENANT-114-NNN-PROPAGATION` gate; those are listed separately below because they are the §11.4.227(A) propagation family, not mechanism gates of the anchor's own mandate.
 
-**Totals:** 54 mechanism gates — 40 IMPLEMENTED, 38 DEFERRED, 0 UNRESOLVED. Plus 1 propagation gates.
+**Totals:** 54 mechanism gates — 44 IMPLEMENTED, 34 DEFERRED, 0 UNRESOLVED. Plus 1 propagation gates.
+
+**2026-12-07:** the four §11.4.258 diagram-class gates (`CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE`,
+`CM-DATAFLOW-DIAGRAM-PER-SERVICE`, `CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW`,
+`CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY`) moved DEFERRED → IMPLEMENTED. Each has a gate script, a §1.1
+paired mutation test actually run (`pass=6/5/5/5`, `fail=0`), a `docs/scripts/` guide, and its deferral row
+removed from `scripts/gates/gate_ledger_deferrals.tsv` (616 → 612 lines). Honest boundary (§11.4.6): they
+prove each DECLARED class element is drawn in a real, grounded diagram of the right class; they do not prove
+diagram-vs-runtime accuracy (that needs a topology/renderer oracle this repository does not have), which is
+why the declarations are consumer DATA and an absent/empty inventory is BLIND rather than PASS.
 
 ## Mechanism gates
 
@@ -49,11 +58,11 @@ The range is the 24 anchors §11.4.239–§11.4.262 inclusive (255 and 256 inclu
 | 30 | §11.4.257 | `CM-FAQ-FROM-REAL-QUESTIONS` | IMPLEMENTED | `scripts/gates/cm_faq_from_real_questions.sh` |
 | 31 | §11.4.257 | `CM-GUIDE-PER-USER-WORKFLOW` | IMPLEMENTED | `scripts/gates/cm_guide_per_user_workflow.sh` |
 | 32 | §11.4.257 | `CM-USER-MANUAL-PER-COMPONENT` | IMPLEMENTED | `scripts/gates/cm_user_manual_per_component.sh` |
-| 33 | §11.4.258 | `CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE` | DEFERRED | `OWED-GATE-001` |
-| 34 | §11.4.258 | `CM-DATAFLOW-DIAGRAM-PER-SERVICE` | DEFERRED | `OWED-GATE-018` |
+| 33 | §11.4.258 | `CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE` | IMPLEMENTED | `scripts/gates/cm_architecture_diagram_present_accurate.sh` |
+| 34 | §11.4.258 | `CM-DATAFLOW-DIAGRAM-PER-SERVICE` | IMPLEMENTED | `scripts/gates/cm_dataflow_diagram_per_service.sh` |
 | 35 | §11.4.258 | `CM-DIAGRAM-EMBEDDED-NOT-ORPHAN` | IMPLEMENTED | `scripts/gates/cm_diagram_embedded_not_orphan.sh` |
-| 36 | §11.4.258 | `CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW` | DEFERRED | `OWED-GATE-049` |
-| 37 | §11.4.258 | `CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY` | DEFERRED | `OWED-GATE-051` |
+| 36 | §11.4.258 | `CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW` | IMPLEMENTED | `scripts/gates/cm_sequence_diagram_per_critical_workflow.sh` |
+| 37 | §11.4.258 | `CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY` | IMPLEMENTED | `scripts/gates/cm_statemachine_diagram_per_stateful_entity.sh` |
 | 38 | §11.4.259 | `CM-BADGE-CLOSED-COLOR-VOCABULARY` | IMPLEMENTED | `scripts/gates/cm_badge_closed_color_vocabulary.sh` |
 | 39 | §11.4.259 | `CM-BADGE-MACHINE-DERIVED-SOURCE` | IMPLEMENTED | `scripts/gates/cm_badge_machine_derived_source.sh` |
 | 40 | §11.4.259 | `CM-BADGE-SELF-VALIDATED` | IMPLEMENTED | `scripts/gates/cm_badge_self_validated.sh` |

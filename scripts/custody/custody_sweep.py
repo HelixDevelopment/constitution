@@ -2086,8 +2086,10 @@ def main(argv: list[str]) -> int:
         # 104 done items. A skip whose numbers look like a clean pass is the
         # §11.4.201(6) false-null: the absence of a measurement dressed as a
         # measurement. Name the state instead of graphing it as zero.
-        print("CUSTODY: NOT-ADOPTED (no --config and no CUSTODY_CONFIG) "
-              "— no counts exist; this is NOT a tree with zero findings")
+        print(
+            "CUSTODY: NOT-ADOPTED (no --config and no CUSTODY_CONFIG) "
+            "— no counts exist; this is NOT a tree with zero findings"
+        )
         print(
             "CUSTODY-INFO[feature_disabled_by_config]: no --config and no "
             "CUSTODY_CONFIG; custody enforcement is not adopted here "

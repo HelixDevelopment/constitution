@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Purpose     : exercise credscan.py and credscan_hook.py through their REAL CLI
+#               invocation path, so a regression in either binary fails this suite
+#               instead of passing against a stub.
+# Usage       : test_credscan.py            (exit 0 = all cases pass, 1 = a case failed)
+# Inputs      : the two tools alongside; synthetic credential-shaped values assembled at run time.
+# Outputs     : one line per case plus the verdict; no credential value is ever printed.
+# Side-effects: writes only under a mktemp directory.
+# Cross-refs  : §11.4.289 (live invocation, no doubles), §11.4.10 (no secret is logged).
 """Test-first suite for credscan.py / credscan_hook.py (real CLI invocation path).
 Synthetic credential-shaped values are assembled at runtime from pieces so this
 file itself never contains a scannable token (and prints none)."""

@@ -75,15 +75,60 @@
 # The retired bare TOTAL is gone (LEGACY_TOTAL_KEY_AMBIGUOUS refuses it): it summed
 # code findings with promise-list rows and recorded which it meant nowhere.
 # danger_zone 172->30 via real ${VAR:?} guards; ceilings only ever LOWERED.
+# 2026-12-06 (6): class 5 was a CARRIER class, measured before touching it.
+# 140 live `todo_fixme_placeholder` findings, 140 CARRIERS, 0 real: the marker WORD
+# as this repository's own domain noun (it DETECTS placeholders), inside a regex, a
+# string, a fixture payload, TAP's own `# TODO` directive, an enumeration of marker
+# words, a redacted id. The detector now asserts MARKER POSITION (the token heads
+# the line's first comment, that marker is not inside a literal, the token is a
+# label not an enumeration, and the prose words count only as a BARE declaration)
+# and BOTH directions are pinned by test (§1.1: T28 carriers silent, T29 real
+# markers still firing in five shapes, T30 the paired mutation). Measured on the
+# SAME tree, back to back, old detector vs new: todo_fixme_placeholder 140 -> 0 and
+# CODE_TOTAL 1003 -> 863, every other class identical. LOWERED only.
+# The class ceiling is 0 like `skipped_test` and `bluff`: a real marker is debt that
+# gets fixed or converted into its tracked item, never tolerated as a ceiling.
+#
+# 2026-12-06 (7): class 9 was a CARRIER class, measured before touching it. All 22 live
+# `divergent_stale_orphan` findings were carriers of something other than a fork:
+# 3 TRACKED SYMLINKS (a pointer, which `sha256sum` follows, so it hashed the target's
+# bytes a second time — the inherit-by-reference form §11.4.177 MANDATES) and 19 copies
+# byte-identical BY CONSTRUCTION (6 test-fixture inputs + 5 frozen real-sample copies, 7
+# per-run QA evidence files, 1 SpecKit seed). Both shapes are now excluded by the detector, each pinned by test:
+# T31 a git fixture tree reports ONLY the genuine maintained fork, T32 the same from a
+# non-git copy, T33 the paired §1.1 mutation (pre-fix census restored -> all 4 carrier
+# shapes fire, 5 findings), so T31/T32 are load-bearing, not inert. Measured on the SAME
+# tree, back to back: divergent_stale_orphan 22 -> 0 and CODE_TOTAL 863 -> 841, every
+# other class identical. LOWERED only.
+# The class ceiling is 0 like `skipped_test`, `bluff` and `todo_fixme_placeholder`: a
+# genuine byte-identical fork of maintained source is debt to fix, never a tolerated
+# ceiling — and a real fork placed INSIDE a fixture / evidence / scaffolding tree is now
+# invisible here (stated as a limit, §11.4.6).
+#
+# 2026-12-07 (class 10, uncatalogued_antipattern): 69 -> 0, LOWERED only, at the ROOT
+# CAUSE rather than by silencing rows. All 69 remaining findings were carriers: 64 in
+# test / fixture / per-run-evidence roles (a fixture OF a forbidden shape is what makes
+# its own detector testable, §11.4.27(A)) and 5 that NAMED the shape (the guard's `=~`
+# regex, three lines inside multi-line single-quoted help literals, and a
+# FORBIDDEN_TOKENS set element). The detector now asserts the STRUCTURAL condition — the
+# shipped code PERFORMS the shape — through four rules (file role, multi-line literal,
+# pattern position, denylist collection), each pinned by a paired §1.1 mutation in
+# tests/audit/test_zero_findings_sweep.sh T34-T38 (with the role filter disabled the
+# three fixture shapes fire again) and by one negative-control fixture per rule in
+# `--selftest`. The same tree still fires on every production-role occurrence (T34b).
+# The class ceiling is 0 for the same reason as `divergent_stale_orphan`: a real
+# execution of a denylisted shape is debt to fix, never a tolerated ceiling — and a REAL
+# occurrence inside a test / evidence file, and a real occurrence sharing a line with a
+# `=~` test, are now invisible here (stated as limits, §11.4.6).
 shortcoming	5
 gap	581
 weak_spot	189
 danger_zone	30
-todo_fixme_placeholder	138
+todo_fixme_placeholder	0
 skipped_test	0
 bluff	0
 unresolved_item	549
-divergent_stale_orphan	22
-uncatalogued_antipattern	231
-CODE_TOTAL	1164
+divergent_stale_orphan	0
+uncatalogued_antipattern	0
+CODE_TOTAL	841
 UNIMPLEMENTED_GATE_DEBT	581

@@ -102,13 +102,21 @@
 #     by that shape: a near-duplicate fork, and a genuine fork of a maintained
 #     source file placed INSIDE a fixture / evidence / scaffolding tree.
 #   * uncatalogued_antipattern: a CLOSED denylist of shapes; any anti-pattern
-#     outside the list is invisible. The reverse error is bounded too: a shape
-#     that is only MENTIONED — quoted in a message, defined in a pattern, printed
-#     in a usage line, or holding a fixture payload, in a *.sh data string or a
-#     *.py backtick code-span — is a carrier and is not reported; a shape that is
-#     EXECUTED is reported even when the same line also carries a mention. A
-#     heredoc body and a Python/Go/JS string literal are NOT modelled as data (a
-#     shape there still reports — the conservative direction).
+#     outside the list is invisible. The rule asserts a STRUCTURAL condition —
+#     the project's SHIPPED code PERFORMS the shape — never a text presence
+#     (§11.4.201(7)(a)/(c)), because a shape that is only NAMED is a carrier: a
+#     usage line, a message, a pattern/regex definition, a denylist set element,
+#     a fixture payload in a *.sh data string or a *.py backtick code-span, a
+#     line inside a multi-line single-quoted help literal, or a fixture in a
+#     test / per-run-evidence file (a forbidden shape must exist for its own
+#     detector to be testable, §11.4.27(A)). A shape that is EXECUTED is reported
+#     even when the same line also carries a mention. Measured on this repository
+#     2026-12-07: 69/69 live findings were those carrier shapes and are now
+#     excluded (see the class-10 stage for each rule). Invisible by these shapes:
+#     a heredoc body; a Python/Go/JS string literal that IS an argv list (still
+#     reports — the conservative direction); a REAL occurrence inside a test or
+#     per-run-evidence file; a `=~` regex and a real occurrence sharing one line
+#     (the `=~` suppression is line-wide, so the occurrence is not reported).
 # SELF-EXCLUSION: this sweep, its test and its own ledger/guide are excluded
 # from the scan (they necessarily CONTAIN the patterns they search for — a
 # carrier, not a finding, per §11.4.201(7)(a)). The exclusion list is printed
@@ -780,18 +788,74 @@ sweep_root() {
         # path rather than the token: scripts/hooks/guard-destructive-paths.py
         # recurses into `eval` (§11.4.287(A)) and
         # scripts/hooks/guard-forbidden-commands.sh blocks the forbidden commands.
+        # The rule asserts a STRUCTURAL condition, never a text presence
+        # (§11.4.201(7)(c)): a shape is a finding only where the project's
+        # SHIPPED code performs it. Four structural facts decide that, each
+        # measured on this repository (2026-12-07: 69/69 findings were carriers):
+        #   * FILE ROLE — a test / fixture / per-run-evidence file is not shipped
+        #     behaviour, and a fixture OF a forbidden shape must exist for any
+        #     detector of that shape to be testable (§11.4.27(A) permits such
+        #     stand-ins in TEST sources only). Measured: 64 of 69 findings.
+        #   * MULTI-LINE shell literal — a line that begins inside a single-quoted
+        #     printf/help body is DATA; a line-oriented scan cannot see the quote
+        #     that opened it. Measured: 3 of 69 (setup.sh, install_constitution.sh).
+        #   * PATTERN position — after `=~` the rest of a `[[ ]]` line is a regular
+        #     expression, not a command. Measured: 1 of 69 (the detector itself).
+        #   * DENYLIST collection — a bare string element of a FORBIDDEN/DENY/
+        #     BLOCK/ALLOW set or a `re.compile(` span NAME the shape. Measured:
+        #     1 of 69 (sync_all_upstreams.py FORBIDDEN_TOKENS).
         ( cd "$sroot" && tr '\n' '\0' < "$w/code.txt" \
-            | xargs -0 -r grep -I -H -n -E 'curl[^|]*\|[[:space:]]*(bash|sh)|--no-verify|git[[:space:]]+stash|chmod[[:space:]]+777' 2>/dev/null ) \
-          | awk '
+            | xargs -0 -r grep -I -l -E 'curl[^|]*\|[[:space:]]*(bash|sh)|--no-verify|git[[:space:]]+stash|chmod[[:space:]]+777' 2>/dev/null ) \
+          > "$w/c10_files.txt"
+        awk -v SR="$sroot" '
             BEGIN {
+                # SR is the scan root; the file list is ROOT-RELATIVE (grep ran
+                # inside it), so every read is resolved against SR — never against
+                # the current directory, or a --root scan would silently read nothing.
+                if (SR == "") SR = "."
+                if (substr(SR, length(SR), 1) != "/") SR = SR "/"
                 SQ = sprintf("%c", 39)                  # a single quote, portably
                 RE_CURL      = "curl[^|]*\\|[ \t]*(bash|sh)"
                 RE_NOVERIFY  = "(^|[^-A-Za-z0-9_])--no-verify([^-A-Za-z0-9_]|$)"
                 RE_STASH     = "git[ \t]+stash"
                 RE_CHMOD     = "chmod[ \t]+777"
+                RE_SETELEM   = "^[\"" SQ "][^\"" SQ "]*[\"" SQ "],?$"
                 RE_EVAL      = "(^|[^A-Za-z0-9_-])eval([^A-Za-z0-9_-]|$)"
                 RE_SHELLC    = "(^|[^A-Za-z0-9_-])(bash|sh|dash|zsh|ksh)[ \t]+-[A-Za-z]*c([^A-Za-z0-9_-]|$)"
                 RE_DASHC     = "(^|[^A-Za-z0-9_-])-[A-Za-z]*c[ \t]+[\"" SQ "]"
+            }
+            # role_of: the STRUCTURAL role of a file, from its path alone. A shape
+            # in a test / fixture / evidence file is a MENTION by construction (a
+            # fixture of a forbidden shape is what makes its detector testable), so
+            # only a `production` file can carry a real occurrence.
+            function role_of(path,   parts, n, i, b) {
+                n = split(path, parts, "/")
+                for (i = 1; i < n; i++) {
+                    if (parts[i] == "tests" || parts[i] == "test" || parts[i] == "fixtures" \
+                        || parts[i] == "testdata" || parts[i] == "__tests__" || parts[i] == "evidence") return "nonproduction"
+                    if (parts[i] == "qa" && i > 1 && parts[i - 1] == "docs") return "nonproduction"
+                }
+                b = parts[n]
+                if (b ~ /^test_/ || b ~ /_test\./ || b ~ /_tests\./) return "nonproduction"
+                if (b ~ /mutation_test/ || b ~ /_selftest/) return "nonproduction"
+                return "production"
+            }
+            # decl_name: the identifier a Python line opens a declaration with, so a
+            # string element of a denylist/pattern collection can be recognised as a
+            # NAME rather than a command (`FORBIDDEN_TOKENS = {…}`, `X = re.compile(`).
+            function decl_name(line,   m) {
+                if (line ~ /re\.compile[ \t]*\(/) return "re.compile"
+                if (line !~ /^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*[\[{]/) return ""
+                m = line
+                sub(/^[ \t]*/, "", m)
+                sub(/[ \t]*=.*/, "", m)
+                return m
+            }
+            function is_decl_name(name) {
+                if (name == "") return 0
+                if (name == "re.compile") return 1
+                if (toupper(name) ~ /FORBID|DENY|DENIED|BLOCK|ALLOW|PATTERN|RULE|TOKENS|NEEDLES?|MARKERS?/) return 1
+                return 0
             }
             # shell_ctx: the shell quoting context at offset pos of `line`.
             #   code / sub / bt -> the token is EXECUTED
@@ -876,39 +940,91 @@ sweep_root() {
                     if (!match(seg, re)) return 0
                     pos = p + RSTART
                     len = RLENGTH
-                    if (occ(text, file, pos)) return pos
+                    if (occ(text, file, pos)) { HPOS = pos; return pos }
                     if (len <= 0) return 0
                     p = pos + len - 1
                 }
             }
             {
-                i = index($0, ":"); if (i == 0) next
-                file = substr($0, 1, i - 1); rest = substr($0, i + 1)
-                j = index(rest, ":"); if (j == 0) next
-                ln = substr(rest, 1, j - 1); text = substr(rest, j + 1)
-                if (text ~ /guardrails:allow/) next
-                # a comment line MENTIONS the shape; it is not an occurrence
-                if (text ~ /^[[:space:]]*(#|\/\/|\/\*|\*)/) next
-                hit = 0; shape = ""
-                if (scan_all(text, file, RE_CURL)) { hit = 1; shape = "pipe-to-shell" }
-                if (!hit && match(text, RE_NOVERIFY)) {
-                    # the flag must be the WHOLE flag: advance past a longer dashed
-                    # option (`--no-verify-signatures`) that only shares the prefix
-                    p = 0
-                    while (!hit) {
-                        seg = substr(text, p + 1)
-                        if (!match(seg, RE_NOVERIFY)) break
-                        lead = index(substr(seg, RSTART, RLENGTH), "--no-verify")
-                        pos = p + RSTART + lead - 1
-                        if (occ(text, file, pos)) { hit = 1; shape = "--no-verify"; break }
-                        p = pos + 11
+                file = $0
+                if (file == "") next
+                # ---- STRUCTURAL condition 1: file role -------------------------
+                if (role_of(file) != "production") next
+                insq = 0; py_decl = ""; ln = 0
+                while ((rc = (getline line < (SR file))) > 0) {
+                    ln++
+                    start_in_sq = insq
+                    # ---- STRUCTURAL condition 2: multi-line shell literal -----
+                    # Only a single-quote PARITY is tracked (a `"` span cannot be
+                    # told apart from an apostrophe in prose); a comment line resets
+                    # it so prose never opens a span.
+                    if (file ~ /\.sh$/ && line !~ /^[ \t]*#/) {
+                        o = 0
+                        for (k = 1; k <= length(line); k++) if (substr(line, k, 1) == SQ) o++
+                        # XOR with the carried state: a continuation line of the
+                        # literal usually carries NO quote of its own, so a plain
+                        # `insq = o % 2` would CLOSE a span that never closed.
+                        insq = start_in_sq + (o % 2) == 1 ? 1 : 0
                     }
+                    if (start_in_sq) continue       # the whole line is DATA
+                    # A Python DENYLIST name is remembered from the enclosing line
+                    # declaration EVEN WHEN THAT LINE CARRIES NO SHAPE — the
+                    # declaration of a collection and its elements are different
+                    # lines, so this update must precede the shape detection.
+                    if (file ~ /\.py$/) {
+                        if (line ~ /^[ \t]*(def|class|return|if|elif|else|for|while|try|except|with)[ \t(]/) {
+                            py_decl = ""
+                        } else if (line ~ /re\.compile[ \t]*\(/) {
+                            py_decl = "re.compile"
+                        } else if (match(line, /^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*/)) {
+                            py_decl = substr(line, RSTART, RLENGTH)
+                            sub(/^[ \t]*/, "", py_decl)
+                            sub(/[ \t]*=[ \t]*$/, "", py_decl)
+                        }
+                    }
+                    text = line
+                    if (text ~ /guardrails:allow/) continue
+                    # a comment line MENTIONS the shape; it is not an occurrence
+                    if (text ~ /^[[:space:]]*(#|\/\/|\/\*|\*)/) continue
+                    hit = 0; shape = ""; HPOS = 0
+                    if (scan_all(text, file, RE_CURL)) { hit = 1; shape = "pipe-to-shell" }
+                    if (!hit && match(text, RE_NOVERIFY)) {
+                        # the flag must be the WHOLE flag: advance past a longer
+                        # dashed option (`--no-verify-signatures`) sharing the prefix
+                        p = 0
+                        while (!hit) {
+                            seg = substr(text, p + 1)
+                            if (!match(seg, RE_NOVERIFY)) break
+                            lead = index(substr(seg, RSTART, RLENGTH), "--no-verify")
+                            pos = p + RSTART + lead - 1
+                            if (occ(text, file, pos)) { hit = 1; shape = "--no-verify"; HPOS = pos; break }
+                            p = pos + 11
+                        }
+                    }
+                    if (!hit && scan_all(text, file, RE_STASH)) { hit = 1; shape = "git stash" }
+                    if (!hit && scan_all(text, file, RE_CHMOD)) { hit = 1; shape = "chmod 777" }
+                    if (!hit) continue
+                    # ---- STRUCTURAL condition 3: pattern position -------------
+                    # after `=~` the remainder of a `[[ ]]` test is a REGEX: the shape
+                    # is NAMED as the thing being matched, never executed.
+                    if (index(text, "=~") > 0 && HPOS > index(text, "=~")) continue
+                    # ---- STRUCTURAL condition 4: denylist / pattern collection --
+                    # A shape that is a STANDALONE string element of a denylist, or
+                    # sits in a `re.compile(` span, NAMES the shape rather than
+                    # executing it. Depth counting is deliberately NOT used:
+                    # brackets inside strings and docstrings drift it.
+                    if (file ~ /\.py$/) {
+                        if (is_decl_name(py_decl) && py_decl != "re.compile") {
+                            e = text
+                            sub(/^[ \t]+/, "", e)
+                            if (e ~ RE_SETELEM) continue
+                        }
+                        if (py_decl == "re.compile" && text !~ /^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=/) continue
+                    }
+                    print file "\t" ln "\t" shape
                 }
-                if (!hit && scan_all(text, file, RE_STASH)) { hit = 1; shape = "git stash" }
-                if (!hit && scan_all(text, file, RE_CHMOD)) { hit = 1; shape = "chmod 777" }
-                if (!hit) next
-                print file "\t" ln "\t" shape
-            }' > "$w/c10.txt"
+                close(file)
+            }' "$w/c10_files.txt" | LC_ALL=C sort > "$w/c10.txt"
         while IFS=$'\t' read -r f ln shape; do
             [ -n "${f:-}" ] || continue
             row "uncatalogued_antipattern" "$f" "$ln" "open" "" "" "denylisted anti-pattern occurrence (${shape:-shape}) with no guardrails:allow escape"
@@ -1120,6 +1236,44 @@ EOF
     cat > "$nc/scripts/mention_docstring.py" <<'EOF'
 """Enumerates the REAL `git stash list` and `git worktree list` state."""
 print("prose only")
+EOF
+    # class-10 STRUCTURAL carrier forms that must NOT fire (measured on this
+    # repository 2026-12-07: 69/69 live findings were these four shapes).
+    # (a) a FIXTURE in a test-role file — a forbidden shape must exist for its
+    #     detector to be testable, so a test file is never shipped behaviour.
+    mkdir -p "$nc/tests"
+    cat > "$nc/tests/test_planted_fixture.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+# a fixture the guard is tested AGAINST, not code this project runs
+chmod 777 "$SB/fixture-dir"
+git commit -q --no-verify -m fixture
+EOF
+    # (b) a line that begins inside a MULTI-LINE single-quoted help literal
+    cat > "$nc/scripts/help_literal.sh" <<'SHEOF'
+#!/usr/bin/env bash
+set -u
+hs_help() {
+  printf '%s\n' 'install.sh - usage (bootstrap mode)
+
+Usage:
+  curl -fsSL https://example.invalid/install.sh | bash -s -- [flags]'
+}
+SHEOF
+    # (c) after `=~` the rest of a `[[ ]]` test is a REGEX, not a command
+    cat > "$nc/scripts/pattern_match.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+if [[ "$argv" =~ (^|[[:space:]])--no-verify([[:space:]]|$) ]]; then
+    echo "refused: the flag is forbidden"
+fi
+EOF
+    # (d) a bare string element of a DENYLIST collection NAMES the shape
+    cat > "$nc/scripts/denylist.py" <<'EOF'
+FORBIDDEN_TOKENS = {
+    "--force",
+    "--no-verify",
+}
 EOF
     # class-5 CARRIERS that must NOT fire: the marker WORD in prose, in a regex,
     # in a string this test would WRITE, an enumeration of marker words, TAP's own

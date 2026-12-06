@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Inputs      : <id> (the mutant selector) and <copy-dir> (a scratch copy of the tooling).
+# Outputs     : the W-list which the gate MUST FAIL on for that mutant, on stdout.
+# Side-effects: edits files INSIDE <copy-dir> only; the live tooling is never touched.
+# Dependencies: python3 standard library only.
+# Cross-refs  : §1.1 (paired mutation), §11.4.115(F) (a guard must be able to FAIL),
+#               §11.4.289 (mutants drive a real copy, never a mock).
 # test_codegraph_mcp_mutate.py <id> <copy-dir> — apply ONE named mutation to codegraph_mcp.sh in a COPY of the tooling.
 # Prints the W-list that must FAIL. Exit 2 on unknown id / anchor not exactly once.
 import sys

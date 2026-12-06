@@ -44,6 +44,17 @@
 #   T13 BLIND — the baseline holds a non-numeric ceiling -> rc 2.
 #   T14 FAIL — the per-directory ceilings do not sum to TOTAL (an internally
 #       inconsistent baseline can hide debt) -> rc 1.
+#   T17 FALSE-POSITIVE GUARD — a Python module whose docstring carries a string
+#       PREFIX (`r"""`) is DOCUMENTED: its in-source block is counted through the
+#       prefix, so a prefixed module with its guide is not debt -> PASS. Reverting
+#       the prefix strip makes this case FAIL (measured 2026-12-06: the tree has
+#       exactly one such file, `scripts/constitution_ext/ext_yaml.py`, and it is
+#       documented in 23 header lines that the census read as ZERO).
+#   T18 FALSE-POSITIVE GUARD — a dot-prefixed basename under `scripts/` is
+#       DISPOSABLE TEST RESIDUE (E5), not authored debt: a killed mutation test
+#       cannot run its `trap ... EXIT` cleanup, and the census must not charge the
+#       ratchet for a SIGKILLed test run -> PASS. Reverting the E5 fence makes
+#       this case FAIL.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_script_docs_ratchet_mutation_test.sh
@@ -228,7 +239,7 @@ expect_rc "T${case_no} MUTATION (debt in an unratcheted directory, implicit ceil
 
 # ── T6: PAYMENT — document the pre-existing debt ────────────────────────────
 next_case
-rm -rf "${ROOT}/scripts/gamma"
+rm -rf "${ROOT:?}/scripts/gamma"
 mk_documented_script "${ROOT}/scripts/beta/bare_tool.sh"
 mk_guide "${ROOT}/docs/scripts/bare_tool.md"
 local_out="$(run_gate 2>&1)"; rc=$?
@@ -295,6 +306,75 @@ next_case
 printf '%s\n' "$saved_base" | sed 's/^dir:beta\t1$/dir:beta\t1/; s/^TOTAL\t1$/TOTAL\t9/' > "${ROOT}/${BASE_REL}"
 printf 'dir:alpha\t1\n' >> "${ROOT}/${BASE_REL}"
 expect_rc "T${case_no} FAIL (dir: ceilings do not sum to TOTAL)" 1 "BASELINE_DIR_SUM_MISMATCH"
+
+# ── T15: --list-missing names the debt IDENTICALLY to the count ─────────────
+# The census reports COUNTS. A count cannot be acted on, and an operator who
+# rebuilds the enumeration by hand diverges from this one on exactly the shapes
+# that matter (§11.4.274/§11.4.273). This case pins the audit trail: the listing
+# must name the same debt the tally counts, with the right KIND, and must be
+# actionable as `<path><TAB><kind>`.
+next_case
+build_golden_good
+out="$(bash "$gate" --root "$ROOT" --list-missing --quiet 2>&1)"; rc=$?
+list_total="$(printf '%s\n' "$out" | grep -cE $'\tmissing_(insource|guide|both)$')"
+census_total="$(bash "$gate" --root "$ROOT" --quiet 2>&1 | sed -n 's/^.*SUMMARY current=\([0-9][0-9]*\) .*/\1/p')"
+if [ "$rc" -eq 0 ] \
+   && printf '%s\n' "$out" | grep -qxF $'scripts/beta/bare_tool.sh\tmissing_both' \
+   && [ "$list_total" = "$census_total" ] \
+   && [ "$list_total" -eq 1 ]; then
+    note "T${case_no} --list-missing names the counted debt (1 row, scripts/beta/bare_tool.sh missing_both) behaved as required"
+else
+    note "T${case_no} --list-missing misbehaved (rc=${rc}, list_total=${list_total:-?}, census_total=${census_total:-?}) — output:"
+    echo "$out"
+    fails=$((fails + 1))
+fi
+
+# ── T16: --list-missing on a CLEAN tree prints no rows (never a phantom) ────
+next_case
+mk_documented_script "${ROOT}/scripts/beta/bare_tool.sh"
+mk_guide "${ROOT}/docs/scripts/bare_tool.md"
+out="$(bash "$gate" --root "$ROOT" --list-missing --quiet 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | grep -cE $'\tmissing_(insource|guide|both)$')" -eq 0 ]; then
+    note "T${case_no} --list-missing emits zero rows on a fully-documented tree behaved as required"
+else
+    note "T${case_no} --list-missing emitted rows on a clean tree or misbehaved (rc=${rc}) — output:"
+    echo "$out"
+    fails=$((fails + 1))
+fi
+
+# ── T17: FALSE-POSITIVE GUARD — a PREFIXED Python module docstring counts ──
+# `r"""` / `u'''` / `rb"""` are ordinary module docstrings. A census that reads
+# only a bare `"""` opener scores a fully documented module as ZERO header lines
+# and charges the ratchet for it (§11.4.201(1) false-positive refusal). This case
+# holds a prefixed docstring module WITH its guide and demands PASS.
+next_case
+cat > "${ROOT}/scripts/alpha/prefixed_doc.py" <<'PY_EOF'
+r"""prefixed_doc.py -- a scratch module whose docstring carries the raw prefix.
+
+Purpose  : prove the header-block instrument sees through a string prefix.
+Usage    : never executed; it is a census input only.
+Inputs   : none.
+Outputs  : none.
+Side-effects: none.
+"""
+PY_EOF
+mk_guide "${ROOT}/docs/scripts/prefixed_doc.md"
+expect_rc "T${case_no} FALSE-POSITIVE GUARD (r-prefixed docstring is a documented header block)" 0
+rm -f "${ROOT}/scripts/alpha/prefixed_doc.py" "${ROOT}/docs/scripts/prefixed_doc.md"
+
+# ── T18: FALSE-POSITIVE GUARD — dot-prefixed test residue is not debt ──────
+# A mutation test snapshots the script under test to a pid-suffixed dot-file and
+# deletes it from `trap ... EXIT`; a SIGKILLed run cannot, and the orphan is a
+# runtime artefact of a tool, never an authored script (E5).
+next_case
+# Rebuild the golden-good shape first: T16 left the bare tool documented, so the
+# ceilings held one unit of headroom and a counted residue would still fit under
+# them — the case could not discriminate. Golden-good has ZERO headroom (debt ==
+# ceiling), so a residue that IS counted pushes the debt to 2 and FAILs.
+build_golden_good
+mk_bare_script "${ROOT}/scripts/beta/.mut_residue_$$.sh"
+expect_rc "T${case_no} FALSE-POSITIVE GUARD (dot-prefixed residue excluded by the E5 fence)" 0
+rm -f "${ROOT}/scripts/beta/.mut_residue_$$.sh"
 
 # ── Verdict ─────────────────────────────────────────────────────────────────
 if [ "$fails" -ne 0 ]; then

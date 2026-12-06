@@ -89,6 +89,32 @@
 #           (pre-fix 0 "clean", fixed 3 BLIND), with the full-history scan as the
 #           positive needle and git's own `.git/shallow` graft as the control.
 #
+# The sixth runtime batch (CON-216, CON-146, CON-119) is three more defects whose
+# signal is a REAL tool's or a REAL kernel's answer on a REAL input, so each is
+# recorded at `runtime` class for the same reason:
+#   CON-216 host_report.py's `_read_ulimit_threads` took the live thread count
+#           from `sh -c 'ps ... | wc -l'`, whose status is wc's, so a FAILING ps
+#           read as "0 threads" and probe_thread_headroom reported the whole soft
+#           RLIMIT_NPROC as headroom. The guard puts a failing `ps` first on PATH
+#           and asks the DEPLOYED module what it measured, with the host's REAL
+#           ps as the positive needle and a succeeding shim as the channel
+#           control;
+#   CON-146 custody_sweep.py derived a stash patch with `git stash show -p`, which
+#           on git 2.53.0 drops the a/ b/ prefixes and mangles them differently on
+#           every run, so the file list came back EMPTY and the bytes were not
+#           reproducible. The guard builds a real repository, makes a real stash
+#           and asks the DEPLOYED module what it derived (headers, file list, two
+#           byte-identical derivations, and `git apply --check`), with a
+#           canonical `git diff` of the same trees as the instrument needle;
+#   CON-119 test_fc_supervisor_unit.sh bound its spy AF_UNIX socket by ABSOLUTE
+#           path, and `sun_path` holds 108 bytes, so under a deep TMPDIR the bind
+#           failed with "AF_UNIX path too long" and the suite aborted before a
+#           single verdict. The guard proves with REAL sockets that a path of that
+#           length is refused by this kernel and that the relative-name remedy
+#           works in the same directory, then runs the DEPLOYED test under that
+#           TMPDIR. `scripts/fastcycle/cycle`, `scripts/fastcycle/lib` and
+#           `scripts/fastcycle/tests/lib` must travel with it.
+#
 # id	subject	guard	prefix_ref	target_root	mirrors
 CON-128	scripts/multitrack/multitrack_supervisor.sh	scripts/custody/guards/con128_supervisor_watch_orphan_live.sh	9dc91300	/tmp/constitution-custody-live/CON-128
 CON-071	scripts/multitrack/multitrack_sessions.sh	scripts/custody/guards/con071_sessions_dash_noargs_live.sh	949ea761	/tmp/constitution-custody-live/CON-071
@@ -101,3 +127,21 @@ CON-515	scripts/release/tag_and_release.sh	scripts/custody/guards/con515_gitea_t
 CON-122	scripts/skill_activation/skill_activation_lib.sh	scripts/custody/guards/con122_skill_session_liveness_live.sh	3f1c0934	/tmp/constitution-custody-live/CON-122
 CON-312	scripts/install_constitution.sh	scripts/custody/guards/con312_installer_sigpipe_live.sh	d0a6832f	/tmp/constitution-custody-live/CON-312
 CON-437	scripts/security/history_secret_scan.sh	scripts/custody/guards/con437_shallow_history_blind_live.sh	4989c322	/tmp/constitution-custody-live/CON-437
+CON-216	scripts/fastcycle/host/host_report.py	scripts/custody/guards/con216_host_report_ps_failure_live.sh	bf15deeb	/tmp/constitution-custody-live/CON-216	scripts/fastcycle/lib
+CON-146	scripts/fastcycle/orchestration/custody_sweep.py	scripts/custody/guards/con146_stash_patch_canonical_live.sh	94fb517a	/tmp/constitution-custody-live/CON-146	scripts/fastcycle/lib
+CON-119	scripts/fastcycle/tests/test_fc_supervisor_unit.sh	scripts/custody/guards/con119_unix_socket_path_live.sh	ee2c4261	/tmp/constitution-custody-live/CON-119	scripts/fastcycle/cycle,scripts/fastcycle/lib,scripts/fastcycle/tests/lib
+CON-488	scripts/fastcycle/tests/lib/consumer_section.sh	scripts/custody/guards/con488_consumer_section_counter_owned_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-488
+CON-066	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con066_census_jq_env_dump_live.sh	307e9df7	/tmp/constitution-custody-live/CON-066
+CON-041	scripts/constitution_ext/wiring_ledger.py	scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh	eee625ce	/tmp/constitution-custody-live/CON-041
+CON-425	scripts/security/history_secret_scan.sh	scripts/custody/guards/con425_replace_ref_hides_secret_live.sh	778debdb	/tmp/constitution-custody-live/CON-425	scripts/lib
+CON-497	scripts/gates/cm_pr_delivery_account_name_free.sh	scripts/custody/guards/con497_selfconsumer_root_config_live.sh	78e3d9fd	/tmp/constitution-custody-live/CON-497
+CON-018	scripts/codegraph/codegraph_guard.sh	scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-018
+CON-044	scripts/gates/cm_oracle_strategy_named_and_independent.sh	scripts/custody/guards/con044_oracle_basis_line_claim_live.sh	a3f75277	/tmp/constitution-custody-live/CON-044	scripts/gates/lib:scripts/gates/lib
+CON-100	scripts/fastcycle/tests/test_host_attribute_red.sh	scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh	949ea761	/tmp/constitution-custody-live/CON-100	scripts/fastcycle/host,scripts/fastcycle/lib,scripts/fastcycle/tests/lib
+CON-118	scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	scripts/custody/guards/con118_persistent_launch_user_bus_live.sh	258b2bb3	/tmp/constitution-custody-live/CON-118	scripts/lib,scripts/multitrack
+CON-438	scripts/security/history_secret_scan.sh	scripts/custody/guards/con438_caller_config_redirect_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-438	scripts/lib
+CON-120	scripts/fastcycle/cycle/select_sample.py	scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh	1113e352	/tmp/constitution-custody-live/CON-120	scripts/fastcycle/lib
+CON-170	scripts/codegraph/runner_patches/fkidx1.py	scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-170	scripts/codegraph
+CON-038	scripts/constitution_ext/wiring_ledger.py	scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh	96574e36	/tmp/constitution-custody-live/CON-038
+CON-037	scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh	scripts/custody/guards/con037_replica_for_symlink_escape_live.sh	eee625ce	/tmp/constitution-custody-live/CON-037
+CON-300	scripts/release/derive_release_facts.sh	scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-300	scripts/release

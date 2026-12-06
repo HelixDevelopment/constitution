@@ -193,7 +193,7 @@ has "3 the reason is the guard's, not an interpreter error" "home" "$pmsg"
 
 # a Write payload carrying the same destructive text (matcher covers Write/Edit)
 wprobe=$(dispatch "$DCMD" Write '#!/bin/sh
-rm -rf "$HOME"
+rm -rf "${HOME:?}"
 ')
 eq "3 the same text inside a Write payload is BLOCKED" 2 "${wprobe%%$'\t'*}"
 # ── 4. THE ALLOWED PROBE (the §11.4.201(1) false-positive guard) ───────────

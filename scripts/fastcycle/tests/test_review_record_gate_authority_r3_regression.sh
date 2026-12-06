@@ -255,7 +255,7 @@ fresh_case dup
 rr_genuine "$REC/a.json" B-DUP c-dup 1 GO "$NONE" D-DUP
 mkdir -p "$REC/0" "$REC/z"
 cp "$REC/a.json" "$REC/0/a.json"; gate c-dup; RC_A=$G_RC; OUT_A=$G_OUT
-rm -rf "$REC/0"; cp "$REC/a.json" "$REC/z/a.json"; gate c-dup
+rm -rf "${REC:?}/0"; cp "$REC/a.json" "$REC/z/a.json"; gate c-dup
 if [ "$RC_A" -eq 4 ] && printf '%s\n' "$OUT_A" | grep -q "0/a.json" && blind "z/a.json"; then
   ok "R3-M12a: an identical copy without its evidence is refused (exit 4) whether it sorts first (0/) or last (z/)"
 else bad "R3-M12a: A rc=$RC_A $OUT_A | B rc=$G_RC $G_OUT"; fi

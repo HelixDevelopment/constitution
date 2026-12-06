@@ -1,7 +1,7 @@
 # Workable-Item Tracker — User Manual
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
+**Revision:** 2
+**Last modified:** 2026-12-06T19:31:57Z
 **Status:** active
 **Status summary:** Reference manual for `scripts/workable-items/`: the mental model, the data model with its closed vocabularies, every subcommand with its real flags, and the exit codes.
 **Authority:** Constitution §11.4.93 (SQLite SSoT) and the anchors it composes (§11.4.15, §11.4.16, §11.4.19, §11.4.21, §11.4.33, §11.4.34, §11.4.54, §11.4.90, §11.4.149, §11.4.176, §11.4.226, §11.4.292). Where this manual and the code disagree, the code governs — and the disagreement is a defect in this manual.
@@ -270,36 +270,46 @@ Two refusals are exit `1` but carry an explicit `correct command:` hint in the m
 
 ## 8. Worked read-only observations
 
-Measured 2026-12-04 against a **copy** of the live database in `/tmp` (never the live one):
+Measured 2026-12-06 against the live database, **read-only in place** (every command below only
+reads; copying the DB elsewhere is not needed, and a copy is actively misleading — see the note
+under the block):
 
 ```bash
-cp docs/workable_items.db /tmp/wi-copy/wi.db
-scripts/workable-items/bin/workable-items validate --db /tmp/wi-copy/wi.db
-# validate: OK — 605 items, all invariants satisfied          (exit 0)
+scripts/workable-items/bin/workable-items validate --db docs/workable_items.db
+# validate: OK — 637 items, all invariants satisfied          (exit 0)
 
-scripts/workable-items/bin/workable-items diff --db /tmp/wi-copy/wi.db --db-only
-# diff: DB-internal checks passed — 605 item(s) inspected; no Markdown compared (--db-only)
+scripts/workable-items/bin/workable-items diff --db docs/workable_items.db --db-only
+# diff: DB-internal checks passed — 637 item(s) inspected; no Markdown compared (--db-only)
 
-scripts/workable-items/bin/workable-items report --db /tmp/wi-copy/wi.db --by-status
+scripts/workable-items/bin/workable-items report --db docs/workable_items.db --by-status
 ```
 
 ```text
 Workable items by Status:
-  Queued                      493
-  In progress                 41
-  Completed (→ Fixed.md)      23
-  Fixed (→ Fixed.md)          23
-  Ready for testing           17
+  Queued                      489
+  Fixed (→ Fixed.md)          45
+  Completed (→ Fixed.md)      40
+  In progress                 37
+  Ready for testing           16
   Implemented (→ Fixed.md)    3
   Obsolete (→ Fixed.md)       3
-  Operator-blocked            2
+  Operator-blocked           2
+  Reopened                    2
   -------------------------------
-  TOTAL                       605
+  TOTAL                       637
 ```
 
-By type: `Task 414`, `Bug 171`, `Feature 20`. By location: `Issues 553`, `Fixed 52`. Reproduction states in this DB: `UNSET 483`, `reproduced-host-fixture 60`, `UNREPRODUCED 48`, `reproduced-live 14`. `logic_groups` is empty (0 rows) — the group machinery exists here but is unpopulated.
+By type: `Task 435`, `Bug 179`, `Feature 23`. By location: `Issues 546`, `Fixed 91`. Reproduction states in this DB: `UNSET 491`, `reproduced-host-fixture 85`, `UNREPRODUCED 46`, `reproduced-live 15`. `logic_groups` is empty (0 rows) — the group machinery exists here but is unpopulated.
 
-Note what the tally teaches: `In testing` and `Reopened` are valid statuses with **zero** rows in this database. An absent row in a tally is not evidence that the status is unused by the vocabulary.
+**Do not copy the DB to `/tmp` first.** The §11.4.294 state columns carry evidence paths that
+`validate` resolves **relative to the directory holding the DB**, so a copy elsewhere reports every
+one of them unresolvable (measured 2026-12-06: 253 such findings on a `/tmp` copy of a database that
+validates cleanly in place). The earlier form of this section told you to copy; that recipe no
+longer produces `OK` and the "failures" it printed were an artefact of the copy, not defects.
+
+Note what the tally teaches: `In testing` is a valid status with **zero** rows here, and `Reopened`
+once read zero too — it reads `2` at this measurement. An absent row in a tally is not evidence that
+the status is unused by the vocabulary, and a quoted tally is a dated measurement, not a constant.
 
 ## 9. What this tool does not do
 

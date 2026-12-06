@@ -1,0 +1,27 @@
+# STATEMACHINE_MANIFEST.tsv — DATA for CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY (§11.4.258).
+# Three TAB-separated fields:  entity_id<TAB>diagram_path<TAB>expected_state
+# A state is matched as a WHOLE token inside the Mermaid stateDiagram block, so
+# `Fixed` is not satisfied by `Fixed.md` and `InProgress` not by the prose
+# "in progress".
+# This repository's DATA: the state sets docs/diagrams/lifecycles.md actually draws,
+# read from its stateDiagram-v2 blocks on 2026-12-07.
+workable-item	docs/diagrams/lifecycles.md	Queued
+workable-item	docs/diagrams/lifecycles.md	InProgress
+workable-item	docs/diagrams/lifecycles.md	ReadyForTesting
+workable-item	docs/diagrams/lifecycles.md	InTesting
+workable-item	docs/diagrams/lifecycles.md	OpBlocked
+workable-item	docs/diagrams/lifecycles.md	Fixed
+workable-item	docs/diagrams/lifecycles.md	Implemented
+workable-item	docs/diagrams/lifecycles.md	Completed
+workable-item	docs/diagrams/lifecycles.md	Obsolete
+long-op	docs/diagrams/lifecycles.md	Registered
+long-op	docs/diagrams/lifecycles.md	Running
+long-op	docs/diagrams/lifecycles.md	Refused
+long-op	docs/diagrams/lifecycles.md	Handoff
+long-op	docs/diagrams/lifecycles.md	Reaped
+long-op	docs/diagrams/lifecycles.md	BlockedEscape
+long-op	docs/diagrams/lifecycles.md	Complete
+long-op	docs/diagrams/lifecycles.md	Failed
+release	docs/diagrams/lifecycles.md	Candidate
+release	docs/diagrams/lifecycles.md	HardeningInBackground
+release	docs/diagrams/lifecycles.md	ClosedOut

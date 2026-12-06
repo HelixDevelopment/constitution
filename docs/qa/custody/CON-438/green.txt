@@ -1,0 +1,43 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 386bfb5a07362a7b90248f33de2efe945b0bbd527b0ba947aa2abebbf684dae6)
+item_id:               CON-438
+guard_id:              CG-CON-438-1
+guard_path:            scripts/custody/guards/con438_caller_config_redirect_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+subject:               scripts/security/history_secret_scan.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:10:11Z
+repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
+redeployed_from:       runtime:cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=721fbb0950e4d1d2ecfe2d143a7a8750b62e90dfa415b3870685728ab7201d80
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=bb59901a81f73c512cab4a791f09b405f5680a26544a750cf226ab7407a63041
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=c96290a93faf5499ada439761feef766104fbe0b8860311e1812c64e8b5c246f
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
+REAL: /mnt/DATA7TB/claude-tmp/con438-live.8Limj4/real
+DECOY: /mnt/DATA7TB/claude-tmp/con438-live.8Limj4/decoy
+PASS P1 the deployed scan read the repository it was ASKED about (exit 1) although the caller config redirected that URL to the decoy
+PASS C1 control needle: the same deployed bytes with NO caller config exit 1, so P1 is caused by the redirect and not by a fixture that cannot find the value
+PASS C2 negative needle: the same deployed bytes exit 0 for a repository that genuinely holds no such value, so P1's exit 1 is not blanket-true
+PASS C3 the P1 observation is repeatable (exit 1 on a second run under the same caller config)
+
+VERDICT: PASS (4 assertions; deployed scan observed as a real process under a caller git config, artifact 1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8)

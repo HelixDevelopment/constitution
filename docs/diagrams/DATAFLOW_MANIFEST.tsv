@@ -1,0 +1,13 @@
+# DATAFLOW_MANIFEST.tsv — DATA for CM-DATAFLOW-DIAGRAM-PER-SERVICE (§11.4.258).
+# Two TAB-separated fields:  service_id<TAB>diagram_path
+# The service_id is matched as literal text INSIDE a Mermaid flowchart block, so a
+# service named only in prose does not satisfy the gate.
+# This repository's DATA: the data paths docs/diagrams/data_flow.md actually draws in
+# its flow blocks, read from the file on 2026-12-07.
+scripts/gates	docs/diagrams/data_flow.md
+scripts/badges	docs/diagrams/data_flow.md
+constitution_index.yaml	docs/diagrams/data_flow.md
+scripts/release	docs/diagrams/data_flow.md
+scripts/sync	docs/diagrams/data_flow.md
+workable-items	docs/diagrams/data_flow.md
+progressive/	docs/diagrams/data_flow.md

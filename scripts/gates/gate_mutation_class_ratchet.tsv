@@ -1,0 +1,72 @@
+# gate_mutation_class_ratchet.tsv — the monotone ratchet for
+# CM-GATE-MUTATION-CLASS (root_cause_mistake_pattern.md 4.2, §11.4.135 pattern)
+#
+# Columns (TAB-separated): <metric>\t<ceiling>
+#
+# RATCHETED metrics — these are DEBT and may only DECREASE:
+#
+#   artefact — paired mutation tests that mutate only the proxy RECORD their
+#              gate reads. The gate passes and it proves nothing about the
+#              condition. Dangerous because it looks rigorous (§11.4.249).
+#              To lower this count: rewrite the mutation test so it plants the
+#              TREE file, then re-declare the pair in the coverage table.
+#
+#   unknown  — gates nobody has examined and declared. NOT a pass and NOT a
+#              condition: an unmeasured gate. To lower this count: READ a pair
+#              and add a row to gate_mutation_class_coverage.tsv. There is no
+#              other way — the count cannot be reduced by inference, by a
+#              parser's proposal, or by assuming a gate is fine.
+#
+#   none     — no paired mutation test exists (§1.1: an unpaired gate is
+#              decoration). Ratcheted because it is a GAMING CHANNEL if it is
+#              not: a gate moving from `unknown` to `none` LOWERS `unknown`, so
+#              without this ceiling the ratchet would pay for deleting mutation
+#              tests. Measured 2026-12-06 while building this instrument: one
+#              gate's pairing changed status within the session, which is
+#              exactly the churn this ceiling must not reward.
+#
+# NOT ratcheted — carries no debt, recorded for provenance only:
+#
+#   condition — a real tree mutation. 11 of 246, and a RISING count is the goal.
+#
+# RAISING A CEILING IS A VISIBLE REVOCATION. Editing a number upward in this
+# file is the only way to admit more debt, it shows up in the diff, and per
+# §11.4.66 it requires a recorded operator decision naming the gate and the
+# reason. Silence cannot raise it.
+#
+# ── Baseline provenance (measured, not asserted) ────────────────────────────
+# Captured 2026-12-06 with:
+#   scripts/gates/cm_gate_mutation_class.sh --root .
+# over 248 cm_* gates in scripts/gates with 14 declared rows:
+#   condition=11  artefact=2  none=1  unknown=234  (over 248 gates)
+# The two artefact rows are cm_zero_findings_monotone_ratchet and
+# cm_every_finding_closed_or_tracked — exactly the class of defect
+# docs/research/root_cause_mistake_pattern.md 3.2 identified, now counted.
+#
+# NOTE on `none`: only ONE gate is unpaired in this tree (cm_skill_name_grammar),
+# which is a genuinely good ratio — but `unknown=234` is the honest headline,
+# because the five instruments named in the root-cause analysis all HAD paired
+# mutation tests and still reported a proxy. Having a mutation test was never
+# the property that mattered.
+#
+# The measurement was repeated three times before this baseline was written and
+# returned identical counts (this tree is edited concurrently, and a baseline
+# captured from one unstable reading is a baseline that fails for the wrong
+# reason). While this instrument was being built the population grew from 246 to
+# 248 gates — two gates landed from concurrent work, each WITH a paired mutation
+# test, so each widened `unknown` by one. That is the honest reading and it is
+# recorded here rather than absorbed by a quietly loosened ceiling: a new gate
+# nobody has classified IS new unmeasured surface, and the ceiling is the place
+# that says so.
+#
+# HINT-CROSSCHECK at baseline: corroborated=8 silent=4 disagrees=1 of 14
+# declared rows. The single disagreement is cm_zero_findings_monotone_ratchet,
+# whose stub-sweep write the parser reads as a tree mutation — the documented
+# limit of a static reader, recorded in its coverage-table evidence rather than
+# hidden by tuning the vocabulary until the number looked clean.
+#
+# metric	ceiling
+artefact	2
+unknown	234
+none	1
+condition	11

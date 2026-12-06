@@ -135,7 +135,7 @@ if [ "$CR_CHECK" = "SUBJECTS=ATM-103 fix the thing" ]; then
 else
     bad "cycle_report.py git_subject_matches token boundary: $CR_CHECK"
 fi
-rm -rf "$REPO"
+rm -rf "${REPO:?}"
 
 # =============================================================================
 # B3: relative --worktree-root from a different cwd resolves to the same
@@ -170,7 +170,7 @@ if [ -d "$OTHER_CWD/relwt" ] && [ "$TREE_FIELD" = "$REAL_TREE" ] && [ "$VSET" = 
 else
     bad "B3: relative --worktree-root did not resolve consistently (dir-exists=$([ -d "$OTHER_CWD/relwt" ] && echo yes || echo no) tree='$TREE_FIELD' want '$REAL_TREE' cold-verdicts='$VSET')"
 fi
-rm -rf "$REPO2" "$OTHER_CWD" "$OUT2"
+rm -rf "${REPO2:?}" "$OTHER_CWD" "$OUT2"
 
 echo "----"
 echo "SUMMARY pass=$PASS fail=$FAIL"

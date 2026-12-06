@@ -263,7 +263,7 @@ errlog="$(mktemp "${TMPDIR:-/tmp}/cmdrhp_err.XXXXXX")" \
 needle_dir=""
 cleanup() {
     [ -n "${errlog:-}" ] && rm -f -- "$errlog"
-    [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "$needle_dir"
+    [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${needle_dir:?}"
 }
 trap cleanup EXIT
 

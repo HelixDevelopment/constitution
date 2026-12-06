@@ -170,7 +170,7 @@ fi
 if t_want S6; then
     # Paired §1.1 mutation: remove ONE guarantee from a COPY of the patch module, rebuild, and
     # require S2 to catch it. A survivor means S2 is blind to that guarantee (decorative test).
-    tooling_copy() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches "$1"/ ); rm -rf "$1"/runner_patches/__pycache__; }
+    tooling_copy() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches "$1"/ ); rm -rf "${1:?}:?}"/runner_patches/__pycache__; }
     mutate() { python3 - "$1" "$2" "$3" <<'PY'
 import sys
 mod, old, new = sys.argv[1:4]

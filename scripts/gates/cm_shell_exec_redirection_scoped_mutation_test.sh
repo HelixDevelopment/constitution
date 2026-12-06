@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# cm_shell_exec_redirection_scoped_mutation_test.sh — §1.1 paired mutation test
+# for CM-SHELL-EXEC-REDIRECTION-SCOPED.
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# §1.1: the mutation must change the CONDITION the gate asserts and the gate
+# must then FAIL. The condition here is the SHAPE OF SHELL CODE, so every case
+# builds a scratch tree of real shell files and runs the gate over it with
+# `--root`. Nothing writes a ledger, registry or baseline: what moves is the
+# code the assertion is about.
+#
+# ── Cases ───────────────────────────────────────────────────────────────────
+#   G1 lawful forms only — brace-scoped, exec-with-command, stdout-only  => 0
+#   G2 bare stderr discard — `exec 9>>"$f" 2>/dev/null`                  => 1
+#   G3 pure stderr discard — `exec 2>/dev/null`                          => 1
+#   G4 brace-scoped control — the SAME fd open, correctly scoped        => 0
+#   G5 exec-with-command control — redirections belong to the new proc  => 0
+#   G6 empty tree — no shell file at all (BLIND, never a vacuous PASS)  => 2
+#   L1 LIVE — the real repository                                    => 0
+#   M1 gate mutant — detector's stderr check deleted; G2 must stop failing
+#
+# ── Usage ───────────────────────────────────────────────────────────────────
+#   cm_shell_exec_redirection_scoped_mutation_test.sh [--quiet]
+#
+# ── Side-effects ────────────────────────────────────────────────────────────
+#   Scratch trees under `mktemp -d`; the repository is only READ. bash, mktemp,
+#   sed. Parses clean under `bash -n`.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §1.1, §11.4.67(6), §11.4.201(1), §11.4.201(6), §11.4.18 (guide:
+#   docs/scripts/cm_shell_exec_redirection_scoped_mutation_test.md).
+#
+# ── Exit codes ──────────────────────────────────────────────────────────────
+#   0 every case behaved as required · 1 at least one did not.
+#
+# Classification: universal (§11.4.17).
+
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+GATE_SRC="$HERE/cm_shell_exec_redirection_scoped.sh"
+QUIET=0
+[ "${1:-}" = "--quiet" ] && QUIET=1
+[ -f "$GATE_SRC" ] || { echo "mutation test: gate missing at $GATE_SRC" >&2; exit 1; }
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cm_execscope_mut.XXXXXX")" || exit 1
+trap 'rm -rf -- "${WORK:?}"' EXIT
+
+PASSN=0
+FAILN=0
+ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
+bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
+
+make_tree() { # <name> -> prints the root
+    local d="$WORK/$1"
+    mkdir -p "$d"
+    printf '%s' "$d"
+}
+
+run_gate() { # <root> [gate-path]
+    local root="$1" gate="${2:-$GATE_SRC}"
+    local rc=0
+    "$gate" --root "$root" --quiet >"$WORK/out.txt" 2>&1 || rc=$?
+    echo "$rc"
+}
+
+# ── G1 lawful forms only ───────────────────────────────────────────────────
+R="$(make_tree g1)"
+cat > "$R/lib_lawful.sh" <<'SH'
+#!/usr/bin/env bash
+lock() {
+    { exec 9>>"$1"; } 2>/dev/null
+}
+run() {
+    exec "$@" 2>/dev/null
+}
+out() {
+    exec 3>"$1"
+}
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G1 golden-good: brace-scoped, exec-with-command and stdout-only forms => exit 0" \
+    || bad "G1 golden-good: lawful forms exited ${rc}, expected 0 — false-positive refusal (§11.4.201(1))"
+
+# ── G2 the condition: a bare stderr discard ────────────────────────────────
+R="$(make_tree g2)"
+cat > "$R/lib_bad.sh" <<'SH'
+#!/usr/bin/env bash
+lock() {
+    exec 9>>"$1" 2>/dev/null
+}
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G2 mutation: \`exec 9>>file 2>/dev/null\` => exit 1" \
+    || bad "G2 mutation: a bare stderr discard exited ${rc}, expected 1 — the gate is decoration"
+grep -q "lib_bad.sh" "$WORK/out.txt" && ok "G2 names the offending file (lib_bad.sh)" || bad "G2 did not name lib_bad.sh"
+
+# ── G3 pure stderr discard without an fd open ──────────────────────────────
+R="$(make_tree g3)"
+cat > "$R/quiet.sh" <<'SH'
+#!/usr/bin/env bash
+exec 2>/dev/null
+echo never seen
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G3 mutation: a command-less \`exec 2>/dev/null\` => exit 1" \
+    || bad "G3 mutation: a pure stderr discard exited ${rc}, expected 1"
+
+# ── G4 the brace-scoped form of the SAME fd open is lawful ─────────────────
+R="$(make_tree g4)"
+cat > "$R/lib_scoped.sh" <<'SH'
+#!/usr/bin/env bash
+lock() {
+    { exec 9>>"$1"; } 2>/dev/null
+}
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G4 control: the brace-scoped form of the same fd open => exit 0 (the fix is accepted, not just the defect detected)" \
+    || bad "G4 control: the brace-scoped fix exited ${rc}, expected 0"
+
+# ── G5 exec WITH a command is out of the class ─────────────────────────────
+R="$(make_tree g5)"
+cat > "$R/handoff.sh" <<'SH'
+#!/usr/bin/env bash
+exec "$BIN" "$@" 2>/dev/null
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G5 control: \`exec <command> 2>/dev/null\` => exit 0 (the redirection belongs to the new process)" \
+    || bad "G5 control: exec-with-command exited ${rc}, expected 0"
+
+# ── G6 empty tree is BLIND, never a vacuous PASS ───────────────────────────
+R="$(make_tree g6)"
+rc="$(run_gate "$R")"
+[ "$rc" = 2 ] && ok "G6 empty tree: exit 2 (BLIND), never 0" \
+    || bad "G6 empty tree: expected exit 2, got ${rc}"
+
+# ── L1 LIVE ────────────────────────────────────────────────────────────────
+rc=0
+"$GATE_SRC" --root "$REPO" --quiet >"$WORK/live.txt" 2>&1 || rc=$?
+[ "$rc" = 0 ] && ok "L1 live: the real repository PASSes (no false-positive refusal on a correct tree)" \
+    || bad "L1 live: the real repository exited ${rc}, expected 0"
+
+# ── M1 gate mutant must be KILLED ──────────────────────────────────────────
+MUT="$WORK/mutant.sh"
+sed 's|^    if any(stderr_discarded(t) for t in toks):|    if False:|' "$GATE_SRC" > "$MUT"
+chmod +x "$MUT"
+R="$(make_tree m1)"
+cat > "$R/lib_bad.sh" <<'SH'
+#!/usr/bin/env bash
+lock() {
+    exec 9>>"$1" 2>/dev/null
+}
+SH
+rc="$(run_gate "$R" "$MUT")"
+if [ "$rc" = 2 ]; then
+    ok "M1 gate mutant killed: deleting the stderr check trips the gate's own C0 control needle (exit 2 BLIND), so a broken instrument cannot report compliance"
+elif [ "$rc" = 0 ]; then
+    ok "M1 gate mutant killed: deleting the stderr check makes the planted violation pass (exit 0), so case G2 detects it"
+else
+    bad "M1 gate mutant: expected exit 2 (BLIND) or 0 (detected by G2), got ${rc}"
+fi
+
+echo "----------------------------------------------------------------------"
+echo "SUMMARY $([ "$FAILN" -eq 0 ] && echo PASS || echo FAIL) pass=${PASSN} fail=${FAILN}"
+[ "$FAILN" -eq 0 ] || exit 1
+exit 0

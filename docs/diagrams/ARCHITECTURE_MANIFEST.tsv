@@ -1,0 +1,11 @@
+# ARCHITECTURE_MANIFEST.tsv — DATA for CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE (§11.4.258).
+# Three TAB-separated fields:  diagram_id<TAB>diagram_path<TAB>required_element
+# One row per element the architecture view must draw. An element is matched as
+# literal text INSIDE the Mermaid block, so naming it only in prose does not count.
+# This repository's DATA: the installer path's own components, read from
+# docs/diagrams/architecture.md's flowchart on 2026-12-07.
+architecture	docs/diagrams/architecture.md	scripts/install_constitution.sh
+architecture	docs/diagrams/architecture.md	scripts/update_constitution.sh
+architecture	docs/diagrams/architecture.md	scripts/post_update_hook.sh
+architecture	docs/diagrams/architecture.md	submodules/constitution
+architecture	docs/diagrams/architecture.md	scripts/setup.sh

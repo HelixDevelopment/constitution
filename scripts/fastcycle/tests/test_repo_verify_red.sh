@@ -2508,7 +2508,7 @@ fi
 # config source `git config --local` alone cannot see all of: plain local, include.path, --worktree.
 # Every driver appends its tag to a marker file and otherwise acts as an identity filter. A clean
 # driver runs only for a stat-dirty entry (measured), so each run first backdates the files.
-R23=$TMP/rv_r23; rm -rf "$R23"; mkdir -p "$R23"
+R23=$TMP/rv_r23; rm -rf "${R23:?}"; mkdir -p "$R23"
 R23M=$R23/marker
 # The generated driver script's own \$1 (its tag argument) is deliberately literal here.
 # shellcheck disable=SC2016

@@ -1,7 +1,7 @@
 # `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 zero-findings audit sweep
 
-**Revision:** 14
-**Last modified:** 2026-12-06T19:31:58Z
+**Revision:** 15
+**Last modified:** 2026-12-06T20:35:32Z
 
 ## Overview
 
@@ -109,7 +109,7 @@ explain. Every value here is a dated measurement — re-derive with `--summary-o
 | `bluff` | 0 | a `scripts/gates/cm_*.sh` that **has** an `exit` and only ever exits `0` (§11.4.115(F): a guard that cannot FAIL) | a gate that fails through a trailing `[ … ]` test's status is deliberately **not** classified — no false positives for the cost of missing that shape |
 | `unresolved_item` | 566 | non-terminal `**Status:**` items in `docs/Issues.md` | reads the checked-in document, not the workable-items database |
 | `divergent_stale_orphan` | 22 → **0** | a byte-identical duplicate of a **maintained source** file (§11.4.251 fork candidate), excluding a **tracked symlink** (a pointer, which `sha256sum` follows) and the closed non-source class list (`tests/fixtures/**`, `docs/qa/**`, `.specify/**`) — measured 2026-12-06; see “Carrier vs fork candidate” below | **exact** duplicates only; near-duplicates are invisible, and a genuine fork of a maintained file placed **inside** a fixture / evidence / scaffolding tree is invisible too |
-| `uncatalogued_antipattern` | 218 → **71** | a closed denylist on code lines: pipe-to-shell, `--no-verify` (the **whole** flag), `git stash`, `chmod 777` — excluding comment-only lines, `guardrails:allow` escapes, and shapes that are only **MENTIONED** (measured 2026-12-07; see “Occurrence vs mention” below) | a denylisted string inside a Python/Go/JS string literal or a heredoc body is still reported (it is a carrier, §11.4.201(7)(a)); any anti-pattern outside the denylist is invisible |
+| `uncatalogued_antipattern` | 218 → **0** | a closed denylist on code lines: pipe-to-shell, `--no-verify` (the **whole** flag), `git stash`, `chmod 777` — reported only where the project's SHIPPED code PERFORMS the shape; a shape that is only **MENTIONED** (a message, a usage line, a pattern/regex, a denylist set element, a fixture in a test or per-run-evidence file, a line inside a multi-line help literal) is a carrier (measured 2026-12-07; see “Occurrence vs mention” below) | a heredoc body is still reported; a **real** occurrence inside a test / per-run-evidence file is invisible here; any anti-pattern outside the denylist is invisible |
 | **`CODE_TOTAL`** | **695** (2026-12-06T19:30Z) | sum of the nine codebase classes above; 1134 when this table was first written, 695 after the class-9 and class-10 carrier fixes. The number moves with every wave — re-derive it | |
 | **`UNIMPLEMENTED_GATE_DEBT`** | **569** (same reading) | sum of the register classes (`gap`): 177 on the adoption day, 569 at this reading | |
 
@@ -150,8 +150,8 @@ Class 10 asserts an **occurrence** of a shape — code that executes it — neve
 **mention** (§11.4.201(7)(a)). Measured on this repository before the fix: **all 231**
 live findings were carriers, so the class was measuring “how often this codebase names
 security-review vocabulary”, not anti-patterns. A rule that fires on correct code is
-itself the defect (§11.4.201(1)). Three refinements, each asserting the shape's real
-condition, took the class from **231 → 71**:
+itself the defect (§11.4.201(1)). Seven refinements, each asserting the shape's real
+condition, took the class from **231 → 0**:
 
 | Refinement | What it asserts | Measured yield |
 |---|---|---|
@@ -159,6 +159,10 @@ condition, took the class from **231 → 71**:
 | Shell data-string filter | in a `*.sh` file a shape inside a data string (`'…'`, or a `"…"` outside any `$( )` / backtick substitution) is a mention — an install usage line, a user message, a pattern definition or a fixture payload is not an executed command | 60 |
 | Docstring code-span filter | in a `*.py` file an ODD number of backticks before the shape means it sits inside a markdown code-span in prose (Python has no backtick operator) | 25 |
 | Retired entry | `eval[[:space:]]+"?\$` matched all 82 dynamic-eval sites, every one idiomatic (bash-3.2 nameref emulation, saved-trap restore, function extraction, config parsing, test-harness dispatch) | 82 |
+| **File role** | a test / fixture / per-run-evidence file is not shipped behaviour, and a fixture OF a forbidden shape must exist for its own detector to be testable (§11.4.27(A)) — decided from the path, structurally | 64 |
+| **Multi-line literal** | a line that begins inside a single-quoted shell literal opened on an earlier line is DATA (a `printf`/help body); a line-oriented scan cannot see the opening quote | 3 |
+| **Pattern position** | after `=~` the rest of a `[[ ]]` test is a regular expression, so the shape is NAMED as the thing being matched | 1 |
+| **Denylist collection** | a standalone string element of a `FORBIDDEN`/`DENY`/`BLOCK`/`ALLOW` set, or a `re.compile(` span, NAMES the shape rather than executing it | 1 |
 
 The filter is deliberately CONSERVATIVE in the false-positive direction: it never hides a
 real occurrence.
@@ -169,10 +173,18 @@ real occurrence.
   §11.4.287).
 - Every match on a line is scanned, so an occurrence standing beside a mention on the same
   line still fires.
-- Heredoc bodies and Python/Go/JS string literals are **not** modelled as data: a shape
-  there still reports. That is where the residual 71 lives — a Python mutation corpus, a
-  `chmod 777` fixture directory, `git commit --no-verify` inside a `mktemp` fixture repo,
-  the guard's own rule, and the project's own `curl | bash` installer being tested.
+- Heredoc bodies are **not** modelled as data: a shape there still reports.
+- The `=~` suppression is LINE-WIDE: a real occurrence sharing one line with a `=~` test is
+  not reported (measured and stated, not silently dropped).
+
+The last four refinements are STRUCTURAL rather than textual, and each is pinned by a paired
+§1.1 mutation in `tests/audit/test_zero_findings_sweep.sh` (T34–T38) proving it is
+load-bearing: with the role filter disabled the three test/evidence fixture shapes fire again,
+and `--selftest`'s negative control carries one fixture per rule (a test-role fixture, a
+multi-line help literal, a `=~` pattern, a `FORBIDDEN_TOKENS` set element) so a regression in
+any rule fails the sweep's own self-validation. Residual 0 on this repository means zero
+shapes whose ROLE and CONSTRUCTION make them an execution; the honest limits above are what a
+zero does **not** claim.
 
 The `eval "$…"` entry was retired rather than tuned, with the reason recorded in-source:
 the token cannot distinguish idiomatic indirection from injection, and the RISK it stood for

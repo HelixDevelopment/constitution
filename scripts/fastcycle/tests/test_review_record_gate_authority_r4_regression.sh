@@ -63,7 +63,7 @@ expect() { # expect LABEL GOT WANT TEXT
 S=$(mktemp -d) || { echo "cannot create temp dir" >&2; exit 2; }
 CAPROOT=""
 cleanup() {
-  if [ -n "$CAPROOT" ] && [ -d "$CAPROOT" ]; then podman unshare rm -rf "$CAPROOT" 2>/dev/null; fi
+  if [ -n "$CAPROOT" ] && [ -d "$CAPROOT" ]; then podman unshare rm -rf "${CAPROOT:?}" 2>/dev/null; fi
   chmod -R u+rwx "$S" 2>/dev/null; rm -rf "$S"
 }
 trap cleanup EXIT INT TERM

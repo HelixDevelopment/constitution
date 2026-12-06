@@ -102,7 +102,7 @@ git -C "$sub" checkout -qf main
 git -C "$sub" checkout --force "$tsha"
 git -C "$sub" reset -q --hard
 git -C "$sub" reset --har
-rm -f -r "$O_ROOT/$HI_SUB"
+rm -f -r "${O_ROOT:?}/$HI_SUB"
 rm -rf "$O_ROOT/$HI_SUB"
 find "$sub" -delete
 find "$sub" -name x -exec rm {} +

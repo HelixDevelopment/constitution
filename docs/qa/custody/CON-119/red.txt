@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 75da615336cc694666ed9d7b7a82b9c3bcf7d2cdcdeda55316b84177b77a9a1f)
+item_id:               CON-119
+guard_id:              CG-CON-119-1
+guard_path:            scripts/custody/guards/con119_unix_socket_path_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:b91435e51dd7f7ed03cbc2e6d96486566671afe0f48ebdce2a569ddbc16f6c58
+subject:               scripts/fastcycle/tests/test_fc_supervisor_unit.sh
+pre-fix origin:        prefix_ref:ee2c4261
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1064333 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-119 artifact=/tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-119 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:12:51Z
+repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con119_unix_socket_path_live.sh --artifact /tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:b91435e51dd7f7ed03cbc2e6d96486566671afe0f48ebdce2a569ddbc16f6c58
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-119 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con119_unix_socket_path_live.sh --artifact /tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: b0565e1badef18b0fd050ca9756c36aae00e0b9481fdd755e0b1b701dc802e36
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1064333 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-119 artifact=/tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh nproc_soft=123692
+fingerprint=b91435e51dd7f7ed03cbc2e6d96486566671afe0f48ebdce2a569ddbc16f6c58
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con119_unix_socket_path_live.sh --artifact /tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:e752f8aafc65771c717661a6831d1545cd99859b5401abba70869260a161b28a
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1064333 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-119 artifact=/tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con119_unix_socket_path_live.sh --artifact /tmp/constitution-custody-live/CON-119/scripts/fastcycle/tests/test_fc_supervisor_unit.sh
+
+## RED output
+PASS E0a: precondition -- the TMPDIR handed to the deployed test is 210 characters and a REAL bind of a 215-character absolute path is refused by this kernel (AF_UNIX path too long)
+PASS E0b: remedy needle -- a REAL bind of the short relative name 'sock' inside that same directory SUCCEEDS, so the fix's mechanism is available on this host
+FAIL L1: the deployed test exits 1 under a 210-character TMPDIR -- OSError: AF_UNIX path too long (the CON-119 defect aborts the suite before a single verdict) | 
+FAIL L2: the deployed test reported 'no SUMMARY line' and 1 AF_UNIX failure(s) -- rc 1 alone would not prove the cases ran | 
+
+VERDICT: FAIL (2 of 4 assertions failed)
+
+## control output
+PASS E0a: precondition -- the TMPDIR handed to the deployed test is 210 characters and a REAL bind of a 215-character absolute path is refused by this kernel (AF_UNIX path too long)
+PASS E0b: remedy needle -- a REAL bind of the short relative name 'sock' inside that same directory SUCCEEDS, so the fix's mechanism is available on this host
+PASS L1: the deployed test exits 0 under a 210-character TMPDIR
+PASS L2: the deployed test really ran its cases under that TMPDIR (pass=140 fail=0 skip=12, no AF_UNIX failure)
+
+VERDICT: PASS (4 assertions; artifact sha256 e752f8aafc65771c717661a6831d1545cd99859b5401abba70869260a161b28a, deep TMPDIR 210 chars)

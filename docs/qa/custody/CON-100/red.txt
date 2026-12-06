@@ -1,0 +1,58 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 791952cb76bc69f10b820248eb7a36ab409ab9417a26392723b616a6cbb5308e)
+item_id:               CON-100
+guard_id:              CG-CON-100-1
+guard_path:            scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf
+subject:               scripts/fastcycle/tests/test_host_attribute_red.sh
+pre-fix origin:        prefix_ref:949ea761
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3508853 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-100 artifact=/tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-100 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:08:50Z
+repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-100 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: f7d22f8a875fe7f7363f68733fa351f0c2492e11ccc5264424690f027b70da2e
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3508853 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-100 artifact=/tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh nproc_soft=123692
+fingerprint=cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:fc1c05f86cb385e57df6e0b72ff5ff3fdb9cec37c99733e2bbe905b92bebc841
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3508853 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-100 artifact=/tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh
+
+## RED output
+PASS: A1 deployed artifact is byte-identical (sha256=cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf)
+PASS: A2 the deployed test executed its assertions (SUMMARY pass=1 fail=3; pass_lines=4)
+FAIL: A3 3 assertion(s) failed on a host whose only problem is a MISSING INSTRUMENT
+      FAIL: attribute (empty-consumer case) expected exit 0 + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run
+      FAIL: T153 B4: attribute (absent-root case) expected exit 0 + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run
+      FAIL: T153 B4: attribute (permission-denied case) expected exit 4 (BLIND) + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable -- exclusive-bytes instrument not trustworthy this run
+FAIL: A4 the run did not end as an env-gap SKIP (exit=1 last_line='SUMMARY pass=1 fail=3' expected_exit=77 expected_line='SKIP reason=hardware_not_present')
+FAIL: A5 control needle absent: the env-gap classifier has no proof that it refuses a real mismatch, so A3/A4 are unproven
+VERDICT: FAIL 3 of 5 assertions failed (artifact sha256=cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf run_exit=1)
+
+## control output
+PASS: A1 deployed artifact is byte-identical (sha256=fc1c05f86cb385e57df6e0b72ff5ff3fdb9cec37c99733e2bbe905b92bebc841)
+PASS: A2 the deployed test executed its assertions (SUMMARY pass=2 fail=0 skip=3; pass_lines=5)
+PASS: A3 no assertion failed on this host (fail_lines=0)
+PASS: A4 the run ended as SKIP reason=hardware_not_present (exit=77)
+PASS: A5 control needle: the same classifier still FAILS a real needle mismatch (self-check PASSed)
+VERDICT: PASS the deployed test skips the missing btrfs instrument (exit=77, SUMMARY pass=2 fail=0 skip=3)

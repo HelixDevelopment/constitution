@@ -64,7 +64,7 @@ cleanup() {
     # Reap any holder we started, then remove the sandbox (§11.4.14).
     [ -n "${HOLDER_PID:-}" ] && kill "$HOLDER_PID" 2>/dev/null
     wait 2>/dev/null
-    [ -n "$TMP" ] && rm -rf "$TMP" 2>/dev/null
+    [ -n "$TMP" ] && rm -rf "${TMP:?}" 2>/dev/null
     return 0
 }
 trap cleanup EXIT INT TERM

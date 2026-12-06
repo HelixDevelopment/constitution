@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 75da615336cc694666ed9d7b7a82b9c3bcf7d2cdcdeda55316b84177b77a9a1f)
+item_id:               CON-146
+guard_id:              CG-CON-146-1
+guard_path:            scripts/custody/guards/con146_stash_patch_canonical_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:fbd553a17cdae03a2bdb52b32669c63b7d3305a7d78b7d8590cd3d25db5dfc67
+subject:               scripts/fastcycle/orchestration/custody_sweep.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1059152 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-146 artifact=/tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-146 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T19:10:21Z
+repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:fbd553a17cdae03a2bdb52b32669c63b7d3305a7d78b7d8590cd3d25db5dfc67
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-146 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
+redeployed_from:       runtime:e27fc5399fb41be46b4e76b200beb4a643520a2e683ebe78beb43a3340b5bf03 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=955aaeed71a5c4d4d40aa7f2f0cc4ca0745c871eb360c89e4ca0f6d60ff8c5fb
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=390091bf725d92cd3e5cf1ac338b5dca0d69dfec3e858f2fe1aa740a70f996f2
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=786b3b9914cee9268fc02b7bd130499592c6f7366f98ce04859a83c590ce26f5
+
+## GREEN output (iteration 1)
+PASS E0: instrument needle -- the canonical derivation of the same two trees has a/ b/ headers the checker ACCEPTS
+PASS P0: precondition -- on git 2.53.0 'git stash show -p' prints the NON-canonical header 'zone.txt one.txt', so the defect's input is reachable here
+PASS L1: the deriver names both fixture files (one.txt sp ace.txt)
+PASS L2: every diff --git header the deriver produced carries the a/ b/ prefixes
+PASS L3: two consecutive derivations are byte-identical (sha256 33736f824a08814b), so the patch can be a backup oracle
+PASS L4: the derived patch applies to the fixture's own base tree (git apply --check rc 0)
+
+VERDICT: PASS (6 assertions; artifact sha256 fbd553a17cdae03a2bdb52b32669c63b7d3305a7d78b7d8590cd3d25db5dfc67, git 2.53.0)

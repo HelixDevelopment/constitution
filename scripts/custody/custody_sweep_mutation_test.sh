@@ -165,11 +165,49 @@ add_guard() { # <dir> <guard_id> <item_id> <guard_path_rel>
 }
 
 # add_verdict <dir> <guard_id> <item_id> <polarity> <exit> <fingerprint> <class> <evidence_rel> <iterations>
+#             [precondition_provenance] [target_identity]
+# The provenance columns default to a POPULATED pair because the sweep requires
+# them (§11.4.115(G) / §11.4.226(2)); a fixture that wants to trip
+# L4-PROVENANCE-MISSING passes `none` for either and gets a real NULL.
 add_verdict() {
+    local prov="${10:-observed}" tgt="${11:-fixture-target}"
+    local prov_sql="'$prov'" tgt_sql="'$tgt'"
+    [ "$prov" = "none" ] && prov_sql="NULL"
+    [ "$tgt" = "none" ] && tgt_sql="NULL"
     sqlite3 "$1/custody.db" \
         "INSERT INTO verdicts(guard_id,item_id,polarity,exit_code,artifact_fingerprint,
-                              evidence_class,evidence_path,iterations)
-         VALUES('$2','$3','$4',$5,'$6','$7','$8',$9);" 2>/dev/null
+                              evidence_class,evidence_path,iterations,
+                              precondition_provenance,target_identity)
+         VALUES('$2','$3','$4',$5,'$6','$7','$8',$9,$prov_sql,$tgt_sql);" 2>/dev/null
+}
+
+# mk_pair_evidence <dir> <rel> <item_id> <guard_id> <polarity> <exit> <fingerprint>
+# A capture shaped like the recorder's output: the header that BINDS the artifact
+# to the row citing it, then a body well above the degeneracy floor. A fixture
+# that wants to trip L5-EVIDENCE-DEGENERATE or L5-EVIDENCE-UNBOUND writes its own
+# file instead of calling this.
+mk_pair_evidence() {
+    local p="$1/$2"
+    mkdir -p "$(dirname "$p")"
+    {
+        printf '# §11.4.115(F) verdict - harness-written, never hand-authored.\n'
+        printf 'item_id:               %s\n' "$3"
+        printf 'guard_id:              %s\n' "$4"
+        printf 'polarity:              %s\n' "$5"
+        printf 'exit_code:             %s\n' "$6"
+        printf 'artifact_fingerprint:  %s\n' "$7"
+        printf 'evidence_class:        runtime\n'
+        printf 'precondition_provenance: observed\n'
+        printf 'target_identity:       live:host=fixture artifact=%s\n' "$2"
+        printf 'iterations:            3\n'
+        printf 'written_by:            harness\n'
+        printf 'at:                    2026-01-01T00:00:00Z\n'
+        printf '## captured output\n'
+        local i
+        for i in 1 2 3 4 5 6; do
+            printf 'PASS G%s the artifact behaved as the guard expects (exit 0, observed at run time)\n' "$i"
+        done
+    } > "$p"
 }
 
 mk_guard_file() { # <dir> <relpath> [executable=1]
@@ -296,13 +334,14 @@ mk_exited() { # <dir> <id>...
 }
 
 # A complete, valid chain for one item: executable guard, RED(exit 1, fp A) +
-# GREEN(exit 0, fp B != A, 3 iterations, class <class>), both evidence present.
+# GREEN(exit 0, fp B != A, 3 iterations, class <class>), both evidence present
+# and BOTH BOUND to their verdict rows (§11.4.115(F)(1)).
 mk_complete_chain() { # <dir> <item_id> <class> [type]
     local d="$1" id="$2" cls="$3"
     mk_guard_file "$d" "guards/${id}.sh" 1
     add_guard "$d" "G-${id}" "$id" "guards/${id}.sh"
-    mk_evidence "$d" "evidence/${id}.red.txt"
-    mk_evidence "$d" "evidence/${id}.green.txt"
+    mk_pair_evidence "$d" "evidence/${id}.red.txt" "$id" "G-${id}" RED 1 "fp-pre-fix-A"
+    mk_pair_evidence "$d" "evidence/${id}.green.txt" "$id" "G-${id}" GREEN 0 "fp-post-fix-B"
     add_verdict "$d" "G-${id}" "$id" RED 1 "fp-pre-fix-A" "$cls" "evidence/${id}.red.txt" 1
     add_verdict "$d" "G-${id}" "$id" GREEN 0 "fp-post-fix-B" "$cls" "evidence/${id}.green.txt" 3
 }
@@ -914,6 +953,22 @@ elif mode == "no-exec-path-class":
     # the hole as it stood: a CI workflow was "prose" because `.yml` was allowed
     mod.EXECUTABLE_PATH_PREFIXES = ()
     mod.EXECUTABLE_PATH_BASENAMES = ()
+elif mode == "no-evidence-binding":
+    # the hole as it stood: a behaviour pair's capture was checked for EXISTENCE
+    # only, so any readable file (an empty one, a README, another item's
+    # capture) satisfied the link
+    mod.pair_evidence_gap = lambda *a, **k: None
+elif mode == "no-verdict-item-check":
+    # the hole as it stood: only the registry row's item_id was joined, so a pair
+    # borrowed from another item's work closed this one
+    mod.read_verdict_item_ids = lambda conn: {}
+elif mode == "no-provenance":
+    # the hole as it stood: precondition_provenance/target_identity were read
+    # into the facts and never consulted
+    _orig_pair_gaps = mod.pair_gaps
+    mod.pair_gaps = lambda *a, **k: [
+        g for g in _orig_pair_gaps(*a, **k) if g[0] != mod.F_L4_PROVENANCE_MISSING
+    ]
 else:
     raise SystemExit(f"unknown mutant mode {mode!r}")
 sys.exit(mod.main(sys.argv[3:]))
@@ -936,6 +991,128 @@ for pair in "evk_ev_empty:no-degeneracy:EVK-MUTANT-DEGENERATE (degeneracy check 
             "evk_ev_label:no-degeneracy:EVK-MUTANT-LABEL-EVIDENCE (degeneracy check disabled, the label 'n/a' PASSES)" \
             "evk_commit_dangling:no-reachability:EVK-MUTANT-DANGLING (reachability disabled, a never-delivered commit PASSES)" \
             "evk_subject_ci:no-exec-path-class:EVK-MUTANT-CI-WORKFLOW (execution-surface classification disabled, the workflow edit PASSES as prose)"; do
+    casedir="${pair%%:*}"; rest="${pair#*:}"; mode="${rest%%:*}"; label="${rest#*:}"
+    expect 0 PASS "$label" mutant "$TMP/$casedir" "$mode"
+done
+
+# ── 17. The ADVERSARIAL round on the BEHAVIOUR path (2026-12-06) ───────────
+# Measured finding: the custody store CANNOT tell a harness-written verdict pair
+# from a hand-written one — `written_by='harness'` is a literal the schema only
+# requires to BE that string, and every other field is free text. Before these
+# checks, a pair satisfied the chain with ZERO harness runs by inserting two
+# rows and pointing them at ANY readable file: an empty file, this repo's
+# README, another item's capture, or nothing at all. Each case below is a
+# forgery measured to have got through; each is now refused AND proven
+# load-bearing by a mutant that neutralises exactly that check.
+#
+# HONEST BOUNDARY (§11.4.6), asserted rather than assumed: these checks refute
+# the ZERO-EFFORT forgery, not forgery itself. A forger who fabricates two
+# CONSISTENT artifacts still passes — see PAIR-FORGERY-BOUNDARY below, which
+# asserts that PASS so nobody can later mistake this pair of checks for an
+# authorship proof.
+
+# 17a. An existence-only link accepted ANY readable file as evidence.
+d="$(new_case pair_unbound)" || exit 2
+add_item "$d" FIX-017 Bug "Fixed (→ Fixed.md)"
+mk_guard_file "$d" "guards/FIX-017.sh" 1
+add_guard "$d" G-FIX-017 FIX-017 "guards/FIX-017.sh"
+# mk_evidence writes a REALISTIC-SIZE blob with NO harness header: the shape a
+# hand-forged pair leaves behind.
+mk_evidence "$d" "evidence/FIX-017.red.txt"; mk_evidence "$d" "evidence/FIX-017.green.txt"
+add_verdict "$d" G-FIX-017 FIX-017 RED 1 "fp-A" runtime "evidence/FIX-017.red.txt" 1
+add_verdict "$d" G-FIX-017 FIX-017 GREEN 0 "fp-B" runtime "evidence/FIX-017.green.txt" 3
+write_conf "$d"; mk_ratchet "$d"
+expect 1 FAIL "PAIR-EVIDENCE-UNBOUND (a capture whose header binds to no verdict row -> FAIL: arbitrary text satisfied the link before)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[L5-EVIDENCE-UNBOUND]: FIX-017" \
+    "PAIR-EVIDENCE-UNBOUND names the unbound capture" sweep_of "$d"
+
+# 17b. A 0-byte capture satisfied the link, so a path typed into the store was
+# enough. (The evidence-only path had a degeneracy floor; the behaviour path did
+# not — the same gate, two standards.)
+d="$(new_case pair_degenerate)" || exit 2
+add_item "$d" FIX-017b Bug "Fixed (→ Fixed.md)"
+mk_complete_chain "$d" FIX-017b runtime
+: > "$d/evidence/FIX-017b.green.txt"      # the capture is EMPTY, the row is not
+write_conf "$d"; mk_ratchet "$d"
+expect 1 FAIL "PAIR-EVIDENCE-DEGENERATE (the cited GREEN capture is 0 bytes -> FAIL: present is not non-degenerate)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[L5-EVIDENCE-DEGENERATE]: FIX-017b" \
+    "PAIR-EVIDENCE-DEGENERATE names the empty capture" sweep_of "$d"
+
+# 17c. Only the REGISTRY row's item id was joined, so a pair measured for one
+# item closed another.
+d="$(new_case pair_borrowed)" || exit 2
+add_item "$d" FIX-017c Bug "Fixed (→ Fixed.md)"
+mk_guard_file "$d" "guards/FIX-017c.sh" 1
+add_guard "$d" G-FIX-017c FIX-017c "guards/FIX-017c.sh"
+mk_pair_evidence "$d" "evidence/FIX-017c.red.txt" FIX-017c G-FIX-017c RED 1 "fp-A"
+mk_pair_evidence "$d" "evidence/FIX-017c.green.txt" FIX-017c G-FIX-017c GREEN 0 "fp-B"
+# the registry says FIX-017c; the two verdict rows say SOMEBODY-ELSE
+add_verdict "$d" G-FIX-017c SOMEBODY-ELSE RED 1 "fp-A" runtime "evidence/FIX-017c.red.txt" 1
+add_verdict "$d" G-FIX-017c SOMEBODY-ELSE GREEN 0 "fp-B" runtime "evidence/FIX-017c.green.txt" 3
+write_conf "$d"; mk_ratchet "$d"
+expect 1 FAIL "PAIR-VERDICT-ITEM-MISMATCH (the pair's verdict rows name another item -> FAIL: a borrowed pair closed this item before)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[L4-VERDICT-ITEM-MISMATCH]: FIX-017c" \
+    "PAIR-VERDICT-ITEM-MISMATCH names the borrowed pair" sweep_of "$d"
+
+# 17d. precondition_provenance / target_identity were collected into the facts
+# and NEVER read: a pair with neither satisfied the chain.
+d="$(new_case pair_no_provenance)" || exit 2
+add_item "$d" FIX-017d Bug "Fixed (→ Fixed.md)"
+mk_guard_file "$d" "guards/FIX-017d.sh" 1
+add_guard "$d" G-FIX-017d FIX-017d "guards/FIX-017d.sh"
+mk_pair_evidence "$d" "evidence/FIX-017d.red.txt" FIX-017d G-FIX-017d RED 1 "fp-A"
+mk_pair_evidence "$d" "evidence/FIX-017d.green.txt" FIX-017d G-FIX-017d GREEN 0 "fp-B"
+add_verdict "$d" G-FIX-017d FIX-017d RED 1 "fp-A" runtime "evidence/FIX-017d.red.txt" 1 none none
+add_verdict "$d" G-FIX-017d FIX-017d GREEN 0 "fp-B" runtime "evidence/FIX-017d.green.txt" 3 none none
+write_conf "$d"; mk_ratchet "$d"
+expect 1 FAIL "PAIR-PROVENANCE-MISSING (the pair records no precondition provenance and no target identity -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "CUSTODY-FINDING[L4-PROVENANCE-MISSING]: FIX-017d" \
+    "PAIR-PROVENANCE-MISSING names the missing provenance" sweep_of "$d"
+
+# 17e. GOLDEN-FALSE (§11.4.201(1)): the binding check must NOT be a false
+# refuser. A capture shaped like a REAL one — header, then a `##` section, then
+# a body, with extra unrelated lines interleaved — passes untouched.
+d="$(new_case pair_binding_golden_false)" || exit 2
+add_item "$d" FIX-017e Bug "Fixed (→ Fixed.md)"
+mk_guard_file "$d" "guards/FIX-017e.sh" 1
+add_guard "$d" G-FIX-017e FIX-017e "guards/FIX-017e.sh"
+mk_pair_evidence "$d" "evidence/FIX-017e.red.txt" FIX-017e G-FIX-017e RED 1 "fp-A"
+mk_pair_evidence "$d" "evidence/FIX-017e.green.txt" FIX-017e G-FIX-017e GREEN 0 "fp-B"
+# interleave the kind of noise a real capture carries
+printf '## control needle (§11.4.201(7)(b)): the SAME guard against the current artifact\nctl_exit_code: 0\nsubject_working_tree_fingerprint: deadbeef\n## RED output\nFAIL G1 the defect reproduced (rc 1)\n' \
+    >> "$d/evidence/FIX-017e.red.txt"
+write_conf "$d"; mk_ratchet "$d"
+expect 0 PASS "PAIR-BINDING-GOLDEN-FALSE (a properly bound capture with extra capture noise -> PASS; the check is not a false refuser)" \
+    sweep_of "$d"
+
+# 17f. THE HONEST BOUNDARY, ASSERTED: a forger who writes two CONSISTENT
+# artifacts still passes. This case exists so the pair of checks above can never
+# be read as an authorship proof — if a future change makes this FAIL, the
+# honest boundary moved and the docs must move with it.
+d="$(new_case pair_forgery_boundary)" || exit 2
+add_item "$d" FIX-017f Bug "Fixed (→ Fixed.md)"
+mk_guard_file "$d" "guards/FIX-017f.sh" 1
+add_guard "$d" G-FIX-017f FIX-017f "guards/FIX-017f.sh"
+# mk_pair_evidence is exactly what a competent forger writes: the header it
+# fabricates is indistinguishable from the recorder's.
+mk_pair_evidence "$d" "evidence/FIX-017f.red.txt" FIX-017f G-FIX-017f RED 1 "fp-A"
+mk_pair_evidence "$d" "evidence/FIX-017f.green.txt" FIX-017f G-FIX-017f GREEN 0 "fp-B"
+add_verdict "$d" G-FIX-017f FIX-017f RED 1 "fp-A" runtime "evidence/FIX-017f.red.txt" 1
+add_verdict "$d" G-FIX-017f FIX-017f GREEN 0 "fp-B" runtime "evidence/FIX-017f.green.txt" 3
+write_conf "$d"; mk_ratchet "$d"
+expect 0 PASS "PAIR-FORGERY-BOUNDARY (a CONSISTENT hand-forged pair still PASSES — file-level trust is NOT an authorship proof; §11.4.6)" \
+    sweep_of "$d"
+
+# 17g. Each new check is LOAD-BEARING: neutralise exactly it and the forgery
+# PASSES again. A check that cannot be switched off to make the abuse pass is a
+# check nobody proved does anything.
+for pair in "pair_unbound:no-evidence-binding:PAIR-MUTANT-BINDING (binding disabled, the unbound capture PASSES — the check is load-bearing)" \
+            "pair_borrowed:no-verdict-item-check:PAIR-MUTANT-BORROWED (item check disabled, the borrowed pair PASSES)" \
+            "pair_no_provenance:no-provenance:PAIR-MUTANT-PROVENANCE (provenance check disabled, the provenance-free pair PASSES)"; do
     casedir="${pair%%:*}"; rest="${pair#*:}"; mode="${rest%%:*}"; label="${rest#*:}"
     expect 0 PASS "$label" mutant "$TMP/$casedir" "$mode"
 done

@@ -134,7 +134,7 @@ cp -r "$W/t1" "$W/he"; sed -i 's/^color: blue$/color: red/' "$W/he/T1-main-opus-
 check "G12a hand-edited generated -> exit 4" 4 "$(run --track 1 --branch main --out-dir "$W/he")"
 check "G12b hand-edited generated unchanged" "$b2" "$(sha256sum "$W/he/T1-main-opus-low.md")"
 # --- G13 dry run -----------------------------------------------------------------------------
-rm -rf "$W/dr"; rc=$(run --track 1 --branch main --out-dir "$W/dr" --dry-run)
+rm -rf "${W:?}/dr"; rc=$(run --track 1 --branch main --out-dir "$W/dr" --dry-run)
 check "G13a dry-run exit 0" 0 "$rc"; [ ! -e "$W/dr" ] && ok "G13b dry-run writes nothing" || bad "G13b dry-run writes nothing"
 grep -c 'T1-main-' "$W/out" | grep -q '^10$' && ok "G13c dry-run lists the 10 planned files" || bad "G13c dry-run lists the 10 planned files" "$(wc -l <"$W/out")"
 # --- G23 out-dir created -----------------------------------------------------------------------
@@ -212,7 +212,7 @@ check "G44a an unrecognised AGENT_LABEL_MODEL_NAMES value is refused (exit 2)" 2
 MUT="$W/gen_mut.sh"; cp "$GEN" "$MUT"; chmod +x "$MUT"
 sed -i 's/AGENT_LABEL_MODEL_NAMES:-false/AGENT_LABEL_MODEL_NAMES:-true/' "$MUT"
 grep -q 'AGENT_LABEL_MODEL_NAMES:-true' "$MUT" && ok "G45a mutant: the built-in default flipped to true" || bad "G45a mutant: the built-in default flipped to true"
-rm -rf "$W/mut"; env -u AGENT_LABEL_MODEL_NAMES bash "$MUT" --track 1 --branch main --out-dir "$W/mut" --colors-file "$HERE/agent_label_colors.tsv" >"$W/mut.out" 2>"$W/mut.err"
+rm -rf "${W:?}/mut"; env -u AGENT_LABEL_MODEL_NAMES bash "$MUT" --track 1 --branch main --out-dir "$W/mut" --colors-file "$HERE/agent_label_colors.tsv" >"$W/mut.out" 2>"$W/mut.err"
 mut_names="$(cd "$W/mut" 2>/dev/null && ls | LC_ALL=C sort | tr '\n' ' ')"
 if [ "$mut_names" != "$default_names" ] && [ "$mut_names" = "$on_names" ]; then ok "G45b mutant: the default case FAILS against the flipped default (paired mutation)"; else bad "G45b mutant: the default case FAILS against the flipped default" "got '$mut_names'"; fi
 check "G46 golden-FALSE: the mutant still generates 10 well-formed definitions" 10 "$(ls "$W/mut" 2>/dev/null | wc -l)"

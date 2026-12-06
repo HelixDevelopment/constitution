@@ -2,17 +2,28 @@
 # shellcheck disable=SC2034   # sourced: the variables set here are read by scripts/forge/forge.sh
 # scripts/forge/providers/gitverse.sh -- GitVerse (gitverse.ru, API api.gitverse.ru), GitHub-shaped own API.
 # Contract: see gitea.sh.
-# API facts (gitverse.ru/docs/developers/public-api; read-only probes 2026-11-12): auth "Authorization:
-# Bearer" plus the MANDATORY header "Accept: application/vnd.gitverse.object+json;version=1" (without it the
-# API answers 415). Probed anomaly: GET /repos/{o}/{r}/releases answers 404 {"code":"REPO_NOT_FOUND"} for a
-# repository that GET /repos/{o}/{r} answers 200, and /releases/tags/{tag} answers 404. That state cannot be
-# told apart from "no release yet" or "releases unsupported", so it is the GAP releases_unsupported_or_empty,
-# never "absent" and never success. forge.sh release-ensure creates there only with the explicit opt-in
-# --try-create-on-ambiguous, and then only the read-back decides. The prerelease field is not documented:
-# when the read-back does not report it, forge.sh says "NOTE: prerelease_unverified".
+# API facts (gitverse.ru/docs/developers/public-api; read-only probes 2026-11-12, RE-MEASURED LIVE 2026-12-06
+# against helixdevelopment/HelixConstitution): auth "Authorization: Bearer" plus the MANDATORY header
+# "Accept: application/vnd.gitverse.object+json;version=1". That 415 is CONTENT NEGOTIATION, never a gateway
+# block: no Accept at all, "Accept: application/json", and the media type WITHOUT ";version=1" each answer
+# 415 UNSUPPORTED_MEDIA_TYPE, while the full versioned type is accepted (GET /repos/{o}/{r} -> 200, 2026-12-06).
+# Every function below therefore sends it on EVERY request.
+# Probed 2026-11-12 anomaly, NO LONGER REPRODUCIBLE 2026-12-06: the release list answered 404
+# {"code":"REPO_NOT_FOUND"} and /releases/tags/{tag} also answered 404. Both routes now behave: the list
+# answers 200 with x-total-count (2 releases on the constitution repo), and /releases/tags/{tag} answers 200
+# for a released tag and 404 {"code":"RELEASE_OR_TAG_NOT_FOUND"} for an unreleased one — so "present" and
+# "absent" are decidable (proven through forge.sh release-get on both tags, 2026-12-06). The GAP
+# releases_unsupported_or_empty stays as the DEFENSIVE branch it always was: it fires only when the release
+# LIST itself answers 404, and --try-create-on-ambiguous is therefore not needed on this forge. It is kept
+# because the anomaly was real on 2026-11-12 and a forge that regresses must still never be read as "absent".
+# The prerelease field is not documented: when the read-back does not report it, forge.sh says
+# "NOTE: prerelease_unverified".
 # Tags: git/matching-refs/tags/{tag} works; git/tags/{sha} and /tags answer 400 (live 2026-11-12); the commit of
 # an annotated tag is read from commits/{tag-object-sha} (live 2026-11-16), else "TAG: present sha=unknown".
-# Write paths (POST /releases, PATCH /releases/{id}) are LIVE-UNPROVEN.
+# Write paths: POST /releases is LIVE-PROVEN — release id 549043368 (helixconstitution-v73.8) exists on
+# gitverse.ru, created 2026-12-04 by this pipeline; and a POST carrying the versioned Accept with an empty body
+# reaches validation and answers 422 "TagName: Required; Title: Required", never 415 (2026-12-06). PATCH
+# /releases/{id} remains LIVE-UNPROVEN.
 
 prov_init() {
   FG_AUTH_FMT='Authorization: Bearer %s'

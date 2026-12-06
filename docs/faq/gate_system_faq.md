@@ -1,7 +1,7 @@
 # Gate System FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 2
+**Last modified:** 2026-12-06T19:31:57Z
 
 | Field | Value |
 |---|---|
@@ -30,24 +30,29 @@ Related: [gate system manual](../manuals/gate_system_manual.md) · [gate system 
 ### What is a "gate", exactly?
 
 An executable script that fails when a condition is false, prints its answer, and names itself with
-a `CM-…` token. 224 of them at this revision. See
+a `CM-…` token. 249 of them at the 2026-12-06T19:27Z snapshot (derive the live count — the fleet grows
+every wave). See
 [manual §1](../manuals/gate_system_manual.md#1-what-a-gate-is).
 
 ### How many gates are there, and how many mutation tests?
 
-Measured 2026-12-04: **436** `*.sh` files in `scripts/gates/`, of which **212** are
-`*_mutation_test.sh` and **224** are gates. Done with:
+Measured 2026-12-06T19:27Z: **522** `*.sh` files in `scripts/gates/`, of which **255** are
+`*_mutation_test.sh` siblings and **249** are gates (three more mutation tests live under `tests/gates/`,
+so the mutation-test total is **258**). Done with:
 
 ```bash
-ls scripts/gates/*.sh | wc -l                                    # 436
-ls scripts/gates/*_mutation_test.sh | wc -l                      # 212
+ls scripts/gates/*.sh | wc -l                                    # 522
+ls scripts/gates/*_mutation_test.sh | wc -l                      # 255
+ls scripts/gates/*_selftest.sh | wc -l                           # 2
+bash scripts/badges/compute_badges.sh --facts | grep -E '^(GATES|MUTATION_TESTS)='   # GATES=249 MUTATION_TESTS=258
 ```
 
-So 224 gates and 212 mutation tests. **Do not subtract those two numbers.** The difference is not a
-count of unpaired gates: a same-name pairing scan finds 17 scripts without a `_mutation_test.sh`
-sibling, and most of those are not gates at all — the suite runner, the wrapper generator, three
-`lib_*.sh` libraries, two `*_selftest.sh` scripts and several `*_test.sh` scripts that are their own
-tests. A bare subtraction, or a bare pairing scan, overstates the gap and names the wrong files.
+So 249 gates and 258 mutation tests — and the three numbers (522 files, 255 siblings, 249 gates) do
+**not** balance, because the directory also holds helpers, the suite runner, engine libraries and two
+`*_selftest.sh` scripts that are neither. **Do not subtract the file counts.** A bare subtraction, or a
+bare same-name pairing scan, overstates the gap and names the wrong files. The badge definition is: a
+gate is a `cm_*.sh` with no `_mutation_test.sh` / `_selftest.sh` suffix, and it is PAIRED when a sibling
+mutation test, an outside `_selftest.sh`, or a `tests/gates/` mutation test exists (`GATES_PAIRED`).
 Read the lines. What can be said safely: **nothing mechanically enforces pairing**, so the real
 gap is whatever a named-by-name review says it is.
 
@@ -60,7 +65,7 @@ mutation test, which is a test whose subject is a gate.
 ### Why do gates have their own `lib/` directory?
 
 Because many gates run the same shape of check and copies drift. The propagation family is the
-extreme case: 203 wrappers, one engine, one mutation engine, one data pack (§11.4.251).
+extreme case: 115 wrappers, one engine, one mutation engine, one data pack (§11.4.251).
 
 ### Where do gate implementations live?
 
@@ -124,7 +129,8 @@ your tree, pass `--root` explicitly; when it has no `--root`, `cd` to the reposi
 ### What does exit 2 mean?
 
 Three different things, and you must read the message: `SKIP` / `UNVERIFIED` / `BLIND`, or a usage
-error. **216 of 224** gates contain `exit 2`; **19** contain `exit 64`. See
+error. **245 of 249** gates contain `exit 2`; **43** contain `exit 64` (2026-12-06T19:27Z snapshot —
+re-derive, the fleet grows). See
 [manual §4](../manuals/gate_system_manual.md#4-the-exit-code-contract).
 
 ### Is SKIP a pass?
@@ -245,7 +251,7 @@ instrumentation.
 
 ## The propagation family
 
-### Why are there 203 near-identical scripts?
+### Why are there 115 near-identical scripts?
 
 Because each must exist as a real `.sh` file for the ledger's structural instrument to see a gate
 site. The logic is not duplicated: one engine, one mutation engine, one data pack. Only the name

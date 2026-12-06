@@ -3101,7 +3101,7 @@ V1_PERSIST="${OUT%.json}.verify1.json"
 V2_PERSIST="${OUT%.json}.verify2.json"
 cp -f "$V1" "$V1_PERSIST" 2>/dev/null || V1_PERSIST=""
 cp -f "$V2" "$V2_PERSIST" 2>/dev/null || V2_PERSIST=""
-rm -rf "$VERIFY_SCRATCH"
+rm -rf "${VERIFY_SCRATCH:?}"
 V1_SHA=""; V2_SHA=""
 [ -n "$V1_PERSIST" ] && V1_SHA=$(sha256sum "$V1_PERSIST" 2>/dev/null | awk '{print $1}')
 [ -n "$V2_PERSIST" ] && V2_SHA=$(sha256sum "$V2_PERSIST" 2>/dev/null | awk '{print $1}')

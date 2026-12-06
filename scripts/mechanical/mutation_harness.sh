@@ -149,7 +149,7 @@ cleanup() {
   if [ "$KEEP" -eq 1 ]; then
     mech_log INFO "scratch kept at $SCRATCH"
   elif [ "$OWN_SCRATCH" -eq 1 ]; then
-    rm -rf "$SCRATCH"
+    rm -rf "${SCRATCH:?}"
   fi
 }
 trap cleanup EXIT
@@ -187,7 +187,7 @@ _mech_copy_tree() {
                    --exclude=./.git/* -cf - . ) 2>/dev/null \
   | ( mkdir -p "$2" && cd "$2" && tar -xf - ) 2>/dev/null
 }
-rm -rf "$PRISTINE" "$WORK"
+rm -rf "${PRISTINE:?}" "$WORK"
 _mech_copy_tree "$TREE" "$PRISTINE" || mech_die "cannot copy tree to $PRISTINE"
 _mech_copy_tree "$TREE" "$WORK"     || mech_die "cannot copy tree to $WORK"
 # A copy that produced nothing is a could-not-run (exit 2), never a pass: an

@@ -220,7 +220,7 @@ eq "B5b tmux without --passthrough: plain OSC (tmux sets pane title itself)" "$(
 has "B6 title from snapshot label of a session" "claude2 - sonnet - xhigh" "$(cat "$SINK")"
 
 # ───────────────────────── C. shell integration (bash) ─────────────────────────
-export LABEL_SYNC_DIR="$TMPD/state_sh"; rm -rf "$LABEL_SYNC_DIR"
+export LABEL_SYNC_DIR="$TMPD/state_sh"; rm -rf "${LABEL_SYNC_DIR:?}"
 "$LCTL" switch-alias --alias claude7 --model opus --effort high >/dev/null
 TSINK="$TMPD/shell.title"; : >"$TSINK"
 export LABEL_SYNC_TITLE_SINK="$TSINK"
@@ -362,7 +362,7 @@ HSTID="$(HOSTNAME='evil_host name' bash -c 'source "'"$RENDER"'/shell-integratio
 [[ $HSTID =~ ^[A-Za-z0-9._:@/-]{1,160}$ ]] && ok "C14 shell id matches the CONTRACT id grammar even for a hostname with _ and space ($HSTID)" || bad "C14 shell id grammar" "$HSTID"
 
 # ───────────────────────── D. labelrun ─────────────────────────
-export LABEL_SYNC_DIR="$TMPD/state_run"; rm -rf "$LABEL_SYNC_DIR"
+export LABEL_SYNC_DIR="$TMPD/state_run"; rm -rf "${LABEL_SYNC_DIR:?}"
 "$LCTL" switch-alias --alias claude3 --model haiku --effort low >/dev/null
 LR="$RENDER/labelrun"
 bash "$LR" -- true; eq "D1 exit 0 propagated" "0" "$?"

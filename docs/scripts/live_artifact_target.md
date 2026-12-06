@@ -1,0 +1,135 @@
+# live_artifact_target.py
+**Revision:** 1
+**Last modified:** 2026-12-06T20:06:47Z
+
+## Overview
+
+A **generalised LIVE deployment target** for custody runtime probes. The CON-020
+target (`con020_live_target.py`) proved the pattern: a real, long-lived process owns
+a deployment root, **installs** an artifact into it on request, and **answers** a
+query about what it currently has installed. This file is that same pattern
+parameterised so more than one item can be recorded at the `runtime` evidence class
+without a parallel mechanism: same wire protocol, same three answer fields, same
+deployment-root semantics. What differs per item is data passed on the command line
+(where to install, which support tree to mirror, what command runs the guard), never
+the mechanism (§11.4.17).
+
+The evidence class is therefore derived from a live target's own report at run time,
+not from a flag a caller passed (§11.4.226(2)).
+
+## Prerequisites
+
+- `python3` ≥ 3.9 (standard library only).
+- `git` — only for `deploy git:<rev>:<path>` specs.
+- A writable deployment root and a short socket path: `AF_UNIX` paths are limited to
+  ~107 bytes, so keep the root shallow (e.g. `/tmp/custody-deploy-<item>`).
+- A client capable of speaking one line per `AF_UNIX` connection (`socat`,
+  `nc -U`, or a few lines of Python).
+
+## Usage examples
+
+```bash
+# start a target owning a deployment root (the probe does this for you)
+python3 scripts/custody/probes/live_artifact_target.py \
+    --root /tmp/custody-deploy-044 --repo "$PWD" \
+    --artifact-rel scripts/gates/cm_oracle_strategy_named_and_independent.sh \
+    --mirror scripts/gates/lib:scripts/gates/lib \
+    --idle-timeout 600 &
+
+# install the pre-fix artifact and read back what the target now holds
+printf 'deploy git:%s^:scripts/gates/cm_oracle_strategy_named_and_independent.sh\n' <fix-rev> \
+  | socat - UNIX-CONNECT:/tmp/custody-deploy-044/target.sock
+
+# liveness only (never needs a deployment)
+printf 'identity\n' | socat - UNIX-CONNECT:/tmp/custody-deploy-044/target.sock
+
+# ask it to stop, removing the socket
+python3 scripts/custody/probes/live_artifact_target.py \
+    --root /tmp/custody-deploy-044 --stop
+```
+
+Requests, one per connection: `deploy git:<rev>:<repo-relative-path>`,
+`deploy file:<path>`, `identity`, `stop`.
+
+## Answers
+
+The target answers exactly the three `key=value` lines the custody harness reads
+(`scripts/custody/record_custody_pairs.sh --runtime-probe`):
+
+| Field | Meaning |
+|---|---|
+| `target=` | This process's identity, **read at answer time**: pid, its own executable path and content hash, host and boot id from `/proc`, and the deployment root it owns. |
+| `fingerprint=` | sha256 of the artifact currently installed in the deployment root. |
+| `guard_cmd=` | The command that runs the guard against that installed artifact. |
+
+When declared, the identity also carries `shell=` and `shell_sha256=` (the real
+interpreter/shell whose behaviour the defect lives in) and `nproc_soft=` (the live
+soft process limit the target has capped **itself** to, read from its own
+`/proc/self/limits`). §11.4.289(D) requires exactly this: the identity of what
+actually answered.
+
+`--nproc-soft N` lowers the target's **own** soft `RLIMIT_NPROC` to `N`, so every
+shell it forks inherits a real, capped process tree — the guard then reads a genuine
+kernel value rather than a fixture.
+
+## Edge cases
+
+- **No artifact deployed yet** — `identity` still answers. Liveness must not depend
+  on a deployment, or a freshly started target would look dead.
+- **A bad deploy spec** (unknown scheme, a revision that does not resolve) → the
+  target answers `status=deploy-refused reason=…`; the probe exits 2.
+- **A stale socket file with no listener** → removed before binding.
+- **Idle timeout** (`--idle-timeout`, default 300 s) → the target shuts itself down
+  and removes its socket.
+- **`--mirror` with a colon** — the left side is repo-relative, the right
+  root-relative; omit the right side to keep the same relative path.
+- **`--stop` against a dead socket** → exit 2, not a hang.
+
+## Files written
+
+Everything is written **inside `--root`** only:
+
+- the deployed artifact (at `--artifact-rel`),
+- `target.identity` — the same identity fields, persisted for audit,
+- `target.log` — the target's own log lines.
+
+The socket is removed on exit. The deployment root itself is **never** deleted: no
+unguarded recursive delete lives here (§11.4.287).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Clean stop. |
+| 2 | Usage or environment error (bad arguments, root not writable, socket unusable, deploy refused). |
+
+## Honest boundary
+
+This target proves that a live process was **asked**, at run time, what it had
+deployed, what interpreter/shell identity it carries and what live limit it runs
+under — and that the fingerprint the pair records is the one that process read from
+its own deployment. It does **not** prove the artifact correct (the guard does that),
+and a target that lied would be a forged instrument (§11.4.273) which no harness can
+distinguish from a lying guard.
+
+## Related scripts
+
+- `scripts/custody/record_custody_pairs.sh` — the harness (`--runtime-probe`) that
+  starts this target, asks it for the pair, and records the `runtime` evidence class.
+- `scripts/custody/probes/con020_live_target.py` — the original single-item target
+  this one generalises; `docs/scripts/con020_live_target.md` is its guide.
+- `scripts/custody/guards/con044_oracle_basis_line_claim_live.sh`,
+  `scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh`,
+  `scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh` — guards whose
+  `--artifact` this target's `guard_cmd=` feeds.
+
+## Cross-references
+
+§11.4.289(D) (identity of what answered), §11.4.226(2) (evidence class proven by
+machine fields, never a label), §11.4.17 (parameterised mechanism, not a per-item
+copy), §11.4.273 (a forged instrument is undetectable — stated, not claimed solved),
+§11.4.287 (no unguarded recursive delete), §11.4.111 (stable-name identity).
+
+**Last verified:** 2026-12-06 — `python3 scripts/custody/probes/live_artifact_target.py --help`
+parses and exits 0; the CON-044/CON-018/CON-100 custody pairs record at the
+`runtime` class through it.

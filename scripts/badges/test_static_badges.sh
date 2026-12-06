@@ -14,7 +14,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 SRC="${STATIC_TEST_SRC:-$(cd "$HERE/../.." && pwd)}"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/static_badges.XXXXXX")" || exit 2
 : "${TMP:?}"
-trap 'case "$TMP" in /*/static_badges.*) rm -rf "$TMP" ;; esac' EXIT
+trap 'case "$TMP" in /*/static_badges.*) rm -rf "${TMP:?}" ;; esac' EXIT
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "  ok   $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }

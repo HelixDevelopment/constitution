@@ -180,7 +180,7 @@ if t_want F15; then
         "{\"command\":\"$WRAP\",\"args\":[\"serve\",\"--mcp\"]}" \
         "{\"command\":\"$W/f15/plainshim\",\"args\":[]}" \
         "{\"command\":\"$W/f15/cyc_a\",\"args\":[]}"; do
-        rm -rf "$P"; mkproj "$P" "$(printf '{"mcpServers":{"codegraph":{"command":"%s","args":["serve","--mcp"]},"extra":%s}}' "$WRAP" "$body")"; run_pf "$P"
+        rm -rf "${P:?}"; mkproj "$P" "$(printf '{"mcpServers":{"codegraph":{"command":"%s","args":["serve","--mcp"]},"extra":%s}}' "$WRAP" "$body")"; run_pf "$P"
         if [ "$RC" -eq 0 ] && has P2 PASS; then RES="${RES}p"; else RES="${RES}F"; fi
     done
     [ "$RES" = "ppppppp" ]

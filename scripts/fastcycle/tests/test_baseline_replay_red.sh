@@ -201,7 +201,7 @@ print(v1 != v2)
   else
     bad "replay --determinism-check: golden-BAD control needle did NOT correctly detect the injected non-determinism (rc=$BAD_RC deterministic=$BAD_DET differs=$BAD_DIFFERS) -- the mechanism may be a rubber stamp -- $(cat "$TMP/det_bad.out")"
   fi
-  rm -rf "$SREPO2"
+  rm -rf "${SREPO2:?}"
 else
   bad "contract 1/3 SKIPPED: baseline_replay.sh not present/executable (see presence check above)"
 fi

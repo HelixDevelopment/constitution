@@ -292,7 +292,7 @@ fi
 # test_build_deploy_qa_events_red.sh).
 # =============================================================================
 CACHE_ROOT=$(mktemp -d) || { echo "FAIL: cannot create scratch cache-dir"; FAIL=$((FAIL+1)); CACHE_ROOT=""; }
-trap '[ -n "${CACHE_ROOT:-}" ] && rm -rf "$CACHE_ROOT"' EXIT
+trap '[ -n "${CACHE_ROOT:-}" ] && rm -rf "${CACHE_ROOT:?}"' EXIT
 
 run_put() {
     scen_dir=$1; cache_dir=$2

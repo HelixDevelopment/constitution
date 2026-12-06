@@ -1301,3 +1301,7 @@ tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutat
 tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
 tests/ui/test_ui_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 ui type — runs the real tests/wizard_ui/test_ui.sh twice through the WIZ_OVERRIDE seam: GREEN on the real library, then non-zero with `FAIL no ESC bytes off a TTY` when a copy of scripts/lib/wizard_ui.sh forces colour regardless of the stream
 tests/ux/test_ux_mutations.sh	sh	entry	default	bash	-	auto: §1.1 paired mutation for the §11.4.27 ux type — runs the real tests/ux/test_ux.sh twice against a mirrored root: GREEN with the real status surface, then non-zero with `FAIL ux.status_snapshot` when that surface drops its Mode section
+scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh	sh	entry	heavy	bash	-	auto

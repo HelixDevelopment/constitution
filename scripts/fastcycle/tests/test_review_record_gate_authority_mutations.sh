@@ -228,7 +228,7 @@ while IFS="$(printf '\t')" read -r id old new; do
     echo "NOT ok $id SURVIVED every suite"
     FAIL=1
   fi
-  chmod -R u+w "$m" 2>/dev/null; rm -rf "$m"
+  chmod -R u+w "$m" 2>/dev/null; rm -rf "${m:?}"
 done < "$MUTATIONS"
 
 echo ""

@@ -211,12 +211,30 @@ declare -A ITEM_SUBJECT=(
     [CON-116]="scripts/fastcycle/tests/lib/review_record_genuine.sh"
     [CON-147]="scripts/fastcycle/lib/host_guard.sh"
     [CON-149]="scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh"
+    [CON-100]="scripts/fastcycle/tests/test_host_attribute_red.sh"
     [CON-122]="scripts/skill_activation/skill_activation_lib.sh"
     [CON-312]="scripts/install_constitution.sh"
     [CON-437]="scripts/security/history_secret_scan.sh"
     [CON-513]="scripts/release/render_release_entry.py"
     [CON-514]="scripts/release/render_release_entry.py"
     [CON-515]="scripts/release/tag_and_release.sh"
+    [CON-488]="scripts/fastcycle/tests/lib/consumer_section.sh"
+    [CON-066]="scripts/gates/lib/gate_env_census.py"
+    [CON-041]="scripts/constitution_ext/wiring_ledger.py"
+    [CON-216]="scripts/fastcycle/host/host_report.py"
+    [CON-146]="scripts/fastcycle/orchestration/custody_sweep.py"
+    [CON-119]="scripts/fastcycle/tests/test_fc_supervisor_unit.sh"
+    [CON-425]="scripts/security/history_secret_scan.sh"
+    [CON-497]="scripts/gates/cm_pr_delivery_account_name_free.sh"
+    [CON-018]="scripts/codegraph/codegraph_guard.sh"
+    [CON-044]="scripts/gates/cm_oracle_strategy_named_and_independent.sh"
+    [CON-118]="scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh"
+    [CON-438]="scripts/security/history_secret_scan.sh"
+    [CON-300]="scripts/release/derive_release_facts.sh"
+    [CON-120]="scripts/fastcycle/cycle/select_sample.py"
+    [CON-170]="scripts/codegraph/runner_patches/fkidx1.py"
+    [CON-038]="scripts/constitution_ext/wiring_ledger.py"
+    [CON-037]="scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -229,12 +247,30 @@ declare -A ITEM_GUARD=(
     [CON-116]="scripts/custody/guards/con116_review_record_genuine_dash_live.sh"
     [CON-147]="scripts/custody/guards/con147_dash_nproc_live.sh"
     [CON-149]="scripts/custody/guards/con149_dash_echo_live.sh"
+    [CON-100]="scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh"
     [CON-122]="scripts/custody/guards/con122_skill_session_liveness_live.sh"
     [CON-312]="scripts/custody/guards/con312_installer_sigpipe_live.sh"
     [CON-437]="scripts/custody/guards/con437_shallow_history_blind_live.sh"
     [CON-513]="scripts/custody/guards/con513_render_placeholder_live.sh"
     [CON-514]="scripts/custody/guards/con514_render_verdict_vocab_live.sh"
     [CON-515]="scripts/custody/guards/con515_gitea_token_binding_live.sh"
+    [CON-488]="scripts/custody/guards/con488_consumer_section_counter_owned_live.sh"
+    [CON-066]="scripts/custody/guards/con066_census_jq_env_dump_live.sh"
+    [CON-041]="scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh"
+    [CON-216]="scripts/custody/guards/con216_host_report_ps_failure_live.sh"
+    [CON-146]="scripts/custody/guards/con146_stash_patch_canonical_live.sh"
+    [CON-119]="scripts/custody/guards/con119_unix_socket_path_live.sh"
+    [CON-425]="scripts/custody/guards/con425_replace_ref_hides_secret_live.sh"
+    [CON-497]="scripts/custody/guards/con497_selfconsumer_root_config_live.sh"
+    [CON-018]="scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh"
+    [CON-044]="scripts/custody/guards/con044_oracle_basis_line_claim_live.sh"
+    [CON-118]="scripts/custody/guards/con118_persistent_launch_user_bus_live.sh"
+    [CON-438]="scripts/custody/guards/con438_caller_config_redirect_live.sh"
+    [CON-300]="scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh"
+    [CON-120]="scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh"
+    [CON-170]="scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh"
+    [CON-038]="scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh"
+    [CON-037]="scripts/custody/guards/con037_replica_for_symlink_escape_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -247,12 +283,30 @@ declare -A ITEM_ORIGIN=(
     [CON-116]="prefix_ref:64c338e3"
     [CON-147]="prefix_ref:6e66a766"
     [CON-149]="prefix_ref:af4924e2"
+    [CON-100]="prefix_ref:949ea761"
+    [CON-118]="prefix_ref:258b2bb3"
+    [CON-438]="prefix_ref:ff5f6e16"
     [CON-122]="prefix_ref:3f1c0934"
     [CON-312]="prefix_ref:d0a6832f"
     [CON-437]="prefix_ref:4989c322"
     [CON-513]="prefix_ref:87923dc6"
     [CON-514]="prefix_ref:87d61ba4"
     [CON-515]="prefix_ref:85f4e880"
+    [CON-488]="prefix_ref:ff5f6e16"
+    [CON-066]="prefix_ref:307e9df7"
+    [CON-041]="prefix_ref:eee625ce"
+    [CON-216]="prefix_ref:bf15deeb"
+    [CON-146]="prefix_ref:94fb517a"
+    [CON-119]="prefix_ref:ee2c4261"
+    [CON-425]="prefix_ref:778debdb"
+    [CON-497]="prefix_ref:78e3d9fd"
+    [CON-018]="prefix_ref:ff5f6e16"
+    [CON-044]="prefix_ref:a3f75277"
+    [CON-300]="prefix_ref:ff5f6e16"
+    [CON-120]="prefix_ref:1113e352"
+    [CON-170]="prefix_ref:ff5f6e16"
+    [CON-038]="prefix_ref:96574e36"
+    [CON-037]="prefix_ref:eee625ce"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -288,6 +342,19 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-020]=1 [CON-128]=1 [CON-071]=1 [CON-116]=1 [CON-147]=1 [CON-149]=1
     [CON-122]=1 [CON-312]=1 [CON-437]=1
     [CON-513]=1 [CON-514]=1 [CON-515]=1
+    [CON-488]=1 [CON-066]=1 [CON-041]=1
+    [CON-216]=1 [CON-146]=1 [CON-119]=1
+    [CON-425]=1
+    [CON-497]=1
+    [CON-018]=1
+    [CON-044]=1
+    [CON-118]=1
+    [CON-438]=1
+    [CON-100]=1
+    [CON-120]=1
+    [CON-170]=1
+    [CON-038]=1
+    [CON-037]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 

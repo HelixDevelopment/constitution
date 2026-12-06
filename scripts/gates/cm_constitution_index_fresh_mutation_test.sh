@@ -57,7 +57,7 @@ PY
   out=$(bash "$g" --root "$r" 2>&1); rc=$?
   if [ "$rc" -eq 1 ] && grep -q 'regenerate' <<<"$out"; then ok "G2 golden-false: an amendment without regeneration FAILs and says how to regenerate"
   else bad "G2 amendment: rc=$rc out=[$out]"; fi
-  r="$TMP/g3"; rm -rf "$r"; mkroot "$r"
+  r="$TMP/g3"; rm -rf "${r:?}"; mkroot "$r"
   f=""; for _m in "$r"/groups/*.md; do f="$_m"; break; done; printf '\nhand edit\n' >> "$f"
   out=$(bash "$g" --root "$r" 2>&1); rc=$?
   # V5 N3: the drift FAIL must print a command that actually repairs drift: the generator's own `generate`
@@ -68,7 +68,7 @@ PY
      && ! grep -q 'regenerate_if_stale.sh' <<<"$out"; then
     ok "G3 golden-false: a hand-edited group .md (checksum fresh) FAILs and prints the generator's generate command"
   else bad "G3 group drift: rc=$rc out=[$out]"; fi
-  r="$TMP/g4"; rm -rf "$r"; mkroot "$r"; rm -f "$r/Constitution.md"
+  r="$TMP/g4"; rm -rf "${r:?}"; mkroot "$r"; rm -f "$r/Constitution.md"
   out=$(bash "$g" --root "$r" 2>&1); rc=$?
   if [ "$rc" -eq 2 ]; then ok "G4 BLIND: Constitution.md absent -> exit 2"; else bad "G4 BLIND: rc=$rc out=[$out]"; fi
 }

@@ -40,7 +40,7 @@ SCRATCH="$(mktemp -d)"; trap '[ "$KEEP" = 1 ] && echo "kept: $SCRATCH" || rm -rf
 BAD=0; N=0
 
 fixture() { # build a fresh, KNOWN-GOOD copy of the audited surface
-    local d="$SCRATCH/case$1"; rm -rf "$d"; mkdir -p "$d/.pi" "$d/scripts/codegraph" "$d/scripts/lumen" "$d/docs/guides" "$d/skills/tiered-code-retrieval"
+    local d="$SCRATCH/case$1"; rm -rf "${d:?}"; mkdir -p "$d/.pi" "$d/scripts/codegraph" "$d/scripts/lumen" "$d/docs/guides" "$d/skills/tiered-code-retrieval"
     cp "$REPO/.mcp.json" "$d/.mcp.json"
     cp "$REPO/.pi/mcp.json" "$d/.pi/mcp.json"
     cp "$REPO/opencode.json" "$d/opencode.json"

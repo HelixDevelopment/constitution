@@ -191,7 +191,7 @@ done
 # and at least as long). Lines are BLANKED, never deleted, so reported line
 # numbers stay true to the source file.
 CRC_TMP=""
-crc_cleanup() { [ -n "$CRC_TMP" ] && rm -rf "$CRC_TMP"; return 0; }
+crc_cleanup() { [ -n "$CRC_TMP" ] && rm -rf "${CRC_TMP:?}"; return 0; }
 trap crc_cleanup EXIT
 CRC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_crc.XXXXXX")" || {
     echo "${GATE}: BLIND — cannot create scratch dir" >&2; exit 2; }

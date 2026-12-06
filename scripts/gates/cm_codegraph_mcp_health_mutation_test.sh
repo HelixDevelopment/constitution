@@ -42,7 +42,7 @@ ok() { echo "ok   $*"; }
 
 # ── tooling copies: a good one and one whose runner patch anchor is mutated (simulated upstream drift) ──────────────────────
 mkdir -p "$tmp/t_ok" "$tmp/t_drift"
-cp -a "$CGD" "$tmp/t_ok/codegraph"; cp -a "$CGD" "$tmp/t_drift/codegraph"; rm -rf "$tmp/t_ok/codegraph/tests" "$tmp/t_drift/codegraph/tests"
+cp -a "$CGD" "$tmp/t_ok/codegraph"; cp -a "$CGD" "$tmp/t_drift/codegraph"; rm -rf "${tmp:?}/t_ok/codegraph/tests" "$tmp/t_drift/codegraph/tests"
 sed -i 's/^OPEN_ANCHOR_B = "    static open(dbPath, options = {}) {"/OPEN_ANCHOR_B = "    static NOPE_open(dbPath, options = {}) {"/' "$tmp/t_drift/codegraph/runner_patches/mcpro1.py"
 cmp -s "$CGD/runner_patches/mcpro1.py" "$tmp/t_drift/codegraph/runner_patches/mcpro1.py" && { echo "META BLIND: drift mutation did not apply (mcpro1 anchor literal changed upstream?)" >&2; exit 2; }
 W_OK="$tmp/t_ok/codegraph/codegraph_mcp.sh"; W_DRIFT="$tmp/t_drift/codegraph/codegraph_mcp.sh"
@@ -137,7 +137,7 @@ grep -q "created \['daemon.pid'\]" <<<"$GOUT" && ok "WRAPPER-WRITES-DAEMON-FILE 
 P="$(newproj TOOL-EXITS-0-WITHOUT-ROUNDTRIP)"; wrap_json "$P" "$W_OK"
 CG_HEALTH_TOOL="$tmp/tool_noroundtrip.py" expect_gate TOOL-EXITS-0-WITHOUT-ROUNDTRIP 2 "$P"
 P="$(newproj BUSY)"; wrap_json "$P" "$W_OK"; CG_HEALTH_TOOL="$tmp/tool_busy.py" expect_gate BUSY 3 "$P"
-P="$(newproj NOTHING-DECLARED)"; rm -rf "$P/.codegraph" "$P/.mcp.json"; expect_gate NOTHING-DECLARED 3 "$P"
+P="$(newproj NOTHING-DECLARED)"; rm -rf "${P:?}/.codegraph" "$P/.mcp.json"; expect_gate NOTHING-DECLARED 3 "$P"
 # R2-F6: a `.codegraph` directory holding only a tracked .gitignore (every constitution checkout) is NOT an index: SKIP, never FAIL
 P="$(newproj NOTHING-DECLARED-GITIGNORE-ONLY)"; rm -rf "$P/.codegraph" "$P/.mcp.json"; mkdir -p "$P/.codegraph"; printf '*\n' > "$P/.codegraph/.gitignore"; expect_gate NOTHING-DECLARED-GITIGNORE-ONLY 3 "$P"
 # control needle for the case above: the same project WITH the index database and no declared server must NOT skip

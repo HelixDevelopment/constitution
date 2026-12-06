@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# cm_resolve_by_name_not_index_mutation_test.sh — §1.1 paired mutation test for
+# CM-RESOLVE-BY-NAME-NOT-INDEX.
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# §1.1: the mutation must change the CONDITION the gate asserts and the gate
+# must FAIL. The condition here is HOW a script selects a target, so each case
+# builds a scratch tree of real shell/python files and runs the gate over it
+# with `--root`. Nothing writes a ledger, registry or baseline.
+#
+# ── Cases ───────────────────────────────────────────────────────────────────
+#   G1 by stable name  — serial lookup + list-only                 => exit 0
+#   G2 positional tail — `adb devices | tail -n +2 | head -1`      => exit 1
+#   G3 positional sed  — `adb devices | sed -n '2p'`               => exit 1
+#   G4 positional awk  — `awk 'NR==2'` over the enumeration        => exit 1
+#   G5 python index    — `[1:2]` on a parsed device list            => exit 1
+#   G6 empty tree      — no scannable file (BLIND, never PASS)     => exit 2
+#   L1 LIVE            — the real repository                       => exit 0
+#   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
+#
+# ── Usage / Side-effects ────────────────────────────────────────────────────
+#   cm_resolve_by_name_not_index_mutation_test.sh [--quiet]
+#   Scratch trees under `mktemp -d`; the repository is READ only. bash, mktemp,
+#   sed, python3. Parses clean under `bash -n`.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §1.1, §11.4.111, §11.4.200 (the flash-wrong-target forensic anchor),
+#   §11.4.201(1), §11.4.201(6), §11.4.18 (guide:
+#   docs/scripts/cm_resolve_by_name_not_index_mutation_test.md).
+#
+# ── Exit codes ──────────────────────────────────────────────────────────────
+#   0 every case behaved as required · 1 at least one did not.
+#
+# Classification: universal (§11.4.17).
+
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+GATE_SRC="$HERE/cm_resolve_by_name_not_index.sh"
+QUIET=0
+[ "${1:-}" = "--quiet" ] && QUIET=1
+[ -f "$GATE_SRC" ] || { echo "mutation test: gate missing at $GATE_SRC" >&2; exit 1; }
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cm_resolvename_mut.XXXXXX")" || exit 1
+trap 'rm -rf -- "${WORK:?}"' EXIT
+
+PASSN=0
+FAILN=0
+ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
+bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
+
+run_gate() { # <root> [gate-path]
+    local root="$1" gate="${2:-$GATE_SRC}"
+    local rc=0
+    "$gate" --root "$root" --quiet >"$WORK/out.txt" 2>&1 || rc=$?
+    echo "$rc"
+}
+
+# ── G1 resolve by stable name ──────────────────────────────────────────────
+R="$WORK/g1"; mkdir -p "$R"
+cat > "$R/name.sh" <<'SH'
+#!/usr/bin/env bash
+adb devices
+serial="$(adb devices | grep -w "$EXPECTED_SERIAL" | cut -f1)"
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G1 golden-good: list-only + serial-resolved selection => exit 0" \
+    || bad "G1 golden-good: a lawful selection exited ${rc}, expected 0 — false-positive refusal (§11.4.201(1))"
+
+# ── G2 positional tail|head ────────────────────────────────────────────────
+R="$WORK/g2"; mkdir -p "$R"
+cat > "$R/tailhead.sh" <<'SH'
+#!/usr/bin/env bash
+serial="$(adb devices | tail -n +2 | head -1 | cut -f1)"
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G2 mutation: position 1 of the device list => exit 1" \
+    || bad "G2 mutation: a positional selection exited ${rc}, expected 1 — the gate is decoration"
+grep -q "tailhead.sh" "$WORK/out.txt" && ok "G2 names the offending file (tailhead.sh)" || bad "G2 did not name tailhead.sh"
+
+# ── G3 positional sed ──────────────────────────────────────────────────────
+R="$WORK/g3"; mkdir -p "$R"
+cat > "$R/sedpos.sh" <<'SH'
+#!/usr/bin/env bash
+serial="$(adb devices | sed -n '2p' | cut -f1)"
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G3 mutation: \`sed -n '2p'\` over the enumeration => exit 1" \
+    || bad "G3 mutation: a sed-positional selection exited ${rc}, expected 1"
+
+# ── G4 positional awk ──────────────────────────────────────────────────────
+R="$WORK/g4"; mkdir -p "$R"
+cat > "$R/awkpos.sh" <<'SH'
+#!/usr/bin/env bash
+serial="$(adb devices | awk 'NR==2 {print $1}')"
+SH
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G4 mutation: \`awk 'NR==2'\` over the enumeration => exit 1" \
+    || bad "G4 mutation: an awk-positional selection exited ${rc}, expected 1"
+
+# ── G5 python positional index ─────────────────────────────────────────────
+R="$WORK/g5"; mkdir -p "$R"
+cat > "$R/pypos.py" <<'PY'
+import subprocess
+lines = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout.splitlines()[1:2]
+target = lines[0].split("\t")[0]
+PY
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G5 mutation: a python positional index over an enumeration result => exit 1 (the gate scans .py too)" \
+    || bad "G5 mutation: a python positional index exited ${rc}, expected 1"
+
+# ── G6 empty tree is BLIND ─────────────────────────────────────────────────
+R="$WORK/g6"; mkdir -p "$R"
+rc="$(run_gate "$R")"
+[ "$rc" = 2 ] && ok "G6 empty tree: exit 2 (BLIND), never a vacuous PASS" \
+    || bad "G6 empty tree: expected exit 2, got ${rc}"
+
+# ── L1 LIVE ────────────────────────────────────────────────────────────────
+rc=0
+"$GATE_SRC" --root "$REPO" --quiet >"$WORK/live.txt" 2>&1 || rc=$?
+[ "$rc" = 0 ] && ok "L1 live: the real repository PASSes (0 positional target selections)" \
+    || bad "L1 live: the real repository exited ${rc}, expected 0"
+
+# ── M1 gate mutant must be KILLED ──────────────────────────────────────────
+MUT="$WORK/mutant.sh"
+python3 - "$GATE_SRC" "$MUT" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+s = s.replace('        if m and SELECTOR.search(line[m.end():]):', '        if False:')
+open(dst, "w").write(s)
+PY
+chmod +x "$MUT"
+R="$WORK/m1"; mkdir -p "$R"
+cat > "$R/tailhead.sh" <<'SH'
+#!/usr/bin/env bash
+serial="$(adb devices | tail -n +2 | head -1 | cut -f1)"
+SH
+rc="$(run_gate "$R" "$MUT")"
+if [ "$rc" = 2 ]; then
+    ok "M1 gate mutant killed: removing the selector match trips the gate's own C0 control needle (exit 2 BLIND)"
+elif [ "$rc" = 0 ]; then
+    ok "M1 gate mutant killed: removing the selector match makes the planted violation pass (exit 0), so case G2 detects it"
+else
+    bad "M1 gate mutant: expected exit 2 (BLIND) or 0 (detected by G2), got ${rc}"
+fi
+
+echo "----------------------------------------------------------------------"
+echo "SUMMARY $([ "$FAILN" -eq 0 ] && echo PASS || echo FAIL) pass=${PASSN} fail=${FAILN}"
+[ "$FAILN" -eq 0 ] || exit 1
+exit 0

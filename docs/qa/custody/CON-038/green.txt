@@ -1,0 +1,39 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 bc26305d625f5a5ade8eb44ad204357ee20c8bff0b2c97a27f3a06099f7d74ab)
+item_id:               CON-038
+guard_id:              CG-CON-038-1
+guard_path:            scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26
+subject:               scripts/constitution_ext/wiring_ledger.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=182426 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-038 artifact=/tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-038 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T20:33:03Z
+repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-038 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py
+redeployed_from:       runtime:f4018565cbd1c8b6449e8754d50e71be0de65d9658f2f6cd592f5ff117273dcc (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d9331ec90435e9df0b9e1e8cd7f45715fef74de90e0a00c74a4add21e0b3887a
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d9331ec90435e9df0b9e1e8cd7f45715fef74de90e0a00c74a4add21e0b3887a
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=d9331ec90435e9df0b9e1e8cd7f45715fef74de90e0a00c74a4add21e0b3887a
+
+## GREEN output (iteration 1)
+PASS L3: control needle -- the ledger directory refuses a write after chmod 500, so any partial apply below happens on a directory that really is not writable
+PASS L1: with a ledger directory that is not writable the rollback REFUSES with rc 3 and the project is byte-identical to its pre-rollback state, so the preflight covers the ledger files' own directory
+PASS L2: positive control -- the identical rollback plan exits 0 and restores the tracked file when the ledger directory IS writable, so L1's 'nothing changed' is a refusal and not an empty plan
+
+VERDICT: PASS (3 assertions; python3 3.14, artifact 0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26)

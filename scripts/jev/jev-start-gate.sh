@@ -23,6 +23,7 @@
 # Honest limit (§11.4.6): a process that llmctl starts in ANOTHER process group or session (a systemd job, a daemon
 # that calls setsid) is not seen by the group check; whether a real `llmctl start` leaves such work behind when its
 # client is killed is UNCONFIRMED (gate-logic evidence only, the stub llmctl of tests/jev/fixtures/bin-place).
+set -u  # every reference below is either assigned here, a default form, or $#/$@ (a set -u safety pass, §11.4.287)
 f="${1:-}"; o="${2:-}"; t="${3:-}"
 [ -n "$f" ] && [ -n "$o" ] && [ -n "$t" ] && [ "$#" -ge 4 ] || exit 79
 shift 3

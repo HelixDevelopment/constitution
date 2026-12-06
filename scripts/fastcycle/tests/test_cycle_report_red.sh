@@ -2189,7 +2189,7 @@ PYEOF
     else
       echo "ok mutation $name killed ($(grep -c '^NOT ok' "$TMP/r5_mut_$name.out") failing check(s))"
     fi
-    rm -rf "$root"
+    rm -rf "${root:?}"
   }
   CR=cycle/cycle_report.py
   SS=cycle/select_sample.py
@@ -2352,7 +2352,7 @@ PYEOF
     else
       echo "ok builder mutation $name killed ($(grep -c '^NOT ok' "$TMP/bmut_$name.out") failing check(s))"
     fi
-    rm -rf "$root"
+    rm -rf "${root:?}"
   }
   r5_builder_mutant B2_commit_drift_alone '                varied, other = _instant(off, tz), _instant(-7200, "Z")' '                varied, other = _instant(off - 10, tz), _instant(-7200, "Z")'
   r5_builder_mutant B2_commit_drift_plus_cutoff_committer_strict '                varied, other = _instant(off, tz), _instant(-7200, "Z")' '                varied, other = _instant(off - 10, tz), _instant(-7200, "Z")' \

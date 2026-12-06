@@ -70,7 +70,7 @@ notok(){ echo "NOT ok - $1"; fail=$((fail+1)); }
 [ -f "$instrument" ] || { echo "NOT ok - instrument missing: $instrument"; echo "RESULT: FAIL 0 passed, 1 failed"; exit 1; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/cmdocrch.XXXXXX")" || { echo "NOT ok - mktemp failed"; exit 1; }
-cleanup() { [ -n "${work:-}" ] && [ -d "$work" ] && rm -rf -- "$work"; }
+cleanup() { [ -n "${work:-}" ] && [ -d "$work" ] && rm -rf -- "${work:?}"; }
 trap cleanup EXIT
 
 # Build a minimal but REAL fixture. Deliberately it does NOT ship scripts/testing/:

@@ -149,7 +149,7 @@ case "$oc_entry" in file|dir) ;; "")
     ocT="$(mktemp -d "${TMPDIR:-/tmp}/ocv.XXXXXX" 2>/dev/null)" || ocT=""
     if [ -n "$ocT" ]; then
       ocv="$(env HOME="$ocT" XDG_CONFIG_HOME="$ocT/c" XDG_DATA_HOME="$ocT/d" XDG_STATE_HOME="$ocT/s" XDG_CACHE_HOME="$ocT/k" OPENCODE_DISABLE_AUTOUPDATE=true timeout 20 opencode --version 2>/dev/null </dev/null | head -1 | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\.[0-9].*$/\1/p')"
-      rm -rf "$ocT"
+      rm -rf "${ocT:?}"
       [ -n "$ocv" ] && [ "$ocv" -ge 2 ] 2>/dev/null && oc_entry=dir
     fi
   fi ;;

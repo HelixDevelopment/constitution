@@ -392,7 +392,7 @@ cp "$RELEASE_PREFIX" "$D_CONSTITUTION/scripts/release_prefix.sh"
 printf 'HELIX_RELEASE_PREFIX=parent_project_r5_expected\n' > "$D_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d_fixture() { rm -rf "$D_ROOT"; }
+cleanup_d_fixture() { rm -rf "${D_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture' EXIT
 
 if [ ! -d "$D_CONSTITUTION/.git" ] || [ ! -f "$D_PARENT/.env" ] || [ ! -f "$D_CONSTITUTION/scripts/release_prefix.sh" ]; then
@@ -680,7 +680,7 @@ cp "$RELEASE_PREFIX" "$D2_CONSTITUTION/scripts/release_prefix.sh"
 printf 'API_KEY=unrelated_content_no_release_prefix_here\n' > "$D2_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d2_fixture() { rm -rf "$D2_ROOT"; }
+cleanup_d2_fixture() { rm -rf "${D2_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture' EXIT
 
 if [ ! -d "$D2_CONSTITUTION/.git" ] || [ ! -f "$D2_PARENT/.env" ]; then

@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Purpose     : emit a canonical, sorted dump of resolution results so two index
+#               builds can be compared byte-for-byte by the paired mutation test.
+# Usage       : test_resolve1_dump.py <db> <outprefix>
+# Inputs      : <db> a CodeGraph sqlite database opened read-only; <outprefix> an output path prefix.
+# Outputs     : the dump files named by <outprefix>; non-zero exit on an unreadable database.
+# Side-effects: writes only the <outprefix> files.
+# Dependencies: python3 (sqlite3, hashlib).
+# Cross-refs  : §1.1, §11.4.115(F), scripts/codegraph/codegraph_safe.sh (the single writer entry).
 """Canonical sorted dump of resolution results. usage: dump.py <db> <outprefix>"""
 import hashlib
 import sqlite3

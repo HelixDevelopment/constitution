@@ -646,7 +646,7 @@ k_guard "F9: tokens 'QRS,Q*': the valid one is kept (item=QRS-1 allowed)" 0 'QRS
 K_ERR="$(printf '%s' "{$K_TAG}" | (cd "$K_CWD" && FC_DISPATCH_EXTRA_ITEM_PREFIXES='*' bash "$TOOL") 2>&1 >/dev/null)"
 check "F9/RV11-1: GUARD mode says the token is ignored" \
   "$(printf '%s' "$K_ERR" | grep -Fq "'*' ignored: a prefix is ASCII letters and digits only"; echo $?)" "stderr: $K_ERR"
-rm -rf "$K_CWD"
+rm -rf "${K_CWD:?}"
 
 # F3/F4: bounded time. A 4.2 MB description made of é escapes (the
 # shape the reviewer timed) must be decided within K_BOUND_S seconds with jq
@@ -794,7 +794,7 @@ l_abs '{' '{-9' '' 2
 l_abs '\D' X-4 '' 2
 l_abs 'ATM-1' ATM-1-2 ATM-1 0
 l_abs 'spk' SPK-5 SPK-5 0
-rm -rf "$L_DIR"
+rm -rf "${L_DIR:?}"
 
 # ===========================================================================
 # L2. The full-pattern override FC_DISPATCH_ITEM_ID_RE stays a regex (OWED-TI-2):

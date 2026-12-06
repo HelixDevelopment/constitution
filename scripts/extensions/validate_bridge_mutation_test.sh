@@ -88,7 +88,7 @@ ok()   { say "  PASS  [$NAME] $*"; }
 bad()  { printf '  FAIL  [%s] %s\n' "$NAME" "$*" >&2; FAILS=$((FAILS + 1)); }
 
 TMP=""
-cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+cleanup() { [ -z "$TMP" ] || rm -rf "${TMP:?}"; }
 trap cleanup EXIT INT TERM
 
 if [ ! -f "$VALIDATOR" ]; then

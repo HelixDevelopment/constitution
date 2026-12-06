@@ -286,7 +286,7 @@ eq "later operator switch: the pinned session keeps its own alias claude2" "$(fi
 eq "later operator switch: the inheriting child keeps its session's alias" "$(field subagent:toolu_R0 alias)" claude2
 eq "later operator switch: an alias-less ROOT follower does follow (claude3)" "$("$CTL" label follower6)" "(T1/main - claude3 - haiku - low)"
 # same-alias resume: no churn
-rm -rf "$LABEL_SYNC_DIR"; export CLAUDE_CONFIG_DIR="$CFG1"
+rm -rf "${LABEL_SYNC_DIR:?}"; export CLAUDE_CONFIG_DIR="$CFG1"
 "$CTL" switch-alias --alias claude1 >/dev/null
 run_hook label-sync-session-start.sh "$(j SessionStart '{"source":"startup"}')"
 run_hook label-sync-session-start.sh "$(j SessionStart '{"source":"resume"}')"
@@ -343,7 +343,7 @@ echo "== 8. latency bound (median of 5 per hook; default bound 150 ms, an overri
 # cgroup was throttled — nr_throttled grew — or system CPU pressure some avg10
 # >= 10) is the bound applied to the hooks' CPU time (user+sys of the hook and
 # every child) instead, and the line says so. Never relaxed silently.
-rm -rf "$LABEL_SYNC_DIR"; mkdir -p "$T/ledger2"; export LABEL_SYNC_REQUEST_LEDGER="$T/ledger2/h.jsonl"
+rm -rf "${LABEL_SYNC_DIR:?}"; mkdir -p "$T/ledger2"; export LABEL_SYNC_REQUEST_LEDGER="$T/ledger2/h.jsonl"
 SID="33333333-aaaa-bbbb-cccc-000000000003"; CFG1="$(mk_cfg claude1 claude-opus-4-8)"; export CLAUDE_CONFIG_DIR="$CFG1"
 throttled() { local cg; cg="$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)"
   sed -n 's/^nr_throttled //p' "/sys/fs/cgroup${cg}/cpu.stat" 2>/dev/null || echo 0; }
