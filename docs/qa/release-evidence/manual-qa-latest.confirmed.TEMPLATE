@@ -1,0 +1,35 @@
+# manual-qa-latest.confirmed.TEMPLATE
+# §11.4.185 half of the FULL release gate, read by require_full_release_evidence()
+# in scripts/release/release_all.sh:367 (QA_EVIDENCE, release_all.sh:334).
+#
+# THIS FILE IS A TEMPLATE AND IS NEVER READ BY THE GATE.
+# The gate reads docs/qa/release-evidence/manual-qa-latest.confirmed ONLY.
+#
+# THIS RECORD IS AN OPERATOR ACT. No agent, engine, script or subagent may write it.
+# Renaming this file into place without a human having actually run the build and its
+# flows end-to-end is the exact bluff §11.4.185 and §11.4.290 exist to prevent.
+#
+# The `commit:` line below is deliberately NOT a hex sha, so that copying this template
+# into place leaves the gate REFUSING (evidence_commit() finds no [0-9a-f]{7,40}) instead
+# of silently satisfied. Replace it with the sha you actually tested.
+
+reviewer: UNCONFIRMED
+commit: UNCONFIRMED — replace with the sha you tested, e.g. the output of `git rev-parse HEAD`
+date: UNCONFIRMED — replace with the UTC time of the confirmation, `date -u +%Y-%m-%dT%H:%M:%SZ`
+what: UNCONFIRMED — replace with the build identity and the flows you exercised end-to-end
+
+# ---------------------------------------------------------------------------
+# What the gate then checks, beyond the file existing:
+#   1. `commit:` must parse as a bare hex sha of 7-40 chars (evidence_commit, release_all.sh:353)
+#   2. that commit must be an ancestor of HEAD (git merge-base --is-ancestor)
+#   3. no non-generated path may have changed since it (non_generated_changes,
+#      release_all.sh:346). Allowed to change: docs/, CHANGELOG.md, README.(md|html|pdf),
+#      VERSION, Stats.(md|html|pdf), LICENSE. Anything else makes this record STALE.
+#
+# Facts measured when this template was written (2026-12-06T09:45:24Z):
+#   head_at_template_creation: 8a34f1e38a9b1e47d08c6daa08e49dbcfbe1a800
+#   branch: main        worktree_clean: yes
+#   latest tag: helixconstitution-v73.8        no v74 tag exists yet
+#
+# Owner of this record: the operator / QA team. Not the agent that produced the build.
+# ---------------------------------------------------------------------------

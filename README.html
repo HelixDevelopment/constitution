@@ -2206,6 +2206,17 @@ measured, never assumed:
 <code>python3 scripts/testing/doc_reachability_report.py --check</code>
 walks the links out of this file to a fixpoint and exits non-zero naming
 every document it cannot reach.</p>
+<p><strong>Mission records (v74 production-readiness).</strong> Every
+phase artefact — prompt archaeology and item census, gap analysis and
+danger zones, the SpecKit lifecycle, build and test-type coverage,
+documentation sync, release readiness, and the LLM Catalog
+live-integration loop — is indexed at <a
+href="docs/mission/README.md">docs/mission/README.md</a>. That index is
+hand maintained and is linked from here, OUTSIDE the generated
+<code>doc-link-section</code> block, on purpose: an earlier generator
+run replaced everything between its markers and silently dropped the
+only link to it, orphaning 24 documents until
+<code>cm_doc_reachability</code> caught it (§11.4.212).</p>
 <h3 id="start-here-by-audience">Start here, by audience</h3>
 <table>
 <colgroup>

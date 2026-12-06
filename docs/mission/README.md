@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 7
-**Last modified:** 2026-12-06T09:37:55Z
+**Revision:** 8
+**Last modified:** 2026-12-06T09:47:39Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -31,3 +31,4 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_submodule_state.md](v74/P4_submodule_state.md) | 27 of 29 submodules orphaned (no .git); manifest gate BLIND |
 | [P4_test_type_final.md](v74/P4_test_type_final.md) | 12 of 15 test types with a real executed PASS |
 | [P6_release_readiness.md](v74/P6_release_readiness.md) | release dry-run blockers and tag convention |
+| [P6_release_evidence_prep.md](v74/P6_release_evidence_prep.md) | the FULL-gate evidence schema quoted from `release_all.sh`, the two `docs/qa/release-evidence/` templates, and what stays UNCONFIRMED |

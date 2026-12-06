@@ -1,0 +1,36 @@
+{
+  "_template": "retest-latest.json.TEMPLATE",
+  "_purpose": "§11.4.40 half of the FULL release gate read by require_full_release_evidence() in scripts/release/release_all.sh:367. This is a TEMPLATE. The gate reads docs/qa/release-evidence/retest-latest.json ONLY; this file is never read.",
+  "_do_not_rename": "Renaming this file into retest-latest.json without a real complete-suite PASS is a §11.4 bluff. The rc/at/log fields below are the literal UNCONFIRMED and the output will not satisfy the gate's grep -q '\"rc\":0' check — that is deliberate.",
+  "_how_to_finalise": "bash scripts/release/release_all.sh --with-retest --yes (writes the real file itself), or: bash scripts/release/release_all.sh --record-retest-evidence <pass-log> which refuses any log that lacks a 'RESULT:' PASS line, lacks the 'identity: head=' commit, or was produced at a different HEAD than the current one.",
+
+  "_schema_note_commit": "must parse as [0-9a-f]{7,40} immediately after \"commit\": — see evidence_commit() at release_all.sh:353",
+  "commit": "UNCONFIRMED",
+  "_schema_note_rc": "the gate greps for the literal substring \"rc\":0 ; any other value blocks",
+  "rc": "UNCONFIRMED",
+  "_schema_note_at": "UTC timestamp of the PASS, the writer's own format is date -u +%Y-%m-%dT%H:%M:%SZ",
+  "at": "UNCONFIRMED",
+  "_schema_note_suite": "the command that actually ran; the writer records this literal string",
+  "suite": "run_full_suite.sh --include-heavy",
+  "_schema_note_log": "path to the PASS log the record was distilled from; only the --record-retest-evidence writer emits it. Required by nobody in the gate itself, but it is the artefact behind the claim.",
+  "log": "UNCONFIRMED",
+
+  "_facts_measured_at_template_creation": {
+    "head_at_template_creation": "8a34f1e38a9b1e47d08c6daa08e49dbcfbe1a800",
+    "branch": "main",
+    "worktree_clean": true,
+    "measured_at_utc": "2026-12-06T09:45:24Z",
+    "latest_tag": "helixconstitution-v73.8",
+    "v74_tags_present": [],
+    "family_tag_count": 28,
+    "suite_manifest_check": "scripts/run_full_suite.sh --verify-manifest -> RESULT: MANIFEST-OK, total=1266, rc=0",
+    "full_suite_pass_log_on_head": "ABSENT — the only full-suite log in the tree is docs/qa/retest-partial-2026-12-04/run.log, truncated, no RESULT: line, and its identity: head=0d4a01e0201c is NOT this HEAD"
+  },
+
+  "_unconfirmed_fields": [
+    "rc — no complete-suite run (scripts/run_full_suite.sh --include-heavy) has been executed against this commit; a multi-hour op owned by the conductor per §11.4.89",
+    "at — set to the timestamp of that run when it happens",
+    "commit — must be the HEAD the retest actually ran on, re-read with git rev-parse HEAD at that moment; an earlier HEAD is only usable while it stays an ancestor of HEAD with no non-generated change since",
+    "log — set to the captured PASS log path"
+  ]
+}
