@@ -1005,3 +1005,17 @@ test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absen
 
 Link (section 11.4.214, open original, link only; 2026-11-16): the fastcycle vehicle author saw test_host_attribute_red.sh fail with btrfs unavailable on this host again (CON-PENDING-3, linked on CON-264). Source: vehicle follow-up file /mnt/DATA1TB/claude-work/scratch/fc097.IRoFwQ/out/followups.md of vehicle head d5d25e3f, landed on main as merge f090d082.
 
+## CON-066 — Env census does not report double-quoted jq dump programs (jq -n "env | keys", jq -n "\$ENV")
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con034_con036_con047_con066_2026_12_06/CON-066.md
+**Severity:** Low
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con034_con036_con047_con066_2026_12_06/CON-066.md` — red-command `python3 -I scripts/gates/lib/gate_env_census.py docs/qa/con034_con036_con047_con066_2026_12_06/fixtures/con066_dq_jq_program.sh   # RED: rc 0 and NO row` — green-command `python3 -I scripts/gates/lib/gate_env_census.py docs/qa/con034_con036_con047_con066_2026_12_06/fixtures/con066_dq_jq_program.sh   # GREEN: jq-env indirect row` — env `host, python3 -I, HEAD a3898ada111e; control: the same program single-quoted reports jq-env` — signature `no jq-env row for jq -n "env | keys" / jq -n "\$ENV"; after the fix one jq-env indirect row at the jq line` — updated 2026-12-06T14:43:47Z — by `AI (worker, census CON-034/036/047/066 mission)`
+**Investigation:** root-cause-found-with-evidence — root-cause `split_code registered only single-quoted runs as jq regions, so a double-quoted jq PROGRAM OPERAND was never scanned as jq code; fixed structurally by is_jq_program (the program operand of the owning simple command)` — evidence `docs/qa/con034_con036_con047_con066_2026_12_06/CON-066.md` — updated 2026-12-06T14:43:47Z — by `AI (worker, census CON-034/036/047/066 mission)`
+
+Round-3 review of vehicle/census-safe, finding R3-6 (minor, source-defect, pre-existing, section 11.4.276(G.2)). Double-quoted jq whole-environment dump programs (`jq -n "env | keys"`, `jq -n "\$ENV"`) are not reported by the env census on main or on the census-safe head; the census only treats single-quoted regions as jq code. Zero real instances in the repository (1224 tracked shell files scanned). Checked against CON-036 (census blind spots: sed-produced jq program, bash -c inner quote, per-line interpreter detection, literal-path alias) and CON-047 (false positives): neither covers double-quoted jq programs, so this is a separate item, not a duplicate (section 11.4.214). Reproduction: not yet assessed as a tracked record (state UNSET); the shape is quiet in the reviewer probe corpus (docs/qa/con047_probe_corpora/, shape F13), which is the starting point for the RED case. Cure belongs to the structural census rewrite of CON-047, not a new regex rule (stop rule of CON-047).
+
+**Affected scope / file-scope manifest:**
+scripts/gates/lib/gate_env_census.py; tests/gates/test_gate_env_census_jq_regions.sh
+

@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 31
-**Last modified:** 2026-12-06T14:30:35Z
+**Revision:** 32
+**Last modified:** 2026-12-06T14:44:12Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,7 +10,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 17 |
-| Bug | Queued | 126 |
+| Bug | Queued | 125 |
 | Bug | Ready for testing | 1 |
 | Bug | Reopened | 2 |
 | Feature | In progress | 1 |
@@ -19,7 +19,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Task | Operator-blocked | 2 |
 | Task | Queued | 357 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **558** |
+| **TOTAL** | | **557** |
 
 ## Items
 
@@ -83,7 +83,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-063 | Task | Queued | Low | atm1217-base observation: test_precheck_pack_build_red.sh C2 chmod 000 on the live checkout breaks parallel suites | UNSET | UNSET |
 | CON-064 | Task | Queued | Low | CON-047 census FU-1 (R3-1, R3-2): pin the separator's $'..' member and its neutrality in test_gate_env_census_jq_regions.sh | UNSET | UNSET |
 | CON-065 | Task | Queued | Low | CON-047 census FU-2 (R3-4, R3-5): record the known-failure row rule (reason:rc_3) and the no-allowlist-cure rule for census false positives | UNSET | UNSET |
-| CON-066 | Bug | Queued | Low | Env census does not report double-quoted jq dump programs (jq -n "env \| keys", jq -n "\$ENV") | UNSET | UNSET |
 | CON-067 | Task | Queued | Low | CON-047 census FU-3 (R3-7): record the attribution and out-of-scope reasons for the census-safe vehicle commits | UNSET | UNSET |
 | CON-068 | Task | Queued | Low | CON-047 census FU-4 (R3-12): durable evidence for the census-safe rounds (bundle ref, probe corpora) | UNSET | UNSET |
 | CON-069 | Task | Queued | Low | CON-047 census FU-5 (R3-8 to R3-11): nits from review round 3 of vehicle/census-safe | UNSET | UNSET |

@@ -2238,30 +2238,6 @@ Documentation only.</p>
 docs/guides/full_suite_runner_guide.md; config/full_suite_manifest.tsv
 (comment); config/gate_env_allowlist.tsv (header comment)</p>
 <h2
-id="con-066-env-census-does-not-report-double-quoted-jq-dump-programs-jq--n-env-keys-jq--n-env">CON-066
-— Env census does not report double-quoted jq dump programs (jq -n “env
-| keys”, jq -n “$ENV”)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Low</p>
-<p>Round-3 review of vehicle/census-safe, finding R3-6 (minor,
-source-defect, pre-existing, section 11.4.276(G.2)). Double-quoted jq
-whole-environment dump programs (<code>jq -n "env | keys"</code>,
-<code>jq -n "\$ENV"</code>) are not reported by the env census on main
-or on the census-safe head; the census only treats single-quoted regions
-as jq code. Zero real instances in the repository (1224 tracked shell
-files scanned). Checked against CON-036 (census blind spots:
-sed-produced jq program, bash -c inner quote, per-line interpreter
-detection, literal-path alias) and CON-047 (false positives): neither
-covers double-quoted jq programs, so this is a separate item, not a
-duplicate (section 11.4.214). Reproduction: not yet assessed as a
-tracked record (state UNSET); the shape is quiet in the reviewer probe
-corpus (docs/qa/con047_probe_corpora/, shape F13), which is the starting
-point for the RED case. Cure belongs to the structural census rewrite of
-CON-047, not a new regex rule (stop rule of CON-047).</p>
-<p><strong>Affected scope / file-scope manifest:</strong>
-scripts/gates/lib/gate_env_census.py;
-tests/gates/test_gate_env_census_jq_regions.sh</p>
-<h2
 id="con-067-con-047-census-fu-3-r3-7-record-the-attribution-and-out-of-scope-reasons-for-the-census-safe-vehicle-commits">CON-067
 — CON-047 census FU-3 (R3-7): record the attribution and out-of-scope
 reasons for the census-safe vehicle commits</h2>
