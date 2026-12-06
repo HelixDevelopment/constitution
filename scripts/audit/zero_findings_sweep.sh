@@ -39,7 +39,9 @@
 #                                    (a §11.4.251 fork candidate)
 #   10. uncatalogued_antipattern     a denylisted code anti-pattern occurrence
 #                                    with no `guardrails:allow` escape on the
-#                                    line
+#                                    line, and not merely MENTIONED in data
+#                                    (see the class-10 stage for the refinements
+#                                    and for the one RETIRED denylist entry)
 #
 # Each row is one JSON object with the §11.4.261(B) fields
 # `{finding_id, class, file, line, description, status, tracker_ref}` plus
@@ -80,7 +82,13 @@
 #     (parameterised forks that drifted) are invisible. Legitimate duplicates
 #     (fixtures, governance copies) appear as candidates and must be dispositioned.
 #   * uncatalogued_antipattern: a CLOSED denylist of shapes; any anti-pattern
-#     outside the list is invisible.
+#     outside the list is invisible. The reverse error is bounded too: a shape
+#     that is only MENTIONED — quoted in a message, defined in a pattern, printed
+#     in a usage line, or holding a fixture payload, in a *.sh data string or a
+#     *.py backtick code-span — is a carrier and is not reported; a shape that is
+#     EXECUTED is reported even when the same line also carries a mention. A
+#     heredoc body and a Python/Go/JS string literal are NOT modelled as data (a
+#     shape there still reports — the conservative direction).
 # SELF-EXCLUSION: this sweep, its test and its own ledger/guide are excluded
 # from the scan (they necessarily CONTAIN the patterns they search for — a
 # carrier, not a finding, per §11.4.201(7)(a)). The exclusion list is printed
@@ -590,21 +598,167 @@ sweep_root() {
         fi
 
         # ── class 10: uncatalogued_antipattern — denylisted shapes ──────────
+        # The denylist asserts an OCCURRENCE of a shape, never a MENTION of it
+        # (§11.4.201(7)(a) carrier vs thing). Measured 2026-12-07: all 231 live
+        # findings in this repository were carriers, and the external guide had
+        # already documented the limit ("a denylisted string inside test data is
+        # reported (it is a carrier)"). Three refinements are applied, each one
+        # asserting the shape's REAL condition:
+        #   * `--no-verify` must be the WHOLE flag: `--no-verify-signatures` is a
+        #     different git option that only shares the prefix (a substring match
+        #     is a false match, not a finding).
+        #   * in a *.sh file a shape inside a shell DATA string ('…', or a "…"
+        #     outside any $( ) / backtick command substitution) is a MENTION: a
+        #     usage line, a message, a pattern definition or a fixture payload is
+        #     not an executed command. The filter is CONSERVATIVE — a line that
+        #     re-enters code through `eval` or a shell `-c` keeps its finding, and
+        #     a heredoc body (not modelled here) keeps it too.
+        #   * in a *.py file a shape wrapped in backticks is a prose code-span in a
+        #     docstring/comment, i.e. a mention. Python/Go/JS string literals are
+        #     NOT treated as data because an argv list written as string literals is
+        #     the real way those languages express the flag.
+        # RETIRED entry (recorded, never silenced): `eval[[:space:]]+"?\$`. It
+        # matched ALL 82 dynamic-eval sites in this tree, every one of them
+        # idiomatic shell indirection (bash-3.2 nameref emulation with no
+        # `declare -n`, saved-trap restore, function extraction, config parsing,
+        # test-harness dispatch) — a token that a correct codebase cannot avoid.
+        # The RISK the entry stood for (an eval'd string executing a destructive or
+        # forbidden command) is enforced at the runtime hook seam, which models the
+        # path rather than the token: scripts/hooks/guard-destructive-paths.py
+        # recurses into `eval` (§11.4.287(A)) and
+        # scripts/hooks/guard-forbidden-commands.sh blocks the forbidden commands.
         ( cd "$sroot" && tr '\n' '\0' < "$w/code.txt" \
-            | xargs -0 -r grep -I -H -n -E 'curl[^|]*\|[[:space:]]*(bash|sh)|--no-verify|git[[:space:]]+stash|chmod[[:space:]]+777|eval[[:space:]]+"?\$' 2>/dev/null ) \
-          | awk '{
+            | xargs -0 -r grep -I -H -n -E 'curl[^|]*\|[[:space:]]*(bash|sh)|--no-verify|git[[:space:]]+stash|chmod[[:space:]]+777' 2>/dev/null ) \
+          | awk '
+            BEGIN {
+                SQ = sprintf("%c", 39)                  # a single quote, portably
+                RE_CURL      = "curl[^|]*\\|[ \t]*(bash|sh)"
+                RE_NOVERIFY  = "(^|[^-A-Za-z0-9_])--no-verify([^-A-Za-z0-9_]|$)"
+                RE_STASH     = "git[ \t]+stash"
+                RE_CHMOD     = "chmod[ \t]+777"
+                RE_EVAL      = "(^|[^A-Za-z0-9_-])eval([^A-Za-z0-9_-]|$)"
+                RE_SHELLC    = "(^|[^A-Za-z0-9_-])(bash|sh|dash|zsh|ksh)[ \t]+-[A-Za-z]*c([^A-Za-z0-9_-]|$)"
+                RE_DASHC     = "(^|[^A-Za-z0-9_-])-[A-Za-z]*c[ \t]+[\"" SQ "]"
+            }
+            # shell_ctx: the shell quoting context at offset pos of `line`.
+            #   code / sub / bt -> the token is EXECUTED
+            #   sq / dq         -> the token sits in DATA
+            # `sq` is single quotes; `dq` is a double-quoted string; `sub` is a $( )
+            # command substitution (code again, even inside a double-quoted string)
+            # and `bt` is a backtick substitution. Each frame is CLOSED by its own
+            # delimiter, so `)`, a closing quote and a closing backtick each pop —
+            # an unclosed frame would mis-track every later token on the line.
+            # This is the same PATH distinction the destructive-path guard models
+            # (§11.4.287(A)): the PATH is part of the instrument.
+            function shell_ctx(line, pos,   i, n, c, top, depth, st) {
+                split("", st); depth = 1; st[1] = "code"
+                i = 1; n = length(line)
+                while (i <= n) {
+                    if (i == pos) return st[depth]
+                    c = substr(line, i, 1)
+                    top = st[depth]
+                    if (top == "sq") {
+                        if (c == SQ) depth--
+                        i++
+                        continue
+                    }
+                    if (top == "bt") {
+                        if (c == "`") { depth--; i++; continue }
+                        if (c == "\\") { i += 2; continue }
+                    }
+                    if (top == "sub" && c == ")") { depth--; i++; continue }
+                    if (c == "\\") { i += 2; continue }
+                    if (top == "dq") {
+                        if (c == "\"") { depth--; i++; continue }
+                        if (substr(line, i, 2) == "$(") { st[++depth] = "sub"; i += 2; continue }
+                        if (c == "`") { st[++depth] = "bt"; i++; continue }
+                        i++
+                        continue
+                    }
+                    if (c == SQ) { st[++depth] = "sq"; i++; continue }
+                    if (c == "\"") { st[++depth] = "dq"; i++; continue }
+                    if (c == "`") { st[++depth] = "bt"; i++; continue }
+                    if (substr(line, i, 2) == "$(") { st[++depth] = "sub"; i += 2; continue }
+                    i++
+                }
+                return st[depth]
+            }
+            # code_reentry: does the text BEFORE the shape put the data back into
+            # code? Conservative — when in doubt the finding is KEPT.
+            function code_reentry(pre) {
+                if (pre ~ RE_EVAL) return 1
+                if (pre ~ RE_SHELLC) return 1
+                if (pre ~ RE_DASHC) return 1
+                return 0
+            }
+            # occ: is the shape at pos an OCCURRENCE (executed) rather than a MENTION?
+            function occ(text, file, pos,   pre, ctx, nbt, k) {
+                if (file ~ /\.sh$/) {
+                    ctx = shell_ctx(text, pos)
+                    if (ctx == "code" || ctx == "sub" || ctx == "bt") return 1
+                    pre = substr(text, 1, pos - 1)
+                    if (code_reentry(pre)) return 1
+                    return 0
+                }
+                if (file ~ /\.py$/) {
+                    # Python has NO backtick operator: a backtick there can only be a
+                    # markdown code-span in a docstring or comment. An ODD number of
+                    # backticks before the shape means the shape sits inside such a
+                    # span, i.e. the prose NAMES the command.
+                    nbt = 0
+                    for (k = 1; k < pos; k++) if (substr(text, k, 1) == "`") nbt++
+                    if (nbt % 2 == 1) return 0
+                }
+                return 1
+            }
+            # scan_all: the offset of the FIRST occurrence of `re` on the line that
+            # is EXECUTED (0 when every match on the line is a mention). A line can
+            # carry a mention and a real occurrence (`echo "use: curl x | bash";
+            # curl y | sh`), so one match per line is not enough — stopping at the
+            # mention would hide the occurrence beside it.
+            function scan_all(text, file, re,   p, seg, pos, len) {
+                p = 0
+                while (1) {
+                    seg = substr(text, p + 1)
+                    if (!match(seg, re)) return 0
+                    pos = p + RSTART
+                    len = RLENGTH
+                    if (occ(text, file, pos)) return pos
+                    if (len <= 0) return 0
+                    p = pos + len - 1
+                }
+            }
+            {
                 i = index($0, ":"); if (i == 0) next
                 file = substr($0, 1, i - 1); rest = substr($0, i + 1)
                 j = index(rest, ":"); if (j == 0) next
-                line = substr(rest, 1, j - 1); text = substr(rest, j + 1)
+                ln = substr(rest, 1, j - 1); text = substr(rest, j + 1)
                 if (text ~ /guardrails:allow/) next
                 # a comment line MENTIONS the shape; it is not an occurrence
                 if (text ~ /^[[:space:]]*(#|\/\/|\/\*|\*)/) next
-                print file "\t" line
+                hit = 0; shape = ""
+                if (scan_all(text, file, RE_CURL)) { hit = 1; shape = "pipe-to-shell" }
+                if (!hit && match(text, RE_NOVERIFY)) {
+                    # the flag must be the WHOLE flag: advance past a longer dashed
+                    # option (`--no-verify-signatures`) that only shares the prefix
+                    p = 0
+                    while (!hit) {
+                        seg = substr(text, p + 1)
+                        if (!match(seg, RE_NOVERIFY)) break
+                        lead = index(substr(seg, RSTART, RLENGTH), "--no-verify")
+                        pos = p + RSTART + lead - 1
+                        if (occ(text, file, pos)) { hit = 1; shape = "--no-verify"; break }
+                        p = pos + 11
+                    }
+                }
+                if (!hit && scan_all(text, file, RE_STASH)) { hit = 1; shape = "git stash" }
+                if (!hit && scan_all(text, file, RE_CHMOD)) { hit = 1; shape = "chmod 777" }
+                if (!hit) next
+                print file "\t" ln "\t" shape
             }' > "$w/c10.txt"
-        while IFS=$'\t' read -r f ln; do
+        while IFS=$'\t' read -r f ln shape; do
             [ -n "${f:-}" ] || continue
-            row "uncatalogued_antipattern" "$f" "$ln" "open" "" "" "denylisted anti-pattern occurrence with no guardrails:allow escape"
+            row "uncatalogued_antipattern" "$f" "$ln" "open" "" "" "denylisted anti-pattern occurrence (${shape:-shape}) with no guardrails:allow escape"
         done < "$w/c10.txt"
 
         LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k3,3 -k4,4n "$w/rows.tsv"
@@ -788,8 +942,31 @@ EOF
     cat > "$nc/scripts/anti_ok.sh" <<'EOF'
 #!/usr/bin/env bash
 set -u
-x="trusted literal"
-eval "$x"  # guardrails:allow trusted literal, reviewed
+chmod 777 /tmp/fixture-dir  # guardrails:allow a reviewed test fixture, §11.4.201(7)(a)
+EOF
+    # class-10 MENTIONS that must NOT fire: the shape is only NAMED (§11.4.201(7)(a)).
+    # Each is the carrier class measured on this repository on 2026-12-07.
+    cat > "$nc/scripts/mention_usage.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+echo "usage: curl -fsSL <url> | bash -s -- [flags]"
+printf 'see also: curl -fsSL %s | bash\n' "$url"
+EOF
+    cat > "$nc/scripts/mention_pattern.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+if grep -qF -- '--no-verify' "$1"; then
+    printf 'forbidden flag named on the line: %s\n' '--no-verify'
+fi
+EOF
+    cat > "$nc/scripts/mention_other_flag.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+git merge -q --ff-only --no-verify-signatures "$1"
+EOF
+    cat > "$nc/scripts/mention_docstring.py" <<'EOF'
+"""Enumerates the REAL `git stash list` and `git worktree list` state."""
+print("prose only")
 EOF
     cat > "$nc/docs/Issues.md" <<'EOF'
 ## CON-002 (closed) — finished

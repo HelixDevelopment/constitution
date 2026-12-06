@@ -180,8 +180,11 @@ mk_guard_file() { # <dir> <relpath> [executable=1]
 }
 
 mk_evidence() { # <dir> <relpath> [content]
+    # Default content is a REALISTIC capture (well above the degeneracy floor), so
+    # a fixture that wants to trip the floor has to say so explicitly.
     mkdir -p "$(dirname "$1/$2")"
-    printf '%s\n' "${3:-captured evidence}" > "$1/$2"
+    printf '%s\n' "${3:-captured evidence: the README cell before and after the change,
+with the file digest recorded by the harness at run time.}" > "$1/$2"
 }
 
 # add_closure <dir> <item_id> <kind> <reason> <justification> <evidence_rel>
@@ -246,6 +249,19 @@ evk_case() {
 }
 
 EVIDENCE_ONLY_REASONS="prose-doc-only,ledger-bookkeeping,tracker-metadata,known-limit-recorded,config-data"
+
+# set_conf <dir> <key> <value> — REPLACE a key's line (or append it when absent).
+# Appending a second declaration of a key is a CONFIG ERROR by design (§11.4.201(4):
+# an ambiguous config refuses), so a fixture that varies one key must replace it.
+set_conf() {
+    local d="$1" key="$2" val="$3" f
+    f="$d/custody.conf"
+    if grep -q "^${key} *= *" "$f"; then
+        sed -i "s|^${key} *= *.*|${key} = ${val}|" "$f"
+    else
+        printf '%s = %s\n' "$key" "$val" >> "$f"
+    fi
+}
 JUSTIFICATION="The whole content of this item was a README cell; no executable surface changed."
 
 # write_conf <dir> [extra config lines...]
@@ -266,8 +282,7 @@ CONF
     for extra in "$@"; do printf '%s\n' "$extra" >> "$d/custody.conf"; done
 }
 
-mk_ratchet() { # <dir> <id>...
-    local d="$1"; shift
+mk_ratchet() { # <dir> <id>...    local d="$1"; shift
     { echo "# fixture ratchet"; echo "# rows: $#"
       local id; for id in "$@"; do printf '%s%sbootstrapped for fixture\n' "$id" "$TAB"; done
     } > "$d/ratchet.tsv"
@@ -695,6 +710,150 @@ expect 1 FAIL "EVK-COMMIT-NO-ID (the commit does not name the item id -> FAIL)" 
 expect_line 1 "does not name the item id" \
     "EVK-COMMIT-NO-ID names the missing item-id binding" sweep_of "$d"
 
+# ── 15b. The ADVERSARIAL round (2026-12-06): holes found by trying to abuse
+# the escape hatch, each closed and each proven closed here with the abuse the
+# sweep used to ACCEPT. Every fixture below varies exactly ONE thing against
+# the EVK-GOLDEN-GOOD baseline.
+
+# EVK-DODGE-MISTYPED-BUG — the derivation used to be "not a Bug and not a
+# Feature", so every MISS SP ELLING of `Bug` took the cheapest closure shape. A
+# consumer whose SSoT carries no Type CHECK (exactly what this suite's own
+# fixture models) could therefore close a genuine bug on prose.
+for mistyped_spec in "1:bug" "2: bug" "3:Bug " "4:BUG" "5:Feature "; do
+    n="${mistyped_spec%%:*}"; mistyped="${mistyped_spec#*:}"
+    d="$(new_case "evk_mistyped_${n}")" || exit 2
+    evk_case "$d" "EVKM-${n}" "$mistyped"
+    sha_ref="$(git_touch_commit "$d" "EVKM-${n}: README cell only" "docs/EVKM-${n}.note.md")"
+    add_closure "$d" "EVKM-${n}" evidence-only prose-doc-only "$JUSTIFICATION" \
+        "evidence/EVKM-${n}.closure.md" auto "docs/EVKM-${n}.note.md" "$sha_ref"
+    expect 1 FAIL "EVK-DODGE-MISTYPED-TYPE[${n}:'${mistyped}'] (an unclassified/misspelt Type gets the CONSERVATIVE default, never the cheapest closure shape)" \
+        sweep_of "$d"
+    expect_line 1 "CUSTODY-FINDING[EVK-KIND-REFUSED]" \
+        "EVK-DODGE-MISTYPED-TYPE[${n}:'${mistyped}'] names the refusal rather than silently accepting" \
+        sweep_of "$d"
+done
+
+# EVK-DODGE-EMPTY-TYPE — the empty Type cell: the single most dangerous member
+# of the same hole (a row written before its Type was classified).
+d="$(new_case evk_empty_type)" || exit 2
+evk_case "$d" EVKX-020 ""
+sha_ref="$(git_touch_commit "$d" "EVKX-020: README cell only" docs/EVKX-020.note.md)"
+add_closure "$d" EVKX-020 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-020.closure.md" auto docs/EVKX-020.note.md "$sha_ref"
+expect 1 FAIL "EVK-DODGE-EMPTY-TYPE (an EMPTY Type is unclassified -> conservative default, so evidence-only is refused)" \
+    sweep_of "$d"
+expect_line 1 "is not in the evidence-only-eligible set" \
+    "EVK-DODGE-EMPTY-TYPE says WHICH rule refused it" sweep_of "$d"
+
+# EVK-DODGE-FLOOR-ABOVE-SOURCE — the consumer keeps a DATA lever: declaring a
+# floor above `source` withdraws the evidence-only shape for that Type.
+d="$(new_case evk_floor_raised)" || exit 2
+evk_case "$d" EVKX-021 Task
+set_conf "$d" "evidence_floor.Task" "artifact"
+sha_ref="$(git_touch_commit "$d" "EVKX-021: README cell only" docs/EVKX-021.note.md)"
+add_closure "$d" EVKX-021 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-021.closure.md" auto docs/EVKX-021.note.md "$sha_ref"
+expect 1 FAIL "EVK-DODGE-FLOOR-ABOVE-SOURCE (a declared floor above source refuses the zero-evidence-class closure)" \
+    sweep_of "$d"
+expect_line 1 "evidence_floor.Task = artifact" \
+    "EVK-DODGE-FLOOR-ABOVE-SOURCE cites the consumer's own declared floor" sweep_of "$d"
+
+# EVK-EVIDENCE-DEGENERATE-EMPTY — a ZERO-BYTE artifact digest-matches itself
+# forever, so before this check an empty file closed a done-claim.
+d="$(new_case evk_ev_empty)" || exit 2
+evk_case "$d" EVKX-022 Task
+: > "$d/evidence/EVKX-022.closure.md"
+sha_ref="$(git_touch_commit "$d" "EVKX-022: README cell only" docs/EVKX-022.note.md)"
+add_closure "$d" EVKX-022 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-022.closure.md" auto docs/EVKX-022.note.md "$sha_ref"
+expect 1 FAIL "EVK-EVIDENCE-DEGENERATE-EMPTY (a 0-byte evidence artifact -> FAIL: present is not non-degenerate)" \
+    sweep_of "$d"
+expect_line 1 "evidence artifact is degenerate" \
+    "EVK-EVIDENCE-DEGENERATE-EMPTY names the degeneracy, not just a mismatch" sweep_of "$d"
+
+# EVK-EVIDENCE-DEGENERATE-LABEL — the literal `n/a`: 3 bytes, digests fine, and
+# it is a LABEL, which the schema header promised could not pass.
+d="$(new_case evk_ev_label)" || exit 2
+evk_case "$d" EVKX-023 Task
+printf 'n/a' > "$d/evidence/EVKX-023.closure.md"
+sha_ref="$(git_touch_commit "$d" "EVKX-023: README cell only" docs/EVKX-023.note.md)"
+add_closure "$d" EVKX-023 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-023.closure.md" auto docs/EVKX-023.note.md "$sha_ref"
+expect 1 FAIL "EVK-EVIDENCE-DEGENERATE-LABEL (the literal 'n/a' as the whole artifact -> FAIL: a label is not evidence)" \
+    sweep_of "$d"
+
+# EVK-EVIDENCE-DEGENERATE-BLANK — whitespace only: non-zero bytes, zero content.
+d="$(new_case evk_ev_blank)" || exit 2
+evk_case "$d" EVKX-024 Task
+printf '                                    \n\n                              \n' > "$d/evidence/EVKX-024.closure.md"
+sha_ref="$(git_touch_commit "$d" "EVKX-024: README cell only" docs/EVKX-024.note.md)"
+add_closure "$d" EVKX-024 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-024.closure.md" auto docs/EVKX-024.note.md "$sha_ref"
+expect_line 1 "no non-whitespace content" \
+    "EVK-EVIDENCE-DEGENERATE-BLANK (whitespace-only artifact -> FAIL on content, not on size)" \
+    sweep_of "$d"
+
+# EVK-COMMIT-DANGLING — the recorded commit exists in the object store but no
+# ref contains it: it was never delivered, so it is not a change record.
+d="$(new_case evk_commit_dangling)" || exit 2
+evk_case "$d" EVKX-025 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-025: README cell only" docs/EVKX-025.note.md)"
+( cd "$d" && git reset -q --hard HEAD~1 )
+add_closure "$d" EVKX-025 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-025.closure.md" auto docs/EVKX-025.note.md "$sha_ref"
+expect 1 FAIL "EVK-COMMIT-DANGLING (a commit contained by no ref -> FAIL: it never reached the judged history)" \
+    sweep_of "$d"
+expect_line 1 "is contained by no ref" \
+    "EVK-COMMIT-DANGLING names the reachability failure" sweep_of "$d"
+
+# EVK-COMMIT-OTHER-BRANCH / golden-FALSE — the §11.4.201(1) false-refusal guard:
+# a commit that lives ONLY on another branch IS contained by a ref (a sweep may
+# legitimately run on a branch cut before the work landed) and MUST pass.
+d="$(new_case evk_commit_other_branch)" || exit 2
+evk_case "$d" EVKX-026 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-026: README cell only" docs/EVKX-026.note.md)"
+( cd "$d" && git branch held-feature "$sha_ref" && git reset -q --hard HEAD~1 )
+add_closure "$d" EVKX-026 evidence-only prose-doc-only "$JUSTIFICATION" \
+    "evidence/EVKX-026.closure.md" auto docs/EVKX-026.note.md "$sha_ref"
+expect 0 PASS "EVK-COMMIT-OTHER-BRANCH golden-FALSE (commit held only on another branch is not a false refusal)" \
+    sweep_of "$d"
+
+# EVK-SUBJECT-CI-WORKFLOW — a workflow file's whole purpose is to run
+# commands; `.yml` being in the consumer's non-executable set must not make it
+# prose. Same for a build/hook file recognised by NAME.
+d="$(new_case evk_subject_ci)" || exit 2
+evk_case "$d" EVKX-027 Task
+set_conf "$d" "non_executable_extensions" ".md,.txt,.json,.yaml,.yml"
+set_conf "$d" "evidence_only_min_evidence_bytes" "40"
+sha_ref="$(git_touch_commit "$d" "EVKX-027: adjust what CI runs" .github/workflows/EVKX-027.yml)"
+add_closure "$d" EVKX-027 evidence-only config-data "$JUSTIFICATION" \
+    "evidence/EVKX-027.closure.md" auto .github/workflows/EVKX-027.yml "$sha_ref"
+expect 1 FAIL "EVK-SUBJECT-CI-WORKFLOW (a CI workflow is an execution surface whatever its extension -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "CI/execution surface" \
+    "EVK-SUBJECT-CI-WORKFLOW names the execution-surface rule" sweep_of "$d"
+
+d="$(new_case evk_subject_hook)" || exit 2
+evk_case "$d" EVKX-028 Task
+sha_ref="$(git_touch_commit "$d" "EVKX-028: rewire hooks" .pre-commit-config.yaml)"
+add_closure "$d" EVKX-028 evidence-only config-data "$JUSTIFICATION" \
+    "evidence/EVKX-028.closure.md" auto .pre-commit-config.yaml "$sha_ref"
+expect 1 FAIL "EVK-SUBJECT-HOOK-FILE (hook wiring is an execution surface by NAME -> FAIL)" \
+    sweep_of "$d"
+expect_line 1 "build/execution surface by name" \
+    "EVK-SUBJECT-HOOK-FILE names the by-name rule" sweep_of "$d"
+
+# Control: a genuine DATA file with the same declared extensions still passes,
+# so the execution-surface rule is not a blanket refusal of .yml/.json.
+d="$(new_case evk_subject_data_yaml)" || exit 2
+evk_case "$d" EVKX-029 Task
+set_conf "$d" "non_executable_extensions" ".md,.txt,.json,.yaml,.yml"
+sha_ref="$(git_touch_commit "$d" "EVKX-029: record a documented limit" docs/EVKX-029.data.yml)"
+add_closure "$d" EVKX-029 evidence-only known-limit-recorded "$JUSTIFICATION" \
+    "evidence/EVKX-029.closure.md" auto docs/EVKX-029.data.yml "$sha_ref"
+expect 0 PASS "EVK-SUBJECT-DATA-YAML golden-FALSE (a genuine data .yml under docs/ is still non-executable)" \
+    sweep_of "$d"
+
 # EVK-NO-REASON-SET — a live closure with the closed set undeclared must FAIL
 # CLOSED (BLIND), never run on an assumed set.
 d="$(new_case evk_no_reason_set)" || exit 2
@@ -741,19 +900,44 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("cs", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-mod.derive_admissible_kind = lambda item, has_guard: (
-    "evidence-only", "MUTANT: derivation disabled")
-sys.exit(mod.main(sys.argv[2:]))
+mode = sys.argv[2]
+if mode == "no-derivation":
+    mod.derive_admissible_kind = lambda item, has_guard, cfg: (
+        "evidence-only", "MUTANT: derivation disabled")
+elif mode == "no-degeneracy":
+    # the hole as it stood: a digest match was accepted as evidence
+    mod.evidence_degeneracy_gap = lambda path, rel, min_bytes: None
+elif mode == "no-reachability":
+    # the hole as it stood: a dangling, never-delivered commit was accepted
+    mod.git_commit_is_ref_reachable = lambda root, ref: True
+elif mode == "no-exec-path-class":
+    # the hole as it stood: a CI workflow was "prose" because `.yml` was allowed
+    mod.EXECUTABLE_PATH_PREFIXES = ()
+    mod.EXECUTABLE_PATH_BASENAMES = ()
+else:
+    raise SystemExit(f"unknown mutant mode {mode!r}")
+sys.exit(mod.main(sys.argv[3:]))
 MUT
 
-mutant() { # <dir>
-    python3 "$TMP/mutant.py" "$SWEEP" --config "$1/custody.conf" --root "$1"
+mutant() { # <dir> [mode]
+    python3 "$TMP/mutant.py" "$SWEEP" "${2:-no-derivation}" \
+        --config "$1/custody.conf" --root "$1"
 }
 
 for pair in "evk_dodge_bug:EVK-MUTANT-BUG (derivation disabled, the Bug dodge PASSES — the refusal is load-bearing)" \
             "evk_dodge_guarded:EVK-MUTANT-GUARDED (derivation disabled, the guarded-Task dodge PASSES — the refusal is load-bearing)"; do
     casedir="${pair%%:*}"; label="${pair#*:}"
     expect 0 PASS "$label" mutant "$TMP/$casedir"
+done
+
+# The three holes the adversarial round (2026-12-06) found, each proven
+# LOAD-BEARING: neutralise exactly that check and the abuse PASSES again.
+for pair in "evk_ev_empty:no-degeneracy:EVK-MUTANT-DEGENERATE (degeneracy check disabled, a 0-byte evidence artifact PASSES — the check is load-bearing)" \
+            "evk_ev_label:no-degeneracy:EVK-MUTANT-LABEL-EVIDENCE (degeneracy check disabled, the label 'n/a' PASSES)" \
+            "evk_commit_dangling:no-reachability:EVK-MUTANT-DANGLING (reachability disabled, a never-delivered commit PASSES)" \
+            "evk_subject_ci:no-exec-path-class:EVK-MUTANT-CI-WORKFLOW (execution-surface classification disabled, the workflow edit PASSES as prose)"; do
+    casedir="${pair%%:*}"; rest="${pair#*:}"; mode="${rest%%:*}"; label="${rest#*:}"
+    expect 0 PASS "$label" mutant "$TMP/$casedir" "$mode"
 done
 
 # ── 16. WIRING (§11.4.146(D3)(5), §11.4.205(3)) ─────────────────────────

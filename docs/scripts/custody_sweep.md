@@ -1,6 +1,6 @@
 # custody_sweep.py
-**Revision:** 2
-**Last modified:** 2026-12-06T18:03:10Z
+**Revision:** 3
+**Last modified:** 2026-12-06T18:44:24Z
 
 ## Overview
 
@@ -43,8 +43,8 @@ closure, admitted only when **all** of these hold:
 | L1' | the **admissible** kind, re-derived by the sweep, is `evidence-only` |
 | L2' | `reason_code` ∈ `evidence_only_reason_codes` (the consumer's closed set) |
 | L3' | `justification` ≥ `evidence_only_min_justification` |
-| L4' | the evidence artifact exists, hashes to `evidence_sha256`, and is itself a non-executable surface |
-| L5' | `subject_paths` **equals** the path set re-read from `git show <commit_ref>`, that commit names the item id (§11.4.293(A)), and every path in it is non-executable-class |
+| L4' | the evidence artifact exists, hashes to `evidence_sha256`, is a non-executable surface, and is **not degenerate** (≥ `evidence_only_min_evidence_bytes` bytes and carrying non-whitespace content) |
+| L5' | `subject_paths` **equals** the path set re-read from `git show <commit_ref>`, that commit names the item id (§11.4.293(A)), **some ref contains** that commit, and every path in it is non-executable-class |
 
 **Why a behaviour item cannot use it — structurally, not by policy.** The
 admissible kind is *not* read from the record. The sweep derives it from data
@@ -52,11 +52,32 @@ the closing author does not control in that row:
 
 - `Bug` and `Feature` derive `behaviour` unconditionally — §11.4.16 defines both
   as executable-behaviour claims;
+- a Type whose declared `evidence_floor.<Type>` is above `source` derives
+  `behaviour` — a consumer that says a closure owes artifact- or runtime-class
+  evidence has said a zero-class closure cannot close it;
 - any item holding a `guard_registry` row derives `behaviour` — a registered
   executable guard **is** proof of an executable subject;
-- only a `Task` with no guard can derive `evidence-only`, and L5' then makes a
-  prose-only commit the proof: a commit that names the item *and* touches an
-executable path is refused.
+- only an **exact-membership** `Task` with no guard can derive `evidence-only`,
+  and L5' then makes a prose-only commit the proof: a commit that names the item
+  *and* touches an executable path is refused.
+
+**What the exact membership closed (adversarial round, 2026-12-06).** Deriving
+from "not a `Bug` and not a `Feature`" handed the cheapest closure shape to
+every **misspelling** of `Bug`: `bug`, ` bug`, `Bug `, `BUG` and the empty cell
+all passed as clean evidence-only closures on a consumer whose tracker carries
+no `Type` CHECK (the shape this suite's own fixture models). An unclassified
+Type now takes the conservative default of §11.4.201(4) — never the cheapest
+oracle. Three further holes from the same round are closed and each is pinned
+by a mutant that restores it:
+
+- a **0-byte** evidence artifact (or the literal `n/a`) digest-matched forever
+  and closed a done-claim — L4' now enforces non-degeneracy;
+- a **dangling** `commit_ref` (an amended-away or never-delivered commit) was
+  accepted as a change record — L5' now requires containment by some ref (any
+  ref, not `HEAD`, so a sweep on an older branch is not a false refusal);
+- a **CI workflow / build file** counted as prose because its extension was in
+  the consumer's non-executable set — a `.github/workflows/*.yml` change now
+  classifies executable-class by PATH, whatever its extension.
 
 A contradicted declaration is a hard `EVK-KIND-REFUSED` finding whether or not
 the item also holds a chain — a wrong record is a wrong record.
@@ -116,12 +137,25 @@ python3 scripts/custody/custody_sweep.py --print-example-config
 - **An item listed in the permanent-exit ledger and unguarded again** → `FAIL`,
   even if the snapshot also lists it. Custody, once held and lost, is never
   re-adopted as debt.
-- **An evidence-only closure on a `Bug`, a `Feature`, or an item holding a guard
+- **An evidence-only closure on a `Bug`, a `Feature`, a mis-typed/unclassified
+  Type, a Type whose declared floor is above `source`, or an item holding a guard
   row** → `FAIL` (`EVK-KIND-REFUSED`). The shape is not available to a
   behaviour item, whatever the record says.
 - **An evidence-only closure whose evidence file is gone or has changed** →
   `FAIL`. The digest is re-checked every run, so replacing the file silently
   invalidates the closure.
+- **An evidence-only closure whose evidence artifact is degenerate** (0 bytes,
+  whitespace only, or below `evidence_only_min_evidence_bytes` — the literal
+  `n/a` is the canonical case) → `FAIL`. A digest match proves only that the
+  file did not change; it does not prove the file says anything (§11.4.38).
+- **An evidence-only closure whose `commit_ref` is contained by no ref** (a
+  dangling, amended-away or never-delivered commit) → `FAIL`. The change record
+  must have reached the history the sweep judges. Containment by ANY ref counts,
+  so a legitimate sweep on a branch cut before the work landed is not refused.
+- **An evidence-only closure whose subject touches a CI workflow, build file or
+  hook wiring** (`.github/workflows/*`, `.gitlab-ci.yml`, `Makefile`, `justfile`,
+  `Dockerfile`, `.pre-commit-config.yaml`, …) → `FAIL`. Those files exist to run
+  commands, so no extension makes them a non-executable surface.
 - **An evidence-only closure whose declared `subject_paths` omit a path the
   commit really touched** → `FAIL`. The commit is re-read; a hidden executable
   path is caught here.

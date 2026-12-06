@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 ad58e7452decf9953c237d6d2e84d65625f1d38e8dd1b1368e7f35f530bbfec1)
+item_id:               CON-312
+guard_id:              CG-CON-312-1
+guard_path:            scripts/custody/guards/con312_installer_sigpipe_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:cbef578f8645a830ea7bb1f2da26036d2265c7f05264f4e82f05bf4a7ad87ec2
+subject:               scripts/install_constitution.sh
+pre-fix origin:        prefix_ref:d0a6832f
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=317257 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-312 artifact=/tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-312 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:47:57Z
+repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:cbef578f8645a830ea7bb1f2da26036d2265c7f05264f4e82f05bf4a7ad87ec2
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-312 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 624b6eac8327fe424f24d4b55c7cc8849718a86f55a8485d82ac51c63a91f304
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=317257 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-312 artifact=/tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh nproc_soft=123692
+fingerprint=cbef578f8645a830ea7bb1f2da26036d2265c7f05264f4e82f05bf4a7ad87ec2
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:b49a8ce3721bea928f0644c9f1158c47c584a09af29410c6dbc6175d5c37a78a
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=317257 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-312 artifact=/tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh
+
+## RED output
+PASS E0: control needle -- a reader that exits first leaves 141 in PIPESTATUS (3/3), so this host can see a SIGPIPE death
+PASS E1: positive needle -- a genuinely moved ref still reads as a push (3/3), so the function is not blanket-false
+FAIL L1: an unchanged remote reads as a push 3/3 times over 1468997 bytes of marks (SIGPIPE under pipefail turns the match into a non-match: the CON-312 false refusal) | 
+FAIL L2: the Z fail-closed line is seen only 0/3 times over 1469008 bytes of marks -- a missing fingerprint tool passes silently (the CON-312 false pass) | 
+
+VERDICT: FAIL (2 of 4 assertions failed)
+
+## control output
+PASS E0: control needle -- a reader that exits first leaves 141 in PIPESTATUS (3/3), so this host can see a SIGPIPE death
+PASS E1: positive needle -- a genuinely moved ref still reads as a push (3/3), so the function is not blanket-false
+PASS L1: an unchanged remote over 1468997 bytes of marks never reads as a push (0/3) -- the match survives the pipe
+PASS L2: the Z fail-closed line is seen over 1469008 bytes of marks (3/3) -- the missing fingerprint tool refuses the run
+
+VERDICT: PASS (4 assertions; artifact b49a8ce3721bea928f0644c9f1158c47c584a09af29410c6dbc6175d5c37a78a, bash 5.3.9(1)-release)

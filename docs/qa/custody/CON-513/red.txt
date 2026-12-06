@@ -1,0 +1,61 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 28a5b85fd94dc544f44272b3b54bdb73a0a0d1ae73680064a9e2304101170f06)
+item_id:               CON-513
+guard_id:              CG-CON-513-1
+guard_path:            scripts/custody/guards/con513_render_placeholder_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:94424a8e5f885171c9184af6e4d33f609481184250fc395af5560607c25cee3b
+subject:               scripts/release/render_release_entry.py
+pre-fix origin:        prefix_ref:87923dc6
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3864427 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-513 artifact=/tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-513 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:32:10Z
+repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py (the command the live RED observation returned)
+target_fingerprint:    runtime:94424a8e5f885171c9184af6e4d33f609481184250fc395af5560607c25cee3b
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-513 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: ee0b561fa48cabdeff905a32d439889ecb02f9907a612a6e94db36fe642b4c22
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3864427 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-513 artifact=/tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py nproc_soft=123692
+fingerprint=94424a8e5f885171c9184af6e4d33f609481184250fc395af5560607c25cee3b
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3864427 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-513 artifact=/tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py
+
+## RED output
+ARTIFACT_SHA256: 94424a8e5f885171c9184af6e4d33f609481184250fc395af5560607c25cee3b
+PASS N0: control needle -- the deployed renderer accepts a real calendar date and renders it verbatim
+FAIL N1: the deployed renderer did not refuse '2026-13-45' with a placeholder diagnostic (rc 0: cut: 2026-13-45) | a non-zero exit alone is not the refusal this item is about
+FAIL N2: the deployed renderer did not refuse '<CON-NNN>' with a placeholder diagnostic (rc 0: cut: <CON-NNN>) | a non-zero exit alone is not the refusal this item is about
+FAIL N3: the deployed renderer did not refuse 'DRAFT' with a placeholder diagnostic (rc 0: cut: DRAFT) | a non-zero exit alone is not the refusal this item is about
+FAIL N4: --draft did not mark its render as a draft (rc 2: render_release_entry: usage: render_release_entry.py TEMPLATE FACTS MANUAL) | an unmarked rehearsal is the bluff the marker exists to prevent
+PASS N5: the live observation is repeatable (rc 0 both times)
+
+VERDICT: FAIL (4 of 6 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
+PASS N0: control needle -- the deployed renderer accepts a real calendar date and renders it verbatim
+PASS N1: the deployed renderer refuses '2026-13-45' (rc 3, placeholder diagnostic)
+PASS N2: the deployed renderer refuses '<CON-NNN>' (rc 3, placeholder diagnostic)
+PASS N3: the deployed renderer refuses 'DRAFT' (rc 3, placeholder diagnostic)
+PASS N4: --draft renders the placeholder value and marks the output as a draft render
+PASS N5: the live observation is repeatable (rc 3 both times)
+
+VERDICT: PASS (6 assertions; deployed renderer observed through a real python3 process)

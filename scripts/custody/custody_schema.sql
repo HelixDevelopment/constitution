@@ -48,20 +48,32 @@
 --                  justification, a HASHED evidence artifact (§11.4.226(2): the
 --                  artifact that justifies it, not a label), the subject path
 --                  set, and a git commit that is re-read at sweep time.
+--                  "Not a label" is ENFORCED, not asserted: a 0-byte, blank or
+--                  below-floor artifact is refused (an empty file digest-matches
+--                  itself forever and would otherwise close a done-claim).
 --
 -- ── The dodge is closed structurally, not by policy (§11.4.241) ─────────────
 -- `closure_kind` is a DECLARATION the sweep NEVER trusts. It re-DERIVES the
 -- ADMISSIBLE kind from data the closing author does not control in this row
--- (the item's Type in the SSoT, and whether an executable guard is registered
--- for it) and refuses a contradicted declaration. So:
+-- (the item's Type in the SSoT, whether an executable guard is registered for
+-- it, and the consumer's declared evidence floor) and refuses a contradicted
+-- declaration. So:
 --   * a `Bug` or a `Feature` can never hold an admissible `evidence-only`
 --     closure — §11.4.16 defines both as executable-behaviour claims;
+--   * an item whose declared `evidence_floor.<Type>` is above `source` can never
+--     hold one — a closure that owes artifact/runtime evidence cannot close on
+--     zero-class evidence;
 --   * an item with ANY `guard_registry` row can never hold one either — a
 --     registered executable guard IS proof the subject is executable;
+--   * the eligible Type test is EXACT MEMBERSHIP of `{Task}`, never "not a Bug
+--     and not a Feature": an empty, padded, mis-cased or foreign Type is
+--     UNCLASSIFIED and takes the conservative default (§11.4.201(4));
 --   * for the one remaining shape (`Task`, no guard) the declared subject set
 --     must EQUAL the path set re-read from `git show` on the recorded commit,
---     and every path in it must be non-executable-class. A prose-only commit
---     that names only prose cannot carry an executable fix.
+--     every path in it must be non-executable-class (a CI workflow is executable
+--     by PATH whatever its extension), and some ref must CONTAIN that commit (a
+--     dangling commit was never delivered). A prose-only commit that names only
+--     prose cannot carry an executable fix.
 -- The escape therefore requires forging a git history, not ticking a box, and
 -- a contradicted declaration is a hard FAIL finding (never silently ignored).
 --
@@ -82,11 +94,12 @@
 --
 -- For an `evidence-only` closure the same boundary applies and is worth stating:
 -- the sweep proves the recorded evidence file still hashes to the recorded
--- digest and that the recorded commit touched only non-executable paths. It
--- does NOT prove the commit is the ONLY commit the item's work landed in — a
--- split of the real fix into an undeclared executable commit is forgery that
--- only review/§11.4.268 tamper evidence can catch. What the mechanism removes
--- is the SILENT escape: a plain declaration with nothing re-verified behind it.
+-- digest, that the artifact is non-degenerate, that the recorded commit touched
+-- only non-executable paths and is contained by a ref. It does NOT prove the
+-- commit is the ONLY commit the item's work landed in — a split of the real fix
+-- into an undeclared executable commit is forgery that only review/§11.4.268
+-- tamper evidence can catch. What the mechanism removes is the SILENT escape: a
+-- plain declaration with nothing re-verified behind it.
 --
 -- ── Usage ───────────────────────────────────────────────────────────────────
 --   sqlite3 <custody_db> < custody_schema.sql

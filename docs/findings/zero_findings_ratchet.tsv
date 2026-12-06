@@ -41,6 +41,20 @@
 # so listing it as deferred was false debt). gap 594->585, TOTAL 1899->1884.
 # Both are DECREASES; the ratchet only ever tightens.
 #
+# 2026-12-06 (5): gap 585 -> 581 and UNIMPLEMENTED_GATE_DEBT 585 -> 581, LOWERED only.
+# Four §11.4.227(A) registered deferrals became REAL gates and their registry rows were
+# deleted (§11.4.227(A) ratchet closing, never a silent deletion):
+#   CM-CONSTITUTION-AUTO-PROPAGATION   §11.4.164  + paired §1.1 mutation (5 mutants caught)
+#   CM-README-DOC-LINK-SECTION-PRESENT §11.4.57   + paired §1.1 mutation (4 mutants caught)
+#   CM-WORKABLE-ITEMS-DB-PRESENT       §11.4.93   + paired §1.1 mutation (5 mutants caught)
+#   CM-WORKABLE-ITEMS-DB-TRACKED       §11.4.95   + paired §1.1 mutation (4 mutants caught)
+# Measured on the SAME tree by scripts/audit/zero_findings_sweep.sh --summary-only:
+# gap 581, UNIMPLEMENTED_GATE_DEBT 581 (both equal the registry's 581 non-comment rows).
+# No other ceiling is touched: the sweep ALSO reported uncatalogued_antipattern 71
+# (ceiling 231) and CODE_TOTAL 1004 (ceiling 1164) on this tree; those DROPS are NOT
+# explained by this change and are deliberately left un-tightened rather than baked in
+# on a measurement whose cause was not established (§11.4.201(6)/§11.4.6).
+#
 # 2026-12-07: the combined TOTAL was DECOMPOSED, not re-baselined. Measured then:
 # of the 1885 rows the sweep emitted, 585 were gate_ledger_deferrals.tsv rows — so
 # "1884 findings" described 1299 code findings plus 585 promise-list rows, a
@@ -62,7 +76,7 @@
 # code findings with promise-list rows and recorded which it meant nowhere.
 # danger_zone 172->30 via real ${VAR:?} guards; ceilings only ever LOWERED.
 shortcoming	5
-gap	585
+gap	581
 weak_spot	189
 danger_zone	30
 todo_fixme_placeholder	138
@@ -72,4 +86,4 @@ unresolved_item	549
 divergent_stale_orphan	22
 uncatalogued_antipattern	231
 CODE_TOTAL	1164
-UNIMPLEMENTED_GATE_DEBT	585
+UNIMPLEMENTED_GATE_DEBT	581

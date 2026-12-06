@@ -38,6 +38,13 @@
 #           phases would change the identity and the harness would REFUSE rather
 #           than pass — the safe failure (§11.4.101).
 #
+#           One long-lived target process per root owns the deployment; the
+#           support trees a row declares are copied into it on every deploy, so
+#           the deployed artifact resolves the same libraries and tables it
+#           resolves in place (`_mirror_support_tree` of the target). A row that
+#           needs no support tree leaves the field empty, which is why five of
+#           the six columns still describe an item completely.
+#
 # Usage   : CUSTODY_LIVE_ITEM=<ID> live_artifact_probe.sh <red|ctl|green>
 #           CUSTODY_LIVE_ITEM=<ID> live_artifact_probe.sh --stop
 #           The custody harness invokes it as
@@ -118,12 +125,12 @@ try:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             fields = line.split("\t")
-            if len(fields) != 5:
-                sys.exit("probe: %s: a row must have exactly 5 tab-separated "
-                         "fields (id, subject, guard, prefix_ref, target_root): %r"
+            if len(fields) not in (5, 6):
+                sys.exit("probe: %s: a row must have 5 or 6 tab-separated fields "
+                         "(id, subject, guard, prefix_ref, target_root[, mirrors]): %r"
                          % (path, line))
             if fields[0] == want:
-                print("\t".join(fields))
+                print("\t".join(fields + [""] * (6 - len(fields))))
                 break
         else:
             sys.exit("probe: %s has no row for %s" % (path, want))
@@ -132,7 +139,7 @@ except OSError as exc:
 PY
 )" || exit 2
 TAB=$'\t'
-IFS="$TAB" read -r _id SUBJECT GUARD PRE_FIX_REV DEPLOY_ROOT <<<"$ROW"
+IFS="$TAB" read -r _id SUBJECT GUARD PRE_FIX_REV DEPLOY_ROOT MIRRORS <<<"$ROW"
 for field in SUBJECT GUARD PRE_FIX_REV DEPLOY_ROOT; do
     eval "v=\$$field"
     [ -n "$v" ] || { echo "probe: the ${ITEM} row has an empty ${field} field" >&2; exit 2; }
@@ -140,6 +147,23 @@ done
 case "$GUARD" in /*) ;; *) GUARD="${ROOT}/${GUARD}" ;; esac
 [ -x "$GUARD" ] || { echo "probe: the guard is absent or not executable: $GUARD" >&2; exit 2; }
 SOCK="${DEPLOY_ROOT}/target.sock"
+
+# ── the support trees the row declares (optional sixth column) ───────────────
+# Comma-separated `<repo-relative-dir>[:<root-relative-dir>]` entries, forwarded
+# to the target as `--mirror`. A row with no sixth field declares no support tree
+# and the target deploys the artifact alone, exactly as before.
+MIRROR_ARGS=()
+if [ -n "${MIRRORS:-}" ]; then
+    _mirror_rest="$MIRRORS"
+    while [ -n "$_mirror_rest" ]; do
+        case "$_mirror_rest" in
+            *,*) _mirror_one="${_mirror_rest%%,*}"; _mirror_rest="${_mirror_rest#*,}" ;;
+            *)   _mirror_one="$_mirror_rest"; _mirror_rest="" ;;
+        esac
+        [ -n "$_mirror_one" ] || continue
+        MIRROR_ARGS+=(--mirror "$_mirror_one")
+    done
+fi
 
 # ── ensure ONE live target, started once and reused for every phase ──────────
 target_alive() {
@@ -165,6 +189,7 @@ ensure_target() {
     setsid python3 -I "$TARGET_PY" --root "$DEPLOY_ROOT" --repo "$ROOT" \
         --artifact-rel "$SUBJECT" --socket "$SOCK" \
         --guard-template "bash ${GUARD} --artifact {artifact}" \
+        ${MIRROR_ARGS[@]+"${MIRROR_ARGS[@]}"} \
         --idle-timeout 600 >"${DEPLOY_ROOT}/target.log" 2>&1 &
     local _wait="$TARGET_TIMEOUT"
     while [ "$_wait" -gt 0 ]; do

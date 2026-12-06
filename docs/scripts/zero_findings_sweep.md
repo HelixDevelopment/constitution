@@ -106,7 +106,7 @@ These are the numbers of the adoption-day run, quoted from
 | `bluff` | 0 | a `scripts/gates/cm_*.sh` that **has** an `exit` and only ever exits `0` (§11.4.115(F): a guard that cannot FAIL) | a gate that fails through a trailing `[ … ]` test's status is deliberately **not** classified — no false positives for the cost of missing that shape |
 | `unresolved_item` | 566 | non-terminal `**Status:**` items in `docs/Issues.md` | reads the checked-in document, not the workable-items database |
 | `divergent_stale_orphan` | 18 | byte-identical duplicate tracked files (§11.4.251 fork candidates) | **exact** duplicates only; near-duplicates are invisible. Generated propagation wrappers and test fixtures show up as candidates that need dispositioning |
-| `uncatalogued_antipattern` | 218 | a closed denylist on code lines: pipe-to-shell, `--no-verify`, `git stash`, `chmod 777`, `eval $…` — excluding comment-only lines and `guardrails:allow` escapes | a denylisted string inside test **data** is reported (it is a carrier, §11.4.201(7)(a)); any anti-pattern outside the denylist is invisible |
+| `uncatalogued_antipattern` | 218 → **71** | a closed denylist on code lines: pipe-to-shell, `--no-verify` (the **whole** flag), `git stash`, `chmod 777` — excluding comment-only lines, `guardrails:allow` escapes, and shapes that are only **MENTIONED** (measured 2026-12-07; see “Occurrence vs mention” below) | a denylisted string inside a Python/Go/JS string literal or a heredoc body is still reported (it is a carrier, §11.4.201(7)(a)); any anti-pattern outside the denylist is invisible |
 | **`CODE_TOTAL`** | **1134** | sum of the nine codebase classes above | |
 | **`UNIMPLEMENTED_GATE_DEBT`** | **177** | sum of the register classes (`gap`) | |
 
@@ -115,6 +115,42 @@ Two classes measured `0` on the adoption day (`skipped_test`, `bluff`). That is 
 `classes_detected=10/10` because every class — including those two — fires on its planted
 violation, and `tests/audit/test_zero_findings_sweep.sh` re-proves each class live-fire in
 its own fixture tree (T3–T12).
+
+## Occurrence vs mention in class 10 (measured 2026-12-07)
+
+Class 10 asserts an **occurrence** of a shape — code that executes it — never a
+**mention** (§11.4.201(7)(a)). Measured on this repository before the fix: **all 231**
+live findings were carriers, so the class was measuring “how often this codebase names
+security-review vocabulary”, not anti-patterns. A rule that fires on correct code is
+itself the defect (§11.4.201(1)). Three refinements, each asserting the shape's real
+condition, took the class from **231 → 71**:
+
+| Refinement | What it asserts | Measured yield |
+|---|---|---|
+| Whole-flag match | `--no-verify` must not match the unrelated `--no-verify-signatures`; a substring is a false match, not a finding | 1 |
+| Shell data-string filter | in a `*.sh` file a shape inside a data string (`'…'`, or a `"…"` outside any `$( )` / backtick substitution) is a mention — an install usage line, a user message, a pattern definition or a fixture payload is not an executed command | 60 |
+| Docstring code-span filter | in a `*.py` file an ODD number of backticks before the shape means it sits inside a markdown code-span in prose (Python has no backtick operator) | 25 |
+| Retired entry | `eval[[:space:]]+"?\$` matched all 82 dynamic-eval sites, every one idiomatic (bash-3.2 nameref emulation, saved-trap restore, function extraction, config parsing, test-harness dispatch) | 82 |
+
+The filter is deliberately CONSERVATIVE in the false-positive direction: it never hides a
+real occurrence.
+
+- A line that re-enters code via `eval` or a shell `-c` **keeps** its finding.
+- A shape inside a `$( )` / backtick command substitution is executed code, so it fires
+  (this is the same PATH distinction `scripts/hooks/guard-destructive-paths.py` models for
+  §11.4.287).
+- Every match on a line is scanned, so an occurrence standing beside a mention on the same
+  line still fires.
+- Heredoc bodies and Python/Go/JS string literals are **not** modelled as data: a shape
+  there still reports. That is where the residual 71 lives — a Python mutation corpus, a
+  `chmod 777` fixture directory, `git commit --no-verify` inside a `mktemp` fixture repo,
+  the guard's own rule, and the project's own `curl | bash` installer being tested.
+
+The `eval "$…"` entry was retired rather than tuned, with the reason recorded in-source:
+the token cannot distinguish idiomatic indirection from injection, and the RISK it stood for
+(an eval'd string executing a destructive or forbidden command) is enforced at the runtime
+hook seam, which models the path — `guard-destructive-paths.py` recurses into `eval`
+(§11.4.287(A)) and `guard-forbidden-commands.sh` blocks the forbidden commands.
 
 ## Record shape
 
@@ -192,11 +228,15 @@ Constitution anchors: §11.4.261, §11.4.107(10), §11.4.201, §11.4.50, §11.4.
 §11.4.115(F), §11.4.227(A), §11.4.15/§11.4.33, §11.4.6, §1.1, §11.4.18.
 
 ## Last verified date
-
 2026-12-07 — `--selftest` → `classes_detected=10/10` (it also asserts the metric separation on
-the golden-bad fixture); `--summary-only` emits ten per-class rows plus `CODE_TOTAL` 1164 and
-`UNIMPLEMENTED_GATE_DEBT` 585, with **no** bare `TOTAL`; `tests/audit/test_zero_findings_sweep.sh`
-→ `pass=24 fail=0`; `cm_zero_findings_audit_sweep.sh` → PASS;
-`cm_zero_findings_monotone_ratchet.sh` → FAIL on one **pre-existing** per-class drift
-(`todo_fixme_placeholder` 138 > ceiling 137, raised by commit `25f3b67c`, ceiling deliberately
-NOT raised) with both metric ceilings holding.
+the golden-bad fixture and the class-10 mention carriers on the negative-control fixture);
+`--summary-only` emits ten per-class rows plus `CODE_TOTAL` **1004** (was 1164) and
+`UNIMPLEMENTED_GATE_DEBT` **585**, with **no** bare `TOTAL`; `tests/audit/test_zero_findings_sweep.sh`
+→ `pass=32 fail=0` (T23–T27 cover the class-10 occurrence-vs-mention contract incl. a paired
+mutation); `cm_zero_findings_audit_sweep.sh` → PASS; `cm_zero_findings_monotone_ratchet.sh
+--from-ledger` → PASS against the checked-in ledger with every ceiling unchanged (the live
+tree now sits BELOW each ceiling). Two honest residuals: the checked-in
+`docs/findings/zero_findings_ledger.jsonl` predates this refinement (1749 rows; a fresh sweep
+emits 1589 — regenerating it is a separate dispositioning pass), and
+`cm_every_finding_closed_or_tracked.sh` FAILs on the PRE-EXISTING open rows (615 in the
+checked-in ledger, 455 on a fresh sweep) — not caused by, and not fixed by, this change.

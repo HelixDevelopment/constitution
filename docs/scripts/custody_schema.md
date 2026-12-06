@@ -1,6 +1,6 @@
 # custody_schema.sql
-**Revision:** 2
-**Last modified:** 2026-12-06T18:03:11Z
+**Revision:** 3
+**Last modified:** 2026-12-06T18:44:24Z
 
 ## Overview
 
@@ -36,16 +36,23 @@ from the closed set `{behaviour, evidence-only}`:
 
 **The dodge is closed structurally, not by policy.** `closure_kind` is a
 declaration the sweep never trusts: it re-derives the *admissible* kind from the
-item's `Type` in the tracker SSoT and from whether a guard row exists — neither
-of which the closing author controls from inside the closure row. So a `Bug` or
-a `Feature` (§11.4.16 defines both as executable-behaviour claims), or any item
-holding a `guard_registry` row (a registered executable guard *is* proof of an
-executable subject), can never hold an admissible `evidence-only` closure. For
-the one remaining shape — a `Task` with no guard — the declared `subject_paths`
-must **equal** the path set re-read from `git show <commit_ref>`, and every path
-in it must be non-executable-class. The escape therefore requires forging a git
-history, not ticking a box, and a contradicted declaration is a hard
-`EVK-KIND-REFUSED` finding rather than a silently ignored one.
+item's `Type` in the tracker SSoT, from the consumer's declared
+`evidence_floor.<Type>`, and from whether a guard row exists — none of which the
+closing author controls from inside the closure row. So a `Bug` or a `Feature`
+(§11.4.16 defines both as executable-behaviour claims), a Type whose declared
+floor is above `source`, or any item holding a `guard_registry` row (a registered
+executable guard *is* proof of an executable subject), can never hold an
+admissible `evidence-only` closure. The eligible Type test is **exact
+membership** of `{Task}`, never "not a Bug and not a Feature": an empty, padded,
+mis-cased or foreign Type is UNCLASSIFIED and takes the conservative default of
+§11.4.201(4) rather than the cheapest closure shape. For the one remaining shape
+— a `Task` with no guard — the declared `subject_paths` must **equal** the path
+set re-read from `git show <commit_ref>`, every path in it must be
+non-executable-class (a CI workflow or build file is executable by PATH whatever
+its extension), and some ref must **contain** that commit (a dangling commit was
+never delivered). The escape therefore requires forging a git history, not
+ticking a box, and a contradicted declaration is a hard `EVK-KIND-REFUSED`
+finding rather than a silently ignored one.
 
 Which checks live in SQL and which in the sweep is deliberate: `closure_kind` is
 a universal closed set (§11.4.17), so it is a `CHECK` here and an out-of-set
@@ -154,12 +161,13 @@ wrote it. Provenance against forgery stays with §11.4.115(F) fingerprint
 re-verification and §11.4.268 tamper evidence — layered, not eliminated.
 
 For an `evidence-only` closure the same boundary applies: the sweep proves the
-evidence file still hashes to the recorded digest and that the recorded commit
-touched only non-executable paths. It does **not** prove that commit is the only
-one the item's work landed in — splitting a real fix into an undeclared
-executable commit is forgery that only review and §11.4.268 tamper evidence can
-catch. What the mechanism removes is the **silent** escape: a plain declaration
-with nothing re-verified behind it.
+evidence file still hashes to the recorded digest, that the artifact is
+non-degenerate, and that the recorded commit touched only non-executable paths
+and is contained by a ref. It does **not** prove that commit is the only one the
+item's work landed in — splitting a real fix into an undeclared executable
+commit is forgery that only review and §11.4.268 tamper evidence can catch. What
+the mechanism removes is the **silent** escape: a plain declaration with nothing
+re-verified behind it.
 
 ## Related scripts
 

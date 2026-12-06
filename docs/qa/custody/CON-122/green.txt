@@ -1,0 +1,40 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 ad58e7452decf9953c237d6d2e84d65625f1d38e8dd1b1368e7f35f530bbfec1)
+item_id:               CON-122
+guard_id:              CG-CON-122-1
+guard_path:            scripts/custody/guards/con122_skill_session_liveness_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:57506e35bda7f14a3e85dd9eba420888e4a0da203d9c76210c35db787134a27f
+subject:               scripts/skill_activation/skill_activation_lib.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=310511 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-122 artifact=/tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-122 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:46:14Z
+repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:57506e35bda7f14a3e85dd9eba420888e4a0da203d9c76210c35db787134a27f
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-122 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh
+redeployed_from:       runtime:ce25e37d4a82b3bfe8ed736e80e77d91340cd8403e497d37c8291f74e77895dd (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=1e665ba41b43c3d6fcebd348c3cc43cbaa3c916e03628d0934672de0bbc1fb21
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=c8750965c7216819855eceba2739ba86593c53e4d29c8f192a0b3c397b7a7099
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=78c3ae61163411d622744fe07817c278a5338c28f81fbd27e732af5f83766529
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the live session's environ is 368727 B (>= 131072) AND its first entry is the config dir, so the first-match read of a multi-write environment is reachable on this host
+PASS L1: a LIVE session with a 368727 B environment reads as ALIVE (0/3 reads as dead) -- the match survives the pipe under pipefail
+PASS L2: positive control -- the same reader finds a LIVE session with a 89 B environment (0/3 dead), so write volume is the variable and L1 is not a blind reader
+PASS L3: negative control -- a config dir no process names reads as DEAD (rc 1), so the reader is not blanket-alive
+
+VERDICT: PASS (4 assertions; live target pids 361388/361472, artifact 57506e35bda7f14a3e85dd9eba420888e4a0da203d9c76210c35db787134a27f)

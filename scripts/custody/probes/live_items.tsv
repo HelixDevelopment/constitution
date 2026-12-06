@@ -5,7 +5,8 @@
 # data, never as a near-identical copy of the probe (§11.4.251 forbids
 # byte-identical forks that differ only in configuration).
 #
-# Columns (TAB-separated, exactly 5, `#` comments and blank lines skipped):
+# Columns (TAB-separated, 5 required + 1 optional, `#` comments and blank lines
+# skipped):
 #   1 id           the custody item id (the value of $CUSTODY_LIVE_ITEM)
 #   2 subject      the repo-relative artifact the live target deploys; its sha256
 #                  IS the `fingerprint=` the target reports
@@ -19,6 +20,15 @@
 #   5 target_root  the live target's deployment root; one long-lived target
 #                  process per root, reused across the red/ctl/green phases so
 #                  the identity (which includes its pid) is stable
+#   6 mirrors      OPTIONAL, empty for an item whose artifact resolves nothing but
+#                  itself: comma-separated `<repo-relative-dir>[:<root-relative-
+#                  dir>]` support trees the target copies into the deployment
+#                  root on every deploy. A deployed script resolves its library
+#                  and its configuration through its OWN location, so the tree
+#                  has to travel with it or the artifact cannot make its own
+#                  decision there. A row's mirrors take effect when the target
+#                  for that root STARTS; a target already running keeps the set
+#                  it was started with.
 #
 # Every row below is a Bug: §11.4.226(1) puts a Bug's evidence floor at
 # `runtime`, so each is recorded with
@@ -38,9 +48,56 @@
 # The pre-fix bytes look correct in either shell, so only a live /bin/sh can tell
 # the two apart — which is exactly why each is recorded at `runtime` class.
 #
-# id	subject	guard	prefix_ref	target_root
+# The fourth runtime batch (CON-513, CON-514, CON-515) is release tooling whose
+# defect is a real interpreter's (or a real bash process's) DECISION on a real
+# input, so each is recorded at `runtime` class for the same reason:
+#   CON-513 render_release_entry.py accepted DRAFT / lander placeholder text and a
+#           cut_date that is not a calendar date, and exited 0; the guard runs the
+#           DEPLOYED renderer as a python3 process and reads its exit status
+#           (pre-fix 0, fixed 3);
+#   CON-514 render_release_entry.py accepted four retest verdict words while the
+#           full-suite runner ends a run with eleven; the guard reads the
+#           DEPLOYED runner's RETEST_RESULTS and feeds every word of that table to
+#           the DEPLOYED renderer, so `scripts/full_suite` must travel with it;
+#   CON-515 the gitea leg of tag_and_release.sh passed no --token-var, so the M3W
+#           token was offered to whatever https host a spec named; the guard runs
+#           the DEPLOYED script and reads its own refusal, which resolves the
+#           token binding from `config/forge/hosts.tsv` — that table and
+#           `redact_cut.sh` must travel with it too.
+#
+# The fifth runtime batch (CON-122, CON-312, CON-437) is three defects whose
+# signal exists only once REAL processes are involved, so each is recorded at
+# `runtime` class:
+#   CON-122 skill_activation_lib.sh read a LIVE session as dead: `tr '\0' '\n'
+#           | grep -qx` under `set -o pipefail` loses the SIGPIPE race (grep exits
+#           on its first match, tr dies of 141, pipefail turns the match into a
+#           non-match), so a live claim was reaped and its skill unlinked. The
+#           guard starts a real live process whose environ is larger than the
+#           kernel pipe buffer, with the config-dir line FIRST — the position is
+#           half of the precondition, measured: marker-last in the same bytes
+#           reads ALIVE — and asks the DEPLOYED library;
+#   CON-312 install_constitution.sh decided "a push happened" by grepping the
+#           remote marks, and the same SIGPIPE/pipefail loss made an unchanged
+#           remote read as a push and made the `Z` fail-closed line invisible. The
+#           guard sources the DEPLOYED installer under its own
+#           HELIX_INSTALLER_LIB_MODE=1 switch and reads the function's answers on
+#           a 1.4 MB mark set;
+#   CON-437 history_secret_scan.sh reported a CLEAN verdict about history a
+#           shallow remote had truncated away. The guard builds a real repository
+#           whose only copy of a token is in history, mirrors it with a real
+#           `git clone --depth 1`, and reads the DEPLOYED scanner's exit status
+#           (pre-fix 0 "clean", fixed 3 BLIND), with the full-history scan as the
+#           positive needle and git's own `.git/shallow` graft as the control.
+#
+# id	subject	guard	prefix_ref	target_root	mirrors
 CON-128	scripts/multitrack/multitrack_supervisor.sh	scripts/custody/guards/con128_supervisor_watch_orphan_live.sh	9dc91300	/tmp/constitution-custody-live/CON-128
 CON-071	scripts/multitrack/multitrack_sessions.sh	scripts/custody/guards/con071_sessions_dash_noargs_live.sh	949ea761	/tmp/constitution-custody-live/CON-071
 CON-116	scripts/fastcycle/tests/lib/review_record_genuine.sh	scripts/custody/guards/con116_review_record_genuine_dash_live.sh	64c338e3	/tmp/constitution-custody-live/CON-116
 CON-147	scripts/fastcycle/lib/host_guard.sh	scripts/custody/guards/con147_dash_nproc_live.sh	6e66a766	/tmp/constitution-custody-live/CON-147
 CON-149	scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh	scripts/custody/guards/con149_dash_echo_live.sh	af4924e2	/tmp/constitution-custody-live/CON-149
+CON-513	scripts/release/render_release_entry.py	scripts/custody/guards/con513_render_placeholder_live.sh	87923dc6	/tmp/constitution-custody-live/CON-513	scripts/full_suite
+CON-514	scripts/release/render_release_entry.py	scripts/custody/guards/con514_render_verdict_vocab_live.sh	87d61ba4	/tmp/constitution-custody-live/CON-514	scripts/full_suite
+CON-515	scripts/release/tag_and_release.sh	scripts/custody/guards/con515_gitea_token_binding_live.sh	85f4e880	/tmp/constitution-custody-live/CON-515	scripts/release,config/forge
+CON-122	scripts/skill_activation/skill_activation_lib.sh	scripts/custody/guards/con122_skill_session_liveness_live.sh	3f1c0934	/tmp/constitution-custody-live/CON-122
+CON-312	scripts/install_constitution.sh	scripts/custody/guards/con312_installer_sigpipe_live.sh	d0a6832f	/tmp/constitution-custody-live/CON-312
+CON-437	scripts/security/history_secret_scan.sh	scripts/custody/guards/con437_shallow_history_blind_live.sh	4989c322	/tmp/constitution-custody-live/CON-437

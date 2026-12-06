@@ -1,6 +1,6 @@
 # custody_sweep_mutation_test.sh
-**Revision:** 2
-**Last modified:** 2026-12-06T18:03:11Z
+**Revision:** 3
+**Last modified:** 2026-12-06T18:44:24Z
 
 ## Overview
 
@@ -62,9 +62,20 @@ The fixtures exercise every discriminator the gate claims:
 | `EVK-SUBJECT-EXEC` | `FAIL` — a declared subject path with an executable-class extension |
 | `EVK-SUBJECT-HIDDEN` | `FAIL` — the commit touched a script the record omits, caught by re-reading the commit |
 | `EVK-COMMIT-ABSENT` / `EVK-COMMIT-NO-ID` | `FAIL` — the change record does not resolve, or does not name the item id |
+| `EVK-DODGE-MISTYPED-TYPE` | `FAIL` + `EVK-KIND-REFUSED` — a `Bug`/`Feature` whose Type cell is misspelt (`bug`, ` bug`, `Bug `, `BUG`, `Feature `): an unclassified Type gets the conservative default, never the cheapest closure shape |
+| `EVK-DODGE-EMPTY-TYPE` | `FAIL` — an empty Type cell is unclassified, so `evidence-only` is refused |
+| `EVK-DODGE-FLOOR-ABOVE-SOURCE` | `FAIL` — the consumer's own `evidence_floor.Task = artifact` withdraws the evidence-only shape (the DATA lever) |
+| `EVK-EVIDENCE-DEGENERATE-EMPTY` / `-LABEL` / `-BLANK` | `FAIL` — a 0-byte artifact, the literal `n/a`, and a whitespace-only artifact all digest-match and used to pass; a label is not evidence |
+| `EVK-COMMIT-DANGLING` | `FAIL` — a commit contained by no ref was never delivered, so it is not a change record |
+| `EVK-COMMIT-OTHER-BRANCH` | `PASS` — golden-FALSE: a commit held only on another branch is contained by a ref and is **not** a false refusal |
+| `EVK-SUBJECT-CI-WORKFLOW` / `EVK-SUBJECT-HOOK-FILE` | `FAIL` — a CI workflow or hook wiring is an execution surface whatever its extension |
+| `EVK-SUBJECT-DATA-YAML` | `PASS` — golden-FALSE: a genuine data `.yml` under `docs/` is still non-executable, so the rule is not a blanket refusal |
 | `EVK-NO-REASON-SET` | `BLIND`, exit 2 — a live closure with the closed reason set undeclared fails closed |
 | `EVK-SCHEMA-CHECK` | the schema itself refuses an out-of-set `closure_kind`, a sub-floor justification, a non-hex digest and an empty `commit_ref` |
 | `EVK-MUTANT-BUG` / `EVK-MUTANT-GUARDED` | the **same two dodge fixtures** against a copy of the engine with the derivation **disabled** → `PASS` |
+| `EVK-MUTANT-DEGENERATE` / `EVK-MUTANT-LABEL-EVIDENCE` | the degenerate-evidence fixtures against a copy with the degeneracy check **disabled** → `PASS` |
+| `EVK-MUTANT-DANGLING` | the dangling-commit fixture against a copy with the ref-containment check **disabled** → `PASS` |
+| `EVK-MUTANT-CI-WORKFLOW` | the workflow fixture against a copy with the execution-surface classification **disabled** → `PASS` |
 | `WIRING` | the sweep is a declared row of `config/constitution_rules_sweep.tsv` |
 | `WIRING-DEWIRE` | removing that row from a **copy** flips the predicate to "unwired" |
 | `REAL-TREE` | the sweep `PASS`es against this repository's own config |
@@ -77,13 +88,15 @@ Two design points worth calling out:
 - **`REAL-TREE` exists because a gate red on its own repository is not
   shippable.** It asserts the live tree passes, without pinning exact counts
   (those change as items earn custody).
-- **`EVK-MUTANT-BUG` / `EVK-MUTANT-GUARDED` are the §1.1 pair for the closed
-  escape.** A fixture proving "a `Bug` cannot use the evidence-only path" only
-  proves the *fixture* fails, not that the derivation caused it. So the meta-test
-  also loads a copy of the engine with `derive_admissible_kind` replaced by a
-  constant `evidence-only`, re-runs the same two fixtures, and requires them to
-  `PASS`. If the refusals survive the derivation being removed, they were never
-  what killed the dodge.
+- **`EVK-MUTANT-*` are the §1.1 pairs for each closed hole.** A fixture proving
+  "a `Bug` cannot use the evidence-only path" only proves the *fixture* fails,
+  not that the derivation caused it. So the meta-test also loads a copy of the
+  engine with ONE check neutralised (`derive_admissible_kind`, the degeneracy
+  check, the ref-containment check, or the execution-surface classification),
+  re-runs the corresponding fixture, and requires it to `PASS`. If a refusal
+  survives its own check being removed, that check was never what killed the
+  dodge — which is exactly the adversarial round of 2026-12-06's finding on the
+  four holes these pairs now pin.
 - **Each closure fixture varies exactly ONE thing** against the passing baseline
   of `EVK-GOLDEN-GOOD`, so a failure names its own cause. The
   `git_touch_commit` helper adds paths **scoped**, so a fixture file created

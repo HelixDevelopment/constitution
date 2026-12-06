@@ -1,0 +1,67 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 28a5b85fd94dc544f44272b3b54bdb73a0a0d1ae73680064a9e2304101170f06)
+item_id:               CON-515
+guard_id:              CG-CON-515-1
+guard_path:            scripts/custody/guards/con515_gitea_token_binding_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
+subject:               scripts/release/tag_and_release.sh
+pre-fix origin:        prefix_ref:85f4e880
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-515 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:32:28Z
+repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-515 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: b06451d90848ac2a75dbb26dfad1211ca4b50f0f91a81f6bbbe1a15b454cef06
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692
+fingerprint=73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+
+## RED output
+PASS N0: the station is outside any git repository, so an accepted spec stops at the artifact's own abort
+ARTIFACT_SHA256: 73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
+BINDING_TABLE_SHA256: 94e52b50edba7506d5c281f05ee9714d295d0a8bcdedfca8d173e1fb3e50af96
+PASS N1: control needle -- an accepted spec reaches the artifact's run phase (its own start banner is printed)
+FAIL N2: a gitea spec naming no token variable was not refused as malformed (rc 1) -- the spec grammar still admits it (the CON-515 defect surface) | == 2026-12-06T19:32:23+01:00 start tag=v0.0.0-custody sha=0123456789abcdef0123456789abcdef01234567 dry_run=1 ABORT not inside a git repository RESULT: FAIL fails=1 gaps=0 (aborted before any write)
+FAIL N3: a gitea spec naming a variable the binding table lists for that host was REFUSED (rc 2) -- a working configuration is now unusable | tag_and_release: bad --release spec number 1 (expected github:REMOTE:OWNER/REPO, gitlab:REMOTE:GROUP/.../REPO or gitea:REMOTE:https://HOST[:PORT]:OWNER/REPO; the spec is not shown) RESULT: USAGE
+FAIL N4: the unbound pair M3W_GITEA_TOKEN -> https://codeberg.org was not refused by the binding check (rc 2) -- the token variable is not bound to its host (the CON-515 defect) | tag_and_release: bad --release spec number 1 (expected github:REMOTE:OWNER/REPO, gitlab:REMOTE:GROUP/.../REPO or gitea:REMOTE:https://HOST[:PORT]:OWNER/REPO; the spec is not shown) RESULT: USAGE
+PASS N4b: the unbound pair never reaches the run phase (no start banner)
+PASS N5: the token value appears in no output of any run
+PASS N6: the live observation is repeatable (rc 2 both times)
+
+VERDICT: FAIL (3 of 8 assertions failed)
+
+## control output
+PASS N0: the station is outside any git repository, so an accepted spec stops at the artifact's own abort
+ARTIFACT_SHA256: db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
+BINDING_TABLE_SHA256: 94e52b50edba7506d5c281f05ee9714d295d0a8bcdedfca8d173e1fb3e50af96
+PASS N1: control needle -- an accepted spec reaches the artifact's run phase (its own start banner is printed)
+PASS N2: a gitea spec that names no token variable is refused as malformed (rc 2, the required field is named)
+PASS N3: a gitea spec naming a table-bound token variable is accepted and reaches the run phase
+PASS N4: an unbound (host, token variable) pair is refused before any fetch or write, with the binding table named
+PASS N4b: the unbound pair never reaches the run phase (no start banner)
+PASS N5: the token value appears in no output of any run
+PASS N6: the live observation is repeatable (rc 2 both times)
+
+VERDICT: PASS (8 assertions; deployed tag_and_release.sh observed through a real bash process)

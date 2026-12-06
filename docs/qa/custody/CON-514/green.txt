@@ -1,0 +1,46 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 28a5b85fd94dc544f44272b3b54bdb73a0a0d1ae73680064a9e2304101170f06)
+item_id:               CON-514
+guard_id:              CG-CON-514-1
+guard_path:            scripts/custody/guards/con514_render_verdict_vocab_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
+subject:               scripts/release/render_release_entry.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3879697 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-514 artifact=/tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-514 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T18:32:22Z
+repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-514 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
+redeployed_from:       runtime:db18f6c2188682dcfcd900f6a14890258584e73bc40f3a0eec9f07e5e1a0ca33 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=6c682628551621a580745c27ea6780923dbf72b84e624108e0e4d8615bd9a217
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=6c682628551621a580745c27ea6780923dbf72b84e624108e0e4d8615bd9a217
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=6c682628551621a580745c27ea6780923dbf72b84e624108e0e4d8615bd9a217
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
+RUNNER_SHA256: f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+PASS N0: control needle -- the runner's table was read and holds the known-present word PASS-FULL
+PASS N0b: negative control -- a fabricated word is not in the runner's table
+PASS N1: control needle -- the deployed renderer accepts PASS-FULL (the word it always accepted)
+PASS N2: the deployed renderer writes every one of the 11 verdict words the runner declares
+PASS N3: every one of the 9 gap-class words renders with an explicit gap note
+PASS N4: the renderer matches the longest verdict word first (PASS-FULL-WITH-KNOWN is not truncated to PASS-FULL)
+PASS N5: negative control -- the deployed renderer refuses a verdict word no runner declares (rc 3)
+PASS N6: the live observation is repeatable (rc 0 and identical output both times)
+
+VERDICT: PASS (8 assertions; deployed renderer observed against the runner's own 11-word table)

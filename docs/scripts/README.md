@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 15
-**Last modified:** 2026-12-06T18:04:36Z
+**Revision:** 17
+**Last modified:** 2026-12-06T18:49:30Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -503,6 +503,8 @@ add it, rather than leaving the question open.
 - [cm_cli_agent_plugins_wired.sh](cm_cli_agent_plugins_wired.md)
 - [cm_codegraph_mcp_health.sh](cm_codegraph_mcp_health.md)
 - [cm_codegraph_single_writer.sh](cm_codegraph_single_writer.md)
+- [cm_constitution_auto_propagation.sh](cm_constitution_auto_propagation.md)
+- [cm_constitution_auto_propagation_mutation_test.sh](cm_constitution_auto_propagation_mutation_test.md)
 - [cm_constitution_index_fresh.sh](cm_constitution_index_fresh.md)
 - [cm_continuum_resume_engine_present.sh](cm_continuum_resume_engine_present.md)
 - [cm_control_needle_required.sh](cm_control_needle_required.md)
@@ -567,6 +569,8 @@ add it, rather than leaving the question open.
 - [cm_pr_delivery_anchor_wired.sh](cm_pr_delivery_anchor_wired.md)
 - [cm_provisional_done_anchor_wired.sh](cm_provisional_done_anchor_wired.md)
 - [cm_readme_badge_row_at_top.sh](cm_readme_badge_row_at_top.md)
+- [cm_readme_doc_link_section_present.sh](cm_readme_doc_link_section_present.md)
+- [cm_readme_doc_link_section_present_mutation_test.sh](cm_readme_doc_link_section_present_mutation_test.md)
 - [cm_release_gate_anchor_wired.sh](cm_release_gate_anchor_wired.md)
 - [cm_release_tag_carry.sh](cm_release_tag_carry.md)
 - [cm_reporting_directives.sh](cm_reporting_directives.md)
@@ -581,6 +585,10 @@ add it, rather than leaving the question open.
 - [cm_submodule_pin_not_downgraded_members.py](cm_submodule_pin_not_downgraded_members.md)
 - [cm_submodule_pin_not_downgraded_sites.py](cm_submodule_pin_not_downgraded_sites.md)
 - [cm_unreferenced_gate_bound_or_retired.sh](cm_unreferenced_gate_bound_or_retired.md)
+- [cm_workable_items_db_present.sh](cm_workable_items_db_present.md)
+- [cm_workable_items_db_present_mutation_test.sh](cm_workable_items_db_present_mutation_test.md)
+- [cm_workable_items_db_tracked.sh](cm_workable_items_db_tracked.md)
+- [cm_workable_items_db_tracked_mutation_test.sh](cm_workable_items_db_tracked_mutation_test.md)
 - [cm_version_increment_on_deploy.sh](cm_version_increment_on_deploy.md)
 - [cm_waiver_rostered_expiry_tracked.sh](cm_waiver_rostered_expiry_tracked.md)
 - [cm_waiver_rostered_expiry_tracked_mutation_test.sh](cm_waiver_rostered_expiry_tracked_mutation_test.md)
@@ -1622,6 +1630,12 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_replica_for_symlink_guard](test_replica_for_symlink_guard.md)
 - [test_multitrack_supervisor_watch_orphan](test_multitrack_supervisor_watch_orphan.md)
 - [test_gate_env_census_shell_child](test_gate_env_census_shell_child.md)
+- [con513_render_placeholder_live](con513_render_placeholder_live.md)
+- [con514_render_verdict_vocab_live](con514_render_verdict_vocab_live.md)
+- [con515_gitea_token_binding_live](con515_gitea_token_binding_live.md)
+- [con122_skill_session_liveness_live](con122_skill_session_liveness_live.md)
+- [con312_installer_sigpipe_live](con312_installer_sigpipe_live.md)
+- [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
 
 | Document | Purpose |
 |---|---|

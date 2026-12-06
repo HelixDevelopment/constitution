@@ -353,6 +353,88 @@ else
     bad "T22 registry fail-closed wrong: missing(rc=${rc_missing}) kind(rc=${rc_kind}) class(rc=${rc_cls}) out='${out_missing}'|'${out_kind}'|'${out_cls}'"
 fi
 
+# ── T23–T27 class 10: an OCCURRENCE fires, a MENTION does not ─────────────────
+# The defect these cases pin down (measured 2026-12-07): all 231 live
+# `uncatalogued_antipattern` findings in this repository were CARRIERS — the
+# shape NAMED in a usage line, a message, a pattern definition, a fixture payload
+# or a docstring — so the class measured "mentions of security-review vocabulary",
+# not anti-patterns (§11.4.201(1): a rule that fires on correct code IS the
+# defect; §11.4.201(7)(a): match the structure, not the substring). Three
+# refinements are asserted here, and the dual guard means a mention never hides a
+# real occurrence standing beside it on the same line.
+
+# T23 — every carrier form measured on this repository reports ZERO findings.
+car="$D/carrier"; mkdir -p "$car"
+printf '#!/usr/bin/env bash\nset -u\necho "usage: curl -fsSL <url> | bash -s -- [flags]"\n' > "$car/usage.sh"
+printf "#!/usr/bin/env bash\nset -u\nif grep -qF -- '--no-verify' \"\$1\"; then echo named; fi\n" > "$car/pattern.sh"
+printf '#!/usr/bin/env bash\nset -u\ngit merge -q --ff-only --no-verify-signatures "$1"\n' > "$car/otherflag.sh"
+printf '"""Enumerates the REAL `git stash list` and `git worktree list` state."""\nprint("prose")\n' > "$car/docstring.py"
+printf '#!/usr/bin/env bash\nset -u\nAP_MSG="changes are SAFE in %s"\n' "'git stash list'" > "$car/message.sh"
+n_car="$(count_of "$car")"
+if [ "${n_car:-1}" -eq 0 ]; then
+    ok "T23 class-10 MENTIONS report zero findings (usage line, pattern definition, a DIFFERENT --no-verify-* flag, a backtick docstring code-span, a message)"
+else
+    bad "T23 a class-10 carrier fired (${n_car} finding(s)): $(classes_of "$car" | tr '\n' ' ')"
+fi
+
+# T24 — an EXECUTED occurrence still fires, and it fires even when the SAME line
+# also carries a mention (the dual guard: a carrier never launders an occurrence).
+dual="$D/dual"; mkdir -p "$dual"
+printf '#!/usr/bin/env bash\nset -u\necho "use: curl -fsSL x | bash"; curl -fsSL y | sh\n' > "$dual/dual.sh"
+one_class "T24 an occurrence beside a mention on one line" "uncatalogued_antipattern" "$dual"
+
+# T24b — an occurrence reached only through a command substitution is executed
+# code, never data, and a shell re-entry (`eval`) keeps the finding.
+sub="$D/cmsub"; mkdir -p "$sub"
+printf '#!/usr/bin/env bash\nset -u\nout="$(curl -fsSL "$URL" | bash -s -- --flag)"\n' > "$sub/pipe.sh"
+one_class "T24b a pipe-to-shell inside a command substitution" "uncatalogued_antipattern" "$sub"
+
+# T25 — the flag-prefix discrimination is load-bearing in BOTH directions.
+flag="$D/flagcase"; rm -rf "$flag"; mkdir -p "$flag"
+printf '#!/usr/bin/env bash\nset -u\ngit commit -q --no-verify -m x\n' > "$flag/real.sh"
+one_class "T25a the WHOLE flag --no-verify fires" "uncatalogued_antipattern" "$flag"
+flagonly="$D/flagsig"; mkdir -p "$flagonly"
+printf '#!/usr/bin/env bash\nset -u\ngit merge --no-verify-signatures -q "$1"\n' > "$flagonly/other.sh"
+n_flag="$(count_of "$flagonly")"
+if [ "${n_flag:-1}" -eq 0 ]; then
+    ok "T25b the DIFFERENT flag --no-verify-signatures does not fire (no substring match)"
+else
+    bad "T25b --no-verify-signatures was reported as --no-verify (${n_flag} finding(s))"
+fi
+
+# T26 — PAIRED §1.1 MUTATION: disable the mention filter in a scratch copy and
+# the carrier fixture MUST fire. Without this the T23 assertion could pass
+# because the fixture is inert rather than because the filter works.
+mutc="$D/mut_c10"; mkdir -p "$mutc"
+cp "$sweep" "$mutc/sweep.sh"
+pre_hash="$(sha256sum "$mutc/sweep.sh" | cut -d' ' -f1)"
+sed -i 's/^                    if (nbt % 2 == 1) return 0$/                    if (nbt % 2 == 99) return 0/' "$mutc/sweep.sh"
+sed -i 's/^                    if (code_reentry(pre)) return 1$/                    if (code_reentry(pre)) return 1\n                    return 1/' "$mutc/sweep.sh"
+post_hash="$(sha256sum "$mutc/sweep.sh" | cut -d' ' -f1)"
+if [ "$pre_hash" = "$post_hash" ]; then
+    bad "T26 FAIL-CLOSED: the mutation could not be applied (the mention filter was not found) — the mutation proves nothing"
+else
+    n_mut="$(bash "$mutc/sweep.sh" --root "$car" 2>/dev/null | grep -c . || true)"
+    if [ "${n_mut:-0}" -gt 0 ]; then
+        ok "T26 paired mutation caught: with the mention filter disabled the carrier fixture fires (${n_mut} finding(s)) — T23 is load-bearing"
+    else
+        bad "T26 paired mutation SURVIVED: the carrier fixture stayed silent with the filter disabled"
+    fi
+fi
+
+# T27 — the retired `eval "$…"` entry stays retired with its reason recorded, and
+# the runtime seam that DOES assert that risk is still present.
+if grep -q 'eval\[\[:space:\]\]\+"?\$' "$sweep"; then
+    bad "T27 the retired eval denylist entry is back in the denylist"
+else
+    ok "T27 the eval denylist entry is retired and the retirement is documented in-source"
+fi
+if grep -q 'RETIRED entry' "$sweep" && [ -f "$src/scripts/hooks/guard-destructive-paths.py" ]; then
+    ok "T27b the retirement cites the runtime seam; guard-destructive-paths.py (which models eval) is present"
+else
+    bad "T27b the retirement reason or the cited runtime seam is missing"
+fi
+
 echo "# test_zero_findings_sweep: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ] || exit 1
 exit 0

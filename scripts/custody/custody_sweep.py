@@ -52,9 +52,11 @@ when L1'-L5' below all hold:
   L1'  the ADMISSIBLE kind, re-DERIVED here, is `evidence-only`
   L2'  `reason_code` ∈ the consumer's declared closed reason set
   L3'  `justification` ≥ the declared floor (a label is not a justification)
-  L4'  the evidence artifact exists and still hashes to `evidence_sha256`
+  L4'  the evidence artifact exists, still hashes to `evidence_sha256`, and is
+       NOT degenerate (a 0-byte or blank artifact is a label, not evidence)
   L5'  `subject_paths` EQUALS the path set re-read from `git show` on
        `commit_ref`, that commit's message names the item id (§11.4.293(A)),
+       SOME ref contains that commit (a dangling commit was never delivered),
        and every path in the set is non-executable-class
 
 **Why a behaviour item cannot use it — structurally, not by policy.** The
@@ -66,11 +68,21 @@ control in that row:
     both as executable-behaviour claims (“product defect / regression /
     user-visible broken behaviour”, “new capability not previously offered to
     end users”);
+  * an item whose declared evidence floor is ABOVE `source` derives
+    `behaviour` — a consumer that says a closure owes artifact- or runtime-class
+    evidence has said a zero-evidence-class closure cannot close it;
   * any item holding a `guard_registry` row derives `behaviour` — a registered
     executable guard IS proof the subject is executable;
-  * only `Task`-with-no-guard can derive `evidence-only`, and even then L5'
-    makes a prose-only commit the proof: a commit that names the item and
-    touches an executable path is refused.
+  * only an EXACT-MEMBERSHIP `Task`-with-no-guard can derive `evidence-only`,
+    and even then L5' makes a prose-only commit the proof: a commit that names
+    the item and touches an executable path is refused.
+
+What that EXACT membership closed (adversarial round, 2026-12-06): deriving from
+"not a `Bug` and not a `Feature`" handed the cheapest closure shape to every
+MISSPELLING of `Bug` — `bug`, `Bug ` (padded) and the empty string all passed the
+sweep as a clean evidence-only closure on a fixture whose SSoT carries no Type
+CHECK (the shape the mutation suite's own fixture models). An unclassified Type
+takes the CONSERVATIVE default (§11.4.201(4)) — never the cheapest oracle.
 
 A contradicted declaration is a HARD FAIL finding (`EVK-KIND-REFUSED`), emitted
 whether or not the item also holds a chain — a wrong record is a wrong record.
@@ -222,10 +234,58 @@ CLOSURE_KINDS = (CLOSURE_BEHAVIOUR, CLOSURE_EVIDENCE_ONLY)
 # override it.
 BEHAVIOUR_ONLY_TYPES = ("Bug", "Feature")
 
+# The ONLY item types for which `evidence-only` can be admissible — the
+# complement is NOT "anything that is not Bug/Feature". §11.4.16's closed set is
+# `{Bug, Feature, Task}`, and a value outside it (an empty cell, `bug` lowercased,
+# `Bug ` padded, a legacy/imported spelling) is an UNCLASSIFIED item, which
+# §11.4.201(4) / the consumer's declared `default_evidence_floor = runtime`
+# answer with the STRICTEST treatment — never the cheapest one. Deriving
+# admissibility from "not in BEHAVIOUR_ONLY_TYPES" alone granted the evidence-only
+# shape to every misspelling of `Bug`, which is a one-character dodge.
+EVIDENCE_ONLY_TYPES = ("Task",)
+
+# Universal EXECUTABLE-CLASS PATHS: files whose WHOLE PURPOSE is to execute
+# commands are executable behaviour whatever their extension, so they can never
+# be a non-executable surface. Extension-only classification called
+# `.github/workflows/ci.yml` "prose" because `.yml` is in the consumer's declared
+# non-executable set — the one place a consumer's data cannot be trusted, since
+# changing a workflow changes what runs. Matched on the repository-relative path
+# (prefix or basename) BEFORE the extension test; a consumer may not remove an
+# entry (§11.4.17 universal).
+EXECUTABLE_PATH_PREFIXES = (
+    ".github/workflows/",
+    ".github/actions/",
+    ".circleci/",
+    ".gitlab/",
+    ".buildkite/",
+)
+EXECUTABLE_PATH_BASENAMES = (
+    ".gitlab-ci.yml",
+    ".pre-commit-config.yaml",
+    "Jenkinsfile",
+    "Azurefile",
+    "azure-pipelines.yml",
+    "Makefile",
+    "GNUmakefile",
+    "justfile",
+    "Taskfile.yml",
+    "Dockerfile",
+    "Containerfile",
+)
+
 # The universal anti-label floor for an evidence-only justification: short
 # enough to allow one honest sentence, long enough that "prose" / "n/a" /
 # "docs only" cannot pass. A consumer may RAISE it via config, never lower it.
 EVIDENCE_ONLY_MIN_JUSTIFICATION = 40
+
+# The universal NON-DEGENERACY floor for an evidence-only closure's evidence
+# artifact, in bytes. Not a tuned number: it is DERIVED from the justification
+# floor above — an artifact smaller than the shortest sentence allowed to
+# describe it cannot be the evidence that sentence points at, so `n/a`, `ok`,
+# `see log` and a 0-byte file are all excluded by the same rule that excludes
+# "prose" as a justification. A consumer RAISES it via
+# `evidence_only_min_evidence_bytes` (this repository declares 200).
+EVIDENCE_ONLY_MIN_EVIDENCE_BYTES = EVIDENCE_ONLY_MIN_JUSTIFICATION
 
 # Closed finding vocabulary. Every finding names a DISTINCT broken link so the
 # report tells a maintainer what to build, not merely that something is wrong.
@@ -415,6 +475,30 @@ class Config:
             raise ConfigError(
                 f"evidence_only_min_justification = {n} is below the universal "
                 f"floor {EVIDENCE_ONLY_MIN_JUSTIFICATION}; a consumer may raise "
+                "it, never lower it"
+            )
+        return n
+
+    def evidence_only_min_evidence_bytes(self) -> int:
+        """The consumer's DEGENERACY floor for the evidence artifact. Raise only.
+
+        Undeclared is legal and means the universal non-degeneracy boundary
+        (a 0-byte artifact is not evidence). A declared value may only raise it;
+        a consumer cannot declare that an empty file counts.
+        """
+        raw = self.values.get("evidence_only_min_evidence_bytes", "").strip()
+        if not raw:
+            return EVIDENCE_ONLY_MIN_EVIDENCE_BYTES
+        try:
+            n = int(raw)
+        except ValueError:
+            raise ConfigError(
+                f"evidence_only_min_evidence_bytes = {raw!r} is not an integer"
+            )
+        if n < EVIDENCE_ONLY_MIN_EVIDENCE_BYTES:
+            raise ConfigError(
+                f"evidence_only_min_evidence_bytes = {n} is below the universal "
+                f"floor {EVIDENCE_ONLY_MIN_EVIDENCE_BYTES}; a consumer may raise "
                 "it, never lower it"
             )
         return n
@@ -727,15 +811,26 @@ def read_closures(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def derive_admissible_kind(item: dict[str, str], has_guard: bool) -> tuple[str, str]:
+def derive_admissible_kind(
+    item: dict[str, str], has_guard: bool, cfg: Config
+) -> tuple[str, str]:
     """Derive which closure kind is ADMISSIBLE for this item, and why.
 
     This is the structural half of the escape closure. The derivation reads the
-    item's Type from the tracker SSoT and the presence of an executable guard
-    from the custody store — neither of which the author of a closure record
-    controls from inside that record. A declaration that disagrees with it is
-    refused by `evaluate_closure`; there is no field, flag or override that
-    turns a `behaviour` item into an `evidence-only` one.
+    item's Type from the tracker SSoT, the presence of an executable guard from
+    the custody store, and the consumer's declared evidence floor — none of which
+    the author of a closure record controls from inside that record. A
+    declaration that disagrees with it is refused by the sweep; there is no
+    field, flag or override that turns a `behaviour` item into an `evidence-only`
+    one.
+
+    The type test is EXACT MEMBERSHIP of `EVIDENCE_ONLY_TYPES`, never "not a Bug
+    and not a Feature": an empty, padded, lowercased or otherwise unclassified
+    Type is an item the consumer has not classified, and the conservative default
+    of §11.4.201(4) refuses it a cheaper oracle rather than granting it the
+    cheapest one. The consumer keeps a DATA lever: declaring a floor above
+    `source` for the type (or letting it fall to `default_evidence_floor`)
+    withdraws the evidence-only shape for that type without touching the engine.
     """
     item_type = item["type"]
     if item_type in BEHAVIOUR_ONLY_TYPES:
@@ -744,6 +839,26 @@ def derive_admissible_kind(item: dict[str, str], has_guard: bool) -> tuple[str, 
             (
                 f"Type {item_type} is defined by §11.4.16 as an executable-behaviour "
                 "claim, so only `behaviour` is admissible"
+            ),
+        )
+    if item_type not in EVIDENCE_ONLY_TYPES:
+        return (
+            CLOSURE_BEHAVIOUR,
+            (
+                f"Type {item_type!r} is not in the evidence-only-eligible set "
+                f"{list(EVIDENCE_ONLY_TYPES)} — an unclassified (empty, padded, "
+                "mis-cased or foreign) Type gets the conservative default of "
+                "§11.4.201(4), not the cheapest closure shape"
+            ),
+        )
+    floor = cfg.evidence_floor(item_type)
+    if floor != "source":
+        return (
+            CLOSURE_BEHAVIOUR,
+            (
+                f"the consumer declares evidence_floor.{item_type} = {floor}, so a "
+                "closure of this type owes at least that evidence class — a "
+                "zero-evidence-class `evidence-only` closure cannot satisfy it"
             ),
         )
     if has_guard:
@@ -821,14 +936,89 @@ def sha256_of(path: Path) -> str | None:
         return None
 
 
+def evidence_degeneracy_gap(
+    path: Path, rel: str, min_bytes: int
+) -> tuple[str, str] | None:
+    """The DEGENERACY gap of an evidence artifact, or None when it has substance.
+
+    A digest match proves only "this file did not change", never "this file says
+    something". A zero-byte file, a whitespace-only file and the literal `n/a` all
+    digest-match forever, so without this check the schema header's `the artifact
+    that justifies it, not a label` claim was unenforceable and an EMPTY file
+    closed a done-claim (§11.4.226(2) / §11.4.38 present-and-non-degenerate).
+    `min_bytes` is the consumer's declared floor, never below the universal one
+    derived from the justification floor.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return None  # unreadable is reported by the caller's own check
+    if size < min_bytes:
+        return (
+            F_EVK_INCOMPLETE,
+            (
+                f"evidence artifact is degenerate: {size} bytes, below the floor "
+                f"{min_bytes} — an empty artifact justifies nothing (§11.4.38)"
+            ),
+        )
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text.strip():
+        return (
+            F_EVK_INCOMPLETE,
+            (
+                "evidence artifact carries no non-whitespace content — a blank "
+                f"artifact is a label, not evidence ({rel})"
+            ),
+        )
+    return None
+
+
+def git_commit_is_ref_reachable(root: Path, ref: str) -> bool:
+    """True when at least one ref CONTAINS the commit.
+
+    A commit that exists only in the object store (a dangling, amended-away or
+    never-pushed-then-garbage-collectable commit) is not a change record that
+    reached the history the sweep judges. The test is containment by ANY ref, not
+    reachability from HEAD: a legitimate sweep running on a branch cut before the
+    commit landed must not be a false refusal (§11.4.201(1)).
+    """
+    try:
+        proc = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "for-each-ref",
+                "--contains",
+                f"{ref}^{{commit}}",
+                "--count=1",
+                "--format=%(refname)",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if proc.returncode != 0:
+        return False
+    return bool(proc.stdout.strip())
+
+
 def is_executable_class(
     path_text: str, root: Path, allowed_exts: set[str]
 ) -> tuple[bool, str]:
     """Classify one repository-relative path as executable-class or not.
 
     Executable-class means "cannot appear in an evidence-only subject set".
-    Three independent signals, each sufficient on its own to call it executable:
+    Four independent signals, each sufficient on its own to call it executable:
 
+      0. the path IS an execution surface whatever its extension — a CI
+         workflow, a build file, hook wiring (what runs defines the class);
       1. the extension is not in the consumer's closed non-executable set
          (conservative: an unknown extension is never assumed to be prose);
       2. the file exists and carries a `#!` interpreter line (a script wearing
@@ -838,6 +1028,24 @@ def is_executable_class(
     """
     if path_text.startswith("/") or ".." in Path(path_text).parts:
         return False, f"{path_text}: not a repository-relative path"
+    normalised = path_text.removeprefix("./")
+    for prefix in EXECUTABLE_PATH_PREFIXES:
+        if normalised.startswith(prefix):
+            return (
+                False,
+                (
+                    f"{path_text}: is a CI/execution surface ({prefix}) — its whole "
+                    "purpose is to run commands, so no extension makes it prose"
+                ),
+            )
+    if Path(normalised).name in EXECUTABLE_PATH_BASENAMES:
+        return (
+            False,
+            (
+                f"{path_text}: is a build/execution surface by name — it runs "
+                "commands, so its extension cannot make it prose"
+            ),
+        )
     suffix = Path(path_text).suffix.lower()
     if suffix not in allowed_exts:
         return (
@@ -935,6 +1143,16 @@ def evaluate_evidence_only(
                     f"evidence artifact is not a non-executable surface: {why_ev}",
                 )
             )
+        # A record that HASHES to itself proves only "unchanged", never "says
+        # something" (§11.4.38 present-AND-non-degenerate). A zero-byte file, a
+        # whitespace-only file and the literal `n/a` all digest-match forever, so
+        # without a degeneracy floor the `evidence artifact, not a label` claim in
+        # the schema header was unenforced: an empty file closed a done-claim.
+        degenerate = evidence_degeneracy_gap(
+            ev, ev_rel, cfg.evidence_only_min_evidence_bytes()
+        )
+        if degenerate is not None:
+            gaps.append(degenerate)
 
     # L5' — the change record is re-read from git and must agree exactly.
     declared = {
@@ -965,6 +1183,17 @@ def evaluate_evidence_only(
                         f"commit {commit_ref} does not name the item id {item['id']} in "
                         "its message, so it is not this item's change record "
                         "(§11.4.293(A))"
+                    ),
+                )
+            )
+        if not git_commit_is_ref_reachable(root, commit_ref):
+            gaps.append(
+                (
+                    F_EVK_INCOMPLETE,
+                    (
+                        f"commit {commit_ref} is contained by no ref — a dangling or "
+                        "never-delivered commit is not a change record that reached "
+                        "the history the sweep judges (§11.4.288 / §11.4.293(A))"
                     ),
                 )
             )
@@ -1250,7 +1479,7 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
 
         if declared_kind == CLOSURE_EVIDENCE_ONLY and closure is not None:
             admissible, why = derive_admissible_kind(
-                item, bool(chain.get(item_id, {}).get("guards"))
+                item, bool(chain.get(item_id, {}).get("guards")), cfg
             )
             if admissible != CLOSURE_EVIDENCE_ONLY:
                 # THE DODGE, refused: the declaration is not admissible for this

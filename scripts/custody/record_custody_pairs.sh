@@ -211,6 +211,12 @@ declare -A ITEM_SUBJECT=(
     [CON-116]="scripts/fastcycle/tests/lib/review_record_genuine.sh"
     [CON-147]="scripts/fastcycle/lib/host_guard.sh"
     [CON-149]="scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh"
+    [CON-122]="scripts/skill_activation/skill_activation_lib.sh"
+    [CON-312]="scripts/install_constitution.sh"
+    [CON-437]="scripts/security/history_secret_scan.sh"
+    [CON-513]="scripts/release/render_release_entry.py"
+    [CON-514]="scripts/release/render_release_entry.py"
+    [CON-515]="scripts/release/tag_and_release.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -223,6 +229,12 @@ declare -A ITEM_GUARD=(
     [CON-116]="scripts/custody/guards/con116_review_record_genuine_dash_live.sh"
     [CON-147]="scripts/custody/guards/con147_dash_nproc_live.sh"
     [CON-149]="scripts/custody/guards/con149_dash_echo_live.sh"
+    [CON-122]="scripts/custody/guards/con122_skill_session_liveness_live.sh"
+    [CON-312]="scripts/custody/guards/con312_installer_sigpipe_live.sh"
+    [CON-437]="scripts/custody/guards/con437_shallow_history_blind_live.sh"
+    [CON-513]="scripts/custody/guards/con513_render_placeholder_live.sh"
+    [CON-514]="scripts/custody/guards/con514_render_verdict_vocab_live.sh"
+    [CON-515]="scripts/custody/guards/con515_gitea_token_binding_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -235,6 +247,12 @@ declare -A ITEM_ORIGIN=(
     [CON-116]="prefix_ref:64c338e3"
     [CON-147]="prefix_ref:6e66a766"
     [CON-149]="prefix_ref:af4924e2"
+    [CON-122]="prefix_ref:3f1c0934"
+    [CON-312]="prefix_ref:d0a6832f"
+    [CON-437]="prefix_ref:4989c322"
+    [CON-513]="prefix_ref:87923dc6"
+    [CON-514]="prefix_ref:87d61ba4"
+    [CON-515]="prefix_ref:85f4e880"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -259,8 +277,17 @@ declare -A ITEM_ORIGIN=(
 #   bash scripts/custody/record_custody_pairs.sh --item CON-128 \
 #        --evidence-class runtime \
 #        --runtime-probe "env CUSTODY_LIVE_ITEM=CON-128 bash $PWD/scripts/custody/probes/live_artifact_probe.sh"
+# A fourth runtime batch (CON-513, CON-514, CON-515) is declared the same way, for
+# the same reason: each is release tooling whose defect is the live DECISION of a
+# real interpreter or a real bash process on a real input, so a source-class pair
+# would record evidence that never reaches the defect (§11.4.226(1)). Two of them
+# share one subject (render_release_entry.py) but not one defect: CON-513's RED is
+# the blob before 87923dc6 and CON-514's is the blob before 87d61ba4, so each item
+# is observed against the bytes its own fix replaced.
 declare -A ITEM_RUNTIME_ONLY=(
     [CON-020]=1 [CON-128]=1 [CON-071]=1 [CON-116]=1 [CON-147]=1 [CON-149]=1
+    [CON-122]=1 [CON-312]=1 [CON-437]=1
+    [CON-513]=1 [CON-514]=1 [CON-515]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
