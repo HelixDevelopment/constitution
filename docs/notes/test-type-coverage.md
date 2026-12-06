@@ -1,7 +1,7 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 5
-**Last modified:** 2026-12-06T00:05:17Z
+**Revision:** 6
+**Last modified:** 2026-12-06T17:00:30Z
 
 **Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1255 rows),
 **13 of the 15 §11.4.27 test types are COVERED, 1 is PARTIAL and 1 is SKIPPED** with a recorded reason —
@@ -86,14 +86,25 @@ challenges(strict): 0
 helixqa: 0
 ```
 
+Re-measured 2026-12-06 — only the `Challenges` line changed, because the strict selector in
+`tests/test_type_coverage.sh` (line 197) now matches one real row (see the corrected note below):
+
+```text
+challenges(strict): 1
+```
+
 Two of those raw numbers are FALSE POSITIVES and are corrected below (§11.4.201(7)(a) —
 match the THING, not a carrier that merely contains the token):
 
 - `fullautomation: 0` by the path token, but the manifest has **12 rows with `kind=runall`**
   (`grep -v '^#' "$M" | awk -F'\t' '$2=="runall"' | wc -l`) plus `scripts/run_full_suite.sh`
   — full-automation coverage is the aggregating runner itself.
-- `challenges: 1` is the file `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh`;
-  the substring `challeng` matches **"un**challeng**ed"**, not the Challenges test type. Real count: 0.
+- `challenges: 1` was initially the file `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh`;
+  the substring `challeng` matches **"un**challeng**ed"**, not the Challenges test type. That carrier is
+  still NOT a Challenges test and is still excluded by the gate's strict selector. Since 2026-12-06 the
+  real count is **1**, via a genuine path segment: `tests/challenges/test_challenges.sh` (row 14). The
+  naive substring census now returns 2 — the carrier plus that real test — so the strict selector, not
+  the raw `grep`, remains the number of record.
 - `performance: 5` is genuine but the token is `perf`, not `performance`: `tests/sync/test_perf.sh`
   and four `test_stress_perf.sh` files. A literal `grep -i performance` returns 0, which is a naming
   artefact, not a capability gap.
@@ -115,12 +126,12 @@ match the THING, not a carrier that merely contains the token):
 | 11 | benchmarking | 1 | COVERED | `tests/bench/test_retrieval_benchmark.sh` (registered 2026-12-05) drives the REAL `scripts/bench/retrieval_bench.py` against the golden question set that already existed in tree, `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json` (7 declared questions, ground truth declared before any route ran). Asserted: harness reaches a verdict, N=3 repeats produce ONE canonical hash, the table holds 7×3 rows (control needle), grep+read finds the gold answer 7/7, CodeGraph stays at or above its measured floor (4 hits, floor 3), and the Lumen route is REPORTED for all 7 questions (BLOCKED on this host: a real index answers but at 20–84 s per query). Measured on the registered run: grep 14 calls / 5.9 MB / ≈1.47 M est-tokens / 7 hits; CodeGraph 7 calls / 28.5 kB / ≈7.1 k est-tokens / 4 hits; Lumen 7 BLOCKED. Exit 0 captured |
 | 12 | ui | 2 | COVERED | `tests/wizard_ui/test_ui.sh` (entry) and `tests/sync/test_ui.sh` — the latter drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, asserting the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo, so the TUI wizard is the entire UI surface |
 | 13 | ux | 1 | COVERED | `tests/ux/test_ux.sh` (registered 2026-12-05) is a hermetic entry point that drives the REAL UX harness — the three ux-tagged legs of `tests/jev_live/run_matrix.sh` (`ux.status_snapshot` GATE-LOGIC, `ux.credits_line` LIVE, `ux.session_banner` GATE-LOGIC) — with the driver's new `--skip-live` flag, so the key-free `ux.status_snapshot` assertion RUNS and the two key-dependent legs SKIP-with-reason (§11.4.3) instead of FAILing on an overspent account. Asserted: driver exit 0 on two runs, ≥1 verdict row (control needle), `ux.status_snapshot` PASS, no FAIL leg, and identical verdict signatures across the two runs. Measured exit 0, 7 s, 1 PASS / 2 SKIP, determinism IDENTICAL |
-| 14 | Challenges | 0 | **SKIPPED** | No Challenges submodule: `grep -iE 'challeng\|helixqa' .gitmodules` → none; `git submodule status \| grep -iE 'challeng\|helixqa'` → none; `ls submodules/` (26 entries) contains no `Challenges`. Capability genuinely absent from this checkout. |
+| 14 | Challenges | 1 | COVERED | Submodule DECLARED and checked out — gitlink + checkout at `2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7`, and unlike HelixQA its `go.mod` really builds here (`go build ./...` exit 0). One real entry point registered: `tests/challenges/test_challenges.sh` (manifest row `default`/`bash`). Measured run 2026-12-06: `PASS=10 FAIL=0 SKIP=0`, exit **0**, determinism IDENTICAL over two runs. Not stubs: `tests/challenges/harness/main.go` (a committed module with its own `go.mod`/`go.sum` pinning `digital.vasic.challenges => ../../../submodules/challenges`, built offline with `GOPROXY=off`) loads `tests/challenges/banks/constitution-hub.bank.json` through the real `pkg/bank` loader and validator and evaluates the bank's five declared assertions against THIS repository through the real `pkg/assertion` engine; the harness's measured len+sha256 for `Constitution.md` and `README.md` are cross-checked against an independent `wc -c`/`sha256sum` (control needle). Two §1.1 mutations observed against the real framework: **(1)** rewriting the README `contains` assertion's expected value to a needle that provably does not occur in `README.md` makes the real engine emit `ASSERT fail contains readme_md …` with `SUMMARY … passed=4 failed=1` and exit 1 — the assertions genuinely evaluate, they are not a rubber stamp; **(2)** duplicating a challenge ID makes the real `bank.ValidateFile` report `challenges[1].id: duplicate ID: …` and exit 1 — a malformed bank cannot pass validation. Honest SKIP paths, self-upgrading: a host without `go`, or with a cold module cache and no reachable proxy, records those legs `topology_unsupported` (§11.4.3/§11.4.69) instead of a false FAIL |
 | 15 | HelixQA | 1 | **PARTIAL** | Submodule DECLARED and checked out — `helix-deps.yaml` entry `helixqa` (layout `grouped`), gitlink + checkout at `618b8b4dc1f4f3cc1198d649c72364ef848caeb6` (= upstream `main`, `git ls-remote` exit 0) — and one real entry point registered: `tests/helixqa/test_helixqa.sh`. Measured run 2026-12-06: `PASS=6 FAIL=0 SKIP=1`, exit **0**, determinism IDENTICAL. The PASSes are real HelixQA code, not stubs: its own scanner self-test (`scripts/anti-bluff/tests/run-fixtures.sh`, 7 fixtures, exit 0 on two runs, control needle `Scanner self-test PASSED`), its CONST-033 host-power guard (exit 0), a pin assertion against the recorded gitlink, and a paired §1.1 mutation that neuters a COPY of the scanner and proves the self-test then exits 1 with `Scanner self-test FAILED` (a silenced scanner cannot pass). PARTIAL, not COVERED, because the Go QA framework itself does not build in this hub: its `go.mod` composes EIGHT own-org modules through `replace ../<name>` and seven are undeclared, so `helixqa.go_build` is an honest SKIP `topology_unsupported` (§11.4.3/§11.4.69) that self-upgrades to a real PASS/FAIL the moment the eight siblings are declared. Blocker + exact commands: `docs/mission/v74/P4_helixqa_gap.md` |
 
-Tally: **COVERED 13** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
-`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`) / **PARTIAL 1** (`HelixQA`) / **SKIPPED 1**
-(`Challenges`) = 15.
+Tally: **COVERED 14** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
+`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`, `Challenges`) / **PARTIAL 1** (`HelixQA`) /
+**SKIPPED 0** = 15.
 
 ## What made each previously non-COVERED type covered, and what is still open
 

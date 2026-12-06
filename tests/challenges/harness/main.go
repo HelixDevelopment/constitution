@@ -1,48 +1,58 @@
 // tests/challenges/harness/main.go — evaluate a Challenges-module bank against THIS repository.
 //
 // Purpose
-//   Drive the real `digital.vasic.challenges` framework (the §11.4.27 Challenges test type) with the
-//   constitution hub as the SUBJECT. The bank at tests/challenges/banks/constitution-hub.bank.json
-//   declares the challenges; this harness reads each challenge's target value from the repository at
-//   run time and evaluates the declared assertions through the framework's real
-//   pkg/assertion.DefaultEngine. Nothing here is mocked and no value is hard-coded: every `VALUE` line
-//   printed is measured from the tree (tests/challenges/test_challenges.sh cross-checks a subset of
-//   them with its own independent instrument, §11.4.289).
 //
-//   It is compiled against the pinned submodule through a throwaway module created by
-//   tests/challenges/test_challenges.sh:
-//     module challengetest ; replace digital.vasic.challenges => <repo>/submodules/challenges
-//   with the submodule's own go.sum copied in, so the build is offline and deterministic
-//   (GOPROXY=off). It lives under tests/ and is deliberately NOT named *_test.go: it is a driver,
-//   not a test binary, and the full-suite census treats it accordingly.
+//	Drive the real `digital.vasic.challenges` framework (the §11.4.27 Challenges test type) with the
+//	constitution hub as the SUBJECT. The bank at tests/challenges/banks/constitution-hub.bank.json
+//	declares the challenges; this harness reads each challenge's target value from the repository at
+//	run time and evaluates the declared assertions through the framework's real
+//	pkg/assertion.DefaultEngine. Nothing here is mocked and no value is hard-coded: every `VALUE` line
+//	printed is measured from the tree (tests/challenges/test_challenges.sh cross-checks a subset of
+//	them with its own independent instrument, §11.4.289).
+//
+//	It is compiled against the pinned submodule through a throwaway module created by
+//	tests/challenges/test_challenges.sh:
+//	  module challengetest ; replace digital.vasic.challenges => <repo>/submodules/challenges
+//	with the submodule's own go.sum copied in, so the build is offline and deterministic
+//	(GOPROXY=off). It lives under tests/ and is deliberately NOT named *_test.go: it is a driver,
+//	not a test binary, and the full-suite census treats it accordingly.
+//
+// The go.mod beside this file pins the framework by a relative `replace` to the pinned
+// submodules/challenges checkout (and go.sum carries the same module hashes), so `go build` here is
+// offline and reproducible: `GOPROXY=off go build -o <scratch>/harness .` (§11.4.246 hermetic).
 //
 // Usage
-//   go run . --root <repo-root> --bank <bank.json>
-//   go run . --validate-only <bank.json>          # real bank.ValidateFile, no repo access
-//   go run . --root <repo-root> --bank <bank.json> --corrupt-target <name>
-//                                                # replace one measured value with a wrong one
-//   go run . --help
+//
+//	go run . --root <repo-root> --bank <bank.json>
+//	go run . --validate-only <bank.json>          # real bank.ValidateFile, no repo access
+//	go run . --root <repo-root> --bank <bank.json> --corrupt-target <name>
+//	                                             # replace one measured value with a wrong one
+//	go run . --help
 //
 // Outputs (machine-readable, one record per line; the shell test parses these)
-//   BANK validate_errors=<n>
-//   BANK loaded_count=<n> sources=<n>
-//   BANK id=<challenge id>                    one per loaded definition
-//   VALUE <target> len=<n> sha256=<hex>     one per string target
-//   VALUE <target> <n>                      one per integer target
-//   ASSERT pass|fail <type> <target> <message>
-//   SUMMARY challenges=<n> assertions=<n> passed=<n> failed=<n>
+//
+//	BANK validate_errors=<n>
+//	BANK loaded_count=<n> sources=<n>
+//	BANK id=<challenge id>                    one per loaded definition
+//	VALUE <target> len=<n> sha256=<hex>     one per string target
+//	VALUE <target> <n>                      one per integer target
+//	ASSERT pass|fail <type> <target> <message>
+//	SUMMARY challenges=<n> assertions=<n> passed=<n> failed=<n>
 //
 // Exit
-//   0 every assertion passed and the bank validated with zero errors
-//   1 an assertion failed, the bank failed validation, or the bank/root is unusable
-//   2 usage error
+//
+//	0 every assertion passed and the bank validated with zero errors
+//	1 an assertion failed, the bank failed validation, or the bank/root is unusable
+//	2 usage error
 //
 // Dependencies
-//   digital.vasic.challenges pkg/bank + pkg/assertion (the pinned submodules/challenges checkout).
+//
+//	digital.vasic.challenges pkg/bank + pkg/assertion (the pinned submodules/challenges checkout).
 //
 // Cross-references
-//   §11.4.27(B) (Challenges test type) · §11.4.289 (no stubs as evidence) · §1.1 (paired mutation) ·
-//   §11.4.201(7)(b) (control needle) · §11.4.50 (determinism).
+//
+//	§11.4.27(B) (Challenges test type) · §11.4.289 (no stubs as evidence) · §1.1 (paired mutation) ·
+//	§11.4.201(7)(b) (control needle) · §11.4.50 (determinism).
 package main
 
 import (

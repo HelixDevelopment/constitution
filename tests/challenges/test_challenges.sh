@@ -12,9 +12,9 @@
 #
 #   WHAT IT DRIVES (real commands against the real submodule, never a stub — §11.4.289):
 #     * `go build ./...` in the pinned checkout — the framework really compiles in this hub.
-#     * tests/challenges/harness/main.go compiled against the pinned framework through a throwaway
-#       module (`replace digital.vasic.challenges => submodules/challenges`, the submodule's own
-#       go.sum copied in, GOPROXY=off so the build is offline and deterministic). The harness loads
+#     * tests/challenges/harness/ — a committed Go module whose go.mod pins the framework by a relative
+#       `replace` to submodules/challenges (go.sum carries the same module hashes, so `GOPROXY=off` builds
+#       offline and writes nothing back). Its main.go loads
 #       tests/challenges/banks/constitution-hub.bank.json with the real pkg/bank loader, validates it
 #       with the real pkg/bank validator, reads each challenge's target value FROM THIS REPOSITORY at
 #       run time, and evaluates every declared assertion through the real pkg/assertion engine. The
@@ -36,7 +36,8 @@
 #
 # Inputs
 #   submodules/challenges (the pinned checkout) and the parent's recorded gitlink.
-#   tests/challenges/banks/constitution-hub.bank.json, tests/challenges/harness/main.go.
+#   tests/challenges/banks/constitution-hub.bank.json, tests/challenges/harness/ (main.go + go.mod +
+#   go.sum).
 #   go (required for every framework leg), python3 (mutation fixtures), git, timeout, coreutils.
 #
 # Outputs
@@ -46,9 +47,9 @@
 #   dependency missing — §11.4.3 SKIP, never counted as a PASS).
 #
 # Side-effects
-#   Creates and removes one scratch directory under $TMPDIR (the throwaway Go module and the mutated
-#   bank copies live there). The pinned submodule checkout is NEVER written (§11.4.287); removal goes
-#   through scripts/lib/safe_rm.sh when present.
+#   Creates and removes one scratch directory under $TMPDIR (the built harness binary and the mutated
+#   bank copies live there). The pinned submodule checkout and the committed harness module are NEVER
+#   written (§11.4.287); removal goes through scripts/lib/safe_rm.sh when present.
 #
 # Dependencies
 #   bash, git, go, python3, timeout, coreutils (mktemp, wc, sha256sum, grep, awk, sort).
@@ -176,34 +177,24 @@ else
 fi
 
 # ---- assertion 4: build the harness against the pinned framework through a throwaway module ------
-# The throwaway module pins the framework by `replace` to the checkout asserted above, and copies the
-# submodule's own go.sum in, so the build resolves the same module versions and needs no network.
+# tests/challenges/harness is a real committed Go module: its go.mod pins the framework by a relative
+# `replace` to the checkout asserted above and its go.sum carries the same module hashes, so the build
+# is offline, reproducible and writes nothing back into the module directory.
+HARNESS_DIR="$ROOT/tests/challenges/harness"
 HARNESS="$SB/harness/harness"
 if [ "$HAVE_GO" = 0 ]; then
   skip "challenges.harness_build 'go' is not installed (reason topology_unsupported)"
 elif [ ! -f "$BANK" ] || [ ! -f "$HARNESS_SRC" ]; then
   skip "challenges.harness_build the bank or the harness source is absent (reason artifact_not_yet_built)"
+elif [ ! -f "$HARNESS_DIR/go.mod" ] || [ ! -f "$HARNESS_DIR/go.sum" ]; then
+  fail "challenges.harness_build $HARNESS_DIR must carry its own go.mod and go.sum so the framework dependency is pinned, not resolved at run time"
 else
   mkdir -p "$SB/harness"
-  cp "$HARNESS_SRC" "$SB/harness/main.go" || die "cannot copy the harness source"
-  if [ -f "$SUB/go.sum" ]; then
-    cp "$SUB/go.sum" "$SB/go.sum" || die "cannot copy the framework go.sum"
-  else
-    fail "challenges.harness_build the pinned checkout ships no go.sum — the offline build cannot be pinned"
-  fi
-  {
-    echo "module challengetest"
-    echo
-    echo "go 1.25.0"
-    echo
-    echo "require digital.vasic.challenges v0.0.0"
-    echo
-    echo "replace digital.vasic.challenges => $SUB"
-  } > "$SB/go.mod"
-  ( cd "$SB" && timeout -k 15 600 env GOPROXY=off GOFLAGS=-mod=mod go build -o harness/harness ./harness ) >"$SB/harness-build.log" 2>&1
+  ( cd "$HARNESS_DIR" && timeout -k 15 600 env GOPROXY=off go build -o "$HARNESS" . ) >"$SB/harness-build.log" 2>&1
   HRC=$?
   if [ "$HRC" != 0 ] && build_blocked_by_env "$SB/harness-build.log"; then
-    ( cd "$SB" && timeout -k 15 600 env GOFLAGS=-mod=mod go build -o harness/harness ./harness ) >"$SB/harness-build2.log" 2>&1 && HRC=0 || HRC=$?
+    # second attempt with the host's own Go configuration (a warm cache or a reachable proxy)
+    ( cd "$HARNESS_DIR" && timeout -k 15 600 go build -o "$HARNESS" . ) >"$SB/harness-build2.log" 2>&1 && HRC=0 || HRC=$?
     if [ "$HRC" != 0 ]; then
       cat "$SB/harness-build.log" "$SB/harness-build2.log" >"$SB/harness-build.merged.log" 2>/dev/null
       if build_blocked_by_env "$SB/harness-build.merged.log"; then
@@ -212,8 +203,13 @@ else
       fi
     fi
   fi
-  if [ "$HRC" = 0 ] && [ -x "$HARNESS" ]; then
-    pass "challenges.harness_build the harness compiled against the pinned framework offline (GOPROXY=off)"
+  if [ "$HRC" = 0 ] && [ -x "$HARNESS" ] && [ -f "$HARNESS_DIR/go.mod" ]; then
+    case "$(cat "$HARNESS_DIR/go.mod")" in
+      *"replace digital.vasic.challenges => ../../../submodules/challenges"*)
+        pass "challenges.harness_build the harness compiled offline (GOPROXY=off) against the framework pinned by tests/challenges/harness/go.mod" ;;
+      *)
+        fail "challenges.harness_build tests/challenges/harness/go.mod does not pin digital.vasic.challenges to ../../../submodules/challenges — the harness is not built against the pinned checkout" ;;
+    esac
   elif [ "$HRC" != skip ]; then
     fail "challenges.harness_build the harness failed to build (exit $HRC); output:"
     tail -8 "$SB/harness-build.log" | sed 's/^/    /'
