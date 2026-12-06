@@ -486,7 +486,7 @@ def assign_table(code_lines, exp_lines):
         names.setdefault(nm, ln)
         if word is not None:
             values.setdefault(nm, []).append(word)
-    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines), 1):
+    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             exp = code  # heredoc body lines carry no code
         consumed = set()
@@ -789,7 +789,7 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
             unresolved.append((ln, word))
         else:
             found.update(r)
-    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines), 1):
+    for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             continue
         for m in RE_SRC_CMD.finditer(code):
@@ -944,7 +944,7 @@ def census(path, root, _seen=None):
         rx_alias_dyn = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*(?!['\"])")
     ma = "|".join(re.escape(a) for a in sorted(mod_alias))
     rx_os_bare = re.compile(r"(?<![\w.])(?:" + ma + r")\.environ\b(?!\s*(?:\[|\.get\s*\(|\.setdefault\s*\())")
-    for ln, (e, item) in enumerate(zip(exp, lit), 1):
+    for ln, (e, item) in enumerate(zip(exp, lit, strict=True), 1):
         for blob in (e, item):
             for rx in RE_ENVAPI:
                 for m in rx.finditer(blob):

@@ -130,7 +130,7 @@ def fingerprint(root: Path, paths: list[str]) -> str:
 def run(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
     try:
         proc = subprocess.run(
-            cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
+            cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, check=False
         )
     except subprocess.TimeoutExpired:
         return 124, f"TIMEOUT after {timeout}s: {' '.join(cmd)}\n"
