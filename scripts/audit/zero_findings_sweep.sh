@@ -859,7 +859,13 @@ sweep_root() {
                 [ -n "$f" ] || continue
                 [ -f "$sroot/$f" ] || continue
                 grep -qE 'exit[[:space:]]+' "$sroot/$f" 2>/dev/null || continue
-                grep -qE 'exit[[:space:]]+([1-9]|"?\$)|return[[:space:]]+([1-9]|"?\$)|\)[[:space:]]*die|(^|[[:space:]])(die|abort|fail)[[:space:]]' "$sroot/$f" 2>/dev/null && continue
+                # A bare `[ ... ]` / `test ...` standing as its own statement makes the
+                # script's exit status that test's status. This is the mutation-harness
+                # shape the comment above promises to exclude; the promise was never
+                # implemented, so a test ending in `[ "$fail" -eq 0 ]` was reported as a
+                # bluff it cannot be. Measured 2026-12-03: forcing a bad gate path gave
+                # "0 passed, 7 failed" EXIT=1 — it CAN fail.
+                grep -qE 'exit[[:space:]]+([1-9]|"?\$)|return[[:space:]]+([1-9]|"?\$)|\)[[:space:]]*die|(^|[[:space:]])(die|abort|fail)[[:space:]]|^[[:space:]]*(\[\[?|test)[[:space:]]' "$sroot/$f" 2>/dev/null && continue
                 row "bluff" "$f" "1" "open" "" "" "gate script exits only 0 — structurally unable to FAIL (§11.4.115(F))"
             done < "$w/gates.txt"
         fi

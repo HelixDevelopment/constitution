@@ -49,6 +49,35 @@
 #   included) ends the run PARTIAL-DIRTY-TREE (exit 10), never PASS-FULL.
 #   The identity (HEAD of root and submodules, root status) is re-checked before every unit and
 #   at the end; any change stops the run and ends FAIL (exit 1). Roster and lock: no symlinks.
+# SNAPSHOT  --snapshot runs the SAME suite against a FROZEN COPY of the tracked tree instead of the
+#   live checkout, so a concurrent writer can no longer invalidate the run mid-flight. The freeze is
+#   `git archive HEAD` extracted into
+#   ${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}/full_suite_snapshot.<repo>-<source head12> and
+#   committed into its own throwaway git work tree with a FIXED identity and the source commit's own
+#   date, so the SAME source HEAD always yields the SAME snapshot commit (deterministic: measured
+#   twice on this repository, both 38e536b7f1d772ad9cf2640a48a7d13c45310fb2 for head f489be50f2d6).
+#   Everything then runs THERE: the section 11.4.46 recent-work validator and the engine are the
+#   SNAPSHOT's OWN copies, the engine's --root is the snapshot, and the recent-work artefact therefore
+#   keys to the SNAPSHOT's fingerprint (its own HEAD + its own clean tree) instead of a HEAD that
+#   writers keep moving. WHAT THE FREEZE CONTAINS: the tracked files only (measured 13,627 of this
+#   repository's 13,656 `git ls-files` entries; the 29 absent are submodule gitlinks, whose working
+#   trees are NOT copied, so the engine sees no submodules and a unit that needs one reports through
+#   the section 11.4.69 vocabulary instead of a fabricated pass). The freeze is VERIFIED before it is
+#   trusted: the file sets must be equal and the snapshot must commit clean, else exit 2.
+#   WHAT IT IS NOT: not a weaker run. The section 11.4.46 refusal is unchanged -- the snapshot must
+#   carry a fresh artefact -- so --snapshot WRITES that artefact inside the freeze (the recent-work
+#   tests really run, there) and still refuses with exit 12 when the verdict is not PASS, unless
+#   --allow-unvalidated-recent-work is given (announced, PARTIAL). Because the snapshot head is
+#   deterministic, its artefact is REUSED by a later run of the same source HEAD within --ttl-hours
+#   (the live path's own freshness rule), so a re-run does not redo the recent-work tests.
+#   LIMITS, stated rather than discovered: the freeze has ONE commit, so `git blame` on docs/Fixed.md
+#   collapses to that commit's date and the recent window becomes a SUPERSET, capped by --max-items
+#   and reported by the validator, never silent; the snapshot is removed on exit unless
+#   --snapshot-keep; an existing snapshot directory is refused rather than overwritten, and
+#   --snapshot-refresh rebuilds it (a killed run leaves one behind); writes inside the freeze are
+#   discarded with it. Free space on the receiving volume is measured FIRST and the mode refuses
+#   below ${FULL_SUITE_SNAPSHOT_MIN_FREE_MB:-4096} (section 12.9; the measured cost of this
+#   repository's freeze is ~350 MB -- a 209 MB extracted tree plus its git objects).
 # VERDICTS  PASS | FAIL | SKIP(reason) | TIMEOUT | ERROR | SKIPPED-heavy | NOT-RUN.
 #   TIMEOUT only from the runner's own timer; 124/137/signal deaths are ERROR. rc 77 is
 #   SKIP; a node/bats unit with no such runner installed is SKIP runner_not_installed.
@@ -119,6 +148,9 @@
 #                          (docs/Issues.md or docs/Fixed.md) and NO FRESH recent-work validation
 #                          artefact covers this exact tree (HEAD + working-tree state). Nothing was
 #                          run. Remedy: scripts/testing/recent_work_validate.sh --write, then re-run.
+#                          Under --snapshot the same refusal applies to the SNAPSHOT's fingerprint,
+#                          after the validator has been RUN there (its artefact covers the freeze, not
+#                          the live tree, so a concurrent writer cannot stale it).
 #                          --allow-unvalidated-recent-work runs anyway and labels the run
 #                          PARTIAL-RECENT-WORK (the decision is announced, recorded in the RESULT
 #                          line and never counted as a section 11.4.40 full retest).
@@ -130,6 +162,12 @@
 #          [--allow-unvalidated-recent-work]
 #          [--verify-manifest [--accept-excluded-change WHO]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
+#          [--snapshot [--snapshot-refresh] [--snapshot-keep]]
+#   --snapshot: run against a frozen copy of the tracked tree (see SNAPSHOT above). --root then names
+#   the SOURCE tree to freeze, not the tree to test.
+#   --snapshot-refresh: rebuild an existing snapshot directory instead of refusing it.
+#   --snapshot-keep: leave the snapshot on disk when the run ends (its path is printed), for a re-run
+#   or a post-mortem.
 #   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x).
 #   Scratch for per-unit homes: $FULL_SUITE_TMPDIR, else $TMPDIR, else /tmp.
 # SELFTEST  bash tests/test_run_full_suite.sh ; paired mutations:
@@ -151,26 +189,201 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
 #   * ROOTS THAT CARRY A TRACKER only. The precondition is defined over docs/Issues.md, docs/Fixed.md
 #     and docs/CONTINUATION.md; a fixture repository with no tracker has no recent work to validate.
 #   * AN EXPLICIT, ANNOUNCED OVERRIDE (--allow-unvalidated-recent-work) is recorded, never silent.
-rws_run=1 root_opt="" allow_rw=0
+#   * THE TREE THAT IS VALIDATED IS THE TREE THAT RUNS. Under --snapshot both are the freeze, because
+#     the validator is invoked with --root <snapshot>: the artefact binds to the snapshot's own HEAD and
+#     tree state, which no concurrent writer can move.
+rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0
 rws_prev=""
 for a in "$@"; do
     case "$a" in
-        --list|--verify-manifest|--sync-guide|--generate-manifest|--check-known-open|-h|--help) rws_run=0 ;;
+        --list|--verify-manifest|--sync-guide|--generate-manifest|--check-known-open) rws_run=0 ;;
+        -h|--help) rws_run=0; help_opt=1 ;;
         --allow-unvalidated-recent-work) allow_rw=1 ;;
+        --snapshot) snap_mode=1 ;;
+        --snapshot-refresh) snap_refresh=1 ;;
+        --snapshot-keep) snap_keep=1 ;;
     esac
     [ "$rws_prev" = "--root" ] && root_opt="$a"
     rws_prev="$a"
 done
 unset rws_prev
+
+# ── --snapshot: run the same suite against a FROZEN copy of the tracked tree (section 11.4.40) ──
+# WHY, as measured (2026-12-06): the section 11.4.46 marker binds to `HEAD + working-tree status`
+# (scripts/testing/recent_work_validate.py: fingerprint()), so ANY writer that touched the live
+# checkout after the artefact was written turns a correct artefact into `RECENT-WORK: STALE` and the
+# full retest into `REFUSED-RECENT-WORK (exit 12)`. Measured on this repository: `--check` answered
+# `RECENT-WORK: MISSING` for head f489be50f2d6 and the wrapper exited 12 with nothing run.
+# The refusal itself is CORRECT and STAYS -- a live-tree retest must prove the tree it tests. What was
+# missing is a TARGET THAT CANNOT MOVE UNDER THE RUN, which --snapshot supplies; the marker then keys
+# to the snapshot's fingerprint because the validator runs with --root <snapshot>.
+for _snapflag in snap_refresh snap_keep; do
+    eval "_snapv=\$$_snapflag"
+    if [ "$_snapv" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
+        printf 'run_full_suite: --%s needs --snapshot.\n' "$(printf '%s' "$_snapflag" | tr '_' '-')" >&2
+        exit 2
+    fi
+done
+unset _snapflag _snapv
+
+snap_root="" rws_root="" rws_validator="$HERE/testing/recent_work_validate.sh"
+snap_drop() {
+    [ -n "${snap_root:-}" ] || return 0
+    # The snapshot lives under the temp root, so hand safe_rm_rf that temp root as TMPDIR: the depth
+    # bonus it grants there is what lets a one-component directory under /tmp be removed at all.
+    if TMPDIR="$(dirname "$snap_root")" safe_rm_rf "${snap_root:?}" >/dev/null 2>&1; then return 0; fi
+    printf 'run_full_suite: WARNING -- the snapshot could not be removed: %s\n' "$snap_root" >&2
+    printf '  Remove it by hand, or re-run with --snapshot --snapshot-refresh.\n' >&2
+}
+if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
+    if [ -n "$root_opt" ]; then
+        snap_src="$(cd "$root_opt" 2>/dev/null && pwd)" || snap_src=""
+    else
+        snap_src="$(cd "$HERE/.." && pwd)" || snap_src=""
+    fi
+    [ -n "$snap_src" ] || {
+        printf 'run_full_suite: --snapshot: no such --root %s\n' "${root_opt:-<default>}" >&2
+        exit 2
+    }
+    if ! git -C "$snap_src" rev-parse --git-dir >/dev/null 2>&1; then
+        printf 'run_full_suite: --snapshot needs a git work tree (the freeze is `git archive HEAD`); %s is not one.\n' "$snap_src" >&2
+        exit 2
+    fi
+    snap_src_head="$(git -C "$snap_src" rev-parse HEAD 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$snap_src_head" ] || {
+        printf 'run_full_suite: --snapshot: %s has no HEAD commit to freeze.\n' "$snap_src" >&2
+        exit 2
+    }
+    snap_src12="$(printf '%s' "$snap_src_head" | cut -c1-12)"
+    # The freeze takes the SOURCE COMMIT'S OWN DATE, never "now": that is what makes the snapshot
+    # commit reproducible, and a reproducible commit is what lets a later run of the same source HEAD
+    # reuse the artefact the earlier one wrote.
+    snap_date="$(git -C "$snap_src" log -1 --format=%cI "$snap_src_head" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$snap_date" ] || snap_date="@{0} +0000"
+    snap_name="$(basename "$snap_src" | tr -c 'A-Za-z0-9._-' '-')$"
+    snap_name="${snap_name%\$}"
+    snap_parent="${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}"
+    snap_need_mb="${FULL_SUITE_SNAPSHOT_MIN_FREE_MB:-4096}"
+    case "$snap_need_mb" in ''|*[!0-9]*)
+        printf 'run_full_suite: FULL_SUITE_SNAPSHOT_MIN_FREE_MB must be a whole number of MiB, got %s\n' "$snap_need_mb" >&2
+        exit 2 ;;
+    esac
+    mkdir -p "$snap_parent" 2>/dev/null || {
+        printf 'run_full_suite: --snapshot: cannot create %s\n' "$snap_parent" >&2
+        exit 2
+    }
+    snap_free_mb="$(df -Pk "$snap_parent" 2>/dev/null | awk 'NR==2 {print int($4 / 1024)}')"
+    case "$snap_free_mb" in ''|*[!0-9]*)
+        printf 'run_full_suite: --snapshot: cannot measure free space on %s (section 12.9 fails closed)\n' "$snap_parent" >&2
+        exit 2 ;;
+    esac
+    if [ "$snap_free_mb" -lt "$snap_need_mb" ]; then
+        printf 'run_full_suite: --snapshot REFUSED (section 12.9): %s MiB free on %s, the declared floor is %s MiB.\n' \
+            "$snap_free_mb" "$snap_parent" "$snap_need_mb" >&2
+        printf '  Lower the floor with FULL_SUITE_SNAPSHOT_MIN_FREE_MB, or point FULL_SUITE_SNAPSHOT_DIR at a roomier volume.\n' >&2
+        exit 2
+    fi
+    . "$HERE/lib/safe_rm.sh" 2>/dev/null || {
+        printf 'run_full_suite: --snapshot needs scripts/lib/safe_rm.sh (section 11.4.287) beside this script.\n' >&2
+        exit 2
+    }
+    snap_root="$snap_parent/full_suite_snapshot.$snap_name-$snap_src12"
+    if [ -e "$snap_root" ]; then
+        if [ "$snap_refresh" -eq 0 ]; then
+            printf 'run_full_suite: --snapshot: %s already exists (a killed run leaves one behind).\n' "$snap_root" >&2
+            printf '  Rebuild it: --snapshot --snapshot-refresh\n' >&2
+            exit 2
+        fi
+        TMPDIR="$snap_parent" safe_rm_rf "${snap_root:?}" >/dev/null 2>&1 || {
+            printf 'run_full_suite: --snapshot: cannot clear the stale snapshot %s (section 11.4.287 refused).\n' "$snap_root" >&2
+            exit 2
+        }
+    fi
+    mkdir -p "$snap_root" || { printf 'run_full_suite: --snapshot: cannot create %s\n' "$snap_root" >&2; exit 2; }
+    trap snap_drop EXIT
+    # pipefail inside a subshell: `git archive` and `tar` are one operation, and either half failing
+    # must refuse the freeze (a half-extracted tree read as a full one is the section 11.4.201 false pass).
+    if ! ( set -o pipefail; git -C "$snap_src" archive --format=tar HEAD | tar -x -C "$snap_root" ); then
+        printf 'run_full_suite: --snapshot: extracting `git archive HEAD` of %s failed.\n' "$snap_src" >&2
+        exit 2
+    fi
+    # The freeze becomes its own git work tree because the engine's census, topology and identity all
+    # read git (scripts/full_suite/run_full_suite.py: `rev-parse --git-dir`, `ls-files`, `submodule
+    # status`); a bare extracted directory is refused by the engine ("census impossible ... not a git
+    # work tree"). Config is pinned away from the host so a global template, hook or gpg setting cannot
+    # change the result, and `add -A -f` is deliberate: every extracted file IS a tracked file, so an
+    # ignore rule must not drop it from the freeze.
+    snap_git() {
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_AUTHOR_NAME=full-suite-snapshot GIT_AUTHOR_EMAIL=snapshot@constitution.invalid \
+        GIT_COMMITTER_NAME=full-suite-snapshot GIT_COMMITTER_EMAIL=snapshot@constitution.invalid \
+        GIT_AUTHOR_DATE="$snap_date" GIT_COMMITTER_DATE="$snap_date" \
+        git -C "$snap_root" -c commit.gpgsign=false -c core.autocrlf=false "$@"
+    }
+    snap_git init -q -b main >/dev/null 2>&1 || {
+        snap_git init -q >/dev/null 2>&1 && snap_git symbolic-ref HEAD refs/heads/main >/dev/null 2>&1
+    }
+    if ! snap_git add -A -f >/dev/null 2>&1; then
+        printf 'run_full_suite: --snapshot: staging the freeze failed in %s\n' "$snap_root" >&2
+        exit 2
+    fi
+    if ! snap_git commit -q --allow-empty -m "full-suite snapshot of $snap_src_head (tracked tree; no submodule working trees)" >/dev/null 2>&1; then
+        printf 'run_full_suite: --snapshot: committing the freeze failed in %s\n' "$snap_root" >&2
+        exit 2
+    fi
+    snap_head="$(git -C "$snap_root" rev-parse HEAD 2>/dev/null | tr -d '[:space:]')"
+    snap_dirty="$(git -C "$snap_root" status --porcelain 2>/dev/null | wc -l | tr -d '[:space:]')"
+    snap_files="$(git -C "$snap_root" ls-files 2>/dev/null | wc -l | tr -d '[:space:]')"
+    snap_src_files="$(git -C "$snap_src" ls-files -s 2>/dev/null | awk '$1 != "160000"' | wc -l | tr -d '[:space:]')"
+    # CONTROL NEEDLES (section 11.4.273): a snapshot that silently lost files, or that does not commit
+    # clean, would make every later PASS describe bytes nobody reviewed. Both must hold before the
+    # freeze is trusted; a missing gitlink COUNT is not a defect (submodule working trees are not copied
+    # by design), so the comparison is against non-gitlink entries.
+    if [ -z "$snap_head" ] || [ "$snap_dirty" != "0" ] || [ "$snap_files" != "$snap_src_files" ] \
+        || [ "$snap_files" = "0" ]; then
+        printf 'run_full_suite: --snapshot: the freeze did not verify (head=%s dirty=%s files=%s source-files=%s); refusing.\n' \
+            "${snap_head:-none}" "$snap_dirty" "$snap_files" "$snap_src_files" >&2
+        exit 2
+    fi
+    printf 'run_full_suite: SNAPSHOT source_head=%s snapshot_head=%s snapshot_tree=clean files=%s root=%s\n' \
+        "$snap_src12" "$(printf '%s' "$snap_head" | cut -c1-12)" "$snap_files" "$snap_root"
+    rws_root="$snap_root"
+    # Run the freeze's OWN validator, so the rule and the tree being certified are the same bytes.
+    if [ -f "$snap_root/scripts/testing/recent_work_validate.sh" ]; then
+        rws_validator="$snap_root/scripts/testing/recent_work_validate.sh"
+    fi
+    if [ "$snap_keep" -eq 1 ]; then
+        printf 'run_full_suite: SNAPSHOT kept at %s (a later --snapshot of the same source head will reuse it).\n' "$snap_root"
+    fi
+fi
 if [ "$rws_run" -eq 1 ]; then
-    rws_root="${root_opt:-$(cd "$HERE/.." && pwd)}"
+    [ -n "$rws_root" ] || rws_root="${root_opt:-$(cd "$HERE/.." && pwd)}"
     if [ -f "$rws_root/docs/Issues.md" ] || [ -f "$rws_root/docs/Fixed.md" ]; then
-        rws_out="$(bash "$HERE/testing/recent_work_validate.sh" --check --root "$rws_root" 2>&1)"
+        rws_out="$(bash "$rws_validator" --check --root "$rws_root" 2>&1)"
         rws_rc=$?
+        # A snapshot is EPHEMERAL: nobody can write its artefact out of band, so the mode runs the
+        # validator in place first (the recent-work tests really execute against the freeze) and only
+        # then applies the unchanged freshness rule. A re-run of the same source head finds the earlier
+        # artefact FRESH -- the deterministic snapshot head is what makes that reuse correct.
+        if [ "$rws_rc" -ne 0 ] && [ -n "$snap_root" ]; then
+            printf 'run_full_suite: SNAPSHOT recent-work artefact missing/stale for %s -- writing it inside the freeze (the validator\x27s own tests run there).\n' \
+                "$(printf '%s' "$snap_head" | cut -c1-12)" >&2
+            rws_write_out="$(bash "$rws_validator" --write --root "$rws_root" 2>&1)"
+            rws_write_rc=$?
+            printf '%s\n' "$rws_write_out" | tail -n 1 >&2
+            printf 'run_full_suite: SNAPSHOT recent-work --write rc=%s\n' "$rws_write_rc" >&2
+            rws_out="$(bash "$rws_validator" --check --root "$rws_root" 2>&1)"
+            rws_rc=$?
+        fi
         if [ "$rws_rc" -ne 0 ] && [ "$allow_rw" -eq 0 ]; then
             printf '%s\n' "$rws_out" >&2
             printf 'run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) -- section 11.4.46 requires the RECENT work to be validated before a full-suite run, and no fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS RUN.\n' >&2
-            printf '  Remedy: bash %s/testing/recent_work_validate.sh --write --root %s\n' "$HERE" "$rws_root" >&2
+            if [ -n "$snap_root" ]; then
+                printf '  The tree this run would certify is the snapshot %s.\n' "$snap_root" >&2
+                printf '  Its validator was already run there; a non-PASS verdict is the reason for this refusal.\n' >&2
+            else
+                printf '  Remedy: bash %s/testing/recent_work_validate.sh --write --root %s\n' "$HERE" "$rws_root" >&2
+            fi
             printf '  Override (announced, never a section 11.4.40 retest): --allow-unvalidated-recent-work\n' >&2
             exit 12
         fi
@@ -184,11 +397,38 @@ if [ "$rws_run" -eq 1 ]; then
 fi
 
 # Strip the section 11.4.46 flag: the engine does not take it, and the decision it records has been
-# announced above. Everything else is forwarded to the engine verbatim.
+# announced above. In --snapshot mode the snapshot flags and the caller's --root also have to go: the
+# ONLY root the engine may see is the freeze, else a caller could freeze one tree and test another
+# (the section 11.4.108 artifact-layer rule applied to the retest target itself). Everything else is
+# forwarded to the engine verbatim.
 rws_argv=()
-for a in "$@"; do
-    [ "$a" = "--allow-unvalidated-recent-work" ] || rws_argv+=("$a")
-done
+if [ -n "$snap_root" ]; then
+    rws_skip=0
+    for a in "$@"; do
+        if [ "$rws_skip" -eq 1 ]; then rws_skip=0; continue; fi
+        case "$a" in
+            --root) rws_skip=1; continue ;;
+            --snapshot|--snapshot-refresh|--snapshot-keep|--allow-unvalidated-recent-work) continue ;;
+        esac
+        rws_argv+=("$a")
+    done
+    unset rws_skip
+    rws_argv=(--root "$snap_root" "${rws_argv[@]+"${rws_argv[@]}"}")
+else
+    for a in "$@"; do
+        [ "$a" = "--allow-unvalidated-recent-work" ] || rws_argv+=("$a")
+    done
+fi
 unset a
+
+if [ -n "$snap_root" ]; then
+    # The freeze's OWN engine, so the retest exercises the snapshot's code, not the live checkout's.
+    snap_engine="$snap_root/scripts/full_suite/run_full_suite.py"
+    if [ ! -f "$snap_engine" ]; then
+        printf 'run_full_suite: --snapshot: the freeze carries no engine at scripts/full_suite/run_full_suite.py\n' >&2
+        exit 2
+    fi
+    exec python3 -I -B "$snap_engine" "${rws_argv[@]+"${rws_argv[@]}"}"
+fi
 
 exec python3 -I -B "$HERE/full_suite/run_full_suite.py" "${rws_argv[@]+"${rws_argv[@]}"}"

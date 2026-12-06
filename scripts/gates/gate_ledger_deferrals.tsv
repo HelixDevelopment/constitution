@@ -745,3 +745,25 @@ CM-AUDIO-FIX-PRIORITY-DISPATCH	OWED-GATE-208	asserts (per §11.4.72, registered 
 # Retiring a row is NOT deleting a debt quietly: the debt is discharged, the
 # implementations are named above, and the ledger's own self-check recomputes the
 # stale-row count on this tree. Debt 469 -> 464 rows.
+
+# --- 2026-12-06 (batch 9): FOUR rows REMOVED because their gates are now IMPLEMENTED ---
+# Row-only deletion actually happened in commit f8a3d21b; the documented removal
+# block the file's own convention requires was MISSING for these four, which is
+# itself a §11.4.227(A) bookkeeping defect. Recorded here retroactively with the
+# measured evidence, nothing inferred from a name:
+#   CM-ANCHOR-BLOCK-INTEGRITY        -> scripts/gates/cm_anchor_block_integrity.sh
+#                                       + _mutation_test.sh (12/12 GREEN, SUMMARY pass=12 fail=0)
+#                                       §11.4.227(B) block-START counting + no anchor-number collision
+#   CM-ITEM-OPERATOR-BLOCKED-DETAILS -> scripts/gates/cm_item_operator_blocked_details.sh
+#                                       + _mutation_test.sh (SUMMARY PASS pass=11 fail=0)
+#                                       §11.4.21 four-subfact **Operator-Block-Details:**
+#   CM-ITEM-TYPE-TRACKING            -> scripts/gates/cm_item_type_tracking.sh
+#                                       + _mutation_test.sh (SUMMARY pass=14 fail=0)
+#                                       §11.4.16 closed-set Type inside the 8-line window
+#   CM-ITEM-REOPENED-DETAILS         -> scripts/gates/cm_item_reopened_details.sh
+#                                       + _mutation_test.sh (SUMMARY pass=19 fail=0)
+#                                       §11.4.34 By/On/Reason/Evidence attribution
+# All four PASS on this tree at 2026-12-06T22:46Z (measured by running each gate
+# directly; exit 0 each). Debt 464 -> 460 rows. Three of the four delegate
+# item-block parsing to ONE extractor (scripts/gates/lib/issues_item_blocks.py,
+# §11.4.227 — no second parser).

@@ -1,0 +1,11 @@
+HTTP/2 415 
+date: Sun, 06 Dec 2026 22:43:25 GMT
+content-type: application/json;charset=utf-8
+content-length: 160
+cache-control: max-age=0, private, must-revalidate, no-transform
+gitverse-api-latest-version: 1
+vary: Origin
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+server: SOWA
+

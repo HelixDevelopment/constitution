@@ -45,7 +45,15 @@
 #   §11.4.67 (parseability) · §1.1 (paired mutation: cm_reporting_directives_mutation_test.sh)
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
-#   0 — all invariants hold. 1 — one or more FAILed.
+#   0 PASS — all invariants hold.
+#   1 FAIL — one or more invariants FAILed.
+#   2 BLIND — the control needle could not certify the detector (§11.4.201(7)(b)):
+#             no PASS and no FAIL is claimed from an instrument proven unable to
+#             see a planted violation.
+#   There is deliberately NO SKIP (3) here. The four artefacts this gate reads
+#   (registry / lib / engine) are CONSTITUTION-OWNED, not consumer-owned tracker
+#   DATA: their absence is a broken canonical tree, i.e. a FAIL, never an honest
+#   absence the way an absent docs/Issues.md is for the tracker gates.
 set -u
 
 GATE="CM-REPORTING-DIRECTIVES"
@@ -72,12 +80,52 @@ FAILN=0
 pass() { [ "$QUIET" = "1" ] || printf '  PASS  [%s] %s\n' "$GATE" "$1"; }
 fail() { printf '  FAIL  [%s] %s\n' "$GATE" "$1" >&2; FAILN=$((FAILN + 1)); }
 
+# The ONE presence detector, shared by the control needle (step 0) and the real
+# assertion (step 1) so the needle certifies THE detector that actually gates.
+# $1 = action name, $2 = registry file.
+registry_declares_action() {
+	grep -qE "^[[:space:]]*-[[:space:]]*name:[[:space:]]*$1[[:space:]]*$" "$2"
+}
+
+# ── 0. CONTROL NEEDLE (§11.4.201(7)(b)) ──────────────────────────────────────
+# A PASS is worthless when produced by a detector that cannot SEE a violation.
+# Before any claim, plant a KNOWN violation and confirm the detector catches it,
+# then confirm the unplanted copy still reads positive (so the needle is not
+# itself self-defeating). The plant happens in a COPY under $TMPDIR — the real
+# tree is never mutated (§11.4.84). D43: the needle mutates the CONDITION (a
+# file the gate reads), never the artefact a ledger holds. If the detector
+# cannot be certified, the gate is BLIND (exit 2) and claims nothing.
+needle_certified=0
+needle_dir=$(mktemp -d 2>/dev/null) || needle_dir=""
+if [ -n "$needle_dir" ]; then
+	trap 'rm -rf "${needle_dir:?}"' EXIT
+	# The needle uses its OWN synthetic fixture, never the real registry: a needle
+	# coupled to the subject would report BLIND when the subject is genuinely
+	# deficient, replacing a real FAIL with a false-positive refusal
+	# (§11.4.201(1)). This certifies the INSTRUMENT only.
+	needle_reg="$needle_dir/needle.yaml"
+	needle_planted="$needle_dir/needle.yaml.planted"
+	printf 'actions:\n  - name: NEEDLE_PRESENT\n' > "$needle_reg" 2>/dev/null || true
+	printf 'actions:\n' > "$needle_planted" 2>/dev/null || true
+	# POSITIVE control: the detector MUST see the declared needle action.
+	# NEGATIVE control: after planting it out, the SAME detector MUST go negative.
+	if registry_declares_action NEEDLE_PRESENT "$needle_reg" \
+	   && ! registry_declares_action NEEDLE_PRESENT "$needle_planted"; then
+		needle_certified=1
+	fi
+fi
+if [ "$needle_certified" -ne 1 ]; then
+	printf '%s: BLIND -- control needle could not certify the presence detector (§11.4.201(7)(b)); an instrument proven unable to see a planted violation yields NO PASS and NO FAIL\n' "$GATE" >&2
+	exit 2
+fi
+[ "$QUIET" = "1" ] || printf '  PASS  [%s] %s\n' "$GATE" 'C0 control needle: the presence detector sees a planted-present action and goes negative on the SAME fixture once it is planted out'
+
 # ── 1. PRESENCE ──────────────────────────────────────────────────────────────
 if [ ! -f "$REGISTRY" ]; then
 	fail "registry not found: $REGISTRY"
 else
 	for act in ISSUE BUG TASK; do
-		if grep -qE "^[[:space:]]*-[[:space:]]*name:[[:space:]]*$act[[:space:]]*$" "$REGISTRY"; then
+		if registry_declares_action "$act" "$REGISTRY"; then
 			pass "registry declares the action: $act"
 		else
 			fail "registry does NOT declare the required reporting action: $act (§11.4.202)"

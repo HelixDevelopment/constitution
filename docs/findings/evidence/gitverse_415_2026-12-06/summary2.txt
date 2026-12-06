@@ -1,0 +1,16 @@
+=== big_no_newline (241 bytes, no-trailing-newline)
+    -> HTTP 422
+    body: {"error":{"code":"UNPROCESSABLE_ENTITY","message":"TagName: Required","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":422}}
+
+=== big_with_newline (242 bytes, has-trailing-newline)
+    -> HTTP 422
+    body: {    "error": {        "code": "VALIDATION_ERROR",        "documentation_url": "https://gitverse.ru/docs/developers/public-api",        "message": "Request body must not be empty",        "status": "422"    }}
+
+=== big_no_newline_repr (246 bytes, no-trailing-newline)
+    -> HTTP 422
+    body: {"error":{"code":"UNPROCESSABLE_ENTITY","message":"TagName: Required","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":422}}
+
+=== big_with_newline_rp (247 bytes, has-trailing-newline)
+    -> HTTP 422
+    body: {    "error": {        "code": "VALIDATION_ERROR",        "documentation_url": "https://gitverse.ru/docs/developers/public-api",        "message": "Request body must not be empty",        "status": "422"    }}
+

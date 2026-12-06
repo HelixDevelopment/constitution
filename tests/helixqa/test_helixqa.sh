@@ -16,13 +16,26 @@
 #     * scripts/host-power-management/check-no-suspend-calls.sh — HelixQA's CONST-033 static guard
 #       (host-safety: no suspend/hibernate/poweroff call sites). Runs in a bare checkout.
 #     * `go build ./...` — the Go QA framework itself. NOT buildable in this hub: HelixQA's go.mod
-#       composes EIGHT own-org modules through `replace ../<name>` directives (Challenges, containers,
-#       doc_processor, llm_orchestrator, llm_provider, llms_verifier/llm-verifier, security,
-#       vision_engine) and none of those sibling checkouts is declared here. Per §11.4.3 that leg is an
-#       honest SKIP `topology_unsupported` (the required component topology is absent), NEVER a PASS and
-#       NEVER a FAIL — a FAIL would send someone to fix healthy code (§11.4.1). The leg is
+#       composes EIGHT own-org modules through `replace ../<name>` directives, and only TWO of those
+#       sibling checkouts are present here (challenges, containers). The other SIX (doc_processor,
+#       llm_orchestrator, llm_provider, llms_verifier/llm-verifier, security, vision_engine) all EXIST
+#       upstream — HelixQA's own helix-deps.yaml declares every one with its ssh_url — they are simply
+#       not incorporated into this hub (measured 2026-12-06: absent from root .gitmodules, absent from
+#       root helix-deps.yaml, absent from submodules/). So the leg is an honest SKIP
+#       `topology_unsupported`, NEVER a PASS and NEVER a FAIL — a FAIL would send someone to fix healthy
+#       code (§11.4.1); and the skip reason names each missing target, whether it is
+#       declared-not-incorporated (with the repository to add) or genuinely absent. The leg is
 #       SELF-UPGRADING: the moment every sibling is present it runs `go build ./...` and PASS/FAILs on
 #       the real exit code, so the gap cannot hide behind the SKIP.
+#
+#       The target set is DERIVED from go.mod (via lib/replace_targets.sh), never a hardcoded list —
+#       see the assertion-6 comment.
+#
+#       EXIT CODE when only this leg is skipped: 0, with `SKIP=1` in the summary line. NOT 3: this
+#       file is a full-suite entry, and scripts/full_suite/run_full_suite.py:judge() maps exit 3 to
+#       FAIL (`return "FAIL", f"rc_{rc}"`) while it maps 77 to SKIP — so exiting 3 here would turn
+#       honestly-absent topology into a hard FAIL, the exact outcome the SKIP exists to prevent. 77 is
+#       reserved for the whole-submodule-absent case below.
 #
 # Usage
 #   bash tests/helixqa/test_helixqa.sh          # 0 all assertions PASS/SKIP, 1 FAIL, 77 SKIP (submodule absent)
@@ -65,6 +78,14 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 fi
 
 die() { echo "FAIL setup $*" >&2; exit 1; }
+
+# The go.mod replace-target derivation (single implementation, §11.4.177), shared with its paired
+# mutation test. A missing internal helper is a broken checkout, not absent topology: FAIL setup.
+REPLACE_LIB="$ROOT/tests/replace_targets/lib/replace_targets.sh"
+[ -r "$REPLACE_LIB" ] || die "missing $REPLACE_LIB"
+# shellcheck source=tests/replace_targets/lib/replace_targets.sh
+. "$REPLACE_LIB"
+DEPS_FILE="$SUB/helix-deps.yaml"
 
 # A declared dependency that is genuinely absent is a SKIP (§11.4.3/§11.4.69), never a FAIL, never a PASS.
 if [ ! -d "$SUB" ]; then
@@ -180,16 +201,43 @@ if [ -f "$HOSTGUARD" ]; then
 fi
 
 # ---- assertion 6: the Go framework leg — real build when the topology exists, else honest SKIP ----
-# The eight own-org modules HelixQA's go.mod `replace` block points at, relative to the module root.
 # A target counts as present only when it carries a `go.mod` — that file is exactly the precondition the
 # Go toolchain needs, so a bare empty directory never counts as a satisfied dependency (§11.4.201(7)).
-REPLACE_DIRS="challenges containers doc_processor llm_orchestrator llm_provider llms_verifier/llm-verifier security vision_engine"
-missing=""
-for d in $REPLACE_DIRS; do
-  [ -f "$SUB/../$d/go.mod" ] || missing="$missing $d"
-done
-if [ -n "$missing" ]; then
-  skip "helixqa.go_build the Go QA framework is NOT buildable in this hub: go.mod replace targets absent —$missing (reason topology_unsupported: the required sibling-module topology is absent, §11.4.3/§11.4.69; never a FAIL — the code is healthy, §11.4.1)"
+#
+# The target set is DERIVED from HelixQA's own go.mod, never hardcoded. A literal list drifts from the
+# precondition it is meant to model: the day HelixQA adds a ninth `replace` target, a hardcoded eight
+# would still all be present, so this leg would go on to run `go build ./...` and FAIL on the ninth
+# sibling's absence — a FALSE FAIL on absent topology (§11.4.1), which is precisely what this leg must
+# never produce. Deriving it means an added target widens the SKIP instead of manufacturing a FAIL.
+GM="$SUB/go.mod"
+targets="$(helixqa_replace_targets "$GM")"
+n_targets="$(printf '%s\n' "$targets" | grep -c . || true)"
+n_arrows="$(helixqa_replace_arrow_count "$GM")"
+# CONTROL NEEDLE (§11.4.201(7)(b)): the parse and the arrow count are independent instruments over the
+# same file. DISAGREEMENT is the blind-parse signature — the parse saw fewer targets than the file
+# contains — and a blind instrument is NEVER read as "every target is present", because that would
+# silently promote this leg to a real build it cannot justify. (A go.mod with genuinely zero `replace`
+# directives yields 0 and 0, agrees with itself, and correctly falls through to a real `go build`.)
+unreliable=0; n_missing=0; missing_desc=""
+if [ "$n_targets" -ne "$n_arrows" ]; then
+  unreliable=1
+  skip "helixqa.go_build the go.mod replace-target derivation is UNRELIABLE: parsed $n_targets target(s) but counted $n_arrows '=> ../' occurrence(s) — a blind precondition parse is evidence of nothing, so this leg is neither PASSed nor FAILed and NO build is attempted (reason topology_unsupported)"
+else
+  for t in $targets; do
+    cls="$(helixqa_classify_target "$SUB" "$t" "$DEPS_FILE")"
+    [ "$cls" = present ] && continue
+    n_missing=$((n_missing + 1))
+    if [ "$cls" = declared-not-incorporated ]; then
+      missing_desc="$missing_desc [$t — declared-not-incorporated, exists upstream at $(helixqa_declared_dep_url "$DEPS_FILE" "$t")]"
+    else
+      missing_desc="$missing_desc [$t — genuinely-absent, no helix-deps.yaml entry]"
+    fi
+  done
+fi
+if [ "$unreliable" -eq 1 ]; then
+  : # already skipped above; never fall through to a build we cannot justify
+elif [ "$n_missing" -gt 0 ]; then
+  skip "helixqa.go_build the Go QA framework is NOT buildable in this hub: $n_missing of $n_targets go.mod replace target(s) unsatisfied:$missing_desc. A declared-not-incorporated target is NOT missing upstream — it is merely not incorporated here; remedy: 'git submodule add <ssh_url> submodules/<dir>' + a helix-deps.yaml entry (§11.4.31) + install_upstreams (§11.4.36), flat at the hub root, never nested (§11.4.28(C)), after which this leg runs 'go build ./...' on its own. (reason topology_unsupported: the required sibling-module topology is not present in this checkout, §11.4.3/§11.4.69; never a PASS and never a FAIL — the code is healthy, §11.4.1)"
 elif ! command -v go >/dev/null 2>&1; then
   skip "helixqa.go_build every replace target is present but 'go' is not installed (reason topology_unsupported)"
 else

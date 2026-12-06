@@ -1,0 +1,8 @@
+{
+    "error": {
+        "code": "VALIDATION_ERROR",
+        "documentation_url": "https://gitverse.ru/docs/developers/public-api",
+        "message": "Request body must not be empty",
+        "status": "422"
+    }
+}

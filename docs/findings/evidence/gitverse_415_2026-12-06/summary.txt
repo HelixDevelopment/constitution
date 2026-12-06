@@ -1,0 +1,91 @@
+=== A1_get_versioned_accept
+    GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution
+    -> HTTP 200  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"id":258154,"name":"HelixConstitution","full_name":"helixdevelopment/HelixConstitution","owner":{"login":"helixdevelopment","id":138891,"avatar_url":"https://gitverse.ru/avatars/9a3827251b0cd024147259f851b713cf4d3759bbf81be80bf4c39163d6eb5d20","url":"https://api.gitverse.ru/users/helixdevelopment",
+
+=== A2_get_no_accept
+    GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== A3_get_generic_accept
+    GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== A4_get_versionless
+    GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== B1_post_versioned_ct_nonl
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 422  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNPROCESSABLE_ENTITY","message":"TagName: Required; Title: Required","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":422}}
+
+=== B2_post_versioned_ct_nl
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 422  curl_rc=0
+    resp-content-type: application/json;charset=UTF-8
+    resp-allow/accept: 
+    body: {    "error": {        "code": "VALIDATION_ERROR",        "documentation_url": "https://gitverse.ru/docs/developers/public-api",        "message": "Request body must not be empty",        "status": "422"    }}
+
+=== B3_post_versioned_no_ct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 422  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNPROCESSABLE_ENTITY","message":"TagName: Required; Title: Required","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":422}}
+
+=== B4_post_versioned_textct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 422  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNPROCESSABLE_ENTITY","message":"Unsupported Content-Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":422}}
+
+=== B5_post_no_accept_ct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== B6_post_versionless_ct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== B7_post_generic_accept_ct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
+=== B8_post_multipart_ct
+    POST https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases
+    -> HTTP 500  curl_rc=0
+    resp-content-type: text/plain; charset=utf-8
+    resp-allow/accept: 
+    body: Internal Server Error
+
+=== C1_get_github_accept
+    GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution
+    -> HTTP 415  curl_rc=0
+    resp-content-type: application/json;charset=utf-8
+    resp-allow/accept: 
+    body: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type","documentation_url":"https://gitverse.ru/docs/developers/public-api","status":415}}
+
