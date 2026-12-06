@@ -68,7 +68,11 @@ fi
 
 echo "# --- MUTATION A: submodule present but NOT a git checkout (uninitialised) ---"
 d="$T/uni"; mk_good_tree "$d" submodules/alpha >/dev/null
-rm -rf "$d/submodules/alpha/.git"
+# §11.4.287: a destructive delete MUST guard its target with ${VAR:?}. This is a
+# scratch tree under mktemp, but the rule is unconditional — "it is only a temp
+# dir" is exactly the reasoning that turns an empty variable into an unbounded
+# delete. The sweep flagged this line before it shipped.
+rm -rf "${d:?}/submodules/alpha/.git"
 if out="$(bash "$GATE" --root "$d" 2>&1)"; then
   no "uninitialised submodule PASSED — the gate cannot see the 27-of-29 condition"
 else
@@ -88,7 +92,7 @@ fi
 
 echo "# --- MUTATION C: declared submodule ABSENT from the tree ---"
 d="$T/absent"; mk_good_tree "$d" submodules/alpha >/dev/null
-rm -rf "$d/submodules/alpha"
+rm -rf "${d:?}/submodules/alpha"
 if out="$(bash "$GATE" --root "$d" 2>&1)"; then
   no "absent submodule PASSED — a missing checkout read as present is the §11.4.233(G) defect"
 else
