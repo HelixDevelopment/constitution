@@ -1185,8 +1185,8 @@ def count_range(r, repo, a, b):
     out = g_out(
         r,
         repo,
-        ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"],
-        ok=(0,),  # noqa: UP031
+        ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"],  # noqa: UP031
+        ok=(0,),
         want=TWO_COUNTS_RE,
     )
     if out is None:
