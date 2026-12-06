@@ -82,26 +82,38 @@ fi
 #       that finds none, can never be reported as "all use array args";
 #   (b) no call site passes a QUOTED STRING as its argument vector (`pi.exec(cmd, "git " + p)`).
 # A line whose first non-blank characters are `//` or `*` is prose, not a call site (the plugin
-# documents this rule in a comment that mentions pi.exec), so such lines are excluded.
-# Scope, stated honestly: this is a line-oriented scan. A call site written across several lines is
-# not recognised; the floor in (a) then FAILS loudly (never passes silently) and the fix is to scan
-# the multi-line form.
+# documents this rule in a comment that mentions pi.exec), so such lines are excluded. A call whose
+# argument list runs over several lines is joined with its continuation lines before (b) is applied.
+# Scope, stated honestly: a call nested inside another call's own argument list is not counted
+# separately (only the outer call is), and a line inside a multi-line string literal that happens to
+# read `pi.exec(` would be counted as a call site — that makes (a) pass on a file with no real call,
+# never the reverse.
 if [ -f "$PLUGIN_TS" ]; then
   PI_EXEC_SITES=0
   PI_EXEC_STRING_ARG=""
-  while IFS= read -r _line || [ -n "$_line" ]; do
-    _text="$_line"
+  mapfile -t _lines <"$PLUGIN_TS"
+  _n=${#_lines[@]}; _i=0
+  while [ "$_i" -lt "$_n" ]; do
+    _text="${_lines[_i]}"
+    _i=$((_i + 1))
     _trim="${_text#"${_text%%[![:space:]]*}"}"
     case "$_trim" in '//'*|'*'*) continue ;; esac
     case "$_text" in *'pi.exec('*) ;; *) continue ;; esac
     PI_EXEC_SITES=$((PI_EXEC_SITES + 1))
-    # the second top-level argument (the argument vector) must not be a quoted string
+    # the second top-level argument (the argument vector) must not be a quoted string; join the
+    # continuation lines of a call whose argument list is not closed on its own line
     _rest="${_text#*pi.exec(}"
+    _joined=0
+    while [ "$_i" -lt "$_n" ] && [ "$_joined" -lt 10 ]; do
+      case "$_rest" in *')'*) break ;; esac
+      _rest+=" ${_lines[_i]}"
+      _i=$((_i + 1)); _joined=$((_joined + 1))
+    done
     if [[ "$_rest" =~ ^[^,]+,[[:space:]]*[\"\'\`] ]]; then
       PI_EXEC_STRING_ARG+=" ${_rest}"
     fi
-  done <"$PLUGIN_TS"
-  unset _line _text _trim _rest
+  done
+  unset _lines _n _i _text _trim _rest _joined
   if [ "$PI_EXEC_SITES" -ge 1 ]; then
     ok "pi.exec call sites found: $PI_EXEC_SITES"
   else
