@@ -1,0 +1,5 @@
+# CON-171 RED — the pre-fix behaviour restored by mutant I1-3a (REUSED removes the .partial without taking the build lock):
+# a concurrent --force build of the same key would lose its .partial.
+ok   baseline: unmutated copies pass (SUMMARY pass=25 fail=0 skip=0)
+killed I1-3a (2 failing case(s): P4f: a .partial held by a live build lock is left alone; a released one is removed (held=False, after=Fal;P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=22 fail=1 skip=1 (fai;)
+SUMMARY mutants=1 killed=1 survivors=0 not_applicable=0

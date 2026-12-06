@@ -1,0 +1,9 @@
+# CON-171 evidence — the build lock: a .partial held by a live build is left alone (P4f), a released one is removed (P4a/P4d)
+PASS P4a: stale .partial removed on REUSED (status=REUSED, partial=False)
+PASS P4b: corrupt receipt refuses and names --force (rc=2)
+PASS P4c: --force rebuilds over a corrupt receipt (rc=0)
+PASS P4d: stale .partial FILE removed on REUSED (status=REUSED, left=False)
+PASS P4e: a non-object receipt ([]) refuses and names --force (rc=2)
+PASS P4f: a .partial held by a live build lock is left alone; a released one is removed (held=True, after=False)
+PASS P5: a forced P3b skip exits 77 with a counted reason line (rc=77, last='SUMMARY pass=23 fail=0 skip=1 (skipped: P3b) reason=topology_unsupported')
+SUMMARY pass=25 fail=0 skip=0

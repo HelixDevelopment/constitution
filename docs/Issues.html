@@ -421,37 +421,6 @@ limit).</p>
 guard’s documented limits; decision recorded whether the threat model
 widens.</p>
 <h2
-id="con-009-atm1220-surviving-reviewer-mutants-a-c-g-h-i-baseline_replay-trusted-parent">CON-009
-— atm1220 surviving reviewer mutants A, C, G, H, I (baseline_replay
-trusted parent)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong>
-Conductor</p>
-<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>task</code> on 2026-11-04T22:00:36Z <strong>Reported-By:</strong>
-Conductor</p>
-<p><strong>What (the report, verbatim):</strong> Review r4 of the
-ATM-1220 carry (GO-with-follow-ups) ran 6 own mutants against the v4r5
-suite (96 tests); F was killed and these SURVIVE: A both mask tests
-4007-&gt;4003 (QUIT bit dropped: a caller that blocks HUP,INT,TERM but
-not QUIT is treated as already blocked, no re-exec; the most
-meaningful); C probe check ‘= 0’ -&gt; ‘-le 1’; G malformed SigBlk read
-treated as blocked (4007); H probe TERM trap exit 143 -&gt; exit 0; I
-re-exec “$BASH” -&gt; bash (PATH lookup). C and G are near-equivalent on
-real hosts. Severity minor, test-instrumentation. Suggested rows: SigBlk
-lacking only QUIT (A); a TERM-during-probe row (H); a PATH-shadow row
-(I).</p>
-<p>Source report(s) in
-/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/:
-review_atm1220_carry_r4.md</p>
-<p>Origin: independent-review follow-up, section 11.4.276(G.2).</p>
-<p><strong>Affected scope / file-scope manifest:</strong>
-scripts/fastcycle baseline_replay trusted-parent tests (v4r5)</p>
-<p><strong>Reproduction / context:</strong> Apply mutants A, C, G, H, I
-to baseline_replay.sh and run the v4r5 suite.</p>
-<p><strong>Acceptance criteria:</strong> Each of A, C, G, H, I is killed
-(or documented as equivalent with evidence) by a suite row.</p>
-<h2
 id="con-010-atm1220-group-ctrl-c-is-delayed-by-a-hung-caller-side-check-needs-timeout--s-kill">CON-010
 — atm1220: group Ctrl-C is delayed by a hung caller-side check (needs
 timeout -s KILL)</h2>
@@ -477,33 +446,6 @@ s) caller-side check and send Ctrl-C.</p>
 <p><strong>Acceptance criteria:</strong> Stop latency is bounded by a
 declared timeout (-s KILL) and measured in a test; guide Limits
 updated.</p>
-<h2
-id="con-011-atm1220-n8-census-sh_exempt-row-trusts-bash-without-proving-it">CON-011
-— atm1220 N8: census SH_EXEMPT row trusts $BASH without proving it</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong>
-Conductor</p>
-<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>task</code> on 2026-11-04T22:00:37Z <strong>Reported-By:</strong>
-Conductor</p>
-<p><strong>What (the report, verbatim):</strong> Review r3 finding N8
-(minor, test-instrumentation): the census SH_EXEMPT row trusts “$BASH”
-unproved. A mutant that adds BASH=“$1” at the top passes the census with
-0 violations while the exempt re-exec runs an argument-chosen program.
-The environment cannot set BASH (bash overrides it) and the shipped code
-never assigns it, so it is not live. The census should detect an
-assignment to BASH.</p>
-<p>Source report(s) in
-/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/:
-review_atm1220_carry_r3.md (N8); carried as tracked in
-review_atm1220_carry_r4.md</p>
-<p>Origin: independent-review follow-up, section 11.4.276(G.2).</p>
-<p><strong>Affected scope / file-scope manifest:</strong> safepath /
-mutation anchor census (check_safepath_census)</p>
-<p><strong>Reproduction / context:</strong> Mutant adding BASH=“$1” at
-the top of the exempt script.</p>
-<p><strong>Acceptance criteria:</strong> Census FAILs on any assignment
-to BASH in an exempt script; control needle recorded.</p>
 <h2
 id="con-012-atm1220-n9-rw5-the-guide-and-notes-under-claim-whether-rw5-is-killed">CON-012
 — atm1220 N9 / RW5: the guide and notes under-claim whether RW5 is
@@ -1225,11 +1167,22 @@ id="con-034-atm1217-redirect-target-class-appends-to-devstdin-or-0-are-credited-
 — atm1217 redirect-target class: appends to /dev/stdin or “$0” are
 credited by the baseline-delta check</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Medium <strong>Investigation:</strong>
-in-progress — evidence
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — UNREPRODUCED — surface host-only — evidence
 <code>docs/qa/con034_con036_con047_con066_2026_12_06/CON-034.md</code> —
-updated 2026-12-06T14:45:07Z — by
-<code>AI (worker, census CON-034/036/047/066 mission)</code></p>
+red-command
+<code>printf "P='env|'\nprintf '%s\n' "$P" &gt; "$log"\njq --version\n" &gt; f.sh; python3 -I &lt;HEAD scripts/gates/lib/gate_env_census.py&gt; f.sh -&gt; jq-env false positive; NEW census -&gt; quiet</code>
+— signature
+<code>HEAD: c34n.sh jq-env indirect 2 (false positive on a foreign log target); NEW: no jq-env row</code>
+— updated 2026-12-06T15:15:00Z — by
+<code>AI (worker, census CON-034/036/047 mission v74)</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>the file region owner treated EVERY redirect target as a foreign program file, so &gt;&gt; "$0" and &gt;&gt; /dev/stdin disowned text the script itself executes or re-reads (RE_SELF_OR_FD_TARGET added to _file_armed)</code>
+— evidence
+<code>docs/qa/con034_con036_con047_con066_2026_12_06/CON-034.md</code> —
+updated 2026-12-06T15:15:00Z — by
+<code>AI (worker, census CON-034/036/047 mission v74)</code></p>
 <p>The atm1217 census credits ‘echo “touch M” &gt;&gt; /dev/stdin’ and
 ‘&gt;&gt; “$0”’ (redirect targets that rewrite the running script or its
 stdin) via the baseline-delta check. Baseline-delta was ABANDONED and
@@ -1245,11 +1198,22 @@ id="con-036-census-blind-spots-sed-produced-jq-program-run-later-bash--c-with-in
 inner single quote inside double quotes; per-line interpreter detection;
 literal-path alias false-disown</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Medium <strong>Investigation:</strong>
-in-progress — evidence
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — UNREPRODUCED — surface host-only — evidence
 <code>docs/qa/con034_con036_con047_con066_2026_12_06/CON-036.md</code> —
-updated 2026-12-06T14:45:07Z — by
-<code>AI (worker, census CON-034/036/047/066 mission)</code></p>
+red-command
+<code>printf '#!/usr/bin/env bash\nbash -c "jq -n \\$ENV"\n' &gt; c2a.sh; python3 -I &lt;HEAD census&gt; c2a.sh -&gt; no row</code>
+— signature
+<code>HEAD: no row at all for bash -c "jq -n '\$ENV'" (cast 2); NEW: jq-env indirect 2</code>
+— updated 2026-12-06T15:15:00Z — by
+<code>AI (worker, census CON-034/036/047 mission v74)</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>sh -c program capture (RE_SH_CHILD/shc) only handled SINGLE-quoted program strings; a double-quoted sh -c program was literal text to the outer shell with its \$NAME escaped, so neither the region rule nor the ambient-read rule reached the child text (split_code dq_shc + _dq_child_program + child_runs_jq/has_jq_env_dump)</code>
+— evidence
+<code>docs/qa/con034_con036_con047_con066_2026_12_06/CON-036.md</code> —
+updated 2026-12-06T15:15:00Z — by
+<code>AI (worker, census CON-034/036/047 mission v74)</code></p>
 <p>Census blind spots: (1) a jq program produced by sed and run later is
 not seen; (2) ‘bash -c’ whose inner script has a single quote inside a
 double-quoted string is mis-parsed; (3) interpreter detection is per
@@ -3056,24 +3020,6 @@ with a git source and a stalled git step shows no process left after rc
 <p><strong>Affected scope / file-scope manifest:</strong>
 scripts/constitution_cmd/constitution_cmd.sh (tmo);
 scripts/constitution_ext/ext_engine.py (_git subprocess handling)</p>
-<h2
-id="con-111-ownership-wave-2-fu-round-4-extensions-faq-item-10-still-says-the-constitution-command-is-planned-not-landed">CON-111
-— ownership wave 2 FU (round 4): extensions FAQ item 10 still says the
-/constitution command is planned, not landed</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong>
-Conductor</p>
-<p>First minted on the vehicle as CON-073, re-minted at landing as
-CON-111. Found while documenting review round 3 N1
-(vehicle/ownership-wave2, round 4). docs/faq/extensions_faq.md item 10
-says the /constitution slash command is planned and not landed
-(UNCONFIRMED), but scripts/constitution_cmd/constitution_cmd.sh ships
-the extensions route and FAQ 12b (added in round 4) describes it.
-Acceptance: item 10 states what is shipped (the dispatcher and its
-generated commands) with a pointer to the dispatcher and its tests, and
-no longer calls it planned.</p>
-<p><strong>Affected scope / file-scope manifest:</strong>
-docs/faq/extensions_faq.md</p>
 <h2
 id="con-112-ownership-wave-2-fu-round-4-n8-gates-run-cm_label_sync_render-hangs-forever-at-a-terminal-under-uutils-timeout-structural-terminal-handling-for-every-delegated-route-plus-a-class-wide-pty-probe">CON-112
 — ownership wave 2 FU (round 4 N8): gates run cm_label_sync_render hangs
@@ -7623,26 +7569,6 @@ the run exits 1; only a full run gives a meaningful stale check (the
 same happens with –only). Compute staleness against the full
 enumeration. Review: docs/qa/con033_review/review_con033_r7.md</p>
 <h2
-id="con-269-readme-link-review-f1-164-docs.md-are-not-linked-from-readme-contradicting-the-r18-no-orphan-under-docs-claim-section-11.4.212">CON-269
-— README-link review F1: 164 docs/*.md are not linked from README,
-contradicting the R18 ‘no orphan under docs/’ claim (section
-11.4.212)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong> Claude</p>
-<p>Review readme_link_v2 (GO-with-follow-ups; docs/qa copy not made,
-report at scratchpad review_readme_link.md). F1, minor, process-doc. 164
-tracked docs/*.md are not reachable by any Markdown link path from
-README (research 49, scripts 46, qa 26, label-sync 7, jev 6, actions 5,
-amendment-log 5, guides 3, prompts 3, codegraph 2, release 2, plus
-Issues.md, Issues_Summary.md, Fixed.md, Fixed_Summary.md,
-CONTINUATION.md, BADGES.md, AGENT_GUARDRAILS.md,
-owed_gate_implementations.md, translations.md, optimization 1); many are
-named only as backtick paths. Pre-existing (165 at base b20736f8).
-Decide the reachability definition for 11.4.212 (link versus path
-mention), then link them or correct the R18 sentence in the README
-Status summary. Acceptance: census (census.py) reports 0 unreached under
-the chosen definition, or the R18 claim is corrected.</p>
-<h2
 id="con-271-readme-link-review-f3-commits-carry-roadmap-item-none-doc-only-which-is-not-an-item-id-section-11.4.293a">CON-271
 — README-link review F3: commits carry ‘Roadmap-Item: none-doc-only’,
 which is not an item id (section 11.4.293(A))</h2>
@@ -7653,15 +7579,6 @@ carry Roadmap-Item: none-doc-only. Register such work per 11.4.202
 before it starts or agree a documented doc-only token. The landing merge
 commit carries the id of the F1 follow-up instead. Commits are not
 rewritten (11.4.113).</p>
-<h2
-id="con-272-readme-link-review-f4-readme-fixed-header-cell-lists-revisions-only-up-to-r14-r15-to-r23-missing">CON-272
-— README-link review F4: README Fixed header cell lists revisions only
-up to R14 (R15 to R23 missing)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong> Claude</p>
-<p>F4, nit, process-doc. The README metadata table Fixed cell records
-rounds only up to R14; R15 to R23 are not recorded there. Pre-existing
-staleness. Bring the cell up to date or rotate it per 11.4.61(A).</p>
 <h2
 id="con-070-con-030-class-follow-up-whitespace-and-line-splitting-of-git-submodule-namespaths-in-validate_submodule.py-three-gates-baseline_replay.sh-and-helix_deps_manifest.py">CON-070
 — CON-030 class follow-up: whitespace and line splitting of git
@@ -10989,19 +10906,6 @@ evidence disagree. Scope: CON-423 Reproduction line,
 docs/qa/secscan_deadlock_2026_11_16/README.md. Acceptance: one tier,
 named the same way in the item, the README and the commit text, matching
 the section 11.4.292(B)/11.4.289 vocabulary.</p>
-<h2
-id="con-428-con-423-evidence-readme-the-red-note-416-pass-16-vs-17-cases-is-unclear-review-f4">CON-428
-— CON-423 evidence README: the RED note (4/16 pass, 16 vs 17 cases) is
-unclear (review F4)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong> AI</p>
-<p>What: review finding F4 (relayed):
-docs/qa/secscan_deadlock_2026_11_16/README.md says the RED run passed
-4/16 while GREEN has 17 cases; the README should state which case set
-the RED ran, that case 17 was added after the RED, and that case 1 is
-the one that proves the deadlock. Scope: that README. Acceptance: the
-note names the case count of each run and the red/green pair per section
-11.4.292(E).</p>
 <h2
 id="con-429-con-423-docs-the-deadlock-threshold-wording-a-few-thousand-blobs-is-host-dependent-review-f5">CON-429
 — CON-423 docs: the deadlock threshold wording (a few thousand blobs) is
@@ -18253,6 +18157,40 @@ either annotation work on the 221 files or a recorded operator decision
 (§11.4.66) to re-baseline; never a silent ‘it was already red’. Not
 fixed in the CON-044 change, which touches only the gate’s documented ‘#
 basis:’ decision.</p>
+<h2
+id="con-655-fastcycle-r6-mutation-runner-cannot-run-13-of-420-anchors-drifted-census-fails-fast-before-any-mutant">CON-655
+— fastcycle r6 mutation runner cannot run: 13 of 420 anchors drifted,
+census fails fast before any mutant</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+(worker, workable lane)</p>
+<p>The r6 mutation runner test_fastcycle_r6_mutations.sh runs a static
+anchor census over ALL 420 pairs before any mutant runs
+(check_mutation_anchors.py, ~line 1447), with no bypass and MUT_ONLY
+ignored. On main it reports drift=13 and exits 1 in 0.2 s, so no mutant
+ever runs. Drifted ids: R6-M7, R6-M20, R2-M1, R2-M15, R5-F1i, V4R8-1a,
+V4R8-DOC128, V4R12-M4, V4R13-M12, V4R15-M2 (cycle/fc_supervisor.py),
+R6-M31, R2-M15 (cycle/collect_baseline.py), V4R15-M18
+(tests/check_safepath_census.py). Each drifted pair guards nothing
+(section 11.4.201/1.1): the anchor no longer matches its source, so the
+mutation cannot be applied and the row is a bluff. Reproduced
+2026-12-06: ‘MUT_ONLY=CARRY-RW7 bash
+scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh’ -&gt; SUMMARY
+mutants=393 equivs=3 cleanup=3 pairs=420 drift=13 needle=ok / NOT ok
+anchor census (rc=1) / SUMMARY pass=0 fail=1. Verification that the
+anchors are genuinely absent (not an instrument defect): the full
+multi-line pair-0 anchors for R6-M7 and V4R15-M18 both count 0 in the
+working tree with a positive control (‘def stop_tree’ = 1) and a
+negative control (0), and an out-of-tree replay harness
+(/tmp/replay/run_mutants.py) that extracts the runner’s own MUTS table
+reports the same DRIFT with the same anchors. Impact: blocks CON-013
+(‘RW6 and RW7 are each CAUGHT in a MUT_ONLY run’) and CON-014 (the full
+r6 run) outright; also blocks any future fastcycle mutation proof.
+Acceptance: re-express or retire each of the 13 drifted pairs against
+the current source (same defect class, same ids per section 11.4.276),
+the census returns rc=0, and a MUT_ONLY run of the re-expressed ids
+shows each one CAUGHT. Evidence:
+docs/qa/con009_con011_census_2026_12_06/CON-009_CON-011.md.</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

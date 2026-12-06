@@ -15,6 +15,7 @@
 # cannot run the same way. The live file is therefore mutated and RESTORED around each case, with the restoration
 # VERIFIED by sha256 after every case; a failed restore stops the run as HARNESS-BROKEN instead of leaving a mutated
 # tree behind. Run it alone: two concurrent instances would race on the same file.
+# shellcheck disable=SC2016  # the mutation anchors are SOURCE TEXT, so their $now/$r must stay literal, never expand
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

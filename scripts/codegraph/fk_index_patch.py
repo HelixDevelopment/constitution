@@ -119,10 +119,14 @@ def sha256_text(text):
 
 def default_src():
     try:
-        root = subprocess.check_output(["npm", "root", "-g"], text=True, timeout=60).strip()
+        root = subprocess.check_output(
+            ["npm", "root", "-g"], text=True, timeout=60
+        ).strip()
     except Exception as exc:  # noqa: BLE001
         raise Refuse(f"npm root -g failed: {exc}")
-    base = os.path.join(root, "@colbymchenry", "codegraph", "node_modules", "@colbymchenry")
+    base = os.path.join(
+        root, "@colbymchenry", "codegraph", "node_modules", "@colbymchenry"
+    )
     if not os.path.isdir(base):
         raise Refuse(f"no @colbymchenry/codegraph install under {base}")
     for name in sorted(os.listdir(base)):
@@ -147,17 +151,31 @@ def plan_all(src, ids):
         try:
             p = mod.plan(view)
         except NotNeeded as exc:
-            report[mod.PATCH_ID] = {"status": "NOT_NEEDED", "summary": mod.SUMMARY, "reason": str(exc)}
+            report[mod.PATCH_ID] = {
+                "status": "NOT_NEEDED",
+                "summary": mod.SUMMARY,
+                "reason": str(exc),
+            }
             continue
         files = {}
         for rel, new in p.new_text.items():
             before = view.read(rel)
             if new == before:
-                raise Refuse(f"{mod.PATCH_ID}: planned edit of {rel} is a no-op — refusing")
-            files[rel] = {"source_sha256": sha256_text(before), "patched_sha256": sha256_text(new)}
+                raise Refuse(
+                    f"{mod.PATCH_ID}: planned edit of {rel} is a no-op — refusing"
+                )
+            files[rel] = {
+                "source_sha256": sha256_text(before),
+                "patched_sha256": sha256_text(new),
+            }
             view.edits[rel] = new
-        report[mod.PATCH_ID] = {"status": "APPLIED", "summary": mod.SUMMARY, "anchors": p.anchors,
-                                "files": files, "detail": p.detail}
+        report[mod.PATCH_ID] = {
+            "status": "APPLIED",
+            "summary": mod.SUMMARY,
+            "anchors": p.anchors,
+            "files": files,
+            "detail": p.detail,
+        }
         applied.append(mod.PATCH_ID)
     return view, applied, report
 
@@ -210,7 +228,9 @@ def tree_manifest(root, edits=None):
     out = {}
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
-        for name in sorted(filenames) + sorted(d for d in dirnames if os.path.islink(os.path.join(dirpath, d))):
+        for name in sorted(filenames) + sorted(
+            d for d in dirnames if os.path.islink(os.path.join(dirpath, d))
+        ):
             full = os.path.join(dirpath, name)
             rel = os.path.relpath(full, root)
             if rel == RECEIPT_NAME:
@@ -221,7 +241,10 @@ def tree_manifest(root, edits=None):
                 out[rel] = ("f", sha256_text(edits[rel]), os.access(full, os.X_OK))
             else:
                 out[rel] = ("f", sha256(full), os.access(full, os.X_OK))
-    for rel, text in edits.items():  # an edit of a file the source lacks still belongs to the tree
+    for (
+        rel,
+        text,
+    ) in edits.items():  # an edit of a file the source lacks still belongs to the tree
         out.setdefault(rel, ("f", sha256_text(text), False))
     return out
 
@@ -237,9 +260,12 @@ def receipt_valid(rc, src, dst, view, applied, key):
     if not isinstance(rc, dict):
         return False
     if "patches" not in rc:  # legacy single-patch receipt (pre-registry tool)
-        if not (applied == ["fkidx1"] and rc.get("patch_id") == "fkidx1"
-                and rc.get("source_dbjs_sha256") == sha256(os.path.join(src, DBJS_REL))
-                and sha256(os.path.join(dst, DBJS_REL)) == rc.get("patched_dbjs_sha256")):
+        if not (
+            applied == ["fkidx1"]
+            and rc.get("patch_id") == "fkidx1"
+            and rc.get("source_dbjs_sha256") == sha256(os.path.join(src, DBJS_REL))
+            and sha256(os.path.join(dst, DBJS_REL)) == rc.get("patched_dbjs_sha256")
+        ):
             return False
     elif rc.get("runner_key") != key or rc.get("patch_set") != applied:
         return False
@@ -254,18 +280,27 @@ def load_receipt(path):
         with open(path, encoding="utf-8") as fh:
             rc = json.load(fh)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise Refuse(f"receipt {path} is unreadable or corrupt ({type(exc).__name__}: {exc}); "
-                     f"re-run with --force to rebuild the runner")
+        raise Refuse(
+            f"receipt {path} is unreadable or corrupt ({type(exc).__name__}: {exc}); "
+            f"re-run with --force to rebuild the runner"
+        )
     if not isinstance(rc, dict):
-        raise Refuse(f"receipt {path} is not a JSON object; re-run with --force to rebuild the runner")
+        raise Refuse(
+            f"receipt {path} is not a JSON object; re-run with --force to rebuild the runner"
+        )
     return rc
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build the patched private CodeGraph runner")
+    ap = argparse.ArgumentParser(
+        description="Build the patched private CodeGraph runner"
+    )
     ap.add_argument("--src")
     ap.add_argument("--dst")
-    ap.add_argument("--patches", help="comma-separated subset of: " + ",".join(runner_patches.REGISTRY))
+    ap.add_argument(
+        "--patches",
+        help="comma-separated subset of: " + ",".join(runner_patches.REGISTRY),
+    )
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--print-bin", action="store_true")
     ap.add_argument("--list-patches", action="store_true")
@@ -284,12 +319,22 @@ def main():
         ver = package_version(src)
         view, applied, report = plan_all(src, ids)
         if not applied:
-            print(json.dumps({"status": "NOT_NEEDED", "reason": "; ".join(
-                f"{k}: {v['reason']}" for k, v in report.items()), "patches": report}))
+            print(
+                json.dumps(
+                    {
+                        "status": "NOT_NEEDED",
+                        "reason": "; ".join(
+                            f"{k}: {v['reason']}" for k, v in report.items()
+                        ),
+                        "patches": report,
+                    }
+                )
+            )
             return 3
         key = f"{ver}-{'-'.join(applied)}"
         base = os.environ.get("HELIX_CODEGRAPH_RUNNER_DIR") or os.path.join(
-            os.path.expanduser("~"), ".cache", "helix", "codegraph_runner")
+            os.path.expanduser("~"), ".cache", "helix", "codegraph_runner"
+        )
         dst = os.path.abspath(args.dst or os.path.join(base, key))
         binp = os.path.join(dst, "bin", "codegraph")
         receipt_path = os.path.join(dst, RECEIPT_NAME)
@@ -303,32 +348,53 @@ def main():
                 if lock is not None:
                     try:
                         if os.path.lexists(tmp):
-                            shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(tmp) else os.remove(tmp)
+                            shutil.rmtree(tmp) if os.path.isdir(
+                                tmp
+                            ) and not os.path.islink(tmp) else os.remove(tmp)
                     finally:
                         os.close(lock)
-                print(binp if args.print_bin else json.dumps({"status": "REUSED", "runner": binp, **rc}, indent=2))
+                print(
+                    binp
+                    if args.print_bin
+                    else json.dumps(
+                        {"status": "REUSED", "runner": binp, **rc}, indent=2
+                    )
+                )
                 return 0
         if os.path.exists(dst):
             users = runner_in_use(dst)
             if users:
-                raise Refuse(f"runner dir {dst} is in use by live PID(s) {users} — refusing to replace it")
-        os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)   # the lock file lives beside dst: its parent must exist
+                raise Refuse(
+                    f"runner dir {dst} is in use by live PID(s) {users} — refusing to replace it"
+                )
+        os.makedirs(
+            os.path.dirname(dst) or ".", exist_ok=True
+        )  # the lock file lives beside dst: its parent must exist
         lock = take_build_lock(dst, blocking=False)
         if lock is None:
-            raise Refuse(f"another build of runner key {key} holds {dst}.build.lock — refusing to build over it")
+            raise Refuse(
+                f"another build of runner key {key} holds {dst}.build.lock — refusing to build over it"
+            )
         if os.path.lexists(tmp):
-            shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(tmp) else os.remove(tmp)
+            shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(
+                tmp
+            ) else os.remove(tmp)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         subprocess.check_call(["cp", "-a", "--reflink=auto", src, tmp])
         for rel, text in view.edits.items():
             with open(os.path.join(tmp, rel), "w", encoding="utf-8") as fh:
                 fh.write(text)
-        receipt = {"receipt_schema": RECEIPT_SCHEMA, "runner_key": key, "patch_set": applied,
-                   "codegraph_version": ver, "source": src,
-                   "source_dbjs_sha256": sha256(os.path.join(src, DBJS_REL)),
-                   "patched_dbjs_sha256": sha256(os.path.join(tmp, DBJS_REL)),
-                   "patches": report,
-                   "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        receipt = {
+            "receipt_schema": RECEIPT_SCHEMA,
+            "runner_key": key,
+            "patch_set": applied,
+            "codegraph_version": ver,
+            "source": src,
+            "source_dbjs_sha256": sha256(os.path.join(src, DBJS_REL)),
+            "patched_dbjs_sha256": sha256(os.path.join(tmp, DBJS_REL)),
+            "patches": report,
+            "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
         if "fkidx1" in applied:  # legacy top-level fields describe the fkidx1 patch
             receipt.update({"patch_id": PATCH_ID, **report["fkidx1"]["detail"]})
         with open(os.path.join(tmp, RECEIPT_NAME), "w", encoding="utf-8") as fh:
@@ -339,7 +405,11 @@ def main():
         os.rename(tmp, dst)
         if not os.access(binp, os.X_OK):
             raise Refuse(f"runner launcher not executable: {binp}")
-        print(binp if args.print_bin else json.dumps({"status": "CREATED", "runner": binp, **receipt}, indent=2))
+        print(
+            binp
+            if args.print_bin
+            else json.dumps({"status": "CREATED", "runner": binp, **receipt}, indent=2)
+        )
         return 0
     except NotNeeded as exc:  # defensive: plan_all converts per-patch NotNeeded
         print(json.dumps({"status": "NOT_NEEDED", "reason": str(exc)}))
@@ -348,7 +418,10 @@ def main():
         print(json.dumps({"status": "REFUSED", "reason": str(exc)}), file=sys.stderr)
         return 2
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
-        print(json.dumps({"status": "REFUSED", "reason": f"{type(exc).__name__}: {exc}"}), file=sys.stderr)
+        print(
+            json.dumps({"status": "REFUSED", "reason": f"{type(exc).__name__}: {exc}"}),
+            file=sys.stderr,
+        )
         return 2
 
 

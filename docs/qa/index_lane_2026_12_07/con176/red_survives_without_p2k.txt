@@ -1,0 +1,5 @@
+# CON-176 RED: with P2k absent (the pre-fix suite), reviewer mutant RP3 (the whole-tree manifest skips bin/codegraph)
+# SURVIVES — the launcher content is pinned by nothing.
+ok   baseline: unmutated copies pass (SUMMARY pass=24 fail=0 skip=0)
+SURVIVED RP3 (rc 0, 0 FAIL lines: SUMMARY pass=24 fail=0 skip=0)
+SUMMARY mutants=1 killed=0 survivors=1 not_applicable=0

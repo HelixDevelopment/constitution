@@ -69,3 +69,4 @@ docs/qa/**/*.db-journal
 # generated probe logs (§11.4.30) — never tracked
 .pi-lens-probe-home/*.log
 re
+.fc_worktrees/

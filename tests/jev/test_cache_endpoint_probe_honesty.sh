@@ -28,7 +28,7 @@ export HELIX_TEST_MODE=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIXTURES="$HERE/fixtures"
 REPO="$(cd "$HERE/../.." && pwd)"
-# shellcheck source=lib_assert.sh
+# shellcheck source=lib_assert.sh disable=SC1091
 . "$HERE/lib_assert.sh"
 for dep in jq curl; do
   command -v "$dep" >/dev/null 2>&1 || { assert_skip "$dep absent: cannot exercise the probe paths"; finish; exit $?; }

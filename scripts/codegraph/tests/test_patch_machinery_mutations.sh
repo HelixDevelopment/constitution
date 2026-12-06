@@ -16,6 +16,7 @@
 #             N1c  the skip path exits 0 and drops the reason    -> P5
 #             RP3  the whole-tree manifest skips the launcher    -> P2k (CON-176)
 #             I1-2a  list anchors counted by NAME, not by opener -> P1d (CON-170)
+#             I1-3a  the REUSED path removes a .partial without the build lock -> P4f (CON-171)
 #           A mutant's target is `tool` (fk_index_patch.py), `test` (the test file) or `patch`
 #           (runner_patches/fkidx1.py, which fkidx1 lives in).
 # Usage     bash scripts/codegraph/tests/test_patch_machinery_mutations.sh [ID...]
@@ -39,6 +40,7 @@ N1b	tool	out[rel] = ("l", os.readlink(full))	out[rel] = ("l", "")
 N1c	test	        print(line + " reason=topology_unsupported")\n        return 77	        print(line)\n        return 0
 RP3	tool	            if rel == RECEIPT_NAME:	            if rel in (RECEIPT_NAME, "bin/codegraph"):
 I1-2a	patch	        openers[om.group(1)] = openers.get(om.group(1), 0) + 1	        openers[om.group(1)] = 1
+I1-3a	tool	                if lock is not None:	                if True:
 EOF
 )
 

@@ -815,7 +815,11 @@ run "$X4" "$T/o_x4" --include-heavy --known "$T/known_x4.tsv"
 chk "X4: unmatched signature -> rc 1" "$RC" "1"
 echo "boom: lock timeout" >> "$T/o_x4/$(rec "$T/o_x4" tests/a/test_xk.sh log)"
 run "$X4" "$T/o_x4" --include-heavy --known "$T/known_x4.tsv"
-chk "X4: a log edited to carry the signature does not become KNOWN (rc 1)" "$RC" "1"
+# CON-027 (review r5 R5-7): an edited log no longer hashes to its record's log_sha256, so the resume is REFUSED
+# outright (rc 2, a results integrity error) instead of being counted with KNOWN withheld. The KNOWN property this
+# case was written for still holds -- the edit cannot turn the FAIL into a KNOWN -- and it now fails earlier.
+chk "X4 (CON-027): a log edited after its record refuses the resume (rc 2)" "$RC" "2"
+has "X4 (CON-027): the refusal names the sha256 mismatch" 'results integrity: .*does not hash to its recorded log_sha256' "$T/o_x4.log"
 hasnt "X4: no KNOWN tag from an edited log" 'KNOWN ATM-7' "$T/o_x4/summary.txt"
 
 # --- 24 X5: untracked file CONTENT is part of the tree hash (same name, new content re-runs)
@@ -2299,12 +2303,12 @@ chk "CON-024: the identity CHANGES when an ignored file is planted" "$([ "$id0" 
 # RED: the pre-fix identity (no ign= field) cannot tell the two trees apart, so the check above is load-bearing.
 M24="$T/m24/full_suite/run_full_suite.py"; mkdir -p "$(dirname "$M24")"
 python3 -I - "$ENGINE" "$M24" <<'PY'
-import sys
+import re, sys
 src = open(sys.argv[1], encoding="utf-8").read()
-fix = ' ign={ign if ign is not None else \'unknown\'}"
-if src.count(fix) != 1:
+new, n = re.subn(r' ign=\{[^"]*\}', '', src, count=1)
+if n != 1:
     sys.exit("PREMISE GONE: the ign= field of the identity was not found exactly once")
-open(sys.argv[2], "w", encoding="utf-8").write(src.replace(fix, '"'))
+open(sys.argv[2], "w", encoding="utf-8").write(new)
 PY
 if [ -f "$M24" ]; then
   rm -f "$c24/ignored_cache/pkg.py"; rmdir "$c24/ignored_cache"

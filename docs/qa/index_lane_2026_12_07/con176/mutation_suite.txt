@@ -7,3 +7,11 @@ killed N1c (1 failing case(s): P5: a forced P3b skip exits 77 with a counted rea
 killed RP3 (2 failing case(s): P2k: a REWRITTEN (still executable) launcher is NOT reused (status=REUSED, restored=False);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
 killed I1-2a (2 failing case(s): P1d: commented OPENER without a closer refuses with no runner (rc=0, dst_exists=True);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
 SUMMARY mutants=5 killed=5 survivors=0 not_applicable=0
+# CON-176 GREEN: with P2k present, RP3 is KILLED
+ok   baseline: unmutated copies pass (SUMMARY pass=25 fail=0 skip=0)
+killed RP3 (2 failing case(s): P2k: a REWRITTEN (still executable) launcher is NOT reused (status=REUSED, restored=False);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=22 fail=1 skip=1 (fai;)
+SUMMARY mutants=1 killed=1 survivors=0 not_applicable=0
+# full suite on the fixed tree:
+PASS P2k: a REWRITTEN (still executable) launcher is NOT reused (status=CREATED, restored=True)
+PASS P5: a forced P3b skip exits 77 with a counted reason line (rc=77, last='SUMMARY pass=23 fail=0 skip=1 (skipped: P3b) reason=topology_unsupported')
+SUMMARY pass=25 fail=0 skip=0

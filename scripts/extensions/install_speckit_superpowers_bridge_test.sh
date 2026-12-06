@@ -582,6 +582,38 @@ if [ "$REDUCED" -eq 0 ]; then
 	unset _m2fail _stale
 fi
 
+# ── FIXTURE-CAPTURE (CON-004, gate-logic): the classifier's whole safety rests on make_live_fixture CAPTURING every
+#    step's output and RECORDING the failing step, so that behaviour is pinned here directly. `specify` is a PATH STUB
+#    (a test double) — the subject is OUR fixture recipe's capture, never the real CLI, so this is NOT live evidence.
+#    (Without this case a mutant that throws the submodule/commit output away survives untouched: measured, C4b.)
+if [ "$REDUCED" -eq 0 ]; then
+	FC="$TMP/fixcap"; mkdir -p "$FC/stub" "$FC/stub_out"
+	printf '#!/usr/bin/env bash\nexit 0\n' >"$FC/stub/specify"; chmod +x "$FC/stub/specify"
+	mkdir -p "$FC/badsrc" && printf 'id: badsrc\n' >"$FC/badsrc/extension.yml"
+	mkdir -p "$FC/goodsrc" && ( cd "$FC/goodsrc" && git init -q -b main && echo x >f && git add f && git -c user.email=t@t -c user.name=t commit -q -m init ) >/dev/null 2>&1
+	_fc_saved_live_path="$LIVE_PATH"
+	# the stub dir comes FIRST (so `specify` resolves to the double) but the real PATH stays behind it, or `timeout`
+	# and `git` would be missing and the recipe would stop at the init step instead of reaching the step under test.
+	LIVE_PATH="$FC/stub:$PATH"
+	make_live_fixture "$FC/fx_sub" "$FC/badsrc" >/dev/null 2>&1; _fcrc_sub=$?
+	mkdir -p "$FC/fx_cmt/.git" && : >"$FC/fx_cmt/.git/index.lock"
+	make_live_fixture "$FC/fx_cmt" "$FC/goodsrc" >/dev/null 2>&1; _fcrc_cmt=$?
+	LIVE_PATH="$_fc_saved_live_path"
+	_fcfail=""
+	[ "$_fcrc_sub" -ne 0 ] || _fcfail="$_fcfail submodule-fail-reported-success"
+	[ "$(cat -- "$FC/fx_sub.failstep" 2>/dev/null)" = submodule ] || _fcfail="$_fcfail submodule-step-not-recorded"
+	[ -s "$FC/fx_sub.submodule.out" ] || _fcfail="$_fcfail submodule-output-not-captured"
+	[ "$_fcrc_cmt" -ne 0 ] || _fcfail="$_fcfail commit-fail-reported-success"
+	[ "$(cat -- "$FC/fx_cmt.failstep" 2>/dev/null)" = commit ] || _fcfail="$_fcfail commit-step-not-recorded"
+	[ -s "$FC/fx_cmt.commit.out" ] || _fcfail="$_fcfail commit-output-not-captured"
+	if [ -z "$_fcfail" ]; then
+		ok "FIXTURE-CAPTURE: make_live_fixture captured the submodule step's output and named 'submodule' as the failing step, and captured the commit step's output and named 'commit' (stub specify; not live evidence)"
+	else
+		bad "FIXTURE-CAPTURE:$_fcfail (submodule rc=$_fcrc_sub commit rc=$_fcrc_cmt)"
+	fi
+	unset _fcfail _fcrc_sub _fcrc_cmt _fc_saved_live_path
+fi
+
 # ── NET-CLASS (N5 / CON-004, gate-logic / stub-class): the LIVE-FIXTURE-BUILD failure classifier. A build failure is a
 #    network-absent SKIP (§11.4.289(E)) ONLY when the output of the step that ACTUALLY FAILED carries a network-error
 #    signature AND an independent probe measured the network down; any other combination is a FAIL (a finding,
