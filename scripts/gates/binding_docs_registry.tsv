@@ -1,0 +1,13 @@
+# binding_docs_registry.tsv — §11.4.215 consumer DATA: documents DECLARED as
+# binding on the work of this repository. Parsed by scripts/gates/cm_binding_doc_in_repo.sh.
+# Schema:  <repository-relative-path>\t<why it binds>
+#
+# A row here is a CLAIM that the named text governs work done in this repository.
+# The gate proves each claim is honourable: the text exists HERE, is tracked, is
+# non-empty, and resolves inside the repository root. It does not judge whether a
+# document not listed SHOULD have been (that is review data, §11.4.194(6)).
+Constitution.md	the canonical universal rule corpus every governed project is bound by
+AGENTS.md	the base agent rules restated for agents that do not follow links
+CLAUDE.md	the agent-facing governance summary
+constitution_index.yaml	the anchor index every gate and reviewer resolves anchors through
+scripts/gates/gate_ledger_deferrals.tsv	the §11.4.227(A) deferral registry the gate ratchet is bound by

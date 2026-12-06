@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-06T19:30:00Z |
+| Revision | 3 |
+| Last modified | 2026-12-06T19:55:32Z |
 | Status | active |
 | Status summary | One root cause, five gate instances, three process instances; adjustment is mechanical |
 
@@ -145,27 +145,155 @@ am recording it rather than smoothing it.
 - 5 items carry GREEN verdicts but have **no `live_items` row**:
   `CON-020`, `CON-220`, `CON-236`, `CON-256`, `CON-260`.
 - The sweep reports `complete=22`, i.e. it excludes 2 of those 5 but counts 3.
+  *[WRONG — kept as recorded; corrected under Resolution below: all 5 are counted,
+  and the 2 uncounted GREEN items (`CON-425`, `CON-497`) are not done-claiming
+  items.]*
 
-**What I could not determine:** *why* the sweep counts 3 of the 5. The sweep's
+**What I could not determine (SUPERSEDED — see the Resolution below; the measurement above that says "excludes 2 of those 5 but counts 3" is WRONG):** *why* the
+sweep counts 3 of the 5. The sweep's
 `complete` list is built by its own completeness checks, not by joining
 `live_items`, and I did not read far enough to say which check admits 3 and
 rejects 2. I am NOT going to assert a cause I did not verify (§11.4.6).
 
-**Why this matters even though it is only 2 items:** the same number is
+**Why the unresolved version mattered:** the same number was believed to be
 reported in three places — `CUSTODY: complete=22`, the `CON-…` closure entries,
-and the docs — and they do not share one derivation. That is the D44
+and the docs — as if each were derived independently. That is the D44
 claim-provenance problem again: a count that cannot name how it was computed is
 a guess wearing a number.
 
-**Next step, named:** make `complete` derive from a single join over
-`verdicts ∧ live_items ∧ guard_registry`, so all three reports can only ever
-agree, and so a GREEN without a probe row is a visible gap rather than a silent
-inclusion or exclusion. Tracked; not done.
+---
+
+### Resolution 2026-12-06 (measured against the code, not inferred)
+
+**The gap is an accounting error in this addendum, not a defect in the sweep.**
+Reading `scripts/custody/custody_sweep.py` and re-measuring the store, all three
+numbers are correct and describe **three different populations**. None of them
+ever disagreed.
+
+**The exact completeness predicate** (`custody_sweep.py`, 2118 lines):
+
+1. `1709` — `done_items = [i for i in items if i["status"] in done_ready]`.
+   `done_ready_statuses` (`config/custody.conf:54`) is
+   `Fixed (→ Fixed.md), Implemented (→ Fixed.md), Completed (→ Fixed.md),
+   Ready for testing, In testing`. An item in any other status is **never
+   evaluated** — it cannot be `complete`, and it cannot be `incomplete` either.
+2. `chain_status` (`1568`) decides the item, one guard at a time:
+   - `1585` no `guard_registry` row keyed to the exact item id → `L2-NO-GUARD`, false;
+   - `1590` row present but resolves to no guard → false;
+   - `1610`–`1629` the guard file must exist and be executable (`L3`);
+   - `1630` `pair_gaps` (`1419`) must be empty: a RED(exit≠0)+GREEN(exit=0)
+     pair in `v_custody_verdict_pair`, GREEN exit exactly `0` (`1554`),
+     `green_iterations` ≥ the floor (`1497`), evidence class ≥ the per-type
+     §11.4.226 floor (`1509`/`1516`), evidence files present, non-degenerate and
+     bound to the pair (`1533`–`1539`), provenance and target identity recorded
+     (`1471`/`1482`);
+   - `1632`–`1633` **at least one** guard holding the whole chain → `True`.
+3. `1758` / `1779` append to `complete`; `1760` / `1773` / `1781` to `incomplete`.
+
+The whole chain is read by **one** join, `read_chain` (`762`–`781`):
+`guard_registry g LEFT JOIN v_custody_verdict_pair p ON p.guard_id = g.guard_id`
+plus `read_verdict_item_ids` (`783`). `live_items.tsv` is **not part of it**:
+grep for `live_items` in `custody_sweep.py` returns **0** hits (same instrument
+returns 7 for `guard_registry` — a same-class control needle, §11.4.201(7)(b)).
+
+**Which of the 5 are admitted — ALL FIVE.** Measured by importing the module and
+calling `chain_status` per item: `CON-020`, `CON-220`, `CON-236`, `CON-256`,
+`CON-260` are all in `complete`, and the sweep prints them as
+`CUSTODY-INFO[SHRINKABLE]: … is now resolved`. The 22 is *not* "24 minus 2 of
+those 5".
+
+**The two GREEN items that are not in `complete` are `CON-425` and `CON-497`,
+and neither is a done-claiming item:** both hold status `In progress`, which is
+absent from `done_ready_statuses`, so line `1709` filters them out before any
+chain is examined. Their chains are in fact sound (adding them to `done_items`
+returns `complete=True`). **Both have a `live_items` row.** So the correlation
+the addendum assumed is inverted: every probe-row-less GREEN item is counted,
+and the two uncounted ones have probe rows.
+
+**`19` is not a completeness counter.** `live_items.tsv` is the per-item DATA for
+one probe, `scripts/custody/probes/live_artifact_probe.sh`; 19 rows = 19 items
+served by that shared probe (all 19 are a subset of the 24 GREEN ids, measured).
+`CON-020` is excluded from that table **by design and by written instruction in
+the table itself** (`live_items.tsv`, header: "CON-020 (label-sync pre-trap
+window) is NOT here: it has its own target and probe from the earlier batch, and
+this table must not fork them"). An item with a bespoke probe never gets a row.
+
+**And the docs do not derive independently:** `docs/CONTINUATION.md:42` and
+`docs/scripts/custody_sweep.md:260` quote the sweep's own `CUSTODY:` line
+verbatim. There is one derivation, not three.
+
+**The named next step is therefore WITHDRAWN, not deferred.** Joining
+`live_items` into `complete` would be a regression: it would mark `CON-020` —
+which holds a valid live pair recorded through its own target — `incomplete`,
+exactly the §11.4.201(1) false-positive refusal. It would also extend the
+evaluated population to non-done items. A GREEN without a probe row is not a
+gap in `complete`; it is either a bespoke probe or a non-done item, and both are
+now enumerated above. Nothing about `complete` is owed.
+
+**What the sweep does not say, and could:** nothing in its output cross-reports
+the three populations, so the cross-read that produced this addendum stays
+available to the next reader. An accounting line (GREEN item count, the GREEN
+ids not in `done_ready`, the probe-row count) would be a *report*, additive to
+the `CUSTODY:` line and never an input to `complete`. Not done here; it is an
+improvement, not a defect.
+
+**The instrument error named below is real but the conclusion drawn from it was
+wrong.** The wrong-column parse happened; the corrected parse still yields
+`CON-020` as probe-row-less (measured: `green - probe` equals exactly the five
+ids, `probe - green` is empty, positive control `CON-041` found, negative
+control `CON-999` not found). The lesson stands and is now demonstrated twice in
+one addendum: a null is not evidence until a control proves the instrument can
+see, **and neither is an asymmetry the instrument never measured — the 24, the
+22 and the 19 were never the same population, and "2 missing" was arithmetic on
+a question nobody had asked the code.**
 
 **Fifth instrument-aim error of the same session:** my first pass at this
 comparison read `live_items.tsv` column 1 assuming a tab-delimited data table,
 but the file begins with `#` comment headers and my parser silently took the
-wrong column — producing a false list of "orphans" that included `CON-020`,
-which *is* present in a data row. §11.4.201(7)(b) again: the null (or here, the
-mismatch) was not evidence until a control proved the parser could see a known
-row.
+wrong column — producing a false list of "orphans". §11.4.201(7)(b) again: the
+null was not evidence until a control proved the parser could see a known row.
+
+---
+
+## Addendum 2026-12-06 (2) — an agent broke the findings sweep and everything downstream trusted the wreckage
+
+**What happened.** An agent rewrote the `danger_zone` detector in
+`scripts/audit/zero_findings_sweep.sh`. The rewrite left the file in a state
+where:
+- `bash -n` passed (syntactically valid),
+- the live sweep exited 2 with **0 findings** and a runtime error
+  `line 1602: /home/milosvasic/Projects/constitution: Is a directory`, and
+- after a partial restore, the sweep ran but its **own `--selftest` FAILED**:
+  `negative_control expected 0 findings, got 9`.
+
+Every number in this session — `CODE_TOTAL`, `gap`, `weak_spot`, `danger_zone`,
+the ratchet, the release readout — is computed by that one script. A broken
+sweep does not fail loudly; it reports a **smaller number**, which reads as
+progress. A sweep returning 0 findings is the most dangerous possible output,
+because it looks like success.
+
+**Why nothing caught it.** The script ships a `--selftest` with golden-good,
+golden-bad and a negative control. It is correct and it works. But **no seam ran
+it**: not the pre-commit path, not the rules sweep, not the ratchet gate. A
+selftest that only runs when a human remembers is the §11.4.205 "a hook nobody
+wired" defect in its purest form — the check existed and was true, and it
+protected nothing.
+
+**The root cause, stated plainly:** the instrument that measures the project was
+editable by the same process it measures, with no integrity gate on the edit.
+That is the §11.4.240 producer=verifier collapse at the measurement layer: the
+party changing the detector is the party whose numbers the detector reports.
+
+**The fix direction (named, not claimed):** an agent editing
+`zero_findings_sweep.sh` must not be able to land the change unless
+`--selftest` passes, checked by a SEAM (pre-commit or the rules sweep), not by
+discipline. Until that seam exists, the practical rule for this session is:
+**after any change to the sweep, run `--selftest` before believing a single
+number it prints.** I did not add the seam in this pass; it is tracked.
+
+**The recovery, for the record:** `git show HEAD:scripts/audit/zero_findings_sweep.sh`
+was verified sound (syntax 0, selftest 0) while the working tree was not. The
+working tree was restored to HEAD and re-verified: syntax OK, selftest 0, live
+run 0 with 1247 rows. The agent's fuller rewrite was preserved at `stash@{0}`
+for review rather than discarded — it contains real insight (measured carrier
+counts for the `rm` sites) even though its edit broke the detector.

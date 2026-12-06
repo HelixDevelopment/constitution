@@ -1,0 +1,49 @@
+# cm_code_index_agent_accessible_mutation_test.sh
+**Revision:** 1
+**Last modified:** 2026-12-07T00:00:00Z
+
+## Overview
+Paired §1.1 mutation test for the `CM-CODE-INDEX-AGENT-ACCESSIBLE` gate (§11.4.275(A)). It proves the gate is genuinely
+load-bearing rather than decoration: a golden-good fixture must PASS, and every distinct DEFECT CLASS the gate
+claims to detect must make it FAIL citing that class's own reason, while an absence-style input must SKIP
+rather than PASS.
+
+## Prerequisites
+- `bash` and `git`; every sub-case runs in its own disposable `mktemp -d` scratch repository, so the real
+  working tree is never touched (§11.4.84, §11.4.287).
+
+## Usage examples
+```bash
+scripts/gates/cm_code_index_agent_accessible_mutation_test.sh.sh
+```
+
+## Sub-cases
+- T1 golden-good declared server + tracked target → PASS
+- T2 dangling definition → `DANGLING_DEFINITION`
+- T3 untracked target → `UNTRACKED_TARGET`
+- T4 zero-length target → `EMPTY_TARGET`
+- T5 enabled-but-undeclared name → `ENABLED_BUT_UNDECLARED`
+- T6 unparseable mcp config → BLIND
+- T7 config-free root → SKIP
+- T8 restore → PASS
+
+## Exit codes
+| Code | Meaning |
+|---|---|
+| 0 | every sub-case behaved as required |
+| 1 | at least one sub-case did not — the gate is not proven load-bearing |
+
+## Edge cases
+- Each expected FAIL is matched on the gate's own reason code, never on an exit status alone, so a gate that
+  failed for the WRONG reason is caught.
+- The final sub-case restores the good fixture and requires PASS again: a gate that can never return to green
+  is as unusable as one that never reddens.
+- Mutations change the CONDITION under test (the file, header, registry row, invocation or config), never the
+  gate script or an artefact of it.
+
+## Related scripts
+- `scripts/gates/cm_code_index_agent_accessible.sh` — the gate under test.
+- `docs/scripts/cm_code_index_agent_accessible.md` — the gate's own guide.
+
+## Last verified date
+2026-12-07 — all sub-cases behaved as required.
