@@ -465,7 +465,7 @@ its allow-list; `post_update_hook.sh` runs a read-only check after every pull. D
 | `templates/` | templates for project Constitution / CLAUDE / AGENTS / QWEN files and the starting `helix-deps.yaml` (§11.4.31) |
 | `docs/` | the documentation tree, grouped by audience in the Documentation Map below: [manuals](docs/manuals/README.md), [guides](docs/guides/README.md), [FAQs](docs/faq/README.md), [diagrams](docs/diagrams/README.md), [script guides](docs/scripts/README.md), [QA evidence](docs/qa/README.md), [changelogs](docs/changelogs/README.md), [research corpora](docs/research/README.md), plus [agent guardrails](docs/AGENT_GUARDRAILS.md), the [owed-gate register](docs/owed_gate_implementations.md) and the [actions manual set](docs/actions/README.md) |
 | `scripts/deps_manifest/` | the §11.4.31 manifest verifier + skeleton generator (`verify_helix_deps_manifests.sh`) |
-| `scripts/audit/` | the §11.4.261 zero-findings audit sweep ([guide](docs/scripts/zero_findings_sweep.md), checked-in [ledger](docs/findings/zero_findings_ledger.jsonl) and [ratchet](docs/findings/zero_findings_ratchet.tsv); ten closed classes, `--selftest` proves each detector fires) |
+| `scripts/audit/` | the §11.4.261 zero-findings audit sweep ([guide](docs/scripts/zero_findings_sweep.md), checked-in [ledger](docs/findings/zero_findings_ledger.jsonl), [ratchet](docs/findings/zero_findings_ratchet.tsv) and [class-kind registry](docs/findings/zero_findings_class_kinds.tsv); ten closed classes, `--selftest` proves each detector fires, and the summary reports `CODE_TOTAL` (code findings) apart from `UNIMPLEMENTED_GATE_DEBT` (promise-list rows) — each on its own ceiling) |
 
 ## How to consume
 
