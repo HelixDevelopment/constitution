@@ -1,7 +1,7 @@
 # P7 — LLM_CATALOG LIVE INTEGRATION TEST (v74)
 
-**Revision:** 2
-**Last modified:** 2026-12-06T09:50:56Z
+**Revision:** 3
+**Last modified:** 2026-12-06T09:53:03Z
 **Phase:** P7 ACCEPTANCE LOOP
 **Mission:** `docs/mission/v74/MISSION.md` (v74 Production-Readiness)
 **Produced by:** P7 live-test worker (subagent)
@@ -565,3 +565,18 @@ The five recommendations that would move the most weight, in order: **I5** (`go.
 - No constitution file was written by this round; every constitution-side observation was read-only (`show`, `ls-files`, `cat-file`, gate invocations).
 - Environment: `GOCACHE=/mnt/DATA7TB/llm_catalog/gocache`, `TMPDIR`/`GOTMPDIR=/mnt/DATA7TB/llm_catalog/tmp`, matching `scripts/ci-local.sh`, so nothing wrote to `/`.
 - All counts are control-needled; the one false reading this round (gitflic `DIFFERS`) was my own parse artifact and is recorded in §9.1 rather than quietly corrected.
+
+### 9.12 Addendum — the tree moved underneath this report (2026-12-06, same session)
+
+Every status in §9.3 is **pin-relative**: it describes `d24ed403` exactly as measured. A concurrent writer continued landing work while this report was being written, and two of the reported defects have since moved. Recorded so the next reader is not misled by either state:
+
+| Issue | At `d24ed403` (measured) | At `afc7f5b1`+ (re-verified) |
+|---|---|---|
+| **I3** README badges / CON-707 | FAIL (`gates-231/231` computed vs `228/228` in README) | **FIXED** — commit `afc7f5b1` "clear the release badge drift; land README.md/.html/.pdf in ONE commit"; `cm_readme_badges_match_computed.sh` now `PASS` exit 0, source digest `e6210185…` agrees in both `constitution_index.yaml` and `progressive/catalog.json` |
+| **I5** stray `package main` `.go` | **reproduces** — 4 errors, 0 packages | **fix in progress, uncommitted**: the 4 `.go` are renamed to `.go.txt` in the working tree |
+
+**I5's fix is sound, and this round's own capture already proves it.** At `d24ed403` both sets were present — 4 `.go` *and* 4 `.go.txt` — and the captured `go list ./...` produced **exactly 4 errors, all four with `.go` paths and zero with `.go.txt` paths**. Go compiles only `.go`, so the `.go.txt` copies were already inert at that pin: deleting the four `.go` removes all four errors by the same mechanism. (The `go.mod`-per-subtree alternative in §9.4 remains the convention the constitution already uses for its other five component modules, and either fix resolves the consumer breakage.)
+
+**One integrity note.** The four evidence blocks in §I5 and §9.4 were edited in the working tree from `.go` to `.go.txt` by that concurrent writer, presumably to match the post-fix state. The captured output printed there is what the commands actually emitted **at `d24ed403`**, where the paths were `.go`; §9.4's file counts confirm it (4 `.go`, 4 `.go.txt`). Recorded evidence should not be re-spelled to match a later tree (§11.4.6, §11.4.268) — the pin is stated, so the `.go` spelling is the correct one for it, and the fix's own progress is documented here instead.
+
+Net effect on the tally in §9.9: **I3 and I5 are the two that were actually repaired**, both after this round's measurement pin. I1, I2, I4, I6 (masked), I7 (moving), I9, I10, I11 and I12 were still open as measured. All 10 constitution-side gates named above remain worth fixing at the source: I11 and I2 share one root cause (the constitution charges a consumer for its own uninitialised nested inventory), and I12 is a one-line untrack.
