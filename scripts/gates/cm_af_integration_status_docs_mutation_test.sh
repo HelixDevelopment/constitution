@@ -90,7 +90,7 @@ reset_tree; write_readme none
 expect_rc "T7 mutation (status pair unreachable from README)" 1 "reason=ORPHAN"
 
 # T8 — SKIP: no Status.md at all, never a vacuous PASS
-rm -rf "$D/docs/domain"
+rm -rf "${D:?}/docs/domain"
 expect_rc "T8 no Status.md SKIPs (never a PASS)" 3 "VERDICT: SKIP"
 
 # T9 — SKIP: no docs directory at all

@@ -173,5 +173,5 @@ if [ "$fail_count" -gt 0 ]; then
     echo "MUTATION-TEST: FAIL — ${fail_count} sub-case(s) did not behave as required; CM-GATE-RECONCILED-NOT-FAKE-PASSED is not proven load-bearing"
     exit 1
 fi
-echo "MUTATION-TEST: PASS — golden-good PASSes; a stale deferral, a missing runner, an unparseable runner, a missing paired test and a six-field row each FAIL citing their own reason; a builtin audit row does not fire; nothing-declared SKIPs; an unreadable ledger is BLIND; restore PASSes"
+echo "MUTATION-TEST: PASS — golden-good PASSes; a NEW stale deferral, a baseline row that is no longer stale, a missing runner, an unparseable runner, a missing paired test and a six-field row each FAIL citing their own reason; a stale row carried by the baseline is golden-FALSE and does not fire; a builtin audit row does not fire; nothing-declared SKIPs; an unreadable ledger is BLIND; restore PASSes"
 exit 0

@@ -92,7 +92,7 @@ fi
 
 # T6 honest SKIP — a scope that matches zero tracked text files
 git -C "$R" add -A; git -C "$R" commit -qm allgone >/dev/null 2>&1 || true
-rm -rf "$R/docs" "$R/scripts" "$R/excluded"
+rm -rf "${R:?}/docs" "${R:?}/scripts" "${R:?}/excluded"
 git -C "$R" add -A; git -C "$R" commit -qm empty >/dev/null 2>&1
 expect_rc "T6 empty scope correctly SKIPs (never a PASS)" 3 "VERDICT: SKIP"
 

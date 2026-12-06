@@ -66,7 +66,7 @@ trap 'rm -rf "$T"' EXIT
 # logic, documented deferral, no hook wiring.
 _fixture() {
     local d=$1
-    rm -rf "$d"; mkdir -p "$d/scripts/hooks" "$d/docs"
+    rm -rf "${d:?}"; mkdir -p "$d/scripts/hooks" "$d/docs"
     printf '#!/usr/bin/env bash\nset -u\ngit push origin main\n' > "$d/scripts/release.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/hooks/pre-commit"
     printf '# Guide\n\nA recorded deferral keeps the skipped gate owed.\n' > "$d/docs/guide.md"
