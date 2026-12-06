@@ -25,8 +25,11 @@
 #    4. danger_zone                  recursive delete whose target is a bare
 #                                    variable, in a script with no
 #                                    safe_rm_rf / ${VAR:?} / mktemp guard
-#    5. todo_fixme_placeholder       TODO / FIXME / XXX / HACK / "for now" /
-#                                    placeholder markers in code
+#    5. todo_fixme_placeholder       a marker in MARKER POSITION — TODO /
+#                                    FIXME / HACK / XXX as the first token of
+#                                    the line's first comment, or a BARE
+#                                    placeholder / for-now declaration. The
+#                                    marker WORD in prose is not a finding.
 #    6. skipped_test                 a skip marker in a test with no
 #                                    authorisation token on the same line
 #                                    (SKIP-OK / reason= / authoris…)
@@ -35,8 +38,12 @@
 #                                    unvalidated instrument, §11.4.115(F))
 #    8. unresolved_item              a workable item in docs/Issues.md whose
 #                                    Status is not a terminal closure value
-#    9. divergent_stale_orphan       a byte-identical duplicate tracked file
-#                                    (a §11.4.251 fork candidate)
+#    9. divergent_stale_orphan       a byte-identical duplicate of a MAINTAINED
+#                                    source file (a §11.4.251 fork candidate).
+#                                    A tracked SYMLINK is a pointer, not a
+#                                    copy, and test-fixture / per-run-evidence
+#                                    / tool-scaffolding trees hold no maintained
+#                                    copy — neither is a fork candidate
 #   10. uncatalogued_antipattern     a denylisted code anti-pattern occurrence
 #                                    with no `guardrails:allow` escape on the
 #                                    line, and not merely MENTIONED in data
@@ -70,8 +77,15 @@
 #     invisible, and a file that guards ONE delete marks the WHOLE file guarded
 #     (coarse, false-negative-prone by design — reported, never claimed
 #     complete; §11.4.287(E) carries the same boundary).
-#   * todo_fixme_placeholder: comment markup, not intent; a real TODO written
-#     as prose ("we still need to …") is invisible.
+#   * todo_fixme_placeholder: a marker is COMMENT MARKUP, not intent. Measured
+#     on this repository 2026-12-06: 139 findings, 139 CARRIERS, 0 real — the
+#     domain noun in a comment explaining what the code DETECTS, the token in a
+#     regex / string / fixture, TAP's own `# TODO` directive, an enumeration of
+#     marker words, a redacted id. The rule therefore requires MARKER POSITION.
+#     Invisible by that shape: a marker sharing its line with an unbalanced
+#     quote; `--` comments (no scanned extension uses them); a marker written
+#     mid-comment (`# see TODO: …`); and a real TODO phrased as prose ("we still
+#     need to …"), which carries no marker at all.
 #   * skipped_test: authorisation is a same-line token match; a skip authorised
 #     in a nearby comment or a CI variable reads as unauthorised.
 #   * bluff: absence of a failing exit path is a strong-but-not-conclusive
@@ -79,8 +93,14 @@
 #   * unresolved_item: reads the checked-in Issues.md status lines only; it
 #     does not read the workable-items database, so a DB-only item is invisible.
 #   * divergent_stale_orphan: EXACT byte duplicates only; near-duplicates
-#     (parameterised forks that drifted) are invisible. Legitimate duplicates
-#     (fixtures, governance copies) appear as candidates and must be dispositioned.
+#     (parameterised forks that drifted) are invisible. Measured on this
+#     repository 2026-12-06: all 22 live findings were CARRIERS — 3 stored a
+#     SYMLINK (which `sha256sum` follows, hashing the target's bytes a second
+#     time) and 19 were copies byte-identical BY CONSTRUCTION (test-fixture
+#     inputs, tracked per-run QA evidence, the SpecKit memory seed). Both shapes
+#     are now excluded (see the class-9 stage for each one's reason). Invisible
+#     by that shape: a near-duplicate fork, and a genuine fork of a maintained
+#     source file placed INSIDE a fixture / evidence / scaffolding tree.
 #   * uncatalogued_antipattern: a CLOSED denylist of shapes; any anti-pattern
 #     outside the list is invisible. The reverse error is bounded too: a shape
 #     that is only MENTIONED — quoted in a message, defined in a pattern, printed
@@ -286,7 +306,7 @@ load_class_kinds() {
                 return 1 ;;
         esac
         if [ "$(vocab_index "$cls")" = "99" ]; then
-            printf '%s: CLASS_KINDS_UNKNOWN_CLASS — %s names a class this sweep cannot emit (closed vocabulary drift)\n' "$SWEEP_NAME" "$path" "$cls" >&2
+            printf '%s: CLASS_KINDS_UNKNOWN_CLASS — %s names class %q which this sweep cannot emit (closed vocabulary drift)\n' "$SWEEP_NAME" "$path" "$cls" >&2
             return 1
         fi
         case "$seen" in
@@ -359,6 +379,47 @@ sweep_root() {
                 docs/scripts/zero_findings_sweep.md) return 0 ;;
             esac
             return 1
+        }
+
+        # ---- class 9: the closed NON-SOURCE class list ----------------------
+        # A §11.4.251 fork candidate is TWO MAINTAINED COPIES of one thing. A
+        # file in one of the classes below is not a MAINTAINED copy, so two
+        # identical files there are not a fork — each entry states its reason:
+        #   tests/fixtures/**  test INPUT data. Byte-identity between fixtures IS
+        #                      the controlled variable (er_unchanged/verifier.sh
+        #                      must equal er_changed_input/verifier.sh, and
+        #                      _shared/real_sample/ freezes live gate files on
+        #                      purpose) — a link there would stop the fixture
+        #                      isolating what it isolates.
+        #   docs/qa/**         tracked PER-RUN QA evidence. Identical content
+        #                      across two runs is the RECORD of "this run changed
+        #                      nothing"; deleting or linking it would falsify it.
+        #   .specify/**        SpecKit-managed tool scaffolding, which `specify
+        #                      init` owns: memory/constitution.md is BY
+        #                      CONSTRUCTION a copy of the
+        #                      templates/constitution-template.md it is seeded
+        #                      from (§11.4.251 is about copies WE maintain).
+        is_frozen_nonsource() {
+            case "$1" in
+                tests/fixtures/*|*/tests/fixtures/*) return 0 ;;
+                docs/qa/*) return 0 ;;
+                .specify/*) return 0 ;;
+            esac
+            return 1
+        }
+
+        # ---- class 9: a symlink stores a POINTER, never a second copy -------
+        # `sha256sum` follows links, so every TRACKED symlink used to be hashed
+        # as its target's bytes a second time and reported as a "duplicate" —
+        # exactly backwards for the inherit-by-reference form §11.4.177 MANDATES
+        # (scripts/release.sh -> release/release_all.sh, .pi/extensions/*.ts ->
+        # plugins/**). Git's mode 120000 is authoritative for a tracked file, so
+        # the census subtracts exactly the entries git reports as links. A
+        # non-git root needs NO subtraction: its census is `find -type f`, which
+        # never lists a symlink (a link is not a regular file).
+        symlinks_of() {
+            git -C "$sroot" ls-files -s -z -- . 2>/dev/null | tr '\0' '\n' \
+                | awk -F'\t' '$1 ~ /^120000/ { print $2 }' | LC_ALL=C sort -u
         }
 
         # ---- enumerate the tree (git when the root IS its own repo, else find)
@@ -446,13 +507,29 @@ sweep_root() {
             done < <(awk -F'\t' '/^[[:space:]]*#/ { next } NF < 2 { next } { print $1 "\t" $2 "\t" NR }' "$deferrals")
         fi
 
-        # ── class 3: weak_spot — shell script without `set -u` ──────────────
+        # ── class 3: weak_spot — shell ENTRYPOINT without `set -u` ──────────
+        #
+        # ROOT CAUSE (measured 2026-12-06): this detector previously flagged EVERY
+        # shell file under scripts/ lacking `set -u` — 185 findings of which 180
+        # were files where the advice is WRONG or meaningless:
+        #   * sourced libraries (65) — `set -u` in a sourced file mutates the
+        #     CALLER's shell. Recommending it there is a behaviour change, not
+        #     hardening; the finding is inverted.
+        #   * fixtures (115) — deliberately-shaped test data. A `golden_bad`
+        #     fixture SHOULD be minimal; hardening it can destroy what it tests.
+        # Only 5 of 185 were real executable entrypoints. A detector that cannot
+        # reach zero because most of its findings are false is an instrument
+        # defect (§11.4.201(1)): it trains readers to ignore the class.
+        #
+        # The filter is by ROLE, not convenience — each exclusion has a stated
+        # correctness argument in docs/research/tui_glitch_root_cause.md §10.
         if [ -s "$w/scripts_sh.txt" ]; then
             ( cd "$sroot" && tr '\n' '\0' < "$w/scripts_sh.txt" \
-                | xargs -0 -r grep -I -L -E 'set[[:space:]]+-[A-Za-z]*u|set[[:space:]]+-o[[:space:]]+nounset' 2>/dev/null ) > "$w/c3.txt"
+                | xargs -0 -r grep -I -L -E 'set[[:space:]]+-[A-Za-z]*u|set[[:space:]]+-o[[:space:]]+nounset' 2>/dev/null ) \
+                | grep -vE '(^|/)(lib|fixtures?)/|_libs?\.sh$|/golden_(good|bad)[^/]*\.sh$' > "$w/c3.txt" || true
             while IFS= read -r f; do
                 [ -n "$f" ] || continue
-                row "weak_spot" "$f" "1" "open" "" "" "shell script never enables set -u (unset-variable fragility)"
+                row "weak_spot" "$f" "1" "open" "" "" "shell ENTRYPOINT never enables set -u (unset-variable fragility); sourced libs and fixtures are excluded by role"
             done < "$w/c3.txt"
         fi
 
@@ -491,24 +568,81 @@ sweep_root() {
             done < "$w/c4.raw"
         fi
 
-        # ── class 5: todo_fixme_placeholder — code markers ──────────────────
-        # TODO/FIXME are matched anywhere (they are self-labelling even as
-        # identifiers is rare); the LOOSER prose markers match only on a
-        # comment line, so `PLACEHOLDER_RE` or a variable named `todo` is not
-        # misreported as a finding (carrier vs thing, §11.4.201(7)(a)).
-        # Open-item markers are UPPERCASE by convention and are matched
-        # CASE-SENSITIVELY: a lowercase `todo` is a variable, not a marker.
-        grep_hits "$w/code.txt" '(^|[^A-Za-z])(TODO|FIXME|HACK|XXX)([^A-Za-z]|$)' --case-sensitive > "$w/c5a.txt"
-        # Prose markers stay case-insensitive but are confined to COMMENT lines, so
-        # this repository's own domain vocabulary (it DETECTS placeholders) and any
-        # identifier or filename carrying the word are carriers, not findings.
-        grep_hits "$w/code.txt" '^[[:space:]]*(#|//|/\*|\*|--|;|<!--).*(placeholder|for now)' >> "$w/c5a.txt"
-        grep_hits "$w/code.txt" '(^|[^A-Za-z])(XXX|HACK)([^A-Za-z]|$)|for now|placeholder' \
-          | awk -F'\t' '$3 ~ /^[[:space:]]*(#|\/\/|\/\*|\*|--)/' > "$w/c5b.txt"
-        cat "$w/c5a.txt" "$w/c5b.txt" | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n | first_line_per_file > "$w/c5.txt"
+        # ── class 5: todo_fixme_placeholder — a marker, not the WORD ────────
+        # The finding is a marker the AUTHOR left as an outstanding-work note.
+        # Measured on THIS repository on 2026-12-06: 139 findings, 139 CARRIERS,
+        # 0 real — and every carrier was the WORD rather than a marker
+        # (§11.4.201(7)(a)): the domain noun in a comment explaining what the
+        # code DETECTS ("a placeholder value counts as absent"), the token
+        # inside a regex, a string or a fixture, TAP's own `# TODO` directive,
+        # and a redacted ticket id (`BOB-XXX`). Case-sensitivity and
+        # comment-line confinement (both 2026-12-06) removed part of that; what
+        # remained was every marker NAMED inside a comment about markers.
+        #
+        # The REAL condition is MARKER POSITION, judged per line:
+        #   * the token is the first thing after the line's FIRST comment
+        #     marker — a later `#` is content (a TAP directive, a quoted word),
+        #     and a token mid-sentence is the object of a sentence;
+        #   * that comment marker is not inside a string literal (quote parity
+        #     before it) — `printf '# TODO: …'` WRITES a marker, it is not one;
+        #   * the token is a marker label (`TODO:`, `FIXME(owner):`, a bare
+        #     `TODO`), never an enumeration of marker words (`TODO/TBD`,
+        #     `FIXME / xxx+`) — those list what the code treats as a marker;
+        #   * the prose words stay markers only as a BARE declaration — the
+        #     whole comment body is `placeholder` / `for now`.
+        # §11.4.201(1): the rule must still fire on a REAL marker, so the
+        # golden-good/golden-bad table below is part of the contract.
+        # STATED LIMITS (§11.4.6): a marker sharing its line with an unbalanced
+        # quote is not seen; `--` comments (SQL/Lua/Haskell) are not matched
+        # because no scanned extension uses them; a token written mid-comment
+        # (`# see TODO: …`) is not a finding.
+        grep_hits "$w/code.txt" '(TODO|FIXME|HACK|XXX|placeholder|for now)' \
+          | awk -F'\t' '
+            BEGIN { SQ = sprintf("%c", 39) }
+            {
+                line = $3; pos = 0; skip = 0; body = ""
+                if (line ~ /^[[:space:]]*\*/) {
+                    sub(/^[[:space:]]*\*[[:space:]]?/, "", line)     # block-comment continuation
+                    body = line
+                } else {
+                    n = length(line)
+                    for (i = 1; i <= n; i++) {
+                        c = substr(line, i, 1)
+                        if (c == "#") {
+                            if (i > 1 && substr(line, i - 1, 1) == "{") continue   # ${#var} is an operator
+                            pos = i; skip = 1; break
+                        }
+                        if (c == "/" && substr(line, i, 2) == "//") {
+                            if (i > 1 && substr(line, i - 1, 1) == ":") continue   # a URL scheme
+                            pos = i; skip = 2; break
+                        }
+                        if (c == "/" && substr(line, i, 2) == "/*") { pos = i; skip = 2; break }
+                        if (c == "<" && substr(line, i, 4) == "<!--") { pos = i; skip = 4; break }
+                    }
+                    if (pos == 0) next
+                    dq = 0; sq = 0
+                    for (i = 1; i < pos; i++) {
+                        c = substr(line, i, 1)
+                        if (c == "\"") dq++
+                        else if (c == SQ) sq++
+                    }
+                    if (dq % 2 != 0 || sq % 2 != 0) next        # the marker sits inside a literal
+                    body = substr(line, pos + skip)
+                }
+                sub(/^[[:space:]]+/, "", body); sub(/[[:space:]]+$/, "", body)
+                if (body == "") next
+                if (body ~ /^(TODO|FIXME|HACK|XXX)([^A-Za-z]|$)/) {
+                    if (body ~ /^(TODO|FIXME|HACK|XXX)[[:space:]]*\//) next   # an enumeration of words
+                    print $1 "\t" $2
+                    next
+                }
+                low = tolower(body)
+                sub(/[.!]+$/, "", low)
+                if (low == "placeholder" || low == "for now") print $1 "\t" $2
+            }' > "$w/c5.txt"
         while IFS=$'\t' read -r f ln; do
             [ -n "${f:-}" ] || continue
-            row "todo_fixme_placeholder" "$f" "$ln" "open" "" "" "TODO/FIXME/XXX/HACK/for-now/placeholder marker in code"
+            row "todo_fixme_placeholder" "$f" "$ln" "open" "" "" "outstanding-work marker (TODO/FIXME/HACK/XXX) in marker position, or a bare placeholder/for-now declaration"
         done < "$w/c5.txt"
 
         # ── class 6: skipped_test — skip without an authorisation token ─────
@@ -584,8 +718,27 @@ sweep_root() {
         fi
 
         # ── class 9: divergent_stale_orphan — byte-identical duplicates ─────
+        # A §11.4.251 fork candidate is TWO MAINTAINED COPIES of one thing.
+        # Measured on this repository 2026-12-06: all 22 live findings were
+        # CARRIERS of that shape — 3 were SYMLINKS (a pointer, the inherit-by-
+        # reference form §11.4.177 MANDATES, hashed a second time because
+        # `sha256sum` follows the link) and 19 were copies byte-identical BY
+        # CONSTRUCTION (test-fixture inputs, tracked per-run QA evidence, the
+        # SpecKit seed). Two refinements, each asserting the shape's REAL
+        # condition (§11.4.201(7)(a)) instead of a MENTION of it: a symlink is
+        # dropped from the census (`symlinks_of`, above), and a file in the
+        # closed non-source class list (`is_frozen_nonsource`, above) is not a
+        # MAINTAINED copy and is therefore not a fork candidate.
         if [ -s "$w/hashable.txt" ]; then
-            ( cd "$sroot" && tr '\n' '\0' < "$w/hashable.txt" | xargs -0 -r sha256sum 2>/dev/null ) \
+            symlinks_of > "$w/symlinks.txt"
+            LC_ALL=C comm -23 "$w/hashable.txt" "$w/symlinks.txt" > "$w/hashable_realfiles.txt"
+            while IFS= read -r f; do
+                [ -n "$f" ] || continue
+                is_frozen_nonsource "$f" || printf '%s\n' "$f"
+            done < "$w/hashable_realfiles.txt" > "$w/hashable_candidates.txt"
+        fi
+        if [ -s "$w/hashable_candidates.txt" ]; then
+            ( cd "$sroot" && tr '\n' '\0' < "$w/hashable_candidates.txt" | xargs -0 -r sha256sum 2>/dev/null ) \
               | awk '{ h = $1; f = $2; for (i = 3; i <= NF; i++) f = f " " $i;
                        if (h == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") next;  # empty file
                        print h "\t" f }' \
@@ -968,6 +1121,25 @@ EOF
 """Enumerates the REAL `git stash list` and `git worktree list` state."""
 print("prose only")
 EOF
+    # class-5 CARRIERS that must NOT fire: the marker WORD in prose, in a regex,
+    # in a string this test would WRITE, an enumeration of marker words, TAP's own
+    # `# TODO` directive, and a redacted id. Measured on this repository
+    # 2026-12-06: 139/139 class-5 findings were these shapes (§11.4.201(7)(a)).
+    cat > "$nc/scripts/mention_markers.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+# checks a widget file has no TODO markers (the noun, not a marker)
+printf '%s\n' '# TODO: wire the seam here one day'
+case "$did" in *TODO*|*TBD*) echo named ;; esac
+# FIXME / xxx+ / your[_-]... is a template or fixture
+#   tapfail   a TAP "not ok" line (not # TODO / # SKIP);
+EOF
+    cat > "$nc/scripts/mention_markers.py" <<'EOF'
+import re
+
+PLACEHOLDER_RE = re.compile(r"^\s*(UNKNOWN|TODO|TBD|FIXME)\b", re.IGNORECASE)
+ROWS = ["1..2\nok 1 a\nnot ok 2 b # TODO later", "PASS"]
+EOF
     cat > "$nc/docs/Issues.md" <<'EOF'
 ## CON-002 (closed) — finished
 
@@ -979,6 +1151,27 @@ EOF
     cat > "$nc/scripts/gates/gate_ledger_deferrals.tsv" <<'EOF'
 # gate	item	note
 EOF
+
+    # class-9 CARRIERS that must NOT fire (measured on this repository
+    # 2026-12-06: all 22 live findings were these four shapes, none a fork).
+    # (a) a tracked SYMLINK is a pointer, not a second copy — the inherit-by-
+    #     reference form §11.4.177 MANDATES. One real file + one link to it.
+    mkdir -p "$nc/plugins/pi-x" "$nc/.pi/extensions"
+    printf 'export const x = 1;\n' > "$nc/plugins/pi-x/x.ts"
+    ln -s ../../plugins/pi-x/x.ts "$nc/.pi/extensions/x.ts"
+    # (b) two TEST-FIXTURE files whose byte-identity IS the controlled variable.
+    mkdir -p "$nc/tests/fixtures/unchanged" "$nc/tests/fixtures/changed_input"
+    printf 'print("fixture verifier")\n' > "$nc/tests/fixtures/unchanged/verifier.py"
+    printf 'print("fixture verifier")\n' > "$nc/tests/fixtures/changed_input/verifier.py"
+    # (c) two PER-RUN QA EVIDENCE files: identical content is the RECORD of
+    #     "this run changed nothing".
+    mkdir -p "$nc/docs/qa/run1" "$nc/docs/qa/run2"
+    printf '# Run record\n\nno change between the two rounds\n' > "$nc/docs/qa/run1/out.md"
+    printf '# Run record\n\nno change between the two rounds\n' > "$nc/docs/qa/run2/out.md"
+    # (d) the SPEC-KIT SEED: memory/ is BY CONSTRUCTION a copy of templates/.
+    mkdir -p "$nc/.specify/templates" "$nc/.specify/memory"
+    printf '# [PROJECT_NAME] Constitution\n\n## Core Principles\n' > "$nc/.specify/templates/constitution-template.md"
+    printf '# [PROJECT_NAME] Constitution\n\n## Core Principles\n' > "$nc/.specify/memory/constitution.md"
 
     # ---- run the REAL detectors over each fixture -------------------------
     local good_rows bad_rows nc_rows
