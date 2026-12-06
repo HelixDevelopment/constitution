@@ -297,3 +297,41 @@ working tree was restored to HEAD and re-verified: syntax OK, selftest 0, live
 run 0 with 1247 rows. The agent's fuller rewrite was preserved at `stash@{0}`
 for review rather than discarded — it contains real insight (measured carrier
 counts for the `rm` sites) even though its edit broke the detector.
+
+---
+
+## Addendum 2026-12-06 (3) — fifth instrument-aim error: I judged 533 gates against a file that was not there
+
+While asking "are the 525 `OWED-GATE` deferrals real or placeholder?", I ran:
+
+```
+grep -q "$g" constitution/Constitution.md
+```
+
+and got **0 of 533**. I was one step from concluding the entire gate backlog was
+fabricated placeholder rows.
+
+The Constitution is at **`Constitution.md` at the repo root** — there is no
+`constitution/Constitution.md` in this repository (that path is how CONSUMER
+projects vendor it). `grep` on a non-existent file returns 1, so my loop counted
+"not found" 533 times and printed a perfectly clean, perfectly wrong zero.
+
+With the correct path: **522 of 533 names ARE in the Constitution.** The backlog
+is real, distinct, anchored gates — not placeholders.
+
+This is the fifth instance of one pattern in this session:
+
+| # | Measured | Should have measured |
+|---|---|---|
+| 1 | the text `set -u` | the file's role |
+| 2 | the word `placeholder` | a real marker |
+| 3 | the parent shell's CPU | the leaf PID |
+| 4 | `bash file.py` | `python3 file.py` |
+| 5 | `constitution/Constitution.md` | `Constitution.md` |
+
+**The specific sub-lesson here is new and worth stating:** `grep` on a missing
+file is indistinguishable from `grep` finding nothing. A search that cannot fail
+loudly will always report a clean result. The control needle that would have
+caught it is trivial — grep for a string I KNOW is in the Constitution, through
+the same path, and require a hit. I did that for the gate names and not for the
+file. §11.4.201(7)(b), again, and this time the missing control was one line.
