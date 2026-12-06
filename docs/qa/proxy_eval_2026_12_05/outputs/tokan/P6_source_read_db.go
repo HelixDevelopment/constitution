@@ -1,3 +1,5 @@
+//go:build ignore
+
 // db.go — SQLite access layer for the workable-items single-source-of-truth.
 //
 // §11.4.93 / §11.4.95: the DB at docs/workable_items.db is the authoritative
