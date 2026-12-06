@@ -1,0 +1,14 @@
+== validate_bridge.sh — run 20261206T160646Z ==
+   root: /home/milosvasic/Projects/constitution
+   report-file: /home/milosvasic/Projects/constitution/qa-results/hxc159/bridge_layers/20261206T160646Z/report.json
+   [DROPPED] check 1: SuperBridge MCP server health-check — L5 does not exist as software (T-B1.01 measured NONEXISTENT via two independent derivations, T-B3.01 recorded upstream) — a check that can never pass on any host is dropped, not permanently failed, per T-B2.03.2.
+   [PASS] check 2: speckit-specify extension loads — SKILL.md present + well-formed in: .claude/skills
+   [PASS] check 3: speckit-plan extension loads — SKILL.md present + well-formed in: .claude/skills
+   [PASS] check 4: speckit-tasks extension loads — SKILL.md present + well-formed in: .claude/skills
+   [PASS] check 5: superspec status returns valid JSON (scope-narrowed: command present + extension Enabled — see header) — commands/status.md present; 'specify extension list --json' shows superspec enabled=true
+   [FAIL] check 6: superb check passes on constitution files — superb is NOT installed on this host (DESIGNED-ONLY per the probe; HIGH-risk supply-chain dependency requiring an explicit §11.4.66 operator-vetted install per T-B2.02) — this is the CORRECT, expected state absent that decision, but the check honestly reports FAIL rather than a silent skip-as-pass
+   [FAIL] check 7: Helix LLM Gateway reachable — curl to https://localhost:8443/ did not complete a round-trip (rc=7, http_code=000)
+   [FAIL] check 8: llama.cpp RPC backend health-check — rpc-server not running (L7 measured PARTIAL by the probe — the -DGGML_RPC=ON build flag is documented but the binary has not been built on this host; the vendored source exists at submodules/llmctl/submodules/llama.cpp, so the build is a real provisioning step, not missing software; tracked as a separate follow-on item per spec.md §7, out of scope for this installer/validator pair)
+   ─────────────────────────────────────────
+   4/7 EVALUABLE CHECKS PASSED (1 check DROPPED — see check 1) — bridge NOT fully ready; see FAIL reasons above
+== validate_bridge.sh: FAIL (4/7) ==

@@ -1,5 +1,13 @@
 # pyrightconfig.json — why it is configured this way
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T17:20:00Z |
+| Status | active |
+| Status summary | Plain-JSON config + the five documented false-positive mechanisms |
+
+
 **The config itself is deliberately PLAIN JSON with no comments.** Two independent tools read
 this file and they disagree about comment syntax: pyright accepts JSONC (`//` line comments),
 while a strict JSON parser rejects them outright. Rather than pick a side, the file is plain

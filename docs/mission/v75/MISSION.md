@@ -140,3 +140,39 @@ CON-645 should now be narrowed to.
 Phase 1's prompt archaeology reads 257 transcript files, not the ledger — because the ledger has
 4 rows. If the hook is not installed on a host, "process all prompts we have ever given" has no
 mechanical source. Recorded, not hidden.
+
+---
+
+## Spec 001 Phase 1 (Setup) — executed 2026-12-06, evidence captured
+
+Artifacts in `docs/mission/v75/spec001/`.
+
+| Task | Command | rc | Result |
+|---|---|---|---|
+| **T001** | `validate_bridge.sh` | **1** | `4/7 EVALUABLE CHECKS PASSED (1 check DROPPED — see check 1) — bridge NOT fully ready` |
+| **T002** | `cm_status_custody_sweep.sh` | **1** | `CUSTODY: done=102 complete=4 incomplete=98 ratchet=61 new=37` |
+| **T003** | `workable-items validate` | **0** | `OK — 621 items, all invariants satisfied` |
+| **T004** | `doc_header_scaffold.py --check` | **1** | `VERDICT: FAIL (§11.4.44 debt remains: 4 document(s))` |
+
+### T002 is the important row — the fan-out is DEGRADING custody
+
+Custody was `done=88 complete=4 incomplete=84 new=23` when wave 15 finished. It is now
+**`done=102 incomplete=98 new=37`**. Fourteen more done-claims appeared with no `guard_registry`
+row, while `complete` stayed at exactly **4**.
+
+That is not incidental — it is the mechanism: agents close items correctly by their own lights,
+and closing requires a guard row that the schema cannot express for evidence-only closures. So
+every wave of remediation makes the custody signal worse unless closing and guarding move
+together.
+
+**Consequence for this mission:** §11.4.58's parallel PWU pipeline CANNOT be run naively against
+this tracker. Any wave that closes items must also produce the guard row in the same unit of work,
+or the release gate reddens faster than the backlog shrinks. Recorded as a hard constraint on
+Phase 4, not a note.
+
+### T001 — the bridge is a mission precondition and it is NOT ready
+
+The Superspec bridge is what the operator's mandate names as the execution vehicle ("Superpowers
+via bridge extension (Superspec)"). 4/7 evaluable checks pass and one check is DROPPED. Bringing
+the bridge to 7/7 is now a Phase 3 blocking prerequisite, because Phases 4-8 are specified to run
+through it.

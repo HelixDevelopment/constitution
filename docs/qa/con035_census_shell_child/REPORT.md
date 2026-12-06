@@ -1,5 +1,13 @@
 # CON-035 — env-census BASH misses: reproduction, fix, and evidence
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T17:22:00Z |
+| Status | active |
+| Status summary | Evidence record; header authored retroactively for §11.4.44 |
+
+
 Instrument: `scripts/gates/lib/gate_env_census.py` (the §11.4.201(6)-(8) ambient-environment census).
 Item: CON-035 — "env-census BASH misses: (a) a line continuation after a builtin, (b) a quote-spliced command name
 (`ba""sh`), (c) false positives on string literals that merely mention the name."

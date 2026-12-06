@@ -1,5 +1,13 @@
 # CON-034 and CON-036 — deferred with transcripts (2026-12-06, worker session, HEAD 6880453a)
 
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T17:22:00Z |
+| Status | active |
+| Status summary | Evidence record; header authored retroactively for §11.4.44 |
+
+
 Neither item was reproduced inside its 6-minute budget. Both are left OPEN (Status Queued) with the exact commands and
 observations below. No closure is claimed.
 

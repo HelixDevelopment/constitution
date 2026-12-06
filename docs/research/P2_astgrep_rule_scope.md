@@ -1,3 +1,13 @@
+# P2 — why the ast-grep rule cannot scope function-body try/except
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T17:30:00Z |
+| Status | active |
+| Status summary | Root-cause analysis: the ast-grep rule cannot scope function-body try/except |
+
+
 
 ---
 
