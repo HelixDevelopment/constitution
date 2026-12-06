@@ -1,6 +1,6 @@
 # cm_killpg_pgid_guard.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T15:31:50Z
 
 ## Overview
 `CM-KILLPG-PGID-GUARD` for **§11.4.263** (the BOB-126 forensic anchor).

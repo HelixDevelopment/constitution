@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 12 |
+| Revision | 13 |
 | Created | 2026-11-12 |
-| Last modified | 2026-11-16T23:30:00Z |
+| Last modified | 2026-12-06T15:35:01Z |
 | Status | draft (pending independent review) |
 | Status summary | Reference for every option, state, reason, exit code, report field, integration point and safety property of the sync-all-upstreams engine. |
 | Authority | Constitution §2.1, §11.4.10, §11.4.37, §11.4.50, §11.4.71, §11.4.84, §11.4.113, §11.4.164, §11.4.233(G), §11.4.263, §11.4.273, §11.4.288(D), §12. The canonical text wins where this manual and the constitution disagree. |
@@ -398,11 +398,15 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
   running now. The engine now refuses such a write before it
   starts (`blocked:in-progress:<name>`). When a write fails with any status, the engine also compares HEAD
   and the index (`git ls-files -s -z`) with their state before the write. If either changed, it reports
-  `write-left-changes:<op>`, FAILED, and keeps the marker (`write-interrupted`). Known limit: a failed write
-  that changed only the work tree (not HEAD, not the index) is read as settled, because it cannot be told from
-  a user's edit made in the same moment without comparing file content with the target; no such case was
-  measured with git 2.53, nothing is lost (the next run reports the tree dirty), and the content comparison is
-  tracked as CON-PENDINGsync1 (filed in review round 11; RV10-4). The next run then attributes
+  `write-left-changes:<op>`, FAILED, and keeps the marker (`write-interrupted`). A failed write that changed only
+  the WORK TREE is compared too (CON-537): one `git status` read, then `git ls-tree -r -z` of the write's target
+  tree, and every tracked path that differs from the (unchanged) index but holds byte-for-byte the target tree's
+  content was written BY THIS WRITE, so it is reported `write-left-changes:<op>`, FAILED, and the marker is
+  kept. A tracked path whose content equals neither the index nor the target is your own edit and is NOT blamed,
+  and neither is an untracked path: those stay settled (`write-marker-cleared`). Cost, stated: one extra
+  `git status` and, only when a tracked path changed, one `git ls-tree` per failed write; a compare that cannot
+  be read is not settled (the marker is kept), never a silent settle. Nothing is lost either way (the next run
+  reports the tree dirty). The next run then attributes
   the leftovers to the write, never to you. An earlier marker that cannot be removed (for example the git
   directory is not writable) is kept and reported `write-marker-kept:cannot-remove:<reason>`; it is never
   reported as cleared. A non-regular object at the marker path (FIFO, directory, socket, symbolic link,
@@ -491,10 +495,11 @@ system only). `--branch` accepts ASCII only; a root branch with other letters is
 fetch wins and the engine does not detect it; symbolic-link tracking refs in the file system that git 2.53 does not
 list are not seen (the pin then has no upstream: ATTENTION). A pin counts as "on a remote" only through a ref
 under a CONFIGURED remote (RV13-5): a stale `refs/remotes/<removed remote>/x` does not. A failed
-write that changed only the work tree is read as settled (see Safety properties;
-tracked as CON-PENDINGsync1). The defaults are `off` (setup) and `offline` (hook step 5c); the operator decision of 2026-11-14 to
+write that changed only the work tree is compared with the write's target tree, so the content the write left is
+blamed on the write (`write-left-changes`) while your own edit and an untracked path stay settled (see Safety
+properties; CON-537). The defaults are `off` (setup) and `offline` (hook step 5c); the operator decision of 2026-11-14 to
 make them on, online and bounded is owed work, tracked as CON-PENDINGsync2. Follow-up ids (review round 12,
-RV11-3): `CON-PENDINGsync1`, `CON-PENDINGsync2` and the vehicle item `CON-PENDINGsync3` are placeholders (their
+RV11-3): `CON-PENDINGsync2` and the vehicle item `CON-PENDINGsync3` are placeholders (their
 round-11 numbers collide with main); the lander mints the real ids through the workable-items engine. Object
 lookup (review round 12): a corrupted commit-graph file can still give wrong ancestry (git trusts it; not
 neutralised, UNCONFIRMED whether `core.commitGraph=false` would be needed), and `GIT_TEST_*` variables of the

@@ -1,7 +1,7 @@
 # Task guide — deliver a change as a pull request
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T15:31:49Z
 
 Manual: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md) (phases, exit
 codes, reason codes, configuration). FAQ: [`docs/faq/pr_delivery_faq.md`](../faq/pr_delivery_faq.md).

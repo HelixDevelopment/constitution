@@ -1,0 +1,5 @@
+### mutation applied: has_line "$(s200 ...)" -> has_txt untruncated tail (the pre-CON-212 assertion)
+RESULT U59 FAIL convention file <project>/config/index/writer_limits.yaml is discovered without any env; an explicit CG_SAFE_LIMITS_FILE overrides it; a non-regular convention path (directory, DANGLING SYMLINK) is refused
+  detail[U59]: r=1000
+SUMMARY cases=1 failed=1
+rc=0

@@ -76,6 +76,7 @@
 #   §11.4.201, §11.4.74, §9.2 (nothing shared is modified).
 # ============================================================================
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -159,6 +160,22 @@ def plan_all(src, ids):
                                 "files": files, "detail": p.detail}
         applied.append(mod.PATCH_ID)
     return view, applied, report
+
+
+def take_build_lock(dst, blocking):
+    """<dst>.build.lock held for the whole build, or None when another build of this key holds it.
+
+    The lock is what stops a REUSED run from deleting the <dst>.partial that a CONCURRENT --force build of the same
+    key is filling (CON-171): the build takes it exclusively before it touches <dst>.partial, and the REUSED path
+    takes it WITHOUT blocking and simply leaves a partial it does not own alone.
+    """
+    fd = os.open(dst + ".build.lock", os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
 
 
 def runner_in_use(dst):
@@ -280,14 +297,25 @@ def main():
         if os.path.isfile(receipt_path) and not args.force:
             rc = load_receipt(receipt_path)
             if receipt_valid(rc, src, dst, view, applied, key):
-                if os.path.lexists(tmp):  # a stale half-built copy from an interrupted run
-                    shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(tmp) else os.remove(tmp)
+                # A stale half-built copy from an interrupted run is removed, but NEVER one a concurrent build of the
+                # same key is filling: that build holds <dst>.build.lock, and a lock we cannot take means leave it alone.
+                lock = take_build_lock(dst, blocking=False)
+                if lock is not None:
+                    try:
+                        if os.path.lexists(tmp):
+                            shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(tmp) else os.remove(tmp)
+                    finally:
+                        os.close(lock)
                 print(binp if args.print_bin else json.dumps({"status": "REUSED", "runner": binp, **rc}, indent=2))
                 return 0
         if os.path.exists(dst):
             users = runner_in_use(dst)
             if users:
                 raise Refuse(f"runner dir {dst} is in use by live PID(s) {users} — refusing to replace it")
+        os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)   # the lock file lives beside dst: its parent must exist
+        lock = take_build_lock(dst, blocking=False)
+        if lock is None:
+            raise Refuse(f"another build of runner key {key} holds {dst}.build.lock — refusing to build over it")
         if os.path.lexists(tmp):
             shutil.rmtree(tmp) if os.path.isdir(tmp) and not os.path.islink(tmp) else os.remove(tmp)
         os.makedirs(os.path.dirname(dst), exist_ok=True)

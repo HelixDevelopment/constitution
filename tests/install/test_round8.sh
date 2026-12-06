@@ -8,9 +8,11 @@
 #   M-1..M-6 minor findings (default --run-setup on path, --recurse-submodules refusal layer, pgid==pid guard,
 #        trailing dot/space strip in hi_restore_rel, deny-list note, failed blobless clone mv collision).
 # Usage: bash tests/install/test_round8.sh   Exit 0 all pass · 1 a case failed · 2 env error.
+# shellcheck disable=SC2034  # read by lib.sh's finish()
 T_NAME=round8
 # shellcheck source=lib.sh
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+# shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 new_sandbox
 mkdir -p "$SB/up"; make_upstream "$SB/up" || exit 2
@@ -31,6 +33,7 @@ check "locked index: updater fails (non-zero)" eval '[ "$RC" != 0 ]'
 eq "locked index: submodule moved (constructed by the real checkout)" "$V1" "$(git -C "$P/submodules/constitution" rev-parse HEAD)"
 eq "locked index: gitlink still old" "$V0" "$(gitlink "$P")"
 check "failure message tells to re-run" grep -qi 're-run' <<<"$OUT"
+check "stale index.lock (updater): the failure NAMES index.lock" grep -q 'index.lock' <<<"$OUT"
 unlockidx "$P"
 upd "$P" --no-hook --check; check "--check on the half-done state reports UPDATE_AVAILABLE=yes" grep -q 'UPDATE_AVAILABLE=yes' <<<"$OUT"
 eq "--check changed nothing" "$V0" "$(gitlink "$P")"
@@ -45,7 +48,11 @@ echo "# I-1 installer (update path) on the same half-done state"
 P="$SB/i1b"; mkinstalled "$P"
 advance_upstream "$SB/up" helixconstitution-v999.2 || exit 2; V2="$(tagsha "$SB/up" helixconstitution-v999.2)"
 G0="$(gitlink "$P")"; lockidx "$P"; run_installer "$P" "${BASE[@]}"; check "installer with locked index: non-zero" eval '[ "$RC" != 0 ]'
-eq "gitlink still old" "$G0" "$(gitlink "$P")"
+# The stale-lock branch the chaos loop below also covers (a lock no process holds, left by a killed git) is
+# EXERCISED here deterministically: a random kill rarely lands in git's openat(index.lock) window, so without this
+# case the branch's two assertions never ran and a mutant that drops the loud refusal survived (CON-364 / M9).
+check "stale index.lock (no holder): the failure NAMES index.lock, not a generic error" grep -q 'index.lock' <<<"$OUT"
+eq "stale index.lock: gitlink unchanged by the refused run" "$G0" "$(gitlink "$P")"
 unlockidx "$P"; run_installer "$P" "${BASE[@]}"
 eq "installer re-run converges (exit 0)" 0 "$RC"
 eq "installer re-run: gitlink new" "$V2" "$(gitlink "$P")"
@@ -93,13 +100,30 @@ eq "built-in re-run exit 0" 0 "$RC"; eq "built-in re-run: gitlink is v72.1" "$(t
 check "built-in re-run says it finished the update" grep -q 'finishing an interrupted' <<<"$OUT"
 
 echo "# I-1 --commit resume: gitlink staged by an earlier run, commit never made"
+# shellcheck disable=SC2034  # both are read by the eval string at the --commit resume check below
 P="$SB/i1f"; mkinstalled "$P"; advance_upstream "$SB/up" helixconstitution-v999.6 || exit 2; V6="$(tagsha "$SB/up" helixconstitution-v999.6)"
 upd "$P" --no-hook; eq "stage-only update exit 0" 0 "$RC"; h0="$(git -C "$P" rev-parse HEAD)"
 upd "$P" --no-hook --commit; eq "re-run with --commit exit 0" 0 "$RC"
+# shellcheck disable=SC2034  # V6 and h0 are read by the eval string below, which the checker cannot see into
 check "the commit was made by the resumed run" eval '[ "$(git -C "$P" rev-parse HEAD)" != "$h0" ] && [ "$(git -C "$P" rev-parse HEAD:submodules/constitution)" = "$V6" ]'
 upd "$P" --no-hook --commit; check "then nothing more to do" grep -q 'already up to date' <<<"$OUT"
 
 if [ "${R8_SKIP_CHAOS:-0}" != 1 ]; then
+own_group() { # PID -> 0 when PID leads its OWN process group (pgid == pid, and pid > 1)
+  local p="$1" g
+  g="$(ps -o pgid= -p "$p" 2>/dev/null | tr -d ' ')"
+  [[ "$g" =~ ^[0-9]+$ ]] && [ "$g" -gt 1 ] && [ "$g" = "$p" ]
+}
+echo "# own_group control needles: a setsid'd process leads its own group, a plain background child of this shell does not"
+# the guard the chaos loop signals through; a guard that answered 'yes' for this shell's OWN group would signal the
+# test itself, and one that always answered 'no' would never exercise the kill path. Both needles, so both die.
+( exec python3 -I -c 'import os, sys; os.execvp(sys.argv[1], sys.argv[1:])' setsid sleep 60 ) & op=$!
+sleep 0.2
+check "own_group needle: a setsid'd process leads its own group" own_group "$op"
+if [ "$op" -gt 1 ]; then kill "$op" 2>/dev/null; wait "$op" 2>/dev/null; fi
+sleep 60 & sp=$!
+check "own_group needle: a plain background child of this shell does not lead a group" eval '! own_group "$sp"'
+if [ "$sp" -gt 1 ]; then kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null; fi
 drain_session() { # SID SECONDS -> 0 when no process of the session is left within SECONDS (polled every 0.1 s)
   # The SESSION, not the process group: a member can sit in a group of its own inside the killed session (uutils
   # `timeout` makes one, measured), and `kill -0 -- -PGID` does not see it. Only ps's OUTPUT decides (ps exits 1
@@ -152,7 +176,7 @@ for sig in INT TERM; do
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')"
     # only the installer's OWN group (setsid made pid == pgid): read before setsid ran, pgid would be this test's
     # group, and signalling it would hit the test itself (never seen: 0 of 200 probes at 0.05 s, but never assumed)
-    if [[ "$pgid" =~ ^[0-9]+$ ]] && [ "$pgid" -gt 1 ] && [ "$pgid" = "$pid" ]; then kill -s "$sig" -- "-$pgid" 2>/dev/null
+    if own_group "$pid"; then kill -s "$sig" -- "-$pid" 2>/dev/null
     elif [ -n "$pgid" ]; then echo "# update SIG$sig after ${delay}s: pgid $pgid is not the installer's own group (pid $pid): no signal sent"; fi
     wait "$pid" 2>/dev/null; rc1=$?; [ "$rc1" != 0 ] && cut=$((cut+1))
     # `wait` returns when the installer itself is gone; members of its session (the delegated updater, a git child,
@@ -185,12 +209,11 @@ RB="$SB/rb"; mkdir -p "$RB"; git init -q --bare "$RB/remote.git"; git init -q --
 PS="$RB/my proj dir"; new_project "$PS"; git -C "$PS" remote add origin "$RB/remote.git"; git -C "$PS" push -q origin HEAD:refs/heads/main
 git -C "$PS" fetch -q origin
 pushcase() { # NAME action-command... — marks before, run the push, marks after; sets PUSHED=0/1
-  local name="$1"; shift
+  shift   # the case name is carried by the eq/check label at the call site, not used here
   local b a; b="$(O_ROOT="$PS" S_SUBREL=submodules/constitution hi_push_marks)"
   ( cd "$PS" && "$@" ) >/dev/null 2>&1
   a="$(O_ROOT="$PS" S_SUBREL=submodules/constitution hi_push_marks)"
   if hi_push_changed "$b" "$a"; then PUSHED=1; else PUSHED=0; fi
-  PB="$b"; PA="$a"
 }
 HELIX_INSTALLER_LIB_MODE=1 . "$INSTALLER"
 b0="$(O_ROOT="$PS" S_SUBREL=submodules/constitution hi_push_marks)"

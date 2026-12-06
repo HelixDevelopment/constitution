@@ -1,0 +1,9 @@
+# CON-170 / CON-176 evidence — paired mutation suite: baseline (GREEN) + I1-2a (CON-170) and RP3 (CON-176) mutants KILLED
+run at 2026-12-06T15:29:47Z
+ok   baseline: unmutated copies pass (SUMMARY pass=24 fail=0 skip=0)
+killed N1a (2 failing case(s): P2i: a planted directory symlink is NOT reused (status=REUSED);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
+killed N1b (2 failing case(s): P2j: a retargeted shipped symlink is NOT reused (shipped=True, status=REUSED, target='/etc/hostname');P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
+killed N1c (1 failing case(s): P5: a forced P3b skip exits 77 with a counted reason line (rc=0, last='SUMMARY pass=22 fail=0 skip=1 (ski;)
+killed RP3 (2 failing case(s): P2k: a REWRITTEN (still executable) launcher is NOT reused (status=REUSED, restored=False);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
+killed I1-2a (2 failing case(s): P1d: commented OPENER without a closer refuses with no runner (rc=0, dst_exists=True);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (fai;)
+SUMMARY mutants=5 killed=5 survivors=0 not_applicable=0

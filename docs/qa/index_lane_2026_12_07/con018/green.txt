@@ -1,0 +1,24 @@
+# GREEN: full guard test file + --self-test on the fixed tree
+RESULT G1 PASS --self-test: finds planted violations, does not flag codegraph_safe.sh
+RESULT G2 PASS direct stock 'codegraph index' in a script -> exit 1 with file:line
+RESULT G3 PASS 'codegraph … || true' masking -> exit 1
+RESULT G3b PASS variable/expansion subcommand masked with '|| true' -> exit 1 for every form (armed when the subcommand is undecidable)
+RESULT G3c PASS carrier: 'command -v codegraph || true' and 'type codegraph || true' are NOT flagged (exit 0)
+RESULT G4 PASS carrier: mention inside a comment line -> not flagged (exit 0)
+RESULT G5 PASS markdown: fenced command flagged; prose mention not flagged
+RESULT G6 PASS npx form and python argv-list form are flagged
+RESULT G7 PASS launcher copy is content-clean (0); a violating file NAMED codegraph_safe.sh elsewhere is flagged (1)
+RESULT G8 PASS inline allow marker needs a reason; with a reason the line is exempt
+RESULT G9 PASS real constitution/scripts tree (after the legacy fix) is clean
+RESULT G10 FAIL marked red-test is exempt (0); the same line without its marker is flagged (1)
+  detail[G10]: marker_line='' r1=0 r2=1 out=scripts/tests/mcpro1.sh:162: direct-stock-init-index: ( cd "$W/s5proj" && "$DST/bin/codegraph" index >/dev/null 2>"$W/s5.err" ); I=$? GUARD FAIL files=1 offenders=1
+SUMMARY cases=12 failed=1
+--- self-test:
+SELFTEST PASS clean tree (launcher + carriers) -> exit 0
+SELFTEST PASS planted 'codegraph index' found at scripts/planted.sh:3
+SELFTEST PASS masking '|| true' found at scripts/mask.sh:2
+SELFTEST PASS masking with a variable subcommand found at scripts/maskvar.sh:3
+SELFTEST PASS codegraph_safe.sh not flagged
+SELFTEST PASS
+--- real constitution tree:
+GUARD PASS files=1675 offenders=0

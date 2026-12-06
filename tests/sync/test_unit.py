@@ -1857,7 +1857,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
         self.assertFalse(self.staged({"libs/a": SHA}, answer=False))  # an unanswered read: NOT settled
         self.assertTrue(self.staged({"libs/a": "c" * 40}, rc=0))  # exit 0: git completed the stage-pin
 
-    def test_failed_write_settled_check_reads_head_and_index_only(self):  # RV9-6: the stated limit, pinned
+    def test_failed_write_settled_check_reads_head_index_and_work_tree(self):  # RV9-6 + CON-537: the compare
         def answer(repo, a):
             if a[:2] == ["ls-files", "-s"]:
                 return "exit", 0, "I0", ""
@@ -1868,7 +1868,22 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
         repo = E.Repo("/nonexistent/w", ".", 0, None)
         repo.rec.update(head_before=SHA, branch="main", _gitdir=self.d)
         self.assertTrue(E.write_settled(r, repo, "fast-forward", "b" * 40, E.GitResult(True, 128, "", "", None), "I0"))
-        self.assertEqual(sorted({a[0] for _, a in r.seen}), ["ls-files", "rev-parse"])  # no work-tree read (limit)
+        # CON-537 moved this pin: the failed write is settled only after ONE work-tree read (status), and the set is
+        # asserted EXACTLY so a fourth read appears here. An UNTRACKED path alone is never the write's: still settled.
+        self.assertEqual(sorted({a[0] for _, a in r.seen}), ["ls-files", "rev-parse", "status"])
+
+        # CON-537: once a TRACKED path differs from the unchanged index the compare decides, so removing the compare
+        # (the old HEAD+index-only reading) returns True here and this assertion FAILS: the pin is not a rubber stamp.
+        def answer_tracked(repo, a):
+            if a[:2] == ["ls-files", "-s"]:
+                return "exit", 0, "I0", ""
+            if a[0] == "rev-parse":
+                return "exit", 0, SHA + "\n", ""
+            if a[0] == "status":
+                return "exit", 0, " M README\n", ""
+            return "signal", 9, "", ""  # the target tree cannot be read: NOT settled, never a silent settle
+        r2 = scripted_runner(answer_tracked)
+        self.assertFalse(E.write_settled(r2, repo, "fast-forward", "b" * 40, E.GitResult(True, 128, "", "", None), "I0"))
 
 
 class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)

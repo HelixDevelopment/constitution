@@ -31,6 +31,7 @@
 # Side effects  temp dirs only (removed on exit)
 # Dependencies  python3 stdlib
 # ============================================================================
+import fcntl
 import json
 import os
 import shutil
@@ -316,6 +317,24 @@ def case_p4(base):
     rc, out, err = run(src, dst)
     check("P4e", rc == 2 and "--force" in err and status(out) is None,
           f"a non-object receipt ([]) refuses and names --force (rc={rc})")
+    # CON-171 / review I1-3: the REUSED path must NOT delete a <dst>.partial that a CONCURRENT --force build of the
+    # same key is filling. The lock is the evidence: while the test holds <dst>.build.lock, a REUSED run leaves the
+    # partial alone; once the lock is free the stale partial is removed again (P4a/P4d above still hold).
+    src = make_pkg(os.path.join(base, "p4f"))
+    dst = os.path.join(base, "p4f", "run")
+    run(src, dst)
+    os.makedirs(dst + ".partial")
+    fd = os.open(dst + ".build.lock", os.O_CREAT | os.O_RDWR, 0o644)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        rc, out, _ = run(src, dst)
+        held = status(out) == "REUSED" and os.path.isdir(dst + ".partial")
+    finally:
+        os.close(fd)
+    rc2, out2, _ = run(src, dst)
+    check("P4f", rc == 0 and held and rc2 == 0 and status(out2) == "REUSED" and not os.path.exists(dst + ".partial"),
+          f"a .partial held by a live build lock is left alone; a released one is removed (held={held}, "
+          f"after={os.path.exists(dst + '.partial')})")
 
 
 def case_p5():

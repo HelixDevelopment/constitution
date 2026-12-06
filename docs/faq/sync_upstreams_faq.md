@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-11-12 |
-| Last modified | 2026-11-16T23:30:00Z |
+| Last modified | 2026-12-06T15:35:01Z |
 | Status | draft (pending independent review) |
 | Status summary | Questions raised while designing, building and testing `scripts/sync/sync_all_upstreams.sh`, with the answers the engine gives. |
 | Authority | Constitution §11.4.84, §11.4.113, §11.4.233(G), §11.4.288(D). The canonical text wins where this FAQ and the constitution disagree. |
@@ -130,7 +130,11 @@ A git lock file was left behind, usually by a git process that was killed. `bloc
 the engine found the lock before the write and did not start it; nothing changed. `write-left-changes:<op>`
 means git ended the write with an error after it had already changed the index or HEAD. With git 2.53 a stale
 `HEAD.lock` or `refs/heads/<branch>.lock` does exactly this to `merge --ff-only`: the index and work tree are
-updated, then the ref update fails with status 128. The engine keeps its marker so the next run attributes
+updated, then the ref update fails with status 128. Since CON-537 the engine also reads `git status` and the
+write's target tree (`git ls-tree -r -z`), so a failed write that changed only the WORK TREE is caught too: a
+tracked path that differs from the unchanged index but holds the target tree's content was written by that write
+(`write-left-changes`, marker kept). Your own edit in that window, and an untracked file, are never blamed: those
+stay settled and nothing is lost. The engine keeps its marker so the next run attributes
 the leftovers to that write, not to you. To recover: make sure no git process runs in that repository, look at
 `git status`, save what is there with `git stash push --include-untracked -m helix-sync-write-left-changes`,
 remove the lock only after making sure no git process holds it, then run again. The lock sets the engine

@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 14
-**Last modified:** 2026-12-06T15:25:13Z
+**Revision:** 16
+**Last modified:** 2026-12-06T15:32:37Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -46,6 +46,23 @@ against the same rule.)
 ## `stack_conflict_audit_2026_12_05/`
 
 - [Agent / extension / tooling stack conflict audit — read-only adversarial audit, 16 findings + 6 cleared (CON-653)](stack_conflict_audit_2026_12_05/AUDIT.md)
+
+## `con_timeout_hang_2026_12_06/`
+
+- [A `timeout 90` wrapper that ran 14,295 seconds (3h 58m)](con_timeout_hang_2026_12_06/README.md)
+
+## `index_lane_2026_12_07/`
+
+- [CON-212 evidence — 2026-12-06T15:28:59Z host anton](index_lane_2026_12_07/con212/README.md)
+
+## `fastcycle_consumer_section_con487_con488_2026_12_07/`
+
+- [Fastcycle consumer section — CON-487 and CON-488 evidence](fastcycle_consumer_section_con487_con488_2026_12_07/README.md)
+
+## `docs_lane_2026_12_06/`
+
+- [SPECKIT004 mermaid assets: how mmd-08 and mmd-09 were produced (CON-252)](docs_lane_2026_12_06/con252_mermaid_assets.md)
+- [docs-lane run record 2026-12-06: check.sh output and the twelve killed mutants](docs_lane_2026_12_06/run.txt)
 
 ## `con-270/`
 

@@ -52,6 +52,13 @@ extend-ignore-words = [
   # "iof" = "of", "goinf" = "going". Both preserved.
   "iof",
   "goinf",
+  # Same mandate family: "...constitution Submodule, commited and pushed to all upstreams!!!"
+  # GEMINI.md L421, inside the §11.4.235(E) verbatim quote. "commited" = "committed".
+  "commited",
+  # NOT a quote and NOT a typo - a STEMMED technical term. The corpus writes "INSERTs / MQ
+  # emissions" (SQL INSERT, pluralised). The checker's dictionary holds "INSERT" but not the
+  # plural, so it flags the stem "INSER". Correct technical English, GEMINI.md L498.
+  "INSER",
   # Regex fragments, not words: scripts/gates/lib/gate_env_census.py line ~184 contains
   # r"(?:ba|z|da|k)?sh\s+-c)" - "ba" is the first half of "bash" inside an alternation that
   # matches bash/zsh/dash/ksh. The checker reads the fragment as a word.

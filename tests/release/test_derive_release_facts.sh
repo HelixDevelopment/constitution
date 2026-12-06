@@ -216,6 +216,13 @@ SOUT="$(cd "$SC" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 
 [ "$SRC" = 3 ] && ok "CON-300: a shallow clone exits 3" || bad "CON-300: a shallow clone exits 3 (got $SRC, commits_since_prev=$(printf '%s\n' "$SOUT" | sed -n 's/^commits_since_prev=//p'))"
 [ -z "$SOUT" ] && ok "CON-300: no partial facts on stdout" || bad "CON-300: no partial facts on stdout (got $(printf '%s\n' "$SOUT" | wc -l) lines)"
 grep -q '^derive_release_facts: the repository is shallow ' "$W/shalerr" && ok "CON-300: the refusal is the script's own line naming the shallow state" || bad "CON-300: the refusal is not the script's own shallow line ($(head -c 200 "$W/shalerr"))"
+# CON-300: an answer that is neither true nor false (an older git, a broken one) refuses too, and the refusal is not
+# read as "not shallow": a git double fails only that one option and runs the real git for everything else.
+mkdir -p "$W/shgit"; printf '#!/bin/sh\ncase " $* " in *" --is-shallow-repository "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" >"$W/shgit/git"; chmod +x "$W/shgit/git"
+UOUT="$(cd "$R" && PATH="$W/shgit:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/uerr")"; URC=$?
+[ "$URC" = 3 ] && ok "CON-300: a git that cannot answer the shallow probe exits 3" || bad "CON-300: a git that cannot answer the shallow probe exits 3 (got $URC)"
+[ -z "$UOUT" ] && ok "CON-300: no partial facts on stdout when the probe cannot answer" || bad "CON-300: no partial facts on stdout when the probe cannot answer"
+grep -q '^derive_release_facts: cannot determine whether the repository is shallow ' "$W/uerr" && ok "CON-300: the anonymous-probe refusal names the shallow probe (control needle)" || bad "CON-300: the anonymous-probe refusal is not the script's own line ($(head -c 200 "$W/uerr"))"
 # G1-class (round 3): stderr of an external command that is not an error is still redacted when it is printed
 # (exit-time flush): a git double warns with an unredacted URL (raw @ in the password) on rev-list and runs the real git
 mkdir -p "$W/gitbin"; REALGIT="$(command -v git)"

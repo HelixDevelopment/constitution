@@ -1368,7 +1368,10 @@ def work_tree_blob_sha(root, rel, hexlen):
     format's own header), or None when the path cannot be read. Deliberately no git call: the closed subcommand
     allow-list has no hash-object and no diff, and this compare must not widen it (CON-537)."""
     full = os.path.join(root, rel)
-    h = hashlib.sha256() if hexlen == 64 else hashlib.sha1(usedforsecurity=False)  # nosec B324 — git's blob object name for a sha1 repository, not a security primitive; a commit-id compare copies git's own algorithm
+    # The algorithm is GIT'S OWN object format (the caller passes the hex length of the ids git itself reported for
+    # this repository), so the digest can be compared with the blob id 'git ls-tree' printed; this is an identity
+    # compare against git's addressing scheme, never a security primitive (usedforsecurity=False says so).
+    h = hashlib.new("sha256" if hexlen == 64 else "sha1", usedforsecurity=False)
     try:
         if os.path.islink(full):
             data = os.readlink(full).encode()
@@ -1439,7 +1442,7 @@ def write_settled(r, repo, op, target, res, pre_index):
     now = r.run(repo.abspath, ["ls-files", "-s", "-z"], ok=(0,), final=True)
     if not (now.answered and pre_index is not None and now.out == pre_index):
         return False
-    return True  # MUTANT M1: the work-tree target-content compare removed (fix reverted)
+    return not work_tree_left_target_content(r, repo, target)
 
 
 # ───────────────────────────── per-repository work ─────────────────────────────

@@ -133,6 +133,28 @@ if need_file con429-guide "$GUIDE_SEC"; then
   fi
 fi
 
+# ── CON-252: every mermaid block in the SPECKIT004 document has a non-degenerate image ──
+DOC252="$ROOT/docs/optimization/SPECKIT004_SUPERPOWERS_ANALYSIS.md"
+ASSETS252="$ROOT/docs/optimization/.mermaid_assets"
+if need_file con252-doc "$DOC252"; then
+  blocks="$(grep -c '^```mermaid$' "$DOC252")"
+  images="$(find "$ASSETS252" -name 'SPECKIT004_SUPERPOWERS_ANALYSIS.mmd-*.png' 2>/dev/null | wc -l)"
+  [ "$blocks" -gt 0 ] && pass con252-blocks-present || fail con252-blocks-present "the document has no mermaid block"
+  [ "$blocks" -eq "$images" ] && pass con252-one-image-per-block \
+    || fail con252-one-image-per-block "$blocks mermaid block(s) in the document, $images image(s) in .mermaid_assets"
+  degenerate=""
+  n=1
+  while [ "$n" -le "$blocks" ]; do
+    m=$(printf '%02d' "$n")
+    f="$ASSETS252/SPECKIT004_SUPERPOWERS_ANALYSIS.mmd-$m.png"
+    [ -f "$f" ] || { degenerate="$degenerate mmd-$m(absent)"; n=$((n + 1)); continue; }
+    sz=$(wc -c <"$f")
+    [ "$sz" -ge 4096 ] || degenerate="$degenerate mmd-$m(${sz}B below the 4 KiB size floor)"
+    n=$((n + 1))
+  done
+  [ -z "$degenerate" ] && pass con252-images-non-degenerate || fail con252-images-non-degenerate "degenerate image(s):$degenerate"
+fi
+
 if [ "$fails" -ne 0 ]; then
   printf 'RESULT: FAIL (%d assertion(s) failed)\n' "$fails"
   exit 1

@@ -69,6 +69,34 @@
 #   (fetched into refs/fetched/r<n>/replace/*) is listed in $OUT.replace.tsv
 #   (ref, object id, type; ids only) and counted as a finding (exit 1): a
 #   replace ref in a scanned history is something to classify by hand.
+# Caller git config (CON-438): the caller's CONFIG sources are cleared too, not
+#   only the repository-locating variables. A config can move the scan to
+#   another repository -- `[url "file://<decoy>"] insteadOf = file://<real>` in
+#   GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, GIT_CONFIG_PARAMETERS or
+#   GIT_CONFIG_COUNT/KEY_n/VALUE_n made the clone read the decoy and the run
+#   reported a clean verdict (exit 0, value counted 0 times) about a repository
+#   it was never asked about; GIT_ATTR_SOURCE reached the scanner's git log as
+#   well (all measured on git 2.53.0). The script clears GIT_CONFIG_PARAMETERS,
+#   GIT_ATTR_SOURCE, every GIT_CONFIG_KEY_n/VALUE_n and GIT_CONFIG_COUNT, and
+#   exports GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+#   GIT_CONFIG_NOSYSTEM=1. A URL that only resolves through the caller's own
+#   url.*.insteadOf therefore fails loudly (exit 7), never silently.
+# Fetched-ref collisions (CON-436): `clone --mirror` copies remote #1's refs
+#   verbatim, so remote #1 can already hold a ref inside the namespace a later
+#   forced fetch of remote #N writes into (refs/fetched/r<N>/...). Measured:
+#   remote #1 named refs/fetched/r1/heads/x, remote #2 had a branch x, the
+#   forced fetch overwrote the ref and the commit reachable only from it was
+#   never scanned -- findings=0 with exit 0 while the token sat in that commit.
+#   The script refuses an occupied target namespace (exit 7, naming the held
+#   ref and the remote) and refuses the same way a mirror that already holds a
+#   ref under the needle namespace refs/fetched/needle/. The same class is
+#   behind the shallow refusal below.
+# Shallow source (CON-437): a remote that is itself a shallow clone makes the
+#   mirror shallow and `git log --all` stops at the shallow commits, so the
+#   history before the graft is never scanned while the needles (fresh root
+#   commits) are still found -- a silent clean verdict for history the scan
+#   cannot see. A shallow mirror is BLIND (exit 3), never a partial scan
+#   reported as clean.
 # Git attributes (CON-453, CON-438 class): git applies diff attributes to
 #   the scanner's `git log -p`, so a path marked -diff (or binary, or a diff
 #   driver with binary=true or a textconv) hides its added lines. The caller's

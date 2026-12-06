@@ -173,15 +173,30 @@ HSS="$WORK/hss.sh"
 printf 'host_safe_parallel_jobs() { echo 4; }\nHOST_SAFETY_BUDGET_GB=99\n' > "$HSS"
 # >>CARRIER_IMMUNE (round-1 review F2, §11.4.196(D) / §11.4.201(1) / §11.4.50)
 # The RED leg runs the PINNED pre-fix sibling multitrack_host_budget.sh, whose
-# build and worker guards are a bare `pgrep -f` (the pre-RB-02 carrier
-# footgun): any process on the host whose command line merely MENTIONS a build
-# word and `claude ... --output-format stream-json` (an agent prompt, for
-# example) made that guard refuse the spawn, so the RED verdict depended on
-# what else was running. This test is about pid/status (resp. supervisor)
-# wiring, not about the host budget (which has its own tests), so both
-# patterns are set, in both modes, to a token built at run time: the joined
-# value is in no command line on the host, so pgrep finds nothing and the
-# verdict depends only on the artifact under test.
+# build guard is a bare `pgrep -f` (the pre-RB-02 carrier footgun): any process
+# on the host whose command line merely MENTIONS a build word made that guard
+# refuse the spawn, so the RED verdict depended on what else was running. This
+# test is about pid/status (resp. supervisor) wiring, not about the host budget
+# (which has its own tests), so both patterns are set, in both modes, to a token
+# built at run time: the joined value is in no command line on the host, so
+# pgrep finds nothing and the verdict depends only on the artifact under test.
+#
+# THE WORKER HALF IS AN EQUIVALENT MUTANT ON THIS PATH (CON-078, review R2-8;
+# measured by the reviewer, not assumed). Deleting ONLY
+# MT_HOST_BUDGET_WORKER_PGREP_PATTERN from this block (mutant `m_worker`) leaves
+# every leg GREEN both with one carrier and with four, because the worker
+# pattern is never consulted on the spawn path this test drives:
+# multitrack_sessions.sh computes its own live count (`_mts_live_count`) and
+# passes it to `mt_host_budget_can_spawn`, which reads the pgrep pattern only
+# when NO count is supplied (multitrack_host_budget.sh:
+# `_mt_hb_live="${1:-}"` -> `_mt_host_budget_live_worker_count`). So on this
+# path the worker half protects NOTHING; it is set only so the block documents
+# both RB-02 inputs and so a future caller that does not pass a count cannot
+# inherit the pre-fix default because of this test. The build half IS
+# load-bearing, and the `carrier-mut` leg of
+# test_multitrack_redpin_mutations.sh (which deletes the whole block and
+# requires the RED leg to go red) is what proves the block as a whole earns its
+# place.
 _mt_nomatch=$(printf 'QXZZ_%s_%s_%s' "$$" "$(date +%s%N 2>/dev/null)" nomatch)
 MT_HOST_BUDGET_BUILD_PGREP_PATTERN="${_mt_nomatch}_build"
 MT_HOST_BUDGET_WORKER_PGREP_PATTERN="${_mt_nomatch}_worker"

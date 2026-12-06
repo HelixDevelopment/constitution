@@ -880,9 +880,13 @@ PY
 RM1L=$(d14_mutant RM1 '    r = []<NL>    ranges = {}=>>    return []<NL>    ranges = {}')
 if [ -n "$RM1L" ]; then
     d12_verify "$RM1L" "$D12T/m1" "$D12T/pp/precheck.json"; RM1V=$?
-    if ! grep -q "$D12_COPACK" "$D12T/m1"; then
-        ok "D14 RM1 mutation-flip: with _copack_reasons returning [] the lone gitlink-bump pack loses its co-pack refusal (verify rc=$RM1V) -- D12 is load-bearing"
-    else bad "D14 RM1 mutation-flip: the co-pack refusal survived the mutation -- D12 does not test the mechanism"; fi
+    # CON-058 (R2-6): rc == 0 is asserted too. Without it the flip would also
+    # pass when the mutated build failed for an UNRELATED reason, because an
+    # absent co-pack reason alone cannot tell "the mechanism was removed" from
+    # "the build broke". RM2 below has always required its rc.
+    if [ "$RM1V" -eq 0 ] && ! grep -q "$D12_COPACK" "$D12T/m1"; then
+        ok "D14 RM1 mutation-flip: with _copack_reasons returning [] the lone gitlink-bump pack loses its co-pack refusal (verify rc=$RM1V, READY) -- D12 is load-bearing"
+    else bad "D14 RM1 mutation-flip: verify rc=$RM1V$([ "$RM1V" -eq 0 ] || echo ' (nonzero: the mutated build failed for an unrelated reason, not because D12 was exercised)') -- D12 is not shown load-bearing"; fi
 else bad "D14 RM1 mutation setup: needle not found exactly once"; fi
 RM2L=$(d14_mutant RM2 '    if tool.get("test_mode"):=>>    if False:')
 if [ -n "$RM2L" ]; then

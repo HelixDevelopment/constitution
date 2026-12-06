@@ -1,0 +1,3 @@
+### fixed tree, SHORT TMPDIR (default)
+RESULT U59 PASS convention file <project>/config/index/writer_limits.yaml is discovered without any env; an explicit CG_SAFE_LIMITS_FILE overrides it; a non-regular convention path (directory, DANGLING SYMLINK) is refused
+SUMMARY cases=1 failed=0

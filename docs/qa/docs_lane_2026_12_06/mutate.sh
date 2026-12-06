@@ -18,7 +18,10 @@ seed() { # seed <dir>: a throwaway copy of the three guarded documents
   local d="$1"
   mkdir -p "$d/docs/faq" "$d/docs/qa/secscan_deadlock_2026_11_16" \
            "$d/docs/guides" "$d/docs/scripts" \
-           "$d/docs/qa/engine_created_at_2026_11_13/round2"
+           "$d/docs/qa/engine_created_at_2026_11_13/round2" \
+           "$d/docs/optimization/.mermaid_assets"
+  cp "$SRC/docs/optimization/SPECKIT004_SUPERPOWERS_ANALYSIS.md" "$d/docs/optimization/"
+  cp "$SRC/docs/optimization/.mermaid_assets/"*.png "$d/docs/optimization/.mermaid_assets/"
   cp "$SRC/docs/faq/extensions_faq.md" "$d/docs/faq/"
   cp "$SRC/README.md" "$d/"
   cp "$SRC/docs/qa/secscan_deadlock_2026_11_16/README.md" "$d/docs/qa/secscan_deadlock_2026_11_16/"
@@ -64,6 +67,11 @@ run_mutant m8-killpg-limit-removed 'sed -i "/not recorded in \`.gitmodules\`/d; 
 run_mutant m9-con399-decision-removed 'sed -i "/Decision recorded (round 2, re-affirmed/d" docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md'
 # M10 CON-429: put the fixed-count wording back in the guide
 run_mutant m10-con429-fixed-count-restored 'sed -i -E "s#The blob count at which that happened is \\*\\*not a fixed number.*#with a few thousand blobs both pipes filled and the run hung#; s#Measured on the host.*##; s#pipe buffer size[^.]*\\.##" docs/guides/security_hardening_scripts.md'
+
+# M11 CON-252: remove the mmd-09 image the fix rendered
+run_mutant m11-con252-image-removed 'rm -f docs/optimization/.mermaid_assets/SPECKIT004_SUPERPOWERS_ANALYSIS.mmd-09.png'
+# M12 CON-252: replace a rendered image with a degenerate (blank) one
+run_mutant m12-con252-image-degenerate 'python3 -c "open(\"docs/optimization/.mermaid_assets/SPECKIT004_SUPERPOWERS_ANALYSIS.mmd-08.png\",\"wb\").write(b\"\\x89PNG\\r\\n\\x1a\\n\" + b\"0\"*100)"'
 
 # Control: no mutation at all must PASS (a guard that always fails proves nothing either)
 d="$W/control"; seed "$d"

@@ -1,0 +1,5 @@
+# CON-018 evidence — RED: the CON-018 detection removed (mask rule back to bare words only), ONLY=G3b,G3c
+RESULT G3b FAIL variable/expansion subcommand masked with '|| true' -> exit 1 for every form (armed when the subcommand is undecidable)
+  detail[G3b]: rc=0 out=GUARD PASS files=3 offenders=0
+RESULT G3c PASS carrier: 'command -v codegraph || true' and 'type codegraph || true' are NOT flagged (exit 0)
+SUMMARY cases=2 failed=1

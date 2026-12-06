@@ -11,7 +11,12 @@
 #   Part B proves, on the REAL tree, that no runner executes the 3 frozen files (the premise of the exclusion).
 # Test classes: unit/integration (REAL gate CLI in git sandboxes, no doubles), security (glob/path abuse), chaos (malformed,
 # duplicate, missing-ceiling lists), determinism x3, RED proof vs a PINNED pre-change gate (ef18fea, never HEAD), paired
-# section 1.1 mutations (incl. the round-1 reviewer mutants RM1-RM10).
+# section 1.1 mutations (incl. the round-1 reviewer mutants RM1-RM10 and the round-2 reviewer mutants N1-N4).
+# CON-050: every recorded blob id is produced by the OWNING repository (`git -C ... --path`), so the fixture builder is
+# independent of the caller's cwd object format; the `CON-050 guard` case builds a fixture with the cwd inside a sha256
+# repository and fails if that -C is dropped. CON-051: the RED step requires the FAIL to NAME the frozen file, not just
+# its exit code. Part B runs only when submodules/llmctl is an INITIALISED submodule (a plain directory makes git walk up
+# to the parent, which holds a gitlink and none of the blobs), and SKIPs as topology_unsupported otherwise.
 set -uo pipefail
 export CONSTITUTION_JEV_HOOK=off
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
@@ -80,7 +85,9 @@ mkrepo() { # $1 dir ; $2 ceiling ; $3 class (default frozen-red-evidence); entry
 mkrepo "$sb/r1" 1
 if [ "$have_red" = 1 ]; then
     run "$sb/g_red" "$sb/r1" --quiet
-    [ "$RC" = 1 ]; chk $? "RED: pinned pre-change gate FAILs the frozen file (rc=$RC) -- no exclusion support existed"
+    # CON-051: an exit code alone is not RED evidence -- a pinned gate that died for an UNRELATED reason (a missing
+    # library, an unreadable path) also exits 1 and would read as RED. The FAIL must name the frozen file it refuses.
+    [ "$RC" = 1 ] && grep -q 'frozen/test_frozen.py' <<<"$OUT"; chk $? "RED: pinned pre-change gate FAILs NAMING the frozen file (rc=$RC) -- no exclusion support existed"
 fi
 run "$sb/g_new" "$sb/r1" --quiet
 [ "$RC" = 0 ] && grep -q $'^ORACLE-VERDICT\tPASS\tmode=ratchet' <<<"$OUT" && grep -q 'excluded=1' <<<"$OUT" && grep -q 'voided=0' <<<"$OUT"; chk $? "GREEN: listed frozen file is excluded (rc=$RC, excluded=1 voided=0 in verdict)"
@@ -137,6 +144,30 @@ badlist b_dotslash 's#^frozen/test_frozen.py#./frozen/test_frozen.py#' "leading 
 badlist b_dslash 's#^frozen/test_frozen.py#frozen//test_frozen.py#' "double slash in path"
 badlist b_dotseg 's#^frozen/test_frozen.py#frozen/./test_frozen.py#' "./ segment in path"
 badlist b_dottail 's#^frozen/test_frozen.py#frozen/.#' "trailing /. in path"
+# CON-049: the reviewer mutants N1-N4 of round 2 named fixtures the suite did not have, so each mutant survived. One
+# fixture per named shape; each asserts the BLIND the gate must emit, so ANY weakening of that specific check turns the
+# assertion non-BLIND and the case fails -- the fixture, not a sed, is the precise guard.
+# N1: a SECOND ceiling header, placed AFTER the entry (the fixture order is what the mutant needed)
+mkrepo "$sb/b_ceil_dup_after" 1; printf '# ceiling: 1\n' >> "$sb/b_ceil_dup_after/$EXC"; commit "$sb/b_ceil_dup_after" dupceil
+run "$sb/g_new" "$sb/b_ceil_dup_after" --quiet
+[ "$RC" = 2 ] && grep -q 'duplicate ceiling' <<<"$OUT"; chk $? "N1 duplicate ceiling header AFTER the entry -> BLIND rc=2 (rc=$RC)"
+# N2: a LEADING '../' (the existing dot-dot case is the interior */../* shape, which a leading-only check still catches)
+mkrepo "$sb/b_lead_dotdot" 1; sed -i -E 's#^frozen/test_frozen.py\t#../outside/test_frozen.py\t#' "$sb/b_lead_dotdot/$EXC"; commit "$sb/b_lead_dotdot" leaddd
+run "$sb/g_new" "$sb/b_lead_dotdot" --quiet
+[ "$RC" = 2 ] && grep -q 'not a normalised literal' <<<"$OUT"; chk $? "N2 leading ../ in path -> BLIND rc=2 (rc=$RC)"
+# N3: a LEADING and a TRAILING TAB. bash `read -a` with IFS=$'\t' COLLAPSES them (measured: nf stays 4), so only the
+# empty-field check refuses them -- drop its leading/trailing arms and the malformed line is silently accepted.
+mkrepo "$sb/b_leadtab" 1; sed -i -E '3s#^#\t#' "$sb/b_leadtab/$EXC"; commit "$sb/b_leadtab" leadtab
+run "$sb/g_new" "$sb/b_leadtab" --quiet
+[ "$RC" = 2 ] && grep -q 'empty TAB-separated field' <<<"$OUT"; chk $? "N3 leading TAB -> BLIND rc=2, not collapsed by the split (rc=$RC)"
+mkrepo "$sb/b_trailtab" 1; sed -i -E '3s#$#\t#' "$sb/b_trailtab/$EXC"; commit "$sb/b_trailtab" trailtab
+run "$sb/g_new" "$sb/b_trailtab" --quiet
+[ "$RC" = 2 ] && grep -q 'empty TAB-separated field' <<<"$OUT"; chk $? "N3 trailing TAB -> BLIND rc=2, not collapsed by the split (rc=$RC)"
+# N4: a list whose LAST line has no trailing newline must still be parsed (dropping it is a FALSE FAIL, 11.4.201(1))
+mkrepo "$sb/b_no_nl" 1; printf '%s' "$(cat "$sb/b_no_nl/$EXC")" > "$sb/b_no_nl/$EXC"; commit "$sb/b_no_nl" nonl
+[ -n "$(tail -c1 "$sb/b_no_nl/$EXC")" ]; chk $? "N4 control: the fixture's last line really has no trailing newline"
+run "$sb/g_new" "$sb/b_no_nl" --quiet
+[ "$RC" = 0 ] && grep -q $'\texcluded=1\tvoided=0\t' <<<"$OUT"; chk $? "N4 last line without a trailing newline is still honoured, excluded=1 (rc=$RC)"
 # unreadable list: BLIND naming the real reason (not "missing ceiling")
 mkrepo "$sb/b_unr" 1; commit "$sb/b_unr" unr; chmod 000 "$sb/b_unr/$EXC"
 if [ ! -r "$sb/b_unr/$EXC" ]; then
@@ -278,6 +309,16 @@ mut RM8 's#^if \[ "\$strict" != 1 \]; then$#if true; then#' "$sb/r1" 1 "--strict
 mut RM9 's#if \[ -L "\$root/\$ep" \] \|\| #if #' "$sb/r2b" 1 "symlink check removed"
 mut RM10 's#excl_stale=\$\(\( excl_stale \+ 1 \)\); echo#excl_applied=$(( excl_applied + 1 )); : #' "$sb/r5" 0 "vanished file silently counted as excluded" 'stale exclusion'
 mut F8 's#^excl_refuse_write[(][)] [{]#excl_refuse_write() { return 1;#' "$sb/r2" 1 "write-baseline refusal on a voided exclusion removed" 'reason=exclusions_voided' --write-baseline
+# CON-049: the round-2 reviewer mutants N1-N4, adopted verbatim as killing legs over the fixtures above
+# (11.4.194(6)(d), 11.4.276(D)). Each died on a case the suite did not have.
+mut N1 's#\[ -z "\$excl_ceiling" \] \|\| excl_blind "duplicate ceiling header"#:#' "$sb/b_ceil_dup_after" 2 "duplicate ceiling header check removed" 'duplicate ceiling'
+mut N2 's#\|\.\./\*\|#|#' "$sb/b_lead_dotdot" 2 "leading ../ path check removed" 'not a normalised literal'
+# N3's precise shape needs a literal single quote inside the sed script, which a single-quoted shell word cannot carry;
+# the two leading/trailing-TAB fixtures above are the precise guard, and this representative mutant (the empty-field
+# detector disabled outright) proves those fixtures really do catch a weakened detector.
+mut N3 's#^excl_empty_field[(][)] [{]#excl_empty_field() { return 1;#' "$sb/b_leadtab" 2 "empty-TAB-field detector disabled (leading TAB accepted)" 'empty TAB-separated field'
+mut N3b 's#^excl_empty_field[(][)] [{]#excl_empty_field() { return 1;#' "$sb/b_trailtab" 2 "empty-TAB-field detector disabled (trailing TAB accepted)" 'empty TAB-separated field'
+mut N4 's# \|\| \[ -n "\$eline" \]##' "$sb/b_no_nl" 0 "last line without a trailing newline dropped (a false FAIL)" $'\texcluded=1\t'
 
 # ── Part B: the premise, on the REAL tree: no runner executes the 3 frozen files ───────────────────────────────
 L="$src/submodules/llmctl"; P=specs/009-jev-decision-models/evidence/p1-red-original/harness/py

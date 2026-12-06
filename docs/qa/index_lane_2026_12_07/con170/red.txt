@@ -1,0 +1,6 @@
+# CON-170 RED — the pre-fix behaviour restored by mutant I1-2a (list anchors counted by NAME, not by opener):
+# the commented opener merges into ONE regex match with the real list, so the exactly-once check passes and the
+# patch edits the merged span (rc=0, dst created) where it must refuse (rc=2, no runner).
+FAIL P1d: commented OPENER without a closer refuses with no runner (rc=0, dst_exists=True)
+FAIL P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=21 fail=1 skip=1 (failed: P1d; skipped: P3b)')
+SUMMARY pass=22 fail=2 skip=0 (failed: P1d P5)

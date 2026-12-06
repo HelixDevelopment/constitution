@@ -1,7 +1,7 @@
 # sync_all_upstreams.sh / sync_all_upstreams.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:15:21Z
+**Revision:** 2
+**Last modified:** 2026-12-06T15:35:01Z
 
 ## Overview
 
@@ -35,6 +35,12 @@ nothing about that repository, never changes it, and reports `BLIND` (exit 6) or
 - **`SAFE_CONFIG`** (`core.hooksPath=/dev/null`, `core.fsmonitor=false`, …) means no hook, fsmonitor or
   auto-maintenance runs, whatever the repository's own config says.
 - **Fetched code is never run.**
+- **A failed write is attributed from its own evidence.** When `merge --ff-only`, `checkout --detach` or `add --`
+  ends in an error, the engine compares HEAD and the index with their pre-write state; unchanged, it also reads
+  `git status` and `git ls-tree -r -z` of the write's target, so a tracked path that holds byte-for-byte the
+  target tree's content is reported `write-left-changes:<op>` (FAILED, marker kept) rather than read as settled
+  (CON-537). An untracked path and a content equal to neither side stay settled — that is a user's edit, never
+  blamed. Cost: one extra `git status` per failed write, plus one `git ls-tree` when a tracked path changed.
 - **No terminal prompt and no askpass program** (`GIT_ASKPASS` and `core.askPass` emptied, no terminal). A
   credential helper or an ssh program *you* configured still runs — that is your configuration, not the engine's.
 

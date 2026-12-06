@@ -1,0 +1,55 @@
+# CON-300 evidence — derive_release_facts.sh published a silently truncated commit count in a shallow clone
+# captured 2026-12-06T15:34:25Z on anton, git 2.53.0, bash 5.3.9(1)-release
+
+## 1. REPRODUCTION on the unfixed script (HEAD before this change), real git, real shallow clone
+fixture: a repo with the tag on commit 1 and four commits after it; cloned in full, then 'git fetch --depth=2'
+$ cd full  && git rev-parse --is-shallow-repository ; bash scripts/release/derive_release_facts.sh --base HEAD --prev-tag prev-v1
+false
+commits_since_prev=4
+shortstat_since_prev=4 files changed, 4 insertions(+)
+merges_since_prev=0
+rc=0
+$ cd shal  && git rev-parse --is-shallow-repository ; git rev-list --count prev-v1..HEAD ; bash scripts/release/derive_release_facts.sh --base HEAD --prev-tag prev-v1
+true
+2
+commits_since_prev=2
+shortstat_since_prev=4 files changed, 4 insertions(+)
+merges_since_prev=0
+rc=0
+=> the same repository reports 4 and 2, both with exit 0: the entry would publish a wrong commit count.
+
+## 2. RED: the new suite cases on the unfixed script (tests/release/test_derive_release_facts.sh)
+PASS CON-300 control: a full clone is not refused (rc 0)
+PASS CON-300 control: the full clone counts 4 commits (control needle)
+PASS CON-300 needle: the fixture is shallow
+PASS CON-300 needle: git itself reports the truncated count 2 instead of 4
+FAIL CON-300: a shallow clone exits 3 (got 0, commits_since_prev=2)
+FAIL CON-300: no partial facts on stdout (got 42 lines)
+FAIL CON-300: the refusal is not the script's own shallow line ()
+RESULT line: RESULT: pass=118 fail=3
+
+## 3. GREEN: the same suite on the fixed script
+PASS CON-300 control: a full clone is not refused (rc 0)
+PASS CON-300 control: the full clone counts 4 commits (control needle)
+PASS CON-300 needle: the fixture is shallow
+PASS CON-300 needle: git itself reports the truncated count 2 instead of 4
+PASS CON-300: a shallow clone exits 3
+PASS CON-300: no partial facts on stdout
+PASS CON-300: the refusal is the script's own line naming the shallow state
+PASS CON-300: a git that cannot answer the shallow probe exits 3
+PASS CON-300: no partial facts on stdout when the probe cannot answer
+PASS CON-300: the anonymous-probe refusal names the shallow probe (control needle)
+RESULT line: RESULT: pass=124 fail=0
+
+## 4. The fix on the reproduced fixture (rc 3, empty stdout, the script's own line)
+derive_release_facts: the repository is shallow (git rev-parse --is-shallow-repository): the counts since prev-v1 would be truncated; run in a full clone (git fetch --unshallow)
+
+## 5. The guards can fail: the paired mutants of tests/release/test_release_tooling_mutations.sh
+PASS CON300a killed (FAIL CON-300: a shallow clone exits 3 (got 0, commits_since_prev=2))
+RESULT: killed=1 survived=0 equivalent=0 stale=0 control_failures=0 inconclusive=0 equivalent_killed=0
+PASS CON300b killed (FAIL CON-300: a git that cannot answer the shallow probe exits 3 (got 0))
+RESULT: killed=1 survived=0 equivalent=0 stale=0 control_failures=0 inconclusive=0 equivalent_killed=0
+
+## 6. The channel census and the network-spawn pin (a new external command needs a row and a pin)
+RESULT: pass=100 fail=0
+RESULT line: RESULT: pass=100 fail=0

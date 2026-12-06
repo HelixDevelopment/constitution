@@ -263,7 +263,13 @@ fi
 # =============================================================================
 _run_case() {
     _rc_label=$1; _rc_sup=$2; _rc_sig=$3; _rc_expect=$4; _rc_clear=${5:-0}
-    _rc_tok="9987$$$(date +%s | tail -c 7)"
+    # Per-case token: TWO cases started inside the same wall-clock second would
+    # otherwise share a token (the suffix is the epoch second), and the positive
+    # control below could then be satisfied by the PREVIOUS case's leftovers --
+    # measured under dash as `nocontrol seen=1 kids=[]`. The sequence number makes
+    # every case's token unique (section 11.4.50 determinism, section 11.4.273).
+    _CASE_SEQ=$(( ${_CASE_SEQ:-0} + 1 ))
+    _rc_tok="9987$$$(date +%s | tail -c 7)${_CASE_SEQ}"
     _rc_state="$WORK/state_$_rc_label"
     _rc_sess="$WORK/sess_$_rc_label"
     _rc_log="$WORK/$_rc_label.log"
@@ -303,6 +309,20 @@ _run_case() {
         _rc_i=$((_rc_i+1))
     done
     _rc_daemon_alive=no; _alive "$_rc_pid" && _rc_daemon_alive=yes
+    # The trap kills the sleep child and exits immediately, so the child can
+    # still be terminating when the daemon is already gone. Give the recorded
+    # children a SHORT BOUNDED window to disappear before a survivor is called
+    # an orphan (condition-based waiting; a fixed sleep would be a race, section
+    # 11.4.6). The window is far shorter than any real interval, so a genuine
+    # orphan (a mutant, or the pre-fix artifact) still fails it.
+    _rc_wait=0
+    while [ "$_rc_wait" -lt 25 ]; do
+        _rc_any=""
+        for _k in $_rc_kids; do _alive "$_k" && _rc_any=1; done
+        [ -z "$_rc_any" ] && break
+        sleep 0.1 2>/dev/null || sleep 1
+        _rc_wait=$(( _rc_wait + 1 ))
+    done
     _rc_left=""
     for _k in $_rc_kids; do _alive "$_k" && _rc_left="$_rc_left $_k"; done
     _rc_after=$(_count_tok "$_rc_tok")

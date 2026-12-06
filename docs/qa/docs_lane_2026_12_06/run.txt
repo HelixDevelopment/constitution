@@ -1,6 +1,8 @@
-# docs-lane run record 2026-12-06 (CON-111, CON-272, CON-428, CON-271, CON-008, CON-399, CON-429-guide)
+# docs-lane run record 2026-12-06
 
-## check.sh on the fixed tree (all assertions)
+Items: CON-111 CON-272 CON-428 CON-269 CON-271 CON-008 CON-399 CON-252 (closed), CON-429 guide half (item stays open: the script header is outside the docs file scope).
+
+## check.sh on the fixed tree
 PASS con111-item10
 PASS con111-dispatcher-pointer
 PASS con111-tests-pointer
@@ -23,11 +25,14 @@ PASS con399-decision
 PASS con429-pipe-buffer
 PASS con429-measured
 PASS con429-no-fixed-count
+PASS con252-blocks-present
+PASS con252-one-image-per-block
+PASS con252-images-non-degenerate
 RESULT: PASS
 rc=0
 
 ## mutate.sh: each mutant reverts ONE fix; KILLED = the guard caught the reversion
-## (a mutation is the durable RED: it does not depend on the commit state of HEAD, §CON-054)
+## (a mutation is the durable RED: it does not depend on the commit state of HEAD, CON-054)
 KILLED m1-item10-planned -> FAIL con111-item10: item 10 still says the command is planned and not landed
 KILLED m2-item10-no-pointer -> FAIL con111-dispatcher-pointer: item 10 does not name the dispatcher scripts/constitution_cmd/constitution_cmd.sh
 KILLED m3-fixed-cell-truncated -> FAIL con272-fixed-cell: the Fixed cell does not record: R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25
@@ -38,6 +43,23 @@ KILLED m7-roadmap-token-rule-removed -> FAIL con271-rule-stated: the guide does 
 KILLED m8-killpg-limit-removed -> FAIL con008-limit: the guide does not document the unrecorded-name (N-2) limit
 KILLED m9-con399-decision-removed -> FAIL con399-decision: the register records no decision for D-06
 KILLED m10-con429-fixed-count-restored -> FAIL con429-pipe-buffer: the guide does not say the threshold depends on the pipe buffer size
+KILLED m11-con252-image-removed -> FAIL con252-one-image-per-block: 9 mermaid block(s) in the document, 8 image(s) in .mermaid_assets
+KILLED m12-con252-image-degenerate -> FAIL con252-images-non-degenerate: degenerate image(s): mmd-08(108B below the 4 KiB size floor)
 CONTROL PASS (unmutated copy passes, so the guard is not a blanket refuser)
-RESULT: killed=10 survived=0
+RESULT: killed=12 survived=0
 rc=0
+
+## final re-run after the doc revision bumps (2026-12-06T15:32Z)
+PASS con252-one-image-per-block
+PASS con252-images-non-degenerate
+RESULT: PASS
+
+## bash scripts/gates/cm_doc_reachability.sh
+     docs/scripts/pi-lens-seed-4cfbee83.cm_killpg_pgid_guard.md
+   remedy: link each orphan from README.md or from a reachable index (and see scripts/testing/propose_orphan_links.py if present).
+
+## BOTH REQUIRED GATES, final run
+### bash scripts/gates/cm_python_lint_ratchet.sh
+CM-PYTHON-LINT-RATCHET: FAIL — 22 class(es) exceed their recorded ceiling (§11.4.261); pay the debt down or record why it legitimately grew
+### bash scripts/gates/cm_doc_reachability.sh
+✅ CM-DOC-REACHABILITY: PASS — 2035 document(s) in scope, 2035 reached from README.md, 0 orphan(s) (permitted: 0), 4842 edge(s) resolved (root=/home/milosvasic/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
