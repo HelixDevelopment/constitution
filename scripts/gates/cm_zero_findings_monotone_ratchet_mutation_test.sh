@@ -52,7 +52,11 @@ fail_count=0
 note() { echo "MUTATION-TEST: $*"; }
 
 run_gate() {
+    # --from-ledger: this suite fabricates ledgers under a temp --root that has no
+    # sweep, so it exercises the COMPARISON logic. Live-tree mode is covered
+    # separately by L1 below, which plants a real sweep.
     bash "$gate" --root "$D" \
+        --from-ledger \
         --ledger docs/findings/zero_findings_ledger.jsonl \
         --ratchet docs/findings/zero_findings_ratchet.tsv
 }
@@ -154,11 +158,51 @@ expect_pass "T8 false-positive guard (live shortcomings count == ceiling exactly
 mk_ledger_good
 expect_pass "T9 restore after boundary case (gate not stuck)"
 
+# ---- L1/L2 live-tree mode: prove the gate measures the TREE, not the ledger ----
+# Before 2026-12-06 the gate ALWAYS read the checked-in ledger, so a stale ledger
+# and a clean tree were indistinguishable (measured: ledger 1311 == ceiling, live
+# tree 1899). These two cases make the live path load-bearing.
+mk_sweep() {  # $1 = number of findings the planted sweep will emit
+    mkdir -p "$D/scripts/audit"
+    cat > "$D/scripts/audit/zero_findings_sweep.sh" <<SWEEP
+#!/usr/bin/env bash
+# planted by the mutation test: emits exactly $1 shortcoming findings
+out=""
+while [ \$# -gt 0 ]; do case "\$1" in --out) out="\$2"; shift 2 ;; *) shift ;; esac; done
+i=0
+while [ \$i -lt $1 ]; do printf '{"class":"shortcoming"}\n'; i=\$((i+1)); done > "\$out"
+SWEEP
+    chmod +x "$D/scripts/audit/zero_findings_sweep.sh"
+}
+
+# L1: the gate actually INVOKES the planted sweep. L1 asserts invocation, not a
+# particular verdict: the temp --root's ratchet ceilings are the fixture's own, so
+# whether 2 findings pass depends on that fixture. L2 carries the verdict oracle.
+mk_sweep 2
+out=$(bash "$gate" --root "$D" --ratchet docs/findings/zero_findings_ratchet.tsv 2>&1); rc=$?
+if printf '%s' "$out" | grep -q 'mode=live-tree' && [ "$rc" -ne 2 ]; then
+    note "L1 PASS (live mode invoked the planted sweep: mode=live-tree, rc=$rc not BLIND)"
+else
+    note "L1 FAIL (expected mode=live-tree and rc!=2; got rc=$rc; out=$out)"; fail_count=$((fail_count+1))
+fi
+
+# L2: planted sweep emits ABOVE the ceiling -> live mode FAILS. This is the case
+# the old always-ledger gate could never produce: the LEDGER still says pass, the
+# TREE says fail, and the gate must report the tree.
+mk_sweep 99
+out=$(bash "$gate" --root "$D" --ratchet docs/findings/zero_findings_ratchet.tsv 2>&1); rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'RATCHET_EXCEEDED'; then
+    note "L2 PASS (live mode caught a tree that exceeds the ceiling while the ledger stayed green)"
+else
+    note "L2 FAIL (rc=$rc; expected rc=1 + RATCHET_EXCEEDED; out=$out)"; fail_count=$((fail_count+1))
+fi
+rm -f "$D/scripts/audit/zero_findings_sweep.sh"
+
 echo "======================================================================"
 if [ "$fail_count" -gt 0 ]; then
     echo "MUTATION-TEST: ${fail_count} sub-case(s) FAILED"
     exit 1
 fi
 echo "MUTATION-TEST: ALL SUB-CASES PASSED — CM-ZERO-FINDINGS-MONOTONE-RATCHET is genuinely load-bearing"
-echo "MUTATION-TEST-SUMMARY: pass=9 fail=0"   # a summary the full-suite runner parses (the case lines above carry fail words such as "correctly FAILED"); 9 sub-cases
+echo "MUTATION-TEST-SUMMARY: pass=11 fail=0"   # a summary the full-suite runner parses (the case lines above carry fail words such as "correctly FAILED"); 11 sub-cases (9 ledger-comparison + 2 live-tree)
 exit 0

@@ -80,12 +80,20 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 root="${CONSUMER_ROOT:-.}"
 ledger_rel="docs/findings/zero_findings_ledger.jsonl"
 ratchet_rel="docs/findings/zero_findings_ratchet.tsv"
+live=1        # DEFAULT: measure the TREE via the sweep. Reading the checked-in
+              # ledger by default was the bug (§11.4.201(6)-(8)): a ledger nothing
+              # regenerates cannot tell a clean tree from a stale one. Measured
+              # 2026-12-06: ledger 1311 (== the ceiling, PASS by construction)
+              # while the live tree carried 1899, and nothing in the repo ran this
+              # gate at all. The ledger is now the OPT-OUT fast path.
 standalone=0   # --standalone-canon: the invocation DECLARES a canon with no consumer ratchet (only way to get the honest SKIP)
 while [ $# -gt 0 ]; do
     case "$1" in
         --root) root="$2"; shift 2 ;;
         --ledger) ledger_rel="$2"; shift 2 ;;
         --ratchet) ratchet_rel="$2"; shift 2 ;;
+        --live) live=1; shift ;;
+        --from-ledger) live=0; shift ;;
         --standalone-canon) standalone=1; shift ;;
         -h|--help) sed -n '1,60p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "${GATE}: unknown arg '$1'" >&2; exit 2 ;;
@@ -120,6 +128,28 @@ json_field() {
     local line="$1" field="$2"
     echo "$line" | grep -oE "\"${field}\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | sed -E "s/^\"${field}\"[[:space:]]*:[[:space:]]*\"//; s/\"\$//"
 }
+
+# ---- --live: measure the TREE, never the checked-in ledger ------------------
+# §11.4.201(6)-(8): a gate that reads an artefact nothing regenerates cannot
+# distinguish a clean tree from a stale ledger. Measured 2026-12-06: the ledger
+# said 1311 (== the ceiling, so PASS by construction) while the live tree carried
+# 1899 — and pre_build_verification.sh referenced neither, so the ratchet had
+# never once run against the tree it was supposed to guard. --live closes that.
+# The sweep is ~11 s over ~2.5 k files, affordable at pre-build.
+if [ "$live" -eq 1 ]; then
+    _sweep="${root}/scripts/audit/zero_findings_sweep.sh"
+    if [ ! -x "$_sweep" ] && [ ! -f "$_sweep" ]; then
+        echo "${GATE}: BLIND --live requested but the sweep is absent: ${_sweep}" >&2
+        exit 2
+    fi
+    _ltmp="$(mktemp)"
+    if ! bash "$_sweep" --root "$root" --out "$_ltmp" >/dev/null 2>&1; then
+        echo "${GATE}: BLIND --live sweep failed to produce a ledger (never a silent PASS)" >&2
+        rm -f "$_ltmp"; exit 2
+    fi
+    ledger="$_ltmp"
+    trap 'rm -f "$_ltmp"' EXIT
+fi
 
 # ---- tally live per-class counts from the ledger (absent ledger = all-zero) ----
 declare -A live_count
@@ -188,7 +218,7 @@ if [ -n "$total_ceiling" ]; then
     fi
 fi
 
-echo "${GATE}: SUMMARY ledger=${ledger} ratchet=${ratchet} total_live=${total_live} fail=${fail}"
+echo "${GATE}: SUMMARY ledger=${ledger} ratchet=${ratchet} mode=$([ "$live" -eq 1 ] && echo live-tree || echo checked-in-ledger) total=${total_live} fail=${fail}"
 
 if [ "$fail" -gt 0 ]; then
     echo "${GATE}: FAIL — ${fail} class(es) exceed their ratchet ceiling (§${ANCHOR})" >&2

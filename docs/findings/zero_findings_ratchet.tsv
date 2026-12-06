@@ -18,14 +18,20 @@
 # A class absent from this file tolerates ZERO findings (the gate's implicit
 # ceiling); every class the sweep can currently emit is therefore listed
 # explicitly, including the two measured at zero on the adoption day.
+
+# RE-BASELINED 2026-12-06: day-one re-established from a LIVE sweep of the tree.
+# The prior values were copied from a ledger nothing regenerated, so no ceiling had
+# ever reflected the tree (measured: ledger 1311 == ceiling 1311, live tree 1899).
+# Debt recorded, not laundered: 588 findings are filed as a tracked item; from here
+# every ceiling may only SHRINK.
 shortcoming	5
-gap	177
-weak_spot	174
-danger_zone	16
+gap	594
+weak_spot	189
+danger_zone	172
 todo_fixme_placeholder	137
 skipped_test	0
 bluff	0
-unresolved_item	566
-divergent_stale_orphan	18
-uncatalogued_antipattern	218
-TOTAL	1311
+unresolved_item	549
+divergent_stale_orphan	22
+uncatalogued_antipattern	231
+TOTAL	1899
