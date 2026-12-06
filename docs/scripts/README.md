@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 13
-**Last modified:** 2026-12-06T10:50:08Z
+**Revision:** 14
+**Last modified:** 2026-12-06T11:33:36Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1617,6 +1617,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [cm_status_custody_sweep_mutation_test](cm_status_custody_sweep_mutation_test.md)
 - [test_replica_for_symlink_guard](test_replica_for_symlink_guard.md)
 - [test_multitrack_supervisor_watch_orphan](test_multitrack_supervisor_watch_orphan.md)
+- [test_gate_env_census_shell_child](test_gate_env_census_shell_child.md)
 
 | Document | Purpose |
 |---|---|

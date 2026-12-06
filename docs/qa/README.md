@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 7
-**Last modified:** 2026-12-06T10:22:12Z
+**Revision:** 9
+**Last modified:** 2026-12-06T11:33:52Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -860,5 +860,8 @@ against the same rule.)
 - [con313_engine_created_at_2026_12_06](con313_engine_created_at_2026_12_06/README.md) — CON-313 created_at rewrite: live RED/GREEN + paired mutation
 - [con411_manifest_verify_2026_12_06](con411_manifest_verify_2026_12_06/README.md) — CON-411 manifest completeness: gate + mutation evidence
 - [gitenv_census_drift_2026_12_06](gitenv_census_drift_2026_12_06/README.md) — ambient git-env leak census drift: RED + paired mutation evidence
+- [con034_con036_deferred_2026_12_06](con034_con036_deferred_2026_12_06/NOTES.md) — CON-034/CON-036 deferred: exact commands and what was seen
+- [con035_census_shell_child](con035_census_shell_child/REPORT.md) — CON-035 census shell-child coverage: 11 tests, RED 5/5 goldens
+- [con037_con038_con041_closure_2026_12_07](con037_con038_con041_closure_2026_12_07/README.md) — CON-037/038/041 closure: reproduction + §1.1 mutations
 | [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |
 | [release_gate_hosted_static_2026_12_01/convergence_assessment](release_gate_hosted_static_2026_12_01/convergence_assessment.md) | PR #50 convergence assessment for §11.4.298 clause (H): the hosted-static release gate, what it replaces, and what it gives up. |
