@@ -208,6 +208,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -297,6 +298,25 @@ F_L4_BAD_GREEN_ITER = "L4-GREEN-ITERATIONS-BELOW-FLOOR"
 F_L5_CLASS_BELOW_FLOOR = "L5-EVIDENCE-CLASS-BELOW-FLOOR"
 F_L5_EVIDENCE_MISSING = "L5-EVIDENCE-FILE-MISSING"
 F_L5_CLASS_UNKNOWN = "L5-EVIDENCE-CLASS-UNKNOWN"
+# The behaviour-path authorship witnesses. A hand-written verdict row is
+# indistinguishable from a harness-written one BY THE STORE ALONE (the store
+# records `written_by='harness'` as a self-declaration), so the sweep instead
+# re-reads the artifacts it can see and refuses the shapes a forgery has but a
+# harness capture does not: a pair recorded for SOME OTHER item (the verdict
+# rows' own item_id disagreeing with the registry), a pair with no
+# precondition/target provenance at all, a degenerate evidence file, and an
+# evidence file whose own header does not bind to the row that cites it.
+# HONEST BOUNDARY (§11.4.6): none of these PROVES a human wrote neither row nor
+# file — a forger who keeps two artifacts consistent still passes. They remove
+# the zero-effort forgery (copy a pair, retarget the ids, leave the files
+# untouched or absent) and they make every remaining forgery a two-artifact
+# fabrication. Closing the class needs a record-time digest (an
+# `evidence_sha256` on the verdict row) or a signature the harness holds and a
+# forger does not; neither exists yet and neither is claimed here.
+F_L4_VERDICT_ITEM_MISMATCH = "L4-VERDICT-ITEM-MISMATCH"
+F_L4_PROVENANCE_MISSING = "L4-PROVENANCE-MISSING"
+F_L5_EVIDENCE_DEGENERATE = "L5-EVIDENCE-DEGENERATE"
+F_L5_EVIDENCE_UNBOUND = "L5-EVIDENCE-UNBOUND"
 F_RATCHET_GROWTH = "RATCHET-GROWTH"
 F_RATCHET_WIDENED = "RATCHET-WIDENED-UNCOMMITTED"
 F_EXITED_RE_ENTRY = "EXITED-RE-ENTRY"
@@ -408,6 +428,22 @@ class Config:
             raise ConfigError(f"green_iterations_floor = {raw!r} is not an integer")
         if n < 1:
             raise ConfigError("green_iterations_floor must be >= 1")
+        return n
+
+    def pair_evidence_min_bytes(self) -> int:
+        """Degeneracy floor for a behaviour pair's evidence capture (§11.4.38).
+
+        Consumer DATA with a universal floor of 1 byte: the floor exists so a
+        zero-byte or whitespace-only capture cannot stand in for one, and a
+        consumer may RAISE it but never lower it below the universal minimum.
+        """
+        raw = self.values.get("pair_evidence_min_bytes", "200").strip()
+        try:
+            n = int(raw)
+        except ValueError:
+            raise ConfigError(f"pair_evidence_min_bytes = {raw!r} is not an integer")
+        if n < 1:
+            raise ConfigError("pair_evidence_min_bytes must be >= 1")
         return n
 
     # ── evidence-only closure DATA (§11.4.35) ─────────────────────────────
@@ -731,7 +767,9 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
             """
             SELECT g.guard_id, g.item_id, g.guard_path,
                    p.pair_evidence_class, p.green_iterations,
-                   p.red_evidence, p.green_evidence
+                   p.red_evidence, p.green_evidence,
+                   p.red_fingerprint, p.green_fingerprint,
+                   p.precondition_provenance, p.target_identity
               FROM guard_registry g
               LEFT JOIN v_custody_verdict_pair p ON p.guard_id = g.guard_id
             """
@@ -742,6 +780,8 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
             f"run apply_custody_schema.sh): {exc}"
         ) from exc
 
+    verdict_item_ids = read_verdict_item_ids(conn)
+
     for (
         guard_id,
         item_id,
@@ -750,6 +790,10 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
         green_iters,
         red_ev,
         green_ev,
+        red_fp,
+        green_fp,
+        provenance,
+        target,
     ) in rows:
         entry = facts.setdefault(str(item_id), {"guards": []})
         entry["guards"].append(
@@ -760,9 +804,37 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
                 "green_iterations": green_iters,
                 "red_evidence": red_ev,
                 "green_evidence": green_ev,
+                "red_fingerprint": red_fp,
+                "green_fingerprint": green_fp,
+                "precondition_provenance": provenance,
+                "target_identity": target,
+                "verdict_item_ids": verdict_item_ids.get(str(guard_id), []),
             }
         )
     return facts
+
+
+def read_verdict_item_ids(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """{guard_id: sorted distinct item_ids carried by its own verdict rows}.
+
+    The registry row and the verdict rows EACH carry an item id, and only the
+    registry row's is joined into the pair. A verdict row that names a
+    DIFFERENT item is a pair borrowed from another item's work: the artifact was
+    measured for one thing and is being cited for another. Reading the verdict
+    rows' own ids is what makes that visible; the schema cannot express it,
+    because a verdict is denormalised on purpose so a re-keyed registry row does
+    not orphan its evidence.
+    """
+    try:
+        rows = conn.execute(
+            "SELECT guard_id, item_id FROM verdicts ORDER BY guard_id, polarity"
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise Blind(f"cannot read the custody store's verdicts: {exc}") from exc
+    out: dict[str, set[str]] = {}
+    for guard_id, item_id in rows:
+        out.setdefault(str(guard_id), set()).add(str(item_id))
+    return {gid: sorted(ids) for gid, ids in out.items()}
 
 
 def read_closures(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
@@ -937,7 +1009,7 @@ def sha256_of(path: Path) -> str | None:
 
 
 def evidence_degeneracy_gap(
-    path: Path, rel: str, min_bytes: int
+    path: Path, rel: str, min_bytes: int, finding_class: str = F_EVK_INCOMPLETE
 ) -> tuple[str, str] | None:
     """The DEGENERACY gap of an evidence artifact, or None when it has substance.
 
@@ -947,7 +1019,9 @@ def evidence_degeneracy_gap(
     that justifies it, not a label` claim was unenforceable and an EMPTY file
     closed a done-claim (§11.4.226(2) / §11.4.38 present-and-non-degenerate).
     `min_bytes` is the consumer's declared floor, never below the universal one
-    derived from the justification floor.
+    derived from the justification floor. `finding_class` lets each closure path
+    report under its own vocabulary, so an evidence-only artifact and a behaviour
+    pair's capture are distinguishable in the report.
     """
     try:
         size = path.stat().st_size
@@ -955,7 +1029,7 @@ def evidence_degeneracy_gap(
         return None  # unreadable is reported by the caller's own check
     if size < min_bytes:
         return (
-            F_EVK_INCOMPLETE,
+            finding_class,
             (
                 f"evidence artifact is degenerate: {size} bytes, below the floor "
                 f"{min_bytes} — an empty artifact justifies nothing (§11.4.38)"
@@ -967,10 +1041,104 @@ def evidence_degeneracy_gap(
         return None
     if not text.strip():
         return (
-            F_EVK_INCOMPLETE,
+            finding_class,
             (
                 "evidence artifact carries no non-whitespace content — a blank "
                 f"artifact is a label, not evidence ({rel})"
+            ),
+        )
+    return None
+
+
+# A harness capture's own header: `key:            value`. Bounded to the first
+# 64 KiB so a pathological file cannot turn the sweep into a file reader, and
+# first-occurrence-wins so a later appended block cannot override the header.
+EVIDENCE_FIELD_RE = re.compile(r"^([A-Za-z0-9_\-]+):[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
+EVIDENCE_HEAD_BYTES = 65536
+# The header fields a behaviour pair's capture must BIND to the row citing it.
+# `written_by` is the store's own self-declaration, so it is re-read here from
+# the artifact the harness wrote rather than trusted from the column.
+EVIDENCE_BINDING_FIELDS = (
+    "item_id",
+    "guard_id",
+    "polarity",
+    "exit_code",
+    "artifact_fingerprint",
+    "written_by",
+)
+
+
+def evidence_header(path: Path) -> dict[str, str] | None:
+    """The evidence capture's own header fields, or None when unreadable."""
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(EVIDENCE_HEAD_BYTES)
+    except OSError:
+        return None
+    text = raw.decode("utf-8", errors="replace")
+    fields: dict[str, str] = {}
+    for key, value in EVIDENCE_FIELD_RE.findall(text):
+        fields.setdefault(key, value)
+    return fields
+
+
+def pair_evidence_gap(
+    path: Path,
+    rel: str,
+    *,
+    label: str,
+    min_bytes: int,
+    expected: dict[str, str],
+) -> tuple[str, str] | None:
+    """The gap of one behaviour-pair evidence artifact, or None when it stands.
+
+    Two independent questions, because a forger can satisfy either alone:
+
+    * is the artifact NON-DEGENERATE — a real capture, not a placeholder
+      (§11.4.38, §11.4.226(2))? A 0-byte or whitespace-only file proves only
+      that a path was typed into the store.
+    * is the artifact BOUND to the row that cites it — does its own header carry
+      this item id, this guard id, this polarity, this exit code and this
+      fingerprint, and does it say the harness wrote it (§11.4.115(F)(1))? A
+      capture that does not name the row it backs is evidence of nothing in
+      particular; before this check any existing file (a README, a test's own
+      output) satisfied the link.
+
+    Neither question is an authorship proof — see the honest boundary on the
+    `F_L5_EVIDENCE_UNBOUND` finding class. They raise a forgery from "insert two
+    rows" to "fabricate two consistent artifacts", and they refute the specific
+    shapes measured on 2026-12-06: an empty file, an arbitrary repo file, and a
+    pair whose capture belongs to a different item.
+    """
+    degenerate = evidence_degeneracy_gap(
+        path, rel, min_bytes, finding_class=F_L5_EVIDENCE_DEGENERATE
+    )
+    if degenerate is not None:
+        return (degenerate[0], f"{label} {degenerate[1]}")
+
+    fields = evidence_header(path)
+    if fields is None:
+        return (
+            F_L5_EVIDENCE_UNBOUND,
+            f"{label} evidence is unreadable, so its binding cannot be verified: {rel}",
+        )
+    problems: list[str] = []
+    for key in EVIDENCE_BINDING_FIELDS:
+        want = expected.get(key)
+        if want is None:
+            continue
+        got = fields.get(key)
+        if got is None:
+            problems.append(f"no `{key}:` line")
+        elif got != want:
+            problems.append(f"`{key}: {got}` != the row's {want!r}")
+    if problems:
+        return (
+            F_L5_EVIDENCE_UNBOUND,
+            (
+                f"{label} evidence does not bind to the verdict row citing it "
+                f"({rel}): {'; '.join(problems)} — a capture that does not name the "
+                "row it backs is evidence of nothing in particular (§11.4.115(F)(1))"
             ),
         )
     return None
@@ -1248,6 +1416,155 @@ def needle_store_visibility(conn: sqlite3.Connection) -> int:
     return int(guards)
 
 
+def pair_gaps(
+    guard: dict,
+    item: dict[str, str],
+    floor: str,
+    min_iterations: int,
+    pair_min_bytes: int,
+    root: Path,
+) -> list[tuple[str, str]]:
+    """The L4/L5 gaps of ONE guard's verdict pair (empty when it holds).
+
+    Split out of `chain_status` so each link's rule is readable on its own and
+    the item-level function stays a loop over its guards.
+    """
+    gaps: list[tuple[str, str]] = []
+    item_id = item["id"]
+
+    if guard["pair_class"] is None:
+        return [
+            (
+                F_L4_NO_PAIR,
+                (
+                    f"guard {guard['guard_id']} has no RED(exit!=0)+GREEN(exit=0) pair "
+                    "on distinct artifact fingerprints"
+                ),
+            )
+        ]
+
+    # L4 — the pair must belong to THIS item. The registry row and the verdict
+    # rows each carry an item id and only the registry's is joined, so a pair
+    # borrowed from another item's work would otherwise be invisible.
+    borrowed = [
+        other for other in guard.get("verdict_item_ids") or [] if other != item_id
+    ]
+    if borrowed:
+        gaps.append(
+            (
+                F_L4_VERDICT_ITEM_MISMATCH,
+                (
+                    f"guard {guard['guard_id']}'s verdict rows are recorded for "
+                    f"{', '.join(borrowed)} — not {item_id}; a pair measured for "
+                    "another item cannot close this one"
+                ),
+            )
+        )
+
+    # L4 — the pair must carry its own provenance. Both columns are modelled by
+    # the schema and populated by the recorder, and neither was ever read: a NULL
+    # provenance is a verdict with no traceable precondition (§11.4.115(G)) and no
+    # target identity read from the thing measured (§11.4.226(2)).
+    if guard.get("precondition_provenance") not in ("observed", "constructed"):
+        gaps.append(
+            (
+                F_L4_PROVENANCE_MISSING,
+                (
+                    f"guard {guard['guard_id']}'s pair records no precondition "
+                    "provenance (§11.4.115(G)): the RED was not traced to the "
+                    "reported defect"
+                ),
+            )
+        )
+    if not str(guard.get("target_identity") or "").strip():
+        gaps.append(
+            (
+                F_L4_PROVENANCE_MISSING,
+                (
+                    f"guard {guard['guard_id']}'s pair records no target identity "
+                    "(§11.4.226(2)): nothing names the thing the fingerprint was "
+                    "read FROM"
+                ),
+            )
+        )
+
+    if (
+        guard["green_iterations"] is None
+        or int(guard["green_iterations"]) < min_iterations
+    ):
+        gaps.append(
+            (
+                F_L4_BAD_GREEN_ITER,
+                (
+                    f"GREEN iterations {guard['green_iterations']} < declared floor "
+                    f"{min_iterations} (§11.4.50)"
+                ),
+            )
+        )
+
+    # L5 — evidence class meets the item's defect-layer floor
+    if guard["pair_class"] not in EVIDENCE_RANK:
+        gaps.append(
+            (
+                F_L5_CLASS_UNKNOWN,
+                f"pair evidence class {guard['pair_class']!r} is not in the closed set",
+            )
+        )
+    elif EVIDENCE_RANK[guard["pair_class"]] < EVIDENCE_RANK[floor]:
+        gaps.append(
+            (
+                F_L5_CLASS_BELOW_FLOOR,
+                (
+                    f"pair evidence class {guard['pair_class']} is below the "
+                    f"{floor} floor for type {item['type'] or '<unset>'}"
+                ),
+            )
+        )
+
+    # L5 — both evidence artifacts must exist (§11.4.226(2)), carry substance
+    # (§11.4.38 present-and-non-degenerate) and bind to the row that cites them
+    # (§11.4.115(F)(1)). Existence alone accepted any readable path — an empty
+    # file, a README, another item's capture.
+    for label, rel, polarity, fingerprint in (
+        ("RED", guard["red_evidence"], "RED", guard.get("red_fingerprint")),
+        ("GREEN", guard["green_evidence"], "GREEN", guard.get("green_fingerprint")),
+    ):
+        if not rel:
+            gaps.append((F_L5_EVIDENCE_MISSING, f"{label} evidence_path is empty"))
+            continue
+        ev = Path(rel) if Path(rel).is_absolute() else (root / rel)
+        if not ev.is_file():
+            gaps.append(
+                (F_L5_EVIDENCE_MISSING, f"{label} evidence file missing: {rel}")
+            )
+            continue
+        expected = {
+            "item_id": item_id,
+            "guard_id": str(guard["guard_id"]),
+            "polarity": polarity,
+            "artifact_fingerprint": (
+                str(fingerprint) if fingerprint is not None else None
+            ),
+            "written_by": "harness",
+        }
+        if polarity == "GREEN":
+            # A RED's exit code is not exposed by the pair view (it is only
+            # constrained to be non-zero), so no value is guessed for it; the
+            # GREEN is required to be exactly 0.
+            expected["exit_code"] = "0"
+        gap = pair_evidence_gap(
+            ev,
+            rel,
+            label=label,
+            min_bytes=pair_min_bytes,
+            expected=expected,
+        )
+        if gap is not None:
+            gaps.append(gap)
+
+    return gaps
+
+
 def chain_status(
     item: dict[str, str],
     chain: dict[str, dict],
@@ -1278,6 +1595,7 @@ def chain_status(
 
     floor = cfg.evidence_floor(item["type"])
     min_iterations = cfg.green_iterations_floor()
+    pair_min_bytes = cfg.pair_evidence_min_bytes()
 
     # An item is complete when AT LEAST ONE of its guards holds the whole chain.
     # A broken extra guard does not rescue, and does not condemn, a good one —
@@ -1309,66 +1627,7 @@ def chain_status(
                 )
             )
 
-        # L4 — a valid RED+GREEN pair on distinct fingerprints
-        if guard["pair_class"] is None:
-            gaps.append(
-                (
-                    F_L4_NO_PAIR,
-                    (
-                        f"guard {guard['guard_id']} has no RED(exit!=0)+GREEN(exit=0) pair "
-                        "on distinct artifact fingerprints"
-                    ),
-                ),
-            )
-        else:
-            if (
-                guard["green_iterations"] is None
-                or int(guard["green_iterations"]) < min_iterations
-            ):
-                gaps.append(
-                    (
-                        F_L4_BAD_GREEN_ITER,
-                        (
-                            f"GREEN iterations {guard['green_iterations']} < declared floor "
-                            f"{min_iterations} (§11.4.50)"
-                        ),
-                    ),
-                )
-
-            # L5 — evidence class meets the item's defect-layer floor
-            if guard["pair_class"] not in EVIDENCE_RANK:
-                gaps.append(
-                    (
-                        F_L5_CLASS_UNKNOWN,
-                        f"pair evidence class {guard['pair_class']!r} is not in the closed set",
-                    )
-                )
-            elif EVIDENCE_RANK[guard["pair_class"]] < EVIDENCE_RANK[floor]:
-                gaps.append(
-                    (
-                        F_L5_CLASS_BELOW_FLOOR,
-                        (
-                            f"pair evidence class {guard['pair_class']} is below the "
-                            f"{floor} floor for type {item['type'] or '<unset>'}"
-                        ),
-                    ),
-                )
-
-            # L5 — both evidence files must exist (§11.4.226(2))
-            for label, rel in (
-                ("RED", guard["red_evidence"]),
-                ("GREEN", guard["green_evidence"]),
-            ):
-                if not rel:
-                    gaps.append(
-                        (F_L5_EVIDENCE_MISSING, f"{label} evidence_path is empty")
-                    )
-                    continue
-                ev = Path(rel) if Path(rel).is_absolute() else (root / rel)
-                if not ev.is_file():
-                    gaps.append(
-                        (F_L5_EVIDENCE_MISSING, f"{label} evidence file missing: {rel}")
-                    )
+        gaps.extend(pair_gaps(guard, item, floor, min_iterations, pair_min_bytes, root))
 
         if not gaps:
             return True, []
@@ -1819,7 +2078,16 @@ def main(argv: list[str]) -> int:
     cfg_path_raw = args.config or os.environ.get("CUSTODY_CONFIG", "")
     if not cfg_path_raw:
         print("VERDICT: SKIP")
-        print("CUSTODY: done=0 complete=0 evidence_only=0 incomplete=0 ratchet=0 new=0")
+        # NOT-ADOPTED, never a row of zeros. Measured 2026-12-06: the previous
+        # output printed `done=0 complete=0 incomplete=0`, which reads EXACTLY
+        # like "nothing to do" rather than "custody is not adopted here". A
+        # reader (including the agent maintaining this file) took it at face
+        # value and reported zero custody debt on a tree that actually held
+        # 104 done items. A skip whose numbers look like a clean pass is the
+        # §11.4.201(6) false-null: the absence of a measurement dressed as a
+        # measurement. Name the state instead of graphing it as zero.
+        print("CUSTODY: NOT-ADOPTED (no --config and no CUSTODY_CONFIG) "
+              "— no counts exist; this is NOT a tree with zero findings")
         print(
             "CUSTODY-INFO[feature_disabled_by_config]: no --config and no "
             "CUSTODY_CONFIG; custody enforcement is not adopted here "
