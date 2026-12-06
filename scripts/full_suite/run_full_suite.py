@@ -40,25 +40,9 @@ Honest limits: dynamic names built in ways not listed above (eval, indirect expa
 from files) give unknown paths and are not counted as invocations; loops run their body once per
 known item, a while / until body once as conditional.
 """
-
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in [
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_PREFIX",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_NAMESPACE",
-    "GIT_SHALLOW_FILE",
-    "GIT_GRAFT_FILE",
-    "GIT_REPLACE_REF_BASE",
-    "GIT_NO_REPLACE_OBJECTS",
-    "GIT_QUARANTINE_PATH",
-    "GIT_INTERNAL_SUPER_PREFIX",
-]:
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]:
     _ge_os.environ.pop(_ge_v, None)
 import fnmatch
 import glob
@@ -87,9 +71,7 @@ def _split_assign(segs):
         m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)(\+?)$", head)
         if not m:
             return None
-        rest = ([("lit", sg[1][j + 1 :], False)] if sg[1][j + 1 :] else []) + list(
-            segs[i + 1 :]
-        )
+        rest = ([("lit", sg[1][j + 1:], False)] if sg[1][j + 1:] else []) + list(segs[i + 1:])
         return m.group(1), bool(m.group(2)), (rest or [("lit", "", False)])
     return None
 
@@ -97,79 +79,21 @@ def _split_assign(segs):
 class _Stop(Exception):
     def __init__(self, kind, definite):
         Exception.__init__(self, kind)
-        self.kind = kind  # exit | return | continue | break
+        self.kind = kind          # exit | return | continue | break
         self.definite = definite
 
 
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(\+?)=")
-KEYWORDS = {
-    "if",
-    "then",
-    "elif",
-    "else",
-    "fi",
-    "for",
-    "in",
-    "do",
-    "done",
-    "while",
-    "until",
-    "case",
-    "esac",
-    "function",
-    "{",
-    "}",
-    "!",
-}
+KEYWORDS = {"if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case", "esac",
+            "function", "{", "}", "!"}
 OPS2 = {"&&", "||", ";;", ";&", "|&"}
-SH_INTERP = {
-    "bash",
-    "sh",
-    "dash",
-    "/bin/bash",
-    "/usr/bin/bash",
-    "/bin/sh",
-    "/usr/bin/sh",
-    "/bin/dash",
-}
+SH_INTERP = {"bash", "sh", "dash", "/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh", "/bin/dash"}
 PY_INTERP = {"python3", "python", "/usr/bin/python3", "/usr/bin/python"}
-ENV_KNOWN = {
-    "HOME",
-    "TMPDIR",
-    "PATH",
-    "PWD",
-    "OLDPWD",
-    "USER",
-    "LOGNAME",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "TERM",
-    "TZ",
-    "XDG_CONFIG_HOME",
-    "XDG_CACHE_HOME",
-    "XDG_DATA_HOME",
-    "XDG_STATE_HOME",
-    "FULL_SUITE_UNIT_TOKEN",
-    "RANDOM",
-    "SECONDS",
-    "BASHPID",
-    "PPID",
-    "UID",
-    "EUID",
-    "HOSTNAME",
-    "IFS",
-    "OPTARG",
-    "OPTIND",
-    "GOCACHE",
-    "GOMODCACHE",
-    "GOFLAGS",
-    "GOPROXY",
-    "GOTOOLCHAIN",
-    "GOTELEMETRY",
-    "REPLY",
-}
+ENV_KNOWN = {"HOME", "TMPDIR", "PATH", "PWD", "OLDPWD", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TERM",
+             "TZ", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "FULL_SUITE_UNIT_TOKEN",
+             "RANDOM", "SECONDS", "BASHPID", "PPID", "UID", "EUID", "HOSTNAME", "IFS", "OPTARG", "OPTIND",
+             "GOCACHE", "GOMODCACHE", "GOFLAGS", "GOPROXY", "GOTOOLCHAIN", "GOTELEMETRY", "REPLY"}
 MAXV = 64
 
 
@@ -245,11 +169,11 @@ def _expansion(s, i, quoted):
         return ("lit", "0", True), j + 1
     if c == "(":
         j = _match_close(s, i + 2, "(", ")")
-        return ("cmd", s[i + 2 : j], quoted), j + 1
+        return ("cmd", s[i + 2:j], quoted), j + 1
     if c == "{":
         j = _match_close(s, i + 2, "{", "}")
-        return ("param", s[i + 2 : j], quoted), j + 1
-    m = re.match(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]", s[i + 1 :])
+        return ("param", s[i + 2:j], quoted), j + 1
+    m = re.match(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]", s[i + 1:])
     if m:
         return ("param", m.group(0), quoted), i + 1 + len(m.group(0))
     return ("lit", "$", quoted), i + 1
@@ -300,9 +224,7 @@ def lex(s):
             for delim, strip in heredocs:
                 while True:
                     if i >= n:
-                        raise ShParseError(
-                            f"unterminated here-document (delimiter {delim!r})"
-                        )
+                        raise ShParseError(f"unterminated here-document (delimiter {delim!r})")
                     j = s.find("\n", i)
                     line = s[i:] if j < 0 else s[i:j]
                     i = n if j < 0 else j + 1
@@ -314,16 +236,12 @@ def lex(s):
             j = s.find("\n", i)
             i = n if j < 0 else j
             continue
-        if (
-            c == "("
-            and cur is not None
-            and all(sg[0] == "lit" and not sg[2] for sg in cur)
-        ):
+        if c == "(" and cur is not None and all(sg[0] == "lit" and not sg[2] for sg in cur):
             wtxt = "".join(sg[1] for sg in cur)
             m = ASSIGN.match(wtxt)
             if m and wtxt == m.group(0):
                 j = _match_close(s, i + 1, "(", ")")
-                elems = [t[1] for t in lex(s[i + 1 : j]) if t[0] == "W"]
+                elems = [t[1] for t in lex(s[i + 1:j]) if t[0] == "W"]
                 cur = None
                 toks.append(("ARR", m.group(1), m.group(2) == "+", elems))
                 i = j + 1
@@ -335,7 +253,7 @@ def lex(s):
                 skipnext[0] = True
                 continue
             flush()
-            two = s[i : i + 2]
+            two = s[i:i + 2]
             if two in OPS2:
                 toks.append(("OP", two))
                 i += 2
@@ -344,17 +262,13 @@ def lex(s):
                 i += 1
             continue
         if c in "<>":
-            if cur is not None and all(
-                sg[0] == "lit" and not sg[2] and sg[1].isdigit() for sg in cur
-            ):
+            if cur is not None and all(sg[0] == "lit" and not sg[2] and sg[1].isdigit() for sg in cur):
                 cur = None
             flush()
             if s.startswith("<(", i) or s.startswith(">(", i):
                 j = _match_close(s, i + 2, "(", ")")
-                toks.append(("PROC", s[i + 2 : j]))
-                skipnext[0] = (
-                    False  # the process substitution is the target of `< <(...)`
-                )
+                toks.append(("PROC", s[i + 2:j]))
+                skipnext[0] = False  # the process substitution is the target of `< <(...)`
                 i = j + 1
                 continue
             if s.startswith("<<<", i):
@@ -388,12 +302,12 @@ def lex(s):
             j = s.find("'", i + 1)
             if j < 0:
                 raise ShParseError("unterminated single quote")
-            add(("lit", s[i + 1 : j], True))
+            add(("lit", s[i + 1:j], True))
             i = j + 1
             continue
         if c == '"':
             j = _skip_dq(s, i + 1)
-            inner, k = s[i + 1 : j - 1], 0
+            inner, k = s[i + 1:j - 1], 0
             if inner == "":
                 add(("lit", "", True))
             buf = ""
@@ -413,7 +327,7 @@ def lex(s):
                     if buf:
                         add(("lit", buf, True))
                         buf = ""
-                    add(("cmd", inner[k + 1 : e], True))
+                    add(("cmd", inner[k + 1:e], True))
                     k = e + 1
                 else:
                     buf += d
@@ -430,7 +344,7 @@ def lex(s):
             j = s.find("`", i + 1)
             if j < 0:
                 raise ShParseError("unterminated backtick")
-            add(("cmd", s[i + 1 : j], False))
+            add(("cmd", s[i + 1:j], False))
             i = j + 1
             continue
         add(("lit", c, False))
@@ -451,7 +365,6 @@ def lit_text(segs):
 # ----------------------------------------------------------------------------- parser
 class _Bg(list):
     """An and-or list run with a trailing `&` (its exit status reaches nobody)."""
-
     bg = True
 
 
@@ -473,13 +386,7 @@ def _flat_text(node, acc=None):
     """Text of a parsed node: literal characters, ${name} for parameters, a space between words."""
     if acc is None:
         acc = []
-    if (
-        isinstance(node, tuple)
-        and node
-        and node[0] == "lit"
-        and len(node) == 3
-        and isinstance(node[1], str)
-    ):
+    if isinstance(node, tuple) and node and node[0] == "lit" and len(node) == 3 and isinstance(node[1], str):
         acc.append(node[1])
     elif isinstance(node, tuple) and node and node[0] == "param" and len(node) == 3:
         acc.append(f"${{{node[1]}}}")
@@ -543,14 +450,13 @@ def _status_decides(items, j):
     names = _assigned_names(item)
     if names is None:
         return True
-    for later in items[j + 1 :]:
+    for later in items[j + 1:]:
         if _print_only(later):
             continue
         txt = _flat_text(later)
         for n in names:
-            if re.search(rf"\$\{{{re.escape(n)}(?![A-Za-z0-9_])", txt) or re.search(
-                rf"(?<![A-Za-z0-9_${{]){re.escape(n)}(?![A-Za-z0-9_])", txt
-            ):
+            if re.search(rf"\$\{{{re.escape(n)}(?![A-Za-z0-9_])", txt) or \
+                    re.search(rf"(?<![A-Za-z0-9_${{]){re.escape(n)}(?![A-Za-z0-9_])", txt):
                 return True
     return False
 
@@ -576,19 +482,11 @@ class P:
         return self.t[self.i] if self.i < len(self.t) else None
 
     def word_is(self, tok, *vals):
-        return (
-            tok is not None
-            and tok[0] == "W"
-            and lit_text(tok[1]) in vals
-            and all(sg[0] == "lit" and not sg[2] for sg in tok[1])
-        )
+        return tok is not None and tok[0] == "W" and lit_text(tok[1]) in vals and \
+            all(sg[0] == "lit" and not sg[2] for sg in tok[1])
 
     def skip_nl(self):
-        while (
-            self.peek() is not None
-            and self.peek()[0] == "OP"
-            and self.peek()[1] in ("\n", ";")
-        ):
+        while self.peek() is not None and self.peek()[0] == "OP" and self.peek()[1] in ("\n", ";"):
             self.i += 1
 
     def expect_word(self, *vals):
@@ -605,11 +503,7 @@ class P:
             tok = self.peek()
             if tok is None:
                 if stops:
-                    raise ShParseError(
-                        "unexpected end of script (wanted {})".format(
-                            "/".join(sorted(stops))
-                        )
-                    )
+                    raise ShParseError("unexpected end of script (wanted {})".format("/".join(sorted(stops))))
                 return items
             if tok[0] == "W" and self.word_is(tok, *stops):
                 return items
@@ -642,11 +536,7 @@ class P:
             self.i += 1
             neg = True
         cmds = [self.parse_command(stops)]
-        while (
-            self.peek() is not None
-            and self.peek()[0] == "OP"
-            and self.peek()[1] in ("|", "|&")
-        ):
+        while self.peek() is not None and self.peek()[0] == "OP" and self.peek()[1] in ("|", "|&"):
             self.i += 1
             while self.peek() == ("OP", "\n"):
                 self.i += 1
@@ -726,11 +616,7 @@ class P:
             if self.word_is(self.peek(), "in"):
                 self.i += 1
                 items = []
-                while (
-                    self.peek() is not None
-                    and self.peek()[0] == "W"
-                    and not self.word_is(self.peek(), "do")
-                ):
+                while self.peek() is not None and self.peek()[0] == "W" and not self.word_is(self.peek(), "do"):
                     items.append(self.peek()[1])
                     self.i += 1
             self.expect_word("do")
@@ -776,21 +662,13 @@ class P:
                         break
                     raise ShParseError("bad case arm")
                 body = self.parse_list({";;", ";&", "esac"})
-                if (
-                    self.peek() is not None
-                    and self.peek()[0] == "OP"
-                    and self.peek()[1] in (";;", ";&")
-                ):
+                if self.peek() is not None and self.peek()[0] == "OP" and self.peek()[1] in (";;", ";&"):
                     self.i += 1
                 arms.append((pats, body))
             return ("case", subj[1], arms, self.trailing())
         if self.word_is(tok, "function"):
             self.i += 1
-            nm = (
-                lit_text(self.peek()[1])
-                if self.peek() and self.peek()[0] == "W"
-                else None
-            )
+            nm = lit_text(self.peek()[1]) if self.peek() and self.peek()[0] == "W" else None
             if not nm:
                 raise ShParseError("bad function name")
             self.i += 1
@@ -799,13 +677,8 @@ class P:
             while self.peek() == ("OP", "\n"):
                 self.i += 1
             return ("func", nm, self.parse_command(stops))
-        if (
-            tok[0] == "W"
-            and self.i + 2 < len(self.t)
-            and self.t[self.i + 1] == ("OP", "(")
-            and self.t[self.i + 2] == ("OP", ")")
-            and NAME.match(lit_text(tok[1]) or ".")
-        ):
+        if tok[0] == "W" and self.i + 2 < len(self.t) and self.t[self.i + 1] == ("OP", "(") and \
+                self.t[self.i + 2] == ("OP", ")") and NAME.match(lit_text(tok[1]) or "."):
             self.i += 3
             while self.peek() == ("OP", "\n"):
                 self.i += 1
@@ -836,13 +709,12 @@ def parse(text):
 # ----------------------------------------------------------------------------- interpreter
 class Model:
     """Abstract interpretation of a parsed script. invoked / sourced: rel -> 'definite' | 'conditional'."""
-
     def __init__(self, root, rel, args):
         self.root = os.path.realpath(root)
         self.script = os.path.join(self.root, rel)
         self.cwd = self.root
-        self.vars = {}  # name -> list of candidate strings (None in the list = unknown)
-        self.arrays = {}  # name -> list of (value or None, definite)
+        self.vars = {}            # name -> list of candidate strings (None in the list = unknown)
+        self.arrays = {}          # name -> list of (value or None, definite)
         self.funcs = {}
         self.pos = [self.script] + list(args)
         self.invoked = {}
@@ -903,12 +775,7 @@ class Model:
         if m:
             nm, op, rest = m.groups()
             base = self.param(nm)
-            isset = (
-                nm in self.vars
-                or nm in self.arrays
-                or nm in ENV_KNOWN
-                or (nm.isdigit() and int(nm) < len(self.pos))
-            )
+            isset = nm in self.vars or nm in self.arrays or nm in ENV_KNOWN or (nm.isdigit() and int(nm) < len(self.pos))
             if op in (":-", "-", ":=", "="):
                 res = []
                 for b in base:
@@ -934,11 +801,7 @@ class Model:
             return base
         m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\[([@*])\]$", expr)
         if m:
-            return [
-                " ".join(
-                    v for v, _d in self.arrays.get(m.group(1), []) if v is not None
-                )
-            ]
+            return [" ".join(v for v, _d in self.arrays.get(m.group(1), []) if v is not None)]
         m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]$", expr)
         if m:
             el = self.arrays.get(m.group(1), [])
@@ -976,20 +839,9 @@ class Model:
         except ShParseError:
             self.unknown += 1
             return [None]
-        saved = (
-            dict(self.vars),
-            {k: list(v) for k, v in self.arrays.items()},
-            self.cwd,
-            self.errexit,
-            self.pipefail,
-        )
+        saved = (dict(self.vars), {k: list(v) for k, v in self.arrays.items()}, self.cwd, self.errexit, self.pipefail)
         try:
-            self._cons(
-                self.consumed if self.in_assign else False,
-                self.run_list,
-                ast,
-                self.cur_def,
-            )
+            self._cons(self.consumed if self.in_assign else False, self.run_list, ast, self.cur_def)
         except _Stop:
             pass
         finally:
@@ -1032,9 +884,7 @@ class Model:
         return value
 
     def absp(self, p, cwd=None):
-        return os.path.normpath(
-            p if os.path.isabs(p) else os.path.join(cwd or self.cwd, p)
-        )
+        return os.path.normpath(p if os.path.isabs(p) else os.path.join(cwd or self.cwd, p))
 
     def eval_word_ex(self, segs, glob_ok=True):
         """(list of candidate strings (None = unknown), split) -- split=True when the values are the
@@ -1083,9 +933,7 @@ class Model:
             nxt = []
             if arr is not None:
                 for argv, d in variants:
-                    nxt.append(
-                        (argv + [v for v, _x in arr], d and all(x for _v, x in arr))
-                    )
+                    nxt.append((argv + [v for v, _x in arr], d and all(x for _v, x in arr)))
             else:
                 vals, split = self.eval_word_ex(w)
                 if split:
@@ -1137,14 +985,7 @@ class Model:
                     x, y = int(x), int(y)
                 except ValueError:
                     return None
-                return {
-                    "-eq": x == y,
-                    "-ne": x != y,
-                    "-lt": x < y,
-                    "-le": x <= y,
-                    "-gt": x > y,
-                    "-ge": x >= y,
-                }[op]
+                return {"-eq": x == y, "-ne": x != y, "-lt": x < y, "-le": x <= y, "-gt": x > y, "-ge": x >= y}[op]
         return None
 
     def run_simple(self, cmd, definite):
@@ -1182,11 +1023,7 @@ class Model:
                     self.in_assign = was
                 if app:
                     old = self.lookup(nm)
-                    vals = [
-                        None if (o is None or v is None) else o + v
-                        for o in old
-                        for v in vals
-                    ]
+                    vals = [None if (o is None or v is None) else o + v for o in old for v in vals]
                 self.setvar(nm, vals, definite and len(vals) == 1)
             return True
         for _nm, _app, segs in pending:
@@ -1198,7 +1035,7 @@ class Model:
 
     def assign(self, word, definite):
         m = ASSIGN.match(word)
-        nm, val = m.group(1), word[len(m.group(0)) :]
+        nm, val = m.group(1), word[len(m.group(0)):]
         if m.group(2):
             old = self.lookup(nm)
             self.setvar(nm, [None if o is None else o + val for o in old], definite)
@@ -1243,54 +1080,24 @@ class Model:
             elif definite:
                 self.cwd = self.root if not tgt else self.cwd
             return None
-        if w in (
-            "nice",
-            "ionice",
-            "timeout",
-            "env",
-            "exec",
-            "command",
-            "builtin",
-            "time",
-            "setsid",
-            "stdbuf",
-            "nohup",
-        ):
+        if w in ("nice", "ionice", "timeout", "env", "exec", "command", "builtin", "time", "setsid", "stdbuf", "nohup"):
             rest = argv[1:]
-            while (
-                rest
-                and rest[0] is not None
-                and (rest[0].startswith("-") or (w == "env" and ASSIGN.match(rest[0])))
-            ):
+            while rest and rest[0] is not None and (rest[0].startswith("-") or (w == "env" and ASSIGN.match(rest[0]))):
                 o = rest.pop(0)
-                if (w, o) in (
-                    ("nice", "-n"),
-                    ("ionice", "-c"),
-                    ("ionice", "-n"),
-                    ("timeout", "-k"),
-                    ("timeout", "-s"),
-                    ("env", "-u"),
-                    ("stdbuf", "-o"),
-                    ("stdbuf", "-e"),
-                ) and rest:
+                if (w, o) in (("nice", "-n"), ("ionice", "-c"), ("ionice", "-n"), ("timeout", "-k"),
+                              ("timeout", "-s"), ("env", "-u"), ("stdbuf", "-o"), ("stdbuf", "-e")) and rest:
                     rest.pop(0)
             if w == "timeout" and rest:
                 rest.pop(0)
             if w == "command" and argv[1:2] == ["-v"]:
                 return None
             if w == "exec":
-                return self._cons(
-                    True, self.exec_argv, rest, definite
-                )  # exec: its status is the script's
+                return self._cons(True, self.exec_argv, rest, definite)  # exec: its status is the script's
             return self.exec_argv(rest, definite)
         if w in (".", "source"):
             if len(argv) >= 2:
                 rel = self.record(argv[1], definite, self.sourced)
-                if (
-                    rel
-                    and self.depth < 6
-                    and os.path.isfile(os.path.join(self.root, rel))
-                ):
+                if rel and self.depth < 6 and os.path.isfile(os.path.join(self.root, rel)):
                     self.interpret_file(rel, definite)
             return None
         if w in self.funcs and self.depth < 8:
@@ -1322,9 +1129,7 @@ class Model:
                         except ShParseError:
                             return None
                         saved = self.pos
-                        self.pos = [rest[2] if len(rest) > 2 else self.pos[0]] + list(
-                            rest[3:]
-                        )
+                        self.pos = [rest[2] if len(rest) > 2 else self.pos[0]] + list(rest[3:])
                         try:
                             self.run_list(ast, definite)
                         except _Stop:
@@ -1341,9 +1146,7 @@ class Model:
                     break
                 if o.startswith("-") or (not py and o.startswith("+")):
                     rest = rest[1:]
-                    if (py and o in ("-W", "-X")) or (
-                        not py and o in ("-o", "-O", "+o", "+O")
-                    ):
+                    if (py and o in ("-W", "-X")) or (not py and o in ("-o", "-O", "+o", "+O")):
                         rest = rest[1:]
                     continue
                 break
@@ -1393,9 +1196,7 @@ class Model:
             cons = False  # F3: `! cmd` outside an if / while condition turns a failure into success
         for j, c in enumerate(cmds):
             last = j == len(cmds) - 1
-            self.consumed = (
-                cons if last else (cons == "all" or (bool(cons) and self.pipefail))
-            )
+            self.consumed = cons if last else (cons == "all" or (bool(cons) and self.pipefail))
             try:
                 status = self.run_cmd(c, definite)
             finally:
@@ -1427,7 +1228,7 @@ class Model:
         for k, (conn, pipe) in enumerate(parts):
             # part k's status flows through the && chain to the first || after it (which reacts unless it
             # absorbs: true / : / echo / printf); with no || after it, it is the list's status
-            orr = next((pp for cc, pp in parts[k + 1 :] if cc == "||"), None)
+            orr = next((pp for cc, pp in parts[k + 1:] if cc == "||"), None)
             self.consumed = cons if orr is None else (not _absorbing(orr))
             if conn is None:
                 status = self.run_pipe(pipe, definite)
@@ -1459,11 +1260,7 @@ class Model:
                     c = parent or self.errexit
                 else:
                     c = self.errexit or _reads_status(nxt)
-                    if (
-                        c is True
-                        and not self.errexit
-                        and not _status_decides(items, i + 1)
-                    ):
+                    if c is True and not self.errexit and not _status_decides(items, i + 1):
                         c = False
                 self.consumed = c
                 status = self.run_andor(parts, definite)
@@ -1480,21 +1277,14 @@ class Model:
             for p in c[2]:
                 self.cmdsub(p)
             if k == "sub":
-                saved = (
-                    dict(self.vars),
-                    {a: list(v) for a, v in self.arrays.items()},
-                    self.cwd,
-                    self.errexit,
-                    self.pipefail,
-                )
+                saved = (dict(self.vars), {a: list(v) for a, v in self.arrays.items()}, self.cwd, self.errexit,
+                         self.pipefail)
                 try:
                     self.run_list(c[1], definite)
                 except _Stop:
                     pass
                 finally:
-                    self.vars, self.arrays, self.cwd, self.errexit, self.pipefail = (
-                        saved
-                    )
+                    self.vars, self.arrays, self.cwd, self.errexit, self.pipefail = saved
                 return None
             return self.run_list(c[1], definite)
         if k == "func":
@@ -1505,23 +1295,11 @@ class Model:
                 self.cmdsub(p)
             d = definite
             # F3: an if whose every branch is true / : / echo / printf decides nothing with its conditions
-            cv = (
-                False
-                if all(_trivial(b) for _c, b in c[1]) and _trivial(c[2])
-                else "cond"
-            )
+            cv = False if all(_trivial(b) for _c, b in c[1]) and _trivial(c[2]) else "cond"
             for cond, body in c[1]:
-                st = (
-                    self._cons(cv, self.run_list, cond, d)
-                    if d
-                    else self.soft(self._cons, cv, self.run_list, cond, d)
-                )
+                st = self._cons(cv, self.run_list, cond, d) if d else self.soft(self._cons, cv, self.run_list, cond, d)
                 if st is True:
-                    return (
-                        self.run_list(body, d)
-                        if d
-                        else self.soft(self.run_list, body, d)
-                    )
+                    return self.run_list(body, d) if d else self.soft(self.run_list, body, d)
                 if st is None:
                     self.soft(self.run_list, body, False)
                     d = False
@@ -1588,20 +1366,14 @@ class Model:
                         hit = True
                         break
                 if hit is True:
-                    return (
-                        self.run_list(body, definite)
-                        if definite
-                        else self.soft(self.run_list, body, False)
-                    )
+                    return self.run_list(body, definite) if definite else self.soft(self.run_list, body, False)
                 if hit == "unknown":
                     self.soft(self.run_list, body, False)
             return None
         raise ShParseError(f"unknown node {k!r}")
 
     def interpret_file(self, rel, definite):
-        with open(
-            os.path.join(self.root, rel), errors="replace"
-        ) as fh:  # io: not-gov (a python test's source, parsed)
+        with open(os.path.join(self.root, rel), errors="replace") as fh:  # io: not-gov (a python test's source, parsed)
             ast = parse(fh.read())
         self.depth += 1
         try:
@@ -1638,9 +1410,7 @@ def _strip(b, op, pat):
 def model(root, rel, args):
     """Interpret `rel` (relative to `root`) with positional `args`; return the Model."""
     m = Model(root, rel, args)
-    with open(
-        m.script, errors="replace"
-    ) as fh:  # io: not-gov (a runall script's source, parsed as shell)
+    with open(m.script, errors="replace") as fh:  # io: not-gov (a runall script's source, parsed as shell)
         text = fh.read()
     if re.match(r"^#![^\n]*\s-[A-Za-z]*e", text):
         m.errexit = True
@@ -1651,7 +1421,6 @@ def model(root, rel, args):
         pass
     m.invoked.pop(rel, None)
     return m
-
 
 # =============================================================================== runner engine
 import collections
@@ -1677,38 +1446,20 @@ VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR", "SKIPPED-heavy", "NOT-RU
 # ONE source of the verdict words scripts/release/render_release_entry.py accepts (B-M1 of the v73.4 dry run, read
 # there with ast.literal_eval, never imported); tests/release/test_render_release_entry.sh checks it against the
 # RESULT lines and return codes of main(). Exit 2 (usage, configuration, results integrity, lock) has no word.
-RETEST_RESULTS = (
-    ("PASS-FULL", 0, "retest"),
-    ("FAIL", 1, "fail"),
-    ("MANIFEST-MISMATCH", 3, "gap-not-run"),
-    ("PARTIAL-NOT-RUN", 4, "gap"),
-    ("PARTIAL-DEFAULT-SET", 5, "gap"),
-    ("PARTIAL-SKIPS", 6, "gap"),
-    ("PASS-FULL-WITH-KNOWN", 7, "gap"),
-    ("PARTIAL-TOPOLOGY", 8, "gap"),
-    ("REFUSED-TOPOLOGY", 9, "gap-not-run"),
-    ("PARTIAL-DIRTY-TREE", 10, "gap"),
-    ("PARTIAL-EXCLUSIONS-UNACCEPTED", 11, "gap"),
-)
+RETEST_RESULTS = (("PASS-FULL", 0, "retest"), ("FAIL", 1, "fail"), ("MANIFEST-MISMATCH", 3, "gap-not-run"),
+                  ("PARTIAL-NOT-RUN", 4, "gap"), ("PARTIAL-DEFAULT-SET", 5, "gap"), ("PARTIAL-SKIPS", 6, "gap"),
+                  ("PASS-FULL-WITH-KNOWN", 7, "gap"), ("PARTIAL-TOPOLOGY", 8, "gap"), ("REFUSED-TOPOLOGY", 9, "gap-not-run"),
+                  ("PARTIAL-DIRTY-TREE", 10, "gap"), ("PARTIAL-EXCLUSIONS-UNACCEPTED", 11, "gap"))
 EXECUTED = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR")
 BAD = ("FAIL", "TIMEOUT", "ERROR")
 RANK = {"PASS": 0, "SKIP": 1, "FAIL": 2, "TIMEOUT": 2, "ERROR": 2}
-HEAVY_NAME = re.compile(
-    r"(mutation|mutant|mutate|chaos|stress|perf|meta_test|smoke)", re.IGNORECASE
-)
-SH_PATTERNS = (
-    re.compile(r"^test_.*\.sh$"),
-    re.compile(r"^.*_test\.sh$"),
-    re.compile(r"^.*selftest.*\.sh$"),
-    re.compile(r"^run_all\.sh$"),
-)
+HEAVY_NAME = re.compile(r"(mutation|mutant|mutate|chaos|stress|perf|meta_test|smoke)", re.IGNORECASE)
+SH_PATTERNS = (re.compile(r"^test_.*\.sh$"), re.compile(r"^.*_test\.sh$"),
+               re.compile(r"^.*selftest.*\.sh$"), re.compile(r"^run_all\.sh$"))
 PY_PATTERNS = (re.compile(r"^test_.*\.py$"), re.compile(r"^.*_test\.py$"))
 GO_PATTERN = re.compile(r"^.*_test\.go$")
-JS_PATTERNS = (
-    re.compile(r"^test_.*\.(js|mjs|cjs)$"),
-    re.compile(r"^.*[._]test\.(js|mjs|cjs)$"),
-    re.compile(r"^.*\.spec\.(js|mjs|cjs)$"),
-)
+JS_PATTERNS = (re.compile(r"^test_.*\.(js|mjs|cjs)$"), re.compile(r"^.*[._]test\.(js|mjs|cjs)$"),
+               re.compile(r"^.*\.spec\.(js|mjs|cjs)$"))
 JS_EXT = re.compile(r"\.(js|mjs|cjs)$", re.IGNORECASE)
 BATS_EXT = re.compile(r"\.bats$", re.IGNORECASE)
 SCRIPT_EXT = re.compile(r"\.(sh|bash|py)$", re.IGNORECASE)
@@ -1717,24 +1468,8 @@ TEST_DIRS = ("tests", "test")
 KINDS = ("sh", "py", "go", "runall", "js", "bats")
 CLASSES = ("entry", "member", "fixture", "excluded")
 TIERS = ("default", "heavy", "-")
-RUNNERS = (
-    "bash",
-    "sh",
-    "python3",
-    "go-test",
-    "node",
-    "bats",
-    "runall-whole",
-    "runall-quick",
-    "runall-members",
-    "-",
-)
-KIND_RUNNERS = {
-    "py": ("python3",),
-    "sh": ("bash", "sh"),
-    "js": ("node",),
-    "bats": ("bats",),
-}
+RUNNERS = ("bash", "sh", "python3", "go-test", "node", "bats", "runall-whole", "runall-quick", "runall-members", "-")
+KIND_RUNNERS = {"py": ("python3",), "sh": ("bash", "sh"), "js": ("node",), "bats": ("bats",)}
 # P4: an excluded row's note is `reason: <category>: <text>`; the category is from this closed list.
 # helper  -- sourced by a test (the text `sourced by <path>` is checked against the shell model)
 # library -- shared code imported by tests, never run on its own
@@ -1748,33 +1483,27 @@ EXCL_LOCK = "full_suite_excluded.lock"
 ROSTER = "full_suite_operators.roster"
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 CHAIN0 = "0" * 16
-IGNORED_NOT_HASHED = (
-    re.compile(r"(^|/)__pycache__/"),
-    re.compile(r"\.pyc$"),
-    re.compile(r"(^|/)\.pytest_cache/"),
-    re.compile(r"^qa-results/"),
-)
+IGNORED_NOT_HASHED = (re.compile(r"(^|/)__pycache__/"), re.compile(r"\.pyc$"), re.compile(r"(^|/)\.pytest_cache/"),
+                      re.compile(r"^qa-results/"))
 GUIDE_REL = os.path.join("docs", "guides", "full_suite_runner_guide.md")
 GUIDE_BEGIN, GUIDE_END = "<!-- census:begin -->", "<!-- census:end -->"
 TAIL_BYTES = 1 << 20
-MANIFEST_HEADER = (
-    "# config/full_suite_manifest.tsv -- declared set of test entry points for scripts/run_full_suite.sh\n"
-    "# (section 11.4.40). Generated by `bash scripts/run_full_suite.sh --generate-manifest --write`, then\n"
-    "# reviewed; regeneration keeps existing rows as they are. Every census file must have exactly one row;\n"
-    "# a census file without a row, or a row without a file, makes the runner refuse (exit 3).\n"
-    "# Columns (TAB): path kind class tier runner covered_by note\n"
-    "#   kind    sh | py | go (path = Go module dir) | runall | js | bats\n"
-    "#   class   entry (run as a unit) | member (run only through covered_by, which must invoke it)\n"
-    "#           | fixture (under a fixtures/ dir, never run) | excluded (not a test; see note)\n"
-    "#   tier    default | heavy (run only with --include-heavy) | - (fixture, excluded)\n"
-    "#   runner  bash | sh | python3 | go-test | node | bats | runall-whole | runall-quick | runall-members | -\n"
-    "#   note    free text; `override:` documents a curated deviation; excluded rows need\n"
-    "#           `reason: <category>: <why>` with category helper|library|oracle|fake|gate|tool|data;\n"
-    "#           `reason: helper: sourced by <path>` is checked against the shell model of <path>; a\n"
-    "#           test-named file is excluded only with `override: reason: <category>: <why>`. The excluded\n"
-    "#           set is pinned by config/full_suite_excluded.lock (accept a change with\n"
-    "#           --verify-manifest --accept-excluded-change <reviewer>).\n"
-)
+MANIFEST_HEADER = ("# config/full_suite_manifest.tsv -- declared set of test entry points for scripts/run_full_suite.sh\n"
+                   "# (section 11.4.40). Generated by `bash scripts/run_full_suite.sh --generate-manifest --write`, then\n"
+                   "# reviewed; regeneration keeps existing rows as they are. Every census file must have exactly one row;\n"
+                   "# a census file without a row, or a row without a file, makes the runner refuse (exit 3).\n"
+                   "# Columns (TAB): path kind class tier runner covered_by note\n"
+                   "#   kind    sh | py | go (path = Go module dir) | runall | js | bats\n"
+                   "#   class   entry (run as a unit) | member (run only through covered_by, which must invoke it)\n"
+                   "#           | fixture (under a fixtures/ dir, never run) | excluded (not a test; see note)\n"
+                   "#   tier    default | heavy (run only with --include-heavy) | - (fixture, excluded)\n"
+                   "#   runner  bash | sh | python3 | go-test | node | bats | runall-whole | runall-quick | runall-members | -\n"
+                   "#   note    free text; `override:` documents a curated deviation; excluded rows need\n"
+                   "#           `reason: <category>: <why>` with category helper|library|oracle|fake|gate|tool|data;\n"
+                   "#           `reason: helper: sourced by <path>` is checked against the shell model of <path>; a\n"
+                   "#           test-named file is excluded only with `override: reason: <category>: <why>`. The excluded\n"
+                   "#           set is pinned by config/full_suite_excluded.lock (accept a change with\n"
+                   "#           --verify-manifest --accept-excluded-change <reviewer>).\n")
 
 
 class Fatal(Exception):
@@ -1788,18 +1517,8 @@ class Fatal(Exception):
 # text mode, str.splitlines()). CON-030 round 4 (review r3 H2, H3): ONE class, used by the one governance-file
 # reader, by the census name check and by the one output escaping function.
 LINE_BREAKERS = re.compile("[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028\u2029]")
-CHAR_NAMES = {
-    "\n": "LF",
-    "\r": "CR",
-    "\x0b": "VT",
-    "\x0c": "FF",
-    "\x00": "NUL",
-    "\x1b": "ESC",
-    "\x7f": "DEL",
-    "\x85": "NEL",
-    "\u2028": "LINE SEPARATOR",
-    "\u2029": "PARAGRAPH SEPARATOR",
-}
+CHAR_NAMES = {"\n": "LF", "\r": "CR", "\x0b": "VT", "\x0c": "FF", "\x00": "NUL", "\x1b": "ESC", "\x7f": "DEL",
+              "\x85": "NEL", "\u2028": "LINE SEPARATOR", "\u2029": "PARAGRAPH SEPARATOR"}
 
 
 def char_name(c):
@@ -1812,13 +1531,9 @@ def esc_out(s):
     a lone surrogate (a non-UTF-8 byte kept by os.fsdecode) as \\xNN. One message is one line on every reader, so no
     path, unit id, label, gap or git text can forge or overwrite a line (a `RESULT:` line above all). TAB is kept
     (the manifest printed to stdout is TAB separated, and a TAB ends no line)."""
-
     def one(mm):
         c = mm.group(0)
-        return {"\n": "\\n", "\r": "\\r"}.get(c) or (
-            f"\\x{ord(c):02x}" if ord(c) < 0x100 else f"\\u{ord(c):04x}"
-        )
-
+        return {"\n": "\\n", "\r": "\\r"}.get(c) or (f"\\x{ord(c):02x}" if ord(c) < 0x100 else f"\\u{ord(c):04x}")
     # review r4 K3: the round trip first. Surrogates that together hold the bytes of a valid UTF-8 sequence decode
     # back to that character (\udcc2\udc85 is NEL), so the line-breaker substitution must see the decoded text.
     try:
@@ -1840,12 +1555,8 @@ def err(msg):
 
 class GovLineError(Exception):
     """A governance-file line that holds a LINE_BREAKERS character (other than the CR of a CRLF line end)."""
-
     def __init__(self, path, n, c):
-        Exception.__init__(
-            self,
-            f"{path} line {n} holds the character {char_name(c)}, which a governance file may not hold (a reader that splits on it would see another line than git shows)",
-        )
+        Exception.__init__(self, f"{path} line {n} holds the character {char_name(c)}, which a governance file may not hold (a reader that splits on it would see another line than git shows)")
 
 
 def gov_lines(path):
@@ -1873,17 +1584,9 @@ def shown(path):
 
 
 def git(root, *args, binary=False, check=True):
-    # check=False: this wrapper reads returncode itself (its `check` argument decides what a failure means)
-    p = subprocess.run(
-        ["git", "-C", root] + list(args), capture_output=True, check=False
-    )
+    p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and p.returncode != 0:
-        raise Fatal(
-            2,
-            "git {} failed: {}".format(
-                " ".join(args), p.stderr.decode(errors="replace").strip()
-            ),
-        )
+        raise Fatal(2, "git {} failed: {}".format(" ".join(args), p.stderr.decode(errors="replace").strip()))
     return p.stdout if binary else p.stdout.decode(errors="replace")
 
 
@@ -1903,23 +1606,8 @@ def submodule_paths(root):
     `<mode> <sha> <stage>\\t<path>\\0`), so a path with a space, a TAB, a leading or trailing space or a non-ASCII
     character is read whole (CON-030 round 2, review r1 F4; the key holds the submodule name, which may contain a
     space, so splitting `<key> <value>` on whitespace was wrong)."""
-    # check=False: rc 1 is the normal "no submodule path key" answer here, not an error
-    p = subprocess.run(
-        [
-            "git",
-            "-C",
-            root,
-            "config",
-            "-f",
-            ".gitmodules",
-            "--null",
-            "--get-regexp",
-            r"^submodule\..*\.path$",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+    p = subprocess.run(["git", "-C", root, "config", "-f", ".gitmodules", "--null", "--get-regexp",
+                        r"^submodule\..*\.path$"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     paths = []
     for rec in os.fsdecode(p.stdout).split("\0"):
         _key, nl, val = rec.partition("\n")
@@ -1933,12 +1621,8 @@ def submodule_paths(root):
 
 
 def name_test(b):
-    return (
-        any(p.match(b) for p in SH_PATTERNS)
-        or any(p.match(b) for p in PY_PATTERNS)
-        or any(p.match(b) for p in JS_PATTERNS)
-        or BATS_EXT.search(b) is not None
-    )
+    return (any(p.match(b) for p in SH_PATTERNS) or any(p.match(b) for p in PY_PATTERNS)
+            or any(p.match(b) for p in JS_PATTERNS) or BATS_EXT.search(b) is not None)
 
 
 def broad_candidate(f):
@@ -1974,39 +1658,21 @@ def _head_bytes(path, n):
 def has_shebang(path):
     try:
         with open(path, "rb") as fh:  # io: not-gov (a script's first bytes, shebang)
-            return (
-                re.match(
-                    rb"^#!\s*\S*(sh|bash|python3?|env\s+(ba)?sh|env\s+python3?)\b",
-                    fh.read(128),
-                )
-                is not None
-            )
+            return re.match(rb"^#!\s*\S*(sh|bash|python3?|env\s+(ba)?sh|env\s+python3?)\b", fh.read(128)) is not None
     except OSError:
         return False
 
 
 def census(root):
     """Return (scripts {rel: kind}, gofiles [rel], problems [str]). Fatal(2) when not a git work tree."""
-    if (
-        subprocess.run(
-            ["git", "-C", root, "rev-parse", "--git-dir"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        ).returncode
-        != 0
-    ):
+    if subprocess.run(["git", "-C", root, "rev-parse", "--git-dir"], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL).returncode != 0:
         raise Fatal(2, f"census impossible: {root} is not a git work tree")
     subs = submodule_paths(root)
-    raw = os.fsdecode(
-        git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True)
-    )
-    listed = sorted({x for x in raw.split("\0") if x})
+    raw = os.fsdecode(git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True))
+    listed = sorted(set(x for x in raw.split("\0") if x))
     if not listed:
-        raise Fatal(
-            3,
-            f"census instrument blind: git ls-files listed nothing under {root} (positive control failed)",
-        )
+        raise Fatal(3, f"census instrument blind: git ls-files listed nothing under {root} (positive control failed)")
     scripts, gofiles, probs = {}, [], []
     for f in listed:
         if any(f == s or f.startswith(s + "/") for s in subs):
@@ -2019,30 +1685,22 @@ def census(root):
             # a TAB splits a manifest column; a LINE_BREAKERS character (LF, CR, NEL, LS, ...) is refused by the one
             # governance reader (gov_lines) and could forge an output line (review r3 H3), so no table can hold it
             c = bad if isinstance(bad, str) else bad.group(0)
-            probs.append(
-                f"census: file name with a newline, TAB or other control or line-separator character ({char_name(c)}) "
-                f"cannot be listed in the manifest: {f!r}"
-            )
+            probs.append(f"census: file name with a newline, TAB or other control or line-separator character ({char_name(c)}) "
+                         f"cannot be listed in the manifest: {f!r}")
             continue
         if f != os.fsencode(f).decode("utf-8", "replace"):
             # not UTF-8 (os.fsdecode kept the bytes as surrogates): the manifest is UTF-8 text, so the name cannot be
             # written there; before CON-030 round 3 it was decoded to U+FFFD, not found on disk, and dropped silently
-            probs.append(
-                f"census: file name that is not UTF-8 cannot be listed in the manifest: {shown(f)}"
-            )
+            probs.append(f"census: file name that is not UTF-8 cannot be listed in the manifest: {shown(f)}")
             continue
         if f.startswith("#"):
             # a manifest line that starts with `#` is a comment, so such a row would be read as one and lost
-            probs.append(
-                "census: file name that starts with '#' (the manifest comment marker) cannot be listed in "
-                f"the manifest: {f!r}"
-            )
+            probs.append("census: file name that starts with '#' (the manifest comment marker) cannot be listed in "
+                         f"the manifest: {f!r}")
             continue
         if os.path.islink(p) and not os.path.exists(p):
             if "/fixtures/" in "/" + f:
-                scripts[f] = (
-                    "sh"  # fixture data: listed, so it needs a declared fixture row; never run
-                )
+                scripts[f] = "sh"  # fixture data: listed, so it needs a declared fixture row; never run
             else:
                 probs.append(f"census: dangling symlink: {f}")
             continue
@@ -2060,11 +1718,7 @@ def census(root):
             continue
         if not SCRIPT_EXT.search(b) and not has_shebang(p):
             continue
-        if b.lower().endswith(".py") or (
-            not SCRIPT_EXT.search(b)
-            and has_shebang(p)
-            and b"python" in _head_bytes(p, 64)
-        ):  # io: not-gov (a script's first bytes)
+        if b.lower().endswith(".py") or (not SCRIPT_EXT.search(b) and has_shebang(p) and b"python" in _head_bytes(p, 64)):  # io: not-gov (a script's first bytes)
             scripts[f] = "py"
         elif b == "run_all.sh":
             scripts[f] = "runall"
@@ -2073,38 +1727,13 @@ def census(root):
     return scripts, gofiles, probs
 
 
-NEEDLE = {
-    "a/test_x.sh": 1,
-    "a/y_test.sh": 1,
-    "a/z_selftest.sh": 1,
-    "a/w_selftest_mutations.sh": 1,
-    "a/run_all.sh": 1,
-    "a/test_p.py": 1,
-    "a/q_test.py": 1,
-    "tests/helper.sh": 1,
-    "tests/UPPER.SH": 1,
-    "tests/noext": 1,
-    "test/t.bash": 1,
-    "b/live_smoke.sh": 1,
-    "b/meta_mutation.sh": 1,
-    "b/x_mutants.py": 1,
-    "m/k_test.go": 2,
-    "a/test_n.js": 1,
-    "a/w.test.mjs": 1,
-    "tests/test_cli.js": 1,
-    "a/k.bats": 1,
-    "tools/smoke_run": 1,
-    "a/app.js": 0,
-    "tests/lib/util.js": 0,
-    "tools/notes": 0,
-    "a/plain.sh": 0,
-    "a/test_x.txt": 0,
-    "a/run_all.sh.bak": 0,
-    "a/k_test.go.orig": 0,
-    "tests/data.txt": 0,
-    "tests/noshebang": 0,
-    "sub/test_in_submodule.sh": 0,
-}
+NEEDLE = {"a/test_x.sh": 1, "a/y_test.sh": 1, "a/z_selftest.sh": 1, "a/w_selftest_mutations.sh": 1, "a/run_all.sh": 1,
+          "a/test_p.py": 1, "a/q_test.py": 1, "tests/helper.sh": 1, "tests/UPPER.SH": 1, "tests/noext": 1,
+          "test/t.bash": 1, "b/live_smoke.sh": 1, "b/meta_mutation.sh": 1, "b/x_mutants.py": 1, "m/k_test.go": 2,
+          "a/test_n.js": 1, "a/w.test.mjs": 1, "tests/test_cli.js": 1, "a/k.bats": 1, "tools/smoke_run": 1,
+          "a/app.js": 0, "tests/lib/util.js": 0, "tools/notes": 0,
+          "a/plain.sh": 0, "a/test_x.txt": 0, "a/run_all.sh.bak": 0, "a/k_test.go.orig": 0, "tests/data.txt": 0,
+          "tests/noshebang": 0, "sub/test_in_submodule.sh": 0}
 
 
 def census_needle(scratch):
@@ -2115,40 +1744,20 @@ def census_needle(scratch):
         for f in NEEDLE:
             os.makedirs(os.path.join(d, os.path.dirname(f)), exist_ok=True)
             with open(os.path.join(d, f), "w") as fh:  # io: write
-                fh.write(
-                    "#!/usr/bin/env bash\necho x\n"
-                    if f != "tests/noshebang"
-                    else "data\n"
-                )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": d,
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        subprocess.run(
-            ["git", "init", "-q", d],
-            env=env,
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+                fh.write("#!/usr/bin/env bash\necho x\n" if f != "tests/noshebang" else "data\n")
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": d, "GIT_CONFIG_NOSYSTEM": "1"}
+        subprocess.run(["git", "init", "-q", d], env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with open(os.path.join(d, ".gitmodules"), "w") as fh:  # io: write
             fh.write('[submodule "sub"]\n\tpath = sub\n\turl = x\n')
         scripts, gofiles, probs = census(d)
         want_s = sorted(f for f, v in NEEDLE.items() if v == 1)
         want_g = sorted(f for f, v in NEEDLE.items() if v == 2)
         if sorted(scripts) != want_s or sorted(gofiles) != want_g or probs:
-            raise Fatal(
-                3,
-                f"census instrument blind: needle fixture gave scripts={sorted(scripts)} go={gofiles} problems={probs}, want scripts={want_s} go={want_g}",
-            )
+            raise Fatal(3, f"census instrument blind: needle fixture gave scripts={sorted(scripts)} go={gofiles} problems={probs}, want scripts={want_s} go={want_g}")
         os.symlink("nowhere", os.path.join(d, "tests", "test_dangle.sh"))
         _s, _g, probs = census(d)
         if not any("tests/test_dangle.sh" in p for p in probs):
-            raise Fatal(
-                3,
-                "census instrument blind: a dangling test symlink in the needle fixture was not reported",
-            )
+            raise Fatal(3, "census instrument blind: a dangling test symlink in the needle fixture was not reported")
     finally:
         rm_tree(d, scratch)
 
@@ -2161,37 +1770,20 @@ def rm_tree(path, scratch):
     """Delete a directory this run created, through scripts/lib/safe_rm.sh (section 11.4.287)."""
     real = os.path.realpath(path)
     sreal = os.path.realpath(scratch)
-    if not real.startswith(sreal + os.sep) or not os.path.basename(real).startswith(
-        "fsr_"
-    ):
-        raise Fatal(
-            2, f"refusing to delete {path}: not a runner-made directory under {scratch}"
-        )
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "TMPDIR": sreal,
-        "SAFE_RM_ALLOWED_ROOTS": sreal,
-        "HOME": os.environ.get("HOME", "/nonexistent"),
-    }
-    p = subprocess.run(
-        ["bash", "-c", '. "$1" || exit 2; safe_rm_rf "$2"', "_", SAFE_RM, real],
-        env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    if not real.startswith(sreal + os.sep) or not os.path.basename(real).startswith("fsr_"):
+        raise Fatal(2, f"refusing to delete {path}: not a runner-made directory under {scratch}")
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TMPDIR": sreal, "SAFE_RM_ALLOWED_ROOTS": sreal,
+           "HOME": os.environ.get("HOME", "/nonexistent")}
+    p = subprocess.run(["bash", "-c", '. "$1" || exit 2; safe_rm_rf "$2"', "_", SAFE_RM, real], env=env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if p.returncode != 0:
-        err(
-            f"WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): {p.stderr.decode(errors='replace').strip()}"
-        )
+        err(f'WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): {p.stderr.decode(errors="replace").strip()}')
 
 
 # ----------------------------------------------------------------------------- manifest
 def read_text(root, rel):
     try:
-        with open(
-            os.path.join(root, rel), errors="replace"
-        ) as fh:  # io: not-gov (a script's source)
+        with open(os.path.join(root, rel), errors="replace") as fh:  # io: not-gov (a script's source)
             return fh.read()
     except OSError:
         return ""
@@ -2216,7 +1808,6 @@ def go_module(root, rel):
 
 class Models:
     """Cache of shell-model results: (rel, args) -> Model or ShParseError."""
-
     def __init__(self, root):
         self.root, self.c = root, {}
 
@@ -2242,11 +1833,7 @@ def generate(root, existing):
     scripts, gofiles, probs = census(root)
     ms = Models(root)
     rows = {}
-    shells = [
-        f
-        for f, k in scripts.items()
-        if k in ("sh", "runall") and "/fixtures/" not in "/" + f
-    ]
+    shells = [f for f, k in scripts.items() if k in ("sh", "runall") and "/fixtures/" not in "/" + f]
     runalls = sorted(f for f in shells if scripts[f] == "runall")
     inv = {}
     for r in runalls:
@@ -2267,37 +1854,13 @@ def generate(root, existing):
             continue
         b = os.path.basename(f)
         if "/fixtures/" in "/" + f:
-            rows[f] = [
-                f,
-                kind,
-                "fixture",
-                "-",
-                "-",
-                "-",
-                "fixture path (not a test entry point)",
-            ]
+            rows[f] = [f, kind, "fixture", "-", "-", "-", "fixture path (not a test entry point)"]
             continue
         if not name_test(b) and not TEST_KEYWORD.search(b):
             if f in srcby:
-                rows[f] = [
-                    f,
-                    kind,
-                    "excluded",
-                    "-",
-                    "-",
-                    "-",
-                    f"reason: helper: sourced by {srcby[f]}",
-                ]
+                rows[f] = [f, kind, "excluded", "-", "-", "-", f"reason: helper: sourced by {srcby[f]}"]
             else:
-                rows[f] = [
-                    f,
-                    kind,
-                    "excluded",
-                    "-",
-                    "-",
-                    "-",
-                    "UNREVIEWED: helper-like file; write `reason: <why>` or reclassify",
-                ]
+                rows[f] = [f, kind, "excluded", "-", "-", "-", "UNREVIEWED: helper-like file; write `reason: <why>` or reclassify"]
             continue
         tier = "heavy" if HEAVY_NAME.search(b) else "default"
         cover = "-"
@@ -2308,11 +1871,7 @@ def generate(root, existing):
                     cover = r
                     break
             if cover == "-" and kind == "py":
-                for s in sorted(
-                    x
-                    for x in shells
-                    if os.path.dirname(x) == os.path.dirname(f) and scripts[x] == "sh"
-                ):
+                for s in sorted(x for x in shells if os.path.dirname(x) == os.path.dirname(f) and scripts[x] == "sh"):
                     if tier != "heavy" and HEAVY_NAME.search(os.path.basename(s)):
                         continue
                     try:
@@ -2334,39 +1893,23 @@ def generate(root, existing):
     for r in runalls:
         if r in existing:
             continue
-        heavy = [
-            x
-            for x in rows.values()
-            if x[2] == "member" and x[5] == r and x[3] == "heavy"
-        ]
+        heavy = [x for x in rows.values() if x[2] == "member" and x[5] == r and x[3] == "heavy"]
         if heavy:
             rows[r][4] = "runall-members"
             rows[r][6] = f"auto: invokes {len(heavy)} heavy member(s)"
-    for m in sorted(
-        {mm for mm in (go_module(root, g) for g in gofiles) if mm is not None}
-    ):
+    for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None)):
         # a *_test.go outside every module gives None and no row; the old `"?" + path` marker also dropped a real
         # module whose directory name starts with `?` (CON-030 round 3 class)
         if m in existing:
             rows[m] = existing[m]
         else:
-            rows[m] = [
-                m,
-                "go",
-                "entry",
-                "default",
-                "go-test",
-                "-",
-                "auto: Go module with *_test.go",
-            ]
+            rows[m] = [m, "go", "entry", "default", "go-test", "-", "auto: Go module with *_test.go"]
     return [rows[k] for k in sorted(rows)], probs
 
 
 def read_manifest(path):
     if not os.path.isfile(path):
-        raise Fatal(
-            3, f"manifest missing: {path} (generate with --generate-manifest --write)"
-        )
+        raise Fatal(3, f"manifest missing: {path} (generate with --generate-manifest --write)")
     rows, seen = [], set()
     try:
         lines = gov_lines(path)
@@ -2390,41 +1933,20 @@ def census_line(rows):
     for r in rows:
         k = f"{r[1]}/{r[2]}"
         cls_counts[k] = cls_counts.get(k, 0) + 1
-    return (
-        "census: "
-        + " ".join(f"{k}={cls_counts[k]}" for k in sorted(cls_counts))
-        + f" total={len(rows)}"
-    )
+    return "census: " + " ".join(f"{k}={cls_counts[k]}" for k in sorted(cls_counts)) + f" total={len(rows)}"
 
 
 def guide_block(rows):
-    return "census (generated by `bash scripts/run_full_suite.sh --sync-guide`; do not edit by hand): {}".format(
-        census_line(rows)[len("census: ") :]
-    )
+    return ("census (generated by `bash scripts/run_full_suite.sh --sync-guide`; do not edit by hand): {}".format(census_line(rows)[len("census: "):]))
 
 
 # Default_Ignorable_Code_Point (Unicode DerivedCoreProperties.txt): the code points a renderer may show as nothing.
 # The ranges are those of Perl's Unicode 15.0.0 tables (`\p{Default_Ignorable_Code_Point}`); the self-test compares
 # this table with perl's when perl is installed. CON-030 round 7 (review r6 G3).
-DEFAULT_IGNORABLE = (
-    (0x00AD, 0x00AD),
-    (0x034F, 0x034F),
-    (0x061C, 0x061C),
-    (0x115F, 0x1160),
-    (0x17B4, 0x17B5),
-    (0x180B, 0x180F),
-    (0x200B, 0x200F),
-    (0x202A, 0x202E),
-    (0x2060, 0x206F),
-    (0x3164, 0x3164),
-    (0xFE00, 0xFE0F),
-    (0xFEFF, 0xFEFF),
-    (0xFFA0, 0xFFA0),
-    (0xFFF0, 0xFFF8),
-    (0x1BCA0, 0x1BCA3),
-    (0x1D173, 0x1D17A),
-    (0xE0000, 0xE0FFF),
-)
+DEFAULT_IGNORABLE = ((0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+                     (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+                     (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3),
+                     (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF))
 
 
 def marker_ignorable(c):
@@ -2432,12 +1954,8 @@ def marker_ignorable(c):
     character (Cf), a Default_Ignorable_Code_Point, or U+FFFD (what gov_lines() reads a byte that is not UTF-8 as).
     One class, CON-030 round 7 (review r6 G3)."""
     o = ord(c)
-    return (
-        c.isspace()
-        or c == "\ufffd"
-        or unicodedata.category(c) in ("Cf", "Zs")
-        or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE)
-    )
+    return (c.isspace() or c == "\ufffd" or unicodedata.category(c) in ("Cf", "Zs")
+            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE))
 
 
 def marker_norm(entry):
@@ -2469,35 +1987,16 @@ def guide_parse(root):
     lines = gov_lines(p)
     begins = [n for n, entry in lines if entry == GUIDE_BEGIN]
     ends = [n for n, entry in lines if entry == GUIDE_END]
-    near = [
-        n
-        for n, entry in lines
-        if entry not in (GUIDE_BEGIN, GUIDE_END)
-        and marker_norm(entry).startswith(GUIDE_MARK_NORM)
-    ]
+    near = [n for n, entry in lines if entry not in (GUIDE_BEGIN, GUIDE_END) and marker_norm(entry).startswith(GUIDE_MARK_NORM)]
     if near:
-        return (
-            lines,
-            None,
-            None,
-            (
-                f"{GUIDE_REL}: line(s) {near} start with a census marker but are not exactly one (white space, an "
-                f"invisible or ignorable character, or text in or around it); a marker line must be exactly {GUIDE_BEGIN} or {GUIDE_END}, "
-                "and a marker quoted in prose must sit inside other text (for example in backticks)"
-            ),
-        )
+        return lines, None, None, (f"{GUIDE_REL}: line(s) {near} start with a census marker but are not exactly one (white space, an "
+                                   f"invisible or ignorable character, or text in or around it); a marker line must be exactly {GUIDE_BEGIN} or {GUIDE_END}, "
+                                   "and a marker quoted in prose must sit inside other text (for example in backticks)")
     if not begins and not ends:
         return lines, None, None, None
     if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
-        return (
-            lines,
-            None,
-            None,
-            (
-                f"{GUIDE_REL}: the census block needs exactly one line {GUIDE_BEGIN} and, after it, exactly one line {GUIDE_END} "
-                f"(begin line(s) {begins}, end line(s) {ends})"
-            ),
-        )
+        return lines, None, None, (f"{GUIDE_REL}: the census block needs exactly one line {GUIDE_BEGIN} and, after it, exactly one line {GUIDE_END} "
+                                   f"(begin line(s) {begins}, end line(s) {ends})")
     return lines, begins[0], ends[0], None
 
 
@@ -2509,12 +2008,10 @@ def replace_lines(p, a, b, want):
     file mode is kept (CON-030 round 6, review r5 F9); the caller refuses a symbolic link, so a link is never
     replaced by a regular file."""
     mode = stat.S_IMODE(os.lstat(p).st_mode)
-    with (
-        open(p, "rb") as fh
-    ):  # io: not-gov (bytes copied unchanged around the block; the parse is gov_lines in guide_parse)
+    with open(p, "rb") as fh:  # io: not-gov (bytes copied unchanged around the block; the parse is gov_lines in guide_parse)
         raw = fh.read().split(b"\n")
     eol = b"\r" if raw[a - 1].endswith(b"\r") else b""
-    data = b"\n".join(raw[:a] + [w.encode("utf-8") + eol for w in want] + raw[b - 1 :])
+    data = b"\n".join(raw[:a] + [w.encode("utf-8") + eol for w in want] + raw[b - 1:])
     tmp = p + f".tmp.{os.getpid()}"
     with open(tmp, "wb") as fh:  # io: write
         fh.write(data)
@@ -2540,10 +2037,8 @@ def guide_check(root, rows, fix=False):
     if fix:
         gp = os.path.join(root, GUIDE_REL)
         if os.path.islink(gp):
-            return (
-                f"{GUIDE_REL} is a symbolic link; --sync-guide does not rewrite through a link (it would replace the link "
-                "with a regular file); the block is stale"
-            )
+            return (f"{GUIDE_REL} is a symbolic link; --sync-guide does not rewrite through a link (it would replace the link "
+                    "with a regular file); the block is stale")
         replace_lines(gp, a, b, want)
         return None
     return f"{GUIDE_REL}: census block is stale (run --sync-guide)"
@@ -2569,15 +2064,8 @@ def verify(root, rows):
         probs.append(f"stale manifest row (no such test file / module): {f}")
     for path, kind, cls, tier, runner, cover, note in rows:
         o = note.startswith("override:")
-        if (
-            kind not in KINDS
-            or cls not in CLASSES
-            or tier not in TIERS
-            or runner not in RUNNERS
-        ):
-            probs.append(
-                f"{path}: value outside closed set ({kind}/{cls}/{tier}/{runner})"
-            )
+        if kind not in KINDS or cls not in CLASSES or tier not in TIERS or runner not in RUNNERS:
+            probs.append(f"{path}: value outside closed set ({kind}/{cls}/{tier}/{runner})")
             continue
         if path in scripts and kind != scripts[path]:
             probs.append(f"{path}: kind {kind} but the census says {scripts[path]}")
@@ -2586,84 +2074,51 @@ def verify(root, rows):
             if tier != "-" or runner != "-" or cover != "-":
                 probs.append(f"{path}: {cls} rows take tier/runner/covered_by '-'")
             if cls == "fixture" and "/fixtures/" not in "/" + path and not o:
-                probs.append(
-                    f"{path}: fixture outside a fixtures/ dir needs an override: note"
-                )
+                probs.append(f"{path}: fixture outside a fixtures/ dir needs an override: note")
             if cls == "excluded":
                 m = re.match(r"^(?:override:\s*)?reason:\s*([a-z]+):\s*(\S.*)$", note)
                 if not m:
-                    probs.append(
-                        f"{path}: excluded row needs a `reason: <category>: <why>` note (got {note!r})"
-                    )
+                    probs.append(f"{path}: excluded row needs a `reason: <category>: <why>` note (got {note!r})")
                     continue
                 if m.group(1) not in EXCL_CATS:
-                    probs.append(
-                        "{}: exclusion category {!r} is not one of {}".format(
-                            path, m.group(1), "|".join(EXCL_CATS)
-                        )
-                    )
+                    probs.append("{}: exclusion category {!r} is not one of {}".format(path, m.group(1), "|".join(EXCL_CATS)))
                     continue
                 if (name_test(b) or GO_PATTERN.match(b)) and not o:
-                    probs.append(
-                        f"{path}: test-named file excluded without an `override:` note"
-                    )
-                s = (
-                    re.match(r"^sourced by (\S+)$", m.group(2))
-                    if m.group(1) == "helper"
-                    else None
-                )
+                    probs.append(f"{path}: test-named file excluded without an `override:` note")
+                s = re.match(r"^sourced by (\S+)$", m.group(2)) if m.group(1) == "helper" else None
                 if m.group(1) == "helper" and not s:
-                    probs.append(
-                        f"{path}: helper exclusion must read `reason: helper: sourced by <path>`"
-                    )
+                    probs.append(f"{path}: helper exclusion must read `reason: helper: sourced by <path>`")
                 if s:
                     src = s.group(1)
-                    mm = (
-                        ms.get(src)
-                        if os.path.isfile(os.path.join(root, src))
-                        else ShParseError("no such file")
-                    )
+                    mm = ms.get(src) if os.path.isfile(os.path.join(root, src)) else ShParseError("no such file")
                     if isinstance(mm, ShParseError) or path not in mm.sourced:
-                        probs.append(
-                            f"{path}: excluded as sourced by {src}, but the shell model of {src} does not source it"
-                        )
+                        probs.append(f"{path}: excluded as sourced by {src}, but the shell model of {src} does not source it")
             continue
         if tier == "-":
             probs.append(f"{path}: non-fixture row needs tier default|heavy")
         if HEAVY_NAME.search(b) and tier != "heavy" and not o:
-            probs.append(
-                f"{path}: heavy-looking name but tier {tier} (use heavy, or an override: note)"
-            )
+            probs.append(f"{path}: heavy-looking name but tier {tier} (use heavy, or an override: note)")
         if kind == "go":
             if not (cls == "entry" and runner == "go-test"):
                 probs.append(f"{path}: go rows are entry/go-test")
         elif kind == "runall":
             if cls != "entry" or not runner.startswith("runall-"):
                 probs.append(f"{path}: run_all rows are entry/runall-*")
-        elif cls == "entry" and (
-            runner not in KIND_RUNNERS.get(kind, ()) or cover != "-"
-        ):
-            probs.append(
-                f"{path}: entry {kind} row has runner {runner} covered_by {cover}"
-            )
+        elif cls == "entry":
+            if runner not in KIND_RUNNERS.get(kind, ()) or cover != "-":
+                probs.append(f"{path}: entry {kind} row has runner {runner} covered_by {cover}")
         if cls == "member":
             if runner != "-":
                 probs.append(f"{path}: member rows take runner '-'")
             c = by.get(cover)
             if c is None or c[2] not in ("entry", "member") or c[1] == "go":
-                probs.append(
-                    f"{path}: covered_by {cover} is not an entry/member shell row"
-                )
+                probs.append(f"{path}: covered_by {cover} is not an entry/member shell row")
                 continue
             try:
                 if path not in ms.inv(cover):
-                    probs.append(
-                        f"{path}: covered_by {cover} does not run it (no invocation in its executable code)"
-                    )
+                    probs.append(f"{path}: covered_by {cover} does not run it (no invocation in its executable code)")
             except ShParseError as e:
-                probs.append(
-                    f"{path}: covered_by {cover} cannot be modelled ({e}); fail closed"
-                )
+                probs.append(f"{path}: covered_by {cover} cannot be modelled ({e}); fail closed")
             if c[3] == "heavy" and tier != "heavy":
                 probs.append(f"{path}: member of a heavy entry must be tier heavy")
     for path, kind, cls, tier, runner, cover, note in rows:
@@ -2672,31 +2127,21 @@ def verify(root, rows):
         members = [r for r in rows if r[2] == "member" and r[5] == path]
         heavy = [r for r in members if r[3] == "heavy"]
         if runner == "runall-whole" and heavy:
-            probs.append(
-                f"{path}: runall-whole covers heavy members {[os.path.basename(r[0]) for r in heavy]} (use runall-quick or runall-members)"
-            )
+            probs.append(f"{path}: runall-whole covers heavy members {[os.path.basename(r[0]) for r in heavy]} (use runall-quick or runall-members)")
         if runner == "runall-quick":
             if "--quick" not in read_text(root, path):
-                probs.append(
-                    f"{path}: runall-quick but the script never mentions --quick"
-                )
+                probs.append(f"{path}: runall-quick but the script never mentions --quick")
             try:
                 q = ms.inv(path, ["--quick"])
             except ShParseError as e:
-                probs.append(
-                    f"{path}: cannot be modelled with --quick ({e}); fail closed"
-                )
+                probs.append(f"{path}: cannot be modelled with --quick ({e}); fail closed")
                 continue
             for r in heavy:
                 if r[0] in q:
-                    probs.append(
-                        f"{path}: heavy member {r[0]} is still run by {path} --quick"
-                    )
+                    probs.append(f"{path}: heavy member {r[0]} is still run by {path} --quick")
             for r in members:
                 if r[3] == "default" and r[0] not in q:
-                    probs.append(
-                        f"{path}: default member {r[0]} is not run by {path} --quick"
-                    )
+                    probs.append(f"{path}: default member {r[0]} is not run by {path} --quick")
     g = guide_check(root, rows)
     if g:
         probs.append(g)
@@ -2708,20 +2153,14 @@ def excluded_rows(rows):
 
 
 def excl_set_hash(ex):
-    return hashlib.sha256("".join(f"{p_}\t{n}\n" for p_, n in ex).encode()).hexdigest()[
-        :16
-    ]
+    return hashlib.sha256("".join(f"{p_}\t{n}\n" for p_, n in ex).encode()).hexdigest()[:16]
 
 
 def acc_chain(prev, ts, who, seth, rows):
-    return hashlib.sha256((f"{prev}|{ts}|{who}|{seth}|{rows}").encode()).hexdigest()[
-        :16
-    ]
+    return hashlib.sha256((f"{prev}|{ts}|{who}|{seth}|{rows}").encode()).hexdigest()[:16]
 
 
-ACC_RE = re.compile(
-    r"^# accepted (\S+) accepted_by=(\S+)(?: \([^)]*\))? set=([0-9a-f]{16}) rows=(\d+)(?: chain=([0-9a-f]{16}))?$"
-)
+ACC_RE = re.compile(r"^# accepted (\S+) accepted_by=(\S+)(?: \([^)]*\))? set=([0-9a-f]{16}) rows=(\d+)(?: chain=([0-9a-f]{16}))?$")
 
 
 def acc_problems(acc):
@@ -2736,16 +2175,12 @@ def acc_problems(acc):
         ts, who, seth, rows, ch = mm.groups()
         if ch is None:
             if chained:
-                probs.append(
-                    f"acceptance line without chain= after a chained line (edited by hand?): {line[:120]!r}"
-                )
+                probs.append(f"acceptance line without chain= after a chained line (edited by hand?): {line[:120]!r}")
             prev = CHAIN0
             continue
         chained = True
         if ch != acc_chain(prev, ts, who, seth, rows):
-            probs.append(
-                f"acceptance chain broken at {line[:120]!r} (edited, reordered or deleted line?)"
-            )
+            probs.append(f"acceptance chain broken at {line[:120]!r} (edited, reordered or deleted line?)")
         prev = ch
     return probs
 
@@ -2758,28 +2193,14 @@ def last_acceptor(acc):
 def read_roster(root, path):
     """(set of operator ids, problem or None). The roster must exist, be tracked and equal HEAD (F6)."""
     if os.path.islink(path):
-        return (
-            set(),
-            f"operator roster {path} is a symlink (its edits would leave no trace in git history)",
-        )
+        return set(), f"operator roster {path} is a symlink (its edits would leave no trace in git history)"
     if not os.path.isfile(path):
-        return (
-            set(),
-            f"no operator roster {path} (one `id<TAB>who` line per operator, committed)",
-        )
+        return set(), f"no operator roster {path} (one `id<TAB>who` line per operator, committed)"
     rel = os.path.relpath(path, root)
-    t = subprocess.run(
-        ["git", "-C", root, "ls-files", "--error-unmatch", "--", rel],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    d = subprocess.run(
-        ["git", "-C", root, "diff", "--quiet", "HEAD", "--", rel],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+    t = subprocess.run(["git", "-C", root, "ls-files", "--error-unmatch", "--", rel], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+    d = subprocess.run(["git", "-C", root, "diff", "--quiet", "HEAD", "--", rel], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
     ids = set()
     try:
         lines = gov_lines(path)
@@ -2794,10 +2215,7 @@ def read_roster(root, path):
         if WHO_RE.match(i):
             ids.add(i)
     if t.returncode != 0 or d.returncode != 0:
-        return (
-            ids,
-            f"operator roster {path} is not committed (untracked or differs from HEAD)",
-        )
+        return ids, f"operator roster {path} is not committed (untracked or differs from HEAD)"
     return ids, None
 
 
@@ -2845,72 +2263,50 @@ def excl_check(lock_path, rows):
     lk = read_excl_lock(lock_path)
     if lk is None:
         if ex:
-            return [
-                f"excluded set ({len(ex)} row(s)) is not accepted: {lock_path} is absent; review the rows and run --verify-manifest --accept-excluded-change <reviewer>"
-            ]
+            return [f"excluded set ({len(ex)} row(s)) is not accepted: {lock_path} is absent; review the rows and run --verify-manifest --accept-excluded-change <reviewer>"]
         return []
     body, last, acc = lk
     if os.path.islink(lock_path):
-        return [
-            f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it as a regular file"
-        ]
+        return [f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it as a regular file"]
     want = {p_: hashlib.sha256(n.encode()).hexdigest()[:16] for p_, n in ex}
     probs = [f"{lock_path}: {x}" for x in acc_problems(acc)]
     if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):
-        probs.append(
-            f"{lock_path}: body does not match its last `# accepted ... set=` line (edited by hand?)"
-        )
+        probs.append(f"{lock_path}: body does not match its last `# accepted ... set=` line (edited by hand?)")
     added = sorted(set(want) - set(body))
     removed = sorted(set(body) - set(want))
     changed = sorted(p_ for p_ in set(want) & set(body) if want[p_] != body[p_])
     if added or removed or changed:
-        probs.append(
-            f"excluded set differs from the accepted lock {lock_path} (added {added}, removed {removed}, note changed {changed}); review and "
-            "run --verify-manifest --accept-excluded-change <reviewer>"
-        )
+        probs.append(f"excluded set differs from the accepted lock {lock_path} (added {added}, removed {removed}, note changed {changed}); review and "
+                     "run --verify-manifest --accept-excluded-change <reviewer>")
     return probs
 
 
 def excl_accept(root, lock_path, rows, who, roster_path):
     ids, prob = read_roster(root, roster_path)
     if prob or who not in ids:
-        raise Fatal(
-            3,
-            "--accept-excluded-change {!r} refused: {}".format(
-                who, prob or f"{who!r} is not an operator id in {roster_path}"
-            ),
-        )
+        raise Fatal(3, "--accept-excluded-change {!r} refused: {}".format(
+            who, prob or f"{who!r} is not an operator id in {roster_path}"))
     if os.path.islink(lock_path):
         # CON-235: fail closed; never replace a symlinked lock (dangling or not) or write through it.
-        raise Fatal(
-            3,
-            f"--accept-excluded-change {who!r} refused: {lock_path} is a symlink (its edits would leave no trace in git "
-            "history); commit it as a regular file, then accept",
-        )
+        raise Fatal(3, f"--accept-excluded-change {who!r} refused: {lock_path} is a symlink (its edits would leave no trace in git "
+                       "history); commit it as a regular file, then accept")
     ex = excluded_rows(rows)
     body = sorted((p_, hashlib.sha256(n.encode()).hexdigest()[:16]) for p_, n in ex)
     old = read_excl_lock(lock_path)
     acc = old[2] if old else []
     if acc_problems(acc):
-        raise Fatal(
-            3,
-            f"--accept-excluded-change refused: the acceptance lines of {lock_path} are not intact",
-        )
+        raise Fatal(3, f"--accept-excluded-change refused: the acceptance lines of {lock_path} are not intact")
     prev = CHAIN0
     mm = ACC_RE.match(acc[-1]) if acc else None
     if mm and mm.group(5):
         prev = mm.group(5)
     ts, seth = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), excl_set_hash(body)
-    acc.append(
-        f"# accepted {ts} accepted_by={who} set={seth} rows={len(body)} chain={acc_chain(prev, ts, who, seth, len(body))}"
-    )
+    acc.append(f"# accepted {ts} accepted_by={who} set={seth} rows={len(body)} chain={acc_chain(prev, ts, who, seth, len(body))}")
     tmp = lock_path + f".tmp.{os.getpid()}"
     with open(tmp, "w") as fh:  # io: write
-        fh.write(
-            f"# {EXCL_LOCK} -- reviewed set of excluded rows of the full-suite manifest (path TAB sha256-16 of the note).\n"
-            "# --verify-manifest refuses any difference; a reviewer accepts a change with\n"
-            "# --verify-manifest --accept-excluded-change <reviewer>, which appends one `# accepted` line.\n"
-        )
+        fh.write(f"# {EXCL_LOCK} -- reviewed set of excluded rows of the full-suite manifest (path TAB sha256-16 of the note).\n"
+                 "# --verify-manifest refuses any difference; a reviewer accepts a change with\n"
+                 "# --verify-manifest --accept-excluded-change <reviewer>, which appends one `# accepted` line.\n")
         fh.writelines(line + "\n" for line in acc)
         fh.writelines(f"{p_}\t{h}\n" for p_, h in body)
     os.replace(tmp, lock_path)
@@ -2928,19 +2324,8 @@ def known_sub_paths(root):
     out_, todo = set(), [""]
     while todo:
         rel = todo.pop()
-        p = subprocess.run(
-            [
-                "git",
-                "-C",
-                os.path.join(root, rel) if rel else root,
-                "ls-files",
-                "-s",
-                "-z",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        p = subprocess.run(["git", "-C", os.path.join(root, rel) if rel else root, "ls-files", "-s", "-z"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if p.returncode != 0:
             continue
         for rec in os.fsdecode(p.stdout).split("\0"):
@@ -2974,15 +2359,15 @@ def parse_sub_status(line, known):
     nothing is guessed."""
     flag, cands = line[:1], set()
     for w in (40, 64):
-        sha = line[1 : 1 + w]
-        if len(sha) != w or line[1 + w : 2 + w] != " " or not _HEX.issuperset(sha):
+        sha = line[1:1 + w]
+        if len(sha) != w or line[1 + w:2 + w] != " " or not _HEX.issuperset(sha):
             continue
-        rest = line[2 + w :]
+        rest = line[2 + w:]
         if rest in known:
             cands.add((flag, sha, rest))
         i = rest.rfind(" (")
         if flag in (" ", "+") and i >= 0 and rest.endswith(")"):
-            d = rest[i + 2 : -1]
+            d = rest[i + 2:-1]
             if d and " " not in d and rest[:i] in known:
                 cands.add((flag, sha, rest[:i]))
     return cands.pop() if len(cands) == 1 else None
@@ -2992,42 +2377,26 @@ def topology(root):
     """(layout, n_submodules, gaps) of the checkout (P7). gaps: uninitialised (`-`), conflicted (`U`) and
     drifted (`+`: checked out at another commit than the superproject records) submodules, submodules whose
     recorded commit is absent from their object store, and a failing `git submodule status` (fail closed)."""
-    sup = (
-        subprocess.run(
-            ["git", "-C", root, "rev-parse", "--show-superproject-working-tree"],
-            capture_output=True,
-            check=False,
-        )
-        .stdout.decode(errors="replace")
-        .strip()
-    )
+    sup = subprocess.run(["git", "-C", root, "rev-parse", "--show-superproject-working-tree"], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL).stdout.decode(errors="replace").strip()
     layout = f"consumer (inside {sup})" if sup else "standalone"
-    p = subprocess.run(
-        ["git", "-C", root, "submodule", "status", "--recursive"],
-        capture_output=True,
-        check=False,
-    )
+    p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
     gaps, n, known, seen = [], 0, known_sub_paths(root), set()
     for path in sorted(x for x in known if "\n" in x):
         # git prints such a path across lines, so its own status cannot be read, and its fragments may each equal a
         # known path (review r2 G2, fixture nlD): a gap always, whatever the fragments parse as (fail closed)
-        gaps.append(
-            f"submodule path contains a newline (git prints it across lines; its status cannot be read): {path!r}"
-        )
+        gaps.append(f"submodule path contains a newline (git prints it across lines; its status cannot be read): {path!r}")
     for line in status_lines(p.stdout):
         n += 1
         parsed = parse_sub_status(line, known)
         if parsed is None:
-            gaps.append(
-                "unparseable git submodule status line (not <flag><sha> <one known submodule path>"
-                f"[ (<describe>)]): {line!r}"
-            )
+            gaps.append("unparseable git submodule status line (not <flag><sha> <one known submodule path>"
+                        f"[ (<describe>)]): {line!r}")
             continue
         flag, sha, path = parsed
         if path in seen:
-            gaps.append(
-                f"submodule {shown(path)} is named by more than one status line"
-            )
+            gaps.append(f"submodule {shown(path)} is named by more than one status line")
             continue
         seen.add(path)
         if flag == "-":
@@ -3037,37 +2406,18 @@ def topology(root):
             gaps.append(f"submodule with merge conflicts: {shown(path)}")
             continue
         if flag == "+":
-            gaps.append(
-                f"drifted submodule: {shown(path)} is checked out at {sha[:12]}, not the recorded commit"
-            )
+            gaps.append(f"drifted submodule: {shown(path)} is checked out at {sha[:12]}, not the recorded commit")
             continue
         if flag != " ":
             gaps.append(f"submodule {shown(path)}: unknown status flag {flag!r}")
             continue
-        q = subprocess.run(
-            [
-                "git",
-                "-C",
-                os.path.join(root, path),
-                "cat-file",
-                "-e",
-                sha + "^{commit}",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        q = subprocess.run(["git", "-C", os.path.join(root, path), "cat-file", "-e", sha + "^{commit}"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if q.returncode != 0:
-            gaps.append(
-                f"submodule {shown(path)}: recorded commit {sha[:12]} is not in its object store"
-            )
+            gaps.append(f"submodule {shown(path)}: recorded commit {sha[:12]} is not in its object store")
     if p.returncode != 0:
-        msg = (
-            p.stderr.decode(errors="replace").strip().splitlines()
-        )  # io: not-gov (git stderr)
-        gaps.append(
-            f"git submodule status failed (rc {p.returncode}): {msg[-1] if msg else ''}"
-        )
+        msg = p.stderr.decode(errors="replace").strip().splitlines()  # io: not-gov (git stderr)
+        gaps.append(f'git submodule status failed (rc {p.returncode}): {msg[-1] if msg else ""}')
     return layout, n, gaps
 
 
@@ -3077,99 +2427,28 @@ def tree_ident(root):
     dirty = `git status --porcelain` of the root (untracked files, modified or drifted submodules
     included) plus the same inside every submodule (recursive). Ignored files are not counted as dirty
     (they are hashed into the tree hash). Any git failure here reads as dirty=unknown (fail closed)."""
-    head = subprocess.run(
-        ["git", "-C", root, "rev-parse", "HEAD"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    head_s = (
-        head.stdout.decode(errors="replace").strip()
-        if head.returncode == 0
-        else "nogit"
-    )
-    sub = subprocess.run(
-        ["git", "-C", root, "submodule", "status", "--recursive"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    subs = (
-        hashlib.sha256(
-            b"\n".join(
-                sorted(
-                    entry.strip().encode()
-                    for entry in sub.stdout.decode(
-                        errors="replace"
-                    ).splitlines()  # io: not-gov (git submodule output)
-                    if entry.strip()
-                )
-            )
-        ).hexdigest()[:16]
-        if sub.returncode == 0
-        else "unknown"
-    )
-    st = subprocess.run(
-        [
-            "git",
-            "-C",
-            root,
-            "status",
-            "--porcelain=v1",
-            "--untracked-files=all",
-            "--ignore-submodules=none",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    fe = subprocess.run(
-        [
-            "git",
-            "-C",
-            root,
-            "submodule",
-            "foreach",
-            "--recursive",
-            "--quiet",
-            (
-                "o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; "
-                '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"'
-            ),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    dirty = [
-        entry
-        for entry in st.stdout.decode(errors="replace").splitlines()
-        if entry.strip()
-    ]  # io: not-gov (git status output)
-    dirty += [
-        "(in submodule) " + entry
-        for entry in fe.stdout.decode(errors="replace").splitlines()
-        if entry.strip()
-    ]  # io: not-gov (git status output)
+    head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL)
+    head_s = head.stdout.decode(errors="replace").strip() if head.returncode == 0 else "nogit"
+    sub = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL)
+    subs = hashlib.sha256(b"\n".join(sorted(entry.strip().encode() for entry in sub.stdout.decode(errors="replace")  # io: not-gov (git submodule output)
+                                              .splitlines() if entry.strip()))).hexdigest()[:16] \
+        if sub.returncode == 0 else "unknown"
+    st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all",
+                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    fe = subprocess.run(["git", "-C", root, "submodule", "foreach", "--recursive", "--quiet",
+                         'o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '
+                         '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"'],
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    dirty = [entry for entry in st.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
+    dirty += ["(in submodule) " + entry for entry in fe.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
     if st.returncode != 0 or fe.returncode != 0 or head.returncode != 0:
-        dirty.append(
-            f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown"
-        )
+        dirty.append(f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown")
         dh = "unknown"
     elif dirty:
         h = hashlib.sha256("\n".join(dirty).encode())
-        h.update(
-            git(
-                root,
-                "diff",
-                "HEAD",
-                "--binary",
-                "--no-ext-diff",
-                "--no-color",
-                binary=True,
-                check=False,
-            )
-        )
+        h.update(git(root, "diff", "HEAD", "--binary", "--no-ext-diff", "--no-color", binary=True, check=False))
         dh = h.hexdigest()[:16]
     else:
         dh = "clean"
@@ -3178,12 +2457,8 @@ def tree_ident(root):
 
 def sub_paths(root):
     """Paths of the initialised submodules (recursive), from `git submodule status --recursive`."""
-    p = subprocess.run(
-        ["git", "-C", root, "submodule", "status", "--recursive"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+    p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL)
     out_, known = [], known_sub_paths(root)
     for line in status_lines(p.stdout):
         parsed = parse_sub_status(line, known)
@@ -3209,36 +2484,11 @@ def quick_ident(root, subs):
     ident_unknown() true. Returns a QuickIdent (structured, no in-band keys or sentinels)."""
     heads = []
     for rel in [None] + list(subs):
-        q = subprocess.run(
-            [
-                "git",
-                "-C",
-                os.path.join(root, rel) if rel is not None else root,
-                "rev-parse",
-                "HEAD",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        heads.append(
-            (rel, os.fsdecode(q.stdout).strip() if q.returncode == 0 else None)
-        )
-    st = subprocess.run(
-        [
-            "git",
-            "-C",
-            root,
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=none",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+        q = subprocess.run(["git", "-C", os.path.join(root, rel) if rel is not None else root, "rev-parse", "HEAD"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        heads.append((rel, os.fsdecode(q.stdout).strip() if q.returncode == 0 else None))
+    st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all",
+                         "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None
     return QuickIdent(tuple(heads), status, gen_fingerprint(root))
 
@@ -3266,11 +2516,7 @@ def ident_label(field):
 # WIT-C02 (ownership wave 2 review r2, F5): the tracked generated command sets that installer and generator
 # tests must never rewrite in the real tree. `git status` cannot see an identical-content rewrite, so the
 # fingerprint covers inode, mtime and size of every entry (directories included) plus the content hash.
-GENERATED_SETS = (
-    "plugins/helix/commands",
-    "plugins/helix/README.md",
-    "actions/generated",
-)
+GENERATED_SETS = ("plugins/helix/commands", "plugins/helix/README.md", "actions/generated")
 
 
 def gen_fingerprint(root):
@@ -3292,11 +2538,7 @@ def gen_fingerprint(root):
                 p = todo.pop()
                 try:
                     st = os.lstat(p)
-                    kind = (
-                        b"d"
-                        if stat.S_ISDIR(st.st_mode)
-                        else (b"l" if stat.S_ISLNK(st.st_mode) else b"f")
-                    )
+                    kind = b"d" if stat.S_ISDIR(st.st_mode) else (b"l" if stat.S_ISLNK(st.st_mode) else b"f")
                     dig = b""
                     if kind == b"f":
                         with open(p, "rb") as fh:  # io: not-gov
@@ -3304,15 +2546,10 @@ def gen_fingerprint(root):
                     elif kind == b"l":
                         dig = os.fsencode(os.readlink(p))
                     else:
-                        todo.extend(
-                            os.path.join(p, n)
-                            for n in sorted(os.listdir(p), reverse=True)
-                        )
+                        todo.extend(os.path.join(p, n) for n in sorted(os.listdir(p), reverse=True))
                 except OSError:
                     return None
-                hrec(
-                    h, b"p", os.fsencode(os.path.relpath(p, root))
-                )  # RULE:C02-gen-stat
+                hrec(h, b"p", os.fsencode(os.path.relpath(p, root)))  # RULE:C02-gen-stat
                 hrec(h, b"k", kind)
                 hrec(h, b"i", b"%d" % st.st_ino)
                 hrec(h, b"m", b"%d" % st.st_mtime_ns)
@@ -3324,29 +2561,18 @@ def gen_fingerprint(root):
 def ident_diff(a, b):
     """The fields of two quick identities that differ, or that are unknown (None) in b, compared by position (both
     identities are built from the same submodule list); unknown is shown as `?`."""
-    fa = [(("head", p), v) for p, v in a.heads] + [
-        (("status",), a.status),
-        (("gen",), a.gen),
-    ]
-    fb = [(("head", p), v) for p, v in b.heads] + [
-        (("status",), b.status),
-        (("gen",), b.gen),
-    ]
+    fa = [(("head", p), v) for p, v in a.heads] + [(("status",), a.status), (("gen",), a.gen)]
+    fb = [(("head", p), v) for p, v in b.heads] + [(("status",), b.status), (("gen",), b.gen)]
     if [k for k, _v in fa] != [k for k, _v in fb]:
         return f"the two identities list different fields ({len(fa)} / {len(fb)})"
-
     def show(v):
         return "?" if v is None else v[:12]
-
-    return ", ".join(
-        f"{ident_label(k)} {show(va)} -> {show(vb)}"
-        # strict=True: the guard immediately above already refused the case where the
-        # two field lists differ, and the join pairs field k of one identity with
-        # field k of the other; a truncated `zip` would quietly OMIT a changed field
-        # from the diff, i.e. report two different builds as identical.
-        for (k, va), (_k, vb) in zip(fa, fb, strict=True)
-        if va != vb or vb is None
-    )
+    return ", ".join(f"{ident_label(k)} {show(va)} -> {show(vb)}"
+                     # strict=True: the guard immediately above already refused the case where the
+                     # two field lists differ, and the join pairs field k of one identity with
+                     # field k of the other; a truncated `zip` would quietly OMIT a changed field
+                     # from the diff, i.e. report two different builds as identical.
+                     for (k, va), (_k, vb) in zip(fa, fb, strict=True) if va != vb or vb is None)
 
 
 def discarded_members(root, rows, heavy_mode):
@@ -3389,18 +2615,8 @@ def plan(rows, heavy_mode, alone=()):
         # r3 H1: path + " " + args gave a Go module in a directory named `x/run_all.sh --quick` the id of the
         # runall-quick unit of x/run_all.sh, which resumed it from that unit's PASS record). `id` is display only.
         uid = path + ("" if not args else " " + " ".join(args))
-        units.append(
-            {
-                "id": uid,
-                "key": (path, tuple(args)),
-                "path": path,
-                "runner": runner,
-                "args": list(args),
-                "tier": tier,
-                "run": run,
-                "why": why,
-            }
-        )
+        units.append({"id": uid, "key": (path, tuple(args)), "path": path, "runner": runner, "args": list(args),
+                      "tier": tier, "run": run, "why": why})
 
     def eff_heavy(r):
         while r[2] == "member":
@@ -3410,53 +2626,22 @@ def plan(rows, heavy_mode, alone=()):
         return r[3] == "heavy"
 
     for r in rows:
-        path, kind, cls, tier, runner, cover, _note = r
+        path, kind, cls, tier, runner, cover, note = r
         if cls in ("fixture", "excluded"):
             continue
         if cls == "member":
             c = by[cover]
             if c[1] == "runall" and c[4] == "runall-members" and not heavy_mode:
                 if tier == "default":
-                    add(
-                        path,
-                        "python3" if kind == "py" else shebang_runner(ROOT, path),
-                        [],
-                        tier,
-                        True,
-                    )
+                    add(path, "python3" if kind == "py" else shebang_runner(ROOT, path), [], tier, True)
                 else:
-                    add(
-                        path,
-                        "-",
-                        [],
-                        tier,
-                        False,
-                        f"heavy_excluded (member of {cover})",
-                    )
-            elif (
-                c[1] == "runall"
-                and c[4] == "runall-quick"
-                and not heavy_mode
-                and tier == "heavy"
-            ):
-                add(
-                    path,
-                    "-",
-                    [],
-                    tier,
-                    False,
-                    f"heavy_excluded (dropped by --quick of {cover})",
-                )
+                    add(path, "-", [], tier, False, f"heavy_excluded (member of {cover})")
+            elif c[1] == "runall" and c[4] == "runall-quick" and not heavy_mode and tier == "heavy":
+                add(path, "-", [], tier, False, f"heavy_excluded (dropped by --quick of {cover})")
             elif path in alone:
                 run = heavy_mode or not eff_heavy(r)
-                add(
-                    path,
-                    "python3" if kind == "py" else shebang_runner(ROOT, path),
-                    [],
-                    tier,
-                    run,
-                    "" if run else "heavy_excluded",
-                )
+                add(path, "python3" if kind == "py" else shebang_runner(ROOT, path), [], tier, run,
+                    "" if run else "heavy_excluded")
                 units[-1]["alone"] = True
             continue
         if kind == "runall":
@@ -3466,45 +2651,24 @@ def plan(rows, heavy_mode, alone=()):
                 if heavy_mode:
                     add(path, "bash", [], "heavy", True)
                 else:
-                    add(
-                        path,
-                        "-",
-                        [],
-                        "heavy",
-                        False,
-                        "heavy_excluded (covers heavy members; default members run alone)",
-                    )
+                    add(path, "-", [], "heavy", False, "heavy_excluded (covers heavy members; default members run alone)")
             else:
-                add(
-                    path,
-                    "bash",
-                    [],
-                    tier,
-                    heavy_mode or tier == "default",
-                    "" if heavy_mode or tier == "default" else "heavy_excluded",
-                )
+                add(path, "bash", [], tier, heavy_mode or tier == "default",
+                    "" if heavy_mode or tier == "default" else "heavy_excluded")
             continue
         run = heavy_mode or not eff_heavy(r)
         add(path, runner, [], tier, run, "" if run else "heavy_excluded")
     keys, ids = {}, {}
     for u in units:
         if u["key"] in keys:
-            raise Fatal(
-                3,
-                "plan: two units have one key (path {!r}, args {!r})".format(*u["key"]),
-            )
+            raise Fatal(3, "plan: two units have one key (path {!r}, args {!r})".format(*u["key"]))
         keys[u["key"]] = u
         if u["id"] in ids:
             # distinct keys, one display text: every message, --only filter and summary line would name both units
             # at once, so the run refuses (exit 3) rather than print evidence a reader cannot attribute
             o = ids[u["id"]]
-            raise Fatal(
-                3,
-                "plan: two different units are both shown as {!r} (path {!r} args {!r}, and path {!r} args {!r}); "
-                "rename one of the paths".format(
-                    u["id"], o["path"], o["args"], u["path"], u["args"]
-                ),
-            )
+            raise Fatal(3, "plan: two different units are both shown as {!r} (path {!r} args {!r}, and path {!r} args {!r}); "
+                        "rename one of the paths".format(u["id"], o["path"], o["args"], u["path"], u["args"]))
         ids[u["id"]] = u
     return units
 
@@ -3521,13 +2685,8 @@ def rec_key(o):
 def rec_matches(o, u, sha, tree, rhash, ctx):
     """True when result record `o` was written for unit `u` in this run's resume key: the structured unit key
     (path, args), HEAD sha, working-tree hash, runner hash and context hash. The display id is never compared."""
-    return (
-        rec_key(o) == u["key"]
-        and o["sha"] == sha
-        and o["tree"] == tree
-        and o["runner_hash"] == rhash
-        and o["ctx"] == ctx
-    )
+    return (rec_key(o) == u["key"] and o["sha"] == sha and o["tree"] == tree and o["runner_hash"] == rhash
+            and o["ctx"] == ctx)
 
 
 # ----------------------------------------------------------------------------- verdict parsing
@@ -3546,14 +2705,10 @@ def rec_matches(o, u, sha, tree, rhash, ctx):
 # after the last summary (or with no summary at all), is ERROR; failed>0 / a fail word / a TAP
 # "not ok" is FAIL; no summary and no fail signal is PASS with verdict_source exit-code-only.
 WIN = 12
-ESC = re.compile(
-    r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_][^\x1b]*(?:\x1b\\)?|\x1b[@-Z\\-_]"
-)
+ESC = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_][^\x1b]*(?:\x1b\\)?|\x1b[@-Z\\-_]")
 CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 FAILV = r"fail|fails|failed|failure|failures|failing|error|errors|errored|survivor|survivors|survived|broken"
-PASSV = (
-    r"pass|passes|passed|passing|ok|killed|succeeded|success|successes|green|pass-lines"
-)
+PASSV = r"pass|passes|passed|passing|ok|killed|succeeded|success|successes|green|pass-lines"
 SKIPV = r"skip|skips|skipped|pending|todo|ignored|disabled"
 TOTALV = r"total|totals|tests?|cases?|checks?|assertions?|ran|run|suites?|files?|units?|mutants|items"
 CLASS_OF = {}
@@ -3565,92 +2720,35 @@ for _c, _v in (("f", FAILV), ("p", PASSV), ("s", SKIPV), ("t", TOTALV)):
             CLASS_OF[_w[:-2] + "s"] = _c
 CW = rf"(?:{FAILV}|{PASSV}|{SKIPV}|{TOTALV})"
 NOUN = r"(?:tests?|cases?|checks?|assertions?|suites?|files?|units?)"
-STATUS = {
-    "pass": "p",
-    "passed": "p",
-    "ok": "p",
-    "green": "p",
-    "success": "p",
-    "fail": "f",
-    "failed": "f",
-    "failure": "f",
-    "error": "f",
-    "skip": "s",
-    "skipped": "s",
-}
-FILLER = {
-    "all",
-    "and",
-    "of",
-    "out",
-    "in",
-    "the",
-    "summary",
-    "result",
-    "results",
-    "verdict",
-    "overall",
-    "status",
-    "run_all",
-    "count",
-    "counts",
-    "s",
-    "total",
-    "totals",
-    "tests",
-    "test",
-    "cases",
-    "case",
-    "checks",
-    "check",
-    "assertions",
-    "assertion",
-    "suites",
-    "suite",
-    "files",
-    "file",
-    "units",
-    "unit",
-    "lines",
-    "line",
-    "run",
-    "ran",
-    "items",
-}
-ITEM = re.compile(
-    (
-        r"(?P<notok>(?<![\w-])not\s+ok\s*[=:]?\s*(?P<nv>\d+)(?![\w.]))"
-        r"|(?P<plan>^\s*1\.\.(?P<pv>\d+)\s*$)"
-        r"|(?P<kv>(?<![\w.-])(?P<k>[A-Za-z][\w-]*)\s*(?P<sep>=|:)\s*(?P<v>\d+)(?![\w.%]))"
-        r"|(?P<kw>(?<![\w.-])(?P<k2>[A-Za-z][\w-]*)=(?P<v2>[^\s,;()]+))"
-        r"|(?P<out>(?<![\w-])out\s+of\s+(?P<ov>\d+)(?![\w.]))"
-        r"|(?P<of>(?<![\w.])(?P<ofa>\d+)\s*(?:/|of)\s*(?P<ofb>\d+)(?![\w.%]))"
-        r"|(?P<dur>(?<![\w.])\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds|m|min)(?![\w.]))"
-        r"|(?P<pct>(?<![\w.])\d+(?:\.\d+)?%)"
-        r"|(?P<nw>(?<![\w.])(?P<nwv>\d+)(?:\s+NOUN)?(?:\s*\(s\))?\s+(?P<nww>CW)(?![\w-]))"
-        r"|(?P<nx>(?<![\w.])\d+\s+(?:findings?|warnings?|notes?)(?:\s*\(s\))?(?![\w-]))"
-        r"|(?P<nn>(?<![\w.])(?P<nnv>\d+)\s+(?P<nnw>NOUN)(?![\w-]))"
-        r"|(?P<wn>(?<![\w-])(?P<wnw>CW)\s+(?P<wnv>\d+)(?![\w.%]))"
-        r"|(?P<st>(?<![\w-])(?P<stw>pass|passed|ok|green|success|fail|failed|failure|error|skip|skipped)(?![\w-]))"
-    )
-    .replace("NOUN", NOUN)
-    .replace("CW", CW),
-    re.IGNORECASE,
-)
-_FAILWORD = re.compile(
-    r"(?<![\w-])(fail|fails|failed|failure|failures|failing|errors?|errored|fatal|panic|traceback|not\s+ok)(?![\w-])"
-    r"|[\u2717\u2718\u274c]",
-    re.IGNORECASE,
-)
+STATUS = {"pass": "p", "passed": "p", "ok": "p", "green": "p", "success": "p", "fail": "f", "failed": "f",
+          "failure": "f", "error": "f", "skip": "s", "skipped": "s"}
+FILLER = {"all", "and", "of", "out", "in", "the", "summary", "result", "results", "verdict", "overall", "status",
+          "run_all", "count", "counts", "s", "total", "totals", "tests", "test", "cases", "case", "checks", "check",
+          "assertions", "assertion", "suites", "suite", "files", "file", "units", "unit", "lines", "line", "run", "ran",
+          "items"}
+ITEM = re.compile((
+    r"(?P<notok>(?<![\w-])not\s+ok\s*[=:]?\s*(?P<nv>\d+)(?![\w.]))"
+    r"|(?P<plan>^\s*1\.\.(?P<pv>\d+)\s*$)"
+    r"|(?P<kv>(?<![\w.-])(?P<k>[A-Za-z][\w-]*)\s*(?P<sep>=|:)\s*(?P<v>\d+)(?![\w.%]))"
+    r"|(?P<kw>(?<![\w.-])(?P<k2>[A-Za-z][\w-]*)=(?P<v2>[^\s,;()]+))"
+    r"|(?P<out>(?<![\w-])out\s+of\s+(?P<ov>\d+)(?![\w.]))"
+    r"|(?P<of>(?<![\w.])(?P<ofa>\d+)\s*(?:/|of)\s*(?P<ofb>\d+)(?![\w.%]))"
+    r"|(?P<dur>(?<![\w.])\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds|m|min)(?![\w.]))"
+    r"|(?P<pct>(?<![\w.])\d+(?:\.\d+)?%)"
+    r"|(?P<nw>(?<![\w.])(?P<nwv>\d+)(?:\s+NOUN)?(?:\s*\(s\))?\s+(?P<nww>CW)(?![\w-]))"
+    r"|(?P<nx>(?<![\w.])\d+\s+(?:findings?|warnings?|notes?)(?:\s*\(s\))?(?![\w-]))"
+    r"|(?P<nn>(?<![\w.])(?P<nnv>\d+)\s+(?P<nnw>NOUN)(?![\w-]))"
+    r"|(?P<wn>(?<![\w-])(?P<wnw>CW)\s+(?P<wnv>\d+)(?![\w.%]))"
+    r"|(?P<st>(?<![\w-])(?P<stw>pass|passed|ok|green|success|fail|failed|failure|error|skip|skipped)(?![\w-]))"
+    ).replace("NOUN", NOUN).replace("CW", CW), re.IGNORECASE)
+_FAILWORD = re.compile(r"(?<![\w-])(fail|fails|failed|failure|failures|failing|errors?|errored|fatal|panic|traceback|not\s+ok)(?![\w-])"
+                     r"|[\u2717\u2718\u274c]", re.IGNORECASE)
 # F5 (review r4): crash text a unit can print and still exit 0. Decided conservatively: each is a fail
 # signal (no summary => ERROR unparsed_fail_signal; after the last summary => ERROR). `Killed` is matched
 # case-sensitively in bash's own shapes only ("Killed" at line start or after a pid), so a mutation
 # harness line "killed M3 ..." stays description. Measured on the author's r4 run (176 PASS logs): one
 # log has "command not found" anywhere; see the guide for the false-refusal count.
-_CRASH_I = re.compile(
-    r"(?<![\w-])(assertionerror|segmentation fault|command not found|core dumped|permission denied)(?![\w-])",
-    re.IGNORECASE,
-)
+_CRASH_I = re.compile(r"(?<![\w-])(assertionerror|segmentation fault|command not found|core dumped|permission denied)(?![\w-])", re.IGNORECASE)
 _CRASH_K = re.compile(r"(?:^\s*|\d\s+)Killed(?:\s|$)")
 
 
@@ -3669,25 +2767,13 @@ class _AnyRe:
 FAILTOK = _AnyRe(_FAILWORD, _CRASH_I, _CRASH_K)
 TAPTODO = re.compile(r"^not ok\b.*#\s*(?:todo|skip)\b", re.IGNORECASE)
 SKIPTOK = re.compile(r"(?<![\w-])(skip|skips|skipped|skipping)(?![\w-])", re.IGNORECASE)
-PASSHEAD = re.compile(
-    r"^\s*(?:\[\s*)?(?:pass(?:ed)?|ok|\u2713|\u2714|\u2705|\u2611)(?:\s*\])?(?=$|[\s:\-\]])",
-    re.IGNORECASE,
-)
-BOUNDFAIL = re.compile(
-    rf"(\d+\s*(?:{FAILV})\b)|((?:fail\w*|errors?)\s*[=:]?\s*\d+)", re.IGNORECASE
-)
-SKIPHEAD = re.compile(
-    r"^\s*(?:\[\s*)?(?:skip|skipped)(?:\s*\])?(?=$|[\s:\-])", re.IGNORECASE
-)
+PASSHEAD = re.compile(r"^\s*(?:\[\s*)?(?:pass(?:ed)?|ok|\u2713|\u2714|\u2705|\u2611)(?:\s*\])?(?=$|[\s:\-\]])", re.IGNORECASE)
+BOUNDFAIL = re.compile(rf"(\d+\s*(?:{FAILV})\b)|((?:fail\w*|errors?)\s*[=:]?\s*\d+)", re.IGNORECASE)
+SKIPHEAD = re.compile(r"^\s*(?:\[\s*)?(?:skip|skipped)(?:\s*\])?(?=$|[\s:\-])", re.IGNORECASE)
 TAPFAIL = re.compile(r"^not ok\b(?!.*#\s*(?:todo|skip)\b)", re.IGNORECASE)
-HEADWORD = re.compile(
-    r"^\W*(?:[\w-]+\s+)?(?:result|verdict|summary|status|overall|run_all|totals?)\s*[:=]",
-    re.IGNORECASE,
-)
+HEADWORD = re.compile(r"^\W*(?:[\w-]+\s+)?(?:result|verdict|summary|status|overall|run_all|totals?)\s*[:=]", re.IGNORECASE)
 LABEL = re.compile(r"^\s*[^\s:][^:]{0,80}?:\s+")
-COMMENT = re.compile(
-    r"(\s*\([^()]*\)\s*$)|(\s*\[[^\[\]]*\]\s*$)|(\s+--\s+.*$)|(\s*;\s+.*$)"
-)
+COMMENT = re.compile(r"(\s*\([^()]*\)\s*$)|(\s*\[[^\[\]]*\]\s*$)|(\s+--\s+.*$)|(\s*;\s+.*$)")
 TRAIL = re.compile(r"[\s=#*~\-]+$")
 
 
@@ -3704,11 +2790,7 @@ def norm_lines(text, resid=None):
             over, entry = entry.rsplit("\r", 1)
         entry = CTRL.sub("", ESC.sub("", entry)).rstrip()
         if entry.strip():
-            if (
-                resid is not None
-                and over
-                and FAILTOK.search(CTRL.sub("", ESC.sub("", over.replace("\r", " "))))
-            ):
+            if resid is not None and over and FAILTOK.search(CTRL.sub("", ESC.sub("", over.replace("\r", " ")))):
                 resid.add(len(res))
             res.append(entry)
     return res
@@ -3719,17 +2801,7 @@ def key_class(k):
     parts = [x for x in re.split(r"[_-]+", k.lower()) if x]
     if not parts:
         return None
-    rest_ok = {
-        "count",
-        "counts",
-        "suites",
-        "tests",
-        "cases",
-        "checks",
-        "lines",
-        "total",
-        "assertions",
-    }
+    rest_ok = {"count", "counts", "suites", "tests", "cases", "checks", "lines", "total", "assertions"}
     if parts[0] in CLASS_OF and all(x in rest_ok for x in parts[1:]):
         return CLASS_OF[parts[0]]
     if parts[-1] in CLASS_OF and CLASS_OF[parts[-1]] in "fps" and len(parts) <= 3:
@@ -3743,7 +2815,7 @@ def cover(core):
     counts, statuses, kvs, rest, n_items = {}, set(), {}, [], 0
     pos = 0
     for mm in ITEM.finditer(core):
-        rest.append(core[pos : mm.start()])
+        rest.append(core[pos:mm.start()])
         pos = mm.end()
         g = mm.lastgroup
         if g == "notok":
@@ -3785,20 +2857,13 @@ def cover(core):
         n_items += 1
     rest.append(core[pos:])
     first = ITEM.search(core)
-    if (
-        first
-        and first.lastgroup == "kv"
-        and first.group("sep") == "="
-        and key_class(first.group("k"))
-    ):
+    if first and first.lastgroup == "kv" and first.group("sep") == "=" and key_class(first.group("k")):
         # "RESULT: e2e pass=21 fail=0", "SELFCHECK<TAB>SUMMARY<TAB>pass=8": up to 4 label words before
         # an unambiguous key=N counter
         pre = re.findall(r"[^\W_]+", rest[0])
         if len(pre) <= 4:
             rest[0] = ""
-    left = [
-        w for w in re.findall(r"[^\W_]+", " ".join(rest)) if w.lower() not in FILLER
-    ]
+    left = [w for w in re.findall(r"[^\W_]+", " ".join(rest)) if w.lower() not in FILLER]
     if left:
         return None
     if not n_items and not statuses:
@@ -3811,21 +2876,14 @@ def classify(line):
     if TAPFAIL.match(line.strip()):
         return "tapfail", None
     line = TRAIL.sub("", line) or line
-    for core_full, comment in ((line, ""),) + tuple(
-        (line[: m.start()], m.group(0)) for m in [COMMENT.search(line)] if m
-    ):
+    for core_full, comment in ((line, ""),) + tuple((line[:m.start()], m.group(0)) for m in [COMMENT.search(line)] if m):
         for core in (core_full, LABEL.sub("", core_full, count=1)):
             r = cover(core)
             if r is None:
                 continue
             counts, statuses, kvs = r
-            info = {
-                "counts": counts,
-                "status": statuses,
-                "kvs": kvs,
-                "c_fail": bool(FAILTOK.search(comment)),
-                "c_skip": bool(SKIPTOK.search(comment)),
-            }
+            info = {"counts": counts, "status": statuses, "kvs": kvs,
+                    "c_fail": bool(FAILTOK.search(comment)), "c_skip": bool(SKIPTOK.search(comment))}
             return "summary", info
     if SKIPHEAD.match(line) and not FAILTOK.search(line):
         return "skiphead", None
@@ -3833,7 +2891,7 @@ def classify(line):
         return "other", None  # F9: a TAP `not ok ... # TODO|SKIP` line is not a failure
     if FAILTOK.search(line):
         h = HEADWORD.match(line)
-        if h and FAILTOK.search(line[h.end() :]):
+        if h and FAILTOK.search(line[h.end():]):
             return "headfail", None
         if PASSHEAD.match(line):
             bare = re.sub(r"\([^()]*\)|'[^']*'|\"[^\"]*\"", " ", line)
@@ -3856,15 +2914,8 @@ def summary_verdict(info):
     if t is not None and (p or 0) + (f or 0) + (s or 0) > t:
         return "ERROR", "inconsistent_counts"
     zero = (t == 0) or (t is None and p is not None and (p or 0) + (s or 0) == 0)
-    if (
-        (p or 0) == 0
-        and (t is None or t == 0 or (s or 0) >= (t or 0))
-        and skipish
-        and "p" not in st
-    ):
-        return "SKIP", reason or (
-            "all_skipped" if (s or 0) > 0 else "suite_reported_skip"
-        )
+    if (p or 0) == 0 and (t is None or t == 0 or (s or 0) >= (t or 0)) and skipish and "p" not in st:
+        return "SKIP", reason or ("all_skipped" if (s or 0) > 0 else "suite_reported_skip")
     if zero and "p" not in st:
         return "ERROR", "zero_tests"
     if zero and "p" in st and (t == 0 or p == 0):
@@ -3892,12 +2943,8 @@ def judge_exit0(text, kind):
         return "FAIL", "tap_not_ok", "summary", None
     if any(k == "headfail" for k, _ in cls):
         return "FAIL", "summary_word_FAIL", "summary", None
-    sums = [
-        (i, info, summary_verdict(info))
-        for i, (k, info) in enumerate(cls)
-        if k == "summary"
-    ]
-    fails = sorted({i for i, (k, _x) in enumerate(cls) if k == "failsig"} | rw)
+    sums = [(i, info, summary_verdict(info)) for i, (k, info) in enumerate(cls) if k == "summary"]
+    fails = sorted(set(i for i, (k, _x) in enumerate(cls) if k == "failsig") | rw)
     if sums:
         li, linfo, (lv, lr) = sums[-1]
         counts = dict(linfo["counts"])
@@ -3907,7 +2954,7 @@ def judge_exit0(text, kind):
             return "ERROR", "conflicting_summary", "summary", counts
         if any(i > li or i in rw for i in fails):
             return "ERROR", "fail_signal_after_summary", "summary", counts
-        if lv == "PASS" and any(k == "skiphead" for k, _x in cls[li + 1 :]):
+        if lv == "PASS" and any(k == "skiphead" for k, _x in cls[li + 1:]):
             return "ERROR", "conflicting_summary", "summary", counts
         if lv == "SKIP" and any(v == "PASS" for _i, _inf, (v, _r) in sums[:-1]):
             return "ERROR", "conflicting_summary", "summary", counts
@@ -3928,9 +2975,7 @@ def judge(rc, timed_out, text, runner):
     if rc == 0:
         return judge_exit0(text, runner)
     if rc == 77:
-        lines = [
-            entry for entry in text.splitlines() if entry.strip()
-        ]  # io: not-gov (suite output)
+        lines = [entry for entry in text.splitlines() if entry.strip()]  # io: not-gov (suite output)
         r = re.search(r"reason[= ]([A-Za-z0-9_]+)", lines[-1]) if lines else None
         return "SKIP", (r.group(1) if r else "suite_reported_skip"), "exit-code", None
     if rc in (124, 137):
@@ -3964,9 +3009,7 @@ def reap_token(token):
             if pid <= 1 or pid == os.getpid():
                 continue
             try:
-                with open(
-                    f"/proc/{pid}/environ", "rb"
-                ) as fh:  # io: not-gov (/proc environ)
+                with open(f"/proc/{pid}/environ", "rb") as fh:  # io: not-gov (/proc environ)
                     env = fh.read()
             except OSError:
                 continue
@@ -4011,27 +3054,12 @@ def unit_env(home, token, runner, extras, gomodcache):
     tmp = os.path.join(home, "tmp")
     for sub in ("tmp", ".config", ".cache", ".local/share", ".local/state"):
         os.makedirs(os.path.join(home, sub), exist_ok=True)
-    env.update(
-        {
-            "HOME": home,
-            "TMPDIR": tmp,
-            "XDG_CONFIG_HOME": os.path.join(home, ".config"),
-            "XDG_CACHE_HOME": os.path.join(home, ".cache"),
-            "XDG_DATA_HOME": os.path.join(home, ".local/share"),
-            "XDG_STATE_HOME": os.path.join(home, ".local/state"),
-            "FULL_SUITE_UNIT_TOKEN": token,
-        }
-    )
+    env.update({"HOME": home, "TMPDIR": tmp, "XDG_CONFIG_HOME": os.path.join(home, ".config"),
+                "XDG_CACHE_HOME": os.path.join(home, ".cache"), "XDG_DATA_HOME": os.path.join(home, ".local/share"),
+                "XDG_STATE_HOME": os.path.join(home, ".local/state"), "FULL_SUITE_UNIT_TOKEN": token})
     if runner == "go-test":
-        env.update(
-            {
-                "GOCACHE": os.path.join(home, ".cache", "go-build"),
-                "GOFLAGS": "-mod=readonly",
-                "GOPROXY": "off",
-                "GOTOOLCHAIN": "local",
-                "GOTELEMETRY": "off",
-            }
-        )
+        env.update({"GOCACHE": os.path.join(home, ".cache", "go-build"), "GOFLAGS": "-mod=readonly",
+                    "GOPROXY": "off", "GOTOOLCHAIN": "local", "GOTELEMETRY": "off"})
         if gomodcache:
             env["GOMODCACHE"] = gomodcache
     return env
@@ -4047,13 +3075,9 @@ def unit_env(home, token, runner, extras, gomodcache):
 #     checksum database (network) can supply it; with network the same unit passes, so it is an environment case.
 # The output grammar below is closed: one line that is not in it (a test failure, a compile error, a panic, a
 # message this classifier does not know) keeps the FAIL (fail closed, section 11.4.201(4)).
-GO_NET_LINE = re.compile(
-    r"^(?:go: (?P<a>[^\s:]+@[^\s:]+): |[^\s:]+\.go:\d+:\d+: (?:(?P<b>[^\s:]+@[^\s:]+): )?)"
-    r"module lookup disabled by GOPROXY=off$"
-)
-GO_ABORT_NET = re.compile(
-    r"^go: [^\s:]+@[^\s:]+: module lookup disabled by GOPROXY=off$"
-)
+GO_NET_LINE = re.compile(r"^(?:go: (?P<a>[^\s:]+@[^\s:]+): |[^\s:]+\.go:\d+:\d+: (?:(?P<b>[^\s:]+@[^\s:]+): )?)"
+                         r"module lookup disabled by GOPROXY=off$")
+GO_ABORT_NET = re.compile(r"^go: [^\s:]+@[^\s:]+: module lookup disabled by GOPROXY=off$")
 GO_SETUP_FAIL = re.compile(r"^FAIL\t\S+ \[setup failed\]$")
 GO_DOWNLOADING = re.compile(r"^go: downloading (\S+) (v\S+)$")
 GO_PKG_HDR = re.compile(r"^# \S+$")
@@ -4077,17 +3101,9 @@ def go_test_needs_network(rc, text, complete, env, vendored):
     if any(env.get(k) != v for k, v in GO_POLICY.items()):
         return None
     names, net, failed = set(), False, False
-    for ln in (
-        text.splitlines()
-    ):  # io: not-gov (the unit's own go test output, parsed by the closed grammar)
+    for ln in text.splitlines():  # io: not-gov (the unit's own go test output, parsed by the closed grammar)
         ln = ln.rstrip("\r")
-        if (
-            not ln.strip()
-            or ln == "FAIL"
-            or GO_PKG_HDR.match(ln)
-            or GO_OK_PKG.match(ln)
-            or GO_NOTEST_PKG.match(ln)
-        ):
+        if not ln.strip() or ln == "FAIL" or GO_PKG_HDR.match(ln) or GO_OK_PKG.match(ln) or GO_NOTEST_PKG.match(ln):
             continue
         m = GO_DOWNLOADING.match(ln)
         if m:
@@ -4125,15 +3141,8 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, cap):
     t0 = time.time()
     timed_out = overflow = False
     written, tail, h = 0, bytearray(), hashlib.sha256()
-    proc = subprocess.Popen(
-        argv,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
+    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, start_new_session=True)
     pgid = proc.pid
     fd = proc.stdout.fileno()
     try:
@@ -4170,9 +3179,7 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, cap):
                 if len(tail) > TAIL_BYTES:
                     del tail[:-TAIL_BYTES]
             if overflow:
-                note = (
-                    f"\n[full-suite runner: log capped at {cap} bytes; output beyond the cap was read and dropped]\n"
-                ).encode()
+                note = (f"\n[full-suite runner: log capped at {cap} bytes; output beyond the cap was read and dropped]\n").encode()
                 fh.write(note)
                 h.update(note)
         rc = proc.wait()
@@ -4188,40 +3195,14 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, cap):
     leaked = reap_token(token)
     rm_tree(home, scratch)
     go_env = {k: env.get(k) for k in GO_POLICY}
-    return (
-        rc,
-        timed_out,
-        secs,
-        leaked,
-        sorted(env),
-        tail.decode("utf-8", errors="replace"),
-        overflow,
-        h.hexdigest(),
-        go_env,
-    )
+    return (rc, timed_out, secs, leaked, sorted(env), tail.decode("utf-8", errors="replace"), overflow, h.hexdigest(),
+            go_env)
 
 
 # ----------------------------------------------------------------------------- results (hash chain)
-REQ = {
-    "schema": str,
-    "seq": int,
-    "prev": str,
-    "unit": str,
-    "path": str,
-    "sha": str,
-    "tree": str,
-    "ctx": str,
-    "runner_hash": str,
-    "verdict": str,
-    "reason": str,
-    "verdict_source": str,
-    "rc": int,
-    "secs": (int, float),
-    "leaked": int,
-    "log": str,
-    "log_sha256": str,
-    "ident": str,
-}
+REQ = {"schema": str, "seq": int, "prev": str, "unit": str, "path": str, "sha": str, "tree": str, "ctx": str,
+       "runner_hash": str, "verdict": str, "reason": str, "verdict_source": str, "rc": int, "secs": (int, float),
+       "leaked": int, "log": str, "log_sha256": str, "ident": str}
 GENESIS = "0" * 64
 
 
@@ -4234,11 +3215,7 @@ def valid_record(o):
     if not isinstance(o, dict) or o.get("schema") != SCHEMA:
         return False
     for k, t in REQ.items():
-        if (
-            k not in o
-            or not isinstance(o[k], t)
-            or (t is int and isinstance(o[k], bool))
-        ):
+        if k not in o or not isinstance(o[k], t) or (t is int and isinstance(o[k], bool)):
             return False
     return o["verdict"] in VERDICTS
 
@@ -4247,20 +3224,15 @@ class Results:
     """results.jsonl: every line is a record carrying seq (its index) and prev (sha256 of the previous
     line, GENESIS for the first). Any break of the chain, an invalid record or a duplicate log path is an
     integrity error (exit 2): a hand-appended, edited or deleted line cannot be resumed from."""
-
     def __init__(self, path):
         self.path, self.recs, self.last = path, [], None
         if not os.path.exists(path):
             return
-        with open(
-            path, "rb"
-        ) as fh:  # io: not-gov (results.jsonl: JSON lines, CR/LF escaped by json.dumps)
+        with open(path, "rb") as fh:  # io: not-gov (results.jsonl: JSON lines, CR/LF escaped by json.dumps)
             data = fh.read()
         if data and not data.endswith(b"\n"):
             cut = data.rfind(b"\n") + 1
-            err(
-                f"WARN: torn last line in {path} dropped ({len(data) - cut} bytes; an interrupted write left no complete record)"
-            )
+            err(f"WARN: torn last line in {path} dropped ({len(data) - cut} bytes; an interrupted write left no complete record)")
             data = data[:cut]
             with open(path, "r+b") as fh:  # io: write
                 fh.truncate(cut)
@@ -4271,22 +3243,13 @@ class Results:
             except (ValueError, UnicodeDecodeError):
                 raise Fatal(2, f"results integrity: {path} line {n + 1} is not JSON")
             if not valid_record(o):
-                raise Fatal(
-                    2,
-                    f"results integrity: {path} line {n + 1} is not a valid {SCHEMA} record",
-                )
+                raise Fatal(2, f"results integrity: {path} line {n + 1} is not a valid {SCHEMA} record")
             want_prev = GENESIS if self.last is None else line_hash(self.last)
             if o["seq"] != n or o["prev"] != want_prev:
-                raise Fatal(
-                    2,
-                    f"results integrity: {path} line {n + 1} breaks the hash chain (seq {o['seq']!r}, want {n})",
-                )
+                raise Fatal(2, f'results integrity: {path} line {n + 1} breaks the hash chain (seq {o["seq"]!r}, want {n})')
             if o["log"]:
                 if o["log"] in logs:
-                    raise Fatal(
-                        2,
-                        f"results integrity: {path} line {n + 1} reuses log {o['log']}",
-                    )
+                    raise Fatal(2, f'results integrity: {path} line {n + 1} reuses log {o["log"]}')
                 logs.add(o["log"])
             self.recs.append(o)
             self.last = raw
@@ -4307,69 +3270,16 @@ def tree_state(root):
     """Hash of the working tree: status, diff vs HEAD, untracked contents, every submodule's own status
     and diff (recursive), and ignored files (name, size, content hash) except IGNORED_NOT_HASHED."""
     h = hashlib.sha256()
-    hrec(
-        h,
-        b"status",
-        git(
-            root,
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=none",
-            binary=True,
-        ),
-    )
-    hrec(
-        h,
-        b"diff",
-        git(
-            root,
-            "diff",
-            "HEAD",
-            "--binary",
-            "--no-ext-diff",
-            "--no-color",
-            binary=True,
-            check=False,
-        ),
-    )
-    for f in sorted(
-        x
-        for x in git(
-            root, "ls-files", "-o", "--exclude-standard", "-z", binary=True
-        ).split(b"\0")
-        if x
-    ):
+    hrec(h, b"status", git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", binary=True))
+    hrec(h, b"diff", git(root, "diff", "HEAD", "--binary", "--no-ext-diff", "--no-color", binary=True, check=False))
+    for f in sorted(x for x in git(root, "ls-files", "-o", "--exclude-standard", "-z", binary=True).split(b"\0") if x):
         hrec(h, b"U", f)
         hrec(h, b"D", file_digest(os.path.join(os.fsencode(root), f)))
-    if os.path.isfile(os.path.join(root, ".gitmodules")) or "160000 " in git(
-        root, "ls-files", "-s", check=False
-    ):
-        hrec(
-            h,
-            b"subs",
-            git(
-                root,
-                "submodule",
-                "foreach",
-                "--recursive",
-                "--quiet",
-                "git status --porcelain=v1 -z --untracked-files=all; git diff HEAD --binary --no-ext-diff --no-color",
-                binary=True,
-                check=False,
-            ),
-        )
-    ign = git(
-        root,
-        "ls-files",
-        "-o",
-        "-i",
-        "--exclude-standard",
-        "-z",
-        binary=True,
-        check=False,
-    )
+    if os.path.isfile(os.path.join(root, ".gitmodules")) or "160000 " in git(root, "ls-files", "-s", check=False):
+        hrec(h, b"subs", git(root, "submodule", "foreach", "--recursive", "--quiet",
+                             "git status --porcelain=v1 -z --untracked-files=all; git diff HEAD --binary --no-ext-diff --no-color",
+                             binary=True, check=False))
+    ign = git(root, "ls-files", "-o", "-i", "--exclude-standard", "-z", binary=True, check=False)
     for f in sorted(x for x in ign.split(b"\0") if x):
         if any(p.search(os.fsdecode(f)) for p in IGNORED_NOT_HASHED):
             continue
@@ -4407,10 +3317,7 @@ def load_known(path):
             continue
         c = line.split("\t")
         if len(c) != 4 or not c[0] or not c[1] or not c[2]:
-            raise Fatal(
-                2,
-                f"known-failures {path} line {n}: want 4 TAB columns path, signature, tracked_id, note (first three non-empty)",
-            )
+            raise Fatal(2, f"known-failures {path} line {n}: want 4 TAB columns path, signature, tracked_id, note (first three non-empty)")
         rows.append(c)
     return rows, f"{len(rows)} open row(s)"
 
@@ -4427,10 +3334,10 @@ def match_known(known, path, reason, logtext):
         if p != path:
             continue
         if sig.startswith("reason:"):
-            code = sig[len("reason:") :]
+            code = sig[len("reason:"):]
             need_tracked = code.endswith("+tracked")
             if need_tracked:
-                code = code[: -len("+tracked")]
+                code = code[:-len("+tracked")]
             if reason != code:
                 continue
             if need_tracked:
@@ -4448,7 +3355,6 @@ def check_known_open(known, db):
     (current_location Issues) in the workable-items DB; a row for a closed or unknown item is STALE and must be
     removed (CON-047 review F047-2). Exit 0 all open (or no rows), 1 stale row(s), 2 blind / unreadable."""
     import sqlite3
-
     rows, state = load_known(known)
     out(f"known-failures table: {known} ({state})")
     if not rows:
@@ -4464,15 +3370,11 @@ def check_known_open(known, db):
         err(f"BLIND: cannot read {db}: {e}")
         return 2
     if not total:
-        err(
-            f"BLIND: {db} holds no items (control needle: an empty DB cannot show a row is open)"
-        )
+        err(f"BLIND: {db} holds no items (control needle: an empty DB cannot show a row is open)")
         return 2
     stale = 0
     for p, _sig, tid, _note in rows:
-        r = con.execute(
-            "SELECT status, current_location FROM items WHERE atm_id = ?", (tid,)
-        ).fetchone()
+        r = con.execute("SELECT status, current_location FROM items WHERE atm_id = ?", (tid,)).fetchone()
         if r is None:
             stale += 1
             out(f"STALE {tid}  {p}  (no such item in the DB)")
@@ -4514,14 +3416,8 @@ ROOT = ""
 
 
 def usage():
-    with open(
-        os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "..", "run_full_suite.sh"
-        )
-    ) as fh:  # io: not-gov (the runner's own usage header)
-        for line in fh.read().splitlines()[
-            1:
-        ]:  # io: not-gov (the runner's own usage header)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "run_full_suite.sh")) as fh:  # io: not-gov (the runner's own usage header)
+        for line in fh.read().splitlines()[1:]:  # io: not-gov (the runner's own usage header)
             if not line.startswith("#"):
                 break
             out(line[2:] if line.startswith("# ") else line[1:])
@@ -4529,9 +3425,7 @@ def usage():
 
 def lock_out(outdir):
     os.makedirs(os.path.join(outdir, "logs"), exist_ok=True)
-    fd = os.open(
-        os.path.join(outdir, ".lock"), os.O_RDWR | os.O_CREAT, 0o600
-    )  # io: not-gov (the --out lock file descriptor)
+    fd = os.open(os.path.join(outdir, ".lock"), os.O_RDWR | os.O_CREAT, 0o600)  # io: not-gov (the --out lock file descriptor)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -4547,29 +3441,17 @@ def main(argv):
     outdir = known = only = manifest = accept = kdb = ""
     kopen = False
     allow_topo = False
-    tmo, heavy, rerun, lst, gen, write, verify_only, sync = (
-        900,
-        False,
-        False,
-        False,
-        False,
-        False,
-        False,
-        False,
-    )
+    tmo, heavy, rerun, lst, gen, write, verify_only, sync = 900, False, False, False, False, False, False, False
     cap_mb = 64
     extras = []
     a = list(argv)
     while a:
         x = a.pop(0)
 
-        def val(
-            x=x,
-        ):  # bind the flag name of THIS iteration (the loop rebinds x on every pass)
+        def val():
             if not a or a[0] == "":
                 raise Fatal(2, f"{x} needs a value")
             return a.pop(0)
-
         if x == "--root":
             root = os.path.realpath(val())
         elif x == "--out":
@@ -4577,10 +3459,7 @@ def main(argv):
         elif x == "--timeout":
             v = val()
             if not re.match(r"^[1-9][0-9]{0,5}$", v):
-                raise Fatal(
-                    2,
-                    f"bad --timeout {v!r} (positive integer seconds, at most 6 digits)",
-                )
+                raise Fatal(2, f"bad --timeout {v!r} (positive integer seconds, at most 6 digits)")
             tmo = int(v)
         elif x == "--log-cap-mb":
             v = val()
@@ -4638,25 +3517,19 @@ def main(argv):
     if kdb and not kopen:
         raise Fatal(2, "--db is used with --check-known-open")
     if kopen:
-        return check_known_open(
-            known, kdb or os.path.join(root, "docs", "workable_items.db")
-        )
+        return check_known_open(known, kdb or os.path.join(root, "docs", "workable_items.db"))
     if only:
         try:
             rx = re.compile(only)
         except re.error as e:
             raise Fatal(2, f"bad --only regex: {e}")
-    # the --out lock is the OPEN fd (flock on it); it is held until the process exits, never read
-    _lockfd = None
+    lockfd = None
     running = not (gen or verify_only or lst or sync)
     if outdir and running:
         outdir = os.path.realpath(outdir)
         if outdir == root or outdir.startswith(root + os.sep):
-            raise Fatal(
-                2,
-                f"--out {outdir} is inside the repository root; suites that scan the tree could read the logs",
-            )
-        _lockfd = lock_out(outdir)
+            raise Fatal(2, f"--out {outdir} is inside the repository root; suites that scan the tree could read the logs")
+        lockfd = lock_out(outdir)
 
     census_needle(scratch)
     if gen:
@@ -4668,9 +3541,7 @@ def main(argv):
             # review r4 K12: a manifest without a census file would be reported as written while it is not complete
             for c in cprobs:
                 err("MANIFEST: " + c)
-            out(
-                f"RESULT: MANIFEST-NOT-GENERATED ({len(cprobs)} census problem(s); nothing was {'written' if write else 'printed'})"
-            )
+            out(f'RESULT: MANIFEST-NOT-GENERATED ({len(cprobs)} census problem(s); nothing was {"written" if write else "printed"})')
             return 3
         if write:
             os.makedirs(os.path.dirname(manifest), exist_ok=True)
@@ -4696,9 +3567,7 @@ def main(argv):
             return 3
         lines, a, _b, _prob = guide_parse(root)
         if lines is None or a is None:
-            out(
-                f"guide census block: {GUIDE_REL} has no census block; nothing was written"
-            )
+            out(f"guide census block: {GUIDE_REL} has no census block; nothing was written")
             return 0
         out(f"guide census block: {guide_block(rows)}")
         return 0
@@ -4706,9 +3575,7 @@ def main(argv):
     eprobs = excl_check(lock_path, rows)
     if accept and not probs and eprobs:
         excl_accept(root, lock_path, rows, accept, roster_path)
-        out(
-            f"accepted the excluded set ({len(excluded_rows(rows))} row(s)) as {accept} in {lock_path}"
-        )
+        out(f"accepted the excluded set ({len(excluded_rows(rows))} row(s)) as {accept} in {lock_path}")
         eprobs = excl_check(lock_path, rows)
     probs = probs + eprobs
     if verify_only and not probs:
@@ -4718,9 +3585,7 @@ def main(argv):
             try:
                 plan(rows, hv, discarded_members(root, rows, hv))
             except Fatal as e:
-                probs.append(
-                    "plan ({} mode): {}".format("full" if hv else "default", e)
-                )
+                probs.append("plan ({} mode): {}".format("full" if hv else "default", e))
     cline = census_line(rows)
     if probs:
         for p in probs:
@@ -4732,9 +3597,7 @@ def main(argv):
     if verify_only:
         out(cline)
         if excl_who:
-            out(
-                f"NOTE: {excl_who}; a run cannot end green until an operator on the roster accepts it (exit 11)"
-            )
+            out(f"NOTE: {excl_who}; a run cannot end green until an operator on the roster accepts it (exit 11)")
         out("RESULT: MANIFEST-OK")
         return 0
     alone = discarded_members(root, rows, heavy)
@@ -4742,27 +3605,17 @@ def main(argv):
     if lst:
         out(cline)
         for u in units:
-            out(
-                "{} {}{}".format(
-                    "RUN" if u["run"] else "SKIPPED-heavy",
-                    u["id"],
-                    "" if u["run"] else "  ({})".format(u["why"]),
-                )
-            )
-        out(
-            f"units={len(units)} run={sum(u['run'] for u in units)} skipped_heavy={sum(not u['run'] for u in units)} mode={'full' if heavy else 'default'}"
-        )
+            out("{} {}{}".format("RUN" if u["run"] else "SKIPPED-heavy", u["id"], "" if u["run"] else "  ({})".format(u["why"])))
+        out(f'units={len(units)} run={sum(u["run"] for u in units)} skipped_heavy={sum(not u["run"] for u in units)} mode={"full" if heavy else "default"}')
         return 0
 
     layout, nsub, gaps = topology(root)
-    topo_line = f"topology: layout={layout} submodules={nsub} gaps={len(gaps)}{' (allowed)' if gaps and allow_topo else ''}"
+    topo_line = f'topology: layout={layout} submodules={nsub} gaps={len(gaps)}{" (allowed)" if gaps and allow_topo else ""}'
     if gaps and not allow_topo:
         for g in gaps:
             err("TOPOLOGY: " + g)
         out(topo_line)
-        out(
-            f"RESULT: REFUSED-TOPOLOGY ({len(gaps)} gap(s); nothing was run). Prepare a full checkout (git clone --reference <existing> <url> && git submodule update --init --recursive), or pass --allow-topology-gaps for a PARTIAL-TOPOLOGY run"
-        )
+        out(f"RESULT: REFUSED-TOPOLOGY ({len(gaps)} gap(s); nothing was run). Prepare a full checkout (git clone --reference <existing> <url> && git submodule update --init --recursive), or pass --allow-topology-gaps for a PARTIAL-TOPOLOGY run")
         return 9
     sha = git(root, "rev-parse", "HEAD", check=False).strip() or "nogit"
     tree = tree_state(root)
@@ -4770,51 +3623,30 @@ def main(argv):
     subs0 = sub_paths(root)
     qid0 = quick_ident(root, subs0)
     id_changed = ""
-    with open(
-        os.path.abspath(__file__), "rb"
-    ) as fh:  # io: not-gov (the engine's own bytes, hashed)
+    with open(os.path.abspath(__file__), "rb") as fh:  # io: not-gov (the engine's own bytes, hashed)
         rhash = hashlib.sha256(fh.read()).hexdigest()[:16]
     ch = hashlib.sha256()
-    for tag, fp in (
-        (b"manifest", manifest),
-        (b"known", known),
-        (b"excluded", lock_path),
-    ):
+    for tag, fp in ((b"manifest", manifest), (b"known", known), (b"excluded", lock_path)):
         hrec(ch, tag, file_bytes(fp))
     ctx = ch.hexdigest()[:16]
     if not outdir:
-        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
-            os.environ.get("HOME", "/nonexistent"), ".cache"
-        )
-        outdir = os.path.realpath(
-            os.path.join(
-                base,
-                "full_suite_runner",
-                f"{os.path.basename(root)}-{sha[:12]}-{tree[:12]}",
-            )
-        )
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.environ.get("HOME", "/nonexistent"), ".cache")
+        outdir = os.path.realpath(os.path.join(base, "full_suite_runner", f"{os.path.basename(root)}-{sha[:12]}-{tree[:12]}"))
         if outdir == root or outdir.startswith(root + os.sep):
             raise Fatal(2, f"--out {outdir} is inside the repository root")
-        _lockfd = lock_out(outdir)
+        lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
     gomodcache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
-        p = subprocess.run(
-            ["go", "env", "GOMODCACHE"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        p = subprocess.run(["go", "env", "GOMODCACHE"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         gomodcache = p.stdout.decode().strip()
 
     def key_ok(o, u):
         return rec_matches(o, u, sha, tree, rhash, ctx)
 
     mode = "full" if heavy else "default"
-    out(
-        f"full-suite runner  sha={sha[:12]} tree={tree[:12]} ctx={ctx} mode={mode} out={outdir}"
-    )
+    out(f"full-suite runner  sha={sha[:12]} tree={tree[:12]} ctx={ctx} mode={mode} out={outdir}")
     out(cline)
     out(topo_line)
     for g in gaps:
@@ -4825,50 +3657,22 @@ def main(argv):
     total = len(units)
     interrupted = False
 
-    def emit(
-        u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha
-    ):
-        res.append(
-            {
-                "schema": SCHEMA,
-                "unit": u["id"],
-                "path": u["path"],
-                "args": u["args"],
-                "sha": sha,
-                "tree": tree,
-                "ctx": ctx,
-                "runner_hash": rhash,
-                "mode": mode,
-                "verdict": verdict,
-                "reason": reason,
-                "verdict_source": source,
-                "rc": rc,
-                "secs": secs,
-                "ident": ident,
-                "timeout": u.get("tmo", 0),
-                "log": logrel,
-                "log_sha256": logsha,
-                "leaked": leaked,
-                "env_names": env_names,
-                "counts": counts or {},
-                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            }
-        )
+    def emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha):
+        res.append({"schema": SCHEMA, "unit": u["id"], "path": u["path"], "args": u["args"], "sha": sha, "tree": tree,
+                    "ctx": ctx, "runner_hash": rhash, "mode": mode, "verdict": verdict, "reason": reason,
+                    "verdict_source": source, "rc": rc, "secs": secs, "ident": ident, "timeout": u.get("tmo", 0), "log": logrel,
+                    "log_sha256": logsha, "leaked": leaked, "env_names": env_names, "counts": counts or {},
+                    "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
 
     def handler(signum, frame):
         raise KeyboardInterrupt()
-
     signal.signal(signal.SIGTERM, handler)
     try:
         for n, u in enumerate(units, 1):
             if not u["run"]:
-                if not any(
-                    key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs
-                ):
-                    emit(
-                        u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", ""
-                    )
-                out(f"[{n}/{total}] SKIPPED-heavy {u['id']}  ({u['why']})")
+                if not any(key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs):
+                    emit(u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", "")
+                out(f'[{n}/{total}] SKIPPED-heavy {u["id"]}  ({u["why"]})')
                 continue
             if only and not rx.search(u["id"]):
                 continue
@@ -4876,63 +3680,26 @@ def main(argv):
             if prior:
                 lv = prior[-1]["verdict"]
                 if not (rerun and lv != "PASS"):
-                    out(f"[{n}/{total}] resumed {u['id']} ({lv})")
+                    out(f'[{n}/{total}] resumed {u["id"]} ({lv})')
                     continue
-            if (
-                u["runner"] in ("node", "bats")
-                and shutil.which(u["runner"], path=unit_env_path()) is None
-            ):
-                emit(
-                    u,
-                    "SKIP",
-                    "runner_not_installed",
-                    "runner-absent",
-                    0,
-                    0,
-                    0,
-                    [],
-                    None,
-                    "",
-                    "",
-                )
-                out(
-                    f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}"
-                )
+            if u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:
+                emit(u, "SKIP", "runner_not_installed", "runner-absent", 0, 0, 0, [], None, "", "")
+                out(f'[{n}/{total}] SKIP (runner_not_installed: {u["runner"]}) {u["id"]}')
                 continue
             qid = quick_ident(root, subs0)
             if qid != qid0 or ident_unknown(qid):
                 id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
                 out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
-            t = (
-                tmo * 2
-                if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
-                else tmo
-            )
+            t = tmo * 2 if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh") else tmo
             u["tmo"] = t
             logrel = f"logs/{len(res.recs):06d}.log"
-            rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (
-                run_unit(
-                    u,
-                    t,
-                    os.path.join(outdir, logrel),
-                    scratch,
-                    extras,
-                    gomodcache,
-                    cap_mb << 20,
-                )
-            )
+            rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = run_unit(
+                u, t, os.path.join(outdir, logrel), scratch, extras, gomodcache, cap_mb << 20)
             if overflow and not timed_out:
-                verdict, reason, source, counts = (
-                    "ERROR",
-                    "log_overflow",
-                    "runner-log-cap",
-                    None,
-                )
+                verdict, reason, source, counts = "ERROR", "log_overflow", "runner-log-cap", None
             else:
-                verdict, reason, source, counts = judge(
-                    rc, timed_out, tail, u["runner"]
-                )
+                verdict, reason, source, counts = judge(rc, timed_out, tail, u["runner"])
             if u["runner"] == "go-test" and verdict == "FAIL" and not timed_out:
                 lp = os.path.join(outdir, logrel)
                 complete = not overflow and os.path.getsize(lp) < TAIL_BYTES
@@ -4943,45 +3710,16 @@ def main(argv):
                     # No section 11.4.69 code names "dependency not in the offline module cache"; the true one is
                     # network_unreachable_external: Go itself said it had to reach the network (module proxy or
                     # checksum database), which the runner's GOPROXY=off makes unreachable. A SKIP is never a PASS.
-                    verdict, reason, source, counts = (
-                        "SKIP",
-                        "network_unreachable_external",
-                        "go-test-output",
-                        None,
-                    )
-                    out(
-                        f"[{n}/{total}] note: go_test_needs_network: {' '.join(fetch) or '(module not named by go)'} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u['path']} mod download`, see the guide) {u['id']}"
-                    )
-                elif (
-                    vendored
-                    and go_test_needs_network(rc, tail, complete, go_env, False)
-                    is not None
-                ):
-                    out(
-                        f"[{n}/{total}] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
+                    verdict, reason, source, counts = "SKIP", "network_unreachable_external", "go-test-output", None
+                    out(f'[{n}/{total}] note: go_test_needs_network: {" ".join(fetch) or "(module not named by go)"} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u["path"]} mod download`, see the guide) {u["id"]}')
+                elif vendored and go_test_needs_network(rc, tail, complete, go_env, False) is not None:
+                    out(f"[{n}/{total}] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
                         "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
-                        f"inconsistent vendoring; not reclassified {u['id']}"
-                    )
-            emit(
-                u,
-                verdict,
-                reason,
-                source,
-                rc,
-                secs,
-                leaked,
-                env_names,
-                counts,
-                logrel,
-                logsha,
-            )
-            out(
-                f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
-            )
+                        f"inconsistent vendoring; not reclassified {u['id']}")
+            emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+            out(f'[{n}/{total}] {verdict}{f" ({reason})" if reason else ""} {u["id"]} {secs}s{f" leaked={leaked}" if leaked else ""}')
             qid = quick_ident(root, subs0)  # RULE:C02-after-unit
-            if qid != qid0 or ident_unknown(
-                qid
-            ):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
+            if qid != qid0 or ident_unknown(qid):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
                 id_changed = "after unit {}: {}".format(u["id"], ident_diff(qid0, qid))
                 out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
@@ -5002,10 +3740,8 @@ def main(argv):
             cats["NOT-RUN"] += 1
             lines.append("NOT-RUN  {}".format(u["id"]))
             continue
-        o = max(
-            mine, key=lambda r: (RANK[r["verdict"]], r["seq"])
-        )  # worst verdict; a resume never upgrades
-        flip = len({r["verdict"] for r in mine}) > 1
+        o = max(mine, key=lambda r: (RANK[r["verdict"]], r["seq"]))  # worst verdict; a resume never upgrades
+        flip = len(set(r["verdict"] for r in mine)) > 1
         v = o["verdict"]
         cats[v] += 1
         kid = ""
@@ -5013,16 +3749,9 @@ def main(argv):
             lp = os.path.join(outdir, o["log"])
             body = file_bytes(lp)
             if body is not None and hashlib.sha256(body).hexdigest() == o["log_sha256"]:
-                kid = match_known(
-                    known_rows,
-                    u["path"],
-                    o["reason"],
-                    body.decode("utf-8", errors="replace"),
-                )
+                kid = match_known(known_rows, u["path"], o["reason"], body.decode("utf-8", errors="replace"))
             elif known_rows:
-                err(
-                    f"WARN: log {lp} does not match its recorded sha256; KNOWN not applied"
-                )
+                err(f"WARN: log {lp} does not match its recorded sha256; KNOWN not applied")
         if v == "PASS" and o["verdict_source"] == "exit-code-only":
             exit_only += 1
         if kid and not flip:
@@ -5035,20 +3764,10 @@ def main(argv):
         if v != "PASS" or o["verdict_source"] == "exit-code-only" or flip:
             tag = f" [KNOWN {kid}]" if kid and not flip else ""
             src = " [exit-code-only]" if v == "PASS" else ""
-            nd = (
-                " [NONDETERMINISTIC: {}]".format("/".join(r["verdict"] for r in mine))
-                if flip
-                else ""
-            )
-            lines.append(
-                "{}{}{}{}  {}  ({}) {}".format(
-                    v, tag, src, nd, u["id"], o["reason"], o["log"]
-                )
-            )
+            nd = " [NONDETERMINISTIC: {}]".format("/".join(r["verdict"] for r in mine)) if flip else ""
+            lines.append("{}{}{}{}  {}  ({}) {}".format(v, tag, src, nd, u["id"], o["reason"], o["log"]))
     if sum(cats.values()) != total:
-        raise Fatal(
-            2, f"internal: category counts {sum(cats.values())} != units {total}"
-        )
+        raise Fatal(2, f"internal: category counts {sum(cats.values())} != units {total}")
     tree_end = tree_state(root)
     if not id_changed:
         qid = quick_ident(root, subs0)
@@ -5057,22 +3776,12 @@ def main(argv):
             id_changed = f"at the end of the run: {ident_diff(qid0, qid)}"
         elif ident_end != ident:
             id_changed = f"at the end of the run: {ident} -> {ident_end}"
-    summ = [
-        f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}",
-        cline,
-        f"units={total} (run in this mode={sum(u['run'] for u in units)}, heavy not run={sum(not u['run'] for u in units)}); known-failures table: {known_state} ({known})",
-    ]
+    summ = [f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}", cline, f'units={total} (run in this mode={sum(u["run"] for u in units)}, heavy not run={sum(not u["run"] for u in units)}); known-failures table: {known_state} ({known})']
     for v in VERDICTS:
         summ.append(f"{v:<14} {cats[v]}")
-    summ.append(
-        f"PASS with verdict_source=exit-code-only (no suite summary recognised): {exit_only}"
-    )
-    summ.append(
-        f"KNOWN (failing, matched to an open row of the CURRENT table): {known_n}"
-    )
-    summ.append(
-        f"NONDETERMINISTIC (records of one key disagree; the worst verdict counts): {nondet}"
-    )
+    summ.append(f"PASS with verdict_source=exit-code-only (no suite summary recognised): {exit_only}")
+    summ.append(f"KNOWN (failing, matched to an open row of the CURRENT table): {known_n}")
+    summ.append(f"NONDETERMINISTIC (records of one key disagree; the worst verdict counts): {nondet}")
     summ.append(f"leaked processes killed after their unit: {leaks}")
     summ.append(topo_line)
     for g in gaps:
@@ -5080,31 +3789,19 @@ def main(argv):
     summ.append(f"identity of the code that ran: {ident}")
     for d_ in dirty:
         summ.append("DIRTY (differs from HEAD / the recorded submodule commits): " + d_)
-    summ.append(
-        f"members also run alone because their covering script discards their exit status: {sum(1 for u in units if u.get('alone'))}"
-    )
+    summ.append(f'members also run alone because their covering script discards their exit status: {sum(1 for u in units if u.get("alone"))}')
     ex = excluded_rows(rows)
-    summ.append(
-        f"EXCLUDED (manifest rows never run; reviewed set pinned by {lock_path}): {len(ex)}"
-    )
+    summ.append(f"EXCLUDED (manifest rows never run; reviewed set pinned by {lock_path}): {len(ex)}")
     for p_, note in ex:
         summ.append(f"EXCLUDED  {p_}  ({note})")
     if ex:
         lk_ = read_excl_lock(lock_path)
-        summ.append(
-            "EXCLUDED set last accepted_by: {}{}".format(
-                last_acceptor(lk_[2]) if lk_ else None,
-                " -- NOT OPERATOR-ACCEPTED: " + excl_who if excl_who else "",
-            )
-        )
+        summ.append("EXCLUDED set last accepted_by: {}{}".format(last_acceptor(lk_[2]) if lk_ else None,
+                                                            " -- NOT OPERATOR-ACCEPTED: " + excl_who if excl_who else ""))
     if id_changed:
-        summ.append(
-            f"IDENTITY CHANGED {id_changed} (the units after the change did not run the commit this run names)"
-        )
+        summ.append(f"IDENTITY CHANGED {id_changed} (the units after the change did not run the commit this run names)")
     if tree_end != tree:
-        summ.append(
-            f"TREE CHANGED during the run (start {tree[:12]}, end {tree_end[:12]}): a suite wrote into the repository"
-        )
+        summ.append(f"TREE CHANGED during the run (start {tree[:12]}, end {tree_end[:12]}): a suite wrote into the repository")
     summ.append("--- non-PASS, nondeterministic and exit-code-only units")
     summ.extend(lines)
     with open(os.path.join(outdir, "summary.txt"), "w") as fh:  # io: write
@@ -5112,61 +3809,39 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
-    tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"
+    tail = (f'SKIP={cats["SKIP"]} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}')
     nf = " -- not a section 11.4.40 full retest"
     if id_changed:
-        out(
-            "RESULT: FAIL ({}identity changed during the run {}; {})".format(
-                "repository tree changed during the run; " if tree_end != tree else "",
-                id_changed,
-                tail,
-            )
-        )
+        out("RESULT: FAIL ({}identity changed during the run {}; {})".format("repository tree changed during the run; " if tree_end != tree else "", id_changed, tail))
         return 1
     if bad:
-        out(
-            f"RESULT: FAIL ({bad} unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; {tail})"
-        )
+        out(f"RESULT: FAIL ({bad} unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; {tail})")
         return 1
     if tree_end != tree:
         out(f"RESULT: FAIL (repository tree changed during the run; {tail})")
         return 1
     if gaps:
-        out(
-            f"RESULT: PARTIAL-TOPOLOGY ({len(gaps)} topology gap(s) allowed by --allow-topology-gaps; {tail}){nf}"
-        )
+        out(f"RESULT: PARTIAL-TOPOLOGY ({len(gaps)} topology gap(s) allowed by --allow-topology-gaps; {tail}){nf}")
         return 8
     if interrupted or cats["NOT-RUN"]:
-        out(
-            f"RESULT: PARTIAL-NOT-RUN ({cats['NOT-RUN']} unit(s) not run{', interrupted' if interrupted else ''}; {tail}){nf}"
-        )
+        out(f'RESULT: PARTIAL-NOT-RUN ({cats["NOT-RUN"]} unit(s) not run{", interrupted" if interrupted else ""}; {tail}){nf}')
         return 4
     if cats["SKIPPED-heavy"]:
-        out(
-            f"RESULT: PARTIAL-DEFAULT-SET ({cats['SKIPPED-heavy']} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy"
-        )
+        out(f'RESULT: PARTIAL-DEFAULT-SET ({cats["SKIPPED-heavy"]} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy')
         return 5
     if cats["SKIP"]:
-        out(
-            f"RESULT: PARTIAL-SKIPS ({cats['SKIP']} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}"
-        )
+        out(f'RESULT: PARTIAL-SKIPS ({cats["SKIP"]} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}')
         return 6
     if dirty:
-        out(
-            f"RESULT: PARTIAL-DIRTY-TREE ({len(dirty)} difference(s) from HEAD / the recorded submodule commits, listed in summary.txt: the code that ran is not the commit; {tail}){nf}"
-        )
+        out(f"RESULT: PARTIAL-DIRTY-TREE ({len(dirty)} difference(s) from HEAD / the recorded submodule commits, listed in summary.txt: the code that ran is not the commit; {tail}){nf}")
         return 10
     if excl_who:
         out(f"RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED ({excl_who}; {tail}){nf}")
         return 11
     if known_n:
-        out(
-            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
-        )
+        out(f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}")
         return 7
-    out(
-        f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})"
-    )
+    out(f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})")
     return 0
 
 

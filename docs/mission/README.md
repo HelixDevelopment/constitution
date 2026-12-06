@@ -1,7 +1,7 @@
 # Mission Records
 
-Revision: 4
-Last modified: 2026-12-06T00:00:00Z
+**Revision:** 5
+**Last modified:** 2026-12-06T01:20:11Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -14,6 +14,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P2_danger_zones.md](v74/P2_danger_zones.md) | v74 mission artefact |
 | [P2_test_type_coverage.md](v74/P2_test_type_coverage.md) | v74 mission artefact |
 | [P3_bridge_repair.md](v74/P3_bridge_repair.md) | v74 mission artefact |
+| [P3_speckit_lifecycle.md](v74/P3_speckit_lifecycle.md) | v74 mission artefact |
 | [P4_danger_zones_remediation.md](v74/P4_danger_zones_remediation.md) | v74 mission artefact |
 | [P4_doc_obligations.md](v74/P4_doc_obligations.md) | v74 mission artefact |
 | [P4_guard_custody.md](v74/P4_guard_custody.md) | v74 mission artefact |

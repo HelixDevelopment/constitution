@@ -31,7 +31,7 @@ path so a reviewer can re-run it.
 | `docs/mission/v74/P4_helixqa_gap.md` | HelixQA reachability measured; remaining blocker stated | §7 owed-work list |
 | `docs/mission/v74/P4_jev_calibration.md` | Jev calibration cannot reach enforce mode; root-cause chain | 0 calibratable types |
 | `docs/mission/v74/P4_codegraph_lumen_efficiency.md` | CodeGraph/Lumen efficiency state + measured blockers | follow-up list |
-| `docs/mission/v74/P4_e2e_false_failure.md` | The `curl|bash update` false-failure root cause, fixed and LIVE-verified | — |
+| `docs/mission/v74/P4_e2e_false_failure.md` | The `curl`-to-`bash` update false-failure root cause, fixed and LIVE-verified | — |
 | `docs/mission/v74/P5_doc_materials_audit.md` | 19 documentation obligations with machine verdicts | **PASS 7 / PASS-VACUOUS 3 / FAIL 2 / NOT-RUN 7** |
 | `docs/mission/v74/P3_bridge_repair.md` | SpecKit↔Superpowers bridge state and repair | `0/7 → 4/7` evaluable, 3 external blockers |
 | `docs/mission/v74/P7_llm_catalog_integration_plan.md` | LLM Catalog integration plan (mission P7) | pin stale by 563 commits when measured in P0 |

@@ -149,7 +149,7 @@ merge.
 - Lane 3 (US7, T044–T050): release machinery.
 - Lane 4 (US8, T051–T054): Jev J-02/J-12, test types, P4 residuals.
 
-Lanes touch disjoint paths (`actions/`, `scripts/hooks|dispatch`, `scripts/release|scripts/fastcycle|scripts/sync`, `scripts/jev|config/`) so §11.4.176 claim registry can hand each lane to a separate track without a lock.
+Lanes touch disjoint paths (`actions/`, `scripts/hooks/` + `scripts/dispatch_stamp.sh`, `scripts/release/` + `scripts/fastcycle/` + `scripts/sync/` + `scripts/labels/`, `scripts/jev/` + `config/`) so the §11.4.176 claim registry can hand each lane to a separate track without a lock.
 
 ### Phase H — US9 documentation verdicts (T055–T056) — parallel with G
 The P5 instrument depends on gates landed in G, so its re-run is the last action
@@ -187,7 +187,7 @@ traceability re-check that closes the spec.
 | Decision | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | One FR per P1 row (45 FRs, not ~12 themes) | the operator's requirement is that **nothing is silently dropped**; a themed FR would absorb 3–5 rows and make an individual drop invisible | themed FRs read better but cannot prove 40/40 coverage; the traceability table is the proof |
-| Phases C/D/E run in parallel while F waits | C touches `scripts/custody|audit`, D touches governance text + corpus gates, E touches hooks/`docs/requests` — disjoint; F's PR merges must be custody-backed | strictly sequential delivery would roughly triple wall-clock for no evidential gain (§11.4.230(A)) |
+| Phases C/D/E run in parallel while F waits | C touches `scripts/custody/` and `scripts/audit/`; D touches governance text + corpus gates; E touches `scripts/hooks/` and `docs/requests/` — disjoint; F's PR merges must be custody-backed | strictly sequential delivery would roughly triple wall-clock for no evidential gain (§11.4.230(A)) |
 
 ## Constitution Check — re-evaluation after Phase 1 design
 
