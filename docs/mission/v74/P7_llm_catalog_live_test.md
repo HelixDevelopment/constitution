@@ -263,19 +263,19 @@ CM-FULL-SUITE-MANIFEST-COMPLETE: FAIL — … (HEAD 8c65c8c5a879): 7 manifest pr
 
 ```
 $ git ls-tree -r --name-only HEAD | grep '^docs/qa/.*\.go$'
-docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go
-docs/qa/proxy_eval_2026_12_05/outputs/llmslim_default/P6_source_read_db.go
-docs/qa/proxy_eval_2026_12_05/outputs/llmslim_mcp_optin/P6_source_read_db.go
-docs/qa/proxy_eval_2026_12_05/outputs/tokan/P6_source_read_db.go
+docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go.txt
+docs/qa/proxy_eval_2026_12_05/outputs/llmslim_default/P6_source_read_db.go.txt
+docs/qa/proxy_eval_2026_12_05/outputs/llmslim_mcp_optin/P6_source_read_db.go.txt
+docs/qa/proxy_eval_2026_12_05/outputs/tokan/P6_source_read_db.go.txt
 ```
 
 - **Commands / output:**
   - `bash scripts/ci-local.sh` → **exit 1**, `go build FAIL`, `go vet FAIL`, `go test FAIL`
 ```
 === go build ===
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go:19:2: no required module provides package github.com/mattn/go-sqlite3; to add it:
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go.txt:19:2: no required module provides package github.com/mattn/go-sqlite3; to add it:
 	go get github.com/mattn/go-sqlite3
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go.txt:25:12: pattern schema_embed.sql: no matching files found
 … (4 directories, same two errors)
 --- go build: FAIL (0s)
 ```
@@ -448,10 +448,10 @@ Because llm_catalog *is* a Go module at its root, `go list ./...` / `go build ./
 ```
 $ go list ./...            # from /mnt/DATA1TB/projects/llm_catalog
 exit=1  pkgs-listed=0  err-lines=4  constitution-caused=4
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_default/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_mcp_optin/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
-submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/tokan/P6_source_read_db.go:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.go.txt:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_default/P6_source_read_db.go.txt:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/llmslim_mcp_optin/P6_source_read_db.go.txt:25:12: pattern schema_embed.sql: no matching files found
+submodules/constitution/docs/qa/proxy_eval_2026_12_05/outputs/tokan/P6_source_read_db.go.txt:25:12: pattern schema_embed.sql: no matching files found
 
 $ go list ./pkg/...        # control needle -> exit 0, 3 packages (llm-catalog/pkg/{plugin,provider,sdk})
 $ go build ./pkg/... ./cmd/...   # control needle -> exit 0

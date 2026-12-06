@@ -87,7 +87,7 @@ def main() -> int:
     policy = load_optional("llmslim.proxy.rewrite").Policy()
     normalizer = load_optional("tokan.cdm").CDMNormalizer()
 
-    source = (INPUTS / "P6_source_read_db.go").read_text(errors="replace")
+    source = (INPUTS / "P6_source_read_db.go.txt").read_text(errors="replace")
     ledger = (INPUTS / "P4_findings_ledger.jsonl").read_text(errors="replace")
     codegraph = (INPUTS / "P5_codegraph_explore.txt").read_text(errors="replace")
 

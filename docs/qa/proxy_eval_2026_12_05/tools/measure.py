@@ -167,7 +167,7 @@ SPEC = {
         ("all paths", all_present(code_paths, "paths")),
         ("Blast radius section", blast_radius_kept),
     ],
-    "P6_source_read_db.go": [
+    "P6_source_read_db.go.txt": [
         ("byte-identical", byte_identical),
         ("line count identical", line_count_identical),
     ],
@@ -181,7 +181,7 @@ PAYLOADS = [
     ("P3_gotest_verdicts.txt", "P3 go-test verdict log", "Bash"),
     ("P4_findings_ledger.jsonl", "P4 findings ledger", "Read"),
     ("P5_codegraph_explore.txt", "P5 CodeGraph explore", "mcp__codegraph__codegraph_explore"),
-    ("P6_source_read_db.go", "P6 source file read", "Read"),
+    ("P6_source_read_db.go.txt", "P6 source file read", "Read"),
 ]
 
 #: llmslim's documented tool-definition overhead when a custom base URL

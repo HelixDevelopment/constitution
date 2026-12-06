@@ -67,7 +67,7 @@ For each orphaned directory:
 
 ---
 
-## Appendix — `docs/qa/.../P6_source_read_db.go`: not a defect, an eval input
+## Appendix — `docs/qa/.../P6_source_read_db.go.txt`: not a defect, an eval input
 
 This file is reported by static analysis as having 17 unresolved symbols
 (`stateRecord`, `resolveInvocationRelative`, the `go-sqlite3` import, `embed` of
@@ -76,7 +76,7 @@ This file is reported by static analysis as having 17 unresolved symbols
 Its own manifest explains what it is:
 
 ```
-| P6 | `P6_source_read_db.go` | 15,535 | 59,610 | A real source file read, `scripts/workable-items/cmd/...` |
+| P6 | `P6_source_read_db.go.txt` | 15,535 | 59,610 | A real source file read, `scripts/workable-items/cmd/...` |
 ```
 
 It is a **captured snapshot of a real source file**, used as an INPUT to the proxy
@@ -85,7 +85,7 @@ the same directory follow the same pattern and are all data-extended:
 
 ```
 P1_gate_run.log        P2_red_test_log.txt     P3_gotest_verdicts.txt
-P4_findings_ledger.jsonl   P5_codegraph_explore.txt   P6_source_read_db.go
+P4_findings_ledger.jsonl   P5_codegraph_explore.txt   P6_source_read_db.go.txt
 ```
 
 P6 alone carries a code extension, which is why an analyser treats a snapshot as live
@@ -97,7 +97,7 @@ only evidence.
 
 1. The filename is load-bearing. `MANIFEST.md`, `tools/assert_verdicts.py`,
    `tools/dump_outputs.py`, `tools/measure.py` and two `evidence/*.json` files all
-   reference `P6_source_read_db.go` by that exact name, and the manifest pins a sha256
+   reference `P6_source_read_db.go.txt` by that exact name, and the manifest pins a sha256
    against it (`1d079d0a…`). Renaming would break the evaluation's reproducibility.
 2. Adding `//go:build ignore` was ATTEMPTED and made it worse: excluding the file from the
    build removed its sibling package from scope, producing 17 errors where there had been

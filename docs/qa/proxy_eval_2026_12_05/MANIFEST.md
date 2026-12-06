@@ -13,7 +13,7 @@ Each was chosen to represent one class of content an agent actually pays for.
 | P3 | `P3_gotest_verdicts.txt` | 31,244 | 142,459 | A real `go test` verdict log at `docs/qa/engine_idgrammar_2026_11_17/gotest_r2_run1_verdicts.txt` (961 per-test verdict lines). Verbatim copy. |
 | P4 | `P4_findings_ledger.jsonl` | 101,883 | 371,428 | The live zero-shortcomings ledger, `docs/findings/zero_findings_ledger.jsonl` (1,311 records). Verbatim copy. |
 | P5 | `P5_codegraph_explore.txt` | 7,181 | 25,226 | Real CodeGraph output: `codegraph explore "how does the reporting directive engine parse actions" --no-color` (621 lines, 136 symbols, 8 files). |
-| P6 | `P6_source_read_db.go` | 15,535 | 59,610 | A real source file read, `scripts/workable-items/cmd/workable-items/db.go` (1,310 lines). Verbatim copy. |
+| P6 | `P6_source_read_db.go.txt` | 15,535 | 59,610 | A real source file read, `scripts/workable-items/cmd/workable-items/db.go` (1,310 lines). Verbatim copy. |
 
 ## Checksums
 
@@ -23,7 +23,7 @@ Each was chosen to represent one class of content an agent actually pays for.
 8b7803a85d5d4936dd1a13e7b2e41a2e8bd045e303e0d4f85501856e8d85b116  inputs/P3_gotest_verdicts.txt
 e3ca90d45b336bdc697ab172d52a31e66cc46b5ba08698eba25143eba76d92eb  inputs/P4_findings_ledger.jsonl
 9bc39267df01ff7f2f23ea4204197864b257d6e84dbef5321d8e556843f6d604  inputs/P5_codegraph_explore.txt
-1d079d0ac5f770006caca32af0d5e048ba3ba519b69ff1a2d1a644282b5d6045  inputs/P6_source_read_db.go
+1d079d0ac5f770006caca32af0d5e048ba3ba519b69ff1a2d1a644282b5d6045  inputs/P6_source_read_db.go.txt
 ```
 
 ## Why these six

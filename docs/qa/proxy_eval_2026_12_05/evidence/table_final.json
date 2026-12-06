@@ -191,7 +191,7 @@
     },
     {
       "payload": "P6 source file read",
-      "file": "P6_source_read_db.go",
+      "file": "P6_source_read_db.go.txt",
       "producer_tool": "Read",
       "orig_tokens": 15535,
       "tokan_tokens": 510,

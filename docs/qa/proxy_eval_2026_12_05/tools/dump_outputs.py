@@ -39,7 +39,7 @@ MAP = [
     ("P3_gotest_verdicts.txt", "Bash"),
     ("P4_findings_ledger.jsonl", "Read"),
     ("P5_codegraph_explore.txt", "mcp__codegraph__codegraph_explore"),
-    ("P6_source_read_db.go", "Read"),
+    ("P6_source_read_db.go.txt", "Read"),
 ]
 
 
