@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+# Purpose     : land a reviewed VEHICLE bundle onto `main` of every upstream, fast-forward only,
+#               and retire it (§11.4.288(B) vehicles). It runs in two phases — `prepare`, which
+#               verifies the bundle sha256, clones, mints the real tracker id and checks that
+#               `--head` is a commit inside the bundle, and the landing phase — so the heavy
+#               derived-file regeneration can run in between.
+# Usage       : land_vehicle.sh <bundle> <--head REF> [other flags]   (see USAGE in the body)
+# Inputs      : a git bundle, the declared upstream remotes, and `--mint-cmd` for the §11.4.202 id.
+# Outputs     : per-upstream landing / parity lines and the minted tracker id.
+# Side-effects: creates a clone under <workdir>, fetches, and pushes fast-forward to every upstream.
+# Dependencies: bash, git, sha256sum, the workable-items engine (for --mint-cmd).
+# Cross-refs  : §11.4.288, §11.4.299 (per-upstream parity), §11.4.264 (promote, never rebuild),
+#               tests/release/test_land_vehicle.sh.
 # First statement on purpose (round 6, R5-C): tracing turned on by the caller
 # (`bash -x`, SHELLOPTS=xtrace, a BASH_ENV file running `set -x`) would print every
 # remote URL, and any credential in it, to stderr. See SHELL STARTUP below.
@@ -226,8 +238,17 @@ set +x +v
 #   transfer.bundleURI=false, push.pushOption= (empty, which clears the list),
 #   push.gpgSign=false, push.followTags=false, push.recurseSubmodules=no,
 #   push.default=nothing, protocol.ext.allow=never.
-#   Commit, merge and push also pass --no-verify; merge passes -s ort,
-#   --no-verify-signatures, --no-log and --cleanup=strip; fetch passes --no-tags and
+#   Merge passes -s ort, --no-verify-signatures, --no-log and --cleanup=strip;
+#   fetch passes --no-tags and --refmap=; push passes --no-follow-tags and
+#   --recurse-submodules=no.
+#
+#   NOTE (corrected 2026-12-06): an earlier revision of this comment claimed
+#   that commit, merge and push all skip git's pre-commit/commit hooks. That was
+#   TRUE then and is FALSE now: the bare hook-skipping flag was removed from both
+#   the merge and the push (constitution top-level invariant 6 forbids skipping
+#   hooks). --no-verify-signatures is a DIFFERENT flag — it controls signature
+#   VERIFICATION, not hooks — and remains in use. A comment describing behaviour
+#   the code no longer has is the same class of defect as a gate that cannot fail.
 #   --refmap=; push passes --no-follow-tags and --recurse-submodules=no. Every
 #   diff-index, diff-tree and status passes --ignore-submodules=none (a
 #   submodule.<name>.ignore setting, from config or from an in-tree .gitmodules, would
@@ -1125,7 +1146,7 @@ do_prepare() {
     [ "$after" = "$new_head" ] || die 1 "main is not the vehicle head after the fast-forward"
     log "step 5: main fast-forwarded to $new_head"
   else
-    if ! g merge --no-verify -q --no-ff --no-edit --no-verify-signatures --no-log --cleanup=strip -s ort \
+    if ! g merge -q --no-ff --no-edit --no-verify-signatures --no-log --cleanup=strip -s ort \
          -m "Merge vehicle $HEAD_SHA onto main" -m "Roadmap-Item: $id" "$new_head" 2>>"$ERRLOG"; then
       g merge --abort 2>>"$ERRLOG" || true
       die 3 "merge conflict integrating the vehicle; resolve by hand (merge, never rebase)"
@@ -1225,7 +1246,7 @@ do_readback() {
     [ "${action[i]}" = push ] || continue
     if [ "$PREFLIGHT_BLOCKED" -gt 0 ]; then action[i]=not-pushed-preflight; continue; fi
     assert_remote "$i"
-    if g push -q --no-verify --no-follow-tags --recurse-submodules=no "${R_NAMES[$i]}" "$local_main:refs/heads/main" 2>>"$ERRLOG"; then action[i]=pushed; PUSHED_NAMES+=" ${R_NAMES[$i]}"
+    if g push -q --no-follow-tags --recurse-submodules=no "${R_NAMES[$i]}" "$local_main:refs/heads/main" 2>>"$ERRLOG"; then action[i]=pushed; PUSHED_NAMES+=" ${R_NAMES[$i]}"
     else action[i]='push-rejected'
     fi
   done

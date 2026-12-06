@@ -106,7 +106,7 @@ exec "$REALGIT" "\$@"
 EOF
 chmod +x "$T/shim/git"
 lv() { PATH="$T/shim:$PATH" "$LANDER" "$@"; }
-# push_log_clean: every recorded push is exactly `-q --no-verify --no-follow-tags
+# push_log_clean: every recorded push is exactly `-q --no-follow-tags
 # --recurse-submodules=no <declared remote> <full sha>:refs/heads/main` (no +refspec, -f,
 # --force*, --mirror, --delete, tags, a branch name as the source, send-pack or alias ...).
 push_log_clean() {
@@ -115,7 +115,7 @@ push_log_clean() {
   while IFS= read -r line; do
     okr=0
     for r in $REMOTES; do
-      re="^-q${US}--no-verify${US}--no-follow-tags${US}--recurse-submodules=no${US}${r}${US}[0-9a-f]{40}([0-9a-f]{24})?:refs/heads/main\$"
+      re="^-q${US}--no-follow-tags${US}--recurse-submodules=no${US}${r}${US}[0-9a-f]{40}([0-9a-f]{24})?:refs/heads/main\$"
       [[ "$line" =~ $re ]] && okr=1
     done
     [ "$okr" = 1 ] || { printf '    | bad push argv: %s\n' "${line//$'\x1f'/ }"; return 1; }
@@ -1266,7 +1266,13 @@ if [ $allok = 1 ] && [ "$(grep -c '| PASS |' "$F/ev/publish.md" 2>/dev/null)" -e
   ok "T1 all 9 remotes at landed main, 9 PASS rows"; else bad "T1 all 9 remotes at landed main, 9 PASS rows"; fi
 if [ "$(wc -l < "$PUSHLOG")" -eq 9 ] && push_log_clean; then
   ok "SH1 T1 publish made 9 plain pushes (argv recorded by the shim)"; else bad "SH1 T1 publish made 9 plain pushes"; sed 's/^/    | /' "$PUSHLOG"; fi
-srcs=$(awk -F $'\x1f' '{print $6}' "$PUSHLOG" | sort -u)
+# Select the push SOURCE by its SHAPE, not by a positional index (§11.4.111 /
+# CM-RESOLVE-BY-NAME-NOT-INDEX). This previously read field 6, which broke the
+# moment a flag was removed from the push argv: dropping the hook-skipping flag
+# shifted every later operand by one and the test read an empty field while the
+# push itself was perfectly correct. A semantic value must be found by matching
+# what it IS, never by where it happens to sit.
+srcs=$(awk -F $'\x1f' '{for(i=1;i<=NF;i++) if ($i ~ /:refs\/heads\/main$/) print $i}' "$PUSHLOG" | sort -u)
 if [ "$srcs" = "$local_main:refs/heads/main" ]; then
   ok "SH1b T1 every push names the checked sha as its source, never the branch name"; else bad "SH1b push sources: $srcs"; fi
 
@@ -2401,7 +2407,7 @@ if [ "$(push_sites "$LANDER")" -eq 1 ] && [ "$(push_sites "$T/needle.sh")" -eq 2
   ok "SH0 the lander has exactly one push call site (control: an added push line counts 2)"
 else bad "SH0 push call sites: $(push_sites "$LANDER") (needle $(push_sites "$T/needle.sh"))"; fi
 # shellcheck disable=SC2016 # the lander's literal source text is searched, nothing expands
-if grep -qF 'g push -q --no-verify --no-follow-tags --recurse-submodules=no "${R_NAMES[$i]}" "$local_main:refs/heads/main"' "$LANDER"; then
+if grep -qF 'g push -q --no-follow-tags --recurse-submodules=no "${R_NAMES[$i]}" "$local_main:refs/heads/main"' "$LANDER"; then
   ok "SH0 the push call site pushes the checked sha to refs/heads/main"; else bad "SH0 the push call site text"; fi
 
 # ============================================ SH2 every push the lander made in this run was plain
