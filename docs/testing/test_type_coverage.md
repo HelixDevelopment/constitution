@@ -2,8 +2,8 @@
 
 **Script:** `tests/test_type_coverage.sh`
 **Companion record:** [`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md)
-**Revision:** 1
-**Last modified:** 2026-12-04T12:50:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T00:05:17Z
 
 ## Overview
 
@@ -45,7 +45,8 @@ TEST_TYPE_COVERAGE_ROOT=/tmp/scratch-root tests/test_type_coverage.sh
 tests/test_type_coverage.sh --help
 ```
 
-Representative output (measured 2026-12-04):
+Representative output (measured 2026-12-04; the current counts are in
+[`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md), re-measured 2026-12-06):
 
 ```text
 TYPE             MEASURED RECORDED  VERDICT
@@ -71,7 +72,8 @@ OK: measured reality matches the recorded §11.4.27 test-type matrix
 | Recorded row count ≠ measured row count | `DRIFT` naming both numbers | 1 |
 | Documented COVERED but 0 measured rows | `DRIFT` (coverage was lost or never existed) | 1 |
 | Documented SKIPPED but rows now exist | `DRIFT` (re-measure and update the matrix) | 1 |
-| `challenges`/`helixqa` submodule appears under `submodules/` or `.gitmodules` | drift note: the type can and must move off SKIPPED | 1 |
+| `challenges`/`helixqa` submodule appears under `submodules/` or `.gitmodules` **while the matrix still records that type SKIPPED** | drift note: the type can and must move off SKIPPED | 1 |
+| `challenges`/`helixqa` submodule appears while the type is already recorded off SKIPPED (rows registered) | `NOTE` beside the probe line, **no drift** — the incorporation the probe asks for has happened (§11.4.201(1): a present submodule is the expected state, not a defect) | 0 |
 | Unknown argument | `unknown argument:` on stderr | 2 |
 
 A **PARTIAL** disposition asserts nothing beyond being recorded; it is the honest middle for a type
@@ -97,7 +99,14 @@ plus the runner, not by a path token, because the aggregating runner *is* the fu
 5. Parses the doc's matrix table (`-F'|'`: `$3` type, `$4` rows, `$5` disposition) and asserts both the
    recorded row count and the disposition/measurement consistency.
 6. Probes `submodules/<name>` and `.gitmodules` for the two dependency types so their SKIP reasons stay
-   truthful.
+   truthful. The drift fires **only while the matrix still records that type SKIPPED** — once the type has
+   rows and a recorded disposition off SKIPPED, a present submodule is the expected state and the probe
+   reports it as `NOTE` without a drift (added 2026-12-06; before that the drift was unconditional and
+   failed the gate on a healthy tree the moment `submodules/helixqa` was really incorporated — measured
+   `HelixQA 1 SKIPPED DRIFT` + `submodule - present NOTE`, exit 1. Paired mutation:
+   `tests/gates/test_type_coverage_probe_mutation_test.sh`, 3/3 cases, which also removes the conditional
+   from a copy of this gate and proves the guard case then fails).
+   The `.gitmodules` fallback is a text scan; `git` is not needed.
 7. Prints the matrix, a `TOTALS:` line, and — on any disagreement — a `DRIFT:` block, then exits
    1. On full agreement prints `OK:` and exits 0.
 
@@ -113,6 +122,13 @@ ordering; two consecutive runs produce byte-identical stdout (verified).
 - §11.4.27, §11.4.289, §11.4.201, §11.4.287, §11.4.18, §11.4.50
 
 ## Last verified date
+
+2026-12-06 — golden-good run exit 0 (`rows=1255 runall=14 COVERED=13 PARTIAL=1 SKIPPED=1`, `HelixQA 1
+PARTIAL ok`, `submodule - present NOTE`); paired mutations live in
+`tests/gates/test_type_coverage_probe_mutation_test.sh` (present submodule + still-SKIPPED matrix exit 1;
+present submodule + registered PARTIAL exit 0; the same fixture against a copy of the gate with the
+conditional removed exit 1 — 3/3). Two consecutive runs byte-identical (verified 2026-12-06); no scratch
+residue left under the temp root. The 2026-12-04 records below are lineage:
 
 2026-12-04 — golden-good run exit 0; paired mutations (doc claims `ddos` COVERED, doc records 7
 `unit` rows vs 6 measured, a `ddos` row appended to the manifest, manifest removed) exit 1, 1, 1, 2

@@ -1,9 +1,9 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 4
-**Last modified:** 2026-12-06T00:15:00Z
+**Revision:** 5
+**Last modified:** 2026-12-06T00:05:17Z
 
-**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1254 rows),
+**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1255 rows),
 **13 of the 15 §11.4.27 test types are COVERED, 1 is PARTIAL and 1 is SKIPPED** with a recorded reason —
 `ddos` and `scaling` were closed on 2026-12-04, `ux` and `benchmarking` on 2026-12-05, **HelixQA moved off
 SKIPPED on 2026-12-06** (submodule declared + checked out at `618b8b4`, one real entry point registered)
@@ -170,6 +170,8 @@ truthful while the rows exist. Rows landed on 2026-12-04 by the change that clos
 ```text
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
+tests/helixqa/test_helixqa.sh	sh	entry	default	bash	-	§11.4.27(B) HelixQA type (landed 2026-12-06): drives the real submodules/helixqa checkout — scanner self-test exit 0 twice + control needle + determinism, CONST-033 host-power guard, and a paired §1.1 mutation proving the self-test catches a silenced scanner; the Go framework leg is SKIP topology_unsupported until its eight replace-target modules are declared
+tests/gates/test_type_coverage_probe_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1001ms/994ms/1075ms over three runs (landed 2026-12-06): the §1.1 mutation for the dependency-submodule probe of tests/test_type_coverage.sh
 ```
 
 Row 5 (`security`) was re-measured from `19` to `20` on 2026-12-04, because
@@ -178,6 +180,26 @@ counts it. The 2026-12-05 re-measurement raised `unit` 6->7, `integration` 4->5,
 `chaos` 9->12, `performance` 5->6 and `ui` 1->2 as the manifest grew; those six stale counts are why
 `tests/test_type_coverage.sh` was RED on `main` before this change (it reported exactly those six
 disagreements, exit 1) and GREEN after it.
+
+## The dependency-submodule probe changed on 2026-12-06 (and why)
+
+The probe line in the gate's output (`submodule - <state>`) exists so a SKIPPED dependency type cannot stay
+SKIPPED after its submodule appears. Before 2026-12-06 the drift it raised was UNCONDITIONAL, so the very
+act of closing the gap this document records turned the gate red on a healthy tree — measured, immediately
+after `submodules/helixqa` was declared and this row registered:
+
+```text
+HelixQA                 1  SKIPPED  DRIFT
+  submodule             -   kept     NOTE
+DRIFT: 3 disagreement(s)   <- 2 were the stale document, the 3rd was the probe itself
+```
+
+The probe now fires only while the matrix still records the type SKIPPED, which is exactly what its own
+message asked for (“it is now available, so HelixQA can and must move off SKIPPED”). The current run prints
+`submodule - present NOTE` with **no** drift, exit 0. The change is paired (§1.1) by
+`tests/gates/test_type_coverage_probe_mutation_test.sh` (3/3 cases; it also strips the conditional from a
+copy of the gate and proves the guard case then fails). This is a §11.4.201(1) false-positive fix, not a
+relaxation: the still-SKIPPED case still fails.
 
 ## Cross-references
 

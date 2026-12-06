@@ -22,3 +22,5 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |
 | [P4_codegraph_lumen_efficiency.md](v74/P4_codegraph_lumen_efficiency.md) | doc |
+| [P4_e2e_false_failure.md](v74/P4_e2e_false_failure.md) | doc |
+| [P4_helixqa_gap.md](v74/P4_helixqa_gap.md) | doc |
