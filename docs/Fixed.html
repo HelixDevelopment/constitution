@@ -191,11 +191,325 @@
 <td>1</td>
 </tr>
 <tr>
+<td>Created</td>
+<td>2026-11-04</td>
+</tr>
+<tr>
 <td>Last modified</td>
 <td>2026-12-03T22:26:54Z</td>
 </tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
 </tbody>
 </table>
+<h2 id="table-of-contents">Table of contents</h2>
+<ul>
+<li><a
+href="#con-083-parse_mutationpy-had-no-test-its-full-suite-excluded-note-named-the-wrong-importer-and-a-test-that-does-not-cover-it">CON-083
+— parse_mutation.py had no test; its full-suite excluded note named the
+wrong importer and a test that does not cover it</a></li>
+<li><a
+href="#con-084-capture_fc_timer_tripletsh-checks-the-consumer-pre-build-file-before-refusing-the-stand-in-only-override-so-test-h15-fails-in-a-standalone-clone">CON-084
+— capture_fc_timer_triplet.sh checks the consumer pre-build file before
+refusing the stand-in-only override, so test (H15) fails in a standalone
+clone</a></li>
+<li><a
+href="#con-172-operator-question-should-the-codegraph_safesh-writer-default-fkidx1resolve1-follow-the-con-147-option-a-runner-default-fkidx1resolve1resolve2-review-i6-2">CON-172
+— Operator question: should the codegraph_safe.sh writer default
+(fkidx1,resolve1) follow the CON-147 Option A runner default
+(fkidx1,resolve1,resolve2)? (review I6-2)</a></li>
+<li><a
+href="#con-213-link-con-172-to-con-211-same-review-question-i6-2-and-close-con-172-once-the-operator-decision-record-is-confirmed-cg117-review-m1">CON-213
+— Link CON-172 to CON-211 (same review question I6-2) and close CON-172
+once the operator decision record is confirmed (cg117 review
+M1)</a></li>
+<li><a
+href="#con-256-store-tier-no-case-kills-reviewer-mutant-rvm-b-ledger_path-dropped-from-_store_tiers-paths-review-r2-f2">CON-256
+— store tier: no case kills reviewer mutant RVM-B (ledger_path dropped
+from _store_tier’s paths) (review R2-F2)</a></li>
+<li><a
+href="#con-258-fc_timer-mutation-ftm-3-is-killed-by-the-sigign-check-only-on-bash-52-record-it-review-r2-f4">CON-258
+— fc_timer mutation FTM-3 is killed by the SigIgn check only on bash
+5.2: record it (review R2-F4)</a></li>
+<li><a
+href="#con-259-sweep-red-test-no-hupint-exit-case-no-n_rows-n_todo-refusal-case-two-suites-missing-from-suites-review-r2-f5">CON-259
+— sweep red test: no HUP/INT exit case, no N_ROWS != N_TODO refusal
+case; two suites missing from SUITES (review R2-F5)</a></li>
+<li><a
+href="#con-260-dispatch-stamp-reviewer-mutant-dsm-b-policy-precedence-swapped-survives-all-five-suites-review-r2-f6">CON-260
+— dispatch stamp: reviewer mutant DSM-B (policy precedence swapped)
+survives all five suites (review R2-F6)</a></li>
+<li><a
+href="#con-243-con-222-follow-up-run_allsh-counts-the-new-exit-77-of-the-helper-test-as-fail-and-has-no-tier-awareness-for-the-heavy-l29-test">CON-243
+— CON-222 follow-up: run_all.sh counts the new exit 77 of the helper
+test as FAIL and has no tier awareness for the heavy L29 test</a></li>
+<li><a
+href="#con-549-run_allsh-counts-rc-77-skip-as-fail-while-run_full_suitesh-reports-skip-lander-item-c-2">CON-549
+— run_all.sh counts rc 77 (SKIP) as FAIL while run_full_suite.sh reports
+SKIP (lander item C-2)</a></li>
+<li><a
+href="#con-159-con-158-census-wording-overstates-coverage-every-decision-point-matched-by-the-closed-operator-list-not-every-decision-point">CON-159
+— CON-158 census wording overstates coverage: every decision point
+matched by the closed operator list, not every decision point</a></li>
+<li><a
+href="#con-220-con-162-follow-up-decide-whether-a-ledger-key-whose-mutant-is-killed-timeout-is-flagged-stale">CON-220
+— CON-162 follow-up: decide whether a ledger key whose mutant is
+KILLED-TIMEOUT is flagged STALE</a></li>
+<li><a
+href="#con-217-con-162-follow-up-pin-the-section-114263-refusal-of-kill_session-for-sid-0-1-negative-and-non-int-reviewer-mutant-rg-survives">CON-217
+— CON-162 follow-up: pin the section 11.4.263 refusal of kill_session
+for sid 0, 1, negative and non-int (reviewer mutant RG
+survives)</a></li>
+<li><a
+href="#con-219-con-159-follow-up-the-census-wording-guard-only-matches-the-three-historical-phrases-reviewer-mutant-rh-survives">CON-219
+— CON-159 follow-up: the census wording guard only matches the three
+historical phrases (reviewer mutant RH survives)</a></li>
+<li><a
+href="#con-218-con-162-follow-up-test-the-stale-on-killed-wiring-in-main-of-the-decision-mutant-census-reviewer-mutant-ri-survives">CON-218
+— CON-162 follow-up: test the STALE-on-KILLED wiring in main() of the
+decision-mutant census (reviewer mutant RI survives)</a></li>
+<li><a
+href="#con-162-fsfix6-review-nits-census-timeout-kill-misses-timeouts-process-groups-ledger-killed-key-staleness-porcelain-git-diff-in-stash_index_unpatched-vehicle-items-left-queued">CON-162
+— fsfix6 review nits: census timeout kill misses timeout’s process
+groups, ledger KILLED-key staleness, porcelain git diff in
+stash_index_unpatched, vehicle items left Queued</a></li>
+<li><a
+href="#con-161-host_report-probe_thread_headroom-arithmetic-and-thr-is-none-guard-have-no-canon-runnable-test-reviewer-mutants-y4-y5-y6-survive">CON-161
+— host_report probe_thread_headroom arithmetic and thr-is-None guard
+have no canon-runnable test (reviewer mutants Y4, Y5, Y6
+survive)</a></li>
+<li><a
+href="#con-160-ep2v-does-not-pin-stash_index_unpatched-true-vs-none-and-no-fixture-makes-git-fail-reviewer-mutants-y12-y14-survive">CON-160
+— EP2V does not pin stash_index_unpatched True vs None and no fixture
+makes git fail (reviewer mutants Y12, Y14 survive)</a></li>
+<li><a
+href="#con-236-full-suite-mutation-harness-runs-a-duplicate-mutant-id-twice-instead-of-refusing-it">CON-236
+— Full-suite mutation harness runs a duplicate mutant id twice instead
+of refusing it</a></li>
+<li><a
+href="#con-216-con-161-follow-up-pin-reasonunmeasured-when-fc_guard_threads-is-unset-and-ps-fails-reviewer-mutant-rd-survives">CON-216
+— CON-161 follow-up: pin reason=unmeasured when FC_GUARD_THREADS is
+unset and ps fails (reviewer mutant RD survives)</a></li>
+<li><a
+href="#con-514-render_release_entrypy-retest-verdict-vocabulary-pass-full-partial-topology-fail-not-run-differs-from-run_full_suiteshs-so-a-true-result-can-only-be-written-as-a-wrong-word-rehearsal-b-m1">CON-514
+— render_release_entry.py retest verdict vocabulary (PASS-FULL,
+PARTIAL-TOPOLOGY, FAIL, NOT RUN) differs from run_full_suite.sh’s, so a
+true result can only be written as a wrong word (rehearsal
+B-M1)</a></li>
+<li><a
+href="#con-515-tag_and_releasesh-gitea-leg-passes-no---token-var-so-the-m3w-token-is-sent-to-whatever-https-host-a-gitea-spec-names-codeberg-included-rehearsal-b-m2">CON-515
+— tag_and_release.sh gitea leg passes no –token-var, so the m3w token is
+sent to whatever https host a gitea spec names (codeberg included)
+(rehearsal B-M2)</a></li>
+<li><a
+href="#con-612-convergence-program-pre-build-and-every-later-delivery-step-converge-in-about-one-run-delivery-cycle-of-2-to-3-days-per-deployment">CON-612
+— Convergence program: pre-build and every later delivery step converge
+in about one run; delivery cycle of 2 to 3 days per deployment</a></li>
+<li><a
+href="#con-613-real-time-pull-request-and-issue-event-watch-across-every-supported-forge">CON-613
+— Real-time pull-request and Issue event watch across every supported
+forge</a></li>
+<li><a
+href="#con-614-toolkit-aliases-as-one-system-cluster-of-claude-toolkit-aliases-kimi-code-and-llmctl-integration-and-honest-alias-labels">CON-614
+— Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi
+Code and llmctl integration, and honest alias labels</a></li>
+<li><a
+href="#con-116-review_record_genuinesh-used-a-bash-array-while-sourced-by-binsh-tests-dash-syntax-error">CON-116
+— review_record_genuine.sh used a bash array while sourced by /bin/sh
+tests (dash syntax error)</a></li>
+<li><a
+href="#con-117-multitrack-ruler-suite-discovered-zero-tests-on-a-standalone-canon-and-leaked-red_mode0-into-redpins-children">CON-117
+— multitrack ruler suite discovered zero tests on a standalone canon,
+and leaked RED_MODE=0 into redpin’s children</a></li>
+<li><a
+href="#con-118-persistent-launch-test-read-a-present-systemd-user-bus-as-absent-under-a-clean-environment-and-exited-2">CON-118
+— persistent-launch test read a present systemd user bus as absent under
+a clean environment and exited 2</a></li>
+<li><a
+href="#con-120-select_samplepy-lost-the-retroactive_state-tri-state-unparseable-history-when-f77a7851-replaced-the-file-from-a-held-snapshot">CON-120
+— select_sample.py lost the retroactive_state tri-state (unparseable
+history) when f77a7851 replaced the file from a held snapshot</a></li>
+<li><a
+href="#con-121-env-read-census-reported-cm_github_issues_source_anchor_wiredsh334-eval-as-uncovered-since-090e8062">CON-121
+— env-read census reported cm_github_issues_source_anchor_wired.sh:334
+eval as UNCOVERED since 090e8062</a></li>
+<li><a
+href="#con-122-skill-activation-liveness-probe-read-a-live-session-as-dead-under-pipefail-so-a-skill-another-session-held-could-be-stripped">CON-122
+— skill-activation liveness probe read a live session as dead under
+pipefail, so a skill another session held could be stripped</a></li>
+<li><a
+href="#con-146-custody_sweeppy-stash-patch-from-git-stash-show--p-is-garbled-on-git-2530-so-every-stash-land-is-refused">CON-146
+— custody_sweep.py: stash patch from git stash show -p is garbled on git
+2.53.0, so every stash land is refused</a></li>
+<li><a
+href="#con-633-agent-label-switch-the-two-guide-updates-lost-in-the-reset-are-owed-11418-doc-sync">CON-633
+— Agent-label switch: the two guide updates lost in the reset are owed
+(11.4.18 doc sync)</a></li>
+<li><a
+href="#con-631-env-read-census-is-still-red-for-two-gates-after-con-121-was-fixed">CON-631
+— env-read census is still red for two gates after CON-121 was
+fixed</a></li>
+<li><a
+href="#con-630-record-the-duplicate-badge-tool-in-the-discovery-channel-ledger-from-the-verifier-seam">CON-630
+— Record the duplicate badge tool in the discovery-channel ledger from
+the verifier seam</a></li>
+<li><a
+href="#con-023-test_gate_env_overrides_guardedsh-reports-116-passed-1-failed">CON-023
+— test_gate_env_overrides_guarded.sh reports 116 passed / 1
+failed</a></li>
+<li><a
+href="#con-144-env-read-gate-cm-gate-env-reads-allowlisted-fails-on-main-blk-read-before-assign-in-the-pr-delivery-and-release-gate-anchor-wired-gates">CON-144
+— Env-read gate CM-GATE-ENV-READS-ALLOWLISTED fails on main: BLK
+read-before-assign in the PR-delivery and release-gate anchor-wired
+gates</a></li>
+<li><a
+href="#con-092-fastcycle-consumer-data-guard-skip-per-section-not-the-whole-test-review-f3">CON-092
+— Fastcycle consumer-data guard: skip per section, not the whole test
+(review F3)</a></li>
+<li><a
+href="#con-093-nine-more-fastcycle-tests-fail-on-canon-alone-for-missing-consumer-data-not-converted-review-f13">CON-093
+— Nine more fastcycle tests fail on canon alone for missing consumer
+data, not converted (review F13)</a></li>
+<li><a
+href="#con-097-62-fastcycle-tests-hard-code-rootconstitution-so-they-run-only-when-the-canon-directory-is-named-constitution-inventory-class-a">CON-097
+— 62 fastcycle tests hard-code $ROOT/constitution/, so they run only
+when the canon directory is named constitution (inventory class
+A)</a></li>
+<li><a
+href="#con-119-fc_supervisor_unit-spy-socket-bound-a-full-path-and-failed-with-af_unix-path-too-long-under-a-deep-tmpdir">CON-119
+— fc_supervisor_unit spy socket bound a full path and failed with
+AF_UNIX path too long under a deep TMPDIR</a></li>
+<li><a
+href="#con-127-test_round8_git_env-cm-2cm-3-fail-fixture-copy-lacks-gitignore-hook-leaves-scriptsdeps_manifest__pycache__-untracked">CON-127
+— test_round8_git_env CM-2/CM-3 fail: fixture copy lacks .gitignore,
+hook leaves scripts/deps_manifest/<strong>pycache</strong>
+untracked</a></li>
+<li><a
+href="#con-129-test_reopen_rate_redsh-needle-2-needed-the-sqlite3-cli-and-the-vendored-db-path-so-it-failed-rc-1-in-a-clean-environment-while-calling-it-a-skip">CON-129
+— test_reopen_rate_red.sh needle #2 needed the sqlite3 CLI and the
+vendored DB path, so it failed (rc 1) in a clean environment while
+calling it a SKIP</a></li>
+<li><a
+href="#con-099-eleven-fastcycle-tests-show-behaviour-mismatches-that-need-a-root-cause-inventory-class-c">CON-099
+— Eleven fastcycle tests show behaviour mismatches that need a root
+cause (inventory class C)</a></li>
+<li><a
+href="#con-615-universal-storage-safety-and-never-stuck-rules-free-space-floors-scratch-byte-budgets-no-full-clones-in-scratch-waiting-for-background-jobs">CON-615
+— Universal storage-safety and never-stuck rules (free-space floors,
+scratch byte budgets, no full clones in scratch, waiting for background
+jobs)</a></li>
+<li><a
+href="#con-636-three-codegraph-suite-entries-fail-in-a-pristine-runner-copy-because-they-need-a-prepared-dbindex-must-skip-with-reason">CON-636
+— Three codegraph suite entries FAIL in a pristine runner copy because
+they need a prepared DB/index (must SKIP-with-reason)</a></li>
+<li><a
+href="#con-637-mcpro1-runner-receipt-is-stale-its-patch-anchor-no-longer-exists-in-the-codegraph-upstream">CON-637
+— mcpro1 runner receipt is stale: its patch anchor no longer exists in
+the codegraph upstream</a></li>
+<li><a
+href="#con-599-two-ratchet-gates-fail-for-missing-consumer-data-cm-zero-findings-monotone-ratchet-no-docsfindingszero_findings_ratchettsv-and-the-escape-ratchet-no-docsrequestsdiscovery_channeljsonl">CON-599
+— Two ratchet gates FAIL for missing consumer data:
+CM-ZERO-FINDINGS-MONOTONE-RATCHET (no
+docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no
+docs/requests/discovery_channel.jsonl)</a></li>
+<li><a
+href="#con-379-v734-wrap-up-readmemd-and-docscontinuationmd-are-stale-badge-row-latest-tag-remotes-pin-table-release-table-rev-3-of-2026-11-05">CON-379
+— v73.4 wrap-up: README.md and docs/CONTINUATION.md are stale (badge
+row, latest tag, remotes, pin table, release table, rev 3 of
+2026-11-05)</a></li>
+<li><a
+href="#con-314-installer-timeouts-hang-under-uutils-timeout-when-the-command-touches-the-terminal-sigttinsigttou-not-ignored-at-every-timeout-reachable-from-install-update-post-update-hook-and-bootstrap">CON-314
+— Installer timeouts hang under uutils timeout when the command touches
+the terminal (SIGTTIN/SIGTTOU not ignored at every timeout reachable
+from install, update, post-update hook and bootstrap)</a></li>
+<li><a
+href="#con-312-installer-sigpipe-under-pipefail-a-pipe-into-an-early-exit-reader-grep--q-reads-a-match-as-no-match">CON-312
+— Installer SIGPIPE under pipefail: a pipe into an early-exit reader
+(grep -q) reads a match as no match</a></li>
+<li><a
+href="#con-270-readme-link-review-f2-no-gate-cm-readme-doc-entrypoint-complete-silent-gate-debt-section-114227a">CON-270
+— README-link review F2: no gate CM-README-DOC-ENTRYPOINT-COMPLETE
+(silent gate debt, section 11.4.227(A))</a></li>
+<li><a
+href="#con-411-full-suite-manifest-lacked-rows-for-the-3-sonarqube-registry-login-tests-on-main-bd0036bd-recurrence-of-the-con-086-class-gate-cm-full-suite-manifest-complete-added-at-the-pull-seam">CON-411
+— Full-suite manifest lacked rows for the 3 sonarqube registry-login
+tests on main bd0036bd (recurrence of the CON-086 class); gate
+CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</a></li>
+<li><a
+href="#con-313-workable-items-engine-close-and-sync-md-to-db-rewrite-itemscreated_at-restore-created-at-repairs-rewritten-rows">CON-313
+— workable-items engine: close and sync md-to-db rewrite
+items.created_at; restore-created-at repairs rewritten rows</a></li>
+<li><a href="#con-037-replica_for-lacks-a-symlink-write-guard">CON-037 —
+replica_for lacks a symlink-write guard</a></li>
+<li><a
+href="#con-038-ownership-wave-1-m1-rollback-preflight-does-not-check-the-ledger-dir-is-writable">CON-038
+— ownership wave 1 M1: rollback preflight does not check the ledger dir
+is writable</a></li>
+<li><a
+href="#con-041-ownership-wave-1-m4-preflight-may-create-an-empty-constitution-dir-before-refusal">CON-041
+— ownership wave 1 M4: preflight may create an empty .constitution dir
+before refusal</a></li>
+<li><a
+href="#con-020-label-sync-wrapper-f-ls5-a-usr1-before-traps-are-installed-kills-the-wrapper-pre-existing">CON-020
+— label-sync wrapper F-LS5: a USR1 before traps are installed kills the
+wrapper (pre-existing)</a></li>
+<li><a
+href="#con-035-env-census-bash-misses-line-continuation-after-a-builtin-quote-spliced-name-string-literal-false-positives">CON-035
+— env-census BASH misses: line continuation after a builtin,
+quote-spliced name, string-literal false positives</a></li>
+<li><a
+href="#con-100-test_host_attribute_redsh-fails-btrfs_binary_unavailable-when-the-tool-is-absent-reported-not-reproduced-inventory-class-d">CON-100
+— test_host_attribute_red.sh fails btrfs_binary_unavailable when the
+tool is absent (reported, not reproduced) (inventory class D)</a></li>
+<li><a
+href="#con-066-env-census-does-not-report-double-quoted-jq-dump-programs-jq--n-env-keys-jq--n-env">CON-066
+— Env census does not report double-quoted jq dump programs (jq -n “env
+| keys”, jq -n “$ENV”)</a></li>
+<li><a
+href="#con-071-multitrack_sessionssh-shift-2devnull-true-is-fatal-under-dash-on-an-empty-argument-list-so-the-no-argument-call-prints-nothing">CON-071
+— multitrack_sessions.sh: ‘shift 2&gt;/dev/null || true’ is fatal under
+dash on an empty argument list, so the no-argument call prints
+nothing</a></li>
+<li><a
+href="#con-054-five-default-tier-multitrack-guard-tests-build-their-red-artifact-from-git-show-head-and-fail-on-main">CON-054
+— five default-tier multitrack guard tests build their RED artifact from
+‘git show HEAD:’ and fail on main</a></li>
+<li><a
+href="#con-096-two-multitrack-red-tests-pinned-to-history-fail-when-their-dependency-is-present-review-f12">CON-096
+— Two multitrack RED tests pinned to history fail when their dependency
+is present (review F12)</a></li>
+<li><a
+href="#con-044-the-basis-line-is-not-enforced-by-cm_oracle_strategy_named_and_independentsh">CON-044
+— the ‘# basis:’ line is not enforced by
+cm_oracle_strategy_named_and_independent.sh</a></li>
+<li><a
+href="#con-111-ownership-wave-2-fu-round-4-extensions-faq-item-10-still-says-the-constitution-command-is-planned-not-landed">CON-111
+— ownership wave 2 FU (round 4): extensions FAQ item 10 still says the
+/constitution command is planned, not landed</a></li>
+<li><a
+href="#con-272-readme-link-review-f4-readme-fixed-header-cell-lists-revisions-only-up-to-r14-r15-to-r23-missing">CON-272
+— README-link review F4: README Fixed header cell lists revisions only
+up to R14 (R15 to R23 missing)</a></li>
+<li><a
+href="#con-428-con-423-evidence-readme-the-red-note-416-pass-16-vs-17-cases-is-unclear-review-f4">CON-428
+— CON-423 evidence README: the RED note (4/16 pass, 16 vs 17 cases) is
+unclear (review F4)</a></li>
+<li><a
+href="#con-269-readme-link-review-f1-164-docsmd-are-not-linked-from-readme-contradicting-the-r18-no-orphan-under-docs-claim-section-114212">CON-269
+— README-link review F1: 164 docs/*.md are not linked from README,
+contradicting the R18 ‘no orphan under docs/’ claim (section
+11.4.212)</a></li>
+<li><a
+href="#con-009-atm1220-surviving-reviewer-mutants-a-c-g-h-i-baseline_replay-trusted-parent">CON-009
+— atm1220 surviving reviewer mutants A, C, G, H, I (baseline_replay
+trusted parent)</a></li>
+<li><a
+href="#con-011-atm1220-n8-census-sh_exempt-row-trusts-bash-without-proving-it">CON-011
+— atm1220 N8: census SH_EXEMPT row trusts $BASH without proving
+it</a></li>
+</ul>
 <h2
 id="con-083-parse_mutation.py-had-no-test-its-full-suite-excluded-note-named-the-wrong-importer-and-a-test-that-does-not-cover-it">CON-083
 — parse_mutation.py had no test; its full-suite excluded note named the

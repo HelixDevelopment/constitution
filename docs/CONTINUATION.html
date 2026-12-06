@@ -263,6 +263,10 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <td>15</td>
 </tr>
 <tr>
+<td>Created</td>
+<td>2026-11-05</td>
+</tr>
+<tr>
 <td>Last modified</td>
 <td>2026-12-06T19:32:15Z</td>
 </tr>
@@ -282,6 +286,87 @@ revision was written</td>
 </tr>
 </tbody>
 </table>
+<h2 id="table-of-contents">Table of contents</h2>
+<ul>
+<li><a href="#read-this-first">READ THIS FIRST</a></li>
+<li><a href="#current-state">CURRENT STATE</a>
+<ul>
+<li><a href="#the-two-findings-that-change-the-picture">The two findings
+that change the picture</a></li>
+<li><a href="#why-no-release-tag-yet">Why NO release tag yet</a></li>
+<li><a href="#standing-constraint-on-every-parallel-wave">Standing
+constraint on every parallel wave</a></li>
+<li><a href="#release-state-of-helixconstitution-v736">Release state of
+<code>helixconstitution-v73.6</code></a></li>
+<li><a
+href="#what-the-last-cycles-actually-did-git-log---oneline--25">What the
+last cycles actually did (<code>git log --oneline -25</code>)</a></li>
+<li><a href="#outstanding-work-counted-not-remembered">Outstanding work
+— counted, not remembered</a></li>
+<li><a href="#known-blockers-stated-honestly">Known blockers (stated
+honestly)</a></li>
+</ul></li>
+<li><a
+href="#resumption-checklist-run-these-before-acting-on-anything-above">RESUMPTION
+CHECKLIST — run these before acting on anything above</a></li>
+<li><a
+href="#history-dated-records-kept-for-the-decision-trail-not-current-state">HISTORY
+— dated records, kept for the decision trail, NOT current state</a></li>
+<li><a
+href="#history-rev-12-2026-12-04-2145-utc-114294-reproduction-state-remediation">HISTORY
+— REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state
+remediation)</a></li>
+<li><a
+href="#history-revision-7-body-2026-12-03-2229-utc-superseded">HISTORY —
+Revision 7 body (2026-12-03 22:29 UTC; superseded)</a>
+<ul>
+<li><a href="#restart-note-read-first">RESTART NOTE (read
+first)</a></li>
+<li><a href="#operator-constraint-in-force">OPERATOR CONSTRAINT IN
+FORCE</a></li>
+<li><a href="#state-at-write-time-rev-7">State at write time (rev
+7)</a></li>
+<li><a href="#in-flight-at-write-time-rev-7">In flight at write time
+(rev 7)</a></li>
+<li><a href="#owed-at-write-time-rev-7-in-priority-order">Owed at write
+time (rev 7), in priority order</a></li>
+<li><a href="#host-facts-rev-7">Host facts (rev 7)</a></li>
+</ul></li>
+<li><a
+href="#history-rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave">HISTORY
+— REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification
+wave)</a></li>
+<li><a
+href="#history-rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk">HISTORY
+— REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator
+AFK)</a>
+<ul>
+<li><a href="#landed-since-rev-7">Landed since rev 7</a></li>
+<li><a href="#owed-at-rev-8-in-priority-order">Owed at rev 8, in
+priority order</a></li>
+<li><a href="#needed-the-operator-at-rev-8-as-recorded-then">Needed the
+OPERATOR at rev 8 (as recorded then)</a></li>
+</ul></li>
+<li><a
+href="#history-rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch">HISTORY
+— REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)</a>
+<ul>
+<li><a
+href="#landed-since-rev-8-the-release-was-then-code-complete">Landed
+since rev 8 — the release was then code-complete</a></li>
+<li><a href="#gate-state-at-rev-9">Gate state at rev 9</a></li>
+<li><a
+href="#release-v735-as-it-then-stood-three-operator-acts-docsqarelease-runbookmd">Release
+v73.5 as it then stood: three operator acts
+(<code>docs/qa/release-runbook.md</code>)</a></li>
+<li><a href="#still-owed-to-the-operator-at-rev-9">Still owed to the
+operator at rev 9</a></li>
+</ul></li>
+<li><a
+href="#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed">HISTORY
+— 2026-12-04 ~22:00 UTC, CON-583: <code>fc_timer</code> selftest — two
+root causes, both fixed</a></li>
+</ul>
 <h2 id="read-this-first">READ THIS FIRST</h2>
 <p><strong>Every fact in CURRENT STATE was measured with the command
 printed beside it, at 2026-12-04T14:02:38Z.</strong> Everything under

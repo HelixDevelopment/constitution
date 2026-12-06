@@ -744,6 +744,21 @@ sweep_root() {
                 # Positional parameters are a first-class guard form: a function that
                 # refuses to delete when $1 is empty is exactly the §11.4.287 shape.
                 printf '%s' "$_site" | grep -qE 'safe_rm_rf|\$\{[0-9A-Za-z_][A-Za-z0-9_]*:\?' && continue
+                # ROOT CAUSE (measured 2026-12-07): a `case "$VAR" in <literal-prefix>*)`
+                # guard CONSTRAINS the value before the delete and is strictly STRONGER
+                # than `${VAR:?}` — an empty or `/home` value fails the glob and falls to
+                # the refuse branch, whereas `${VAR:?}` would delete any non-empty path.
+                # The detector only looked at the delete LINE, so an upstream case guard
+                # was invisible and a correctly-guarded delete was reported (§11.4.201(1)).
+                # Recognise it ONLY when the case subject is the SAME variable the delete
+                # targets AND a branch pattern is literal-prefixed and glob-terminated.
+                _dvar=$(printf '%s' "$_site" | sed -nE 's/.*[[:space:]]rm[[:space:]]+([^;|]*).*/\1/p' | grep -oE '\$\{?[A-Za-z_][A-Za-z0-9_]*' | head -1 | sed 's/^\$//; s/^{//; s/}$//')
+                if [ -n "${_dvar:-}" ] && awk -v v="$_dvar" '
+                    $0 ~ "^[[:space:]]*case[[:space:]]" { incase = ($0 ~ ("[$][{]?" v "[}]?[\"'"'"']?[[:space:]]+in")) ; next }
+                    incase && /^[[:space:]]*esac/ { incase = 0 }
+                    incase && /[^[:space:]]\/[^[:space:]]*\*/ { found = 1 }
+                    END { exit(found ? 0 : 1) }
+                ' "$sroot/$f" 2>/dev/null; then continue; fi
                 row "danger_zone" "$f" "$ln" "open" "" "" "recursive delete of a bare variable with no safe_rm_rf / \${VAR:?} / mktemp guard (§11.4.287)"
             done < "$w/c4.raw"
         fi

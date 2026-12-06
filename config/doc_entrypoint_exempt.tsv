@@ -1,0 +1,5 @@
+# config/doc_entrypoint_exempt.tsv — declared OUT-of-scope prefixes for
+# CM-README-DOC-ENTRYPOINT-COMPLETE (§11.4.212). Schema: <prefix><TAB><reason>.
+# An entry with an empty reason is REFUSED by the gate (an unjustified
+# exemption voids the measurement, §11.4.6). A prefix must be a real path
+# prefix under docs/ — never a bare word.

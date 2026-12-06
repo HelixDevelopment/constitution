@@ -191,11 +191,2464 @@
 <td>1</td>
 </tr>
 <tr>
+<td>Created</td>
+<td>2026-11-04</td>
+</tr>
+<tr>
 <td>Last modified</td>
 <td>2026-12-03T22:26:54Z</td>
 </tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
 </tbody>
 </table>
+<h2 id="table-of-contents">Table of contents</h2>
+<ul>
+<li><a
+href="#con-001-speckit-f-a-assert-the-reduced-label-in-the-pass-verdict-line">CON-001
+— speckit F-A: assert the REDUCED label in the PASS verdict
+line</a></li>
+<li><a
+href="#con-002-speckit-f-b-net_probe_state-must-have-an-undetermined-state-plus-an-up-golden-true">CON-002
+— speckit F-B: net_probe_state must have an undetermined state, plus an
+up golden-TRUE</a></li>
+<li><a
+href="#con-003-speckit-f-c-net-live-reduced-child-must-record-and-assert-net_probe_statedown">CON-003
+— speckit F-C: NET-LIVE reduced child must record and assert
+net_probe_state=down</a></li>
+<li><a
+href="#con-004-speckit-f-d-classify-the-network-signature-only-on-the-failing-steps-output">CON-004
+— speckit F-D: classify the network signature only on the failing step’s
+output</a></li>
+<li><a
+href="#con-005-speckit-f-e-scp-shaped-path-warning-gives-advice-that-does-not-work">CON-005
+— speckit F-E: scp-shaped path warning gives advice that does not
+work</a></li>
+<li><a
+href="#con-006-default-root-three-levels-up-writes-qa-results-outside-a-standalone-clone-40-scripts">CON-006
+— Default ROOT three levels up writes qa-results outside a standalone
+clone (~40 scripts)</a></li>
+<li><a
+href="#con-007-killpg-n-1-fixture-for-the-uncommitted-git-mv-index-only-name-source">CON-007
+— killpg N-1: fixture for the uncommitted git mv (index-only name
+source)</a></li>
+<li><a
+href="#con-008-killpg-n-2-gitlink-with-no-recorded-name-falls-to-the-head-rule-documented-limit">CON-008
+— killpg N-2: gitlink with no recorded name falls to the HEAD rule
+(documented limit)</a></li>
+<li><a
+href="#con-010-atm1220-group-ctrl-c-is-delayed-by-a-hung-caller-side-check-needs-timeout--s-kill">CON-010
+— atm1220: group Ctrl-C is delayed by a hung caller-side check (needs
+timeout -s KILL)</a></li>
+<li><a
+href="#con-012-atm1220-n9-rw5-the-guide-and-notes-under-claim-whether-rw5-is-killed">CON-012
+— atm1220 N9 / RW5: the guide and notes under-claim whether RW5 is
+killed</a></li>
+<li><a
+href="#con-013-atm1220-rw6-and-rw7-are-not-registered-as-r6-rows">CON-013
+— atm1220: RW6 and RW7 are not registered as r6 rows</a></li>
+<li><a
+href="#con-014-atm1220-the-full-100-minute-r6-mutation-run-has-not-been-done">CON-014
+— atm1220: the full ~100-minute r6 mutation run has not been
+done</a></li>
+<li><a
+href="#con-015-env-census-f-ec1-jq-detection-false-negatives-variable-x-jq-array-function-trailing-pipe-implemented-provisional-done">CON-015
+— env census F-EC1: jq detection false negatives (variable, ${X:-jq},
+array, function, trailing pipe) (implemented, PROVISIONAL-DONE)</a></li>
+<li><a
+href="#con-016-env-census-f-ec2-surviving-mutants-e1-yqgojq-and-e5-owner-implemented-provisional-done">CON-016
+— env census F-EC2: surviving mutants E1 (yq|gojq) and E5 ($‘…’ owner)
+(implemented, PROVISIONAL-DONE)</a></li>
+<li><a
+href="#con-017-codegraph-resync-f-cg2-surviving-mutants-a-b-c-of-the-resync-tests">CON-017
+— codegraph resync F-CG2: surviving mutants A, B, C of the resync
+tests</a></li>
+<li><a
+href="#con-018-codegraph_guardsh-misses-a-variable-subcommand-codegraph-op-true-f-cg3">CON-018
+— codegraph_guard.sh misses a variable subcommand (codegraph “$OP” ||
+true) F-CG3</a></li>
+<li><a
+href="#con-019-label-sync-wrapper-f-ls3-surviving-mutants-l1-l2-l4-l6-no-latency-or-hang-assertions">CON-019
+— label-sync wrapper F-LS3: surviving mutants L1, L2, L4, L6 (no latency
+or hang assertions)</a></li>
+<li><a
+href="#con-021-label-sync-lost-status-branch-untested-r2-1">CON-021 —
+label-sync lost-status branch untested (R2-1)</a></li>
+<li><a
+href="#con-022-jvm-daemons-test-missing-header-cross-reference-and-evidence-dir-written-under-the-parent-toplevel">CON-022
+— jvm-daemons test: missing header cross-reference and evidence dir
+written under the parent toplevel</a></li>
+<li><a
+href="#con-024-full-suite-runner-r5-3-ignored-files-can-change-the-code-that-runs-while-ident-says-dirtyclean">CON-024
+— full-suite runner R5-3: ignored files can change the code that runs
+while ident says dirty=clean</a></li>
+<li><a
+href="#con-025-full-suite-runner-r5-4-an-orphan-gitlink-no-gitmodules-entry-is-not-a-topology-gap">CON-025
+— full-suite runner R5-4: an orphan gitlink (no .gitmodules entry) is
+not a topology gap</a></li>
+<li><a
+href="#con-026-full-suite-runner-r5-5-status-model-residuals-and-an-inaccurate-guide-sentence">CON-026
+— full-suite runner R5-5: status-model residuals and an inaccurate guide
+sentence</a></li>
+<li><a
+href="#con-027-full-suite-runner-r5-7-a-forged-re-chained-resultsjsonl-record-is-resumed-without-re-judging-its-log">CON-027
+— full-suite runner R5-7: a forged re-chained results.jsonl record is
+resumed without re-judging its log</a></li>
+<li><a
+href="#con-028-full-suite-runner-r5-8-commit-trailers-name-the-wrong-model-nit-process-doc">CON-028
+— full-suite runner R5-8: commit trailers name the wrong model (nit,
+process-doc)</a></li>
+<li><a
+href="#con-029-full-suite-runner-q2-q5-unpinned-reviewer-mutants-need-self-test-rows">CON-029
+— full-suite runner Q2-Q5: unpinned reviewer mutants need self-test
+rows</a></li>
+<li><a
+href="#con-030-full-suite-runner-sub_paths-splits-the-status-line-on-whitespace-submodule-path-with-a-space">CON-030
+— full-suite runner: sub_paths splits the status line on whitespace
+(submodule path with a space)</a></li>
+<li><a
+href="#con-031-operator-action-review-the-full-suite-runner-excluded-list-and-run---accept-excluded-change-imvasicru">CON-031
+— OPERATOR ACTION: review the full-suite runner excluded list and run
+–accept-excluded-change i@mvasic.ru</a></li>
+<li><a
+href="#con-032-post_update_hooksh-captures-const_dir-_pu_owner-and-project_root-with-plain-newline-class">CON-032
+— post_update_hook.sh captures CONST_DIR, _pu_owner and PROJECT_ROOT
+with plain $(…) (newline class)</a></li>
+<li><a
+href="#con-033-retire-ref-atm1220_r9-13-unique-commits-incl-the-held-snapshot-after-an-operator-decision">CON-033
+— Retire ref atm1220_r9 (13 unique commits incl. the HELD snapshot)
+after an operator decision</a></li>
+<li><a
+href="#con-034-atm1217-redirect-target-class-appends-to-devstdin-or-0-are-credited-by-the-baseline-delta-check">CON-034
+— atm1217 redirect-target class: appends to /dev/stdin or “$0” are
+credited by the baseline-delta check</a></li>
+<li><a
+href="#con-036-census-blind-spots-sed-produced-jq-program-run-later-bash--c-with-inner-single-quote-inside-double-quotes-per-line-interpreter-detection-literal-path-alias-false-disown">CON-036
+— census blind spots: sed-produced jq program run later; bash -c with
+inner single quote inside double quotes; per-line interpreter detection;
+literal-path alias false-disown</a></li>
+<li><a
+href="#con-039-ownership-wave-1-m2-mutant-n9-survives-guard-stopping-rollback-from-unlinking-json-entry-rows">CON-039
+— ownership wave 1 M2: mutant N9 survives (guard stopping rollback from
+unlinking json-entry rows)</a></li>
+<li><a
+href="#con-040-ownership-wave-1-m3-mutants-n2-n3-n4-n8-n10-n11-survive">CON-040
+— ownership wave 1 M3: mutants N2, N3, N4, N8, N10, N11 survive</a></li>
+<li><a
+href="#con-042-ownership-wave-1-f6-toctou-only-narrowed-refs-never-pruned-gcdoctor-handling-of-xrefs-wave-4">CON-042
+— ownership wave 1 F6: TOCTOU only narrowed; refs never pruned;
+gc/doctor handling of X.refs (wave 4)</a></li>
+<li><a
+href="#con-043-frozen-evidence-exclusion-gate-for-the-64-oracle-baseline-entries-implemented-provisional-done">CON-043
+— frozen-evidence exclusion gate for the 64 oracle-baseline entries
+(implemented, PROVISIONAL-DONE)</a></li>
+<li><a
+href="#con-045-re-run-sonnet-reviewed-independent-reviews-on-opus-xhigh-114209">CON-045
+— re-run Sonnet-reviewed independent reviews on Opus-xhigh
+(§11.4.209)</a></li>
+<li><a
+href="#con-046-auto-commit-tooling-downgraded-the-containers-submodule-pin-724d818-restored-in-84084a2">CON-046
+— auto-commit tooling downgraded the Containers submodule pin (724d818);
+restored in 84084a2</a></li>
+<li><a
+href="#con-049-con-043-fu-1-nf1-adopt-reviewer-mutants-n1-n4-as-killing-mut-cases-in-test_oracle_frozen_exclusionssh">CON-049
+— CON-043 FU-1 (NF1): adopt reviewer mutants N1-N4 as killing mut()
+cases in test_oracle_frozen_exclusions.sh</a></li>
+<li><a
+href="#con-050-con-043-fu-2-nf2-hash-fixtures-in-the-owning-repository-in-test_oracle_frozen_exclusionssh-and-add-a-run-from-sha256-cwd-case">CON-050
+— CON-043 FU-2 (NF2): hash fixtures in the owning repository in
+test_oracle_frozen_exclusions.sh and add a run-from-sha256-cwd
+case</a></li>
+<li><a
+href="#con-051-con-043-fu-3-nf3-the-red-steps-in-test_oracle_frozen_exclusionssh-assert-the-exit-code-not-the-reason">CON-051
+— CON-043 FU-3 (NF3): the RED steps in test_oracle_frozen_exclusions.sh
+assert the exit code, not the reason</a></li>
+<li><a
+href="#con-052-con-043-fu-4-nf4-print-a-stderr-note-when-an-explicit---exclusions-path-is-not-a-regular-file">CON-052
+— CON-043 FU-4 (NF4): print a stderr NOTE when an explicit –exclusions
+path is not a regular file</a></li>
+<li><a
+href="#con-053-con-043-fu-5-nf5-report-a-voided-exclusion-entry-before-rule-3-resolves-the-base">CON-053
+— CON-043 FU-5 (NF5): report a voided exclusion entry before rule 3
+resolves the base</a></li>
+<li><a
+href="#con-055-atm1217-base-fu-1-r2-1-widen-the-shell-directive-value-list-in-precheck_pack_runpy-to-the-table-measured-against-shellcheck-with-a-bats-parse-rule">CON-055
+— atm1217-base FU-1 (R2-1): widen the shell= directive value list in
+precheck_pack_run.py to the table measured against shellcheck, with a
+bats parse rule</a></li>
+<li><a
+href="#con-056-atm1217-base-fu-2-r2-2-and-r2-5-map-shebang-ash-to-dash-and-busybox-sh-to-busybox-adopt-reviewer-mutant-nm5">CON-056
+— atm1217-base FU-2 (R2-2 and R2-5): map shebang ash to dash and busybox
+sh to busybox, adopt reviewer mutant NM5</a></li>
+<li><a
+href="#con-057-atm1217-base-fu-3-r2-3-and-r2-4-adopt-reviewer-mutants-nm1-nm2-and-nm3-verbatim-as-killing-cases">CON-057
+— atm1217-base FU-3 (R2-3 and R2-4): adopt reviewer mutants NM1, NM2 and
+NM3 verbatim as killing cases</a></li>
+<li><a
+href="#con-058-atm1217-base-fu-4-r2-6-assert-rc-0-in-the-d14-rm1-flip-of-test_precheck_pack_build_redsh">CON-058
+— atm1217-base FU-4 (R2-6): assert rc == 0 in the D14 RM1 flip of
+test_precheck_pack_build_red.sh</a></li>
+<li><a
+href="#con-059-atm1217-base-fu-5-r2-7-and-r2-8-correct-the-_shell_dialect-docstring-and-decide-the-unknown-shell-directive-fall-through">CON-059
+— atm1217-base FU-5 (R2-7 and R2-8): correct the _shell_dialect
+docstring and decide the unknown shell= directive fall-through</a></li>
+<li><a
+href="#con-060-atm1217-base-fu-6-r2-10-route-_symlink_is_script-and-base_is_shell-through-the-main-shell-detector">CON-060
+— atm1217-base FU-6 (R2-10): route _symlink_is_script and base_is_shell
+through the main shell detector</a></li>
+<li><a
+href="#con-061-atm1217-base-fu-7-n1-n2-n4-carried-from-round-1-shellcheck-absent-skipped-pass-local-only-commit-subject-accepted-keyboard-mash-disable-justification">CON-061
+— atm1217-base FU-7 (N1, N2, N4 carried from round 1): shellcheck-absent
+skipped PASS, LOCAL ONLY commit subject, accepted keyboard-mash disable
+justification</a></li>
+<li><a
+href="#con-062-atm1217-base-note-r2-9-roadmap-item-trailers-missing-on-bc0953e-3be7f1a-8ad0e53-and-17dd803">CON-062
+— atm1217-base note (R2-9): Roadmap-Item trailers missing on bc0953e,
+3be7f1a, 8ad0e53 and 17dd803</a></li>
+<li><a
+href="#con-063-atm1217-base-observation-test_precheck_pack_build_redsh-c2-chmod-000-on-the-live-checkout-breaks-parallel-suites">CON-063
+— atm1217-base observation: test_precheck_pack_build_red.sh C2 chmod 000
+on the live checkout breaks parallel suites</a></li>
+<li><a
+href="#con-047-env-census-false-positive-awk--f-program-attributed-to-jq-closure-n3-negative">CON-047
+— Env census false positive: awk -f program attributed to jq (closure N3
+negative)</a></li>
+<li><a
+href="#con-064-con-047-census-fu-1-r3-1-r3-2-pin-the-separators-member-and-its-neutrality-in-test_gate_env_census_jq_regionssh">CON-064
+— CON-047 census FU-1 (R3-1, R3-2): pin the separator’s $‘..’ member and
+its neutrality in test_gate_env_census_jq_regions.sh</a></li>
+<li><a
+href="#con-065-con-047-census-fu-2-r3-4-r3-5-record-the-known-failure-row-rule-reasonrc_3-and-the-no-allowlist-cure-rule-for-census-false-positives">CON-065
+— CON-047 census FU-2 (R3-4, R3-5): record the known-failure row rule
+(reason:rc_3) and the no-allowlist-cure rule for census false
+positives</a></li>
+<li><a
+href="#con-067-con-047-census-fu-3-r3-7-record-the-attribution-and-out-of-scope-reasons-for-the-census-safe-vehicle-commits">CON-067
+— CON-047 census FU-3 (R3-7): record the attribution and out-of-scope
+reasons for the census-safe vehicle commits</a></li>
+<li><a
+href="#con-068-con-047-census-fu-4-r3-12-durable-evidence-for-the-census-safe-rounds-bundle-ref-probe-corpora">CON-068
+— CON-047 census FU-4 (R3-12): durable evidence for the census-safe
+rounds (bundle ref, probe corpora)</a></li>
+<li><a
+href="#con-069-con-047-census-fu-5-r3-8-to-r3-11-nits-from-review-round-3-of-vehiclecensus-safe">CON-069
+— CON-047 census FU-5 (R3-8 to R3-11): nits from review round 3 of
+vehicle/census-safe</a></li>
+<li><a
+href="#con-072-vendor-the-rb-05-mock-claude-into-the-constitution-so-the-two-mock-driven-multitrack-guards-and-the-redpin-carrier-legs-run-standalone">CON-072
+— Vendor the RB-05 mock claude into the constitution so the two
+mock-driven multitrack guards and the redpin carrier legs run
+standalone</a></li>
+<li><a
+href="#con-073-census-guard-teststest_no_head_red_buildersh-scans-its-own-positive-control-copies-when-tmpdir-is-inside-tests-third-self-carrier-review-r2-2">CON-073
+— Census guard tests/test_no_head_red_builder.sh scans its own
+positive-control copies when TMPDIR is inside tests/ (third
+self-carrier, review R2-2)</a></li>
+<li><a
+href="#con-074-adopt-reviewer-mutant-rm-1-census-file-filter-drops-_mutation_testsh-as-a-leg-of-the-census-mutation-test-review-r2-3">CON-074
+— Adopt reviewer mutant RM-1 (census file filter drops
+_mutation_test.sh) as a leg of the census mutation test (review
+R2-3)</a></li>
+<li><a
+href="#con-075-census-guard-scope-is-narrower-than-the-full-suite-runners-census-18-runner-run-shpy-units-are-never-scanned-review-r2-4">CON-075
+— Census guard scope is narrower than the full-suite runner’s census: 18
+runner-run sh/py units are never scanned (review R2-4)</a></li>
+<li><a
+href="#con-076-head-red-builder-detector-25-further-blind-spot-shapes-header-overclaims-python-coverage-invert-the-default-instead-of-closing-shapes-one-at-a-time-review-r2-5">CON-076
+— HEAD-red builder detector: 25 further blind-spot shapes, header
+overclaims Python coverage; invert the default instead of closing shapes
+one at a time (review R2-5)</a></li>
+<li><a
+href="#con-077-adopt-reviewer-mutant-rm-3-delete-the-skip-to-77-block-as-a-leg-the-round-1-f4-fix-has-no-regression-guard-review-r2-6">CON-077
+— Adopt reviewer mutant RM-3 (delete the SKIP-to-77 block) as a leg: the
+round-1 F4 fix has no regression guard (review R2-6)</a></li>
+<li><a
+href="#con-078-carrier_immune-comment-overclaims-its-worker-half-is-an-equivalent-mutant-on-this-path-review-r2-8-nit">CON-078
+— CARRIER_IMMUNE comment overclaims: its worker half is an equivalent
+mutant on this path (review R2-8, nit)</a></li>
+<li><a
+href="#con-079-carrier-visibility-control-needle-in-the-redpin-mutation-suite-is-tautological-review-r2-9-nit">CON-079
+— Carrier visibility control needle in the redpin mutation suite is
+tautological (review R2-9, nit)</a></li>
+<li><a
+href="#con-080-stale-measured-56-s-timing-note-on-the-census-mutation-test-manifest-row-review-r2-10-nit">CON-080
+— Stale ‘measured 5.6 s’ timing note on the census mutation test
+manifest row (review R2-10, nit)</a></li>
+<li><a
+href="#con-081-redpin-carrier-process-is-visible-host-wide-for-about-40-s-and-can-be-counted-by-other-sessions-bare-pgrep-guards-review-r2-11-nit">CON-081
+— Redpin carrier process is visible host-wide for about 40 s and can be
+counted by other sessions’ bare-pgrep guards (review R2-11,
+nit)</a></li>
+<li><a
+href="#con-082-testslayouttest_generator_atomicsh-sigterm-legs-4-and-10e-give-different-verdicts-on-the-same-committed-file-nondeterministic-cause-unconfirmed">CON-082
+— tests/layout/test_generator_atomic.sh SIGTERM legs (4) and (10e) give
+different verdicts on the same committed file (nondeterministic, cause
+UNCONFIRMED)</a></li>
+<li><a
+href="#con-085-parse_mutationpy-keeps-the-trailing-double-quote-of-the-echo-in-the-description-when-a-mutation-banner-has-no-closing-em-dash">CON-085
+— parse_mutation.py keeps the trailing double quote of the echo in the
+description when a mutation banner has no closing em-dash</a></li>
+<li><a
+href="#con-086-full-suite-manifest-lacked-rows-for-25-census-files-on-main-ecfe4325-26-on-7f72395-so---verify-manifest-ended-manifest-mismatch-and-the-operator-could-not-run---accept-excluded-change">CON-086
+— full-suite manifest lacked rows for 25 census files on main ecfe4325
+(26 on 7f72395), so –verify-manifest ended MANIFEST-MISMATCH and the
+operator could not run –accept-excluded-change</a></li>
+<li><a
+href="#con-087-con-031-excluded-fu-1-review-f5-f6-adopt-the-7-surviving-reviewer-mutants-of-test_parse_mutationsh-and-report-load-failed-separately">CON-087
+— CON-031 excluded FU-1 (review F5, F6): adopt the 7 surviving reviewer
+mutants of test_parse_mutation.sh and report LOAD-FAILED
+separately</a></li>
+<li><a
+href="#con-088-con-031-excluded-fu-2-review-f1-have-a-test-run-render_keys_refpy-against-the-render_keys-key-fixtures">CON-088
+— CON-031 excluded FU-2 (review F1): have a test run render_keys_ref.py
+against the render_keys key fixtures</a></li>
+<li><a
+href="#con-089-con-031-excluded-fu-3-review-x1-x4-test_gen_lumenignoresh-prints-skip-but-exits-2-cannot-find-lumen-under-the-runners-sandbox-home-and-deletes-without-w">CON-089
+— CON-031 excluded FU-3 (review X1, X4): test_gen_lumenignore.sh prints
+SKIP but exits 2, cannot find lumen under the runner’s sandbox HOME, and
+deletes without ${W:?}</a></li>
+<li><a
+href="#con-090-con-031-excluded-fu-4-review-x3-workable-items-update-records-an-evidence-path-but-no-sha256">CON-090
+— CON-031 excluded FU-4 (review X3): workable-items update records an
+evidence path but no sha256</a></li>
+<li><a
+href="#con-091-con-031-excluded-x2-two-orphan-reference-copies-under-scriptsfastcyclelib-diverge-from-the-copies-the-test-uses-awaiting-operator-decision-o2">CON-091
+— CON-031 excluded X2: two orphan reference copies under
+scripts/fastcycle/lib/ diverge from the copies the test uses (awaiting
+operator decision O2)</a></li>
+<li><a
+href="#con-094-manifest-triage-wording-nits-24-not-26-tests-census-844-not-843-row-order-review-f10">CON-094
+— Manifest-triage wording nits: 24 not 26 tests, census 844 not 843, row
+order (review F10)</a></li>
+<li><a
+href="#con-095-bisect-escape-probe-compute-the-depth-from-tmpdir-and-use-a-per-run-victim-file-review-f11">CON-095
+— Bisect escape probe: compute the ../ depth from TMPDIR and use a
+per-run victim file (review F11)</a></li>
+<li><a
+href="#con-098-eleven-fastcycle-tests-pass-alone-but-fail-in-the-batch-inventory-class-b">CON-098
+— Eleven fastcycle tests pass alone but fail in the batch (inventory
+class B)</a></li>
+<li><a
+href="#con-101-test_precheck_shellcheck_redsh-times-out-under-load-with-an-m11-mutation-flip-traceback-inventory-class-d2">CON-101
+— test_precheck_shellcheck_red.sh times out under load with an M11
+mutation-flip traceback (inventory class D2)</a></li>
+<li><a
+href="#con-102-fastcycle-consumer-data-helper-test-directory-case-absolute-path-with-space-pin-commit_stageprebuild_tsvmetatest_r4monday-effective-paths-review-r2-1-r2-2">CON-102
+— Fastcycle consumer-data helper test: directory case,
+absolute-path-with-space, pin
+commit_stage/prebuild_tsv/metatest_r4/monday effective paths (review
+R2-1, R2-2)</a></li>
+<li><a
+href="#con-103-superspec-exclusion-topology-guard-add-a-blinded-gate-layout-and-a-missing-carrier-failure-layout-review-r2-3">CON-103
+— Superspec exclusion topology guard: add a blinded-gate layout and a
+missing-carrier failure layout (review R2-3)</a></li>
+<li><a
+href="#con-104-test_multitrack_sessions_balance_autoselectsh-align-with-siblings-mock-override-honest-skip-review-r2-4">CON-104
+— test_multitrack_sessions_balance_autoselect.sh: align with siblings
+(mock override, honest SKIP) (review R2-4)</a></li>
+<li><a
+href="#con-105-map-reasonrb05_mock_absent-to-a-section-11469-closed-reason-on-main-review-r2-6">CON-105
+— Map reason=rb05_mock_absent to a section 11.4.69 closed reason on main
+(review R2-6)</a></li>
+<li><a
+href="#con-106-tracker-hygiene-for-con-092con-101-split-the-per-test-bundles-correct-created_by-parent-links-review-r2-7">CON-106
+— Tracker hygiene for CON-092..CON-101: split the per-test bundles,
+correct created_by, parent links (review R2-7)</a></li>
+<li><a
+href="#con-107-clear-cdpath-in-the-consumer-data-helper-root-cd-review-r2-5-name-more-sourcing-tests-in-its-manifest-note-r2-8">CON-107
+— Clear CDPATH in the consumer-data helper root cd (review R2-5); name
+more sourcing tests in its manifest note (R2-8)</a></li>
+<li><a
+href="#con-108-ownership-f1-a-byte-copy-of-a-checkout-can-remove-the-shared-extension-tree">CON-108
+— ownership F1: a byte copy of a checkout can remove the shared
+extension tree</a></li>
+<li><a
+href="#con-109-wit-c02-stays-open-confirm-the-hermetic-suite-remedy-with-an-independent-review-and-a-full-suite-run">CON-109
+— WIT-C02 stays open: confirm the hermetic-suite remedy with an
+independent review and a full-suite run</a></li>
+<li><a
+href="#con-110-ownership-wave-2-fu-round-4-n1-on-budget-expiry-timeout---foreground-signals-only-the-engine-not-its-git-children">CON-110
+— ownership wave 2 FU (round 4 N1): on budget expiry timeout –foreground
+signals only the engine, not its git children</a></li>
+<li><a
+href="#con-112-ownership-wave-2-fu-round-4-n8-gates-run-cm_label_sync_render-hangs-forever-at-a-terminal-under-uutils-timeout-structural-terminal-handling-for-every-delegated-route-plus-a-class-wide-pty-probe">CON-112
+— ownership wave 2 FU (round 4 N8): gates run cm_label_sync_render hangs
+forever at a terminal under uutils timeout; structural terminal handling
+for every delegated route plus a class-wide pty probe</a></li>
+<li><a
+href="#con-113-ownership-wave-2-fu-round-4-n10-adopt-the-reviewers-surviving-mutants-rv4-2-rv4-3-rv4-4-rv4-7-rv4-8-as-killing-legs">CON-113
+— ownership wave 2 FU (round 4 N10): adopt the reviewer’s surviving
+mutants RV4-2, RV4-3, RV4-4, RV4-7, RV4-8 as killing legs</a></li>
+<li><a
+href="#con-114-ownership-wave-2-fu-round-4-n11-three-documentation-overclaims-about-the-dispatcher-budget-and-the-pty-test-coverage">CON-114
+— ownership wave 2 FU (round 4 N11): three documentation overclaims
+about the dispatcher budget and the pty test coverage</a></li>
+<li><a
+href="#con-115-ownership-wave-2-fu-round-4-n5-make-the-c02-hermetic-property-hold-by-construction-the-lint-stays-advisory">CON-115
+— ownership wave 2 FU (round 4 N5): make the C02 hermetic property hold
+by construction (the lint stays advisory)</a></li>
+<li><a
+href="#con-123-label-sync-opencode-adapter-is-not-loaded-by-opencode-2x-plugin-path-must-be-a-directory-serve-needs-auth">CON-123
+— label-sync opencode adapter is not loaded by opencode 2.x (plugin path
+must be a directory; serve needs auth)</a></li>
+<li><a
+href="#con-124-test_run_allsh-signal-cases-fail-when-the-test-has-no-controlling-terminal-full-suite-units-run-in-a-new-session">CON-124
+— test_run_all.sh signal cases fail when the test has no controlling
+terminal (full-suite units run in a new session)</a></li>
+<li><a
+href="#con-125-systemd-user-bus-callers-do-not-find-a-live-bus-when-xdg_runtime_dir-is-unset-clean-environments-full-suite-units">CON-125
+— systemd user-bus callers do not find a live bus when XDG_RUNTIME_DIR
+is unset (clean environments, full-suite units)</a></li>
+<li><a
+href="#con-126-test_precheck_pack_build_redsh-fails-when-run-alone-not-only-in-a-batch-and-it-chmods-real-repository-files-during-its-run">CON-126
+— test_precheck_pack_build_red.sh fails when run alone (not only in a
+batch), and it chmods real repository files during its run</a></li>
+<li><a
+href="#con-128-multitrack-supervisor-watch-left-its-sleep-child-running-after-sigterm-and-its-wiring-test-checked-orphans-by-the-parent-pid-only">CON-128
+— multitrack supervisor watch left its sleep child running after
+SIGTERM, and its wiring test checked orphans by the parent pid
+only</a></li>
+<li><a
+href="#con-130-test_adapterssh-no-orphan-sleep-left-check-is-vacuous-pgrep--p-of-a-dead-parent-global-sleep-30-token">CON-130
+— test_adapters.sh ‘no orphan sleep left’ check is vacuous: pgrep -P of
+a dead parent, global ‘sleep 30’ token</a></li>
+<li><a
+href="#con-131-test_select_sample_r5_regressionsh-s3-s5-and-s6-report-not-ok-in-a-clean-clone-live-tracker-db-live-snapshot-unavailable">CON-131
+— test_select_sample_r5_regression.sh S3, S5 and S6 report NOT ok in a
+clean clone (live tracker DB / live snapshot unavailable)</a></li>
+<li><a
+href="#con-132-sqlite-readers-opened-with-immutable1-are-blind-to-rows-still-in-the-wal-f121-1-f047-3-and-two-older-codegraph-readers">CON-132
+— SQLite readers opened with immutable=1 are blind to rows still in the
+WAL (F121-1, F047-3, and two older codegraph readers)</a></li>
+<li><a
+href="#con-133-env-read-gate-eval-pin-hashes-the-first-physical-line-only-so-a-continuation-line-of-an-eval-can-change-unseen-f113-2">CON-133
+— Env-read gate eval pin hashes the first physical line only, so a
+continuation line of an eval can change unseen (F113-2)</a></li>
+<li><a
+href="#con-134-env-read-gate-documents-one-row-per-eval-but-keys-rows-by-var-kind-so-an-identical-copy-shares-a-row-f113-3-n113-1">CON-134
+— Env-read gate documents one row per eval but keys rows by (var, kind),
+so an identical copy shares a row (F113-3, N113-1)</a></li>
+<li><a
+href="#con-135-full-suite-self-test-lets-two-reviewer-mutants-survive-foreign-only-tracked-token-and-unreadable-db-f047-4">CON-135
+— Full-suite self-test lets two reviewer mutants survive: foreign-only
+tracked token and unreadable DB (F047-4)</a></li>
+<li><a
+href="#con-136-user_bus_envsh-unit-test-lets-two-helper-mutants-survive-f117-1">CON-136
+— user_bus_env.sh unit test lets two helper mutants survive
+(F117-1)</a></li>
+<li><a
+href="#con-137-ruler-aggregator-unstated-reason-branch-has-no-discriminating-case-f109-4-n109-1">CON-137
+— Ruler aggregator unstated-reason branch has no discriminating case
+(F109-4, N109-1)</a></li>
+<li><a
+href="#con-138-supervisor-wiring-test-sends-only-sigterm-not-sigint-or-sighup-f120-1-n120-13">CON-138
+— Supervisor wiring test sends only SIGTERM, not SIGINT or SIGHUP
+(F120-1, N120-1..3)</a></li>
+<li><a
+href="#con-139-test_reopen_rate_redsh-falls-back-to-the-canon-db-whenever-the-consumer-db-is-absent-without-saying-so-f121-2">CON-139
+— test_reopen_rate_red.sh falls back to the canon DB whenever the
+consumer DB is absent, without saying so (F121-2)</a></li>
+<li><a
+href="#con-140-slicer-test-c2a-parse-leg-is-still-a-carrier-match-any-fail-evidence-that-contains-syntax-error-satisfies-it-f099-4-n099-5">CON-140
+— Slicer test C2a parse leg is still a carrier match: any FAIL evidence
+that contains “syntax error” satisfies it (F099-4, N099-5)</a></li>
+<li><a
+href="#con-141-c2a-mutants-harness-lets-7-of-8-reviewer-mutants-survive-and-never-proves-its-cases-reached-their-precondition-f099-5-f099-6-n099-1-n099-3">CON-141
+— C2a mutants harness lets 7 of 8 reviewer mutants survive and never
+proves its cases reached their precondition (F099-5, F099-6, N099-1,
+N099-3)</a></li>
+<li><a
+href="#con-142-c2a-mutants-harness-leaks-its-temp-tree-on-sigterm-under-dash-because-it-traps-exit-only-f099-8-n099-2-n099-4">CON-142
+— C2a mutants harness leaks its temp tree on SIGTERM under dash because
+it traps EXIT only (F099-8, N099-2, N099-4)</a></li>
+<li><a
+href="#con-143-slicer-test-c2a-fail-message-does-not-say-blind-and-does-not-quote-the-shellcheck-check-verdict-files_linted-or-the-pack-error-f099-7">CON-143
+— Slicer test C2a FAIL message does not say BLIND and does not quote the
+shellcheck check verdict, files_linted or the pack error
+(F099-7)</a></li>
+<li><a
+href="#con-145-full-suite-manifest-auto-note-of-scriptsfastcycletestsrun_allsh-says-12-heavy-members-while-14-are-listed-n099-7">CON-145
+— Full-suite manifest auto note of scripts/fastcycle/tests/run_all.sh
+says 12 heavy members while 14 are listed (N099-7)</a></li>
+<li><a
+href="#con-147-host_guardsh-live-thread-limit-unreadable-under-dash-ulimit--u-so-every-shard-plan-is-clamped-to-n1">CON-147
+— host_guard.sh: live thread limit unreadable under dash (ulimit -u), so
+every shard plan is clamped to N=1</a></li>
+<li><a
+href="#con-148-test_custody_sweep_r6-guard-viability-pattern-misses-the-python-314-typeerror-wording">CON-148
+— test_custody_sweep_r6: guard-viability pattern misses the Python 3.14
+TypeError wording</a></li>
+<li><a
+href="#con-149-test_fc_common_run_gate_reaped_r6-dash-echo-turns-the-literal-backslash-n-into-a-newline">CON-149
+— test_fc_common_run_gate_reaped_r6: dash echo turns the literal
+backslash-n into a newline</a></li>
+<li><a
+href="#con-150-handoff_i4-handoff_r9-custody_sweep_r17-prose-with-fail-words-after-the-summary-line-runner-reads-error">CON-150
+— handoff_i4, handoff_r9, custody_sweep_r17: prose with fail words after
+the summary line, runner reads ERROR</a></li>
+<li><a
+href="#con-151-test_gate_shard_r3-b1-the-m3c-mutant-copy-cannot-import-fc_common-never-plans-and-is-misread-as-not-flipped">CON-151
+— test_gate_shard_r3 B1: the M3c mutant copy cannot import fc_common,
+never plans, and is misread as not flipped</a></li>
+<li><a
+href="#con-152-test_foundational_mutationssh-spins-one-cpu-after-a-process-group-term-and-leaks-its-work-dir-up-to-334-mb-on-kill">CON-152
+— test_foundational_mutations.sh spins one CPU after a process-group
+TERM and leaks its work dir (up to 334 MB) on KILL</a></li>
+<li><a
+href="#con-153-triple-harness-fails-standalone-on-the-signal-window-checks-postwait-postcanary-about-815-s-at-load-about-30">CON-153
+— triple harness fails standalone on the signal-window checks (postwait,
+postcanary), about 815 s at load about 30</a></li>
+<li><a
+href="#con-154-test_foundational_mutationssh-900-s-bound-is-too-tight-on-a-loaded-16-cpu-host">CON-154
+— test_foundational_mutations.sh 900 s bound is too tight on a loaded
+16-CPU host</a></li>
+<li><a
+href="#con-155-test_host_guard_redsh-no-prlimit-branch-lowers-the-limit-with-sh--c-ulimit--u-which-dash-rejects">CON-155
+— test_host_guard_red.sh no-prlimit branch lowers the limit with sh -c
+‘ulimit -u’, which dash rejects</a></li>
+<li><a
+href="#con-156-census-gate-for-test-pass-branches-that-print-fail-words-after-the-summary-line">CON-156
+— Census gate for test PASS branches that print fail words after the
+summary line</a></li>
+<li><a
+href="#con-157-custody_sweep-stash_files_touched-lists-only-the-source-path-of-a-rename-and-misses-c-quoted-paths">CON-157
+— custody_sweep stash_files_touched lists only the source path of a
+rename and misses C-quoted paths</a></li>
+<li><a
+href="#con-158-meta_test_verificationsh-renamed-a-submodule-and-sed--i-edited-the-tracked-gate-in-place-and-its-mutation-2-was-a-syntax-error">CON-158
+— meta_test_verification.sh renamed a submodule and sed -i edited the
+tracked gate in place, and its mutation 2 was a syntax error</a></li>
+<li><a
+href="#con-163-fk_index_patchpy-reused-could-reuse-a-damaged-runner-whole-tree-launcher-check-duplicate-list-anchors-were-not-refused-stale-partial-kept-corrupt-receipt-error-did-not-name---force">CON-163
+— fk_index_patch.py: REUSED could reuse a damaged runner (whole-tree +
+launcher check), duplicate list anchors were not refused, stale .partial
+kept, corrupt-receipt error did not name –force</a></li>
+<li><a
+href="#con-164-con-147-decided-option-a-default-runner-patch-set-of-fk_index_patchpy-is-the-tested-set-fkidx1resolve1resolve2-lockfix1-datafrag1-opt-in-by-name">CON-164
+— CON-147 decided Option A: default runner patch set of
+fk_index_patch.py is the tested set fkidx1,resolve1,resolve2 (lockfix1,
+datafrag1 opt-in by name)</a></li>
+<li><a
+href="#con-165-test_resolve1sh-r5-probe-used-a-cpp-ref-the-162-vue-resolver-rejects-helper-exit-statuses-were-discarded-p5-ran-test_resolve1_dumppy-_fixturepy-alone">CON-165
+— test_resolve1.sh: R5 probe used a cpp ref the 1.6.2 vue resolver
+rejects; helper exit statuses were discarded (P5 ran
+test_resolve1_dump.py / _fixture.py alone)</a></li>
+<li><a
+href="#con-166-test_unit_safesh-u01-u46-read-the-hosts-real-procmeminfo-and-df-so-a-busy-or-small-host-failed-32-cases">CON-166
+— test_unit_safe.sh U01-U46 read the host’s real /proc/meminfo and df,
+so a busy or small host failed ~32 cases</a></li>
+<li><a
+href="#con-167-test_unit_safesh-u28-and-u35-fail-intermittently-under-host-load-newly-visible-once-con-149-removed-the-preflight-failures">CON-167
+— test_unit_safe.sh U28 and U35 fail intermittently under host load
+(newly visible once CON-149 removed the preflight failures)</a></li>
+<li><a
+href="#con-168-test_unit_safesh-u59-fails-when-tmpdir-is-deep-the-r1-check-greps-the-full-source-path-the-tool-truncates-to-200-characters">CON-168
+— test_unit_safe.sh U59 fails when TMPDIR is deep: the r1 check greps
+the full source path the tool truncates to 200 characters</a></li>
+<li><a
+href="#con-169-full-suite-runner-a-go-unit-whose-module-dependency-is-not-in-the-offline-module-cache-was-fail-now-a-named-skip-closest-reason-code-network_unreachable_external-flagged">CON-169
+— full-suite runner: a Go unit whose module dependency is not in the
+offline module cache was FAIL; now a named SKIP (closest reason code
+network_unreachable_external, flagged)</a></li>
+<li><a
+href="#con-170-fk_index_patchpy-fkidx1-counts-list_re-matches-not-list-openers-a-commented-opener-before-the-real-list-merges-into-one-match-review-i1-2">CON-170
+— fk_index_patch.py fkidx1 counts LIST_RE matches, not list openers: a
+commented opener before the real list merges into one match (review
+I1-2)</a></li>
+<li><a
+href="#con-171-fk_index_patchpy-reused-path-removes-dstpartial-without-a-lock-a-concurrent---force-build-of-the-same-key-could-lose-its-partial-review-i1-3">CON-171
+— fk_index_patch.py REUSED path removes &lt;dst&gt;.partial without a lock; a
+concurrent –force build of the same key could lose its .partial (review
+I1-3)</a></li>
+<li><a
+href="#con-173-full-suite-runner-go-units-are-not-fully-offline-with-goproxyoff-and-no-gosumdb-a-partial-gosum-made-go-contact-sumgolangorg-review-observation">CON-173
+— full-suite runner Go units are not fully offline: with GOPROXY=off and
+no GOSUMDB, a partial go.sum made Go contact sum.golang.org (review
+observation)</a></li>
+<li><a
+href="#con-174-fastcycle-tests-test_check_depssh-signal-race-and-cost-test_cycle_report_reds12-fail-in-canon-and-give-empty-mutation-kills-on-a-red-baseline">CON-174
+— fastcycle tests: test_check_deps.sh signal race and cost;
+test_cycle_report_red/s12 FAIL in canon and give empty mutation kills on
+a red baseline</a></li>
+<li><a
+href="#con-175-full-suite-runner-go-units-a-gosum-with-only-the-zip-line-plus-an-empty-module-cache-hides-the-gosum-gap-skip-where-a-full-cache-gives-fail">CON-175
+— full-suite runner Go units: a go.sum with only the zip line plus an
+empty module cache hides the go.sum gap (SKIP where a full cache gives
+FAIL)</a></li>
+<li><a
+href="#con-176-fastcycle-tests-patch-machinery-whole-tree-manifest-does-not-pin-the-launcher-bincodegraph-content-reviewer-mutant-rp3-survives">CON-176
+— fastcycle tests: patch-machinery whole-tree manifest does not pin the
+launcher bin/codegraph content (reviewer mutant RP3 survives)</a></li>
+<li><a
+href="#con-177-fastcycle-tests-u65-reads-only-the-first-logged-df-path-so-a-df-on-the-target-followed-by-a-df-on-home-survives-reviewer-mutant-n3c">CON-177
+— fastcycle tests: U65 reads only the first logged df path, so a df on
+the target followed by a df on HOME survives (reviewer mutant
+N3c)</a></li>
+<li><a
+href="#con-178-fc_require_items-residual-nits-null-id-rows-count-as-items-present-like-is-case-insensitive-a-foreign-register-with-any-atm--row-runs-the-checks">CON-178
+— fc_require_items residual nits: NULL-id rows count as items present,
+LIKE is case-insensitive, a foreign register with any ATM-* row runs the
+checks</a></li>
+<li><a
+href="#con-179-full-suite-runner-go-classifier-nits-file-paths-with-a-space-give-a-false-fail-the-mutation-harness-decodes-anchors-with-unicode_escape-and-prints-deprecationwarning">CON-179
+— full-suite runner Go classifier nits: file paths with a space give a
+false FAIL; the mutation harness decodes anchors with unicode_escape and
+prints DeprecationWarning</a></li>
+<li><a
+href="#con-180-status-of-items-fixed-in-the-full-suite-vehicle-must-be-set-at-landing-con-146-con-149-con-152-and-others-stay-queued">CON-180
+— status of items fixed in the full-suite vehicle must be set at landing
+(CON-146, CON-149, CON-152 and others stay Queued)</a></li>
+<li><a
+href="#con-181-cycle_report-s12-wrapper-the-temp-copy-of-stdout-is-not-removed-when-the-outer-process-is-killed-no-trap">CON-181
+— cycle_report s12 wrapper: the temp copy of stdout is not removed when
+the outer process is killed (no trap)</a></li>
+<li><a
+href="#con-182-full-suite-vehicle-merge-messages-must-say-how-a-census-conflict-was-resolved">CON-182
+— full-suite vehicle merge messages must say how a census conflict was
+resolved</a></li>
+<li><a
+href="#con-183-mutation-harness-cannot-see-part-4-test_consumer_required_helpersh-skips-part-4-when-fc_helper_under_test-is-set-so-a-mutant-only-part-4-kills-is-reported-survived-review-round-8-r8-1">CON-183
+— Mutation harness cannot see Part 4: test_consumer_required_helper.sh
+skips Part 4 when FC_HELPER_UNDER_TEST is set, so a mutant only Part 4
+kills is reported survived (review round 8 R8-1)</a></li>
+<li><a
+href="#con-184-fc_require_items-id-contract-a-lowercase-letter-inside-the-prefix-atm-5-is-a-usage-error-but-no-fixture-asserts-it-mutant-m3-alnum-survives-review-round-8-r8-3">CON-184
+— fc_require_items id contract: a lowercase letter inside the prefix
+(AtM-5) is a usage error but no fixture asserts it; mutant M3
+[[:alnum:]] survives (review round 8 R8-3)</a></li>
+<li><a
+href="#con-185-l29-calls-bad-not-skip-with-reason-on-a-host-with-no-utf-8-locale-that-classes-a-umlaut-as-upper-review-round-8-n8-1">CON-185
+— L29 calls bad, not SKIP-with-reason, on a host with no UTF-8 locale
+that classes A-umlaut as [:upper:] (review round 8 N8-1)</a></li>
+<li><a
+href="#con-186-fixu-landing-review-follow-ups-m1-m2-m3-case-11c-closure-by-location-runner-guide-acceptance-wording-tracked-resolve1-proposal">CON-186
+— fixu landing review follow-ups M1, M2, M3: case 11c
+closure-by-location, runner guide acceptance wording, tracked resolve1
+proposal</a></li>
+<li><a
+href="#con-187-con-099-reached-go-with-follow-ups-at-round-3-with-no-section-114276e-convergence-assessment-recorded-fixu-landing-review-m4">CON-187
+— CON-099 reached GO-with-follow-ups at round 3 with no section
+11.4.276(E) convergence assessment recorded (fixu landing review
+M4)</a></li>
+<li><a
+href="#con-188-fixu-landing-review-notes-n1-and-n2-no-changelog-entry-for-the-landing-main-red-on-the-env-reads-allowlist-gate-until-con-144">CON-188
+— fixu landing review notes N1 and N2: no CHANGELOG entry for the
+landing; main red on the env-reads allowlist gate until CON-144</a></li>
+<li><a
+href="#con-189-case-11c-pins-no-unknown-id-only-stale-row-reviewer-mutant-y3-drop-stale-1-for-an-unknown-id-survives-fixu-follow-ups-review-f1-y1-nit">CON-189
+— Case 11c pins no unknown-id-only stale row: reviewer mutant Y3 (drop
+stale += 1 for an unknown id) survives (fixu follow-ups review F1, Y1
+nit)</a></li>
+<li><a
+href="#con-190-runner-guide-acceptance-paragraph-per-commit-relay-wording-unsupported-instance-label-stale-44-row-opening-undersold-enforcement-fixu-follow-ups-review-f2-f3-n2">CON-190
+— Runner guide acceptance paragraph: per-commit relay wording,
+unsupported instance label, stale 44-row opening, undersold enforcement
+(fixu follow-ups review F2, F3, N2)</a></li>
+<li><a
+href="#con-191-tracked-resolve1-proposal-says-not-applied-though-e6b16598-applied-it-con-187-should-cite-the-tracked-round-3-inputs-fixu-follow-ups-review-n3-n4">CON-191
+— Tracked resolve1 proposal says not applied though e6b16598 applied it;
+CON-187 should cite the tracked round-3 inputs (fixu follow-ups review
+N3, N4)</a></li>
+<li><a
+href="#con-192-census-cli-gate_env_censuspy-crashes-with-a-traceback-on---help-reject-unknown-options-with-exit-64-and-a-test-con-144-review-f1">CON-192
+— Census CLI gate_env_census.py crashes with a traceback on –help;
+reject unknown options with exit 64 and a test (CON-144 review
+F1)</a></li>
+<li><a
+href="#con-193-guard-test_con144_blk_read_ordersh-mutant-m1-re-checks-the-census-rather-than-mutating-the-gate-under-test-con-144-review-f3">CON-193
+— Guard test_con144_blk_read_order.sh mutant M1 re-checks the census
+rather than mutating the gate under test (CON-144 review F3)</a></li>
+<li><a
+href="#con-211-writer-default-patch-set-of-codegraph_safesh-follows-the-fk_index_patchpy-registry-default-one-source-of-truth-fkidx1resolve1resolve2-resolve2-was-never-deliberately-excluded-review-i6-2">CON-211
+— Writer default patch set of codegraph_safe.sh follows the
+fk_index_patch.py registry default (one source of truth:
+fkidx1,resolve1,resolve2); resolve2 was never deliberately excluded
+(review I6-2)</a></li>
+<li><a
+href="#con-212-test_unit_safesh-u59-fails-when-tmpdir-is-long-r1-matches-the-untruncated-limits-file-path-text-while-codegraph_safesh-echoes-it-through-san-cut--c1-200">CON-212
+— test_unit_safe.sh U59 fails when TMPDIR is long: r1 matches the
+untruncated limits-file path text while codegraph_safe.sh echoes it
+through san (cut -c1-200)</a></li>
+<li><a
+href="#con-214-codegraph_safemd-refresh-or-drop-the-stale-line-citations-in-the-rows-edited-by-con-211-cg117-review-m2">CON-214
+— codegraph_safe.md: refresh or drop the stale line citations in the
+rows edited by CON-211 (cg117 review M2)</a></li>
+<li><a
+href="#con-215-test_unit_safesh-u38-add-d6-for-an-empty-cg_safe_patches-falling-back-to-the-registry-default-plus-the-matching-mutant-cg117-review-m3-reviewer-mutant-r4-survived">CON-215
+— test_unit_safe.sh U38: add d6 for an empty CG_SAFE_PATCHES=“” falling
+back to the registry default, plus the matching mutant (cg117 review M3,
+reviewer mutant R4 survived)</a></li>
+<li><a
+href="#con-221-con-162-n3-own-item-stash_index_unpatched-uses-porcelain-git-diff---quiet-diffignoresubmodules-external-drivers-instead-of-plumbing-git-diff-tree">CON-221
+— CON-162 n3 own item: stash_index_unpatched uses porcelain git diff
+–quiet (diff.ignoreSubmodules, external drivers) instead of plumbing git
+diff-tree</a></li>
+<li><a
+href="#con-222-con-185-follow-up-a-skipped-l29-leg-does-not-change-the-helper-suites-result-reviewer-mutants-rv-e-and-rv-f-survive">CON-222
+— CON-185 follow-up: a skipped L29 leg does not change the helper
+suite’s result (reviewer mutants RV-E and RV-F survive)</a></li>
+<li><a
+href="#con-223-con-185-follow-up-an-ambient-fc_l29_candidates-value-is-honoured-silently-and-can-turn-l29-into-a-skip">CON-223
+— CON-185 follow-up: an ambient FC_L29_CANDIDATES value is honoured
+silently and can turn L29 into a SKIP</a></li>
+<li><a
+href="#con-224-con-183-follow-up-reviewer-mutant-rv-c-pwd--p-in-the-consumer-root-resolution-survives-add-a-symlinked-consumer-root-leg-or-record-it-equivalent">CON-224
+— CON-183 follow-up: reviewer mutant RV-C (pwd -P in the consumer-root
+resolution) survives; add a symlinked consumer-root leg or record it
+equivalent</a></li>
+<li><a
+href="#con-225-fu_b-review-nit-n2-the-con-183-evidence-file-cites-2-failing-checks-for-m4-at-0ca66af7-the-vehicle-head-gives-6-the-bundle-head-ref-was-fu-b-not-main">CON-225
+— fu_b review nit N2: the CON-183 evidence file cites 2 failing checks
+for M4 at 0ca66af7, the vehicle head gives 6; the bundle head ref was
+fu-b, not main</a></li>
+<li><a
+href="#con-226-v734-release-tooling-tag_and_release-derive-release-facts-render-release-entry-killpg-guards-vehicle-rel734">CON-226
+— v73.4 release tooling: tag_and_release, derive release facts, render
+release entry, killpg guards (vehicle rel734)</a></li>
+<li><a
+href="#con-227-con-226-follow-up-tests-that-kill-the-7-surviving-reviewer-mutants-t2-t6-tag_and_releasesh-and-d1-d5-derive_release_factssh">CON-227
+— CON-226 follow-up: tests that kill the 7 surviving reviewer mutants
+T2-T6 (tag_and_release.sh) and D1, D5 (derive_release_facts.sh)</a></li>
+<li><a
+href="#con-228-con-226-follow-up-derive_release_factssh-exits-0-with-a-partial-set-of-facts-when-a-tracker-column-is-missing">CON-228
+— CON-226 follow-up: derive_release_facts.sh exits 0 with a partial set
+of facts when a tracker column is missing</a></li>
+<li><a
+href="#con-229-con-226-follow-up-the-v734-entry-templates-waiver-wording-recorded-operator-override-overclaims-a-decision-that-may-only-be-relayed">CON-229
+— CON-226 follow-up: the v73.4 entry template’s waiver wording ‘recorded
+operator override’ overclaims a decision that may only be
+relayed</a></li>
+<li><a
+href="#con-230-con-226-follow-up-final-precondition-2-in-the-v734-template-must-not-accept-a-section-114271-waiver-in-place-of-the-section-114185-qa-confirmation">CON-230
+— CON-226 follow-up: FINAL precondition 2 in the v73.4 template must not
+accept a section 11.4.271 waiver in place of the section 11.4.185 QA
+confirmation</a></li>
+<li><a
+href="#con-231-con-226-follow-up-template-fixed-statusseverity-keys-let-a-new-value-at-cut-time-drop-silently-from-the-release-entry">CON-231
+— CON-226 follow-up: template fixed status/severity keys let a new value
+at cut time drop silently from the release entry</a></li>
+<li><a
+href="#con-232-con-226-follow-up-the-shipped-template-smoke-case-in-test_render_release_entrysh-is-skipped-silently-unless-rre_facts-is-set">CON-232
+— CON-226 follow-up: the shipped-template smoke case in
+test_render_release_entry.sh is skipped silently unless RRE_FACTS is
+set</a></li>
+<li><a
+href="#con-233-con-226-follow-up-tag_and_releasesh-counts-gitea-publisher-exit-code-3-as-a-gap-but-rc-3-also-covers-configuration-failures">CON-233
+— CON-226 follow-up: tag_and_release.sh counts gitea publisher exit code
+3 as a gap, but rc 3 also covers configuration failures</a></li>
+<li><a
+href="#con-234-con-226-follow-up-review-nits-n-1-to-n-5-changelog-marker-count-shellcheck-level---release-url-check-fetch-stderr-gate-text-match-false-positive">CON-234
+— CON-226 follow-up: review nits n-1 to n-5 (changelog marker count,
+shellcheck level, –release URL check, fetch stderr, gate text-match
+false positive)</a></li>
+<li><a
+href="#con-235-full-suite-runner---accept-excluded-change-replaces-a-symlinked-excluded-set-lock-instead-of-refusing-it">CON-235
+— Full-suite runner: –accept-excluded-change replaces a symlinked
+excluded-set lock instead of refusing it</a></li>
+<li><a
+href="#con-237-teststest_consumer_required_helpersh-fails-when-run-directly-under-dash-bash-shebang-sourced-bash-library-scriptslibsafe_rmsh-bad-substitution-decide-fix-or-document">CON-237
+— tests/test_consumer_required_helper.sh fails when run directly under
+dash (bash shebang, sourced bash library scripts/lib/safe_rm.sh: Bad
+substitution); decide fix or document</a></li>
+<li><a
+href="#con-238-consumer-required-helper-l16-pins-a-null-only-id-register-as-skip-record-the-direction-under-section-1142014-review-cgs6-n6-2">CON-238
+— Consumer-required helper: L16 pins a NULL-only id register as SKIP;
+record the direction under section 11.4.201(4) (review cgs6
+N6-2)</a></li>
+<li><a
+href="#con-239-consumer-required-helper-l17-pins-a-leading-space-id-atm-953-as-skip-the-non-conservative-direction-under-section-1142014-review-cgs6-n6-2-cr6-2">CON-239
+— Consumer-required helper: L17 pins a leading-space id (’ ATM-953’) as
+SKIP, the non-conservative direction under section 11.4.201(4) (review
+cgs6 N6-2, CR6-2)</a></li>
+<li><a
+href="#con-240-apply-operator-decision-allow-and-log-for-vendor-trees-of-undecidable-ownership-g4-1-relayed-2026-11-11-treat-as-third-party-by-default-and-record-in-evidence">CON-240
+— Apply operator decision ‘allow and log’ for vendor/ trees of
+undecidable ownership (G4-1, relayed 2026-11-11): treat as third-party
+by default and record in evidence</a></li>
+<li><a
+href="#con-241-con-216-follow-up-no-test-drives-the-success-path-of-the-thread-read-in-_read_ulimit_threads-reviewer-mutants-rv2-and-rv3-survive">CON-241
+— CON-216 follow-up: no test drives the success path of the thread read
+in _read_ulimit_threads (reviewer mutants RV2 and RV3 survive)</a></li>
+<li><a
+href="#con-242-con-218con-220-follow-up-the-census-main-message-for-a-killed-timeout-ledger-entry-overstates-says-the-equivalence-proof-is-false-and-the-branch-is-untested">CON-242
+— CON-218/CON-220 follow-up: the census main() message for a
+KILLED-TIMEOUT ledger entry overstates (says the equivalence proof is
+false) and the branch is untested</a></li>
+<li><a
+href="#con-244-con-219-follow-up-the-census-wording-guard-uses-a-closed-verb-list-reviewer-rv6b-exercises-all-decision-points-passes-record-the-limit">CON-244
+— CON-219 follow-up: the census wording guard uses a closed verb list
+(reviewer RV6b ‘exercises all decision points’ passes); record the
+limit</a></li>
+<li><a
+href="#con-245-con-216-follow-up-ps-with-exit-0-and-empty-output-reads-as-0-threads-full-headroom-in-_read_ulimit_threads-optional-hardening">CON-245
+— CON-216 follow-up: ps with exit 0 and empty output reads as 0 threads
+(full headroom) in _read_ulimit_threads; optional hardening</a></li>
+<li><a
+href="#con-246-con-235-follow-up-review-m-1-excl_accept-opens-its-temp-file-lock_pathtmppid-with-a-plain-open-that-follows-a-symlink">CON-246
+— CON-235 follow-up (review M-1): excl_accept opens its temp file
+lock_path+‘.tmp.&lt;pid&gt;’ with a plain open that follows a symlink</a></li>
+<li><a
+href="#con-247-con-235-follow-up-review-m-2-a-lock-reached-through-a-symlinked-config-directory-passes-the-islink-check-and-the-lock-is-never-checked-as-tracked-or-equal-to-head">CON-247
+— CON-235 follow-up (review M-2): a lock reached through a symlinked
+config/ directory passes the islink check and the lock is never checked
+as tracked or equal to HEAD</a></li>
+<li><a
+href="#con-248-con-235-follow-up-review-n-1-the-full-suite-guide-should-state-that-a-symlink-swapped-in-between-the-islink-check-and-osreplace-is-replaced-never-written-through">CON-248
+— CON-235 follow-up (review N-1): the full-suite guide should state that
+a symlink swapped in between the islink check and os.replace is
+replaced, never written through</a></li>
+<li><a
+href="#con-265-con-033-round-4-structural-path-resolution-and-store-tier-class-fixed-against-a-kernel-oracle-the-r4-cap-legs-run-on-this-host">CON-265
+— CON-033 round 4 (structural): path-resolution and store-tier class
+fixed against a kernel oracle; the R4-CAP legs run on this host</a></li>
+<li><a
+href="#con-249-con-033-m5-owed-anchors-seam-regenerate_if_stale-index_commit_seam-post_update-index-freshness">CON-249
+— CON-033 M5: owed anchors seam (regenerate_if_stale + index_commit_seam
++ post_update index freshness)</a></li>
+<li><a
+href="#con-250-con-033-rm1-land-the-review-round-budget-boundary-suite">CON-250
+— CON-033 RM1: land the review-round budget boundary suite</a></li>
+<li><a
+href="#con-251-con-033-regenerate-the-review_record-sub-clause-kill-ledger-under-the-new-sweep-name-and-schedule-the-sweep">CON-251
+— CON-033: regenerate the review_record sub-clause kill ledger under the
+new sweep name, and schedule the sweep</a></li>
+<li><a
+href="#con-252-speckit004-diagrams-mmd-08-and-mmd-09-images-missing-on-main">CON-252
+— SPECKIT004 diagrams: mmd-08 and mmd-09 images missing on main</a></li>
+<li><a
+href="#con-253-kedge-gitlink-removal-operator-ratification-section-114122">CON-253
+— kedge gitlink removal: operator ratification (section
+11.4.122)</a></li>
+<li><a
+href="#con-254-select_sample-stale-mutation-anchor-ss_n3_negative_gap_retroactive">CON-254
+— select_sample: stale mutation anchor
+SS_N3_negative_gap_retroactive</a></li>
+<li><a
+href="#con-261-test_review_record_backfill_evidence_r2_regressionsh-exits-2-when-run-as-sh-its-shebang-on-main-9eea893-too">CON-261
+— test_review_record_backfill_evidence_r2_regression.sh exits 2 when run
+as sh (its shebang), on main 9eea893 too</a></li>
+<li><a
+href="#con-262-wider-skip-class-suites-and-runners-that-print-skip-but-exit-0-and-run_allsh-labels-exit-77-fail">CON-262
+— Wider SKIP class: suites and runners that print SKIP but exit 0, and
+run_all.sh labels exit 77 FAIL</a></li>
+<li><a
+href="#con-263-con-033-round-4-accept-two-excluded-lock-rows-review_record_guard_analyzerpy-sweep_review_record_subclausessh">CON-263
+— CON-033 round 4: accept two excluded-lock rows
+(review_record_guard_analyzer.py,
+sweep_review_record_subclauses.sh)</a></li>
+<li><a
+href="#con-264-con-033-run-the-review_record-r4-cap-proof-legs-on-a-schedule-they-skip-when-tmpdir-is-under-a-home-directory">CON-264
+— CON-033: run the review_record R4-CAP proof legs on a schedule (they
+SKIP when TMPDIR is under a home directory)</a></li>
+<li><a
+href="#con-266-con-033-r7-m1-extend-mutate_tier_legspy-to-the-module-constants-the-tier-reads-and-to-cmd_gates-consumption-of-the-tier-result-and-cross-check-the-call-site-census-against-an-independent-token-count">CON-266
+— CON-033 R7-M1: extend mutate_tier_legs.py to the module constants the
+tier reads and to cmd_gate’s consumption of the tier result, and
+cross-check the call-site census against an independent token
+count</a></li>
+<li><a
+href="#con-267-con-033-r7-m2-self-test-red-for-mutate_tier_legspy-a-planted-survivor-must-make-it-exit-1-a-generator-that-drops-mutation-kinds-must-be-noticed">CON-267
+— CON-033 R7-M2: self-test RED for mutate_tier_legs.py (a planted
+survivor must make it exit 1; a generator that drops mutation kinds must
+be noticed)</a></li>
+<li><a
+href="#con-268-con-033-r7-n1-mutate_tier_legspy---keys-must-compute-equivalence-key-staleness-against-the-full-enumeration-not-the-filtered-list">CON-268
+— CON-033 R7-N1: mutate_tier_legs.py –keys must compute equivalence-key
+staleness against the full enumeration, not the filtered list</a></li>
+<li><a
+href="#con-271-readme-link-review-f3-commits-carry-roadmap-item-none-doc-only-which-is-not-an-item-id-section-114293a">CON-271
+— README-link review F3: commits carry ‘Roadmap-Item: none-doc-only’,
+which is not an item id (section 11.4.293(A))</a></li>
+<li><a
+href="#con-070-con-030-class-follow-up-whitespace-and-line-splitting-of-git-submodule-namespaths-in-validate_submodulepy-three-gates-baseline_replaysh-and-helix_deps_manifestpy">CON-070
+— CON-030 class follow-up: whitespace and line splitting of git
+submodule names/paths in validate_submodule.py, three gates,
+baseline_replay.sh and helix_deps_manifest.py</a></li>
+<li><a
+href="#con-290-full-suite-runner-tree_state-hashes-ignored-files-in-the-root-only-so-an-ignored-write-inside-a-submodule-is-not-detected-con-030-review-r3-h4">CON-290
+— full-suite runner: tree_state hashes ignored files in the root only,
+so an ignored write inside a submodule is not detected (CON-030 review
+r3 H4)</a></li>
+<li><a
+href="#con-291-full-suite-runner-tree_ident-splits-git-status-and-submodule-status-output-with-strsplitlines-con-030-round-4-class-sweep-no-verdict-effect">CON-291
+— full-suite runner: tree_ident splits git status and submodule status
+output with str.splitlines() (CON-030 round 4 class sweep, no verdict
+effect)</a></li>
+<li><a
+href="#con-292-full-suite-runner-the-resume-context-omits---timeout-and-the---env-extra-variables-so-a-changed-timeout-or-variable-value-reuses-an-earlier-verdict-con-030-review-r4-k4">CON-292
+— full-suite runner: the resume context omits –timeout and the
+–env-extra variables, so a changed timeout or variable value reuses an
+earlier verdict (CON-030 review r4 K4)</a></li>
+<li><a
+href="#con-293-full-suite-runner-self-test-one-run-lost-files-from-its-own-mktemp-tree-mid-run-8-fail-cause-unknown-re-run-passed">CON-293
+— full-suite runner self-test: one run lost files from its own mktemp
+tree mid-run (8 FAIL, cause unknown, re-run passed)</a></li>
+<li><a
+href="#con-294-full-suite-runner-guide-census-near-marker-test-does-not-cover-blank-glyphs-or-look-alike-letters-that-are-not-default_ignorable-con-030-review-r7-h3">CON-294
+— full-suite runner: guide census near-marker test does not cover blank
+glyphs or look-alike letters that are not Default_Ignorable (CON-030
+review r7 H3)</a></li>
+<li><a
+href="#con-295-full-suite-runner-guide-and-test-comment-overstate-the-range-drop-detection-of-section-2e-con-030-review-r8-n1">CON-295
+— full-suite runner guide and test comment overstate the range-drop
+detection of section 2e (CON-030 review r8 N1)</a></li>
+<li><a
+href="#con-296-full-suite-runner-self-test-oracle-shares-the-engine-formula-compare-marker_ignorable-with-the-perl-derived-set-con-030-review-r8-n2">CON-296
+— full-suite runner self-test oracle shares the engine formula; compare
+marker_ignorable with the perl-derived set (CON-030 review r8
+N2)</a></li>
+<li><a
+href="#con-297-full-suite-runner-self-test-neg-control-does-not-prove-the-bad-comparison-path-can-see-a-dropped-range-con-030-review-r8-n3">CON-297
+— full-suite runner self-test NEG control does not prove the BAD
+comparison path can see a dropped range (CON-030 review r8 N3)</a></li>
+<li><a
+href="#con-298-full-suite-runner-mutation-table-should-adopt-reviewer-mutants-m8c-and-m8b-as-rows-con-030-review-r8-n4">CON-298
+— full-suite runner mutation table should adopt reviewer mutants M8c and
+M8b as rows (CON-030 review r8 N4)</a></li>
+<li><a
+href="#con-299-land_vehicle-lander-land-reviewed-vehicle-bundles-onto-main-of-every-upstream-scriptsreleaseland_vehiclesh">CON-299
+— land_vehicle lander: land reviewed vehicle bundles onto main of every
+upstream (scripts/release/land_vehicle.sh)</a></li>
+<li><a
+href="#con-300-con-234-follow-up-derive_release_factssh-in-a-shallow-clone-prints-a-silently-truncated-commit-count-g6-of-review-fix227-round-2">CON-300
+— CON-234 follow-up: derive_release_facts.sh in a shallow clone prints a
+silently truncated commit count (G6 of review fix227 round 2)</a></li>
+<li><a
+href="#con-301-con-234-follow-up-tag_and_releasesh-prints-the-github-repository-id-returned-by-gh-api-without-checking-that-it-is-a-number">CON-301
+— CON-234 follow-up: tag_and_release.sh prints the GitHub repository id
+returned by gh api without checking that it is a number</a></li>
+<li><a
+href="#con-302-con-234-follow-up-known-limits-of-the-redact-then-cut-helper-parameter-value-with-a-raw-blank-or-quote-a-credential-split-over-two-lines-a-bare-word-secret">CON-302
+— CON-234 follow-up: known limits of the redact-then-cut helper
+(parameter value with a raw blank or &amp; # ; quote &lt; &gt;, a
+credential split over two lines, a bare-word secret)</a></li>
+<li><a
+href="#con-303-con-234-follow-up-the-sigint-trap-of-the-release-scripts-is-not-exercised-by-a-test">CON-303
+— CON-234 follow-up: the SIGINT trap of the release scripts is not
+exercised by a test</a></li>
+<li><a
+href="#con-304-con-234-follow-up-j7-a-guard-that-refuses-pkill-killall-pgrep--f-driven-signals-in-agent-sessions">CON-304
+— CON-234 follow-up (J7): a guard that refuses pkill / killall / pgrep
+-f driven signals in agent sessions</a></li>
+<li><a
+href="#con-305-incident-j7-unscoped-pkill--f-sleep-30--p-1-run-by-the-round-4-release-tooling-fixer-effect-unknown">CON-305
+— Incident (J7): unscoped pkill -f “sleep 30” -P 1 run by the round-4
+release-tooling fixer; effect UNKNOWN</a></li>
+<li><a
+href="#con-306-con-234-follow-up-release-scripts-run-network-commands-unbounded-when-timeout1-is-absent">CON-306
+— CON-234 follow-up: release scripts run network commands unbounded when
+timeout(1) is absent</a></li>
+<li><a
+href="#con-307-con-234-follow-up-after-sigkill-the-release-scripts-leave-their-0700-run-directory-release-notes-local-stderr">CON-307
+— CON-234 follow-up: after SIGKILL the release scripts leave their 0700
+run directory (release notes, local stderr)</a></li>
+<li><a
+href="#con-308-con-234-follow-up-limits-of-the-round-6-channel-census-static-instrument-runtime-recorders-only-for-the-publisher">CON-308
+— CON-234 follow-up: limits of the round-6 channel census (static
+instrument; runtime recorders only for the publisher)</a></li>
+<li><a
+href="#con-309-con-234-follow-up-rc_env_lockdown-drops-proxy-variables-so-the-release-scripts-cannot-reach-a-remote-through-a-proxy">CON-309
+— CON-234 follow-up: rc_env_lockdown drops proxy variables, so the
+release scripts cannot reach a remote through a proxy</a></li>
+<li><a
+href="#con-310-con-234-follow-up-l7-a-remote-url-with-an-ssh-user-name-or-a-token-in-its-query-string-is-not-refused-by-the-release-scripts">CON-310
+— CON-234 follow-up (L7): a remote URL with an ssh user name or a token
+in its query string is not refused by the release scripts</a></li>
+<li><a
+href="#con-311-follow-up-of-con-234-l5-35-scripts-outside-testsrelease-trap-int-or-term-with-a-cleanup-handler-that-does-not-exit-so-the-script-runs-on-after-the-signal">CON-311
+— Follow-up of CON-234 L5: 35 scripts outside tests/release trap INT or
+TERM with a cleanup handler that does not exit, so the script runs on
+after the signal</a></li>
+<li><a
+href="#con-315-follow-up-filing-wave-2026-11-15-register-the-approved-review-follow-ups-through-the-engine-deduplicated-per-section-114214">CON-315
+— Follow-up filing wave 2026-11-15: register the approved review
+follow-ups through the engine (deduplicated per section
+11.4.214)</a></li>
+<li><a
+href="#con-316-security-scripts-r4-1-forge-branch-protect-keys-file-mode-check-is-untested-for-mode-0604-reviewer-mutant-v9-survives">CON-316
+— Security scripts R4-1: forge branch-protect keys-file mode check is
+untested for mode 0604 (reviewer mutant V9 survives)</a></li>
+<li><a
+href="#con-317-security-scripts-r4-2-the-netrc-is-not-used-claim-of-the-forge-branch-protect-script-has-no-test-mutant-v7-survives">CON-317
+— Security scripts R4-2: the ‘.netrc is not used’ claim of the forge
+branch-protect script has no test (mutant V7 survives)</a></li>
+<li><a
+href="#con-318-security-scripts-r4-3-the-test-only-loopback-exception-is-wider-than-documented-mutants-v3-v13">CON-318
+— Security scripts R4-3: the test-only loopback exception is wider than
+documented (mutants V3, V13)</a></li>
+<li><a
+href="#con-319-security-scripts-r4-4-mutant-v15-is-probably-equivalent-record-the-equivalence-proof-or-add-a-killing-test">CON-319
+— Security scripts R4-4: mutant V15 is probably equivalent; record the
+equivalence proof or add a killing test</a></li>
+<li><a
+href="#con-320-security-scripts-r4-5-re-run-part-1-of-the-round-3-mutant-set-on-the-final-tree">CON-320
+— Security scripts R4-5: re-run part 1 of the round-3 mutant set on the
+final tree</a></li>
+<li><a
+href="#con-321-security-apply-record-the-second-evidence-leg-on-the-next-ordinary-push">CON-321
+— Security apply: record the second evidence leg on the next ordinary
+push</a></li>
+<li><a
+href="#con-322-codeberg-force-push-blocking-cannot-be-read-back-forgejo-1700-has-no-enable_force_push-field">CON-322
+— Codeberg: force-push blocking cannot be read back (Forgejo 17.0.0 has
+no enable_force_push field)</a></li>
+<li><a
+href="#con-323-terminator-verify-the-github-actions-disable-leg-and-that-dependabot-runs-stop">CON-323
+— Terminator: verify the GitHub Actions disable leg and that Dependabot
+runs stop</a></li>
+<li><a
+href="#con-324-terminator-dependabot-change-mint-a-real-id-for-the-placeholder-trailer-con-pending-terminator-dependabot-commits-347db45-19fe5a7">CON-324
+— Terminator Dependabot change: mint a real id for the placeholder
+trailer CON-PENDING-TERMINATOR-DEPENDABOT (commits 347db45,
+19fe5a7)</a></li>
+<li><a
+href="#con-325-host-tmux-scope-hits-pidsmax6000-repeatedly-pidsevents-max-285-to-380-uutils-sortcomm-fail-with-eagain">CON-325
+— Host tmux scope hits pids.max=6000 repeatedly (pids.events max 285 to
+380); uutils sort/comm fail with EAGAIN</a></li>
+<li><a
+href="#con-326-llmctl-svc_hook-gate-depends-on-devshm-ownership-and-leaves-a-failed-unit-that-does-not-heal-itself">CON-326
+— llmctl svc_hook gate depends on /dev/shm ownership and leaves a failed
+unit that does not heal itself</a></li>
+<li><a
+href="#con-327-llmctl-llamadecide-kev-08b-identify-the-sender-of-sigterm-behind-the-about-82-s-startstop-cycles">CON-327
+— llmctl-llama@decide-kev-08b: identify the sender of SIGTERM behind the
+about 82 s start/stop cycles</a></li>
+<li><a
+href="#con-328-jev-gate-an-uppercase-https-jev_base_url-sends-the-decision-body-without-the-key-pin-to-an-unpinned-origin-jev-gatesh353454466">CON-328
+— Jev gate: an uppercase HTTPS:// JEV_BASE_URL sends the decision body
+without the key pin to an unpinned origin
+(jev-gate.sh:353,454,466)</a></li>
+<li><a
+href="#con-329-jev-mcp-jev_mcp_max_attempts-of-0-or-less-means-1-attempt-while-the-gate-maps-the-same-values-to-3-jev_mcppy452-vs-jev-gatesh444">CON-329
+— Jev MCP: JEV_MCP_MAX_ATTEMPTS of 0 or less means 1 attempt while the
+gate maps the same values to 3 (jev_mcp.py:452 vs
+jev-gate.sh:444)</a></li>
+<li><a
+href="#con-330-jev-toolkit-tests-the-default-value-tests-are-one-sided-a-larger-default-passes-mutants-x03-x07-x09-survive">CON-330
+— Jev toolkit tests: the default-value tests are one-sided, a larger
+default passes (mutants X03, X07, X09 survive)</a></li>
+<li><a
+href="#con-331-jev-toolkit-changelog-over-claims-the-round-3-test-coverage-request-timeouts-have-no-non-integer-case">CON-331
+— Jev toolkit CHANGELOG over-claims the round-3 test coverage (request
+timeouts have no non-integer case)</a></li>
+<li><a
+href="#con-332-jev-toolkit-the-cma_jev_live1-default-cites-an-operator-decision-of-2026-11-12-that-cannot-be-resolved">CON-332
+— Jev toolkit: the CMA_JEV_LIVE=1 default cites an operator decision of
+2026-11-12 that cannot be resolved</a></li>
+<li><a
+href="#con-333-fix227-honest-limit-n-2-under-a-client-sendenv-the-base-list-values-of-the-release-scripts-reach-the-network-child-undeclared">CON-333
+— fix227 honest limit N-2: under a client ’SendEnv *’ the base-list
+values of the release scripts reach the network child
+undeclared</a></li>
+<li><a
+href="#con-334-git-identity-guard-f4-git-autostash-and-rebase---root-write-commits-with-the-config-identity">CON-334
+— Git identity guard F4: git autostash and rebase –root write commits
+with the config identity</a></li>
+<li><a
+href="#con-335-git-identity-guard-f5-a-carried-placeholder-author-passes-the-pretooluse-mode-git-am-only-the-git-hooks-catch-it">CON-335
+— Git identity guard F5: a carried placeholder author passes the
+PreToolUse mode (git am); only the git hooks catch it</a></li>
+<li><a
+href="#con-336-git-identity-guard-f6-raw-object-writers-hash-object--t-commit-mktag-are-not-in-guide-section-8-and-the-tag-tagger-is-unchecked">CON-336
+— Git identity guard F6: raw object writers (hash-object -t commit,
+mktag) are not in guide section 8, and the tag tagger is
+unchecked</a></li>
+<li><a
+href="#con-337-git-identity-guard-f7-the-guides-pull-class-row-disagrees-with-the-code---squash---no-commit-pullrebase">CON-337
+— Git identity guard F7: the guide’s ‘pull’ class row disagrees with the
+code (–squash, –no-commit, pull.rebase)</a></li>
+<li><a
+href="#con-338-git-identity-guard-f8-the-class-table-ground-truth-script-cited-at-guide-line-113-is-not-in-the-repository">CON-338
+— Git identity guard F8: the class-table ground-truth script cited at
+guide line 113 is not in the repository</a></li>
+<li><a
+href="#con-339-git-identity-guard-f9f10-conservative-refusal-wording-option-table-version-git_opt_version-is-never-compared-with-the-running-git">CON-339
+— Git identity guard F9/F10: conservative-refusal wording; option table
+version GIT_OPT_VERSION is never compared with the running git</a></li>
+<li><a
+href="#con-340-git-identity-guard-f11-f13-test-gaps-rebase---continue-rv5-am---continue--skip-tag--s--sign-rv8-fallback-word-list-rv16">CON-340
+— Git identity guard F11-F13 test gaps: rebase –continue (RV5), am
+–continue/–skip, tag -s/–sign (RV8), fallback word list (RV16)</a></li>
+<li><a
+href="#con-341-git-identity-guard-the-identity-source-is-the-hook-environment-not-the-bash-tool-shell">CON-341
+— Git identity guard: the identity source is the hook environment, not
+the Bash tool shell</a></li>
+<li><a
+href="#con-342-git-identity-guard-survey-the-100-command-sample-rerun-of-r5-64100-is-not-reproduced-only-63-refusals-were-kept">CON-342
+— Git identity guard survey: the 100-command sample rerun of r5 (64/100)
+is not reproduced; only 63 refusals were kept</a></li>
+<li><a
+href="#con-343-git-identity-guard-a-git-command-assembled-from-split-variables-ag-bit-nice-ab-cd-is-not-recognised">CON-343
+— Git identity guard: a git command assembled from split variables (a=g;
+b=it; nice
+&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;annotation encoding="application/x-tex"&gt;a&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;b
+&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;annotation encoding="application/x-tex"&gt;c&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;d)
+is not recognised</a></li>
+<li><a
+href="#con-344-git-identity-guard-bash-32-decodes-c-c-and-a-trailing-c-differently-from-the-bash-5-value-the-guard-uses">CON-344
+— Git identity guard: bash 3.2 decodes , and a trailing ifferently from
+the bash-5 value the guard uses</a></li>
+<li><a
+href="#con-345-lander-round-2-nits-re-verify-which-of-r2-f3-r2-f7-and-r2-f10-are-still-open-in-scriptsreleaseland_vehiclesh">CON-345
+— Lander round-2 nits: re-verify which of R2-F3, R2-F7 and R2-F10 are
+still open in scripts/release/land_vehicle.sh</a></li>
+<li><a
+href="#con-346-lander-r2-f12-confirm-the-lander-tests-recursive-deletes-all-go-through-safe_rm_rf-section-114287b">CON-346
+— Lander R2-F12: confirm the lander test’s recursive deletes all go
+through safe_rm_rf (section 11.4.287(B))</a></li>
+<li><a
+href="#con-347-lander-r7-c-land_vehicle_exec-with-exec-bash--o-nocasematch-skips-the-clean-re-run-an-exported-function-env-blinds-lv_dirty_env">CON-347
+— Lander R7-C: LAND_VEHICLE_EXEC=$$ with exec bash -O nocasematch skips
+the clean re-run; an exported function ‘env’ blinds
+lv_dirty_env</a></li>
+<li><a
+href="#con-348-lander-r7-m-add-probe-q02-case-insensitive-newness-check">CON-348
+— Lander R7-M: add probe Q02 (case-insensitive newness check)</a></li>
+<li><a
+href="#con-349-lander-r7-s-the-static-t5-force-push-grep-misses-local_main-add-a-behavioural-push-argv-guard-also-round-2-r2-f13-mutant-n01">CON-349
+— Lander R7-S: the static T5 force-push grep misses “+$local_main:…”;
+add a behavioural push-argv guard (also round-2 R2-F13, mutant
+N01)</a></li>
+<li><a
+href="#con-350-lander-r7-n-newness-greps-at-land_vehiclesh-lines-721-723-and-813-fail-open-on-grep-exit-status-2">CON-350
+— Lander R7-N: newness greps at land_vehicle.sh lines 721, 723 and 813
+fail open on grep exit status 2</a></li>
+<li><a
+href="#con-351-lander-a-gitlink-to-a-commit-that-exists-on-no-remote-lands-scenario-a8-state-the-limit-in-the-header">CON-351
+— Lander: a gitlink to a commit that exists on no remote lands (scenario
+A8); state the limit in the header</a></li>
+<li><a
+href="#con-352-installer-timeout-census-refuses-equivalent-trap-spellings-sigttin-sigttou-reversed-order-mutant-rm-6">CON-352
+— Installer timeout census refuses equivalent trap spellings (SIGTTIN
+SIGTTOU, ““, reversed order; mutant RM-6)</a></li>
+<li><a
+href="#con-353-installer-timeout-census-the-evidence-tool-census_newpytxt-differs-from-the-census-in-the-test-readme-sections-1-and-6-disagree-9-census-only-sites">CON-353
+— Installer timeout census: the evidence tool census_new.py.txt differs
+from the census in the test; README sections 1 and 6 disagree (9
+census-only sites)</a></li>
+<li><a
+href="#con-354-scriptslabel-syncrenderstatuslinesh91-sets-the-ttinttou-ignore-for-head--n-1-too">CON-354
+— scripts/label-sync/render/statusline.sh:91 sets the TTIN/TTOU ignore
+for head -n 1 too</a></li>
+<li><a
+href="#con-355-installer-lock-pid-read-check-then-open-race-in-hi_lock_pid-and-up_lock_pid--f--l-then-timeout-5-head--c-20">CON-355
+— Installer lock pid read: check-then-open race in hi_lock_pid and
+up_lock_pid ([ -f ] &amp;&amp; [ ! -L ] then timeout 5 head -c
+20)</a></li>
+<li><a
+href="#con-356-1972-python3-invocations-without--i-repo-wide-classify-each-site-and-add-a-census-gate">CON-356
+— 1972 python3 invocations without -I repo-wide: classify each site and
+add a census gate</a></li>
+<li><a
+href="#con-357-cm_installer_no_push_no_forcesh-reports-source-failed-on-a-relative---file">CON-357
+— cm_installer_no_push_no_force.sh reports SOURCE-FAILED on a relative
+–file</a></li>
+<li><a
+href="#con-358-timeout-sites-the-installer-census-cannot-see-binaries-submodule-installers-run-time-names-and-extensionless-scripts">CON-358
+— Timeout sites the installer census cannot see: binaries, submodule
+installers, run-time names and extensionless scripts</a></li>
+<li><a
+href="#con-359-fix227-g2-c43bs-label-every-caller-started-git-visible-is-stronger-than-its-needle-mutant-rm9-survives-c43b">CON-359
+— fix227 G2: C43b’s label ‘every caller-started git visible’ is stronger
+than its needle (mutant RM9 survives C43b)</a></li>
+<li><a
+href="#con-360-fix227-g3-n5b-proves-final_exit-exists-not-that-the-real-end-path-calls-it-mutant-rm6-survives-rtm_exit_selftest-should-print-a-marker">CON-360
+— fix227 G3: N5b proves final_exit exists, not that the real end path
+calls it (mutant RM6 survives); RTM_EXIT_SELFTEST should print a
+marker</a></li>
+<li><a
+href="#con-361-fix227-g4-c43-tools-hard-code-the-scratch-path-landing_gate14sh-has-no-standing-test-lg2-survives-landing-output-outside-the-tree">CON-361
+— fix227 G4: c43 tools hard-code the scratch path; landing_gate14.sh has
+no standing test (LG2 survives); landing output outside the
+tree</a></li>
+<li><a
+href="#con-362-fix227-k8-n2-accepts-the-loop-guard-mutant-b2-under-a-soft-descriptor-limit-of-1024-count-the-passes">CON-362
+— fix227 K8 N2 accepts the loop-guard mutant B2 under a soft descriptor
+limit of 1024; count the passes</a></li>
+<li><a
+href="#con-363-installer-sigpipe-scanner-false-negatives-until-read-while-read-cond-od--n-xxd--l-jq-input-tee-early-exit">CON-363
+— Installer SIGPIPE scanner false negatives: until read, while read …
+&amp;&amp; cond, od -N, xxd -l, jq input, tee &gt;(early-exit)</a></li>
+<li><a
+href="#con-364-installer-test_round8-the-stale-indexlock-branch-a5ee2ab4-is-never-exercised-m9-survives-the-pgidpid-guard-has-no-needle">CON-364
+— Installer test_round8: the stale index.lock branch (a5ee2ab4) is never
+exercised (M9 survives); the pgid==pid guard has no needle</a></li>
+<li><a
+href="#con-365-installer-hi_reset_shell_state-does-not-reset-globskipdots-or-varredir_close">CON-365
+— Installer hi_reset_shell_state does not reset globskipdots or
+varredir_close</a></li>
+<li><a
+href="#con-366-installer-sigpipe-round-2-evidence-directory-is-not-linked-from-readme-or-changelog-section-114212">CON-366
+— Installer SIGPIPE round-2 evidence directory is not linked from README
+or CHANGELOG (section 11.4.212)</a></li>
+<li><a
+href="#con-367-restore-created-at-applier-a-backslash-in-evidence_file-gives-a-false-blind-sha256sum-escaping-plus-cut--c1-64">CON-367
+— restore-created-at applier: a backslash in evidence_file gives a false
+BLIND (sha256sum escaping plus cut -c1-64)</a></li>
+<li><a
+href="#con-368-restore-created-at-whitespace-normalisation-differs-between-the-applier-and-the-engine-trimspace-giving-exit-1-instead-of-blind">CON-368
+— restore-created-at: whitespace normalisation differs between the
+applier and the engine (TrimSpace), giving exit 1 instead of
+BLIND</a></li>
+<li><a
+href="#con-369-engine-created_at-round-4-nits-mv12-text-wrong-filesha256-unnamed-a-refusal-table-test-missing-from-census_tests-tail--1-missing-blind-line-on-mkdir-failure">CON-369
+— Engine created_at round 4 nits: MV12 text wrong, fileSHA256 unnamed, a
+refusal-table test missing from CENSUS_TESTS, tail -1, missing BLIND
+line on mkdir failure</a></li>
+<li><a
+href="#con-370-restore-created-at---root-gives-the-glob-and-every-row-reads-blind">CON-370
+— restore-created-at: –root / gives the glob //* and every row reads
+BLIND</a></li>
+<li><a
+href="#con-371-restore-created-at-the-plan-is-read-with-ifst-which-collapses-empty-columns">CON-371
+— restore-created-at: the plan is read with IFS=$’, which collapses
+empty columns</a></li>
+<li><a
+href="#con-372-fastcycle_sibling_search_testgo-leaves-a-wi-fastcycle-siblingsearch-bin--temp-dir-behind">CON-372
+— fastcycle_sibling_search_test.go leaves a
+wi-fastcycle-siblingsearch-bin-* temp dir behind</a></li>
+<li><a
+href="#con-373-destructive-path-guard-allows-sh--s-foo-code-from-stdin-p07">CON-373
+— Destructive-path guard allows ‘sh -s foo’ (code from stdin,
+P07)</a></li>
+<li><a
+href="#con-374-destructive-path-guard-allows-a-shell-fed-from-a-function-body-f-sh-echo-p-f-2x-s08b">CON-374
+— Destructive-path guard allows a shell fed from a function body (f() (
+sh ); echo P | f 2&gt;x, S08b)</a></li>
+<li><a
+href="#con-375-destructive-path-guard-x--is-parsed-differently-than-by-an-outer-dash-a01">CON-375
+— Destructive-path guard: “${x:-’}” is parsed differently than by an
+outer dash (A01)</a></li>
+<li><a
+href="#con-376-retest-c-5c-7-traceability-and-temp-dir-leaks-of-test_check_deps-leaked6-and-repo_verify-leaked2">CON-376
+— Retest C-5/C-7: traceability and temp-dir leaks of test_check_deps
+(leaked=6) and repo_verify (leaked=2)</a></li>
+<li><a
+href="#con-377-con-030-merge-66ad6efe-follow-ups-m1-run-the-mutation-table-on-the-merged-engine-m2-changelog-entry-and-re-mint-map-n1-n3">CON-377
+— CON-030 merge 66ad6efe follow-ups: M1 run the mutation table on the
+merged engine, M2 CHANGELOG entry and re-mint map, N1-N3</a></li>
+<li><a
+href="#con-378-fix216-follow-ups-f2-con-185-verification-line-expects-rc-0-where-rc-77-is-now-by-design-and-f7-con-216-is-type-task-although-a-source-defect-was-fixed">CON-378
+— fix216 follow-ups F2 (CON-185 Verification line expects rc 0 where rc
+77 is now by design) and F7 (CON-216 is Type Task although a source
+defect was fixed)</a></li>
+<li><a
+href="#con-380-v734-wrap-up-changelog-first-heading-and-release-record-for-the-cut-tag_and_release-preflight-requires-the-heading">CON-380
+— v73.4 wrap-up: CHANGELOG first heading and release record for the cut
+(tag_and_release preflight requires the heading)</a></li>
+<li><a
+href="#con-381-v734-the-section-11440---include-heavy-retest-and-section-114185-confirmation-of-the-v734-candidate-are-owed-retest-not-yet-run-on-the-cut">CON-381
+— v73.4: the section 11.4.40 –include-heavy retest and section 11.4.185
+confirmation of the v73.4 candidate are owed (retest not yet run on the
+cut)</a></li>
+<li><a
+href="#con-382-v734-waiver-record-the-section-114271-waiver-authoriser-expiry-source-and-fix-the-draft-wording-relaxes-l7">CON-382
+— v73.4 waiver: record the section 11.4.271 waiver (authoriser, expiry,
+source) and fix the draft wording ‘relaxes (L7)’</a></li>
+<li><a
+href="#con-383-v734-the-release-template-amendment-conflicts-with-fix227-and-is-neither-landed-nor-reviewed">CON-383
+— v73.4: the release template amendment conflicts with fix227 and is
+neither landed nor reviewed</a></li>
+<li><a
+href="#con-384-v734-the-vasic-digital-github-mirror-release-api-returns-404-record-as-a-gap-and-re-check-at-tag-time">CON-384
+— v73.4: the vasic-digital GitHub mirror release API returns 404 (record
+as a GAP and re-check at tag time)</a></li>
+<li><a
+href="#con-385-v734-register-the-audit-3-follow-ups-m1-m7-and-n1-n4-as-tracked-items">CON-385
+— v73.4: register the audit-3 follow-ups M1-M7 and N1-N4 as tracked
+items</a></li>
+<li><a
+href="#con-386-a-testsjevfixturesjev_serverpy-process-outlives-its-test-observed-alive-for-about-4-h-under-systemd---user">CON-386
+— A tests/jev/fixtures/jev_server.py process outlives its test (observed
+alive for about 4 h under systemd –user)</a></li>
+<li><a
+href="#con-387-restore-con-308s-created_at-when-the-tracker-intake-vehicle-lands-deliberately-not-applied-with-con-243-in-464cd498">CON-387
+— Restore CON-308’s created_at when the tracker-intake vehicle lands
+(deliberately not applied with CON-243 in 464cd498)</a></li>
+<li><a
+href="#con-388-follow-up-filing-wave-2-2026-11-15-register-the-follow-ups-the-audit-found-missing-installer-sigpipe-r2-f2f6-engine-created_at-register-drafts">CON-388
+— Follow-up filing wave 2 2026-11-15: register the follow-ups the audit
+found missing (installer SIGPIPE r2 F2/F6, engine created_at register
+drafts)</a></li>
+<li><a
+href="#con-389-installer-sigpipe-scanner-a-backtick-command-substitution-inside-an-assignment-makes-the-lexer-report-cannot-lex-rc-2-blind-for-the-whole-file">CON-389
+— Installer SIGPIPE scanner: a backtick command substitution inside an
+assignment makes the lexer report ‘cannot lex’ (rc 2, BLIND) for the
+whole file</a></li>
+<li><a
+href="#con-390-reviewer-process-incident-sigpipe-r2-f6-a-sed-range-evaluated-with-empty-sbrepoinstaller-variables-wrote-to-every-write-refused-no-damage-harden-extraction-scripts-and-briefs">CON-390
+— Reviewer-process incident (SIGPIPE r2 F6): a sed range evaluated with
+empty SB/REPO/INSTALLER variables wrote to / (every write refused, no
+damage); harden extraction scripts and briefs</a></li>
+<li><a
+href="#con-391-workable-items-engine-an-unchanged-sync-db-to-md-then-md-to-db-round-trip-rewrites-description-on-38-rows-and-sets-severity-to-null-on-3-rows-silent-data-loss">CON-391
+— workable-items engine: an unchanged sync db-to-md then md-to-db round
+trip rewrites description on 38 rows and sets severity to NULL on 3 rows
+(silent data loss)</a></li>
+<li><a
+href="#con-392-decide-the-226-tracker-rows-whose-created_at-is-later-than-their-first-item_history-event-restore-with-restore-created-at-or-record-why-not">CON-392
+— Decide the 226 tracker rows whose created_at is later than their first
+item_history event (restore with restore-created-at, or record why
+not)</a></li>
+<li><a
+href="#con-393-con-243-is-restored-to-its-opened-time-but-its-same-second-siblings-con-242-and-con-244-keep-153857-created_at-non-uniform">CON-393
+— CON-243 is restored to its Opened time but its same-second siblings
+CON-242 and CON-244 keep 15:38:57 (created_at non-uniform)</a></li>
+<li><a
+href="#con-394-restore-created-at-evidence-is-checked-only-against-the-sha256-the-caller-names-read-it-from-a-committed-git-blob-so-a-hand-built-evidence-file-is-refused">CON-394
+— restore-created-at: evidence is checked only against the sha256 the
+caller names; read it from a committed git blob so a hand-built evidence
+file is refused</a></li>
+<li><a
+href="#con-395-workable-items-group-set---item-repair-bodies-version-tags-and-sync-md-to-db-write-no-item_history-rows">CON-395
+— workable-items: group set –item, repair-bodies, version-tags and sync
+md-to-db write no item_history rows</a></li>
+<li><a
+href="#con-396-workable-items-close-drops-forensic_anchor-closure_criteria-composes_with-parent_atm_id-session_ref-version_tags-sync-md-to-db-drops-destination-logic_group-parent_atm_id-session_ref-version_tags-and-resets-last_modified">CON-396
+— workable-items: close drops forensic_anchor, closure_criteria,
+composes_with, parent_atm_id, session_ref, version_tags; sync md-to-db
+drops destination, logic_group, parent_atm_id, session_ref, version_tags
+and resets last_modified</a></li>
+<li><a
+href="#con-397-tracker-intake-vehicle-b48091ea-holds-duplicated-obsolete-history-rows-ids-592593-614615-616617-dedupe-before-or-at-its-landing">CON-397
+— Tracker-intake vehicle b48091ea holds duplicated Obsolete history rows
+(ids 592/593, 614/615, 616/617); dedupe before or at its
+landing</a></li>
+<li><a
+href="#con-398-workable-items-subtask-add-and-subtask-status-are-not-dispatched-by-main">CON-398
+— workable-items: subtask add and subtask status are not dispatched by
+main()</a></li>
+<li><a
+href="#con-399-apply_restore_plansh-applies-plan-rows-one-by-one-not-atomically-across-rows-documented-in-its-header">CON-399
+— apply_restore_plan.sh applies plan rows one by one, not atomically
+across rows (documented in its header)</a></li>
+<li><a
+href="#con-400-restore-created-at---dry-run-needs-write-access-to-the-live-database-opens-it-like-a-real-run">CON-400
+— restore-created-at –dry-run needs write access to the live database
+(opens it like a real run)</a></li>
+<li><a
+href="#con-401-security-hardening-scripts-forge-branch-protection-force-push-and-deletion-of-main-github-actions-inventory-and-pinned-disable-read-only-history-secret-scan-landed-from-the-security-scripts-vehicle-review-r4-go-with-follow-ups">CON-401
+— Security hardening scripts: forge branch protection (force-push and
+deletion of main), GitHub Actions inventory and pinned disable,
+read-only history secret scan (landed from the security-scripts vehicle,
+review r4 GO-with-follow-ups)</a></li>
+<li><a
+href="#con-402-ambient-git-variables-git_dir-git_index_file-and-the-rest-of-the-14-name-class-redirect-a-write-into-a-foreign-repository-whole-class-closed-with-a-closed-world-census-over-every-tracked-code-file-landed-from-the-gitenv-vehicle-rounds-1-4-review-r4-go-with-follow-ups">CON-402
+— Ambient git variables (GIT_DIR, GIT_INDEX_FILE and the rest of the
+14-name class) redirect a write into a foreign repository: whole class
+closed with a closed-world census over every tracked code file (landed
+from the gitenv vehicle rounds 1-4, review r4
+GO-with-follow-ups)</a></li>
+<li><a
+href="#con-403-git-env-census-pinned-fixture-rows-are-not-checked-against-the-file-a-live-gate-or-a-new-writer-can-be-exempted-by-a-row-alone">CON-403
+— git-env census: pinned-fixture rows are not checked against the file
+(a live gate or a new writer can be exempted by a row alone)</a></li>
+<li><a
+href="#con-404-git-env-census-placement-of-an-own-legacy-scrub-is-not-checked-reviewer-mutant-r505-survives">CON-404
+— git-env census: placement of an own (LEGACY) scrub is not checked
+(reviewer mutant R505 survives)</a></li>
+<li><a
+href="#con-405-git-env-scrub-lines-moved-4-of-33-shellcheck-directives-3-disables-became-file-wide-56-findings-hidden-1-source-directive-lost-sc1091">CON-405
+— git-env scrub lines moved 4 of 33 shellcheck directives: 3 disables
+became file-wide (56 findings hidden), 1 source= directive lost
+(SC1091)</a></li>
+<li><a
+href="#con-406-stale-sha256sums-line-docsqaengine_created_at_2026_11_13round2-test_apply_restore_plansh-after-the-git-env-scrub">CON-406
+— Stale SHA256SUMS line docs/qa/engine_created_at_2026_11_13/round2
+test_apply_restore_plan.sh after the git-env scrub</a></li>
+<li><a
+href="#con-407-git-env-census-no-git-execution-rows-are-checked-for-writes-only-a-git-read-passes-r508-redact_cutsh-row-wording-imprecise">CON-407
+— git-env census: no-git-execution rows are checked for writes only (a
+git read passes, R508); redact_cut.sh row wording imprecise</a></li>
+<li><a
+href="#con-408-workable-items-go-reads-under-an-ambient-git_dir-read-the-wrong-repository-closure_seamgo-fingerprint-dbgo-timer-fingerprint-version_tagsgo">CON-408
+— workable-items Go reads under an ambient GIT_DIR read the wrong
+repository (closure_seam.go fingerprint, db.go timer fingerprint,
+version_tags.go)</a></li>
+<li><a
+href="#con-409-release-tooling-mutation-suite-about-206-of-383-mutants-carry-no-kill-verdict-on-the-merged-tree-full-run-owed-before-the-next-release-tag">CON-409
+— Release-tooling mutation suite: about 206 of 383 mutants carry no kill
+verdict on the merged tree; full run owed before the next release
+tag</a></li>
+<li><a
+href="#con-410-git-env-class-scope-note-git_config_countkeyvalue-and-git_config_parameters-stay-outside-the-14-name-class-corehookspath-injection-not-measured">CON-410
+— git-env class scope note: GIT_CONFIG_COUNT/KEY/VALUE and
+GIT_CONFIG_PARAMETERS stay outside the 14-name class; core.hooksPath
+injection not measured</a></li>
+<li><a
+href="#con-412-multi-forge-release-tool-one-rest-over-curl-entry-point-scriptsforgeforgesh-for-github-gitlab-codeberg-gitm3worg-gitflic-and-gitverse-releases-with-live-read-only-evidence-landed-from-the-multiforge-vehicle-rounds-1-4-review-r4-go-with-follow-ups">CON-412
+— Multi-forge release tool: one REST-over-curl entry point
+(scripts/forge/forge.sh) for GitHub, GitLab, Codeberg, git.m3w.org,
+GitFlic and GitVerse releases, with live read-only evidence (landed from
+the multiforge vehicle, rounds 1-4, review r4
+GO-with-follow-ups)</a></li>
+<li><a
+href="#con-413-forge-tests-u3-fg_scrub-multi-line-compares-substrings-only-reviewer-mutants-v2-and-v3-survive">CON-413
+— forge tests: U3 (fg_scrub multi-line) compares substrings only;
+reviewer mutants V2 and V3 survive</a></li>
+<li><a
+href="#con-414-forge-live-evidence-docsqamultiforge_2026_11_12-predates-the-tool-fingerprint-re-run-live_probesh-on-the-landed-main">CON-414
+— forge live evidence docs/qa/multiforge_2026_11_12 predates the tool
+fingerprint: re-run live_probe.sh on the landed main</a></li>
+<li><a
+href="#con-415-multiforge-landing-doc-nits-replay-git_dir-wording-review-citation-replaysh-dedupe-by-title-only-guidemanualfaq-last-modified-order-libsh-lock-note">CON-415
+— multiforge landing doc nits: REPLAY GIT_DIR wording, review citation,
+replay.sh dedupe by title only, guide/manual/FAQ Last modified order,
+lib.sh lock note</a></li>
+<li><a
+href="#con-416-gitlab-release-of-a---prerelease-cut-looked-final-mark-it-by-title-and-description---no-update-optional-released_at-read-back-through-nt-glpre">CON-416
+— GitLab release of a –prerelease cut looked final: mark it by title and
+description, –no-update, optional released_at, read back through nt
+(glpre)</a></li>
+<li><a
+href="#con-417-v734-entry-template-asserted-the-retest-never-ran-and-let-l7-ride-open-retest_statement-key-verdict-checked-by-the-renderer-l7-wording-corrected-reltpl">CON-417
+— v73.4 entry template asserted the retest never ran and let (L7) ride
+open: retest_statement key verdict-checked by the renderer, (L7) wording
+corrected (reltpl)</a></li>
+<li><a
+href="#con-418-con-416-follow-up-the-gitlab-notes-write-failure-path-gl_notes_ok0-fail-not-attempted-has-no-test-reviewer-mutant-x1b-survives">CON-418
+— CON-416 follow-up: the GitLab notes-write failure path (GL_NOTES_OK=0,
+FAIL ‘not attempted’) has no test; reviewer mutant X1b survives</a></li>
+<li><a
+href="#con-419-con-416-follow-up-read-back-parsing-guards-untested-first-line-trim-multi-value-json-trailing-junk-after-an-iso-released_at-reviewer-mutants-x6-x7-x10-survive">CON-419
+— CON-416 follow-up: read-back parsing guards untested (first-line trim,
+multi-value JSON, trailing junk after an ISO released_at); reviewer
+mutants X6, X7, X10 survive</a></li>
+<li><a
+href="#con-420-con-417-follow-up-template-wording-guards-are-fixed-phrase-greps-l7-is-waived-x12-and-a-false-manual-qa-confirmation-is-recorded-x13-pass-the-suite">CON-420
+— CON-417 follow-up: template wording guards are fixed-phrase greps;
+‘(L7) is waived’ (X12) and a false ‘manual-QA confirmation is recorded’
+(X13) pass the suite</a></li>
+<li><a
+href="#con-421-con-417-follow-up-retest_statement-is-checked-by-verdict-token-only-a-hand-written-pass-full-with-no-log-makes-the-entry-read-l6-closed">CON-421
+— CON-417 follow-up: retest_statement is checked by verdict token only;
+a hand-written PASS-FULL with no log makes the entry read (L6)
+closed</a></li>
+<li><a
+href="#con-422-con-416con-417-follow-up-nits-gl_host-post-strip-check-is-dead-defence-x3-create-vs-read-back-host-resolution-leading-whitespace-retest_statement-untested-x11">CON-422
+— CON-416/CON-417 follow-up nits: GL_HOST post-strip check is dead
+defence (X3), create vs read-back host resolution, leading-whitespace
+retest_statement untested (X11)</a></li>
+<li><a
+href="#con-423-history_secret_scansh-exact-match-pass-deadlocks-on-a-repository-with-a-few-thousand-blobs">CON-423
+— history_secret_scan.sh exact-match pass deadlocks on a repository with
+a few thousand blobs</a></li>
+<li><a
+href="#con-424-history_secret_scansh-exact-match-pass-values-shorter-than-12-characters-are-not-searched">CON-424
+— history_secret_scan.sh exact-match pass: values shorter than 12
+characters are not searched</a></li>
+<li><a
+href="#con-425-history_secret_scansh-a-refsreplace-entry-hides-a-secret-blob-from-the-exact-match-pass-and-from-gitleaks-con-423-review-new-1">CON-425
+— history_secret_scan.sh: a refs/replace entry hides a secret blob from
+the exact-match pass and from gitleaks (CON-423 review NEW-1)</a></li>
+<li><a
+href="#con-426-con-423con-424-schedule-the-background-verification-job-and-move-to-the-provisional-done-form-with-a-verification-line-review-f2">CON-426
+— CON-423/CON-424: schedule the background verification job and move to
+the PROVISIONAL-DONE form with a Verification line (review F2)</a></li>
+<li><a
+href="#con-427-con-423-evidence-the-reproduction-tier-and-the-evidence-class-wording-do-not-match-review-f3">CON-427
+— CON-423 evidence: the reproduction tier and the evidence-class wording
+do not match (review F3)</a></li>
+<li><a
+href="#con-429-con-423-docs-the-deadlock-threshold-wording-a-few-thousand-blobs-is-host-dependent-review-f5">CON-429
+— CON-423 docs: the deadlock threshold wording (a few thousand blobs) is
+host-dependent (review F5)</a></li>
+<li><a
+href="#con-430-con-423-tests-reviewer-mutants-rv4-rv5-rv6-and-rv16-survive-the-deadlock-and-history-scan-suites-review-f6f7">CON-430
+— CON-423 tests: reviewer mutants RV4, RV5, RV6 and RV16 survive the
+deadlock and history-scan suites (review F6/F7)</a></li>
+<li><a
+href="#con-431-codegraph_mcp_healthpy-stderrpipe-is-never-read-while-the-session-runs-bounded-deadlock-risk">CON-431
+— codegraph_mcp_health.py: stderr=PIPE is never read while the session
+runs (bounded deadlock risk)</a></li>
+<li><a
+href="#con-432-test_review_record_gate_authority_r3_regressionsh423-writes-evbytes-into-a-fifo-before-the-reader-starts-bounded-deadlock-shape">CON-432
+— test_review_record_gate_authority_r3_regression.sh:423 writes ev.bytes
+into a fifo before the reader starts (bounded deadlock shape)</a></li>
+<li><a
+href="#con-433-scriptsforgelibcredentialssh-bracket-ranges-and-classes-in-bash-regexes-are-locale-dependent-no-lc_allc-review-i1">CON-433
+— scripts/forge/lib/credentials.sh: bracket ranges and classes in bash
+regexes are locale-dependent (no LC_ALL=C) (review I1)</a></li>
+<li><a
+href="#con-434-testsreleasetest_tag_and_releasesh-c49-a-proc-stderr-race-makes-the-case-output-nondeterministic-review">CON-434
+— tests/release/test_tag_and_release.sh C49: a /proc stderr race makes
+the case output nondeterministic (review)</a></li>
+<li><a
+href="#con-435-scriptsgitleaksgitleaks_run_scansh-gitleaks-detect-over-the-full-history-never-exports-git_no_replace_objects-so-a-replace-ref-can-hide-a-secret-con-425-review-f1">CON-435
+— scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full
+history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide
+a secret (CON-425 review F1)</a></li>
+<li><a
+href="#con-436-history_secret_scansh-a-ref-that-two-remotes-both-name-under-refsfetchedr1-is-overwritten-by-the-second-forced-fetch-and-hides-a-commit-con-425-review-f2">CON-436
+— history_secret_scan.sh: a ref that two remotes both name under
+refs/fetched/r1/ is overwritten by the second forced fetch and hides a
+commit (CON-425 review F2)</a></li>
+<li><a
+href="#con-437-history_secret_scansh-a-shallow-source-repository-yields-a-silent-clean-verdict-add-a-history-incomplete-signal-con-425-review-f3">CON-437
+— history_secret_scan.sh: a shallow source repository yields a silent
+clean verdict; add a history-incomplete signal (CON-425 review
+F3)</a></li>
+<li><a
+href="#con-438-history_secret_scansh-caller-globalsystem-git-config-for-example-coreattributesfile-with--diff-is-not-neutralised-con-425-review-f4">CON-438
+— history_secret_scan.sh: caller global/system git config (for example
+core.attributesFile with -diff) is not neutralised (CON-425 review
+F4)</a></li>
+<li><a
+href="#con-439-con-425-tests-reviewer-mutant-rva6-replace-ref-count-by-grep-instead-of-wc--l-survives-the-replace-suites-review-f5">CON-439
+— CON-425 tests: reviewer mutant RVA6 (replace-ref count by grep instead
+of wc -l) survives the replace suites (review F5)</a></li>
+<li><a
+href="#con-440-con-425-tests-reviewer-mutant-rva5-remote-index-regex-r0-9-narrowed-to-r0-9-survives-review-f6">CON-440
+— CON-425 tests: reviewer mutant RVA5 (remote index regex r[0-9]+
+narrowed to r[0-9]) survives (review F6)</a></li>
+<li><a
+href="#con-441-con-425-tests-reviewer-mutants-rva4-unanchored-refsreplace-match-and-rva18-refsfetched-narrowed-to-refsfetchedr1-survive-review-f7">CON-441
+— CON-425 tests: reviewer mutants RVA4 (unanchored refs/replace match)
+and RVA18 (refs/fetched/ narrowed to refs/fetched/r1/) survive (review
+F7)</a></li>
+<li><a
+href="#con-442-history_secret_scansh-decide-whether-harmless-replace-refs-need-an-accept-list-con-425-review-f8-operator-decision">CON-442
+— history_secret_scan.sh: decide whether harmless replace refs need an
+accept-list (CON-425 review F8, operator decision)</a></li>
+<li><a
+href="#con-443-drift-seam-checks-do-not-run-on-the-pull-request-landing-path-github-pr-merges-bypass-land_vehiclesh-publish-step-6b">CON-443
+— Drift-seam checks do not run on the pull-request landing path (GitHub
+PR merges bypass land_vehicle.sh publish step 6b)</a></li>
+<li><a
+href="#con-444-land_vehicle-drift-step-6b-untested-failure-branches-d9-timeout-d10-blind-exit-2-d11-moved-main-d12-log-present-and-surviving-reviewer-mutants-r01-r02-r03-r07">CON-444
+— land_vehicle drift step 6b: untested failure branches (D9 timeout, D10
+BLIND exit 2, D11 moved main, D12 log present) and surviving reviewer
+mutants R01, R02, R03, R07</a></li>
+<li><a
+href="#con-445-codegraph-test-suite-a-t4-skip-is-invisible-in-the-summary-line-and-an-unexpected-skip-exits-0-lib_test-t_finish-has-no-skip-count">CON-445
+— codegraph test suite: a T4 SKIP is invisible in the SUMMARY line and
+an unexpected SKIP exits 0 (lib_test t_finish has no skip
+count)</a></li>
+<li><a
+href="#con-446-land_vehicle-publish-step-6b-runs-the-drift-check-scripts-from-the-vehicle-head-so-a-vehicle-can-weaken-the-check-it-is-judged-by">CON-446
+— land_vehicle publish step 6b runs the drift-check scripts from the
+vehicle head, so a vehicle can weaken the check it is judged by</a></li>
+<li><a
+href="#con-447-drift-seam-review-nits-n1-n3-t4-margin-flake-topology_unsupported-vs-artifact_not_yet_built-wording-undocumented-fail-script-missing-branch">CON-447
+— drift-seam review nits n1-n3: T4 margin flake, topology_unsupported vs
+artifact_not_yet_built wording, undocumented FAIL-script-missing
+branch</a></li>
+<li><a
+href="#con-448-test_tripwiresh-t4-hard-coded---min-gib-400-and-could-not-trip-on-a-volume-with-more-than-400-gib-free-audit-f7">CON-448
+— test_tripwire.sh T4 hard-coded –min-gib 400 and could not trip on a
+volume with more than 400 GiB free (audit F7)</a></li>
+<li><a
+href="#con-449-scanner_gate_false_positive_repairs_testsh-e2e-canon-legs-failed-when-superspecopen_design-are-not-checked-out-audit-f10">CON-449
+— scanner_gate_false_positive_repairs_test.sh e2e canon legs FAILed when
+superspec/open_design are not checked out (audit F10)</a></li>
+<li><a
+href="#con-450-con-402-git-env-scrub-preamble-in-fc_supervisorpy239-240-breaks-the-fastcycle-path-operation-census-test_fc_safepath_v4r12v4r15-fail-on-main-audit-f1">CON-450
+— CON-402 git-env scrub preamble in fc_supervisor.py:239-240 breaks the
+fastcycle path-operation census; test_fc_safepath_v4r12..v4r15 FAIL on
+main (audit F1)</a></li>
+<li><a
+href="#con-451-con-402-made-two-guard-viability-mutants-blind-test_repo_verify_redsh-round-5-env-strip-and-test_custody_sweep_r8_regressionsh-r8-i2-audit-f2f3">CON-451
+— CON-402 made two guard-viability mutants blind:
+test_repo_verify_red.sh round-5 env strip and
+test_custody_sweep_r8_regression.sh R8-I2 (audit F2/F3)</a></li>
+<li><a
+href="#con-452-test_guard_destructive_pathssh-4-cases-r4r6-i1-r6-m2-fail-under-the-full-suite-runners-fresh-home-pass-with-the-real-home-audit-f9">CON-452
+— test_guard_destructive_paths.sh: 4 cases (R4/R6 I1, R6 M2) FAIL under
+the full-suite runner’s fresh HOME, PASS with the real HOME (audit
+F9)</a></li>
+<li><a
+href="#con-453-gitleaks_run_scansh-and-history_secret_scansh-git-attributes--diff-binary-any-attribute-source-and-textconv-hide-secrets-from-gitleaks-detect-false-pass-found-while-fixing-con-435-con-438-class">CON-453
+— gitleaks_run_scan.sh and history_secret_scan.sh: git attributes
+(-diff, binary, any attribute source) and textconv hide secrets from
+gitleaks detect, false PASS (found while fixing CON-435; CON-438
+class)</a></li>
+<li><a
+href="#con-454-gitleaks_run_scansh-gitleaks-detect-reads-history-without--m-so-a-secret-added-only-in-a-merge-commit-evil-merge-is-missed-con-435-review-f1">CON-454
+— gitleaks_run_scan.sh: gitleaks detect reads history without -m, so a
+secret added only in a merge commit (evil merge) is missed (CON-435
+review F1)</a></li>
+<li><a
+href="#con-455-gitleaks_run_scansh-gitinfografts-and-gitshallow-in-the-scanned-repository-hide-history-git_no_replace_objects-does-not-disable-them-con-435-review-f2">CON-455
+— gitleaks_run_scan.sh: .git/info/grafts and .git/shallow in the scanned
+repository hide history; GIT_NO_REPLACE_OBJECTS does not disable them
+(CON-435 review F2)</a></li>
+<li><a
+href="#con-456-workable-items-add-accepts-a-placeholder-id-with-a-second-hyphen-con-pending-x2-that-the-markdown-round-trip-drops-heading-regex-a-z3-0-9a-za-z-con-435-review-f3">CON-456
+— workable-items add accepts a placeholder id with a second hyphen
+(CON-PENDING-x2) that the Markdown round trip drops (heading regex
+[A-Z]{3}-[0-9A-Za-z]+) (CON-435 review F3)</a></li>
+<li><a
+href="#con-457-con-435-tests-the-fake-gitleaks-scanner-ignores---log-opts-so-mutant-rm6-survives-the-fake-scanner-suite-con-435-review-f4">CON-457
+— CON-435 tests: the fake gitleaks scanner ignores –log-opts, so mutant
+RM6 survives the fake-scanner suite (CON-435 review F4)</a></li>
+<li><a
+href="#con-458-con-435-tests-no-case-asserts-the-scanned-repository-refsreplace-included-is-unchanged-after-the-scan-mutant-rm15-survives-con-435-review-f5">CON-458
+— CON-435 tests: no case asserts the scanned repository, refs/replace
+included, is unchanged after the scan (mutant RM15 survives) (CON-435
+review F5)</a></li>
+<li><a
+href="#con-459-con-435-class-census-covers-replace-refs-only-not-grafts-shallow-attributes-or-textconv-con-435-review-f6">CON-459
+— CON-435 class census covers replace refs only, not grafts, shallow,
+attributes or textconv (CON-435 review F6)</a></li>
+<li><a
+href="#con-460-v735-land-or-retire-the-parked-ref-wipcontinue-20261105atm1217-replace-class-d-work-not-on-main">CON-460
+— v73.5: land or retire the parked ref
+wip/continue-20261105/atm1217-replace (class D, work not on
+main)</a></li>
+<li><a
+href="#con-461-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217-r3-20261013-class-d-work-not-on-main">CON-461
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217-r3-20261013 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-462-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217-r4-20261013-class-d-work-not-on-main">CON-462
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217-r4-20261013 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-463-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217-r5-20261013-class-d-work-not-on-main">CON-463
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217-r5-20261013 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-464-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217_r6-class-d-work-not-on-main">CON-464
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217_r6 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-465-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217_r7-class-d-work-not-on-main">CON-465
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217_r7 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-466-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217_r8-class-d-work-not-on-main">CON-466
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217_r8 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-467-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1217_r9-class-d-work-not-on-main">CON-467
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1217_r9 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-468-v735-land-or-retire-the-parked-ref-wipcontinue-20261105census-followups-class-d-work-not-on-main">CON-468
+— v73.5: land or retire the parked ref
+wip/continue-20261105/census-followups (class D, work not on
+main)</a></li>
+<li><a
+href="#con-469-v735-land-or-retire-the-parked-ref-wipevidence-con017-94a1d28-class-d-work-not-on-main">CON-469
+— v73.5: land or retire the parked ref wip/evidence-con017-94a1d28
+(class D, work not on main)</a></li>
+<li><a
+href="#con-470-v735-land-or-retire-the-parked-ref-wippreserve-20261115agentlabel_r7-class-d-work-not-on-main">CON-470
+— v73.5: land or retire the parked ref
+wip/preserve-20261115/agentlabel_r7 (class D, work not on main)</a></li>
+<li><a
+href="#con-471-v735-land-or-retire-the-parked-ref-wippreserve-20261115issuerule_r7-class-d-work-not-on-main">CON-471
+— v73.5: land or retire the parked ref
+wip/preserve-20261115/issuerule_r7 (class D, work not on main)</a></li>
+<li><a
+href="#con-472-v735-land-or-retire-the-parked-ref-wippreserve-20261115stash2_anchors_11_4_205_206-class-d-work-not-on-main">CON-472
+— v73.5: land or retire the parked ref
+wip/preserve-20261115/stash2_anchors_11_4_205_206 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-473-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014held_precheck-gate-20261012-class-d-work-not-on-main">CON-473
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/held_precheck-gate-20261012 (class D, work
+not on main)</a></li>
+<li><a
+href="#con-474-v735-land-or-retire-the-parked-ref-wipreview-pending-20261014atm1041-v4-r7-20261013-class-d-work-not-on-main">CON-474
+— v73.5: land or retire the parked ref
+wip/review-pending-20261014/atm1041-v4-r7-20261013 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-475-v735-land-or-retire-the-parked-ref-wipcontinue-20261105bownership-wave2-r2-class-d-work-not-on-main">CON-475
+— v73.5: land or retire the parked ref
+wip/continue-20261105b/ownership-wave2-r2 (class D, work not on
+main)</a></li>
+<li><a
+href="#con-476-v735-resume-or-retire-the-parked-guard-vehicle-case-alt-destructive-path-guard">CON-476
+— v73.5: resume or retire the parked guard vehicle case-alt
+(destructive-path guard)</a></li>
+<li><a
+href="#con-477-v735-resume-or-retire-the-parked-guard-vehicle-peg1-destructive-path-guard">CON-477
+— v73.5: resume or retire the parked guard vehicle PE+G1
+(destructive-path guard)</a></li>
+<li><a
+href="#con-478-v735-resume-or-retire-the-parked-guard-vehicle-idguard-git-identity-guard-round-9">CON-478
+— v73.5: resume or retire the parked guard vehicle idguard (git identity
+guard) round 9</a></li>
+<li><a
+href="#con-479-forgesh-gitverse-leg-release-ensure-ends-unverified-commit-exit-5-for-every-annotated-tag-the-provider-never-reads-the-tags-commit-v734-rehearsal-b-m6q-4">CON-479
+— forge.sh GitVerse leg: release-ensure ends UNVERIFIED-COMMIT (exit 5)
+for every annotated tag; the provider never reads the tag’s commit
+(v73.4 rehearsal B-M6/Q-4)</a></li>
+<li><a
+href="#con-480-con-479-tests-no-assertion-that-the-api-token-is-absent-from-output-on-the-new-gitverse-commitstag-object-sha-fallback-path-reviewer-mutant-rv06-survives">CON-480
+— CON-479 tests: no assertion that the API token is absent from output
+on the new GitVerse commits/{tag-object-sha} fallback path (reviewer
+mutant RV06 survives)</a></li>
+<li><a
+href="#con-481-con-479-tests-a-422-a-3xx-and-any-other-2xx-201204-answer-carrying-a-sha-in-the-body-are-not-tested-on-the-gitverse-fallback-reviewer-mutants-rv01-rv10-rv02-survive">CON-481
+— CON-479 tests: a 422, a 3xx and any other 2xx (201/204) answer
+carrying a sha in the body are not tested on the GitVerse fallback
+(reviewer mutants RV01, RV10, RV02 survive)</a></li>
+<li><a
+href="#con-482-con-479-tests-a-nested-sha-commitsha-parents0sha-and-a-curl-failure-on-the-commits-call-are-not-tested-reviewer-mutants-rv04-rv05-survive-fail-closed-but-wrong-error-class">CON-482
+— CON-479 tests: a nested sha (.commit.sha, .parents[0].sha) and a curl
+failure on the commits call are not tested (reviewer mutants RV04, RV05
+survive; fail-closed but wrong error class)</a></li>
+<li><a
+href="#con-483-gitverse-commitsx-also-resolves-branch-names-a-40-hex-branch-named-like-the-tag-object-sha-would-answer-the-fallback-pathological-con-479-review-n1">CON-483
+— GitVerse commits/{X} also resolves branch names: a 40-hex branch named
+like the tag-object sha would answer the fallback (pathological, CON-479
+review N1)</a></li>
+<li><a
+href="#con-484-probe-whether-gitflic-commitid-is-the-peeled-commit-for-an-annotated-tag-unconfirmed-con-479-review">CON-484
+— Probe whether GitFlic .commitId is the peeled commit for an annotated
+tag (UNCONFIRMED; CON-479 review)</a></li>
+<li><a
+href="#con-485-gitverse-release-write-path-post-releases-is-live-unproven-and-the-release-list-answers-404-prove-it-or-skip-it-honestly-at-the-real-cut">CON-485
+— GitVerse release write path (POST /releases) is LIVE-UNPROVEN and the
+release list answers 404: prove it or SKIP it honestly at the real
+cut</a></li>
+<li><a
+href="#con-486-eight-vehicle-landings-since-v733-were-squashed-the-reviewed-heads-are-not-ancestors-of-main-sections-114288b3-114297a-operator-decision-open">CON-486
+— Eight vehicle landings since v73.3 were squashed; the reviewed heads
+are not ancestors of main (sections 11.4.288(B)(3), 11.4.297(A));
+operator decision open</a></li>
+<li><a
+href="#con-487-fastcycle-consumer-section-tests-reviewer-mutants-rv4-sticky-section-skip-and-rv7-skip-count-reset-by-a-later-present-section-false-pass-survive-test_consumer_section_con092_redsh-fc097-review-f1">CON-487
+— fastcycle consumer-section tests: reviewer mutants RV4 (sticky section
+skip) and RV7 (skip count reset by a later present section, false PASS)
+survive test_consumer_section_con092_red.sh (fc097 review F1)</a></li>
+<li><a
+href="#con-488-fastcycle-libconsumer_sectionsh-reads-fc_consumer_sections_skipped-from-the-caller-environment-an-inherited--1-plus-one-real-skip-exits-0-false-pass-an-inherited-1-gives-a-false-skip-fc097-review-f2">CON-488
+— fastcycle lib/consumer_section.sh reads FC_CONSUMER_SECTIONS_SKIPPED
+from the caller environment; an inherited -1 plus one real skip exits 0
+(false PASS), an inherited 1 gives a false SKIP (fc097 review
+F2)</a></li>
+<li><a
+href="#con-489-con-097-red-test-live-half-resolves-the-canon-from-pwd-mutant-rv8-survives-when-the-test-runs-with-cwd-canon-root-run-the-live-half-from-a-neutral-directory-fc097-review-f3">CON-489
+— CON-097 RED test live half resolves the canon from $(pwd): mutant RV8
+survives when the test runs with cwd = canon root; run the live half
+from a neutral directory (fc097 review F3)</a></li>
+<li><a
+href="#con-490-con-097-census-pattern-covers-only-root-and-repo_root-prefixes-test_render_keys_wiring_redsh62-uses-repo_root_realconstitution-and-is-missed-fc097-review-f4">CON-490
+— CON-097 census pattern covers only $ROOT/ and $REPO_ROOT/ prefixes;
+test_render_keys_wiring_red.sh:62 uses $REPO_ROOT_REAL/constitution and
+is missed (fc097 review F4)</a></li>
+<li><a
+href="#con-491-full_suite-manifest-note-for-scriptsfastcycletestslibconsumer_sectionsh-names-only-test_anchor_citations_redsh-about-five-tests-source-it-fc097-review-f6-nit">CON-491
+— full_suite manifest note for
+scripts/fastcycle/tests/lib/consumer_section.sh names only
+test_anchor_citations_red.sh; about five tests source it (fc097 review
+F6, nit)</a></li>
+<li><a
+href="#con-492-test_custody_sweep_redsh-fixture-proposal_golden_good_verified_hashjson-derives-refused-where-allowed-is-expected-also-on-named-main-fc097-author-follow-up-con-pending-4">CON-492
+— test_custody_sweep_red.sh: fixture
+proposal_golden_good_verified_hash.json derives REFUSED where ALLOWED is
+expected; also on named main (fc097 author follow-up
+CON-PENDING-4)</a></li>
+<li><a
+href="#con-493-test_consumer_required_mutationssh-helper-sweep-reports-2-uncovered-unset-sites-in-the-git-env-scrub-line-of-libconsumer_requiredsh-pre-existing-on-main-fc097-author-follow-up-con-pending-5">CON-493
+— test_consumer_required_mutations.sh helper sweep reports 2 uncovered
+unset sites in the git-env scrub line of lib/consumer_required.sh
+(pre-existing on main; fc097 author follow-up CON-PENDING-5)</a></li>
+<li><a
+href="#con-494-contextgovernance_subsetpy-cyclecollect_baselinepy-gatesbatch_bisectpy-and-orchestrationhandoffpy-default-the-consumer-root-to-the-parent-of-the-canon-which-is-not-the-project-in-a-standalone-clone-fc097-author-follow-up-con-pending-6">CON-494
+— context/governance_subset.py, cycle/collect_baseline.py,
+gates/batch_bisect.py and orchestration/handoff.py default the consumer
+root to the parent of the canon, which is not the project in a
+standalone clone (fc097 author follow-up CON-PENDING-6)</a></li>
+<li><a
+href="#con-495-workable-items-engine-add-a-note-append-body-subcommand-so-progress-paragraphs-can-be-added-to-an-item-body-without-the-lossy-md-to-db-sync-fc097-author-follow-up-con-pending-7">CON-495
+— workable-items engine: add a note / append-body subcommand so progress
+paragraphs can be added to an item body without the lossy md-to-db sync
+(fc097 author follow-up CON-PENDING-7)</a></li>
+<li><a
+href="#con-496-declare-pull-request-delivery-114297-for-this-repository-and-its-own-submodules-operator-decision-2026-11-16">CON-496
+— Declare pull-request delivery (§11.4.297) for this repository and its
+own submodules (operator decision 2026-11-16)</a></li>
+<li><a
+href="#con-497-cm-pr-delivery-account-name-free-cannot-serve-a-repository-that-is-its-own-consumer-own-config-not-found-by-default---changed-since-flags-the-config-itself-and-goes-blind-on-the-tracker-db">CON-497
+— CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot serve a repository that is its
+own consumer: own config not found by default, –changed-since flags the
+config itself and goes BLIND on the tracker DB</a></li>
+<li><a
+href="#con-498-author-only-reviewer-list-under-114297d2-keep-the-recorded-report-and-merge-consumer-departure-amend-the-anchor-or-add-a-second-account-follow-up-question-operator-decision-2026-11-16">CON-498
+— Author-only reviewer list under §11.4.297(D)(2): keep the recorded
+report-and-merge consumer departure, amend the anchor, or add a second
+account? (follow-up question, operator decision 2026-11-16)</a></li>
+<li><a
+href="#con-499-section-114297d6-calls-the-operator-quote-verbatim-but-the-conductor-relayed-it-mark-it-relayed-pr-delivery-r3-review-finding-1">CON-499
+— Section 11.4.297(D)(6) calls the operator quote verbatim, but the
+conductor relayed it; mark it ‘(relayed)’ (PR-delivery r3 review finding
+1)</a></li>
+<li><a
+href="#con-500-section-114297-amendment-wording-nits-report-and-stop-vs-condition-c-quotes-the-platforms-own-text-with-no-reviewer-request-pr_assignees-missing-from-the-data-list-pr-delivery-r3-review-findings-2-4">CON-500
+— Section 11.4.297 amendment wording nits: report-and-stop vs condition
+(c), ‘quotes the platform’s own text’ with no reviewer request,
+pr_assignees missing from the DATA list (PR-delivery r3 review findings
+2-4)</a></li>
+<li><a
+href="#con-501-cm-pr-delivery-account-name-free-tests-and-coverage-adopt-reviewer-probes-f2_glob_sibling-and-f1_newline_content_record-mutants-v18-v19-fix-the-r2-header-scan-conflict-stages-2-and-3-document-the-compressed-blob-limit-pr-delivery-r3-review-findings-5-8">CON-501
+— CM-PR-DELIVERY-ACCOUNT-NAME-FREE tests and coverage: adopt reviewer
+probes f2_glob_sibling and f1_newline_content_record (mutants V18, V19),
+fix the r2 header, scan conflict stages 2 and 3, document the
+compressed-BLOB limit (PR-delivery r3 review findings 5-8)</a></li>
+<li><a
+href="#con-502-the-hubs-tracked-configdeliveryconf-is-now-read-by-default-in-every-consumers-post-update-run-a-consumer-with-no-declaration-of-its-own-gets-a-pass-against-this-repositorys-accounts-instead-of-a-skip-pr-delivery-r3-review-finding-9">CON-502
+— The hub’s tracked config/delivery.conf is now read by default in every
+consumer’s post-update run: a consumer with no declaration of its own
+gets a PASS against this repository’s accounts instead of a SKIP
+(PR-delivery r3 review finding 9)</a></li>
+<li><a
+href="#con-503-pr-delivery-config-guide-and-records-pr_repository-vs-own_repositories-names-disagree-guide-conf-truncates-values-with-step-8-is-ancestor-only-echoes-vehicle-commit-records-misdescribe-and-use-mixed-placeholder-forms-pr-delivery-r3-review-findings-10-12">CON-503
+— PR-delivery config, guide and records: pr_repository vs
+own_repositories names disagree, guide conf() truncates values with ‘=’,
+step-8 is-ancestor only echoes, vehicle commit records misdescribe and
+use mixed placeholder forms (PR-delivery r3 review findings
+10-12)</a></li>
+<li><a
+href="#con-504-replace-the-account-name-test-fixtures--fixtures-in-attribution_testgo-and-testdata-with-a-dedicated-fixture-account-pr-delivery-r3-review-f4">CON-504
+— Replace the account-name test fixtures (@-fixtures in
+attribution_test.go and testdata) with a dedicated fixture account
+(PR-delivery r3 review F4)</a></li>
+<li><a
+href="#con-505-review-the-personal-email-like-string-in-docsresearchqualitycross_project_helix_codemd-pr-delivery-r3-review-f4-file-only-the-document-is-not-edited-here">CON-505
+— Review the personal email-like string in
+docs/research/quality/CROSS_PROJECT_HELIX_CODE.md (PR-delivery r3 review
+F4; file only, the document is not edited here)</a></li>
+<li><a
+href="#con-506-configdeliveryconf-line-131-says-no-rulesets-were-found-while-helixdevelopmentconstitution-has-an-active-ruleset-protect-main-no-force-no-delete-deletion-non_fast_forward-no-review-or-pull-request-rule-live-inventory-finding-b">CON-506
+— config/delivery.conf line 131 says no rulesets were found, while
+HelixDevelopment/constitution has an active ruleset
+protect-main-no-force-no-delete (deletion, non_fast_forward; no review
+or pull-request rule) (live inventory finding b)</a></li>
+<li><a
+href="#con-507-jev-bootstrap-reports-endpoints-reachabletrue-from-the-toolkit-cache-while-claude_toolkit-and-llmctl-are-unavailable-reachabletrue-is-not-live-proof-live-inventory-finding-c">CON-507
+— Jev bootstrap reports endpoints reachable=true from the toolkit cache
+while claude_toolkit and llmctl are unavailable; reachable=true is not
+live proof (live inventory finding c)</a></li>
+<li><a
+href="#con-508-section-114291-note-says-llmctl-capacity-schema-1-does-not-carry-rlimit_nproc-headroom-but-live-llmctlcapacity1-output-carries-hostnprocheadroom-live-inventory-finding-d">CON-508
+— Section 11.4.291 note says llmctl capacity schema 1 does not carry
+RLIMIT_NPROC headroom, but live llmctl.capacity/1 output carries
+host.nproc.headroom (live inventory finding d)</a></li>
+<li><a
+href="#con-509-owner-action-vasic-digitalhelixconstitution-is-private-and-its-branch-protection-and-rulesets-cannot-be-read-or-set-http-403-needs-github-pro-or-a-public-repository-live-inventory-finding-e">CON-509
+— Owner action: vasic-digital/HelixConstitution is private and its
+branch protection and rulesets cannot be read or set (HTTP 403, needs
+GitHub Pro or a public repository) (live inventory finding e)</a></li>
+<li><a
+href="#con-510-test_io_trace_build_map_r6_regressionsh-fails-on-this-host-because-unshare-cannot-write-uid_map-report-skip-with-reason-instead-of-fail-or-fix-the-host-cause">CON-510
+— test_io_trace_build_map_r6_regression.sh fails on this host because
+unshare cannot write uid_map; report SKIP-with-reason instead of FAIL,
+or fix the host cause</a></li>
+<li><a
+href="#con-511-atm-1809-audit-3-follow-ups-m1-to-m7-and-n1-to-n4-of-the-section-114297-114298-series-have-no-tracker-item">CON-511
+— ATM-1809 audit 3 follow-ups M1 to M7 and N1 to N4 of the section
+11.4.297 / 11.4.298 series have no tracker item</a></li>
+<li><a
+href="#con-512-release-template-paragraph-for-section-114297-says-no-configdeliveryconf-and-no-mode-pr-exist-but-main-declares-modepr-merge-83d3808a">CON-512
+— Release template paragraph for section 11.4.297 says no
+config/delivery.conf and no mode: pr exist, but main declares mode=pr
+(merge 83d3808a)</a></li>
+<li><a
+href="#con-513-render_release_entrypy-accepts-draft-and-placeholder-text-in-manual-keys-cut_date-not-checked-as-yyyy-mm-dd-and-exits-0-rehearsal-b-m4">CON-513
+— render_release_entry.py accepts DRAFT and placeholder text in manual
+keys (cut_date not checked as YYYY-MM-DD) and exits 0 (rehearsal
+B-M4)</a></li>
+<li><a
+href="#con-516-tag_and_releasesh-verifies-with-git-ls-remote-which-reads-the-remotes-fetch-url-while-git-push-uses-its-push-url-a-remote-whose-two-differ-is-verified-against-another-server-rehearsal-b-m3">CON-516
+— tag_and_release.sh verifies with git ls-remote, which reads the
+remote’s fetch URL, while git push uses its push URL; a remote whose two
+differ is verified against another server (rehearsal B-M3)</a></li>
+<li><a
+href="#con-517-tag_and_releasesh---dry-run-skips-the-ghglab-auth-check-the-github-repository-id-de-dup-and-the-gitea-token-check-so-a-release-leg-that-would-be-skipped-or-refused-shows-only-in-the-real-run-rehearsal-b-m5">CON-517
+— tag_and_release.sh –dry-run skips the gh/glab auth check, the GitHub
+repository-id de-dup and the gitea token check, so a release leg that
+would be skipped or refused shows only in the real run (rehearsal
+B-M5)</a></li>
+<li><a
+href="#con-518-forgesh-release-ensure-cannot-be-rehearsed-before-the-release-tag-exists-tag_absent_on_forge-rc-3-on-every-forge-so-the-forge-legs-are-only-rehearsed-against-the-previous-tag-rehearsal-b-m6">CON-518
+— forge.sh release-ensure cannot be rehearsed before the release tag
+exists (tag_absent_on_forge, rc 3 on every forge), so the forge legs are
+only rehearsed against the previous tag (rehearsal B-M6)</a></li>
+<li><a
+href="#con-519-sync-all-upstreams-vehicle-sync_all_upstreamspy-round-11-no-go-has-no-tracker-item-on-main">CON-519
+— Sync-all-upstreams vehicle (sync_all_upstreams.py, round 11, NO-GO)
+has no tracker item on main</a></li>
+<li><a
+href="#con-520-per-unit-timeout-budget-for-slow-codegraph-tests-test_codegraph_mcp_preflightsh-and-test_unit_safesh-hit-the-runners-300-s-per-unit-limit-under-host-load-40-56">CON-520
+— Per-unit timeout budget for slow codegraph tests:
+test_codegraph_mcp_preflight.sh and test_unit_safe.sh hit the runner’s
+300 s per-unit limit under host load 40-56</a></li>
+<li><a
+href="#con-521-v734-rehearsal-fix-vehicle-provisional-line-checker-round-7-verification-line-checker-dry-run-platform-checks-draftcut_date-refusal-remote-de-dup-d2-d3-d4-d5-d9-d10">CON-521
+— v73.4 rehearsal-fix vehicle (provisional-line checker, round 7):
+Verification-line checker, dry-run platform checks, DRAFT/cut_date
+refusal, remote de-dup (D2, D3, D4, D5, D9, D10)</a></li>
+<li><a
+href="#con-522-con-443-review-f1-mutant-v02-ldc_refhead-in-the-lander-is-not-equivalent-add-case-d11b-head-detached-at-the-same-commit-then-main-moved-and-correct-the-v02-note-and-the-drift-check-head-repoint-follow-up-text">CON-522
+— CON-443 review F1: mutant V02 (LDC_REF=HEAD in the lander) is not
+equivalent; add case D11b (HEAD detached at the same commit, then main
+moved) and correct the V02 note and the drift-check-head-repoint
+follow-up text</a></li>
+<li><a
+href="#con-523-con-443-review-f2-drift-checks-run-from-the-candidate-tree-so-a-pull-request-that-rewrites-its-own-check-passes-while-stale-state-the-limit-and-consider-running-the-base-trees-copy">CON-523
+— CON-443 review F2: drift checks run from the candidate tree, so a pull
+request that rewrites its own check passes while stale; state the limit
+and consider running the base tree’s copy</a></li>
+<li><a
+href="#con-524-con-443-review-f3-pr_landing_checksh-builds-the-merge-candidate-under-the-callers-git-config-system-global-git_config_count-git_config_parameters-mergerenamesfalse-turns-a-clean-merge-into-a-refusal">CON-524
+— CON-443 review F3: pr_landing_check.sh builds the merge candidate
+under the caller’s git config (system, global, GIT_CONFIG_COUNT,
+GIT_CONFIG_PARAMETERS); merge.renames=false turns a clean merge into a
+refusal</a></li>
+<li><a
+href="#con-525-con-443-review-f4-reviewer-mutants-rm02-rm03-rm04-and-rm12-survive-the-pr_landing_checksh-suite-merge-tree-error-mapped-to-fail-no-cleanup-trap-annotated-tag-base-not-peeled-hookspath-dropped">CON-525
+— CON-443 review F4: reviewer mutants RM02, RM03, RM04 and RM12 survive
+the pr_landing_check.sh suite (merge-tree error mapped to FAIL, no
+cleanup trap, annotated-tag base not peeled, hooksPath dropped)</a></li>
+<li><a
+href="#con-526-test_land_vehiclesh-case-r5-n3b-prints-a-run-varying-count-78-vs-77-inside-its-pass-text-so-a-line-hash-determinism-check-differs-with-identical-verdicts-con-443-review-f7">CON-526
+— test_land_vehicle.sh case R5-N3b prints a run-varying count (78 vs 77)
+inside its PASS text, so a line-hash determinism check differs with
+identical verdicts (CON-443 review F7)</a></li>
+<li><a
+href="#con-527-con-513-follow-up-review-n1-reviewer-mutant-mv3-survives-no-case-puts-a-placeholder-after-a-valid-autolink-or-html-tag-in-one-value">CON-527
+— CON-513 follow-up (review N1): reviewer mutant MV3 survives, no case
+puts a placeholder after a valid autolink or HTML tag in one
+value</a></li>
+<li><a
+href="#con-528-con-513-follow-up-review-n2-reviewer-mutant-mv11-survives-draft-on-a-non-first-line-of-a-multi-line-manual-block-is-untested">CON-528
+— CON-513 follow-up (review N2): reviewer mutant MV11 survives, DRAFT on
+a non-first line of a multi-line MANUAL block is untested</a></li>
+<li><a
+href="#con-529-con-514-follow-up-review-n3-reviewer-mutant-mv1-survives-no-runner-table-with-one-malformed-row-among-good-rows">CON-529
+— CON-514 follow-up (review N3): reviewer mutant MV1 survives, no runner
+table with one malformed row among good rows</a></li>
+<li><a
+href="#con-530-rc_gitea_binding-treats-a-host-table-row-with-fewer-than-four-tabs-no-note-column-or-crlf-as-not-a-row-while-forgesh-accepts-it-review-n4">CON-530
+— rc_gitea_binding treats a host-table row with fewer than four TABs (no
+note column, or CRLF) as not a row, while forge.sh accepts it (review
+N4)</a></li>
+<li><a
+href="#con-531-render_release_entrypy-verdict-word-match-is-a-prefix-match-pass-fulltabwith-known-and-other-separators-render-as-bare-pass-full-review-n5-carried-f1">CON-531
+— render_release_entry.py verdict-word match is a prefix match:
+‘PASS-FULL&lt;TAB&gt;WITH-KNOWN’ and other separators render as bare PASS-FULL
+(review N5, carried F1)</a></li>
+<li><a
+href="#con-532-render_release_entrypy-lets-one-word-lower-case-angle-tokens-sha-todo-date-and-lookalike-placeholders-render-rc-0-also-inside-retest_statement-review-n6-carried-f2">CON-532
+— render_release_entry.py lets one-word lower-case angle tokens (&lt;sha&gt;,
+&lt;todo&gt;, &lt;date&gt;) and lookalike placeholders render rc 0, also inside
+retest_statement (review N6, carried F2)</a></li>
+<li><a
+href="#con-533-render_release_entrypy-a-retest_statement-starting-with-a-blank-line-renders-the-verdict-word-on-the-next-line-review-n8">CON-533
+— render_release_entry.py: a retest_statement starting with a blank line
+renders the verdict word on the next line (review N8)</a></li>
+<li><a
+href="#con-534-con-515-follow-up-carried-review-f5-rc_gitea_binding-accepts-loopback-look-alike-forms-for-the-loopback-test-token-at-library-level-callers-refuse-first">CON-534
+— CON-515 follow-up (carried review F5): rc_gitea_binding accepts
+loopback look-alike forms for the loopback test token at library level
+(callers refuse first)</a></li>
+<li><a
+href="#con-535-con-513-follow-up-carried-review-f8-unconfirmed-cut-date-in-a-field-other-than-cut_date-is-not-tested-prior-mutant-rv2-survives">CON-535
+— CON-513 follow-up (carried review F8): UNCONFIRMED-CUT-DATE in a field
+other than cut_date is not tested (prior mutant RV2 survives)</a></li>
+<li><a
+href="#con-536-test-environment-note-test_redact_cutsh-k8-n1-reports-blind-under-bwrap---unshare-net-because-ssh--g-rejects-root-owned-config-files-seen-as-the-overflow-uid">CON-536
+— test environment note: test_redact_cut.sh K8 N1 reports BLIND under
+bwrap –unshare-net because ssh -G rejects root-owned config files seen
+as the overflow uid</a></li>
+<li><a
+href="#con-537-sync-all-upstreams-tell-a-failed-write-that-changed-only-the-work-tree-apart-from-a-user-edit-content-compare-with-the-target-tree">CON-537
+— sync-all-upstreams: tell a failed write that changed only the work
+tree apart from a user edit (content compare with the target
+tree)</a></li>
+<li><a
+href="#con-538-sync-all-upstreams-change-the-defaults-to-the-2026-11-14-decision-on-online-bounded-fetch-only-check-ff-merges-only-on-explicit-consent-hook-on-every-pull">CON-538
+— sync-all-upstreams: change the defaults to the 2026-11-14 decision
+(on, online, bounded fetch-only check; ff merges only on explicit
+consent; hook on every pull)</a></li>
+<li><a
+href="#con-539-testssecurity-grep--v-grep--q-under-pipefail-false-passes-on-sigpipe-so-gh---hostname-checks-pass-intermittently-with-the-forbidden-line-present-mutant-r3g1-survives-found-while-landing-con-453">CON-539
+— tests/security: ‘! grep -v … | grep -q .’ under pipefail false-passes
+on SIGPIPE, so gh –hostname checks pass intermittently with the
+forbidden line present (mutant R3G1 survives; found while landing
+CON-453)</a></li>
+<li><a
+href="#con-540-tracker-intake-wave-2026-11-12-umbrella-operator-request-review-follow-ups-and-operator-decisions-registered-in-one-pass">CON-540
+— Tracker intake wave 2026-11-12 (umbrella): operator request, review
+follow-ups and operator decisions registered in one pass</a></li>
+<li><a
+href="#con-541-regular-recursive-fetch-and-pull-of-all-upstreams-and-submodules-wired-into-the-interactive-first-time-init-setup-and-bootstrap-mechanisms-with-7-live-deterministic-test-types">CON-541
+— Regular recursive fetch and pull of all upstreams and submodules,
+wired into the interactive first-time init, setup and bootstrap
+mechanisms, with 7+ live deterministic test types</a></li>
+<li><a
+href="#con-542-retest-follow-up-f1-leg-a-of-test_consumer_layout_probe_retest_regressionsh-accepts-rc-0-or-77-for-every-unit-so-a-skip-counted-as-pass-survives-mutant-x1">CON-542
+— Retest follow-up F1: leg A of
+test_consumer_layout_probe_retest_regression.sh accepts rc 0 or 77 for
+every unit, so a SKIP counted as PASS survives (mutant X1)</a></li>
+<li><a
+href="#con-543-retest-follow-up-f2-the-consumer-layout-path-probe1-data-absent-expected-fail-is-guarded-only-for-the-token_stability-copy-of-the-probe-a-forced-0-probe-in-the-other-five-units-survives-mutant-x3">CON-543
+— Retest follow-up F2: the consumer-layout path (probe=1, data absent,
+expected FAIL) is guarded only for the token_stability copy of the
+probe; a forced-0 probe in the other five units survives (mutant
+X3)</a></li>
+<li><a
+href="#con-544-retest-follow-up-f3-the-two-section-114201-guards-of-the-anchor_citations-another-consumer-skip-is-shallow-repository-false-head-exists-are-untested-mutant-x6">CON-544
+— Retest follow-up F3: the two section 11.4.201 guards of the
+anchor_citations ‘another consumer’ SKIP (is-shallow-repository false,
+HEAD exists) are untested (mutant X6)</a></li>
+<li><a
+href="#con-545-retest-follow-up-f4-the-consumer-layout-probe-is-a-6x-copy-paste-move-fc_layout_is_consumer-into-scriptsfastcycletestslibconsumer_requiredsh-and-record-which-skip-policy-each-test-class-uses">CON-545
+— Retest follow-up F4: the consumer-layout probe is a 6x copy-paste;
+move fc_layout_is_consumer into
+scripts/fastcycle/tests/lib/consumer_required.sh and record which SKIP
+policy each test class uses</a></li>
+<li><a
+href="#con-546-retest-follow-up-f5-anchor_citations-dead-fallback-block-after-the-new-early-skip-and-a-wrong-comment-kept-for-an-explicit-override-only">CON-546
+— Retest follow-up F5: anchor_citations dead fallback block after the
+new early SKIP and a wrong comment (‘kept for an explicit override
+only’)</a></li>
+<li><a
+href="#con-547-retest-follow-up-f6-in-canon-alone-token_stability-skips-its-golden-and-golden-bad-sections-as-a-whole-although-fixture-thresholds-exist">CON-547
+— Retest follow-up F6: in canon alone token_stability skips its GOLDEN
+and GOLDEN-BAD sections as a whole although fixture thresholds
+exist</a></li>
+<li><a
+href="#con-548-retest-follow-up-f7-and-f8-commit-message-wording-test_triple_harness_red-is-an-exit-code-only-pass-on-a-dirty-tree-and-an-empty-home-regression-leg-for-the-repo_verify-identity-fix">CON-548
+— Retest follow-up F7 and F8: commit message wording
+(test_triple_harness_red is an exit-code-only PASS on a dirty tree) and
+an empty-HOME regression leg for the repo_verify identity fix</a></li>
+<li><a
+href="#con-550-test_anchor_citations_red-the-post-needle-synthetic-sections-never-run-on-canon-alone-lander-item-c-3">CON-550
+— test_anchor_citations_red: the post-needle synthetic sections never
+run on canon alone (lander item C-3)</a></li>
+<li><a
+href="#con-551-test_custody_sweep_red-real-state-block-reads-stash-and-worktree-state-of-whatever-repository-sits-above-the-clone-lander-item-c-4">CON-551
+— test_custody_sweep_red REAL-STATE block reads stash and worktree state
+of whatever repository sits above the clone (lander item C-4)</a></li>
+<li><a
+href="#con-552-test_triple_harness_red-leaves-a-tmpxxxxxxxxxx-harness-work-dir-after-a-full-run-temp-dir-leak-lander-item-c-6">CON-552
+— test_triple_harness_red leaves a tmp.XXXXXXXXXX harness work dir after
+a full run (temp-dir leak; lander item C-6)</a></li>
+<li><a
+href="#con-553-multiforge-r4-follow-up-u3-the-fg_scrub-multi-line-test-checks-substrings-not-the-exact-output-so-reviewer-mutants-v2-lines-joined-by-a-space-and-v3-blank-lines-dropped-survive">CON-553
+— Multiforge r4 follow-up U3: the fg_scrub multi-line test checks
+substrings, not the exact output, so reviewer mutants V2 (lines joined
+by a space) and V3 (blank lines dropped) survive</a></li>
+<li><a
+href="#con-554-multiforge-r4-follow-up-the-three-forge-docs-guide-manual-faq-move-last-modified-backwards-233000z-in-revision-3-to-174900z-in-revision-4-timestamps-must-increase-with-each-revision">CON-554
+— Multiforge r4 follow-up: the three forge docs (guide, manual, FAQ)
+move ‘Last modified’ backwards (23:30:00Z in revision 3 to 17:49:00Z in
+revision 4); timestamps must increase with each revision</a></li>
+<li><a
+href="#con-555-multiforge-r4-lander-duties-real-roadmap-item-trailers-no-placeholder-and-correct-sonnet-55-attribution-on-the-landing-commits">CON-555
+— Multiforge r4 lander duties: real Roadmap-Item trailers (no
+placeholder) and correct Sonnet 5.5 attribution on the landing
+commits</a></li>
+<li><a
+href="#con-556-gitlab-pre-release-f1-the-read-back-glab-api-call-has-no---hostname-and-the-tag-in-the-api-path-is-not-url-encoded">CON-556
+— GitLab pre-release F1: the read-back glab api call has no –hostname
+and the tag in the API path is not URL-encoded</a></li>
+<li><a
+href="#con-557-gitlab-pre-release-f2-abort-after-a-failed-mktemp-for-gl_notes-prints-aborted-before-any-write-although-pushes-already-happened">CON-557
+— GitLab pre-release F2: abort after a failed mktemp for GL_NOTES prints
+‘aborted before any write’ although pushes already happened</a></li>
+<li><a
+href="#con-558-gitlab-pre-release-f3-released_at-read-back-from-the-server-is-printed-raw-and-never-compared-with-the-requested-time">CON-558
+— GitLab pre-release F3: released_at read back from the server is
+printed raw and never compared with the requested time</a></li>
+<li><a
+href="#con-559-gitlab-pre-release-f4-a-final-run-over-an-existing-provisional-marked-gitlab-release-says-kept-and-ok-with-no-notice-no-promotion-path-and-no-doc">CON-559
+— GitLab pre-release F4: a final run over an existing PROVISIONAL-marked
+GitLab release says ‘kept’ and OK with no notice; no promotion path and
+no doc</a></li>
+<li><a
+href="#con-560-gitlab-pre-release-f5---gitlab-released-at-without-a-gitlab-spec-is-accepted-silently-the-future-check-runs-at-parse-time">CON-560
+— GitLab pre-release F5: –gitlab-released-at without a gitlab spec is
+accepted silently; the future check runs at parse time</a></li>
+<li><a
+href="#con-561-gitlab-pre-release-f6---gitlab-released-at-needs-gnu-date--d-bsd-and-macos-date-refuse-every-value-fails-safe">CON-561
+— GitLab pre-release F6: –gitlab-released-at needs GNU date -d; BSD and
+macOS date refuse every value (fails safe)</a></li>
+<li><a
+href="#con-562-gitlab-pre-release-f7-uncovered-paths-m03-m06-m11-m13-m15-m18-m20-reviewer-mutants-survive-including-the-fail-open-read-back-branches">CON-562
+— GitLab pre-release F7: uncovered paths M03, M06, M11, M13, M15, M18,
+M20 (reviewer mutants survive), including the fail-open read-back
+branches</a></li>
+<li><a
+href="#con-563-gitlab-pre-release-f8-and-f9-gl_mark-wording-ignores-the-upcoming-badge-gl_notes-created-even-without-a-gitlab-spec">CON-563
+— GitLab pre-release F8 and F9: GL_MARK wording ignores the upcoming
+badge; GL_NOTES created even without a gitlab spec</a></li>
+<li><a
+href="#con-564-gitlab-pre-release-s1-re-application-on-fix227-would-clobber-fix227s-exit-trap-trap-finish-and-lose-the-exterr-redact-and-print-step">CON-564
+— GitLab pre-release S1: re-application on fix227 would clobber fix227’s
+EXIT trap (trap finish) and lose the EXTERR redact-and-print
+step</a></li>
+<li><a
+href="#con-565-gitlab-pre-release-s2-the-new-glab-api-call-must-go-through-nt-fix227s-network-timeout-wrapper">CON-565
+— GitLab pre-release S2: the new glab api call must go through nt
+(fix227’s network timeout wrapper)</a></li>
+<li><a
+href="#con-566-gitlab-pre-release-s3-new-invocations-need-rows-in-testsreleasechannelstsv-glab-api-python3-date-grep--eq-cut-mktemp-cat-or-the-channel-census-and-lint-l1-fail">CON-566
+— GitLab pre-release S3: new invocations need rows in
+tests/release/channels.tsv (glab api, python3, date, grep -Eq, cut,
+mktemp, cat) or the channel census and lint L1 fail</a></li>
+<li><a
+href="#con-567-gitlab-pre-release-s4-server-derived-text-read-back-result-released_at-must-go-through-fix227s-redaction-helpers-own1-withheld-rc_redact_cut">CON-567
+— GitLab pre-release S4: server-derived text (read-back result,
+released_at) must go through fix227’s redaction helpers (own1, withheld,
+rc_redact_cut)</a></li>
+<li><a
+href="#con-568-gitlab-pre-release-s5-under-rc_env_clean-glab-sees-only-allow-listed-variables-pass---hostname-explicitly-gitlab_host-and-glab_config_dir-are-on-the-list">CON-568
+— GitLab pre-release S5: under rc_env_clean glab sees only allow-listed
+variables; pass –hostname explicitly (GITLAB_HOST and GLAB_CONFIG_DIR
+are on the list)</a></li>
+<li><a
+href="#con-569-gitlab-pre-release-s6-fix227s-test_release_tooling_mutationssh-catalogue-has-no-gitlab-pre-release-mutants">CON-569
+— GitLab pre-release S6: fix227’s test_release_tooling_mutations.sh
+catalogue has no GitLab pre-release mutants</a></li>
+<li><a
+href="#con-570-fix227-landing-note-9-of-21-vehicle-commits-9cd1539a-66b411ef-1089054b-7b42614d-34bbeb4e-b4526da6-858a47e2-23c301e6-and-merges-rounds-1-to-5-have-no-roadmap-item-trailer">CON-570
+— fix227 landing note: 9 of 21 vehicle commits (9cd1539a, 66b411ef,
+1089054b, 7b42614d, 34bbeb4e, b4526da6, 858a47e2, 23c301e6 and merges,
+rounds 1 to 5) have no Roadmap-Item trailer</a></li>
+<li><a
+href="#con-571-fix227-con-310-amendment-vehicle-id-add-the-leading-blanks-url-shape-to-the-rc_url_has_userinfo-scope-and-an-acceptance-criterion">CON-571
+— fix227 CON-310 amendment (vehicle id): add the leading-blanks URL
+shape to the rc_url_has_userinfo scope and an acceptance
+criterion</a></li>
+<li><a
+href="#con-572-git-identity-guard-record-the-operator-decision-of-2026-11-12-night-that-the-strict-stated-identity-model-is-accepted">CON-572
+— Git identity guard: record the operator decision of 2026-11-12 (night)
+that the strict stated-identity model is accepted</a></li>
+<li><a
+href="#con-573-apply-the-hardened-security-scripts-after-independent-review-go-with-read-back-authorised-scope-only">CON-573
+— Apply the hardened security scripts after independent review GO, with
+read-back (authorised scope only)</a></li>
+<li><a
+href="#con-574-secrets-found-in-other-own-org-repositories-report-only-repository-names-and-key-kinds-no-values-the-operator-rotates">CON-574
+— Secrets found in other own-org repositories: report only (repository
+names and key kinds, no values); the operator rotates</a></li>
+<li><a
+href="#con-575-claude_toolkit-jev-endpoint-failover-fix-is-owed-the-operator-exports-cma_jev_preferjev-typesafe-until-it-lands">CON-575
+— claude_toolkit Jev endpoint failover fix is owed: the operator exports
+CMA_JEV_PREFER=jev-typesafe until it lands</a></li>
+<li><a
+href="#con-576-issues_summarymd-and-fixed_summarymd-print-the-whole-description-in-the-summary-column-exportgo-summarydescription-so-a-row-reaches-6450-characters">CON-576
+— Issues_Summary.md and Fixed_Summary.md print the whole description in
+the Summary column (export.go summaryDescription), so a row reaches 6450
+characters</a></li>
+<li><a
+href="#con-577-workable-items-add-records-the-opened-history-row-as-byuser-whatever---created-by-says-crudgo-recordhistory-call">CON-577
+— workable-items add records the Opened history row as by=User whatever
+–created-by says (crud.go recordHistory call)</a></li>
+<li><a
+href="#con-578-workable-items-fail-open-update---status-outside-the-closed-set-exits-0-and-changes-nothing-add-with-an-unknown-type-creates-a-task">CON-578
+— workable-items fail-open: update –status outside the closed set exits
+0 and changes nothing; add with an unknown type creates a Task</a></li>
+<li><a
+href="#con-579-content-lint-for-intake-batches-wire-scriptsworkable-itemsintake_lintpy-into-the-reporting-and-landing-paths-and-the-pre-build-sweep">CON-579
+— Content lint for intake batches: wire
+scripts/workable-items/intake_lint.py into the reporting and landing
+paths and the pre-build sweep</a></li>
+<li><a
+href="#con-580-workable-items-reopen-leaves-the-obsolete_details-row-and-the-obsolete-details-body-line-on-a-reopened-item-and-validate-accepts-it-r2-9">CON-580
+— workable-items reopen leaves the obsolete_details row and the
+Obsolete-Details body line on a Reopened item, and validate accepts it
+(R2-9)</a></li>
+<li><a
+href="#con-581-workable-items-update-re-renders-the-body-header-and-drops-the-reopened-details-and-evidence-lines-that-reopen-wrote">CON-581
+— workable-items update re-renders the body header and drops the
+Reopened-Details and Evidence lines that reopen wrote</a></li>
+<li><a
+href="#con-582-workable-items-obsolete-details-and-validate-accept-a-superseding-item-that-does-not-exist-round-2-review-r2-6-d7a">CON-582
+— workable-items obsolete-details and validate accept a superseding item
+that does not exist (round-2 review R2-6, D7a)</a></li>
+<li><a
+href="#con-583-workable-items-update---severity---type---created-by-and---assigned-to-leave-the-bodys-matching-lines-stale-round-5-review-r5-6">CON-583
+— workable-items update –severity, –type, –created-by and –assigned-to
+leave the body’s matching lines stale (round-5 review R5-6)</a></li>
+<li><a
+href="#con-584-remove-the-154-pre-existing-identity-strings-home-paths-and-user-names-from-the-tracker-database-round-5-review-owed-item-5">CON-584
+— Remove the 154 pre-existing identity strings (home paths and user
+names) from the tracker database (round-5 review owed item 5)</a></li>
+<li><a
+href="#con-585-secret-scanners-skip-a-tag-that-points-straight-at-a-blob-or-tree-pr-19-review-f3">CON-585
+— Secret scanners skip a tag that points straight at a blob or tree (PR
+#19 review F3)</a></li>
+<li><a
+href="#con-586-gitleaks_run_scansh-forced-log-options-after-the-callers----and-white-space-in---log-opts-give-a-false-pass-pr-19-review-f4">CON-586
+— gitleaks_run_scan.sh: forced log options after the caller’s – and
+white space in –log-opts give a false PASS (PR #19 review F4)</a></li>
+<li><a
+href="#con-587-gitleaks-pre-flight-refuses-a-clean-repository-on-gits-rename-limit-warning-pr-19-review-f5">CON-587
+— gitleaks pre-flight refuses a clean repository on git’s rename-limit
+warning (PR #19 review F5)</a></li>
+<li><a
+href="#con-588-gitleaks-scan-tests-kill-the-six-surviving-round-1-reviewer-mutants-pr-19-review-f6">CON-588
+— gitleaks scan tests: kill the six surviving round-1 reviewer mutants
+(PR #19 review F6)</a></li>
+<li><a
+href="#con-589-gitleaks-self-check-ignores-gitleaks_config-and-may-fall-back-silently-when-the-config-file-is-missing-pr-19-review-item-7">CON-589
+— gitleaks self-check ignores GITLEAKS_CONFIG and may fall back silently
+when the config file is missing (PR #19 review item 7)</a></li>
+<li><a
+href="#con-590-secret_canonhits-misses-credential-keys-with-an-unlisted-tail-word-pr-21-review-finding-1">CON-590
+— secret_canon.hits() misses credential keys with an unlisted tail word
+(PR #21 review finding 1)</a></li>
+<li><a
+href="#con-591-secret-readers-miss-an-unquoted-identified-by-value-heredoc-values-and-leet-or-rot13-key-names-pr-21-review-finding-2">CON-591
+— Secret readers miss an unquoted IDENTIFIED BY value, heredoc values
+and leet or rot13 key names (PR #21 review finding 2)</a></li>
+<li><a
+href="#con-592-git-env-census-add-a---no-recurse-symbolic-ref-read-needle-and-kill-the-symref_read-survivors-pr-22-review-item-3">CON-592
+— git-env census: add a –no-recurse symbolic-ref read needle and kill
+the SYMREF_READ survivors (PR #22 review item 3)</a></li>
+<li><a
+href="#con-593-issuesmd-export-con-112-and-con-113-text-devnull-breaks-the-pandoc-render-pr-17-r10-readme">CON-593
+— Issues.md export: CON-112 and CON-113 text ‘&lt;/dev/null)’ breaks the
+pandoc render (PR #17 r10 README)</a></li>
+<li><a
+href="#con-594-operator-decision-ready-for-testing-items-that-state-no-scheduled-verification-job-pr-17-r3-follow-up-f1">CON-594
+— Operator decision: Ready-for-testing items that state no scheduled
+verification job (PR #17 r3 follow-up F1)</a></li>
+<li><a
+href="#con-595-tag_and_releasesh-aborts-when-two-remotes-name-one-repository-and-the-vasic-digital-release-leg-has-no-flag-relprep-checklist-b2b3b4">CON-595
+— tag_and_release.sh aborts when two remotes name one repository, and
+the vasic-digital release leg has no flag (relprep checklist
+B2/B3/B4)</a></li>
+<li><a
+href="#con-596-release-tests-pin-the-unicode-version-for-the-pvl-floors-fix-the-redirect-order-at-test_tag_and_releasesh706-pr-17-r4-p4p6">CON-596
+— Release tests: pin the Unicode version for the pvl floors; fix the
+redirect order at test_tag_and_release.sh:706 (PR #17 r4 P4/P6)</a></li>
+<li><a
+href="#con-597-jev-decision-layer-vehicle-register-the-round-14-no-go-findings-pr-20-merged-provisional-at-fe8aad96">CON-597
+— Jev decision-layer vehicle: register the round-14 NO-GO findings (PR
+#20 merged PROVISIONAL at fe8aad96)</a></li>
+<li><a
+href="#con-598-workable-items-r6-export-renders-severity-from-the-column-so-a-body-without-the-line-fails-diff-until-repair-bodies">CON-598
+— workable-items r6 export renders <strong>Severity:</strong> from the
+column, so a body without the line fails diff until
+repair-bodies</a></li>
+<li><a
+href="#con-600-consumer-constitution-change-requests-tracked-backlog-document-and-one-workable-item-per-open-request">CON-600
+— Consumer Constitution change requests: tracked backlog document and
+one workable item per open request</a></li>
+<li><a
+href="#con-601-mirror-the-consumer-request-items-to-the-issues-of-every-declared-upstream-section-114300-is-default-off-here">CON-601
+— Mirror the consumer-request items to the Issues of every declared
+upstream (section 11.4.300 is default OFF here)</a></li>
+<li><a
+href="#con-602-agent-concurrency-cap-engine-derived-from-the-constitution-maxdefaultmin-sets-environment-override-automatic-fallback-inherited-by-consumers">CON-602
+— Agent concurrency cap engine derived from the Constitution:
+max/default/min sets, environment override, automatic fallback,
+inherited by consumers</a></li>
+<li><a
+href="#con-603-constitution-command-deblock-blocker-resolution-protocol-aliases-brp-and-unblock">CON-603
+— Constitution command /deblock (blocker-resolution protocol, aliases
+/brp and /unblock)</a></li>
+<li><a
+href="#con-604-constitution-command-solo-unattended-autonomous-mode-aliases-afk-and-autonomous">CON-604
+— Constitution command /solo (unattended autonomous mode, aliases /afk
+and /autonomous)</a></li>
+<li><a
+href="#con-605-constitution-command-continue-session-recovery-protocol-respawn-dead-agents-lose-no-work">CON-605
+— Constitution command /continue (session recovery protocol: respawn
+dead agents, lose no work)</a></li>
+<li><a
+href="#con-606-constitution-command-check_progress-progress-tick-loop-fan-out-fix-pipeline-convergence-and-budget">CON-606
+— Constitution command /check_progress (progress tick loop: fan-out, fix
+pipeline, convergence and budget)</a></li>
+<li><a
+href="#con-607-constitution-command-factory-create_command-manufacture-a-tested-documented-landed-and-loaded-command-from-name-material-sample-prompt-and-additions">CON-607
+— Constitution command factory /create_command (manufacture a tested,
+documented, landed and loaded command from name, material, sample prompt
+and additions)</a></li>
+<li><a
+href="#con-608-constitution-command-report_issue-alias-issue-intake-roadmap-group-assignment-item-creation-investigation-and-tracker-sync">CON-608
+— Constitution command /report_issue (alias /issue): intake,
+Roadmap-group assignment, item creation, investigation and tracker
+sync</a></li>
+<li><a
+href="#con-609-documentation-help-and-autocompletion-for-every-constitution-command-the-command-prompts-live-in-this-repository">CON-609
+— Documentation, help and autocompletion for every Constitution command;
+the command prompts live in this repository</a></li>
+<li><a
+href="#con-610-heartbeat-as-a-root-mechanism-minimal-event--and-callback-driven-still-detecting-stuck-work">CON-610
+— Heartbeat as a root mechanism: minimal, event- and callback-driven,
+still detecting stuck work</a></li>
+<li><a
+href="#con-611-detect-endless-working-loops-runs-that-never-complete-or-complete-after-days-in-every-consuming-project-before-and-during-execution">CON-611
+— Detect endless working loops (runs that never complete or complete
+after days) in every consuming project, before and during
+execution</a></li>
+<li><a
+href="#con-616-ship-nothing-unverified-release-quality-gate-against-the-union-of-recent-releases-with-a-coverage-matrix">CON-616
+— Ship nothing unverified: release quality gate against the union of
+recent releases, with a coverage matrix</a></li>
+<li><a
+href="#con-617-release-progress-document-mechanism-one-generated-always-current-progress-document-per-upcoming-release">CON-617
+— Release progress document mechanism: one generated, always-current
+progress document per upcoming release</a></li>
+<li><a
+href="#con-618-agent-labels-print-model-names-only-when-a-switch-is-on-agent_label_model_names-default-off">CON-618
+— Agent labels print model names only when a switch is on
+(AGENT_LABEL_MODEL_NAMES, default off)</a></li>
+<li><a
+href="#con-619-bounded-sessions-and-lanes-handoff-watchdog-lane-length-cap-and-automatic-context-clearing-between-tasks">CON-619
+— Bounded sessions and lanes: handoff watchdog, lane length cap and
+automatic context clearing between tasks</a></li>
+<li><a
+href="#con-620-new-version-of-the-constitution-setup-prompt-docspromptssetuplatestmd-carrying-the-token-efficiency-rules">CON-620
+— New version of the Constitution setup prompt
+(docs/prompts/setup/latest.md) carrying the token-efficiency
+rules</a></li>
+<li><a
+href="#con-621-lane-agent-definitions-exclude-tools-no-lane-uses-artifact-and-claude-docs-tools-to-shrink-every-lane-request">CON-621
+— Lane agent definitions exclude tools no lane uses (Artifact and Claude
+Docs tools) to shrink every lane request</a></li>
+<li><a
+href="#con-622-dispatch_stampsh-refuses-a-dispatch-without-class-so-the-tier-policy-applies">CON-622
+— dispatch_stamp.sh refuses a dispatch without class= so the tier policy
+applies</a></li>
+<li><a
+href="#con-623-release-and-debug-build-trees-split-the-constitution-part-of-operator-decision-d-op-4">CON-623
+— Release and debug build trees split: the Constitution part of operator
+decision D-OP-4</a></li>
+<li><a
+href="#con-624-open-pull-requests-48-49-and-50-anchor-114301-is-claimed-twice-operator-acceptance-owed">CON-624
+— Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice;
+operator acceptance owed</a></li>
+<li><a
+href="#con-625-section-114140-amendment-prefix-chains-keep-the-inner-prefix-clauses-h-to-k-ordered-by-the-operator">CON-625
+— Section 11.4.140 amendment: prefix chains keep the inner prefix
+(clauses H to K), ordered by the operator</a></li>
+<li><a
+href="#con-626-reconcile-root-sections-114290-114292-114288-and-114156-with-a-consumers-recorded-decisions-amendment-or-narrower-reading-per-anchor">CON-626
+— Reconcile root sections 11.4.290, 11.4.292, 11.4.288 and 11.4.156 with
+a consumer’s recorded decisions (amendment or narrower reading, per
+anchor)</a></li>
+<li><a
+href="#con-627-measure-mechanical-enforcement-of-the-curriculum-derived-anchors-114239-to-114262">CON-627
+— Measure mechanical enforcement of the curriculum-derived anchors
+11.4.239 to 11.4.262</a></li>
+<li><a
+href="#con-628-verify-the-backlog-rows-marked-unconfirmed-and-set-each-to-landed-open-or-superseded-with-evidence">CON-628
+— Verify the backlog rows marked UNCONFIRMED and set each to landed,
+open or superseded with evidence</a></li>
+<li><a
+href="#con-629-set-the-114238-escape-ratchet-initial-baseline-operator-decision">CON-629
+— Set the §11.4.238 escape-ratchet initial baseline (operator
+decision)</a></li>
+<li><a
+href="#con-632-go-engine-tests-block-over-300s-when-tmpdir-is-on-the-d17-mount-95s-on-tmp">CON-632
+— Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s
+on /tmp</a></li>
+<li><a
+href="#con-634-updatesh-ap_drop-check-then-drop-toctou-can-drop-another-processs-stash-entry">CON-634
+— update.sh ap_drop: check-then-drop TOCTOU can drop another process’s
+stash entry</a></li>
+<li><a
+href="#con-635-updatesh-nits-from-independent-review-tmpdir-glob-metachars-break-temp-reaping-merge-tree-failure-misattributed">CON-635
+— update.sh nits from independent review: TMPDIR glob metachars break
+temp reaping; merge-tree failure misattributed</a></li>
+<li><a
+href="#con-638-deepwiki-ask-deepwiki-badge-auto-inserted-for-every-constitution-consumer-only-when-the-repo-is-verified-indexed">CON-638
+— DeepWiki ‘Ask DeepWiki’ badge auto-inserted for every Constitution
+consumer, only when the repo is verified indexed</a></li>
+<li><a
+href="#con-639-mandatory-pr-driven-delivery-flow-with-independent-agent-review-honouring-never-a-stuck-pr">CON-639
+— Mandatory PR-driven delivery flow with independent agent review,
+honouring ‘never a stuck PR’</a></li>
+<li><a
+href="#con-640-documentation-debt-1283-scripts-lack-a-docsscripts-companion-guide-452-docs-lack-a-revision-header-461-docs-orphaned-from-readme">CON-640
+— Documentation debt: 1283 scripts lack a docs/scripts companion guide,
+452 docs lack a revision header, 461 docs orphaned from README</a></li>
+<li><a
+href="#con-255-fc_timer_run-keeps-a-callers-ignored-intquit-only-for-the-sigint-trap--p-spelling-posix-mode-prints-int-review-r2-f1">CON-255
+— fc_timer_run keeps a caller’s ignored INT/QUIT only for the ‘SIGINT’
+trap -p spelling; posix mode prints ‘INT’ (review R2-F1)</a></li>
+<li><a
+href="#con-257-review_record-suites-that-skip-proof-legs-print-note-skipped-and-exit-0-read-as-pass-review-r2-f3">CON-257
+— review_record suites that skip proof legs print NOTE SKIPPED and exit
+0, read as PASS (review R2-F3)</a></li>
+<li><a
+href="#con-641-slsa-build-level-2-is-not-met-no-hosted-build-platform-no-signed-provenance-no-sbom">CON-641
+— SLSA Build Level 2 is not met: no hosted build platform, no signed
+provenance, no SBOM</a></li>
+<li><a
+href="#con-642-no-11440-retest-evidence-exists-for-the-current-tree-while-v734-v736-shipped-provisional-on-a-non-green-retest">CON-642
+— No 11.4.40 retest evidence exists for the current tree while
+v73.4-v73.6 shipped PROVISIONAL on a non-green retest</a></li>
+<li><a
+href="#con-643-scheduled-work-mcp-registration-points-at-a-binary-no-launcher-builds-so-the-server-cannot-start-on-a-fresh-clone">CON-643
+— scheduled-work MCP registration points at a binary no launcher builds,
+so the server cannot start on a fresh clone</a></li>
+<li><a
+href="#con-644-a-fresh-checkout-has-0-of-27-submodules-initialised-and-no-gate-reports-which-capabilities-that-removes">CON-644
+— A fresh checkout has 0 of 27 submodules initialised and no gate
+reports which capabilities that removes</a></li>
+<li><a
+href="#con-645-the-114210-operator-request-auto-capture-hook-is-not-wired-no-claudesettingsjson-and-no-userpromptsubmit-writer-for-docsrequestshistorymd">CON-645
+— The 11.4.210 operator-request auto-capture hook is not wired: no
+.claude/settings.json and no UserPromptSubmit writer for
+docs/requests/history.md</a></li>
+<li><a
+href="#con-646-114260b2-observability-mechanisms-are-absent-no-correlation-id-across-async-boundaries-and-no-crash-free-release-gate">CON-646
+— 11.4.260(B)(2) observability mechanisms are absent: no correlation id
+across async boundaries and no crash-free release gate</a></li>
+<li><a
+href="#con-647-the-readiness-badge-is-a-composite-of-the-other-badges-not-the-114260-invariant-set-and-no-machine-gate-reads-the-component-x-invariant-ledger">CON-647
+— The readiness badge is a composite of the other badges, not the
+11.4.260 invariant set, and no machine gate reads the component x
+invariant ledger</a></li>
+<li><a
+href="#con-648-no-machine-check-binds-the-four-mandated-status-documents-to-reality-an-absent-slsa-record-capability-matrix-readiness-tracker-or-request-ledger-was-invisible">CON-648
+— No machine check binds the four mandated status documents to reality:
+an absent SLSA record, capability matrix, readiness tracker or request
+ledger was invisible</a></li>
+<li><a
+href="#con-649-build-toolchain-versions-are-unpinned-so-rendered-artifacts-are-not-reproducible-across-hosts">CON-649
+— Build toolchain versions are unpinned, so rendered artifacts are not
+reproducible across hosts</a></li>
+<li><a
+href="#con-650-installsh-downloads-setupsh-from-a-raw-url-and-executes-it-with-no-digest-pin">CON-650
+— install.sh downloads setup.sh from a raw URL and executes it with no
+digest pin</a></li>
+<li><a
+href="#con-651-the-tracker-exporter-drops-the-11444-revision-header-from-the-generated-summaries">CON-651
+— The tracker exporter drops the 11.4.44 revision header from the
+generated summaries</a></li>
+<li><a
+href="#con-652-full-suite-tree_ident-the-submodule-foreach-command-became-two-argv-entries-in-a-lint-change-so-every-checkout-with-an-initialised-submodule-reports-dirtyunknown-partial-dirty-tree-rc-10-never-a-11440-retest">CON-652
+— full-suite tree_ident: the submodule foreach command became TWO argv
+entries in a lint change, so every checkout with an initialised
+submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a
+11.4.40 retest)</a></li>
+<li><a
+href="#con-653-git-env-census-does-not-pass-on-main-171-tracked-code-files-are-unscrubbed-160-added-11-edited-after-the-con-402-landing-because-no-seam-runs-the-census">CON-653
+— git-env census does not PASS on main: 171 tracked code files are
+UNSCRUBBED (160 added, 11 edited after the CON-402 landing) because no
+seam runs the census</a></li>
+<li><a
+href="#con-654-cm_oracle_strategy_named_and_independentsh-is-permanently-red-221-files-are-above-the-committed-ratchet-baseline-at-head">CON-654
+— cm_oracle_strategy_named_and_independent.sh is permanently RED: 221
+files are above the committed ratchet baseline at HEAD</a></li>
+<li><a
+href="#con-655-fastcycle-r6-mutation-runner-cannot-run-13-of-420-anchors-drifted-census-fails-fast-before-any-mutant">CON-655
+— fastcycle r6 mutation runner cannot run: 13 of 420 anchors drifted,
+census fails fast before any mutant</a></li>
+</ul>
 <h2
 id="con-001-speckit-f-a-assert-the-reduced-label-in-the-pass-verdict-line">CON-001
 — speckit F-A: assert the REDUCED label in the PASS verdict line</h2>
