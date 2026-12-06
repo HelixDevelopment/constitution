@@ -1,0 +1,8 @@
+label=green_arc2 mode=git_dir script=scripts/gates/cm_anchor_record_complete.sh rc=0 seconds=2
+repo_head=549451ce962ef8ceb549de2330d68f487d58cc96
+sentinel_fingerprint_before=0f133a32052636c983e565d9c55666f1bd770ba80a617e942aa5544efbf7d220
+sentinel_fingerprint_after=0f133a32052636c983e565d9c55666f1bd770ba80a617e942aa5544efbf7d220
+sentinel_head_before=dd5d939f073467bc6a0d7a5ecde3f00053d5ac85 after=dd5d939f073467bc6a0d7a5ecde3f00053d5ac85 branch_before=refs/heads/sentinel after=refs/heads/sentinel
+sentinel_index_entries_after=1
+SENTINEL=UNCHANGED
+--- log tail ---

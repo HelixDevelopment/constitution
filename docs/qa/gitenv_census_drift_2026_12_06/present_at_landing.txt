@@ -1,0 +1,11 @@
+scripts/codegraph/codegraph_mcp_health.py
+scripts/codegraph/codegraph_mcp.sh
+scripts/codegraph/codegraph_scope_guard.py
+scripts/codegraph/scope_render.py
+scripts/constitution_ext/wiring_ledger.py
+scripts/extensions/validate_bridge_mutation_test.sh
+scripts/fastcycle/tests/test_consumer_required_mutations.sh
+scripts/full_suite/run_full_suite.py
+scripts/jev/lib_decide.sh
+tests/release/channel_census.py
+tests/release/env_census.py
