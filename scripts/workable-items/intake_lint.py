@@ -103,17 +103,16 @@ import binascii
 import functools
 import hashlib
 import html
+import importlib.util as _ilu
 import os
+import os as _ge_os
 import re
 import sqlite3
 import sys
-import importlib.util as _ilu
 import unicodedata
 import urllib.parse
 
-import os as _ge_os
-
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]:
     _ge_os.environ.pop(_ge_v, None)
 
 
@@ -133,14 +132,7 @@ def _load_canon():
 
 CANON = _load_canon()
 
-STOP = set(
-    "the a an on in of to is and or for with by from not no as at be it its this that are was when "
-    "into than then there their these those over under after again only also each every item items "
-    "vehicle review issue issues sync same other another says said already whose must change changes "
-    "class instance level different symptom related parent links both have here need needs "
-    "owed which where while about against before being does done like more most much such some what "
-    "they them will would should could".split()
-)
+STOP = {"the", "a", "an", "on", "in", "of", "to", "is", "and", "or", "for", "with", "by", "from", "not", "no", "as", "at", "be", "it", "its", "this", "that", "are", "was", "when", "into", "than", "then", "there", "their", "these", "those", "over", "under", "after", "again", "only", "also", "each", "every", "item", "items", "vehicle", "review", "issue", "issues", "sync", "same", "other", "another", "says", "said", "already", "whose", "must", "change", "changes", "class", "instance", "level", "different", "symptom", "related", "parent", "links", "both", "have", "here", "need", "needs", "owed", "which", "where", "while", "about", "against", "before", "being", "does", "done", "like", "more", "most", "much", "such", "some", "what", "they", "them", "will", "would", "should", "could"}
 REPRO_TOKENS = [
     "reproduced-live",
     "reproduced-host-fixture",
@@ -1367,9 +1359,7 @@ def credential_value(tier, v, quote, allow_space=False, generic_ld=True):
         _TICKET_VALUE.match(v) or _VERSION_VALUE.match(v)
     ):
         return False
-    if tier == "short" and v[0] in ".>":
-        return False
-    return True
+    return not (tier == "short" and v[0] in ".>")
 
 
 def _tier(m):
@@ -2175,7 +2165,7 @@ def closure_evidence(r):
 
 def expected_lines(r):
     """The exact header line each EXACT_KEYS key must carry, or None when it must be absent."""
-    exp: "dict[str, str | None]" = {
+    exp: dict[str, str | None] = {
         "Status": "**Status:** {}".format(col(r, "status")),
         "Type": "**Type:** {}".format(col(r, "type")),
     }
