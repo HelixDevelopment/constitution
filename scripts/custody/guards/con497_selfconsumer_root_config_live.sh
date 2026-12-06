@@ -73,7 +73,18 @@ set -uo pipefail
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-REPO="$(cd "$HERE/../../.." && pwd)"
+# Resolved by the ONE shared resolver (§11.4.251), never by a copied
+# line: $CUSTODY_GUARD_REPO wins, then `git rev-parse --show-toplevel`
+# of this guard, then the guard's own relative fallback (a live-target
+# deployment root is not a git work tree). See guard_paths.sh.
+# Out of the box for EVERY consumer project: an override names the tree, so
+# the resolver is loaded from THERE when this guard is invoked from a copy
+# outside the repository; otherwise from beside the guard (§11.4.35).
+GUARD_PATHS_LIB="${CUSTODY_GUARD_REPO:+${CUSTODY_GUARD_REPO}/scripts/custody/guards/lib/guard_paths.sh}"
+[ -n "$GUARD_PATHS_LIB" ] && [ -f "$GUARD_PATHS_LIB" ] || GUARD_PATHS_LIB="${HERE}/lib/guard_paths.sh"
+# shellcheck disable=SC1090 # the resolver path is $CUSTODY_GUARD_REPO-aware at run time
+. "$GUARD_PATHS_LIB" || { echo "VERDICT: FAIL cannot load the shared repository resolver (guard_paths.sh): tried ${GUARD_PATHS_LIB}"; exit 2; }
+REPO="$(guard_repo_root "$HERE" "$HERE/../../..")" || { echo "VERDICT: FAIL no repository could be resolved (§11.4.6: the guard does not guess one)"; exit 2; }
 ARTIFACT="${DEFAULT_ARTIFACT:-${REPO}/scripts/gates/cm_pr_delivery_account_name_free.sh}"
 
 while [ $# -gt 0 ]; do

@@ -21,7 +21,10 @@
 #
 # CLASSES BLOCKED (each maps to a constitutional clause):
 #   - Raw host-direct emulator / adb-install / am-instrument  → §6.X / §6.V / §6.AG
-#   - git push --force / -f / --force-with-lease / --no-verify / --no-gpg-sign → §6.T.3
+#   - git push --force / -f / --force-with-lease / --mirror / +<refspec> / --no-verify /
+#     --no-gpg-sign → §6.T.3  (`--mirror` added 2026-12-08: it force-updates AND deletes refs
+#     on the remote, so it is a force-push by behaviour; §11.4.113 has no escape hatch and
+#     CM-NO-FORCE-PUSH-ABSOLUTE failed on it before this line existed)
 #   - sudo / su                                               → §6.U
 #   - host power management (suspend/hibernate/poweroff/...)  → Host Stability Directive
 #
@@ -650,7 +653,8 @@ while IFS= read -r fp_clause; do
     if [[ "$fp_clause" =~ (^|[[:space:]])--force([^[:alnum:]_-]|$) ]] ||
        [[ "$fp_clause" =~ (^|[[:space:]])-f([^[:alnum:]_-]|$) ]] ||
        [[ "$fp_clause" =~ (^|[[:space:]])--force-with-lease([^[:alnum:]_-]|$) ]] ||
-       [[ "$fp_clause" =~ (^|[[:space:]])\+[^[:space:]] ]]; then
+       [[ "$fp_clause" =~ (^|[[:space:]])\+[^[:space:]] ]] ||
+       [[ "$fp_clause" =~ (^|[[:space:]])--mirror([^[:alnum:]_-]|$) ]]; then
       block "§6.T.3 force-push" "$FORCE_MSG"
     fi
   fi

@@ -45,7 +45,18 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-REPO="$(cd "$HERE/../../.." && pwd)"
+# Resolved by the ONE shared resolver (§11.4.251), never by a copied
+# line: $CUSTODY_GUARD_REPO wins, then `git rev-parse --show-toplevel`
+# of this guard, then the guard's own relative fallback (a live-target
+# deployment root is not a git work tree). See guard_paths.sh.
+# Out of the box for EVERY consumer project: an override names the tree, so
+# the resolver is loaded from THERE when this guard is invoked from a copy
+# outside the repository; otherwise from beside the guard (§11.4.35).
+GUARD_PATHS_LIB="${CUSTODY_GUARD_REPO:+${CUSTODY_GUARD_REPO}/scripts/custody/guards/lib/guard_paths.sh}"
+[ -n "$GUARD_PATHS_LIB" ] && [ -f "$GUARD_PATHS_LIB" ] || GUARD_PATHS_LIB="${HERE}/lib/guard_paths.sh"
+# shellcheck disable=SC1090 # the resolver path is $CUSTODY_GUARD_REPO-aware at run time
+. "$GUARD_PATHS_LIB" || { echo "VERDICT: FAIL cannot load the shared repository resolver (guard_paths.sh): tried ${GUARD_PATHS_LIB}"; exit 2; }
+REPO="$(guard_repo_root "$HERE" "$HERE/../../..")" || { echo "VERDICT: FAIL no repository could be resolved (§11.4.6: the guard does not guess one)"; exit 2; }
 ARTIFACT="${DEFAULT_ARTIFACT:-${REPO}/scripts/codegraph/codegraph_guard.sh}"
 
 while [ $# -gt 0 ]; do

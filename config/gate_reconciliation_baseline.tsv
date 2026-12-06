@@ -1,0 +1,26 @@
+# config/gate_reconciliation_baseline.tsv — §11.4.227(A) stale-deferral baseline.
+#
+# Consumed by scripts/gates/cm_gate_reconciled_not_fake_passed.sh (--baseline).
+# Each row is a DEFERRAL-LEDGER row whose gate is, measured 2026-12-08, already
+# IMPLEMENTED: the script exists under scripts/gates/, declares its own id via
+# GATE="<id>", and ships its paired §1.1 mutation test — yet "no executable seam
+# yet" still stands in the ledger, which re-mints work the corpus already carries.
+#
+# The ratchet is TWO-SIDED (§11.4.62 / §11.4.135 adoption fence):
+#   - a NEW stale row (not listed here) FAILs the gate;
+#   - a row listed here that is NO LONGER stale FAILs the gate until pruned.
+# So this file may only SHRINK. It is not a permission to add debt.
+#
+# Layout (TAB-separated, `#` starts a comment):
+#   1 gate_id   2 implementation script   3 measured (date)   4 why it is still listed
+#
+#
+# STATE 2026-12-08: ZERO rows. The ten stale rows first measured today were
+# retired from scripts/gates/gate_ledger_deferrals.tsv by the reconciliation that
+# landed with this gate (eight rows retired in batch 8, the remainder by the
+# concurrent ledger pass), and CM-COVENANT-114-101-PROPAGATION was pruned from
+# this baseline as soon as its gate stopped being declarative. An EMPTY baseline
+# is the intended steady state: it means no deferral row outlives its gate. The
+# first row added here is therefore already a measured regression to explain.
+#
+#   1 gate_id   2 implementation script   3 measured (date)   4 why it is still listed

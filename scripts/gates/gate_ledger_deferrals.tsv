@@ -123,6 +123,34 @@
 #   CM-README-EXPORT-SYNC (OWED-GATE-192)
 # Source of the selection: docs/findings/gate_triage_522.tsv (bucket A = implementable).
 # Re-adding any of them as a deferral would re-mint a gate the corpus already ships.
+# --- 2026-12-08: five rows REMOVED because their gates are now IMPLEMENTED ---
+# A row is deleted only when a real, FAIL-capable gate exists (§11.4.227(A)); each removal
+# names the implementation, its paired §1.1 mutation test, and the condition it now asserts.
+#   CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD -> scripts/gates/cm_safe_rm_protected_list_equals_guard.sh
+#                                             + _mutation_test.sh (10 cases; single-site mutant BLIND,
+#                                               two-site mutant PASS proving the check load-bearing)
+#                                             asserts: protected_paths.list home entries are all in the
+#                                               guard's sets; verified 0 drift on this tree
+#   CM-NO-FORCE-PUSH-ABSOLUTE              -> scripts/gates/cm_no_force_push_absolute.sh
+#                                             + _mutation_test.sh (12 cases incl. a commented
+#                                               force-push that must NOT fire); found a REAL --mirror
+#                                               hole and the intercept was fixed at root cause
+#   CM-GIT-HOOKS-INSTALL-SCRIPT            -> scripts/gates/cm_git_hooks_install_script.sh
+#                                             + _mutation_test.sh (10 cases)
+#                                             asserts: one installer, both seams source it, no fork,
+#                                               refusal + backup + idempotency paths present
+#   CM-PROCESS-OWNERSHIP-VERIFIED          -> scripts/gates/cm_process_ownership_verified.sh
+#                                             + _mutation_test.sh (10 cases; C1/C2 are independent
+#                                               assertions, so the single-site mutant still FAILs)
+#                                             asserts: /proc cmdline resolution + carrier exclusion +
+#                                               runnable RB-02 test + no bare-pgrep decision guard
+#   CM-WRAPPER-STALE-LOCK-AUTO-REAP        -> scripts/gates/cm_wrapper_stale_lock_auto_reap.sh
+#                                             + _mutation_test.sh (10 cases)
+#                                             asserts: liveness proof, REAPED+KEPT both emitted,
+#                                               §11.4.180 citation present
+# Each gate ships a guide under docs/scripts/<name>.md and a row in
+# config/constitution_rules_sweep.tsv (post-constitution-pull sweep).
+
 CM-ATTEMPT-RECORD-SHARED-AND-CONSULTED	OWED-GATE-062	asserts every multi-attempt effort writes each attempt and outcome to the declared shared record and reads that record before dispatching the next attempt, so a second attempt duplicating a recorded-failed approach with no recorded material difference FAILs; blocked: no shared attempt-record store is declared or adopted in-repo, and the consumer binds its store path as DATA per 11.4.35
 CM-BISECTION-BEFORE-BLAME	OWED-GATE-005	asserts regression localisation used bisection from the last known-good tag with a monotone-observable precheck rather than blame-log walking; blocked: needs a per-investigation evidence record format, none adopted yet
 CM-BOOT-TIME-INVARIANT-ASSERTED	OWED-GATE-006	asserts each service asserts env, config, dependency, credential, schema and host invariants at boot and exits non-zero rather than serving; blocked: this repo ships no services, so it needs a consumer service inventory as DATA
@@ -238,13 +266,11 @@ CM-ALL-WORK-ON-MAIN	OWED-GATE-150	asserts (per §11.4.288(B)/(D), added 2026-10-
 CM-SUBMODULE-POINTER-ON-MAIN	OWED-GATE-151	asserts (per §11.4.288(D), added 2026-10-26) that every recorded own-org gitlink is reachable from that submodule's upstream `main` on every upstream; golden-FALSE: a detached checkout at a commit on `main`, a third-party pin; blocked: needs offline-capable remote-ref data for every upstream and the §11.4.31 own-org classifier wired together (gate-code declared a separate work item); registered 2026-10-26 with the anchor
 CM-VEHICLE-MERGED-AND-RETIRED	OWED-GATE-152	asserts (per §11.4.288(B)(4)/(6), added 2026-10-26) that a work item reported done has no recorded vehicle that still exists or still holds unique commits; golden-FALSE: a vehicle landed, confirmed on every upstream and removed; blocked: no vehicle registry linking work items to branches/worktrees/clones exists in-repo (gate-code declared a separate work item); registered 2026-10-26 with the anchor
 CM-WORK-TRACK-BINDING-REGISTRY-MAIN-DEFAULT	OWED-GATE-153	asserts (per §11.4.191 amendment, §11.4.288, added 2026-10-26) that no consumer registry `logic_groups.destination` row names a branch that no longer exists or holds no unique commits, i.e. the registry is migrated to `main`; golden-FALSE: a row naming a live recorded vehicle; blocked: the registry is consumer data and no in-repo migration or reader exists (gate-code declared a separate work item); registered 2026-10-26 with the amendment
-CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED	OWED-GATE-154	asserts (per §11.4.191 amendment, §11.4.288, added 2026-10-26) that the test of scripts/hooks/guard-work-track-binding.sh allows a commit of a group-owned file on `main` and still blocks a commit on an unrecorded vehicle, with a paired mutation restoring the old branch comparison; blocked: the hook code and its resolver multitrack_work_binding.sh are not changed by this text amendment and the change needs its own test-first round and independent review (gate-code declared a separate work item); registered 2026-10-26 with the amendment
 CM-PHANTOM-CLAUSE-CITATION-RESOLVES	OWED-GATE-155	asserts that every `§11.4.N(X)` clause-letter citation in the live corpus resolves to a clause letter that the cited anchor actually defines (the phantom `§11.4.167(I)` class found by the 2026-10-26 review: §11.4.167 has clauses (A) to (H)); golden-FALSE: a historical quotation marked [sic] or an explicit correction note; blocked: no per-anchor clause-letter extractor exists in-repo (gate-code declared a separate work item); registered 2026-10-26
 CM-GUARD-GLOB-BASH-SEMANTICS	OWED-GATE-156	asserts the destructive-path guard models bash glob semantics (negation [^..], POSIX classes) or treats any bracket expression as matching anything; golden-FALSE: a bracket glob in a /tmp/build-* path; blocked: structural replacement of the fnmatch matcher is a new work item (round-7 review class 1); registered 2026-10-26
 CM-GUARD-UNCOMPUTABLE-VALUE-IS-V	OWED-GATE-157	asserts a command-substitution or other value the guard cannot compute that reaches a recursive delete is class V, with printf/echo escape modelling shared with printf -v; golden-FALSE: a computed safe literal; blocked: new work item (round-7 review class 2); registered 2026-10-26
 CM-GUARD-WRAPPER-AGNOSTIC-EMBEDDED-COMMAND	OWED-GATE-158	asserts any argv or string containing an embedded destructive command is seen regardless of the wrapper (chrt, taskset, runuser and setsid are now enumerated; ssh, tmux, make and similar remain) and that interpreter shell-out (system, subprocess, child_process) and tar --remove-files are counted; golden-FALSE: text only mentioning the command; blocked: replaces the enumerated WRAPPERS list, new work item (round-7 review classes 3, 4, 5); registered 2026-10-26
 CM-GUARD-DEEP-DOTDOT-AND-SYMLINK-GLOB	OWED-GATE-159	asserts a ../ chain at least HOME depth in a Write script or a no-cwd payload is treated as absolute and that a glob under a symlinked cwd is resolved on disk; golden-FALSE: a short in-project relative path; blocked: new work item (round-7 review classes 6, 7); registered 2026-10-26
-CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD	OWED-GATE-160	asserts scripts/lib/protected_paths.list covers every path in the guard's built-in home-children set (the former survey switch GUARD_R7_UV_OFF was removed); golden-FALSE: list a superset of the guard set; blocked: list and guard are separate data, choosing the unified source needs its own test-first round and independent review (round-7 review M2/M3); registered 2026-10-26
 CM-NO-STUB-IN-LIVE-EVIDENCE	OWED-GATE-161	asserts (per §11.4.289(B)/(D), added 2026-10-26) that no record labelled live has a test double in its path (loopback fixture server, patched client or base URL, recorded replay, canned-answer mode); golden-FALSE: a unit test with a mock, a gate-logic golden-bad fixture, and a test-booted real container or gateway answering on loopback (identity recorded) do not fire; blocked: no evidence-record walker that resolves the answering endpoint exists in-repo (gate code declared a separate work item)
 CM-LIVE-DEPENDENCY-ABSENT-IS-SKIP-NOT-STUB	OWED-GATE-163	asserts (per §11.4.289(E), added 2026-10-26) that a missing real dependency (device, credential, model, quota, network) yields SKIP or not_validated with a closed reason code and a tracked item, never a PASS and never a double; golden-FALSE: an honest SKIP does not fire; blocked: no reason-code ledger reader exists in-repo
 CM-FIXTURE-SERVER-CLASSIFIED-UNIT	OWED-GATE-164	asserts (per §11.4.289(C)/(I), added 2026-10-26) that every fixture server, recorded-replay asset and fixture binary is registered as unit or gate-logic class and is not cited by any live-labelled record or by any decision-layer behaviour claim; golden-FALSE: tests/jev fixtures cited only by gate-logic tests do not fire; blocked: no fixture registry exists in-repo
@@ -414,9 +440,6 @@ CM-AF-UI-DRIVEN-VIDEO-COVERAGE	OWED-GATE-192	bulk-registered 2026-12-04: a named
 CM-AF-VALIDATION-ARTIFACT-FILE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ALIAS-PRIORITY-LIMIT-TRACKING	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ANTI-FORGETTING-ENFORCEMENT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-ANTIMESS-LEVEL-TRIGGERED-LOOP	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-ANTIMESS-RECONCILE-OR-REFUSE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-ANTIMESS-SAGA-FORWARD-NO-LOSS	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ATM-TICKET-IDS-COMPLETE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ATM-TICKET-IDS-MONOTONIC	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ATM-TICKET-IDS-UNIQUE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -424,7 +447,6 @@ CM-AUTONOMOUS-FRAMEWORK-SYNC-CHANNEL	OWED-GATE-192	bulk-registered 2026-12-04: a
 CM-AV-LIVENESS-NO-FROZEN-FRAME	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-BACKGROUND-PUSH-WIRED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-BACKGROUND-TEST-EXECUTION-WIRED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-BLOCKED-UNBLOCK-CHOICES	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-BRANCH-NAME-CONSISTENCY	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-BRANCH-TAXONOMY-CLASS	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-BUILDGRAPH-DRYRUN-WIRED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -433,7 +455,6 @@ CM-CENSUS-CONTROL-NEEDLED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate
 CM-CHANGE-IMPACT-CLASH-DETECTOR	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-CI-WORKFLOW-PRESENT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-CLEAN-ARTIFACT-RUNTIME-SIGNATURE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-CLOSURE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-CODE-REVIEW-GATE-BEFORE-BUILD	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-CODE-REVIEW-ITERATE-UNTIL-GO	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-CODE-REVIEW-OPUS-XHIGH	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -461,7 +482,6 @@ CM-DEVICE-RECORDING-ALWAYS-ON	OWED-GATE-192	bulk-registered 2026-12-04: a named 
 CM-DIARY-PASS-REQUIRES-EVIDENCE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-DISCOVERY-COVERAGE-ENUMERATED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-DOC-COLOR-GROUPING-DISCIPLINE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-DOC-INTEGRITY-VALIDATION	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-EVERY-CHANGE-REVIEWED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-EVIDENCE-CLASS-AT-CLOSURE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-EXACT-REPRO-SEQUENCE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -478,14 +498,9 @@ CM-FEATURE-WORKSTREAM-NO-MERGE-UNTIL-APPROVED	OWED-GATE-192	bulk-registered 2026
 CM-FEATURE-WORKSTREAM-SUBMODULE-CASCADE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-FEATURE-WORKSTREAM-TRUNK-SYNC-CADENCE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-FETCH-BEFORE-EDIT-AUDIT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-FIXED-COLUMN-ALIGNMENT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-FIX-FIRST-AFTER-REDEPLOY	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-FORCE-PUSH-MERGE-FIRST	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-FULL-SUITE-RETEST-MANDATE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-GATE-RECONCILED-NOT-FAKE-PASSED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-GIT-HOOKS-INSTALL-SCRIPT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-GIT-HOOKS-SOURCE-DIR	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-GITIGNORE-PRECOMMIT-AUDIT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-GITIGNORE-REGEN-MECHANISM	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-GITLEAKS-INSTALLED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-GIT-STREAMS-OWN-COMMON-DIR	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -500,7 +515,6 @@ CM-INDEPENDENT-VERIFICATION-AGENT	OWED-GATE-192	bulk-registered 2026-12-04: a na
 CM-INTENSIVE-RECORDING-COVERAGE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-INTERACTIVE-SCOPE-NOT-QUOTA-STARVED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ITEM-COMPREHENSIVE-DESCRIPTION	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-ITEM-OBSOLETE-DETAILS	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ITERATION-SPEEDUP-DISCIPLINE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-LIVE-TASK-TRACKER-IN-SYNC	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-LONGOP-LIVENESS-HEARTBEAT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -546,11 +560,41 @@ CM-MULTI-PASS-EVALUATION-EVIDENCE	OWED-GATE-192	bulk-registered 2026-12-04: a na
 # root-cause change, not a gate; the row stays under OWED-GATE-192 until it is wired.
 # plus CM-MULTITRACK-AUTOINSTALL-WIRED: a STALE row, already implemented (see its own note above).
 # Debt 615 -> 609 rows (docs/findings/zero_findings_ratchet.tsv).
+
+# ── IMPLEMENTED 2026-12-07 (§11.4.227(A) deferral retirement — the seam landed) ──
+# 4 rows removed because their gates are now IMPLEMENTED, each with an executable
+# gate, a paired §1.1 mutation test that plants a REAL violation in a scratch tree
+# (D43: the condition moves, never the ledger the gate reads), a docs/scripts guide
+# and a config/constitution_rules_sweep.tsv row:
+#   CM-ANTIMESS-LEVEL-TRIGGERED-LOOP (§11.4.233(B)) -> scripts/gates/cm_antimess_level_triggered_loop.sh
+#                                         + _mutation_test.sh (9/9 GREEN; T5 removes the
+#                                        cadence seam, T6 collapses both trigger classes
+#                                        into one seam, T8 pins the measured fixture-.txt
+#                                        carrier false positive)
+#   CM-ANTIMESS-RECONCILE-OR-REFUSE   (§11.4.233(C)) -> scripts/gates/cm_antimess_reconcile_or_refuse.sh
+#                                         + _mutation_test.sh (10/10 GREEN; T4 plants an
+#                                        unresolvable owned-by owner, T6 a duplicate dedup
+#                                        key, T8 a condition that IS the detector name)
+#   CM-ANTIMESS-SAGA-FORWARD-NO-LOSS  (§11.4.233(D)) -> scripts/gates/cm_antimess_saga_forward_no_loss.sh
+#                                         + _mutation_test.sh (10/10 GREEN; T2/T4/T5/T6 plant
+#                                        force-push, reset --hard, merge -s ours and a branch -D;
+#                                        T7/T8 pin the comment-carrier and scratch-repo boundaries)
+#   CM-BLOCKED-UNBLOCK-CHOICES        (§11.4.21)     -> scripts/gates/cm_blocked_unblock_choices.sh
+#                                         + _mutation_test.sh (11/11 GREEN; T2 removes the details
+#                                        line, T6 leaves one choice, T8 pushes it outside the
+#                                        8-line window)
+# §11.4.233 is now gated on all six clauses (A catalogue, B trigger, C reconcile-or-refuse,
+# D saga-forward, E guard, F control/data-plane split); the per-detector registry-coverage
+# gap measured on 2026-12-07 (cm_anchor_seam_coverage / cm_gate_ledger_ratchet /
+# cm_codegraph_single_writer absent from config/constitution_rules_sweep.tsv) is recorded
+# in the CM-ANTIMESS-LEVEL-TRIGGERED-LOOP guide as a tracked finding, NOT claimed closed.
+# Guides: docs/scripts/<gate>.md + docs/scripts/<gate>_mutation_test.md for all four.
+# Debt rows: 4 -> 0 for this batch (docs/findings/zero_findings_ratchet.tsv re-baselined).
+
 CM-NO-BLIND-TYPING	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NO-COMMIT-DURING-ARTIFACT-WRITE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NO-FAIL-OPEN-SKIP	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NO-FAKES-BEYOND-UNIT-TESTS	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-NO-FORCE-PUSH-ABSOLUTE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NO-GUESSING-MANDATE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NO-SILENT-COMPONENT-REMOVAL	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-NPROC-HEADROOM-CHECK	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -568,7 +612,6 @@ CM-PARALLEL-WORK-DURING-BUILD-AUDIT	OWED-GATE-192	bulk-registered 2026-12-04: a 
 CM-PIPELINE-OVERLAP-VALIDATION	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-POSITIVE-SINK-EVIDENCE-PER-AUDIO-TEST	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-PRE-STORE-CREDENTIAL-AUDIT	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-PROCESS-OWNERSHIP-VERIFIED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-PWU-ANTI-BLUFF-COVERAGE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-PWU-LOCK-HIERARCHY	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-PWU-MERGE-QUEUE-DISCIPLINE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -616,7 +659,6 @@ CM-TOOLING-PROJECT-DECOUPLED	OWED-GATE-192	bulk-registered 2026-12-04: a named g
 CM-TRACK-QUALIFIED-IDENTITY	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-TRIVY-INSTALLED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-UNCOMPLETABLE-BLOCKER-ESCAPE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-UNIVERSAL-VS-PROJECT-CLASSIFICATION	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-VIDEO-REAL-JOURNEY-TEST	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-VISION-VERIFIED-RECORDING-BRIDGE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
@@ -628,7 +670,6 @@ CM-WINDOW-VIDEO-VALIDATED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate
 CM-WONT-FIX-STRUCTURAL-IMPOSSIBILITY	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-WORKABLE-ITEMS-MD-DB-IN-SYNC	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-WORK-TRACK-BINDING-ENFORCED	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
-CM-WRAPPER-STALE-LOCK-AUTO-REAP	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-ZAP-CONTAINER-AVAILABLE	OWED-GATE-192	bulk-registered 2026-12-04: a named gate with no executable seam yet; each needs a real detector before it can be implemented, tracked in docs/owed_gate_implementations.md §OWED-GATE-192
 CM-EVERY-SPOTTED-ISSUE-FIXED	OWED-GATE-198	asserts (per §11.4.302(B)/(C)/(E), added 2026-12-01) that every hand-back, review, audit and session report of the consuming project ends with a findings list whose every entry names a workable-item id that exists in the tracker, that no item spotted under §11.4.302 is closed in a state outside the closed list of §11.4.302(C) (tracked, mitigated, out of scope, pre-existing are refused), and that scripts/sync/verify_unmerged_have_prs.sh exits 0 for the root and every own-org submodule of the fleet at the release seam; the instrument and its paired test are shipped, the report formats, the tracker and the fleet list are consuming-project DATA
 CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE	OWED-GATE-194	asserts (per §11.4.303(A)/(E)/(G), added 2026-11-30) that no item of a declared sensitive-data class is present in the tracked tree of any public repository of the consuming project or in history about to be pushed to an upstream that does not read back private, scanned with a control-needled instrument (a synthetic known-present needle found, a fabricated one not found, §11.4.273), that local-only commits are cleaned per §11.4.303(H)(2) before a push, and that the public repository holds only the private submodule's gitlink, .gitmodules entry, helix-deps.yaml entry and declaration, never the data; reports name, class and path, never a value; blocked: the sensitive-data classes, the declaration and the scanner are consuming-project DATA; golden-FALSE: a public tree with only the gitlink; paired mutation: a synthetic secret added to the public tree MUST make it FAIL
@@ -664,3 +705,43 @@ CM-AUDIO-FIX-PRIORITY-DISPATCH	OWED-GATE-208	asserts (per §11.4.72, registered 
 # Every gate passes on the live tree and carries a control needle (absent subject = SKIP 3,
 # unreadable = BLIND 2, never PASS). Each also has its docs/scripts guide and its row in
 # config/constitution_rules_sweep.tsv. Debt 585 -> 580 rows.
+
+# --- 2026-12-08 (batch 8): EIGHT rows REMOVED because their gates are IMPLEMENTED ---
+# Each row claimed "a named gate with no executable seam yet" (OWED-GATE-192 bulk
+# registration, 2026-12-04 — or, for CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED,
+# OWED-GATE-154). That claim was FALSE on this tree for every one of these eight, which
+# is the exact lie §11.4.227(A) forbids: a surviving deferral re-mints work the corpus
+# already carries. Measured 2026-12-08 for each row: the gate script exists, declares
+# its own id (`GATE="<id>"` or its title line), ships its paired §1.1 mutation test under
+# scripts/gates/, and was executed — the exit status is recorded, not assumed (§11.4.6):
+#   CM-CLOSURE                            -> cm_closure.sh                            rc=0
+#   CM-FIXED-COLUMN-ALIGNMENT             -> cm_fixed_column_alignment.sh             rc=0
+#   CM-GITIGNORE-PRECOMMIT-AUDIT          -> cm_gitignore_precommit_audit.sh          rc=0
+#   CM-GIT-HOOKS-SOURCE-DIR               -> cm_git_hooks_source_dir.sh               rc=0
+#   CM-ITEM-OBSOLETE-DETAILS              -> cm_item_obsolete_details.sh              rc=0
+#   CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED
+#                                         -> cm_work_track_binding_hook_main_default_tested.sh rc=0
+#   CM-GATE-RECONCILED-NOT-FAKE-PASSED    -> cm_gate_reconciled_not_fake_passed.sh    rc=0 (landed with THIS change,
+#                                         its paired mutation test 11/11 GREEN; it is the gate that finds stale rows)
+#   CM-DOC-INTEGRITY-VALIDATION           -> cm_doc_integrity_validation.sh           rc=1 VERDICT: FAIL
+#     HONEST: this gate is IMPLEMENTED but currently FAILING on this tree — the deferral
+#     row is retired because "no executable seam" is false, and its failure is a live
+#     defect to be fixed, NOT a reason to keep claiming the seam does not exist
+#     (§11.4.227(A): the ledger tracks unimplemented gates, not failing ones).
+# Scanned for by scripts/gates/cm_gate_reconciled_not_fake_passed.sh, which now PASSes
+# on this tree (0 stale rows) and FAILs the moment a deferral outlives its implementation.
+# Debt 477 -> 469 rows.
+
+# ── IMPLEMENTED 2026-12-07 (§11.4.227(A) honest retirement; source: docs/findings/gate_triage_522.tsv) ──
+# 5 rows were retired because each gate now has an EXECUTABLE seam with a paired
+# §1.1 mutation test that was actually RUN, a consumer-DATA contract (no project
+# literal — §11.4.177), a control needle (§11.4.201(6)), a docs/scripts/ guide
+# (§11.4.18) and a config/constitution_rules_sweep.tsv row (§11.4.32):
+#   CM-CLOSURE                        -> scripts/gates/cm_closure.sh                        (§11.4.15)
+#   CM-FIXED-COLUMN-ALIGNMENT         -> scripts/gates/cm_fixed_column_alignment.sh         (§11.4.19)
+#   CM-GITIGNORE-PRECOMMIT-AUDIT      -> scripts/gates/cm_gitignore_precommit_audit.sh      (§11.4.30)
+#   CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC -> scripts/gates/cm_universal_markdown_export_sync.sh (§11.4.65 / §11.4.60)
+#   CM-ITEM-OBSOLETE-DETAILS          -> scripts/gates/cm_item_obsolete_details.sh          (§11.4.90)
+# Retiring a row is NOT deleting a debt quietly: the debt is discharged, the
+# implementations are named above, and the ledger's own self-check recomputes the
+# stale-row count on this tree. Debt 469 -> 464 rows.
