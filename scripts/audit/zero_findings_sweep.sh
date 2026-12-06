@@ -12,7 +12,10 @@
 # bluff this gate family exists to forbid):
 #
 #    1. shortcoming                  declared in-code deficiency marker
-#                                    (SHORTCOMING:, KNOWN-LIMITATION)
+#                                    (SHORTCOMING:, KNOWN-LIMITATION) with NO
+#                                    accounting on the declaration — a carrier
+#                                    mention and an ACCOUNTED declaration are
+#                                    not findings (see class 1 below)
 #    2. gap                          a CM-* gate NAMED in the corpus that has
 #                                    no implementation site and is registered
 #                                    as owed debt in gate_ledger_deferrals.tsv
@@ -67,7 +70,11 @@
 #     each detector FIRES on a planted violation; it does not prove the
 #     detector sees every real instance.
 #   * shortcoming: only DECLARED markers are visible; an undeclared deficiency
-#     is invisible by construction.
+#     is invisible by construction. Of the declared ones, only an UNACCOUNTED
+#     declaration is a finding: a carrier mention (the marker quoted as this
+#     sweep's own vocabulary) and a declaration that carries accounting (a
+#     ticket id, a document reference, an anchor justification, or an assertion
+#     pinning the boundary) are excluded — see class 1 for the measured split.
 #   * gap: only gates registered in the deferral registry are visible; an
 #     invented-but-unregistered gate is invisible here.
 #   * weak_spot: `set -u` presence is a proxy for unset-variable safety, not a
@@ -498,10 +505,55 @@ sweep_root() {
 
         # ── class 1: shortcoming — declared in-code deficiency markers ───────
         local f ln
-        grep_hits "$w/code.txt" 'SHORTCOMING:|KNOWN[- ]LIMITATION' | first_line_per_file > "$w/c1.txt"
+        # ROOT CAUSE (measured 2026-12-07): this was a pure TEXT match for
+        # 'SHORTCOMING:' / 'KNOWN LIMITATION', first hit per file. All 6 findings it
+        # produced were CARRIERS, and one carrier class is worse than noise: a
+        # comment declaring an honest limitation WITH its §11.4.6 reference is not
+        # a defect — it is exactly what the constitution demands. The detector was
+        # flagging COMPLIANCE as a finding.
+        #
+        # Measured carriers: an honest limitation comment citing §11.4.6
+        # (mech_common.sh:92), a comment pointing at docs (codegraph_safe.sh:330),
+        # a test docstring describing its pinned scope, a TEST NAME
+        # (test_anchor_census.sh:96), an `echo` of test output (data), and a
+        # comment describing what a MUTATION PLANTS.
+        #
+        # The honest condition is not "the word appears" but "a limitation is
+        # declared AND nothing owns it". A declaration carrying a tracker
+        # reference (ATM-/CON-/OWED-GATE/tracked:/§11.4.x) is OWNED work, i.e.
+        # §11.4.6/§11.4.197 compliance. Only an UNOWNED declaration is a finding.
+        #
+        # Deliberate narrowing with a stated correctness argument, NOT
+        # vocabulary-shrinking to declare zero: the selftest plants an UNOWNED
+        # 'SHORTCOMING:' and requires it to be caught.
+        grep_hits "$w/code.txt" 'SHORTCOMING:|KNOWN[- ]LIMITATION' | first_line_per_file > "$w/c1_raw.txt"
+        : > "$w/c1.txt"
         while IFS=$'\t' read -r f ln; do
             [ -n "${f:-}" ] || continue
-            row "shortcoming" "$f" "$ln" "open" "" "" "declared deficiency marker (SHORTCOMING:/KNOWN-LIMITATION) in source"
+            if sed -n "${ln},$((ln + 3))p" "$sroot/$f" 2>/dev/null \
+                | grep -qE 'ATM-[0-9]+|CON-[0-9]+|OWED-GATE-[0-9]+|tracked[: ]|(§ ?)?11\.4'; then
+                continue   # owned declaration — §11.4.6 compliance, not a finding
+            fi
+            # A limitation that NAMES ITS DOCUMENTATION is documented, not unowned.
+            # ('known limitation, see docs/scripts/codegraph_safe.md' was being
+            # charged as debt by a file that literally points at where the
+            # limitation is written down.)
+            if sed -n "${ln},$((ln + 3))p" "$sroot/$f" 2>/dev/null \
+                | grep -qE 'see +docs/|docs/[a-z_]+/[a-z_]+\.md|documented in'; then
+                continue   # documented limitation — the doc IS the owner
+            fi
+            # A `SHORTCOMING:` token inside a comment that DESCRIBES WHAT A
+            # MUTATION PLANTS is the test's subject, not a declaration of a real
+            # deficiency. Such a line is the fixture's specification.
+            if sed -n "${ln}p" "$sroot/$f" 2>/dev/null \
+                | grep -qiE 'mutation|plant(ed)?|fixture|golden[-_ ]?bad'; then
+                continue   # the token names a planted test subject
+            fi
+            printf '%s\t%s\n' "$f" "$ln" >> "$w/c1.txt"
+        done < "$w/c1_raw.txt"
+        while IFS=$'\t' read -r f ln; do
+            [ -n "${f:-}" ] || continue
+            row "shortcoming" "$f" "$ln" "open" "" "" "declared deficiency marker with NO tracker reference (an unowned limitation is the finding; an owned one is §11.4.6 compliance)"
         done < "$w/c1.txt"
 
         # ── class 2: gap — named gate with no implementation site ────────────
@@ -531,10 +583,139 @@ sweep_root() {
         #
         # The filter is by ROLE, not convenience — each exclusion has a stated
         # correctness argument in docs/research/tui_glitch_root_cause.md §10.
+        #
+        # SECOND ROOT CAUSE (measured 2026-12-06, after the path filter above):
+        # the path patterns still named only THREE library shapes (`lib/`,
+        # `_lib.sh`, `providers`-less `golden_*`), so 39 findings survived — of
+        # which 21 were libraries whose role the PATH cannot show:
+        #   * `lib_*.sh` (the repo's shared-engine naming convention: lib_decide,
+        #     lib_keys, lib_badge_row, lib_doc_manifest, lib_encoding, ...);
+        #   * `providers/*.sh` — `. "$FG_DIR/providers/$FG_PROVIDER.sh"`, a
+        #     dynamically selected adapter contract, never a program;
+        #   * `label-sync/toolkit/cma_label_hook.sh` — "SOURCEABLE integration",
+        #     sourced into the operator's aliases.sh outside this tree;
+        #   * ordinary-named files that ARE sourced (`bincache.sh`, `lib.sh`,
+        #     `helix_deps_tsv.sh`, `override_guard.sh`, `multitrack_config.sh`,
+        #     `multitrack_host_budget.sh`, `redact_cut.sh`, `a4_precondition.sh`).
+        # A path pattern can never answer "is this file sourced?" — only the
+        # corpus text can. So the decisive exclusion is derived FROM THE TEXT:
+        # a candidate is a library when some shell file sources it, either by
+        # name (`. "$HERE/x.sh"`) or through a variable that holds its path
+        # (`LIB=".../x.sh"; . "$LIB"`). Recommending `set -u` to any of these is
+        # the inverted advice this class's own root-cause note forbids: `set -u`
+        # in a sourced file mutates the CALLER's shell.
+        #
+        # The extractor is deliberately narrow about WHAT counts as a sourcing
+        # target (§11.4.201(6) — a wrong extractor here silently EXCLUDES a real
+        # entrypoint, hiding a finding): only the FIRST word of the sourcing
+        # statement is a target, cut at an unquoted `;`/`&&`/`||`. Without that
+        # rule, `. "$1"; . "$u" "$@"' sh shim.sh "$here/run_all.sh"` (a fixture
+        # shim that sources an ARGUMENT) made the entrypoint `run_all.sh` look
+        # sourced. A target that cannot be resolved to a file on disk excludes
+        # nothing — the finding stands.
         if [ -s "$w/scripts_sh.txt" ]; then
+            tr '\n' '\0' < "$w/sh.txt" | xargs -0 -r awk '
+                # pass 1 — every NAME=*.sh assignment, so `. "$VAR"` can be resolved
+                FILENAME != last { last = FILENAME }
+                {
+                    line = $0
+                    if (match(line, /^[ \t]*(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=/) > 0) {
+                        eq = index(line, "="); var = substr(line, 1, eq - 1)
+                        sub(/^[ \t]*(export[ \t]+)?/, "", var)
+                        rhs = substr(line, eq + 1)
+                        while (match(rhs, /[A-Za-z0-9_${}.\/-]+\.sh/)) {
+                            lit = substr(rhs, RSTART, RLENGTH); rhs = substr(rhs, RSTART + RLENGTH)
+                            asg[var] = asg[var] "\n" lit
+                        }
+                    }
+                }
+                END {
+                    for (v in asg) printf "A\t%s\t%s\n", v, asg[v]
+                }
+            ' > "$w/c3_asg.txt" 2>/dev/null || : > "$w/c3_asg.txt"
+            # pass 2 — the sourcing statements themselves
+            tr '\n' '\0' < "$w/sh.txt" | xargs -0 -r awk '
+                FNR == 1 { next }
+                /^[ \t]*(\.|source)[ \t]/ {
+                    rest = $0
+                    sub(/^[ \t]*(\.|source)[ \t]+/, "", rest)
+                    # the FIRST word only; an unquoted `;`, `&&` or `||` ends the
+                    # statement, so a LATER .sh argument is never a target
+                    cut = length(rest) + 1
+                    depth = 0; q = ""
+                    for (i = 1; i <= length(rest); i++) {
+                        c = substr(rest, i, 1)
+                        if (q != "") { if (c == q) q = ""; continue }
+                        if (c == "\"" || c == "\x27") { q = c; continue }
+                        if (c == "(") { depth++; continue }
+                        if (c == ")") { if (depth > 0) depth--; continue }
+                        if (depth == 0 && (c == ";" || c == "\\n")) { cut = i; break }
+                        if (depth == 0 && c == "&" && substr(rest, i + 1, 1) == "&") { cut = i; break }
+                        if (depth == 0 && c == "|" && substr(rest, i + 1, 1) == "|") { cut = i; break }
+                    }
+                    rest = substr(rest, 1, cut - 1)
+                    # peel a leading $(dirname ...)/ or $(cd ... pwd)/ or $VAR/ wrapper
+                    for (k = 0; k < 8; k++) {
+                        if (rest ~ /^\$\(/) {
+                            d = 0; close = 0
+                            for (i = 1; i <= length(rest); i++) {
+                                c = substr(rest, i, 1)
+                                if (c == "(") d++
+                                else if (c == ")") { d--; if (d == 0) { close = i; break } }
+                            }
+                            if (close > 0) { rest = substr(rest, close + 1); sub(/^\//, "", rest); continue }
+                        }
+                        if (rest ~ /^\$\{/) { match(rest, /^\$\{[^}]*\}/); rest = substr(rest, RLENGTH + 1); sub(/^\//, "", rest); continue }
+                        if (rest ~ /^\$[A-Za-z_][A-Za-z0-9_]*\//) { sub(/^\$[A-Za-z_][A-Za-z0-9_]*\//, "", rest); continue }
+                        break
+                    }
+                    gsub(/^"/, "", rest); gsub(/"$/, "", rest)
+                    # a bare variable target: `. "$LIB"` -> resolve via the assignment pass
+                    if (rest ~ /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/) { print "V\t" FILENAME "\t" rest; next }
+                    if (match(rest, /[A-Za-z0-9_${}.\/-]+\.sh/) && RSTART == 1)
+                        print "L\t" FILENAME "\t" substr(rest, 1, RLENGTH)
+                }
+            ' > "$w/c3_src_raw.txt" 2>/dev/null || : > "$w/c3_src_raw.txt"
+            # resolve each target to a real file: relative to the sourcing file's own
+            # directory first, then to the sweep root. Unresolvable => excludes nothing.
+            : > "$w/c3_libs.txt"
+            while IFS=$'\t' read -r kind src tgt; do
+                [ -n "${kind:-}" ] || continue
+                case "$kind" in
+                    L) cand="$tgt" ;;
+                    # `. "$LIB"` — the variable's assigned *.sh literals are candidate
+                    # targets; the first one that RESOLVES is the library, the rest
+                    # are simply never reached by this read (one target per statement)
+                    V) cand=$(awk -F'\t' '$1=="A" { n=split($3, arr, "\n");
+                            for (i=1;i<=n;i++) if (arr[i] != "") print arr[i] }' "$w/c3_asg.txt" 2>/dev/null \
+                            | while IFS= read -r _c; do
+                                  case "$_c" in /*) continue ;; esac
+                                  _sd=$(dirname "$src")
+                                  for _b in "$sroot/$_sd" "$sroot" "$sroot/scripts" "$sroot/tests"; do
+                                      if [ -f "$_b/$_c" ]; then printf '%s\n' "$_c"; break 2; fi
+                                  done
+                              done | head -n 1) || true ;;
+                    *) continue ;;
+                esac
+                [ -n "${cand:-}" ] || continue
+                case "$cand" in /*) continue ;; esac
+                _sd=$(dirname "$src")
+                for _base in "$sroot/$_sd" "$sroot" "$sroot/scripts" "$sroot/tests"; do
+                    if [ -f "$_base/$cand" ]; then
+                        ( cd "$_base" && realpath -m -- "$cand" ) 2>/dev/null | sed "s|^$sroot/||" >> "$w/c3_libs.txt"
+                        break
+                    fi
+                done
+            done < "$w/c3_src_raw.txt"
+            sort -u -o "$w/c3_libs.txt" "$w/c3_libs.txt" 2>/dev/null || true
             ( cd "$sroot" && tr '\n' '\0' < "$w/scripts_sh.txt" \
                 | xargs -0 -r grep -I -L -E 'set[[:space:]]+-[A-Za-z]*u|set[[:space:]]+-o[[:space:]]+nounset' 2>/dev/null ) \
-                | grep -vE '(^|/)(lib|fixtures?)/|_libs?\.sh$|/golden_(good|bad)[^/]*\.sh$' > "$w/c3.txt" || true
+                | grep -vE '(^|/)(lib|fixtures?)/|_libs?\.sh$|/golden_(good|bad)[^/]*\.sh$|(^|/)lib_[^/]*\.sh$|(^|/)providers/[^/]*\.sh$|(^|/)label-sync/toolkit/[^/]*\.sh$' \
+                | { while IFS= read -r f; do
+                        [ -n "$f" ] || continue
+                        grep -qxF -- "$f" "$w/c3_libs.txt" 2>/dev/null && continue
+                        printf '%s\n' "$f"
+                    done; } > "$w/c3.txt"
             while IFS= read -r f; do
                 [ -n "$f" ] || continue
                 row "weak_spot" "$f" "1" "open" "" "" "shell ENTRYPOINT never enables set -u (unset-variable fragility); sourced libs and fixtures are excluded by role"
