@@ -299,6 +299,29 @@ def _runs_nonjq(logical):
     return not RE_JQ_WORD.search(logical) and RE_NONJQ_CMD.search(logical) is not None
 
 
+def _owning_command(logical, prefix):
+    """The SINGLE simple command that owns a region opening after `prefix` (CON-036 cast 3): the text after the last
+    command separator before the quote, plus the text after the quote up to the next separator. Interpreter detection is
+    judged on THAT command, not on the whole line, so a jq call reached through a variable on a line that ALSO runs
+    grep/awk (`awk -f f in; "$J" -n 'env | keys'`) is not disowned by the other command's interpreter (measured
+    RED 2026-12-06: that shape and `grep -q x f && "$J" -n 'env | keys'` were quiet)."""
+    head = _segment(prefix)
+    tail, q = [], None
+    if prefix and logical.startswith(prefix):
+        for c in logical[len(prefix) :]:
+            if q is not None:
+                if c == q:
+                    q = None
+                tail.append(c)
+                continue
+            if c in "'\"":
+                q = c
+            elif c in ";&|(`":
+                break
+            tail.append(c)
+    return head + "".join(tail)
+
+
 def _region_owner(logical, prefix):
     """Owner of a quoted region (single-quoted text or a heredoc body) that opens after `prefix` on a command line whose
     text (backslash continuations joined) is `logical`: ("jq",) when that command line runs jq/yq/gojq, ("nonjq",) when it
@@ -314,7 +337,7 @@ def _region_owner(logical, prefix):
     m = RE_OWNER_READ.search(prefix)
     if m:
         return ("var", m.group(1))
-    if _runs_nonjq(logical):
+    if _runs_nonjq(_owning_command(logical, prefix)):
         return ("nonjq",)
     m = RE_OUT_FILE.search(logical)
     if m:

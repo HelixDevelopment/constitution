@@ -82,6 +82,17 @@ EOF
 case_ P9 fire "double-quoted program after an --arg name/value pair" <<'EOF'
 jq -n --arg x y "env | keys"
 EOF
+# --- CON-036 cast 3: interpreter detection is per SIMPLE COMMAND, not per line (measured RED 2026-12-06: both shapes
+# below were quiet because the line also runs grep/awk, which disowned the whole line). N8 is the golden-FALSE carrier:
+# the narrowing must not arm the interpreter's OWN program.
+case_ P10 fire "jq through a variable on a line that also runs grep" <<'EOF'
+J=jq
+grep -q x f && "$J" -n 'env | keys'
+EOF
+case_ P11 fire "awk earlier on the line, jq through a variable after it" <<'EOF'
+J=jq
+awk -f /dev/null in; "$J" -n '$ENV'
+EOF
 # --- negatives: not jq code, must not be reported ------------------------------------------------------------------
 case_ N1 quiet "awk heredoc read into SHAWK (not passed to jq) in a file that also runs jq" <<'EOF'
 read -r -d '' SHAWK <<'AWKEOF' || true
@@ -108,6 +119,10 @@ jq -f prog.jq "env"
 EOF
 case_ N7 quiet "jq -n \"\$ENV\" is shell-expanded text, not the jq program \$ENV" <<'EOF'
 jq -n "$ENV"
+EOF
+case_ N8 quiet "sed/grep programs on their own simple command stay quiet (per-command narrowing carrier)" <<'EOF'
+sed -n 's/^(env|x)$/y/p' f | grep -E 'env|x'
+jq --version
 EOF
 # --- CON-015 (F-EC1): jq reached in ways the census cannot resolve must stay ARMED ---------------------------------
 # Control needles (11.4.273): P1/P5 above prove the instrument sees jq code; each A-case below runs the SAME real census.

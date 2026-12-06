@@ -1,7 +1,7 @@
 # P2 — Why 66 "unchecked throwing call" findings on robustness_checks.py are not defects
 
-**Revision:** 2
-**Last modified:** 2026-12-06T14:24:32Z
+**Revision:** 3
+**Last modified:** 2026-12-06T14:40:44Z
 
 ## The claim
 
@@ -59,3 +59,28 @@ Not changed. The refusal is evidence-backed three ways, and acting on the rule w
 the harness. If the rule is kept in the toolset, it needs a scope exclusion for test-harness
 files — a rule that cannot distinguish "production call that must not throw" from "fixture
 step whose failure IS the test result" is measuring the wrong thing.
+
+## Empirical falsification of the rule's own premise
+
+The rule's message is: *"Call without try/except — throws on invalid input or missing file"*.
+
+For its most-reported line, L47 `GIT = shutil.which("git")`, that premise is **demonstrably
+false**. Measured:
+
+```
+>>> shutil.which("definitely-not-a-real-program-xyz")
+None                      # returns None, does NOT raise
+>>> shutil.which("git")
+'/usr/bin/git'
+```
+
+`shutil.which` is *defined* to return `None` for an absent program. It is a capability probe,
+not a throwing call. A `try/except` around it would be dead code that can never run.
+
+So for this file the rule is not merely over-broad in scope — its stated rationale does not
+hold for the lines it names. That is a different and stronger objection than "the file is test
+code", and it is the one to check first when this rule reports anything: does the named call
+actually throw?
+
+Three calls do throw, and they are already handled at the correct granularity: the per-test
+`except Exception as e:  # noqa: BLE001 - a fixture that could not be built is a fail`.
