@@ -244,6 +244,7 @@ declare -A ITEM_SUBJECT=(
     [CON-111]="docs/faq/extensions_faq.md"
     [CON-428]="docs/qa/secscan_deadlock_2026_11_16/README.md"
     [CON-078]="scripts/multitrack/test_multitrack_sessions_pid_status.sh"
+    [CON-487]="scripts/fastcycle/tests/test_consumer_section_con092_red.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -289,6 +290,7 @@ declare -A ITEM_GUARD=(
     [CON-111]="scripts/custody/guards/con111_faq_item10_states_shipped_live.sh"
     [CON-428]="scripts/custody/guards/con428_secscan_readme_red_note_live.sh"
     [CON-078]="scripts/custody/guards/con078_carrier_immune_block_honest_live.sh"
+    [CON-487]="scripts/custody/guards/con487_consumer_section_skip_pair_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -334,6 +336,7 @@ declare -A ITEM_ORIGIN=(
     [CON-111]="prefix_ref:ff5f6e16"
     [CON-428]="prefix_ref:ff5f6e16"
     [CON-078]="prefix_ref:ff5f6e16"
+    [CON-487]="prefix_ref:ff5f6e16"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -692,6 +695,24 @@ PY
                 cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
             fi
             ;;
+        CON-487)
+            # The artifact is the RED SUITE whose coverage gap the item names, so
+            # the guard needs the three real files the suite grades: the helper it
+            # sources and the canonical mutant table it reads the RV4/RV7 mutants
+            # out of. All three are copied beside the artifact at their repository
+            # paths, so the guard resolves them from `dirname(<artifact>)` exactly
+            # as it does in place.
+            local subj487="${ITEM_SUBJECT[$item]}"
+            mkdir -p "${sb}/$(dirname "$subj487")/lib" || return 1
+            if [ "$mode" = red ]; then
+                git -C "$ROOT" show "ff5f6e16^:${subj487}" > "${sb}/${subj487}" 2>/dev/null || return 1
+            else
+                cp "${ROOT}/${subj487}" "${sb}/${subj487}" || return 1
+            fi
+            cp "${ROOT}/scripts/fastcycle/tests/lib/consumer_section.sh" "$(dirname "${sb}/${subj487}")/lib/" || return 1
+            cp "${ROOT}/scripts/fastcycle/tests/test_consumer_section_con092_mutations.sh" "$(dirname "${sb}/${subj487}")/" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/guard.sh" || return 1
+            ;;
         *)
             # GENERIC source/artifact-class sandbox. A declared item needs no
             # bespoke case here when its guard observes nothing but the subject
@@ -728,6 +749,12 @@ sandbox_run() { # $1 item, $2 sandbox
         CON-236) bash "${sb}/tests/test_run_full_suite_mutations_table.sh" 2>&1 ;;
         CON-256) bash "${sb}/scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh" 2>&1 ;;
         CON-260) bash "${sb}/scripts/fastcycle/tokens/test_dispatch_stamp_class.sh" 2>&1 ;;
+        CON-487)
+            # The guard resolves its own repository (guard_paths.sh, safe_rm) from
+            # $CUSTODY_GUARD_REPO: the sandbox holds only the artifact and its
+            # fixture inputs, so the resolver is pointed at the real tree and the
+            # guard never has to guess one (§11.4.6).
+            CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
         *)
             # The generic sandbox: the guard grades the file it is handed.
             [ -f "${sb}/guard.sh" ] && [ -f "${sb}/${ITEM_SUBJECT[$item]}" ] || return 1
