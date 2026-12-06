@@ -1,5 +1,5 @@
 # §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
-# Written by: scripts/custody/record_custody_pairs.sh (sha256 efacf2fce8b29c2e1577cbf131bd19f5757b16914f5c89bd8eddcbf0811ea29e)
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 9ad2b16a89360ff8a8d8a49db84122fc2222ba3f4fefba3a50050941ca511be4)
 item_id:               CON-256
 guard_id:              CG-CON-256-1
 guard_path:            scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh
@@ -7,32 +7,32 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  c318d1f4e88afd4a34411fba1eb0964b1eeb9b53ac4182d985a510c9c4aabb78
 subject:               scripts/fastcycle/review/review_record.py
-target_identity:       git:fce6556f749423578afcee2d4f477595f1873bef + clean working tree of the subject (source-class artefact, §11.4.226(2))
+target_identity:       git:d24ed403e6d42e489ac6c8bfa8f0afcfb1793823 + clean working tree of the subject (source-class artefact, §11.4.226(2))
 iterations:            3
 evidence_class:        source
 precondition_provenance: observed
 written_by:            harness
-at:                    2026-12-06T01:44:10Z
-repo_head:             fce6556f749423578afcee2d4f477595f1873bef
+at:                    2026-12-06T09:30:49Z
+repo_head:             d24ed403e6d42e489ac6c8bfa8f0afcfb1793823
 command:               bash scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
-## sample).  hashes the exit code plus every verdict-bearing
-## line;  is the raw output and may differ between iterations
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
 ## when the guard prints the mktemp directory it created.
 verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
-iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=1d4992944cbeb63c7f16bc9ef29d935b5b9879170976b3b856e53b30b7ed75cd
-iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=59f614bb1d9580d450f6ab61e90eb6d2f33f61091beecaa49a536973b940609a
-iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=5128a8028e9a702d86e8e86f5033fab1223c4ef64d66a49d3348d80660b73a1b
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=04243ae46dd77a0c45f96a9d41b61f5a3999e9b3feeebf474e5834c26682aa6d
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=38a140ad25a4a6a5008050e1e22ce9ec1bfc3bdce7bbe9ba513856e766af3263
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=b8e58f6154d5b907a664f5cb4ff14c71b17c2c8763e60e854ecd3b8fc74e4bd7
 
 ## GREEN output (iteration 1)
 PASS: N: an owner-only store (records, an archive, a sub-directory, a plain file) is capability
 PASS: E1: a group-writable archive (not a record) makes the store instance (instance, naming r1.verdict-evidence)
-PASS: E2: a group-writable sub-directory makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.HTBBYq/records/sub)
-PASS: E2b: a group-writable EMPTY sub-directory (no record below it) makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.HTBBYq/records/drop)
+PASS: E2: a group-writable sub-directory makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.qa7Dx7/records/sub)
+PASS: E2b: a group-writable EMPTY sub-directory (no record below it) makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.qa7Dx7/records/drop)
 PASS: E3: an other-writable file without an extension makes the store instance (instance, naming notes)
 PASS: E4: control: a group-writable record makes the store instance (instance, naming r1.json)
-PASS: L1: a group-writable dispatch ledger makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.HTBBYq/ledger.jsonl)
+PASS: L1: a group-writable dispatch ledger makes the store instance (instance, naming /mnt/DATA7TB/claude-tmp/rr_store_tier.qa7Dx7/ledger.jsonl)
 PASS: L2: an absent dispatch ledger makes the store instance (does not resolve, naming the ledger)
 PASS: L3: a ledger that resolves to a file owned by another uid (root) makes the store instance
 PASS: D1: a sticky, other-writable records directory makes the store instance, naming the records directory

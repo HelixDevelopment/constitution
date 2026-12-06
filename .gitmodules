@@ -82,3 +82,6 @@
 [submodule "submodules/helixqa"]
 	path = submodules/helixqa
 	url = git@github.com:HelixDevelopment/HelixQA.git
+[submodule "submodules/challenges"]
+	path = submodules/challenges
+	url = git@github.com:vasic-digital/Challenges.git

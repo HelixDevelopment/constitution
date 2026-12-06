@@ -1,0 +1,123 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 9ad2b16a89360ff8a8d8a49db84122fc2222ba3f4fefba3a50050941ca511be4)
+item_id:               CON-260
+guard_id:              CG-CON-260-1
+guard_path:            scripts/fastcycle/tokens/test_dispatch_stamp_class.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  4506ad060443482d9caeecb1d484383af5c78b702f63539b628cd78474c73904
+subject:               scripts/fastcycle/tokens/dispatch_stamp.sh
+pre-fix origin:        mutant:DSM-B-policy-precedence-swapped
+target_identity:       mutant:DSM-B-policy-precedence-swapped (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T09:31:02Z
+repo_head:             d24ed403e6d42e489ac6c8bfa8f0afcfb1793823
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the sandbox.
+ctl_exit_code:         0
+ctl_fingerprint:       ed8c72362de5818744b57f72cd5be75eabbc59d9e7d9f2550d69a70bf488edf8
+ctl_equals_green_fp:   yes
+
+## RED output
+== dispatch_stamp.sh tier-class matrix (real hook) ==
+  PASS  simple + sonnet xhigh is refused (rc=2)
+  PASS  simple + opus medium is refused (rc=2)
+  PASS  simple + sonnet medium is allowed (rc=0)
+  PASS  simple + sonnet low is allowed (rc=0)
+  PASS  mechanical + sonnet xhigh is refused (rc=2)
+  PASS  mechanical + sonnet high is allowed (rc=0)
+  PASS  standard + opus high is refused (rc=2)
+  PASS  standard + sonnet xhigh is allowed (rc=0)
+  PASS  heavy + opus max is allowed (rc=0)
+  PASS  heavy + fable is refused (rc=2)
+  PASS  no class declared is never refused (rc=0)
+  PASS  honest '?' model/effort is allowed (rc=0)
+  PASS  unknown class is refused (rc=2)
+  PASS  explicit tool_input.model opus on simple (rc=2)
+  PASS  explicit tool_input.model sonnet on simple (rc=0)
+  PASS  item check still first: no item= is refused (rc=2)
+== policy as DATA ==
+  PASS  env policy file overrides the built-in table (simple capped at haiku -> sonnet refused)
+  PASS  a class defined only in the env policy file is honoured
+  PASS  $CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv is read
+  FAIL  policy precedence (rc=2, want 0: env must win)
+  PASS  FC_DISPATCH_TIER_POLICY set but empty: the project file applies (sonnet medium refused by its cap low)
+  PASS  unreadable policy file fails closed (named 'not readable')
+  PASS  a policy row with an unknown cap fails closed
+  SKIP  consumer policy file not present at /mnt/DATA7TB/claude-tmp/rcp_red.8Rg3Ak/scripts/fastcycle/tokens/../../../../docs/context/dispatch_tier_policy.tsv (announced)
+== jq-less (built-in awk reader) path ==
+  PASS  no-jq: refusal still happens, for the tier reason
+  PASS  no-jq: allowed case still allowed
+== EXTRACTION mode untouched ==
+  PASS  --extract-item-id ignores class and still prints the id
+== paired mutants (each broken hook copy must FAIL its assertion) ==
+  PASS  mutant M1 (check not called) really lets a heavy dispatch through
+  PASS  mutant M1 is killed by 'opus max on simple' (expects rc 2)
+  PASS  mutant M2 (effort ignored) killed by 'sonnet xhigh on simple'
+  PASS  mutant M3 (model ignored) killed by 'opus low on simple'
+  PASS  mutant M4 (unknown-class branch disabled) killed: the real hook names 'unknown class', the mutant does not
+  PASS  mutant M5 (explicit model ignored) killed by tool_input.model=opus
+  PASS  mutant M6 (unreadable-policy branch disabled) killed: the real hook says 'not readable', the mutant does not
+  PASS  mutant M7 (class required) killed by 'no class declared is never refused'
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: ('mutation anchor not unique/absent', '  if [ -n "${FC_DISPATCH_TIER_POLICY:-}" ]; then\n    pol="$FC_DISPATCH_TIER_POLICY"\n  elif [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -f "$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv" ]; then\n    pol="$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv"\n  fi', 0)
+  PASS  mutant M8 / DSM-B (project file wins) killed: it refuses what the real hook allows (rc 2, real hook rc 0)
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: ('mutation anchor not unique/absent', '  if [ -n "${FC_DISPATCH_TIER_POLICY:-}" ]; then', 0)
+  FAIL  mutant M9 / DSM-H SURVIVED
+  PASS  control: the real hook refuses what M1 lets through
+== RESULT: 35 passed, 2 failed ==
+
+## control output
+== dispatch_stamp.sh tier-class matrix (real hook) ==
+  PASS  simple + sonnet xhigh is refused (rc=2)
+  PASS  simple + opus medium is refused (rc=2)
+  PASS  simple + sonnet medium is allowed (rc=0)
+  PASS  simple + sonnet low is allowed (rc=0)
+  PASS  mechanical + sonnet xhigh is refused (rc=2)
+  PASS  mechanical + sonnet high is allowed (rc=0)
+  PASS  standard + opus high is refused (rc=2)
+  PASS  standard + sonnet xhigh is allowed (rc=0)
+  PASS  heavy + opus max is allowed (rc=0)
+  PASS  heavy + fable is refused (rc=2)
+  PASS  no class declared is never refused (rc=0)
+  PASS  honest '?' model/effort is allowed (rc=0)
+  PASS  unknown class is refused (rc=2)
+  PASS  explicit tool_input.model opus on simple (rc=2)
+  PASS  explicit tool_input.model sonnet on simple (rc=0)
+  PASS  item check still first: no item= is refused (rc=2)
+== policy as DATA ==
+  PASS  env policy file overrides the built-in table (simple capped at haiku -> sonnet refused)
+  PASS  a class defined only in the env policy file is honoured
+  PASS  $CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv is read
+  PASS  both policies set: FC_DISPATCH_TIER_POLICY wins over the project file (sonnet medium allowed by env cap high)
+  PASS  FC_DISPATCH_TIER_POLICY set but empty: the project file applies (sonnet medium refused by its cap low)
+  PASS  unreadable policy file fails closed (named 'not readable')
+  PASS  a policy row with an unknown cap fails closed
+  SKIP  consumer policy file not present at /mnt/DATA7TB/claude-tmp/rcp_ctl.8hwC3T/scripts/fastcycle/tokens/../../../../docs/context/dispatch_tier_policy.tsv (announced)
+== jq-less (built-in awk reader) path ==
+  PASS  no-jq: refusal still happens, for the tier reason
+  PASS  no-jq: allowed case still allowed
+== EXTRACTION mode untouched ==
+  PASS  --extract-item-id ignores class and still prints the id
+== paired mutants (each broken hook copy must FAIL its assertion) ==
+  PASS  mutant M1 (check not called) really lets a heavy dispatch through
+  PASS  mutant M1 is killed by 'opus max on simple' (expects rc 2)
+  PASS  mutant M2 (effort ignored) killed by 'sonnet xhigh on simple'
+  PASS  mutant M3 (model ignored) killed by 'opus low on simple'
+  PASS  mutant M4 (unknown-class branch disabled) killed: the real hook names 'unknown class', the mutant does not
+  PASS  mutant M5 (explicit model ignored) killed by tool_input.model=opus
+  PASS  mutant M6 (unreadable-policy branch disabled) killed: the real hook says 'not readable', the mutant does not
+  PASS  mutant M7 (class required) killed by 'no class declared is never refused'
+  PASS  mutant M8 / DSM-B (project file wins) killed: it refuses what the real hook allows (rc 2, real hook rc 0)
+  PASS  mutant M9 / DSM-H (set-but-empty env counts as set) killed: it allows what the real hook refuses (rc 0, real hook rc 2)
+  PASS  control: the real hook refuses what M1 lets through
+== RESULT: 37 passed, 0 failed ==

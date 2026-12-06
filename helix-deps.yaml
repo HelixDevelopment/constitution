@@ -147,6 +147,11 @@ deps:
     layout: grouped
 
   # ─── Further external (non-own-org) third-party submodules, pinned at the recorded gitlinks (added 2026-11-01) ──
+  - name: challenges
+    ssh_url: git@github.com:vasic-digital/Challenges.git
+    ref: 2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7   # pinned sha = the recorded gitlink; origin/main tip (2026-12-06)
+    why: "§11.4.27(B) Challenges test-type framework: the mandated Challenges bank (vasic-digital/Challenges) — the 15th test type. Previously absent entirely, so tests/test_type_coverage.sh reported the type with 0 manifest rows and the §11.4.3 SKIP reason topology_unsupported. Incorporated so the type has a real, runnable entry point instead of an untracked gap"
+    layout: grouped
   - name: watch-skill
     ssh_url: git@github.com:oxbshw/watch-skill.git
     ref: f1317c8

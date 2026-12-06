@@ -1,5 +1,5 @@
 # §11.4.115(F) RED verdict — harness-written, never hand-authored.
-# Written by: scripts/custody/record_custody_pairs.sh (sha256 efacf2fce8b29c2e1577cbf131bd19f5757b16914f5c89bd8eddcbf0811ea29e)
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 9ad2b16a89360ff8a8d8a49db84122fc2222ba3f4fefba3a50050941ca511be4)
 item_id:               CON-220
 guard_id:              CG-CON-220-1
 guard_path:            scripts/validation/test_enumerate_decision_mutants_r2_regression.sh
@@ -13,8 +13,8 @@ iterations:            1
 evidence_class:        source
 precondition_provenance: observed
 written_by:            harness
-at:                    2026-12-06T01:42:57Z
-repo_head:             fce6556f749423578afcee2d4f477595f1873bef
+at:                    2026-12-06T09:29:43Z
+repo_head:             d24ed403e6d42e489ac6c8bfa8f0afcfb1793823
 command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,

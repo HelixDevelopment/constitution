@@ -130,18 +130,21 @@ declare -A ITEM_SUBJECT=(
     [CON-220]="scripts/validation/enumerate_decision_mutants.py"
     [CON-236]="tests/test_run_full_suite_mutations.sh"
     [CON-256]="scripts/fastcycle/review/review_record.py"
+    [CON-260]="scripts/fastcycle/tokens/dispatch_stamp.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-220]="scripts/validation/test_enumerate_decision_mutants_r2_regression.sh"
     [CON-236]="tests/test_run_full_suite_mutations_table.sh"
     [CON-256]="scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh"
+    [CON-260]="scripts/fastcycle/tokens/test_dispatch_stamp_class.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-220]="prefix_ref:1c6c4f37"
     [CON-236]="prefix_ref:3eae13fc"
     [CON-256]="mutant:RVM-B-store-tier-ledger-dropped"
+    [CON-260]="mutant:DSM-B-policy-precedence-swapped"
 )
-DECLARED=(CON-220 CON-236 CON-256)
+DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
 selected=()
 while [ $# -gt 0 ]; do
@@ -269,6 +272,37 @@ prepare() { # $1 item, $2 red|ctl, $3 sandbox dir
             cp "${ROOT}/scripts/full_suite/run_full_suite.py" "${sb}/scripts/full_suite/" || return 1
             cp "${ROOT}/scripts/lib/safe_rm.sh" "${ROOT}/scripts/lib/protected_paths.list" "${sb}/scripts/lib/" || return 1
             ;;
+        CON-260)
+            # The artifact is the catalogued reviewer mutant the item names
+            # (DSM-B, R2-F6), applied verbatim to a copy: the guard resolves
+            # `$HERE/dispatch_stamp.sh` and pins the item grammar itself.
+            mkdir -p "${sb}/scripts/fastcycle/tokens" || return 1
+            cp "${ROOT}/${ITEM_GUARD[$item]}" "${sb}/scripts/fastcycle/tokens/" || return 1
+            if [ "$mode" = red ]; then
+                python3 -I - "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" <<'PY' || return 1
+import sys
+# The catalogued reviewer mutant, verbatim from the guard's own case M8
+# (scripts/fastcycle/tokens/test_dispatch_stamp_class.sh:150-161): the policy
+# precedence swapped so the project file wins over FC_DISPATCH_TIER_POLICY.
+OLD = ('  if [ -n "${FC_DISPATCH_TIER_POLICY:-}" ]; then\n'
+       '    pol="$FC_DISPATCH_TIER_POLICY"\n'
+       '  elif [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -f "$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv" ]; then\n'
+       '    pol="$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv"\n'
+       '  fi\n')
+NEW = ('  if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -f "$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv" ]; then\n'
+       '    pol="$CLAUDE_PROJECT_DIR/docs/context/dispatch_tier_policy.tsv"\n'
+       '  elif [ -n "${FC_DISPATCH_TIER_POLICY:-}" ]; then\n'
+       '    pol="$FC_DISPATCH_TIER_POLICY"\n'
+       '  fi\n')
+src = open(sys.argv[1], encoding="utf-8").read()
+if src.count(OLD) != 1:
+    sys.exit("mutant anchor count %d (want 1): the catalogued mutant no longer applies" % src.count(OLD))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(OLD, NEW, 1))
+PY
+            else
+                cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
+            fi
+            ;;
         CON-256)
             # The artifact is the catalogued §1.1 mutant the item names, applied
             # verbatim to a copy: the guard resolves `$HERE/../review/…`.
@@ -302,6 +336,7 @@ sandbox_run() { # $1 item, $2 sandbox
         CON-220) bash "${sb}/test_enumerate_decision_mutants_r2_regression.sh" 2>&1 ;;
         CON-236) bash "${sb}/tests/test_run_full_suite_mutations_table.sh" 2>&1 ;;
         CON-256) bash "${sb}/scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh" 2>&1 ;;
+        CON-260) bash "${sb}/scripts/fastcycle/tokens/test_dispatch_stamp_class.sh" 2>&1 ;;
         *) return 1 ;;
     esac
 }
@@ -313,6 +348,7 @@ sandbox_subject() { # $1 item, $2 sandbox -> prints the path of the subject file
         CON-220) printf '%s\n' "${sb}/enumerate_decision_mutants.py" ;;
         CON-236) printf '%s\n' "${sb}/tests/test_run_full_suite_mutations.sh" ;;
         CON-256) printf '%s\n' "${sb}/scripts/fastcycle/review/review_record.py" ;;
+        CON-260) printf '%s\n' "${sb}/scripts/fastcycle/tokens/dispatch_stamp.sh" ;;
         *) return 1 ;;
     esac
 }
@@ -486,8 +522,8 @@ repo_head:             ${head}
 command:               bash ${guard}
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
-## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
-## line; `output_sha256` is the raw output and may differ between iterations
+## sample). \`verdict_signature\` hashes the exit code plus every verdict-bearing
+## line; \`output_sha256\` is the raw output and may differ between iterations
 ## when the guard prints the mktemp directory it created.
 verdict_signature:     ${green_sigs[0]}
 EOF
