@@ -69,3 +69,18 @@ as already-covered.
 
 Verdict: FALSE POSITIVES on the same non-throwing-construct class. Code correct,
 unchanged.
+
+## 6. `shellcheck SC2329` on trap-referenced functions
+
+Cited: `scripts/extensions/install_speckit_superpowers_bridge_test.sh:145`
+`cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }`
+
+SC2329 says "This function is never invoked." It IS invoked — the very next line is
+`trap cleanup EXIT INT TERM`. shellcheck does not treat a `trap` reference as a call
+site, so the rule cannot see it.
+
+The function body is also correct as written: `[ -z "$TMP" ] || rm -rf "$TMP"` is the
+proper §11.4.287 guard shape — an empty `TMP` makes `[ -z ]` true, `||` short-circuits,
+and nothing is deleted. Removing or "fixing" this would break cleanup-on-exit.
+
+Verdict: FALSE POSITIVE. Code correct, unchanged.
