@@ -1649,7 +1649,7 @@ def _head_bytes(path, n):
     module that was written that way.
     """
     try:
-        with open(path, "rb") as fh:
+        with open(path, "rb") as fh:  # io: not-gov (the first n bytes of a file passed in by a caller)
             return fh.read(n)
     except OSError:
         return b""
