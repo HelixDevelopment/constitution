@@ -1,7 +1,7 @@
 # P6 — Release readiness for v74.0: dry-run verdict, every blocker, the tag it would create
 
-**Revision:** 2
-**Last modified:** 2026-12-06T09:37:41Z
+**Revision:** 3
+**Last modified:** 2026-12-06T09:38:03Z
 
 **Status summary.** `NOT READY — 7 blocking findings`. No tag was created, nothing was pushed,
 `config/release.conf` was not modified, and `--yes` / `--release` were never passed.

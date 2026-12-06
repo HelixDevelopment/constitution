@@ -2436,7 +2436,7 @@ def tree_ident(root):
     st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all",
                          "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     fe = subprocess.run(["git", "-C", root, "submodule", "foreach", "--recursive", "--quiet",
-                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; ')
+                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '),
                          ('[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"')],
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     dirty = [entry for entry in st.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)

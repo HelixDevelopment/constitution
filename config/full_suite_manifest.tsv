@@ -131,6 +131,7 @@ scripts/codegraph/tests/test_update_and_resync.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_watch_startup_race.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_watch_startup_race_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/credscan/tests/test_credscan.py	py	entry	default	python3	-	auto
+scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
 scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
@@ -464,6 +465,7 @@ scripts/gates/cm_agent_stack_no_fail_open_mutation_test.sh	sh	entry	heavy	bash	-
 scripts/gates/cm_agent_type_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_detects_tail_truncation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_record_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_anchor_seam_coverage_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_closed_color_vocabulary_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_machine_derived_source_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -595,6 +597,7 @@ scripts/gates/cm_covenant_114_300_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_301_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_302_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_303_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_114_304_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_dangerous_combination_fail_closed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
@@ -657,11 +660,14 @@ scripts/gates/cm_no_nested_markdown_fence_leak_mutation_test.sh	sh	entry	heavy	b
 scripts/gates/cm_opendesign_ui_system_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_oracle_strategy_named_and_independent_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_payg_default_cheap_tier_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_pi_required_extensions_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_provisional_done_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_python_lint_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_qa_evidence_present_nonempty_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_readme_badge_row_at_top_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_readme_badges_match_computed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_release_badge_settle_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_release_tag_carry_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -673,6 +679,7 @@ scripts/gates/cm_script_docs_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_setup_prompt_latest_present.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test (in the census only because 'latest' contains 'test'); its paired test is cm_setup_prompt_latest_present_mutation_test.sh; also run by the pre-build gate sweep
 scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	sh	member	heavy	-	tests/prompts/run_all.sh	auto: run by tests/prompts/run_all.sh
 scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_status_custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_storage_floor_and_scratch_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_subsystem_shortcuts_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -682,6 +689,7 @@ scripts/gates/cm_test_mock_pid_explicit_int_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_track_branch_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -816,10 +824,10 @@ tests/action_prefix/meta_test_action_prefix_grammar.sh	sh	entry	heavy	bash	-	aut
 tests/action_prefix/test_action_prefix_grammar.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
-tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
+tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
 tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
@@ -874,6 +882,8 @@ tests/extensions/test_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_pi_context_pruner_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
+tests/extensions/test_pi_required_packages.sh	sh	entry	default	bash	-	auto
+tests/extensions/test_pi_required_packages_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/extensions/test_provenance.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_relinked_counter.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_relinked_counter_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
@@ -1013,6 +1023,7 @@ tests/jev/test_jev_status_report.sh	sh	member	default	-	tests/jev/run_all.sh	aut
 tests/jev/test_lib_assert_cleanup.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_mcp_register_hardening.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_no_real_tools.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_pi_gate_calibration_sample.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_post_update_hook_trigger.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_review_fixes.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_review_fixes_r2.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
