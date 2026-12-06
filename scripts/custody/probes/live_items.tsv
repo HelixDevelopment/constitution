@@ -145,3 +145,6 @@ CON-170	scripts/codegraph/runner_patches/fkidx1.py	scripts/custody/guards/con170
 CON-038	scripts/constitution_ext/wiring_ledger.py	scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh	96574e36	/tmp/constitution-custody-live/CON-038
 CON-037	scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh	scripts/custody/guards/con037_replica_for_symlink_escape_live.sh	eee625ce	/tmp/constitution-custody-live/CON-037
 CON-300	scripts/release/derive_release_facts.sh	scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-300	scripts/release
+CON-436	scripts/security/history_secret_scan.sh	scripts/custody/guards/con436_fetched_ref_collision_live.sh	ff5f6e16	/tmp/constitution-custody-live/CON-436	scripts/lib
+CON-035	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con035_census_shell_child_live.sh	d4e3c783	/tmp/constitution-custody-live/CON-035
+CON-011	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con011_safepath_census_bash_identity_live.sh	d717fc6c	/tmp/constitution-custody-live/CON-011	scripts/fastcycle/cycle:scripts/fastcycle/cycle

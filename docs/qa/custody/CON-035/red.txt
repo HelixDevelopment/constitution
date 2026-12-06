@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4900b3630499bed1e4edebf16350756c5a6f46e47c0895a45ba1cc98e197308b)
+item_id:               CON-035
+guard_id:              CG-CON-035-1
+guard_path:            scripts/custody/guards/con035_census_shell_child_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:21f118f9d6b2d0fb79d239a88bb51ea11c31d1212e69580c8ea85bdb9482a2b0
+subject:               scripts/gates/lib/gate_env_census.py
+pre-fix origin:        prefix_ref:d4e3c783
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1787993 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-035 artifact=/tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-035 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T21:32:10Z
+repo_head:             bf4d589aff81019b2e0666c7a42b84a7a2ec5f00
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con035_census_shell_child_live.sh --artifact /tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py (the command the live RED observation returned)
+target_fingerprint:    runtime:21f118f9d6b2d0fb79d239a88bb51ea11c31d1212e69580c8ea85bdb9482a2b0
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-035 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con035_census_shell_child_live.sh --artifact /tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: ad2a83f5a1f1f6e85b09a2b059db4b16afd44621a43033c33daebe4482d34a50
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1787993 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-035 artifact=/tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py nproc_soft=123692
+fingerprint=21f118f9d6b2d0fb79d239a88bb51ea11c31d1212e69580c8ea85bdb9482a2b0
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con035_census_shell_child_live.sh --artifact /tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1787993 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-035 artifact=/tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con035_census_shell_child_live.sh --artifact /tmp/constitution-custody-live/CON-035/scripts/gates/lib/gate_env_census.py
+
+## RED output
+FAIL P1 child-program read NOT reported: CHILD_ONE | the deployed census did not scan the sh -c program (CON-035)
+FAIL P1 child-program read NOT reported: AFTER_BUILTIN | the deployed census did not scan the sh -c program (CON-035)
+FAIL P1 child-program read NOT reported: SPLICED | the deployed census did not scan the sh -c program (CON-035)
+PASS C1 needle: the top-level read PLAIN_TOP IS reported (the census can see reads here)
+PASS C2 negative needle: the literal mention IN_STRING is not reported
+PASS C3 determinism: two runs produced an identical row set (a6e160217744)
+SUMMARY pass=3 fail=3 artifact_sha256=21f118f9d6b2d0fb79d239a88bb51ea11c31d1212e69580c8ea85bdb9482a2b0
+VERDICT: FAIL
+
+## control output
+PASS P1 child-program read reported: CHILD_ONE
+PASS P1 child-program read reported: AFTER_BUILTIN
+PASS P1 child-program read reported: SPLICED
+PASS C1 needle: the top-level read PLAIN_TOP IS reported (the census can see reads here)
+PASS C2 negative needle: the literal mention IN_STRING is not reported
+PASS C3 determinism: two runs produced an identical row set (643d94ade8e5)
+SUMMARY pass=6 fail=0 artifact_sha256=7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
+VERDICT: PASS

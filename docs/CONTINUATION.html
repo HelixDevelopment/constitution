@@ -260,11 +260,11 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <tbody>
 <tr>
 <td>Revision</td>
-<td>12</td>
+<td>15</td>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-04T23:08:56Z</td>
+<td>2026-12-06T19:32:15Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -296,6 +296,169 @@ forwarder to <code>scripts/testing/doc_revision_bump.sh</code>) and
 recognises this table form; it was deliberately <strong>not</strong> run
 afterwards, because it would fight the timestamp written above.</p>
 <h2 id="current-state">CURRENT STATE</h2>
+<blockquote>
+<p><strong>REV 13 (2026-12-06) — mission v75; live rows RE-MEASURED at
+REV 14.</strong> The sections below REV 13 are the 2026-12-04 state and
+are kept for the decision trail. Read this block first: it supersedes
+their counts. The zero-findings, ratchet, test-type and custody rows
+were re-measured at REV 14 because the 2026-12-06 waves replaced the
+single <code>TOTAL</code> with two metrics, proved the remaining seven
+test types, and moved custody <code>complete</code> from 4 to 22 — a
+resuming session that read the REV 13 numbers would have started from
+four false premises.</p>
+</blockquote>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HEAD at this revision</td>
+<td><code>5a134534</code></td>
+<td><code>git rev-parse --short HEAD</code></td>
+</tr>
+<tr>
+<td>Mission plan</td>
+<td><code>docs/mission/v75/MISSION.md</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Phase 2 findings</td>
+<td><code>docs/mission/v75/PHASE2_FINDINGS.md</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Spec 001 Phase 1 evidence</td>
+<td><code>docs/mission/v75/spec001/</code> (T001–T004)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Zero-findings debt</td>
+<td><strong>two metrics, no single <code>TOTAL</code></strong>:
+<code>CODE_TOTAL</code> (findings an auditor found in the tree) +
+<code>UNIMPLEMENTED_GATE_DEBT</code> (gate names registered as owed).
+Last measured 2026-12-06T19:30Z: <code>CODE_TOTAL</code> 695 /
+<code>UNIMPLEMENTED_GATE_DEBT</code> 569. Re-measure — the tree moves
+every wave</td>
+<td><code>bash scripts/audit/zero_findings_sweep.sh --summary-only</code>
+(emits per-class rows, then <code>CODE_TOTAL</code> and
+<code>UNIMPLEMENTED_GATE_DEBT</code>; a bare <code>TOTAL</code> is
+retired, and <code>docs/findings/zero_findings_class_kinds.tsv</code>
+decides which class is which)</td>
+</tr>
+<tr>
+<td>Ratchet</td>
+<td>live-by-DEFAULT, re-baselined per metric (<code>CODE_TOTAL</code>
+and <code>UNIMPLEMENTED_GATE_DEBT</code> each with its own ceiling;
+neither borrows the other’s headroom), wired into
+<code>verify-all-constitution-rules.sh</code>. It is <strong>RED at this
+revision</strong>:
+<code>class='shortcoming' live=6 &gt; ceiling=5</code> — the gate
+working, not a licence</td>
+<td><code>bash scripts/gates/cm_zero_findings_monotone_ratchet.sh</code></td>
+</tr>
+<tr>
+<td>Test types COVERED-with-proof</td>
+<td><strong>13 of 15</strong> carry a proof (a paired mutation test or
+an observed-RED record); <strong>2 PARTIAL</strong>
+(<code>full-automation</code>, <code>HelixQA</code>), <strong>0
+SKIPPED</strong>, <strong>0 unproven</strong>. The 2026-12-06
+proof-of-failure pass took unproven 11 -&gt; 0</td>
+<td><code>bash tests/test_type_coverage.sh</code></td>
+</tr>
+<tr>
+<td>Custody</td>
+<td>done=104, <strong>complete=22</strong>,
+<code>evidence_only=0</code>, incomplete=82, ratchet=52, new=30 — the
+gate is <strong>RED</strong> on this tree</td>
+<td><code>bash scripts/gates/cm_status_custody_sweep.sh</code></td>
+</tr>
+<tr>
+<td>Instrument false positives</td>
+<td>recorded so they stop being re-litigated</td>
+<td><code>docs/research/lens_known_false_positives.md</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-two-findings-that-change-the-picture">The two findings that
+change the picture</h3>
+<p><strong>1. Four “green” gates were measuring artefacts, not the
+tree.</strong> <code>cm_zero_findings_monotone_ratchet</code> read the
+checked-in ledger and printed it as <code>total_live=</code>; the ledger
+said 1311 == the ceiling, so it PASSed by construction while the tree
+carried <strong>1899</strong>. It was also <strong>never run by
+anything</strong> — there is no
+<code>scripts/pre_build_verification.sh</code> (a discovery lane cited
+one that does not exist); the real seam is
+<code>scripts/verify-all-constitution-rules.sh</code>, and the gate was
+absent from its registry. <code>tests/test_type_coverage.sh</code>
+validated the manifest’s TEXT and reported
+<code>ddos 1 COVERED ok</code> for a file that has never existed.
+<code>CM-DOC-REVISION-HEADER-PRESENT</code> was mandated by §11.4.44 and
+had <strong>no implementation at all</strong>. All four are now fixed;
+the ratchet is live-by-default, registered, and reads the tree
+truthfully — since the 2026-12-06 split it reports <strong>two</strong>
+metrics (<code>CODE_TOTAL</code> + <code>UNIMPLEMENTED_GATE_DEBT</code>)
+and no single <code>TOTAL</code>, and at this revision it is RED on
+<code>class='shortcoming' live=6 &gt; ceiling=5</code> (see the CURRENT
+STATE table above for the live numbers and the command that re-derives
+them).</p>
+<p><strong>2. Custody is blocked by an instrument defect, not by
+discipline.</strong> <code>config/custody.conf</code> sets
+<code>evidence_floor.Bug = runtime</code> and
+<code>evidence_floor.Feature = runtime</code>, but
+<code>record_custody_pairs.sh</code> — the only harness that writes
+RED/GREEN pairs — hardcodes <code>evidence_class: source</code> and
+accepts no <code>--evidence-class</code> flag. So <strong>47 of the 86
+guard-required items are unclosable by construction</strong>: a perfect
+guard and a perfect pair still trip
+<code>L5-EVIDENCE-CLASS-BELOW-FLOOR</code>. That is why
+<code>complete</code> froze at 4 across every remediation wave — those 4
+are exactly the <code>Task</code> items whose floor is
+<code>source</code>.</p>
+<blockquote>
+<p><strong>SUPERSEDED later on 2026-12-06 (kept for the decision
+trail).</strong> The instrument defect in finding 2 was fixed: the
+harness now <strong>derives</strong> the evidence class from the machine
+fields it actually observes instead of hardcoding <code>source</code>,
+and the custody blocker was cleared on a real item. Measured since:
+<code>complete</code> 4 → 5 → 10 → 22
+(<code>CUSTODY: done=104 complete=22 evidence_only=0 incomplete=82</code>
+in the table above). So “complete froze at 4” describes the earlier
+state of this revision, not the current one; the sweep is still RED, but
+now because the live tracker genuinely carries unguarded
+<code>done</code> items, not because the harness cannot record them.</p>
+</blockquote>
+<h3 id="why-no-release-tag-yet">Why NO release tag yet</h3>
+<p><code>helixconstitution-v74.0</code> is <strong>not</strong> cut. A
+tag in this state would ship precisely the class of bluff the operator
+originally reported. The preconditions are: custody unblocked and its
+chain real, every one of the 15 test types resolved honestly (registered
+mutation / observed-RED / PARTIAL-with-reason), and the §11.4.40
+full-suite retest green on the release candidate. Two of the three have
+moved since this note was written: the test-type matrix is <strong>13
+COVERED-with-proof / 2 honest PARTIAL / 0 unproven</strong> (the
+2026-12-06 proof-of-failure pass cleared the 11 unproven), and the
+custody harness records evidence classes again (<code>complete</code>
+22). Custody itself is still RED on the live tracker, and the
+release-blocking condition that remains is the §11.4.40 retest on a
+release candidate.</p>
+<h3 id="standing-constraint-on-every-parallel-wave">Standing constraint
+on every parallel wave</h3>
+<p>Closing an item without producing its guard row in the SAME unit of
+work makes the release gate redder. Measured: <code>done</code> went 88
+-&gt; 102 while <code>complete</code> stayed at 4. Waves must
+close+guard atomically.</p>
+<hr />
 <table>
 <colgroup>
 <col style="width: 33%" />

@@ -1,0 +1,40 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4900b3630499bed1e4edebf16350756c5a6f46e47c0895a45ba1cc98e197308b)
+item_id:               CON-011
+guard_id:              CG-CON-011-1
+guard_path:            scripts/custody/guards/con011_safepath_census_bash_identity_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+subject:               scripts/fastcycle/tests/check_safepath_census.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1794927 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-011 artifact=/tmp/constitution-custody-live/CON-011/scripts/fastcycle/tests/check_safepath_census.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-011 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T21:32:30Z
+repo_head:             bf4d589aff81019b2e0666c7a42b84a7a2ec5f00
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con011_safepath_census_bash_identity_live.sh --artifact /tmp/constitution-custody-live/CON-011/scripts/fastcycle/tests/check_safepath_census.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-011 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con011_safepath_census_bash_identity_live.sh --artifact /tmp/constitution-custody-live/CON-011/scripts/fastcycle/tests/check_safepath_census.py
+redeployed_from:       runtime:7efa305ea8849dc9468a580cbb068683a8f91cec2202099ab010015cce414616 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=1674cf7e43bae656c7e84836976f28d55a3e17fbf1b7e0fe8e87efe437838ea2
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=1674cf7e43bae656c7e84836976f28d55a3e17fbf1b7e0fe8e87efe437838ea2
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=1674cf7e43bae656c7e84836976f28d55a3e17fbf1b7e0fe8e87efe437838ea2
+
+## GREEN output (iteration 1)
+PASS P1 the deployed census refuses a script-side BASH assignment (SH_EXEMPT's identity is proved)
+PASS C2 needle: the censused file carries the EXEMPT re-exec row (the file WAS censused)
+PASS C1 accept-direction needle: the clean fixture reports no BASH-identity violation
+PASS C3 determinism: two runs produced an identical row set (464ab11d9419)
+SUMMARY pass=4 fail=0 artifact_sha256=ddf0d38033196c5989c8a01af4a7076cc2c0b14137859100382fcc39530a2899
+VERDICT: PASS

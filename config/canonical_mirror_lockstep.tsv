@@ -1,0 +1,36 @@
+# config/canonical_mirror_lockstep.tsv — the DECLARED full-block mirror set for
+# CM-CANONICAL-MIRROR-BODY-LOCKSTEP (§11.4.230 clause (E) gate family, §11.4.227(B)).
+#
+# §11.4.230's own gate contract says the lockstep check applies to "every anchor whose
+# mirrors carry the FULL block rather than a compact or pointer form, as §11.4.230 does",
+# and names TWO golden-BAD fixtures: (i) a canonical-only edit, and (ii) the same edit
+# applied consistently to every full-block mirror with the canonical file untouched.
+# Both pass every existing gate today. This file is the DECLARED scope those two fixtures
+# are evaluated against — a hand-listed scope inside the gate would be a second source of
+# truth that drifts from the corpus (§11.4.251).
+#
+# Layout (TAB-separated, `#` starts a comment; blanks ignored). Exactly THREE fields:
+#   1 anchor    the anchor id WITHOUT the section sign, e.g. `11.4.230`
+#   2 mirror    a repository-relative governance file that carries the anchor's block
+#   3 form      `full-block`     — the mirror carries the WHOLE block, so its body MUST be
+#                                  byte-identical (whitespace-normalised, heading marker
+#                                  normalised) to the canonical block in Constitution.md
+#               `compact-pointer`— the mirror carries a SUMMARY or a pointer; it MUST NOT
+#                                  carry a full block-start for that anchor (a pointer that
+#                                  silently grows a drifting full copy is the hazard)
+#
+# A compact or pointer mirror is a LEGITIMATE cross-layer variance (§11.4.227(B)), which is
+# why it never fails on CONTENT here — only on carrying a full block while declaring itself
+# compact.
+#
+# MEASURED 2026-12-07 on this tree: §11.4.230's normalised body is sha256 868eb8c8…
+# (96,943 chars) in Constitution.md, CLAUDE.md and AGENTS.md — identical in all three.
+# Corpus-wide the same measurement finds 28 anchors equal and 200 divergent, so declaring
+# `full-block` for a divergent anchor would (correctly) FAIL: this file claims ONLY the
+# anchor the corpus measured in lockstep.
+#
+# Removing a row NARROWS the lockstep obligation — a governance edit, reviewed like code.
+#
+# anchor	mirror	form
+11.4.230	CLAUDE.md	full-block
+11.4.230	AGENTS.md	full-block

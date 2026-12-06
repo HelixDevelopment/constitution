@@ -1,0 +1,38 @@
+# config/antimess_invariants.tsv — the DECLARED anti-mess invariant catalogue
+# (§11.4.233(A)), consumed by three gates that each check a DIFFERENT clause:
+#
+#   scripts/gates/cm_antimess_invariant_catalogue.sh      §11.4.233(A)  the catalogue itself
+#   scripts/gates/cm_antimess_loop_is_a_guard.sh          §11.4.233(E)  every detector is a guard
+#   scripts/gates/cm_antimess_control_data_plane_split.sh §11.4.233(F)  control plane does no work
+#
+# One catalogue, three independently-failing conditions. A second copy per gate would be a
+# second source of truth (§11.4.251); the gates never restate each other's checks.
+#
+# Layout (TAB-separated, `#` starts a comment; blanks ignored). Exactly SEVEN fields:
+#   1 id                `INV-<plane>-NN`, stable, never reused (§11.4.54 discipline)
+#   2 plane             closed set {R, G, S, P} — R repository/submodule state, G governance
+#                       corpus, S tracking (items/docs), P runtime/long-op state (§11.4.233(A))
+#   3 desired_condition one line, the CONDITION — never a restatement of the detector's name
+#   4 detector          repository-relative path to an EXECUTABLE seam that decides it
+#   5 paired_test       repository-relative path to the executable §1.1 test proving the
+#                       detector can fail (a detector never observed failing mints no verdicts,
+#                       §11.4.115(F))
+#   6 reconcile_class   closed set {auto-safe, operator-gated} or `owned-by:<CM-name>`
+#   7 evidence           closed shape tag: verdict-log | tsv-row | exit-code | ratchet-count
+#
+# HONEST BOUNDARY (§11.4.6): this catalogue is the DECLARED set. It converges the invariants
+# it names and says nothing about invariants it does not name — an un-catalogued mess class is
+# an honest gap, never a silent claim of coverage (§11.4.233's own honest boundary).
+#
+# MEASURED 2026-12-07: every detector and every paired_test below exists in this tree and is
+# executable; none invokes a data-plane operation (git commit/push/add/merge, a commit
+# wrapper, a build or a flash) from a non-comment line, which is the §11.4.233(F) split.
+#
+# id	plane	desired_condition	detector	paired_test	reconcile_class	evidence
+INV-R-01	R	no owned repository is nested inside another owned repository or hub engine	scripts/gates/cm_hub_engine_no_ownorg_nesting.sh	scripts/gates/cm_hub_engine_no_ownorg_nesting_mutation_test.sh	operator-gated	exit-code
+INV-G-01	G	every anchor carries exactly one block-start per governance file	scripts/gates/cm_anchor_block_integrity.sh	scripts/gates/cm_anchor_block_integrity_mutation_test.sh	auto-safe	verdict-log
+INV-G-02	G	every anchor declares a seam or an honest not-seam verdict	scripts/gates/cm_anchor_seam_coverage.sh	scripts/gates/cm_anchor_seam_coverage_mutation_test.sh	auto-safe	tsv-row
+INV-G-03	G	every named CM-* gate is implemented or carries a registered deferral	scripts/gates/cm_gate_ledger_ratchet.sh	scripts/gates/cm_gate_ledger_ratchet_mutation_test.sh	auto-safe	ratchet-count
+INV-S-01	S	no uncatalogued shortcoming survives in the closed finding vocabulary	scripts/gates/cm_zero_findings_monotone_ratchet.sh	scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	auto-safe	ratchet-count
+INV-S-02	S	every done-claiming item carries its four-link custody chain	scripts/gates/cm_status_custody_sweep.sh	scripts/custody/custody_sweep_mutation_test.sh	auto-safe	verdict-log
+INV-P-01	P	one writer owns the code index; no second process writes it	scripts/gates/cm_codegraph_single_writer.sh	scripts/gates/cm_codegraph_single_writer_mutation_test.sh	operator-gated	exit-code

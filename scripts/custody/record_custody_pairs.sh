@@ -235,6 +235,9 @@ declare -A ITEM_SUBJECT=(
     [CON-170]="scripts/codegraph/runner_patches/fkidx1.py"
     [CON-038]="scripts/constitution_ext/wiring_ledger.py"
     [CON-037]="scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh"
+    [CON-436]="scripts/security/history_secret_scan.sh"
+    [CON-035]="scripts/gates/lib/gate_env_census.py"
+    [CON-011]="scripts/fastcycle/tests/check_safepath_census.py"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -271,6 +274,9 @@ declare -A ITEM_GUARD=(
     [CON-170]="scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh"
     [CON-038]="scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh"
     [CON-037]="scripts/custody/guards/con037_replica_for_symlink_escape_live.sh"
+    [CON-436]="scripts/custody/guards/con436_fetched_ref_collision_live.sh"
+    [CON-035]="scripts/custody/guards/con035_census_shell_child_live.sh"
+    [CON-011]="scripts/custody/guards/con011_safepath_census_bash_identity_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -307,6 +313,9 @@ declare -A ITEM_ORIGIN=(
     [CON-170]="prefix_ref:ff5f6e16"
     [CON-038]="prefix_ref:96574e36"
     [CON-037]="prefix_ref:eee625ce"
+    [CON-436]="prefix_ref:ff5f6e16"
+    [CON-035]="prefix_ref:d4e3c783"
+    [CON-011]="prefix_ref:d717fc6c"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -355,6 +364,9 @@ declare -A ITEM_RUNTIME_ONLY=(
     [CON-170]=1
     [CON-038]=1
     [CON-037]=1
+    [CON-436]=1
+    [CON-035]=1
+    [CON-011]=1
 )
 DEFAULT_DECLARED=(CON-220 CON-236 CON-256 CON-260)
 
