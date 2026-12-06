@@ -131,3 +131,41 @@ This analysis does not claim the next five gates will be correct. It claims that
 reporting a proxy as the condition — now has a detector, a ratchet, and a provenance requirement, so an
 instance must be argued rather than merely asserted. §11.4.118 still applies: a detector finds what it was
 built to find, and the discovery pressure must keep running.
+
+---
+
+## Addendum 2026-12-06 — the custody accounting gap (5 of 24 GREEN have no probe row)
+
+While reconciling custody numbers I found a discrepancy I could not close, and I
+am recording it rather than smoothing it.
+
+**What is true (measured):**
+- `verdicts` holds GREEN verdicts for **24** distinct items.
+- `scripts/custody/probes/live_items.tsv` holds **19** data rows.
+- 5 items carry GREEN verdicts but have **no `live_items` row**:
+  `CON-020`, `CON-220`, `CON-236`, `CON-256`, `CON-260`.
+- The sweep reports `complete=22`, i.e. it excludes 2 of those 5 but counts 3.
+
+**What I could not determine:** *why* the sweep counts 3 of the 5. The sweep's
+`complete` list is built by its own completeness checks, not by joining
+`live_items`, and I did not read far enough to say which check admits 3 and
+rejects 2. I am NOT going to assert a cause I did not verify (§11.4.6).
+
+**Why this matters even though it is only 2 items:** the same number is
+reported in three places — `CUSTODY: complete=22`, the `CON-…` closure entries,
+and the docs — and they do not share one derivation. That is the D44
+claim-provenance problem again: a count that cannot name how it was computed is
+a guess wearing a number.
+
+**Next step, named:** make `complete` derive from a single join over
+`verdicts ∧ live_items ∧ guard_registry`, so all three reports can only ever
+agree, and so a GREEN without a probe row is a visible gap rather than a silent
+inclusion or exclusion. Tracked; not done.
+
+**Fifth instrument-aim error of the same session:** my first pass at this
+comparison read `live_items.tsv` column 1 assuming a tab-delimited data table,
+but the file begins with `#` comment headers and my parser silently took the
+wrong column — producing a false list of "orphans" that included `CON-020`,
+which *is* present in a data row. §11.4.201(7)(b) again: the null (or here, the
+mismatch) was not evidence until a control proved the parser could see a known
+row.
