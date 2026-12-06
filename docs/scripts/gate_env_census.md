@@ -1,7 +1,7 @@
 # gate_env_census.py — the static census of ambient environment reads in gate scripts
 
-**Revision:** 1
-**Last modified:** 2026-12-05T05:49:00Z
+**Revision:** 2
+**Last modified:** 2026-12-06T14:41:49Z
 
 ## Overview
 
@@ -32,6 +32,24 @@ $ENV{N}  env.N  $ENV.N  process.env.N  process.env["N"]
 
 A python alias (`from os import environ as E`, `E = os.environ`, `import os as o`) is followed, so aliasing
 does not escape the census.
+
+## Which quoted text counts as jq code (row `jq-env`)
+
+A quoted region is jq code when **the simple command that owns it** runs jq/yq/gojq, or it is assigned to a
+variable a jq command line expands, or it is written to a file a jq command line names.
+
+Two rules are decided per **simple command**, never per whole line:
+
+- a **double-quoted program operand** is jq code whatever the quoting (`jq -n "env | keys"`, CON-066). The
+  options that consume words are skipped, so a data value (`jq -n --arg x "env"`), a program read from a file
+  (`jq -f p.jq "env"`) and a region with an **unescaped** dollar (`jq -n "$ENV"` — the shell expands it, so what
+  jq receives is not a program) stay quiet;
+- **interpreter detection** is judged on the owning simple command (CON-036 cast 3), so
+  `awk -f f in; "$J" -n 'env | keys'` is not disowned by the awk on the same line.
+
+A false positive of this row is **never** cured with an allowlist row (one `jq-env` row per file would hide every
+later real dump in it): the cure is a code change tracked by CON-047, whose remaining false positives are pinned
+as KNOWN-FAIL cases K1–K5 in `tests/gates/test_gate_env_census_jq_regions.sh`.
 
 ## Consumed by
 
@@ -64,5 +82,6 @@ test's `M7`–`M12` mutants exist specifically to make the instrument's blindnes
 
 ## Last verified
 
-2026-12-05T05:49:00Z — read directly from `scripts/gates/lib/gate_env_census.py` (module docstring, lines 1–18).
-Not executed here.
+2026-12-06 — rules read directly from `scripts/gates/lib/gate_env_census.py` (`_region_owner`, `is_jq_program`,
+`_owning_command`) and exercised by `tests/gates/test_gate_env_census_jq_regions.sh` (62 PASS, 0 FAIL, 5 KNOWN-FAIL
+pinned to CON-047) and `tests/gates/test_gate_env_census_shell_child.sh` (11 PASS).

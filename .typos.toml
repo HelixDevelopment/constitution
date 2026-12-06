@@ -46,6 +46,10 @@ extend-ignore-words = [
   # They are not words on their own; they are parts of the operator's sentences.
   "mis",
   "iof",
+  # Regex fragments, not words: scripts/gates/lib/gate_env_census.py line ~184 contains
+  # r"(?:ba|z|da|k)?sh\s+-c)" - "ba" is the first half of "bash" inside an alternation that
+  # matches bash/zsh/dash/ksh. The checker reads the fragment as a word.
+  "ba",
 ]
 
 [type.md]
@@ -59,4 +63,8 @@ extend-ignore-words = [
   "Maximall",
   "mis",
   "iof",
+  # Regex fragments, not words: scripts/gates/lib/gate_env_census.py line ~184 contains
+  # r"(?:ba|z|da|k)?sh\s+-c)" - "ba" is the first half of "bash" inside an alternation that
+  # matches bash/zsh/dash/ksh. The checker reads the fragment as a word.
+  "ba",
 ]

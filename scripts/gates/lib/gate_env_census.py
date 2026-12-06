@@ -13,6 +13,15 @@ Forms covered everywhere (also inside single quotes / quoted heredocs, i.e. embe
     os.environ["N"] os.environ.get("N") os.getenv("N") environ["N"] ENVIRON["N"] $ENV{N} env.N $ENV.N process.env.N
     process.env["N"]; a python alias (`from os import environ as E`, `E = os.environ`, `import os as o`) is followed.
 
+WHICH quoted text counts as jq code (the `jq-env` row). A quoted region is jq code when the SIMPLE COMMAND that owns it
+runs jq/yq/gojq (`_region_owner`), or assigned to a variable a jq command line expands, or written to a file a jq command
+line names -- and a DOUBLE-quoted region is jq code when it is the PROGRAM OPERAND of a jq invocation whatever the quoting
+(`jq -n "env | keys"` and the same program written with every dollar escaped: CON-066), decided by `is_jq_program` on that
+simple command only, skipping the options that consume words, so a data value (`jq -n --arg x "env"`), a program read from
+a file (`jq -f p.jq "env"`) and a region with an unescaped dollar (the shell expands it, so it is not a jq program) stay
+quiet. Interpreter detection is PER SIMPLE COMMAND, not per line (CON-036 cast 3): `awk -f f in; "$J" -n 'env | keys'` is
+not disowned by awk.
+
 INDIRECT / UNRESOLVED reads (kind=indirect, always a finding; they can be covered ONLY by an allowlist row naming the
 pseudo-variable, because the census cannot say WHICH variable is read -- indirect reads need allowlist rows):
     pseudo-variable      form
@@ -44,7 +53,7 @@ prints `UNRESOLVED-SOURCE file:line token` on stderr and exits 2 (BLIND).
 
 BEST-EFFORT TRIPWIRE, NOT A PROOF (honest boundary, precedent: the 11.4.287 destructive-path guard). This is a static TEXT scan.
 It does NOT detect: `declare -n` namerefs; a bare `declare | grep`-style dump pipeline beyond the forms listed above;
-`bash -c '...$X'` / `sh -c` strings run as child programs; python `getattr(os, "environ")` / `posix.environ`; ruby `ENV[...]`
+python `getattr(os, "environ")` / `posix.environ`; ruby `ENV[...]`
 and other languages not listed; variables inherited by a child process the gate runs (that tool's read, not the gate's);
 PATH/HOME (SPECIAL, above); gates in nested directories (only scripts/gates/cm_*.sh are enumerated, not scripts/gates/*/cm_*.sh);
 `JEV_GATE_TIMEOUT=0` (a numeric knob that disables a timeout, not a name read). BASH_SOURCE is in SPECIAL: that is safe in bash
