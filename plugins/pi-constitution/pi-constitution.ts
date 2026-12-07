@@ -109,16 +109,19 @@ function detectNormalizePath(p) {
 // (no symlink resolution), so a symlinked path never escapes to its link
 // target's parents. Bounded by depth (the start dir plus 15 ancestors), never
 // checks or crosses $HOME (compared lexically AND by real path) or "/", and
-// falls back to the START dir when nothing is found. A non-string or empty
+// falls back to the (normalised) START dir when nothing is found. A non-string or empty
 // start is returned unchanged.
 async function findDetectRoot(start, io) {
   if (typeof start !== "string" || start === "") return start
   const home = typeof process !== "undefined" && process.env && process.env.HOME ? detectNormalizePath(process.env.HOME) : null
+  // `origin` is the normalised start; every fallback returns it (never the raw
+  // string), so a trailing "/" or "//" never leaks into the reported root.
   let p = start.length > 1 ? detectNormalizePath(start) : start
+  const origin = p
   const isHome = async (d) => !!home && (d === home || (await io.samePath(d, home)))
   for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
-    if (p === "" || p === "/") return start
-    if (await isHome(p)) return start
+    if (p === "" || p === "/") return origin
+    if (await isHome(p)) return origin
     const ownGit = await io.pathExists(`${p}/.git`)
     const underSubmodulesDir = /\/submodules$/.test(p)
     const binds =
@@ -137,10 +140,10 @@ async function findDetectRoot(start, io) {
     if (ownGit) return p
     if (await detectHasTriadAt(p, io)) return p
     const up = p.replace(/\/[^/]*$/, "")
-    if (up === p) return start
+    if (up === p) return origin
     p = up
   }
-  return start
+  return origin
 }
 
 async function detectConstitution(startDir, io) {

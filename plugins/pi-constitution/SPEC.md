@@ -234,13 +234,13 @@ START
   │
   ▼
 root = findDetectRoot(ctx.cwd)   # walk-up, nearest first: first dir with .git / canonical triad / (qualified) binding; <=16 levels; never above $HOME
-cPath = root + "/submodules/constitution"
+state = detect(root)   # self | submodule:<path> | legacy:<path> | missing ; cPath = detection.path
   │
   ▼
 state(root) == missing ──YES──► record constitution_submodule_missing ──► RETURN (partial audit)
   │ YES
   ▼
-git -C cPath rev-parse HEAD ──► record submoduleHead
+git -C detection.path rev-parse HEAD ──► record submoduleHead
   │
   ▼
 for each file in [Constitution.md, CLAUDE.md, AGENTS.md]:

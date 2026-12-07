@@ -17,6 +17,14 @@
 // can never read as "all cases passed".
 //
 // Run: node plugins/pi-constitution/detect.test.mjs
+for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(" ")) delete process.env[_ge_v];
+// ^ canonical scrub line (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh,
+//   recognised by scripts/validation/git_env_class_census.py). It runs before any
+//   other code so an exported GIT_DIR (git hook, wrapper) can never redirect the
+//   fixtures' `git init` / `git config` into a foreign repository. Extra: every
+//   GIT_CONFIG* variable is removed too (GIT_CONFIG / GIT_CONFIG_GLOBAL redirect
+//   `git config` writes on their own).
+for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) delete process.env[_ge_k]
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -24,19 +32,6 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-// R2-2 scrub block (one per file): the repository-locating git variables the
-// canon's CL_GIT_SCRUB_VARS names, plus every GIT_CONFIG* variable, are removed
-// from this process BEFORE any git call, so an exported GIT_DIR (git hook,
-// wrapper) can never redirect the fixtures' `git init` / `git config` into a
-// foreign repository.
-function scrubbedEnv(env = process.env) {
-  const out = { ...env }
-  for (const k of Object.keys(out)) {
-    if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|SHALLOW_FILE|GRAFT_FILE|REPLACE_REF_BASE|NO_REPLACE_OBJECTS|QUARANTINE_PATH|INTERNAL_SUPER_PREFIX)$/.test(k) || /^GIT_CONFIG/.test(k)) delete out[k]
-  }
-  return out
-}
-for (const k of Object.keys(process.env)) if (!(k in scrubbedEnv())) delete process.env[k]
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // Mutation mode (§1.1): detect.mutation.mjs points this at a mutated COPY of the
 // shipped file so the same assertions are proven load-bearing. Default: shipped.
@@ -66,7 +61,7 @@ function loadPredicate() {
     assert.ok(region.includes(needle), `control needle missing from extracted region: ${needle}`)
   }
 
-  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, DETECT_WALKUP_MAX_DEPTH, DETECT_ANCHOR_MIN }`)
+  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_WALKUP_MAX_DEPTH, DETECT_ANCHOR_MIN }`)
   return factory()
 }
 
@@ -159,7 +154,7 @@ function record(name, fn) {
   })()
 }
 
-const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, DETECT_WALKUP_MAX_DEPTH } = loadPredicate()
+const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_WALKUP_MAX_DEPTH } = loadPredicate()
 const io = realIo()
 const tmp = TMP_BASE
 process.on("exit", () => {
@@ -389,6 +384,17 @@ await record("j5/walkup-nogit: plain tmp dir without .git stays missing", async 
   return constitutionDiagnosisLine(d)
 })
 
+await record("j22/walkup-root-boundary: an empty filesystem walks to / and falls back to the normalised START (env-independent, unit-class)", async () => {
+  // Gate-logic/unit test with an EMPTY-WORLD io (§11.4.289(C)): it must not depend on
+  // what sits above $TMPDIR, so it also kills the root-boundary mutant when j5 SKIPs.
+  const empty = { ...io, fileExists: async () => false, pathExists: async () => false, gitToplevel: async () => null }
+  const d = await detectConstitution("/q/r//s/./t", empty)
+  assert.equal(d.state, "missing")
+  assert.equal(d.root, "/q/r/s/t", "fallback is the normalised start, never a popped ancestor")
+  const r = await detectConstitution("/", empty)
+  assert.equal(r.root, "/")
+})
+
 await record("j6/walkup-symlink: symlinked subdir path resolves, never escapes to link-target parents", async () => {
   const proj = path.join(tmp, "walk-sym")
   fs.mkdirSync(path.join(proj, "sub"), { recursive: true })
@@ -616,25 +622,169 @@ await record("j15/home-binding: binding at HOME itself is not adopted from a sub
   })
 })
 
-// j12 (R2-2, data safety): exported repository-locating git variables must not let
-//     the suite touch an unrelated repository. Re-runs this very file as a child
-//     with GIT_DIR pointing at a victim repo and asserts the victim is untouched.
+// j12 (R2-2 / I-3, data safety): exported repository-locating git variables must not
+//     let the suite touch an unrelated repository. EXPECTED_SCRUB is an INDEPENDENT
+//     literal oracle (it is not read from this file's own scrub line, or a mutant
+//     that drops a name would also stop exporting it). jg ties it to the canon list.
+const EXPECTED_SCRUB = "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(" ")
+const EXPECTED_CONFIG_VARS = ["GIT_CONFIG", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"]
+
+await record("jg/scrub-list-is-canon: the scrub list equals CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh", async () => {
+  const lib = path.join(REPO_ROOT, "scripts", "lib", "constitution_layout.sh")
+  if (!fs.existsSync(lib)) return `SKIP (no ${lib} in this checkout)`
+  const m = fs.readFileSync(lib, "utf8").match(/^CL_GIT_SCRUB_VARS="([^"]+)"/m)
+  assert.ok(m, "CL_GIT_SCRUB_VARS not found (instrument blind)")
+  assert.deepEqual(EXPECTED_SCRUB, m[1].split(/\s+/))
+})
+
+await record("j12b/scrub-effective: no repository-locating or GIT_CONFIG* variable survives in this process", async () => {
+  const leaked = Object.keys(process.env).filter((k) => EXPECTED_SCRUB.includes(k) || /^GIT_CONFIG/.test(k))
+  assert.deepEqual(leaked, [], `git variables survived the scrub: ${leaked.join(",")}`)
+})
+
 if (!process.env.PI_CONSTITUTION_TEST_CHILD) {
-  await record("j12/git-env-scrub: a set GIT_DIR cannot alter an unrelated repository", async () => {
+  await record("j12/git-env-scrub: exported git variables cannot alter an unrelated repository", async () => {
     const victim = path.join(tmp, "victim")
     fs.mkdirSync(victim, { recursive: true })
-    execFileSync("git", ["-C", victim, "init", "-q"], { stdio: "ignore", env: scrubbedEnv() })
-    execFileSync("git", ["-C", victim, "config", "user.email", "victim@example.invalid"], { stdio: "ignore", env: scrubbedEnv() })
-    const before = fs.readFileSync(path.join(victim, ".git", "config"), "utf8")
+    execFileSync("git", ["-C", victim, "init", "-q"], { stdio: "ignore", env: process.env })
+    execFileSync("git", ["-C", victim, "config", "user.email", "victim@example.invalid"], { stdio: "ignore", env: process.env })
+    const gd = path.join(victim, ".git")
+    const snap = () => {
+      const out = []
+      const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+          const p = path.join(d, e.name)
+          if (e.isDirectory()) { if (e.name !== "logs") walk(p) } else out.push(`${path.relative(gd, p)}:${fs.readFileSync(p, "utf8")}`)
+        }
+      }
+      walk(gd)
+      return out.join("\n")
+    }
+    const before = snap()
+    // control needle: the snapshot instrument must see a change
+    fs.appendFileSync(path.join(gd, "config"), "# needle\n")
+    assert.notEqual(snap(), before, "snapshot instrument is blind (control needle not seen)")
+    fs.writeFileSync(path.join(gd, "config"), fs.readFileSync(path.join(gd, "config"), "utf8").replace("# needle\n", ""))
+    assert.equal(snap(), before, "needle removal did not restore the snapshot")
+    const leak = {}
+    for (const k of EXPECTED_SCRUB) leak[k] = "x"
+    Object.assign(leak, { GIT_DIR: gd, GIT_COMMON_DIR: gd, GIT_WORK_TREE: victim, GIT_INDEX_FILE: path.join(gd, "index"), GIT_NO_REPLACE_OBJECTS: "1" })
+    for (const k of EXPECTED_CONFIG_VARS) leak[k] = path.join(gd, "config")
+    leak.GIT_CONFIG_COUNT = "0"
+    leak.GIT_CONFIG_NOSYSTEM = "1"
+    leak.GIT_CONFIG_PARAMETERS = "'user.email=leak@x'"
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
-      env: { ...process.env, GIT_DIR: path.join(victim, ".git"), GIT_WORK_TREE: victim, PI_CONSTITUTION_TEST_CHILD: "1" },
+      env: { ...process.env, ...leak, PI_CONSTITUTION_TEST_CHILD: "1" },
       encoding: "utf8",
     })
-    const after = fs.readFileSync(path.join(victim, ".git", "config"), "utf8")
-    assert.equal(after, before, "victim repository config was modified under GIT_DIR")
-    assert.equal(r.status, 0, `child suite failed under exported GIT_DIR:\n${(r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL")).join("\n")}`)
+    assert.equal(snap(), before, "victim repository (.git, logs excluded) was modified under exported git variables")
+    assert.equal(r.status, 0, `child suite failed under exported git variables:\n${(r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL")).join("\n")}`)
   })
 }
+
+// ---- round 4: proof-of-batch additions (review r3: reviewer mutations N1..N8) ----
+
+// I-1: the lexical normaliser pops the previous segment on `..` (kills N4), and
+//      the start is normalised even without `..` (kills N6).
+await record("j16a/normalise: detectNormalizePath table", async () => {
+  for (const [inp, out] of [["/a/b/../c", "/a/c"], ["/a/./b//c/", "/a/b/c"], ["/../a", "/a"], ["/a/..", "/"], ["/a/b/c/../../d", "/a/d"], ["rel/../x", "rel/../x"], ["", ""]]) {
+    assert.equal(detectNormalizePath(inp), out, `normalise(${inp})`)
+  }
+})
+await record("j16b/normalise-walk: repo/x/../y resolves to the OUTER repo, not the nested repo x", async () => {
+  const repo = path.join(tmp, "j16")
+  fs.mkdirSync(path.join(repo, "x"), { recursive: true })
+  fs.mkdirSync(path.join(repo, "y"), { recursive: true })
+  gitInit(repo)
+  gitInit(path.join(repo, "x")) // a nested repo: dropping `..` without popping would stop here
+  assert.equal(await findDetectRoot(`${repo}/x/../y`, io), repo)
+  assert.equal(await findDetectRoot(`${repo}/./y`, io), repo, "`.` segment not normalised")
+  assert.equal(await findDetectRoot(`${repo}//y//`, io), repo, "`//` not normalised")
+})
+
+// I-2 / N1: a .git AT HOME (dotfiles HOME) must not qualify a non-project binder.
+await record("j17/dotfiles-home: a .git AT HOME does not make ~/Projects (holding a canon clone) a binder", async () => {
+  const home = path.join(tmp, "h17")
+  const projects = path.join(home, "Projects")
+  fs.mkdirSync(path.join(projects, "newproj"), { recursive: true })
+  gitInit(home)
+  writeTriad(path.join(projects, "constitution"))
+  await withHome(home, async () => {
+    const d = await detectConstitution(path.join(projects, "newproj"), io)
+    assert.equal(d.state, "missing", `got ${d.state} (root=${d.root})`)
+    assert.equal(d.root, path.join(projects, "newproj"))
+  })
+})
+
+// I-2 / N2, N3, N7: the binder scan reaches exactly as far as the walk does. With
+//     cwd = binder/s (binder at walk index 1), a .git at walk index 15 qualifies
+//     the binder and one at index 16 does not. HOME is pointed at a sandbox so
+//     ancestry above it never matters.
+const depthFixture = (label, gitIndex) => {
+  const home = path.join(tmp, `h18${label}`)
+  const base = path.join(home, "base") // gets the .git; walk index = gitIndex
+  const chain = Array.from({ length: gitIndex - 1 }, (_, i) => `c${i}`)
+  const binder = path.join(base, ...chain)
+  fs.mkdirSync(path.join(binder, "s"), { recursive: true })
+  gitInit(base)
+  writeTriad(path.join(binder, "constitution"))
+  return { home, binder, cwd: path.join(binder, "s") }
+}
+await record("j18a/binder-scan-depth: .git at walk index 15 qualifies the binder", async () => {
+  const f = depthFixture("a", 15)
+  await withHome(f.home, async () => {
+    const d = await detectConstitution(f.cwd, io)
+    assert.equal(d.state, `legacy:${f.binder}/constitution`, `got ${d.state}`)
+  })
+})
+await record("j18b/binder-scan-depth: .git at walk index 16 (beyond the cap) does not", async () => {
+  const f = depthFixture("b", 16)
+  await withHome(f.home, async () => {
+    const d = await detectConstitution(f.cwd, io)
+    assert.equal(d.state, "missing", `got ${d.state} (root=${d.root})`)
+  })
+})
+
+// N5: a non-git binder AT cwd is adopted even when a non-git triad dir lies above
+//     it (otherwise the walk would continue and return the triad dir).
+await record("j19/start-binder: a non-git binder at cwd wins over a triad-holding parent", async () => {
+  const home = path.join(tmp, "h19")
+  const parent = path.join(home, "P")
+  const proj = path.join(parent, "proj")
+  writeTriad(parent)
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  await withHome(home, async () => {
+    const d = await detectConstitution(proj, io)
+    assert.equal(d.root, proj)
+    assert.equal(d.state, `submodule:${proj}/submodules/constitution`)
+  })
+})
+
+// N8: the submodule-layout probe still applies at a directory NAMED submodules.
+await record("j20/submodules-named-dir: a submodule-layout binder inside a directory named submodules is found", async () => {
+  const consumer = path.join(tmp, "consumer20")
+  fs.mkdirSync(path.join(consumer, "submodules"), { recursive: true })
+  gitInit(consumer)
+  writeTriad(path.join(consumer, "submodules", "submodules", "constitution"))
+  const cwd = path.join(consumer, "submodules")
+  const d = await detectConstitution(cwd, io)
+  assert.equal(d.root, cwd)
+  assert.equal(d.state, `submodule:${cwd}/submodules/constitution`)
+})
+
+// n-4: a cwd that is HOME (with a trailing or doubled slash) reports a clean root.
+await record("j21/home-root-shape: cwd == HOME with trailing/double slash reports a normalised root", async () => {
+  const home = path.join(tmp, "h21")
+  fs.mkdirSync(home, { recursive: true })
+  writeTriad(path.join(home, "constitution"))
+  await withHome(home, async () => {
+    for (const cwd of [`${home}/`, `${home}//`]) {
+      const d = await detectConstitution(cwd, io)
+      assert.equal(d.root, home, `root=${d.root}`)
+      assert.ok(!d.path.includes("//"), `double slash in path ${d.path}`)
+    }
+  })
+})
 
 const failed = results.filter((r) => !r.ok)
 const skipped = results.filter((r) => r.ok && r.skip)
