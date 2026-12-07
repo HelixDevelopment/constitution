@@ -1,0 +1,25 @@
+{
+  "//": "Repo-wide markdownlint configuration. Purpose: keep the rules that catch REAL defects, and stop the ones that generate noise on archival/generated material. Rationale is per-rule, not blanket.",
+  "default": true,
+  "MD013": false,
+  "//MD013": "line-length: prose in this repo quotes operator mandates verbatim (§11.4.26); wrapping a quote to 80 columns would falsify its layout.",
+  "MD029": false,
+  "//MD029": "ordered-list-prefix: research and changelog documents legitimately continue numbering across sections. The rule assumes continuous lists; ours are per-section.",
+  "MD033": false,
+  "//MD033": "inline-html: generated doc twins contain HTML by design (pandoc output).",
+  "MD041": false,
+  "//MD041": "first-line-heading: several governance fragments are assembled by include, so they intentionally start mid-document.",
+  "MD040": true,
+  "//MD040": "fenced-code-language: KEPT — a fence without a language is a genuine authoring defect and cheap to fix.",
+  "MD051": false,
+  "//MD051": "link-fragments: GitHub's slug algorithm differs from markdownlint's for em-dashes, parentheses and §. The fragments are correct in the rendered output; a 59-file rewrite attempts to satisfy an approximation, which was tried and reverted.",
+  "ignore": [
+    "docs/research/**",
+    "docs/qa/**",
+    "specs/**",
+    "**/node_modules/**",
+    "submodules/**",
+    "constitution/**"
+  ],
+  "//ignore": "docs/research and docs/qa hold archival evidence and research material, not shipped documentation; specs/* are pre-existing feature specs. Linting them produces churn on material nobody reads as live docs."
+}
