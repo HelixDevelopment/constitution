@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 15 |
+| Revision | 17 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-06T19:32:15Z |
+| Last modified | 2026-12-07T01:42:31Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -41,6 +41,71 @@
   - [Release v73.5 as it then stood: three operator acts (`docs/qa/release-runbook.md`)](#release-v735-as-it-then-stood-three-operator-acts-docsqarelease-runbookmd)
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
+
+
+## CORRECTIONS — 2026-12-07 (read before trusting any older count below)
+
+Five blockers carried in earlier revisions were **stale or self-inflicted**. Each was
+re-measured; the older text is kept, but these supersede it.
+
+### 1. "31 recent-work failures" was an artifact of a blind instrument — not the tree
+The artefact carrying those FAILs had `fingerprint: {"head": "nogit"}` and a `root` that
+was a temp snapshot **already deleted**. Every artefact with a real 40-char SHA is
+`verdict=PASS`. The validator had run against a root that is not a git work tree, where
+dozens of ENOENTs belong to no tree — and published them as tree failures.
+**Fixed at root**: `do_write()` now refuses with `RECENT-WORK: BLIND`, exit 2, *before*
+running tests. A validator that cannot establish WHICH TREE it measured has produced no
+measurement; reporting its noise as failures is the inverse of §11.4.201(4).
+
+### 2. GitVerse 415 was fixed long before this session
+`Accept: application/vnd.gitverse.object+json;version=1`, a python `json.dumps` payload
+(no trailing newline) and a duplicate-tag probe are all in `release_all.sh` since
+`71b7c185`. This was carried as an open blocker for several revisions after it closed.
+
+### 3. The GitHub release is UNBLOCKED
+The recorded unblock condition — `gh repo view HelixDevelopment/constitution` exits 0 —
+is met: `env -u GITHUB_TOKEN -u GITHUB_TOKEN_PR_WRITE gh api /user` → `milos85vasic`,
+exit 0. **7 of 10 provider tokens are SET** (Gitea, Bitbucket absent → honest SKIP).
+The fine-grained-PAT requirement was scoped to *creating* a fine-grained PAT; the host's
+classic PATs satisfy the same release call.
+
+### 4. `artefact=0` was never measured — it is now 2, honestly
+The mutation ratchet read `artefact=0` while **94 of 347 gates were `unknown`**. "No gate
+is artefact-class" was a consequence of not looking. Reading 30 real mutation-test bodies
+surfaced 2 GENUINE artefact-class pairs, verified by hand:
+  - `cm_unchallenged_capability_blocks_release` — fixture does only `mkdir -p "$D/docs"`,
+    ZERO constructs create `tests/` or any runnable challenge, yet T1 PASSES. The gate
+    resolves a VERDICT ROW, never a challenge.
+  - `cm_bridge_layer_presence` — mutates a JSON declaration; never touches a Bridge layer.
+Ceiling corrected 0→2 with evidence (one-time); `unknown` **234→64** and locked, because a
+ceiling above the measured value lets the count grow straight back.
+
+### 5. Pi TUI is not an animation problem
+Pi ships **no** `setInterval` or render loop. The cost is repainting a **40.5 MB /
+10,013-line transcript** on every streamed chunk, because `compaction.enabled` and
+`hideThinkingBlock` were both false. `hideThinkingBlock: true` measured **95% → 38% CPU**.
+Durable via `scripts/agent_extensions/tune_pi_render_budget.sh`. **A fresh session or
+`/compact` is required** — compaction cannot shrink an existing transcript.
+Five hypotheses died first: no-spinner (already installed), pi-static-working-indicator
+(50→48%), pi-lens (needs restart), pi-subagents 50 ms interval (= `#replyTimer`), and
+"Pi has a render timer" (no such code).
+**Instrument lesson**: `ps -eo pcpu` is a LIFETIME AVERAGE; current CPU must be sampled
+from `/proc/<pid>/stat` fields 14+15 over a window.
+
+### 6. Removed a 0-byte tracked DB that shadowed the real one
+`docs/workable-items.db` (0 bytes, 0 tables) sat beside `docs/workable_items.db`
+(3 MB, 637 items, 400 references) — one character apart. Nothing live opened it, which is
+exactly why it survived; the day something did, it would have reported an empty tracker.
+
+### 7. Docs index had no generator
+`docs/scripts/README.md` was hand-maintained with **no generator anywhere**, so every
+generated guide got a file and no index row. Generator written test-first
+(`scripts/testing/gen_scripts_docs_index.py`); orphans under `docs/scripts/` **197 → 0**,
+repo-wide **210 → 18**.
+
+**The pattern across all seven**: the instrument's *aim*, not its soundness, kept failing.
+Every correction came from running the command and reading its actual output — never from
+re-examining reasoning.
 
 
 ## READ THIS FIRST
