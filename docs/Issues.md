@@ -5116,17 +5116,6 @@ What: write_settled() in scripts/sync/sync_all_upstreams.py treats a FAILED writ
 
 What: the operator decision of 2026-11-14 (relayed, not verbatim) sets the sync-all-upstreams defaults to on, online and bounded: a fetch-only check by default, fast-forward merges only on explicit consent, the post-update hook step running on every pull. Measured on the round-11 tree: scripts/setup.sh --sync-upstreams defaults to off (hint only); scripts/post_update_hook.sh step 5c CONSTITUTION_SYNC_CHECK defaults to offline (--check --no-fetch, no network); apply/ask only by an explicit flag or environment value; the hook never applies. The hook already runs on every pull. Scope: setup.sh default, post_update_hook.sh step 5c default, a bounded fetch (timeout, no prompt, BatchMode ssh), the user guide, manual, FAQ question 18, tests (test_full_automation.sh, test_integration.sh), and a decision on the network-off case (offline host must give INCONCLUSIVE, never fail the hook). Reproduction: not a defect; the code does what the docs say. Acceptance: defaults changed in code; tests with RED on the old default and GREEN after; an offline run is INCONCLUSIVE and the hook still exits 0; no merge without explicit consent (golden-FALSE); docs updated. Source: review round 10 finding RV10-6; held out of round 11 by the conductor's brief (default change not implemented this round).
 
-## CON-539 — tests/security: '! grep -v … | grep -q .' under pipefail false-passes on SIGPIPE, so gh --hostname checks pass intermittently with the forbidden line present (mutant R3G1 survives; found while landing CON-453)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** High
-**Created-By:** AI
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt` — red-command `env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (false PASS > 0 of 300)` — green-command `env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_fixed.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (0 of 300)` — env `host, GNU grep 3.12, bash with set -o pipefail and default SIGPIPE, git clone of origin main 3e5e7e7d` — signature `check '! grep -v ^api --hostname github.com LOG | grep -q .' PASSes with a log that has lines without --hostname; PIPESTATUS 141 0 on the large log` — updated 2026-11-17T00:10:23Z — by `AI`
-**Investigation:** root-cause-found-with-evidence — root-cause `SIGPIPE of grep -v after grep -q exits early, turned into a non-zero pipeline by pipefail and into a PASS by the leading !; toggling to the single-command form '! grep -qv' removes every false pass (0/300) and keeps the clean-log PASS (300/300)` — evidence `docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt` — updated 2026-11-17T00:10:23Z — by `AI`
-
-What: four negative checks in tests/security (test_github_actions_inventory_disable.sh lines 195-196, test_forge_branch_protect.sh lines 424-425) have the shape '! grep -v PATTERN LOG | grep -q .' under set -o pipefail. When grep -q matches on the first chunk and exits, grep -v can die of SIGPIPE on a later write (exit 141); pipefail makes the pipeline non-zero and the leading ! turns that into a PASS. The check then passes while the forbidden line is present: a false PASS, and an intermittent one. Measured 2026-11-17 with GNU grep 3.12 (docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt): a mutant-shaped gh argv log of 5.7 KB (two writes, 4096 + 415 bytes, docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/grep_v_writes_strace.txt) false-passes the check 30 and 50 of 300 times; a 135 KB log false-passes 300 of 300 times with grep -v exit 141; the clean log passes 300 of 300 (negative control). Toggle: the single-command form '! grep -qv PATTERN LOG' false-passes 0 of 300 on both mutant logs and still passes the clean log 300 of 300. Effect seen live: mutant R3G1 of tests/security/test_security_scripts_mutations.sh (gh api without --hostname github.com) survived the suite run and two of three direct runs of the real test, and was killed in the others (docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/). The files are byte-identical to origin main 3e5e7e7d; found while landing CON-453, not caused by it. Affected scope: the four sites listed in docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/class_sites.txt; the wider shape (a negated pipeline ending in grep -q under pipefail) in other test trees is not yet censused. Acceptance: each site uses a form that cannot be flipped by SIGPIPE; R3G1 (and the forge sibling mutants) killed in at least 10 of 10 runs under load; the race harness shows 0 false passes on the mutant logs and the clean log still passing; a census of the wider shape with a control needle. Id: placeholder CON-539, to be re-minted at landing (section 11.4.214).
-
 ## CON-540 — Tracker intake wave 2026-11-12 (umbrella): operator request, review follow-ups and operator decisions registered in one pass
 
 **Status:** Queued
@@ -7179,12 +7168,14 @@ Acceptance: a seam that REFUSES a printed number which carries neither a produci
 
 Composes §11.4.6 / §11.4.205 / §11.4.201(6)-(8) / §11.4.273 / §11.4.259 / §11.4.261 / §11.4.227(A). Related but distinct: CON-665 (does the mutation exercise the condition) and CON-666 (the artefact-class ratchet); this item is the third adjustment in the same document's §4.
 
-## CON-668 — Two of the 15 §11.4.27 test types stay PARTIAL: full-automation's baseline is RED on 3 pre-existing unrelated failures, and HelixQA's topology is absent (6 of 8 replace targets missing)
+## CON-668 — Two of the 15 §11.4.27 test types stay PARTIAL: full-automation's baseline is RED on 5 assertions traced to ONE test-instrument env leak (CON-678), and HelixQA's topology is absent (6 of 8 replace targets missing)
 
 **Status:** Queued
 **Type:** Task
 **Severity:** high
 **Created-By:** Claude (filing subagent)
+
+Two of the 15 §11.4.27 test types stay PARTIAL (re-measured 2026-12-07: full-automation's baseline is RED on 5 assertions from ONE test-instrument env leak, NOT 3 unrelated failures — see CON-678; HelixQA's topology is absent, 6 of 8 replace targets missing, CONFIRMED against go.mod)
 
 Measured 2026-12-06. Source: docs/research/root_cause_mistake_pattern.md §5 ("2 test types PARTIAL (full-automation: baseline RED on 3 pre-existing unrelated failures; HelixQA: topology absent - 6 of 8 replace targets missing)"); corroborated by docs/mission/v75/PHASE2_FINDINGS.md §3 ("13 of 15 have a real failing-capable entry point ... HelixQA is honest but partial - its go build ./... leg SKIPs topology_unsupported because 8 sibling modules are absent, and it self-upgrades when they appear").
 
@@ -7292,14 +7283,6 @@ Acceptance: a tracked record names each (instrument, rule, file) pair with its v
 
 Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 / §11.4.248 (quarantine-with-a-deadline is the sibling pattern) / §11.4.124. Related: CON-047 and CON-035 (earlier census false positives handled per finding), CON-666 (the artefact-class ratchet - the same "an instrument reading a proxy" family).
 
-## CON-674 — Destructive-path guard: class H does not fire on the 2026-10-23 incident shape when the delete uses ${HOME:?}
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** critical
-
-The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
-
 ## CON-676 — CON-653 remainder — resolve the 324 remaining unscrubbed git-env members in the categorised batches (5 resolved in the T009 scoping wave)
 
 **Status:** Queued
@@ -7362,4 +7345,13 @@ PINNING OPTIONS, with the one I recommend:
 (c) Do nothing and rely on operators re-indexing - leaves a default-tier row able to redden for reasons unrelated to the change under test.
 
 SCOPE: tests/bench/test_retrieval_benchmark.sh (the control's index dependency and golden freshness field) plus its golden manifest. The tier of tests/bench/test_benchmarking_mutations.sh stays default meanwhile (supervisor decision (c), 2026-12-06).
+
+## CON-678 — test_run_full_suite.sh SNAPSHOT concurrent-writer cases inherit FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 from the section 12.9 floor case, so 5 assertions fail on an env leak, not on a product defect
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** high
+**Created-By:** Claude
+
+WHAT: the full-suite self-test now reports 5 FAIL assertions, all in the SNAPSHOT block, and all from ONE test-instrument defect: the section 12.9 floor case at tests/test_run_full_suite.sh:2513 exports FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 and never restores the block's own documented precondition (1 MiB, set at line 2461), so the two CONCURRENT WRITERS cases (s2 at 2527, s3 at 2549) inherit an impossible floor and are refused with exit 2 instead of completing with exit 0. The two exit-code assertions fail directly and three further assertions then fail as consequences because no freeze root exists to inspect. SCOPE: tests/test_run_full_suite.sh only; the runner scripts/run_full_suite.sh is NOT implicated - the same s2 fixture reproduced standalone in a scratch tree exits 0 with 'SNAPSHOT ... files=12' and a correct commit-only freeze, which is the measured control that isolates the cause to the test's own environment handling. REPRODUCTION (measured 2026-12-07): bash tests/test_run_full_suite.sh -> exit 1, 'passed=1259 failed=5'; the five FAIL lines are 'a concurrent writer that only STAGES a file does not refuse the freeze (want 0 got 2)', 'the staged file is not in the freeze (want commit-only got index-frozen)', 'a commit landing mid-freeze does not change the run outcome (want 0 got 2)', 'the run labels the freeze with the head it CAPTURED (no SNAPSHOT source_head=a6fb0a8b97c9 snapshot_head= ...)', 'the freeze holds the CAPTURED commit (want captured got moved-head)'. ACCEPTANCE: restore the 1 MiB precondition after the floor case (one line, or a scoped subshell/env-prefix for the floor case) so the floor case still asserts its refusal AND the two concurrent-writer cases run under the documented precondition; RED observed before, GREEN after; §11.4.50 determinism over 3 runs; the five assertions must PASS on their own merit, never by weakening the concurrent-writer checks or by deleting the floor case. Owed by CON-668 clause (a) ('give each its own tracker item'). Same defect SHAPE as CON-655 (stale/drifted runner anchors) but a DIFFERENT instrument: distinct, linked, not a duplicate.
 

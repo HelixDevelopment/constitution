@@ -1,7 +1,7 @@
 # Fixed_Summary
 
-**Revision:** 1
-**Last modified:** 2026-12-07T18:21:49Z
+**Revision:** 2
+**Last modified:** 2026-12-07T18:30:10Z
 
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
@@ -9,12 +9,12 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 
 | Type | Status | Count |
 |---|---|---|
-| Bug | Fixed (→ Fixed.md) | 57 |
+| Bug | Fixed (→ Fixed.md) | 59 |
 | Bug | Obsolete (→ Fixed.md) | 1 |
 | Feature | Implemented (→ Fixed.md) | 4 |
 | Task | Completed (→ Fixed.md) | 44 |
 | Task | Obsolete (→ Fixed.md) | 7 |
-| **TOTAL** | | **113** |
+| **TOTAL** | | **115** |
 
 ## Items
 
@@ -109,27 +109,29 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 87 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-514 — render_release_entry.py retest verdict vocabulary (PASS-FULL, PARTIAL-TOPOLOGY, FAIL, NOT RUN) differs from run_full_suite.sh's, so a true result can only be written as a wrong word (rehearsal B-M1) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | 88 | High | Fixed (→ Fixed.md) | Bug | — | CON-515 — tag_and_release.sh gitea leg passes no --token-var, so the m3w token is sent to whatever https host a gitea spec names (codeberg included) (rehearsal B-M2) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | 89 | Medium | Obsolete (→ Fixed.md) | Task | — | CON-523 — CON-443 review F2: drift checks run from the candidate tree, so a pull request that rewrites its own check passes while stale; state the limit and consider running the base tree's copy | UNSET | UNSET |
-| 90 | Medium | Obsolete (→ Fixed.md) | Bug | — | CON-549 — run_all.sh counts rc 77 (SKIP) as FAIL while run_full_suite.sh reports SKIP (lander item C-2) | none — UNREPRODUCED | not-started |
-| 91 | Low | Obsolete (→ Fixed.md) | Task | — | CON-553 — Multiforge r4 follow-up U3: the fg_scrub multi-line test checks substrings, not the exact output, so reviewer mutants V2 (lines joined by a space) and V3 (blank lines dropped) survive | UNSET | UNSET |
-| 92 | High | Fixed (→ Fixed.md) | Bug | — | CON-590 — secret_canon.hits() misses credential keys with an unlisted tail word (PR #21 review finding 1) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 93 | High | Fixed (→ Fixed.md) | Bug | — | CON-591 — Secret readers miss an unquoted IDENTIFIED BY value, heredoc values and leet or rot13 key names (PR #21 review finding 2) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 94 | Medium | Completed (→ Fixed.md) | Task | — | CON-599 — Two ratchet gates FAIL for missing consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no docs/requests/discovery_channel.jsonl) | UNSET | UNSET |
-| 95 | High | Implemented (→ Fixed.md) | Feature | — | CON-612 — Convergence program: pre-build and every later delivery step converge in about one run; delivery cycle of 2 to 3 days per deployment | UNSET | UNSET |
-| 96 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-613 — Real-time pull-request and Issue event watch across every supported forge | UNSET | UNSET |
-| 97 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi Code and llmctl integration, and honest alias labels | UNSET | UNSET |
-| 98 | Medium | Completed (→ Fixed.md) | Task | — | CON-615 — Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs) | UNSET | UNSET |
-| 99 | High | Completed (→ Fixed.md) | Task | — | CON-624 — Pull requests 48, 49 and 50 against anchor 11.4.301: no collision on main (measured), 48 and 49 closed as superseded, 50 merged | UNSET | UNSET |
-| 100 | — | Completed (→ Fixed.md) | Task | — | CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
-| 101 | — | Fixed (→ Fixed.md) | Bug | — | CON-631 — env-read census is still red for two gates after CON-121 was fixed | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 102 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |
-| 103 | — | Fixed (→ Fixed.md) | Bug | — | CON-636 — Three codegraph suite entries FAIL in a pristine runner copy because they need a prepared DB/index (must SKIP-with-reason) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 104 | — | Fixed (→ Fixed.md) | Bug | — | CON-637 — mcpro1 runner receipt is stale: its patch anchor no longer exists in the codegraph upstream | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 105 | high | Implemented (→ Fixed.md) | Feature | — | CON-638 — DeepWiki 'Ask DeepWiki' badge auto-inserted for every Constitution consumer, only when the repo is verified indexed | UNSET | UNSET |
-| 106 | High | Obsolete (→ Fixed.md) | Task | — | CON-644 — A fresh checkout has 0 of 27 submodules initialised and no gate reports which capabilities that removes | UNSET | UNSET |
-| 107 | Medium | Completed (→ Fixed.md) | Task | — | CON-647 — The readiness badge is a composite of the other badges, not the 11.4.260 invariant set, and no machine gate reads the component x invariant ledger | UNSET | UNSET |
-| 108 | High | Obsolete (→ Fixed.md) | Task | — | CON-648 — No machine check binds the four mandated status documents to reality: an absent SLSA record, capability matrix, readiness tracker or request ledger was invisible | UNSET | UNSET |
-| 109 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 110 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-652 — full-suite tree_ident: the submodule foreach command became TWO argv entries in a lint change, so every checkout with an initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a 11.4.40 retest) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 111 | high | Obsolete (→ Fixed.md) | Task | — | CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642 | UNSET | UNSET |
-| 112 | — | Fixed (→ Fixed.md) | Bug | — | CON-673 — Route verdict-steering ambient env reads through cm_gate_env_set (gate was BLIND 2026-12-05..07) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
-| 113 | high | Fixed (→ Fixed.md) | Bug | — | CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 90 | High | Fixed (→ Fixed.md) | Bug | — | CON-539 — tests/security: '! grep -v … \| grep -q .' under pipefail false-passes on SIGPIPE, so gh --hostname checks pass intermittently with the forbidden line present (mutant R3G1 survives; found while landing CON-453) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 91 | Medium | Obsolete (→ Fixed.md) | Bug | — | CON-549 — run_all.sh counts rc 77 (SKIP) as FAIL while run_full_suite.sh reports SKIP (lander item C-2) | none — UNREPRODUCED | not-started |
+| 92 | Low | Obsolete (→ Fixed.md) | Task | — | CON-553 — Multiforge r4 follow-up U3: the fg_scrub multi-line test checks substrings, not the exact output, so reviewer mutants V2 (lines joined by a space) and V3 (blank lines dropped) survive | UNSET | UNSET |
+| 93 | High | Fixed (→ Fixed.md) | Bug | — | CON-590 — secret_canon.hits() misses credential keys with an unlisted tail word (PR #21 review finding 1) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 94 | High | Fixed (→ Fixed.md) | Bug | — | CON-591 — Secret readers miss an unquoted IDENTIFIED BY value, heredoc values and leet or rot13 key names (PR #21 review finding 2) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 95 | Medium | Completed (→ Fixed.md) | Task | — | CON-599 — Two ratchet gates FAIL for missing consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no docs/requests/discovery_channel.jsonl) | UNSET | UNSET |
+| 96 | High | Implemented (→ Fixed.md) | Feature | — | CON-612 — Convergence program: pre-build and every later delivery step converge in about one run; delivery cycle of 2 to 3 days per deployment | UNSET | UNSET |
+| 97 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-613 — Real-time pull-request and Issue event watch across every supported forge | UNSET | UNSET |
+| 98 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi Code and llmctl integration, and honest alias labels | UNSET | UNSET |
+| 99 | Medium | Completed (→ Fixed.md) | Task | — | CON-615 — Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs) | UNSET | UNSET |
+| 100 | High | Completed (→ Fixed.md) | Task | — | CON-624 — Pull requests 48, 49 and 50 against anchor 11.4.301: no collision on main (measured), 48 and 49 closed as superseded, 50 merged | UNSET | UNSET |
+| 101 | — | Completed (→ Fixed.md) | Task | — | CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
+| 102 | — | Fixed (→ Fixed.md) | Bug | — | CON-631 — env-read census is still red for two gates after CON-121 was fixed | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 103 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |
+| 104 | — | Fixed (→ Fixed.md) | Bug | — | CON-636 — Three codegraph suite entries FAIL in a pristine runner copy because they need a prepared DB/index (must SKIP-with-reason) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 105 | — | Fixed (→ Fixed.md) | Bug | — | CON-637 — mcpro1 runner receipt is stale: its patch anchor no longer exists in the codegraph upstream | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 106 | high | Implemented (→ Fixed.md) | Feature | — | CON-638 — DeepWiki 'Ask DeepWiki' badge auto-inserted for every Constitution consumer, only when the repo is verified indexed | UNSET | UNSET |
+| 107 | High | Obsolete (→ Fixed.md) | Task | — | CON-644 — A fresh checkout has 0 of 27 submodules initialised and no gate reports which capabilities that removes | UNSET | UNSET |
+| 108 | Medium | Completed (→ Fixed.md) | Task | — | CON-647 — The readiness badge is a composite of the other badges, not the 11.4.260 invariant set, and no machine gate reads the component x invariant ledger | UNSET | UNSET |
+| 109 | High | Obsolete (→ Fixed.md) | Task | — | CON-648 — No machine check binds the four mandated status documents to reality: an absent SLSA record, capability matrix, readiness tracker or request ledger was invisible | UNSET | UNSET |
+| 110 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 111 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-652 — full-suite tree_ident: the submodule foreach command became TWO argv entries in a lint change, so every checkout with an initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a 11.4.40 retest) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 112 | high | Obsolete (→ Fixed.md) | Task | — | CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642 | UNSET | UNSET |
+| 113 | — | Fixed (→ Fixed.md) | Bug | — | CON-673 — Route verdict-steering ambient env reads through cm_gate_env_set (gate was BLIND 2026-12-05..07) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 114 | critical | Fixed (→ Fixed.md) | Bug | — | CON-674 — Destructive-path guard: class H does not fire on the 2026-10-23 incident shape when the delete uses ${HOME:?} | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 115 | high | Fixed (→ Fixed.md) | Bug | — | CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
