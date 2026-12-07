@@ -3427,17 +3427,29 @@ rotate_heavy = (
 
 
 def _mutation_cursor_path():
-    """Cursor path, resolved LAZILY.
+    """Cursor path, resolved LAZILY and OUTSIDE the repository.
 
-    `ROOT` is not in scope at module import time at this point in the file — a module-level
-    `MUTATION_CURSOR = os.path.join(ROOT, ...)` raised NameError on import while `ast.parse` was
-    perfectly happy. Parsing proves syntax; it never proves a name resolves.
+    Two defects came from an earlier version of this function:
+
+      1. `ROOT` is not in scope at module import time here -- a module-level
+         `MUTATION_CURSOR = os.path.join(ROOT, ...)` raised NameError on import while `ast.parse`
+         was perfectly happy. Parsing proves syntax; it never proves a name resolves.
+
+      2. Worse, resolving it INSIDE the repo made the runner DIRTY THE TREE IT WAS JUDGING. The
+         cursor write happens before the tree snapshot, untracked counts as dirty, and the runner
+         then reports RESULT: PARTIAL-DIRTY-TREE (exit 10) -- so a clean run could never be a valid
+         §11.4.40 full retest, the exact opposite of the point. It also perturbed the resume key,
+         because untracked content is hashed into the tree state, so resume never matched.
+
+    The cursor therefore lives under the user cache, keyed by the repo path so two checkouts do not
+    share a rotation position.
     """
-    return os.path.join(
-        globals().get("ROOT") or os.getcwd(),
-        "config",
-        "full_suite_mutation_cursor.json",
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".cache"
     )
+    root = globals().get("ROOT") or os.getcwd()
+    key = hashlib.sha256(os.path.abspath(root).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(base, "helix", "full_suite", f"mutation_cursor-{key}.json")
 
 
 def apply_heavy_rotation(units, n, cursor_path=None):
