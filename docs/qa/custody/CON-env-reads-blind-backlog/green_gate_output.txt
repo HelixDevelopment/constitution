@@ -1,0 +1,1 @@
+VERDICT: PASS CM-GATE-ENV-READS-ALLOWLISTED: gates=347 reads=339 guarded=182 allowlisted=157 uncovered=0 stale=0 needle=ok
