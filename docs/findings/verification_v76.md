@@ -1,5 +1,8 @@
 # Verification of four agent-reported findings — v76
 
+**Revision:** 1
+**Last modified:** 2026-12-07T12:31:41Z
+
 | Field | Value |
 |---|---|
 | Verified at | 2026-12-07 (session-local) |
