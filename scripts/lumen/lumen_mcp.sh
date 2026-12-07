@@ -145,8 +145,11 @@ fi
 
 if [ "$DRY" -eq 1 ]; then
     printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s"}\n' "$PROJECT" "$LUMEN_BIN" "$DATA"
-    echo "EXEC $LUMEN_BIN stdio (cwd $PROJECT)"
+    echo "EXEC $HERE/lumen_stdio_eof_wrapper.sh -> $LUMEN_BIN stdio (cwd $PROJECT)"
     exit 0
 fi
 cd "$PROJECT" || die 3 "cannot enter $PROJECT"
-exec "$LUMEN_BIN" stdio
+# the wrapper maps lumen v0.0.42's "request accepted, response dropped, then EOF" exit 1 to 0 and
+# forwards signals; it must use the SAME binary resolved above, so LUMEN_BIN is exported.
+export LUMEN_BIN
+exec "$HERE/lumen_stdio_eof_wrapper.sh"

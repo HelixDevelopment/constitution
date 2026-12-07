@@ -889,6 +889,7 @@ scripts/llm-alias-health	go	entry	default	go-test	-	auto: Go module with *_test.
 scripts/lumen/tests/fake_ollama.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by test_gen_lumenignore.sh (section 11.4.289(C)(2))
 scripts/lumen/tests/test_gen_lumenignore.sh	sh	entry	default	bash	-	auto
 scripts/lumen/tests/test_lumen_mcp.sh	sh	entry	default	bash	-	auto
+scripts/lumen/tests/test_lumen_stdio_eof_wrapper.sh	sh	entry	default	bash	-	auto
 scripts/lumen/tests/test_lumen_verify.sh	sh	entry	default	bash	-	auto
 scripts/mechanical/mutation_harness.sh	sh	excluded	-	-	-	reason: tool: a tool that applies one named mutation; tested by scripts/mechanical/tests/test_mutation_harness.sh and called by gate mutation tests; not a test
 scripts/mechanical/tests/lib/assert.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/mechanical/tests/test_anchor_census.sh
