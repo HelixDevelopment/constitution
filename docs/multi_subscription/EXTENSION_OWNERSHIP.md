@@ -40,7 +40,7 @@ Evidence, from `auth.json` identity hashes:
 baseline after login 1 : anthropic id=68ae111d23   slots=1
 after login 2          : anthropic id=68ae111d23 -> unchanged?  slots=1
 after login 3          : anthropic id=8ac648ff4f   slots=1
-```
+```bash
 
 Provenance of those hashes: they were produced by the **pre-fix** identity rule, `sha256(secret)[:12]`.
 That rule was itself a defect — it cannot tell one account logged in twice from two accounts
