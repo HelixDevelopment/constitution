@@ -370,14 +370,36 @@ while IFS=${TAB} read -r _s _cap _role _tick _why; do
     PK_SRC+=("$_s"); PK_CAP+=("$_cap"); PK_ROLE+=("$_role"); PK_TICKET+=("$_tick")
 done < "$HOST_PKG_FILE"
 
+_pkg_identity() { # _pkg_identity <source> -> a stable identity, so a SPELLING never decides a verdict
+    # `pi install` records a path EXACTLY as handed to it, so one package can appear as
+    # 'scripts/agent_extensions/pi-msub', '../../Projects/.../pi-msub', or an absolute path.
+    # Exact-string matching therefore reddens A4 on a spelling rather than on an identity, and it
+    # reddens again after any re-install from a different CWD — on any host, for any extension.
+    # §11.4.201(6): a check that fails on how a thing is WRITTEN is a false-positive generator.
+    local s=$1
+    case "$s" in
+        npm:*) printf 'npm:%s' "${s#npm:}" ;;
+        *)
+            if [ -d "$s" ]; then
+                ( cd "$s" 2>/dev/null && pwd -P ) || printf 'base:%s' "$(basename -- "$s")"
+            else
+                printf 'base:%s' "$(basename -- "$s")"
+            fi
+            ;;
+    esac
+}
 declared_pkg() { # declared_pkg <source> -> prints the inventory index, or nothing
-    local want=$1 i
-    for i in "${!PK_SRC[@]}"; do [ "${PK_SRC[$i]}" = "$want" ] && { printf '%s' "$i"; return 0; }; done
+    local want=$1 i wid
+    wid="$(_pkg_identity "$want")"
+    for i in "${!PK_SRC[@]}"; do
+        [ "$(_pkg_identity "${PK_SRC[$i]}")" = "$wid" ] && { printf '%s' "$i"; return 0; }
+    done
     return 1
 }
 is_live() { # is_live <source> -> 0 when the source is REGISTERED in the live settings
-    local want=$1 p
-    for p in "${LIVE_PKGS[@]:-}"; do [ "$p" = "$want" ] && return 0; done
+    local want=$1 p wid
+    wid="$(_pkg_identity "$want")"
+    for p in "${LIVE_PKGS[@]:-}"; do [ "$(_pkg_identity "$p")" = "$wid" ] && return 0; done
     return 1
 }
 
