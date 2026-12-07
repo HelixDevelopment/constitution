@@ -61,13 +61,21 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-SCAN_ROOTS="${CM_FORK_SCAN_ROOTS:-scripts}"
-MIN_BYTES="${CM_FORK_MIN_BYTES:-200}"
-EXCLUDE_RE="${CM_FORK_EXCLUDE_RE:-/tests?/|/fixtures?/|/testdata/|__pycache__|/vendor/|/third_party/|/node_modules/|/\.git/}"
-ALLOWLIST="${CM_FORK_ALLOWLIST:-}"
-
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 note()  { echo "NOTE: BYTE-identical forks only — near-identical copies differing in configuration values need §11.4.142/§11.4.194 review, not this text instrument"; }
+
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# Every one of these decides what is compared and what is exempt: the ROOT-RELATIVE scan roots (value not path — they are
+# joined to the root and the list is word-split), the content floor, the legitimate-duplicate ERE and the allowlist path
+# (also ROOT-RELATIVE, tried as "$ROOT/$ALLOWLIST" first). "-" roots mean an explicit SKIP.
+cm_gate_env_set SCAN_ROOTS CM_FORK_SCAN_ROOTS "scripts" value
+cm_gate_env_set MIN_BYTES CM_FORK_MIN_BYTES "200" value
+cm_gate_env_set EXCLUDE_RE CM_FORK_EXCLUDE_RE '/tests?/|/fixtures?/|/testdata/|__pycache__|/vendor/|/third_party/|/node_modules/|/\.git/' value
+cm_gate_env_set ALLOWLIST CM_FORK_ALLOWLIST "" value
 
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 [ "$SCAN_ROOTS" = "-" ] && { echo "VERDICT: SKIP"; echo "${GATE}: SKIP -- CM_FORK_SCAN_ROOTS=- (scan explicitly disabled)"; exit 3; }

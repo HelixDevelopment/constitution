@@ -82,6 +82,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT="$(cd "${HERE}/../.." && pwd)"
 ENGINE="${ROOT}/scripts/custody/custody_sweep.py"
 
+# verdict-affecting ambient override is guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1. An ambient
+# CUSTODY_CONFIG naming an empty or truncated store answers a real FAIL as BLIND (measured on this tree: rc 1 -> rc 2),
+# so it is a test seam; a caller names its store with --config (the sanctioned channel).
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set CUSTODY_CONFIG CUSTODY_CONFIG "${ROOT}/config/custody.conf" value
+
 if ! command -v python3 >/dev/null 2>&1; then
     echo "VERDICT: BLIND"
     echo "CUSTODY-BLIND: python3 is not available; the custody sweep cannot run (§11.4.201(6): a gate whose interpreter is missing is never a PASS)"
@@ -110,6 +118,6 @@ done
 set -- "$@" # no-op, keeps `set --` intent explicit
 extra=()
 [ "$has_root" -eq 1 ]   || extra+=(--root "$ROOT")
-[ "$has_config" -eq 1 ] || extra+=(--config "${CUSTODY_CONFIG:-${ROOT}/config/custody.conf}")
+[ "$has_config" -eq 1 ] || extra+=(--config "${CUSTODY_CONFIG}")
 
 exec python3 "$ENGINE" "${extra[@]}" "$@"

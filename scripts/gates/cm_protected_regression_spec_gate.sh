@@ -24,7 +24,14 @@
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/gates/cm_protected_regression_spec_gate.sh [--root DIR]
 #
-# ── Inputs (consumer DATA — §11.4.35; no project path is hardcoded here) ─────
+# ── Inputs (the seven names are TEST SEAMS — §11.4.201(6)-(8)) ───────────────
+#   Each of the seven steers the verdict: it selects the files scanned, the tag
+#   vocabulary, the documents an id must resolve in, the CODEOWNERS candidates,
+#   the exclude list that prunes offenders, or the blanket-tagging threshold. All
+#   are honoured ONLY under HELIX_TEST_MODE=1 via scripts/lib/gate_env_override.sh;
+#   with the switch off the defaults below are used and an ambient value is
+#   ignored with a stderr note (a stray FAIL->PASS override is what §11.4.201(6)
+#   forbids).
 #   CM_TEST_FILE_RE            extended regex selecting TEST files to scan
 #                              (default: (^|/)(tests?|__tests__)/|(_test\.|
 #                              \.test\.|\.spec\.|^test_))
@@ -92,18 +99,25 @@ done
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-TEST_RE="${CM_TEST_FILE_RE:-(^|/)(tests?|__tests__)/|(_test\.|\.test\.|\.spec\.|^test_)}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1. Every one of the
+# seven selects WHAT is scanned (test-file matcher, tag matcher, tracker documents, regression scope, CODEOWNERS candidates,
+# the exclude list that prunes offenders) or the threshold that condemns a blanket tagging, so an ambient value can hide a
+# real violation; with the switch off the defaults below are used and the ambient value is ignored with a stderr note.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set TEST_RE CM_TEST_FILE_RE '(^|/)(tests?|__tests__)/|(_test\.|\.test\.|\.spec\.|^test_)' value
 # Assigned in two steps on purpose: a `{n,}` brace inside a `${VAR:-default}`
 # word is terminated by its own `}` — measured 2026-12-06, the one-step form
 # yielded the broken pattern `^[A-Z][A-Z0-9]+-[0-9]{3,$}` and refused every
 # legitimate id (§11.4.201(1) false-positive refusal, caught by the golden-good).
-ID_RE="${CM_ITEM_ID_RE-}"
+cm_gate_env_set ID_RE CM_ITEM_ID_RE '' value
 [ -n "$ID_RE" ] || ID_RE='^[A-Z][A-Z0-9]+-[0-9]{3,}$'
-SOURCES="${CM_ITEM_SOURCES:-docs/Issues.md:docs/Fixed.md:docs/Issues_Summary.md:docs/Fixed_Summary.md}"
-REGDIR="${CM_REGRESSION_DIR:-regression}"
-COFILES="${CM_CODEOWNERS_FILE:-.github/CODEOWNERS:CODEOWNERS:docs/CODEOWNERS:.gitlab/CODEOWNERS}"
-RATIO="${CM_PROTECTED_MAX_RATIO:-0.5}"
-EXCL_RE="${CM_PROTECTED_SCAN_EXCLUDE_RE-(^|/)scripts/gates/|(^|/)fixtures/|_mutation_test\\.}"
+cm_gate_env_set SOURCES CM_ITEM_SOURCES 'docs/Issues.md:docs/Fixed.md:docs/Issues_Summary.md:docs/Fixed_Summary.md' value
+cm_gate_env_set REGDIR CM_REGRESSION_DIR regression value
+cm_gate_env_set COFILES CM_CODEOWNERS_FILE '.github/CODEOWNERS:CODEOWNERS:docs/CODEOWNERS:.gitlab/CODEOWNERS' value
+cm_gate_env_set RATIO CM_PROTECTED_MAX_RATIO 0.5 value
+cm_gate_env_set EXCL_RE CM_PROTECTED_SCAN_EXCLUDE_RE '(^|/)scripts/gates/|(^|/)fixtures/|_mutation_test\\.' value
 printf '%s' "$RATIO" | grep -qE '^[01](\.[0-9]+)?$|^1\.0+$' || blind "CM_PROTECTED_MAX_RATIO is not a 0..1 decimal: $RATIO"
 
 # ── CONTROL NEEDLE: the tag extractor must SEE a planted tag (both directions).

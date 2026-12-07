@@ -34,12 +34,17 @@
 #   and its siblings own behavioural coverage). Layer-classification CORRECTNESS stays §11.4.142/
 #   §11.4.194 review work.
 #
-# Classification: universal (§11.4.17) — the writer path and the closed vocabulary are consumer DATA
-# (CM_REVIEW_WRITER / CM_FINDING_LAYERS); the four properties are not configurable.
+# Classification: universal (§11.4.17) — the writer path and the closed vocabulary are TEST SEAMS
+# (CM_REVIEW_WRITER / CM_FINDING_LAYERS), honoured only under HELIX_TEST_MODE=1 (§11.4.201(6)-(8)): pointing the
+# writer at anything but the real one, or widening the layer vocabulary, would let an ambient value green a
+# recorded-verdict check. A consumer names its writer with --writer; the four properties are not configurable.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
-WRITER="${CM_REVIEW_WRITER:-scripts/fastcycle/review/review_record.py}"
-LAYERS="${CM_FINDING_LAYERS:-source-defect test-instrumentation process-doc}"
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set WRITER CM_REVIEW_WRITER scripts/fastcycle/review/review_record.py value
+cm_gate_env_set LAYERS CM_FINDING_LAYERS 'source-defect test-instrumentation process-doc' value
 QUIET=0
 while [ $# -gt 0 ]; do
   case "$1" in

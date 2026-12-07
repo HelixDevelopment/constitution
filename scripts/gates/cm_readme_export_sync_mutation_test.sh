@@ -66,15 +66,26 @@ expect_rc "T3 mutation (README.pdf backdated behind README.md)" 1 "reason=STALE"
 rm -f "$D/README.pdf"
 expect_rc "T4 mutation (README.pdf absent while export is enabled)" 1 "reason=ABSENT"
 
-# T5 — disabled export is a declared SKIP, never a silent PASS (declared via the env DATA knob)
+# T5 — disabled export is a declared SKIP, never a silent PASS (declared via the guarded test seam: the
+# env knob is honoured only under HELIX_TEST_MODE=1, §11.4.201(6)-(8), so a stray `disabled` cannot hide a real FAIL)
 printf '%%PDF\n' > "$D/README.pdf"; touch "$D/README.pdf"
-CM_README_EXPORT_SYNC_EXPORTS=disabled bash "$gate" --root "$D" >"$OUT" 2>&1
+HELIX_TEST_MODE=1 CM_README_EXPORT_SYNC_EXPORTS=disabled bash "$gate" --root "$D" >"$OUT" 2>&1
 rc=$?
 if [ "$rc" -ne 3 ] || ! grep -qF 'disabled' "$OUT"; then
     note "T5 export declared disabled INCORRECT rc=${rc} (expected 3 citing 'disabled') — output:"; sed 's/^/    /' "$OUT"
     fail_count=$((fail_count + 1))
 else
     note "T5 export declared disabled SKIPs (never a PASS) (rc=3, cited 'disabled')"
+fi
+# T5b — the SAME ambient value without the test switch must be IGNORED (fail closed: export stays enabled, so the
+# freshly-touched siblings PASS instead of being excused as disabled)
+CM_README_EXPORT_SYNC_EXPORTS=disabled bash "$gate" --root "$D" >"$OUT" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ] && ! grep -qF 'disabled' "$OUT"; then
+    note "T5b an ambient CM_README_EXPORT_SYNC_EXPORTS=disabled without HELIX_TEST_MODE=1 is IGNORED (rc=0, export still enabled)"
+else
+    note "T5b an ambient CM_README_EXPORT_SYNC_EXPORTS=disabled STEERED the verdict without the test switch (rc=${rc}) — output:"; sed 's/^/    /' "$OUT"
+    fail_count=$((fail_count + 1))
 fi
 bash "$gate" --root "$D" --exports disabled >"$OUT" 2>&1
 rc=$?

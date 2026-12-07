@@ -49,7 +49,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 GATE="CM-MULTITRACK-BOOTSTRAP-IDEMPOTENT"
 BOOTSTRAP_NAME="multitrack_bootstrap.sh"
 
-engine_dir="${MULTITRACK_ENGINE_DIR:-${SCRIPT_DIR}/../multitrack}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# The engine directory is the scan root for every check below, so an ambient value pointing anywhere else forges the
+# verdict: only the shipped engine beside this gate is a legitimate target, anything else needs the test switch.
+cm_gate_env_set engine_dir MULTITRACK_ENGINE_DIR "${SCRIPT_DIR}/../multitrack" path
 quiet=""
 while [ $# -gt 0 ]; do
     case "$1" in

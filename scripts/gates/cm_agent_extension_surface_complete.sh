@@ -253,6 +253,7 @@ fi
 
 # ── invariant A2/A3: the declared class MATCHES the filesystem shape ────────
 A2_OK=0
+A2_OTHER_CHECKOUT=0   # assigned, not inherited: a counter read from the environment would let a caller move the tally
 for i in "${!HE_ENTRY[@]}"; do
     entry=${HE_ENTRY[$i]}; cls=${HE_CLASS[$i]}; ref=${HE_REF[$i]}; why=${HE_REASON[$i]}
     target="$EXT_DIR/$entry"
@@ -300,7 +301,7 @@ for i in "${!HE_ENTRY[@]}"; do
                     fail "A2${TAB}$entry resolves to '${got:-?}' whose CONTENT differs from the canonical source '$expect' (hijacked, stale or a different extension)"
                     continue
                 fi
-                A2_OTHER_CHECKOUT=$(( ${A2_OTHER_CHECKOUT:-0} + 1 ))
+                A2_OTHER_CHECKOUT=$(( A2_OTHER_CHECKOUT + 1 ))
             fi
             A2_OK=$((A2_OK + 1))
             ;;

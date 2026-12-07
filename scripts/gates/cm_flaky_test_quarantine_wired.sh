@@ -81,13 +81,19 @@ done
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-QREL="${CM_QUARANTINE_DIR:-tests/quarantine}"
-DKEY="${CM_QUARANTINE_DEADLINE_KEY:-stabilisation-deadline}"
-IKEY="${CM_QUARANTINE_ITEM_KEY:-quarantine-item}"
-XKEY="${CM_QUARANTINE_EXTENSION_KEY:-stabilisation-extension}"
-RUNNERS="${CM_BLOCKING_SUITE_RUNNERS:-}"
-XRE="${CM_QUARANTINE_EXCLUDE_RE:-! -path|--exclude-dir|--exclude|-prune|-not -path|skip}"
-TODAY="${CM_TODAY:-$(date -u +%F)}"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1; anything else is
+# IGNORED and the real default used (fail closed). The quarantine directory + key names decide WHAT is read, the runner and
+# exclude pattern decide WHICH suites count as blocking, and CM_TODAY moves the deadline comparison itself.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set QREL CM_QUARANTINE_DIR "tests/quarantine" value
+cm_gate_env_set DKEY CM_QUARANTINE_DEADLINE_KEY "stabilisation-deadline" value
+cm_gate_env_set IKEY CM_QUARANTINE_ITEM_KEY "quarantine-item" value
+cm_gate_env_set XKEY CM_QUARANTINE_EXTENSION_KEY "stabilisation-extension" value
+cm_gate_env_set RUNNERS CM_BLOCKING_SUITE_RUNNERS "" value
+cm_gate_env_set XRE CM_QUARANTINE_EXCLUDE_RE "! -path|--exclude-dir|--exclude|-prune|-not -path|skip" value
+cm_gate_env_set TODAY CM_TODAY "$(date -u +%F)" value
 for v in "$QREL" "$DKEY" "$IKEY" "$XKEY"; do [ -n "$v" ] || blind "a declared quarantine key/path is empty"; done
 printf '%s' "$TODAY" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || blind "CM_TODAY is not an ISO date: $TODAY"
 

@@ -39,7 +39,9 @@ scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 run() { # run <want_rc> <label> <root> [env assignments…]
     local want="$1" label="$2" root="$3"; shift 3
     local out rc
-    out=$(env "$@" "$GATE" --root "$root" 2>&1); rc=$?
+    # HELIX_TEST_MODE=1 is the documented test seam of the gate's verdict-affecting overrides
+    # (scripts/lib/gate_env_override.sh): without it the gate ignores every override and uses its real defaults.
+    out=$(env HELIX_TEST_MODE=1 "$@" "$GATE" --root "$root" 2>&1); rc=$?
     if [ "$rc" -eq "$want" ]; then ok "$label (rc=$rc)"; else
         bad "$label — expected rc=$want, got rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; fi
 }

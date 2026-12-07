@@ -55,6 +55,12 @@
 # the four-Coffman-condition property is not configurable.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
+# verdict-affecting ambient override is guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path) or when
+# it resolves to the sanctioned production lock (--trusted); anything else is IGNORED and the real default used (fail closed) —
+# pointing the gate at a lock that always succeeds would otherwise convert every four-condition assertion into a PASS.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 QUIET=0; TIMEOUT=5
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -70,7 +76,7 @@ verdict() { echo "VERDICT: $1"; }
 fail() { say "LEG $1 FAIL $2"; verdict FAIL; exit 1; }
 blind() { echo "BLIND: $1" >&2; verdict BLIND; exit 2; }
 
-LOCK_BIN="${MT_DEVICELOCK_BIN:-$ROOT/scripts/multitrack/multitrack_device_lock.sh}"
+cm_gate_env_set LOCK_BIN MT_DEVICELOCK_BIN "$ROOT/scripts/multitrack/multitrack_device_lock.sh" path --trusted "$ROOT/scripts/multitrack/multitrack_device_lock.sh"
 [ -f "$LOCK_BIN" ] || blind "device lock not found at $LOCK_BIN"
 CFG_LIB="$ROOT/scripts/multitrack/multitrack_config.sh"
 [ -f "$CFG_LIB" ] || blind "multitrack config library not found at $CFG_LIB"

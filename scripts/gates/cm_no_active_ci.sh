@@ -124,16 +124,22 @@ TeamCity|^\.teamcity/.*\.(kts|xml)$
 Codefresh|^codefresh\.ya?ml$
 Semaphore|^\.semaphore/.*\.ya?ml$'
 
-# active_hits : read paths on stdin, print "<provider>\t<path>" for every
+# active_hits <registry-file> : read paths on stdin, print "<provider>\t<path>" for every
 # tracked path that is an ACTIVE CI config at the root. A path whose final
 # component carries a §11.4.156(B)/§11.4.75 disabled suffix is not active.
+# The registry path is an ARGUMENT, never a global read: `PROVIDERS_FILE` is
+# assigned below (after this definition), so a global read here would be a
+# read-before-assign — an instrument reading an empty path would find no
+# patterns and report "no active CI" vacuously (§11.4.201(6)). Passing it in
+# also makes an inserted call before the assignment impossible to write.
 # The registry is passed to awk through a FILE, never `awk -v`. `-v` performs
 # escape processing on the assignment, so `-v reg='\.github/workflows/…'`
 # silently degrades `\.` to a wildcard `.` (measured: awk warns "escape
 # sequence `\.' treated as plain `.'") and the matcher then accepts paths that
 # are not provider configs — a §11.4.201(1) false refusal waiting to happen.
 active_hits() {
-    awk -v regfile="$PROVIDERS_FILE" '
+    local regfile="$1"
+    awk -v regfile="$regfile" '
         BEGIN {
             n = 0
             while ((getline line < regfile) > 0) { lines[++n] = line }
@@ -175,7 +181,7 @@ README.md
 docs/scripts/ci.md
 githubXworkflows/ci.yml
 EOF
-needle_hits="$(active_hits < "${TMP:?}/needle.paths")"
+needle_hits="$(active_hits "$PROVIDERS_FILE" < "${TMP:?}/needle.paths")"
 needle_n="$(printf '%s' "$needle_hits" | grep -c . || true)"
 needle_gh="$(printf '%s' "$needle_hits" | grep -c '^GitHub Actions' || true)"
 needle_gl="$(printf '%s' "$needle_hits" | grep -c '^GitLab CI' || true)"
@@ -212,7 +218,7 @@ prov_n="$(printf '%s\n' "$PROVIDERS" | grep -c '|' || true)"
 pass "C3 provider registry declares ${prov_n} provider pattern(s)"
 
 # ── C2: zero active root-level CI configs ───────────────────────────────────
-hits="$(printf '%s\n' "$index" | active_hits)"
+hits="$(printf '%s\n' "$index" | active_hits "$PROVIDERS_FILE")"
 if [ -z "$hits" ]; then
     pass "C2 no active root-level CI/CD config tracked (§11.4.156(A)/(E))"
 else

@@ -25,8 +25,9 @@
 #   cm_work_division_exclusive_claim.sh [--root DIR] [--item ID] [--quiet]
 #
 # Inputs
-#   scripts/multitrack/multitrack_claim.sh (override: MT_CLAIM_BIN — used by the paired mutation
-#   test to substitute a defective registry; the real gate never sets it)
+#   scripts/multitrack/multitrack_claim.sh (override: MT_CLAIM_BIN — a TEST SEAM honoured only under
+#   HELIX_TEST_MODE=1, used by the paired mutation test to substitute a defective registry; the real
+#   gate never sets it)
 #   MT_WS_STATE is pointed at the gate's own mktemp directory, so the repository registry is
 #   never read or written.
 #
@@ -49,7 +50,8 @@
 #   exercised by its unit tests) and it does not prove any item was claimed correctly in production.
 #
 # Classification: universal (§11.4.17) — the registry path, item id and state dir are consumer
-# DATA; the exactly-once condition is not configurable.
+# DATA; the exactly-once condition is not configurable. MT_CLAIM_BIN is a TEST SEAM: an ambient value
+# substitutes the registry under test, so it is honoured only under HELIX_TEST_MODE=1 (§11.4.201(6)-(8)).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
 QUIET=0; ITEM="gate-needle-1"
@@ -67,7 +69,11 @@ verdict() { echo "VERDICT: $1"; }
 fail() { say "LEG $1 FAIL $2"; verdict FAIL; exit 1; }
 blind() { echo "BLIND: $1" >&2; verdict BLIND; exit 2; }
 
-CLAIM_BIN="${MT_CLAIM_BIN:-$ROOT/scripts/multitrack/multitrack_claim.sh}"
+# verdict-affecting ambient override is guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set CLAIM_BIN MT_CLAIM_BIN "$ROOT/scripts/multitrack/multitrack_claim.sh" value
 [ -f "$CLAIM_BIN" ] || blind "claim registry not found at $CLAIM_BIN"
 [ -r "$CLAIM_BIN" ] || blind "claim registry unreadable at $CLAIM_BIN"
 command -v bash >/dev/null 2>&1 || blind "bash absent"

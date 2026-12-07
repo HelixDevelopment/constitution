@@ -97,7 +97,12 @@ set -u
 GATE="CM-DIAGRAM-EMBEDDED-NOT-ORPHAN"
 ANCHOR="11.4.258"
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-MAX_VISITED="${CM_DIAGRAM_MAX_VISITED:-20000}"
+# verdict-affecting ambient override is guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1; anything else is
+# IGNORED and the real default used (fail closed). The bound decides whether the reachability walk completes or goes BLIND.
+_ge_lib="$here/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set MAX_VISITED CM_DIAGRAM_MAX_VISITED "20000" value
 case "$MAX_VISITED" in ''|*[!0-9]*|0) MAX_VISITED=20000 ;; esac
 
 root="${CONSUMER_ROOT:-.}"

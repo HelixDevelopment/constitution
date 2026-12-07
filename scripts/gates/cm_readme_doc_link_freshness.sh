@@ -21,7 +21,10 @@
 #
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_readme_doc_link_freshness.sh [--root <project-root>] [--readme <file>] [--verbose]
-#   env: CM_README_DOC_LINK_FRESHNESS_ROOT / ..._README  (consumer DATA, same meaning)
+#   env: CM_README_DOC_LINK_FRESHNESS_ROOT / ..._README — TEST SEAMS only, honoured
+#        under HELIX_TEST_MODE=1 (§11.4.201(6)-(8)): a root pointing at an empty
+#        directory answers a real FAIL as SKIP, so an ambient value is ignored and
+#        the defaults below are used. A caller names them with --root / --readme.
 #   default root:   the enclosing git work-tree of this script
 #   default readme: <root>/README.md
 #
@@ -50,7 +53,7 @@
 #
 # Classification: universal (§11.4.17). Consumer data: root, README path and the
 # marker literals; the "cells equal the document's own header" rule is not
-# configurable.
+# configurable. The two env reads are guarded test seams (§11.4.201(6)-(8)).
 set -uo pipefail
 
 GATE="CM-README-DOC-LINK-FRESHNESS"
@@ -58,8 +61,12 @@ ANCHOR="11.4.57"
 BEGIN_MARKER='<!-- doc-link-section:begin -->'
 END_MARKER='<!-- doc-link-section:end -->'
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_README_DOC_LINK_FRESHNESS_ROOT:-}"
-readme="${CM_README_DOC_LINK_FRESHNESS_README:-}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set root CM_README_DOC_LINK_FRESHNESS_ROOT '' value
+cm_gate_env_set readme CM_README_DOC_LINK_FRESHNESS_README '' value
 verbose=0
 
 while [ $# -gt 0 ]; do

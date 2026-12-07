@@ -131,15 +131,21 @@ run 1 "control needle — 'Readiness' in prose is not a badge, so no gauge is fo
 mk "$t4" red blocked red
 run 0 "restore — the row corrected, the gate PASSes again" "$t4"
 
-# 12/13. consumer DATA: the gauge label is configured, never a project literal.
+# 12/13. consumer DATA: the gauge label is configured, never a project literal. The label is an
+# env read a stray value could use to steer the verdict, so it is a TEST SEAM honoured only under HELIX_TEST_MODE=1
+# (scripts/lib/gate_env_override.sh, §11.4.201(6)-(8)): the switch is set here and nowhere in a real run.
 t12="$scratch/t12"; mk "$t12" red blocked red
 sed -i 's/\[Readiness\]/[Go-live]/; s#readiness-blocked-red#go--live-blocked-red#' "$t12/README.md"
-out=$(CM_READINESS_BADGE_LABEL='Go-live' "$GATE" --root "$t12" 2>&1); rc=$?
+out=$(HELIX_TEST_MODE=1 CM_READINESS_BADGE_LABEL='Go-live' "$GATE" --root "$t12" 2>&1); rc=$?
 if [ "$rc" -eq 0 ]; then ok "consumer DATA — CM_READINESS_BADGE_LABEL selects the gauge badge (rc=0)"; else
     bad "consumer DATA — CM_READINESS_BADGE_LABEL did not select the gauge (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/    /'; fi
-out=$(CM_READINESS_BADGE_LABEL='Absent-label' "$GATE" --root "$t12" 2>&1); rc=$?
+out=$(HELIX_TEST_MODE=1 CM_READINESS_BADGE_LABEL='Absent-label' "$GATE" --root "$t12" 2>&1); rc=$?
 if [ "$rc" -eq 1 ]; then ok "consumer DATA — a label the row does not carry makes the gauge missing (rc=1)"; else
     bad "consumer DATA — absent label was not reported as a missing gauge (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/    /'; fi
+# and with the switch OFF the same ambient value must be ignored (fail closed, the census contract)
+out=$(CM_READINESS_BADGE_LABEL='Go-live' "$GATE" --root "$t12" 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then ok "guard — an ambient CM_READINESS_BADGE_LABEL without HELIX_TEST_MODE=1 is IGNORED (defaults used, rc=1)"; else
+    bad "guard — an ambient CM_READINESS_BADGE_LABEL steered the verdict without the test switch (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/    /'; fi
 
 echo "-----"
 echo "mutation test: ${pass} passed, ${fail} failed"

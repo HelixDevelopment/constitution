@@ -62,6 +62,12 @@
 set -uo pipefail
 
 GATE="CM-DEDICATED-HOOK-VALIDATION-SCRIPT"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1; anything else is
+# IGNORED and the real default used (fail closed). REL/STAGES/WIRING choose which script is inspected, which stages must exist
+# and whether an absent script is SKIP or FAIL — each is a verdict knob, never a passive hint.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 ROOT="."
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -74,9 +80,9 @@ done
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-REL="${CM_HOOK_VALIDATION_SCRIPT:-scripts/commit-push-all.sh}"
-STAGES="${CM_HOOK_VALIDATION_STAGES:-sync commit validate push verify}"
-WIRING="${CM_HOOK_WIRING:-auto}"
+cm_gate_env_set REL CM_HOOK_VALIDATION_SCRIPT "scripts/commit-push-all.sh" value
+cm_gate_env_set STAGES CM_HOOK_VALIDATION_STAGES "sync commit validate push verify" value
+cm_gate_env_set WIRING CM_HOOK_WIRING "auto" value
 [ -n "$STAGES" ] || blind "CM_HOOK_VALIDATION_STAGES is empty"
 
 wired=0

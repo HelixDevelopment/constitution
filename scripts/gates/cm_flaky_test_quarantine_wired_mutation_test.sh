@@ -41,7 +41,9 @@ TODAY="2026-06-15"
 run() { # run <want_rc> <label> <root> [env assignments…]
     local want="$1" label="$2" root="$3"; shift 3
     local out rc
-    out=$(env CM_TODAY="$TODAY" "$@" "$GATE" --root "$root" 2>&1); rc=$?
+    # HELIX_TEST_MODE=1 is the documented test seam of the gate's verdict-affecting overrides
+    # (scripts/lib/gate_env_override.sh): without it the gate ignores CM_TODAY and every other override.
+    out=$(env HELIX_TEST_MODE=1 CM_TODAY="$TODAY" "$@" "$GATE" --root "$root" 2>&1); rc=$?
     if [ "$rc" -eq "$want" ]; then ok "$label (rc=$rc)"; else
         bad "$label — expected rc=$want, got rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; fi
 }

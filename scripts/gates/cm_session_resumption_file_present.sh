@@ -16,7 +16,11 @@
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/gates/cm_session_resumption_file_present.sh [--root DIR]
 #
-# ── Inputs (consumer DATA — §11.4.35; no project path is hardcoded here) ─────
+# ── Inputs (the three names are TEST SEAMS — §11.4.201(6)-(8)) ───────────────
+#   A different file, a raised age budget or a lowered size floor each turns a real
+#   FAIL into a PASS/SKIP, so all three are honoured ONLY under HELIX_TEST_MODE=1
+#   via scripts/lib/gate_env_override.sh; with the switch off the defaults below
+#   are used and an ambient value is ignored with a stderr note.
 #   CM_RESUMPTION_FILE           repo-relative path of the resumption file
 #                                (default: docs/CONTINUATION.md)
 #   CM_RESUMPTION_MAX_AGE_DAYS   maximum age of the file's `**Last modified:**`
@@ -53,9 +57,13 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-REL="${CM_RESUMPTION_FILE:-docs/CONTINUATION.md}"
-MAX_AGE_DAYS="${CM_RESUMPTION_MAX_AGE_DAYS:-30}"
-MIN_BYTES="${CM_RESUMPTION_MIN_BYTES:-200}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set REL CM_RESUMPTION_FILE docs/CONTINUATION.md value
+cm_gate_env_set MAX_AGE_DAYS CM_RESUMPTION_MAX_AGE_DAYS 30 value
+cm_gate_env_set MIN_BYTES CM_RESUMPTION_MIN_BYTES 200 value
 
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 

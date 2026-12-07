@@ -31,7 +31,10 @@
 #
 #   Every flag is forwarded verbatim to the classifier; see
 #   scripts/lib/critical_blocker_gate.sh --help for the full contract.
-#   Binding discovery when --config is omitted: $CM_WAIVER_CONFIG, then
+#   Binding discovery when --config is omitted: $CM_WAIVER_CONFIG (a TEST SEAM
+#   honoured only under HELIX_TEST_MODE=1 — §11.4.201(6)-(8); an ambient binding
+#   names a different register and so answers a real FAIL as SKIP, measured
+#   rc 1 -> rc 4 on this tree), then
 #   <root>/docs/operator_decisions/waivers/binding.conf. `--root <dir>` names the
 #   PROJECT whose register is being checked (default: this gate's own repo root);
 #   the wiring seam passes it so one hub gate can check any consumer project.
@@ -112,7 +115,12 @@ done
 
 [ -f "$LIB" ] || { echo "${GATE}: BLIND — classifier library absent at ${LIB}" >&2; verdict ERROR; exit 2; }
 
-# ── Binding discovery (flag -> env -> project default) ──────────────────────
+# ── Binding discovery (flag -> guarded test seam -> project default) ────────
+# verdict-affecting ambient override is guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set CM_WAIVER_CONFIG CM_WAIVER_CONFIG '' value
 if [ -z "$config" ] && [ -n "${CM_WAIVER_CONFIG:-}" ]; then
     config="$CM_WAIVER_CONFIG"
 fi

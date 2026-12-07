@@ -30,7 +30,12 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_excl_mut.XXXXXX")" || exit 2
 trap 'rm -rf -- "${TMP:?}"' EXIT
 P=0; F=0
 ok(){ P=$((P+1)); echo "PASS: $1"; }; bad(){ F=$((F+1)); echo "FAIL: $1"; }
-run(){ MT_CLAIM_BIN="$1" bash "$GATE" --quiet >"$TMP/out" 2>&1; echo $?; }
+# MT_CLAIM_BIN is a guarded test seam (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1, so the stub
+# substitution the mutation needs must carry the switch (the gate's real run never sets either).
+run(){ HELIX_TEST_MODE=1 MT_CLAIM_BIN="$1" bash "$GATE" --quiet >"$TMP/out" 2>&1; echo $?; }
+# and the same substitution WITHOUT the switch must be ignored: the real registry is used and the stub's
+# defective behaviour is never observed (fail closed)
+run_guarded(){ MT_CLAIM_BIN="$1" bash "$GATE" --quiet >"$TMP/out" 2>&1; echo $?; }
 
 mkstub(){ # mkstub <path> <mode>
   local p=$1 mode=$2
@@ -96,6 +101,12 @@ if [ "$rc" = 1 ]; then ok "M3 duplicate snapshot row: gate FAIL"; else bad "M3 d
 mkstub "$TMP/stub-refuse-all" refuse-all
 rc=$(run "$TMP/stub-refuse-all" "$TMP/s4")
 if [ "$rc" = 2 ]; then ok "M4 no claim ever succeeds: gate BLIND"; else bad "M4 no claim ever succeeds: gate exited $rc (expected 2)"; fi
+
+# G2 — the guard itself: the SAME defective stub with HELIX_TEST_MODE unset must be IGNORED, so the gate falls back to
+# the real registry and PASSes. A gate that observed the stub without the switch would be steered by a stray value.
+rc=$(run_guarded "$TMP/stub-refuse-all")
+if [ "$rc" = 0 ]; then ok "G2 guard: an ambient MT_CLAIM_BIN without HELIX_TEST_MODE=1 is IGNORED (real registry used, gate PASS)";
+else bad "G2 guard: an ambient MT_CLAIM_BIN steered the verdict without the test switch (gate exited $rc, expected 0)"; fi
 
 echo "SUMMARY pass=$P fail=$F"
 [ "$F" -eq 0 ] || exit 1

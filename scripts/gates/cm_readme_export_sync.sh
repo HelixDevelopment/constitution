@@ -23,7 +23,11 @@
 #
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_readme_export_sync.sh [--root <project-root>] [--exports enabled|disabled] [--verbose]
-#   env: CM_README_EXPORT_SYNC_ROOT / ..._EXPORTS  (consumer DATA, same meaning)
+#   env: CM_README_EXPORT_SYNC_ROOT / ..._EXPORTS — TEST SEAMS only, honoured under
+#        HELIX_TEST_MODE=1 (§11.4.201(6)-(8)): a root pointing at an empty directory
+#        or an ambient `disabled` would answer a real stale-export FAIL as SKIP, so an
+#        ambient value is ignored and the defaults below are used. A caller declares
+#        them with --root / --exports (the sanctioned channel for that declaration).
 #   default root:    the enclosing git work-tree of this script
 #   default exports: enabled
 #
@@ -49,14 +53,18 @@
 #   Guide: docs/scripts/cm_readme_export_sync.md
 #
 # Classification: universal (§11.4.17). Consumer data: root, export-enabled
-# declaration; the mtime-parity rule itself is not configurable.
+# declaration; the mtime-parity rule itself is not configurable. The two env reads
+# are guarded test seams (§11.4.201(6)-(8)), declared with --root / --exports.
 set -uo pipefail
 
 GATE="CM-README-EXPORT-SYNC"
 ANCHOR="11.4.59"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_README_EXPORT_SYNC_ROOT:-}"
-exports="${CM_README_EXPORT_SYNC_EXPORTS:-enabled}"
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set root CM_README_EXPORT_SYNC_ROOT '' value
+cm_gate_env_set exports CM_README_EXPORT_SYNC_EXPORTS enabled value
 verbose=0
 
 while [ $# -gt 0 ]; do

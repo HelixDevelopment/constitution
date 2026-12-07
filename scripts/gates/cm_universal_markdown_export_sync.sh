@@ -31,6 +31,11 @@
 #      (§11.4.201(6)), never a vacuous PASS.
 #
 # ── Out-of-the-box (no project literals) ────────────────────────────────────
+#   The first five are TEST SEAMS (§11.4.201(6)-(8)): each selects what is
+#   scanned or which renders are demanded, so an ambient value could answer a
+#   real stale-render FAIL as PASS or SKIP. All five are honoured only under
+#   HELIX_TEST_MODE=1 via scripts/lib/gate_env_override.sh; a caller uses the
+#   --root / --scope / --formats / --globs flags instead.
 #   CM_EXPORT_ROOT             project root (default: git top-level of $PWD,
 #                              else the tree above this script)
 #   CM_EXPORT_SCOPE            space-separated in-scope Markdown paths that MUST
@@ -45,10 +50,12 @@
 #   CM_EXPORT_SKIP_REGEX       ERE of Markdown paths the sweep ignores
 #                              (default: none — set it for vendored trees)
 #   CM_EXPORT_SCOPE_MISSING_FAIL  1 = a declared scope member that is absent is
-#                              a FAIL (default 0 = honest gap)
+#                              a FAIL (default 0 = honest gap). Strictness-only
+#                              and therefore NOT guarded: it can only add a FAIL
+#                              (allowlist row, config/gate_env_allowlist.tsv).
+#   CM_EXPORT_QUIET            suppress the per-document lines (output only)
 # Nothing here knows a consumer's project name, host or directory layout: a
-# consumer with different document names overrides CM_EXPORT_SCOPE /
-# CM_EXPORT_PARITY_GLOBS.
+# consumer with different document names passes --scope / --globs.
 #
 # ── Honest boundary (§11.4.6) ───────────────────────────────────────────────
 # mtime parity proves the render was PRODUCED AFTER the Markdown; it does not
@@ -94,11 +101,15 @@ set -uo pipefail
 GATE="CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
-ROOT="${CM_EXPORT_ROOT:-}"
-SCOPE="${CM_EXPORT_SCOPE:-docs/Issues.md docs/Issues_Summary.md docs/Fixed.md docs/Fixed_Summary.md docs/CONTINUATION.md README.md}"
-FORMATS="${CM_EXPORT_FORMATS:-html pdf}"
-GLOBS="${CM_EXPORT_PARITY_GLOBS:-docs}"
-SKIP_REGEX="${CM_EXPORT_SKIP_REGEX:-}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ROOT CM_EXPORT_ROOT '' value
+cm_gate_env_set SCOPE CM_EXPORT_SCOPE 'docs/Issues.md docs/Issues_Summary.md docs/Fixed.md docs/Fixed_Summary.md docs/CONTINUATION.md README.md' value
+cm_gate_env_set FORMATS CM_EXPORT_FORMATS 'html pdf' value
+cm_gate_env_set GLOBS CM_EXPORT_PARITY_GLOBS docs value
+cm_gate_env_set SKIP_REGEX CM_EXPORT_SKIP_REGEX '' value
 SCOPE_MISSING_FAIL="${CM_EXPORT_SCOPE_MISSING_FAIL:-0}"
 QUIET="${CM_EXPORT_QUIET:-0}"
 

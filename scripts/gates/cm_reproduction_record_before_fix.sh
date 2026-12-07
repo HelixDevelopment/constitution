@@ -40,13 +40,18 @@
 #   DEBT, never counted as verified.
 #
 # Classification: universal (§11.4.17) — the store path, the closed vocabularies and the evidence-
-# required state set are consumer DATA (CM_WI_DB / CM_REPRO_STATES / CM_INVESTIGATION_STATES); the
+# required state set are TEST SEAMS (CM_WI_DB / CM_REPRO_STATES / CM_INVESTIGATION_STATES), honoured only under
+# HELIX_TEST_MODE=1 (§11.4.201(6)-(8)): shrinking either vocabulary to `UNSET` or pointing the store elsewhere
+# would let an ambient value answer a real gap as PASS. A consumer names its store with --db; the
 # coherent-record rule is not configurable.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
-DB="${CM_WI_DB:-docs/workable_items.db}"
-REPRO_STATES="${CM_REPRO_STATES:-UNSET UNREPRODUCED reproduced-live reproduced-host-fixture not-reproducible-with-evidence blocked-no-device-with-recorded-blocker}"
-INV_STATES="${CM_INVESTIGATION_STATES:-UNSET not-started in-progress root-cause-found-with-evidence root-cause-unconfirmed closed-no-defect}"
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set DB CM_WI_DB docs/workable_items.db value
+cm_gate_env_set REPRO_STATES CM_REPRO_STATES 'UNSET UNREPRODUCED reproduced-live reproduced-host-fixture not-reproducible-with-evidence blocked-no-device-with-recorded-blocker' value
+cm_gate_env_set INV_STATES CM_INVESTIGATION_STATES 'UNSET not-started in-progress root-cause-found-with-evidence root-cause-unconfirmed closed-no-defect' value
 QUIET=0
 while [ $# -gt 0 ]; do
   case "$1" in

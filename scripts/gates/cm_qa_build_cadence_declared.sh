@@ -41,13 +41,18 @@
 #   sets no numeric maximum, so any such cap is a §11.4.66 operator decision.
 #
 # Classification: universal (§11.4.17) — declaration path, closed trigger vocabulary and the interval
-# floor set are consumer DATA (CM_QA_CADENCE_FILE / CM_QA_CADENCE_TRIGGERS / CM_QA_CADENCE_UNITS); the
-# resolve-never-to-"none" rule is not configurable.
+# floor set are TEST SEAMS (CM_QA_CADENCE_FILE / CM_QA_CADENCE_TRIGGERS / CM_QA_CADENCE_UNITS), honoured only
+# under HELIX_TEST_MODE=1 (§11.4.201(6)-(8)): pointing the declaration at an absent file or widening the closed
+# vocabularies would let an ambient value answer a FAILing cadence as PASS. A consumer names its declaration with
+# --declaration; the resolve-never-to-"none" rule is not configurable.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
-DECL="${CM_QA_CADENCE_FILE:-config/qa_build_cadence.tsv}"
-TRIGGERS="${CM_QA_CADENCE_TRIGGERS:-per-increment periodic whichever-first}"
-UNITS="${CM_QA_CADENCE_UNITS:-hours days builds}"
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set DECL CM_QA_CADENCE_FILE config/qa_build_cadence.tsv value
+cm_gate_env_set TRIGGERS CM_QA_CADENCE_TRIGGERS 'per-increment periodic whichever-first' value
+cm_gate_env_set UNITS CM_QA_CADENCE_UNITS 'hours days builds' value
 QUIET=0
 while [ $# -gt 0 ]; do
   case "$1" in

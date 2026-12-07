@@ -105,10 +105,19 @@ set -uo pipefail
 
 GATE="CM-AF-FIREBASE-REVIEW-CADENCE"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# verdict-affecting ambient override is guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path);
+# anything else is IGNORED and the real default used (fail closed). The binding file decides whether the review pass can run
+# and which prerequisites it reports, so a stray value could point it at a hand-written binding that satisfies the trigger.
+_ge_lib="$HERE/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 ROOT="$(cd "${HERE}/../.." && pwd)"
 
 trigger="pre-build"
-config="${FIREBASE_REVIEW_CONFIG:-}"
+cm_gate_env_set config FIREBASE_REVIEW_CONFIG "" path
+# The review pass is a CHILD process and reads this variable itself: an override the guard ignored must not reach it through
+# the inherited environment (the gate would pass no --config and the child would silently use the stray value).
+unset FIREBASE_REVIEW_CONFIG
 out_dir=""
 REPO_ROOT="$(cd "${HERE}/../.." && pwd)"
 script="${REPO_ROOT}/scripts/firebase/review_round.sh"

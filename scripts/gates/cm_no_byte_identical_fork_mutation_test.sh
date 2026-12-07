@@ -38,6 +38,10 @@ ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+# This harness drives the gate's scan-roots / allowlist / disabled-declaration cases through the environment
+# (CM_FORK_SCAN_ROOTS, CM_FORK_ALLOWLIST): a guarded override (scripts/lib/gate_env_override.sh) is honoured
+# only under the test switch, which is what this is.
+export HELIX_TEST_MODE=1
 
 # A file comfortably above the 200-byte content floor.
 mk_src() { # mk_src <path> <flavour>

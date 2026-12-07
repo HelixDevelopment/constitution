@@ -92,7 +92,9 @@ run 1 "mutation ownerless — the covering rule designates no reviewer" "$t5"
 # 8. MUTATION — condition: the tag is BLANKET (every test file carries it).
 t8="$scratch/t8"; mk_base "$t8"
 printf '#!/usr/bin/env bash\n# [PROTECTED-SPEC: ATM-101]\necho guard2\n' > "$t8/tests/test_other.sh"
-run 1 "mutation blanket — every test file tagged voids the discipline" "$t8" CM_PROTECTED_MAX_RATIO=0.4
+run 1 "mutation blanket — every test file tagged voids the discipline" "$t8" HELIX_TEST_MODE=1 CM_PROTECTED_MAX_RATIO=0.4
+# and the same ambient threshold WITHOUT the test switch must be ignored (fail closed, the census contract)
+run 1 "guard — an ambient CM_PROTECTED_MAX_RATIO without HELIX_TEST_MODE=1 is IGNORED (defaults used)" "$t8" CM_PROTECTED_MAX_RATIO=0.4
 
 # 9. Restore-to-PASS: the gate re-evaluates live, it is not stuck on a verdict.
 mk_base "$t3"

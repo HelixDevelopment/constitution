@@ -87,20 +87,28 @@ set -uo pipefail
 
 GATE="CM-FIXED-COLUMN-ALIGNMENT"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path for
+# the root); anything else is IGNORED and the real default used (fail closed). The root/tracker pair decides WHAT is scanned,
+# the two vocabularies + required columns decide what counts as a violation, and REQUIRE_WIRING/REQUIRE_EXPORTS can only
+# LOOSEN the check — a stray variable could otherwise turn a rejecting gate into a passing one.
+_ge_lib="$HERE/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 
-ROOT="${CM_FCA_ROOT:-}"
-FIXED="${CM_FCA_FIXED:-docs/Fixed.md}"
-SUMMARY="${CM_FCA_SUMMARY:-docs/Fixed_Summary.md}"
-STATUS_SET="${CM_FCA_STATUS_SET:-Fixed (→ Fixed.md)|Implemented (→ Fixed.md)|Completed (→ Fixed.md)|Obsolete (→ Fixed.md)}"
-TYPE_SET="${CM_FCA_TYPE_SET:-Bug|Feature|Task}"
-COLUMNS="${CM_FCA_COLUMNS:-Status Type}"
-FORMATS="${CM_FCA_FORMATS:-html pdf}"
-GENERATOR="${CM_FCA_GENERATOR:-scripts/testing/generate_summaries.sh,scripts/testing/generate_fixed_summary.sh,scripts/testing/generate_summaries.py}"
-SYNC_WRAPPER="${CM_FCA_SYNC_WRAPPER:-scripts/testing/sync_issues_docs.sh}"
-WINDOW="${CM_FCA_WINDOW:-8}"
-REQUIRE_WIRING="${CM_FCA_REQUIRE_WIRING:-1}"
-REQUIRE_EXPORTS="${CM_FCA_REQUIRE_EXPORTS:-1}"
-QUIET="${CM_FCA_QUIET:-0}"
+cm_gate_env_set ROOT CM_FCA_ROOT "" path
+# the tracker/summary/wrapper names are ROOT-RELATIVE ($ROOT/$FIXED): guarded as values, never resolved to absolute paths
+cm_gate_env_set FIXED CM_FCA_FIXED "docs/Fixed.md" value
+cm_gate_env_set SUMMARY CM_FCA_SUMMARY "docs/Fixed_Summary.md" value
+cm_gate_env_set STATUS_SET CM_FCA_STATUS_SET "Fixed (→ Fixed.md)|Implemented (→ Fixed.md)|Completed (→ Fixed.md)|Obsolete (→ Fixed.md)" value
+cm_gate_env_set TYPE_SET CM_FCA_TYPE_SET "Bug|Feature|Task" value
+cm_gate_env_set COLUMNS CM_FCA_COLUMNS "Status Type" value
+cm_gate_env_set FORMATS CM_FCA_FORMATS "html pdf" value
+cm_gate_env_set GENERATOR CM_FCA_GENERATOR "scripts/testing/generate_summaries.sh,scripts/testing/generate_fixed_summary.sh,scripts/testing/generate_summaries.py" value
+cm_gate_env_set SYNC_WRAPPER CM_FCA_SYNC_WRAPPER "scripts/testing/sync_issues_docs.sh" value
+cm_gate_env_set WINDOW CM_FCA_WINDOW "8" value
+cm_gate_env_set REQUIRE_WIRING CM_FCA_REQUIRE_WIRING "1" value
+cm_gate_env_set REQUIRE_EXPORTS CM_FCA_REQUIRE_EXPORTS "1" value
+cm_gate_env_set QUIET CM_FCA_QUIET "0" value
 
 while [ $# -gt 0 ]; do
     case "$1" in

@@ -26,7 +26,11 @@
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/gates/cm_production_readiness_gauge.sh [--root DIR]
 #
-# ── Inputs (consumer DATA — §11.4.35; no project path is hardcoded here) ─────
+# ── Inputs (the four names are TEST SEAMS — §11.4.201(6)-(8)) ────────────────
+#   A read of any of the four can steer the verdict (it selects the file read and
+#   how a gauge colour maps to a word), so each is honoured ONLY under
+#   HELIX_TEST_MODE=1 via scripts/lib/gate_env_override.sh; with the switch off
+#   the defaults below are used and an ambient value is ignored with a note.
 #   CM_README_PATH            repo-relative README (default: README.md)
 #   CM_READINESS_BADGE_LABEL  the badge label that carries the gauge
 #                             (default: Readiness — matched case-insensitively)
@@ -85,11 +89,16 @@ done
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-README_REL="${CM_README_PATH:-README.md}"
-LABEL="${CM_READINESS_BADGE_LABEL:-Readiness}"
-COLORS="${CM_BADGE_CLOSED_COLORS:-green amber red gray}"
-WORDS="${CM_READINESS_WORDS:-green=ready amber=attention red=blocked}"
-
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1. Each of the four
+# selects WHAT the gauge is read from and how its colour maps to a word, so an ambient value could turn a red gauge into a
+# 'ready' PASS; with the switch off the defaults below are used and the ambient value is ignored with a stderr note.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set README_REL CM_README_PATH README.md value
+cm_gate_env_set LABEL CM_READINESS_BADGE_LABEL Readiness value
+cm_gate_env_set COLORS CM_BADGE_CLOSED_COLORS 'green amber red gray' value
+cm_gate_env_set WORDS CM_READINESS_WORDS 'green=ready amber=attention red=blocked' value
 [ -n "$README_REL" ] || blind "CM_README_PATH is empty"
 [ -n "$LABEL" ] || blind "CM_READINESS_BADGE_LABEL is empty"
 [ -n "$COLORS" ] || blind "CM_BADGE_CLOSED_COLORS is empty"

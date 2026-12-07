@@ -56,8 +56,10 @@ run() { # run <expected_rc> <label> <root>
     printf '%s\n' "$out" >> "$scratch/last.out"
 }
 
-# 0. honest SKIP when the consumer declares no resumption file at all.
-CM_RESUMPTION_FILE=- run 3 "SKIP when CM_RESUMPTION_FILE=- (disabled is never a PASS)" "."
+# 0. honest SKIP when the consumer declares no resumption file at all. The declaration is a guarded test seam
+#    (honoured only under HELIX_TEST_MODE=1, §11.4.201(6)-(8)); the second line proves the guard is live.
+HELIX_TEST_MODE=1 CM_RESUMPTION_FILE=- run 3 "SKIP when CM_RESUMPTION_FILE=- (disabled is never a PASS)" "."
+CM_RESUMPTION_FILE=- run 0 "guard — an ambient CM_RESUMPTION_FILE without HELIX_TEST_MODE=1 is IGNORED (defaults used)" "."
 
 # 1. golden-good: a compliant file PASSes.
 t1="$scratch/t1"; mk_good "$t1/docs/CONTINUATION.md"
@@ -84,7 +86,7 @@ run 1 "mutation freshness — Last modified backdated past the budget" "$t4"
 
 # 6. MUTATION — condition: the real-document floor.
 t5="$scratch/t5"; mkdir -p "$t5/docs"; printf '**Revision:** 1\n**Last modified:** %s\nx\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$t5/docs/CONTINUATION.md"
-CM_RESUMPTION_MIN_BYTES=200 run 1 "mutation size — stub file below the real-document floor" "$t5"
+HELIX_TEST_MODE=1 CM_RESUMPTION_MIN_BYTES=200 run 1 "mutation size — stub file below the real-document floor" "$t5"
 
 # 7. MUTATION — condition: the tracked requirement (§11.4.215). Only decidable
 #    inside a git work tree, so a throwaway repo is created here.

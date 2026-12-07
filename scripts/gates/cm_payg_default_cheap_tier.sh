@@ -22,7 +22,12 @@
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_payg_default_cheap_tier.sh [--providers-dir <dir>] [--allowlist <file>]
 #                                 [--root <constitution-root>] [--verbose]
-#   default providers dir: ${CMA_PROVIDERS_DIR:-$HOME/.local/share/claude-multi-account/providers}
+#   default providers dir: $HOME/.local/share/claude-multi-account/providers
+#                          (CMA_PROVIDERS_DIR is a guarded TEST SEAM: an ambient value can point
+#                          the scan at a directory of cheap aliases and answer a real FAIL as PASS,
+#                          or at nothing and answer it as SKIP — measured rc 1 -> rc 3 on this tree —
+#                          so it is honoured only when it resolves to the same production store
+#                          (--trusted) or under HELIX_TEST_MODE=1. Use --providers-dir otherwise.)
 #
 # ── Inputs ────────────────────────────────────────────────────────────────
 #   <providers-dir>/*.env   CMA_PROVIDER_MODEL (the strong/default model that
@@ -65,7 +70,11 @@ set -uo pipefail
 GATE="CM-PAYG-DEFAULT-CHEAP-TIER"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 root="$(cd "$_here/../.." && pwd)"
-prov="${CMA_PROVIDERS_DIR:-$HOME/.local/share/claude-multi-account/providers}"
+prov_default="$HOME/.local/share/claude-multi-account/providers"
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set prov CMA_PROVIDERS_DIR "$prov_default" path --trusted "$prov_default"
 allow="$_here/payg_expensive_default_allowlist.tsv"
 verbose=0
 while [ $# -gt 0 ]; do

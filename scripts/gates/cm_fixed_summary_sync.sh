@@ -54,9 +54,15 @@ set -uo pipefail
 GATE="CM-FIXED-SUMMARY-SYNC"
 ANCHOR="11.4.53"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_FIXED_SUMMARY_SYNC_ROOT:-}"
-wrapper="${CM_FIXED_SUMMARY_SYNC_WRAPPER:-}"
-exports="${CM_FIXED_SUMMARY_SYNC_EXPORTS:-enabled}"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path);
+# anything else is IGNORED and the real default used (fail closed). The root and the wrapper path decide WHAT is inspected,
+# and CM_FIXED_SUMMARY_SYNC_EXPORTS=disabled turns the export obligation OFF — a stray variable could clear a failing check.
+_ge_lib="$_here/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set root CM_FIXED_SUMMARY_SYNC_ROOT "" path
+cm_gate_env_set wrapper CM_FIXED_SUMMARY_SYNC_WRAPPER "" path
+cm_gate_env_set exports CM_FIXED_SUMMARY_SYNC_EXPORTS "enabled" value
 verbose=0
 
 while [ $# -gt 0 ]; do

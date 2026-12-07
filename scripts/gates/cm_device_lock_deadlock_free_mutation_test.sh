@@ -76,7 +76,9 @@ exit 0
 STUB
   chmod +x "$p"
 }
-run(){ MT_DEVICELOCK_BIN="$1" bash "$GATE" --root "$(cd "$HERE/../.." && pwd)" --quiet --timeout "${2:-5}" >"$TMP/out" 2>&1; echo $?; }
+# HELIX_TEST_MODE=1 is the documented test seam of the gate's verdict-affecting override MT_DEVICELOCK_BIN
+# (scripts/lib/gate_env_override.sh): a stub path under the temp root is honoured only through that switch.
+run(){ MT_DEVICELOCK_BIN="$1" HELIX_TEST_MODE=1 bash "$GATE" --root "$(cd "$HERE/../.." && pwd)" --quiet --timeout "${2:-5}" >"$TMP/out" 2>&1; echo $?; }
 
 rc=$(run "$HERE/../multitrack/multitrack_device_lock.sh" 5)
 [ "$rc" = 0 ] && ok "G1 real lock: gate PASS" || { bad "G1 real lock: gate exited $rc"; sed -n '1,6p' "$TMP/out"; }

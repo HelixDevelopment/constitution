@@ -70,11 +70,17 @@ set -uo pipefail
 GATE="CM-GATE-RECONCILED-NOT-FAKE-PASSED"
 ANCHOR="11.4.227(A)"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_GATE_RECONCILED_ROOT:-}"
-gates_dir="${CM_GATE_RECONCILED_GATES_DIR:-}"
-ledger="${CM_GATE_RECONCILED_LEDGER:-}"
-sweep="${CM_GATE_RECONCILED_SWEEP:-}"
-baseline="${CM_GATE_RECONCILED_BASELINE:-}"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path);
+# anything else is IGNORED and the real default used (fail closed). The root, the gate tree, the deferral ledger, the sweep
+# declaration and the reconciliation baseline are exactly the inputs this gate compares, so each one is a verdict knob.
+_ge_lib="$_here/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set root CM_GATE_RECONCILED_ROOT "" path
+cm_gate_env_set gates_dir CM_GATE_RECONCILED_GATES_DIR "" path
+cm_gate_env_set ledger CM_GATE_RECONCILED_LEDGER "" path
+cm_gate_env_set sweep CM_GATE_RECONCILED_SWEEP "" path
+cm_gate_env_set baseline CM_GATE_RECONCILED_BASELINE "" path
 verbose=0
 
 while [ $# -gt 0 ]; do

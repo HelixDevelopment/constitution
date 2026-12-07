@@ -87,17 +87,24 @@ set -uo pipefail
 
 GATE="CM-CLOSURE"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path for
+# the root); anything else is IGNORED, the real default used (fail closed). $CM_CLOSURE_ROOT/$CM_CLOSURE_ISSUES/$CM_CLOSURE_FIXED
+# point at a tree/state the gate scans, and the two state sets + window decide what counts as a violation.
+_ge_lib="$HERE/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 
 OPEN_SET_DEFAULT='Queued|In progress|Ready for testing|In testing|Reopened|Operator-blocked'
 CLOSED_SET_DEFAULT='Fixed (→ Fixed.md)|Implemented (→ Fixed.md)|Completed (→ Fixed.md)|Obsolete (→ Fixed.md)'
 
-ROOT="${CM_CLOSURE_ROOT:-}"
-ISSUES="${CM_CLOSURE_ISSUES:-docs/Issues.md}"
-FIXED="${CM_CLOSURE_FIXED:-docs/Fixed.md}"
-OPEN_SET="${CM_CLOSURE_OPEN_SET:-$OPEN_SET_DEFAULT}"
-CLOSED_SET="${CM_CLOSURE_CLOSED_SET:-$CLOSED_SET_DEFAULT}"
-WINDOW="${CM_CLOSURE_WINDOW:-8}"
-QUIET="${CM_CLOSURE_QUIET:-0}"
+cm_gate_env_set ROOT CM_CLOSURE_ROOT "" path
+# ISSUES/FIXED are ROOT-RELATIVE names ($ROOT/$ISSUES): guarded as values, never resolved to an absolute path
+cm_gate_env_set ISSUES CM_CLOSURE_ISSUES "docs/Issues.md" value
+cm_gate_env_set FIXED CM_CLOSURE_FIXED "docs/Fixed.md" value
+cm_gate_env_set OPEN_SET CM_CLOSURE_OPEN_SET "$OPEN_SET_DEFAULT" value
+cm_gate_env_set CLOSED_SET CM_CLOSURE_CLOSED_SET "$CLOSED_SET_DEFAULT" value
+cm_gate_env_set WINDOW CM_CLOSURE_WINDOW "8" value
+cm_gate_env_set QUIET CM_CLOSURE_QUIET "0" value
 
 while [ $# -gt 0 ]; do
     case "$1" in

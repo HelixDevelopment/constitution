@@ -84,8 +84,15 @@ set -uo pipefail
 
 GATE="CM-EXTENSION-CATALOG-DOCUMENTED"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# verdict-affecting ambient override is guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1; anything else is
+# IGNORED and the real default used (fail closed). The catalog decides which document is inspected, so a stray value could
+# point the gate at a hand-picked file. The value stays a VALUE: it is ROOT-relative unless it is absolute, and resolving it
+# against the caller's cwd would silently change what it means.
+_ge_lib="$HERE/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
 ROOT="$(cd "$HERE/../.." && pwd)"
-CATALOG="${CM_EXTENSION_CATALOG:-docs/extensions/EXTENSIONS_CATALOG.md}"
+cm_gate_env_set CATALOG CM_EXTENSION_CATALOG "docs/extensions/EXTENSIONS_CATALOG.md" value
 QUIET=0
 while [ $# -gt 0 ]; do
     case "$1" in
