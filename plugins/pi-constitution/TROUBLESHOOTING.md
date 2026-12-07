@@ -36,9 +36,9 @@ Common problems, their causes, and remediation steps.
 ### Symptom
 
 `pi --help` or `pi list` shows:
-```
+```text
 Failed to load extension "/home/milosvasic/.pi/agent/extensions/pi-constitution.ts": <error>
-```
+```text
 
 ### Causes & fixes
 
@@ -55,7 +55,7 @@ Failed to load extension "/home/milosvasic/.pi/agent/extensions/pi-constitution.
 ls -la ~/.pi/agent/extensions/pi-constitution.ts
 pi --help   # should NOT show "Failed to load extension" for pi-constitution
 pi list     # should list pi-constitution among extensions
-```
+```text
 
 ---
 
@@ -78,7 +78,7 @@ No Constitution audit appears when starting a Pi session.
 Start Pi and check the transcript for a `pi-constitution.audit` custom message, or run:
 ```sh
 pi-constitution-doctor
-```
+```text
 
 ---
 
@@ -100,7 +100,7 @@ pi-constitution-doctor
 
 ```sh
 pi-constitution-doctor   # should return a full audit report
-```
+```text
 
 ---
 
@@ -123,7 +123,7 @@ A bash command touching `submodules/constitution` runs without the peer-gate con
 ```sh
 # With submodule missing:
 git -C submodules/constitution pull   # should trigger the confirm dialog
-```
+```text
 
 ---
 
@@ -143,13 +143,13 @@ Initialize the submodule:
 
 ```sh
 git submodule update --init submodules/constitution
-```
+```text
 
 Then verify:
 ```sh
 test -d submodules/constitution && echo "present"
 pi-constitution-doctor   # should be all green
-```
+```text
 
 The guard will stop blocking once the submodule exists.
 
@@ -165,12 +165,12 @@ The guard will stop blocking once the submodule exists.
 
 ```sh
 git submodule update --init submodules/constitution
-```
+```text
 
 Then check the submodule is at a known HEAD:
 ```sh
 git -C submodules/constitution rev-parse --short HEAD
-```
+```text
 
 ---
 
@@ -178,9 +178,10 @@ git -C submodules/constitution rev-parse --short HEAD
 
 ### Symptom
 
-```
+```text
+
 - [constitution_submodule_missing] Constitution submodule not found at submodules/constitution. Run: git submodule update --init submodules/constitution
-```
+```text
 
 ### Fix
 
@@ -189,7 +190,7 @@ git submodule add git@github.com:HelixDevelopment/constitution.git submodules/co
 git submodule update --init submodules/constitution
 git -C submodules/constitution fetch --all
 git -C submodules/constitution pull --ff-only origin main
-```
+```text
 
 ---
 
@@ -197,9 +198,10 @@ git -C submodules/constitution pull --ff-only origin main
 
 ### Symptom
 
-```
+```text
+
 - [constitution_governance_file_missing] Governance file missing: submodules/constitution/CLAUDE.md
-```
+```text
 
 ### Fix
 
@@ -210,12 +212,12 @@ git -C submodules/constitution fetch --all
 git -C submodules/constitution checkout main -- <missing-file>
 # or if the file was deleted upstream:
 git -C submodules/constitution pull --ff-only origin main
-```
+```text
 
 Then verify:
 ```sh
 pi-constitution-doctor
-```
+```text
 
 ---
 
@@ -223,9 +225,10 @@ pi-constitution-doctor
 
 ### Symptom
 
-```
+```text
+
 - [constitution_mandate_section_missing] Mandate section §11.4.26 not found in any governance file
-```
+```text
 
 ### Fix
 
@@ -267,7 +270,7 @@ The extension was fixed in v1.0.0 to use `pi-constitution-doctor` (dashes). Ensu
 ```sh
 git -C submodules/constitution pull --ff-only origin main
 # re-copy or re-symlink the extension file
-```
+```text
 
 ---
 
@@ -283,13 +286,13 @@ Pi discovers extensions from `~/.pi/agent/extensions/`. Ensure the file is there
 
 ```sh
 ls ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 Then check settings:
 ```sh
 # ~/.pi/agent/settings.json should include:
 # "extensions": ["pi-constitution"]
-```
+```text
 
 Restart Pi.
 
@@ -315,7 +318,7 @@ ln -sf /abs/path/to/project/submodules/constitution/plugins/pi-constitution/pi-c
 # Or copy (independent snapshot)
 cp submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
     ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 ---
 

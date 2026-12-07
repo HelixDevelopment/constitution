@@ -41,6 +41,7 @@ being coerced, and an unmeasurable context usage means **do nothing** — never 
 
 - OFF until a **measured** context usage crosses the threshold; an unchanged message
   list also preserves the provider's cached prefix.
+
 - A tool result with `isError` is **never** hidden.
 - Nothing inside the most recent `KEEP_TURNS` user turns is touched.
 - Nothing shorter than `MIN_CHARS` is touched.
@@ -53,7 +54,7 @@ being coerced, and an unmeasurable context usage means **do nothing** — never 
 ```bash
 node plugins/pi-context-pruner/prune.test.mjs                       # 14 assertions
 bash tests/extensions/test_pi_context_pruner_mutation.sh            # 4 paired §1.1 mutants
-```
+```text
 
 `prune.test.mjs` extracts the pruning logic from the **shipped** `.ts` between explicit
 markers and drives it, so the tests exercise the shipped code rather than a
@@ -67,7 +68,7 @@ Wired by the one idempotent seam — nothing is installed by hand:
 ```bash
 bash scripts/agent_extensions/install_agent_extensions.sh --dry-run --non-interactive
 bash scripts/agent_extensions/install_agent_extensions.sh --non-interactive
-```
+```text
 
 `scripts/setup.sh` (step 2d) and `scripts/update.sh` (step 8) run that seam for you.
 

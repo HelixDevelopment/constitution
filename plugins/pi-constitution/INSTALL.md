@@ -45,21 +45,21 @@ cd /path/to/consuming/project
 
 git submodule add git@github.com:HelixDevelopment/constitution.git submodules/constitution
 git submodule update --init submodules/constitution
-```
+```text
 
 Per Constitution §11.4.26 §1, fetch + pull all remotes before any edit:
 
 ```sh
 git -C submodules/constitution fetch --all
 git -C submodules/constitution pull --ff-only origin main
-```
+```text
 
 Verify the submodule is at a known HEAD:
 
 ```sh
 git -C submodules/constitution rev-parse --short HEAD
 # expect something like: ecfb6339
-```
+```text
 
 Record this in `.gitmodules` — the `submodules/constitution` entry should already
 be present from `git submodule add`.
@@ -79,13 +79,13 @@ ln -s submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
 # Option B: copy (independent snapshot; re-copy on each Constitution bump)
 cp submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
     ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 Verify the file is in place:
 
 ```sh
 ls -la ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 ### Why symlink?
 
@@ -104,7 +104,7 @@ to the active extensions list.
 
 ```sh
 pi config
-```
+```text
 
 Navigate to the extensions section and enable `pi-constitution`.
 
@@ -118,7 +118,7 @@ Edit `~/.pi/agent/settings.json`:
     "pi-constitution"
   ]
 }
-```
+```text
 
 If other extensions are already listed, append:
 
@@ -129,13 +129,13 @@ If other extensions are already listed, append:
     "pi-constitution"
   ]
 }
-```
+```text
 
 ### Via CLI
 
 ```sh
 pi install pi-constitution
-```
+```text
 
 Restart Pi for the extension to load.
 
@@ -156,7 +156,7 @@ plugin files so the integration record reflects the binding:
     "submodules/constitution/plugins/pi-constitution/pi-constitution.ts": "extension implementation"
   }
 }
-```
+```text
 
 ---
 
@@ -168,6 +168,7 @@ pi-constitution to run after constitution changes:
 ```yaml
 hooks:
   after_constitution:
+
     - extension: pi-constitution
       command: pi-constitution-doctor
       enabled: true
@@ -175,7 +176,7 @@ hooks:
       priority: 5
       description: Verify Constitution governance after any constitution change
       condition: null
-```
+```text
 
 ---
 
@@ -185,11 +186,11 @@ Restart Pi, then run the doctor tool:
 
 ```sh
 pi-constitution-doctor
-```
+```text
 
 Expected output (all green):
 
-```
+```text
 ## pi-constitution-doctor Audit Results
 
 **Constitution governance is healthy.**
@@ -205,7 +206,7 @@ Expected output (all green):
 | Mandate §11.4.28 | present (Constitution.md, CLAUDE.md, AGENTS.md) |
 | Mandate §11.4.31 | present (Constitution.md, CLAUDE.md, AGENTS.md) |
 | Mandate §11.4.32 | present (Constitution.md, CLAUDE.md, AGENTS.md) |
-```
+```text
 
 Also verify `session_start` fired: on next Pi start, look for a `pi-constitution.audit`
 custom message in the transcript.
@@ -226,7 +227,7 @@ mkdir -p ~/.pi/agent/extensions
 tar xzf pi-constitution-bundle.tar.gz -C /tmp
 cp /tmp/submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
     ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 The Constitution submodule itself must also be available locally (via a bundled
 clone or `git bundle`).
@@ -247,7 +248,7 @@ rm ~/.pi/agent/extensions/pi-constitution.ts
 
 # Remove hook entry (if added)
 # Edit .specify/extensions.yml
-```
+```text
 
 Restart Pi. The extension will no longer load.
 
@@ -272,6 +273,6 @@ cp submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
 # Bump the submodule pointer in the consuming project
 git add submodules/constitution
 git commit -m "build(submodules): bump constitution submodule to <new-head>"
-```
+```text
 
 Restart Pi after upgrading.

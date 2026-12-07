@@ -46,8 +46,9 @@ need to invoke anything.
 
 ### Example healthy output
 
-```
+```text
 ## pi-constitution audit
+
 - Submodule: present
 - Submodule HEAD: ecfb6339
 - Governance Constitution.md: present
@@ -59,12 +60,13 @@ need to invoke anything.
 - Mandate §11.4.32: present (Constitution.md, CLAUDE.md, AGENTS.md)
 
 Constitution governance is healthy.
-```
+```text
 
 ### Example unhealthy output
 
-```
+```text
 ## pi-constitution audit
+
 - Submodule: MISSING
 - Governance Constitution.md: MISSING
 - Governance CLAUDE.md: MISSING
@@ -75,8 +77,9 @@ Constitution governance is healthy.
 - Mandate §11.4.32: MISSING
 
 ### Errors (4)
+
 - [constitution_submodule_missing] Constitution submodule not found at submodules/constitution. Run: git submodule update --init submodules/constitution
-```
+```text
 
 ---
 
@@ -86,15 +89,16 @@ Run a full governance audit at any time during a session:
 
 ```sh
 pi-constitution-doctor
-```
+```text
 
 ### With detail flag
 
 ```sh
 pi-constitution-doctor --detail
-```
+```text
 
 The tool returns:
+
 - A human-readable formatted report (same format as session_start)
 - A `structuredContent` block with machine-readable fields for scripts
 
@@ -181,7 +185,7 @@ git -C submodules/constitution push origin main
 git add submodules/constitution
 git commit -m "build(submodules): bump constitution submodule to <new-head>"
 git push origin main
-```
+```text
 
 ### Workflow 3: Recovering from a missing submodule
 
@@ -196,7 +200,7 @@ git submodule update --init submodules/constitution
 pi-constitution-doctor
 
 # Now constitution-relevant commands work again
-```
+```text
 
 ### Workflow 4: Peer-gated command (submodule missing)
 
@@ -209,7 +213,7 @@ pi-constitution-doctor
 # You initialize the submodule, then retry
 git submodule update --init submodules/constitution
 git -C submodules/constitution pull  # now succeeds without interception
-```
+```text
 
 ---
 
@@ -242,9 +246,9 @@ Each `pi-constitution.triage` custom message has:
 | `details.nextCommand` | Suggested remediation command |
 
 Example:
-```
+```text
 Constitution triage: constitution_governance_file_missing — Governance file missing: submodules/constitution/CLAUDE.md
-```
+```text
 
 Remediation: restore the missing governance file in the Constitution submodule,
 commit, push to all remotes, then bump the consuming project's pointer.

@@ -40,7 +40,7 @@ drift cannot happen silently.
 
 ## Architecture
 
-```
+```text
 Pi session
   ├── session_start  ──► auditConstitution()
   │                        ├─ submodule present?
@@ -56,7 +56,7 @@ Pi session
   │
   └── custom tool: pi-constitution-doctor
                         └─ full audit → structured result
-```
+```text
 
 Design principles (from [best-practices-pi-extension]):
 
@@ -80,14 +80,14 @@ Design principles (from [best-practices-pi-extension]):
 ```sh
 git submodule add git@github.com:HelixDevelopment/constitution.git submodules/constitution
 git submodule update --init submodules/constitution
-```
+```text
 
 Per §11.4.26, before any edit to Constitution governance, fetch + pull all remotes:
 
 ```sh
 git -C submodules/constitution fetch --all
 git -C submodules/constitution pull --ff-only origin main
-```
+```text
 
 ### Step 2 — Install the Pi extension
 
@@ -101,7 +101,7 @@ ln -s submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
 # Option B: copy (independent snapshot; must be re-synced on each Constitution bump)
 cp submodules/constitution/plugins/pi-constitution/pi-constitution.ts \
     ~/.pi/agent/extensions/pi-constitution.ts
-```
+```text
 
 ### Step 3 — Register in Pi config
 
@@ -113,13 +113,13 @@ Add the extension to Pi's extension list. Edit `~/.pi/agent/settings.json` (or u
     "pi-constitution"
   ]
 }
-```
+```text
 
 Or via the Pi CLI:
 
 ```sh
 pi install pi-constitution
-```
+```text
 
 ### Step 4 — Verify
 
@@ -127,7 +127,7 @@ Restart Pi, then run:
 
 ```sh
 pi-constitution-doctor
-```
+```text
 
 You should see a full green audit: submodule present, all governance files present, all four mandate sections referenced.
 
@@ -152,7 +152,7 @@ If the consuming project tracks a Pi integration manifest, add:
     "submodules/constitution/plugins/pi-constitution/pi-constitution.ts": "..."
   }
 }
-```
+```text
 
 ### Extension hooks (`.specify/extensions.yml`)
 
@@ -161,6 +161,7 @@ If the project uses Spec Kit extension hooks, register pi-constitution:
 ```yaml
 hooks:
   after_constitution:
+
     - extension: pi-constitution
       command: pi-constitution-doctor
       enabled: true
@@ -168,7 +169,7 @@ hooks:
       priority: 5
       description: Verify Constitution governance after any constitution change
       condition: null
-```
+```text
 
 ---
 
@@ -178,8 +179,9 @@ hooks:
 
 No action required. On every Pi session start, `pi-constitution` audits the Constitution binding and prints a status line. Example output:
 
-```
+```text
 ## pi-constitution audit
+
 - Submodule: present
 - Submodule HEAD: ecfb6339
 - Governance Constitution.md: present
@@ -191,13 +193,14 @@ No action required. On every Pi session start, `pi-constitution` audits the Cons
 - Mandate §11.4.32: present (Constitution.md, CLAUDE.md, AGENTS.md)
 
 Constitution governance is healthy.
-```
+```text
 
 If issues are found, each is reported as a triage-error code with a `next_command`:
 
-```
+```text
+
 - [constitution_submodule_missing] Constitution submodule not found at submodules/constitution. Run: git submodule update --init submodules/constitution
-```
+```text
 
 ### On-demand: `pi-constitution-doctor`
 
@@ -206,7 +209,7 @@ Run a full governance audit at any time:
 ```sh
 # Via Pi custom tool
 pi-constitution-doctor
-```
+```text
 
 The tool returns a structured result:
 
@@ -274,6 +277,7 @@ The handler receives Pi's `SessionStartEvent` (`{ type: "session_start", reason 
 ### `tool_call` result
 
 Returns `{ block: true, reason }` when:
+
 - The command references Constitution governance AND
 - The submodule is absent AND
 - The peer does not confirm via `ctx.ui.confirm(...)`
@@ -301,7 +305,7 @@ Per [best-practices-pi-extension] rule 4, collaboration is peer-gated with typed
   "required_response_schema": "pi-constitution.collab_answer.v1",
   "allowed_answers": ["SUFFICIENT", "NEEDS_FIX"]
 }
-```
+```text
 
 ### Answer packet (`pi-constitution.collab_answer.v1`)
 
@@ -312,7 +316,7 @@ Per [best-practices-pi-extension] rule 4, collaboration is peer-gated with typed
   "answer": "SUFFICIENT",
   "reason": "user confirmed proceeding despite missing submodule"
 }
-```
+```text
 
 Validation: the answer must match the original `question_id`, use an `allowed_answers` value, and conform to `required_response_schema`. A valid answer with the wrong `question_id` or widened `allowed_answers` is invalid data, not dissent.
 
@@ -346,7 +350,7 @@ The pi-constitution plugin has no own-org submodule dependencies (`helix-deps.ya
 
 ## File layout
 
-```
+```text
 plugins/pi-constitution/
 ├── plugin.json          # Pi extension manifest (schema pi.extension.v1)
 ├── pi-constitution.ts   # Extension implementation (entry point + hooks + doctor tool)
@@ -357,7 +361,7 @@ plugins/pi-constitution/
 ├── GOVERNANCE.md        # Constitution §11.4 compliance traceability
 ├── TROUBLESHOOTING.md   # Common issues and remediation
 └── CHANGELOG.md         # Per-release change notes
-```
+```text
 
 ---
 

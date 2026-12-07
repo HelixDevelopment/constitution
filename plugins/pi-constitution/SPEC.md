@@ -73,6 +73,7 @@ removed APIs.
 - `pi.status`, `pi.triageError`, `pi.ask`, `pi.reply`, `pi.on("custom_tool")` —
   not part of the ExtensionAPI; replaced by `ctx.ui.*` + `pi.sendMessage` +
   `pi.registerTool`
+
 - Custom tool names containing `:` — providers reject them; use dashes only
 
 ---
@@ -87,7 +88,7 @@ type ConstitutionTriageCode =
   | "constitution_governance_file_missing"
   | "constitution_mandate_section_missing"
   | "constitution_pointer_stale"
-```
+```text
 
 ### 3.2 Collaboration packets
 
@@ -111,9 +112,10 @@ interface ConstitutionCollabAnswer {
   answer: "SUFFICIENT" | "NEEDS_FIX"
   reason: string                               // user's justification
 }
-```
+```text
 
 **Validation rules:**
+
 - `answer.question_id` must equal `question.question_id`
 - `answer.answer` must be one of `question.allowed_answers`
 - `answer.schema` must equal `question.required_response_schema`
@@ -143,7 +145,7 @@ interface AuditResult {
     message: string
   }[]
 }
-```
+```text
 
 ### 3.4 Custom tool: `pi-constitution-doctor`
 
@@ -161,7 +163,7 @@ registerTool({
   parameters: DoctorParams
   execute: (toolCallId, params, signal, onUpdate, ctx) => AgentToolResult
 })
-```
+```text
 
 **Result shape:**
 ```ts
@@ -181,7 +183,7 @@ registerTool({
     verified: AuditResult["verified"]
   }
 }
-```
+```text
 
 ---
 
@@ -199,6 +201,7 @@ registerTool({
 3. `pi.sendMessage({ customType: "pi-constitution.triage", content, display: true, details })` per error
 
 **Status text:**
+
 - Healthy: `"Constitution bound (<short-sha>)"`
 - Unhealthy: `"Constitution: <N> issue(s)"`
 
@@ -207,6 +210,7 @@ registerTool({
 **Input:** `BashToolCallEvent` narrowed via `isToolCallEventType("bash", event)`
 
 **Interception condition:** `command` string contains any of:
+
 - `submodules/constitution`
 - `Constitution.md`
 - `CLAUDE.md`
@@ -225,7 +229,7 @@ registerTool({
 
 ### 5.1 session_start flow
 
-```
+```text
 START
   │
   ▼
@@ -248,11 +252,11 @@ ctx.ui.setStatus("constitution", <healthy\|unhealthy>)
 pi.sendMessage(audit)
 pi.sendMessage(triage) per error
 END
-```
+```text
 
 ### 5.2 tool_call guard flow
 
-```
+```text
 START
   │
   ▼
@@ -270,7 +274,7 @@ ctx.ui.confirm(...) ──accept──► RETURN (undefined)
           ▼ decline
     RETURN { block: true, reason }
 END
-```
+```text
 
 ---
 

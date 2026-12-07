@@ -17,7 +17,7 @@ bypassed the decision layer while Claude Code gated through a `PreToolUse` hook.
 ```bash
 install -m 0644 <repo>/plugins/pi-jev-gate/pi-jev-gate.ts \
                  ~/.pi/agent/extensions/pi-jev-gate.ts
-```
+```text
 
 That is the whole installation: `~/.pi/agent/extensions/*.ts` is an auto-discovered
 Pi extension location (see `docs/extensions.md`, "Extension Locations"). No
@@ -113,6 +113,7 @@ logged as `extension_error`; it can never break a tool call.
 
 - **MCP tool calls are NOT gated.** They execute through their own path and do not
   pass through this process's `tool_call` handler.
+
 - **Subagent tool calls are NOT gated** by this extension for the same reason.
 - Read-only tool calls are deliberately not judged (see above).
 - `ask` in enforce mode depends on an interactive context; headless runs step aside.
