@@ -61,6 +61,7 @@ Suggested next step: /speckit.superspec.execute 001
 ## File Inference Fallback
 
 If `progress.yml` does not exist, infer progress from which files are present:
+
 - `spec.md` exists → specify is done
 - `spec.md` has Brainstorm Log entries → brainstorm was run
 - `plan.md` exists → plan is done

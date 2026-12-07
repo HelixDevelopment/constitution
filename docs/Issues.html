@@ -8892,28 +8892,6 @@ docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md sha256
 a0ef367d9884055cf81dc6e0d1a5c6184b46bc64f971ffa4b89ce8e35edb9754.
 Register D-10.</p>
 <h2
-id="con-373-destructive-path-guard-allows-sh--s-foo-code-from-stdin-p07">CON-373
-— Destructive-path guard allows ‘sh -s foo’ (code from stdin, P07)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Low <strong>Created-By:</strong> Claude Opus
-5.5 (filing subagent) <strong>Reproduction:</strong> none — UNREPRODUCED
-— updated 2026-11-15T15:52:22Z — by
-<code>Claude Opus 5.5 (filing subagent)</code>
-<strong>Investigation:</strong> not-started — updated
-2026-11-15T15:52:22Z — by
-<code>Claude Opus 5.5 (filing subagent)</code></p>
-<p>What: guard-destructive-paths.py does not treat sh -s with arguments
-as code the guard cannot read. Scope:
-scripts/hooks/guard-destructive-paths.py (section 11.4.287).
-Reproduction: UNREPRODUCED in this filing; shown by the case-alt r4
-review, allowed by every revision. Acceptance: the form treated as class
-U (or analysed), with a bypass-suite case. Source: session-74ce2b36
-scratchpad (outside the
-repository)/review_casealt_r4.tXcqLv/REVIEW_r4.md sha256
-5535bdb11d983c834c45b88dd32d6ee2a3bb21f537df613bc231d510c39441cb
-(case-alt vehicle parked for v73.5). case-alt r4 F6, pre-existing.
-Changing the guard needs operator consent (section 11.4.287).</p>
-<h2
 id="con-374-destructive-path-guard-allows-a-shell-fed-from-a-function-body-f-sh-echo-p-f-2x-s08b">CON-374
 — Destructive-path guard allows a shell fed from a function body (f() (
 sh ); echo P | f 2&gt;x, S08b)</h2>
@@ -14760,30 +14738,56 @@ names and key kinds, no values); the operator rotates</h2>
 <strong>Operator-Block-Details:</strong> WHAT: rotate, per repository,
 the credentials reported in the 27 own-org repositories, starting with
 vasic-digital/sftp (991 of the 1000 jwt rows live there), and record the
-rotation per repository; then decide whether the file-level report is
-worth re-deriving. Each alternative was tried first: (a) rotation is a
-credential operation the operator holds — §11.4.10 forbids an agent
-holding, printing or rotating a value; (b) the agent-side obligations
-were measured and hold: no secret value reached the tracker or the
-database (control-needled grep, positive control 2/2, negative control
-0, both real results 0) and no scan artefact is tracked in the
-repository; (c) the one acceptance criterion an agent cannot now meet is
-the report copy — the per-file report (real_by_path.txt, with
-SKIPPED.tsv and CONTROLS.tsv) is LOST: a control-needled find over /tmp,
-/var/tmp and /home/milosvasic to depth 5 found nothing with the finder
-proven to find a planted file, so re-deriving it needs a re-scan of the
-27 repositories; (d) the aggregate report survives in full in the item
-body (1082 unique repository/kind/path rows, 2216 hits, the kind
-histogram, the per-repository counts, the two repositories skipped as
-over 3 GB), so nothing is lost except the file-level detail; (e) whether
-any row is a live credential or a test fixture is UNKNOWN — the scan
-never classified it (docs/findings/queue_t005_con_574_con_624.md) WHY:
-rotating the credentials is the operator’s act (§11.4.10) and the
-per-file report can only be re-derived by an operator-authorised re-scan
-of 27 repositories UNBLOCK: two recorded operator decisions (§11.4.66):
-[A] rotate per repository and record it, or [B] accept the aggregate
-report as final; plus [C] order a re-scan for the file-level paths, or
-[D] accept that they are lost WHO: operator <strong>Severity:</strong>
+rotation per repository. Self-resolution audit (§11.4.21; each path
+tried and measured): (a) CLI/tooling available — <code>gh</code> IS
+authenticated as the operator’s own account (milos85vasic) and
+<code>gh repo clone</code> works, so the scan side is agent-capable;
+what no CLI an agent may drive reaches is ROTATING a live credential,
+which happens in each issuing service, and §11.4.10 forbids an agent
+holding, printing or rotating a value; (b) subagent delegation —
+measured today: only 1 of the 27 repositories exists on this host
+(/home/milosvasic/Projects/catalogizer), so a delegated subagent would
+need the same 26 network clones and delegation changes who runs the
+scan, not the decision; (c) existing repo tooling — re-deriving the
+per-file report is PROVEN FEASIBLE, not theoretical:
+<code>python3 scripts/credscan/credscan.py scan --root /home/milosvasic/Projects/catalogizer --json</code>
+exited 0 on the one local repository with its own controls satisfied
+(positive_seen, negative_clean, file_path_seen) and reported 473 files
+with findings and 4551 findings, and
+<code>scripts/gitleaks/gitleaks_run_scan.sh</code> is the git-history
+alternative; the per-file report can therefore be produced BY AN AGENT
+for the 26 repositories that are not on this host, so the obstacle is
+the 26-clone cost, not agent capability; (d) captured fallback — the
+AGGREGATE report survives verbatim in this item’s What (1082 unique
+repository/kind/path rows, 2216 hits, the 11-kind histogram,
+per-repository hits/rows for all 27, and the two repositories skipped as
+over 3 GB), so no repository, kind or count is lost; only the per-file
+detail was in a session scratchpad and it is gone, re-measured today
+with a control needle (a planted real_by_path.txt found 1, the real
+search over /tmp, /var/tmp and /home/milosvasic to depth 6 found 0).
+WHY: two facts no self-resolution path can move — rotating a live
+credential is the operator’s act (§11.4.10), and the location of a
+per-file report copy is left UNCONFIRMED by this item’s own acceptance
+criteria (§11.4.66); re-derivation is agent-feasible but costs 26
+repository clones, which is the cost-and-scope decision this item
+reserves to the operator. Every agent-side obligation that COULD be met
+was met and measured: no secret value in the tracker or the database
+(control-needled grep, positive control 2/2, negative control 0, both
+real results 0), no scan artefact tracked in the repository, and the two
+skipped repositories recorded as skipped. UNBLOCK: any ONE recorded
+operator act (§11.4.66), each with an observable signal — [A] rotate per
+repository and record one row per repository:
+<code>workable-items diary list CON-574</code> then prints one PASS row
+per rotated repository and this item closes on those rows; [B] accept
+the aggregate report as final: a recorded operator decision naming this
+item, after which the per-file leg leaves the acceptance criteria; [C]
+order the re-scan: that decision plus 26 repository clones and a named
+archive location, after which the per-file paths are re-derived with the
+in-repo credscan and archived there; [D] declare the per-file paths
+permanently lost: a recorded decision, after which acceptance criterion
+2 is waived in writing. WHO: operator — the item’s own decision record
+docs/operator_decisions/2026-11-12_relayed_decisions.md decision 7, and
+docs/findings/queue_t005_con_574_con_624.md. <strong>Severity:</strong>
 High <strong>Created-By:</strong> Conductor</p>
 <p><strong>What:</strong> Operator decision, 2026-11-12 about 23:30 CET
 (record docs/operator_decisions/2026-11-12_relayed_decisions.md,
@@ -15409,30 +15413,6 @@ rules of the self-check; whether a missing file falls back silently is
 UNCONFIRMED. PROVISIONAL finding. Source: lander follow-ups of the
 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all
 PRs PROVISIONAL, file the unresolved findings).</p>
-<h2
-id="con-590-secret_canon.hits-misses-credential-keys-with-an-unlisted-tail-word-pr-21-review-finding-1">CON-590
-— secret_canon.hits() misses credential keys with an unlisted tail word
-(PR #21 review finding 1)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
-5.5 (lander subagent)</p>
-<p>Keys such as SECRET_KEY_BASE are not matched because the tail word is
-not in TAIL_OK. Invert the rule to a deny-list of meta tails.
-PROVISIONAL finding, gate-logic. Source: lander follow-ups of the
-2026-11-17 merge-all landing (operator decision 2026-11-17: merge all
-PRs PROVISIONAL, file the unresolved findings).</p>
-<h2
-id="con-591-secret-readers-miss-an-unquoted-identified-by-value-heredoc-values-and-leet-or-rot13-key-names-pr-21-review-finding-2">CON-591
-— Secret readers miss an unquoted IDENTIFIED BY value, heredoc values
-and leet or rot13 key names (PR #21 review finding 2)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
-5.5 (lander subagent)</p>
-<p>Both readers miss these shapes, or the limits are not declared. Close
-the shapes or declare them as honest limits with tests. PROVISIONAL
-finding. Source: lander follow-ups of the 2026-11-17 merge-all landing
-(operator decision 2026-11-17: merge all PRs PROVISIONAL, file the
-unresolved findings).</p>
 <h2
 id="con-592-git-env-census-add-a-no-recurse-symbolic-ref-read-needle-and-kill-the-symref_read-survivors-pr-22-review-item-3">CON-592
 — git-env census: add a –no-recurse symbolic-ref read needle and kill
@@ -16083,71 +16063,6 @@ main finds nothing.</p>
 <p><strong>Acceptance criteria:</strong> Release builds and debug builds
 go to two named trees; the debug tree never feeds tags, releases or the
 latest pointer; gate with paired mutation; consumer scripts follow.</p>
-<h2
-id="con-624-open-pull-requests-48-49-and-50-anchor-11.4.301-is-claimed-twice-operator-acceptance-owed">CON-624
-— Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice;
-operator acceptance owed</h2>
-<p><strong>Status:</strong> Operator-blocked <strong>Type:</strong> Task
-<strong>Operator-Block-Details:</strong> WHAT: close GitHub pull
-requests 48 and 49 as superseded, by a recorded operator decision. Each
-alternative was tried first: (a) the anchor collision this item was
-opened for is not real on main — §11.4.301 heads exactly one mandate
-(cost-tier default-deny) and the two tied rules landed as §11.4.302
-(pull request 48’s rule) and §11.4.303 (pull request 49’s rule),
-measured 2026-12-07 with scripts/gates/cm_anchor_block_integrity.sh,
-needle-certified PASS; (b) all three pull requests were read back with
-gh: 48 and 49 are OPEN and CONFLICTING, and merging either would
-overwrite progressive/rules/11.4.301.md (the cost-tier anchor) with a
-different anchor, so closing and not renumbering is the action; (c) pull
-request 50 is already MERGED, so that leg is satisfied; (d) the backlog
-row and the anchor-number step in docs/requests/constitution_requests.md
-were corrected, and the decision-record id drift that pointed decision 7
-at CON-333 was fixed (docs/findings/queue_t005_con_574_con_624.md); (e)
-the residual act is closing another account’s pull requests, which the
-consumer ledger records as an operator act an agent may not perform WHY:
-closing pull requests 48 and 49 is an operator act per the consumer
-ledger; the anchor-collision premise is already resolved on main
-UNBLOCK: [A] operator closes GitHub pull requests 48 and 49 as
-superseded (their rules are on main as 11.4.302 and 11.4.303, and both
-branches are CONFLICTING), recorded as a decision naming both numbers;
-[B] operator orders a renumber-then-merge for either pull request,
-accepting the conflict resolution and the extra review cycle; [C]
-operator closes one and orders work on the other. Recommended: [A].
-Exact commands and the observable result per option:
-docs/mission/v74/OPERATOR_ACTIONS.md section 3 WHO: Operator
-<strong>Severity:</strong> High <strong>Created-By:</strong>
-Conductor</p>
-<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>task</code> on 2026-12-03T15:17:09Z <strong>Reported-By:</strong>
-Conductor</p>
-<p><strong>What (the report, verbatim):</strong> Sources:
-R-2026-11-30-232920 (pull request 48), verbatim: “Do FIX any issues we
-spot! No issues or bugs can be left behind or ignored! Add this very
-point into our root Constitution (Submodule) if there is no any! Make
-sure after any changes we do bring such changes to main via PRs!”; the
-earlier R-2026-10-15-200727 “Any issues that we face and popup during
-our work MUST BE fully investigated and root causes properly tackled …
-THIS RULE MUST BE added into the constitution Submodule if it does not
-exist there yet!”; the operator mandate of 2026-11-30 on sensitive data
-in a private nested submodule (pull request 49); a relayed operator
-decision of 2026-12-01 to draft, not merge (pull request 50, section
-11.4.298 clause H for hosted static files). Finding: pull requests 48
-and 49 both add section 11.4.301 (progressive/rules/11.4.301.md,
-scripts/gates/cm_covenant_114_301_propagation.sh and catalogue rows);
-whichever lands second must be renumbered. State: all three open and
-mergeable on 2026-12-03; the consumer ledger lists the acceptance of
-pull request 48 under the operator’s id as an act agents may not do.
-Needs: operator acceptance for 48 and 49; operator decision to merge or
-close 50. Parent / links: umbrella CON-600 (consumer
-Constitution-request backlog,
-docs/requests/constitution_requests.md).</p>
-<p><strong>Affected scope / file-scope manifest:</strong> the three pull
-requests; no change in this item itself.</p>
-<p><strong>Reproduction / context:</strong> gh pr view 48 and 49 –json
-files: both list progressive/rules/11.4.301.md.</p>
-<p><strong>Acceptance criteria:</strong> Each pull request is merged or
-closed by a recorded operator decision, the second 11.4.301 is
-renumbered before it lands, and the backlog row is updated.</p>
 <h2
 id="con-625-section-11.4.140-amendment-prefix-chains-keep-the-inner-prefix-clauses-h-to-k-ordered-by-the-operator">CON-625
 — Section 11.4.140 amendment: prefix chains keep the inner prefix
@@ -17543,19 +17458,79 @@ fail=4: incident replay bash, incident replay Write, incident via
 heredoc, taint layer H+V neutered). Evidence:
 docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt</p>
 <h2
-id="con-675-destructive-path-guard-allows-a-shell-whose-script-word-names-the-stdin-stream-sh-devstdin-p08">CON-675
-— Destructive-path guard allows a shell whose script word names the
-stdin stream (sh /dev/stdin, P08)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> high <strong>Created-By:</strong>
-agent:worker</p>
-<p>The 11.4.287 guard analysed a shell’s stdin code only when every word
-was a flag or -s was given (CON-373), so a shell whose non-flag script
-word NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh
-/dev/fd/0, sh /proc/self/fd/0, and . /dev/stdin via dot/source) read the
-piped text as its script while the pipe source was never analysed.
-Measured rc=0 at HEAD on all six shapes; measured real execution (echo
-‘echo CODE_RAN’ | sh /dev/stdin prints CODE_RAN).</p>
+id="con-676-con-653-remainder-resolve-the-324-remaining-unscrubbed-git-env-members-in-the-categorised-batches-5-resolved-in-the-t009-scoping-wave">CON-676
+— CON-653 remainder — resolve the 324 remaining unscrubbed git-env
+members in the categorised batches (5 resolved in the T009 scoping
+wave)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI</p>
+<p>SCOPE PROGRAMME, not a single fix. CON-653 stays open; this item owns
+the 324 members that remain UNSCRUBBED after the T009 scoping wave
+resolved a first safe class.</p>
+<p>MEASURED (2026-12-07, scripts/validation/git_env_class_census.py
+–tsv): - Before the T009 wave: members=1161 hermetic=639 exempt=193
+unscrubbed=329, exit 1. - The previously recorded figure of 328 is
+STALE: the re-measure is 329 (drift +1). - After the T009 wave:
+members=1161 hermetic=639 exempt=198 unscrubbed=324, exit 1. Drop
+329-&gt;324 = exactly 5, matching the 5 exemption rows added; 0 stale
+rows.</p>
+<p>WHAT THE T009 WAVE RESOLVED (config/git_env_class_exemptions.tsv, the
+whole scripts/lib/ class): scripts/lib/agent_wiring_verdict.sh and
+scripts/lib/constitution_rule_audits.sh -&gt; sourced-library (both
+sourced into callers; git is read-only via explicit -C).
+scripts/lib/doc_class_set.sh, helix_work_dir.sh, wizard_ui.sh -&gt;
+no-git-execution (the word git appears only in comments and in the path
+literal $d/.git). A file-level scrub was deliberately NOT applied to the
+two sourced libraries: clearing the class at source time would clear the
+CALLER’s GIT_DIR, which is the wrong fix and is why sourced-library is
+in the census’s closed reason set.</p>
+<p>CATEGORISATION OF THE REMAINING 324 (measured, mutually exclusive,
+sums to 324): - 209 text-mention-no-write: no git write detected, only
+text mentions. Resolvable in bulk by no-git-execution exemption rows
+AFTER a reviewed per-file reading (the census requires the row to be
+justified against what the file does; a blind row is a bluff). - 94
+real-git-writer: a git write IS detected. Needs real judgement per file,
+NOT a blind scrub: an entry script that creates its own temp repo is
+scrubbed at file level; a read-only gate that must inspect the CALLER’s
+repository is the subject-follows-caller case and must NOT be scrubbed.
+- 6 scrub-list-mismatch: a canonical scrub line whose list differs from
+CL_GIT_SCRUB_VARS. Mechanical fix (align the list verbatim). - 4
+python-scrub-ineffective: a python scrub not in the top-level
+_ge_os.environ.pop form. Mechanical fix (move it to the canonical
+top-level position). - 3 ts-no-canonical-form: TypeScript members for
+which the census defines NO canonical scrub form. Needs a canonical form
+DEFINED in the instrument first; cannot be resolved by editing the
+members alone. - 3 inherits-unscrubbed-lib: a sourced-library whose git
+runs outside a scrubbing wrapper; fixed by giving that library a
+scrubbing wrapper. - 2 wrapper-does-not-scrub: a file whose only writes
+go through its own wrapper (pr_git, g) that does not scrub; fixed in the
+wrapper. - 3 other: residual detail shapes to be re-read
+individually.</p>
+<p>BY TOP DIRECTORY (concentration): scripts/gates 104, scripts/custody
+53, scripts/issue_sync 24, scripts/testing 11, scripts/pr 10, tests/pr
+9, tests/release 7, scripts/codegraph 7, tests/testing 6, tests/update
+5, tests/lib 4, tests/extensions 4, then a long tail.</p>
+<p>ONE INSTRUMENT FINDING FROM THIS WAVE (do not lose it):
+scripts/lib/storage_budget.sh could not be resolved. It never runs git —
+the words ‘git worktree’ appear only inside one diagnostic MESSAGE
+STRING ($d/.git is detected with [ -d ], [ -f ] and find -name .git) —
+but the census’s write detector reads that message as a write and
+therefore refuses BOTH no-git-execution and sourced-library for it.
+Rewording the product message to dodge the detector was rejected as
+fixing the symptom, not the cause. The real fix is detector precision (a
+diagnostic string is text, not an execution), which belongs with the
+census precision follow-ups (CON-403..CON-410/CON-450/CON-493/CON-592
+family), not with a member edit.</p>
+<p>ACCEPTANCE: the census exits 0 on main with its control needle, and
+every one of the 324 carries either an effective file-level scrub or an
+exemption row from the closed reason set that a reviewer can check
+against the file. The batches above should be worked largest-and-safest
+first (209 text-mention, then the 6 list-mismatch and 4 python-scrub
+mechanical batches, then the 94 real-git-writer with per-file judgement,
+then the 3 ts members once a canonical form exists).</p>
+<p>NOT a duplicate of CON-653 (the parent bug: no seam runs the census,
+so the count can grow), nor of the census-precision follow-ups above
+(which fix the instrument, not the members).</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

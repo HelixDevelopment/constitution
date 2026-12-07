@@ -2,6 +2,7 @@
 name: reporting-workable-items
 description: 'Use whenever anything trackable is reported or discovered — a bug, a defect, a regression, a feature request, an internal task, a gap, "this is broken", "we should add X", "remember to do Y" — or when the operator invokes /issue, /bug, /task (or their /helix: and /default- forms, or the ISSUE/BUG/TASK action prefixes). Use it BEFORE answering a report in prose, and use it to check whether a report you are about to acknowledge has actually been turned into a real tracked item.'
 version: 1.2.0
+
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
@@ -21,10 +22,15 @@ version: 1.2.0
 - [After the item exists](#after-the-item-exists)
 
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
+
 # consumers ignore unknown YAML keys. Carried forward verbatim from the
+
 # pre-superset builtin_skills copy — never invented (§11.4.6).
+
 triggers:
+
   - "(?i)^report (?:a |an )?(?P<kind>bug|issue|defect|regression|task|feature)\\b[\\s:,-]+(?P<summary>.+)$"
   - "(?i)^(?:file|open|raise|log) (?:a |an )?(?P<kind>bug|issue|defect|ticket|task|feature)\\b[\\s:,-]+(?P<summary>.+)$"
 requires_isolation: false
@@ -57,8 +63,10 @@ violation.
 
 - Classify from the report's own content, stated as **FACT** (§11.4.6 — never a
   guess).
+
 - If the content does not determine the type, **ASK** (§11.4.66 / §11.4.105)
   before creating the item.
+
 - Only when running autonomously where asking is impossible (§11.4.101), default
   to the lowest-stakes `Task`, record the literal
   `Classification: defaulted-to-Task (§11.4.16 ambiguity default — reclassify)`
@@ -117,9 +125,11 @@ Reporting is not a note-to-self. The engine
 - A tracker whose credentials or client are **absent** is **SKIPPED with an
   honest reason** (§11.4.10 / §11.4.3). A push is **NEVER faked**, and its
   absence is **NEVER hidden**.
+
 - Report back, always: the **assigned ticket id**, the **chosen type**, the
   **doc-sync verdict**, and **each tracker's verdict with its captured-evidence
   path** (§11.4.5 / §11.4.69).
+
 - Claiming "created + synced" without those verdicts is a PASS-bluff at the
   reporting layer.
 
@@ -130,5 +140,6 @@ Reporting is not a note-to-self. The engine
   systematic-debugging** (root cause BEFORE any fix; the Iron Law is "NO FIXES
   WITHOUT ROOT CAUSE INVESTIGATION FIRST"), and auto-activate it without waiting
   to be asked (§11.4.102(D)).
+
 - Lifecycle from here — statuses, closure vocabulary, reopens, the testing diary
   — is the `workable-item-lifecycle` skill.

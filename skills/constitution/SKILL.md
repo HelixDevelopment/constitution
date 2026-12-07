@@ -6,10 +6,14 @@ description: >-
   issue/feature report, skill or extension management, or release notes. A thin skill: it only
   delegates to the dispatcher script and relays its output.
 compatibility:
+
   # section 11.4.228 closed vocabulary
+
   SUPPORTED:
+
     - claude-code      # bare /constitution via this project-scope skill; /helix:constitution via the plugin
   UNTESTED:
+
     - opencode
     - gemini
     - qwen

@@ -114,13 +114,16 @@ alias). Never register entities on behalf of others.
 
 * **`?` in a field** — nothing could be derived (non-git cwd, unknown model).
   Report it; do not fill it.
+
 * **`[stale]` / state `unknown`** — no heartbeat within the TTL and no live pid
   proves the owner. A heartbeat revives it. Staleness itself never deletes;
   only an entity whose LOCAL pid is provably gone is swept after
   `LABEL_SYNC_STALE_SWEEP` (15 min by default) — see CONTRACT.
+
 * **Old alias after a switch** — that entity has `follow_active=false`
   (per-process truth, e.g. resumed under another alias). Check
   `labelctl.sh get --id ID --json | jq .follow_active`.
+
 * **No bus / exit 2** — `<C>/scripts/label-sync/labelctl.sh verify`; exit 2 means *cannot determine*,
   which is never a pass. Details: `references/troubleshooting.md`.
 

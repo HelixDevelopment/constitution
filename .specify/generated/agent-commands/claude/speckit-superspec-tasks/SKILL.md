@@ -37,11 +37,14 @@ Generate a phased task breakdown using writing-plans skills.
 1. Read the spec, plan, and constitution for the target feature
 2. Read the template at `.specify/templates/tasks-template.md`
 3. **Superpowers detection**: Check for `writing-plans` skill
+
    - **If found**: Read the writing-plans SKILL.md and follow its task decomposition
      process, adapting outputs to the tasks template structure
+
    - **If not found**: Decompose directly from the plan using the template
 4. Organize tasks by phase: Setup → Foundational → User Stories (by priority) → Polish
 5. Apply execution markers to each task:
+
    - `[P]` — can run in parallel (different files, no dependencies)
    - `[TDD]` — must follow RED-GREEN-REFACTOR discipline
    - `[REVIEW]` — requires code review before proceeding
@@ -65,6 +68,7 @@ Generate a phased task breakdown using writing-plans skills.
 ## Superpowers Adaptation
 
 When using the `writing-plans` skill, adapt its outputs:
+
 - Implementation blueprints → merge into `specs/NNN/tasks.md` using template structure
 - Task dependencies → map to the Dependencies section
 - Parallel opportunities → mark with `[P]` and `[SUBAGENT]`

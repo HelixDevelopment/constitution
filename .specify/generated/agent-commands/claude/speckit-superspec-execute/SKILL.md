@@ -41,20 +41,25 @@ Orchestrate implementation with TDD, subagents, and review gates.
 4. Walk through tasks phase by phase:
 
    **For `[TDD]` tasks**:
+
    - If TDD skill found, follow its RED-GREEN-REFACTOR process
    - Otherwise: write test → verify it fails → implement → verify it passes → refactor
 
    **For `[SUBAGENT]` tasks**:
+
    - If subagent-driven-development skill found, follow its dispatch protocol
    - Otherwise: implement sequentially in-session
 
    **For `[P]` tasks**:
+
    - Launch parallel tasks where possible using the Task tool
 
    **For `[REVIEW]` tasks**:
+
    - Pause and run review protocol (see `commands/review.md`)
 
 5. At each **phase checkpoint**:
+
    - Summarize completed work
    - Run tests if applicable
    - Ask user for approval before proceeding to next phase

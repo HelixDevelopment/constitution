@@ -54,10 +54,12 @@ choice. It costs more tokens and more tool calls, and it builds a shallower mode
   repository: 726 CodeGraph-indexed files, zero of 1,670 tracked `.sh` files; Lumen's chunker
   skips the same extensions. → For shell questions the correct route is **Tier 3 native read**,
   and a "no results" from Tier 1/2 on a `.sh` file is not a search failure.
+
 * **Tier 1 covers `.py .go .ts .js .yaml`-class source only.**
 * **Lumen's latency is dominated by the local embedder** (16.6 s per query measured under host
   load 29; <0.2 s on an idle host). If `semantic_search` is slow, report the measured latency —
   do not silently fall back to grep and call the tier "unavailable".
+
 * **The indexes are readers.** Never run `codegraph index` / `lumen index` from an agent turn:
   `scripts/codegraph/codegraph_safe.sh` and the operator own the write path (§11.4.80(5)).
 

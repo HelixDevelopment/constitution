@@ -2,6 +2,7 @@
 name: workable-item-lifecycle
 description: Use when moving a tracked item through its lifecycle — starting work, marking it ready for testing, closing it, reopening it, marking it obsolete or operator-blocked — or when asked which Status/Type value is legal, how to close a Feature vs a Bug, why the Issues/Fixed docs must be regenerated rather than hand-edited, what a reopen must record, what belongs in a per-item testing diary, or whether an item may be counted as done (PROVISIONAL-DONE) before its verification has run.
 version: 1.4.0
+
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
@@ -28,10 +29,15 @@ version: 1.4.0
 - [Practical rules](#practical-rules)
 
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
+
 # consumers ignore unknown YAML keys. Carried forward verbatim from the
+
 # pre-superset builtin_skills copy — never invented (§11.4.6).
+
 triggers:
+
   - "(?i)^how do i (?:properly )?(?:close|reopen|start|finish|block|obsolete)\\b.*\\b(?:workable )?item\\b.*$"
   - "(?i)^(?:what|which) (?:status|type)\\b.*\\b(?:workable )?items?\\b.*$"
   - "(?i)^(?:close|reopen|mark)\\b.*\\bworkable item\\b.*$"
@@ -104,13 +110,16 @@ line in the item body. A new `Bug` starts with `**Reproduction:** none — UNREP
   and the SAME symptom signature** (only the polarity flag flipped), appended to the
   same line as `— green <path> sha256 <hash> at <timestamp> — artifact <fixed fingerprint>`.
   Any other GREEN promotes nothing.
+
 - **Blocked** (no device): the fix may land only as PROVISIONAL-DONE, labelled
   `UNREPRODUCED` everywhere (e.g. "PROVISIONAL-DONE, UNREPRODUCED"); its verification
   job starts with the live RED on the pre-fix artifact; its root-cause claim stays
   `UNCONFIRMED:`. The blocker record states WHAT / WHY / UNBLOCK CONDITION / WHO.
+
 - **Not reproducible** needs the exact reported sequence, the reported build, the
   declared number of attempts and a **positive control needle** (the instrument reads
   the signature TRUE on a known-bad run); without the needle it is a blind instrument.
+
 - **Root cause** is a FACT only after a decisive experiment (remove the cause: signature
   FALSE; restore it: TRUE). The fix ships with a deterministic LIVE coverage test with a
   control needle; a `host-substitute` test is allowed only when live is impossible and is
@@ -161,6 +170,7 @@ Lost evidence demotes the state; it does not reopen the item.
 
 ```
 **Reproduction:** none — UNREPRODUCED
+
 - Symptom signature: <the single machine-checkable predicate that reads TRUE while the defect is present>
 - RED: <exact command, with its environment and the polarity flag at its RED value>
 - RED evidence: <path> sha256 <hash> at <ISO-8601> (target <board serial | rig id | fixture sha256>)
@@ -168,6 +178,7 @@ Lost evidence demotes the state; it does not reopen the item.
 - Rig needed: <board / phone / rig, and whether it is attached now>
 - Missing: <what is absent for the next state: a capture, a device, an artifact>
 **Investigation:** not-started
+
 - Root cause: <FACT chain with an evidence path per link | UNCONFIRMED: <hypothesis>>
 - Decisive experiment: <cause removed: signature FALSE; cause restored: TRUE; evidence path>
 - Open: <questions, each written UNCONFIRMED: until captured>
@@ -189,6 +200,7 @@ captured under the conditions that re-exposed the defect (§11.4.7). Record:
 - **Reason:** from the closed vocabulary — `test-failed` ·
   `manual-testing-detected` · `captured-evidence-contradicts` ·
   `end-user-report` · `cycle-re-discovered` · `design-reconsidered`
+
 - **Evidence:** path to the captured artefact
 
 Items with `reopens_count > 0` carry a per-item reopen history doc. A high
@@ -300,19 +312,23 @@ paperwork.
 
 - Update Status as work actually progresses — a stale Status is a lie the whole
   pipeline reads.
+
 - Every status change flows **DB → regenerate docs**, in the same commit.
 - Fix ⇒ a permanent regression guard (§11.4.135), authored RED on the broken
   artifact and flipped GREEN on the fixed one (§11.4.115).
+
 - Scope (§11.4.293): work only on main-Roadmap items, inside the issue's codebase
   context. Every commit names its item with a `Roadmap-Item: <id>` trailer; every
   path outside that context gets an `Out-of-scope: <path> — <reason> — <justification>`
   trailer, reason exactly one of `fix-gate-or-test` · `generated-regeneration` ·
   `upstream-merge` · `operator-order`; anything else is split into its own item or
   reverted.
+
 - Images (§11.4.293): a flashed image is compared test by test with the previously
   flashed image on the same board and harness; only `NO-WORSE-PROVEN` lets it be
   released or tagged as no worse (a baseline PASS that is INCONCLUSIVE, SKIPPED or
   absent is a regression).
+
 - States (§11.4.294): a defect item carries `reproduction_state` and `investigation_state`
   (default `UNSET`); VERIFIED-DONE needs `reproduced-live` (or `reproduced-host-fixture` on a
   `host-only` surface) and `root-cause-found-with-evidence`; derived documents and the

@@ -2,6 +2,7 @@
 name: session-sync
 description: Syncs Claude Code project data — memories, session transcripts, settings, agent definitions, remember-logs, and handoff documents — between the same project on a remote workstation and the local machine over SSH, so local work can resume exactly where a remote session left off. Use when starting on a new machine, switching workstations, or aligning multi-track session state (§11.4.187).
 version: 1.0.0
+
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
@@ -24,10 +25,15 @@ version: 1.0.0
 - [Registration](#registration)
 
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
+
 # consumers ignore unknown YAML keys. Carried forward verbatim from the
+
 # pre-superset builtin_skills copy — never invented (§11.4.6).
+
 triggers:
+
   - "(?i)^(?:sync|pull|push) (?:my |the )?sessions?\\b.*\\b(?:remote|host|machine|laptop|workstation)\\b.*$"
   - "(?i)^(?:sync|pull|push) (?:my |the )?(?:session|memories|transcripts|handoff)\\b.*\\bfrom\\b.*$"
 requires_isolation: false
@@ -51,10 +57,13 @@ the bridge between multi-track workstations (§11.4.187).
 
 - **Starting work on a new machine** — pull all session state from the primary
   workstation so you resume exactly where you left off.
+
 - **Switching between workstations** — push your session state back before
   leaving, pull when you arrive.
+
 - **After a remote session completes major work** — pull the updated memories
   and handoff docs so the local project knows the latest state.
+
 - **Before/after a rebuild cycle** — sync session state to keep all tracks
   aligned.
 
@@ -64,19 +73,25 @@ This skill provides the `session-sync.sh` script at:
 `constitution/skills/session-sync/session-sync.sh`
 
 ```bash
+
 # Pull everything from remote workstation (DEFAULT):
+
 bash constitution/skills/session-sync/session-sync.sh user@host /path/to/project
 
 # Push local state to remote:
+
 bash constitution/skills/session-sync/session-sync.sh --push user@host /path/to/project
 
 # Bidirectional two-way sync:
+
 bash constitution/skills/session-sync/session-sync.sh --bidirectional user@host /path/to/project
 
 # Quick mode (recent sessions only, faster):
+
 bash constitution/skills/session-sync/session-sync.sh --quick user@host /path/to/project
 
 # Preview without copying:
+
 bash constitution/skills/session-sync/session-sync.sh --dry-run user@host /path/to/project
 ```
 

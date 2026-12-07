@@ -2,6 +2,7 @@
 name: action-prefix-system
 description: 'Use when a prompt begins with an UPPERCASE action token (BACKGROUND / REMINDER / ISSUE / BUG / TASK / a sub-system name) in any of the six §11.4.140 forms — `NAME :: rest`, `PREFIX::NAME :: rest`, `/NAME rest`, `/PREFIX::NAME rest`, `NAME ---> rest`, or the single-colon `NAME: rest` — or when the operator asks how the action-directive / slash-command system works, how to add a new directive, why a bare `/name` did not resolve, why an unregistered `TODO:` line correctly did nothing, or what a grammar-shaped token that is NOT registered should do. Also use before inventing ANY expansion for an unknown UPPERCASE token.'
 version: 1.0.0
+
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
@@ -23,13 +24,21 @@ version: 1.0.0
 - [Reference](#reference)
 
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
 # completion-prompt loader (markdown_skills.go). Claude Code's own native
+
 # skill discovery, and any other Agent-Skills-format consumer, ignores
+
 # unknown YAML keys and is unaffected. See constitution/skills/README.md
+
 # (or the equivalent HXC-159 F-13 investigation doc) for the schema
+
 # rationale. Carried forward verbatim from the pre-superset builtin_skills
+
 # copy — never invented (§11.4.6).
+
 triggers:
+
   - "(?i)^what does the (?P<action>[A-Za-z][A-Za-z0-9_]*) (?:action )?prefix (?:do|mean)\\b.*$"
   - "(?i)^(?:what|how).*\\baction[- ]prefix(?:es)?\\b.*$"
   - "(?i)^how do i (?:add|register) (?:a )?new (?:action|directive)\\b.*$"
@@ -80,15 +89,19 @@ registered* activates in form 6.
 - **Anchored to the first non-blank line only.** A token mid-prose NEVER matches.
 - **UPPERCASE only** — `[A-Z][A-Z0-9_]*`. Lowercase never matches. (File and
   directory names stay lowercase snake_case per §11.4.29 — the *token* is upper.)
+
 - **Namespace separator `::` carries NO surrounding spaces** (`PREFIX::ACTION`),
   which is what distinguishes it from the **body separator** `" :: "` (exactly
   one ASCII space each side). That spacing rule is why C++ `Foo::Bar`, YAML
   `key: value`, and URLs never false-trigger.
+
 - **Body separators:** `" :: "` (forms 1/2), `" ---> "` (form 5), one space
   (forms 3/4), and `": "` — colon + exactly one space, **no space before the
   colon** — (form 6).
+
 - **Stacked prefixes** apply outer-to-inner, left-to-right: `A :: B :: rest`
   expands `A`, re-scans, expands `B`, and the residual is the task.
+
 - **Escape with a leading `\`** — `\BACKGROUND :: x`, `\BACKGROUND ---> x`,
   `\/BACKGROUND x` are literal: strip the backslash, NO expansion. Use this to
   *discuss* an action without invoking it.
@@ -103,6 +116,7 @@ built-in/host slash command. Collisions are declared as data in the registry
 - On **Claude Code**, plugin namespacing *is* the form-4 escape:
   **`/helix:<name>`** always resolves to the action.
   A third, collision-free form works on every agent: **`/default-<name>`**.
+
 - Worked example: `BUG` declares `slash_conflicts: [bug]` because Claude Code
   ships a built-in `/bug`. So the bare `/bug` goes to the **host built-in**, and
   the action is invoked as **`/helix:bug`** or **`/default-bug`**. The plugin

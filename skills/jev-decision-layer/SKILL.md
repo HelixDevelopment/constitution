@@ -7,8 +7,11 @@ description: >-
   generative-LLM tier is consulted. Shadow-first, calibration-earned enforcement.
   Consult this skill whenever a judgment is expressible as a typed decision.
 compatibility:
+
   # §11.4.228 closed vocabulary
+
   SUPPORTED:
+
     - claude-code      # PreToolUse hook (jev-gate.sh) + MCP jev registration
     - kimi             # config.toml [[hooks]] + MCP registration
     - pi               # package note + MCP registration (documented fallback)
@@ -54,6 +57,7 @@ typed decision, call the decision layer first:
   pick; never enforced). There is no `jev_score` tool in the current server;
   numeric scoring is available through the gateway's `score` question type, not
   through this MCP server.
+
 - the wired `jev-gate.sh` PreToolUse hook (automatic on gated tool calls).
 
 Only work that survives this stage — genuinely generative work — enters the
@@ -64,6 +68,7 @@ rung and are never chat models.
 
 - **shadow** (default, `JEV_MODE=shadow`): decisions are logged to
   `decisions.jsonl` (state hash only, never raw state) and never enforced.
+
 - **enforce**: only after calibration — a question type enters enforce mode
   when its LLM-labeled agreement meets the project floor (default 0.90) over
   the minimum sample (default 30), per `jev-thresholds.json` (§11.4.285).
@@ -72,6 +77,7 @@ rung and are never chat models.
 
 - `bash scripts/jev/jev-status.sh` (or the `/jev-status` action) — endpoints as
   last recorded, wiring, mode, thresholds, pending state.
+
 - Token-reduction claims require the measured BEFORE/AFTER harness
   (§11.4.283); `jev-stats` figures are ESTIMATES.
 
@@ -79,14 +85,17 @@ rung and are never chat models.
 
 - **opencode coverage gap**: the plugin hook intercepts direct tool calls only;
   MCP-tool calls and subagent calls bypass the gate on that platform.
+
 - **fail-open by default**: if the decision endpoint is unreachable, the gate
   hook steps aside (no decision asserted) and logs `fallback`. `JEV_GATE_FAIL=closed`
   makes an unreachable endpoint deny instead. Absence of endpoints is lawful only
   with a reasoned `jev-detection.json` record (§11.4.279(B)).
+
 - **advisory in shadow**: in `shadow` mode no decision blocks anything.
 - **calibration inputs**: decisions logged by the gate today carry a hash, not the
   question text or state, so they cannot be calibrated until the logging schema
   records them (see `docs/jev/governance-guide.md`).
+
 - **consent-gated provisioning**: `scripts/jev/bootstrap.sh` never clones, fetches or installs without consent (`--allow-clone`, `--yes`, `--install-tools`); the default run, including the post-update hook, is network-free and records what it could not do.
 - Never disable gates silently; uninstall is a deliberate logged operator act
   (`jev-setup.sh --uninstall`).
