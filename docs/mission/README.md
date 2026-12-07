@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 15
-**Last modified:** 2026-12-06T14:24:32Z
+**Revision:** 18
+**Last modified:** 2026-12-07T11:25:58Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -38,4 +38,9 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_custody_evidence_floor.md](v74/P4_custody_evidence_floor.md) | why CON-411 cannot close on artifact evidence and CON-313 has no executable guard |
 | [P2_gate_crash_scan.md](v74/P2_gate_crash_scan.md) | 5 dead gates (sh vs bash-only lib), 8 suspects cleared, 254 unbound rules |
 | [P2_astgrep_rule_scope.md](v74/P2_astgrep_rule_scope.md) | why 66 unchecked-throwing-call findings are not defects (3 proofs) |
+| [UNFINISHED_CODE.md](v76/UNFINISHED_CODE.md) | v76 unfinished-code inventory (markers, stubs, empty bodies, hardcoded returns) — 19 class-(a), 16 class-(b), 5 class-(c), 15 class-(d); nothing fixed |
+| [unfinished_code.tsv](v76/unfinished_code.tsv) | machine-readable companion: `path<TAB>line<TAB>pattern<TAB>class<TAB>what_is_missing` (55 rows) |
+| [TEST_TYPE_AUDIT.md](v76/TEST_TYPE_AUDIT.md) | v76 §11.4.27/§11.4.169 test-type audit: gate PASS (13 COVERED / 2 PARTIAL / 0 ABSENT), 13 types with fresh executed PASS, performance+benchmarking have no default-tier row, HelixQA banks (202) unexecuted, 127 unlisted files all accounted for, quarantine gate latent |
+| [RISK_AUDIT.md](v76/RISK_AUDIT.md) | v76 exhaustive risk audit (weak spots, danger zones, gaps no gate catches): 14 findings (2 CRITICAL / 4 HIGH / 6 MEDIUM / 2 LOW), each with file:line, why it is dangerous, and a concrete fix; §4 records the axes measured and found clean |
+| [risk.tsv](v76/risk.tsv) | machine-readable companion: `severity<TAB>file<TAB>line<TAB>class<TAB>issue<TAB>fix` (14 rows) |
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing
