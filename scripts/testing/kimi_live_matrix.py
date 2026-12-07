@@ -22,15 +22,18 @@ GROUND TRUTH (kimi 2.9.0, read with `strings` on the binary; every kimi-facing o
   K3 resolveKimiRegionFromParts: env KIMI_CODE_OAUTH_HOST|KIMI_OAUTH_HOST (full URL, trim + strip trailing '/'; unrecognised =>
      mainland-cn) > configured oauth_host (recognised) > configuredOAuthKey=="oauth/kimi-code" => mainland-cn > region marker
      (mainland-cn|global) > default mainland-cn. The JWT region claim is NEVER consulted.
-  K4 failure shapes: stderr "error: <title>\n\nmessage:\n<msg>" (formatStartupError), rc 1, nothing structured on stdout and
-     no resume hint; the structured record is wire.jsonl turn.ended {reason:"failed", error:{code,name,retryable,message,
-     details.statusCode}} (real host records: APIProviderQuotaExhaustedError/429, and 403 "usage limit" provider.auth_error).
+  K4 failure shapes (`kimi -p`): runV2Print throws a plain Error "<code>: <message>", so stderr is
+     "error: failed to run prompt: provider.api_error: <msg>" + "See log: ..." (NO `message:` line; that form is only for a
+     KimiError); rc 1, nothing structured on stdout, no resume hint. The structured record is wire.jsonl turn.ended
+     {reason:"failed", error:{code,name,retryable,message,details.statusCode}} (real host records: APIProviderQuotaExhaustedError/429
+     and provider.auth_error/403 "You've reached your 5-hour usage limit"). The wire is taken only from sessions/wd_<scratch cwd name>_*.
   K7 resolveMcpJsonPaths: <KIMI_CODE_HOME>/mcp.json, <git work tree of cwd, else cwd>/.mcp.json, <cwd>/.kimi-code/mcp.json.
   K8 ACP initialize result {protocolVersion, agentCapabilities, agentInfo{name,version}} (captured).
   K9 credentials/*.json {access_token, refresh_token (both JWTs with exp), expires_at(s)}.
   python3 kimi_live_matrix.py --provisional-k4 OLD_K4.json SESSION_ID   relabel an old K4 record PROVISIONAL from kimi's
                                                     own wire.jsonl (offline, NO model call)
-EXIT 0 every check PASS  1 any FAIL  2 any BLIND  4 any BLOCKED_QUOTA  5 only PASS/PROVISIONAL/SKIP  3 refused (override without KM_EVID_DIR)
+EXIT (precedence, highest first): 1 any FAIL > 2 any BLIND > 4 any BLOCKED_QUOTA > 0 every check PASS > 5 only PASS/PROVISIONAL/SKIP;
+     3 refused (any override, including every KIMI_* variable and HOME, without KM_EVID_DIR)
 """
 from __future__ import annotations
 import base64, datetime, hashlib, json, os, pathlib, pwd, re, subprocess, sys, tempfile, time
@@ -42,12 +45,38 @@ BIN = os.environ.get("KM_KIMI_BIN", str(HOME / ".kimi-code/bin/kimi"))
 KH = pathlib.Path(os.environ.get("KM_KIMI_HOME", str(HOME / ".kimi-code")))
 PIAUTH = pathlib.Path(os.environ.get("KM_PI_AUTH", str(HOME / ".pi/agent/auth.json")))
 PROJ = pathlib.Path(os.environ.get("KM_PROJECT_ROOT", str(ROOT)))
-OVERRIDES = [k for k in ("KM_KIMI_BIN", "KM_KIMI_HOME", "KM_PI_AUTH", "KM_PROJECT_ROOT", "KIMI_CODE_HOME") if k in os.environ]
-try:
-    if os.environ.get("HOME") and os.environ["HOME"] != pwd.getpwuid(os.getuid()).pw_dir:
-        OVERRIDES.append("HOME")
-except KeyError:
-    OVERRIDES.append("HOME")
+KM_OVERRIDE_NAMES = ("KM_KIMI_BIN", "KM_KIMI_HOME", "KM_PI_AUTH", "KM_PROJECT_ROOT")
+# CLASS (R3-I2): every input that changes WHICH endpoint/model/home/session kimi talks to or reads. kimi 2.9.0 reads
+# KIMI_CODE_BASE_URL, KIMI_CODE_OAUTH_HOST, KIMI_OAUTH_HOST, KIMI_CODE_REGION_MARKER, KIMI_CODE_HOME, KIMI_MODEL_NAME,
+# KIMI_MODEL_API_KEY, KIMI_MODEL_BASE_URL, KIMI_MODEL_PROVIDER_TYPE, KIMI_PLUGIN_ROOT, KIMI_DISABLE_OAUTH_LOCK, ...
+# (strings on the binary: 192 distinct KIMI_* tokens). The harness therefore treats EVERY KIMI_* variable as an override.
+KIMI_ENV_ALLOWED = ("KIMI_CODE_NO_AUTO_UPDATE",)  # set by the harness itself
+
+
+def account_home():
+    try:
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        return None
+
+
+def compute_overrides(environ, acct_home):
+    """Names (never values) of every input that can change what answers or which session/home is read."""
+    ov = [k for k in KM_OVERRIDE_NAMES if k in environ]
+    ov += sorted(k for k in environ if k.startswith("KIMI_") and k not in KIMI_ENV_ALLOWED)
+    h = environ.get("HOME")
+    if h is not None and (acct_home is None or os.path.normpath(h) != os.path.normpath(acct_home)):
+        ov.append("HOME")
+    return ov
+
+
+def refused(overrides, evid_env):
+    """An override without an explicit KM_EVID_DIR is refused: doubles can never write into docs/qa."""
+    return bool(overrides) and not evid_env
+
+
+OVERRIDES = compute_overrides(os.environ, account_home())
+NETWORK_ENV = sorted(k for k in os.environ if k.upper() in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED"))
 N = 3
 SECRET = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|eyJ[A-Za-z0-9_\-\.]{20,}|Bearer\s+[A-Za-z0-9_\-\.]{8,}|(?:KEY|TOKEN)=\S+)")
 SCRATCH = pathlib.Path(".")  # replaced in main() by an empty temp dir
@@ -88,20 +117,30 @@ def V(verdict, reason="", **ev):
 def jwt_claims(tok):
     try:
         p = tok.split(".")[1]
-        return json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+        c = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+        return c if isinstance(c, dict) else {}
     except (IndexError, ValueError, AttributeError):
         return {}
 
 
-def own_cred(home):
-    """(credential dict, path) of the first readable credential JSON under <home>/credentials, else (None, None)."""
+def cred_files(home):
+    """[(credential dict, path)] for every readable credential JSON object under <home>/credentials."""
     d = pathlib.Path(home) / "credentials"
+    out = []
     for f in sorted(d.glob("*.json")) if d.is_dir() else []:
         try:
-            return json.loads(f.read_text()), f
+            c = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
-    return None, None
+        if isinstance(c, dict):
+            out.append((c, f))
+    return out
+
+
+def own_cred(home):
+    """(credential dict, path) of the first readable credential, else (None, None). K9 refuses to pick among several."""
+    fs = cred_files(home)
+    return fs[0] if fs else (None, None)
 
 
 def to_s(v):
@@ -173,8 +212,15 @@ def k3():
         return V("BLIND", "no base_url in the managed provider section")
     oauth = secs.get('[providers."managed:kimi-code".oauth]', [])
     cfg_host, cfg_key = kv(oauth, "oauth_host"), kv(oauth, "key")
-    env_host = os.environ.get("KIMI_CODE_OAUTH_HOST") or os.environ.get("KIMI_OAUTH_HOST")
+    a = os.environ.get("KIMI_CODE_OAUTH_HOST")
+    env_host = a if a is not None else os.environ.get("KIMI_OAUTH_HOST")  # kimi: A ?? B, used only when length > 0
     marker = reg if reg in REGION_HOST else None
+    if os.environ.get("KIMI_CODE_REGION_MARKER") == "off":  # readMarker: KIMI_CODE_REGION_MARKER !== "off"
+        marker = None
+    if own_cred(KH)[0] is None:  # logged out: decideKimiRegion = valid marker, else region.json cache / local signals (not modelled)
+        if not marker:
+            return V("BLIND", "logged out with no valid region marker: kimi uses the region.json cache / local signals (not modelled)")
+        env_host, cfg_host, cfg_key = None, None, None
     if env_host:
         eff, src = region_for_oauth_host(env_host) or "mainland-cn", "env"
     elif cfg_host and region_for_oauth_host(cfg_host):
@@ -220,10 +266,7 @@ def k6():
 
 def has_jev(obj):
     if isinstance(obj, dict):
-        for k in ("mcpServers", "servers", "mcp_servers"):
-            if isinstance(obj.get(k), dict) and "jev" in obj[k]:
-                return True
-        return "jev" in obj and isinstance(obj["jev"], dict)
+        return isinstance(obj.get("mcpServers"), dict) and "jev" in obj["mcpServers"]  # kimi parseMcpJsonServers: mcpServers only
     return False
 
 
@@ -266,15 +309,19 @@ def k8():
         except ValueError:
             continue
         r = j.get("result") if isinstance(j, dict) else None
-        if isinstance(r, dict) and j.get("id") == 1 and "error" not in j and "protocolVersion" in r and isinstance((r.get("agentInfo") or {}).get("name"), str):
+        ai = r.get("agentInfo") if isinstance(r, dict) else None
+        if isinstance(r, dict) and j.get("id") == 1 and "error" not in j and "protocolVersion" in r and isinstance(ai, dict) and isinstance(ai.get("name"), str):
             return V("PASS", "", protocolVersion=r.get("protocolVersion"), agent=r["agentInfo"])
     return V("FAIL" if rc != -1 else "BLIND", "no valid initialize result (error reply, or no protocolVersion/agentInfo.name)", out=out[:300])
 
 
 def k9():
-    cred, path = own_cred(KH)
-    if cred is None:
+    files = cred_files(KH)
+    if not files:
         return V("BLIND", "Kimi Code's own credential unreadable")
+    if len(files) > 1:
+        return V("BLIND", f"{len(files)} credential files under credentials/: which one kimi uses is not modelled", files=[f.name for _, f in files])
+    cred, path = files[0]
     info = {}
     try:
         pa = json.loads(PIAUTH.read_text())["kimi-coding"]["expires"]
@@ -348,7 +395,9 @@ def assistant_said_ok(out):
 
 
 def wires():
-    return set(KH.glob("sessions/*/*/agents/main/wire.jsonl"))
+    """Only wires of sessions whose work-dir slug is OUR scratch cwd (wd_<cwd basename>_<hash>): a concurrent desktop-app
+    (wm_*) or other session in the same home can never be taken for the call the harness started."""
+    return set(KH.glob(f"sessions/wd_{SCRATCH.name}_*/*/agents/main/wire.jsonl"))
 
 
 def wire_fields(f):
@@ -366,8 +415,9 @@ def wire_fields(f):
             w["request_id"], w["reason"], w["reply_model"] = j.get("requestId"), j.get("reason"), j.get("replyModel")
             if isinstance(j.get("error"), dict):
                 e = j["error"]
+                det = e.get("details") if isinstance(e.get("details"), dict) else {}
                 w["error"] = {"code": e.get("code"), "name": e.get("name"), "retryable": e.get("retryable"),
-                              "status_code": (e.get("details") or {}).get("statusCode"), "message": redact(str(e.get("message", "")))[:160]}
+                              "status_code": det.get("statusCode"), "message": redact(str(e.get("message", "")))[:160]}
     return w
 
 
@@ -386,8 +436,10 @@ def wire_quota(w):
 
 
 def stderr_quota(err):
-    m = re.search(r"^message:\s*\n(.+)$", err, re.M)
-    return "stderr:message" if m and QUOTA_MSG.search(m.group(1)) else None
+    """Real `kimi -p` turn failure (runV2Print throws a plain Error "<code>: <message>"; formatStartupError prints it):
+    `error: failed to run prompt: provider.(api|auth)_error: <message>` then `See log: ...`. Anchored; no `message:` form."""
+    m = re.search(r"^error: failed to run prompt: provider\.(?:api|auth)_error: (.+)$", err, re.M)
+    return "stderr:provider_error" if m and QUOTA_MSG.search(m.group(1)) else None
 
 
 def endpoint():
@@ -409,9 +461,12 @@ def k4(budget):
     before = wires()
     rc, out, err = sh([BIN, "-p", "Reply with the single word OK", "--output-format", "stream-json"], timeout=240)
     new = sorted(wires() - before)
-    wire = wire_fields(new[-1]) if new else {}
+    if len(new) > 1:
+        return V("BLIND", f"{len(new)} new sessions for the harness's scratch cwd: which one answered is ambiguous", rc=rc, calls=1)
+    wire = wire_fields(new[0]) if new else {}
     _, odd = json_lines(out)
     ev = {"rc": rc, "calls": 1, "captured": (out + err)[:800], "new_sessions": len(new), "endpoint": endpoint(),
+          "session_id": new[0].parent.parent.parent.name if new else None, "wire_path": str(new[0]).replace(str(HOME), "~") if new else None,
           "kimi_bin": BIN.replace(str(HOME), "~"), "kimi_bin_sha256": sha_file(BIN), "wire": wire,
           "determinism": "single call under budget; N=1 for model path"}
     if rc == 0 and assistant_said_ok(out):  # success is decided FIRST; stderr noise cannot turn it into a quota block
@@ -432,9 +487,18 @@ def k5(k4v):
     return V("SKIP", "call_budget_1_per_run")
 
 
+def guarded(fn, *a):
+    """A check that raises is BLIND with evidence (never an uncaught exit-1 with nothing written)."""
+    try:
+        return fn(*a)
+    except Exception as e:  # noqa: BLE001 - deliberate: any malformed input must end as BLIND, not a crash
+        return V("BLIND", f"check crashed on unexpected input: {type(e).__name__}")
+
+
 def collect_static():
     doc = sh([BIN, "doctor"])
-    return {"K1": k1(doc), "K2": k2(), "K3": k3(), "K6": k6(), "K7": k7(doc), "K8": k8(), "K9": k9(), "K10": k10()}
+    g = guarded
+    return {"K1": g(k1, doc), "K2": g(k2), "K3": g(k3), "K6": g(k6), "K7": g(k7, doc), "K8": g(k8), "K9": g(k9), "K10": g(k10)}
 
 
 def provisional_k4(old_path, sid):
@@ -444,7 +508,9 @@ def provisional_k4(old_path, sid):
     return V("PROVISIONAL", "committed K4 PASS was produced by an earlier, looser harness with no producer identity; corroborated offline from kimi's own wire.jsonl; not VERIFIED until K4 is re-run with the fixed harness",
              original_verdict=old.get("verdict"), offline_rescore_assistant_ok=assistant_said_ok(cap),
              source={"git": "1ab7bb65:docs/qa/kimi_live/20261207T192306Z/K4.json", "sha256": sha_file(old_path)},
-             wire=wire_fields(f) if f else {}, session_id=sid, model_call_made_this_round=False,
+             wire=wire_fields(f) if f else {}, session_id=sid, model_calls_by_this_command=0,
+             unintended_model_calls_earlier_in_round_3=("3 real `kimi -p` calls (model kimi-for-coding-highspeed) were made by the author's "
+                                                         "mutation run, NOT by this command; see INCIDENT_R3C1.json"),
              kimi_bin_sha256_at_relabel_time=sha_file(BIN), harness_sha256=sha_file(SELF),
              verification_job="OWED: re-run K4 with the fixed harness (1 call, operator approval); tracked item: none found (no id invented)")
 
@@ -455,7 +521,7 @@ def main():
         print(json.dumps(provisional_k4(sys.argv[2], sys.argv[3]), indent=2, sort_keys=True))
         return 0
     evid_env = os.environ.get("KM_EVID_DIR")
-    if OVERRIDES and not evid_env:
+    if refused(OVERRIDES, evid_env):
         print(f"REFUSED: target override {OVERRIDES} requires KM_EVID_DIR (doubles must never write into docs/qa)", file=sys.stderr)
         return 3
     evid = pathlib.Path(evid_env) if evid_env else ROOT / "docs/qa/kimi_live" / datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -476,7 +542,7 @@ def main():
             checks[k] = dict(runs[0][k], iterations=vs, deterministic=len(set(vs)) == 1)
         for k in nondet:
             checks[k]["verdict"], checks[k]["reason"] = "FAIL", "non-deterministic across 3 iterations: " + "/".join(checks[k]["iterations"])
-        checks["K4"] = k4(budget)
+        checks["K4"] = guarded(k4, budget)
         checks["K5"] = k5(checks["K4"])
     order = sorted(checks, key=lambda x: int(x[1:]))
     for k in order:
@@ -490,7 +556,7 @@ def main():
     except OSError:
         commit = "UNKNOWN"
     summ = {"captured_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "harness_sha256": sha_file(SELF), "harness_commit": commit,
-            "kimi_bin": BIN.replace(str(HOME), "~"), "kimi_bin_sha256": sha_file(BIN), "kimi_version": ver.strip(), "overrides": OVERRIDES,
+            "kimi_bin": BIN.replace(str(HOME), "~"), "kimi_bin_sha256": sha_file(BIN), "kimi_version": ver.strip(), "overrides": OVERRIDES, "network_env_present": NETWORK_ENV,
             "model_calls_budget": os.environ.get("KM_CALL_BUDGET", "1"), "n_iter_static": N,
             "k4_qualifier": "N=1 model call; plan's 3-run determinism for K4 not met" if checks["K4"]["verdict"] in ("PASS", "BLOCKED_QUOTA") else "no model call made",
             "checks": {k: checks[k] for k in order}}

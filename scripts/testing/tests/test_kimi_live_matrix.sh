@@ -13,7 +13,15 @@ PASS=0; FAIL=0
 ok(){ PASS=$((PASS+1)); echo "  ok   $1"; }
 bad(){ FAIL=$((FAIL+1)); echo "  FAIL $1"; }
 [ -f "$H" ] || { echo "RED: harness missing"; exit 1; }
-REALHOME="$HOME"; NOW=$(date +%s); FUT=$((NOW+86400)); PST=$((NOW-86400)); LONGPST=$((NOW-86400*60)); LONGFUT=$((NOW+86400*30))
+# HERMETIC BY CONSTRUCTION (R3-C2): the real HOME, real kimi binary and real ~/.kimi* are unreachable from every case here.
+# HOME is a fixture whose default kimi path holds a TRAP binary that records any invocation; every harness run is either
+# given explicit fake targets + KM_EVID_DIR, or runs from a COPY of the harness whose ROOT (and docs/qa) is scratch.
+for v in $(env | grep -oE '^(KIMI|KM)_[A-Za-z0-9_]*'); do unset "$v"; done
+HERMETIC="$T/hermetic"; mkdir -p "$HERMETIC/.kimi-code/bin"; TRAP_LOG="$T/trap.log"; : >"$TRAP_LOG"
+printf '#!/usr/bin/env bash\necho "TRAP $*" >>"%s"\nexit 99\n' "$TRAP_LOG" >"$HERMETIC/.kimi-code/bin/kimi"; chmod +x "$HERMETIC/.kimi-code/bin/kimi"
+export HOME="$HERMETIC"
+QA0=$(ls "$REPO/docs/qa/kimi_live" 2>/dev/null | wc -l)
+NOW=$(date +%s); FUT=$((NOW+86400)); PST=$((NOW-86400)); LONGPST=$((NOW-86400*60)); LONGFUT=$((NOW+86400*30))
 
 # jwt <region> <user> <exp>
 jwt(){ python3 - "$1" "$2" "$3" <<'P'
@@ -66,18 +74,28 @@ case "$1" in
         good) echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"audio":false,"embeddedContext":true},"sessionCapabilities":{"list":{},"resume":{}},"mcpCapabilities":{"http":true,"sse":true},"auth":{"logout":{}}},"authMethods":[{"id":"login","type":"terminal","name":"Login with Kimi account"}],"agentInfo":{"name":"Kimi Code CLI","version":"2.9.0"}}}';;
         err) echo '{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"x"},"result":{"protocolVersion":1,"agentInfo":{"name":"Kimi Code CLI","version":"2.9.0"}}}';;
         thin) echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}';;
+        id2) echo '{"jsonrpc":"2.0","id":2,"result":{"protocolVersion":1,"agentInfo":{"name":"Kimi Code CLI","version":"2.9.0"}}}';;
+        ailist) echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":["x"]}}';;
+        sess) sd="$KIMI_CODE_HOME/sessions/wd_$(basename "$PWD")_h1/session_stale/agents/main"; mkdir -p "$sd"; printf '%s\n' '{"type":"usage.record","model":"STALE/model","usage":{"output":1}}' '{"type":"turn.ended","reason":"completed","requestId":"rSTALE"}' >"$sd/wire.jsonl"
+              echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Kimi Code CLI","version":"2.9.0"}}}';;
       esac;;
  -p)
    P="${FAKE_P:-ok}"; sid=session_fake1; w="$KIMI_CODE_HOME/sessions/wd_x/$sid/agents/main"
    wirefail(){ mkdir -p "$w"; printf '%s\n' "{\"type\":\"turn.ended\",\"agentId\":\"main\",\"turnId\":0,\"reason\":\"failed\",\"durationMs\":1234,\"error\":{\"code\":\"$1\",\"name\":\"$2\",\"retryable\":$3,\"message\":\"$5\",\"details\":{\"statusCode\":$4,\"requestId\":null,\"traceId\":\"TRACE\"}}}" >"$w/wire.jsonl"; }
-   stderrfail(){ printf 'error: Provider API error\n\nmessage:\n%s\n' "$1" >&2; }
+   w="$KIMI_CODE_HOME/sessions/wd_$(basename "$PWD")_h1/$sid/agents/main"
+   # REAL `kimi -p` failure stderr (runV2Print plain Error "<code>: <message>" printed by formatStartupError); no `message:` line
+   stderrfail(){ printf 'error: failed to run prompt: provider.api_error: %s\nSee log: /x/kimi.log\n' "$1" >&2; }
    Q429="You've reached your weekly (7-day) usage limit. Your quota will reset at a later time."
    okwire(){ mkdir -p "$w"; printf '%s\n' '{"type":"usage.record","agentId":"main","model":"kimi-code/fake-model","usage":{"inputOther":10,"output":2},"usageScope":"turn"}' '{"type":"turn.ended","agentId":"main","turnId":0,"reason":"completed","requestId":"req_fake_123","replyModel":{"model":"fake-model","provider":"openai"}}' >"$w/wire.jsonl"; }
    okout(){ echo '{"role":"meta","type":"system.version","version":"2.9.0"}'; echo '{"role":"assistant","content":"OK"}'; echo '{"role":"meta","type":"session.resume_hint","session_id":"'$sid'"}'; }
    case "$P" in
      ok) okwire; okout;;
      okquota) okwire; okout; echo "Note: 12% of weekly quota used" >&2;;
-     okwarn) okwire; okout; printf 'warning\n\nmessage:\nNote: 12%% of weekly quota used\n' >&2;;
+     okwarn) okwire; okout; stderrfail "$Q429";;
+     okconc) okwire; okout; mkdir -p "$KIMI_CODE_HOME/sessions/wm_zzz/session_other/agents/main"; printf '%s\n' '{"type":"usage.record","model":"OTHER/desktop-model","usage":{"output":9}}' '{"type":"turn.ended","reason":"completed","requestId":"rOTHER"}' >"$KIMI_CODE_HOME/sessions/wm_zzz/session_other/agents/main/wire.jsonl";;
+     okmulti) okwire; okout; mkdir -p "$w/../../../s2/agents/main"; cp "$w/wire.jsonl" "$w/../../../s2/agents/main/wire.jsonl";;
+     noreq) mkdir -p "$w"; printf '%s\n' '{"type":"usage.record","model":"kimi-code/fake-model","usage":{"output":2}}' '{"type":"turn.ended","reason":"completed"}' >"$w/wire.jsonl"; okout;;
+     nomodel) mkdir -p "$w"; printf '%s\n' '{"type":"turn.ended","reason":"completed","requestId":"req_x"}' >"$w/wire.jsonl"; okout;;
      ok429) okwire; okout; echo "skipped 429 cached files" >&2;;
      oksecret) okwire; okout; echo "Authorization: Bearer sk-RAWTOKENabcdefghij1234" >&2; echo "sk-RAWTOKENabcdefghij1234" >&2; echo "config at $HOME/.kimi-code/config.toml" >&2;;
      okrc1) okwire; okout; exit 1;;
@@ -85,6 +103,8 @@ case "$1" in
      quota429) echo '{"role":"meta","type":"system.version","version":"2.9.0"}'; wirefail provider.api_error APIProviderQuotaExhaustedError false 429 "$Q429"; stderrfail "$Q429"; exit 1;;
      quota429other) wirefail provider.api_error SomeOtherError false 429 "rate"; echo "x" >&2; exit 1;;
      quota403) wirefail provider.auth_error APIStatusError false 403 "403 You've reached your 5-hour usage limit. Your quota will reset soon."; exit 1;;
+     auth403) wirefail provider.auth_error APIStatusError false 403 "403 token expired or revoked"; exit 1;;
+     detlist) mkdir -p "$w"; printf '%s\n' '{"type":"turn.ended","reason":"failed","error":{"code":"x","name":"E","retryable":false,"message":"m","details":[1]}}' >"$w/wire.jsonl"; exit 1;;
      retry429) wirefail provider.api_error ChatProviderError true 429 "temporary"; exit 1;;
      stderronly) stderrfail "$Q429"; exit 1;;
      strayok) echo '{"role":"meta","content":"all OK here"}'; exit 0;;
@@ -93,7 +113,7 @@ case "$1" in
 esac
 K
   chmod +x "$d/kimi"; }
-run(){ d="$1"; shift; ( export HOME="$d/home" KM_KIMI_BIN="$d/kimi" KM_KIMI_HOME="$d/home/.kimi-code" KIMI_CODE_HOME="$d/home/.kimi-code" KM_PI_AUTH="$d/auth.json" KM_EVID_DIR="$d/ev" KM_PROJECT_ROOT="$d/proj" KM_CALL_BUDGET="${KM_CALL_BUDGET:-0}" FAKE_CNT="$d/cnt" FAKE_OBS="$d/obs"; unset KIMI_OAUTH_HOST KIMI_CODE_OAUTH_HOST; for kv in "$@"; do export "$kv"; done; python3 "$H" >"$d/out" 2>&1; echo $? ); }
+run(){ d="$1"; shift; ( export HOME="$d/home" KM_KIMI_BIN="$d/kimi" KM_KIMI_HOME="$d/home/.kimi-code" KIMI_CODE_HOME="$d/home/.kimi-code" KM_PI_AUTH="$d/auth.json" KM_EVID_DIR="$d/ev" KM_PROJECT_ROOT="$d/proj" KM_CALL_BUDGET="${KM_CALL_BUDGET:-0}" FAKE_CNT="$d/cnt" FAKE_OBS="$d/obs"; for v in $(env | grep -oE '^KIMI_[A-Za-z0-9_]*'); do unset "$v"; done; export KIMI_CODE_HOME="$d/home/.kimi-code"; for kv in "$@"; do export "$kv"; done; python3 "$H" >"$d/out" 2>&1; echo $? ); }
 fld(){ FE="$3" python3 -c "
 import json,os,sys
 d=json.load(open(sys.argv[1]+'/ev/summary.json'));c=d['checks'][sys.argv[2]]
@@ -119,12 +139,24 @@ python3 -c "import json;d=json.load(open('$T/good/ev/summary.json'));assert d['h
 exp "N3 no stale-marker WARN when marker agrees" "$(fld "$T/good" K3 "'warn_stale_region_marker' in c['evidence']")" False
 exp "m3 exit 5 when only PASS/PROVISIONAL/SKIP" "$(run "$T/good" FAKE_DOCTOR=$OKD)" 5
 # ---- I4 / N7: every override alone is refused without KM_EVID_DIR; nothing lands in docs/qa
-b=$(ls "$REPO/docs/qa/kimi_live" 2>/dev/null | wc -l)
-for ov in KM_KIMI_BIN KM_KIMI_HOME KM_PI_AUTH KM_PROJECT_ROOT KIMI_CODE_HOME HOME; do
-  rc=$( ( export HOME="$REALHOME"; unset KM_EVID_DIR KM_KIMI_BIN KM_KIMI_HOME KM_PI_AUTH KM_PROJECT_ROOT KIMI_CODE_HOME; if [ "$ov" = HOME ]; then export HOME="$T/good/home"; else export "$ov=$T/good/x"; fi; python3 "$H" >"$T/ov.out" 2>&1; echo $? ) )
-  exp "N7/P5 override $ov alone refused (rc 3)" "$rc" 3
+# Each member is judged by the pure functions (no kimi, no HOME access): compute_overrides + refused.
+py(){ python3 -c "import importlib.util;s=importlib.util.spec_from_file_location('m','$H');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+$1"; }
+for ov in KM_KIMI_BIN KM_KIMI_HOME KM_PI_AUTH KM_PROJECT_ROOT KIMI_CODE_HOME KIMI_CODE_BASE_URL KIMI_MODEL_NAME KIMI_MODEL_API_KEY KIMI_MODEL_BASE_URL KIMI_MODEL_PROVIDER_TYPE KIMI_CODE_OAUTH_HOST KIMI_OAUTH_HOST KIMI_CODE_REGION_MARKER KIMI_PLUGIN_ROOT KIMI_DISABLE_OAUTH_LOCK KIMI_ANYTHING_ELSE; do
+  exp "N7/R3-I2 $ov alone is an override and is refused without KM_EVID_DIR" "$(py "e={'HOME':'/h','$ov':'x'};o=m.compute_overrides(e,'/h');print('$ov' in o, m.refused(o,None), m.refused(o,'/e'))")" "True True False"
 done
-a=$(ls "$REPO/docs/qa/kimi_live" 2>/dev/null | wc -l); exp "nothing written to docs/qa" "$a" "$b"
+exp "KIMI_CODE_NO_AUTO_UPDATE (set by the harness itself) is not an override" "$(py "print(m.compute_overrides({'HOME':'/h','KIMI_CODE_NO_AUTO_UPDATE':'1'},'/h'))")" "[]"
+exp "R3-I2/Q4b real HOME + no overrides => not refused" "$(py "o=m.compute_overrides({'HOME':'/h'},'/h');print(o, m.refused(o,None))")" "[] False"
+exp "HOME differing from the account home is an override" "$(py "o=m.compute_overrides({'HOME':'/other'},'/h');print(o, m.refused(o,None))")" "['HOME'] True"
+exp "m HOME trailing slash is the same home (not an override)" "$(py "print(m.compute_overrides({'HOME':'/h/'},'/h'))")" "[]"
+exp "no resolvable account home => HOME is an override" "$(py "print(m.compute_overrides({'HOME':'/h'},None))")" "['HOME']"
+exp "guarded(): a crashing check is BLIND with evidence, not an uncaught exception" "$(py "print(m.guarded(lambda: 1/0)['verdict'])")" BLIND
+# End-to-end, from a COPY of the harness (ROOT = scratch): HOME fixture is an override, so rc 3, and nothing is reached.
+CP="$T/cp"; mkdir -p "$CP/scripts/testing"; cp "$H" "$CP/scripts/testing/"
+rc=$( ( unset KM_EVID_DIR; python3 "$CP/scripts/testing/kimi_live_matrix.py" >"$T/ov.out" 2>&1; echo $? ) )
+exp "HOME override end-to-end refused (rc 3)" "$rc" 3
+exp "R3-C2 trap kimi never invoked (0 calls of any kind)" "$(wc -l <"$TRAP_LOG")" 0
+exp "R3-C2 no docs/qa written in the harness copy" "$(ls "$CP/docs/qa" 2>/dev/null | wc -l)" 0
 # ---- I3 K3: kimi's real resolution (no JWT claim)
 mk "$T/k3a" mainland-cn api.kimi.ai "$FUT" https://auth.kimi.ai; run "$T/k3a" >/dev/null
 exp "K3 configured oauth_host beats stale marker => PASS" "$(verdict "$T/k3a" K3)" PASS
@@ -160,6 +192,46 @@ exp "K9 expired, no refresh => FAIL" "$(verdict "$T/k9c" K9)" FAIL
 exp "K9 pi copy expiry informational" "$(fld "$T/k9c" K9 "'pi_copy_expires_utc' in c['evidence']")" True
 mk "$T/k9d" global api.kimi.ai "$FUT" https://auth.kimi.ai; cred "$T/k9d/home/.kimi-code" userA "$FUT" ok; run "$T/k9d" >/dev/null
 exp "K9 fully valid => PASS" "$(verdict "$T/k9d" K9)" PASS
+# ---- R3 K3 residuals (Q1-Q3), K9 (R3M3, X1, X3, first-file), K7 key class (R3-I5), crash class, exit precedence
+mk "$T/q1k" global api.kimi.ai "$FUT" https://auth.kimi.ai; rm -rf -- "${T:?}/q1k/home/.kimi-code/credentials"; sed -i '/^oauth_host/d' "$T/q1k/home/.kimi-code/config.toml"; : >"$T/q1k/home/.kimi-code/region"; run "$T/q1k" >/dev/null
+exp "Q1 logged out + no valid marker => K3 BLIND (not a false FAIL)" "$(verdict "$T/q1k" K3)" BLIND
+mk "$T/q1m" global api.kimi.ai "$FUT" https://auth.kimi.ai; rm -rf -- "${T:?}/q1m/home/.kimi-code/credentials"; run "$T/q1m" >/dev/null
+exp "Q1b logged out + valid marker global vs api.kimi.ai => PASS via marker" "$(fld "$T/q1m" K3 "c['verdict']+'|'+c['evidence']['source']")" "PASS|region marker file"
+mk "$T/q2" global api.kimi.ai "$FUT" -; run "$T/q2" KIMI_CODE_REGION_MARKER=off >/dev/null
+exp "Q2 KIMI_CODE_REGION_MARKER=off ignores the marker => default mainland-cn => FAIL vs kimi.ai" "$(verdict "$T/q2" K3)" FAIL
+mk "$T/q3" global api.kimi.ai "$FUT" https://auth.kimi.ai; run "$T/q3" KIMI_CODE_OAUTH_HOST= KIMI_OAUTH_HOST=https://auth.kimi.com >/dev/null
+exp "Q3 empty KIMI_CODE_OAUTH_HOST (A ?? B keeps '') falls to config global => PASS" "$(verdict "$T/q3" K3)" PASS
+mk "$T/r3m3" global api.kimi.ai "$FUT" https://auth.kimi.ai; python3 - "$T/r3m3/home/.kimi-code/credentials/c.json" <<'P'
+import json,sys
+d=json.load(open(sys.argv[1])); d["refresh_token"]="not-a-jwt"; json.dump(d,open(sys.argv[1],"w"))
+P
+run "$T/r3m3" >/dev/null
+exp "R3M3 unreadable refresh JWT => K9 BLIND (never PASS)" "$(verdict "$T/r3m3" K9)" BLIND
+exp "exit precedence: FAIL (K7) beats BLIND (K9) => rc 1" "$(run "$T/r3m3")" 1
+mk "$T/x3" global api.kimi.ai "$FUT" https://auth.kimi.ai; python3 - "$T/x3/home/.kimi-code/credentials/c.json" <<'P'
+import json,sys,base64
+d=json.load(open(sys.argv[1])); d["refresh_token"]="x."+base64.urlsafe_b64encode(b"[1]").decode().rstrip("=")+".y"; json.dump(d,open(sys.argv[1],"w"))
+P
+run "$T/x3" >/dev/null
+exp "X3 refresh payload is a JSON list => K9 BLIND, evidence written" "$(verdict "$T/x3" K9)" BLIND
+mk "$T/x1" global api.kimi.ai "$FUT" https://auth.kimi.ai; python3 - "$T/x1/home/.kimi-code/credentials/c.json" <<'P'
+import json,sys
+d=json.load(open(sys.argv[1])); d["expires_at"]=10**20; json.dump(d,open(sys.argv[1],"w"))
+P
+run "$T/x1" >/dev/null
+exp "X1 expires_at 1e20 => K9 BLIND (no crash), evidence written" "$(verdict "$T/x1" K9)" BLIND
+mk "$T/k9two" global api.kimi.ai "$FUT" https://auth.kimi.ai; cp "$T/k9two/home/.kimi-code/credentials/c.json" "$T/k9two/home/.kimi-code/credentials/d.json"; run "$T/k9two" >/dev/null
+exp "own_cred: two credential files => K9 BLIND (kimi's choice not modelled)" "$(verdict "$T/k9two" K9)" BLIND
+for kind in servers mcp_servers top; do
+  mk "$T/hj$kind" global api.kimi.ai "$FUT" https://auth.kimi.ai
+  case $kind in servers) j='{"servers":{"jev":{}}}';; mcp_servers) j='{"mcp_servers":{"jev":{}}}';; top) j='{"jev":{"command":"x"}}';; esac
+  echo "$j" >"$T/hj$kind/home/.kimi-code/mcp.json"; run "$T/hj$kind" >/dev/null
+  exp "R3M10 mcp.json key '$kind' is NOT read by kimi (only mcpServers) => K7 not PROVISIONAL" "$(verdict "$T/hj$kind" K7)" FAIL
+done
+mk "$T/x2" global api.kimi.ai "$FUT" https://auth.kimi.ai; run "$T/x2" FAKE_ACP=ailist >/dev/null
+exp "X2 ACP agentInfo is a list => K8 FAIL (no crash)" "$(verdict "$T/x2" K8)" FAIL
+mk "$T/id2" global api.kimi.ai "$FUT" https://auth.kimi.ai; run "$T/id2" FAKE_ACP=id2 >/dev/null
+exp "R3M6 ACP reply with id 2 => K8 FAIL" "$(verdict "$T/id2" K8)" FAIL
 # ---- K10
 mk "$T/k10" global api.kimi.ai "$FUT" https://auth.kimi.ai; mkdir -p "$T/k10/home/.kimi-code-kimi1"; cred "$T/k10/home/.kimi-code-kimi1" userB "$PST" ok; run "$T/k10" >/dev/null
 exp "K10 SKIP" "$(verdict "$T/k10" K10)" SKIP
@@ -228,6 +300,15 @@ k4 q5 stderronly; exp "stderr-only 'usage limit' (no wire) => BLOCKED_QUOTA" "$(
 k4 q6 strayok; exp "stray OK text => FAIL" "$(verdict "$T/q6" K4)" FAIL
 k4 q7 okrc1; exp "N8 assistant OK with rc 1 => not PASS" "$(verdict "$T/q7" K4)" FAIL
 k4 q8 nondict; exp "P7/m2 non-dict JSON stdout line => BLIND, no crash" "$(verdict "$T/q8" K4)" BLIND
+k4 q9 auth403; exp "R3M8 real auth 403 'token expired' (no usage limit) => FAIL, NOT BLOCKED_QUOTA" "$(verdict "$T/q9" K4)" FAIL
+k4 q10 detlist; exp "X4 wire error.details is a list => no crash (FAIL)" "$(verdict "$T/q10" K4)" FAIL
+k4 c1 okconc; exp "R3-I1/Q5 concurrent wm_* session is not taken for our call => PASS with OUR model" "$(fld "$T/c1" K4 "c['verdict']+'|'+c['evidence']['wire']['model']+'|'+c['evidence']['session_id']")" "PASS|kimi-code/fake-model|session_fake1"
+k4 c2 okmulti; exp "R3-I1 two new sessions for our cwd slug => BLIND (ambiguous)" "$(verdict "$T/c2" K4)" BLIND
+mk "$T/c3" global api.kimi.ai "$FUT" https://auth.kimi.ai; KM_CALL_BUDGET=1 run "$T/c3" FAKE_DOCTOR=$OKD FAKE_ACP=sess FAKE_P=ok >/dev/null
+exp "R3M2 a wire created before the call (by acp) is excluded by the before/after diff" "$(fld "$T/c3" K4 "c['verdict']+'|'+c['evidence']['wire']['model']")" "PASS|kimi-code/fake-model"
+k4 c4 noreq; exp "R3M1 wire without requestId => PROVISIONAL, not PASS" "$(verdict "$T/c4" K4)" PROVISIONAL
+k4 c5 nomodel; exp "wire without model => PROVISIONAL, not PASS" "$(verdict "$T/c5" K4)" PROVISIONAL
+exp "real-shape stderr (no wire) 'failed to run prompt: provider.api_error: ...usage limit' => BLOCKED_QUOTA" "$(verdict "$T/q5" K4)" BLOCKED_QUOTA
 mk "$T/p6b" global api.kimi.ai "$FUT" https://auth.kimi.ai; rc=$(KM_CALL_BUDGET=abc run "$T/p6b" FAKE_DOCTOR=$OKD)
 exp "m3 non-integer budget => exit 2" "$rc" 2
 exp "non-integer budget K4 BLIND" "$(verdict "$T/p6b" K4)" BLIND
@@ -241,5 +322,8 @@ OLD="$T/old_K4.json"; echo '{"verdict":"PASS","evidence":{"captured":"{\"role\":
 mk "$T/pv" global api.kimi.ai "$FUT" https://auth.kimi.ai; mkdir -p "$T/pv/home/.kimi-code/sessions/wd_x/session_fake1/agents/main"
 printf '%s\n' '{"type":"usage.record","model":"kimi-code/fake-model","usage":{"output":2}}' '{"type":"turn.ended","requestId":"req_fake_123","reason":"completed"}' >"$T/pv/home/.kimi-code/sessions/wd_x/session_fake1/agents/main/wire.jsonl"
 ( export HOME="$T/pv/home" KM_KIMI_BIN="$T/pv/kimi" KM_KIMI_HOME="$T/pv/home/.kimi-code"; python3 "$H" --provisional-k4 "$OLD" session_fake1 >"$T/pv.json" 2>&1 )
-python3 -c "import json;d=json.load(open('$T/pv.json'));e=d['evidence'];assert d['verdict']=='PROVISIONAL' and e['wire']['request_id']=='req_fake_123' and e['model_call_made_this_round'] is False and e['source']['sha256'] and 'kimi_bin_sha256_at_relabel_time' in e and 'tracked item: none found' in e['verification_job']" && ok "m5 provisional K4: wire fields, source pointer, owed job, no call" || bad "provisional K4"
+python3 -c "import json;d=json.load(open('$T/pv.json'));e=d['evidence'];assert d['verdict']=='PROVISIONAL' and e['wire']['request_id']=='req_fake_123' and e['model_calls_by_this_command'] == 0 and 'unintended_model_calls_earlier_in_round_3' in e and e['source']['sha256'] and 'kimi_bin_sha256_at_relabel_time' in e and 'tracked item: none found' in e['verification_job']" && ok "m5 provisional K4: wire fields, source pointer, owed job, no call" || bad "provisional K4"
+exp "R3-C2 TRAP: the trap kimi was never invoked in the whole suite (0 -p calls, 0 calls)" "$(wc -l <"$TRAP_LOG")" 0
+exp "R3-C2 real repo docs/qa/kimi_live unchanged by the suite" "$(ls "$REPO/docs/qa/kimi_live" 2>/dev/null | wc -l)" "$QA0"
+echo "TRAP_LOG_LINES=$(wc -l <"$TRAP_LOG") REPO_DOCS_QA_DIRS_BEFORE=$QA0 AFTER=$(ls "$REPO/docs/qa/kimi_live" 2>/dev/null | wc -l)"
 echo "TOTAL pass=$PASS fail=$FAIL"; [ "$FAIL" -eq 0 ]
