@@ -71,8 +71,24 @@ pairs="$(python3 -I - "$RUNNER" <<'PY'
 import ast, sys
 t = ast.parse(open(sys.argv[1], encoding="utf-8").read())
 main = [f for f in t.body if isinstance(f, ast.FunctionDef) and f.name == "main"][0]
+def const_text(e):
+    # The runner prints most of its RESULT lines as f-strings (`out(f"RESULT: FAIL ({bad} ...)")`), and
+    # the pre-fix extractor saw only bare string constants -- so it observed 2 of the 14 words and this
+    # case reported a mismatch that named nothing about the runner (measured 2026-12-07: got
+    # [GUIDE-NOT-SYNCED 3, MANIFEST-OK 0]). The leading literal part of an f-string carries the word.
+    if isinstance(e, ast.Constant) and isinstance(e.value, str):
+        return e.value
+    if isinstance(e, ast.JoinedStr) and e.values:
+        head = e.values[0]
+        if isinstance(head, ast.Constant) and isinstance(head.value, str):
+            return head.value
+    if isinstance(e, ast.BinOp):
+        return const_text(e.left)
+    return None
+
+
 def word(e):
-    s = e.value if isinstance(e, ast.Constant) else (e.left.value if isinstance(e, ast.BinOp) and isinstance(e.left, ast.Constant) else None)
+    s = const_text(e)
     if isinstance(s, str) and s.startswith("RESULT: "):
         return s[8:].split(" ")[0]
     return None

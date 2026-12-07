@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-07T00:33:11Z |
 | Status | active |
 | Authority | Evidence record; no new anchor. §11.4.10 (credentials — values never printed), §11.4.6 (no guessing), §11.4.201 (a guard/announcement must assert the REAL condition), §11.4.18 / §11.4.44 (doc discipline) govern. |
 | Scope | The GitHub legs of `scripts/release/release_all.sh` for this repository. |
@@ -79,6 +79,17 @@ of defect as a false PASS. `scripts/release/release_all.sh` now:
 The `tag_and_release.sh` leg is unchanged by design: it scrubs `GH_TOKEN`/`GITHUB_TOKEN` from its
 children and relies on `gh`'s stored login, which is measured working (it reaches `milos85vasic` with
 both variables unset).
+
+### One fallback deliberately NOT added: `gh auth token`
+
+`release_all.sh` does **not** shell out to `gh auth token` as a fourth resolution step, and that is a
+decision, not an omission. Measured 2026-12-07: a `gh` login stored in the **system keyring** is scoped
+to the USER, not to `$HOME`, so it still answers with `HOME` redirected to an empty directory
+(`HOME=<empty tmpdir> gh auth token` printed a token). `tests/release/test_partial_providers.sh`
+isolates itself by unsetting provider tokens and redirecting `HOME` — a fallback that read the keyring
+would defeat both isolations, and every "all tokens absent" case in that suite would then publish REAL
+public releases. Env-only resolution keeps that safety property intact; an operator who relies on the
+keyring alone runs the `tag_and_release.sh` path, which uses the login directly.
 
 ## The exact operator action, IF the credential ever goes absent
 

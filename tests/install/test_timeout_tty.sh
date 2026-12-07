@@ -261,6 +261,8 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
   ok "timeout census control needles: reachability, ignored / bare / --foreground / ignore-after-timeout sites told apart, and the ignore read by meaning (quotes, SIG prefix, reversed order, one-signal refused)"
   got="$(printf '%s\n' "$sites" | awk -F'\t' '{ print $1 "|" $2 "|" $3 }')"
   want="$(printf '%s\n' \
+    'scripts/agent_extensions/install_pi_required_packages.sh|pi_list|no' \
+    'scripts/agent_extensions/install_pi_required_packages.sh|install_one|no' \
     'scripts/gates/cm_jev_detection.sh|-|yes' \
     'scripts/install.sh|-|no' \
     'scripts/install_constitution.sh|hi_gx|yes' 'scripts/install_constitution.sh|hi_version_of|yes' \
@@ -279,8 +281,7 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
     'scripts/setup.sh|hs_to|no' 'scripts/setup.sh|hs_drain_stdin|no' \
     'scripts/sync/verify_upstream_parity.sh|check_repo|no' 'scripts/update.sh|gnx|no' \
     'scripts/update_constitution.sh|hi_gx|yes' 'scripts/update_constitution.sh|up_lock_pid|no')"
-  eq "every timeout site reachable from the four entry scripts is classified (new sites must be added here)" "$want" "$got"
-  # The fourteen "no" lines (13 distinct sites: jev-status local_models_json is two lines), each with the reason the
+  eq "every timeout site reachable from the four entry scripts is classified (new sites must be added here)" "$want" "$got"  # The sixteen "no" lines (15 distinct sites: jev-status local_models_json is two lines), each with the reason the
   # timed command cannot reach the terminal. A "no" line must name its closed path here; a bare string is what rotted
   # this list once already (a new site was accepted without anyone saying WHY it was safe).
   #   hi_lock_pid / up_lock_pid: read a regular, non-symlink file with head (checked by -f and ! -L before; head
@@ -314,6 +315,10 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
   #   update.sh gnx: the census matched the word "timeout" inside a `vsay` MESSAGE, not a command; the real call is
   #     through $TIMEOUT_CMD (invisible to the census) under GITENV, which carries GIT_TERMINAL_PROMPT=0, with an
   #     `ssh -o BatchMode=yes` default when the operator configured no ssh command.
+  #   agent_extensions install_one / pi_list (added 2026-12-07, CON-314): both timeout calls carry `</dev/null` on
+  #     the same command line (`timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1`,
+  #     `timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null`) with stdout captured in a command substitution,
+  #     so the timed child never has the terminal as its stdin and never opens /dev/tty.
   eq "hi_run_agent: the job that runs the timeout array ignores SIGTTIN/SIGTTOU" 1 \
     "$(grep -cF "(trap '' TTIN TTOU; cd \"\$O_ROOT\" && umask" "$INSTALLER")"
   eq "multitrack_balance: the substitution that runs the timeout word list ignores SIGTTIN/SIGTTOU" 1 \

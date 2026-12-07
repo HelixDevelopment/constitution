@@ -108,6 +108,9 @@ import time
 
 SCHEMA = "recent-work-validation/1"
 GENERATOR = "scripts/testing/recent_work_validate.sh"
+# The repository's own SKIP convention (docs/guides/full_suite_runner_guide.md, "How a unit says it"):
+# print `SKIP reason=<code>` last and exit 77. It is a DECISION about this host, never a failure.
+SKIP_RC = 77
 
 EXIT_OK = 0
 EXIT_NOT_FRESH = 1
@@ -126,6 +129,9 @@ TICK_RE = re.compile(r"`([^`]+)`")
 RUNNERS = ("bash", "sh", "python3")
 SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9._/=:@%+,-]+$")
 MAX_ARGS = 4
+# `<checkout>`, `<fixture dir>`: a declared evidence command whose arguments are placeholders the
+# tracker prose never supplies. See trim_command.
+PLACEHOLDER_RE = re.compile(r"<[^<>]{1,80}>")
 MAX_FIELD_WINDOW = (
     8  # section 11.4.15: the field lives within 8 non-blank lines of the heading
 )
@@ -518,6 +524,17 @@ def path_tokens(value: str) -> list[str]:
     return toks
 
 
+def interpreter_for(target: str) -> str:
+    """The interpreter a tracked test file is run with, chosen by its EXTENSION.
+
+    Measured defect (2026-12-07): every `.py` entry was run as `bash <file.py>`, so a python test
+    died with `from: command not found` / `syntax error near unexpected token` and was recorded as a
+    product failure. The extension decides the runner; an unknown extension falls back to bash, which
+    is what a shebang-less shell test needs.
+    """
+    return "python3" if target.endswith(".py") else "bash"
+
+
 def command_argv(cmd: str) -> tuple[list[str] | None, str]:
     """Return (argv, refusal_reason). Only a repository FILE run by a known runner is runnable."""
     try:
@@ -530,7 +547,7 @@ def command_argv(cmd: str) -> tuple[list[str] | None, str]:
         if len(argv) < 2:
             return None, "no-target"
     elif len(argv) == 1 and argv[0].endswith((".sh", ".py")):
-        argv = ["bash", argv[0]]
+        argv = [interpreter_for(argv[0]), argv[0]]
     else:
         return None, "unsafe-command-shape"
     if len(argv) - 2 > MAX_ARGS:
@@ -559,10 +576,16 @@ def trim_command(cmd: str) -> tuple[list[str] | None, str]:
         return None, "unparseable-command"
     if not toks:
         return None, "empty-command"
+    if PLACEHOLDER_RE.search(cmd):
+        # A declared command whose arguments are placeholders (`bash x.sh <checkout> <fixture dir>`)
+        # cannot be run as written. Running the bare prefix dies on the script's own `${1:?}` guard and
+        # the engine recorded that as a product FAIL (measured 2026-12-07 on
+        # docs/qa/con030_review/con030_class_repro.sh). Refused, and the reason names why.
+        return None, "declared-command-requires-arguments"
     if toks[0] in RUNNERS:
         argv = toks[:2]
     elif toks[0].endswith((".sh", ".py")):
-        argv = ["bash", toks[0]]
+        argv = [interpreter_for(toks[0]), toks[0]]
     else:
         return None, "unsafe-command-shape"
     if len(argv) < 2:
@@ -671,7 +694,7 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
                 break
             for tok in scope:
                 if entry == tok or entry.startswith(tok.rstrip("/") + "/"):
-                    take(f"bash {entry}", f"file-scope:{tok}")
+                    take(f"{interpreter_for(entry)} {entry}", f"file-scope:{tok}")
                     break
                 head = "/".join(tok.split("/")[:2])
                 if (
@@ -679,7 +702,7 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
                     and entry.startswith(head + "/")
                     and entry.endswith((".sh", ".py"))
                 ):
-                    take(f"bash {entry}", f"module:{head}")
+                    take(f"{interpreter_for(entry)} {entry}", f"module:{head}")
                     break
 
     capped = len(chosen) >= max_tests
@@ -705,9 +728,34 @@ def red_signal(wide: dict) -> str:
 
 
 # ── execution ──────────────────────────────────────────────────────────────────────────────────
+def skip_reason(tail: list[str]) -> str:
+    """The closed code a SKIPped suite printed on its LAST non-empty line (`SKIP reason=<code>`).
+
+    The runner guide's contract (docs/guides/full_suite_runner_guide.md: `How a unit says it`) is a
+    visible line naming what is missing and `SKIP reason=<code>` last, then exit 77. The code is
+    recorded as written by the suite -- this engine does not police the closed set (the unit does,
+    section 11.4.69), and an absent code is recorded honestly as `suite_reported_skip`.
+    """
+    for line in reversed(tail):
+        m = re.search(r"\breason\s*[= ]\s*([A-Za-z0-9_.:-]+)", line)
+        if m:
+            return m.group(1)
+    return "suite_reported_skip"
+
+
 def run_argv(root: str, argv: list[str], timeout: int) -> dict:
-    """Run one mapped test as an argv list -- no shell, so no metacharacter can escape."""
+    """Run one mapped test as an argv list -- no shell, so no metacharacter can escape.
+
+    The verdict vocabulary distinguishes three outcomes that the pre-fix single-bit mapping
+    collapsed into FAIL (measured on the 2026-12-07 artefact): exit 77 is the repository's own
+    documented SKIP-with-reason (section 11.4.3 / 11.4.69) and is its own verdict; an OSError that
+    is the ROOT ITSELF missing (a snapshot removed under a concurrent run) is an INSTRUMENT failure
+    -> BLIND; only a real non-zero exit of a test that really ran is FAIL. A SKIP is never PASS
+    (the runner guide: a run with any SKIP never ends PASS-FULL) and a lost tree never slanders
+    product code as broken (section 11.4.201(6): a false null is not a finding).
+    """
     started = time.time()
+    blind = False
     try:
         p = subprocess.run(
             argv,
@@ -722,11 +770,29 @@ def run_argv(root: str, argv: list[str], timeout: int) -> dict:
         tail = p.stdout.decode("utf-8", "replace").strip().split("\n")[-3:]
     except subprocess.TimeoutExpired:
         rc, tail = 124, [f"TIMEOUT after {timeout}s"]
-    except OSError as exc:  # pragma: no cover - defensive
-        rc, tail = 126, [f"cannot execute: {exc}"]
+    except OSError as exc:
+        rc = 126
+        if isinstance(exc, FileNotFoundError) and not os.path.isdir(root):
+            blind = True
+            tail = [
+                f"BLIND: the validation root is gone ({root}) -- the test did not fail, it never ran: {exc}"
+            ]
+        else:
+            tail = [f"cannot execute: {exc}"]
+    if rc == 0:
+        verdict = "PASS"
+    elif rc == 124:
+        verdict = "TIMEOUT"
+    elif rc == SKIP_RC:
+        verdict = "SKIP"
+    elif blind:
+        verdict = "BLIND"
+    else:
+        verdict = "FAIL"
     return {
         "rc": rc,
-        "verdict": "PASS" if rc == 0 else ("TIMEOUT" if rc == 124 else "FAIL"),
+        "verdict": verdict,
+        "skip_reason": skip_reason(tail) if verdict == "SKIP" else "",
         "duration_s": round(time.time() - started, 2),
         "tail": tail,
     }
@@ -793,9 +859,30 @@ def totals(items: list[dict]) -> dict:
         "tests_run": sum(1 for t in tests if t.get("verdict")),
         "pass": sum(1 for t in tests if t.get("verdict") == "PASS"),
         "fail": sum(1 for t in tests if t.get("verdict") in ("FAIL", "TIMEOUT")),
+        # A documented SKIP (exit 77, section 11.4.3 / 11.4.69) and a BLIND run (the tree the tests
+        # needed was gone) are counted in their OWN columns: neither is a failure of the product.
+        "skip": sum(1 for t in tests if t.get("verdict") == "SKIP"),
+        "blind": sum(1 for t in tests if t.get("verdict") == "BLIND"),
         "unmapped": sum(1 for i in items if i["unmapped_reason"]),
         "red_missing": sum(1 for i in items if i["red_signal"] == "missing"),
     }
+
+
+def overall_verdict(t: dict) -> str:
+    """The one word the artefact records, from the pre-fix binary PASS/FAIL plus two honest states.
+
+    BLIND outranks everything: if the engine could not run a test because the tree vanished, the run
+    proved nothing and must not be reported as either green or red (section 11.4.201(6)). A run with
+    any SKIP is PARTIAL-SKIPS, never PASS (the runner guide: "a run with any SKIP ends
+    PARTIAL-SKIPS ..., never PASS-FULL").
+    """
+    if t["blind"]:
+        return "BLIND"
+    if t["fail"]:
+        return "FAIL"
+    if t["skip"]:
+        return "PARTIAL-SKIPS"
+    return "PASS"
 
 
 def do_list(root, args, entries) -> int:
@@ -861,7 +948,7 @@ def do_write(root, args, entries) -> int:
                 err(f"  run {test['command']} ({item['id']})")
             test.update(run_argv(root, test["argv"], args.timeout))
     t = totals(data["items"])
-    verdict = "PASS" if t["fail"] == 0 else "FAIL"
+    verdict = overall_verdict(t)
     payload = {
         "schema": SCHEMA,
         "generated_at": now_utc_z(),
@@ -885,16 +972,30 @@ def do_write(root, args, entries) -> int:
     write_atomic(args.artifact, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     out(
         f"RECENT-WORK: VALIDATED items={t['items']} tests_run={t['tests_run']} pass={t['pass']} "
-        f"fail={t['fail']} unmapped={t['unmapped']} red_missing={t['red_missing']} "
-        f"verdict={verdict} artifact={args.artifact}"
+        f"fail={t['fail']} skip={t['skip']} blind={t['blind']} unmapped={t['unmapped']} "
+        f"red_missing={t['red_missing']} verdict={verdict} artifact={args.artifact}"
     )
-    if args.strict and (t["unmapped"] or t["red_missing"]):
+    if verdict == "BLIND":
         err(
-            f"RECENT-WORK: STRICT -- {t['unmapped']} item(s) have no runnable mapped test and "
-            f"{t['red_missing']} have no RED signal (11.4.43)."
+            f"RECENT-WORK: BLIND -- {t['blind']} mapped test(s) never ran because this run lost its "
+            "root (a concurrent snapshot refresh removes the deterministic snapshot path). Nothing "
+            "is proven about the product by such a run; re-run on a stable root (11.4.201(6))."
+        )
+        return EXIT_BLIND
+    if t["skip"]:
+        err(
+            f"RECENT-WORK: PARTIAL-SKIPS -- {t['skip']} mapped test(s) reported a documented SKIP "
+            "(exit 77, section 11.4.69 closed reason in `skip_reason`); they are neither a pass nor "
+            "a failure, so this run is not PASS."
+        )
+    if args.strict and (t["unmapped"] or t["red_missing"] or t["skip"]):
+        err(
+            f"RECENT-WORK: STRICT -- {t['unmapped']} item(s) have no runnable mapped test, "
+            f"{t['red_missing']} have no RED signal (11.4.43) and {t['skip']} mapped test(s) "
+            "skipped (11.4.69: a skip is not a green)."
         )
         return EXIT_NOT_FRESH
-    return EXIT_OK if verdict == "PASS" else EXIT_NOT_FRESH
+    return EXIT_OK if verdict in ("PASS", "PARTIAL-SKIPS") else EXIT_NOT_FRESH
 
 
 def do_check(root, args) -> int:
@@ -952,8 +1053,17 @@ def do_check(root, args) -> int:
             )
             out("RECENT-WORK: EXPIRED")
             return EXIT_NOT_FRESH
-    if data.get("verdict") != "PASS" and not args.allow_failures:
-        tot = data.get("totals") or {}
+    verdict_saved = data.get("verdict")
+    tot = data.get("totals") or {}
+    if verdict_saved == "BLIND" and not args.allow_failures:
+        err(
+            "RECENT-WORK: BLIND -- the artefact records "
+            f"{tot.get('blind', '?')} mapped test(s) that never ran because the run lost its root; "
+            "such a run proves nothing (11.4.201(6)), so it can never satisfy the 11.4.46 seam."
+        )
+        out("RECENT-WORK: BLIND")
+        return EXIT_NOT_FRESH
+    if verdict_saved not in ("PASS", "PARTIAL-SKIPS") and not args.allow_failures:
         err(
             "RECENT-WORK: FAIL -- the artefact records "
             f"{tot.get('fail', '?')} failing mapped test(s); re-validate after fixing, or pass "
@@ -961,12 +1071,16 @@ def do_check(root, args) -> int:
         )
         out("RECENT-WORK: FAIL")
         return EXIT_NOT_FRESH
-    tot = data.get("totals") or {}
     out(
         f"RECENT-WORK: FRESH items={tot.get('items', 0)} tests_run={tot.get('tests_run', 0)} "
-        f"pass={tot.get('pass', 0)} fail={tot.get('fail', 0)} verdict={data.get('verdict')} "
-        f"artifact={path}"
+        f"pass={tot.get('pass', 0)} fail={tot.get('fail', 0)} skip={tot.get('skip', 0)} "
+        f"verdict={verdict_saved} artifact={path}"
     )
+    if tot.get("skip"):
+        err(
+            f"RECENT-WORK: NOTE -- {tot.get('skip')} mapped test(s) reported a documented SKIP "
+            "(exit 77); an absent dependency is not a green and not a failure (11.4.3 / 11.4.69)."
+        )
     return EXIT_OK
 
 

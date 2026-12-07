@@ -1,0 +1,40 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 58488d8b007210ee79ecb8501e104fb2678a54f4ba70c83eb8612658249f058c)
+item_id:               CON-043
+guard_id:              CG-CON-043-1
+guard_path:            scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:f94dc70455fa8d42672490d650208ef50d386519fbd2f902caaef41cc531979e
+subject:               scripts/gates/cm_oracle_strategy_named_and_independent.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=696933 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-043 artifact=/tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-043 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T00:36:09Z
+repo_head:             3e2710e28636fa1ca621996a0b1d2955575b6eb1
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:f94dc70455fa8d42672490d650208ef50d386519fbd2f902caaef41cc531979e
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-043 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+redeployed_from:       runtime:200a7929918e0742880fc11193ccded62683b55fbec19206f1e08e5901d95860 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=cdff2f7af7e34d45983a517d64b5621e2f03f443eb2f5a607e454ff3d16d9bdb
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=cdff2f7af7e34d45983a517d64b5621e2f03f443eb2f5a607e454ff3d16d9bdb
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=cdff2f7af7e34d45983a517d64b5621e2f03f443eb2f5a607e454ff3d16d9bdb
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the artifact prints ORACLE-VERDICT and knows reason=exclusions_malformed, so it is the gate under test
+PASS N0: control needle -- a genuinely malformed list is still BLIND (verdict=BLIND, rc=2), so the verdict branch below is reachable
+PASS L1: an exclusions path that is not a regular file (/dev/null) is NOT BLIND (verdict=SKIP, rc=0) -- it means no exclusions, so the scan proceeds
+PASS L2: an exclusions path that is a DIRECTORY is NOT BLIND either (verdict=SKIP, rc=0)
+ARTIFACT_SHA256: 7e3bffbb26627e2ad781c7bfef6f3b7ec7cc4161
+VERDICT: PASS

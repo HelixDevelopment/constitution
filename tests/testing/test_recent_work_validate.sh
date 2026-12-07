@@ -324,11 +324,91 @@ check "13d no RUNNABLE record carries an empty path" \
     "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({bool((t.get("path") or "").strip()) for i in d["items"] for t in i["tests"] if t.get("runnable")}))' "$A13")" \
     "[True]"
 
+# ── 15. the verdict vocabulary: a documented SKIP, a lost root, a python target, a placeholder ──
+# Live evidence that motivated these cases (measured 2026-12-07 on the artefact
+# `full_suite_snapshot.constitution-a1115fd5e35b-a4261ed815ec`): 31 recorded failures of which 14 were
+# `cannot execute: [Errno 2] ... <the snapshot root>` (the engine's own cwd had been removed mid-run and
+# every later test was recorded as a PRODUCT failure), one was `tests/release/test_publish_gitea.sh`
+# exiting 77 with `RESULT pass=238 fail=0` in its own tail (a documented SKIP -- section 11.4.3 / the
+# runner guide's `SKIP` = exit 77 convention -- counted as a failure), and four were
+# `scripts/issue_sync/tests/*.py` run under `bash` (`from: command not found`). Each case below pins one
+# of those verdicts: an absent dependency is SKIP, a lost tree is BLIND, a python file runs under python3,
+# and a declared command that needs arguments is REFUSED instead of run bare and reported FAIL.
+F15="$W/verdicts"; fresh "$F15"
+cat >"$F15/tests/x/test_skip.sh" <<'EOF'
+#!/usr/bin/env bash
+# a mapped test whose dependency is absent on this host: the closed section 11.4.69 shape
+# (visible line, `SKIP reason=<code>` last, exit 77) that the repository's runner treats as SKIP.
+echo "SKIP: the btrfs instrument is absent on this host"
+echo "SKIP reason=hardware_not_present"
+exit 77
+EOF
+cat >"$F15/tests/x/test_py.py" <<'EOF'
+import sys
+print("passed=1 failed=0")
+sys.exit(0)
+EOF
+chmod +x "$F15/tests/x/test_skip.sh" "$F15/tests/x/test_py.py"
+cat >>"$F15/docs/Fixed.md" <<EOF
+## FIX-004 — a fix whose mapped test needs hardware this host does not have
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T10:30:00Z
+**Regression-Test:** tests/x/test_skip.sh
+## FIX-005 — a fix whose mapped test is a python file
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T10:40:00Z
+**Regression-Test:** tests/x/test_py.py
+## FIX-006 — a fix whose declared command needs arguments the tracker prose does not supply
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T10:50:00Z — green-command \`bash tests/x/test_a.sh <checkout> <fixture dir>\`
+EOF
+gitc "$F15" add -A
+gitc "$F15" commit -qm "verdict-vocabulary fixtures"
+run "$F15" --write --artifact "$(art "$F15")"
+A15="$(art "$F15")"
+check "15a --write exits 0 when a mapped test SKIPs (a documented SKIP is not a failure)" "$RC" "0"
+has "15b the SKIPped test is announced as a skip, never hidden in the pass count" "$OUT" "skip=1"
+check "15c the skip is recorded as verdict SKIP with its exit code and its own reason" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({(t.get("verdict"),t.get("rc"),t.get("skip_reason")) for i in d["items"] for t in i["tests"] if t.get("path")=="tests/x/test_skip.sh"}))' "$A15" 2>/dev/null)" \
+    "[('SKIP', 77, 'hardware_not_present')]"
+check "15d a skip is not counted as a failure in the totals" \
+    "$(python3 -c 'import json,sys;t=json.load(open(sys.argv[1]))["totals"];print((t.get("fail"),t.get("skip")))' "$A15" 2>/dev/null)" \
+    "(0, 1)"
+check "15e the artefact verdict of a skip-only run is PARTIAL-SKIPS, never PASS" \
+    "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["verdict"])' "$A15" 2>/dev/null)" \
+    "PARTIAL-SKIPS"
+check "15f a .py mapped test runs under python3 (never under bash) and PASSes" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({(t["argv"][0],t.get("verdict")) for i in d["items"] for t in i["tests"] if (t.get("path") or "").endswith(".py")}))' "$A15" 2>/dev/null)" \
+    "[('python3', 'PASS')]"
+check "15g a declared command carrying a placeholder argument is REFUSED, not run bare" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({t.get("refusal") for i in d["items"] for t in i["tests"] if "<checkout>" in (t.get("declared_command") or "")}))' "$A15" 2>/dev/null)" \
+    "['declared-command-requires-arguments']"
+run "$F15" --check --artifact "$A15"
+check "15h --check accepts a PARTIAL-SKIPS artefact (a documented absent dependency is not a lie)" "$RC" "0"
+has "15i --check announces the skips it accepted" "$OUT" "skip=1"
+run "$F15" --write --strict --quiet --artifact "$W/strict15.json"
+check "15j --strict refuses a run that skipped a mapped test (the operator's opt-in)" "$RC" "1"
+check "15k a run whose root vanished is BLIND, never a product FAIL" \
+    "$(python3 - "$ENGINE" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rw_engine", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+r = m.run_argv("/nonexistent-root-for-case-15k", ["bash", "tests/x/test_a.sh"], 5)
+print(r["verdict"])
+PY
+)" "BLIND"
+
 # ── 14. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
 # Each mutation targets ONE load-bearing decision the cases above police:
 #   M1 --check always succeeds (freshness dropped)       -> cases 2/5/6/7 must notice
 #   M2 the Fixed-window date filter is dropped           -> case 1g must notice
 #   M3 the BLIND control needle is dropped               -> case 9 must notice
+#   M4 the trimmed branch stops recording its subject    -> cases 13b/13d must notice
+#   M5 exit 77 is a FAIL again (the pre-fix vocabulary)  -> cases 15a/15c/15e must notice
 if [ -z "${NO_MUTATION:-}" ]; then
     MUT="$W/mut"
     mkdir -p "$MUT/testing"
@@ -341,6 +421,7 @@ if [ -z "${NO_MUTATION:-}" ]; then
     cp "$ENGINE" "$MUT/m2.py"
     cp "$ENGINE" "$MUT/m3.py"
     cp "$ENGINE" "$MUT/m4.py"
+    cp "$ENGINE" "$MUT/m5.py"
     python3 - "$MUT" <<'PY'
 import re, sys
 mut = sys.argv[1]
@@ -366,6 +447,11 @@ patch(mut + "/m3.py", mut + "/m3.py",
 patch(mut + "/m4.py", mut + "/m4.py",
       '                target = alt[1]\n                full = os.path.join(root, target)',
       '                full = os.path.join(root, alt[1])')
+# M5: exit 77 is a FAIL again (the pre-fix single-bit vocabulary that turned a documented SKIP into a
+# recorded failure, and made an absent dependency look like broken product code).
+patch(mut + "/m5.py", mut + "/m5.py",
+      "    elif rc == SKIP_RC:\n        verdict = \"SKIP\"",
+      "    elif False:\n        verdict = \"SKIP\"")
 PY
     # M1: --check says FRESH on a tree with no artefact at all.
     FM1="$W/m1"; fresh "$FM1"
@@ -400,6 +486,15 @@ PY
         ok "14 M4 is CAUGHT (target dropped: a runnable record names no path again, so case 13b/13d fail)"
     else
         bad "14 M4 survived (the trimmed branch's recorded subject is not load-bearing)"
+    fi
+    cp "$MUT/m5.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F15" --write --quiet \
+        --artifact "$W/m5art.json" >/dev/null 2>&1; rc5=$?
+    m5verdict="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["verdict"], sorted({t.get("verdict") for i in d["items"] for t in i["tests"] if (t.get("path") or "").endswith("test_skip.sh")}))' "$W/m5art.json" 2>/dev/null)"
+    if [ "$rc5" -ne 0 ] || printf '%s' "$m5verdict" | grep -q "\['FAIL'\]"; then
+        ok "14 M5 is CAUGHT (77 -> FAIL restored: the skip reads as a failure again, so cases 15a/15c/15e fail)"
+    else
+        bad "14 M5 survived (the SKIP verdict is not load-bearing in the artefact)"
     fi
 fi
 

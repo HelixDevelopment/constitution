@@ -1,0 +1,51 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 0b347915e376afd55232ecd5f53d1f11bd37419b189f4198d2312d9b38b49ac5)
+item_id:               CON-015
+guard_id:              CG-CON-015-1
+guard_path:            scripts/custody/guards/con015_census_jq_indirection_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
+subject:               scripts/gates/lib/gate_env_census.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=489581 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-015 artifact=/tmp/constitution-custody-live/CON-015/scripts/gates/lib/gate_env_census.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-015 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T00:34:20Z
+repo_head:             3e2710e28636fa1ca621996a0b1d2955575b6eb1
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con015_census_jq_indirection_live.sh --artifact /tmp/constitution-custody-live/CON-015/scripts/gates/lib/gate_env_census.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-015 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con015_census_jq_indirection_live.sh --artifact /tmp/constitution-custody-live/CON-015/scripts/gates/lib/gate_env_census.py
+redeployed_from:       runtime:16524bb0b74ad7c6cc9de5d97bb9b1c3bc8216299db191b19c5aea79577fcbe6 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4f94b4e6d28fa02ba99f4f39b2be07d44d6d65460554d55310811f91b502fc8b
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4f94b4e6d28fa02ba99f4f39b2be07d44d6d65460554d55310811f91b502fc8b
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=4f94b4e6d28fa02ba99f4f39b2be07d44d6d65460554d55310811f91b502fc8b
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the artifact declares def census() and the jq-env row, so it is the census under test
+PASS N0 control needle: a plain jq program is reported (want=fire got=fire)
+PASS A1 jq through a ${JQ_BIN:-jq} default (want=fire got=fire)
+PASS A1b jq reached through a command variable (want=fire got=fire)
+PASS A1c jq reached by an absolute path (want=fire got=fire)
+PASS A1d jq through a wrapper function name (want=fire got=fire)
+PASS A2 jq program held in an array (want=fire got=fire)
+PASS A3 program returned by a function (want=fire got=fire)
+PASS A4 pipeline continued with a trailing bar (want=fire got=fire)
+PASS A5 region in a variable passed to an unknown command (want=fire got=fire)
+PASS A5b region in a variable that is never expanded (want=fire got=fire)
+PASS A6 generated program file later read by jq (want=fire got=fire)
+PASS Q1 python -c program stays quiet (want=quiet got=quiet)
+PASS Q5 bash -c program stays quiet (want=quiet got=quiet)
+PASS Q6 generated non-jq script stays quiet (want=quiet got=quiet)
+ARTIFACT_SHA256: 7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
+VERDICT: PASS

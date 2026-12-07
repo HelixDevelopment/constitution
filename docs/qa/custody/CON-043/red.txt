@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 58488d8b007210ee79ecb8501e104fb2678a54f4ba70c83eb8612658249f058c)
+item_id:               CON-043
+guard_id:              CG-CON-043-1
+guard_path:            scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:200a7929918e0742880fc11193ccded62683b55fbec19206f1e08e5901d95860
+subject:               scripts/gates/cm_oracle_strategy_named_and_independent.sh
+pre-fix origin:        prefix_ref:f8a45dba
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=696933 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-043 artifact=/tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-043 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T00:36:09Z
+repo_head:             3e2710e28636fa1ca621996a0b1d2955575b6eb1
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:200a7929918e0742880fc11193ccded62683b55fbec19206f1e08e5901d95860
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-043 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 5a7d810b83402a3aa0d58507025e0d6efebbf7e948e6c5aa6d8a7740e09e043d
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=696933 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-043 artifact=/tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh nproc_soft=123692
+fingerprint=200a7929918e0742880fc11193ccded62683b55fbec19206f1e08e5901d95860
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:f94dc70455fa8d42672490d650208ef50d386519fbd2f902caaef41cc531979e
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=696933 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-043 artifact=/tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh --artifact /tmp/constitution-custody-live/CON-043/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+
+## RED output
+PASS E0: control needle -- the artifact prints ORACLE-VERDICT and knows reason=exclusions_malformed, so it is the gate under test
+PASS N0: control needle -- a genuinely malformed list is still BLIND (verdict=BLIND, rc=2), so the verdict branch below is reachable
+FAIL L1: /dev/null as the exclusions path still went BLIND (verdict=BLIND, rc=2) | the whole oracle scan is lost for a caller that names a non-regular path
+FAIL L2: a directory as the exclusions path still went BLIND (verdict=BLIND, rc=2) | the non-regular-file rule must hold for every non-regular shape, not only /dev/null
+ARTIFACT_SHA256: 57e2dcf40a055763189c47ea08f0d2064767de2d
+VERDICT: FAIL (2 of 4 observations failed)
+
+## control output
+PASS E0: control needle -- the artifact prints ORACLE-VERDICT and knows reason=exclusions_malformed, so it is the gate under test
+PASS N0: control needle -- a genuinely malformed list is still BLIND (verdict=BLIND, rc=2), so the verdict branch below is reachable
+PASS L1: an exclusions path that is not a regular file (/dev/null) is NOT BLIND (verdict=SKIP, rc=0) -- it means no exclusions, so the scan proceeds
+PASS L2: an exclusions path that is a DIRECTORY is NOT BLIND either (verdict=SKIP, rc=0)
+ARTIFACT_SHA256: 7e3bffbb26627e2ad781c7bfef6f3b7ec7cc4161
+VERDICT: PASS
