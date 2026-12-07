@@ -421,8 +421,14 @@ done
 RUN_ENV=("http_proxy=http://127.0.0.1:$P2" FORGE_PROTECT_TEST_LOOPBACK=no FORGE_PROTECT_TARGETS_FILE=); run "{}" --list
 check "a proxy variable outside the loopback test mode is not refused (golden-FALSE): --list -> 0" '[ $RC -eq 0 ] && grep -q "^github_hd|github|https://api.github.com|" "$tmp/out"'
 RUN_ENV=("${APPLY[@]}" GH_HOST=ghe.evil.example GH_ENTERPRISE_TOKEN=x GITHUB_ENTERPRISE_TOKEN=x); run "$GH_HAPPY" apply --target github_hd --apply-confirm github_hd
-check "gh keyring token read with --hostname github.com" '[ $RC -eq 0 ] && grep -qx "auth token --hostname github.com" "$SEC_TEST_LOG/gh_argv.log" && ! grep -v -x "auth token --hostname github.com" "$SEC_TEST_LOG/gh_argv.log" | grep -q .'
-check "GH_HOST and enterprise tokens never reach gh" '[ -s "$SEC_TEST_LOG/gh_env.log" ] && ! grep -v -x "ENV GH_HOST=unset GH_ENTERPRISE_TOKEN= GITHUB_ENTERPRISE_TOKEN=" "$SEC_TEST_LOG/gh_env.log" | grep -q .'
+# CON-539: `! grep -v PAT F | grep -q .` is a false PASS under `set -o pipefail`. The right-hand
+# `grep -q .` exits at its first selected line and closes the pipe, so the writer takes SIGPIPE and
+# dies with 141; the pipeline status becomes 141, `!` turns it into success, and a log that DOES hold
+# a violating line is reported clean. The one-grep form below selects the same lines with no
+# downstream reader, so no SIGPIPE is possible (tests/security/test_no_sigpipe_grep_check.sh holds
+# the control: the old form false-passes on a 200 000-line violating log, this form does not).
+check "gh keyring token read with --hostname github.com" '[ $RC -eq 0 ] && grep -qx "auth token --hostname github.com" "$SEC_TEST_LOG/gh_argv.log" && ! grep -q -v -x "auth token --hostname github.com" "$SEC_TEST_LOG/gh_argv.log"'
+check "GH_HOST and enterprise tokens never reach gh" '[ -s "$SEC_TEST_LOG/gh_env.log" ] && ! grep -q -v -x "ENV GH_HOST=unset GH_ENTERPRISE_TOKEN= GITHUB_ENTERPRISE_TOKEN=" "$SEC_TEST_LOG/gh_env.log"'
 
 # ---- 17 round 3: Gitea glob rules with ? and [ (review r3 F4) ----------------------------------------
 for gname in 'ma?n' '[m]ain' 'm*'; do

@@ -192,8 +192,13 @@ fi
 # gh is pinned to github.com: an inherited GH_HOST or enterprise token must never reach it.
 allst
 RUN_ENV=(GH_ACTIONS_APPLY=yes GH_HOST=ghe.evil.example GH_ENTERPRISE_TOKEN=x GITHUB_ENTERPRISE_TOKEN=x); run apply --repos-file "$ALW" --apply-confirm "$TOK"
-check "every gh call is 'api --hostname github.com ...'" '[ $RC -eq 0 ] && [ -s "$SEC_TEST_LOG/gh_argv.log" ] && ! grep -v "^api --hostname github.com " "$SEC_TEST_LOG/gh_argv.log" | grep -q .'
-check "GH_HOST and enterprise tokens never reach gh" '[ -s "$SEC_TEST_LOG/gh_env.log" ] && ! grep -v -x "ENV GH_HOST=unset GH_ENTERPRISE_TOKEN= GITHUB_ENTERPRISE_TOKEN=" "$SEC_TEST_LOG/gh_env.log" | grep -q .'
+# CON-539: `! grep -v PAT F | grep -q .` is a false PASS under `set -o pipefail` (line 23 above). The
+# right-hand `grep -q .` exits at its first selected line and closes the pipe, the writer takes
+# SIGPIPE and dies with 141, and `!` turns 141 into success -- a log holding a violating line is
+# reported clean. The one-grep form selects the same lines with no downstream reader, so no SIGPIPE
+# is possible (tests/security/test_no_sigpipe_grep_check.sh holds the control).
+check "every gh call is 'api --hostname github.com ...'" '[ $RC -eq 0 ] && [ -s "$SEC_TEST_LOG/gh_argv.log" ] && ! grep -q -v "^api --hostname github.com " "$SEC_TEST_LOG/gh_argv.log"'
+check "GH_HOST and enterprise tokens never reach gh" '[ -s "$SEC_TEST_LOG/gh_env.log" ] && ! grep -q -v -x "ENV GH_HOST=unset GH_ENTERPRISE_TOKEN= GITHUB_ENTERPRISE_TOKEN=" "$SEC_TEST_LOG/gh_env.log"'
 
 echo "RESULT: $((n-bad))/$n passed"
 [ "$bad" -eq 0 ]

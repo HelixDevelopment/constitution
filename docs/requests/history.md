@@ -5,14 +5,15 @@
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
-| Status | active; **reconstruction** (see §1) |
+| Status | active; **reconstruction** for requests before 2026-12-05 (§1); **measured capture** from 2026-12-07 onward (§1.1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |
-| Tracked items | `CON-645` (the capture hook is not wired, which is why §1 exists) |
+| Tracked items | `CON-645` (the capture hook is not wired, which is why §1 exists) — refined by §1.1: the `UserPromptSubmit` hook is still owed, but the harness transcript does record prompts, timestamps and the model in force, so rows can be populated from a primary record without inventing anything |
 
 ## Table of contents
 
 - [1. What this file is, and the boundary of the reconstruction](#1-what-this-file-is-and-the-boundary-of-the-reconstruction)
+- [1.1 The capture source that exists from 2026-12-07 onward (measured)](#11-the-capture-source-that-exists-from-2026-12-07-onward-measured)
 - [2. The ledger (newest first)](#2-the-ledger-newest-first)
 - [3. What this ledger proves about the project](#3-what-this-ledger-proves-about-the-project)
 - [4. Append protocol (for the next row)](#4-append-protocol-for-the-next-row)
@@ -44,6 +45,46 @@ relayed from an interactive answer, it is marked **relayed, not verbatim**.
 Expectation for the reader: a ledger that is honest about a systematic capture gap is worth more than
 one that back-fills plausible values. `[VERIFIED]`
 
+## 1.1 The capture source that exists from 2026-12-07 onward (measured)
+
+Section §1's premise — "no prompt is captured anywhere" — is true for a `UserPromptSubmit` hook and
+**false for the harness**, and that distinction changes what this ledger can honestly claim. Measured
+on 2026-12-07: the runtime is **Pi**, not Claude Code, and Pi writes a full session transcript at
+`~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/` (the live file while these rows were
+written: `2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl`, 50.4 MB, still being
+appended). Each line is a JSON envelope with a `timestamp` in **UTC** (`Z`) and a `type`, and three of
+those types are exactly the fields §11.4.208 asks for, measured rather than recollected: `[VERIFIED]`
+
+| Envelope `type` | Fields | Supplies |
+| --- | --- | --- |
+| `message` with `message.role = "user"` | `timestamp`, `message.content[].text` | the request **content verbatim** and its **accepted time** |
+| `model_change` | `timestamp`, `provider`, `modelId` | the **alias/provider and model in force** at that moment |
+| `thinking_level_change` | `timestamp`, `thinkingLevel` | the **effort** the runtime recorded (`off` / `low` / `high`) |
+
+**Coverage, measured on 2026-12-07 (UTC).** 66 `role=user` envelopes exist for that day. Ten of them
+are injected skill blocks (`<skill name=…>` preamble, harness detail, **not** operator prompts). Of the
+56 operator-authored messages, the **8 distinct substantive requests are rowed in §2 below**; the rest
+of that day's operator messages are **not yet rowed** — they are recoverable with the extractor in
+§4 step 0 and that gap is owed as tracked work, not passed over in silence. Across the whole session
+(2026-12-03 → 2026-12-07) the transcript holds 294 `role=user` envelopes; §1's reconstruction still
+the primary source for everything before 2026-12-05. `[VERIFIED]`
+
+**Two field caveats, stated so no reader over-reads a value.**
+
+1. **Alias.** Pi exposes *providers* (`deepseek`, `anthropic`, `fcm-openrouter`), not Claude Toolkit
+aliases. The Alias column below records the **provider measured in force** at each request, which is the
+alias-layer fact that actually exists in this runtime. Which **account slot** within a provider was in
+force is `UNKNOWN`: `~/.pi/agent/msub-slots/` holds one OAuth entry per provider (`anthropic`,
+`kimi-coding`) and the transcript records no slot selection (measured 2026-12-07).
+2. **Effort.** The runtime records `thinkingLevel` (`off` / `low` / `high`), **not** the §11.4.231(F.2)
+ladder (`low` < `medium` < `high` < `xhigh` < `max`). The column quotes the measured thinking level and
+never maps it onto the ladder; per §11.4.231(F.2) the harness reports what it reports, and a `?`-grade
+value is never upgraded by inference.
+
+**No request in §2 is dated 2026-12-08.** Every row's time is read from the transcript or from git, and
+both read **2026-12-07** (UTC, with CEST/CET local equivalents); a future `2026-12-08` mention would have
+to come from a source, and none did (grepped: 0 hits in this file before this revision). `[VERIFIED]`
+
 ## 2. The ledger (newest first)
 
 Columns: **ID** · **Request** (content, with the verbatim excerpt where one survives and its source) ·
@@ -51,6 +92,14 @@ Columns: **ID** · **Request** (content, with the verbatim excerpt where one sur
 
 | ID | Request | Accepted | Track | Alias | Model / effort | Where it went |
 | --- | --- | --- | --- | --- | --- | --- |
+| `R-2026-12-07T18-22-09Z` | "fan out more subagents now!" (**verbatim**). The same request, verbatim, three more times this session: `18:21:06Z` "fan out subagents!", `18:16:58Z` "fan out subagents", `00:21:03Z` "fan out MORE subagents to cover all issues we are working on efficently and improve the delivery qaulity maximally!" (operator's typos kept) | `2026-12-07T18:22:09Z` **UTC** (= 19:22:09 CET) | `UNKNOWN` — no track id is recorded, and `config/multitrack/` is empty in this repository (measured 2026-12-07) | `deepseek` (Pi provider; account slot `UNKNOWN`, see §1.1) | model `deepseek-flash`; effort `off` (`thinkingLevel`, set 18:19:49Z) | The subagent fan-out of this session; the round's delivered work is commits `294f2f7d`…`e61cf1d9`. No item records the fan-out itself — it is a dispatch instruction, not a work item |
+| `R-2026-12-07T18-22-01Z` | "IMPORTANT: Make sure all work we do and which ahs been reuested is fully covered in workabl items system, though the continuation docs, history md(s), memory and knowledge system(s) !!! They MUST ALL be fully up to datae and in sync ALWAYS! We MUST BE able to switch coding agent if needed and continue all work we are doing now!" (**verbatim**, operator's typos kept) | `2026-12-07T18:22:01Z` **UTC** (= 19:22:01 CET) | `UNKNOWN` (same reason as above) | `deepseek` | model `deepseek-flash`; effort `off` | This file: the 2026-12-07 rows below are its first deliverable, and §1.1 records the remaining capture gap. The drift it names is measurable: `docs/CONTINUATION.md` stood at Revision 17, last modified `2026-12-07T01:42:31Z` — 16 h stale at the moment of the request |
+| `R-2026-12-07T18-19-56Z` | "We have tried to use Claude model(s) and API is failing! Investigate and fix it all!" (**verbatim**) | `2026-12-07T18:19:56Z` **UTC** (= 19:19:56 CET) | Stream 2 — Claude Code + Kimi Code multi-account support (the finding's own classification: "BLOCKER for Stream 2") | `fcm-openrouter` (Pi provider; the operator had switched off `deepseek` at 18:19:34Z and off `anthropic` at 18:19:49Z) | model `nvidia/nemotron-3.5-super-vl:free`; effort `off` | `docs/findings/claude-api-failure-root-cause.md` (Revision 1, `2026-12-07T18:21:49Z`) and commit `e61cf1d9`: the 401 is **not** credentials and **not** expiry — zero slots are published. Measured at write time: **no `CON-…` item matches** this finding in `docs/workable_items.db` (queried by title for `slot` / `401` / `Claude API`), so the finding is documented but not yet rowed as a workable item — a gap, recorded here rather than papered over |
+| `R-2026-12-07T18-19-21Z` | "Is Claude Sonnet now active model? Confirm!" (**verbatim**; sent twice, first at `18:18:39Z`, same text) | `2026-12-07T18:19:21Z` **UTC** (= 19:19:21 CET) | `UNKNOWN` — the transcript records the model, not a track | `anthropic` (Pi provider) | model `claude-sonnet-5-5`; effort `low` (`thinkingLevel`, set 18:18:39Z) | Answered from the transcript, not from memory: `model_change` at `18:18:09.264Z` put **`anthropic`/`claude-sonnet-5-5`** in force (so the answer was **yes**), and `model_change` at `18:19:34.580Z` replaced it with `deepseek`/`deepseek-flash` — Sonnet was the serving model for **85 seconds**. No document was created for this answer |
+| `R-2026-12-07T18-15-48Z` | "Are we finished with it all ? Can we login now Claude Code and Kimi Code accounts and start using models from them?" (**verbatim**; sent twice, first at `18:14:28Z`) | `2026-12-07T18:15:48Z` **UTC** (= 19:15:48 CET) | Stream 2 (the operator names the stream two hours earlier, `18:00:09Z`; no track **id** is recorded) | `deepseek` | model `deepseek-flash`; effort `low` (`thinkingLevel`, set 14:48:00Z) | `docs/multi_subscription/POOL_READINESS.md` (Revision 1, `2026-12-07T15:44:40Z`). Answer given: the Stream-2 machinery is complete, but the pool is **NOT READY** — 1 usable Claude (of 5 expected) and **0** usable Kimi (the Kimi refresh token expired 19.9 days before measurement, so it cannot heal). Logins are operator-only acts the agent cannot perform |
+| `R-2026-12-07T18-00-09Z` | "REMINDER: We have at least 2 main work streams - work on issues, support for claude code and kimi code multi-accounts <--- And all this MUST BE fully production ready for V74 when completed!" (**verbatim**; the same text was sent at `15:32:12Z`) | `2026-12-07T18:00:09Z` **UTC** (= 19:00:09 CET) | Both streams, as named by the operator: Stream 1 issues work; Stream 2 Claude Code + Kimi Code multi-accounts | `deepseek` | model `deepseek-flash`; effort `low` | Stream 2 → `docs/multi_subscription/POOL_READINESS.md`; Stream 1 → the `CON-…` queue in `docs/workable_items.db` (e.g. `CON-673`…`CON-677` created that day). **V74 readiness was not reached** at write time |
+| `R-2026-12-07T17-00-11Z` | "Such issues are happening more and more, We jave extreme instability! All this MUST BE identified, fixed, prevented and polsihed!!!" (**verbatim**, operator's typos kept) | `2026-12-07T17:00:11Z` **UTC** (= 18:00:11 CET) | `UNKNOWN` | `deepseek` | model `deepseek-flash`; effort `low` | `scripts/agent_extensions/wave_supervisor.py` — its `WHY THIS EXISTS` block quotes this request's "extreme instability" and records the measured cause: a census over **296 subagent runs found 77 TIMEOUTs**, every symptom reducing to one missing component (nothing owned the loop except the conductor's attention) |
+| `R-2026-12-07T00-21-36Z` | "Stay in loop until all rounds and phases are done and everything finished what can be finished!" (**verbatim**) | `2026-12-07T00:21:36Z` **UTC** (= 01:21:36 CET) | `UNKNOWN` | `deepseek` | model `deepseek-flash`; effort `high` (`thinkingLevel`, set 00:20:49Z) | The session's autonomous loop; no item and no document, which is why the request is recorded here |
 | `R-2026-12-05` (time unknown) | Create the four mandated-but-absent artefacts — the SLSA level record, the capability matrix, the production-readiness tracker and this ledger — honestly, with measured facts, `UNKNOWN` where a fact cannot be established, and a tracked item for every gap. Roadmap item `CON-670`. (Relayed brief to a dispatch agent; the operator's own wording is not in this repository — **relayed, not verbatim**) | `2026-12-05`, time `UNKNOWN` (the dispatch time was not recorded; the measuring clock read `2026-12-05T09:23:34+01:00`, zone `Europe/Belgrade`) | `UNKNOWN` (no track recorded for the dispatch) | `UNKNOWN` (agent dispatch; the alias in force was not reported to the agent) | `UNKNOWN` model; effort `UNKNOWN` — the Agent-tool dispatch path could not set or report effort (§11.4.231(F.2)) | `CON-641`–`CON-650`; the four documents themselves |
 | `R-2026-12-03-175939` | "write every such request down in durable form, as workable items of this repository, so the work can continue here without the consumer's conductor" — asked again after the 2026-11-25 row, per the backlog's own account | `2026-12-03T17:59:39` **MSK (Moscow, UTC+3)** — the id encodes local time in the consumer's zone | consumer conductor lane; this repository's intake (`CON-600`, `CON-601`–`CON-628`) | `UNKNOWN` | `UNKNOWN` | `docs/requests/constitution_requests.md` (Revision 1); items `CON-600`–`CON-628` |
 | `R-2026-11-25-222334` | First request that consumer-side requests about this repository be recorded durably as items here (same backlog, cited as the earlier of the two) | `2026-11-25T22:23:34` **MSK (UTC+3)** | consumer conductor lane | `UNKNOWN` | `UNKNOWN` | `docs/requests/constitution_requests.md` |
@@ -88,11 +137,42 @@ sources named in the row were read and do not contain the value.
    sources, and only three carry an explicit zone (MSK ×3, CET ×2, Z ×2 across the set). §11.4.208
    requires the zone to be explicit *on the row*; it is explicit here because it was explicit in the
    source, and it says `UNKNOWN` where the source was silent.
+4. **From 2026-12-07 the ledger stops guessing, because the harness records the facts.** The eight
+   `R-2026-12-07…` rows above carry a second-precision timestamp in UTC, the provider and model in
+   force measured from `model_change` envelopes, and the thinking level from
+   `thinking_level_change` — none of them recalled (§1.1). The reconstructable-vs-unreconstructable
+   line is therefore a **date**, not a principle: before 2026-12-05 the record is secondary (anchors,
+   changelogs, decision files, commit messages); from 2026-12-07 it is primary. What stays owed is the
+   *mechanical append* into this file (`CON-645`), and the 48 operator messages of that day not yet
+   rowed (§1.1).
 
 ## 4. Append protocol (for the next row)
 
 Add a row at the **top** of §2, never rewrite an existing row, and fill it in this order of preference:
 
+0. **Read the primary record first (from 2026-12-07 onward).** The Pi transcript is the capture of
+   record (§1.1). This extractor prints one line per operator message with the model and thinking level
+   in force at that moment — run it before writing any row, so the row is populated from the record
+   rather than from memory:
+
+   ```bash
+   F=~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl
+   python3 - "$F" <<'PY'
+   import json,sys
+   m=t=None
+   for line in open(sys.argv[1], errors='replace'):
+       try: d=json.loads(line)
+       except Exception: continue
+       if d.get('type')=='model_change': m=(d.get('provider'),d.get('modelId'))
+       elif d.get('type')=='thinking_level_change': t=d.get('thinkingLevel')
+       elif d.get('type')=='message' and (d.get('message') or {}).get('role')=='user':
+           txt=''.join(c.get('text','') for c in (d['message'].get('content') or []) if isinstance(c,dict))
+           if txt.strip(): print(d['timestamp'], m, t, ' '.join(txt.split())[:400])
+   PY
+   ```
+
+   Skip the envelopes whose text starts with `<skill` — those are injected skill preambles, not operator
+   prompts (10 of 66 on 2026-12-07).
 1. **Content** — the operator prompt verbatim if captured; otherwise the relayed meaning marked
    **relayed, not verbatim**; otherwise a faithful summary plus the source pointer.
 2. **Accepted** — ISO date, time, and an **explicit zone** every time. If any part is unrecorded, write

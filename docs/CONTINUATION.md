@@ -13,6 +13,12 @@
 
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
+  - [REV 18 — read these five sections first](#rev-18--read-these-five-sections-first)
+  - [The wave queue owns the loop — `wave_supervisor.py`](#the-wave-queue-owns-the-loop--wave_supervisorpy)
+  - [The multi-subscription workstream and its ACTIVE blocker](#the-multi-subscription-workstream-and-its-active-blocker)
+  - [The v74 tag bar: 34 items in, 502 deferred by class](#the-v74-tag-bar-34-items-in-502-deferred-by-class)
+  - [SpecKit spec 002 (v77) — unblocked, and its task list is NOT the queue](#speckit-spec-002-v77--unblocked-and-its-task-list-is-not-the-queue)
+  - [Session corrections a successor MUST carry](#session-corrections-a-successor-must-carry)
   - [The two findings that change the picture](#the-two-findings-that-change-the-picture)
   - [Why NO release tag yet](#why-no-release-tag-yet)
   - [Standing constraint on every parallel wave](#standing-constraint-on-every-parallel-wave)
@@ -116,12 +122,225 @@ hash quoted there is that cycle's hash and **must not** be treated as the curren
 `git rev-parse HEAD` disagree, the command wins (§11.4.6) — and this file is then stale and must be
 regenerated, not trusted.
 
+REV 18's five sections carry their own measurement timestamps (2026-12-07T18:2xZ, HEAD `59dff9c5` when
+written); the 2026-12-04 stamp above applies to the REV 13/14 metric rows below them.
+
 This header was written by hand during a full rewrite of this document. `scripts/doc_revision_bump.sh`
 exists (a §11.4.44 forwarder to `scripts/testing/doc_revision_bump.sh`) and recognises this table form; it
 was deliberately **not** run afterwards, because it would fight the timestamp written above.
 
 ## CURRENT STATE
 
+> **REV 18 (2026-12-07T18:30Z) — read the five sections below before anything else.** They record the two
+> biggest things built in the 2026-12-07 session — the durable wave **QUEUE** and the multi-subscription
+> **WORKSTREAM**, neither of which appeared anywhere in REV 17 — plus the v74 tag bar, the SpecKit feature,
+> and the corrections a successor cannot afford to re-learn. Where these and the REV 13/14 rows further
+> down disagree, **these win**; the REV 13/14 rows stay as the measured baseline for the metrics they name.
+
+### The wave queue owns the loop — `wave_supervisor.py`
+
+**Why it exists.** A stability census over **296 subagent runs** found **77 TIMEOUTs**, and the shape
+mattered more than the count: a hand-written wave launches, some agents die at the 1800 s wall, **nothing
+re-launches them**, the conductor notices later, the operator prods, and a new wave then re-derives its task
+list from scratch so two waves drift. The queue removes the conductor's attention from the critical path:
+*a timeout is an ATTEMPT, not a loss; a finished wave is a QUEUE POSITION, not a stop* (§11.4.232 long-op
+delayed-state, §11.4.233 control plane). The narrative and the census are in the module docstring.
+
+| Fact | Value | Command |
+| --- | --- | --- |
+| Module | `scripts/agent_extensions/wave_supervisor.py` | — |
+| State file | `docs/mission/v77/wave_queue.tsv` — durable, **tracked** (§11.4.95 authoritative source). Columns: `id phase brief state attempts max_attempts started_at note` | `head -1 docs/mission/v77/wave_queue.tsv` |
+| **`state` is field 4** | `$3` is the **brief**; a census that reads `$3` prints task titles and calls them states (measured — see [Session corrections](#session-corrections-a-successor-must-carry)) | `awk -F'\t' 'NR>1{print $4}' docs/mission/v77/wave_queue.tsv \| sort \| uniq -c` |
+| Commands | `seed` · `next -n N` · `start ID` · `done ID` · `fail ID` · `status` · `reap --stale-min N` | `python3 scripts/agent_extensions/wave_supervisor.py --help` |
+| Exit codes | `0` ok · `1` queue drained **or a refused start** · `2` BLIND (queue unreadable/absent, §11.4.201(4)) | — |
+| **Measured census at REV 18** | **15 done · 2 running · 13 pending · 0 failed, of 30** | `python3 scripts/agent_extensions/wave_supervisor.py status` |
+| Running rows | `T036` (HelixQA bank run) and `T047` (§11.4.60 eight-class export sync); note says `wave-6` | queue `note` column |
+
+**It enforces single-owner (§11.4.232(B)) and refuses to double-run.** Measured by probe, not read from
+the source — and with a control, because a refusal that also mutated state would be a second defect:
+
+```bash
+B=$(sha256sum docs/mission/v77/wave_queue.tsv | cut -c1-16)
+python3 scripts/agent_extensions/wave_supervisor.py start T001   # done    -> "already DONE — refusing to re-run", rc=1
+python3 scripts/agent_extensions/wave_supervisor.py start T036   # running -> "ALREADY running (attempts 1/3) — refusing to start a second owner", rc=1
+A=$(sha256sum docs/mission/v77/wave_queue.tsv | cut -c1-16); echo "before=$B after=$A"   # identical: a refusal changes nothing
+```
+
+**Two ways to destroy the queue, both one command away — do not run `seed` on a live queue.**
+`seed()` re-derives the whole queue from `specs/002-*/tasks.md` and writes **every** row back as
+`state=pending`, `attempts=0`, `note=""`. Because `tasks.md` carries **33 tasks and 0 `- [x]` lines**, a
+re-seed would reset 15 done + 2 running rows and **wipe the `note` column, which is the only place a
+task's real outcome is recorded**. Two further measured consequences:
+
+| Defect | Measured | Consequence of a re-seed |
+| --- | --- | --- |
+| `seed` only reads `- [ ]` lines | `grep -c '\- \[x\]' specs/002-v77-efficiency-closure/tasks.md` → **0** | finished work is indistinguishable from unstarted work |
+| `seed` keys on `T<digits>` only | `T003b` exists in the queue, **0** occurrences in `tasks.md` | the `T003b` row (done, destructive-guard verification) is **deleted** |
+| Two-way drift already present | 33 ids in `tasks.md`, 29 of them queued; `T011`, `T020`, `T039`, `T044` were **never queued**; `T003b` is **queued but not in `tasks.md`** | a re-seed silently drops 4 tasks and 1 result |
+
+Write state only through `start` / `done` / `fail` with `--note "<the measured outcome>"`; `reap` returns
+`running` rows older than `--stale-min` (default 35) to `pending` and **preserves the attempt**, which is
+the §11.4.147 crash-respawn path rather than a hand-written retry.
+
+### The multi-subscription workstream and its ACTIVE blocker
+
+**Two components, one workstream.** `pi-multi-account` **^1.29.0** (declared in `~/.pi/agent/npm/package.json`,
+live on this host) exposes numbered account slots through Pi's interactive `/login` picker. On Pi **1.8.0**
+that picker never rendered a numbered slot across three attempts, so every `/login` **overwrote** the single
+`anthropic` entry instead of creating `anthropic-account-2…5` — proven by the identity hash moving
+(`68ae111d` → `8ac648ff`) while the slot count stayed at 1. The custom extension
+**`scripts/agent_extensions/pi-msub/`** (`index.ts` 46 K, `cli.ts`, `msub_mutation_test.sh` 35 K,
+`MSUB_VERSION 0.2.0`, `SLOT_SCHEMA pi-msub/slot/2`) removes the picker from the decision path: it **captures
+the credential that is already live into a named slot file, AFTER the fact** — *capture-after cannot
+overwrite a subscription; select-before can.* `/msub verify` is the gate that makes pool integrity a machine
+verdict (N slots, N **distinct** identities, every slot `oauth`; exits `0` PASS / `1` FAIL / `2` BLIND /
+`3` SKIP / `64` usage). Guides: `docs/scripts/msub.md`, ownership `docs/multi_subscription/EXTENSION_OWNERSHIP.md`.
+
+| Pool fact | Measured 2026-12-07T18:25Z | Command |
+| --- | --- | --- |
+| Target pool | **5 distinct Claude + 2 distinct Kimi**, all `oauth` | `docs/multi_subscription/POOL_READINESS.md` |
+| Live **Claude** | **1 of 5** — `anthropic`, oauth, expires `2026-12-07T22:41:54Z` (**+4.3 h** at measurement) | epoch-ms `expires` in `~/.pi/agent/auth.json` |
+| Live **Kimi** | **1 slot name, 0 usable of 2** — `kimi-coding` access expired `2026-10-18T17:56:51Z` (**−1200 h ≈ 50 d**); refresh also dead, so it needs a re-login, not a refresh | same |
+| `~/.pi/agent/auth.json` | 8 entries: 2 `oauth` above + `deepseek` and 5 `fcm-*` `api_key` | same |
+| `/msub` slot store | `~/.pi/agent/msub-slots/` holds `anthropic.json` + `kimi-coding.json` whose key sets are exactly `{type, access, refresh, expires}` — a verbatim copy of the `auth.json` entries, **missing 8 of the 10 fields** a `pi-msub/slot/2` record needs. Directory mode `0775`, not the `0700` `capture` enforces → **`capture` never ran; these look like slots and certify nothing** | keys printed, never values (§11.4.10) |
+| `msub` sees them | `BLIND unreadable slot anthropic.json: it carries no access/key, so its identity cannot be computed`, **rc=2** | `out=$(node scripts/agent_extensions/pi-msub/cli.ts slots 2>&1); rc=$?` |
+
+**THE ACTIVE BLOCKER — every Claude model 401s because ZERO slots are published.** Full record:
+`docs/findings/claude-api-failure-root-cause.md` (landed as `e61cf1d9`). Every Claude model resolves through
+a **local loopback proxy**, and that proxy serves only *published* slots; with none published, no model
+selection reaches Anthropic at all. Re-measured live at REV 18, and this control is what makes the reading
+mechanical rather than a guess — the **same** listener answers route-by-route:
+
+```bash
+ss -ltnp | grep 41977          # LISTEN 127.0.0.1:41977  users:(("pi",pid=2070867,fd=51))
+curl -s -o /dev/null -w '%{http_code} ' http://127.0.0.1:41977/                     # 404 {"error":{"message":"not a slot route"}}
+curl -s -o /dev/null -w '%{http_code} ' http://127.0.0.1:41977/health                # 404 {"error":{"message":"unknown slot"}}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:41977/anthropic/v1/messages # 401 {"error":{"message":"this route serves published slots only"}}
+```
+
+The `/anthropic/v1/messages` route **is registered** (it answers a slot-specific refusal, not
+`not a slot route`) and refuses on **publication**, which excludes routing and excludes a generic
+authentication failure. **Not** an Anthropic outage, **not** billing, **not** model availability, **not** an
+expired token — each was measured and excluded in the finding document.
+
+**What unblocks it, in order.** (1) Logins that actually *create* slots — **publication is the login's job**;
+`/msub capture` preserves a credential and **does not publish it**. (2) Confirm publication, not credential
+presence: `127.0.0.1:41977/anthropic/v1/messages` must stop answering `serves published slots only`. (3) Only
+then select a model. Queue rows carrying this: `T049` (Claude logins 2–5), `T050` (Kimi login 2) — both
+**operator-only** — then `T051` (verify the pool) and `T052` (prove failover under a real limit, which cannot
+be claimed without a real limit hit).
+
+`UNCONFIRMED:` the proxy's **internal** publication logic — the finding read the client side only. Also
+honest: my unauthenticated probe returns the *same* 401 body a keyed request does, so the body alone does not
+exclude an auth failure; the publication reading rests on the **keyed** measurement in the finding document
+(`apiKey` len 35) **plus** the route-versus-route control above.
+
+### The v74 tag bar: 34 items in, 502 deferred by class
+
+`docs/mission/v74/SCOPE_DECISION.md` replaces a 536-item release gate with a bar: **34 tag-falsifying items
+in, 502 deferred**, and every deferred row carries a recorded class and reason rather than an omission. The
+classification is machine-readable and re-derivable:
+
+```bash
+echo "total: $(( $(wc -l < docs/mission/v74/v74_scope.tsv) - 1 ))"                       # 536
+awk -F'\t' 'NR>1 && $9==1' docs/mission/v74/v74_scope.tsv | wc -l                        # 34  (bar/tag_bar)
+awk -F'\t' 'NR>1 && $9==0{print $10}' docs/mission/v74/v74_scope.tsv | sort | uniq -c | sort -rn
+```
+
+| Defer class (field 10) | Rows |
+| --- | --- |
+| `DEFER-V75-TASK` | 198 |
+| `DEFER-V75-INSTRUMENTATION` | 114 |
+| `DEFER-V75-BACKLOG` | 63 |
+| `DEFER-V75-SURFACE-NIT` | 60 |
+| `DEFER-V75-LOW-DEFECT` | 47 |
+| `DEFER-V75-NEW-CAPABILITY` | 19 |
+| `DEFER-RECORDED-RESCOPE` | 1 |
+| **total deferred** | **502** |
+
+**Approval state — stated as measured, because the tree and the session disagree.** The document's own
+recorded status at HEAD is `Status | PROPOSED — awaiting operator approval` (Revision 2,
+`Last modified 2026-12-07T15:06:10Z`), and its §9 says in as many words *"This decision closes nothing and is
+not the approval."* The operator **did** approve the 34-item bar during the 2026-12-07 session, but **that
+approval was not written back into the Status line**, so a successor cannot read it out of the tree:
+`UNCONFIRMED:` from the repository until §8 of that file is updated. Treat the 34-item bar as the approved
+direction and **update the Status line with the decision record in the same change** that first relies on it.
+
+**Four of the 34 were recorded as needing an operator act** (`docs/mission/v74/OPERATOR_ACTIONS.md`:
+`CON-498`, `CON-574`, `CON-624`, `CON-645`). That count has since **moved down twice, both by measurement**:
+`CON-624`'s "operator act" was **provably FALSE** — the token is the author of both PRs and §11.4.297 gates
+*merging*, not *closing* — so §11.4.21(a) had never been exhausted; it was fixed and closed (`07f9d9f7`).
+`CON-645`'s framing is likewise refined: the hook **exists** and `CM-REQUEST-CAPTURE-HOOK-WIRED` PASSes,
+but `.claude/settings.json` is untracked and ignored by `.gitignore:63`, so the defect is **NOT-DELIVERED**,
+not missing. **Re-derive the operator-act set; do not quote four.**
+
+### SpecKit spec 002 (v77) — unblocked, and its task list is NOT the queue
+
+| Fact | Value | Command |
+| --- | --- | --- |
+| Feature | `specs/002-v77-efficiency-closure/` — `spec.md` (294 lines, Rev 1), `plan.md` (90), `tasks.md` (82) | `wc -l specs/002-v77-efficiency-closure/*.md` |
+| Pin | `.specify/feature.json` = `{"feature_directory":"specs/002-v77-efficiency-closure"}` — **tracked**, not ignored | `git ls-files .specify/feature.json`; `git check-ignore -v .specify/feature.json` → rc **1** |
+| The old blocker | GAP **C1** CLOSED: `check-prerequisites.sh` hard-errored with no pointer; the fix **un-ignored** `feature.json` in `.specify/.gitignore` so it survives a fresh clone instead of recurring | `docs/mission/v77/SPEC002_READY.md` |
+| Stale caveat in that doc | it says *"No `plan.md` and no `tasks.md` exist yet, deliberately"* — **both exist now** (measured above); read that sentence as history | — |
+| Branch | `002-v77-efficiency-closure` is a **SpecKit label only**; no git branch was created and none will be — work lands on `main` per §11.4.288 | `spec.md` header |
+| Task list state | **33 tasks, 0 checked**; the queue carries 29 of them (see the drift table above) | `grep -c '\- \[ \]' …/tasks.md` |
+
+The consequence that matters: **`tasks.md` is the queue's INPUT, never its state.** `seed` copies the text
+verbatim and resets state, so the checked/unchecked boxes and the queue's `note` column are two different
+recordings of the same work and they have already drifted apart. Update the queue; a `tasks.md` checkbox
+edit does nothing, and a re-seed **undoes** everything the queue knows.
+
+### Session corrections a successor MUST carry
+
+**1. Roughly two-thirds of every item premise checked was wrong — measured, and now derivable from the tree.**
+`docs/mission/v77/WORK_INVENTORY.md` re-established the premise of **57** priority items (every `Type=Bug`
+plus every title naming a gate/test/build/release) by running the command each item cites, reading the
+artefact it names, or probing the shipped tool with a positive **and** negative control needle. The verdict
+distribution is in that file's §1; the actionable reading is:
+
+| Bucket | Verdicts | Rows |
+| --- | --- | --- |
+| Premise unusable as written | `CLOSEABLE-CONFIRMED` 7 · `VERIFIED-REFINED` 4 · `STALE-CONFIRMED` 3 · `DUPLICATE-CONFIRMED` 2 · `RE-ANCHOR-OWED` 2 · `PATH-DRIFT` 2 · `VERIFIED-MAGNITUDE-STALE` 1 · `NOT-REPRODUCED` 1 · `SUBJECT-ABSENT` 1 · `SYMBOL-LOCATION` 1 | **24 / 57 = 42 %** |
+| Add claims that were *present* but never **executed** (a grep is not a measurement) | `PRESENT-UNMEASURED` 4 · `VERIFIED-STRUCTURAL` 5 · `VERIFIED-PRESENT` 3 · `PARTIAL` 1 · `PARTIAL-EVIDENCE` 1 · `UNMEASURED` 1 | **35 / 57 = 61 % ≈ two-thirds** |
+| Genuinely confirmed | `VERIFIED-LIVE` 10 · `VERIFIED-EXACT` 6 · `VERIFIED-WORSE` 1 | 17 / 57 = 30 % |
+
+**Consequences, each measured in that file**: the backlog carries **zero** closure criteria (0 of 546 rows);
+magnitudes rot fastest (`CON-654` 221 → 10, `CON-653` 171 → 321, `CON-669` 29 dirty paths → 1); line-number
+citations rot into unrelated code (`CON-328`'s `jev-gate.sh:353/454/466` now hold a tokenizer and
+`_build_req`), so **cite a symbol or a grep, never a bare line number**; and the prior triage was wrong in
+**both** directions (`CON-644` stale, `CON-645` *understated*). **Verify the premise before you act on the
+title — every time.**
+
+**2. The queue's task TEXT ages; read the `note`, not the `brief`.** Three measured instances, all in
+`docs/mission/v77/wave_queue.tsv`:
+
+| Row | Its `brief` says | What actually happened |
+| --- | --- | --- |
+| `T003` | "Fix the `rb_curl` missing `-L`: a 301 read-back reports UNCONFIRMED while the run exits 0" | **already fixed before the row existed** — `release_all.sh:687-691` runs `curl -sS -L --max-redirs`, with an in-source comment recording the 2026-12-07 measurement. Its `note` records unrelated work: *"destructive-guard bypass CLOSED: bypass rc=2, control rc=2"* |
+| `T007` | "CON-645 — needs operator act. Record and block." | the commit that closed it (`07f9d9f7`) records the **DDL reconciliation** — `schema.sql` seeds version **8** not 4, **does** declare `test_diary`, and is byte-identical to `schema_embed.sql` — which is `T038`'s brief. The id was repurposed; the premise was stale on all three counts |
+| `T048` | "`pi-msub` identity defect — stable claim instead of secret …" | **already fixed in an earlier wave**: `attempts=0`, note *"already fixed … mutant C2b kills pre-fix 23/46, fix 69/69"* |
+
+So an id is a **slot**, not a description. Before starting a row, read its `note` **and** `git log --grep <id> /
+-S<the symbol it names>`; before reporting it done, write the measured outcome into `--note` so the next
+session inherits evidence instead of a claim. The same trap applies to `T006` (`CON-624`), whose *"operator
+act"* was provably false.
+
+**3. My own measurement bugs — the count is 9, only some of which are recorded in the tree.** The conductor's
+session tally is **nine** ad-hoc instrument defects. Six are named here with the evidence that survives, and
+the honest statement is that **the remaining three live only in the session transcript — which is precisely
+why the count must not be trusted and the rules must be**:
+
+| # | Defect | Evidence | Rule |
+| --- | --- | --- | --- |
+| 1 | Read column `$3` of the queue as `state`; `$3` is the **brief**, so a census printed task titles as states | reproduced 2026-12-07 in this session; correct field is `$4` | name the column, or use the tool's own `status` subcommand |
+| 2 | Read `rc=$?` **after a pipe**, so `head`/`cut` reported its own status — the `msub` probe printed `rc=0` for a command that exits **2** | reproduced 2026-12-07T18:25Z: `rc=2` only after `out=$(…); rc=$?` | §11.4.273(g): capture the status before any other expansion can overwrite it |
+| 3 | `seed` split the task line on whitespace and took index `[2]`, which is `']'`, so **the entire queue was keyed on one bogus id** | recorded in-source in `seed()`'s own comment (the id is at index 3) | a parser that yields one repeated key everywhere has parsed nothing |
+| 4 | A validator reported **31 recent-work FAILs** from `fingerprint: {"head": "nogit"}` and a temp `root` that had already been deleted — every artefact with a real 40-char SHA was PASS | `## CORRECTIONS` §1 above; fixed at root with `RECENT-WORK: BLIND`, exit 2 | an instrument that cannot establish WHICH TREE it measured has produced no measurement |
+| 5 | The mutation ratchet read `artefact=0` while **94 of 347 gates were `unknown`** — "no gate is artefact-class" was a consequence of not looking; reading 30 real bodies found **2** | `## CORRECTIONS` §4 above | `unknown`/`BLIND` is never zero |
+| 6 | `ps -eo pcpu` read as current CPU, but it is a **lifetime average** | `## CORRECTIONS` §5 above | sample `/proc/<pid>/stat` fields 14+15 over a window |
+
+The standing rule they produce: **a count is a lead; the lines are the finding** (§11.4.201(6), §11.4.273).
+Every number in this document is unverified until you re-run the command beside it.
 
 > **REV 13 (2026-12-06) — mission v75; live rows RE-MEASURED at REV 14.** The sections below REV 13 are
 > the 2026-12-04 state and are kept for the decision trail. Read this block first: it supersedes their
