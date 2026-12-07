@@ -325,12 +325,29 @@ availability would require an authenticated model call, which this audit deliber
 
 Consequences, exactly:
 
+- A declared model takes the extension's `api` when it does not carry its own: `provider-composer.js:136` —
+  `const api = definition.api ?? (type === "chat" ? config.api : undefined) ?? defaults?.api;`, written into the
+  model at `:144`.
+- An **undeclared** base model is never given the extension's `api`; only `baseUrl` and `compat` are adjusted
+  (`provider-composer.js:168-171`).
+
+So the composition rule, applied to `@zgltyq`, is not "the provider switches protocol" but "four models switch
+protocol while two do not":
+
 | Package | Provider id affected | Effect on the built-in `kimi-coding` |
 |---|---|---|
-| `@zgltyq/pi-provider-kimi-code` | `kimi-coding` (`index.ts:1004`) | Overrides `baseUrl` to `https://api.kimi.com/coding` and `api` to `anthropic-messages` (`index.ts:42-47,1005-1007`) for the whole provider; replaces 4 of the 6 models; `k3.1-pro` / `k3.1-pro-highspeed` survive because they are not declared by the package. **This is the only package that changes the transport protocol of the already-authenticated provider** |
+| `@zgltyq/pi-provider-kimi-code` | `kimi-coding` (`index.ts:1004`) | Overrides `baseUrl` to `https://api.kimi.com/coding` and `api` to `anthropic-messages` (`index.ts:42-47,1005-1007`); replaces 4 of the 6 models; `k3.1-pro` / `k3.1-pro-highspeed` survive but are **not** re-declared, so they keep `api: openai-completions` while inheriting the new `/coding` baseUrl (`provider-composer.js:168-171` overrides `baseUrl`/`compat` only, never `api`, for base models). **This is the only package that changes the transport of the already-authenticated provider** — and it leaves the provider split across two protocols |
 | `pi-provider-kimi-code` | `kimi-coding` (`src/constants.ts:152`) | Also collides on the id. Defaults to `openai` (`src/constants.ts:95-100`), so it keeps the built-in transport; it replaces the model catalogue with API-discovered ids |
 | `pi-kimi-coder` | `kimi-coder` (`extensions/index.ts:35`) | **No id collision.** A third, parallel Kimi provider alongside the built-in |
 | `pi-multi-account` | `kimi-coding` **and** `kimi-coding-account-N` | Deliberately additive: `index.ts:10460-10461` re-registers the base only to install `streamSimple: trackedKimiStream` while keeping `api: kimiBootstrap[0].api` — the built-in's own api (`index.ts:4091`) — and `index.ts:4092-4108` clones the **live host catalogue** into each slot, falling back to `DEFAULT_KIMI_MODELS = ["k3","k3-256k","kimi-for-coding","kimi-for-coding-highspeed"]` (`index.ts:3102-3107`) only when the host registry yields nothing |
+
+**Consequence of the split, stated at its evidential limit.** `@zgltyq`'s four declared models are reached on
+`https://api.kimi.com/coding` with `anthropic-messages`; the two undecorated built-in models keep
+`openai-completions` but inherit the same `https://api.kimi.com/coding` base regardless — the `/v1` segment that
+pi-ai's own catalogue carries (`providers/kimi-coding.js:10` = `https://api.kimi.com/coding/v1`) is dropped. Whether
+`api.kimi.com` accepts an OpenAI-compatible call on `/coding/chat/completions` instead of `/coding/v1/chat/completions`
+is **UNVERIFIED** — no request was issued. What is verified is that the installed provider's paths would no longer
+match its own catalogue.
 
 ### 7.2 Duplication verdict
 

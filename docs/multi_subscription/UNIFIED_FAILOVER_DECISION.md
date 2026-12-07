@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T14:28:17Z |
+| Last modified | 2026-12-07T14:34:45Z |
 | Status | decided |
 | Status summary | Decision: `pi-multi-account` 1.29.0 is the single failover owner for every leg of the operator pool (Claude subscriptions, Kimi subscriptions, and the existing API-token providers); `pi-claude-tether` is NOT installed alongside it. Decided on three verified code facts, the load-bearing one being that tether's Claude accounts cannot be a rotation *destination* in multi-account — so a combined install can never be one pool, only two pools with two failover actors on the same turn. |
 | Authority | Investigation performed 2026-12-07 against `pi-multi-account@1.29.0` (npm tarball sha256 `af71e08f…4611b3`) and `pi-claude-tether@0.13.3` (npm tarball sha256 `16c8185d…6d2dc5`). Line citations are into those unpacked tarballs. No installation, no host change, no credentials read. |
@@ -397,3 +397,30 @@ grep -n 'PI_CLAUDE_TETHER_ACCOUNTS\|accounts/N/claude-config' /tmp/tether-probe/
 - It does not claim multi-account's Anthropic leg is authorized for Anthropic subscriptions. That is operator-owned (F7).
 - It does not translate into a §11.4.65 export set. `UNIFIED_FAILOVER_DECISION.md` is a decision record under `docs/multi_subscription/`, not one of the §11.4.60 composite-sync classes; regeneration of HTML/PDF siblings, if required by a wider export policy, is owed follow-up work, not claimed here.
 - It installed nothing, changed no host state, and staged nothing.
+
+## 13. CORRECTION — my own falsification was wrong (2026-12-08)
+
+I previously reported that the operator's draft guide was WRONG about failover being a
+`/claude-accounts` menu toggle and that the real route was only `PI_CLAUDE_TETHER_FAILOVER=1`.
+**That falsification was itself false.** Verified against package source:
+
+- `src/accounts.ts:14-16` — failover is OFF unless enabled in the settings FILE (`failover: true`,
+  set with `/claude-accounts failover on`) **or**, per process, by `PI_CLAUDE_TETHER_FAILOVER`.
+  A recognised variable **overrides** the file.
+- `src/accounts.ts:341-357` — env `1|true|yes` on, `0|false|no` off, any other value ignored with a
+  notice and falls through to the file.
+- `src/account-command.ts:277-291` — `/claude-accounts failover on` persists it to the file.
+
+**The operator's toggle claim was CORRECT.** The stale line `docs/ACCOUNT-FAILOVER.md:3` ("OFF unless
+`PI_CLAUDE_TETHER_FAILOVER=1`") is the self-contradicting document — it never mentions
+`/claude-accounts failover`, while `README.md:30` and `docs/DETAILS.md:63,85` document the toggle as
+the primary route. I based a falsification on the stale doc instead of reading the code.
+
+This is recorded, not quietly edited, because I asserted it to the operator and acted on it.
+
+**Does the architecture decision change?** No. The reason to prefer `pi-multi-account` as the single
+failover owner is that `pi-claude-tether` registers its own Anthropic provider — two owners of one
+Anthropic turn. That code fact is independent of the toggle question and stands.
+
+**What does change:** had tether been chosen, `/claude-accounts failover on` is a valid and persisted
+route, and the env var is an override, not the only switch.
