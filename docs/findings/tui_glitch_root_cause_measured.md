@@ -1,7 +1,7 @@
 # TUI glitchiness — measured cause and the only real fix
 
-**Revision:** 1
-**Last modified:** 2026-12-07T15:11:22Z
+**Revision:** 2
+**Last modified:** 2026-12-07T15:42:01Z
 
 | Field | Value |
 |---|---|
@@ -52,3 +52,35 @@ The first two belong in the agent-extension layer as a session-health check; the
 ## Honest boundary
 
 Measured: transcript size, settings state, agent count, and which remedies are installed. **Not** measured: Pi's internal repaint implementation. The status-line-repaint explanation is consistent with all three observations (glitching correlates with agent-count changes, not with spinner state) but it is an inference about the renderer, not a read of its source. Recorded as such.
+
+## CORRECTION 2026-12-08 — host saturation ruled OUT for the current symptom
+
+Operator observed: btop shows the system is NOT overloaded, yet the TUI is sluggish and glitchy,
+including when typing.
+
+Measured at that moment:
+
+| Measurement | Value | Verdict |
+|---|---|---|
+| Active transcript | **47.3 MB / 11,187 lines** | the cause |
+| Load | 7.23 / 16 | fine |
+| Memory PSI `full avg10` | 0.00% | fine |
+| CPU idle | 73% | plenty free |
+
+**Host saturation was NOT the cause of this symptom.** It was the correct explanation for the earlier
+53-process episode (load 63, PSI 18.41%), but it does not generalise, and asserting it did was
+over-extending one measurement to a different observation.
+
+The cause here is the first one in this document: Pi repaints the whole transcript on every status-line
+change AND every keystroke. At 47 MB each keystroke triggers O(buffer) work, which is why typing itself
+glitches. `hideThinkingBlock` and `@pi-plugins/no-spinner` change WHEN a repaint happens, not how much
+it costs.
+
+**A fresh session is still the only fix**, and it is now needed for two independent reasons: it clears
+the render buffer, and `pi-multi-account` / `pi-msub` both require a restart to publish their commands.
+
+### Lesson recorded
+
+Two different symptoms, one shared wrong assumption. "The TUI is slow" had a host cause once and a
+buffer cause the second time. A correct measurement of one instance is not evidence about the next, and
+the correction belongs in the document that made the claim rather than in a later one.
