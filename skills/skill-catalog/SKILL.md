@@ -32,7 +32,7 @@ not been removed — it is inactive. Look here before improvising from memory.
 
 ```bash
 constitution/scripts/skill_activation/skill_activate.sh list
-```
+```text
 
 `[*]` = active now · `[ ]` = available, not loaded.
 
@@ -40,7 +40,7 @@ constitution/scripts/skill_activation/skill_activate.sh list
 
 ```bash
 constitution/scripts/skill_activation/skill_activate.sh activate <name>
-```
+```text
 
 Activation takes effect in THIS running session — the skill appears in your
 available-skills list within the same session, no restart. If activation fails,
@@ -51,7 +51,7 @@ NOT available" and say so, never assume it loaded.
 
 ```bash
 constitution/scripts/skill_activation/skill_activate.sh deactivate <name>
-```
+```text
 
 This unlinks it so the NEXT session does not pay for it. It does not shrink the
 current session (the platform caches an already-loaded skill).

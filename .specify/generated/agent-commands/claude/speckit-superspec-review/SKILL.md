@@ -28,9 +28,9 @@ Run code review against spec requirements using review skills.
 
 ## Usage
 
-```
+```text
 /speckit.superspec.review [scope]
-```
+```text
 
 **Scope**: Optional file paths, spec number, or "all changes". Defaults to the latest feature.
 

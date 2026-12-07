@@ -39,13 +39,13 @@ following the pointer recorded by the v74 mission
 (`docs/mission/v74/P7_llm_catalog_integration_plan.md`, "Subject repository"), which names
 `/mnt/DATA1TB/projects/llm_catalog`.
 
-```
+```bash
 $ git -C /mnt/DATA1TB/projects/llm_catalog ls-files | wc -l          -> 227
 $ ... ls-files '*.go' | wc -l                                        -> 111
 $ ... ls-files '*_test.go' | wc -l                                   -> 59
 $ go test -list '.*' ./... | grep -c '^Test'                         -> 588
 $ git -C ... log --oneline -1                                        -> 51b57b2 chore(constitution): track QWEN.md and helix-deps.yaml …
-```
+```text
 
 Single Go module at the root (`module llm-catalog`, `go 1.26.0`), so `go build|vet|test ./...`
 are whole-tree commands — which is why a stray non-module `.go` file anywhere under the tree
@@ -53,27 +53,27 @@ are whole-tree commands — which is why a stray non-module `.go` file anywhere 
 
 ### 1.2 The submodule
 
-```
+```bash
 $ cat .gitmodules
 [submodule "submodules/constitution"] path = submodules/constitution
                                       url  = ssh://git@codeberg.org/HelixDevelopment/constitution.git
 [submodule "submodules/simkl-service"]  url = git@github.com:milos85vasic/simkl-service.git
 [submodule "submodules/superspec"]      url = git@github.com:WangX0111/superspec.git
-```
+```text
 
 The consumer's submodule clone has exactly **one** remote (`origin` → codeberg), so what the
 consumer can fetch is codeberg's `main`, not this checkout's HEAD.
 
 Integration state measured:
 
-```
+```bash
 $ bash submodules/constitution/scripts/setup.sh --check-only                  exit 0
   post_update_hook.sh: OK
   project post-merge: in sync (sha256 589ec102de8f…)
   submodule post-checkout consumer: in sync (sha256 dd8885dbbeed…)
 $ git config --local --get constitution.autopropagate                          true
 $ ls .git/hooks/                                                               post-merge (28824 B)
-```
+```text
 
 ### 1.3 The pin, and three different values of it
 
@@ -118,22 +118,22 @@ distinct scripts:
 
 ### 2.1 `scripts/update_constitution.sh` — the consumer-facing pin bumper
 
-```
+```text
 bash submodules/constitution/scripts/update_constitution.sh --check          # plan only
 bash submodules/constitution/scripts/update_constitution.sh --ref <sha>      # bump gitlink
-```
+```text
 
 It finds the submodule and the project that records it, refuses (exit 3) when the submodule has
 local changes, and by default targets a **release tag** — which is the root of defect I1
 (§4.1). Measured today:
 
-```
+```bash
 $ bash submodules/constitution/scripts/update_constitution.sh --check        exit 0
 before: 6880453a6b19398bf87fa25dd3ba67c89e2f2307
 target: helixconstitution-v73.8 = 7fa68731e2bf9263973011f8c4a044c8d8c83518
 UPDATE_AVAILABLE=no
 already up to date: current 6880453a… is ahead of helixconstitution-v73.8
-```
+```text
 
 The consumer is told "no update available" while it is **22 commits behind the published tip
 and 125 behind this checkout**. This is the single defect that most directly breaks the
@@ -142,11 +142,11 @@ stale.
 
 ### 2.2 `scripts/update.sh` — the recursive, verify-before-rewrite updater
 
-```
+```text
 bash submodules/constitution/scripts/update.sh --root submodules/constitution [--dry-run] [--no-fetch]
                                                   [--only PATH] [--timeout SEC] [--max-depth N] [--no-hook]
                                                   [--restore FILE]
-```
+```text
 
 1885+ lines. It refuses a repository with an operation in progress / unmerged files / a held
 `index.lock`; fetches every remote and takes the freshest that has the branch; writes a
@@ -171,10 +171,10 @@ Exit codes: `0` updated-or-current (a SKIP does not fail), `1` FAILED, `2` usage
 
 `llm_catalog` does **not** call the constitution's gates from its own CI. Measured:
 
-```
+```bash
 $ grep -rl "submodules/constitution" --include=*.sh --include=Makefile . | grep -v '^./submodules/'
    (no match)
-```
+```text
 
 `scripts/ci-local.sh` contains no constitution reference at all. Constitution enforcement in
 this project is therefore **advisory** — it happens only when an agent or the operator runs the
@@ -217,7 +217,7 @@ Agent-facing additions still **untracked** in the consumer (so invisible to a fr
 
 The two failing sweep checks, with their own output:
 
-```
+```text
 FAIL: CONST-053 — a generated log tracked at config/custody_ratchet_adoptions.log
 SWEEP|CONST-053-gitignore|FAIL|1|§11.4.32(2) / CONST-053 / §11.4.30
 
@@ -227,7 +227,7 @@ CUSTODY-FINDING[RATCHET-GROWTH]: CON-313 unguarded and not in the ratchet snapsh
 CUSTODY-FINDING[L2-NO-GUARD]:   CON-313 no guard_registry row keyed to this exact id
 CUSTODY: done=67 complete=4 incomplete=63 ratchet=61 new=2
 VERDICT: FAIL                                     # CON-STATUS-CUSTODY-SWEEP
-```
+```text
 
 The §11.4.32 sweep's verdict is explicit about consequence: *"the new constitution HEAD MUST NOT
 be treated as canonical until every one is resolved with positive evidence."*
@@ -241,9 +241,9 @@ be treated as canonical until every one is resolved with positive evidence."*
 `make ci` → `scripts/ci-local.sh` (CI is **local-only by operator decision**; there is no
 GitHub Actions or GitLab pipeline and the header forbids adding one). Stages, in order:
 
-```
+```text
 fmt build vet test api-contract python-provider logo shellcheck phase1
-```
+```text
 
 `GOCACHE`/`TMPDIR`/`GOTMPDIR` are redirected to `/mnt/DATA7TB/llm_catalog/{gocache,tmp}` before
 any Go command runs, with a hard guard that fails if the redirect ever points at the root
@@ -251,7 +251,7 @@ filesystem (this host's `/` has been at 100 % before).
 
 ### 5.2 Measured today — the suite is green
 
-```
+```bash
 $ ./scripts/ci-local.sh                                                  exit 0
 STAGE                                  RESULT  TIME
 gofmt (tracked .go files)              PASS    1s
@@ -264,7 +264,7 @@ readme logo                            PASS    4s
 shellcheck                             PASS    0s
 phase1 suite (test_phase1.sh)          SKIP    0s
 RESULT: PASS — every stage that ran passed.
-```
+```text
 
 `go list ./...` (the v74 I5 breaker) now returns **exit 0, 24 packages, 0 errors**; control
 needle `go list ./pkg/...` exit 0. The four stray `package main` fixtures inside the
@@ -296,10 +296,10 @@ own output; nothing in the project does that for it.
 (it needs a live SMB share, real credentials and a long runtime). It is `make ci-phase1` /
 `./scripts/ci-local.sh --phase1`. Six test groups:
 
-```
+```text
 test_fresh_scan  test_schema  test_rescan_update  test_endpoint_enable_disable
 test_subtitle_matching  test_api_server
-```
+```text
 
 It builds `./bin/catalog` and `./bin/api` if absent, resolves storage paths through
 `"$BINARY" paths` (never a hardcoded `./data`), backs up the DB, runs, restores, and prints
@@ -361,7 +361,7 @@ bash submodules/constitution/scripts/setup.sh --check-only
 bash submodules/constitution/scripts/deps_manifest/verify_helix_deps_manifests.sh --root .
 bash submodules/constitution/scripts/verify-all-constitution-rules.sh
 bash submodules/constitution/scripts/sync/verify_constitution_latest.sh --root .
-```
+```text
 
 ### 6.2 Preconditions that are NOT met, so a fully exhaustive cycle cannot run as-is
 
@@ -387,9 +387,9 @@ default the target to upstream `main`, make the tag opt-in.
 
 ### B. The §11.4.31 dependency-manifest gate is **BLIND**, not PASS, from inside the consumer — **BLOCKING, regressed (v74 I11)**
 
-```
+```text
 VERDICT: BLIND (pass=12 fail=0 blind=2 skip_third_party=19 known=0)   exit 2
-```
+```text
 
 `submodules/constitution/submodules/{helixqa,challenges}` are own-org and not checked out, so
 their rows cannot be verified. BLIND is correctly not a PASS, but the check has now gone
@@ -423,11 +423,11 @@ committed; nothing in the project prevents it recurring.
 
 ### F. The consumer has **tracked build artifacts** — §11.4.30 violation, **new finding, blocking by rule**
 
-```
+```bash
 $ git ls-tree -r -l HEAD | sort -k4 -nr | head -2
 18904818  main          # ELF 64-bit LSB executable, Go BuildID … not stripped
  9112571  smoketest     # ELF 64-bit LSB executable, Go BuildID … not stripped
-```
+```text
 
 `main` (18.9 MB) and `smoketest` (9.1 MB) are compiled Go binaries **committed to git**, while
 `.gitignore` ignores `/catalog` and `bin/` for exactly that reason and annotates "Compiled Go

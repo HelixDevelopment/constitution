@@ -27,9 +27,9 @@ Show current project progress, feature status, and superpowers detection results
 
 ## Usage
 
-```
+```text
 /speckit.superspec.status [spec-number|all]
-```
+```text
 
 ## Process
 
@@ -41,7 +41,7 @@ Show current project progress, feature status, and superpowers detection results
 4. For each spec directory, read `progress.yml` (or infer progress from existing files)
 5. Display a status summary:
 
-```
+```text
 Superspec Project Status
 ========================
 Constitution: Done (2026-04-22)
@@ -53,7 +53,7 @@ Features:
   003-settings     [#---------] specify (Phase 1/6) — draft
 
 Suggested next step: /speckit.superspec.execute 001
-```
+```text
 
 6. If no `.specify/` exists, suggest: "No superspec project found. Run
    `/speckit.constitution` to get started."

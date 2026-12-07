@@ -28,9 +28,9 @@ Generate a phased task breakdown using writing-plans skills.
 
 ## Usage
 
-```
+```text
 /speckit.superspec.tasks [spec-number|spec-path]
-```
+```text
 
 ## Process
 

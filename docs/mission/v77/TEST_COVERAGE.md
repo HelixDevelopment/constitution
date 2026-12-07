@@ -36,7 +36,7 @@ HelixQA                 1  PARTIAL  ok             -
   submodule             -  present  NOTE
 TOTALS: rows=1419 runall=14  COVERED=13 (unproven=0) PARTIAL=2 SKIPPED=0 types=15
 OK: measured reality matches the recorded §11.4.27 test-type matrix (every manifest path exists; every COVERED type is proven by a mutation test or an observed-RED record)
-```
+```text
 
 So the recorded state is **COVERED=13, PARTIAL=2 (full-automation, HelixQA), SKIPPED=0** —
 the same shape the mission brief carried in. The gate is honest about what it proves: it
@@ -53,7 +53,7 @@ independent census I ran over `git ls-files`:
 
 ```text
 census: go/entry=5 js/entry=5 js/excluded=5 py/entry=44 py/excluded=51 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=659 sh/excluded=43 sh/fixture=124 sh/member=408 total=1419
-```
+```text
 
 Entry rows: 5+5+44+13+659 = **726** — matching `awk '$3=="entry"'` at 726. A second,
 independent census over tracked files (test-named files under `tests/` or `*/tests/`,
@@ -79,7 +79,7 @@ measured it by running the real planner (`scripts/full_suite/run_full_suite.py`)
 
 ```text
 HEAVY-ROTATION: enabling 20 of 358 heavy gate-mutation unit(s) (cursor -> 20); full coverage over ceil(358/20) runs. The default set remains PARTIAL by construction -- this bounds the gap, it does not close it.
-```
+```text
 
 | Plan | RUN units | SKIPPED-heavy |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ SKIPPED-heavy tests/sync/test_perf.sh  (heavy_excluded (member of tests/sync/run
 SKIPPED-heavy tests/install/test_stress_perf.sh  (heavy_excluded (member of tests/install/run_all.sh))
 SKIPPED-heavy tests/pi-constitution/test_stress_perf.sh  (heavy_excluded (member of tests/pi-constitution/run_all.sh))
 SKIPPED-heavy tests/prompts/test_rotate_stress_perf.sh  (heavy_excluded (member of tests/prompts/run_all.sh))
-```
+```text
 
 This is the still-open half of the known gap from the mission brief. The gap moved, it did
 not close: rows for `performance` and `benchmarking` now exist in the manifest (7 and 2),
@@ -151,13 +151,13 @@ PASS benchmarking.lumen_reported the Lumen route reported a verdict for all 7 qu
 #   lumen      questions=7 calls=7 bytes=0 est_tokens=0 hit=0 miss=0 empty=0 error=0 blocked=7
 benchmarking: PASS=5 FAIL=1
 # evidence kept for the failing run: /mnt/DATA7TB/claude-tmp/test-bench.jW8KOC
-```
+```text
 
 **The exact failing assertion** is `tests/bench/test_retrieval_benchmark.sh:133`:
 
 ```bash
   fail "benchmarking.determinism the $N repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence"
-```
+```text
 
 It fires because the harness (`scripts/bench/retrieval_bench.py`) exits non-zero when the
 three repeats' canonical hashes differ. Measured per-repeat hashes and the differing cells,
@@ -168,7 +168,7 @@ repeat 1/3 canonical=4a28cd3b2350e508
 repeat 2/3 canonical=a95a270a2fb2c09f
 repeat 3/3 canonical=ee8bda0e70f60131
 determinism: DIVERGED (n=3, canonical=4a28cd3b2350e508)
-```
+```text
 
 ```text
 --- diff results.rep1.tsv results.rep2.tsv
@@ -185,7 +185,7 @@ determinism: DIVERGED (n=3, canonical=4a28cd3b2350e508)
 2c2
 < M1  semantic  py  grep  HIT  2  4920311  1230078  top=AGENTS.html(+read=capped)
 > M1  semantic  py  grep  HIT  2  4927263  1231816  top=AGENTS.html(+read=capped)
-```
+```text
 
 Root cause of the divergence, as far as this session measured it:
 
@@ -240,11 +240,11 @@ The two SKIPs, verbatim, because both matter:
 ```text
    SKIP reason=host_noise: repetitions of the same level varied by more than 60% of their median: P8(166%)
    The host was too contended to measure scaling. This is NOT a pass and NOT a failure (§11.4.3).
-```
+```text
 
 ```text
 SKIP helixqa.go_build the Go QA framework is NOT buildable in this hub: 6 of 8 go.mod replace target(s) unsatisfied: [../doc_processor — declared-not-incorporated, exists upstream at git@github.com:HelixDevelopment/DocPr…
-```
+```text
 
 `helixqa` therefore exercises **only** its anti-bluff scanner self-test and pin check; the
 HelixQA framework itself never builds here, which is exactly what `PARTIAL` means for it.
@@ -263,7 +263,7 @@ with
     if not heavy and rotate_heavy:
                      ^^^^^^^^^^^^
 UnboundLocalError: cannot access local variable 'rotate_heavy' where it is not associated with a value
-```
+```text
 
 and a real (non-`--list`) default run reproduces it —
 `bash scripts/run_full_suite.sh --allow-unvalidated-recent-work --only ZZZ_NO_SUCH_UNIT` → the

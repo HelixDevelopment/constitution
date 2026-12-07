@@ -92,7 +92,7 @@ that it finished (§11.4.6 no-guessing, §11.4.108 verify-before-report).
 The MCP server is the `scheduled-work-engine` Go binary. Build it once:
 ```bash
 bash plugins/scheduled-work/build.sh   # or: cd scripts/scheduled-work-engine && go build -o bin/scheduled-work ./cmd/scheduled-work
-```
+```text
 Registration: `mcp/scheduled-work-mcp.json` (project-scoped) or the Claude Code
 plugin `plugins/scheduled-work/`.
 

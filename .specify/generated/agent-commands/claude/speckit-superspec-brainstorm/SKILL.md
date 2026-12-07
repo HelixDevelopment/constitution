@@ -28,9 +28,9 @@ Deep-dive edge cases and refine a spec document using brainstorming skills.
 
 ## Usage
 
-```
+```text
 /speckit.superspec.brainstorm [spec-path] [focus-topic]
-```
+```text
 
 **Example**: `/speckit.superspec.brainstorm specs/001-develop/spec.md "Discuss the Edge Cases in the requirements document and confirm how to resolve these scenarios."`
 

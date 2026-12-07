@@ -24,9 +24,9 @@ version: 1.1.0
 
 Every stream, agent, subagent, flow, shell and command shows the same label:
 
-```
+```text
 (T<N>/<branch> - <alias> - <model> - <effort>)        e.g. (T3/feature/label-sync - claude2 - sonnet - xhigh)
-```
+```text
 
 The label is **data on a bus**, not text you remember. When the operator switches
 the Claude alias, every follower's label changes in the same write. A label you
@@ -43,14 +43,14 @@ the constitution submodule lives in THIS project (often `constitution/` or
 ```bash
 bash <C>/scripts/label-sync/labelctl.sh label "$LABEL_SYNC_ENTITY_ID"   # an entity you know
 bash <C>/scripts/multitrack/track_branch_label.sh                       # this checkout + live session (canonical labeler)
-```
+```text
 
 or, when the `label-sync` MCP server is attached, call **`label_get`** (by `id`
 or by Claude `session_id`) and use the returned `label` verbatim:
 
-```
+```text
 Agent(description="(T3/feature/label-sync - claude2 - sonnet - xhigh) fix the parser tests", …)
-```
+```text
 
 Rules that follow from this:
 
@@ -82,7 +82,7 @@ When the operator says "switch to claude2 / use opus xhigh":
 
 ```bash
 bash <C>/scripts/label-sync/labelctl.sh switch-alias --alias claude2 --model opus --effort xhigh
-```
+```text
 
 or MCP `label_switch_alias {alias, model?, effort?}`. State only what you were
 told: an unspecified model/effort renders `?` — **do not guess them**. The
@@ -112,19 +112,19 @@ alias). Never register entities on behalf of others.
 
 ## Troubleshooting (short)
 
-* **`?` in a field** — nothing could be derived (non-git cwd, unknown model).
+- **`?` in a field** — nothing could be derived (non-git cwd, unknown model).
   Report it; do not fill it.
 
-* **`[stale]` / state `unknown`** — no heartbeat within the TTL and no live pid
+- **`[stale]` / state `unknown`** — no heartbeat within the TTL and no live pid
   proves the owner. A heartbeat revives it. Staleness itself never deletes;
   only an entity whose LOCAL pid is provably gone is swept after
   `LABEL_SYNC_STALE_SWEEP` (15 min by default) — see CONTRACT.
 
-* **Old alias after a switch** — that entity has `follow_active=false`
+- **Old alias after a switch** — that entity has `follow_active=false`
   (per-process truth, e.g. resumed under another alias). Check
   `labelctl.sh get --id ID --json | jq .follow_active`.
 
-* **No bus / exit 2** — `<C>/scripts/label-sync/labelctl.sh verify`; exit 2 means *cannot determine*,
+- **No bus / exit 2** — `<C>/scripts/label-sync/labelctl.sh verify`; exit 2 means *cannot determine*,
   which is never a pass. Details: `references/troubleshooting.md`.
 
 ## Honest scope

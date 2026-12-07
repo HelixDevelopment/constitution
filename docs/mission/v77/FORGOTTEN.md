@@ -66,14 +66,14 @@ LEDGER-FAIL: ratchet violated — unimplemented=13 exceeds checked-in baseline=0
 LEDGER: unimplemented=13 baseline=0 fails=1
 ❌ CM-GATE-LEDGER-RATCHET: FAIL
 EXIT=1
-```
+```text
 
 Its own paired mutation test fails at the same seam, with the control row naming the cause exactly:
 
 ```text
 MUTATION-TEST-FAIL: T6 control: the REAL checked-in inputs did not PASS —
 T6 cannot attribute a FAIL to the deletion
-```
+```text
 
 The 13 are not 13 missing gates. Read one at a time:
 
@@ -224,7 +224,7 @@ $ bash scripts/sync/verify_upstream_parity.sh --repo . ; echo EXIT=$?
   BEHIND  git@gitverse.ru:helixdevelopment/HelixConstitution.git      tip a459d925…
   BEHIND  ssh://git.m3w.org:2222/Helix/constitution.git               tip a459d925…
 RESULT: BEHIND-OR-DIVERGED (9 finding(s), 0 undetermined) -- exit 1
-```
+```text
 
 Confirmed independently after a real `git fetch --all --prune` (not a stale ref reading): `git rev-list --count refs/remotes/<r>/main..main` = **103** for all five `origin`-class remotes at `59b50c77`, and **104** at the later HEAD `457b2372`. The parity tool covers **9** upstreams — four more than the configured remotes — and all 9 are behind.
 
@@ -363,7 +363,7 @@ python3 -c "import json;print(json.load(open('.claude/settings.json'))['hooks'][
 # XR-5 — the clean probes, with their controls
 grep -rnE '(TODO|FIXME|XXX|HACK)' --include=*.sh --include=*.py scripts/ | wc -l                    # 40, all detector text
 bash scripts/gates/cm_python_lint_ratchet.sh | tail -1                                              # PASS 371 <= 2980
-```
+```text
 
 ---
 

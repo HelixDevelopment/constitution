@@ -28,9 +28,9 @@ Orchestrate implementation with TDD, subagents, and review gates.
 
 ## Usage
 
-```
+```text
 /speckit.superspec.execute [spec-number|spec-path]
-```
+```text
 
 ## Process
 

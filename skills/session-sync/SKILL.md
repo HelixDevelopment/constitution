@@ -93,7 +93,7 @@ bash constitution/skills/session-sync/session-sync.sh --quick user@host /path/to
 # Preview without copying:
 
 bash constitution/skills/session-sync/session-sync.sh --dry-run user@host /path/to/project
-```
+```text
 
 ## What it syncs
 

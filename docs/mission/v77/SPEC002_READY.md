@@ -29,7 +29,7 @@ $ echo $?
 
 $ git add --dry-run .specify/feature.json
 add '.specify/feature.json'
-```
+```text
 
 The un-ignore is **narrow and commented**: `.specify/.gitignore` keeps every other rule
 (`extensions/*/local-config.yml`, `extensions/.cache/`) as-is and adds a six-line rationale above
@@ -47,7 +47,7 @@ $ bash .specify/scripts/bash/check-prerequisites.sh --json --paths-only
  "TASKS":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/tasks.md"}
 $ echo $?
 0
-```
+```text
 
 Before the fix the same call printed
 `ERROR: Feature directory not found. Set SPECIFY_FEATURE_DIRECTORY or run the specify command to
@@ -61,7 +61,7 @@ ERROR: plan.md not found in /home/milosvasic/Projects/constitution/specs/002-v77
 Run /speckit-plan first to create the implementation plan.
 $ echo $?
 1
-```
+```text
 
 `Feature directory not found` → `plan.md not found` is the difference the blocker fix bought: the
 script now reaches the plan stage of its own ordering instead of stopping at path resolution.
@@ -82,7 +82,7 @@ $ specify check
 Specify CLI is ready to use!
 $ echo $?
 0
-```
+```text
 
 No git branch was created (§11.4.288): `create-new-feature.sh` only computes `BRANCH_NAME`, and
 `git status` shows `specs/002-v77-efficiency-closure/` as the only new spec state on `main`.
@@ -100,7 +100,7 @@ $ grep -cE '^### User Story' specs/002-v77-efficiency-closure/spec.md
 5
 $ python3 … # every markdown link fragment resolves against the file's own headings
 links 16 bad 0
-```
+```text
 
 ## 3. Exact next commands
 
@@ -134,7 +134,7 @@ bash .specify/scripts/bash/resolve-template.sh tasks-template > specs/002-v77-ef
 
 # ── 3. GATE  (the pre-implement gate: succeeds only once plan.md + tasks.md both resolve)
 bash .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
-```
+```text
 
 Optional, only when the session has the Claude-Code skill layer (Route A — see `SPECKIT_STATE.md` §11):
 
@@ -142,7 +142,7 @@ Optional, only when the session has the Claude-Code skill layer (Route A — see
 /speckit-specify                     # already done via the scripts (Route B)
 /speckit-plan
 /speckit-tasks
-```
+```text
 
 `setup-plan.sh` **will not overwrite an existing `plan.md`** — it reports
 `Plan already exists …, skipping template copy`. That makes step 1 safe to re-run, and it also means a

@@ -39,7 +39,7 @@ These are the highest-severity class: they are not plans, they are statements of
 ```bash
 # normal use is through the replay script, not directly
 bash scripts/fastcycle/verify/baseline_replay.sh --config fastcycle.yaml ...
-```
+```text
 
 and `:93` states it again as a fact: *"`scripts/fastcycle/verify/baseline_replay.sh` — the entry
 point that `exec`s into this module."*
@@ -57,7 +57,7 @@ type.
 
 ```json
 "command": "scripts/scheduled-work-engine/bin/scheduled-work",
-```
+```text
 
 and `plugins/scheduled-work/.mcp.json:4` declares the same path rooted at
 `${CLAUDE_PLUGIN_ROOT}/../../`.
@@ -111,7 +111,7 @@ typos: whatever renders these usage blocks appends `.sh` to a name that already 
 
 ```bash
 bash scripts/gates/cm_zero_findings_sweep.sh
-```
+```text
 
 Measured: no file named `cm_zero_findings_sweep.sh` exists. The real zero-findings artefacts are
 `scripts/audit/zero_findings_sweep.sh` (the §11.4.261 sweep, whose companion doc is
@@ -210,7 +210,7 @@ consecutive PROVISIONAL pre-releases the row cites (v73.3, v73.4, v73.5, v73.6) 
 RED+GREEN verdict pair → class-matched evidence*. The repository ships the sweep that checks it.
 Running it on this tree:
 
-```
+```bash
 $ bash scripts/gates/cm_status_custody_sweep.sh ; echo "exit=$?"
 CUSTODY-FINDING[RATCHET-GROWTH]: CON-313 unguarded and not in the ratchet snapshot: a done-claim may not join the backlog
 CUSTODY-FINDING[L2-NO-GUARD]: CON-313 no guard_registry row keyed to this exact id
@@ -218,7 +218,7 @@ CUSTODY-FINDING[L2-NO-GUARD]: CON-313 no guard_registry row keyed to this exact 
 CUSTODY: done=105 complete=49 evidence_only=0 incomplete=56 ratchet=45 new=11
 VERDICT: FAIL
 exit=1
-```
+```text
 
 Read plainly: of 105 items claiming a done-ish status, 49 hold the full chain, 56 do not, and 11
 done-claims have no guard at all and are not even in the ratchet snapshot that is supposed to hold the

@@ -102,9 +102,9 @@ line in the item body. A new `Bug` starts with `**Reproduction:** none — UNREP
 | `not-reproducible-with-evidence` | `UNREPRODUCED` | no fix against the unobserved symptom | no (closure only via Obsolete `not-reproducible`) |
 | `blocked-no-device-with-recorded-blocker` | `UNREPRODUCED` | PROVISIONAL-DONE only | no |
 
-```
+```text
 **Reproduction:** <result> — surface <live-target|host-only> — command <exact command> — red <evidence path> sha256 <hash> at <ISO timestamp> — ids <item, run, test> — build <build id / artifact fingerprint> — target <board serial | rig | service | fixture sha256> — signature <symptom signature>
-```
+```text
 
 - **The fix is confirmed by a GREEN on the SAME command, the SAME target identity
   and the SAME symptom signature** (only the polarity flag flipped), appended to the
@@ -168,7 +168,7 @@ set the reproduction back to `reproduced-live` and the investigation back to `in
 transaction, and record `**Reproduction-Regress:**` and `**Investigation-Regress:**` lines.
 Lost evidence demotes the state; it does not reopen the item.
 
-```
+```text
 **Reproduction:** none — UNREPRODUCED
 
 - Symptom signature: <the single machine-checkable predicate that reads TRUE while the defect is present>
@@ -182,7 +182,7 @@ Lost evidence demotes the state; it does not reopen the item.
 - Root cause: <FACT chain with an evidence path per link | UNCONFIRMED: <hypothesis>>
 - Decisive experiment: <cause removed: signature FALSE; cause restored: TRUE; evidence path>
 - Open: <questions, each written UNCONFIRMED: until captured>
-```
+```text
 
 A VERIFIED-DONE closure adds `**Closure-Record:**` (final reproduction with the same
 command / target / signature, final investigation, live coverage test with determinism and
@@ -229,9 +229,9 @@ a `Verification:` line on an existing Status, never a new Status word.
 and wired (§11.4.197) **and** its background verification job is already
 scheduled. Record both in the same commit / regeneration as the Status write:
 
-```
+```text
 **Verification:** provisional — job <id> — checks <runtime signature> — layer <user-visible|runtime|artifact|source> — target <fingerprint> — artifact <fix fingerprint> — due <ISO timestamp>
-```
+```text
 
 No scheduled job means the item stays `In progress`. A mitigation or a
 state-only repair is not an implementation and is not PROVISIONAL-DONE either.

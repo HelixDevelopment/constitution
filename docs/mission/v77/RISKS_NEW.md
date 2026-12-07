@@ -52,7 +52,7 @@ for f in scripts/commit_all.sh scripts/git_hooks/pre-commit scripts/deploy_relea
 grep -rn 'unset HELIX_TEST_MODE|env -u HELIX_TEST_MODE' scripts/     -> (nothing)
 grep -rl 'CM_GATE_OVERRIDES_HONOURED' --include='*.sh' scripts/ | wc -l -> 5
 grep -n 'HELIX_TEST_MODE' config/gate_env_allowlist.tsv               -> allowlisted as "guard-barrier"
-```
+```text
 
 ## Findings
 
@@ -117,7 +117,7 @@ The library documents boundary (a) for a single gate. What is unnamed is the fle
 1711  bash .../push_all_upstreams.sh ... --apply \
 1713      >"$RUN_TMP"/push2.log 2>&1 && say "handover pushed to every upstream" \
 1714      || say "WARNING: handover push incomplete — see "$RUN_TMP"/push2.log"
-```
+```text
 
 Any real commit failure is reported as the benign "nothing to commit"; the reason is discarded by `2>/dev/null`. The handover push failure does not set `PUSH_INCOMPLETE`, yet `RELEASE COMPLETE` is gated on `PUSH_INCOMPLETE -eq 0` (`:1727`). The last write of the release pipeline is the one that proves the release, and it is the one that fails soft — including the §11.4.299 upstream-parity obligation.
 

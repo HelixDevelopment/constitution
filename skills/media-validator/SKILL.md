@@ -46,7 +46,7 @@ Validates media files (MP4, PNG, TXT) by running OCR, metadata checks, and patte
 
 ```bash
 bash skills/media-validator/media-validator.sh <file> [expected-pattern...]
-```
+```text
 
 ## Inputs
 

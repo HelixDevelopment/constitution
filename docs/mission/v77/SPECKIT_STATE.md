@@ -52,7 +52,7 @@ grep -nE '^## Phase' specs/001-*/tasks.md          # 13 phases
 bash .specify/scripts/bash/create-new-feature.sh --dry-run --json --short-name "v77-plan" "probe"
                                                    # FEATURE_NUM 002, SPEC_FILE specs/002-v77-plan/spec.md
 bash .specify/scripts/bash/setup-tasks.sh --json   # ERROR: Feature directory not found (see §10)
-```
+```text
 
 Two CLI quirks, recorded so they are never misread as failures:
 
@@ -221,7 +221,7 @@ hooks:
   after_implement:
   - extension: superspec
     command: speckit.superspec.review     # enabled: true, optional: true, priority: 10, condition: null
-```
+```text
 
 **Registered in the artifact inventory** — all three, confirmed as live extension-layer `hook:*` artifacts with `"strategy": "additive"`, `"optional": true`, `"registered": true`:
 
@@ -264,14 +264,14 @@ So for spec 002 the first superspec hook you will meet is the **`after_tasks`** 
 
 **Measured now: it does not exist, and every downstream script fails because of it.**
 
-```
+```bash
 $ bash .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
 ERROR: Feature directory not found. Set SPECIFY_FEATURE_DIRECTORY or run the specify command to create .specify/feature.json.
 ERROR: Failed to resolve feature paths
 
 $ bash .specify/scripts/bash/setup-tasks.sh --json
 ERROR: Feature directory not found. Set SPECIFY_FEATURE_DIRECTORY or run the specify command to create .specify/feature.json.
-```
+```text
 
 It is **deliberately machine-local** — `.specify/.gitignore:6` ignores `feature.json` ("Local pointer to the current feature directory. Rewritten every time you switch features, so it is per-checkout state rather than something to share."), so its absence after a clone is **correct behaviour, not corruption**. The remedy is documented in the resolution order (`common.sh`, `get_feature_paths`):
 
@@ -300,7 +300,7 @@ Two routes. Both resolve the **same** template stack (§4) and produce **identic
 /speckit-superspec-review                   #   ↳ optional; findings ≥80 confidence only
 /speckit-superspec-status                   # progress + writes .specify/superpowers.yml (currently absent)
 /speckit-analyze  /  /speckit-clarify       # OPTIONAL cross-artefact / ambiguity passes
-```
+```text
 
 The skill names above are the directories actually present in `.claude/skills` (`speckit-specify`, `speckit-plan`, `speckit-tasks`, `speckit-implement`, `speckit-analyze`, `speckit-clarify`, `speckit-converge`, `speckit-checklist`, `speckit-constitution`, `speckit-taskstoissues`, `speckit-superspec-{status,brainstorm,tasks,execute,review}`). In skills-mode the invocation is `/skill:speckit-specify`; the `speckit.superspec.tasks` id in `extensions.yml` maps to `speckit-superspec-tasks` by replacing dots with hyphens.
 
@@ -345,7 +345,7 @@ specify event run speckit.superspec.review  after_implement  120
 
 # ── 5. optional one-shot orchestration of the whole cycle (specify → gate → plan → gate → tasks → implement)
 specify workflow run speckit --spec "<description>"
-```
+```text
 
 **Two behaviours to rely on, measured, not assumed:**
 

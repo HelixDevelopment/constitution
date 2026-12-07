@@ -39,9 +39,9 @@ delimiter a pasted payload could contain; a file has none).
    With no arguments write `help`.
 2. Run exactly this command (the path is the only variable part; it contains no user text):
 
-```
+```text
 bash submodules/constitution/scripts/constitution_cmd/constitution_cmd.sh --args-file /tmp/constitution_args_<id>.txt
-```
+```text
 
 The engine deletes the file after reading it. The directory is hard-coded to `/tmp` (or exactly
 `$TMPDIR` when that is where you wrote the file); any other directory, `..`, symlink, hard link,
