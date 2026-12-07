@@ -1,41 +1,64 @@
 # wiring_data_dispatch.tsv — declared DATA-DRIVEN dispatchers.
 #
 # Schema (TAB-separated, exactly six fields):
-#   <dispatcher-path-rel-consumer-root>\t<pack-rel-gates-dir>\t<key-field>\t<strip-prefix>\t<name-prefix>\t<name-suffix>
+#   <dispatcher-path-relative-to-root>\t<pack-relative-gates-dir>\t<key-field>\t<strip-prefix>\t<name-prefix>\t<name-suffix>
 #
 # Consumed by: scripts/gates/cm_unreferenced_gate_bound_or_retired.sh
 #
-# ── WHY THIS FILE EXISTS (it prevents a 51-finding false refusal) ───────────
-# covenant_propagation_suite.sh does NOT contain the names of the gates it
-# runs. It CONSTRUCTS each path at runtime:
+# ── WHOSE DISPATCHERS THESE ARE: the CANON's own (corrected 2026-12-05) ────
+# These rows used to be written for a CONSUMER layout — the dispatcher path
+# carried a `constitution/` prefix that does not exist in this repository —
+# so the sweep refused at the dispatcher-reachability check before it could
+# judge a single gate. The rows below name the canon's own dispatchers, both
+# of which exist here and are themselves declared seams in
+# wiring_seam_files.tsv or reached through one (see the chain note).
 #
-#     slug="${anchor#11.4.}"                                    (suite:90)
-#     script="${HERE}/cm_covenant_114_${slug}_propagation.sh"   (suite:93)
+# ── WHY THIS FILE EXISTS (it prevents a mass false refusal) ────────────────
+# Two mechanisms in this tree run gates WITHOUT ever naming them:
 #
-# So a sweep that looked for gate BASENAMES in seam files would report all 51
-# propagation wrappers as unreferenced — a mass false-positive refusal, which
-# §11.4.201(1) holds to be exactly as serious as a false pass. The rows below
-# MIRROR the dispatcher's own derivation byte-for-byte rather than inventing a
-# parallel one (§11.4.6 — do not guess a mechanism that is written down).
+#   1. covenant_propagation_suite.sh CONSTRUCTS each wrapper's path:
+#          slug="${anchor#11.4.}"                                    (suite:90)
+#          script="${HERE}/cm_covenant_114_${slug}_propagation.sh"   (suite:93)
+#      A basename-only sweep reports all 115 wrappers as unreferenced.
+#      §11.4.201(1) holds a false-positive refusal to be exactly as serious as
+#      a false pass, so the rule below MIRRORS the dispatcher's own derivation
+#      byte-for-byte rather than inventing a parallel one (§11.4.6).
 #
-# A gate is DATA-DISPATCH-BOUND iff its filename is reproduced by applying a
-# rule below to a REAL row of that rule's data pack. Measured on this tree:
-# 34 of the 51 wrappers have an anchors row; the other 17 do NOT and are
-# correctly reported UNBOUND. That deficit is real — it is the same 17 an
-# independent task measured — and this file does not paper over it.
+#   2. scripts/verify-all-constitution-rules.sh runs whatever
+#      config/constitution_rules_sweep.tsv declares in its `runner` column —
+#      the §11.4.32 sweep registry. Those gate filenames appear nowhere in the
+#      runner's own code; the runner NAMES them by reading the registry. The
+#      rule derives each filename from a REAL registry row (field 4, with the
+#      `scripts/gates/` prefix stripped), so a registry row that points at a
+#      gate IS the binding, and a phantom row cannot manufacture one.
 #
-# The dispatcher must ITSELF be seam-bound, or dispatch through it proves
-# nothing. The sweep verifies that and REFUSES if the dispatcher is not
-# reachable from a declared seam file.
+# ── The dispatcher must ITSELF be reachable, or dispatch through it proves
+#    nothing. A dispatcher counts as reachable when its basename appears on a
+#    non-comment line of a declared seam file OR when it is itself derived by
+#    another rule in this file (one declared indirection, resolved to a
+#    fixpoint). Today exactly one chain exists and needs it:
+#
+#      verify-all-constitution-rules.sh  (a declared seam)
+#        reads config/constitution_rules_sweep.tsv row
+#        S11-4-32-1-governance-cascade  ->  scripts/gates/covenant_propagation_suite.sh
+#        which constructs the 115 cm_covenant_114_*_propagation.sh wrappers.
+#
+#    Without the chain the suite would be judged unreachable and its 115
+#    wrappers reported UNBOUND — a false accusation against a dispatcher the
+#    §11.4.32 sweep runs on every constitution pull. A dispatcher reachable by
+#    NEITHER route still REFUSES (see the sweep's GM1 self-test case).
+#
+# ── A gate is DATA-DISPATCH-BOUND iff its filename is reproduced by applying
+#    a rule below to a REAL row of that rule's data pack.
 #
 # Fields:
 #   <key-field>     1-based field of the pack the filename is derived FROM.
-#   <strip-prefix>  removed from the key's left edge (the `${anchor#11.4.}`
-#                   step). Use `-` for none.
+#   <strip-prefix>  removed from the key's left edge. Use `-` for none.
 #   <name-prefix>   / <name-suffix>  wrap the remaining slug.
 #
 # Classification: universal (§11.4.17) — consumer-owned DATA per §11.4.35.
 #
 # dispatcher	pack	key-field	strip-prefix	name-prefix	name-suffix
-constitution/scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation.sh
-constitution/scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation_mutation_test.sh
+scripts/verify-all-constitution-rules.sh	../../config/constitution_rules_sweep.tsv	4	scripts/gates/		
+scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation.sh
+scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation_mutation_test.sh

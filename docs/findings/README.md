@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 5
-**Last modified:** 2026-12-08T00:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-07T17:09:02Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**12 documents.**
+**13 documents.**
 
 | Document | What it holds |
 |---|---|
@@ -21,6 +21,7 @@ nothing here is invented (§11.4.6).
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |
 | [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 32 of the 70 provider aliases defaulting to a forbidden expensive tier and 6 more untierable, after 7 aliases were cleared by endpoint evidence; every remaining alias has an operator command. |
+| [Queue T005 — CON-574 and CON-624: both verdicts, and whether the §11.4.301 collision is real](queue_t005_con_574_con_624.md) | CON-624's anchor-collision premise is false on `main` — §11.4.301 heads one mandate and the two tied rules landed as §11.4.302 and §11.4.303; CON-574's report never leaked a value, and its per-file report is lost. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |

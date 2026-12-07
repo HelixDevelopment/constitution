@@ -2,48 +2,57 @@
 # treats as EXECUTION POINTS THAT CAN REFUSE.
 #
 # Schema (TAB-separated, exactly two fields):
-#     <seam-id>\t<path-relative-to-consumer-root>
+#     <seam-id>\t<path-relative-to-the-sweep's-root>
 #
 # Consumed by: scripts/gates/cm_unreferenced_gate_bound_or_retired.sh
 #
 # <seam-id> is drawn from the E5 closed set restated in
 # rule_seam_bindings.tsv. A near-miss id is REFUSED, not silently ignored.
 #
-# ── Why this is a DATA file and not a list inside the gate ──────────────────
-# The gate is shared constitution-side tooling (§11.4.177): it must carry no
-# project literal. Every path below is this consumer's, supplied as DATA per
-# §11.4.35. A different consumer ships a different file and the gate is
-# unchanged.
+# ── WHOSE SEAMS THESE ARE: the CANON's own (corrected 2026-12-05) ───────────
+# This file declares the seams of the repository it SHIPS IN — the constitution
+# canon. It used to carry a CONSUMER's seam list instead (an RK3588 project's
+# `device/rockchip/rk3588/tests/pre_build_verification.sh`, its
+# `scripts/commit_all.sh`, its `constitution/scripts/hooks/*`), and NONE of
+# those paths exist here. The sweep therefore hit its own unreadable-store
+# guard and refused with `store_UNREADABLE` on every run, its result file went
+# stale (the last one written, 2026-08-23, recorded gates=196 against a canon
+# that now holds 709 gate files), and nothing noticed — a wiring sweep that can
+# never run is a wiring sweep that never refuses.
 #
-# ── Measured, 2026-08-21, with a control needle proving the scan sees ───────
-# Exactly ONE gate is referenced from a non-comment line of any file below:
-# cm_multitrack_engine_in_constitution.sh, from pre_build_verification.sh.
-# Everything else that is bound is bound by DATA DISPATCH (see
-# wiring_data_dispatch.tsv), not by a literal reference.
+# A seam list is by definition local to the tree it describes. The sweep is
+# shared constitution-side tooling (§11.4.177) and takes the list as DATA
+# (§11.4.35), so:
 #
-# ── Honest recorded gap (§11.4.6) ──────────────────────────────────────────
-# The E5 seam `manual-qa-handoff` has NO identified seam file on this tree.
-# It is therefore absent below rather than pointed at a plausible-looking
-# file. No gate can currently bind to it, and the sweep says so rather than
-# implying coverage that does not exist.
+#   * the CANON sweeps itself with THIS file (the default), and
+#   * a CONSUMER passes its OWN file with `--seams <path>` (and its own
+#     `--dispatch`), because a consumer's pre-build seam is not the canon's
+#     and the canon's sweep runner is not the consumer's.
+#
+# Reading a consumer list here was never the same question: this file answers
+# "which seams reach the gates IN THIS TREE", and the old contents answered it
+# about a different tree.
+#
+# ── Honest boundary (§11.4.6) ──────────────────────────────────────────────
+# These are the canon's REACHABLE seams, not every seam that exists in the
+# repository: a file is listed when it is an execution point at which a check
+# can refuse, it exists here, and it is the mechanism by which gates are
+# actually reached. `scripts/lib/constitution_rule_audits.sh` is deliberately
+# ABSENT — it is a library of builtin audits invoked BY
+# scripts/verify-all-constitution-rules.sh, which is listed, so listing it too
+# would count one reach twice.
 #
 # Classification: universal (§11.4.17) — consumer-owned DATA per §11.4.35.
 #
-# seam-id	path-relative-to-consumer-root
-pre-build	device/rockchip/rk3588/tests/pre_build_verification.sh
-commit	scripts/commit_all.sh
-commit	scripts/git_hooks/pre-commit
-commit	scripts/git_hooks/commit-msg
-commit	scripts/git_hooks/pre-push
-commit	scripts/git_hooks/post-commit
-commit	constitution/scripts/hooks/post-merge
-# post_update_hook.sh is the script post-merge delegates to (§11.4.164 / §11.4.32 pull seam); it invokes
-# cm_hub_engine_no_ownorg_nesting.sh and cm_llmctl_submodule_nonrecursive.sh by literal basename (added 2026-10-21),
-# and cm_helix_deps_manifest_present.sh (§11.4.31, pointed at the consumer PROJECT_ROOT; added 2026-10-21).
-commit	constitution/scripts/post_update_hook.sh
-release-tag	scripts/testing/release_tag.sh
-qa-deploy	scripts/deploy_release.sh
-pre-action	constitution/scripts/hooks/guard-branch-consistency.sh
-pre-action	constitution/scripts/hooks/guard-forbidden-commands.sh
-pre-action	constitution/scripts/hooks/guard-track-branch-label.sh
-pre-action	constitution/scripts/hooks/guard-work-track-binding.sh
+# seam-id	path-relative-to-root
+pre-build	scripts/verify-all-constitution-rules.sh
+pre-build	scripts/gates/covenant_propagation_suite.sh
+pre-build	scripts/gates/gate_ledger.sh
+commit	scripts/post_update_hook.sh
+commit	scripts/hooks/pre-commit-submodule-pin-not-downgraded
+commit	scripts/hooks/post-merge
+release-tag	scripts/release.sh
+pre-action	scripts/hooks/guard-branch-consistency.sh
+pre-action	scripts/hooks/guard-forbidden-commands.sh
+pre-action	scripts/hooks/guard-track-branch-label.sh
+pre-action	scripts/hooks/guard-work-track-binding.sh

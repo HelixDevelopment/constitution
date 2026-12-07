@@ -36,6 +36,7 @@ State file: docs/mission/v77/wave_queue.tsv  (durable, tracked, §11.4.95 author
 
 Classification: universal (§11.4.17). Consumer data: queue path and max attempts.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,7 +48,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "docs/mission/v77/wave_queue.tsv"
-FIELDS = ["id", "phase", "brief", "state", "attempts", "max_attempts", "started_at", "note"]
+FIELDS = [
+    "id",
+    "phase",
+    "brief",
+    "state",
+    "attempts",
+    "max_attempts",
+    "started_at",
+    "note",
+]
 MAX_ATTEMPTS = 3
 
 
@@ -112,9 +122,18 @@ def seed() -> int:
             if not tid:
                 continue
             brief = s.split(tid, 1)[1].strip(" —-")
-            rows.append({"id": tid, "phase": phase, "brief": brief, "state": "pending",
-                         "attempts": "0", "max_attempts": str(MAX_ATTEMPTS),
-                         "started_at": "", "note": ""})
+            rows.append(
+                {
+                    "id": tid,
+                    "phase": phase,
+                    "brief": brief,
+                    "state": "pending",
+                    "attempts": "0",
+                    "max_attempts": str(MAX_ATTEMPTS),
+                    "started_at": "",
+                    "note": "",
+                }
+            )
     if not rows:
         die("no '- [ ] T###' lines found in tasks.md")
     QUEUE.parent.mkdir(parents=True, exist_ok=True)
@@ -124,13 +143,21 @@ def seed() -> int:
 
 
 def editable(rows: list[dict]) -> list[dict]:
-    return [r for r in rows if r["state"] == "pending"
-            or (r["state"] == "failed" and _int(r["attempts"]) < _int(r["max_attempts"]))]
+    return [
+        r
+        for r in rows
+        if r["state"] == "pending"
+        or (r["state"] == "failed" and _int(r["attempts"]) < _int(r["max_attempts"]))
+    ]
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["seed", "next", "start", "done", "fail", "status", "reap"])
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "cmd", choices=["seed", "next", "start", "done", "fail", "status", "reap"]
+    )
     ap.add_argument("id", nargs="?")
     ap.add_argument("-n", type=int, default=3)
     ap.add_argument("--stale-min", type=int, default=35)
@@ -144,13 +171,20 @@ def main() -> int:
 
     if a.cmd == "status":
         from collections import Counter
+
         c = Counter(r["state"] for r in rows)
         print(f"  total   {len(rows)}")
         for k in ("pending", "running", "failed", "done"):
-            print(f"  {k:8s}{c.get(k,0)}")
-        ex = sum(1 for r in rows if r["state"] == "failed" and _int(r["attempts"]) >= _int(r["max_attempts"]))
+            print(f"  {k:8s}{c.get(k, 0)}")
+        ex = sum(
+            1
+            for r in rows
+            if r["state"] == "failed" and _int(r["attempts"]) >= _int(r["max_attempts"])
+        )
         if ex:
-            print(f"  EXHAUSTED {ex}  (attempts >= max — needs a human decision, not another retry)")
+            print(
+                f"  EXHAUSTED {ex}  (attempts >= max — needs a human decision, not another retry)"
+            )
         return 0 if editable(rows) else 1
 
     if a.cmd == "next":
@@ -176,7 +210,9 @@ def main() -> int:
                 started = 0.0
             if started and started < cutoff:
                 r["state"] = "pending"
-                r["note"] = f"reaped after {a.stale_min}m (dead agent; attempt preserved)"
+                r["note"] = (
+                    f"reaped after {a.stale_min}m (dead agent; attempt preserved)"
+                )
                 n += 1
         save(rows)
         print(f"reaped {n} stale RUNNING row(s) back to pending")
@@ -200,7 +236,9 @@ def main() -> int:
         hit["state"] = "failed"
         hit["note"] = a.note or "failed"
     save(rows)
-    print(f"{a.id} -> {hit['state']} (attempts {hit['attempts']}/{hit['max_attempts']})")
+    print(
+        f"{a.id} -> {hit['state']} (attempts {hit['attempts']}/{hit['max_attempts']})"
+    )
     return 0
 
 

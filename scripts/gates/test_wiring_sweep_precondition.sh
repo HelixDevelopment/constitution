@@ -10,9 +10,17 @@
 #
 #   R1 ABSENT       no result file           -> REFUSE
 #   R2 UNREADABLE   unreadable / empty /
-#                   no fingerprint row       -> REFUSE
+#                   no fingerprint row /
+#                   no verdict row           -> REFUSE
 #   R3 STALE        fingerprint mismatch     -> REFUSE
+#   R4 VERDICT      fresh fingerprint but a
+#                   REFUSE verdict           -> REFUSE
 #   A1 ACCEPT       freshly matching result  -> accept
+#
+# R4 is the 2026-12-05 fix. Before it, the predicate read ONLY the
+# fingerprint, so a sweep that ran on this tree and FOUND 108 unbound gates
+# satisfied it — a fresh REFUSE read exactly like a fresh ALLOW, which made
+# the ordering constraint vacuous in the one case it exists to stop.
 #
 # R2 is exercised three ways, because "unreadable" has three real shapes and
 # only one of them is a permissions problem. The chmod-000 variant is SKIPPED
@@ -100,6 +108,24 @@ else
     bad "R3 STALE -> REFUSE with resolved evidence" "rc=$rc out=$err"
 fi
 
+# ── R4 VERDICT: fresh fingerprint, REFUSE verdict -> REFUSE ─────────────────
+printf 'sweep-verdict\tREFUSE\t2026-01-01T00:00:00Z\tunbound=108\ntree-fingerprint\t%s\tgates=709\tseams=11\n' "$FP" > "$TMP/refuse.tsv"
+err=$(wiring_sweep_precondition "$TMP/refuse.tsv" "$FP" 2>&1); rc=$?
+if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'sweep_verdict_REFUSE'; then
+    ok "R4 fresh fingerprint + REFUSE verdict -> REFUSE (sweep_verdict_REFUSE)"
+else
+    bad "R4 fresh fingerprint + REFUSE verdict -> REFUSE" "rc=$rc out=$err"
+fi
+
+# ── R2d UNREADABLE: verdict row missing entirely ────────────────────────────
+printf 'tree-fingerprint\t%s\tgates=709\tseams=11\n' "$FP" > "$TMP/noverdict.tsv"
+err=$(wiring_sweep_precondition "$TMP/noverdict.tsv" "$FP" 2>&1); rc=$?
+if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'store_UNREADABLE'; then
+    ok "R2d no sweep-verdict row -> REFUSE (store_UNREADABLE, not ACCEPT)"
+else
+    bad "R2d no sweep-verdict row -> REFUSE" "rc=$rc out=$err"
+fi
+
 # ── A1 ACCEPT ───────────────────────────────────────────────────────────────
 mk_result "$FP" "$TMP/fresh.tsv"
 err=$(wiring_sweep_precondition "$TMP/fresh.tsv" "$FP" 2>&1); rc=$?
@@ -119,9 +145,20 @@ if [ -x "$SWEEP" ]; then
     real_res="$SELF_DIR/wiring_sweep_result.tsv"
     if [ "$frc" -eq 0 ] && [ -n "$real_fp" ] && [ -r "$real_res" ]; then
         if wiring_sweep_precondition "$real_res" "$real_fp" 2>/dev/null; then
-            ok "A2 END-TO-END real sweep result matches the real current fingerprint"
+            ok "A2 END-TO-END real sweep result is ALLOW and matches the real current fingerprint"
         else
-            skp "A2 END-TO-END" "the on-disk sweep result is stale against the current tree — correct behaviour for the predicate, but it means the sweep must be re-run; not a predicate defect"
+            # Distinguish the two honest outcomes rather than calling both "stale".
+            _v=$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' "$real_res" 2>/dev/null)
+            _f=$(awk -F'\t' '$1=="tree-fingerprint"{print $2; exit}' "$real_res" 2>/dev/null)
+            if [ "$_f" != "$real_fp" ]; then
+                skp "A2 END-TO-END" "the on-disk sweep result was computed against a different tree (recorded=${_f:-none}) — correct refusal by the predicate, but the sweep must be re-run"
+            elif [ "$_v" != "ALLOW" ]; then
+                # Fresh artifact, non-ALLOW verdict: the R4 contract observed on
+                # the REAL producer/consumer pair, not on a hand-written fixture.
+                ok "A2 END-TO-END fresh real result with verdict ${_v:-none} -> REFUSE (R4 holds on the real artifact)"
+            else
+                bad "A2 END-TO-END" "fresh real result is ALLOW yet the predicate refused it"
+            fi
         fi
     else
         skp "A2 END-TO-END" "no readable sweep result / fingerprint available in this environment (rc=$frc)"

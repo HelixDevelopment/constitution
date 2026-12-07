@@ -1866,5 +1866,33 @@ for _label, _txt, _blocked in (
 
 print(f"G5 table-driven cases: {G5_CASES}")
 
+# ---- CON-691: a shell whose SCRIPT WORD names the stdin stream reads the piped text ----
+# RED at HEAD before the fix: rc=0 on every class-P line below. Measured real semantics (bash/dash on
+# this host): `echo 'echo CODE_RAN' | sh /dev/stdin` prints CODE_RAN, i.e. the shell really executes
+# the piped text — so the piped code MUST be analysed, exactly as the `-s` handling (CON-373) does.
+# Root cause closed here: stdin reachability was inferred from FLAG SHAPE only ("every word is a
+# flag" or `-s`), so a stdin DEVICE as the script word walked past the stdin analysis.
+for _label, _txt in (
+        ("sh /dev/stdin", f"echo '{RM} {RF} {HM}' | sh /dev/stdin"),
+        ("bash /dev/stdin", f"echo '{RM} {RF} {HM}' | bash /dev/stdin"),
+        ("sh /dev/fd/0", f"echo '{RM} {RF} {HM}' | sh /dev/fd/0"),
+        ("sh /proc/self/fd/0", f"echo '{RM} {RF} {HM}' | sh /proc/self/fd/0"),
+        (". /dev/stdin", f"echo '{RM} {RF} {HM}' | . /dev/stdin"),
+        ("source /dev/stdin", f"echo '{RM} {RF} {HM}' | source /dev/stdin"),
+        ("sh /dev/stdin after other flags", f"echo '{RM} {RF} {HM}' | sh -eu /dev/stdin"),
+        ("-s control (CON-373)", f"echo '{RM} {RF} {HM}' | sh -s foo")):
+    check(2, f"CON-691 {_label}", _txt)
+
+# golden-FALSE per §11.4.201(1): the false-positive guard. A shell that does NOT read stdin, a benign
+# stdin device, and `.` on a real script file must all keep passing.
+for _label, _txt in (
+        ("benign stdin device", "echo hi | sh /dev/stdin"),
+        ("benign stdin -s", "echo hi | sh -s foo"),
+        ("script FILE is not stdin", "sh ./scripts/setup.sh"),
+        ("dot on a real script file", ". ./scripts/lib/safe_rm.sh"),
+        ("cat only READS /dev/stdin", "cat /dev/stdin"),
+        ("bash <file> is not stdin", "bash ./run.sh")):
+    check(0, f"CON-691 carrier {_label}", _txt)
+
 print(f"guard bypass tests: pass={passed} fail={failed}")
 sys.exit(1 if failed else 0)

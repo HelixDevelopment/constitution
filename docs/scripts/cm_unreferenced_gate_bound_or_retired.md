@@ -92,19 +92,34 @@ Read the `REFUSE:` prefix and its reason token, not the numeric code alone.
 ## Edge cases
 - **A declared seam file is unreadable** → `REFUSE: store_UNREADABLE` naming every unreadable seam. The gate
   explicitly refuses to treat "cannot read" as "no reference", because that would convert an instrument failure
-  into findings against every gate. **Measured on a bare constitution checkout (2026-12-04): exit `2`,**
+  into findings against every gate. **Measured on a bare constitution checkout up to 2026-12-05:** exit `2`,
 ```text
   REFUSE: store_UNREADABLE — declared seam file(s) unreadable: device/rockchip/rk3588/tests/pre_build_verification.sh
   scripts/commit_all.sh scripts/git_hooks/pre-commit ... constitution/scripts/hooks/guard-work-track-binding.sh
 ```
-  So this gate is only meaningful from the consumer project root that owns those seams; from the governance
-  submodule alone it is BLIND, and a BLIND verdict is not a clean tree.
+  That was a real defect and it is fixed: `wiring_seam_files.tsv` and `wiring_data_dispatch.tsv` carried a
+  **consumer's** seam list (an RK3588 project's gated tree, written with a `constitution/` prefix that exists only
+  inside a consumer checkout), so the sweep refused on every run and its result file went stale — the last one
+  written before the fix (2026-08-23) recorded `gates=196` against a canon holding `709` gate files. The lists now
+  describe **this** repository's own seams. A consumer still supplies **its own** lists, because "which seams reach
+  the gates" is a question about one tree:
+```bash
+scripts/gates/cm_unreferenced_gate_bound_or_retired.sh \
+    --root <consumer-root> \
+    --seams <consumer-root>/config/wiring_seam_files.tsv \
+    --dispatch <consumer-root>/config/wiring_data_dispatch.tsv
+```
 - **Zero gate files enumerated** → `REFUSE: control_needle_BLIND` (a zero from a blind enumerator is not an empty
   population).
 - **Every seam file strips to zero non-comment lines** → `REFUSE: control_needle_BLIND`.
 - **Known-present sentinel did not resolve, or the negative-control sentinel matched** → `REFUSE:
   control_needle_BLIND`; an over-matching scan makes every absence it reports unreliable.
-- **An UNBOUND gate** → `REFUSE: mechanism_NEVER_OBSERVED_REFUSING`, listing the unbound files (first 20).
+- **A dispatcher reachable by neither route** → `REFUSE: mechanism_NEVER_OBSERVED_REFUSING` naming it. A rule whose
+  dispatcher is named on a non-comment line of a declared seam, **or** is itself derived by another declared rule
+  (one declared indirection, resolved to a fixpoint), is reachable; anything else is a coverage bluff. The chain
+  route exists because the canon's covenant suite is reached only through the §11.4.32 sweep registry: without it,
+  the suite and its 115 wrappers were falsely accused of being unreferenced (self-test `GF5` proves the chained
+  case binds, `GM1` proves the unreachable case still refuses).
 - **A stale result file cannot pass**: the sweep writes a fingerprint over exactly the inputs it read (gate files,
   seam files, data packs, both registries). Any input change changes the fingerprint, so a result computed against
   an earlier tree cannot satisfy a later one (FR-021's precondition predicate).
@@ -119,7 +134,8 @@ Read the `REFUSE:` prefix and its reason token, not the numeric code alone.
 3. Enumerates `cm_*.sh` under the gates dir; zero found is a blind control-needle refusal.
 4. Reads every declared seam file, strips comment lines, and scans for each gate basename (positive/negative
    sentinel controls run first).
-5. Applies each data-dispatch rule to its real data rows to reconstruct constructed names.
+5. Applies each data-dispatch rule to its real data rows to reconstruct constructed names, repeating to a fixpoint
+   so a rule whose dispatcher is derived by an earlier rule is itself reachable.
 6. Pairs `*_mutation_test.sh` files with their gates (an orphan mutation test is a finding; a mutation test is not
    reported a second time for its gate's unboundness — one root cause, one finding).
 7. Consults the deferrals and removals registries, assigns exactly one disposition per gate, writes the result file

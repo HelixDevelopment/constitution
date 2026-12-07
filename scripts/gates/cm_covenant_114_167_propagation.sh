@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cm_covenant_114_231_propagation.sh — CM-COVENANT-114-167-PROPAGATION gate (anchor §11.4.167).
+# cm_covenant_114_167_propagation.sh — CM-COVENANT-114-167-PROPAGATION gate (anchor §11.4.167).
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # §11.4.227(B) anchor-block integrity for §11.4.167: the anchor's BLOCK (its
@@ -24,7 +24,7 @@
 # the engine or the data pack, never this file by hand.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
-#   cm_covenant_114_231_propagation.sh [--root <consumer-root>] [--quiet]
+#   cm_covenant_114_167_propagation.sh [--root <consumer-root>] [--quiet]
 #     --root <dir>   consumer fleet root to scan (default: $CONSUMER_ROOT or "..")
 #     --quiet        suppress per-file PASS lines (FAIL lines always shown)
 #     -h|--help      print this header
@@ -38,6 +38,15 @@
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §11.4.167 (the anchor enforced), §11.4.227(A)/(B), §11.4.201(1)/(7)(a)/(7)(b),
+#   §11.4.157, §11.4.35, §11.4.251, §11.4.28/§11.4.177, §1.1 (paired mutation:
+#   cm_covenant_114_167_propagation_mutation_test.sh).
+#
+# ── Exit codes ───────────────────────────────────────────────────────────────
+#   0 PASS · 1 MISSING/DUPLICATED/DIVERGENT · 2 environment error / BLIND.
+#
+# Classification: universal (§11.4.17) — no project-specific data.
+
+set -euo pipefail
 
 GATE="CM-COVENANT-114-167-PROPAGATION"
 

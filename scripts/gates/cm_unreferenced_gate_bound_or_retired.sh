@@ -20,7 +20,11 @@
 #   BOUND-DATA-DISPATCH    the gate's filename is reproduced by applying a
 #                          declared dispatcher rule (wiring_data_dispatch.tsv)
 #                          to a REAL row of that rule's data pack, AND the
-#                          dispatcher is itself seam-bound.
+#                          dispatcher is itself seam-bound — either named on a
+#                          non-comment line of a seam file, or itself derived
+#                          by another declared rule (one declared indirection,
+#                          resolved to a fixpoint; see the chain note in
+#                          wiring_data_dispatch.tsv).
 #
 #   BOUND-PAIRED-MUTATION  a `*_mutation_test.sh` whose paired gate exists.
 #
@@ -74,6 +78,21 @@
 #     presented as if it were filtering something.
 # (3) `manual-qa-handoff` HAS NO SEAM FILE on this tree. It is recorded as an
 #     honest gap in wiring_seam_files.tsv, not pointed at a plausible file.
+# (4) THE SEAM LIST IS THE TREE'S OWN. `wiring_seam_files.tsv` and
+#     `wiring_data_dispatch.tsv` ship the CANON's seams (corrected 2026-12-05);
+#     they previously carried a CONSUMER's RK3588 seam list, whose paths do not
+#     exist in this repository, so every run refused `store_UNREADABLE` and the
+#     result file went stale. A consumer supplies ITS OWN lists with `--seams`
+#     and `--dispatch` (§11.4.35), because "which seams reach the gates" is a
+#     question about ONE tree and the two trees answer it differently.
+# (5) WHAT AN ALLOW WOULD MEAN HERE. On the canon's own seams this sweep
+#     reports the gates that NO canon seam reaches. Those gates are not
+#     necessarily unenforced in practice — a consumer's pre-build seam may run
+#     them — but that reach is invisible from here, so the sweep must not
+#     claim it. A REFUSE from this gate is therefore a true statement about
+#     the CANON and remains a refusal: it is not registered in the §11.4.32
+#     sweep registry (config/constitution_rules_sweep.tsv), where an exit 2
+#     maps to BLIND and would make every constitution pull BLIND.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_unreferenced_gate_bound_or_retired.sh [--root <dir>] [--gates-dir <dir>]
@@ -229,32 +248,70 @@ build_seam_code() {
 }
 
 # ── Data-dispatch: reproduce the dispatcher's own filename derivation. ──────
+# The dispatcher must itself be reachable, or dispatch through it proves
+# nothing. "Reachable" has TWO declared routes, and the second is load-bearing
+# rather than convenient (see wiring_data_dispatch.tsv's chain note):
+#
+#   (a) its basename appears on a non-comment line of a declared seam file, or
+#   (b) it is ITSELF derived by another rule in this table — one declared
+#       indirection, resolved to a fixpoint. Today the canon reaches its
+#       covenant suite that way: the §11.4.32 sweep runner reads
+#       config/constitution_rules_sweep.tsv, whose row names
+#       scripts/gates/covenant_propagation_suite.sh as the runner.
+#
+# Route (b) exists because route (a) alone CONVICTED a dispatcher the §11.4.32
+# sweep runs on every constitution pull, and 115 wrappers with it, as
+# "unreferenced" — a §11.4.201(1) false-positive refusal. A dispatcher
+# reachable by NEITHER route still REFUSES (self-test GM1).
+#
+# The fixpoint is bounded by the number of declared rules: each pass can only
+# bind a rule whose dispatcher an EARLIER pass derived, so the longest possible
+# chain is one rule per row.
 build_dispatch_set() {
     : > "$TMP/dispatched.txt"
-    while IFS= read -r line; do
-        disp=$(printf '%s' "$line" | cut -f1)
-        pack=$(printf '%s' "$line" | cut -f2)
-        kf=$(printf   '%s' "$line" | cut -f3)
-        strip=$(printf '%s' "$line" | cut -f4)
-        npre=$(printf '%s' "$line" | cut -f5)
-        nsuf=$(printf '%s' "$line" | cut -f6)
-        [ -n "$disp" ] && [ -n "$pack" ] && [ -n "$kf" ] || \
-            refuse "command_field_ABSENT" "wiring_data_dispatch.tsv row is not 6-field: '$line'"
-        # The dispatcher must itself be reachable from a seam, or dispatch
-        # through it proves nothing.
-        db=$(basename -- "$disp")
-        grep -qF -- "$db" "$TMP/seamcode.txt" || \
-            refuse "mechanism_NEVER_OBSERVED_REFUSING" "declared dispatcher $disp is NOT referenced from any declared seam file, so the gates it dispatches are not seam-reachable through it; binding them via this rule would be a coverage bluff"
-        pk="$GATES_DIR/$pack"
-        [ -r "$pk" ] || refuse "store_UNREADABLE" "data pack not readable: $pk"
-        data "$pk" | while IFS= read -r prow; do
-            key=$(printf '%s' "$prow" | cut -f"$kf")
-            [ -n "$key" ] || continue
-            case "$strip" in -) slug=$key ;; *) slug=${key#"$strip"} ;; esac
-            printf '%s%s%s\n' "$npre" "$slug" "$nsuf"
-        done >> "$TMP/dispatched.txt"
-    done < "$TMP/dispatch.txt"
-    sort -u "$TMP/dispatched.txt" -o "$TMP/dispatched.txt"
+    nrules=$(wc -l < "$TMP/dispatch.txt" | tr -d ' ')
+    pass=0
+    while [ "$pass" -lt "$nrules" ]; do
+        pass=$((pass + 1))
+        cp "$TMP/dispatched.txt" "$TMP/dispatched.prev"
+        # Reachability is judged on BASENAMES: a rule's pack may hold a bare
+        # filename (the covenant wrappers) or a path (the §11.4.32 registry's
+        # `runner` column), and the dispatcher is declared as a path.
+        while IFS= read -r _d; do [ -n "$_d" ] && basename -- "$_d"; done \
+            < "$TMP/dispatched.prev" | sort -u > "$TMP/dispatched.prev.base"
+        : > "$TMP/dispatched.next"
+        : > "$TMP/unreachable.txt"
+        while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            disp=$(printf '%s' "$line" | cut -f1)
+            pack=$(printf '%s' "$line" | cut -f2)
+            kf=$(printf   '%s' "$line" | cut -f3)
+            strip=$(printf '%s' "$line" | cut -f4)
+            npre=$(printf '%s' "$line" | cut -f5)
+            nsuf=$(printf '%s' "$line" | cut -f6)
+            [ -n "$disp" ] && [ -n "$pack" ] && [ -n "$kf" ] || \
+                refuse "command_field_ABSENT" "wiring_data_dispatch.tsv row is not 6-field: '$line'"
+            db=$(basename -- "$disp")
+            if ! grep -qF -- "$db" "$TMP/seamcode.txt" && ! grep -qxF -- "$db" "$TMP/dispatched.prev.base"; then
+                printf '%s\n' "$disp" >> "$TMP/unreachable.txt"
+                continue
+            fi
+            pk="$GATES_DIR/$pack"
+            [ -r "$pk" ] || refuse "store_UNREADABLE" "data pack not readable: $pk"
+            data "$pk" | while IFS= read -r prow; do
+                key=$(printf '%s' "$prow" | cut -f"$kf")
+                [ -n "$key" ] || continue
+                case "$strip" in -) slug=$key ;; *) slug=${key#"$strip"} ;; esac
+                printf '%s%s%s\n' "$npre" "$slug" "$nsuf"
+            done >> "$TMP/dispatched.next"
+        done < "$TMP/dispatch.txt"
+        cat "$TMP/dispatched.next" >> "$TMP/dispatched.txt"
+        sort -u "$TMP/dispatched.txt" -o "$TMP/dispatched.txt"
+        cmp -s "$TMP/dispatched.txt" "$TMP/dispatched.prev" && break
+    done
+    if [ -s "$TMP/unreachable.txt" ]; then
+        refuse "mechanism_NEVER_OBSERVED_REFUSING" "declared dispatcher(s) $(tr '\n' ' ' < "$TMP/unreachable.txt")are NOT referenced from any declared seam file and are not derived by any other declared rule, so the gates they dispatch are not seam-reachable through them; binding those gates via these rules would be a coverage bluff"
+    fi
 }
 
 # ── A removals row counts ONLY with a valid §11.4.124 citation. ─────────────
@@ -428,6 +485,34 @@ run_selftest() {
               --deferrals "$F/g/def.tsv" --removals "$F/g/rem.tsv" \
               --result "$F/res.tsv" "$@" 2>&1); RC=$?
     }
+
+    # GF5 — a dispatcher reachable ONLY through another declared rule (the
+    # registry shape: a seam runs the RULE's pack, the pack names the
+    # dispatcher). Must NOT fire: the dispatcher IS reached, just not by a
+    # literal mention of its own name, and convicting it would be the same
+    # false-positive class as GF2.
+    reset; mkg cm_pack_7_thing.sh
+    printf 'bash "$D/runner.sh"\n' >> "$F/root/seams/pb.sh"
+    printf '#!/bin/sh\nrunner_body=1\n' > "$F/root/seams/runner.sh"
+    printf '#!/bin/sh\ndispatcher_body=1\n' > "$F/root/seams/dispatcher.sh"
+    printf 'pre-build\tseams/pb.sh\npre-build\tseams/runner.sh\npre-build\tseams/dispatcher.sh\n' > "$F/g/seams.tsv"
+    printf 'seams/runner.sh\treg.tsv\t2\t-\t\t\n' > "$F/g/dispatch.tsv"
+    printf 'K1\tseams/dispatcher.sh\n' > "$F/g/reg.tsv"
+    printf 'seams/dispatcher.sh\tp.tsv\t1\tv.\tcm_pack_\t_thing.sh\n' >> "$F/g/dispatch.tsv"
+    printf '# pack\nv.7\n' > "$F/g/p.tsv"
+    sweep; [ "$RC" -eq 0 ] && ok "GF5 DECOY dispatcher reached through another rule (must ALLOW)" || bad "GF5 DECOY dispatcher reached through another rule (must ALLOW)" "$RC"
+
+    # GM1 — a dispatcher reachable by NEITHER route is still a coverage bluff.
+    reset; mkg cm_pack_7_thing.sh
+    printf 'bash "$D/other.sh"\n' >> "$F/root/seams/pb.sh"
+    printf '#!/bin/sh\nother_body=1\n' > "$F/root/seams/other.sh"
+    printf 'pre-build\tseams/pb.sh\npre-build\tseams/other.sh\n' > "$F/g/seams.tsv"
+    printf 'never-run.sh\tp.tsv\t1\t-\tcm_pack_\t_thing.sh\n' > "$F/g/dispatch.tsv"
+    printf '# pack\nv.7\n' > "$F/g/p.tsv"
+    sweep
+    if [ "$RC" -eq 2 ] && printf '%s' "$OUT" | grep -q 'never-run.sh'; then
+        ok "GM1 unreachable dispatcher (must REFUSE, naming it)"
+    else bad "GM1 unreachable dispatcher (must REFUSE, naming it)" "$RC"; fi
 
     # GF1 — every gate literally referenced -> must NOT fire.
     reset; mkg cm_alpha.sh

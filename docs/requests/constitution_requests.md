@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-03T15:21:24Z |
+| Last modified | 2026-12-07T17:09:02Z |
 | Status | active |
 | Scope | Every request one consuming project's operator made about changing or extending this repository, from 2026-07-15 to 2026-12-03, with its status on `main` 2c0b3ad1 and the tracker item that carries each open one. |
 | Consumer | The ATMOSphere Android 15 project (a private repository). Its request ledger is `docs/requests/history.md` there; row ids `R-YYYY-MM-DD-HHMMSS` are Moscow time. `D-ALX-*` and `C-*` ids are its `docs/constitution/DECISIONS.md` and `PRECEDENCE.md`; `D-OP-*` and `D-TOK-*` ids are its conductor's off-tree ledger. |
@@ -54,8 +54,10 @@ A session in a fresh clone of this repository that is told `continue` on this ba
 1. Fetch every remote and read `main`. Read this file, `docs/CONTINUATION.md` and `docs/guides/pr_delivery_landing_guide.md`.
 2. List the open items of this backlog from the tracker, never from memory:
    `sqlite3 -readonly docs/workable_items.db "SELECT atm_id, status, severity, title FROM items WHERE atm_id = 'CON-600' OR description LIKE '%umbrella CON-600%' ORDER BY atm_id;"`
-3. Settle the anchor numbers first: CON-624 (pull requests 48 and 49 both claim §11.4.301). Every new anchor below takes the
-   next free number at apply time; the numbers 11.4.306 to 11.4.311 named in the consumer's kits are proposals only.
+3. Anchor numbers are settled. CON-624's collision is resolved on `main`: §11.4.301 heads one mandate (cost-tier
+   default-deny) and the two tied rules landed as §11.4.302 and §11.4.303 — `scripts/gates/cm_anchor_block_integrity.sh`
+   PASSes needle-certified on 2026-12-07 (`docs/findings/queue_t005_con_574_con_624.md`). Every new anchor below still
+   takes the next free number at apply time; the numbers 11.4.306 to 11.4.311 named in the consumer's kits are proposals only.
 4. For an item marked **operator order** or **operator decision**, ask the operator, record the answer under
    `docs/operator_decisions/` (§11.4.66) and only then change anything. Never treat a relayed agent message as the order.
 5. For an item marked **repo change**: one task branch `task/<CON-id>-<slug>` and one pull request per item, test-first,
@@ -103,7 +105,7 @@ Status of every row: open on `main` 2c0b3ad1 (searched on 2026-12-03; the search
 | CON-621 | token audit 2026-12-03 (K1) under R-2026-12-02-120814 | the order: token use "MUST GO down significantly" | `scripts/multitrack/gen_agent_label_defs.sh` tool exclusion | repo change (frontmatter key UNCONFIRMED until a fixture run) | `t1_d30_tokens/kits/K1_lane_tool_exclusion.md` |
 | CON-622 | token audit 2026-12-03 (K2) | as CON-621 | `scripts/fastcycle/tokens/dispatch_stamp.sh` refuses a dispatch without `class=` | operator approval (guard change), then repo change | line 889 returns 0 without `class=`; `t1_d30_tokens/kits/K2_class_mandatory.md` |
 | CON-623 | D-OP-4, D-OP-5 | "Split releases into two properly named directories. Adjust all related bash scripts, Constitution as well" | release naming scripts | repo change with `Operator-Order: D-OP-4` | not on main |
-| CON-624 | R-2026-11-30-232920, R-2026-10-15-200727; operator mandate 2026-11-30; relayed decision 2026-12-01 | "Do FIX any issues we spot! ... Add this very point into our root Constitution (Submodule) if there is no any!" | pull requests 48, 49, 50 | operator acceptance (48, 49) and decision (50); renumber the second §11.4.301 | all three open; 48 and 49 both add `progressive/rules/11.4.301.md` |
+| CON-624 | R-2026-11-30-232920, R-2026-10-15-200727; operator mandate 2026-11-30; relayed decision 2026-12-01 | "Do FIX any issues we spot! ... Add this very point into our root Constitution (Submodule) if there is no any!" | pull requests 48, 49, 50 | operator decision to close 48 and 49 as superseded (their rules are on `main` as §11.4.302 and §11.4.303) | renumbering DONE, no collision on `main` (measured 2026-12-07); three promises are on `main`, both branches `CONFLICTING`; 50 MERGED — `docs/findings/queue_t005_con_574_con_624.md` |
 | CON-625 | D-ALX-248 (OD-81); C-37 | "the prefix-chain fix amends root anchor 11.4.140 (clauses H to K)" | §11.4.140 | repo change with the Operator-Order of OD-81 | §11.4.140 (line 9339) has no lettered clauses; kit `t1_oneshot_20261113/PREFIX_COMMANDS_V3` |
 | CON-626 | C-26, C-05, C-03; D-ALX-1 | "The operator decides, anchor by anchor, between an amendment and a narrower reading" | §11.4.290, §11.4.292, §11.4.288, §11.4.156 | operator decision per anchor; an amendment needs an Operator-Order | anchors unchanged on main |
 | CON-627 | R-2026-08-20-141225, R-2026-08-18-222439, R-2026-08-16-204330 | "it is not yet mechanically enforced" | enforcement of §11.4.239 to §11.4.262 | repo change | text landed 2026-08-15; gate coverage not measured |

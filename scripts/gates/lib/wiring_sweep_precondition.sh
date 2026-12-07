@@ -21,7 +21,7 @@
 # reference that resolves by absence the moment the real one lands somewhere
 # else.
 #
-# The consuming gate does two things:
+#   The consuming gate does two things:
 #     fp=$(cm_unreferenced_gate_bound_or_retired.sh --fingerprint)
 #     wiring_sweep_precondition "<result-path>" "$fp" || exit 2
 # The fingerprint is computed by the SWEEP, not recomputed here, so there is
@@ -39,17 +39,27 @@
 #   The file may also be executed directly with the same two arguments, which
 #   is how its test drives it.
 #
-# ── The three refusal paths (all REFUSE, none "no findings") ────────────────
+# ── The FOUR refusal paths (all REFUSE, none "no findings") ─────────────────
 #   1. ABSENT       the result file does not exist. The sweep has not run.
 #   2. UNREADABLE   the file exists but cannot be read, or carries no
-#                   parseable `tree-fingerprint` row. §11.4.201(6): an
-#                   instrument that cannot read is BLIND, and a blind
-#                   instrument's silence is not an absence of findings.
-#                   Treating an unreadable result as "nothing to report"
-#                   would make `chmod 000` a way to pass the gate.
+#                   parseable `tree-fingerprint` row or no parseable
+#                   `sweep-verdict` row. §11.4.201(6): an instrument that
+#                   cannot read is BLIND, and a blind instrument's silence is
+#                   not an absence of findings. Treating an unreadable result
+#                   as "nothing to report" would make `chmod 000` a way to
+#                   pass the gate.
 #   3. STALE        the recorded fingerprint differs from the current one.
 #                   The sweep ran, but against a different tree. A result for
 #                   another state is not a result for this one.
+#   4. VERDICT      the recorded verdict is not ALLOW. A fingerprint match
+#                   proves only that the sweep RAN on this tree; it says
+#                   nothing about what it FOUND. Reading the fingerprint and
+#                   ignoring the verdict made a freshly-computed REFUSE
+#                   satisfy the precondition — the strongest possible form of
+#                   "the check ran" being mistaken for "the check passed".
+#                   The verdict is read from the same file, under the same
+#                   fingerprint guarantee, so a stale REFUSE cannot be
+#                   laundered into a fresh ALLOW either.
 #
 # A malformed/absent fingerprint is deliberately classed with UNREADABLE
 # rather than STALE: we do not know that the tree moved, we know we cannot
@@ -61,7 +71,8 @@
 # ── Cross-references ────────────────────────────────────────────────────────
 #   FR-021 (spec.md), quickstart S19, contracts/gate-verdict.md,
 #   cm_unreferenced_gate_bound_or_retired.sh (produces the result and owns
-#   the fingerprint definition), §11.4.201(1)(6), §11.4.6.
+#   both the fingerprint definition and the ALLOW/REFUSE verdict),
+#   §11.4.201(1)(6), §11.4.6.
 #   Test: scripts/gates/test_wiring_sweep_precondition.sh.
 #
 # Classification: universal (§11.4.17).
@@ -107,6 +118,19 @@ wiring_sweep_precondition() {
     if [ "$_wsp_got" != "$_wsp_want" ]; then
         printf 'REFUSE: evidence_class_TOO_LOW — the sweep result at %s was computed against a DIFFERENT tree state. Resolved evidence: recorded=%s current=%s. A result for another state is not a result for this one (FR-021).\n' \
             "$_wsp_result" "$_wsp_got" "$_wsp_want" >&2
+        return 2
+    fi
+
+    # 4. VERDICT — a matching fingerprint is NOT a passing sweep.
+    _wsp_verdict=$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' "$_wsp_result" 2>/dev/null)
+    if [ -z "$_wsp_verdict" ]; then
+        printf 'REFUSE: store_UNREADABLE — the sweep result at %s carries no parseable `sweep-verdict` row, so it cannot be shown to have ALLOWed anything. A fingerprint without a verdict is half a result (FR-021, §11.4.201(6)).\n' \
+            "$_wsp_result" >&2
+        return 2
+    fi
+    if [ "$_wsp_verdict" != "ALLOW" ]; then
+        printf 'REFUSE: sweep_verdict_REFUSE — the sweep at %s ran against THIS tree and its verdict is %s, not ALLOW. A fingerprint match proves the sweep RAN; it does not prove it PASSED, and only an ALLOW satisfies FR-021. Re-run cm_unreferenced_gate_bound_or_retired.sh and resolve its findings. Resolved evidence: verdict=%s fingerprint=%s.\n' \
+            "$_wsp_result" "$_wsp_verdict" "$_wsp_verdict" "$_wsp_got" >&2
         return 2
     fi
 
