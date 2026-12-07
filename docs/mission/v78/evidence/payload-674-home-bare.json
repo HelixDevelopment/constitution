@@ -1,0 +1,1 @@
+{"tool_name":"Bash","tool_input":{"command":"W=\"$2\"; export HOME=\"$W/home\"; rm -rf \"$HOME\""},"cwd":"/home/u/proj"}

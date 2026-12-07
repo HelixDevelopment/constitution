@@ -1,0 +1,48 @@
+CON-674 — VERDICT: STALE MEASUREMENT — the defect WAS real when filed and is FIXED at HEAD.
+The premise is false at HEAD, so no fix is owed; the item's evidence file is a point-in-time record,
+not a statement about the current tree.
+Measured 2026-12-07T18:27:50Z at HEAD f2255467
+
+Payloads kept beside this record: payload-674-home-question.json (delete uses ${HOME:?}),
+payload-674-home-bare.json (delete uses $HOME). Both are one-line hook JSON with cwd /home/u/proj.
+
+== The item claims: 'W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}"' returns rc=0 ALLOW,
+   while the same payload with rm -rf "$HOME" returns rc=2 BLOCK.
+   MEASURED — both payloads BLOCK:
+$ python3 scripts/hooks/guard-destructive-paths.py < docs/mission/v78/evidence/payload-674-home-question.json
+guardrails: BLOCKED — §11.4.287 class H: HOME is reassigned from an expansion that can be empty or tainted, then rm -r deletes ${HOME:?} — if the expansion is empty HOME becomes a real directory such as /home
+Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are not overridable.
+rc=2
+$ python3 scripts/hooks/guard-destructive-paths.py < docs/mission/v78/evidence/payload-674-home-bare.json
+guardrails: BLOCKED — §11.4.287 class H: HOME is reassigned from an expansion that can be empty or tainted, then rm -r deletes $HOME — if the expansion is empty HOME becomes a real directory such as /home
+Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are not overridable.
+rc=2
+
+== The item claims test_guard_destructive_paths.sh is RED at HEAD: 'pass=61 fail=4'.
+   MEASURED — GREEN:
+$ bash scripts/hooks/test_guard_destructive_paths.sh
+guard-destructive-paths tests: pass=79 fail=0
+   (suite rc=0; the four named replays — bash, Write, heredoc, taint layer — all pass)
+
+== Why: the guard treats a guarded EXPANSION as no proof of safety in the class-H decision.
+   Source at HEAD, scripts/hooks/guard-destructive-paths.py:3246-3251:
+        # A guarded EXPANSION (`${HOME:?}`) proves only that the value is NON-EMPTY; it does not
+        # prove the value is safe. For a home-root variable the taint belongs to the ASSIGNMENT, so
+        # a later `${HOME:?}` at the delete site must not launder it: with
+        # `W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}"` and `W` empty, HOME is "/home"
+        # (non-empty, so the guard passes) and the delete removes /home. Every other variable keeps
+        # the laundering. (section 11.4.287; class H must be decided by the assignment.)
+        if name in self.guards and not (
+
+
+== The finding was REAL when filed, and the fix is identified (measured, not inferred)
+The item was filed 2026-12-07T13:57:34Z against HEAD a1c141c5. The guard at THAT commit still
+allowed the payload — the exact command, against the pristine guard:
+$ git show a1c141c5:scripts/hooks/guard-destructive-paths.py > /tmp/pristine_guard.py
+$ python3 /tmp/pristine_guard.py < docs/mission/v78/evidence/payload-674-home-question.json
+rc=0
+At HEAD the same payload is rc=2. So the defect existed, and a later commit closed it: the class-H
+source comment that states the rule dates from 1aabae51 (2026-12-07 16:22:59 +0100, 1h25m after the
+finding). The item simply stayed open, so it remained on the tag bar with a stale measurement.
+
+== Action taken: none needed, no code change. Closed as already fixed, evidence re-measured at HEAD.
