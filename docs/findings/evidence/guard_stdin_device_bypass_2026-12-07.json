@@ -51,8 +51,21 @@
     "test_guard_destructive_paths.sh": "pass=79 fail=0",
     "test_guard_bypasses.py": "pass=2443 fail=0"
   },
-  "honest_boundary": [
-    "Only the three literal stdin device paths are matched; /dev//stdin, a symlink to /dev/stdin, /dev/fd/00 and a device path reached through a variable remain unmodelled (the variable case is class V for a recursive delete).",
+  "related_item_CON-373": {
+    "title": "Destructive-path guard allows 'sh -s foo' (code from stdin, P07)",
+    "status_when_investigated": "Queued, fix already present in the guard, no regression fixture",
+    "reproduction": {
+      "result": "reproduced-live",
+      "surface": "host-only",
+      "signature": "guard exits 0 (ALLOW) on a destructive command piped into a shell that reads stdin via -s plus a positional argument",
+      "red_cmd": "echo 'rm -rf /home' | sh -s foo  ->  guard rc=0 at guard commits 3c81c8ef and 43e13afd",
+      "green_cmd": "echo 'rm -rf /home' | sh -s foo  ->  guard rc=2 at dba74433 and later, including 104f199be57e and HEAD"
+    },
+    "root_cause": "stdin_mode recognised stdin-reading only when EVERY word was a flag; the -s flag plus a positional argument (sh -s foo, where foo becomes $0) was not recognised, so the pipe source was never analysed.",
+    "fixture_gap_closed_here": "at 104f199be57e the -s handling was present but had NO dedicated regression fixture; the `-s control (CON-373)` cases added in both suites are its first",
+    "note": "the tag-bar probe recorded for CON-373 as live-at-HEAD was not reproducible at HEAD or at 104f199be57e (rc=2 there); it IS reproducible on the older guard commits named above"
+  },
+  "honest_boundary": [    "Only the three literal stdin device paths are matched; /dev//stdin, a symlink to /dev/stdin, /dev/fd/00 and a device path reached through a variable remain unmodelled (the variable case is class V for a recursive delete).",
     "Sourcing a real script FILE stays a documented limit (the guard does not read files).",
     "The pre-fix guard blocked CON-373's `-s` shape but had NO dedicated regression fixture for it; the `-s control (CON-373)` cases added here are its first."
   ]

@@ -3700,17 +3700,6 @@ What: tab is IFS whitespace in bash read, so consecutive tabs merge and an empty
 
 What: the Go test leaks a temporary directory per run. Scope: scripts/workable-items fastcycle_sibling_search_test.go. Reproduction: UNREPRODUCED in this filing. Acceptance: the directory removed by t.TempDir or cleanup, with a leak check. Source: docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md sha256 a0ef367d9884055cf81dc6e0d1a5c6184b46bc64f971ffa4b89ce8e35edb9754. Register D-10.
 
-## CON-373 — Destructive-path guard allows 'sh -s foo' (code from stdin, P07)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Low
-**Created-By:** Claude Opus 5.5 (filing subagent)
-**Reproduction:** none — UNREPRODUCED — updated 2026-11-15T15:52:22Z — by `Claude Opus 5.5 (filing subagent)`
-**Investigation:** not-started — updated 2026-11-15T15:52:22Z — by `Claude Opus 5.5 (filing subagent)`
-
-What: guard-destructive-paths.py does not treat sh -s with arguments as code the guard cannot read. Scope: scripts/hooks/guard-destructive-paths.py (section 11.4.287). Reproduction: UNREPRODUCED in this filing; shown by the case-alt r4 review, allowed by every revision. Acceptance: the form treated as class U (or analysed), with a bypass-suite case. Source: session-74ce2b36 scratchpad (outside the repository)/review_casealt_r4.tXcqLv/REVIEW_r4.md sha256 5535bdb11d983c834c45b88dd32d6ee2a3bb21f537df613bc231d510c39441cb (case-alt vehicle parked for v73.5). case-alt r4 F6, pre-existing. Changing the guard needs operator consent (section 11.4.287).
-
 ## CON-374 — Destructive-path guard allows a shell fed from a function body (f() ( sh ); echo P | f 2>x, S08b)
 
 **Status:** Queued
@@ -6739,33 +6728,6 @@ grep -i releases-debug on main finds nothing.
 **Acceptance criteria:**
 Release builds and debug builds go to two named trees; the debug tree never feeds tags, releases or the latest pointer; gate with paired mutation; consumer scripts follow.
 
-## CON-624 — Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed
-
-**Status:** Operator-blocked
-**Type:** Task
-**Operator-Block-Details:** WHAT: close GitHub pull requests 48 and 49 as superseded, by a recorded operator decision. Each alternative was tried first: (a) the anchor collision this item was opened for is not real on main — §11.4.301 heads exactly one mandate (cost-tier default-deny) and the two tied rules landed as §11.4.302 (pull request 48's rule) and §11.4.303 (pull request 49's rule), measured 2026-12-07 with scripts/gates/cm_anchor_block_integrity.sh, needle-certified PASS; (b) all three pull requests were read back with gh: 48 and 49 are OPEN and CONFLICTING, and merging either would overwrite progressive/rules/11.4.301.md (the cost-tier anchor) with a different anchor, so closing and not renumbering is the action; (c) pull request 50 is already MERGED, so that leg is satisfied; (d) the backlog row and the anchor-number step in docs/requests/constitution_requests.md were corrected, and the decision-record id drift that pointed decision 7 at CON-333 was fixed (docs/findings/queue_t005_con_574_con_624.md); (e) the residual act is closing another account's pull requests, which the consumer ledger records as an operator act an agent may not perform WHY: closing pull requests 48 and 49 is an operator act per the consumer ledger; the anchor-collision premise is already resolved on main UNBLOCK: [A] operator closes GitHub pull requests 48 and 49 as superseded (their rules are on main as 11.4.302 and 11.4.303, and both branches are CONFLICTING), recorded as a decision naming both numbers; [B] operator orders a renumber-then-merge for either pull request, accepting the conflict resolution and the extra review cycle; [C] operator closes one and orders work on the other. Recommended: [A]. Exact commands and the observable result per option: docs/mission/v74/OPERATOR_ACTIONS.md section 3 WHO: Operator
-**Severity:** High
-**Created-By:** Conductor
-
-**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-03T15:17:09Z
-**Reported-By:** Conductor
-
-**What (the report, verbatim):**
-Sources: R-2026-11-30-232920 (pull request 48), verbatim: "Do FIX any issues we spot! No issues or bugs can be left behind or ignored! Add this very point into our root Constitution (Submodule) if there is no any! Make sure after any changes we do bring such changes to main via PRs!"; the earlier R-2026-10-15-200727 "Any issues that we face and popup during our work MUST BE fully investigated and root causes properly tackled ... THIS RULE MUST BE added into the constitution Submodule if it does not exist there yet!"; the operator mandate of 2026-11-30 on sensitive data in a private nested submodule (pull request 49); a relayed operator decision of 2026-12-01 to draft, not merge (pull request 50, section 11.4.298 clause H for hosted static files).
-Finding: pull requests 48 and 49 both add section 11.4.301 (progressive/rules/11.4.301.md, scripts/gates/cm_covenant_114_301_propagation.sh and catalogue rows); whichever lands second must be renumbered.
-State: all three open and mergeable on 2026-12-03; the consumer ledger lists the acceptance of pull request 48 under the operator's id as an act agents may not do.
-Needs: operator acceptance for 48 and 49; operator decision to merge or close 50.
-Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
-
-**Affected scope / file-scope manifest:**
-the three pull requests; no change in this item itself.
-
-**Reproduction / context:**
-gh pr view 48 and 49 --json files: both list progressive/rules/11.4.301.md.
-
-**Acceptance criteria:**
-Each pull request is merged or closed by a recorded operator decision, the second 11.4.301 is renumbered before it lands, and the backlog row is updated.
-
 ## CON-625 — Section 11.4.140 amendment: prefix chains keep the inner prefix (clauses H to K), ordered by the operator
 
 **Status:** Queued
@@ -7355,13 +7317,4 @@ Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 / §11.4.248 
 **Severity:** critical
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
-
-## CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** high
-**Created-By:** agent:worker
-
-The 11.4.287 guard analysed a shell's stdin code only when every word was a flag or -s was given (CON-373), so a shell whose non-flag script word NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh /dev/fd/0, sh /proc/self/fd/0, and . /dev/stdin via dot/source) read the piped text as its script while the pipe source was never analysed. Measured rc=0 at HEAD on all six shapes; measured real execution (echo 'echo CODE_RAN' | sh /dev/stdin prints CODE_RAN).
 

@@ -1749,3 +1749,54 @@ Measured 2026-12-07 on head 97ecfd73 (this session opened on 104f199b). The item
 
 Disposition: closed as Obsolete (§11.4.90) because the premise it was filed on does not hold. This is NOT a claim that the section 11.4.40 retest exists or is green -- it does not and is not. The surviving blocker is re-attributed to CON-642, which already owns it: the recent-work verdict is FAIL over seven non-PASS tests, each owned by its own item (four 3600s TIMEOUTs on scripts/gates/cm_agent_type_label_mutation_test.sh -- CON-015, CON-016, CON-044, CON-066; one 300s TIMEOUT on scripts/multitrack/test_install_agent_label_defs.sh -- CON-614; two FAILs on CM-GATE-ENV-READS-ALLOWLISTED stale line 118 -- CON-144, CON-631), and the multi-hour retest itself is owed. Closing this item without that re-attribution would have dropped the blocker; closing CON-642 would be the same bluff in the other direction.
 
+## CON-624 — Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/findings/queue_t005_con_574_con_624.md
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-03T15:17:09Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Sources: R-2026-11-30-232920 (pull request 48), verbatim: "Do FIX any issues we spot! No issues or bugs can be left behind or ignored! Add this very point into our root Constitution (Submodule) if there is no any! Make sure after any changes we do bring such changes to main via PRs!"; the earlier R-2026-10-15-200727 "Any issues that we face and popup during our work MUST BE fully investigated and root causes properly tackled ... THIS RULE MUST BE added into the constitution Submodule if it does not exist there yet!"; the operator mandate of 2026-11-30 on sensitive data in a private nested submodule (pull request 49); a relayed operator decision of 2026-12-01 to draft, not merge (pull request 50, section 11.4.298 clause H for hosted static files).
+Finding: pull requests 48 and 49 both add section 11.4.301 (progressive/rules/11.4.301.md, scripts/gates/cm_covenant_114_301_propagation.sh and catalogue rows); whichever lands second must be renumbered.
+State: all three open and mergeable on 2026-12-03; the consumer ledger lists the acceptance of pull request 48 under the operator's id as an act agents may not do.
+Needs: operator acceptance for 48 and 49; operator decision to merge or close 50.
+Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
+
+**Affected scope / file-scope manifest:**
+the three pull requests; no change in this item itself.
+
+**Reproduction / context:**
+gh pr view 48 and 49 --json files: both list progressive/rules/11.4.301.md.
+
+**Acceptance criteria:**
+Each pull request is merged or closed by a recorded operator decision, the second 11.4.301 is renumbered before it lands, and the backlog row is updated.
+
+## CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json
+**Severity:** high
+**Created-By:** agent:worker
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json` — red-command `echo 'rm -rf /home' | sh /dev/stdin  ->  guard rc=0 ALLOW on guard at 104f199be57e` — green-command `echo 'rm -rf /home' | sh /dev/stdin  ->  guard rc=2 BLOCK class P after the fix` — env `host-only: python3 -I scripts/hooks/guard-destructive-paths.py fed a PreToolUse Bash JSON payload {tool_name:Bash,tool_input:{command:...}}` — signature `guard exits 0 (ALLOW) on a destructive command piped into a shell whose script word names the stdin stream (sh|bash /dev/stdin, /dev/fd/0, /proc/self/fd/0, . /dev/stdin)` — updated 2026-12-07T17:27:57Z — by `agent:worker`
+**Investigation:** root-cause-found-with-evidence — root-cause `stdin reachability was inferred from flag shape only: a non-flag script word naming the stdin stream, and dot/source of a stdin device, were never analysed` — evidence `docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json` — updated 2026-12-07T17:27:57Z — by `agent:worker`
+
+The 11.4.287 guard analysed a shell's stdin code only when every word was a flag or -s was given (CON-373), so a shell whose non-flag script word NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh /dev/fd/0, sh /proc/self/fd/0, and . /dev/stdin via dot/source) read the piped text as its script while the pipe source was never analysed. Measured rc=0 at HEAD on all six shapes; measured real execution (echo 'echo CODE_RAN' | sh /dev/stdin prints CODE_RAN).
+
+## CON-373 — Destructive-path guard allows 'sh -s foo' (code from stdin, P07)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (filing subagent)
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json` — red-command `echo 'rm -rf /home' | sh -s foo  ->  guard rc=0 at guard commits 3c81c8ef and 43e13afd` — green-command `echo 'rm -rf /home' | sh -s foo  ->  guard rc=2 at dba74433 and later, including 104f199be57e and HEAD` — env `host-only: python3 -I scripts/hooks/guard-destructive-paths.py fed a PreToolUse Bash JSON payload` — signature `guard exits 0 (ALLOW) on a destructive command piped into a shell reading stdin via -s plus a positional argument` — updated 2026-12-07T17:28:29Z — by `agent:worker`
+**Investigation:** root-cause-found-with-evidence — root-cause `stdin_mode recognised stdin-reading only when every word was a flag; -s plus a positional argument (sh -s foo, foo becomes $0) was not recognised, so the pipe source was never analysed` — evidence `docs/findings/evidence/guard_stdin_device_bypass_2026-12-07.json` — updated 2026-12-07T17:28:29Z — by `agent:worker`
+
+What: guard-destructive-paths.py does not treat sh -s with arguments as code the guard cannot read. Scope: scripts/hooks/guard-destructive-paths.py (section 11.4.287). Reproduction: UNREPRODUCED in this filing; shown by the case-alt r4 review, allowed by every revision. Acceptance: the form treated as class U (or analysed), with a bypass-suite case. Source: session-74ce2b36 scratchpad (outside the repository)/review_casealt_r4.tXcqLv/REVIEW_r4.md sha256 5535bdb11d983c834c45b88dd32d6ee2a3bb21f537df613bc231d510c39441cb (case-alt vehicle parked for v73.5). case-alt r4 F6, pre-existing. Changing the guard needs operator consent (section 11.4.287).
+

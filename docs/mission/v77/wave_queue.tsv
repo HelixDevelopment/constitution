@@ -1,14 +1,14 @@
 id	phase	brief	state	attempts	max_attempts	started_at	note
-T001	P1	Close R2 — the gate-wiring instrument refuses and nothing consumes the refusal. Wire its verdict into a seam, or retire it and cite the removal. Evidence: the instrument's exit code changing a gate outcome.	running	1	3	1796662954	wave-queue-driven-1
+T001	P1	Close R2 — the gate-wiring instrument refuses and nothing consumes the refusal. Wire its verdict into a seam, or retire it and cite the removal. Evidence: the instrument's exit code changing a gate outcome.	done	1	3	1796662954	3-layer fix: canon own seam list, precondition reads verdict, adoption reader consumes it
 T002	P1	Close R3 — 235 of 350 gates outside the §11.4.32 sweep. Register the safe fast ones; add a reason column for the rest. Evidence: before/after registered counts.	done	1	3	1796662954	sweep registry +174 rows (129->293); categories + reasons recorded
 T003	P1	Fix the `rb_curl` missing `-L`: a 301 read-back reports `UNCONFIRMED` while the run exits 0. Evidence: read-back before/after for the renamed upstream.	done	1	3	1796662954	destructive-guard bypass CLOSED: bypass rc=2, control rc=2, verified independently
 T004	P2	CON-498 — needs operator act. Record the exact command and block.	done	1	3	1796662955	docs/mission/v74/OPERATOR_ACTIONS.md 25775 bytes
 T005	P2	CON-574 — needs operator act. Record and block.	done	2	3	1796664093	CON-574 real 4-part audit; CON-624 FIXED (was falsely operator-blocked)
-T006	P2	CON-624 — needs operator act. Record and block.	running	1	3	1796664093	wave-2
-T007	P2	CON-645 — needs operator act. Record and block.	running	1	3	1796664093	wave-2
-T008	P2	CON-450 — verify premise, fix at root, close with evidence.	pending	0	3		
-T009	P2	CON-653 — verify premise, fix at root, close with evidence.	pending	0	3		
-T010	P2	CON-654 — verify premise, fix at root, close with evidence.	pending	0	3		
+T006	P2	CON-624 — needs operator act. Record and block.	done	1	3	1796664093	CON-669 STALE->Obsolete (head 111 commits stale); CON-642 real, stays open with measured blocking set
+T007	P2	CON-645 — needs operator act. Record and block.	done	1	3	1796664093	PREMISE STALE: schema.sql already byte-identical mirror of schema_embed.sql; both match live v8/38 cols
+T008	P2	CON-450 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
+T009	P2	CON-653 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
+T010	P2	CON-654 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
 T035	P3	full-automation — three failing assertions at `tests/test_run_full_suite.sh:1558/1562/2393`; the sweep cannot conclude while its baseline is red.	pending	0	3		
 T036	P3	HelixQA — no real bank run; 6 of 8 go.mod replace targets absent. Either produce a bank run or record an honest SKIP with the blocker tracked.	pending	0	3		
 T037	P3	performance + benchmarking — now `tier=default`; confirm they execute in a default run.	pending	0	3		

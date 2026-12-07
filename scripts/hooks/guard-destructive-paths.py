@@ -4395,6 +4395,7 @@ def _analyse(text, st, depth, root):
             finally:
                 st.active.discard(base)
             return None
+
         # The code a shell reads from stdin: a here-string on the call itself, a pipe from a literal
         # producer, or text handed in by a caller's function body (CON-374). Extracted so the two
         # stdin-code entry points — a shell reading stdin, and `.`/`source` on a stdin DEVICE — share
