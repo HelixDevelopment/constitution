@@ -106,3 +106,61 @@ and whose mandated extension set is the right place to declare this),
 §11.4.272 (dynamic on-demand activation — the standing answer to "31 extensions
 loaded always"), §11.4.228 (one satisfier per capability group), §11.4.201(7)(b)
 (control needle — the instrument correction above), §11.4.6 (honest boundary).
+
+---
+
+## ROOT CAUSE FOUND (2026-12-07, second pass) — it is NOT animation
+
+Earlier passes blamed the spinner and the pi-lens widget and could not measure a
+gain. Both were wrong. Pi's own code contains **no `setInterval` and no animation
+loop** — so there was never an animation to disable. Measured facts:
+
+| fact | value |
+|---|---|
+| this session's transcript | **40.4 MB / 9,952 lines** |
+| `compaction.enabled` | **false** — unbounded growth |
+| `hideThinkingBlock` | **false** — thinking blocks rendered |
+
+**The cost is repainting a 40 MB transcript, thinking blocks included, on every
+streamed chunk.** That also explains why "idle" CPU was high: the process is not
+idle while a model streams tokens into it.
+
+### Measured fix (live, no restart needed)
+
+`hideThinkingBlock: true` — a pure render flag:
+
+```
+BEFORE   pi CPU = 95%   (sampled from /proc/<pid>/stat, 8 s window)
+AFTER    pi CPU = 81%   (same method, 10 s window)
+```
+
+**A 14-point drop, measured in the same session.** First verified TUI improvement
+in this investigation.
+
+Also set `compaction.enabled: true` (was false). That does not shrink the current
+40 MB transcript, but it bounds every future session — which is the durable half.
+
+### What is still wrong, stated plainly
+
+81% is still high, and the reason is obvious: **the transcript is still 40 MB.** The
+render flag removes one large contributor; it cannot shrink the payload. The
+remaining fixes, in order of effect:
+
+1. **Start a fresh session** (or compact) — the payload drops from 40 MB to near
+   zero. This is the single biggest lever and only the operator can trigger it.
+2. Keep tool output and extension notices small — every large notice permanently
+   enlarges the payload that is then repainted on every subsequent chunk.
+3. Fewer concurrent subagents — each emits notices, each notice grows the payload.
+
+### Hypotheses formed and REFUTED in this investigation (recorded so they are not retried)
+
+- `@pi-plugins/no-spinner` was missing → **it was already installed**.
+- `pi-static-working-indicator` adds an animation → removing it moved CPU 50% → 48%.
+- `pi-lens` widget was the cost → configuring it helped after a restart only.
+- `pi-subagents` 50 ms `setInterval` was a render loop → it is `#replyTimer`
+  (supervisor reply delivery), `.unref()`'d elsewhere, with no adjacent render call.
+- Pi itself has a render timer → **no `setInterval` exists in pi's dist/lib/build**.
+
+The method note: five hypotheses died on measurement before the sixth was right, and
+the sixth only surfaced because the transcript SIZE was finally measured instead of
+the extensions being re-read.
