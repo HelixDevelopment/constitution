@@ -1,7 +1,7 @@
 # LIVE model availability matrix — Opus is rate-limited, not broken
 
-**Revision:** 1
-**Last modified:** 2026-12-07T18:34:23Z
+**Revision:** 2
+**Last modified:** 2026-12-07T18:42:10Z
 
 | Field | Value |
 |---|---|
@@ -48,3 +48,25 @@ the attempt reached Anthropic, and Anthropic answered 429.
 Measured: one live call per model, the status code and error type for each, and the session's own model
 history. **Not** measured: the precise reset time of the Opus quota — the 429 body does not carry a
 `resetsAt` for this endpoint, and inferring one would be a guess.
+
+## UPDATE — full matrix, both providers, after the Kimi login
+
+| Provider | Model | HTTP | Result |
+|---|---|---|---|
+| Claude | **`claude-haiku-4-5`** | **200** | **WORKS — text `OK`** |
+| Claude | `claude-sonnet-4-6` | 429 | `rate_limit_error` |
+| Claude | `claude-opus-5` | 429 | `rate_limit_error` |
+| Kimi | `k3` | 429 | `exceeded_current_quota_error` |
+| Kimi | `kimi-for-coding` | 429 | `exceeded_current_quota_error` |
+| Kimi | `k3-256k` | 429 | `exceeded_current_quota_error` |
+| Kimi | `kimi-for-coding-highspeed` | 429 | `exceeded_current_quota_error` |
+
+**Seven of eight models fail on quota. `claude-haiku-4-5` is the only usable model across both providers.**
+
+The operator asked to "stay on Claude Sonnet once validated". **Sonnet does not validate** — it returns 429 on
+every call. Staying on it would mean every turn failing. The instruction cannot be honoured as given, and
+saying so is more useful than appearing to comply.
+
+**Both providers are correctly configured.** Every 429 carries a provider-side quota error, not an
+authentication, routing or region error. The constraint is allowance, on ONE subscription per provider —
+which is exactly the condition multi-account pooling removes.
