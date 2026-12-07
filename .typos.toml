@@ -81,3 +81,15 @@ extend-ignore-words = [
   # matches bash/zsh/dash/ksh. The checker reads the fragment as a word.
   "ba",
 ]
+
+# ── bash-identifier false positives (measured 2026-12-08) ────────────────────
+# The spell checker substring-matches inside longer identifiers. These are NOT
+# English words in prose; they are shell variable/array names:
+#   scripts/setup.sh:924    local parent="$1" path="$2" url fo=()     <- fo
+#   scripts/update.sh       pn / anc variables                        <- pn, anc
+# Confirmed by reading the lines; adding them here stops advisory noise that
+# would otherwise train everyone to ignore the linter.
+[default.extend-words]
+fo = "fo"
+pn = "pn"
+anc = "anc"
