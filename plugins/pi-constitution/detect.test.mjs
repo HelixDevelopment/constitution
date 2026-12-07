@@ -20,7 +20,7 @@
 for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(" ")) delete process.env[_ge_v];
 // ^ canonical scrub line (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh,
 //   recognised by scripts/validation/git_env_class_census.py). It runs before any
-//   other code so an exported GIT_DIR (git hook, wrapper) can never redirect the
+//   other statement of this module (ES imports are hoisted, but they load built-in modules only) so an exported GIT_DIR (git hook, wrapper) can never redirect the
 //   fixtures' `git init` / `git config` into a foreign repository. Extra: every
 //   GIT_CONFIG* variable is removed too (GIT_CONFIG / GIT_CONFIG_GLOBAL redirect
 //   `git config` writes on their own).
@@ -33,7 +33,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-// Mutation mode (§1.1): detect.mutation.mjs points this at a mutated COPY of the
+// Mutation mode (§1.1): detect_mutation.test.mjs points this at a mutated COPY of the
 // shipped file so the same assertions are proven load-bearing. Default: shipped.
 const SHIPPED = process.env.PI_CONSTITUTION_SRC || path.join(HERE, "pi-constitution.ts")
 const USER_COPY = path.join(os.homedir(), ".pi/agent/extensions/pi-constitution.ts")
@@ -531,9 +531,21 @@ await record("j7c/walkup-bounded: symlinked HOME vs physical cwd still guards", 
 })
 
 // F7: a non-string cwd keeps returning "missing" (as main did), never throws.
-await record("j10/non-string-cwd: undefined cwd => missing, no throw", async () => {
-  const d = await detectConstitution(undefined, io)
-  assert.equal(d.state, "missing")
+await record("j10/non-string-cwd: every non-string / empty cwd => missing, no throw (class table)", async () => {
+  // R4-4 / C14: the CHANGELOG claims "a non-string cwd keeps returning missing instead of throwing".
+  // Symbol is excluded on purpose: it cannot be interpolated into a path by ANY caller.
+  const cases = [["undefined", undefined], ["null", null], ["number 0", 0], ["number 5", 5], ["NaN", NaN], ["true", true], ["false", false], ["object", {}], ["array", []], ["empty string", ""]]
+  for (const [label, v] of cases) {
+    let d
+    try {
+      d = await detectConstitution(v, io)
+    } catch (e) {
+      assert.fail(`${label}: threw ${e && e.message}`)
+    }
+    assert.equal(d.state, "missing", `${label}: state ${d.state}`)
+    assert.equal(d.path, null, `${label}: path`)
+  }
+  return `${cases.length} kinds`
 })
 
 // j11 (R2-1, review round 2): a binding found at an INTERMEDIATE directory that is
@@ -541,11 +553,13 @@ await record("j10/non-string-cwd: undefined cwd => missing, no throw", async () 
 //     the walk is bounded and independent of $TMPDIR ancestry.
 const withHome = async (home, fn) => {
   const saved = process.env.HOME
-  process.env.HOME = home
+  if (home === undefined) delete process.env.HOME
+  else process.env.HOME = home
   try {
     return await fn()
   } finally {
-    process.env.HOME = saved
+    if (saved === undefined) delete process.env.HOME
+    else process.env.HOME = saved
   }
 }
 await record("j11a/not-a-project-parent: non-git dir beside a canon checkout in a Projects folder stays missing", async () => {
@@ -784,6 +798,163 @@ await record("j21/home-root-shape: cwd == HOME with trailing/double slash report
       assert.ok(!d.path.includes("//"), `double slash in path ${d.path}`)
     }
   })
+})
+
+
+// ============================================================================
+// R4 CLASS ROUND (§11.4.276(C)): the preconditions and fallbacks of findDetectRoot are
+// pinned as ONE table per dimension instead of one mutant at a time.
+//   dimension 1 (j23): every kind of HOME value x a dotfiles-HOME fixture
+//   dimension 2 (j24): every return statement x a normalised and an unnormalised start
+//   dimension 3 (j25): every kind of directory NAME around `submodules`
+// Env-independent (empty-world io) wherever the filesystem above $TMPDIR could matter.
+// ============================================================================
+const emptyWorld = { ...io, fileExists: async () => false, pathExists: async () => false, gitToplevel: async () => null }
+
+// j23 (R4-1 / C5 class): the HOME bound must hold for EVERY shape of HOME. A HOME that
+// is not a usable absolute path cannot bound the walk, so there is NO walk-up then.
+await record("j23/home-values: every HOME kind x dotfiles fixture (usable HOME bounds the walk; unusable HOME means no walk-up)", async () => {
+  const home = path.join(tmp, "h23")
+  const projects = path.join(home, "Projects")
+  const proj = path.join(projects, "newproj")
+  const consumer = path.join(tmp, "consumer23")
+  fs.mkdirSync(proj, { recursive: true })
+  fs.mkdirSync(path.join(consumer, "src"), { recursive: true })
+  gitInit(home) // dotfiles repo AT home
+  writeTriad(path.join(projects, "constitution")) // a canon clone in a plain parent folder
+  gitInit(consumer)
+  writeTriad(path.join(consumer, "submodules", "constitution"))
+  const usable = [
+    ["fixture home", home],
+    ["trailing slash", `${home}/`],
+    ["double slash", `${home}//`],
+    ["dot segment", `${home}/./`],
+    ["dotdot segment", `${path.join(home, "Projects")}/..`],
+  ]
+  const unusable = [["unset", undefined], ["empty", ""], ["root", "/"], ["relative", "h23"], ["relative dotdot", "../h23"], ["normalises to root", "/a/.."], ["whitespace", " "]]
+  for (const [label, h] of usable) {
+    await withHome(h, async () => {
+      const d = await detectConstitution(proj, io)
+      assert.equal(d.state, "missing", `usable HOME ${label}: got ${d.state} (root=${d.root})`)
+      assert.equal(d.root, proj, `usable HOME ${label}: root ${d.root}`)
+    })
+  }
+  for (const [label, h] of unusable) {
+    await withHome(h, async () => {
+      // the dotfiles .git at the real home must NOT make ~/Projects a binder
+      const d = await detectConstitution(proj, io)
+      assert.equal(d.state, "missing", `HOME ${label}: got ${d.state} (root=${d.root})`)
+      assert.equal(d.root, proj, `HOME ${label}: root ${d.root}`)
+      // no walk-up at all: a subdir of a bound consumer is NOT resolved to the consumer ...
+      const s = await detectConstitution(path.join(consumer, "src"), io)
+      assert.equal(s.state, "missing", `HOME ${label}: consumer subdir got ${s.state}`)
+      assert.equal(s.root, path.join(consumer, "src"), `HOME ${label}: subdir root ${s.root}`)
+      // ... but the start dir ITSELF is still evaluated (no walk needed)
+      const c = await detectConstitution(consumer, io)
+      assert.equal(c.state, `submodule:${consumer}/submodules/constitution`, `HOME ${label}: start dir itself ${c.state}`)
+    })
+  }
+  return `${usable.length} usable + ${unusable.length} unusable HOME kinds`
+})
+
+// j24 (C8 / n-4 class): EVERY return of findDetectRoot, with a normalised and an
+// unnormalised start. The reported root is always the NORMALISED path.
+await record("j24/return-statements: every return of findDetectRoot x normalised/unnormalised start", async () => {
+  const home = path.join(tmp, "h24")
+  fs.mkdirSync(home, { recursive: true })
+  const norm = (p) => p
+  const messy = (p) => p.replace(/\/([^/]+)/, "//$1") + "/" // doubled first slash + trailing slash
+  const dotted = (p, extra) => `${p}/${extra}/..` // .. returns to p
+  await withHome(home, async () => {
+    // (1) non-string / empty start: returned unchanged (j10). (2) unusable HOME: j23.
+    // (3) root boundary and (9)/(10) exhaustion, with an empty world:
+    for (const [label, start, want] of [
+      ["root boundary, messy", "/q/r//s/./t/", "/q/r/s/t"],
+      ["root boundary, dotdot", "/q/r/s/../t", "/q/r/t"],
+      ["root itself", "/", "/"],
+      ["exhaustion (20 levels), normalised", "/" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("/"), "/" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("/")],
+      ["exhaustion (20 levels), messy", "//" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("//./") + "/", "/" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("/")],
+      ["exhaustion (20 levels), dotdot", "/" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("/") + "/x/..", "/" + Array.from({ length: 20 }, (_, i) => `d${i}`).join("/")],
+    ]) {
+      const d = await detectConstitution(start, emptyWorld)
+      assert.equal(d.state, "missing", `${label}: state`)
+      assert.equal(d.root, want, `${label}: root ${d.root} != ${want}`)
+    }
+    // (9) relative start (up === p): returned as given, never throws
+    const rel = await detectConstitution("rel/a//b", emptyWorld)
+    assert.equal(rel.state, "missing")
+    assert.equal(rel.root, "rel/a//b")
+    // (4) at HOME: normalised root, messy forms
+    for (const start of [home, `${home}/`, `${home}//`, `${home}/./`, dotted(home, "x")]) {
+      const d = await detectConstitution(start, io)
+      assert.equal(d.root, home, `HOME start ${start}: root ${d.root}`)
+    }
+    // (5) own .git at the start, (6) binder, (7) .git above, (8) triad above, each messy
+    const proj = path.join(tmp, "p24")
+    const sub = path.join(proj, "src", "deep")
+    fs.mkdirSync(sub, { recursive: true })
+    gitInit(proj)
+    for (const f of [norm, messy, (p) => dotted(p, "zz")]) {
+      const dd = await detectConstitution(f(sub), io)
+      assert.equal(dd.root, proj, `(7) .git above, start ${f(sub)}: root ${dd.root}`)
+      const d0 = await detectConstitution(f(proj), io)
+      assert.equal(d0.root, proj, `(5) own .git, start ${f(proj)}: root ${d0.root}`)
+    }
+    const tri = path.join(tmp, "t24")
+    fs.mkdirSync(path.join(tri, "a", "b"), { recursive: true })
+    writeTriad(tri)
+    for (const f of [norm, messy, (p) => dotted(p, "zz")]) {
+      const d = await detectConstitution(f(path.join(tri, "a", "b")), emptyWorld === io ? io : { ...io, gitToplevel: async () => null })
+      assert.equal(d.root, tri, `(8) triad above, start ${f(path.join(tri, "a", "b"))}: root ${d.root}`)
+    }
+    const mono = path.join(tmp, "m24")
+    const pkg = path.join(mono, "pkg")
+    fs.mkdirSync(path.join(pkg, "src"), { recursive: true })
+    gitInit(mono)
+    writeTriad(path.join(pkg, "submodules", "constitution"))
+    for (const f of [norm, messy, (p) => dotted(p, "zz")]) {
+      const d = await detectConstitution(f(path.join(pkg, "src")), io)
+      assert.equal(d.root, pkg, `(6) binder scan, start ${f(path.join(pkg, "src"))}: root ${d.root}`)
+      const d0 = await detectConstitution(f(pkg), io)
+      assert.equal(d0.root, pkg, `(6) binder at start, start ${f(pkg)}: root ${d0.root}`)
+    }
+  })
+  return "9 returns x 3 start shapes"
+})
+
+// j25 (R4-3 / C13 class): directory NAMES around `submodules`. Only a directory named
+// EXACTLY `submodules` is exempt from the legacy `constitution/` binder rule.
+await record("j25/submodules-names: exact `submodules` is exempt, names merely ending in or containing it are binders", async () => {
+  const home = path.join(tmp, "h25")
+  fs.mkdirSync(home, { recursive: true })
+  await withHome(home, async () => {
+    for (const [name, isBinder] of [["mysubmodules", true], ["git-submodules", true], ["submodules2", true], ["xsubmodules", true], ["submodules", false]]) {
+      const consumer = path.join(tmp, `c25-${name}`)
+      const dir = path.join(consumer, name)
+      fs.mkdirSync(path.join(dir, "s"), { recursive: true })
+      gitInit(consumer)
+      writeTriad(path.join(dir, "constitution")) // legacy-layout triad inside a dir called <name>
+      const d = await detectConstitution(path.join(dir, "s"), io)
+      if (isBinder) {
+        assert.equal(d.state, `legacy:${dir}/constitution`, `${name}: expected legacy binder, got ${d.state} (root=${d.root})`)
+        assert.equal(d.root, dir)
+      } else {
+        // consumer/submodules/constitution IS the consumer's own submodule layout: the walk
+        // must pass the `submodules` dir (never adopt it as a legacy binder) and bind the PROJECT.
+        assert.equal(d.root, consumer, `${name}: must walk on to the project root, got ${d.root}`)
+        assert.equal(d.state, `submodule:${consumer}/submodules/constitution`, `${name}: got ${d.state}`)
+      }
+    }
+    // `submodules` deeper in the path (not the last segment) never exempts anything
+    const c2 = path.join(tmp, "c25-deep")
+    const inner = path.join(c2, "submodules", "pkg")
+    fs.mkdirSync(path.join(inner, "s"), { recursive: true })
+    gitInit(c2)
+    writeTriad(path.join(inner, "constitution"))
+    const d2 = await detectConstitution(path.join(inner, "s"), io)
+    assert.equal(d2.state, `legacy:${inner}/constitution`, `deep: got ${d2.state} (root=${d2.root})`)
+  })
+  return "5 names + deep"
 })
 
 const failed = results.filter((r) => !r.ok)

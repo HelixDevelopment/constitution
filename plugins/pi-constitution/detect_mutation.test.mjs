@@ -5,7 +5,7 @@
 // or "survived") to a COPY of the shipped pi-constitution.ts, run detect.test.mjs
 // against it via PI_CONSTITUTION_SRC, and require a non-zero exit. A control run
 // of the unmutated copy must be green first. Exit 0 only when every mutation is
-// killed. Run: node plugins/pi-constitution/detect.mutation.mjs
+// killed. Run: node plugins/pi-constitution/detect_mutation.test.mjs
 for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(" ")) delete process.env[_ge_v];
 // ^ canonical scrub line (list = CL_GIT_SCRUB_VARS; recognised by scripts/validation/git_env_class_census.py):
 //   nothing this harness spawns can be redirected into a foreign repository by an exported GIT_DIR etc.
@@ -58,7 +58,16 @@ const MUTATIONS = [
   ["N6 start not normalised when it has no '..'", [["let p = start.length > 1 ? detectNormalizePath(start) : start\n", 'let p = start.length > 1 ? (start.includes("..") ? detectNormalizePath(start) : start) : start\n']]],
   ["N7 binder scan off-by-one: k <= cap", [["for (let k = i + 1; k < DETECT_WALKUP_MAX_DEPTH && q", "for (let k = i + 1; k <= DETECT_WALKUP_MAX_DEPTH && q"]]],
   ["N8 submodules/ suppression also drops the submodule-layout probe", [["      (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) ||\n", "      (!underSubmodulesDir && (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io))) ||\n"]]],
-  ["N9 isHome lexical side compares un-normalised HOME", [["detectNormalizePath(process.env.HOME)", "process.env.HOME"]]],
+  // --- reviewer-authored mutations of round 4 (C8, C13, C14 verbatim) + the R4-1 guard class ---
+  // (C5, `!!home &&` -> `!home ||` in isHome, has no edit target any more: with no usable HOME findDetectRoot
+  //  returns before isHome exists, so C5 would be EQUIVALENT by construction. Its defect class is pinned by G1-G4.)
+  ["C8 depth-exhaustion fallback returns the RAW start", [["  }\n  return origin\n}\n\nasync function detectConstitution", "  }\n  return start\n}\n\nasync function detectConstitution"]]],
+  ["C13 submodules anchor dropped (a dir NAMED *submodules is not a binder)", [["/\\/submodules$/.test(p)", "/submodules$/.test(p)"]]],
+  ["C14 non-string guard narrowed to null/undefined", [['typeof start !== "string" || start === ""', 'start == null || start === ""']]],
+  ["G1 no-usable-HOME guard removed (R4-1)", [['  if (!home || home === "/" || home[0] !== "/") return origin\n', ""]]],
+  ["G2 no-usable-HOME guard only checks unset/empty", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home) return origin']]],
+  ["G3 no-usable-HOME guard forgets HOME=/", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home || home[0] !== "/") return origin']]],
+  ["G4 no-usable-HOME guard forgets a relative HOME", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home || home === "/") return origin']]],
   // (Reordering the binding / .git / triad checks at the SAME directory is EQUIVALENT: all return p. Omitted on purpose.)
 ]
 

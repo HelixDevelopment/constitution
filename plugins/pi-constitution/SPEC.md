@@ -238,7 +238,7 @@ state = detect(root)   # self | submodule:<path> | legacy:<path> | missing ; cPa
   │
   ▼
 state(root) == missing ──YES──► record constitution_submodule_missing ──► RETURN (partial audit)
-  │ YES
+  │ NO
   ▼
 git -C detection.path rev-parse HEAD ──► record submoduleHead
   │

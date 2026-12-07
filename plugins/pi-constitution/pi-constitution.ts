@@ -98,8 +98,8 @@ function detectNormalizePath(p) {
 // directory); a directory holding the canonical triad itself; or a directory
 // that BINDS the constitution (`submodules/constitution`, or `constitution/`
 // holding the triad). A binder counts only when it is the start dir, holds its
-// own `.git`, or sits inside a git work tree (a `.git` ancestor before HOME or
-// the depth cap): this keeps a monorepo package that binds its own constitution
+// own `.git`, or has a `.git` in an ancestor strictly below $HOME within the
+// 16-level cap: this keeps a monorepo package that binds its own constitution
 // (found before the outer `.git`) while a plain parent folder that merely holds
 // a canon checkout (e.g. ~/Projects) is NOT adopted as this project's binding.
 // A `submodules/` directory is never itself a binder via its `constitution/`
@@ -110,7 +110,8 @@ function detectNormalizePath(p) {
 // target's parents. Bounded by depth (the start dir plus 15 ancestors), never
 // checks or crosses $HOME (compared lexically AND by real path) or "/", and
 // falls back to the (normalised) START dir when nothing is found. A non-string or empty
-// start is returned unchanged.
+// start is returned unchanged. With no usable $HOME (unset, empty, "/", relative) there
+// is NO walk-up at all: the start dir is the root.
 async function findDetectRoot(start, io) {
   if (typeof start !== "string" || start === "") return start
   const home = typeof process !== "undefined" && process.env && process.env.HOME ? detectNormalizePath(process.env.HOME) : null
@@ -118,7 +119,12 @@ async function findDetectRoot(start, io) {
   // string), so a trailing "/" or "//" never leaks into the reported root.
   let p = start.length > 1 ? detectNormalizePath(start) : start
   const origin = p
-  const isHome = async (d) => !!home && (d === home || (await io.samePath(d, home)))
+  // R4-1: without a usable HOME (unset, empty, "/", relative, or one that
+  // normalises to "/") the HOME bound cannot be enforced, so a dotfiles .git at the
+  // real home would make ~/Projects look like a binder. No walk-up then: the start
+  // directory is the root (conservative-safe; missing unless it holds the layout itself).
+  if (!home || home === "/" || home[0] !== "/") return origin
+  const isHome = async (d) => d === home || (await io.samePath(d, home))
   for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
     if (p === "" || p === "/") return origin
     if (await isHome(p)) return origin

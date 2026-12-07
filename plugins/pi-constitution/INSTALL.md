@@ -149,7 +149,7 @@ plugin files so the integration record reflects the binding:
 ```json
 {
   "integration": "pi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "installed_at": "2026-11-25T00:00:00.000000+00:00",
   "files": {
     "submodules/constitution/plugins/pi-constitution/plugin.json": "pi.extension.v1 manifest",

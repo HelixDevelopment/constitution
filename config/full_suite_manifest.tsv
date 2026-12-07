@@ -45,6 +45,7 @@ docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh	sh	entry	
 docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
+plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
