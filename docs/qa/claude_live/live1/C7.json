@@ -1,0 +1,51 @@
+{
+  "id": "C7",
+  "iterations": [
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 1,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 2,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 3,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    }
+  ],
+  "model_calls_made": 0,
+  "native_aliases_touched": false,
+  "nondeterminism": "",
+  "verdict": "PASS"
+}

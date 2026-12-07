@@ -157,12 +157,14 @@ The `MT_REPO_ROOT` default is the single most common tripwire: run a script dire
 
 ### Native-first, by construction
 
-The roster carries a `kind` tag per alias (`native` or `provider`). Selection **partitions by kind**: every operational native alias is considered before any provider alias, regardless of the order they appear in the file. The built-in default roster puts natives first, but the guarantee does not depend on that ordering — it depends on the partition.
+The roster carries a `kind` tag per alias (`native` or `provider`). Selection **partitions by kind**: every operational native alias is considered before any provider alias, regardless of the order they appear in the file. The built-in default roster contains providers only (operator decision D20: native `claude1..5` are never used by default; set `MT_ALLOW_NATIVE_CLAUDE_ALIASES=1`, exactly `1`, to add `claude1..claude4` first). With natives in the roster, the guarantee does not depend on that ordering — it depends on the partition.
 
 Built-in default roster (used only when neither `MT_ALIAS_ROSTER` nor a config `aliases:` block exists):
 
 ```text
+# only when MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (otherwise omitted):
 claude1:native claude2:native claude3:native claude4:native
+# always:
 deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider
 ```
 

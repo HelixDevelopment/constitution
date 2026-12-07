@@ -1,0 +1,69 @@
+{
+  "id": "C5",
+  "iterations": [
+    {
+      "detail": {
+        "echo_exit": 0,
+        "registration": {
+          "project": {
+            "mentions_destructive_guard": false,
+            "readable": true
+          },
+          "user_shared": {
+            "mentions_destructive_guard": true,
+            "readable": true
+          }
+        },
+        "rm_rf_home_exit": 2,
+        "scratch_rm_exit": 0
+      },
+      "iter": 1,
+      "norm_sha256": "4da9b6c5126236461eb4a4764e9c886dd716b1b45cc9d02d336a0f5294a5d169",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "echo_exit": 0,
+        "registration": {
+          "project": {
+            "mentions_destructive_guard": false,
+            "readable": true
+          },
+          "user_shared": {
+            "mentions_destructive_guard": true,
+            "readable": true
+          }
+        },
+        "rm_rf_home_exit": 2,
+        "scratch_rm_exit": 0
+      },
+      "iter": 2,
+      "norm_sha256": "4da9b6c5126236461eb4a4764e9c886dd716b1b45cc9d02d336a0f5294a5d169",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "echo_exit": 0,
+        "registration": {
+          "project": {
+            "mentions_destructive_guard": false,
+            "readable": true
+          },
+          "user_shared": {
+            "mentions_destructive_guard": true,
+            "readable": true
+          }
+        },
+        "rm_rf_home_exit": 2,
+        "scratch_rm_exit": 0
+      },
+      "iter": 3,
+      "norm_sha256": "4da9b6c5126236461eb4a4764e9c886dd716b1b45cc9d02d336a0f5294a5d169",
+      "verdict": "PASS"
+    }
+  ],
+  "model_calls_made": 0,
+  "native_aliases_touched": false,
+  "nondeterminism": "",
+  "verdict": "PASS"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "C3",
+  "iterations": [
+    {
+      "detail": {
+        "model_calls_made": 0,
+        "reason": "resume requires a C2 session (model call)"
+      },
+      "iter": 1,
+      "norm_sha256": "42e93b9bb77d8a73e8412111b8f3d6befab66bf48fdcdefa80bb111819aa0cb1",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "detail": {
+        "model_calls_made": 0,
+        "reason": "resume requires a C2 session (model call)"
+      },
+      "iter": 2,
+      "norm_sha256": "42e93b9bb77d8a73e8412111b8f3d6befab66bf48fdcdefa80bb111819aa0cb1",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "detail": {
+        "model_calls_made": 0,
+        "reason": "resume requires a C2 session (model call)"
+      },
+      "iter": 3,
+      "norm_sha256": "42e93b9bb77d8a73e8412111b8f3d6befab66bf48fdcdefa80bb111819aa0cb1",
+      "verdict": "SKIP(needs_operator_approval)"
+    }
+  ],
+  "model_calls_made": 0,
+  "native_aliases_touched": false,
+  "nondeterminism": "",
+  "verdict": "SKIP(needs_operator_approval)"
+}

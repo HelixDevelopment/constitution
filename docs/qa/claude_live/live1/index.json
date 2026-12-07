@@ -1,0 +1,48 @@
+{
+  "d20": "no claude1-5, no model calls",
+  "n_iter": 3,
+  "project_root": "/home/milosvasic/Projects/constitution",
+  "records": [
+    {
+      "id": "C1",
+      "sha256": "de5aaa96ad0de52610e2196d2c417bb044580e527a44cd457ea5c05fa087acef",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C2",
+      "sha256": "7425aad786c10bcfaaa9b5cdb433524017ba19b5a11e26ad5c9c17f666f8fce1",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C3",
+      "sha256": "f105df20f8a4499a00413dbcba306e4506e55719db9deef4d85e70db8c5ac930",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C4",
+      "sha256": "2ff9ba63c213fb41bece9ec80bfb2eb93db330193aa8b78df2b04f04e3a699a5",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C5",
+      "sha256": "4d7237ed096077ae8cc2c8a35b23803eb552a474274e324ef27536ccfca98c51",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C6",
+      "sha256": "2080d15a3e4d9fe0e30567d9a691661e07b71fd22d5b13ff0022b9c0539107c6",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C7",
+      "sha256": "503ed52f1636dea8814ab03df716455a02ec3ebf10942c8bbf6f127e720c3e6b",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C8",
+      "sha256": "8196082a63072077dce782e09724c299c8ec193828f04be2d196a0630e2c00cf",
+      "verdict": "PASS"
+    }
+  ],
+  "utc": "20261207T192343Z"
+}
