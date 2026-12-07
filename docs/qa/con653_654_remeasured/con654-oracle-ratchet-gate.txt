@@ -1,0 +1,671 @@
+third_party_prune: manifest marks submodules/llmctl/submodules/superspec third_party but it is not an unambiguous recorded gitlink; NOT pruned (scanning it)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:87: no oracle-strategy annotation found (§11.4.245)
+      def test_adapters_declare_no_write_verb_until_proven(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:93: no oracle-strategy annotation found (§11.4.245)
+      def test_default_registry_proves_only_hosts_with_recorded_live_evidence(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:96: no oracle-strategy annotation found (§11.4.245)
+      def test_proven_row_needs_existing_evidence_file(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:113: no oracle-strategy annotation found (§11.4.245)
+      def test_github_leg_is_unconfirmed_and_apply_writes_nothing_by_default(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:122: no oracle-strategy annotation found (§11.4.245)
+      def test_cli_default_proven_set_is_the_shipped_empty_file(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:145: no oracle-strategy annotation found (§11.4.245)
+      def test_nonexistent_decision_refuses_and_writes_nothing(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:149: no oracle-strategy annotation found (§11.4.245)
+      def test_untracked_decision_refuses(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:153: no oracle-strategy annotation found (§11.4.245)
+      def test_tracked_decision_allows(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:157: no oracle-strategy annotation found (§11.4.245)
+      def test_config_outside_any_repo_refuses(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:161: no oracle-strategy annotation found (§11.4.245)
+      def test_absolute_and_dotdot_paths_are_invalid_config(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:165: no oracle-strategy annotation found (§11.4.245)
+      def test_type_checked_in_every_mode(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:171: no oracle-strategy annotation found (§11.4.245)
+      def test_symlink_out_of_repo_refuses(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:192: no oracle-strategy annotation found (§11.4.245)
+      def test_missing_subprojects_table_with_many_prefixes_routes_nothing(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:199: no oracle-strategy annotation found (§11.4.245)
+      def test_empty_subprojects_table_with_many_prefixes_routes_nothing(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:203: no oracle-strategy annotation found (§11.4.245)
+      def test_single_prefix_db_without_routing_data_still_works(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:206: no oracle-strategy annotation found (§11.4.245)
+      def test_real_routing_table_still_isolates_private_prefixes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:215: no oracle-strategy annotation found (§11.4.245)
+      def test_gitlab_internal_and_unknown_are_undetermined_not_private(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:223: no oracle-strategy annotation found (§11.4.245)
+      def test_github_internal_is_undetermined(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:225: no oracle-strategy annotation found (§11.4.245)
+      def test_private_owner_never_reaches_internal_gitlab_mirror(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:236: no oracle-strategy annotation found (§11.4.245)
+      def test_matrix(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:248: no oracle-strategy annotation found (§11.4.245)
+      def test_parent_prefix_without_db_repo_is_2_and_sends_nothing(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:261: no oracle-strategy annotation found (§11.4.245)
+      def test_verify_with_nothing_routed_is_2(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:276: no oracle-strategy annotation found (§11.4.245)
+      def test_plan_apply_verify_block_a_corpus_overlap(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:287: no oracle-strategy annotation found (§11.4.245)
+      def test_env_var_corpus_and_no_corpus_control(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:295: no oracle-strategy annotation found (§11.4.245)
+      def test_unreadable_or_empty_corpus_fails_closed(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:304: no oracle-strategy annotation found (§11.4.245)
+      def test_item_own_forensic_anchor_overlap_blocks_the_title(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:313: no oracle-strategy annotation found (§11.4.245)
+      def test_title_splicing_seven_words_of_the_body_is_blocked_but_a_restated_title_passes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:337: no oracle-strategy annotation found (§11.4.245)
+      def test_2xx_with_non_json_body_is_adapter_error(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:354: no oracle-strategy annotation found (§11.4.245)
+      def test_human_issue_with_matching_title_is_reported_not_overwritten(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:364: no oracle-strategy annotation found (§11.4.245)
+      def test_keyed_issue_wins_over_unkeyed_title_match(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:374: no oracle-strategy annotation found (§11.4.245)
+      def test_id_the_footer_cannot_carry_is_blocked_not_recreated(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:383: no oracle-strategy annotation found (§11.4.245)
+      def test_only_open_and_limit_do_not_create_orphans(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:391: no oracle-strategy annotation found (§11.4.245)
+      def test_real_orphan_is_still_found_when_filtered(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:404: no oracle-strategy annotation found (§11.4.245)
+      def test_duplicate_keys_are_rejected(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:411: no oracle-strategy annotation found (§11.4.245)
+      def test_yaml11_booleans_are_not_booleans(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:420: no oracle-strategy annotation found (§11.4.245)
+      def test_trackers_must_be_bare_hosts(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:426: no oracle-strategy annotation found (§11.4.245)
+      def test_mode_helper_uses_the_validator(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:434: no oracle-strategy annotation found (§11.4.245)
+      def test_spaced_and_short_assignments(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:437: no oracle-strategy annotation found (§11.4.245)
+      def test_normalisation_defeats_homoglyphs_and_zero_width(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:441: no oracle-strategy annotation found (§11.4.245)
+      def test_atm_id_that_is_a_secret_is_masked(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:449: no oracle-strategy annotation found (§11.4.245)
+      def test_no_new_false_positive_on_plain_prose(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:454: no oracle-strategy annotation found (§11.4.245)
+      def test_flat_hosts_reject_extra_path_and_keep_exact_pair(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:457: no oracle-strategy annotation found (§11.4.245)
+      def test_gitlab_keeps_group_path_and_strips_web_suffix(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:461: no oracle-strategy annotation found (§11.4.245)
+      def test_nested_target_matches_nested_owner_in_cli(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:479: no oracle-strategy annotation found (§11.4.245)
+      def test_db_description_and_body_are_never_sent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:486: no oracle-strategy annotation found (§11.4.245)
+      def test_fixed_template_shape(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:497: no oracle-strategy annotation found (§11.4.245)
+      def test_description_edit_alone_changes_nothing_in_the_mirror(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:510: no oracle-strategy annotation found (§11.4.245)
+      def test_allowlist_and_generated_fields(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:515: no oracle-strategy annotation found (§11.4.245)
+      def test_secret_in_the_db_description_cannot_leak_and_does_not_block(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_review_fixes.py:521: no oracle-strategy annotation found (§11.4.245)
+      def test_real_shaped_umbrella_rows_route_unblocked_and_private_prefixes_never_sent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_review_fixes.py: 50 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:41: no oracle-strategy annotation found (§11.4.245)
+      def test_canonical(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:46: no oracle-strategy annotation found (§11.4.245)
+      def test_resolve_from_probe(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:54: no oracle-strategy annotation found (§11.4.245)
+      def test_allowed_same_repo_only(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:63: no oracle-strategy annotation found (§11.4.245)
+      def test_undetermined_blocks(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:69: no oracle-strategy annotation found (§11.4.245)
+      def test_private_never_to_public(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:74: no oracle-strategy annotation found (§11.4.245)
+      def test_route_by_db_location(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_visibility.py:79: no oracle-strategy annotation found (§11.4.245)
+      def test_third_party_never(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_visibility.py: 7 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:81: no oracle-strategy annotation found (§11.4.245)
+      def test_every_subcommand_exists_and_unknown_is_2(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:95: no oracle-strategy annotation found (§11.4.245)
+      def test_dry_run_default_apply_refused_without_flag(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:103: no oracle-strategy annotation found (§11.4.245)
+      def test_pull_without_inbound_enabled_is_off(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:112: no oracle-strategy annotation found (§11.4.245)
+      def test_pull_dry_run_writes_nothing_write_writes_once_idempotent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:128: no oracle-strategy annotation found (§11.4.245)
+      def test_engine_owned_issues_are_never_reimported(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:134: no oracle-strategy annotation found (§11.4.245)
+      def test_comment_on_owned_issue_maps_to_item_id(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:147: no oracle-strategy annotation found (§11.4.245)
+      def test_tracker_text_is_inert_data_inside_a_fence(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:163: no oracle-strategy annotation found (§11.4.245)
+      def test_secret_in_tracker_text_is_withheld(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:173: no oracle-strategy annotation found (§11.4.245)
+      def test_reconcile_classifies_tracker_edit_as_conflict_db_ahead_as_diff(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:194: no oracle-strategy annotation found (§11.4.245)
+      def test_reconcile_in_sync_is_0(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:198: no oracle-strategy annotation found (§11.4.245)
+      def test_apply_refuses_to_overwrite_an_uncaptured_tracker_edit_then_proceeds_after_pull(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:223: no oracle-strategy annotation found (§11.4.245)
+      def test_apply_guard_holds_with_json_flag(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:232: no oracle-strategy annotation found (§11.4.245)
+      def test_db_moved_and_human_edit_is_a_conflict_not_db_ahead(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:246: no oracle-strategy annotation found (§11.4.245)
+      def test_forged_empty_capture_file_is_not_a_capture(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:254: no oracle-strategy annotation found (§11.4.245)
+      def test_guard_refuses_with_2_when_reconcile_is_undetermined(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:266: no oracle-strategy annotation found (§11.4.245)
+      def test_reviewed_proposal_is_never_overwritten(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:281: no oracle-strategy annotation found (§11.4.245)
+      def test_comments_unsupported_adapter_is_undetermined_not_clean(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:299: no oracle-strategy annotation found (§11.4.245)
+      def test_no_token_ever_printed(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:310: no oracle-strategy annotation found (§11.4.245)
+      def test_init_context_dry_run_then_write_and_refuses_overwrite(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:342: no oracle-strategy annotation found (§11.4.245)
+      def test_shipped_template_is_a_valid_docs_chain_context(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:363: no oracle-strategy annotation found (§11.4.245)
+      def test_stage_split_of_docs_chain_argv(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests_pipeline/test_pipeline.py:391: no oracle-strategy annotation found (§11.4.245)
+      def test_control_green_and_every_mutation_caught(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests_pipeline/test_pipeline.py: 22 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:62: no oracle-strategy annotation found (§11.4.245)
+      def test_github_create_shape_and_norm(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:69: no oracle-strategy annotation found (§11.4.245)
+      def test_github_close_reasons(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:76: no oracle-strategy annotation found (§11.4.245)
+      def test_github_list_skips_pull_requests_and_pages(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:84: no oracle-strategy annotation found (§11.4.245)
+      def test_github_repo_info(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:89: no oracle-strategy annotation found (§11.4.245)
+      def test_unexpected_status_raises(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:93: no oracle-strategy annotation found (§11.4.245)
+      def test_gitlab_encoding_iid_and_events(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:105: no oracle-strategy annotation found (§11.4.245)
+      def test_gitlab_repo_info_visibility(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:109: no oracle-strategy annotation found (§11.4.245)
+      def test_gitea_writes_refused_until_proven(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:118: no oracle-strategy annotation found (§11.4.245)
+      def test_gitverse_list_uses_per_page_not_limit(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:126: no oracle-strategy annotation found (§11.4.245)
+      def test_gitverse_never_claims_close(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:133: no oracle-strategy annotation found (§11.4.245)
+      def test_gitflic_writes_unverified_until_proven(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:141: no oracle-strategy annotation found (§11.4.245)
+      def test_gitflic_request_shapes_when_proven(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:157: no oracle-strategy annotation found (§11.4.245)
+      def test_gitflic_list_pages_and_repo_info(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:167: no oracle-strategy annotation found (§11.4.245)
+      def test_gitflic_uses_token_scheme_not_bearer(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:173: no oracle-strategy annotation found (§11.4.245)
+      def test_registry_unknown_host_and_known(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:195: no oracle-strategy annotation found (§11.4.245)
+      def test_https_only(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:200: no oracle-strategy annotation found (§11.4.245)
+      def test_redirect_refused(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:209: no oracle-strategy annotation found (§11.4.245)
+      def test_redirect_handler_returns_none(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:212: no oracle-strategy annotation found (§11.4.245)
+      def test_post_not_retried_on_ambiguous_network_error(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:221: no oracle-strategy annotation found (§11.4.245)
+      def test_get_retried_and_post_retried_when_pre_send(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:235: no oracle-strategy annotation found (§11.4.245)
+      def test_retry_after_forms(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:251: no oracle-strategy annotation found (§11.4.245)
+      def test_env_first_then_file(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:256: no oracle-strategy annotation found (§11.4.245)
+      def test_insecure_keys_file_refused(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:259: no oracle-strategy annotation found (§11.4.245)
+      def test_symlink_refused(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:264: no oracle-strategy annotation found (§11.4.245)
+      def test_placeholder_and_invalid(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_adapters.py:267: no oracle-strategy annotation found (§11.4.245)
+      def test_never_executes_file(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_adapters.py: 26 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:66: no oracle-strategy annotation found (§11.4.245)
+      def test_fetch_shapes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:109: no oracle-strategy annotation found (§11.4.245)
+      def test_safe_config_on_every_call(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:125: no oracle-strategy annotation found (§11.4.245)
+      def test_transport_helper_refused_everywhere(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:135: no oracle-strategy annotation found (§11.4.245)
+      def test_forced_refspec_refused_where_a_shape_is_open(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:142: no oracle-strategy annotation found (§11.4.245)
+      def test_check_returns_the_checked_tuple(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:150: no oracle-strategy annotation found (§11.4.245)
+      def test_writes_exact(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:173: no oracle-strategy annotation found (§11.4.245)
+      def test_forbidden_subcommands(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:196: no oracle-strategy annotation found (§11.4.245)
+      def test_read_only_shapes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:215: no oracle-strategy annotation found (§11.4.245)
+      def test_injection_shapes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:224: no oracle-strategy annotation found (§11.4.245)
+      def test_declared_statuses_only(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:247: no oracle-strategy annotation found (§11.4.245)
+      def test_why_classes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:259: no oracle-strategy annotation found (§11.4.245)
+      def test_shape(self):  # n-5: an rc-0 answer of the wrong shape is no answer
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:270: no oracle-strategy annotation found (§11.4.245)
+      def test_network_timeout_is_the_remotes_state(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:279: no oracle-strategy annotation found (§11.4.245)
+      def test_deadline_and_refused(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:287: no oracle-strategy annotation found (§11.4.245)
+      def test_choke_point_refuses_before_spawning(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:305: no oracle-strategy annotation found (§11.4.245)
+      def test_signal_is_reported_as_a_signal(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:340: no oracle-strategy annotation found (§11.4.245)
+      def test_userinfo(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:350: no oracle-strategy annotation found (§11.4.245)
+      def test_tokens(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:356: no oracle-strategy annotation found (§11.4.245)
+      def test_control_chars(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:359: no oracle-strategy annotation found (§11.4.245)
+      def test_negative_control(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:366: no oracle-strategy annotation found (§11.4.245)
+      def test_structural_userinfo(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:391: no oracle-strategy annotation found (§11.4.245)
+      def test_token_in_path(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:399: no oracle-strategy annotation found (§11.4.245)
+      def test_report_backstop(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:421: no oracle-strategy annotation found (§11.4.245)
+      def test_classify(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:427: no oracle-strategy annotation found (§11.4.245)
+      def test_pick_newest_linear(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:437: no oracle-strategy annotation found (§11.4.245)
+      def test_pick_newest_diverged(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:440: no oracle-strategy annotation found (§11.4.245)
+      def test_own_org(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:454: no oracle-strategy annotation found (§11.4.245)
+      def test_safe_relpath(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:459: no oracle-strategy annotation found (§11.4.245)
+      def test_clamp_jobs(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:465: no oracle-strategy annotation found (§11.4.245)
+      def test_canonical_ignores_volatile(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:487: no oracle-strategy annotation found (§11.4.245)
+      def test_reasons(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:514: no oracle-strategy annotation found (§11.4.245)
+      def test_reasons_new_blockers(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:539: no oracle-strategy annotation found (§11.4.245)
+      def test_read_head_only_a_full_object_id(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:560: no oracle-strategy annotation found (§11.4.245)
+      def test_fetch_failure_labels(self):  # F12
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:593: no oracle-strategy annotation found (§11.4.245)
+      def test_fetched_branches(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:611: no oracle-strategy annotation found (§11.4.245)
+      def test_exit_codes_distinct(self):  # N3
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:625: no oracle-strategy annotation found (§11.4.245)
+      def test_has_update(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:643: no oracle-strategy annotation found (§11.4.245)
+      def test_git_env_scrub(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:664: no oracle-strategy annotation found (§11.4.245)
+      def test_git_env_scrubs_every_config_injector(self):  # review round 2, K16
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:690: no oracle-strategy annotation found (§11.4.245)
+      def test_only_our_files(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:709: no oracle-strategy annotation found (§11.4.245)
+      def test_write_atomic_unpredictable(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:723: no oracle-strategy annotation found (§11.4.245)
+      def test_usage_exit_codes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:854: no oracle-strategy annotation found (§11.4.245)
+      def test_never_signals_a_pgid_that_is_not_the_childs_own(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:863: no oracle-strategy annotation found (§11.4.245)
+      def test_pid_one_is_never_signalled(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:870: no oracle-strategy annotation found (§11.4.245)
+      def test_getpgid_error_sends_nothing(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:880: no oracle-strategy annotation found (§11.4.245)
+      def test_own_group_gets_sigterm_then_sigkill(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:891: no oracle-strategy annotation found (§11.4.245)
+      def test_killpg_error_is_swallowed(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:912: no oracle-strategy annotation found (§11.4.245)
+      def test_real_child_in_its_own_session_ends_with_sigterm(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:941: no oracle-strategy annotation found (§11.4.245)
+      def test_real_child_that_ignores_sigterm_ends_with_sigkill_after_grace(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:971: no oracle-strategy annotation found (§11.4.245)
+      def test_real_child_in_our_group_is_never_signalled(self):  # real negative control
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:994: no oracle-strategy annotation found (§11.4.245)
+      def test_path_kind(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1018: no oracle-strategy annotation found (§11.4.245)
+      def test_path_kind_permission_denied_is_unreadable(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1030: no oracle-strategy annotation found (§11.4.245)
+      def test_in_progress(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1065: no oracle-strategy annotation found (§11.4.245)
+      def test_probe_child_kinds(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1089: no oracle-strategy annotation found (§11.4.245)
+      def test_probe_child_exit_128_is_unreadable_not_uninitialised(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1102: no oracle-strategy annotation found (§11.4.245)
+      def test_probe_child_foreign_toplevel_is_unreadable(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1111: no oracle-strategy annotation found (§11.4.245)
+      def test_probe_child_unreadable_parent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1130: no oracle-strategy annotation found (§11.4.245)
+      def test_start_directory_exit_128(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1226: no oracle-strategy annotation found (§11.4.245)
+      def test_submodule_on_a_branch_is_kept(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1236: no oracle-strategy annotation found (§11.4.245)
+      def test_detached_submodule_is_advanced(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1250: no oracle-strategy annotation found (§11.4.245)
+      def test_marker_unwritable_blocks_the_write(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1279: no oracle-strategy annotation found (§11.4.245)
+      def test_stage_pin_ended_by_its_limit_is_write_killed(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1315: no oracle-strategy annotation found (§11.4.245)
+      def test_a_stop_starts_no_write(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1341: no oracle-strategy annotation found (§11.4.245)
+      def test_head_after_is_read_for_every_repository(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1353: no oracle-strategy annotation found (§11.4.245)
+      def test_every_trace_and_curl_verbose_variable_is_dropped(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1410: no oracle-strategy annotation found (§11.4.245)
+      def test_long_secrets(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1420: no oracle-strategy annotation found (§11.4.245)
+      def test_secret_holding_scheme_marks_and_at_signs(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1431: no oracle-strategy annotation found (§11.4.245)
+      def test_fuzz(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1459: no oracle-strategy annotation found (§11.4.245)
+      def test_known_secret_quoted_without_its_url(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1469: no oracle-strategy annotation found (§11.4.245)
+      def test_register_secret_pieces(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1488: no oracle-strategy annotation found (§11.4.245)
+      def test_redact_url_whole_value(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1495: no oracle-strategy annotation found (§11.4.245)
+      def test_report_keys(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1501: no oracle-strategy annotation found (§11.4.245)
+      def test_argparse_error_is_redacted(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1514: no oracle-strategy annotation found (§11.4.245)
+      def test_internal_error_is_redacted(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1555: no oracle-strategy annotation found (§11.4.245)
+      def test_strip_userinfo_equals_round4_on_random_text(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1582: no oracle-strategy annotation found (§11.4.245)
+      def test_strip_userinfo_is_linear(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1604: no oracle-strategy annotation found (§11.4.245)
+      def test_stdout_cap_is_no_answer(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1622: no oracle-strategy annotation found (§11.4.245)
+      def test_stderr_tail_drops_partial_first_line(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1647: no oracle-strategy annotation found (§11.4.245)
+      def test_stop_interrupts_a_read_never_a_write(self):  # RV4-5
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1673: no oracle-strategy annotation found (§11.4.245)
+      def test_read_branch_three_states(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1715: no oracle-strategy annotation found (§11.4.245)
+      def test_unread_branch_at_write_time_blocks(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1728: no oracle-strategy annotation found (§11.4.245)
+      def test_branch_at_write_time_blocks_a_pin_write(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1743: no oracle-strategy annotation found (§11.4.245)
+      def test_moved_head_at_write_time_blocks(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1756: no oracle-strategy annotation found (§11.4.245)
+      def test_parent_head_tree_changed_blocks(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1769: no oracle-strategy annotation found (§11.4.245)
+      def test_head_not_at_target_after_write_is_a_failure(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1783: no oracle-strategy annotation found (§11.4.245)
+      def test_second_signal_is_a_hard_stop(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1793: no oracle-strategy annotation found (§11.4.245)
+      def test_round5_environment_scrub(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1812: no oracle-strategy annotation found (§11.4.245)
+      def test_scp_like_org_segments(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1838: no oracle-strategy annotation found (§11.4.245)
+      def test_write_has_its_own_limit_not_the_deadline(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1852: no oracle-strategy annotation found (§11.4.245)
+      def test_no_process_starts_after_a_second_signal(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1876: no oracle-strategy annotation found (§11.4.245)
+      def test_write_never_starts_after_the_deadline(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1887: no oracle-strategy annotation found (§11.4.245)
+      def test_second_half_of_a_write_and_final_reads_run_after_the_deadline(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1915: no oracle-strategy annotation found (§11.4.245)
+      def test_ordinary_read_keeps_the_deadline_bound(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1921: no oracle-strategy annotation found (§11.4.245)
+      def test_write_killed_by_its_limit_is_a_known_failure(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1962: no oracle-strategy annotation found (§11.4.245)
+      def test_a_stop_signal_never_ends_a_write(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1978: no oracle-strategy annotation found (§11.4.245)
+      def test_write_limit_ends_the_call_with_sigterm_first(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:1989: no oracle-strategy annotation found (§11.4.245)
+      def test_write_gets_the_long_grace_a_read_the_short_one(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2010: no oracle-strategy annotation found (§11.4.245)
+      def test_config_read_shapes(self):  # RV5-7: exactly two new read-only shapes
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2027: no oracle-strategy annotation found (§11.4.245)
+      def test_update_strategies(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2051: no oracle-strategy annotation found (§11.4.245)
+      def test_write_marker_round_trip(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2097: no oracle-strategy annotation found (§11.4.245)
+      def test_marker_attribution_reasons(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2119: no oracle-strategy annotation found (§11.4.245)
+      def test_prompt_ends_on_a_stop_signal(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2170: no oracle-strategy annotation found (§11.4.245)
+      def test_write_refused_now_is_runs_own_refusal(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2198: no oracle-strategy annotation found (§11.4.245)
+      def test_started_is_false_only_without_a_process(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2233: no oracle-strategy annotation found (§11.4.245)
+      def test_half_written_marker_is_removed(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2277: no oracle-strategy annotation found (§11.4.245)
+      def test_lock_only_leftover_is_attributed(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2294: no oracle-strategy annotation found (§11.4.245)
+      def test_flock_error_is_not_another_run(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2358: no oracle-strategy annotation found (§11.4.245)
+      def test_transition_table_is_exactly_the_declared_one(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2390: no oracle-strategy annotation found (§11.4.245)
+      def test_every_unresolved_state_blocks_a_write(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2406: no oracle-strategy annotation found (§11.4.245)
+      def test_token_refusals(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2427: no oracle-strategy annotation found (§11.4.245)
+      def test_end_write_transitions(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2470: no oracle-strategy annotation found (§11.4.245)
+      def test_begin_write_never_overwrites_and_reports_unwritable(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2522: no oracle-strategy annotation found (§11.4.245)
+      def test_fs_read_never_opens_a_non_regular_file(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2546: no oracle-strategy annotation found (§11.4.245)
+      def test_fs_read_refuses_a_fifo_swapped_in_after_the_lstat(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2576: no oracle-strategy annotation found (§11.4.245)
+      def test_fs_remove_removes_regular_files_only_and_never_raises(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2594: no oracle-strategy annotation found (§11.4.245)
+      def test_clear_marker_on_every_kind_reports_and_keeps_it(self):  # RV8-4
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2620: no oracle-strategy annotation found (§11.4.245)
+      def test_fs_open_lock_refuses_non_regular_objects(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2642: no oracle-strategy annotation found (§11.4.245)
+      def test_fetched_branches_on_a_fifo_answers_at_once(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2657: no oracle-strategy annotation found (§11.4.245)
+      def test_lock_sets_follow_the_measured_ground_truth(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2724: no oracle-strategy annotation found (§11.4.245)
+      def test_an_uninspected_git_dir_is_never_written(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2749: no oracle-strategy annotation found (§11.4.245)
+      def test_write_settled(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2773: no oracle-strategy annotation found (§11.4.245)
+      def test_end_write_never_removes_a_marker_that_is_not_its_own(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2795: no oracle-strategy annotation found (§11.4.245)
+      def test_branch_parameter_of_the_lock_path(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2829: no oracle-strategy annotation found (§11.4.245)
+      def test_git_dir_and_common_dir_parameters(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2877: no oracle-strategy annotation found (§11.4.245)
+      def test_marker_read_statuses(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2924: no oracle-strategy annotation found (§11.4.245)
+      def test_failed_stage_pin_settled_only_when_the_gitlink_is_unchanged(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:2943: no oracle-strategy annotation found (§11.4.245)
+      def test_failed_write_settled_check_reads_head_index_and_work_tree(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3012: no oracle-strategy annotation found (§11.4.245)
+      def test_read_branch_reads_the_full_ref(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3058: no oracle-strategy annotation found (§11.4.245)
+      def test_symbolic_ref_short_is_refused(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3065: no oracle-strategy annotation found (§11.4.245)
+      def test_branch_case_is_kept_in_every_lock_path(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3096: no oracle-strategy annotation found (§11.4.245)
+      def test_valid_branch_name(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3145: no oracle-strategy annotation found (§11.4.245)
+      def test_invalid_branch_parameter_is_a_usage_error(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3168: no oracle-strategy annotation found (§11.4.245)
+      def test_engine_scrub_covers_the_canonical_list(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3195: no oracle-strategy annotation found (§11.4.245)
+      def test_marker_op_outside_the_vocabulary_is_unknown(self):  # RV10-7 / AA10
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3230: no oracle-strategy annotation found (§11.4.245)
+      def test_obj_form(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3251: no oracle-strategy annotation found (§11.4.245)
+      def test_object_names_are_exact_at_the_allow_list(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3323: no oracle-strategy annotation found (§11.4.245)
+      def test_every_engine_object_name_goes_through_obj(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3353: no oracle-strategy annotation found (§11.4.245)
+      def test_resolve_ref_exact(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3412: no oracle-strategy annotation found (§11.4.245)
+      def test_evaluate_upstream_uses_the_exact_lookup(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3434: no oracle-strategy annotation found (§11.4.245)
+      def test_git_env_pins_object_visibility(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3477: no oracle-strategy annotation found (§11.4.245)
+      def test_closed_shapes_refuse_each_position(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3565: no oracle-strategy annotation found (§11.4.245)
+      def test_symbolic_ref_at_the_exact_name_is_not_the_upstream(self):  # RV12-1
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3634: no oracle-strategy annotation found (§11.4.245)
+      def test_contains_list_drops_symbolic_lines(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3694: no oracle-strategy annotation found (§11.4.245)
+      def test_main_is_matched_exactly_never_by_prefix(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3709: no oracle-strategy annotation found (§11.4.245)
+      def test_git_env_pins_literal_pathspecs(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3743: no oracle-strategy annotation found (§11.4.245)
+      def test_stage_pin_is_verified_on_the_index(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3804: no oracle-strategy annotation found (§11.4.245)
+      def test_stage_pin_conflict_stages_are_distinct_entries(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3824: no oracle-strategy annotation found (§11.4.245)
+      def test_stage_pin_other_entries_are_recorded_with_a_restore_command(
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/tests/sync/test_unit.py:3880: no oracle-strategy annotation found (§11.4.245)
+      def test_index_entries(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — tests/sync/test_unit.py: 149 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_status.py:50: no oracle-strategy annotation found (§11.4.245)
+      def test_pending_until_applied_then_clean(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_status.py:62: no oracle-strategy annotation found (§11.4.245)
+      def test_cli_status_makes_no_network_call_and_exit_codes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_status.py: 2 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:219: no oracle-strategy annotation found (§11.4.245)
+      def test_non_https_refused_with_no_request_at_all(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:227: no oracle-strategy annotation found (§11.4.245)
+      def test_token_needle_is_live_on_the_https_path(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:235: no oracle-strategy annotation found (§11.4.245)
+      def test_redirect_refused_and_never_followed(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:246: no oracle-strategy annotation found (§11.4.245)
+      def test_redirect_loop_is_refused_on_the_first_hop(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:254: no oracle-strategy annotation found (§11.4.245)
+      def test_429_retried_honouring_retry_after(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:261: no oracle-strategy annotation found (§11.4.245)
+      def test_429_without_retry_after_still_retried_with_backoff(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:267: no oracle-strategy annotation found (§11.4.245)
+      def test_403_with_retry_after_is_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:273: no oracle-strategy annotation found (§11.4.245)
+      def test_403_without_retry_after_is_NOT_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:281: no oracle-strategy annotation found (§11.4.245)
+      def test_bounded_retries_end_in_rate_limited(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:291: no oracle-strategy annotation found (§11.4.245)
+      def test_post_is_not_retried_when_the_response_dies_mid_request(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:298: no oracle-strategy annotation found (§11.4.245)
+      def test_post_is_not_retried_when_the_connection_closes_without_a_response(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:305: no oracle-strategy annotation found (§11.4.245)
+      def test_get_is_retried_after_a_timeout_then_reported_as_a_transport_failure(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:313: no oracle-strategy annotation found (§11.4.245)
+      def test_post_connection_refused_is_presend_and_may_be_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:327: no oracle-strategy annotation found (§11.4.245)
+      def test_malformed_body_on_2xx_is_never_success_and_never_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:335: no oracle-strategy annotation found (§11.4.245)
+      def test_truncated_2xx_body_is_a_transport_class_error_never_a_success(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:345: no oracle-strategy annotation found (§11.4.245)
+      def test_garbage_status_line_on_a_post_is_not_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:353: no oracle-strategy annotation found (§11.4.245)
+      def test_garbage_status_line_on_a_get_is_retried_then_terminal(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:361: no oracle-strategy annotation found (§11.4.245)
+      def test_5xx_is_returned_as_a_status_and_not_retried(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_transport_chaos.py:368: no oracle-strategy annotation found (§11.4.245)
+      def test_chaos_matrix_is_deterministic_across_three_runs(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_transport_chaos.py: 19 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:49: no oracle-strategy annotation found (§11.4.245)
+      def test_missing_file_is_disabled_default_off(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:53: no oracle-strategy annotation found (§11.4.245)
+      def test_defaults_off(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:58: no oracle-strategy annotation found (§11.4.245)
+      def test_valid_enabled(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:63: no oracle-strategy annotation found (§11.4.245)
+      def test_unknown_key_rejected(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:66: no oracle-strategy annotation found (§11.4.245)
+      def test_bad_types(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:69: no oracle-strategy annotation found (§11.4.245)
+      def test_mode_enum(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:72: no oracle-strategy annotation found (§11.4.245)
+      def test_apply_requires_decision(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:77: no oracle-strategy annotation found (§11.4.245)
+      def test_interval_cap(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:82: no oracle-strategy annotation found (§11.4.245)
+      def test_visibility_policy_only_owning_repo(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:85: no oracle-strategy annotation found (§11.4.245)
+      def test_token_vars_names_only(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:92: no oracle-strategy annotation found (§11.4.245)
+      def test_invalid_config_fails_closed(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:99: no oracle-strategy annotation found (§11.4.245)
+      def test_mirrors_validated(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:107: no oracle-strategy annotation found (§11.4.245)
+      def test_invalid_yaml(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_config.py:110: no oracle-strategy annotation found (§11.4.245)
+      def test_template_ships_off(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_config.py: 14 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:62: no oracle-strategy annotation found (§11.4.245)
+      def test_default_off_without_config(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:66: no oracle-strategy annotation found (§11.4.245)
+      def test_disabled_config_makes_no_call(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:70: no oracle-strategy annotation found (§11.4.245)
+      def test_invalid_config_is_2(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:73: no oracle-strategy annotation found (§11.4.245)
+      def test_plan_is_dry_no_write(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:78: no oracle-strategy annotation found (§11.4.245)
+      def test_apply_refused_in_dry_run_mode_or_without_flag(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:85: no oracle-strategy annotation found (§11.4.245)
+      def test_apply_then_verify_in_sync_then_idempotent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:100: no oracle-strategy annotation found (§11.4.245)
+      def test_operator_quote_and_body_never_sent(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:107: no oracle-strategy annotation found (§11.4.245)
+      def test_item_change_updates_and_status_close_reopen(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:122: no oracle-strategy annotation found (§11.4.245)
+      def test_tracker_edit_never_wins(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:136: no oracle-strategy annotation found (§11.4.245)
+      def test_resume_after_failure_creates_no_duplicates(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:146: no oracle-strategy annotation found (§11.4.245)
+      def test_duplicate_and_orphan_are_drift(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:158: no oracle-strategy annotation found (§11.4.245)
+      def test_private_owner_to_public_target_blocked(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:170: no oracle-strategy annotation found (§11.4.245)
+      def test_declared_mirror_under_another_owner_is_accepted(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:177: no oracle-strategy annotation found (§11.4.245)
+      def test_undeclared_or_other_owner_mirror_is_still_blocked(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:186: no oracle-strategy annotation found (§11.4.245)
+      def test_declared_mirror_never_lets_private_reach_public(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:195: no oracle-strategy annotation found (§11.4.245)
+      def test_undetermined_visibility_blocks(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:206: no oracle-strategy annotation found (§11.4.245)
+      def test_redaction_blocks_item_by_id_only(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:213: no oracle-strategy annotation found (§11.4.245)
+      def test_third_party_never_synced(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:220: no oracle-strategy annotation found (§11.4.245)
+      def test_only_open_tier(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:224: no oracle-strategy annotation found (§11.4.245)
+      def test_unknown_host_is_undetermined(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:228: no oracle-strategy annotation found (§11.4.245)
+      def test_gitea_unproven_leg_is_unconfirmed_never_in_sync(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:245: no oracle-strategy annotation found (§11.4.245)
+      def test_private_prefix_never_reaches_public_owner_but_reaches_its_own(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:261: no oracle-strategy annotation found (§11.4.245)
+      def test_leg_that_cannot_list_is_unconfirmed_and_never_creates(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:273: no oracle-strategy annotation found (§11.4.245)
+      def test_subprojects_problems_never_fail_open(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:295: no oracle-strategy annotation found (§11.4.245)
+      def test_malformed_repo_args_are_2(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:297: no oracle-strategy annotation found (§11.4.245)
+      def test_bad_db_is_2(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_engine_cli.py:301: no oracle-strategy annotation found (§11.4.245)
+      def test_db_path_with_hash_is_read_exactly(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_engine_cli.py: 27 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:43: no oracle-strategy annotation found (§11.4.245)
+      def test_secret_shapes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:51: no oracle-strategy annotation found (§11.4.245)
+      def test_more_secret_shapes(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:56: no oracle-strategy annotation found (§11.4.245)
+      def test_json_quoted_and_llm_keys(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:61: no oracle-strategy annotation found (§11.4.245)
+      def test_personal_data(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:64: no oracle-strategy annotation found (§11.4.245)
+      def test_operator_quote_markers(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:66: no oracle-strategy annotation found (§11.4.245)
+      def test_clean(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:68: no oracle-strategy annotation found (§11.4.245)
+      def test_hits_never_carry_text(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:72: no oracle-strategy annotation found (§11.4.245)
+      def test_fingerprint_corpus(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:78: no oracle-strategy annotation found (§11.4.245)
+      def test_payload_allowlist(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:84: no oracle-strategy annotation found (§11.4.245)
+      def test_payload_requires_id(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:87: no oracle-strategy annotation found (§11.4.245)
+      def test_hash_stable_and_sensitive(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — /home/milosvasic/Projects/constitution/scripts/issue_sync/tests/test_redact.py:96: no oracle-strategy annotation found (§11.4.245)
+      def test_gate_blocks_on_hit(self):
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — scripts/issue_sync/tests/test_redact.py: 12 unannotated test function(s) exceeds baseline 0 (the ratchet only decreases)
+======================================================================
+CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: ratchet total=328 files_over_baseline=10 new_or_modified_unannotated=0 lowerable=0 stale_entries=0 excluded=3 new-function-check: evaluated against f82e220ebbe1 (+ untracked)
+❌ CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: FAIL — 10 file(s) above baseline, 0 new/modified unannotated test function(s), 0 voided/over-ceiling exclusion problem(s) (§11.4.245)
+ORACLE-VERDICT	FAIL	mode=ratchet	over=10	new=0	excluded=3	voided=0	exclusion_entries=3	rule3=evaluated	via=@{upstream}	baseline=/home/milosvasic/Projects/constitution/config/oracle_ratchet_baseline.txt	overrides=none	base=f82e220ebbe1

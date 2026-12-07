@@ -1,0 +1,10 @@
+scripts/issue_sync/tests/test_review_fixes.py: 50
+scripts/issue_sync/tests/test_visibility.py: 7
+scripts/issue_sync/tests_pipeline/test_pipeline.py: 22
+scripts/issue_sync/tests/test_adapters.py: 26
+tests/sync/test_unit.py: 149
+scripts/issue_sync/tests/test_status.py: 2
+scripts/issue_sync/tests/test_transport_chaos.py: 19
+scripts/issue_sync/tests/test_config.py: 14
+scripts/issue_sync/tests/test_engine_cli.py: 27
+scripts/issue_sync/tests/test_redact.py: 12
