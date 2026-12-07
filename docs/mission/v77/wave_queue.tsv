@@ -13,8 +13,8 @@ T035	P3	full-automation — three failing assertions at `tests/test_run_full_sui
 T036	P3	HelixQA — no real bank run; 6 of 8 go.mod replace targets absent. Either produce a bank run or record an honest SKIP with the blocker tracked.	running	1	3	1796664683	
 T037	P3	performance + benchmarking — now `tier=default`; confirm they execute in a default run.	done	1	3	1796665109	perf 0.81s PASS; bench max 54.9s but index-dependent -> tracked defect to pin, tier stayed default
 T038	P4	Reconcile the two divergent workable-items DDLs (`schema.sql` says v4, `schema_embed.sql` says 8, live DB says 8). **First — this is the only one that can corrupt data.**	running	1	3	1796665109	wave-5
-T047	P4	§11.4.60 composite export sync across all eight classes.	pending	0	3		
-T048	P5	`pi-msub` identity defect — stable claim (`user_id`) instead of secret; add `UNDETERMINED`; mutant: two slots, different secrets, same claim → verify MUST FAIL.	pending	0	3		
+T047	P4	§11.4.60 composite export sync across all eight classes.	running	1	3	1796666132	wave-6
+T048	P5	`pi-msub` identity defect — stable claim (`user_id`) instead of secret; add `UNDETERMINED`; mutant: two slots, different secrets, same claim → verify MUST FAIL.	done	0	3		already fixed in earlier wave: deriveIdentity from stable claim, PER_TOKEN_CLAIMS denylist, UNDETERMINED excluded from distinct; mutant C2b kills pre-fix 23/46, fix 69/69
 T049	P5	Claude logins 2–5 with `/msub capture` after each. Operator-only.	pending	0	3		
 T050	P5	Kimi login 2 with `/msub capture`. Operator-only.	pending	0	3		
 T051	P5	Verify the pool: 5 distinct Claude + 2 distinct Kimi, all oauth.	pending	0	3		
