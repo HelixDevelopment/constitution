@@ -260,7 +260,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <tbody>
 <tr>
 <td>Revision</td>
-<td>15</td>
+<td>17</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -268,7 +268,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-06T19:32:15Z</td>
+<td>2026-12-07T01:42:31Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -367,6 +367,95 @@ href="#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-bot
 — 2026-12-04 ~22:00 UTC, CON-583: <code>fc_timer</code> selftest — two
 root causes, both fixed</a></li>
 </ul>
+<h2
+id="corrections-2026-12-07-read-before-trusting-any-older-count-below">CORRECTIONS
+— 2026-12-07 (read before trusting any older count below)</h2>
+<p>Five blockers carried in earlier revisions were <strong>stale or
+self-inflicted</strong>. Each was re-measured; the older text is kept,
+but these supersede it.</p>
+<h3
+id="recent-work-failures-was-an-artifact-of-a-blind-instrument-not-the-tree">1.
+“31 recent-work failures” was an artifact of a blind instrument — not
+the tree</h3>
+<p>The artefact carrying those FAILs had
+<code>fingerprint: {"head": "nogit"}</code> and a <code>root</code> that
+was a temp snapshot <strong>already deleted</strong>. Every artefact
+with a real 40-char SHA is <code>verdict=PASS</code>. The validator had
+run against a root that is not a git work tree, where dozens of ENOENTs
+belong to no tree — and published them as tree failures. <strong>Fixed
+at root</strong>: <code>do_write()</code> now refuses with
+<code>RECENT-WORK: BLIND</code>, exit 2, <em>before</em> running tests.
+A validator that cannot establish WHICH TREE it measured has produced no
+measurement; reporting its noise as failures is the inverse of
+§11.4.201(4).</p>
+<h3 id="gitverse-415-was-fixed-long-before-this-session">2. GitVerse 415
+was fixed long before this session</h3>
+<p><code>Accept: application/vnd.gitverse.object+json;version=1</code>,
+a python <code>json.dumps</code> payload (no trailing newline) and a
+duplicate-tag probe are all in <code>release_all.sh</code> since
+<code>71b7c185</code>. This was carried as an open blocker for several
+revisions after it closed.</p>
+<h3 id="the-github-release-is-unblocked">3. The GitHub release is
+UNBLOCKED</h3>
+<p>The recorded unblock condition —
+<code>gh repo view HelixDevelopment/constitution</code> exits 0 — is
+met:
+<code>env -u GITHUB_TOKEN -u GITHUB_TOKEN_PR_WRITE gh api /user</code> →
+<code>milos85vasic</code>, exit 0. <strong>7 of 10 provider tokens are
+SET</strong> (Gitea, Bitbucket absent → honest SKIP). The
+fine-grained-PAT requirement was scoped to <em>creating</em> a
+fine-grained PAT; the host’s classic PATs satisfy the same release
+call.</p>
+<h3 id="artefact0-was-never-measured-it-is-now-2-honestly">4.
+<code>artefact=0</code> was never measured — it is now 2, honestly</h3>
+<p>The mutation ratchet read <code>artefact=0</code> while <strong>94 of
+347 gates were <code>unknown</code></strong>. “No gate is
+artefact-class” was a consequence of not looking. Reading 30 real
+mutation-test bodies surfaced 2 GENUINE artefact-class pairs, verified
+by hand: - <code>cm_unchallenged_capability_blocks_release</code> —
+fixture does only <code>mkdir -p "$D/docs"</code>, ZERO constructs
+create <code>tests/</code> or any runnable challenge, yet T1 PASSES. The
+gate resolves a VERDICT ROW, never a challenge. -
+<code>cm_bridge_layer_presence</code> — mutates a JSON declaration;
+never touches a Bridge layer. Ceiling corrected 0→2 with evidence
+(one-time); <code>unknown</code> <strong>234→64</strong> and locked,
+because a ceiling above the measured value lets the count grow straight
+back.</p>
+<h3 id="pi-tui-is-not-an-animation-problem">5. Pi TUI is not an
+animation problem</h3>
+<p>Pi ships <strong>no</strong> <code>setInterval</code> or render loop.
+The cost is repainting a <strong>40.5 MB / 10,013-line
+transcript</strong> on every streamed chunk, because
+<code>compaction.enabled</code> and <code>hideThinkingBlock</code> were
+both false. <code>hideThinkingBlock: true</code> measured <strong>95% →
+38% CPU</strong>. Durable via
+<code>scripts/agent_extensions/tune_pi_render_budget.sh</code>.
+<strong>A fresh session or <code>/compact</code> is required</strong> —
+compaction cannot shrink an existing transcript. Five hypotheses died
+first: no-spinner (already installed), pi-static-working-indicator
+(50→48%), pi-lens (needs restart), pi-subagents 50 ms interval (=
+<code>#replyTimer</code>), and “Pi has a render timer” (no such code).
+<strong>Instrument lesson</strong>: <code>ps -eo pcpu</code> is a
+LIFETIME AVERAGE; current CPU must be sampled from
+<code>/proc/&lt;pid&gt;/stat</code> fields 14+15 over a window.</p>
+<h3 id="removed-a-0-byte-tracked-db-that-shadowed-the-real-one">6.
+Removed a 0-byte tracked DB that shadowed the real one</h3>
+<p><code>docs/workable-items.db</code> (0 bytes, 0 tables) sat beside
+<code>docs/workable_items.db</code> (3 MB, 637 items, 400 references) —
+one character apart. Nothing live opened it, which is exactly why it
+survived; the day something did, it would have reported an empty
+tracker.</p>
+<h3 id="docs-index-had-no-generator">7. Docs index had no generator</h3>
+<p><code>docs/scripts/README.md</code> was hand-maintained with
+<strong>no generator anywhere</strong>, so every generated guide got a
+file and no index row. Generator written test-first
+(<code>scripts/testing/gen_scripts_docs_index.py</code>); orphans under
+<code>docs/scripts/</code> <strong>197 → 0</strong>, repo-wide
+<strong>210 → 18</strong>.</p>
+<p><strong>The pattern across all seven</strong>: the instrument’s
+<em>aim</em>, not its soundness, kept failing. Every correction came
+from running the command and reading its actual output — never from
+re-examining reasoning.</p>
 <h2 id="read-this-first">READ THIS FIRST</h2>
 <p><strong>Every fact in CURRENT STATE was measured with the command
 printed beside it, at 2026-12-04T14:02:38Z.</strong> Everything under

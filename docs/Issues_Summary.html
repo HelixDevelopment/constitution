@@ -178,37 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Revision</td>
-<td>34</td>
-</tr>
-<tr>
-<td>Created</td>
-<td>2026-11-04</td>
-</tr>
-<tr>
-<td>Last modified</td>
-<td>2026-12-06T14:59:37Z</td>
-</tr>
-<tr>
-<td>Status</td>
-<td>active</td>
-</tr>
-</tbody>
-</table>
-<h2 id="table-of-contents">Table of contents</h2>
-<ul>
-<li><a href="#counts-by-type-status">Counts by Type × Status</a></li>
-<li><a href="#items">Items</a></li>
-</ul>
+<p><strong>Revision:</strong> 1 <strong>Last modified:</strong>
+2026-12-07T11:15:49Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -224,12 +195,12 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>In progress</td>
-<td>17</td>
+<td>15</td>
 </tr>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>122</td>
+<td>115</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -249,7 +220,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Feature</td>
 <td>Queued</td>
-<td>16</td>
+<td>19</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -264,7 +235,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>357</td>
+<td>355</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -274,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>554</strong></td>
+<td><strong>546</strong></td>
 </tr>
 </tbody>
 </table>
@@ -371,42 +342,12 @@ source)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-008</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>killpg N-2: gitlink with no recorded name falls to the HEAD rule
-(documented limit)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-009</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>atm1220 surviving reviewer mutants A, C, G, H, I (baseline_replay
-trusted parent)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-010</td>
 <td>Task</td>
 <td>Queued</td>
 <td>Low</td>
 <td>atm1220: group Ctrl-C is delayed by a hung caller-side check (needs
 timeout -s KILL)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-011</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>atm1220 N8: census SH_EXEMPT row trusts $BASH without proving
-it</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -457,16 +398,6 @@ owner) (implemented, PROVISIONAL-DONE)</td>
 <td>Low</td>
 <td>codegraph resync F-CG2: surviving mutants A, B, C of the resync
 tests</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-018</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>codegraph_guard.sh misses a variable subcommand (codegraph “$OP” ||
-true) F-CG3</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -606,8 +537,8 @@ after an operator decision</td>
 <td>Medium</td>
 <td>atm1217 redirect-target class: appends to /dev/stdin or “$0” are
 credited by the baseline-delta check</td>
-<td>UNSET</td>
-<td>in-progress</td>
+<td>reproduced-host-fixture — UNREPRODUCED (missing env)</td>
+<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-036</td>
@@ -617,8 +548,8 @@ credited by the baseline-delta check</td>
 <td>census blind spots: sed-produced jq program run later; bash -c with
 inner single quote inside double quotes; per-line interpreter detection;
 literal-path alias false-disown</td>
-<td>UNSET</td>
-<td>in-progress</td>
+<td>reproduced-host-fixture — UNREPRODUCED (missing env)</td>
+<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-039</td>
@@ -959,16 +890,6 @@ the round-1 F4 fix has no regression guard (review R2-6)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-078</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>CARRIER_IMMUNE comment overclaims: its worker half is an equivalent
-mutant on this path (review R2-8, nit)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-079</td>
 <td>Task</td>
 <td>Queued</td>
@@ -1146,16 +1067,6 @@ missing-carrier failure layout (review R2-3)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-104</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_multitrack_sessions_balance_autoselect.sh: align with siblings
-(mock override, honest SKIP) (review R2-4)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-105</td>
 <td>Task</td>
 <td>Queued</td>
@@ -1212,16 +1123,6 @@ independent review and a full-suite run</td>
 <td>Low</td>
 <td>ownership wave 2 FU (round 4 N1): on budget expiry timeout
 –foreground signals only the engine, not its git children</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-111</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>ownership wave 2 FU (round 4): extensions FAQ item 10 still says the
-/constitution command is planned, not landed</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -1305,16 +1206,6 @@ is unset (clean environments, full-suite units)</td>
 batch), and it chmods real repository files during its run</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-unconfirmed</td>
-</tr>
-<tr>
-<td>CON-128</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>medium</td>
-<td>multitrack supervisor watch left its sleep child running after
-SIGTERM, and its wiring test checked orphans by the parent pid only</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-130</td>
@@ -1469,32 +1360,12 @@ says 12 heavy members while 14 are listed (N099-7)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>CON-147</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>Medium</td>
-<td>host_guard.sh: live thread limit unreadable under dash (ulimit -u),
-so every shard plan is clamped to N=1</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
 <td>CON-148</td>
 <td>Bug</td>
 <td>Queued</td>
 <td>Low</td>
 <td>test_custody_sweep_r6: guard-viability pattern misses the Python
 3.14 TypeError wording</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-149</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_fc_common_run_gate_reaped_r6: dash echo turns the literal
-backslash-n into a newline</td>
 <td>reproduced-live — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
@@ -1663,28 +1534,6 @@ network_unreachable_external, flagged)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-170</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fk_index_patch.py fkidx1 counts LIST_RE matches, not list openers: a
-commented opener before the real list merges into one match (review
-I1-2)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-171</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fk_index_patch.py REUSED path removes &lt;dst&gt;.partial without a lock;
-a concurrent –force build of the same key could lose its .partial
-(review I1-3)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-173</td>
 <td>Bug</td>
 <td>Queued</td>
@@ -1714,16 +1563,6 @@ a red baseline</td>
 <td>full-suite runner Go units: a go.sum with only the zip line plus an
 empty module cache hides the go.sum gap (SKIP where a full cache gives
 FAIL)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-176</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fastcycle tests: patch-machinery whole-tree manifest does not pin
-the launcher bin/codegraph content (reviewer mutant RP3 survives)</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -1915,17 +1754,6 @@ rather than mutating the gate under test (CON-144 review F3)</td>
 fk_index_patch.py registry default (one source of truth:
 fkidx1,resolve1,resolve2); resolve2 was never deliberately excluded
 (review I6-2)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-212</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_unit_safe.sh U59 fails when TMPDIR is long: r1 matches the
-untruncated limits-file path text while codegraph_safe.sh echoes it
-through san (cut -c1-200)</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -2254,15 +2082,6 @@ the new sweep name, and schedule the sweep</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-252</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>SPECKIT004 diagrams: mmd-08 and mmd-09 images missing on main</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-253</td>
 <td>Task</td>
 <td>Queued</td>
@@ -2386,37 +2205,6 @@ list</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-269</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>README-link review F1: 164 docs/*.md are not linked from README,
-contradicting the R18 ‘no orphan under docs/’ claim (section
-11.4.212)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-271</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>README-link review F3: commits carry ‘Roadmap-Item: none-doc-only’,
-which is not an item id (section 11.4.293(A))</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-272</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>README-link review F4: README Fixed header cell lists revisions only
-up to R14 (R15 to R23 missing)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-290</td>
 <td>Bug</td>
 <td>Queued</td>
@@ -2518,16 +2306,6 @@ and M8b as rows (CON-030 review r8 N4)</td>
 <td>medium</td>
 <td>land_vehicle lander: land reviewed vehicle bundles onto main of
 every upstream (scripts/release/land_vehicle.sh)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-300</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>CON-234 follow-up: derive_release_facts.sh in a shallow clone prints
-a silently truncated commit count (G6 of review fix227 round 2)</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -3335,16 +3113,6 @@ main()</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>CON-399</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>apply_restore_plan.sh applies plan rows one by one, not atomically
-across rows (documented in its header)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-400</td>
 <td>Task</td>
 <td>Queued</td>
@@ -3633,16 +3401,6 @@ wording do not match (review F3)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-428</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>CON-423 evidence README: the RED note (4/16 pass, 16 vs 17 cases) is
-unclear (review F4)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-429</td>
 <td>Task</td>
 <td>Queued</td>
@@ -3713,38 +3471,6 @@ history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide
 a secret (CON-425 review F1)</td>
 <td>reproduced-live — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-436</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>history_secret_scan.sh: a ref that two remotes both name under
-refs/fetched/r1/ is overwritten by the second forced fetch and hides a
-commit (CON-425 review F2)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-437</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>history_secret_scan.sh: a shallow source repository yields a silent
-clean verdict; add a history-incomplete signal (CON-425 review F3)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-438</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>history_secret_scan.sh: caller global/system git config (for example
-core.attributesFile with -diff) is not neutralised (CON-425 review
-F4)</td>
-<td>UNSET</td>
-<td>UNSET</td>
 </tr>
 <tr>
 <td>CON-439</td>
@@ -4249,29 +3975,6 @@ cut</td>
 <td>Eight vehicle landings since v73.3 were squashed; the reviewed heads
 are not ancestors of main (sections 11.4.288(B)(3), 11.4.297(A));
 operator decision open</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-487</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fastcycle consumer-section tests: reviewer mutants RV4 (sticky
-section skip) and RV7 (skip count reset by a later present section,
-false PASS) survive test_consumer_section_con092_red.sh (fc097 review
-F1)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-488</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fastcycle lib/consumer_section.sh reads FC_CONSUMER_SECTIONS_SKIPPED
-from the caller environment; an inherited -1 plus one real skip exits 0
-(false PASS), an inherited 1 gives a false SKIP (fc097 review F2)</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -5404,6 +5107,678 @@ either annotation work on the 221 files or a recorded operator decision
 (§11.4.66) to re-baseline; never a silent ‘it was already red’. Not
 fixed in the CON-044 change, which touches only the gate’s documented ‘#
 basis:’ decision.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-655</td>
+<td>Task</td>
+<td>Queued</td>
+<td>Medium</td>
+<td>The r6 mutation runner test_fastcycle_r6_mutations.sh runs a static
+anchor census over ALL 420 pairs before any mutant runs
+(check_mutation_anchors.py, ~line 1447), with no bypass and MUT_ONLY
+ignored. On main it reports drift=13 and exits 1 in 0.2 s, so no mutant
+ever runs. Drifted ids: R6-M7, R6-M20, R2-M1, R2-M15, R5-F1i, V4R8-1a,
+V4R8-DOC128, V4R12-M4, V4R13-M12, V4R15-M2 (cycle/fc_supervisor.py),
+R6-M31, R2-M15 (cycle/collect_baseline.py), V4R15-M18
+(tests/check_safepath_census.py). Each drifted pair guards nothing
+(section 11.4.201/1.1): the anchor no longer matches its source, so the
+mutation cannot be applied and the row is a bluff. Reproduced
+2026-12-06: ‘MUT_ONLY=CARRY-RW7 bash
+scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh’ -&gt; SUMMARY
+mutants=393 equivs=3 cleanup=3 pairs=420 drift=13 needle=ok / NOT ok
+anchor census (rc=1) / SUMMARY pass=0 fail=1. Verification that the
+anchors are genuinely absent (not an instrument defect): the full
+multi-line pair-0 anchors for R6-M7 and V4R15-M18 both count 0 in the
+working tree with a positive control (‘def stop_tree’ = 1) and a
+negative control (0), and an out-of-tree replay harness
+(/tmp/replay/run_mutants.py) that extracts the runner’s own MUTS table
+reports the same DRIFT with the same anchors. Impact: blocks CON-013
+(‘RW6 and RW7 are each CAUGHT in a MUT_ONLY run’) and CON-014 (the full
+r6 run) outright; also blocks any future fastcycle mutation proof.
+Acceptance: re-express or retire each of the 13 drifted pairs against
+the current source (same defect class, same ids per section 11.4.276),
+the census returns rc=0, and a MUT_ONLY run of the re-expressed ids
+shows each one CAUGHT. Evidence:
+docs/qa/con009_con011_census_2026_12_06/CON-009_CON-011.md.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-656</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>—</td>
+<td>Measured 2026-12-06: pid 3317586 (inner bash) ran 14,295s at 98.4%
+CPU while wrapped by “timeout 90” (pid 3317585). SIGTERM was neither
+blocked (SigBlk=0x10002 = SIGHUP+SIGCHLD) nor ignored (SigIgn=0x4 =
+SIGINT), so timeout SHOULD have killed it at 90s. Evidence:
+docs/qa/con_timeout_hang_2026_12_06/README.md. Host load reached 41.76
+on 16 cores; three subagents timed out at the 30-minute wall. This is a
+bluff gate: the test declares a 90s budget and enforces nothing. NOT yet
+root-caused - three candidate mechanisms are listed in the evidence
+file, none claimed. Requires: reproduction that hangs within budget,
+root cause by decisive experiment, timeout replaced by a
+provably-killing mechanism (§11.4.232(C)(7)), and a guard that FAILS if
+a test exceeds its declared budget.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-657</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/fastcycle/gates/verdict_cache.py:87 states the gap verbatim:
+“VC-003’s full admission rule (”only after &gt;=2 consecutive identical
+verdicts with identical canonical evidence hash” from a STABLE gate with
+undeclared_reads empty) is NOT implemented here.”; line 89 continues
+“Left as a documented contract stub for T068’s own implementation
+tests”. The implementation today admits any single PASS/FAIL put
+immediately, so the &gt;=2-consecutive-identical-verdict admission
+strengthening is unbuilt. T068 – the task the stub is assigned to –
+exists nowhere in specs/ or in the tracker, so the stub has no owner and
+no item records the work (0 matches for VC-003 and T068 across all 621
+items). Capability to build: enforce the full VC-003 admission rule
+(&gt;=2 consecutive identical verdicts with an identical canonical
+evidence hash, from a STABLE gate with empty undeclared_reads) before a
+verdict is cached, while preserving T051’s unchanged_hit
+single-put-then-get HIT fixture and the RED-test-enforced non-PASS/FAIL
+refusal half.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-658</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/fastcycle/verify/plan_struct_check.py discloses SIX analysis
+capabilities as NOT implemented in its own docstring, across seven sites
+(:49 and :2654 restate the same missing capability). (1) FR-003 topic
+coverage, :46 “NOT implemented (honestly disclosed, matching this file’s
+established convention for partial coverage” – “the SEVEN FR-003 topics
+each covered by &gt;= 1 pass, and each pass’s own
+queries/sources/negative-findings/plan_changes fields (no T178 fixture
+exercises either)”. (2) Citation-TARGET existence, :49
+“resolving/verifying that a citation’s TARGET genuinely exists (e.g. a
+real-but-external research-pass reference like”R99:1-2” that was never
+actually logged) – <code>is_cited</code> checks Source-field CONTENT for
+non-emptiness/non-placeholder-shape/non-circularity, never whether the
+cited target itself is real”, restated at :2654 “HONESTLY NOT
+implemented (review round 1, I1’s own disclosed limitation): a reference
+to a real-but-EXTERNAL identifier that resolves to nothing verifiable in
+this repo … is NOT rejected”. (3) M1/M2 orphan-cause matching edge
+cases, :126 “M1 (orphan-cause matching edge cases: hyphen-adjacent ids,
+negated mentions, range notation) and M2 (regex-widening false negatives
+on compound identifiers / en-dash ranges) are HONESTLY DISCLOSED, NOT
+implemented in this round (judgment call, constitution 11.4.6”. (4) CT-5
+self-validation triple, :131 “the CT-5 self-validation-triple check
+named by tasks.md’s own T179 line (every ANALYZER task’s own
+golden-good/golden-bad/negative-control triple) is ALSO honestly
+disclosed as NOT implemented”. (5) Heading-reformat / line-MOVE
+detection, :316 “heading-reformatting and line-MOVE detection are
+honestly NOT implemented, review round-1 (I3) narrows this from the
+original”not implemented at all” disclosure to exactly this
+whitespace-only slice”. (6) EvidencePath per cause, :465 “(e)
+EvidencePath (&gt;=1 that exists) for every cause – NOT IMPLEMENTED.” No
+tracker item records any of these six (0 matches for EvidencePath and
+line-MOVE across all 621 items).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-659</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>high</td>
+<td>scripts/jev/jev-place.sh:523 writes a hardcoded refusal into every
+placement record:
+<code>override_id:null, override_note:"no override path is built (§11.4.291(A.1) waiver / attestation not implemented); undetermined is never lifted"</code>
+(the same fact is restated in the header comment at :164 “override_id
+(null: no override path is built)”). Constitution §11.4.291(A.1)
+mandates the capability: “The operator may lift
+<code>undetermined</code> (never <code>does_not_fit</code>, never the
+§11.4.277(E)(3) pressure gate, never (G)) per host and profile only by a
+§11.4.271 waiver or a recorded operator attestation
+<code>override: "&lt;id&gt;"</code> in the placement entry (resolvable,
+unexpired, named in the notice)”. Today no override path exists at all,
+so an <code>undetermined</code> verdict permanently blocks a local
+decision model on that host. No tracker item records this
+constitution-anchored gap (0 matches for “override path is built” across
+all 621 items). BLOCKED ON AN OPERATOR DECISION (§11.4.66): the
+waiver/attestation authorisation shape, its roster and its expiry are an
+operator decision, so implementation cannot start before that decision
+is recorded.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-660</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/fastcycle/gates/flake_ledger.py:158 states the gap verbatim:
+“Fast-lane-non-blocking vs release-seam-blocking INTEGRATION: this tool
+only ever reports a FLAKY classification via its own exit code (1);
+whether a CALLER treats that exit code as non-blocking (fast lane) or
+blocking (release seam) is a cross-tool integration owned by whichever
+T-C0x tool consumes flake_ledger.py’s verdict at each seam (the
+SAME”cross-tool integrations owned by …” framing verdict_cache.py’s own
+docstring already uses for VC-004/VC-005) – not implemented here.” No
+consuming tool exists that maps the FLAKY exit code onto the two seams,
+so flake quarantining is currently unenforced at both the fast lane and
+the release seam. Capability to build: the cross-tool verdict
+integration that consumes flake_ledger.py’s verdict and applies it as
+non-blocking at the fast lane and blocking at the release seam
+(§11.4.248). No tracker item records it (0 matches for the site across
+all 621 items).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-661</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/fastcycle/cycle/cycle_report.py:147 states the gap verbatim:
+“NOT implemented: BULK_WRITE – a bulk-import row is reported through
+<code>excluded</code>/<code>exclusion_reason</code> (the CT-001
+bulk-import path above) instead of a flag.” The CT-003 invariant family
+therefore lacks its BULK_WRITE detection contract: a bulk-import row is
+silently funnelled into the generic excluded/exclusion_reason channel
+rather than being flagged as its own invariant violation, so a bulk
+write is not distinguishable from any other excluded row in the report.
+Capability to build: the BULK_WRITE invariant flag in the CT-003 family,
+reported as a flag rather than through
+<code>excluded</code>/<code>exclusion_reason</code>. No tracker item
+records it (0 matches for BULK_WRITE across all 621 items).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-662</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/fastcycle/context/anchor_citations.py:137 records the gap
+verbatim: “Open question (R3-05, an operator decision, not implemented):
+a commit co-owned by an item and its parent/sibling, scoped
+<code>fix(ATM-544/ATM-514/...)</code> with a body that is entirely about
+the one joint fix, credits neither item (measured: ATM-514 0 citations,
+73 anchors dropped). The loss is sized in
+<code>commit_stats.multi_owner_anchors_dropped</code>; whether to credit
+lines whose id set equals the scope’s joint id set, or to flag
+<code>attribution: partial</code>, is not decided here.” The loss is
+currently only measured, never resolved: a jointly-owned commit credits
+neither co-owning item, and the dropped anchor citations are counted but
+not attributed. No tracker item records it (0 matches for R3-05 across
+all 621 items). BLOCKED ON AN OPERATOR DECISION (§11.4.66): the source
+itself says the choice – credit lines whose id set equals the scope’s
+joint id set, or flag <code>attribution: partial</code> – is “not
+decided here”, so implementation cannot start before that decision is
+recorded.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-663</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/forge/forge.sh:92 refuses the flag outright:
+<code>--asset) fg_usage_err "--asset is not implemented yet (release assets are a later phase)" not_implemented ;;</code>.
+Any caller asking forge to attach a release asset exits via the
+usage-error path with rc 2, so release-asset support does not exist in
+the forge CLI at all – a release can be ensured, but its assets cannot
+be created or uploaded through the sanctioned tool. Capability to build:
+<code>forge --asset</code> (release-asset upload, per the deferral the
+error message names as “a later phase”). No tracker item records it (0
+matches for the exact refusal sentence across all 621 items).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-664</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>medium</td>
+<td>scripts/constitution_cmd/constitution_cmd.sh:275 refuses the
+subcommand outright:
+<code>update) die "extensions update is not implemented (the extension engine has no update command; remove and add to change a version)"; return 2 ;;</code>.
+<code>constitution extensions update</code> therefore exits rc 2 today,
+and the only documented workaround is remove-and-add, which loses the
+extension’s registry state rather than updating it in place. Capability
+to build: the <code>extensions update</code> subcommand (in-place
+version change, instead of remove-then-add). No tracker item records it
+(0 matches for the exact refusal sentence across all 621 items).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-665</td>
+<td>Task</td>
+<td>Queued</td>
+<td>high</td>
+<td>Measured 2026-12-06. Source:
+docs/research/root_cause_mistake_pattern.md §3.2 and §4.1;
+docs/mission/v75/PHASE2_FINDINGS.md §1a. The measured instance:
+scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh has 9
+passing sub-cases. Each mutates the checked-in ledger
+docs/findings/zero_findings_ratchet.tsv and asserts the gate notices;
+they pass, and the gate still cannot tell a clean tree from a stale
+ledger, because mutating the artefact the gate reads makes gate and
+mutation test change together. That is §11.4.249’s third collapse (gate
+= verifier), and it is invisible to any mutation test that operates on
+the artefact instead of the condition. What the ledger hides (PHASE2
+§1a, re-measured by that lane): ledger total 1311 vs sweep total 1913, a
+BREACH of +602 (todo_fixme_placeholder 137-&gt;151 = +14, gap
+177-&gt;594 = +417, danger_zone 16-&gt;172 = +156,
+uncatalogued_antipattern 218-&gt;231 = +13, divergent_stale_orphan
+18-&gt;22 = +4, weak_spot 174-&gt;189 = +15).
+scripts/pre_build_verification.sh contains no reference to the sweep or
+to the ratchet gate. Owed (§4.1): build ONE instrument that, for every
+gate that carries a paired mutation test, determines WHAT the mutation
+actually changes: condition (the tree, the thing the gate is supposed to
+be about, and the gate fails: a real mutation), artefact (the ledger /
+manifest / registry / record the gate reads, and the gate fails while
+proving nothing about the condition), none (no paired mutation at all).
+artefact and none are both findings; artefact is the dangerous one
+because it looks rigorous. Acceptance: one classified row per gate that
+has a paired mutation test, emitted as machine-readable output; the
+instrument’s own correctness is control-needled (§11.4.273) with a
+fixture gate of each class (condition, artefact, none) plus a negative
+control; a gate whose mutation changes only its own artefact is reported
+artefact-class and never as covered; removing the classifier (paired
+§1.1 mutation) makes the instrument FAIL. Composes §11.4.249(3) /
+§11.4.201(6)-(8) / §11.4.273 / §11.4.135 / §11.4.227(A) / §11.4.205.
+Downstream: the artefact-class ratchet and the claim-provenance seam
+(filed separately, from §4.2 and §4.3 of the same document).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-666</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>Measured 2026-12-06. Source:
+docs/research/root_cause_mistake_pattern.md §4.2 (with §3.2 and §4.1);
+corpus figures from docs/mission/v75/PHASE2_FINDINGS.md §1a. Owed
+(§4.2): artefact-class mutation tests may only DECREASE. A new or
+modified mutation test must be condition-class. This is the §11.4.135
+monotone-decreasing ratchet applied to the quality of our own
+verification rather than to a code finding count, and it depends on the
+classifier filed as CON-665: without per-gate classification there is
+nothing to ratchet. Measured starting position: the one fully
+characterised instance,
+cm_zero_findings_monotone_ratchet_mutation_test.sh, is 9 of 9
+artefact-class (all 9 sub-cases mutate the checked-in ledger
+docs/findings/zero_findings_ratchet.tsv). That 9 is the ceiling for that
+gate and may only fall. The same shape was measured elsewhere in the
+same pass: in PHASE2 §10 the sweep’s gap class reports 594, which is
+exactly the non-comment row count of
+scripts/gates/gate_ledger_deferrals.tsv (append one line and the count
+becomes 595), so a registry line count was being reported as a code
+finding; of those 594, 10 are already implemented, 22 are line-wrap
+fragments, 39 are mention-only and 523 have no presence anywhere. A
+counts-an-artefact instrument is the same defect as an artefact-class
+mutation test and belongs under the same ceiling. Acceptance: a
+checked-in, reviewed baseline recording the artefact-class count per
+gate (initially derivable only from CON-665’s instrument); the ratchet
+gate FAILs on any increase and PASSes on a decrease; a new or modified
+paired mutation test classified artefact-class is refused at review and
+by the gate; the ratchet’s own logic is control-needled (§11.4.273) and
+carries a paired §1.1 mutation that proves an increase turns it RED. A
+gate with no paired mutation test (none-class) is counted and reported
+separately, never folded into the artefact count. Composes §11.4.135 /
+§11.4.227(A) / §11.4.261(C) / §11.4.249(3) / §11.4.273 / §11.4.110.
+Blocked on CON-665 only for its initial baseline; the ceiling for the
+one measured gate is already known (9).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-667</td>
+<td>Task</td>
+<td>Queued</td>
+<td>high</td>
+<td>Measured 2026-12-06. Source:
+docs/research/root_cause_mistake_pattern.md §4.3; instances from
+docs/mission/v75/PHASE2_FINDINGS.md §2 and §10. Owed (§4.3): any gate
+that prints a count must print the command that produced it, or the file
+plus a timestamp it was derived from. A number with no provenance is
+treated as a guess (§11.4.6) and refused at the seam (§11.4.205: a rule
+at a seam is a constraint; a rule in prose is a suggestion). Two
+measured instances of an un-provenanced number that was believed: (1)
+README “Facts at a glance” states that every number is computed from the
+repository at the commit the README ships in, and names
+compute_badges.sh –facts as the re-derivation path. The tool disagrees
+with the table on 9 of 11 rows: release v72.2 vs measured v73.8; canon
+r96 / 13,092 lines / 2,243,968 B vs r99 / 13,522 / 2,386,135 B; 315
+anchors vs 316; highest anchor §11.4.303 vs §11.4.304 at
+Constitution.md:13448; 315 rule files vs 316; mirrors r98/r95/r92/r66 vs
+r99/r96/r93/r67; 222 gates / 221 paired / 228 mutations vs 231 / 231 /
+240; 113 propagation gates vs 115; 1,033 *.sh under scripts/ vs 1,209;
+27 submodules vs 29 declared and 29 gitlinks; 6 upstreams vs 10 remotes
+and 8 upstreams/ recipes; anchor catalogue 311 vs 316. (2) The
+zero-findings sweep’s gap class reported 594 findings in the codebase.
+Its detector is an awk one-liner over
+scripts/gates/gate_ledger_deferrals.tsv that counts non-comment rows:
+appending one line moves the count to 595. Of the 594, 10 are already
+implemented, 22 are line-wrap fragments, 39 mention-only, 523 with no
+presence anywhere. A registry line count was quoted as a finding count,
+and 594 of the pass’s 1899 total (31%) is therefore a count of a promise
+registry, not a measurement of the code. Acceptance: a seam that REFUSES
+a printed number which carries neither a producing command nor a source
+file with a timestamp (refusal, never a warning); the gates in the
+family named by §4.3 backfilled to emit provenance; the seam’s own logic
+control-needled (§11.4.273) with a provenanced number (must PASS) and a
+bare number (must FAIL); a paired §1.1 mutation that removes the
+provenance from a passing example turns the seam RED. README facts and
+the gap class are re-derived through the seam, so the 9-of-11 and 594
+figures are re-measured rather than re-typed. Composes §11.4.6 /
+§11.4.205 / §11.4.201(6)-(8) / §11.4.273 / §11.4.259 / §11.4.261 /
+§11.4.227(A). Related but distinct: CON-665 (does the mutation exercise
+the condition) and CON-666 (the artefact-class ratchet); this item is
+the third adjustment in the same document’s §4.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-668</td>
+<td>Task</td>
+<td>Queued</td>
+<td>high</td>
+<td>Measured 2026-12-06. Source:
+docs/research/root_cause_mistake_pattern.md §5 (“2 test types PARTIAL
+(full-automation: baseline RED on 3 pre-existing unrelated failures;
+HelixQA: topology absent - 6 of 8 replace targets missing)”);
+corroborated by docs/mission/v75/PHASE2_FINDINGS.md §3 (“13 of 15 have a
+real failing-capable entry point … HelixQA is honest but partial - its
+go build ./… leg SKIPs topology_unsupported because 8 sibling modules
+are absent, and it self-upgrades when they appear”). Two of the fifteen
+§11.4.27 test types cannot reach a green baseline, and each has a
+different cause: (1) full-automation - the baseline is RED on 3
+pre-existing failures that are unrelated to the work under test. The
+consequence is mechanical: with an unexplained RED baseline, any NEW
+full-automation failure is indistinguishable from the three that were
+already there, so the type reports neither a clean PASS nor a usable
+FAIL. (2) HelixQA - the topology is absent: 6 of the 8 replace targets
+are missing. The leg does not fail, it degrades to topology_unsupported
+and SKIPs, so the type reports PARTIAL rather than COVERED. Source
+variance recorded rather than reconciled, per §11.4.6: root_cause §5
+says “6 of 8 replace targets missing”; PHASE2 §3 says “8 sibling modules
+are absent”. Both are measurements of the same absent-dependency
+condition taken by different lanes. Which count the §11.4.27 matrix must
+assert is UNCONFIRMED and is settled by the closing run’s own
+re-measurement, not by a guess. Owed: (a) name the 3 pre-existing
+full-automation failures and either fix each or give each its own
+tracker item, so the baseline can go green; an unexplained RED baseline
+is the same defect §11.4.293(B) makes a release blocker and §11.4.293(D)
+forbids carrying into a “more stable” image claim. (b) Supply the
+missing replace targets, or record each missing topology as an honest
+§11.4.3 SKIP-with-reason enumerated in a target-pool topology map per
+§11.4.135, so the HelixQA leg stops SKIPping and the type stops being
+PARTIAL. Acceptance: the §11.4.27 matrix reports 15 of 15 with a real,
+failing-capable entry point for each and neither type reads PARTIAL; the
+full-automation baseline is green with zero unexplained failures, or
+every remaining failure names its own item; the HelixQA leg either runs
+its go build ./… leg or carries one SKIP-with-reason per absent target;
+the counts quoted here are re-measured by the closing run rather than
+copied forward. Composes §11.4.27 / §11.4.169 / §11.4.3 / §11.4.69 /
+§11.4.135 / §11.4.293(B) / §11.4.290. Distinct from CON-642 (which
+tracks the absent §11.4.40 retest evidence): that item is about the
+retest file, this one about two test types whose own baselines cannot be
+trusted.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-669</td>
+<td>Task</td>
+<td>Queued</td>
+<td>high</td>
+<td>Measured 2026-12-06. Source:
+docs/research/root_cause_mistake_pattern.md §5 (“the §11.4.40 full
+retest (blocked on a frozen tree)”). The blocker is recorded, not
+inferred. docs/qa/v75/full_suite_retest.log holds the run’s own verdict:
+RECENT-WORK: MISSING – no validation artefact at
+/home/milosvasic/.cache/helix/recent_work/constitution-070f866a950e/recent_work_validated.json.
+Run scripts/testing/recent_work_validate.sh –write first (11.4.46).
+run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) – section 11.4.46
+requires the RECENT work to be validated before a full-suite run, and no
+fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS
+RUN. EXIT=12 Why the tree cannot hold a fresh artefact:
+scripts/testing/recent_work_validate.sh documents that its artefact is
+bound to THIS TREE’S FINGERPRINT, which is the HEAD sha plus a
+working-tree status hash. A tree whose working-tree hash keeps changing
+therefore invalidates its own artefact on every edit, so “frozen” in the
+source’s phrase is the operating condition, not a metaphor. Measured
+again at filing time: HEAD is 66aad03b9fcb and git status –porcelain
+lists 29 paths (28 modified, 1 untracked), so any artefact written
+before those changes settle is stale by construction. Control needle on
+the instrument: the same git status call returns the expected
+tracked-file names, and a fabricated path returns nothing, so the 29 is
+a real count and not a blind zero. Distinct from CON-642 and filed
+separately on purpose, not as a fragment of it. CON-642 tracks the
+ABSENT artefact (docs/qa/release-evidence/ does not exist;
+retest-latest.json and manual-qa-latest.confirmed are missing; four
+consecutive PROVISIONAL pre-releases v73.3-v73.6). This item tracks the
+measured REFUSAL that prevents producing any retest evidence at all, and
+its remedy is the §11.4.46 recent-work artefact plus a tree that stops
+moving, not the retest verdict itself. Closing CON-642 without clearing
+this one would reproduce the same refusal. Owed: settle the in-flight
+working-tree changes (commit them, or isolate them out of the tree that
+will be retested), then run bash scripts/testing/recent_work_validate.sh
+–write –root /home/milosvasic/Projects/constitution against that exact
+tree, then run scripts/run_full_suite.sh at the default tier and record
+the verdict through –record-retest-evidence so the evidence names that
+commit. Acceptance: run_full_suite.sh starts and finishes on a NAMED
+commit with no exit 12; docs/qa/release-evidence/retest-latest.json
+exists and names that commit and that verdict; the retested tree’s
+fingerprint (HEAD sha + working-tree status hash) is the same before and
+after the run. The –allow-unvalidated-recent-work override is not an
+acceptable closing path: the log itself labels it “announced, never a
+section 11.4.40 retest”. Composes §11.4.40 / §11.4.46 / §11.4.39 /
+§11.4.290 / §11.4.108. Sibling: CON-642.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-670</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>Source of the finding: docs/research/root_cause_mistake_pattern.md
+§5 lists “GitVerse 415 gateway refusal” among the session findings that
+are open, measured and owed. No tracker item recorded it (searched
+title+description for ‘415’, ‘GitVerse 415’, ‘unsupported media’, ‘media
+type’, ‘vnd.gitverse’, ‘Accept header’: 0 matches; positive control a
+known-present string returned matches, negative control a fabricated
+token returned 0). MEASURED LIVE 2026-12-06 from this host, first-hand,
+not carried from the document. GET
+https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution:
+without an Accept header -&gt; HTTP 415 with Accept:
+application/vnd.gitverse.object+json;version=1 -&gt; HTTP 401 (the
+mandatory header clears the 415 and the request reaches the auth layer)
+control, a fabricated host -&gt; curl exit 6, code 000 (the probe
+distinguishes a real answer from no answer, §11.4.273) So the condition
+in the source line is real and reproducible, and its cause is
+established rather than guessed: GitVerse refuses the request without
+its mandatory Accept media type. The finding is already understood,
+carried and tested in code, which is why this item records a
+RECONCILIATION rather than a fix to be invented:
+scripts/forge/providers/gitverse.sh:6 documents it and :19 sets
+FG_HDRS=(‘Accept: application/vnd.gitverse.object+json;version=1’);
+docs/scripts/gitverse.md states “A mandatory Accept header … without it
+the API answers 415”; scripts/release/release_all.sh:841
+(rb_fetch_gitverse) and :1151 (publish_gitverse) send the same header,
+and :1197 maps an observed 415 to a FAIL naming the header;
+tests/forge/test_forge_gitverse.sh:27 asserts “V1 Accept header sent”;
+tests/release/test_release_all.sh:281 asserts the header is present in
+release_all.sh. The gap that remains, and it is not decorative: the
+protection is per call site. Each new GitVerse request must remember
+FG_HDRS or the local <code>acc</code> variable, and nothing fails if one
+forgets - the symptom would be a bare 415 far from the code that omitted
+the header. The five existing GitVerse items (CON-479 UNVERIFIED-COMMIT
+exit 5, CON-480 token-leak assertions, CON-481 422/3xx/2xx answers,
+CON-483 commits/{X} branch-name resolution, CON-485 the unproven POST
+/releases answering 404) are all about the release-ensure leg and none
+of them records the 415 or this hazard. Owed: (a) keep this measurement
+as the record so the root-cause document’s owed line can be closed with
+evidence instead of re-derived each session; (b) decide whether one
+enforcement point is wanted (every GitVerse request built through one
+helper that injects the header) or a gate that refuses an ad-hoc request
+to api.gitverse.ru that bypasses the shared header set; (c) update
+docs/research/root_cause_mistake_pattern.md §5 so it stops listing a
+remediated condition as owed. Acceptance: the item closes citing the
+measured 415/401 pair above; either a single enforcement point exists or
+a gate asserts no GitVerse request bypasses the shared header; the
+root-cause document’s §5 no longer carries GitVerse 415 as open, and
+CON-485 either covers GitVerse live or records its honest SKIP. Composes
+§11.4.5 / §11.4.273 / §11.4.302 / §11.4.261(D) / §11.4.197 / §11.4.225
+(the 415 is a gateway-level refusal, exactly the “proxy signal” shape
+the session’s root-cause analysis names).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-671</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>Source of the finding: docs/research/root_cause_mistake_pattern.md
+§5 lists “the GitHub org fine-grained-PAT policy blocking gh-mediated
+work” among the session findings that are open, measured and owed. No
+tracker item recorded it (searched title+description for ‘fine-grained’,
+‘fine grained’, ‘personal access token’, ‘org policy’, ‘gh auth’, ‘token
+scope’, ‘workflow scope’, ‘keyring’: 0 matches; positive control a
+known-present string returned matches, negative control a fabricated
+token returned 0). CON-509 is the nearest item and is a DIFFERENT block:
+the private repository vasic-digital/HelixConstitution cannot have
+branch protection or rulesets read or set (HTTP 403, needs GitHub Pro or
+a public repository). MEASURED LIVE 2026-12-06 from this host, and the
+measurement does NOT reproduce the source line as written: gh auth
+status exits 0. Two accounts are logged in: GITHUB_TOKEN is the ACTIVE
+account: token prefix ghp_ (a CLASSIC personal access token, 40
+characters), scopes admin:enterprise, admin:gpg_key, admin:org,
+admin:org_hook, admin:public_key, admin:repo_hook,
+admin:ssh_signing_key, audit_log, codespace, copilot, delete:packages,
+delete_repo, gist, notifications, project, repo, user, workflow,
+write:discussion, write:network_configurations, write:packages; keyring
+is INACTIVE: token prefix gho_ (an OAuth/GitHub-App user token), scopes
+admin:public_key, gist, read:org, repo. gh api orgs/vasic-digital exits
+0 and returns login=vasic-digital, public_repos=206, so an
+ORGANISATION-LEVEL read succeeds with the active token. GH_TOKEN and
+GH_ENTERPRISE_TOKEN are unset; GITHUB_TOKEN is set (presence recorded by
+name only, never its value, §11.4.10). The two records now contradict
+each other, and that contradiction is the actual finding:
+docs/scripts/preflight.md:87 records the measured hazard as “the ambient
+GITHUB_TOKEN is a fine-grained PAT the owning organisation answers 403
+to, while the keyring credential of the same account works. A probe that
+stopped at the first candidate would declare a perfectly able host
+impossible” - that describes a FINE-GRAINED token (prefix github_pat_)
+and a 403 from the org; today’s active ambient token is CLASSIC (ghp_)
+and the org read returns 200. So either the token changed since that
+measurement or the hazard is confined to a different operation class.
+Which it is, is UNCONFIRMED and must be measured per token class and per
+operation class, never assumed in either direction (§11.4.6). Owed: (a)
+re-measure per class and record the outcome here: classic PAT vs
+fine-grained PAT, and read vs write, against the organisation; (b) if a
+fine-grained PAT is still in play for any operation, record the accepted
+token class as consumer DATA and make the preflight’s P5 probe record
+WHICH candidate won and why, so no future session re-derives it; (c) if
+the hazard no longer binds, close this item citing the measurement and
+update the root-cause document’s §5 line - a remediated condition left
+on the owed list is the same defect class as an untracked one; (d) if it
+does still bind for some path, record it as Operator-blocked with the
+§11.4.21 four facts (WHAT / WHY exhausted / UNBLOCK CONDITION / WHO),
+because token class and org policy are operator-owned. Acceptance: for
+each of {classic PAT, fine-grained PAT} x {org read, org write} there is
+one recorded live result; the item closes with those results;
+docs/scripts/preflight.md:87 and
+docs/research/root_cause_mistake_pattern.md §5 agree with the
+measurement; no credential value appears in any evidence file
+(§11.4.10). Composes §11.4.10 / §11.4.6 / §11.4.21 / §11.4.297(C) /
+§11.4.299(B) / §11.4.261(D) / §11.4.5. Related: CON-509 (branch
+protection/rulesets need GitHub Pro on a private repo - a different
+403), CON-301 (tag_and_release.sh prints the GitHub repository id
+returned by gh api without checking it).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-672</td>
+<td>Task</td>
+<td>Queued</td>
+<td>medium</td>
+<td>The pattern, stated once so future sessions stop re-litigating it:
+the lens reports findings on five Python instruments, and ruff - run
+under the SAME rule selection - reports none. There is no in-repo record
+of that, so every session re-investigates the same reports from scratch.
+The five files: scripts/custody/probes/live_artifact_target.py
+scripts/custody/probes/con020_live_target.py
+scripts/sync/sync_all_upstreams.py scripts/full_suite/run_full_suite.py
+scripts/sync/robustness_checks.py MEASURED 2026-12-06, control-needled
+(§11.4.273, same instrument, same rules, positive and negative): ruff
+check &lt;the five files&gt; under the repository configuration -&gt; 0
+findings, exit 0 (“All checks passed!”). ruff check –select
+UP031,PLW1510 EXE001 &lt;the five files&gt; (exactly the ruff rule classes the
+lens cites on them) -&gt; 0 findings, exit 0. Control needle: a two-line
+synthetic file carrying the same two rule classes -&gt; PLW1510
+“subprocess.run without explicit check argument” at 2:1 and UP031 “Use
+format specifiers instead of percent format” at 3:5, exit 1. The
+instrument sees those rules; the zero on the five files is therefore a
+real zero, not a blind one. EXE001 (“shebang-not-executable”) does not
+fire because both custody probe files are mode -rwxrwxr-x; the rule’s
+own definition is “a shebang directive in a file that is not
+executable”, so the citation contradicts the file mode. How often the
+reports recur (measured, not estimated). Over
+~/.pi-lens/logs/2026-12-0*.jsonl, 86,386 records scanned, the five files
+are cited 5,174 times: run_full_suite.py 2,287, robustness_checks.py
+1,858, sync_all_upstreams.py 917, con020_live_target.py 67,
+live_artifact_target.py 45. Of those, records whose tool is ruff:
+run_full_suite.py 390, con020_live_target.py 22, live_artifact_target.py
+1; the ruff rule ids named are UP031 (20 on con020_live_target.py),
+PLW1510 (154 on run_full_suite.py) and EXE001 (1 each on
+live_artifact_target.py and con020_live_target.py). Why it recurs
+instead of being remembered: the lens’s own adjudication mechanism,
+~/.pi-lens/dispositions.log, carries 14 recorded false-positive marks
+covering 7 files (ruff UP031, E402, SIM115, I001; pyright
+reportOptionalSubscript; ast-grep mutex-unlock-mismatch; compiler;
+doc-command-check) and NOT ONE for these five. Even when a disposition
+is recorded it lives in the operator’s home directory, untracked and
+unshared, so it is invisible to a reviewer, to CI, and to any other host
+or session. Owed: add an in-repo, reviewed baseline/exemption recording,
+per (instrument, rule, file) pair, the verdict and the evidence that
+produced it - the ruff rule selection that returns zero and the control
+needle that proves the instrument can see that rule. Reuse the existing
+disposition mechanism rather than inventing a second one; the entry must
+be scoped to the cited rule+file pair so a REAL future finding on the
+same file is still reported. Honest boundary (§11.4.6), load-bearing:
+ruff only adjudicates ruff rules. The bulk of the 5,174 citations come
+from OTHER instruments - pyright (reportArgumentType 1,110,
+reportCallIssue 196, reportAttributeAccessIssue 148), ast-grep
+(python-path-traversal 583, unchecked-throwing-call-python 155),
+tree-sitter, and lsp - and “ruff disproves it” is NOT true for those.
+This item’s exemption covers the ruff-family citations only. Each other
+instrument needs its own adjudicated evidence before it is baselined;
+filing a blanket exemption for all 5,174 would hide real findings, which
+is the specific failure §11.4.201(1) and §11.4.261(B) forbid.
+Acceptance: a tracked record names each (instrument, rule, file) pair
+with its verdict and evidence; a control needle proves the record is
+scoped (removing the exemption makes the citation reappear; keeping it
+does not silence a deliberately planted real finding on the same file);
+the five files are no longer re-investigated from scratch by a later
+session, which reads the record first; the record states its own
+instrument scope and does not claim to cover pyright or ast-grep.
+Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 /
+§11.4.248 (quarantine-with-a-deadline is the sibling pattern) /
+§11.4.124. Related: CON-047 and CON-035 (earlier census false positives
+handled per finding), CON-666 (the artefact-class ratchet - the same “an
+instrument reading a proxy” family).</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
