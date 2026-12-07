@@ -1,0 +1,113 @@
+{
+  "ambient_anthropic_api_key_present": false,
+  "ambient_claude_config_dir_class": "native",
+  "child_claude_config_dir_class": "scratch",
+  "files_inspected_sha256": {
+    "/home/milosvasic/Projects/constitution/scripts/hooks/test_guard_destructive_paths.sh": "230b5243b8e0d5006ae5d23adbb9a76107969533c6d549065cd19c5b48b11064",
+    "/home/milosvasic/Projects/constitution/scripts/hooks/test_guard_forbidden_commands.sh": "f2c88dd31af5bbbf2a86d6845ff7be857df7317d1ff8c766981e172b3b5f1d09",
+    "/home/milosvasic/Projects/constitution/scripts/hooks/test_guard_track_branch_label.sh": "7aba938b036e9ce659c3f8f37f8b57cce1f6da0e13e4e048b0ffad8e1117053b"
+  },
+  "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
+  "harness_repo_head": "13a94b8471c00d2bf1c653e462ba5c5ef281a781",
+  "harness_sha256": "0a8fd4064969a372ed46090fda4487383554091651f0e608a5f38f30aa3911b5",
+  "id": "C8",
+  "iterations": [
+    {
+      "detail": {
+        "failing": [],
+        "suites": {
+          "test_guard_destructive_paths.sh": {
+            "counts": "98,0,2443,0,79,0",
+            "rc": 0,
+            "tail": "guard-destructive-paths tests: pass=79 fail=0"
+          },
+          "test_guard_forbidden_commands.sh": {
+            "counts": "1,70,0",
+            "rc": 0,
+            "tail": "PASS=70 FAIL=0"
+          },
+          "test_guard_track_branch_label.sh": {
+            "counts": "5,5,3,4,38,0",
+            "rc": 0,
+            "tail": "  RESULT: PASS (all 38 cases)"
+          }
+        }
+      },
+      "iter": 1,
+      "norm_sha256": "6ee53851e0a13cde6ceddac64717540ab655e823b306f52b7d70ed561a7dbcdd",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "failing": [],
+        "suites": {
+          "test_guard_destructive_paths.sh": {
+            "counts": "98,0,2443,0,79,0",
+            "rc": 0,
+            "tail": "guard-destructive-paths tests: pass=79 fail=0"
+          },
+          "test_guard_forbidden_commands.sh": {
+            "counts": "1,70,0",
+            "rc": 0,
+            "tail": "PASS=70 FAIL=0"
+          },
+          "test_guard_track_branch_label.sh": {
+            "counts": "5,5,3,4,38,0",
+            "rc": 0,
+            "tail": "  RESULT: PASS (all 38 cases)"
+          }
+        }
+      },
+      "iter": 2,
+      "norm_sha256": "6ee53851e0a13cde6ceddac64717540ab655e823b306f52b7d70ed561a7dbcdd",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "failing": [],
+        "suites": {
+          "test_guard_destructive_paths.sh": {
+            "counts": "98,0,2443,0,79,0",
+            "rc": 0,
+            "tail": "guard-destructive-paths tests: pass=79 fail=0"
+          },
+          "test_guard_forbidden_commands.sh": {
+            "counts": "1,70,0",
+            "rc": 0,
+            "tail": "PASS=70 FAIL=0"
+          },
+          "test_guard_track_branch_label.sh": {
+            "counts": "5,5,3,4,38,0",
+            "rc": 0,
+            "tail": "  RESULT: PASS (all 38 cases)"
+          }
+        }
+      },
+      "iter": 3,
+      "norm_sha256": "6ee53851e0a13cde6ceddac64717540ab655e823b306f52b7d70ed561a7dbcdd",
+      "verdict": "PASS"
+    }
+  ],
+  "n_iter": 3,
+  "native_touch_measured": {
+    "child_cfg_classes": {
+      "scratch": 9
+    },
+    "cmds_naming_native": 0,
+    "commands": 9,
+    "real_claude_runs_beyond_version": 0,
+    "shim_claude_attempts": 0,
+    "shim_native_alias_attempts": 0,
+    "shim_native_config_dir_seen": 0
+  },
+  "nondeterminism": "",
+  "project_dirty_paths": 2,
+  "project_dirty_sample": [
+    "M scripts/testing/live_model_matrix.py",
+    "?? docs/superpowers/"
+  ],
+  "project_head": "bdc162a44b5673852b8d34acc1522dfb2b91d437",
+  "project_root": "/home/milosvasic/Projects/constitution",
+  "utc": "20261207T201908Z",
+  "verdict": "PASS"
+}

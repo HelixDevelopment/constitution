@@ -1,0 +1,78 @@
+{
+  "ambient_anthropic_api_key_present": false,
+  "ambient_claude_config_dir_class": "native",
+  "child_claude_config_dir_class": "scratch",
+  "files_inspected_sha256": {
+    "/home/milosvasic/Projects/constitution/scripts/multitrack/gen_agent_label_defs.sh": "9c504db799c8e4be0997a6ddb4db879d5266e65d6bbb9e32dcce3f9354db4c6a"
+  },
+  "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
+  "harness_repo_head": "13a94b8471c00d2bf1c653e462ba5c5ef281a781",
+  "harness_sha256": "0a8fd4064969a372ed46090fda4487383554091651f0e608a5f38f30aa3911b5",
+  "id": "C7",
+  "iterations": [
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 1,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 2,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    },
+    {
+      "detail": {
+        "expected_names_seen": [
+          "T7-main-sonnet-high",
+          "T7-main-sonnet-low"
+        ],
+        "files_written_in_dry_run": 0,
+        "project_claude_agents_present": false,
+        "rc": 0
+      },
+      "iter": 3,
+      "norm_sha256": "1b5a93a6e36aed7debad1541401e92c5251d71e8161660ad2f045f25492bdeca",
+      "verdict": "PASS"
+    }
+  ],
+  "n_iter": 3,
+  "native_touch_measured": {
+    "child_cfg_classes": {
+      "scratch": 3
+    },
+    "cmds_naming_native": 0,
+    "commands": 3,
+    "real_claude_runs_beyond_version": 0,
+    "shim_claude_attempts": 0,
+    "shim_native_alias_attempts": 0,
+    "shim_native_config_dir_seen": 0
+  },
+  "nondeterminism": "",
+  "project_dirty_paths": 2,
+  "project_dirty_sample": [
+    "M scripts/testing/live_model_matrix.py",
+    "?? docs/superpowers/"
+  ],
+  "project_head": "bdc162a44b5673852b8d34acc1522dfb2b91d437",
+  "project_root": "/home/milosvasic/Projects/constitution",
+  "utc": "20261207T201908Z",
+  "verdict": "PASS"
+}
