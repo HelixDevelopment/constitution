@@ -3,7 +3,16 @@
 
 # Local pointer to the current feature directory. Rewritten every time you
 # switch features, so it is per-checkout state rather than something to share.
-feature.json
+#
+# NARROW UN-IGNORE (mission v77, spec 002). This repository TRACKS the pointer
+# instead of leaving it machine-local, because without it a fresh clone cannot
+# resolve a feature directory at all: setup-plan.sh, setup-tasks.sh and
+# check-prerequisites.sh all hard-error with "Feature directory not found"
+# until .specify/feature.json exists (docs/mission/v77/SPECKIT_STATE.md §10,
+# GAP C1). The file is a ~40-byte deterministic pin, not a build derivative, so
+# §11.4.30 does not apply. Re-pin it when the active spec changes; the Specify
+# CLI rewrites the value in place and that rewrite is the intended diff.
+!feature.json
 
 # Per-machine extension config overrides.
 extensions/*/local-config.yml

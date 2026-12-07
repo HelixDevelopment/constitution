@@ -793,8 +793,8 @@ def _balanced_subst_cached(text):
 
 
 _FUNC_DEF_RE = re.compile(
-    r"(?:^|[\s;&|(){])(?:function\s+)?([A-Za-z_][\w:.-]*)\s*\(\)\s*\{"
-    r"|(?:^|[\s;&|(){])function\s+([A-Za-z_][\w:.-]*)\s*\{")
+    r"(?:^|[\s;&|(){])(?:function\s+)?([A-Za-z_][\w:.-]*)\s*\(\)\s*[{(]"
+    r"|(?:^|[\s;&|(){])function\s+([A-Za-z_][\w:.-]*)\s*[{(]")
 
 
 def find_functions(text):
@@ -802,6 +802,11 @@ def find_functions(text):
     qs = _QuoteScan(text)  # one forward scan for all matches: linear, not O(n*m)
     for m in _FUNC_DEF_RE.finditer(text):
         name = m.group(1) or m.group(2)
+        # A body may be spelled with a BRACE group (`f() { ... }`) or a PAREN subshell
+        # (`f() ( ... )`, valid bash, and the shape CON-374 reported). The opener decides which
+        # pair closes the body; a brace body still counts only braces, as before.
+        paren_body = text[m.end() - 1] == "("
+        opener, closer = ("(", ")") if paren_body else ("{", "}")
         start, depth, i, n, q = m.end(), 1, m.end(), len(text), None
         while i < n and depth:
             c = text[i]
@@ -820,9 +825,9 @@ def find_functions(text):
                 continue
             elif c in "'\"":
                 q = c
-            elif c == "{":
+            elif c == opener:
                 depth += 1
-            elif c == "}":
+            elif c == closer:
                 depth -= 1
             i += 1
         body = text[start:i - 1] if depth == 0 else text[start:]
@@ -1122,6 +1127,19 @@ def herestrings(seg):
             parts = [m.group(1)]
         out.extend(parts)
     return out
+
+
+def _call_site_stdin(seg_text, sep, prev):
+    """The text the CALLER feeds this command on stdin: a here-string on the call itself, or a pipe
+    from a literal producer. Used when a function is invoked and its BODY reads stdin from a shell
+    (CON-374: `f() ( sh ); echo rm -rf /home | f` — the pipe never reached the body, so the delete was
+    analysed by nobody). Returns None when the caller feeds nothing readable."""
+    parts = list(herestrings(seg_text))
+    if sep in ("|", "|&") and prev and prev[0] == "lit":
+        text = prev[2] if len(prev) > 2 and prev[2] else " ".join(prev[1])
+        if text:
+            parts.append(text)
+    return "\n".join(parts) if parts else None
 
 
 def split_assign(words):
@@ -2460,6 +2478,11 @@ class State:
         self.funcs = funcs if funcs is not None else {}
         self.links = links if links is not None else {}
         self.active = active if active is not None else set()
+        # Text the CALLER feeds this command on stdin (a here-string or a pipe from a literal
+        # producer). Set by the function-expansion branch so a stdin-reading shell reached through
+        # a function body still sees what the call site piped in (CON-374). Never inherited: a
+        # `$(...)` child has its own stdin.
+        self.stdin_text = None
         self._guards = None
         # (parent State, text): guards = parent's guards plus those in text. Annotated because the
         # only other assignment is `st._gsrc = (self, text)` on a sibling instance, which an analyser
@@ -3416,7 +3439,11 @@ def _analyse(text, st, depth, root):
             st.active.add(base)
             try:
                 pos = [expand(x, env, st) for x in w[1:]]
-                analyse(body, st.child(body, positional=pos), depth)
+                child = st.child(body, positional=pos)
+                # CON-374: whatever this call site feeds on stdin must reach a shell that the
+                # BODY reads stdin from (`f() ( sh ); echo rm -rf /home | f`).
+                child.stdin_text = _call_site_stdin(seg_text, sep, prev)
+                analyse(body, child, depth)
             finally:
                 st.active.discard(base)
             return None
@@ -3436,7 +3463,13 @@ def _analyse(text, st, depth, root):
                     finally:
                         st.cwd = saved_cwd
                     break
-            if not has_c and base in STDIN_SHELLS and all(x.startswith("-") for x in w[1:]):
+            # A shell reads its code from stdin when every word is a flag, OR when the `-s` flag is
+            # given — `sh -s foo` reads stdin and makes `foo` the script's $0 (CON-373). Treating
+            # "all words are flags" as the only stdin shape let `-s` plus a positional argument walk
+            # straight past the stdin analysis.
+            stdin_mode = all(x.startswith("-") for x in w[1:]) or any(
+                re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:])
+            if not has_c and base in STDIN_SHELLS and stdin_mode:
                 for s in herestrings(seg_text):
                     run_string(s, env)
                 if sep in ("|", "|&"):
@@ -3446,6 +3479,10 @@ def _analyse(text, st, depth, root):
                             analyse(s, st.child(s), depth + 1)
                     elif not (prev and prev[0] == "heredoc"):
                         st.add("U", "code is piped into a shell from a source the guard cannot read — it could contain a destructive command")
+                elif st.stdin_text:
+                    # stdin arrived from the CALLER through a function body (CON-374)
+                    for s in [st.stdin_text]:
+                        analyse(s, st.child(s), depth + 1)
         elif base == "eval":
             run_string(" ".join(w[1:]), env, adopt=True)
         elif base == "trap" and len(w) > 1 and not w[1].startswith("-"):
