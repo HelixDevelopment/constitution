@@ -28,6 +28,10 @@
 #                                  every one of them DENIES (default-deny).
 #   HELIX_EXPENSIVE_MODEL_PATTERNS optional colon-separated extra ERE patterns.
 #
+#   A model served from this host (an absolute path, or an id carrying a GGUF
+#   quantisation marker such as `-q4_k_m`) resolves `cheap`: it has no metered
+#   per-token cost. See _helix_is_local_path for why that is proof, not a guess.
+#
 # ── Outputs ───────────────────────────────────────────────────────────────
 #   stdout: the words `cheap` / `expensive` / `unknown` (never a guess).
 #   exit:   0 answered · 2 unclassifiable input (a model id that is neither).
@@ -59,11 +63,23 @@ _HELIX_CHEAP_RE='(^|[-/_.:])[[:alnum:].]*flash[[:alnum:].]*($|[-/_.:])|(^|[-/_.:
 # policy governs DEFAULT WORKING tiers only).
 _HELIX_EXPENSIVE_RE='(^|[-/_.:])(pro|large|max|ultra|opus|sonnet|fable|reasoning|thinking|premium|plus|super)($|[-/_.:])|gpt-5|o3|o4-mini-high'
 
-# Local filesystem GGUF paths (llmctl) cost no per-token money: a path is cheap
-# unless it names a `pro`/`max`/`ultra` profile directory AND also is not local.
-# A local model is FREE AT THE MARGIN for a pay-as-you-go policy, so it is cheap.
+# A model served from THIS host costs no per-token money, so a pay-as-you-go
+# policy reads it as cheap: a local model is FREE AT THE MARGIN. Two forms are
+# recognised, and BOTH are proof of a local weight file rather than a price
+# guess:
+#   * an absolute filesystem path to a model file (`/…/x.gguf`), and
+#   * a GGUF QUANTISATION MARKER inside a model id (`…-q4_k_m`, `…-q8_0-…`,
+#     `….gguf`). A hosted vendor does not serve quantised GGUF weights under a
+#     metered API model id — quantisation is a local-serving concept — so the
+#     marker identifies an on-host model (llmctl / helixllm and similar).
+# Cheap is NEVER inferred from a bare product name: an id the vocabulary cannot
+# tier stays `unknown` (default-deny) and a project whose ids break this
+# assumption declares them EXPENSIVE via HELIX_EXPENSIVE_MODEL_PATTERNS.
+_HELIX_GGUF_RE='(^|[-_.])(iq|q)[0-9]+(_[a-z0-9]+)+($|[-_.])|\.gguf$'
 _helix_is_local_path() {
-  case "${1:-}" in /*) return 0 ;; esac
+  local m="${1:-}"
+  case "$m" in /*) return 0 ;; esac
+  printf '%s' "$m" | grep -Eqi "$_HELIX_GGUF_RE" && return 0
   return 1
 }
 

@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 16
-**Last modified:** 2026-12-06T15:32:37Z
+**Revision:** 17
+**Last modified:** 2026-12-07T12:06:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -889,3 +889,6 @@ against the same rule.)
 | [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |
 | [release_gate_hosted_static_2026_12_01/convergence_assessment](release_gate_hosted_static_2026_12_01/convergence_assessment.md) | PR #50 convergence assessment for §11.4.298 clause (H): the hosted-static release gate, what it replaces, and what it gives up. |
 - [con009_con011_census_2026_12_06/CON-009_CON-011.md](con009_con011_census_2026_12_06/CON-009_CON-011.md) — atm1220 mutant rows replayed out of tree: CON-009 (A/C/G/H/I) and CON-011 (N8) proved KILLED; CON-013 RW6 recorded as SURVIVED
+- [custody/CUSTODY_4ITEM_HANDOFF.md](custody/CUSTODY_4ITEM_HANDOFF.md) — custody runtime-class closure: 4-item handoff (measured, not closed)
+- [custody/CUSTODY_runtime_batch_CON436.md](custody/CUSTODY_runtime_batch_CON436.md) — custody runtime batch: CON-436 (measured, NOT closed)
+- [custody/CON-env-reads-blind-backlog/root_cause.md](custody/CON-env-reads-blind-backlog/root_cause.md) — root cause: `cm_gate_env_reads_allowlisted.sh` was BLIND 2026-12-05 .. 2026-12-07

@@ -1,5 +1,8 @@
 # Root cause — cm_gate_env_reads_allowlisted.sh was BLIND 2026-12-05 .. 2026-12-07
 
+**Revision:** 2
+**Last modified:** 2026-12-07T11:56:24Z
+
 ## The failure
 `VERDICT: BLIND CM-GATE-ENV-READS-ALLOWLISTED: 1 source statement(s) cannot be resolved to a file`
 `UNRESOLVED-SOURCE scripts/gates/cm_tracked_symlink_not_absolute.sh:372 "$ROOT/$LIB_REL"`

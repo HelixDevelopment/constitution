@@ -3421,7 +3421,9 @@ def write_manifest(path, rows):
 
 
 # ----------------------------------------------------------------------------- plan
-rotate_heavy = 20  # default slice of heavy gate-mutation units; --rotate-heavy overrides
+rotate_heavy = (
+    20  # default slice of heavy gate-mutation units; --rotate-heavy overrides
+)
 
 
 def _mutation_cursor_path():
@@ -3431,7 +3433,11 @@ def _mutation_cursor_path():
     `MUTATION_CURSOR = os.path.join(ROOT, ...)` raised NameError on import while `ast.parse` was
     perfectly happy. Parsing proves syntax; it never proves a name resolves.
     """
-    return os.path.join(globals().get("ROOT") or os.getcwd(), "config", "full_suite_mutation_cursor.json")
+    return os.path.join(
+        globals().get("ROOT") or os.getcwd(),
+        "config",
+        "full_suite_mutation_cursor.json",
+    )
 
 
 def apply_heavy_rotation(units, n, cursor_path=None):
@@ -3451,9 +3457,13 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     import json as _json
 
     cand = sorted(
-        (u
-         for u in units
-         if not u["run"] and u["path"].endswith("_mutation_test.sh") and u["tier"] == "heavy"),
+        (
+            u
+            for u in units
+            if not u["run"]
+            and u["path"].endswith("_mutation_test.sh")
+            and u["tier"] == "heavy"
+        ),
         key=lambda u: u["path"],
     )
     pool = len(cand)
@@ -3481,7 +3491,9 @@ def apply_heavy_rotation(units, n, cursor_path=None):
             fh.write("\n")
         os.replace(tmp, path)
     except OSError as exc:
-        out(f"NOTE: heavy-rotation cursor not persisted ({exc}); rotation restarts at 0")
+        out(
+            f"NOTE: heavy-rotation cursor not persisted ({exc}); rotation restarts at 0"
+        )
     return [u["id"] for u in picked], nxt, pool
 
 

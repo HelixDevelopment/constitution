@@ -401,11 +401,23 @@ hk 0 'T2-q\"b\\s-sonnet-low'; r14=$?
 if [ "$r14" -eq 0 ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["hookSpecificOutput"]["additionalContext"]' "$W/h.out" 2>/dev/null; then say "✅ HOOK: WARN payload is valid JSON for a subagent_type with a quote and a backslash"; else ko "HOOK: WARN payload is not valid JSON (exit $r14: $(head -c 160 "$W/h.out"))"; fi
 hk 1 general-purpose bypass-empty; r7=$?
 [ "$r7" -eq 2 ] && say "✅ HOOK: empty bypass reason does not bypass" || ko "HOOK: empty bypass reason bypassed (exit $r7)"
-# a project whose only T1 type is HAND-MADE (no generator marker) must not trigger anything
+# a project whose only T1 type is HAND-MADE (no generator marker) must not trigger anything.
+# The hand-made fixture MUST carry the .md suffix: the hook only ever looks at T<N>-*.md, so a
+# fixture written without it is invisible to the hook and would make this check pass for the
+# WRONG reason (mutation M9 — dropping the marker grep — survived on exactly that, review
+# 2026-12-07). HMF is asserted to exist so a future rename cannot silently re-vacuum the probe.
 HP="$W/projh"; mkdir -p "$HP/.claude/agents"
-printf -- '---\nname: %s\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nH\n' "${SL%.md}" >"$HP/.claude/agents/$SL"
+HMF="$HP/.claude/agents/${SL%.md}.md"
+printf -- '---\nname: %s\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nH\n' "${SL%.md}" >"$HMF"
 hk 1 general-purpose; r8=$?
-if [ "$r8" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: hand-made T<N> types do not count as generated (golden-FALSE)"; else ko "HOOK: hand-made T<N> type counted as generated (exit $r8)"; fi
+if [ -e "$HMF" ]; then fx=present; else fx=MISSING; fi
+if [ "$fx" = present ] && [ "$r8" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: hand-made (unmarked) T<N> type does not count as generated (golden-FALSE)"; else ko "HOOK: hand-made T<N> type counted as generated, or the fixture is missing (fixture $fx, exit $r8)"; fi
+# CONTROL NEEDLE (§11.4.273) for the arm above: the SAME file WITH the generator marker MUST
+# block under ENFORCE. Without it the golden-FALSE arm cannot distinguish "the marker grep
+# works" from "the hook never saw the file at all" — the exact survivor M9 exposed.
+printf -- '<!-- generated-by: gen_agent_label_defs.sh v1 (cmatl control needle); content-sha256: %064d; regenerate with the generator, do not edit -->\n' 0 >>"$HMF"
+hk 1 general-purpose; r8b=$?
+if [ "$r8b" -eq 2 ]; then say "✅ HOOK: the same fixture WITH the generator marker does block (control needle: the probe sees generated types)"; else ko "HOOK: control needle failed — a marked T<N> type did not block under ENFORCE (exit $r8b, want 2): the marker check cannot be proven to see anything"; fi
 HP=""
 # ── 8 DISPATCH-LOG ──────────────────────────────────────────────────────────────────
 if [ -n "$dlog" ]; then

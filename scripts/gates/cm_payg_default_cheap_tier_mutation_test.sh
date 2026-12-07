@@ -158,6 +158,13 @@ run_gate "$D"; expect "control needles printed and did not trip BLIND" 1 $? "NEE
   [ "$(t claude-fable-5)" = expensive ]                                   || exit 16
   [ "$(t gemini-3.1-pro)" = expensive ]                                   || exit 17
   [ "$(t /home/x/models/local-q4.gguf)" = cheap ]                         || exit 18
+  # A GGUF quantisation marker proves an on-host weight file (§11.4.301: a
+  # local model is free at the margin), and a NON-quantised bare name is still
+  # unknown — the rule must not become "anything looks local".
+  [ "$(t 'qwen2.5-coder-3b-instruct-q4_k_m')" = cheap ]                   || exit 26
+  [ "$(t 'helixllm-anton-qwen2-5-coder-3b-instruct-q4_k_m-f6771589d190')" = cheap ] || exit 27
+  helix_model_tier 'qwen-3.7' >/dev/null 2>&1; [ $? -eq 2 ]                || exit 28
+  helix_model_tier 'glm-5.2' >/dev/null 2>&1; [ $? -eq 2 ]                 || exit 29
   helix_model_tier "" >/dev/null 2>&1; [ $? -eq 2 ]                       || exit 19
   helix_model_tier "zzz-unknown-thing" >/dev/null 2>&1; [ $? -eq 2 ]      || exit 20
   # permission matrix
@@ -168,6 +175,43 @@ run_gate "$D"; expect "control needles printed and did not trip BLIND" 1 $? "NEE
   HELIX_ALLOW_EXPENSIVE_MODELS= helix_expensive_model_permitted zzz-unknown && exit 25
   exit 0 ) ; rc=$?
 expect "RESOLVER matrix (cheap/expensive/unknown + default-deny permissions, rc=$rc)" 0 $rc
+
+# ── 17. PRICE EVIDENCE: a generation-only id is tiered from its PUBLISHED price ─
+# `glm-5.2` says nothing about its tier, so the vocabulary answers `unknown`.
+# The documented price table ($5.80/M completion vs the $0.18/M reference) is
+# what makes it a PROVEN cost violation instead of an unclassified finding.
+D="$SAND/priced"; mk "$D" glm glm-5.2 deepseek-v4-flash
+run_gate "$D"
+expect "PRICE-EVIDENCE tiers a generation-only id as a PROVEN cost violation" 1 $? "documented price"
+run_gate "$D"
+expect "PRICE-EVIDENCE leaves nothing UNCLASSIFIED when the price table answers" 1 $? "UNCLASSIFIED: 0"
+run_gate "$D"
+expect "PRICE-EVIDENCE reports which source tiered the alias" 1 $? "PRICE-EVIDENCE: 1 alias(es) tiered from documented per-token prices"
+run_gate "$D" HELIX_ALLOW_EXPENSIVE_MODELS=1
+expect "PRICE-EVIDENCE the explicit opt-in still permits a priced-expensive id" 0 $? "VERDICT: PASS"
+
+# ── 18. MUTATION: disable the price table -> the same id reverts to UNCLASSIFIED ─
+# Proves the table is LOAD-BEARING rather than cosmetic: remove it and the
+# classification the operator acts on disappears (§1.1, §11.4.115(F)).
+FR2="$SAND/fakeroot2"; mkdir -p "$FR2/scripts/lib" "$FR2/scripts/gates"
+cp "$GATE_SH" "$FR2/scripts/gates/gate.sh"
+cp "$POLICY" "$FR2/scripts/lib/model_cost_policy.sh"
+cp "$_here/payg_expensive_default_allowlist.tsv" "$FR2/scripts/gates/" 2>/dev/null || true
+sed -i 's|if _payg_ev=.*then|if false; then|' "$FR2/scripts/gates/gate.sh"
+grep -qF 'if false; then' "$FR2/scripts/gates/gate.sh" || bad "MUTATION harness could not disable the price table"
+OUT="$(env -u HELIX_ALLOW_EXPENSIVE_MODELS bash "$FR2/scripts/gates/gate.sh" --providers-dir "$D" 2>&1)"; rc=$?
+expect "MUTATION price table disabled => glm-5.2 falls back to UNCLASSIFIED: 1" 1 $rc "UNCLASSIFIED: 1"
+
+# ── 19. A local GGUF model id defaults cheap and PASSES ───────────────────
+D="$SAND/localgguf"; mk "$D" helixcoder qwen2.5-coder-3b-instruct-q4_k_m qwen2.5-coder-3b-instruct-q4_k_m
+run_gate "$D"; expect "a local GGUF model id defaults cheap and PASSES" 0 $? "VERDICT: PASS"
+
+# ── 20. MUTATION: neuter the GGUF rule -> the same id becomes UNCLASSIFIED ─
+sed -i 's|^_HELIX_GGUF_RE=.*|_HELIX_GGUF_RE="a^"|' "$FR2/scripts/lib/model_cost_policy.sh"
+grep -qF '_HELIX_GGUF_RE="a^"' "$FR2/scripts/lib/model_cost_policy.sh" || bad "MUTATION harness could not neuter the GGUF rule"
+cp "$GATE_SH" "$FR2/scripts/gates/gate.sh"   # restore the UNMUTATED gate
+OUT="$(env -u HELIX_ALLOW_EXPENSIVE_MODELS bash "$FR2/scripts/gates/gate.sh" --providers-dir "$D" 2>&1)"; rc=$?
+expect "MUTATION GGUF rule neutered => the local id becomes UNCLASSIFIED, never a silent pass" 1 $rc "UNCLASSIFIED: 1"
 
 printf '\n──── summary ────\nPASS %d · FAIL %d\n' "$passes" "$fails"
 [ "$fails" -eq 0 ] || exit 1

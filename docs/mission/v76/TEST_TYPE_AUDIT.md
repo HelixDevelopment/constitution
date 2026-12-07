@@ -1,7 +1,7 @@
 # v76 — Test-type coverage audit (§11.4.27 / §11.4.169)
 
-**Revision:** 1
-**Last modified:** 2026-12-07T11:40:00Z
+**Revision:** 2
+**Last modified:** 2026-12-07T11:36:34Z
 **Status:** active
 
 Audit of this repository's coverage against the fifteen test types §11.4.27(B) / §11.4.169 require
@@ -27,15 +27,16 @@ benchmarking, ui, ux, Challenges, HelixQA). Every number below was produced by a
 
 ## 1. Headline verdict
 
-**The gate passes. The gate is not the whole truth, and this audit found four things the gate cannot see.**
+**The gate passes. The gate is not the whole truth, and this audit found five things the gate cannot see.**
 
 1. **`bash tests/test_type_coverage.sh` → exit 0, `OK`.** `TOTALS: rows=1419 runall=14 COVERED=13
    (unproven=0) PARTIAL=2 SKIPPED=0 types=15`. Two runs (verify + `--matrix`) produced identical numbers,
    so the measurement is deterministic (§11.4.50).
 2. **All fifteen types have real, executable implementations on disk — none is ABSENT.** Thirteen carry a
-   real executed PASS; two are **PARTIAL** for measured reasons: `full-automation` (its paired mutation
-   sweep cannot conclude because the sweep's own baseline is red) and `HelixQA` (the QA framework's Go
-   build leg is an honest `SKIP topology_unsupported`).
+   real executed PASS (twelve clean, `ux` passing 1 of 3 legs); one is **RED today** — `benchmarking` fails
+   its own §11.4.50 determinism criterion (`benchmarking: PASS=5 FAIL=1`, exit 1, reproduced by this
+   audit); one is **PARTIAL/UNCONFIRMED** — `full-automation`, whose paired mutation sweep cannot conclude
+   because the sweep's own baseline is red (recorded; not re-run here).
 3. **Two types execute in ZERO default runs.** `performance` and `benchmarking` have **no
    `entry/default` row at all** — every one of their rows is tier `heavy`, which `run_full_suite.sh` runs
    only under `--include-heavy` (§11.4.40 retest). A normal (non-retest) full-suite run exercises neither
@@ -48,7 +49,8 @@ benchmarking, ui, ux, Challenges, HelixQA). Every number below was produced by a
    names a `red-record` (the gate's second accepted form).
 5. **The HelixQA type executes HelixQA's anti-bluff *scanner*, not a HelixQA *bank* or QA session.**
    `submodules/helixqa/banks/` holds **202** bank files; no row in `config/full_suite_manifest.tsv` runs
-   any of them, and the leg that would (`helixqa.go_build`) is the SKIP from point 2.
+   any of them, and the leg that would (`helixqa.go_build`) is an honest `SKIP topology_unsupported`
+   because 6 of the framework's 8 `go.mod` replace targets are not incorporated (§6.3).
 
 ## 2. Method and commands
 
@@ -110,14 +112,16 @@ measurement, cited with its source file. The audit verdict is deliberately **str
 | 8 | chaos | **fresh** `tests/sync/test_chaos.sh` → `sync-chaos: PASS 58 FAIL 0`, exit 0 | **COVERED** |
 | 9 | stress | **fresh** `tests/stress/test_stress_mutations.sh` → `stress-mutations: PASS=3 FAIL=0`, exit 0 (drives the real `tests/*/test_stress_perf.sh`) | **COVERED** |
 | 10 | performance | **fresh** `python3 tests/toon/test_perf.py` → `perf: PASS 5 FAIL 0`, exit 0 | **COVERED but tier-gated** — never runs in a default suite run |
-| 11 | benchmarking | **fresh** `tests/bench/test_retrieval_benchmark.sh` → see §11.7 (heavy, 3 repeats, long); recorded 2026-12-06 `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED` (`P4_test_type_final.md` row 11) | **COVERED but tier-gated**; determinism result recorded below |
+| 11 | benchmarking | **fresh FAIL** `tests/bench/test_retrieval_benchmark.sh` → `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence`; `benchmarking: PASS=5 FAIL=1`, exit 1. Same criterion failed 2026-12-06 (`P4_test_type_final.md` row 11) | **COVERED but RED** — registered and proven, currently failing §11.4.50 determinism; also tier-gated (both rows heavy) |
 | 12 | ui | **fresh** `tests/ui/test_ui_mutations.sh` → `ui-mutations: PASS=3 FAIL=0`, exit 0 (drives the real `tests/wizard_ui/test_ui.sh`) | **COVERED** |
 | 13 | ux | **fresh** `tests/ux/test_ux.sh` → `ux: PASS=1 FAIL=0 SKIP=2 determinism=IDENTICAL`, exit 0 | **PARTIAL in substance** — 2 of 3 legs SKIP by default (`--skip-live`) |
 | 14 | Challenges | **fresh** `tests/challenges/test_challenges.sh` → `challenges: PASS=10 FAIL=0 SKIP=0 determinism=IDENTICAL`, exit 0 (real submodule build + real bank loader/validator + real assertion engine) | **COVERED** |
 | 15 | HelixQA | **fresh** `tests/helixqa/test_helixqa.sh` → `helixqa: PASS=6 FAIL=0 SKIP=1 determinism=IDENTICAL`, exit 0; the SKIP is `helixqa.go_build` | **PARTIAL** — no bank/session executed |
 
-Tally: **13 COVERED** (of which 2 are tier-gated and 1 is substantively partial), **2 PARTIAL**,
-**0 ABSENT**.
+Tally: **13 types with a fresh executed PASS** (twelve clean; `ux` runs 1 of its 3 legs; `HelixQA` runs its
+scanner but no bank), **1 RED** (`benchmarking`, determinism), **1 PARTIAL/UNCONFIRMED**
+(`full-automation`, baseline red — recorded, not re-run), **0 ABSENT**. Of the 13, **2 execute in no
+default run** (`performance`, `benchmarking`).
 
 ## 5. Per-type findings and what would need to exist
 
@@ -197,14 +201,29 @@ Implementations: `tests/toon/test_perf.py` (the only real entry, tier **heavy**,
 `tests/toon/test_perf.py` to `default` if its runtime allows), so that a normal suite run measures it. The
 gate cannot see this because it counts rows, not tiers.
 
-### 5.11 benchmarking — COVERED, but executes in no default run; determinism historically failed
-Implementations: `tests/bench/test_retrieval_benchmark.sh` (real, heavy; drives the Lumen index against a
-golden query set) + `tests/bench/test_benchmarking_mutations.sh` (proof, heavy). **Both rows heavy.**
-Recorded: 2026-12-06 `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED` at the mandated 3 repeats
-(453 s of a 780 s budget — not a timeout), with a `PASS=6 FAIL=0` smoke at n=1 that does **not** satisfy
-§11.4.50. This audit re-ran the benchmark; see §11.7 for the fresh verdict.
-**What would need to exist:** a default-tier smoke entry plus a 3-repeat determinism result that does not
-diverge, and the same re-tiering fix as performance.
+### 5.11 benchmarking — COVERED but **RED today** on §11.4.50 determinism; also executes in no default run
+Implementations: `tests/bench/test_retrieval_benchmark.sh` (real, heavy; drives grep / CodeGraph / Lumen
+routes against the 7-question golden set in `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json`) +
+`tests/bench/test_benchmarking_mutations.sh` (proof, heavy). **Both rows heavy**, so the type runs only
+under `--include-heavy`.
+**Fresh run (2026-12-07): `benchmarking: PASS=5 FAIL=1`, exit 1.**
+
+```text
+FAIL benchmarking.determinism the 3 repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence
+PASS benchmarking.grep_ground_truth   grep+read found the gold answer on all 7 question(s)
+PASS benchmarking.codegraph_floor     CodeGraph answered 4 question(s) (floor 3)
+PASS benchmarking.lumen_reported      the Lumen route reported a verdict for all 7 question(s) (blocked=7)
+```
+
+This reproduces the 2026-12-06 result (`FAIL benchmarking.determinism the 3 repeat(s) DIVERGED`, 453 s of
+a 780 s budget — not a timeout, `docs/mission/v74/P4_test_type_final.md` row 11), so the failure is
+durable, not a flake. Note the third aggregate line: **`lumen … blocked=7`** — the Lumen route produced
+**zero** measurements, so the benchmark's Lumen comparison currently carries no data (a reported
+non-measurement, but not evidence either; cf. `docs/mission/v74/P4_lumen_zero_files.md`).
+**What would need to exist:** (a) a determinism fix — the 3 repeats must produce identical verdict
+signatures (the §11.4.50 requirement the test itself enforces); (b) the Lumen route must actually answer
+(7 blocked → measured) or the comparison must be declared out of scope honestly; (c) a default-tier smoke
+entry so the type is exercised outside a retest. Only after (a)+(b) does the type deserve a PASS.
 
 ### 5.12 ui — COVERED
 Implementations: the real UI tests are `tests/wizard_ui/test_ui.sh` and `tests/sync/test_ui.sh` (both
@@ -355,6 +374,7 @@ tests that otherwise assert.
 
 | # | Finding | Smallest honest fix |
 |---|---|---|
+| 0 | **benchmarking is RED today**: `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED` (fresh, exit 1; reproduced from 2026-12-06) — and its Lumen route reports 7/7 BLOCKED, so that comparison carries no data | make the 3 repeats produce identical verdict signatures (§11.4.50), and either make Lumen answer or declare the Lumen leg out of scope honestly |
 | 1 | `performance` and `benchmarking` execute in no default run (all rows heavy) | add one `entry/default` test per type, or re-tier the existing real test if its runtime permits |
 | 2 | `full-automation` cannot reach COVERED even when green (`runall`+`mutation` attribution) | rename/register the driver as e.g. `tests/runall_mutations.sh`, or name a `red-record` in the matrix evidence cell |
 | 3 | `full-automation` sweep baseline is red (7 unclassed I/O sites; missing CON-027 re-proof block) | fix the 3 recorded baseline failures, then re-run the sweep to green |
@@ -450,6 +470,7 @@ ui          tests/ui/test_ui_mutations.sh           ui-mutations: PASS=3 FAIL=0 
 ux          tests/ux/test_ux.sh                     ux: PASS=1 FAIL=0 SKIP=2 determ.=IDENTICAL EXIT=0
 Challenges  tests/challenges/test_challenges.sh     challenges: PASS=10 FAIL=0 SKIP=0         EXIT=0
 HelixQA     tests/helixqa/test_helixqa.sh           helixqa: PASS=6 FAIL=0 SKIP=1             EXIT=0
+benchmarking tests/bench/test_retrieval_benchmark.sh  benchmarking: PASS=5 FAIL=1 (determinism) EXIT=1
 ```
 
 Raw logs: `/tmp/auditv76/run_*.out`, `/tmp/auditv76/type_coverage.out`.
@@ -490,12 +511,24 @@ runner: the discipline has no subject in this tree (§11.4.96 latent binding, ne
 
 ### 11.7 Benchmarking — fresh run of `tests/bench/test_retrieval_benchmark.sh`
 
-`tests/bench/test_retrieval_benchmark.sh` is `entry/heavy`, drives the Lumen index against a
-pre-declared golden query set at the mandated repeats, and is the only real benchmarking test.
-Its verdict for this audit's run is recorded verbatim in the paragraph after this one once the bounded
-run returns; the prior recorded result was
-`FAIL benchmarking.determinism the 3 repeat(s) DIVERGED` (2026-12-06, 453 s of a 780 s budget,
-`docs/mission/v74/P4_test_type_final.md` row 11), with a non-counting `PASS=6 FAIL=0` smoke at n=1.
+```text
+FAIL benchmarking.determinism the 3 repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence
+PASS benchmarking.grep_ground_truth grep+read found the gold answer on all 7 question(s)
+PASS benchmarking.codegraph_floor CodeGraph answered 4 question(s) (floor 3)
+PASS benchmarking.lumen_reported the Lumen route reported a verdict for all 7 question(s) (blocked=7 — BLOCKED is a reported non-measurement, never a miss)
+# aggregates (docs/qa/codegraph_lumen_2026-12-05/golden_questions.json, n=3, lumen budget 20s):
+#   grep       questions=7 calls=14 bytes=5955303 est_tokens=1488825 hit=7 miss=0 empty=0 error=0 blocked=0
+#   codegraph  questions=7 calls=7  bytes=28550   est_tokens=7137    hit=4 miss=2 empty=1 error=0 blocked=0
+#   lumen      questions=7 calls=7  bytes=0       est_tokens=0       hit=0 miss=0 empty=0 error=0 blocked=7
+benchmarking: PASS=5 FAIL=1
+# evidence kept for the failing run: /mnt/DATA7TB/claude-tmp/test-bench.xMkfoK
+EXIT=1
+```
+
+`tests/bench/test_retrieval_benchmark.sh` is `entry/heavy`, drives grep / CodeGraph / Lumen against a
+pre-declared 7-question golden set at 3 repeats, and is the only real benchmarking test. The failure
+reproduces the 2026-12-06 record; the earlier `PASS=6 FAIL=0` was a 1-repeat smoke, which §11.4.50 does
+not accept as evidence. Raw log: `/tmp/auditv76/run_bench.out`.
 
 ### 11.8 Unlisted-file census command
 

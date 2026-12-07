@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-07T12:05:59Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -26,6 +26,7 @@ clean zero).
 | [changelogs/](changelogs/README.md) | Per-release change logs, generated from git history by `release_changelog.py`. |
 | [diagrams/](diagrams/README.md) | The §11.4.258 diagram set: architecture, data flow, lifecycles and sequences. |
 | [faq/](faq/README.md) | Frequently asked questions for a specific subsystem. |
+| [findings/](findings/README.md) | Measured findings: each one a defect or divergence found by measurement, with the evidence that established it. |
 | [guides/](guides/README.md) | Operator and developer guides: task-oriented walkthroughs for a specific workflow. |
 | [jev/](jev/README.md) | Decision-layer documentation, schemas and calibration state. |
 | [label-sync/](label-sync/README.md) | Real-time label and alias synchronisation for every stream, agent, subagent, shell, command and flow. |
@@ -44,7 +45,7 @@ clean zero).
 
 The remaining areas under `docs/` carry no directory index because the root README, or a document it
 reaches, already links their contents directly: `docs/amendment-log/`, `docs/codegraph/`,
-`docs/design/`, `docs/extensions/`, `docs/findings/`, `docs/proposals/`, `docs/requests/` and
+`docs/design/`, `docs/extensions/`, `docs/proposals/`, `docs/requests/` and
 `docs/tutorials/`.
 
 ## Trackers and status documents
@@ -65,6 +66,7 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 |---|---|
 | [AGENT_GUARDRAILS.md](AGENT_GUARDRAILS.md) | Agent guardrails — the anti-forgetting enforcement of §11.4.109. |
 | [BADGES.md](BADGES.md) | README badge provenance: every badge in the top-of-file row is computed, never typed. |
+| [CLAIM_REALITY_LEDGER.md](CLAIM_REALITY_LEDGER.md) | The §11.4.266 claim-vs-reality ledger: every capability this repository advertises, with its bluff type, severity and the challenge that backs it. |
 | [translations.md](translations.md) | The mandatory HelixTranslate standard (§11.4.133): the inherited mandate and the canonical pipeline. |
 | [gate_coverage_11_4_239_262.md](gate_coverage_11_4_239_262.md) | Gate coverage for §11.4.239 to §11.4.262, derived mechanically from the sources read at generation time. |
 | [owed_gate_implementations.md](owed_gate_implementations.md) | The §11.4.227(A) deferral registry of owed gate implementations. |

@@ -44,7 +44,11 @@ diagnosis:
   honour `AGENT_TYPE_LABEL_ENFORCE`, must not flag specialist/plugin types, must not count
   hand-made types, must record the audited bypass reason, must keep the reviewer text at
   `opus-xhigh`, must detect cross-track dispatch, must honour the call's own `model`/`effort`
-  parameters, and must JSON-escape its WARN payload.
+  parameters, and must JSON-escape its WARN payload. `M9` (the marker check) spent time as a
+  **survivor**: the gate's golden-FALSE fixture was written without the `.md` suffix the hook
+  globs, so the arm passed because the file was invisible, not because the marker worked. Both
+  fixed 2026-12-07 — the fixture now carries `.md` and the gate asserts it exists, plus a control
+  needle requires the same file WITH the marker to block. `M9` now fails the gate as intended.
 - **Hermeticity** (`E1`, `E2`) — an ambient `HP` in the caller's environment, or an ambient
   `AGENT_TYPE_LABEL_AGENTS_DIR`, must not change the verdict.
 
@@ -58,6 +62,30 @@ fresh tree with `fresh_tree`; the real scripts are only **copied**, never modifi
 ```bash
 bash scripts/gates/cm_agent_type_label_mutation_test.sh
 ```
+
+## Runtime and cost (measured, not guessed)
+
+Every case runs the **whole** `CM-AGENT-TYPE-LABEL` gate against a fixture tree, so one case costs
+one full gate run plus a fixture copy:
+
+| Component | Measured 2026-12-07 on this host |
+| --- | --- |
+| `fresh_tree` (copy `scripts/multitrack` + `scripts/hooks` + gate + docs + config) | ~0.03 s |
+| one full gate run (`--quiet`) | ~100–105 s (1 m 37 s – 1 m 45 s observed) |
+| **one case** | **~1.7 min** |
+| the whole suite (~80 gate invocations) | **~2.2 h** |
+
+The gate's own time is spread across ~40 mid-sized probe operations (each installer invocation and
+each canonicalisation probe is ~2 s; 42 operations over 0.5 s account for 75 s of an 81 s traced
+span), not concentrated in one pathological step. Consequences worth knowing:
+
+- a 900 s budget for this suite is **structurally impossible** at the measured cost — it needs a
+  multi-hour budget, or a smaller case set run on every build with the full set on a cadence;
+- each case therefore prints its own `(<elapsed>s)` and the run ends with a
+  `TIMING: <n> cases, <t>s total, mean <m>s/case` line, so a budget can be set from evidence and a
+gate that slows down is visible;
+- do **not** shorten the suite by deleting mutants — that trades the only proof the gate is not a
+  bluff for wall-clock, and survivors like `M9` are exactly what the long set exists to expose.
 
 ## Exit-code contract
 
@@ -89,6 +117,14 @@ is byte-identical afterwards — a mutation whose diff changed nothing is a taut
 rejected as such. The mutations change what the generator emits or what the installer accepts,
 never a literal the gate greps for.
 
+A non-tautological mutation can still **survive**, and that is a second, different defect: the
+mutation really does change behaviour, but the gate's probe never reaches the changed code. `M9`
+was precisely this — the mutant hook provably blocks a hand-made type (exit 2, reproduced by
+driving it directly), yet the gate kept passing because its golden-FALSE fixture was named without
+the `.md` suffix the hook globs. The fix is on the gate side (fixture named `.md`, existence
+asserted, plus a control needle requiring the marked file to block); the mutation stays. Read a
+survivor as "the gate cannot see this", never as "the mutation is harmless".
+
 ## Related scripts
 
 - `scripts/gates/cm_agent_type_label.sh` — the gate.
@@ -97,5 +133,9 @@ never a literal the gate greps for.
 
 ## Last verified
 
-2026-12-05T03:16:00Z — read directly from `scripts/gates/cm_agent_type_label_mutation_test.sh`
-(lines 1–45 and the `mutate`/`check` helpers). Not executed here.
+2026-12-07 — `M9` executed against the fixed gate (mutant → `❌ HOOK: hand-made T<N> type counted as
+generated … exit 2` → gate exit 1; clean toolchain → `✅` on both the golden-FALSE and the control
+needle → gate exit 0), and the per-case cost measured (1 m 37 s – 1 m 45 s per gate run; `fresh_tree`
+0.03 s). The remaining mutants were not re-executed individually in this pass; the full suite was
+launched after the fix (its `TIMING` line and per-case `OK` lines are the record). The 2026-12-05
+entry below was a read-only verification and is kept as the text-accuracy record.

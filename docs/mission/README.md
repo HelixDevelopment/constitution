@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 18
-**Last modified:** 2026-12-07T11:25:58Z
+**Revision:** 19
+**Last modified:** 2026-12-07T12:06:00Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -43,4 +43,12 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [TEST_TYPE_AUDIT.md](v76/TEST_TYPE_AUDIT.md) | v76 §11.4.27/§11.4.169 test-type audit: gate PASS (13 COVERED / 2 PARTIAL / 0 ABSENT), 13 types with fresh executed PASS, performance+benchmarking have no default-tier row, HelixQA banks (202) unexecuted, 127 unlisted files all accounted for, quarantine gate latent |
 | [RISK_AUDIT.md](v76/RISK_AUDIT.md) | v76 exhaustive risk audit (weak spots, danger zones, gaps no gate catches): 14 findings (2 CRITICAL / 4 HIGH / 6 MEDIUM / 2 LOW), each with file:line, why it is dangerous, and a concrete fix; §4 records the axes measured and found clean |
 | [risk.tsv](v76/risk.tsv) | machine-readable companion: `severity<TAB>file<TAB>line<TAB>class<TAB>issue<TAB>fix` (14 rows) |
+| [DOC_AUDIT.md](v76/DOC_AUDIT.md) | v76 documentation completeness and sync audit |
+| [PROMPT_RECOVERY.md](v76/PROMPT_RECOVERY.md) | v76 operator-prompt recovery: every requirement ever stated, and whether it was actually done |
+| [SPECKIT_STATE.md](v76/SPECKIT_STATE.md) | v76 SPECKIT STATE — the exact current state of the SpecKit / Superpowers / Superspec machinery |
+| [WORK_INVENTORY.md](v76/WORK_INVENTORY.md) | v76 work inventory — every open workable item, classified |
+| [TRIAGE.md](v76/TRIAGE.md) | v76 triage of the 546 open workable items |
+| [MISSION.md](v75/MISSION.md) | Mission v75 — Full Corpus Completion |
+| [PHASE2_FINDINGS.md](v75/PHASE2_FINDINGS.md) | v75 phase 2 — consolidated discovery findings (5 of 9 lanes returned) |
+| [P4_custody_blockers_round2.md](v74/P4_custody_blockers_round2.md) | P4 custody round 2: what closed, and the MEASURED blockers on the rest |
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing

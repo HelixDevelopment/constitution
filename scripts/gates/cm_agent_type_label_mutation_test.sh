@@ -14,6 +14,9 @@
 #     M7  hook ignores AGENT_TYPE_LABEL_ENFORCE         -> FAIL
 #     M8  hook also flags specialist/plugin types       -> FAIL
 #     M9  hook counts hand-made (unmarked) types        -> FAIL
+#         (the gate's golden-FALSE fixture MUST carry the .md suffix the hook globs, or the probe
+#          is vacuous and M9 survives — review 2026-12-07; a control-needle arm in the gate now
+#          proves the same fixture WITH the marker does block)
 #     M10 installer prunes hand-made files              -> FAIL
 #     M11 generator silently drops the `max` effort     -> FAIL
 #     M12 hook forgets the audited bypass reason        -> FAIL
@@ -37,6 +40,9 @@
 #     E1  an ambient HP in the caller's environment does not change the verdict (F3)
 #   plus gate-level cases on the dispatch-log audit (warn vs enforce) and a
 #   removed-doc / removed-script case.
+#   Every case prints its own elapsed seconds and a TIMING summary line is emitted before the
+#   verdict: one case = one fresh_tree + one FULL gate run (~1.7 min measured 2026-12-07 on this
+#   host), so budget the suite from that measurement rather than from a guess.
 # Usage   : bash scripts/gates/cm_agent_type_label_mutation_test.sh
 # Side-effects: temp tree under ${TMPDIR:-/tmp}, removed on exit; the real
 #   scripts are only READ (copied), never modified.
@@ -49,11 +55,17 @@ GATE="$HERE/cm_agent_type_label.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/cm_atl_mut.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 rc=0
+ncase=0; tsum=0
 note() { echo "$@"; }
 expect() { # want(pass|fail) desc cmd...
   local want="$1" desc="$2"; shift 2
+  local t0 t1 el
+  t0="${EPOCHREALTIME:-}"; [ -n "$t0" ] || t0="$(date +%s)"
   if "$@" >"$T/last.out" 2>&1; then got=pass; else got=fail; fi
-  if [ "$got" = "$want" ]; then note "OK    $desc (gate ${got}ed as required)"; else note "META FAIL: $desc — gate ${got}ed, wanted $want"; sed 's/^/        | /' "$T/last.out" | tail -8; rc=1; fi
+  t1="${EPOCHREALTIME:-}"; [ -n "$t1" ] || t1="$(date +%s)"
+  el="$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.1f", b-a}')"
+  ncase=$((ncase+1)); tsum="$(awk -v s="$tsum" -v d="$el" 'BEGIN{printf "%.1f", s+d}')"
+  if [ "$got" = "$want" ]; then note "OK    $desc (gate ${got}ed as required, ${el}s)"; else note "META FAIL: $desc — gate ${got}ed, wanted $want (${el}s)"; sed 's/^/        | /' "$T/last.out" | tail -8; rc=1; fi
 }
 
 fresh_tree() { # name -> $T/name/scripts/{multitrack,hooks,gates}
@@ -297,4 +309,8 @@ expect pass "A3 golden-FALSE log (labelled types, specialists, track without typ
 grep -q 'WARN' <(bash "$D/scripts/gates/cm_agent_type_label.sh" --dispatch-log "$T/aud/bad.jsonl" --agents-dir "$T/aud/agents" 2>&1) && note "OK    A1b warn mode prints a WARN line" || { note "META FAIL: A1b warn mode prints a WARN line"; rc=1; }
 expect fail "A4 unknown mode -> bad arg (nonzero)" bash "$D/scripts/gates/cm_agent_type_label.sh" --mode bogus
 echo "----------------------------------------------------------------------"
+# Per-case cost, measured, never guessed (§11.4.6): a case is one fresh_tree + one FULL gate run,
+# and the fixture copy is negligible (~0.03s) — the gate is the cost. Recorded so a suite-level
+# timeout can be set from evidence instead of from a guess (and so a gate that slows down is seen).
+echo "TIMING: ${ncase} cases, ${tsum}s total, mean $(awk -v s="$tsum" -v n="$ncase" 'BEGIN{printf "%.1f", (n>0?s/n:0)}')s/case (fixture copy contributes ~0.03s of it)"
 [ "$rc" -eq 0 ] && { echo "META: PASS — CM-AGENT-TYPE-LABEL is not a bluff gate"; exit 0; } || { echo "META: FAIL — see above"; exit 1; }

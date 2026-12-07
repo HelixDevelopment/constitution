@@ -37,9 +37,20 @@
 #   HELIX_ALLOW_EXPENSIVE_MODELS           the live opt-in (exactly `1`).
 #   A key VALUE is never read, printed or stored (§11.4.10).
 #
+# ── Tier resolution ───────────────────────────────────────────────────────
+# Two decidable sources, in order:
+#   1. the tier VOCABULARY (scripts/lib/model_cost_policy.sh) — an id that
+#      says its tier (`…-flash`, `…-pro`, `…-mini`, or a local GGUF id);
+#   2. the DOCUMENTED PRICE TABLE in this file — an id that names only a
+#      family and generation (`glm-5.2`, `kimi-k2.7-code`), tiered from its
+#      PUBLISHED per-token price against the cheap reference tier.
+# An id neither source can tier is UNCLASSIFIED: counted apart from a proven
+# cost violation, and default-DENIED (§11.4.6 — undetermined is not a pass).
+#
 # ── Outputs ───────────────────────────────────────────────────────────────
 #   One line per violating alias on stderr, a NEEDLE line per control needle,
-#   and a final `VERDICT:` line on stdout. Machine-readable; callers parse it.
+#   an EVIDENCE line naming the price table's source and fetch date, and a final
+#   `VERDICT:` line on stdout. Machine-readable; callers parse it.
 #
 # ── Side-effects ──────────────────────────────────────────────────────────
 #   None. Read-only; no network; writes nothing.
@@ -83,7 +94,7 @@ while [ $# -gt 0 ]; do
     --allowlist)     allow="${2:-}"; shift 2 ;;
     --root)          root="$(cd "${2:-.}" && pwd)" || exit 2; shift 2 ;;
     --verbose)       verbose=1; shift ;;
-    -h|--help)       sed -n '2,60p' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
+    -h|--help)       sed -n '2,80p' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
     *) echo "$GATE: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -97,6 +108,71 @@ if [ ! -r "$POLICY" ]; then
 fi
 # shellcheck disable=SC1090
 . "$POLICY"
+
+# ── documented model-price evidence (§11.4.301, §11.4.6) ───────────────────
+# The tier vocabulary resolves an id that SAYS its tier. Most real ids name only
+# a family and a generation (`glm-5.2`, `kimi-k2.7-code`), so the vocabulary
+# answers `unknown` and default-deny FAILS them — correct, but it tells the
+# operator neither WHY nor WHAT TO DO.
+#
+# This table supplies the missing DECIDABLE fact: the model's PUBLISHED
+# per-token price, compared against the cheap reference tier `deepseek-v4-flash`
+# ($0.09/M prompt, $0.18/M completion). EXPENSIVE when EITHER price EXCEEDS that
+# reference — the conservative reading, since a coding agent's spend is dominated
+# by completion tokens — and CHEAP only when BOTH are at or below it.
+#
+# Nothing is guessed: a row is added ONLY from the cited source, never from how a
+# name sounds, and every row carries the fetched figure. An id absent from the
+# table stays UNCLASSIFIED (default-deny). The tier is the MODEL's published
+# tier, not the price the alias's own endpoint charges — honest limit, stated
+# here because the operator's bill is a different question (§11.4.6).
+#
+# Provenance: openrouter.ai/api/v1/models (public machine-readable pricing for
+# the model identity), fetched 2026-12-07. `_payg_norm` folds an id to its model
+# identity: lowercased, vendor-org prefix and a `-tee` deployment suffix dropped
+# (a TEE deployment is an execution-environment attribute, not a price tier), so
+# `zai-org/GLM-5.2-TEE` and `zai-org/GLM-5.2` share one row. Refresh = re-fetch,
+# update the row and this date.
+PAYG_EVIDENCE_SOURCE='openrouter.ai/api/v1/models'
+PAYG_EVIDENCE_DATE='2026-12-07'
+PAYG_EVIDENCE_REF='deepseek-v4-flash $0.09/M prompt, $0.18/M completion'
+
+_payg_norm() {
+  printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | sed -e 's|^[^/]*/||' -e 's|-tee$||'
+}
+
+# _payg_documented_tier <model-id> -> cheap|expensive on stdout, exit 0 when
+# the table carries a documented price for that model identity.
+_payg_documented_tier() {
+  case "$(_payg_norm "${1:-}")" in
+    # $0.0070/M prompt, $5.8000/M completion — completion 32x the reference
+    glm-5.2)            printf 'expensive\n' ;;
+    # $1.4000/M prompt, $4.4000/M completion
+    glm-5.1)            printf 'expensive\n' ;;
+    # $1.0000/M prompt, $3.2000/M completion
+    glm-5)              printf 'expensive\n' ;;
+    # $0.0697/M prompt, $1.4000/M completion
+    glm-5.3)            printf 'expensive\n' ;;
+    # $0.6300/M prompt, $3.5000/M completion
+    kimi-k2.7-code)     printf 'expensive\n' ;;
+    # $0.9500/M prompt, $4.0000/M completion
+    kimi-k2.6)          printf 'expensive\n' ;;
+    # $0.5000/M prompt, $3.6000/M completion
+    qwen3.5-397b-a17b)  printf 'expensive\n' ;;
+    # $0.2800/M prompt, $0.4200/M completion
+    deepseek-v3.2)      printf 'expensive\n' ;;
+    # $0.1320/M prompt, $0.5280/M completion
+    hy3)                printf 'expensive\n' ;;
+    # published as google/gemma-4-31b-it: $0.2000/M prompt, $0.4000/M
+    gemma-4-31b)        printf 'expensive\n' ;;
+    # $0.1500/M prompt, $0.6000/M completion
+    solar-pro4)         printf 'expensive\n' ;;
+    *) return 1 ;;
+  esac
+  return 0
+}
+
+echo "EVIDENCE: documented model prices from $PAYG_EVIDENCE_SOURCE (fetched $PAYG_EVIDENCE_DATE); cheap reference tier = $PAYG_EVIDENCE_REF"
 
 [ -d "$prov" ] || { echo "$GATE: SKIP — no providers dir at $prov (nothing inspected)" >&2; echo "VERDICT: SKIP ($GATE)"; exit 3; }
 
@@ -131,7 +207,7 @@ _allow_reason() {  # $1=alias -> reason on stdout, exit 0 when registered
     END { exit(found?0:1) }' "$allow"
 }
 
-fail=0; expired=0; registered=0; clean=0; scanned=0; unclassified=0
+fail=0; expired=0; registered=0; clean=0; scanned=0; unclassified=0; priced=0
 for f in "${files[@]}"; do
   alias_name="$(basename "$f" .env)"
   model="$(grep -m1 -E '^CMA_PROVIDER_MODEL=' "$f" 2>/dev/null | cut -d= -f2- | sed -e "s/^'//" -e "s/'$//" -e 's/^"//' -e 's/"$//')"
@@ -151,6 +227,18 @@ for f in "${files[@]}"; do
   fi
 
   tier="$(helix_model_tier "$model" 2>/dev/null)" || tier="unknown"
+  # Second decidable source: the model's documented price (see the table above).
+  # It only ever answers for an id the vocabulary could not tier, so the
+  # vocabulary keeps precedence and this can never overwrite it. NOTE: the
+  # lookup is tested in the `if` CONDITION, never assigned unconditionally — an
+  # unmatched table lookup returns empty output, and assigning that over `tier`
+  # would silently relabel UNCLASSIFIED as an empty-tier cost violation.
+  tier_src='vocabulary'
+  if [ "$tier" = "unknown" ]; then
+    if _payg_ev="$(_payg_documented_tier "$model")"; then
+      tier="$_payg_ev"; tier_src='documented price'; priced=$((priced+1))
+    fi
+  fi
   if [ "$tier" = "cheap" ]; then
     clean=$((clean+1))
     [ "$verbose" -eq 1 ] && printf '%s: ok   %-24s %s (cheap)\n' "$GATE" "$alias_name" "$model" >&2
@@ -191,12 +279,13 @@ for f in "${files[@]}"; do
     printf '%s: ok   %-24s %q is expensive, permitted by the explicit opt-in (§11.4.301)\n' "$GATE" "$alias_name" "$model" >&2
     continue
   fi
-  printf '%s: FAIL %-24s defaults to %q (%s) with no registered exception and no opt-in\n' "$GATE" "$alias_name" "$model" "$tier" >&2
+  printf '%s: FAIL %-24s defaults to %q (%s, %s) with no registered exception and no opt-in\n' "$GATE" "$alias_name" "$model" "$tier" "$tier_src" >&2
   printf '        remediate: set CMA_PROVIDER_MODEL to the provider fast/cheap tier (%s), or register a reasoned exception in %s, or export HELIX_ALLOW_EXPENSIVE_MODELS=1\n' "${fast:-<no fast model recorded>}" "$(basename "$allow")" >&2
   fail=$((fail+1))
 done
 
 echo "SCANNED: $scanned alias file(s) in $prov"
 echo "CLEAN: $clean cheap-by-default · REGISTERED-EXCEPTION: $registered · OPT-IN-PERMITTED: $expired · UNCLASSIFIED: $unclassified · VIOLATIONS: $fail"
+[ "$priced" -gt 0 ] && echo "PRICE-EVIDENCE: $priced alias(es) tiered from documented per-token prices ($PAYG_EVIDENCE_SOURCE, fetched $PAYG_EVIDENCE_DATE), not from the tier vocabulary"
 if [ "$fail" -gt 0 ] || [ "$unclassified" -gt 0 ]; then echo "VERDICT: FAIL ($GATE)"; exit 1; fi
 echo "VERDICT: PASS ($GATE)"; exit 0

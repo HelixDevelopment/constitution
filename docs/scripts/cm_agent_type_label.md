@@ -42,7 +42,10 @@ generator, installer and hook inside a throwaway `mktemp -d` fixture and asserts
 7. **HOOK** — a `general-purpose` dispatch with generated types present warns under `AGENT_TYPE_LABEL_ENFORCE`
    off and blocks with it set; label types, specialist types and plugin types are never touched; an empty
    bypass reason does not bypass; a type of *another* track warns/blocks; a call whose `model` or `effort`
-   parameter differs from the type name blocks under enforce while a matching one does not.
+   parameter differs from the type name blocks under enforce while a matching one does not; a hand-made
+   (unmarked) `T<N>` type does not count as generated — paired with a **control needle** (§11.4.273): the
+   same fixture carrying the generator marker MUST block, which proves the golden-FALSE arm actually sees
+   the file instead of passing because the fixture was unreadable to the hook.
 8. **DISPATCH-LOG** (optional) — audits a JSONL of `{subagent_type,description}` dispatches.
 
 ## Prerequisites
@@ -94,6 +97,25 @@ undecidable read. Do not read exit 1 as "the gate could not decide"; read the pe
   headless session and **unverified** in interactive sessions. Nor does it control row text beyond the type
   name. The gate's own header states both limits; do not read a PASS as "labels are live in every session".
 
+## Known false pass, fixed 2026-12-07 (the vacuous-fixture failure mode)
+The HOOK group's golden-FALSE arm ("a hand-made `T<N>` type must not count as generated") used to
+write its fixture as `$HP/.claude/agents/$SL` with `SL` **not** carrying the `.md` suffix. The hook
+only ever globs `T<N>-*.md`, so the fixture was invisible to it: the assertion passed whether or not
+the hook's `^<!-- generated-by: … v1 ` marker check existed. Mutation `M9` — which deletes exactly
+that marker check — therefore **survived** the gate (measured: the mutant gate exited 0 in 1 m 37 s),
+while the same mutant, driven directly, blocks a hand-made type with exit 2. The gate was wrong, not
+the mutation: the marker defence was unvalidated instrumentation (§11.4.194(6)(d)).
+
+Two changes fix it, and both are needed:
+- the fixture is written as `${SL%.md}.md` and its existence is **asserted**, so a hand-made type the
+  hook can actually see is what the arm tests (a fixture that does not exist can never prove anything);
+- a **control needle** (§11.4.273) appends the real generator marker to the same file and requires the
+  hook to block under `AGENT_TYPE_LABEL_ENFORCE=1`, proving the probe distinguishes present-from-absent
+  rather than passing because it never saw the file.
+
+The lesson generalises: a golden-FALSE assertion whose fixture cannot reach the code path under test
+passes for the wrong reason, and only a paired control needle exposes it.
+
 ## Internal behaviour
 Each assertion increments a `fail` counter; the gate's fixtures live under a single `mktemp -d` workdir with
 sub-directories per group (`$W/hm` for the hand-made collision, `$R7` for the `sha256sum`-absent probe, `$UC`
@@ -109,5 +131,10 @@ to exercise the fallback branches. The final banner prints `PASS` when `fail = 0
   at a mutated copy via `--gen` / `--hook` and proves the gate can refuse.
 
 ## Last verified
-2026-12-04 — in-source documentation block, flag set and exit-code contract read from
-`scripts/gates/cm_agent_type_label.sh` (454 lines) in this worktree.
+2026-12-07 — the HOOK golden-FALSE arm and its new control needle were EXECUTED: the clean toolchain
+exits 0 (`✅ HOOK: hand-made (unmarked) T<N> type does not count as generated`, `✅ HOOK: the same
+fixture WITH the generator marker does block`) and the `M9` mutant — the same tree with the marker
+grep removed from `scripts/hooks/guard-track-branch-label.sh` — exits 1 (`❌ HOOK: hand-made T<N> type
+counted as generated, or the fixture is missing (fixture present, exit 2)`), 1 m 45 s per run. The
+earlier 2026-12-04 entry was a read-only verification of the same file; the mutation-engine and
+installer sections were not re-executed here.

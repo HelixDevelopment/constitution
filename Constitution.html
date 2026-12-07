@@ -1507,6 +1507,30 @@ changes an item’s lifecycle state MUST update its Status line in the
 same commit.</p>
 <p>All three Issues / Issues_Summary / Fixed file types MUST be in sync
 at all times (Markdown + HTML + PDF).</p>
+<p><strong>Gate (implemented).</strong> <code>CM-CLOSURE</code>
+(<code>scripts/gates/cm_closure.sh</code>, guide
+<code>docs/scripts/cm_closure.md</code>, paired §1.1 mutation
+<code>scripts/gates/cm_closure_mutation_test.sh</code>) walks the open
+tracker and the closed tracker and asserts every
+<code>**Status:**</code> value inside the audit window is a member of
+THIS anchor’s closed set for THAT tracker — the six open values on the
+open tracker, the four terminal values on the closed tracker — and that
+no terminal Status survives on the open tracker (§11.4.19 atomic
+closure); an item heading with no Status in the window is a FAIL because
+it is un-classifiable. It carries a control needle (§11.4.201(6)): a
+synthetic pair with a planted out-of-set value and a planted
+terminal-on-open value runs through the SAME checker first, and if
+either is not seen the gate reports <code>BLIND</code> rather than a
+clean reading. Exit codes <code>0</code> PASS · <code>1</code> FAIL ·
+<code>2</code> BLIND · <code>3</code> SKIP (no tracker present — absent
+subject, never PASS) · <code>64</code> usage. Every path and both
+vocabularies are consumer DATA with defaults (§11.4.177: tracker names,
+root and any §11.4.15 project extension are overridden by
+<code>CM_CLOSURE_ISSUES</code> / <code>CM_CLOSURE_FIXED</code> /
+<code>CM_CLOSURE_OPEN_SET</code> / <code>CM_CLOSURE_CLOSED_SET</code>),
+so the gate runs out of the box in any project. Paired mutation plants
+an out-of-set Status, a terminal-on-open Status and a stripped Status in
+scratch trees → gate FAILs.</p>
 <p><strong>Refinement note (2026-10-27).</strong> §11.4.290 refines this
 table without extending it: an item in <code>Ready for testing</code> or
 <code>In testing</code> that carries a scheduled background verification

@@ -1,0 +1,32 @@
+# Findings — index
+
+**Revision:** 3
+**Last modified:** 2026-12-07T12:06:48Z
+
+Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
+an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
+is linked from here (§11.4.212 — no document may be unreachable from the README). Link text and the
+purpose column are each document's own H1 and its own opening finding, read from the file itself;
+nothing here is invented (§11.4.6).
+
+**9 documents.**
+
+| Document | What it holds |
+|---|---|
+| [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
+| [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
+| [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
+| [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |
+| [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 45 of the 70 provider aliases on this host defaulting to an expensive tier. |
+| [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
+| [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
+| [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
+
+## Machine-readable companions
+
+The `docs/findings/` directory also carries the ratchet and ledger data these findings were measured
+from (`.tsv` / `.jsonl`, not documents, so they are listed here rather than indexed as orphans):
+`gate_triage_522.tsv`, `md_db_sync_ratchet.tsv`, `python_lint_ratchet.tsv`, `reopens_docs_ratchet.tsv`,
+`script_docs_ratchet.tsv`, `unchecked_throwing_call_ratchet.tsv`, `zero_findings_class_kinds.tsv`,
+`zero_findings_ledger.jsonl` and `zero_findings_ratchet.tsv`.

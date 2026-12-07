@@ -1,5 +1,8 @@
 # Research notes — index
 
+**Revision:** 2
+**Last modified:** 2026-12-07T12:06:31Z
+
 Index of every Markdown document under `docs/research/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
 (§11.4.212 — no document may be unreachable from the README). Titles are each document's own
@@ -7,9 +10,21 @@ H1, read from the file itself; nothing here is invented.
 
 Research and design notes: findings, source corpora, benchmarks and investigation write-ups.
 
-**50 documents.**
+**59 documents.** (counting rule: every `.md` under `docs/research/`, including the three per-directory
+index files; measured `find docs/research -name '*.md' | wc -l` on 2026-12-07 — the 50 previously stated
+here was stale at that measurement.)
 
 - [Git hosting providers — release and artifact API support matrix](git_providers_support_matrix.md)
+
+## Top-level notes
+
+Investigation write-ups that live directly under `docs/research/` rather than in a subdirectory.
+
+- [P2 — why the ast-grep rule cannot scope function-body try/except](P2_astgrep_rule_scope.md)
+- [pi-lens — verified false positives (do not "fix" these in code)](lens_known_false_positives.md)
+- [Pi TUI slowdown / glitching — measured root cause and remedy](pi_tui_slowdown_root_cause.md)
+- [Why we made so many mistakes — root-cause analysis (§11.4.102)](root_cause_mistake_pattern.md)
+- [TUI glitching / sticking — systematic root-cause investigation (§11.4.102)](tui_glitch_root_cause.md)
 
 ## `action_prefix_system/`
 

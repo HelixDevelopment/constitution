@@ -4,6 +4,7 @@
 Written as a file, not a heredoc, so a failure is VISIBLE instead of being swallowed by a
 shell `&&` chain that reports the next command's success.
 """
+
 import pathlib
 import sys
 
@@ -20,7 +21,9 @@ def main() -> int:
     # NOTE: measured with repr(), not guessed. Two earlier attempts guessed 12/16 then 10/14
     # and both failed the anchor. The file uses 8 spaces for `elif` and 12 for its body here.
     IND = " " * 8
-    old_flag = IND + 'elif x in ("--include-heavy", "--heavy"):\n' + IND + '    heavy = True'
+    old_flag = (
+        IND + 'elif x in ("--include-heavy", "--heavy"):\n' + IND + "    heavy = True"
+    )
     new_flag = (
         old_flag
         + "\n"
