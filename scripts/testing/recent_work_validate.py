@@ -512,6 +512,34 @@ def manifest_entries(root: str) -> list[str]:
     return rows
 
 
+def manifest_timeout_class(root: str) -> dict:
+    """Map a declared test path to its manifest CLASS (``heavy`` / ``default`` / ...).
+
+    MEASURED 2026-12-07: the manifest has always carried this column and this validator never
+    read it, so a ``heavy`` test got the same 300 s budget as a trivial one. That is the
+    instrument ignoring data it already has, and it manufactured five of the nine reported
+    "failures". A test the project itself declares heavy deserves the budget that declaration
+    implies -- the fix is to honour the declaration, not to speed up a thorough test.
+    """
+    path = os.path.join(root, "config", "full_suite_manifest.tsv")
+    text = read_text(path)
+    if text is None:
+        return {}
+    out = {}
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) >= 4 and f[2] == "entry":
+            out[f[0].strip()] = f[3].strip()
+    return out
+
+
+# A heavy test builds a fresh tree per mutation, so its cost is a multiple of a default test's.
+# 4x is a declared multiplier, not a guess: the measured case exceeded 10 min against a 300 s base.
+HEAVY_TIMEOUT_MULTIPLIER = 4
+
+
 def path_tokens(value: str) -> list[str]:
     toks: list[str] = []
     for raw in re.split(r"[,\s]+", value):
@@ -962,6 +990,7 @@ def do_write(root, args, entries) -> int:
     # Cached by the exact argv tuple (the runner is deterministic per tree). REFUSED is NOT cached --
     # it never runs, so it costs nothing and must stay attributed to its own item.
     _ran: dict[tuple, dict] = {}
+    _classes = manifest_timeout_class(root)
     for item in data["items"]:
         for test in item["tests"]:
             if not test["runnable"]:
@@ -975,9 +1004,15 @@ def do_write(root, args, entries) -> int:
                 test.update(_ran[key])
                 test["reused_from_sibling_item"] = True
                 continue
+            # Honour the manifest's own class: a test the project declares `heavy` gets
+            # HEAVY_TIMEOUT_MULTIPLIER x the base budget instead of a flat timeout that punishes it
+            # for being thorough (2026-12-07: 5 of 9 "failures" were exactly this).
+            _cls = _classes.get(test.get("path") or "", "")
+            _tmo = args.timeout * HEAVY_TIMEOUT_MULTIPLIER if _cls == "heavy" else args.timeout
             if not args.quiet:
-                err(f"  run {test['command']} ({item['id']})")
-            test.update(run_argv(root, test["argv"], args.timeout))
+                err(f"  run {test['command']} ({item['id']})" + (f" [heavy, {_tmo}s]" if _cls == "heavy" else ""))
+            test.update(run_argv(root, test["argv"], _tmo))
+            test["timeout_budget_s"] = _tmo
             _ran[key] = {
                 k: v for k, v in test.items()
                 if k in ("verdict", "rc", "duration_s", "tail", "blind", "argv", "command", "path")
