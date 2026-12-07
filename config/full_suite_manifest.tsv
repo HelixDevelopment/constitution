@@ -897,7 +897,7 @@ scripts/mechanical/tests/test_mutation_harness.sh	sh	member	heavy	-	scripts/mech
 scripts/mechanical/tests/test_residue_scan.sh	sh	member	default	-	scripts/mechanical/tests/run_all.sh	auto: run by scripts/mechanical/tests/run_all.sh
 scripts/mechanical/tests/test_suite_fanout.sh	sh	member	default	-	scripts/mechanical/tests/run_all.sh	auto: run by scripts/mechanical/tests/run_all.sh
 scripts/multitrack/test_gen_agent_label_defs.sh	sh	entry	default	bash	-	auto
-scripts/multitrack/test_install_agent_label_defs.sh	sh	entry	default	bash	-	auto
+scripts/multitrack/test_install_agent_label_defs.sh	sh	entry	heavy	bash	-	auto
 scripts/multitrack/test_multitrack_alias_priority_limits.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_bootstrap.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_conductor_autoarm.sh	sh	entry	default	sh	-	auto
