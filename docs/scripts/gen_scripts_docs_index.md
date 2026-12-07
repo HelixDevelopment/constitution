@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-07T01:14:20Z |
 | Status | active |
 
 ## Table of contents
@@ -67,7 +67,12 @@ gen_scripts_docs_index: FAIL — 196 of 1553 guide(s) are not linked from
 docs/scripts/README.md; run with --write to regenerate the block (§11.4.212)
 ```
 
-After `--write`, `--check` prints `GEN-INDEX-VERDICT	PASS	0	1553`.
+After `--write`, `--check` prints `GEN-INDEX-VERDICT	PASS	0	1554` and NO `GEN-INDEX-GAP` lines.
+A gap line means "this guide is not indexed and a `--write` would add it", so it is emitted ONLY when
+the index is actually stale. Measured 2026-12-07 before that rule was enforced: every run on a
+COMPLETE index printed 197 gap lines beside `PASS 0 1554` — exactly the 197 rows of the generated
+block, i.e. the tool reported the guides it had ALREADY indexed as gaps, a diagnostic contradicting
+its own verdict (§11.4.201). `--quiet` suppresses the dump; the verdict line always prints.
 
 ## What the generated block is, and is not
 
@@ -152,11 +157,12 @@ correctly (§11.4.18 compliance stays with the guide and its review). And it nev
   `docs/scripts/` ones.
 - `scripts/testing/generate_summaries.py`, `scripts/testing/generate_status_summary.py` — the sibling
   generators that keep other docs derived from their source rather than hand-copied.
-- `tests/docs/test_gen_scripts_docs_index.sh` — the test-first artifact: completeness, determinism,
-  idempotency, honest descriptions, the positive control needle and three paired mutants.
+- `tests/testing/test_gen_scripts_docs_index.sh` — the test-first artifact: completeness, determinism,
+  idempotency, honest descriptions, the positive control needle, the no-gap-on-PASS guard (T10) and
+  three paired mutants.
 
 ## Last verified date
 
-2026-12-07 — `bash tests/docs/test_gen_scripts_docs_index.sh` reports 12 passed, 0 failed, including all
-three paired mutants; against this repository `--check` moved from `FAIL 196 1553` to `PASS 0 1553` after
-one `--write`.
+2026-12-07 — `bash tests/testing/test_gen_scripts_docs_index.sh` reports 13 passed, 0 failed (T1-T10 and
+M1-M3), including all three paired mutants; against this repository `--check` moved from `FAIL 197 1554`
+to `PASS 0 1554` after one `--write`, i.e. 197 orphans under `docs/scripts/` became 0.

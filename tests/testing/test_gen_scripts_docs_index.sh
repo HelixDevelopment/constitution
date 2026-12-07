@@ -30,7 +30,7 @@
 #   M3  mutant — invent the description instead of reading the guide    => caught
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
-#   bash tests/docs/test_gen_scripts_docs_index.sh [repo-root]
+#   bash tests/testing/test_gen_scripts_docs_index.sh [repo-root]
 #     repo-root  default: two levels above this file
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
@@ -207,6 +207,21 @@ if grep -q '\](__NOT_A_REAL_GUIDE__.md)' "$sandbox/t2/docs/scripts/README.md"; t
     no T9 "negative control: a fabricated guide name appeared in the index"
 else
     ok T9
+fi
+
+# ── T10: a COMPLETE index must emit ZERO gap lines. A `GEN-INDEX-GAP` line means
+# "not indexed, a write would add it"; printing one for a guide the index ALREADY
+# lists is a diagnostic contradicting its own verdict. Measured 2026-12-07 before
+# the fix: 197 gap lines beside `PASS 0 1554` — exactly the 197 rows of the
+# generated block, i.e. every already-indexed guide reported as a gap.
+gap_out="$(python3 "$GEN" --root "$sandbox/t2" --check 2>&1)"
+gap_out_rc=$?
+gap_n="$(printf '%s\n' "$gap_out" | grep -c 'GEN-INDEX-GAP' || true)"
+if [ "$gap_out_rc" -eq 0 ] && [ "$gap_n" -eq 0 ] \
+   && printf '%s\n' "$gap_out" | grep -q 'GEN-INDEX-VERDICT.PASS.0.'; then
+    ok T10
+else
+    no T10 "a complete index emitted $gap_n gap line(s) with rc=$gap_out_rc — the diagnostic contradicts the verdict"
 fi
 
 # ── M1..M3: paired mutants (§1.1). Each mutates a COPY of the generator inside

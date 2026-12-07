@@ -1,0 +1,44 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a34ab5fc0774cce770ba226778cc17a16bd77945ac99fcb419bfcb96680ea602)
+item_id:               CON-631
+guard_id:              CG-CON-631-1
+guard_path:            scripts/custody/guards/con631_env_census_ambient_read_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:8a6244e3195f4936e2b2c654645f6f5f895c29b4b39c23ce3c52e4308ef6d3f3
+subject:               scripts/gates/cm_issues_sync_pipeline_proof.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3244140 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-631 artifact=/tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-631 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T01:15:05Z
+repo_head:             2466e8ed4d3035f1af3aaa6596b189f9d4c0cfe4
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:8a6244e3195f4936e2b2c654645f6f5f895c29b4b39c23ce3c52e4308ef6d3f3
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-631 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh
+redeployed_from:       runtime:796c30ce01104c7bfd362da6ca57af8738f8a9a4fcabf184aebe20828b1111fb (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7a3597e28a4e9329fb5dea1b8aa02e58b03cffd5d21d47f05b24336632dc3e0b
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7a3597e28a4e9329fb5dea1b8aa02e58b03cffd5d21d47f05b24336632dc3e0b
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7a3597e28a4e9329fb5dea1b8aa02e58b03cffd5d21d47f05b24336632dc3e0b
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 8a6244e3195f4936e2b2c654645f6f5f895c29b4b39c23ce3c52e4308ef6d3f3
+PASS E0: identity needle -- the artifact still names DOCS_CHAIN_BIN, so it is the gate under test
+PASS N0: positive needle -- a plain environment read is classified ambient
+PASS N1: class needle -- a read routed through cm_gate_env_set is classified guarded, so the fix's class is reachable
+PASS N2: golden-FALSE carrier -- a literal assignment then read is not reported, so the census does not arm everything
+PASS A0: the deployed census reports no ambient read for cm_issues_sync_pipeline_proof.sh (the CON-631 defect is absent)
+PASS A1: DOCS_CHAIN_BIN is still read in the artifact and is classified guarded: cm_issues_sync_pipeline_proof.sh	DOCS_CHAIN_BIN	guarded	23
+PASS N3: the live observation is repeatable (identical census rows both times)
+
+VERDICT: PASS (7 assertions; the deployed gate env census classified the deployed artifact through a real python3 process)

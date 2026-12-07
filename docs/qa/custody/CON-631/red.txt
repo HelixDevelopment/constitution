@@ -1,0 +1,63 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a34ab5fc0774cce770ba226778cc17a16bd77945ac99fcb419bfcb96680ea602)
+item_id:               CON-631
+guard_id:              CG-CON-631-1
+guard_path:            scripts/custody/guards/con631_env_census_ambient_read_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:796c30ce01104c7bfd362da6ca57af8738f8a9a4fcabf184aebe20828b1111fb
+subject:               scripts/gates/cm_issues_sync_pipeline_proof.sh
+pre-fix origin:        prefix_ref:e324a532
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3244140 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-631 artifact=/tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-631 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T01:15:05Z
+repo_head:             2466e8ed4d3035f1af3aaa6596b189f9d4c0cfe4
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh (the command the live RED observation returned)
+target_fingerprint:    runtime:796c30ce01104c7bfd362da6ca57af8738f8a9a4fcabf184aebe20828b1111fb
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-631 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: fc03f6aec4cc878cc79651ac1edec0a583cd74696a436d4997761c59529ac376
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3244140 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-631 artifact=/tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh nproc_soft=123692
+fingerprint=796c30ce01104c7bfd362da6ca57af8738f8a9a4fcabf184aebe20828b1111fb
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:8a6244e3195f4936e2b2c654645f6f5f895c29b4b39c23ce3c52e4308ef6d3f3
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3244140 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-631 artifact=/tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con631_env_census_ambient_read_live.sh --artifact /tmp/constitution-custody-live/CON-631/scripts/gates/cm_issues_sync_pipeline_proof.sh
+
+## RED output
+ARTIFACT_SHA256: 796c30ce01104c7bfd362da6ca57af8738f8a9a4fcabf184aebe20828b1111fb
+PASS E0: identity needle -- the artifact still names DOCS_CHAIN_BIN, so it is the gate under test
+PASS N0: positive needle -- a plain environment read is classified ambient
+PASS N1: class needle -- a read routed through cm_gate_env_set is classified guarded, so the fix's class is reachable
+PASS N2: golden-FALSE carrier -- a literal assignment then read is not reported, so the census does not arm everything
+FAIL A0: the deployed census reports ambient read(s) for cm_issues_sync_pipeline_proof.sh: cm_issues_sync_pipeline_proof.sh	DOCS_CHAIN_BIN	ambient	17; | CM-GATE-ENV-READS-ALLOWLISTED reports them as uncovered (the CON-631 defect)
+FAIL A1: DOCS_CHAIN_BIN is read but not classified guarded: cm_issues_sync_pipeline_proof.sh	DOCS_CHAIN_BIN	ambient	17 | the read is not routed through the sanctioned cm_gate_env_set path
+PASS N3: the live observation is repeatable (identical census rows both times)
+
+VERDICT: FAIL (2 of 7 assertions failed)
+
+## control output
+ARTIFACT_SHA256: 8a6244e3195f4936e2b2c654645f6f5f895c29b4b39c23ce3c52e4308ef6d3f3
+PASS E0: identity needle -- the artifact still names DOCS_CHAIN_BIN, so it is the gate under test
+PASS N0: positive needle -- a plain environment read is classified ambient
+PASS N1: class needle -- a read routed through cm_gate_env_set is classified guarded, so the fix's class is reachable
+PASS N2: golden-FALSE carrier -- a literal assignment then read is not reported, so the census does not arm everything
+PASS A0: the deployed census reports no ambient read for cm_issues_sync_pipeline_proof.sh (the CON-631 defect is absent)
+PASS A1: DOCS_CHAIN_BIN is still read in the artifact and is classified guarded: cm_issues_sync_pipeline_proof.sh	DOCS_CHAIN_BIN	guarded	23
+PASS N3: the live observation is repeatable (identical census rows both times)
+
+VERDICT: PASS (7 assertions; the deployed gate env census classified the deployed artifact through a real python3 process)

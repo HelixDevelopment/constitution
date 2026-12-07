@@ -1306,4 +1306,4 @@ scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh	sh	entry
 scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh	sh	entry	heavy	bash	-	auto
-tests/docs/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
+tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto

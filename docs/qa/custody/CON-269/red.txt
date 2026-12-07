@@ -1,0 +1,59 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a34ab5fc0774cce770ba226778cc17a16bd77945ac99fcb419bfcb96680ea602)
+item_id:               CON-269
+guard_id:              CG-CON-269-1
+guard_path:            scripts/custody/guards/con269_doc_reachability_index_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:5faa462aece886cc8b4f4b1eaa1c58cccfc74131a543a97ed6946ad962b630d6
+subject:               docs/scripts/README.md
+pre-fix origin:        prefix_ref:94770bb6
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3253560 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-269 artifact=/tmp/constitution-custody-live/CON-269/docs/scripts/README.md nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-269 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T01:18:08Z
+repo_head:             2466e8ed4d3035f1af3aaa6596b189f9d4c0cfe4
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con269_doc_reachability_index_live.sh --artifact /tmp/constitution-custody-live/CON-269/docs/scripts/README.md (the command the live RED observation returned)
+target_fingerprint:    runtime:5faa462aece886cc8b4f4b1eaa1c58cccfc74131a543a97ed6946ad962b630d6
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-269 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con269_doc_reachability_index_live.sh --artifact /tmp/constitution-custody-live/CON-269/docs/scripts/README.md
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 9007d8c8bc2ccc0c2242edf793b0476e7f2080696d2c6dbcc9fbd953523ca6d2
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3253560 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-269 artifact=/tmp/constitution-custody-live/CON-269/docs/scripts/README.md nproc_soft=123692
+fingerprint=5faa462aece886cc8b4f4b1eaa1c58cccfc74131a543a97ed6946ad962b630d6
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con269_doc_reachability_index_live.sh --artifact /tmp/constitution-custody-live/CON-269/docs/scripts/README.md
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:fc80a01135a87147c250ac85bb13925378b82dcb5e40cfe1fb077a9ddd419cb0
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3253560 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-269 artifact=/tmp/constitution-custody-live/CON-269/docs/scripts/README.md nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con269_doc_reachability_index_live.sh --artifact /tmp/constitution-custody-live/CON-269/docs/scripts/README.md
+
+## RED output
+ARTIFACT_SHA256: 5faa462aece886cc8b4f4b1eaa1c58cccfc74131a543a97ed6946ad962b630d6
+PASS E0: identity needle -- the artifact carries at least one Markdown .md link, so it is the index under test
+PASS N0: instrument needle -- the walk measured 1559 document(s) in scope and reached 236, so a zero orphan count is a measurement
+PASS N1: acceptance needle -- the start document reaches docs/scripts/README.md, so the artifact is in the walked graph
+FAIL A0: the deployed index leaves 1323 of 1559 document(s) unreached -- a docs/scripts guide no link path from README reaches (the CON-269 defect) | R18's 'no orphan under docs/' claim is false for those documents
+PASS N2: the live observation is repeatable (1559 in scope, 236 reached, 1323 orphan(s) both times)
+
+VERDICT: FAIL (1 of 5 assertions failed)
+
+## control output
+ARTIFACT_SHA256: fc80a01135a87147c250ac85bb13925378b82dcb5e40cfe1fb077a9ddd419cb0
+PASS E0: identity needle -- the artifact carries at least one Markdown .md link, so it is the index under test
+PASS N0: instrument needle -- the walk measured 1559 document(s) in scope and reached 1559, so a zero orphan count is a measurement
+PASS N1: acceptance needle -- the start document reaches docs/scripts/README.md, so the artifact is in the walked graph
+PASS A0: the deployed index leaves 0 of 1559 document(s) unreached (the CON-269 defect is absent)
+PASS N2: the live observation is repeatable (1559 in scope, 1559 reached, 0 orphan(s) both times)
+
+VERDICT: PASS (5 assertions; the reachability walk over the deployed index was observed through a real python3 process)

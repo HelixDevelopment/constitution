@@ -153,3 +153,22 @@ CON-411	config/full_suite_manifest.tsv	scripts/custody/guards/con411_manifest_ro
 CON-235	scripts/full_suite/run_full_suite.py	scripts/custody/guards/con235_excl_lock_symlink_live.sh	480f335c	/tmp/constitution-custody-live/CON-235
 CON-015	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con015_census_jq_indirection_live.sh	e37aa4bd	/tmp/constitution-custody-live/CON-015
 CON-043	scripts/gates/cm_oracle_strategy_named_and_independent.sh	scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh	f8a45dba	/tmp/constitution-custody-live/CON-043
+#
+# The fifth runtime batch (CON-269, CON-144, CON-631) is the custody sweep's
+# reproduction of three done-claiming items that no chain covered, and each one is
+# recorded at `runtime` class for the same reason as the batches above: the defect
+# is a real process's DECISION on a real input, and the pre-fix artifact looks
+# entirely reasonable to a reader of the source.
+#   CON-269  the docs/scripts index: the deployed link TABLE is handed to the real
+#            reachability walk over the real docs/scripts corpus (pre-fix 1320 of
+#            1556 documents unreached, fixed 0);
+#   CON-144  the anchor-wired gate: the deployed gate env census classifies the
+#            deployed file (pre-fix `BLK  read-before-assign  118`, fixed silent);
+#   CON-631  the issues-sync pipeline gate: the same census classifies its
+#            DOCS_CHAIN_BIN read (pre-fix `ambient  17`, fixed `guarded  23`).
+# CON-269 is a Task whose floor is `source`, so it is deliberately NOT listed in
+# ITEM_RUNTIME_ONLY of the recorder: a source/artifact-class run of it is honest
+# evidence, and this row only raises the recorded class to `runtime`.
+CON-269	docs/scripts/README.md	scripts/custody/guards/con269_doc_reachability_index_live.sh	94770bb6	/tmp/constitution-custody-live/CON-269
+CON-144	scripts/gates/cm_release_gate_anchor_wired.sh	scripts/custody/guards/con144_env_census_blk_read_order_live.sh	77553d02	/tmp/constitution-custody-live/CON-144
+CON-631	scripts/gates/cm_issues_sync_pipeline_proof.sh	scripts/custody/guards/con631_env_census_ambient_read_live.sh	e324a532	/tmp/constitution-custody-live/CON-631

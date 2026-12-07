@@ -57,7 +57,7 @@
 #   §11.4.201(6)/(7) (a zero must not be a FALSE-NULL — see the control needle
 #   in --check), §11.4.44/§11.4.106 (the index is a revisioned document),
 #   §11.4.135 (the gate `cm_readme_doc_entrypoint_complete.sh` is the backstop),
-#   §1.1 (paired mutants: `tests/docs/test_gen_scripts_docs_index.sh`).
+#   §1.1 (paired mutants: `tests/testing/test_gen_scripts_docs_index.sh`).
 #
 # Classification: universal (§11.4.17) — every path is consumer DATA.
 
@@ -260,7 +260,15 @@ def main(argv):
     else:
         rendered = curated.rstrip("\n") + "\n"
 
-    if not args.quiet:
+    # A gap line means "this guide is NOT indexed and a write would add it". It
+    # must therefore appear ONLY when the index is actually stale. Emitting it on
+    # a PASS reported every already-generated row as a gap — measured 2026-12-07:
+    # 197 gap lines beside `PASS 0 1554`, i.e. a diagnostic contradicting the
+    # verdict it accompanies (§11.4.201: an instrument must not report a
+    # condition it can see to be absent).
+    def dump_gaps():
+        if args.quiet:
+            return
         for name in unlinked:
             print(f"GEN-INDEX-GAP\t{name}")
 
@@ -278,6 +286,7 @@ def main(argv):
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(rendered)
         os.replace(tmp, index_path)
+        dump_gaps()
         print(f"GEN-INDEX-VERDICT\tPASS\t{len(unlinked)}\t{len(names)}")
         if not args.quiet:
             print(
@@ -286,6 +295,7 @@ def main(argv):
             )
         return 0
 
+    dump_gaps()
     print(f"GEN-INDEX-VERDICT\tFAIL\t{len(unlinked)}\t{len(names)}")
     print(
         f"gen_scripts_docs_index: FAIL — {len(unlinked)} of {len(names)} guide(s) are not "

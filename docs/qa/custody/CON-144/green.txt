@@ -1,0 +1,42 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 a34ab5fc0774cce770ba226778cc17a16bd77945ac99fcb419bfcb96680ea602)
+item_id:               CON-144
+guard_id:              CG-CON-144-1
+guard_path:            scripts/custody/guards/con144_env_census_blk_read_order_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:b77c9362f2685c41e28de1113a868be2c2256541d3d0df11527f22b3aa435c02
+subject:               scripts/gates/cm_release_gate_anchor_wired.sh
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3233992 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-144 artifact=/tmp/constitution-custody-live/CON-144/scripts/gates/cm_release_gate_anchor_wired.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-144 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T01:15:02Z
+repo_head:             2466e8ed4d3035f1af3aaa6596b189f9d4c0cfe4
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con144_env_census_blk_read_order_live.sh --artifact /tmp/constitution-custody-live/CON-144/scripts/gates/cm_release_gate_anchor_wired.sh (the command the live GREEN observation returned)
+target_fingerprint:    runtime:b77c9362f2685c41e28de1113a868be2c2256541d3d0df11527f22b3aa435c02
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-144 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con144_env_census_blk_read_order_live.sh --artifact /tmp/constitution-custody-live/CON-144/scripts/gates/cm_release_gate_anchor_wired.sh
+redeployed_from:       runtime:cfb033e08153591ed788faeb046c5e7a7fa09bad6a82830f44488cf4148f0ddc (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=70b4e2fbcc7b54253a019c80ff57ea5d7160b15080e03f938de62d6adacbf5ed
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=70b4e2fbcc7b54253a019c80ff57ea5d7160b15080e03f938de62d6adacbf5ed
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=70b4e2fbcc7b54253a019c80ff57ea5d7160b15080e03f938de62d6adacbf5ed
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: b77c9362f2685c41e28de1113a868be2c2256541d3d0df11527f22b3aa435c02
+PASS E0: identity needle -- the artifact still declares names_cm_gate_in_block, so it is the gate under test
+PASS N0: positive needle -- the census reports a function that reads a variable above its assignment as read-before-assign
+PASS N1: golden-FALSE carrier -- an ordered read is NOT reported as read-before-assign, so the census does not arm everything
+PASS A0: the deployed census reports no read-before-assign row for cm_release_gate_anchor_wired.sh (the CON-144 defect is absent)
+PASS N2: the live observation is repeatable (0 read-before-assign row(s) both times)
+
+VERDICT: PASS (5 assertions; the deployed gate env census classified the deployed artifact through a real python3 process)

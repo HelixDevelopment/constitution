@@ -1865,18 +1865,21 @@ it to a curated section — never edit this block.
 | [`con118_persistent_launch_user_bus_live`](con118_persistent_launch_user_bus_live.md) | `scripts/custody/guards/con118_persistent_launch_user_bus_live.sh` — live guard / driver script |
 | [`con119_unix_socket_path_live`](con119_unix_socket_path_live.md) | The LIVE regression guard for CON-119. |
 | [`con120_select_sample_unparseable_tristate_live`](con120_select_sample_unparseable_tristate_live.md) | The LIVE regression guard for CON-120. |
+| [`con144_env_census_blk_read_order_live`](con144_env_census_blk_read_order_live.md) | The LIVE regression guard for CON-144. |
 | [`con146_stash_patch_canonical_live`](con146_stash_patch_canonical_live.md) | The LIVE regression guard for CON-146. |
 | [`con147_dash_nproc_live`](con147_dash_nproc_live.md) | `scripts/custody/guards/con147_dash_nproc_live.sh` — live guard / driver script |
 | [`con149_dash_echo_live`](con149_dash_echo_live.md) | `scripts/custody/guards/con149_dash_echo_live.sh` — live guard / driver script |
 | [`con170_fkidx1_list_opener_count_live`](con170_fkidx1_list_opener_count_live.md) | The LIVE regression guard for CON-170. |
 | [`con216_host_report_ps_failure_live`](con216_host_report_ps_failure_live.md) | The LIVE regression guard for CON-216. |
 | [`con235_excl_lock_symlink_live`](con235_excl_lock_symlink_live.md) | LIVE regression guard for **CON-235**: `--accept-excluded-change` REPLACED a symlinked excluded-set lock (`config/full_suite_excluded.lock`) instead of … |
+| [`con269_doc_reachability_index_live`](con269_doc_reachability_index_live.md) | The LIVE regression guard for CON-269. |
 | [`con272_readme_fixed_cell_revisions_live`](con272_readme_fixed_cell_revisions_live.md) | The LIVE regression guard for CON-272. |
 | [`con425_replace_ref_hides_secret_live`](con425_replace_ref_hides_secret_live.md) | The LIVE regression guard for **CON-425**: `scripts/security/history_secret_scan.sh` honoured `refs/replace/*`, so a repository carrying … |
 | [`con428_secscan_readme_red_note_live`](con428_secscan_readme_red_note_live.md) | The LIVE regression guard for CON-428. |
 | [`con438_caller_config_redirect_live`](con438_caller_config_redirect_live.md) | A **LIVE regression guard** for CON-438. |
 | [`con488_consumer_section_counter_owned_live`](con488_consumer_section_counter_owned_live.md) | The LIVE regression guard for CON-488. |
 | [`con497_selfconsumer_root_config_live`](con497_selfconsumer_root_config_live.md) | The LIVE regression guard for **CON-497**: `scripts/gates/cm_pr_delivery_account_name_free.sh` could not serve a repository that is its **own** consumer. |
+| [`con631_env_census_ambient_read_live`](con631_env_census_ambient_read_live.md) | The LIVE regression guard for CON-631. |
 | [`gate_mutation_class_hint`](gate_mutation_class_hint.md) | Given one gate script and its paired `_mutation_test.sh`, report **what the mutation test's write targets are** and **whether they land on files the gate … |
 | [`gen_scripts_docs_index`](gen_scripts_docs_index.md) | `scripts/testing/gen_scripts_docs_index.py` keeps `docs/scripts/README.md` COMPLETE, so that no script guide is an orphan under §11.4.212. |
 | [`guard_paths`](guard_paths.md) | `scripts/custody/guards/lib/guard_paths.sh` is the single resolver the §11.4.146(D3) custody guards use to answer two questions: |
