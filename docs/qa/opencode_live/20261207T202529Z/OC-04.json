@@ -1,8 +1,8 @@
 {
-  "id": "OC-03",
-  "title": "skills via run",
+  "id": "OC-04",
+  "title": "jev_models tool call via run",
   "n_iter": 3,
-  "ts": "2026-12-07T19:44:11.584379+00:00",
+  "ts": "2026-12-07T20:25:42.983080+00:00",
   "identity": {
     "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
     "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",

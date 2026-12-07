@@ -1,0 +1,140 @@
+{
+  "id": "OC-02F",
+  "title": "daemon-state: every declared MCP server listed and connected (NOT binary under test)",
+  "n_iter": 3,
+  "ts": "2026-12-07T20:25:31.448064+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2",
+    "daemon": [
+      {
+        "pid": 2271122,
+        "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
+        "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
+      }
+    ],
+    "failure_reasons": {
+      "cloudflare-docs": "failed: Error POSTing to endpoint: {\"type\":\"https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/\",\"title\":\"This MC",
+      "commands": "failed: Connection closed: MCP server process exited with code 1: ^ Error: Cannot find package '/mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/",
+      "docker": "failed: Request timed out",
+      "everything": "failed: Request timed out",
+      "fetch": "failed: Request timed out",
+      "filesystem": "failed: Request timed out",
+      "git": "failed: Request timed out",
+      "github": "failed: Request timed out",
+      "markdown": "failed: Request timed out",
+      "memory": "failed: Request timed out",
+      "notion": "failed: Request timed out",
+      "puppeteer": "failed: Request timed out",
+      "sequential-thinking": "failed: Request timed out",
+      "shell": "failed: Request timed out",
+      "sqlite": "failed: Request timed out",
+      "tavily": "failed: Request timed out"
+    }
+  },
+  "verdict": "FAIL",
+  "detail": "DAEMON-STATE observation of the operator's background service, NOT the binary under test; 22 declared (opencode.json + opencode.jsonc) vs listed; per-server reasons in identity.failure_reasons; agreement within one run proves little",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "FAIL",
+      "obs_sha256": "95404c3444ce71b64829f301e265de15f23ad4102b9e9a3379d1aebb78bfc80d",
+      "raw": "OC-02F.iter1.raw",
+      "extra": {
+        "daemon": [
+          {
+            "pid": 2271122,
+            "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
+            "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
+          }
+        ],
+        "failure_reasons": {
+          "cloudflare-docs": "failed: Error POSTing to endpoint: {\"type\":\"https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/\",\"title\":\"This MC",
+          "commands": "failed: Connection closed: MCP server process exited with code 1: ^ Error: Cannot find package '/mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/",
+          "docker": "failed: Request timed out",
+          "everything": "failed: Request timed out",
+          "fetch": "failed: Request timed out",
+          "filesystem": "failed: Request timed out",
+          "git": "failed: Request timed out",
+          "github": "failed: Request timed out",
+          "markdown": "failed: Request timed out",
+          "memory": "failed: Request timed out",
+          "notion": "failed: Request timed out",
+          "puppeteer": "failed: Request timed out",
+          "sequential-thinking": "failed: Request timed out",
+          "shell": "failed: Request timed out",
+          "sqlite": "failed: Request timed out",
+          "tavily": "failed: Request timed out"
+        }
+      }
+    },
+    {
+      "iter": 2,
+      "verdict": "FAIL",
+      "obs_sha256": "95404c3444ce71b64829f301e265de15f23ad4102b9e9a3379d1aebb78bfc80d",
+      "raw": "OC-02F.iter2.raw",
+      "extra": {
+        "daemon": [
+          {
+            "pid": 2271122,
+            "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
+            "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
+          }
+        ],
+        "failure_reasons": {
+          "cloudflare-docs": "failed: Error POSTing to endpoint: {\"type\":\"https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/\",\"title\":\"This MC",
+          "commands": "failed: Connection closed: MCP server process exited with code 1: ^ Error: Cannot find package '/mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/",
+          "docker": "failed: Request timed out",
+          "everything": "failed: Request timed out",
+          "fetch": "failed: Request timed out",
+          "filesystem": "failed: Request timed out",
+          "git": "failed: Request timed out",
+          "github": "failed: Request timed out",
+          "markdown": "failed: Request timed out",
+          "memory": "failed: Request timed out",
+          "notion": "failed: Request timed out",
+          "puppeteer": "failed: Request timed out",
+          "sequential-thinking": "failed: Request timed out",
+          "shell": "failed: Request timed out",
+          "sqlite": "failed: Request timed out",
+          "tavily": "failed: Request timed out"
+        }
+      }
+    },
+    {
+      "iter": 3,
+      "verdict": "FAIL",
+      "obs_sha256": "95404c3444ce71b64829f301e265de15f23ad4102b9e9a3379d1aebb78bfc80d",
+      "raw": "OC-02F.iter3.raw",
+      "extra": {
+        "daemon": [
+          {
+            "pid": 2271122,
+            "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
+            "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
+          }
+        ],
+        "failure_reasons": {
+          "cloudflare-docs": "failed: Error POSTing to endpoint: {\"type\":\"https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/\",\"title\":\"This MC",
+          "commands": "failed: Connection closed: MCP server process exited with code 1: ^ Error: Cannot find package '/mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/",
+          "docker": "failed: Request timed out",
+          "everything": "failed: Request timed out",
+          "fetch": "failed: Request timed out",
+          "filesystem": "failed: Request timed out",
+          "git": "failed: Request timed out",
+          "github": "failed: Request timed out",
+          "markdown": "failed: Request timed out",
+          "memory": "failed: Request timed out",
+          "notion": "failed: Request timed out",
+          "puppeteer": "failed: Request timed out",
+          "sequential-thinking": "failed: Request timed out",
+          "shell": "failed: Request timed out",
+          "sqlite": "failed: Request timed out",
+          "tavily": "failed: Request timed out"
+        }
+      }
+    }
+  ],
+  "control_needle": "passed"
+}

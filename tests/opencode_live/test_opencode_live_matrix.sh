@@ -35,7 +35,8 @@ drive m12c OC-12 OC_HOME="$H1"; ok oc12_valid_pass PASS "$(verd $T/m12c/OC-12.js
 rm -rf "${H1:?}/.cache/opencode/npm"/*; drive m12d OC-12 OC_HOME="$H1"; ok oc12_absent FAIL "$(verd $T/m12d/OC-12.json)"
 H2=$(mkhome b); drive m12e OC-12 OC_HOME="$H2"; ok oc12_no_config_blind BLIND "$(verd $T/m12e/OC-12.json)"
 # OC-02C: DNS failure => BLIND (M3)
-drive m02c OC-02C OC_HOME="$H1"; ok M3_dns_blind BLIND "$(verd $T/m02c/OC-02C.json)"
+H4=$(mkhome d); cfg "$H4" '{"mcp":{"cloudflare-docs":{"type":"remote","url":"https://nonexistent-host.invalid/sse"}}}'
+drive m02c OC-02C OC_HOME="$H4"; ok M3_dns_blind BLIND "$(verd $T/m02c/OC-02C.json)"
 # OC-02 / 02F via stub mcp list
 S1=$(stub s1 $'✓ jev                  connected\n✓ alpha connected\n✓ beta connected\n✓ cf connected')
 drive m02a OC-02,OC-02F OC_BIN="$S1" OC_HOME="$H1"
@@ -81,7 +82,7 @@ ok M4_hash_changes yes "$(python3 -I -c "
 import json
 a=json.load(open('$T/base/OC-08.json'))['iterations'][0]['obs_sha256'];b=json.load(open('$T/m4/OC-08.json'))['iterations'][0]['obs_sha256'];print('yes' if a!=b else 'no')")"
 # ---------- OC-11 set compare (M1 reviewer): rename keeps count equal
-SK="$T/skills"; mkdir -p "$SK/src/a" "$SK/src/b" "$SK/w"; touch "$SK/src/a/SKILL.md" "$SK/src/b/SKILL.md"
+SK="$T/skills"; mkdir -p "$SK/src/a" "$SK/src/b" "$SK/w"; for n in a b; do printf -- "---\nname: $n\n---\nx\n" >"$SK/src/$n/SKILL.md"; done
 ln -s "$SK/src/a" "$SK/w/a"; ln -s "$SK/src/b" "$SK/w/b"
 drive m11a OC-11 OC_SKILLS_SRC="$SK/src" OC_SKILLS_WIRED="$SK/w"; ok oc11_sets_equal PASS "$(verd $T/m11a/OC-11.json)"
 rm "$SK/w/b"; ln -s "$SK/src/b" "$SK/w/b-renamed"
@@ -101,4 +102,101 @@ drive m4s OC-03,OC-04,OC-05,OC-06,OC-09,OC-01; for id in OC-03 OC-04 OC-05 OC-06
 printf x >>"$T/base/OC-01.json"; ( cd "$T/base" && sha256sum -c SHA256SUMS >/dev/null 2>&1 ); r=$?; [ $r -ne 0 ] && r=1; ok sums_tamper_detected 1 "$r"
 # secrets: serve password must not appear in any evidence
 ok no_serve_password 0 "$(grep -rlE 'password [A-Za-z0-9_-]{20,}' "$T/base" | wc -l)"
+
+# =================== ROUND 3 ===================
+
+# stubs for mutants
+printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) f="$(dirname "$0")/c5"; n=$(cat "$f" 2>/dev/null||echo 0); echo $((n+1))>"$f"; echo "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"result\\":{\\"protocolVersion\\":1,\\"agentInfo\\":{\\"name\\":\\"OpenCode\\",\\"version\\":\\"2.3.2\\"},\\"n\\":$n}}"; sleep 30;; esac\n' >"$T/s5v"; chmod +x "$T/s5v"
+printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v9.0.0";; mcp) echo "No MCP servers configured";; esac\n' >"$T/mixed"; chmod +x "$T/mixed"
+printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) echo "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"result\\":{\\"protocolVersion\\":1,\\"agentInfo\\":{\\"name\\":\\"Other\\",\\"version\\":\\"2.3.2\\"}}}"; sleep 30;; esac\n' >"$T/an"; chmod +x "$T/an"
+
+# ---- (a) OC-02 = binary under test via --standalone; OC-02F = daemon-state observation (labelled), reasons recorded
+cat >"$T/sa" <<'F'
+#!/usr/bin/env bash
+case "$1" in --version) echo "opencode v2.3.2";; mcp) if [ "${3:-}" = "--standalone" ]; then echo "✓ jev connected"; else echo "✗ jev failed: daemon-only"; fi;; esac
+F
+chmod +x "$T/sa"; drive r3a OC-02 OC_BIN="$T/sa" OC_HOME="$H1"; ok oc02_uses_standalone PASS "$(verd $T/r3a/OC-02.json)"
+S5=$(stub s5 $'✓ jev connected\n✗ alpha failed: Request timed out after 30000ms\n✓ beta connected\n✓ cf connected')
+drive r3b OC-02F OC_BIN="$S5" OC_HOME="$H1" OC_DAEMON_GAP=0
+ok oc02f_reason_recorded yes "$(grep -c 'Request timed out' $T/r3b/OC-02F.iter1.full.txt >/dev/null 2>&1 && python3 -I -c "import json;d=json.load(open('$T/r3b/OC-02F.json'));print('yes' if 'Request timed out' in json.dumps(d['identity'].get('failure_reasons',{})) and 'daemon' in d['detail'].lower() else 'no')")"
+cat >"$T/s7" <<'F'
+#!/usr/bin/env bash
+case "$1" in --version) echo "opencode v2.3.2";; mcp) f="$(dirname "$0")/c7"; n=$(cat "$f" 2>/dev/null||echo 0); echo $((n+1))>"$f"; echo "✓ jev connected"; echo "✓ alpha connected"; echo "✓ beta connected"; echo "✓ cf connected"; [ "$n" -ge 1 ] && echo "✗ zeta failed: x";; esac
+F
+chmod +x "$T/s7"; drive r3c OC-02F OC_BIN="$T/s7" OC_HOME="$H1" OC_DAEMON_GAP=0; ok oc02f_unstable_daemon_blind BLIND "$(verd $T/r3c/OC-02F.json)"
+# declared list also from opencode.jsonc (m-4): jsonc-only declared server absent from list => FAIL
+printf '{"mcp":{"servers":{"codegraph":{"type":"local"}}}}' >"$H1/.config/opencode/opencode.jsonc"
+drive r3d OC-02F OC_BIN="$S1" OC_HOME="$H1" OC_DAEMON_GAP=0; ok oc02f_jsonc_declared_missing FAIL "$(verd $T/r3d/OC-02F.json)"
+rm -f "$H1/.config/opencode/opencode.jsonc"
+# ---- (b) OC-02C healthy SSE stays open => PASS (gate-logic fixture server, labelled)
+cat >"$T/sse.py" <<'F'
+import http.server, sys, time
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.send_header("Content-Type", sys.argv[2]); self.end_headers()
+        self.wfile.write(b"event: endpoint\ndata: /x\n\n"); self.wfile.flush()
+        time.sleep(40)
+    def log_message(self, *a): pass
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+F
+sse(){ python3 -I "$T/sse.py" "$1" "$2" & SSEPID=$!; sleep 1; }
+PORT=$(python3 -I -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")
+H3=$(mkhome c); cfg "$H3" "{\"mcp\":{\"cloudflare-docs\":{\"type\":\"remote\",\"url\":\"http://127.0.0.1:$PORT/sse\"}}}"
+sse "$PORT" "text/event-stream"; SECONDS=0
+drive r3e OC-02C OC_HOME="$H3"; kill "$SSEPID" 2>/dev/null; wait "$SSEPID" 2>/dev/null
+ok N3s_healthy_sse_pass PASS "$(verd $T/r3e/OC-02C.json)"
+sse "$PORT" "text/html"; drive r3f OC-02C OC_HOME="$H3"; kill "$SSEPID" 2>/dev/null; wait "$SSEPID" 2>/dev/null
+ok oc02c_wrong_ctype_fail FAIL "$(verd $T/r3f/OC-02C.json)"
+ok oc02c_records_endpoint yes "$(python3 -I -c "import json;d=json.load(open('$T/r3e/OC-02C.json'));print('yes' if d['identity'].get('endpoint_host')=='127.0.0.1' and d['identity'].get('endpoint_ip') else 'no')")"
+# ---- (c) OC-07 partial line then stall must finish within bound (N11)
+PL="$T/partial"; printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) printf "{\\"jsonrpc\\""; sleep 40;; esac\n' >"$PL"; chmod +x "$PL"
+SECONDS=0; timeout 90 env OC_EVID_DIR="$T/n11" OC_ONLY=OC-07 OC_TIMEOUT=3 OC_BIN="$PL" python3 -I "$DRV" >/dev/null 2>&1
+ok N11_partial_line_fail FAIL "$(verd $T/n11/OC-07.json)"; [ "$SECONDS" -lt 30 ] && b=bounded || b=hung; ok N11_bounded bounded "$b"
+# N5: ACP version differs from --version
+V9="$T/v9"; printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) echo "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"result\\":{\\"protocolVersion\\":1,\\"agentInfo\\":{\\"name\\":\\"OpenCode\\",\\"version\\":\\"9.9.9\\"}}}"; sleep 30;; esac\n' >"$V9"; chmod +x "$V9"
+drive n5 OC-07 OC_BIN="$V9"; ok N5_acp_version_mismatch FAIL "$(verd $T/n5/OC-07.json)"
+# ---- (d) OC-11 stale copy / plain dir / empty SKILL.md / missing front matter
+SK2="$T/sk2"; mkdir -p "$SK2/src/a" "$SK2/stale/a" "$SK2/w"; printf -- '---\nname: a\n---\nx\n' >"$SK2/src/a/SKILL.md"; cp "$SK2/src/a/SKILL.md" "$SK2/stale/a/SKILL.md"
+ln -s "$SK2/stale/a" "$SK2/w/a"; drive n1 OC-11 OC_SKILLS_SRC="$SK2/src" OC_SKILLS_WIRED="$SK2/w"; ok N1_stale_copy_outside_src FAIL "$(verd $T/n1/OC-11.json)"
+rm "$SK2/w/a"; mkdir "$SK2/w/a"; : >"$SK2/w/a/SKILL.md"; drive n1b OC-11 OC_SKILLS_SRC="$SK2/src" OC_SKILLS_WIRED="$SK2/w"; ok N1b_plain_dir_empty_skill FAIL "$(verd $T/n1b/OC-11.json)"
+rm -rf "${SK2:?}/w/a"; : >"$SK2/src/a/SKILL.md"; ln -s "$SK2/src/a" "$SK2/w/a"; drive n1c OC-11 OC_SKILLS_SRC="$SK2/src" OC_SKILLS_WIRED="$SK2/w"; ok oc11_empty_skill_md FAIL "$(verd $T/n1c/OC-11.json)"
+printf 'no frontmatter\n' >"$SK2/src/a/SKILL.md"; drive n1d OC-11 OC_SKILLS_SRC="$SK2/src" OC_SKILLS_WIRED="$SK2/w"; ok oc11_no_frontmatter FAIL "$(verd $T/n1d/OC-11.json)"
+printf -- '---\nname: a\n---\nx\n' >"$SK2/src/a/SKILL.md"; drive n1e OC-11 OC_SKILLS_SRC="$SK2/src" OC_SKILLS_WIRED="$SK2/w"; ok oc11_valid_pass PASS "$(verd $T/n1e/OC-11.json)"
+# ---- minors
+drive e7 OC-01 OC_N_ITER=three; ok nonnumeric_iter_refused 4 "$RC"
+drive e8 OC-01 OC_TIMEOUT=abc; ok nonnumeric_timeout_refused 4 "$RC"
+drive e9 OC-01,OC-01; ok dup_ids_deduped 1 "$(python3 -I -c "import json;print(len(json.load(open('$T/e9/summary.json'))))")"
+drive n6 OC-08 OC_API_PATH=/api/zz-no-such-api; ok oc08_verdict_uses_route_vs_control PASS "$(verd $T/n6/OC-08.json)"
+drive n6b OC-08 OC_CTL_PATH=/api/health; ok S8_control_json_blind BLIND "$(verd $T/n6b/OC-08.json)"
+drive n10 OC-10 OC_T10_FORCE_NEG_ENABLE=1; ok S3_neg_control_blind BLIND "$(verd $T/n10/OC-10.json)"
+drive n7 OC-01 OC_FORCE_NEEDLE_FAIL=OC-01; ok S7_runtime_needle_blind BLIND "$(verd $T/n7/OC-01.json)"
+# ok-positive control for the secret grep (m2-5)
+mkdir -p "$T/pw"; echo "password abcdefghijklmnopqrstuvwxyz0123" >"$T/pw/x"; ok pwgrep_positive_control 1 "$(grep -rlE 'password [A-Za-z0-9_-]{20,}' "$T/pw" | wc -l)"
+# per-iteration pids kept
+ok per_iter_pids yes "$(python3 -I -c "import json;d=json.load(open('$T/base/OC-08.json'));print('yes' if all(i.get('extra',{}).get('serve_pid') for i in d['iterations']) and len({i['extra']['serve_pid'] for i in d['iterations']})==3 else 'no')")"
+
+# ---- source mutants (reviewer S1-S8,S10 + new): mutate a COPY of the driver, kill = observable differs from pristine
+mut(){ # mut NAME OLD NEW EXPECT_PRISTINE IDS [ENV...]   ; kill when mutant verdict/rc != expected
+  local name="$1" old="$2" new="$3" exp="$4" ids="$5"; shift 5
+  mkdir -p "$T/mut/$name"; python3 -I - "$DRV" "$T/mut/$name/d.py" "$old" "$new" <<'PY'
+import sys
+s=open(sys.argv[1]).read(); assert s.count(sys.argv[3])==1, ("mutation anchor count", s.count(sys.argv[3]))
+open(sys.argv[2],"w").write(s.replace(sys.argv[3],sys.argv[4]))
+PY
+  [ $? -eq 0 ] || { fail=$((fail+1)); echo "FAIL mutant_$name (anchor)"; return; }
+  if [ "$ids" = SELFTEST ]; then OC_ROOT="$ROOT" python3 -I "$T/mut/$name/d.py" --selftest >/dev/null 2>&1; got=$?; exp=0
+  else env OC_ROOT="$ROOT" OC_EVID_DIR="$T/mut/$name/ev" OC_ONLY="${ids%%:*}" OC_TIMEOUT=8 "$@" python3 -I "$T/mut/$name/d.py" >/dev/null 2>&1; got=$?
+       [ "${ids#*:}" != "$ids" ] && got="$(verd "$T/mut/$name/ev/${ids#*:}.json")"; fi
+  if [ "$got" != "$exp" ]; then pass=$((pass+1)); echo "PASS mutant_killed_$name"; else fail=$((fail+1)); echo "FAIL mutant_SURVIVED_$name (got '$got')"; fi
+}
+mut S1_marker 'and f"OK   {ext}" in verify_out and marker' 'and f"OK   {ext}" in verify_out' 0 SELFTEST
+mut S2_skillname 'l.resolve() == (src / l.name).resolve()' 'True' 0 SELFTEST
+mut S5_hashhalf ' or len(set(hashes)) > 1' '' FAIL OC-07:OC-07 OC_BIN="$T/s5v"
+mut S6_precedence 'return 1 if FAIL in vs else 2 if BLIND in vs' 'return 2 if BLIND in vs else 1 if FAIL in vs' 1 OC-01,OC-02 OC_BIN="$T/mixed"
+mut S10_agentname 'j["result"].get("agentInfo", {}).get("name") == "OpenCode"' 'True' FAIL OC-07:OC-07 OC_BIN="$T/an"
+mut S3_negctl 'if neg[2]:' 'if False:' BLIND OC-10:OC-10 OC_T10_FORCE_NEG_ENABLE=1
+mut S7_needle 'needle_ok = (needle() if needle else True) and FORCE_NEEDLE_FAIL != tid' 'needle_ok = True' BLIND OC-01:OC-01 OC_FORCE_NEEDLE_FAIL=OC-01
+mut S8_ctl 'if "json" in ctl[1]:' 'if False:' BLIND OC-08:OC-08 OC_CTL_PATH=/api/health
+mut S4_dns 'return BLIND, "no http response (dns/connect/timeout)"' 'return FAIL, "no http response (dns/connect/timeout)"' BLIND OC-02C:OC-02C OC_HOME="$H4"
+
 echo "passed=$pass failed=$fail"; [ "$fail" -eq 0 ]
