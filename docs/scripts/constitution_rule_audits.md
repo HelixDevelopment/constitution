@@ -157,7 +157,7 @@ that this audit can FAIL rather than always pass.
 ## Last verified
 
 2026-12-05 — `gate_coverage` added and verified: `PASS` over 372 gate scripts
-(285 registered, 87 declared with a closed-class reason), ~2.9 s; and it FAILs on
+(284 registered, 88 declared with a closed-class reason), ~2.9 s; and it FAILs on
 a planted orphan gate, a stale unregistered row, and a class outside the closed
 set (the configuration-error path). The pre-existing four audits were last
 measured on the 2026-12-05 tree: CONST-053 `FAIL (2 offenders / 12 660 paths)`,

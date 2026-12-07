@@ -50,11 +50,15 @@ misbehaves the whole sweep is BLIND (exit 2). A sweep that reports PASS because
 it ran zero gates is precisely the failure this anchor exists to prevent, so
 "registry declares zero checks" is BLIND here, never PASS.
 
-**Delegation, not reimplementation.** Two of the six checks are already landed
-gates and are delegated to verbatim — `cm_hub_engine_no_ownorg_nesting.sh` for
-CONST-051(C), and the covenant-propagation family batch runner for the
+**Delegation, not reimplementation.** Of the six checks §11.4.32 names, two are
+already landed gates and are delegated to verbatim — `cm_hub_engine_no_ownorg_nesting.sh`
+for CONST-051(C), and the covenant-propagation family batch runner for the
 governance cascade. The other four had no implementation anywhere in the tree
-when this landed, so they live in `scripts/lib/constitution_rule_audits.sh`.
+when this landed, so they live in `scripts/lib/constitution_rule_audits.sh`
+alongside `gate_coverage` (added 2026-12-05), which asserts that every gate in
+`scripts/gates/` is either registered here or declared with a recorded reason.
+The registry has since grown well past those six — to 291 declared checks, 284 of
+them gate-backed — and is the authoritative scope.
 
 ### The naming gap this does not hide
 
@@ -145,7 +149,9 @@ and any unexpected status map to FAIL.
 
 ## Related scripts
 
-- `scripts/lib/constitution_rule_audits.sh` — the four built-in audits.
+- `scripts/lib/constitution_rule_audits.sh` — the five built-in audits.
+- `config/constitution_rules_sweep_unregistered.tsv` — every gate NOT in the
+  sweep, with a closed-class reason (read by `gate_coverage`).
 - `scripts/gates/covenant_propagation_suite.sh` — the delegated cascade check.
 - `scripts/gates/cm_hub_engine_no_ownorg_nesting.sh` — the delegated CONST-051(C) check.
 - `scripts/post_update_hook.sh` STEP 5e — the wired pull-time invocation.
@@ -171,11 +177,11 @@ automatically** — and nothing anywhere said so. The `gate_coverage` built-in
 audit closes that: every gate is now either registered here (it runs) or declared
 in `config/constitution_rules_sweep_unregistered.tsv` with a class from a closed
 set plus a falsifiable reason, and a gate in neither file is a sweep FAIL. As of
-that date: 165 newly registered, 87 declared unregistered, **0 unclassified**.
+that date: 164 newly registered, 88 declared unregistered, **0 unclassified**.
 The remaining limit is honest and narrow — `gate_coverage` proves the sets
 *partition* the tree; it does not prove a recorded reason is a good one, and the
-87 unregistered gates still do not run by default. Those 87 are the standing
-backlog this audit makes visible: 24 fail on the current tree, 32 exceed the
+88 unregistered gates still do not run by default. Those 88 are the standing
+backlog this audit makes visible: 25 fail on the current tree, 32 exceed the
 runtime bound, 13 lack their §1.1 paired test, 12 need device/network topology,
 4 write into the audited tree, and 2 are nondeterministic under load.
 

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T19:31:57Z |
+| Last modified | 2026-12-07T17:24:48Z |
 | Status | active |
 **Status summary:** Reference manual for `scripts/workable-items/`: the mental model, the data model with its closed vocabularies, every subcommand with its real flags, and the exit codes.
 **Authority:** Constitution §11.4.93 (SQLite SSoT) and the anchors it composes (§11.4.15, §11.4.16, §11.4.19, §11.4.21, §11.4.33, §11.4.34, §11.4.54, §11.4.90, §11.4.149, §11.4.176, §11.4.226, §11.4.292). Where this manual and the code disagree, the code governs — and the disagreement is a defect in this manual.
@@ -46,7 +46,9 @@ Hold four facts and the rest follows.
 | `docs/workable_items.db` | The live tracker database in this repository. |
 | `scripts/workable-items/mutation/` | Paired §1.1 mutation runners for the tracker's own guards. |
 
-> **Measured drift, recorded honestly.** `schema.sql` seeds `meta.schema_version = '4'` (line 379) while the embedded schema the binary applies seeds `'8'` (line 447), and the live database reports `8` (measured 2026-12-04). Read `schema_embed.sql` when you need the truth about what exists; read `schema.sql` for prose and intent. The same file's status-column comment says "closed-set (8 values)" and then lists ten — the list is right, the count in the comment is stale.
+> **The two DDLs agree, and `schema.sql` is a generated mirror.** It used to drift: until 2026-12-07 it seeded `meta.schema_version = '4'`, carried 32 `items` columns and had no `test_diary` table, while the embedded schema the binary applies seeded `'8'`. It has since been regenerated from `schema_embed.sql`, and from `PRAGMA foreign_keys` to EOF the two files are now **byte-identical** (`schema.sql` lines 171-604 == `schema_embed.sql` lines 17-450). Both seed `'8'`, and the live database reports `8`.
+>
+> `schema_embed.sql` is still the authority — it is the copy every `openDB` re-execs and the one the migrations build on; `schema.sql` exists because three tools read that path and cannot read the embedded copy. Do not hand-edit the mirror's body: edit `schema_embed.sql` and regenerate, or the mirror invariant breaks. One measured difference from the live database remains and **must stay**: a fresh create from either DDL alone has **0** `idx_items_*` indexes, while the live database has **11**, because the engine creates them in `db.go` after `migrateColumns` has ensured each column exists. Moving them into the DDL would make a legacy database unopenable — see the `INDEX-OBJECT PARITY` note at the top of `schema.sql`.
 
 Verify which binary you are actually invoking:
 

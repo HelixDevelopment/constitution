@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T17:56:49Z |
+| Last modified | 2026-12-07T17:24:49Z |
 | Status | active |
 **Status summary:** Concrete answers to recurring questions about `scripts/workable-items/`, including the honest "this does not do X" answers and the known limits.
 **Authority:** Constitution §11.4.93 and the composed anchors named in the [manual](../manuals/workable_items_manual.md). Measured statements below were captured on 2026-12-04 from the binary, the source and a copy of the live database; anything I could not verify is marked `UNCONFIRMED:`.
@@ -32,8 +32,8 @@ Because the row identity is `(atm_id, current_location)`, not `atm_id`. A closed
 **3. How many items are there, and does the number mean anything?**
 In this repository, 605 (measured: 553 in `Issues`, 52 in `Fixed`). The number is a census, not a health metric. `validate: OK — 605 items, all invariants satisfied` means the closed sets and invariants hold — it says nothing about whether any description is honest.
 
-**4. Which statuses exist, and why does the schema comment say eight?**
-Ten: `Queued`, `In progress`, `Ready for testing`, `In testing`, `Reopened`, `Operator-blocked`, `Fixed (→ Fixed.md)`, `Implemented (→ Fixed.md)`, `Completed (→ Fixed.md)`, `Obsolete (→ Fixed.md)`. The comment in `schema.sql` says "(8 values)" and is stale; the list below it and the `CHECK` constraint are correct. Treat the count in that comment as a documentation defect, not as a vocabulary of eight.
+**4. Which statuses exist, and why did the schema comment once say eight?**
+Ten: `Queued`, `In progress`, `Ready for testing`, `In testing`, `Reopened`, `Operator-blocked`, `Fixed (→ Fixed.md)`, `Implemented (→ Fixed.md)`, `Completed (→ Fixed.md)`, `Obsolete (→ Fixed.md)`. The comment used to read "(8 values)" while listing all ten; that count was a documentation defect and has been corrected to "(10 values)" in both DDLs. The list and the `CHECK` constraint were always correct.
 
 **5. Do all ten appear in practice?**
 No. In this database `In testing` and `Reopened` have zero rows. An empty line in a `report --by-status` tally means "no rows right now", never "not a valid status".
@@ -82,7 +82,7 @@ That `md-to-db` then `db-to-md` reproduces the same bytes (modulo whitespace). I
 Items whose `body_md` carries a stale `**Status:**` line, or whose body is empty while columns are populated. Dry-run first (`--dry-run`), then apply. It canonicalises bodies; it does not change columns or status.
 
 **19. Is `schema.sql` the schema?**
-Not the one that runs. `schema.sql` seeds `meta.schema_version = '4'`; the embedded `schema_embed.sql` that the binary applies seeds `'8'`, and the live DB reports `8`. Read `schema_embed.sql` for what exists; read `schema.sql` for intent. (Measured drift; recorded as a documentation defect.)
+Not the one that runs — but it is no longer *wrong*. `schema_embed.sql` is authoritative (it is what the binary embeds and re-execs). `schema.sql` is a generated mirror, and since 2026-12-07 its body is byte-identical to the embedded copy: both seed `meta.schema_version = '8'`, and the live DB reports `8`. Read `schema_embed.sql` for what exists. One expected difference: a fresh create from the DDL alone has no `idx_items_*` indexes (the engine creates all 11 in `db.go` after the columns exist, so a legacy DB stays openable).
 
 ## Exit codes and automation
 

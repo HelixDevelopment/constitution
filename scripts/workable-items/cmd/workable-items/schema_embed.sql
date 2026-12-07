@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS items (
     -- §11.4.16 Type closed-set
     type             TEXT NOT NULL CHECK (type IN ('Bug', 'Feature', 'Task')),
 
-    -- §11.4.15 + §11.4.21 + §11.4.90 Status closed-set (8 values)
+    -- §11.4.15 + §11.4.21 + §11.4.90 Status closed-set (10 values)
     status           TEXT NOT NULL CHECK (status IN (
                          'Queued', 'In progress', 'Ready for testing',
                          'In testing', 'Reopened', 'Operator-blocked',
