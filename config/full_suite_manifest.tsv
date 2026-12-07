@@ -888,6 +888,8 @@ tests/extensions/test_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_pi_context_pruner_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
+tests/extensions/test_pi_render_budget.sh	sh	entry	default	bash	-	auto
+tests/extensions/test_pi_render_budget_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/extensions/test_pi_required_packages.sh	sh	entry	default	bash	-	auto
 tests/extensions/test_pi_required_packages_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/extensions/test_provenance.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh

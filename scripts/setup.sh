@@ -2219,6 +2219,47 @@ if [ "$AGENT_EXT_RC" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then
   exit 1
 fi
 
+# ─── 2e. Pi render budget (§11.4.304) ───────────────────────────────
+# The tuning existed but NOTHING invoked it, so every fresh host kept Pi's
+# unbounded transcript render cost until a session died of it (§11.4.205: a rule
+# with no seam is worse than none). MEASURED: pi CPU 95% -> 38% once applied.
+#
+# Scope: Pi's OWN settings file (~/.pi/agent/settings.json, or PI_SETTINGS). Pi
+# reads its settings from there, so a project-scoped copy would tune nothing —
+# this is deliberately the one user-level write setup.sh performs, it touches only
+# the two keys the tuner owns (every other key is preserved), it is idempotent,
+# and it backs the file up once. Nothing is created when no such file exists, so a
+# host that does not run Pi is untouched.
+#
+# A failure is a WARNING and never fatal — a settings write must not break setup,
+# and AGENT_EXTENSIONS_STRICT deliberately does NOT reach here: the CPU safeguard
+# is not extension wiring. Opt out with PI_RENDER_BUDGET=off; --dry-run reports
+# only (the tuner's --check) and writes nothing.
+PI_RB_RC=0
+_rb_mode=$(printf '%s' "${PI_RENDER_BUDGET:-apply}" | tr '[:upper:]' '[:lower:]')
+_rb_script="$SCRIPT_DIR/agent_extensions/apply_pi_render_budget.sh"
+_rb_settings="${PI_SETTINGS:-${HOME:-}/.pi/agent/settings.json}"
+if [ "$_rb_mode" = off ] || [ "$_rb_mode" = false ] || [ "$_rb_mode" = 0 ]; then
+  info "PI_RENDER_BUDGET=off — Pi render-budget tuning skipped."
+elif [ -z "${PI_SETTINGS:-}" ] && [ -z "${HOME:-}" ]; then
+  warn "cannot locate Pi settings (HOME unset and PI_SETTINGS unset) — render-budget tuning skipped (§11.4.304)"
+elif [ ! -f "$_rb_script" ]; then
+  warn "render-budget policy script missing: $_rb_script — Pi keeps its render cost (§11.4.304)"
+else
+  info "Applying the Pi render-budget tuning (settings: $_rb_settings)"
+  # --dry-run must write NOTHING, so the policy is asked to report only. The
+  # assignment is scoped to this one call: the caller's environment is untouched.
+  if [ "$HS_DRY" -eq 1 ]; then
+    _rb_out=$(PI_RENDER_BUDGET=dry-run bash "$_rb_script" 2>&1) || PI_RB_RC=$?
+  else
+    _rb_out=$(bash "$_rb_script" 2>&1) || PI_RB_RC=$?
+  fi
+  while IFS= read -r _rb_l; do [ -n "$_rb_l" ] && info "  $_rb_l"; done <<<"$_rb_out"
+  if [ "$PI_RB_RC" -ne 0 ]; then
+    warn "Pi render-budget tuning did NOT apply (exit $PI_RB_RC) — see the RENDER-BUDGET lines above; setup continues (§11.4.304)"
+  fi
+fi
+
 # ─── 3. Install git hooks ────────────────────────────────────────────
 # Only real git hook names are installed (scripts/hooks/ also holds Claude Code
 # guards, test suites and caches that must never land in .git/hooks). A

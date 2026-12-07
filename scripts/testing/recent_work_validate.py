@@ -954,15 +954,34 @@ def do_write(root, args, entries) -> int:
         err(
             f"RECENT-WORK: NOTE -- 0 recent items; at least one source is absent ({absent})."
         )
+    # DEDUPE (measured 2026-12-07): the same test is mapped from several items, so it ran ONCE PER
+    # ITEM. cm_agent_type_label_mutation_test.sh ran 4 times at 300 s each for CON-066/044/015/016 --
+    # 1200 s of pure waste that also made 4 of the 9 reported "failures" the same single timeout.
+    # A test's verdict depends on the TREE, not on which item cited it, so one run answers all.
+    #
+    # Cached by the exact argv tuple (the runner is deterministic per tree). REFUSED is NOT cached --
+    # it never runs, so it costs nothing and must stay attributed to its own item.
+    _ran: dict[tuple, dict] = {}
     for item in data["items"]:
         for test in item["tests"]:
             if not test["runnable"]:
                 test["verdict"] = "REFUSED"
                 test["rc"] = None
                 continue
+            key = tuple(test["argv"])
+            if key in _ran:
+                if not args.quiet:
+                    err(f"  reuse {test['command']} ({item['id']}) -- already run for a sibling item")
+                test.update(_ran[key])
+                test["reused_from_sibling_item"] = True
+                continue
             if not args.quiet:
                 err(f"  run {test['command']} ({item['id']})")
             test.update(run_argv(root, test["argv"], args.timeout))
+            _ran[key] = {
+                k: v for k, v in test.items()
+                if k in ("verdict", "rc", "duration_s", "tail", "blind", "argv", "command", "path")
+            }
     t = totals(data["items"])
     verdict = overall_verdict(t)
     payload = {

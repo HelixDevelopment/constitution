@@ -1930,6 +1930,42 @@ main() {
     return 1
   fi
 
+  # §11.4.304: Pi's render budget. The tuning existed but NOTHING invoked it, so
+  # every host kept Pi's unbounded transcript render cost until a session died of
+  # it (§11.4.205). MEASURED: pi CPU 95% -> 38% once applied. The POLICY (opt-out,
+  # dry-run, refusal handling) lives in apply_pi_render_budget.sh so it cannot
+  # drift between this script and setup.sh (§11.4.227).
+  #
+  # It writes Pi's OWN user settings file (~/.pi/agent/settings.json, or
+  # PI_SETTINGS) — the only place Pi reads settings from, so a project-scoped copy
+  # would tune nothing. Only the two keys the tuner owns are touched, every other
+  # key is preserved, the run is idempotent, and nothing is created when no such
+  # file exists. A failure is a WARNING and never a failed update: a settings write
+  # must never break an update, and AGENT_EXTENSIONS_STRICT does not reach here
+  # (this is not extension wiring). Opt out with PI_RENDER_BUDGET=off.
+  local _rb_rc=0
+  local _rb_mode
+  _rb_mode=$(printf '%s' "${PI_RENDER_BUDGET:-apply}" | tr '[:upper:]' '[:lower:]')
+  if [ "$_rb_mode" = off ] || [ "$_rb_mode" = false ] || [ "$_rb_mode" = 0 ]; then
+    say "  PI_RENDER_BUDGET=off — Pi render-budget tuning skipped."
+  elif [ -z "$cdir" ]; then
+    say "  Pi render-budget tuning skipped: no constitution checkout to run it from"
+  elif [ ! -f "$cdir/scripts/agent_extensions/apply_pi_render_budget.sh" ]; then
+    warn "update.sh: render-budget policy script missing — Pi keeps its render cost (§11.4.304)"
+  else
+    local _rb_out=""
+    say "  applying the Pi render-budget tuning (settings: ${PI_SETTINGS:-${HOME:-}/.pi/agent/settings.json})"
+    if [ "$DRY" = 1 ]; then
+      _rb_out=$(PI_RENDER_BUDGET=dry-run bash "$cdir/scripts/agent_extensions/apply_pi_render_budget.sh" 2>&1) || _rb_rc=$?
+    else
+      _rb_out=$(bash "$cdir/scripts/agent_extensions/apply_pi_render_budget.sh" 2>&1) || _rb_rc=$?
+    fi
+    while IFS= read -r _rb_l; do [ -n "$_rb_l" ] && say "    $_rb_l"; done <<<"$_rb_out"
+    if [ "$_rb_rc" -ne 0 ]; then
+      warn "update.sh: Pi render-budget tuning did NOT apply (exit $_rb_rc) — see the RENDER-BUDGET lines above; the update itself is kept (§11.4.304)"
+    fi
+  fi
+
   # §11.4.177: keep the release shim current in the project this update just touched. Non-fatal.
   local _shim_helper
   _shim_helper="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/release/ensure_release_shim.sh"

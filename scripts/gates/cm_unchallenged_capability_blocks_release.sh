@@ -18,6 +18,26 @@
 # and requires a verdict record for THAT challenge at THE candidate artifact
 # fingerprint whose value is PASS. Anything less blocks.
 #
+# ── "Absent" is resolved against the TREE, not against the cell (§11.4.266(D)) ─
+# The anchor blocks a row "whose challenge is ABSENT". A ledger cell NAMES a
+# challenge; a name is not a challenge. So a path-shaped cell is resolved
+# against the project root and the named artifact MUST exist
+# (§11.4.201(11) — probe the artifact, not a declaration about it) before its
+# verdict is even consulted. A row naming a challenge that exists nowhere in
+# the tree is exactly the `coverage-theater` shape this whole anchor exists to
+# kill: "the metric lives in prose or a badge, not a failing gate".
+#
+# Two cell shapes are NOT resolvable here, and the gate says so instead of
+# guessing (§11.4.6):
+#   * OPAQUE — a registered identifier such as `helixqa:<bank>`, a URL, or a
+#     make target. Its existence is decided by its registry, not by this gate.
+#     Counted in SUMMARY as `unresolved=` and reported per row, NEVER failed:
+#     refusing here would be the §11.4.201(1) FALSE-POSITIVE that teaches a
+#     consumer to stop running the gate, and reporting it verified would be the
+#     §11.4.201(6) FALSE NULL. Neither error is this gate's to make.
+#   * WILDCARD — a cell naming a SET (`tests/*.sh`). Present only if it matches
+#     at least one file; a set that matches nothing is absent.
+##
 # ── Fail-closed by design, and why that is not a false positive ──────────────
 # An ABSENT verdict store, a verdict for a STALE fingerprint, and a verdict
 # that was never written are all the SAME verdict from this gate: BLOCK. That
@@ -34,10 +54,30 @@
 #     (exit 2). This gate cannot know which artifact is the release candidate,
 #     and inventing one would be exactly the §11.4.6 guess that makes a
 #     fingerprint-keyed verdict meaningless.
-#   * This gate proves each row HAS a fresh passing challenge. It does NOT
-#     prove the challenge is STRONG (oracle strength stays §11.4.245 +
-#     §11.4.107(10) + §1.1), and it does NOT judge the row's bluff type (that
-#     is CM-LEDGER-ROW-TYPED-FROM-CLOSED-VOCABULARY).
+#   * This gate proves each row HAS a fresh passing challenge IN THE TREE, with
+#     a verdict record for it. It does NOT prove the challenge is STRONG (oracle
+#     strength stays §11.4.245 + §11.4.107(10) + §1.1), and it does NOT judge
+#     the row's bluff type (that is CM-LEDGER-ROW-TYPED-FROM-CLOSED-VOCABULARY).
+#   * It resolves EXISTENCE, never runnability: no executable-bit assertion and
+#     no readability assertion. `bash tests/x.sh`, `pytest tests/x.py` and
+#     `helixqa run bank.yaml` are all legitimate runners, so an exec-bit
+#     requirement would be an INVENTED condition (§11.4.6) and a
+#     false-positive refusal (§11.4.201(1)); `-r` would answer for THIS process,
+#     which need not be the process that runs the challenge.
+#   * The verdict ROW is still a CLAIM. This gate proves the named challenge
+#     exists and carries a fresh PASS record at the candidate fingerprint; it
+#     does NOT prove that record was written by RUNNING that challenge
+#     (harness-written verdicts stay §11.4.115(F), tamper evidence §11.4.268,
+#     producer≠verifier §11.4.240).
+#   * An OPAQUE cell (registered identifier / URL / make target) cannot be
+#     resolved here; it is COUNTED (`unresolved=` in SUMMARY) and reported, so
+#     the honest blind side is visible rather than silent.
+#   * A cell carrying a test runner's NODE SELECTOR (`tests/x.py::TestA`) is
+#     resolved as that literal token and therefore FAILs CHALLENGE_NOT_FOUND;
+#     the FAIL line prints the exact path resolved, so the remedy (name the
+#     FILE) is visible. Node-id parsing is deliberately NOT implemented here —
+#     no consumer in this tree uses that cell shape, and inventing support for
+#     it would be speculative (§11.4.6).
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_unchallenged_capability_blocks_release.sh
@@ -56,29 +96,32 @@
 #   Every path and the fingerprint source are consumer DATA per §11.4.35.
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
-#   Per-row OK/FAIL lines naming the capability and the blocking reason, a
-#   SUMMARY line, and a final PASS/FAIL banner.
+#   Per-row OK/FAIL/NOTE lines naming the capability and the blocking reason, a
+#   SUMMARY line (carrying `rows=`, `fail=` and `unresolved=`), and a final
+#   PASS/FAIL banner.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
 #   None (read-only). The control needle uses its own mktemp scratch.
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash, awk, sed, tr. Sources lib_claim_ledger.sh (same directory). Parses
-#   clean under `bash -n` (§11.4.67).
+#   bash, awk, sed, tr, and the bash builtin `compgen` (wildcard cells only).
+#   Sources lib_claim_ledger.sh (same directory). Parses clean under `bash -n`
+#   (§11.4.67).
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §11.4.266(D) (this gate's mandate), §11.4.135 / §11.4.236 (absence blocks
 #   as a FAIL — the semantics this applies to the claim side),
 #   §11.4.115(F) (verdicts are machine-written and fingerprint-keyed),
-#   §11.4.201(1)(6)(7) (no false-positive refusal, no false null, structure not
-#   substring), §1.1 (paired mutation test
-#   cm_unchallenged_capability_blocks_release_mutation_test.sh).
+#   §11.4.201(1)(6)(7)(11) (no false-positive refusal, no false null, structure
+#   not substring, probe the artifact not a declaration about it), §1.1 (paired
+#   mutation test cm_unchallenged_capability_blocks_release_mutation_test.sh).
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 — no ledger present (vacuous), or every row has a PASS verdict at the
 #       candidate fingerprint.
-#   1 — at least one row is blocked (challenge absent / no verdict for the
-#       candidate / verdict not PASS), or the ledger has no challenge column.
+#   1 — at least one row is blocked (challenge absent from the cell OR from the
+#       tree / no verdict for the candidate / verdict not PASS), or the ledger
+#       has no challenge column.
 #   2 — BLIND / environment error (root absent, unreadable or unsupported
 #       ledger or verdict store, missing candidate fingerprint, or the parser
 #       could not be proven to see).
@@ -243,8 +286,51 @@ lookup_verdict() {
         END { if (!found) printf "" }'
 }
 
+# cl_challenge_path <cell> -> a single concrete path on stdout, or empty when
+# the cell is not a path this gate can resolve (opaque registered identifier).
+# STRUCTURAL, never substring (§11.4.201(7)(a)): a cell is a path because of
+# its SHAPE, not because a path-like word appears somewhere inside it.
+cl_challenge_path() {
+    local cell="$1" p=""
+    # one layer of surrounding quotes/backticks: a quoted cell is still a path
+    cell="${cell#\"}"; cell="${cell%\"}"
+    cell="${cell#\'}"; cell="${cell%\'}"
+    cell="${cell#\`}"; cell="${cell%\`}"
+    case "$cell" in
+        *://*) printf ''; return 0 ;;   # URL — identity lives at the remote
+    esac
+    case "$cell" in
+        [A-Za-z]*:*)
+            case "${cell#*:}" in
+                /*|./*) : ;;             # `file:/x` style path after a scheme
+                *) printf ''; return 0 ;; # `helixqa:bank` — a registry id
+            esac
+            ;;
+    esac
+    # A cell may name a COMMAND (`bash tests/route.sh`): take the FIRST token
+    # that structurally contains a `/` and is not an option. awk's split does
+    # no globbing, so a wildcard cell cannot fan out into extra tokens here.
+    p="$(printf '%s\n' "$cell" | awk '{
+        n = split($0, a, /[ \t]+/)
+        for (i = 1; i <= n; i++) { t = a[i]; if (t ~ /^-/) continue; if (t ~ /\//) { print t; exit } }
+    }')"
+    if [ -z "$p" ]; then
+        case "$cell" in
+            *[[:space:]]*) printf ''; return 0 ;;   # multi-token, no path token
+            *.sh|*.bash|*.py|*.js|*.ts|*.rb|*.pl|*.go|*.kt|*.java|*.c|*.cc|*.cpp|*.rs|*.yaml|*.yml|*.tsv|*.json|*.md)
+                p="$cell" ;;                        # bare filename with a path-ish extension
+            *) printf ''; return 0 ;;
+        esac
+    fi
+    # trailing punctuation from a prose-ish cell, and a leading ./
+    p="${p%[.,;:]}"
+    p="${p#./}"
+    printf '%s' "$p"
+}
+
 total=0
 fails=0
+unresolved=0
 rownum=1
 
 while IFS= read -r row; do
@@ -264,6 +350,37 @@ while IFS= read -r row; do
         continue
     fi
 
+    # §11.4.266(D): the NAMED challenge must be present in the TREE. A ledger
+    # cell is a NAME; this is the step that turns it into an artifact or blocks.
+    ch_path=""; ch_abs=""
+    ch_path="$(cl_challenge_path "$ch")"
+    if [ -z "$ch_path" ]; then
+        # Not resolvable here — counted and reported, never failed and never
+        # claimed verified (§11.4.201(1) false-positive guard on one side,
+        # §11.4.201(6) false null on the other).
+        unresolved=$((unresolved + 1))
+        echo "${GATE}: NOTE capability='${cap}' challenge='${ch}' challenge_identity=UNRESOLVED — this cell names a registered identifier, not a tree path; its existence is decided by its registry, not by this gate"
+    else
+        ch_abs="$(abspath "$ch_path")"
+        case "$ch_path" in
+            *'*'*|*'?'*|*'['*)
+                # a wildcard names a SET: present only if it matches >= 1 file
+                if [ -z "$(compgen -G "$ch_abs")" ]; then
+                    fails=$((fails + 1))
+                    echo "${GATE}: FAIL capability='${cap}' challenge='${ch}' reason=CHALLENGE_NOT_FOUND pattern='${ch_abs}' — the row names a challenge set that matches no file in the tree (§${ANCHOR}(D) a name is not a challenge)"
+                    continue
+                fi
+                ;;
+            *)
+                if [ ! -e "$ch_abs" ]; then
+                    fails=$((fails + 1))
+                    echo "${GATE}: FAIL capability='${cap}' challenge='${ch}' reason=CHALLENGE_NOT_FOUND path='${ch_abs}' — the row names a challenge that is absent from the tree (§${ANCHOR}(D) a name is not a challenge)"
+                    continue
+                fi
+                ;;
+        esac
+    fi
+
     vd="$(lookup_verdict "$ch")"
     if [ -z "$vd" ]; then
         fails=$((fails + 1))
@@ -276,10 +393,11 @@ while IFS= read -r row; do
         echo "${GATE}: FAIL capability='${cap}' challenge='${ch}' reason=CHALLENGE_NOT_PASS verdict='${vd}'"
         continue
     fi
-    [ -n "$quiet" ] || echo "${GATE}: OK capability='${cap}' challenge='${ch}' verdict='${vd}' fingerprint='${candidate}'"
+    if [ -n "$ch_path" ]; then ch_extra=" challenge_path='${ch_abs}'"; else ch_extra=" challenge_identity=UNRESOLVED"; fi
+    [ -n "$quiet" ] || echo "${GATE}: OK capability='${cap}' challenge='${ch}'${ch_extra} verdict='${vd}' fingerprint='${candidate}'"
 done < <(printf '%s\n' "$data_rows")
 
-echo "${GATE}: SUMMARY ledger=${ledger} verdicts=${verdicts} candidate=${candidate} rows=${total} fail=${fails}"
+echo "${GATE}: SUMMARY ledger=${ledger} verdicts=${verdicts} candidate=${candidate} rows=${total} fail=${fails} unresolved=${unresolved}"
 
 if [ "$fails" -gt 0 ]; then
     echo "${GATE}: FAIL — ${fails}/${total} advertised capability row(s) have no PASSing challenge at the release-candidate fingerprint; §${ANCHOR}(D) blocks the release exactly as a FAILing challenge does" >&2
