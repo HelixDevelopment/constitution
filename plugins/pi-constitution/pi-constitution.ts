@@ -69,7 +69,36 @@ const DETECT_LEGACY_REL = "constitution"
 const DETECT_ANCHOR_NEEDLE = "§11.4."
 const DETECT_ANCHOR_MIN = 500
 
-async function detectConstitution(root, io) {
+const DETECT_WALKUP_MAX_DEPTH = 16
+
+// Resolve the project root from an arbitrary cwd (BUG 1, 2026-12-07): the
+// nearest ancestor (self included) holding a `.git` entry or the canonical
+// triad. Lexical walk only (no symlink resolution), so a symlinked path can
+// never escape to its link target's parents. Bounded by depth, never checks
+// or crosses $HOME or "/", and falls back to the start dir when nothing found.
+async function findDetectRoot(start, io) {
+  const home = typeof process !== "undefined" && process.env && process.env.HOME ? process.env.HOME.replace(/\/+$/, "") : null
+  let p = start.length > 1 ? start.replace(/\/+$/, "") : start
+  for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
+    if (p === "" || p === "/" || (home && p === home)) return start
+    if (await io.pathExists(`${p}/.git`)) return p
+    let triad = true
+    for (const f of DETECT_CANONICAL_TRIAD) {
+      if (!(await io.fileExists(`${p}/${f}`))) {
+        triad = false
+        break
+      }
+    }
+    if (triad) return p
+    const up = p.replace(/\/[^/]*$/, "")
+    if (up === p) return start
+    p = up
+  }
+  return start
+}
+
+async function detectConstitution(startDir, io) {
+  const root = await findDetectRoot(startDir, io)
   const submodulePath = `${root}/${DETECT_SUBMODULE_REL}`
   const legacyPath = `${root}/${DETECT_LEGACY_REL}`
   const hasTriad = async (base) => {

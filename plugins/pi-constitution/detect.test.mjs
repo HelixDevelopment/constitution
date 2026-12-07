@@ -297,6 +297,89 @@ await record("i/self-with-broken-git-probe: .git entry rescues self detection", 
   return `state=${d.state} gitRootSource=${d.evidence.gitRootSource}`
 })
 
+// (j) WALK-UP (BUG 1, 2026-12-07): cwd in a SUBDIRECTORY must resolve to the
+//     enclosing repo root, not be judged at the subdirectory itself.
+await record("j1/walkup-self: scripts/ subdir of the canon repo => self", async () => {
+  const d = await detectConstitution(path.join(REPO_ROOT, "scripts"), io)
+  assert.equal(d.state, "self", `expected self, got ${d.state}`)
+  assert.equal(d.path, REPO_ROOT)
+  return constitutionDiagnosisLine(d)
+})
+
+await record("j2/walkup-self: plugins/pi-constitution/ subdir of the canon repo => self", async () => {
+  const d = await detectConstitution(HERE, io)
+  assert.equal(d.state, "self", `expected self, got ${d.state}`)
+  assert.equal(d.path, REPO_ROOT)
+  return constitutionDiagnosisLine(d)
+})
+
+await record("j3/walkup-consumer: nested subdir of a consumer with bound submodule", async () => {
+  const proj = path.join(tmp, "walk-consumer")
+  fs.mkdirSync(proj, { recursive: true })
+  gitInit(proj)
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  const deep = path.join(proj, "src", "deep", "er")
+  fs.mkdirSync(deep, { recursive: true })
+  const d = await detectConstitution(deep, io)
+  assert.equal(d.state, `submodule:${proj}/submodules/constitution`)
+  return constitutionDiagnosisLine(d)
+})
+
+await record("j4/walkup-unbound: git project subdir with NO constitution stays missing", async () => {
+  const proj = path.join(tmp, "walk-unbound")
+  fs.mkdirSync(proj, { recursive: true })
+  gitInit(proj)
+  const deep = path.join(proj, "src", "a")
+  fs.mkdirSync(deep, { recursive: true })
+  const d = await detectConstitution(deep, io)
+  assert.equal(d.state, "missing")
+  assert.equal(d.path, null)
+  return constitutionDiagnosisLine(d)
+})
+
+await record("j5/walkup-nogit: plain tmp dir without .git stays missing", async () => {
+  const dir = path.join(tmp, "walk-nogit", "x", "y")
+  fs.mkdirSync(dir, { recursive: true })
+  const d = await detectConstitution(dir, io)
+  assert.equal(d.state, "missing")
+  return constitutionDiagnosisLine(d)
+})
+
+await record("j6/walkup-symlink: symlinked subdir path resolves, never escapes to link-target parents", async () => {
+  const proj = path.join(tmp, "walk-sym")
+  fs.mkdirSync(path.join(proj, "sub"), { recursive: true })
+  gitInit(proj)
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  const outside = path.join(tmp, "walk-sym-outside")
+  fs.mkdirSync(outside, { recursive: true })
+  gitInit(outside) // a different, unbound repo
+  const link = path.join(proj, "sub", "link")
+  fs.symlinkSync(outside, link)
+  // cwd via the symlink: the link target is itself a (unbound) git work tree,
+  // so root is the lexical link path; the walk must NOT hop to the target's
+  // real parents (tmp) nor adopt the bound proj as an unrelated sibling.
+  const d = await detectConstitution(link, io)
+  assert.equal(d.root, link, `root escaped: ${d.root}`)
+  assert.equal(d.state, "missing")
+  return `root=${d.root} state=${d.state}`
+})
+
+await record("j7/walkup-bounded: never walks above HOME", async () => {
+  const savedHome = process.env.HOME
+  try {
+    const fakeHome = path.join(tmp, "fakehome")
+    fs.mkdirSync(path.join(fakeHome, "w", "p"), { recursive: true })
+    gitInit(fakeHome) // dotfiles-style repo AT home must not be adopted
+    process.env.HOME = fakeHome
+    const d = await detectConstitution(path.join(fakeHome, "w", "p"), io)
+    assert.equal(d.state, "missing")
+    assert.ok(d.root !== fakeHome, "walked up into HOME")
+    return `root=${d.root}`
+  } finally {
+    process.env.HOME = savedHome
+  }
+})
+
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
