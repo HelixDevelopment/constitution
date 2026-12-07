@@ -3063,7 +3063,12 @@ def excl_check(lock_path, rows):
             f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it as a regular file"
         ]
     want = {p_: hashlib.sha256(n.encode()).hexdigest()[:16] for p_, n in ex}
-    probs = [f"{lock_path}: {x}" for x in acc_problems(acc, adopted)]
+    # ACCUMULATE, never rebind: this was `probs = [...]`, which silently DISCARDED the R-05 refusals appended
+    # above (an absent ratchet baseline, a half-declared one, a set over its ceiling) and made --verify-manifest
+    # -- the pre-build gate -- answer MANIFEST-OK rc 0 exactly when its own ratchet input was missing. A gate that
+    # passes when its input is absent is a fail-open inversion of section 11.4.252, and the missing file is the
+    # state an accident produces.
+    probs += [f"{lock_path}: {x}" for x in acc_problems(acc, adopted)]
     if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):
         probs.append(
             f"{lock_path}: body does not match its last `# accepted ... set=` line (edited by hand?)"
@@ -3755,7 +3760,7 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     path = cursor_path or _mutation_cursor_path()
     start = 0
     try:
-        with open(path) as fh:
+        with open(path) as fh:  # io: not-gov (the heavy-rotation cursor, engine state)
             start = int(_json.load(fh).get("cursor", 0)) % pool
     except (OSError, ValueError, _json.JSONDecodeError):
         start = 0
@@ -3769,7 +3774,7 @@ def apply_heavy_rotation(units, n, cursor_path=None):
         if d:
             os.makedirs(d, exist_ok=True)
         tmp = path + ".tmp"
-        with open(tmp, "w") as fh:
+        with open(tmp, "w") as fh:  # io: write (the heavy-rotation cursor, engine state)
             _json.dump({"cursor": nxt, "pool": pool}, fh, sort_keys=True)
             fh.write("\n")
         os.replace(tmp, path)
