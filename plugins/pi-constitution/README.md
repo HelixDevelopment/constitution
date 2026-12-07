@@ -265,7 +265,7 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 
 The handler receives Pi's `SessionStartEvent` (`{ type: "session_start", reason }`) and `ExtensionContext` (`{ cwd, ui, ... }`). It:
 
-1. Computes `cPath = <cwd>/submodules/constitution`
+1. Resolves the project root by walking up from `ctx.cwd` (nearest ancestor that binds the constitution, else holds `.git` or the canonical triad; bounded to 16 levels, never above `$HOME`; falls back to `ctx.cwd`), then computes `cPath = <root>/submodules/constitution`
 2. Runs `test -d <cPath>` — if absent, records `constitution_submodule_missing`
 3. Runs `git -C <cPath> rev-parse HEAD` — records submodule HEAD
 4. `cat`s each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` — records presence

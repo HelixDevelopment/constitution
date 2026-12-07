@@ -246,7 +246,7 @@ The mandate section is not referenced in `Constitution.md`, `CLAUDE.md`, or `AGE
 
 | Cause | Fix |
 | --- | --- |
-| Running from wrong directory | `ctx.cwd` is the Pi session's cwd; ensure you're in the project root that contains `submodules/constitution` |
+| Running from wrong directory | The project root is found by walking up from the Pi session's cwd (nearest ancestor that binds the constitution, else holds `.git` or the canonical triad, at most 16 levels, never above `$HOME`); if the walk finds nothing it uses the cwd itself, so start Pi inside the project |
 | Submodule not initialized | `git submodule update --init submodules/constitution` |
 | File permissions | Ensure the governance files are readable: `ls -la submodules/constitution/Constitution.md` |
 | Stale submodule pointer | The parent's gitlink points to an old HEAD; run `git submodule update --remote submodules/constitution` |

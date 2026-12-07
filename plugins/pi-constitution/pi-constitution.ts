@@ -71,25 +71,35 @@ const DETECT_ANCHOR_MIN = 500
 
 const DETECT_WALKUP_MAX_DEPTH = 16
 
-// Resolve the project root from an arbitrary cwd (BUG 1, 2026-12-07): the
-// nearest ancestor (self included) holding a `.git` entry or the canonical
-// triad. Lexical walk only (no symlink resolution), so a symlinked path can
-// never escape to its link target's parents. Bounded by depth, never checks
-// or crosses $HOME or "/", and falls back to the start dir when nothing found.
+// Does `base` hold the full canonical triad?
+async function detectHasTriadAt(base, io) {
+  for (const f of DETECT_CANONICAL_TRIAD) {
+    if (!(await io.fileExists(`${base}/${f}`))) return false
+  }
+  return true
+}
+
+// Resolve the project root from an arbitrary cwd (BUG 1, 2026-12-07). Walking up
+// from cwd, the first ancestor (self included) that is ANY of, checked in this
+// order at each step: (1) binds the constitution (`submodules/constitution` or
+// `constitution/` holding the triad) - the nearest binding wins even inside an
+// outer git work tree (monorepo package), as in find_constitution.sh phase 1;
+// (2) holds a `.git` entry; (3) holds the canonical triad itself. Lexical walk
+// only (no symlink resolution), so a symlinked path can never escape to its
+// link target's parents. Bounded by depth (the start dir plus 15 ancestors),
+// never checks or crosses $HOME (compared lexically AND by real path) or "/",
+// and falls back to the START dir when nothing is found. A non-string or empty
+// start is returned unchanged (as the pre-walk-up code tolerated it).
 async function findDetectRoot(start, io) {
+  if (typeof start !== "string" || start === "") return start
   const home = typeof process !== "undefined" && process.env && process.env.HOME ? process.env.HOME.replace(/\/+$/, "") : null
   let p = start.length > 1 ? start.replace(/\/+$/, "") : start
   for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
-    if (p === "" || p === "/" || (home && p === home)) return start
+    if (p === "" || p === "/") return start
+    if (home && (p === home || (await io.samePath(p, home)))) return start
+    if ((await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) || (await detectHasTriadAt(`${p}/${DETECT_LEGACY_REL}`, io))) return p
     if (await io.pathExists(`${p}/.git`)) return p
-    let triad = true
-    for (const f of DETECT_CANONICAL_TRIAD) {
-      if (!(await io.fileExists(`${p}/${f}`))) {
-        triad = false
-        break
-      }
-    }
-    if (triad) return p
+    if (await detectHasTriadAt(p, io)) return p
     const up = p.replace(/\/[^/]*$/, "")
     if (up === p) return start
     p = up
@@ -101,12 +111,7 @@ async function detectConstitution(startDir, io) {
   const root = await findDetectRoot(startDir, io)
   const submodulePath = `${root}/${DETECT_SUBMODULE_REL}`
   const legacyPath = `${root}/${DETECT_LEGACY_REL}`
-  const hasTriad = async (base) => {
-    for (const f of DETECT_CANONICAL_TRIAD) {
-      if (!(await io.fileExists(`${base}/${f}`))) return false
-    }
-    return true
-  }
+  const hasTriad = (base) => detectHasTriadAt(base, io)
 
   const rootTriad = await hasTriad(root)
   const submoduleTriad = await hasTriad(submodulePath)

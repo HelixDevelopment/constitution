@@ -7,6 +7,16 @@ Types: `Added`, `Changed`, `Fixed`, `Removed`, `Security`
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Detection resolves the project root by walking up from `ctx.cwd` (nearest ancestor that binds the constitution, then `.git`, then the canonical triad; max 16 levels; never above `$HOME`, compared lexically and by real path) instead of judging `ctx.cwd` directly. A subdirectory of the canon now reports `self`, and a monorepo package that binds its own constitution is found before the outer `.git`.
+- A non-string cwd keeps returning `missing` instead of throwing.
+- `detect.test.mjs` is now 27 cases (was 11); fixtures no longer depend on `$TMPDIR` ancestry; test `h` no longer compares a checkout with itself or with another checkout; `detect.mutation.mjs` is a paired mutation check (15 mutations).
+
+---
+
 ## [1.0.0] — 2026-11-25
 
 ### Added

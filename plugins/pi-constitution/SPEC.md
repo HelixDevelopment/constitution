@@ -218,7 +218,7 @@ registerTool({
 - `pi-constitution`
 
 **Guard logic:**
-1. `test -d <cwd>/submodules/constitution`
+1. `test -d <root>/submodules/constitution`, where `<root>` is resolved by walking up from `ctx.cwd` (see 5.1)
 2. If absent → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`
 3. If user declines → return `{ block: true, reason: "..." }`
 4. If user accepts or submodule present → return `undefined` (allow)
@@ -233,7 +233,8 @@ registerTool({
 START
   │
   ▼
-cPath = ctx.cwd + "/submodules/constitution"
+root = findDetectRoot(ctx.cwd)   # walk-up: nearest binding ancestor, else .git/triad, <=16 levels, never above $HOME
+cPath = root + "/submodules/constitution"
   │
   ▼
 test -d cPath ──NO──► record constitution_submodule_missing ──► RETURN (partial audit)
