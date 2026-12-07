@@ -99,7 +99,7 @@
 #   2. `none` was overstated by an instrument that could not see a directory.
 #
 # metric	ceiling
-artefact	0
-unknown	234
+artefact	2	# CORRECTED 2026-12-07: was 0. The 0 was NEVER MEASURED — it was actual=0 while 94 of 347 gates were `unknown` (unclassified), so "no gate is artefact-class" was a consequence of not looking, not a finding. Resolving 30 unknowns surfaced 2 GENUINE artefact-class pairs (verified by hand: cm_unchallenged_capability_blocks_release's fixture only `mkdir -p "$D/docs"` — 0 constructs create tests/ or any runnable challenge, so its T1 PASSES without the capability existing; cm_bridge_layer_presence mutates a JSON declaration and never touches a Bridge layer). One-time correction; from here it MAY ONLY DECREASE.
+unknown	64	# LOWERED 2026-12-07 from 234: actual reached 64 by reading 30 real mutation-test bodies (not by declaring them). A ceiling above the measured value lets the count grow BACK to the old level, so the gain was not locked. 64 now locks it; may only decrease.
 none	1
 condition	11

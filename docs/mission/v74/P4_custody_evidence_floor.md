@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T10:26:36Z |
+| Last modified | 2026-12-07T01:15:49Z |
 | Status | active |
 
 ## Table of contents
@@ -13,6 +13,7 @@
 - [Why — and this is the correct behaviour](#why-and-this-is-the-correct-behaviour)
 - [What CON-411 actually needs](#what-con-411-actually-needs)
 - [CON-313 has a different, structural blocker](#con-313-has-a-different-structural-blocker)
+- [Round 2 (2026-12-07): three closed, the rest measured instead of faked](#round-2-2026-12-07-three-closed-the-rest-measured-instead-of-faked)
 - [Honest verdict](#honest-verdict)
 
 ## What I tried
@@ -69,6 +70,43 @@ a guard under the current schema at all.
 This is a schema gap, not an item defect: the custody schema assumes shell-executable guards
 and has no representation for a Go/pytest-style test entry point. Closing it needs either a
 thin executable wrapper per such guard, or a schema extension for runner-invoked guards.
+
+## Round 2 (2026-12-07): three closed, the rest measured instead of faked
+
+`custody_sweep.py --config config/custody.conf` moved from
+`complete=46 incomplete=58 ratchet=47 new=11` to
+`complete=49 incomplete=55 ratchet=45 new=10`.
+
+Closed with a real five-link chain each (`runtime` class, live target identity, distinct
+fingerprints, three identical GREEN iterations):
+
+| Item | Guard | RED (pre-fix) | GREEN (current) |
+|---|---|---|---|
+| CON-269 | `scripts/custody/guards/con269_doc_reachability_index_live.sh` | `94770bb6^` index: 1320 of 1556 docs unreached, exit 1 | 0 unreached, exit 0 |
+| CON-144 | `scripts/custody/guards/con144_env_census_blk_read_order_live.sh` | `77553d02^`: `BLK  read-before-assign  118`, exit 1 | no row, exit 0 |
+| CON-631 | `scripts/custody/guards/con631_env_census_ambient_read_live.sh` | `e324a532^`: `DOCS_CHAIN_BIN  ambient  17`, exit 1 | `DOCS_CHAIN_BIN  guarded  23`, exit 0 |
+
+CON-144 and CON-631 were in the ratchet snapshot and are now `SHRINKABLE`. The snapshot could
+**not** be lowered in this pass: `--write-baseline` refuses (`RATCHET-WRITE-REFUSED`) because the
+live unguarded set still contains the 10 `new` items that are not in the snapshot, and the
+tool refuses to write a set that is not a subset of the committed one (§11.4.135(5)). The
+snapshot therefore still holds 47 entries, 2 of them resolved.
+
+The remaining items were measured rather than closed. Each row is a command that was run in
+this session and the result it printed:
+
+| Item | Measured blocker |
+|---|---|
+| CON-096 | `sh scripts/multitrack/test_multitrack_supervisor_wiring.sh` exits **77**: "the RB-05 mock claude is not reachable (no outer project root above /home/milosvasic/Projects/constitution, no MT_TEST_MOCK_CLAUDE)" — the consumer fixture `scripts/multitrack/rb05_fixtures/mock_claude.sh` does not exist in this repository, and §11.4.289(B) forbids a double-served PASS as evidence outside unit tests |
+| CON-009 | `bash scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh` prints `SUMMARY pass=112 fail=1` and exits **1** after **3m03s**; a guard asserting GREEN cannot pass at HEAD, and one pair is 4 runs (about 15 minutes) |
+| CON-436 | its existing guard `con436_fetched_ref_collision_live.sh` exits **2**: "FAIL L2: SKIPPED-INSTRUMENT-BLIND — no gitleaks channel is available on this host" |
+| CON-313 | the schema gap recorded above: its guard is a Go test at mode 644 and the schema requires an executable `guard_path` |
+| CON-399 | `git show 5da39508^:docs/qa/engine_created_at_2026_11_13/apply_restore_plan.sh` — the **pre-fix blob does not exist** (the file first appears in the fix commit), and the current header still documents "Rows are applied ONE BY ONE": the item was closed as a documented limit, so there is no behavioural polarity to observe |
+| CON-271 | the item-level seam is the deferred gate `CM-COMMIT-NAMES-ROADMAP-ITEM` (`OWED-GATE-175` in `scripts/gates/gate_ledger_deferrals.tsv`), i.e. no executable detector exists to observe |
+
+CON-008, CON-176, CON-252 and CON-171 were **not** investigated far enough in this pass to
+state a blocker, and no pair was written for them. They stay `new` honestly rather than
+closed by invention.
 
 ## Honest verdict
 
