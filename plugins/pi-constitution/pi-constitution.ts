@@ -79,26 +79,62 @@ async function detectHasTriadAt(base, io) {
   return true
 }
 
+// Lexically collapse `.`, `..` and repeated/trailing slashes of an ABSOLUTE path
+// (no filesystem access, symlinks untouched). Non-absolute input is returned as is.
+function detectNormalizePath(p) {
+  if (p.length === 0 || p[0] !== "/") return p
+  const out = []
+  for (const seg of p.split("/")) {
+    if (seg === "" || seg === ".") continue
+    if (seg === "..") out.pop()
+    else out.push(seg)
+  }
+  return "/" + out.join("/")
+}
+
 // Resolve the project root from an arbitrary cwd (BUG 1, 2026-12-07). Walking up
-// from cwd, the first ancestor (self included) that is ANY of, checked in this
-// order at each step: (1) binds the constitution (`submodules/constitution` or
-// `constitution/` holding the triad) - the nearest binding wins even inside an
-// outer git work tree (monorepo package), as in find_constitution.sh phase 1;
-// (2) holds a `.git` entry; (3) holds the canonical triad itself. Lexical walk
-// only (no symlink resolution), so a symlinked path can never escape to its
-// link target's parents. Bounded by depth (the start dir plus 15 ancestors),
-// never checks or crosses $HOME (compared lexically AND by real path) or "/",
-// and falls back to the START dir when nothing is found. A non-string or empty
-// start is returned unchanged (as the pre-walk-up code tolerated it).
+// from cwd (after lexical normalisation), the walk stops at the FIRST directory
+// (self included) that is any of: a project root holding a `.git` entry (file or
+// directory); a directory holding the canonical triad itself; or a directory
+// that BINDS the constitution (`submodules/constitution`, or `constitution/`
+// holding the triad). A binder counts only when it is the start dir, holds its
+// own `.git`, or sits inside a git work tree (a `.git` ancestor before HOME or
+// the depth cap): this keeps a monorepo package that binds its own constitution
+// (found before the outer `.git`) while a plain parent folder that merely holds
+// a canon checkout (e.g. ~/Projects) is NOT adopted as this project's binding.
+// A `submodules/` directory is never itself a binder via its `constitution/`
+// child (that child is the submodule of the project above it). The order of the
+// three stop rules within ONE directory cannot change the result (all return
+// that directory); across directories the nearest one wins. Lexical walk only
+// (no symlink resolution), so a symlinked path never escapes to its link
+// target's parents. Bounded by depth (the start dir plus 15 ancestors), never
+// checks or crosses $HOME (compared lexically AND by real path) or "/", and
+// falls back to the START dir when nothing is found. A non-string or empty
+// start is returned unchanged.
 async function findDetectRoot(start, io) {
   if (typeof start !== "string" || start === "") return start
-  const home = typeof process !== "undefined" && process.env && process.env.HOME ? process.env.HOME.replace(/\/+$/, "") : null
-  let p = start.length > 1 ? start.replace(/\/+$/, "") : start
+  const home = typeof process !== "undefined" && process.env && process.env.HOME ? detectNormalizePath(process.env.HOME) : null
+  let p = start.length > 1 ? detectNormalizePath(start) : start
+  const isHome = async (d) => !!home && (d === home || (await io.samePath(d, home)))
   for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
     if (p === "" || p === "/") return start
-    if (home && (p === home || (await io.samePath(p, home)))) return start
-    if ((await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) || (await detectHasTriadAt(`${p}/${DETECT_LEGACY_REL}`, io))) return p
-    if (await io.pathExists(`${p}/.git`)) return p
+    if (await isHome(p)) return start
+    const ownGit = await io.pathExists(`${p}/.git`)
+    const underSubmodulesDir = /\/submodules$/.test(p)
+    const binds =
+      (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) ||
+      (!underSubmodulesDir && (await detectHasTriadAt(`${p}/${DETECT_LEGACY_REL}`, io)))
+    if (binds) {
+      if (i === 0 || ownGit) return p
+      // A binder without its own .git counts only inside a git work tree.
+      let q = p.replace(/\/[^/]*$/, "")
+      for (let k = i + 1; k < DETECT_WALKUP_MAX_DEPTH && q !== "" && q !== "/"; k++) {
+        if (await isHome(q)) break
+        if (await io.pathExists(`${q}/.git`)) return p
+        q = q.replace(/\/[^/]*$/, "")
+      }
+    }
+    if (ownGit) return p
     if (await detectHasTriadAt(p, io)) return p
     const up = p.replace(/\/[^/]*$/, "")
     if (up === p) return start

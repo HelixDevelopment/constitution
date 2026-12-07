@@ -218,8 +218,8 @@ registerTool({
 - `pi-constitution`
 
 **Guard logic:**
-1. `test -d <root>/submodules/constitution`, where `<root>` is resolved by walking up from `ctx.cwd` (see 5.1)
-2. If absent → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`
+1. Detect the constitution state from `<root>`, resolved by walking up from `ctx.cwd` (see 5.1)
+2. If the state is `missing` (neither `self`, nor a bound `submodules/constitution`, nor a legacy `constitution/`) → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`; any other state allows without a prompt
 3. If user declines → return `{ block: true, reason: "..." }`
 4. If user accepts or submodule present → return `undefined` (allow)
 
@@ -233,11 +233,11 @@ registerTool({
 START
   │
   ▼
-root = findDetectRoot(ctx.cwd)   # walk-up: nearest binding ancestor, else .git/triad, <=16 levels, never above $HOME
+root = findDetectRoot(ctx.cwd)   # walk-up, nearest first: first dir with .git / canonical triad / (qualified) binding; <=16 levels; never above $HOME
 cPath = root + "/submodules/constitution"
   │
   ▼
-test -d cPath ──NO──► record constitution_submodule_missing ──► RETURN (partial audit)
+state(root) == missing ──YES──► record constitution_submodule_missing ──► RETURN (partial audit)
   │ YES
   ▼
 git -C cPath rev-parse HEAD ──► record submoduleHead

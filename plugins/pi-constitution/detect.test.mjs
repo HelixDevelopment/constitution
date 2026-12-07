@@ -18,12 +18,25 @@
 //
 // Run: node plugins/pi-constitution/detect.test.mjs
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+// R2-2 scrub block (one per file): the repository-locating git variables the
+// canon's CL_GIT_SCRUB_VARS names, plus every GIT_CONFIG* variable, are removed
+// from this process BEFORE any git call, so an exported GIT_DIR (git hook,
+// wrapper) can never redirect the fixtures' `git init` / `git config` into a
+// foreign repository.
+function scrubbedEnv(env = process.env) {
+  const out = { ...env }
+  for (const k of Object.keys(out)) {
+    if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|SHALLOW_FILE|GRAFT_FILE|REPLACE_REF_BASE|NO_REPLACE_OBJECTS|QUARANTINE_PATH|INTERNAL_SUPER_PREFIX)$/.test(k) || /^GIT_CONFIG/.test(k)) delete out[k]
+  }
+  return out
+}
+for (const k of Object.keys(process.env)) if (!(k in scrubbedEnv())) delete process.env[k]
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // Mutation mode (§1.1): detect.mutation.mjs points this at a mutated COPY of the
 // shipped file so the same assertions are proven load-bearing. Default: shipped.
@@ -136,8 +149,9 @@ function record(name, fn) {
   return (async () => {
     try {
       const note = await fn()
-      results.push({ name, ok: true, note })
-      console.log(`PASS ${name}${note ? ` :: ${note}` : ""}`)
+      // R2-7: a SKIP is never counted as a PASS (§11.4.3 / §11.4.289(E)).
+      results.push({ name, ok: true, skip: typeof note === "string" && /(^|:: )SKIP\b/.test(note) || (typeof note === "string" && note.startsWith("SKIP")), note })
+      console.log(`${results[results.length - 1].skip ? "SKIP" : "PASS"} ${name}${note ? ` :: ${note}` : ""}`)
     } catch (err) {
       results.push({ name, ok: false, note: String(err.message ?? err) })
       console.log(`FAIL ${name} :: ${err.message ?? err}`)
@@ -216,6 +230,7 @@ await record("d/not-self-no-git: triad + index without being a git root", async 
 await record("d2/not-self-lone-file: only Constitution.md present", async () => {
   const dir = path.join(tmp, "lone-file")
   fs.mkdirSync(dir, { recursive: true })
+  gitInit(dir) // R2-6: independent of $TMPDIR ancestry
   fs.writeFileSync(path.join(dir, "Constitution.md"), "# stub\n§11.4.35\n")
   const d = await detectConstitution(dir, io)
   assert.equal(d.state, "missing")
@@ -515,6 +530,113 @@ await record("j10/non-string-cwd: undefined cwd => missing, no throw", async () 
   assert.equal(d.state, "missing")
 })
 
+// j11 (R2-1, review round 2): a binding found at an INTERMEDIATE directory that is
+//     not a project root must not be adopted. HOME is pointed at a sandbox dir so
+//     the walk is bounded and independent of $TMPDIR ancestry.
+const withHome = async (home, fn) => {
+  const saved = process.env.HOME
+  process.env.HOME = home
+  try {
+    return await fn()
+  } finally {
+    process.env.HOME = saved
+  }
+}
+await record("j11a/not-a-project-parent: non-git dir beside a canon checkout in a Projects folder stays missing", async () => {
+  const outer = path.join(tmp, "h11a-outer")
+  const home = path.join(outer, "home")
+  fs.mkdirSync(home, { recursive: true })
+  gitInit(outer) // a .git above HOME: still must not make the Projects folder a binder
+  const projects = path.join(home, "Projects")
+  writeTriad(path.join(projects, "constitution")) // a canon checkout, NO .git on Projects
+  const cwd = path.join(projects, "newproj")
+  fs.mkdirSync(cwd, { recursive: true })
+  await withHome(home, async () => {
+    const d = await detectConstitution(cwd, io)
+    assert.equal(d.state, "missing", `got ${d.state} (root=${d.root})`)
+    assert.equal(d.root, cwd)
+  })
+})
+await record("j11b/submodules-dir: cwd in an uninitialised submodule dir resolves to the consumer, not to submodules/", async () => {
+  const consumer = path.join(tmp, "consumer11b")
+  fs.mkdirSync(path.join(consumer, "submodules", "engine"), { recursive: true })
+  gitInit(consumer)
+  writeTriad(path.join(consumer, "submodules", "constitution"))
+  const expected = `submodule:${consumer}/submodules/constitution`
+  for (const cwd of [path.join(consumer, "submodules", "engine"), path.join(consumer, "submodules")]) {
+    const d = await detectConstitution(cwd, io)
+    assert.equal(d.state, expected, `cwd=${cwd}: got ${d.state}`)
+    assert.equal(d.root, consumer)
+  }
+})
+
+// j13 (R2-3): `..` segments are collapsed lexically before the walk, so the
+//     "never above HOME" bound holds. samePath disabled so only lexical logic counts.
+await record("j13/dotdot-vs-home: cwd with .. segments staying inside HOME never adopts a binding at HOME", async () => {
+  const outer13 = path.join(tmp, "h13-outer")
+  const home = path.join(outer13, "home")
+  fs.mkdirSync(path.join(home, "a"), { recursive: true })
+  gitInit(outer13)
+  gitInit(path.join(home, "a")) // a nested repo inside HOME: un-collapsed `a/..` would make HOME's binder adoptable
+  fs.mkdirSync(path.join(home, "b"), { recursive: true })
+  writeTriad(path.join(home, "constitution"))
+  await withHome(home, async () => {
+    const d = await detectConstitution(`${home}/a/../b`, { ...io, samePath: async () => false })
+    assert.equal(d.state, "missing", `got ${d.state} (root=${d.root})`)
+  })
+})
+
+// j14 (R2-4): a `.git` FILE (submodule checkout / linked worktree) stops the walk
+//     exactly like a `.git` directory.
+await record("j14/gitfile-stop: a .git FILE stops the walk (non-binding submodule checkout inside a binding consumer)", async () => {
+  const consumer = path.join(tmp, "consumer14")
+  const sub = path.join(consumer, "sub")
+  fs.mkdirSync(path.join(sub, "src"), { recursive: true })
+  gitInit(consumer)
+  writeTriad(path.join(consumer, "submodules", "constitution"))
+  fs.writeFileSync(path.join(sub, ".git"), "gitdir: ../.git/modules/sub\n")
+  const d = await detectConstitution(path.join(sub, "src"), io)
+  assert.equal(d.root, sub, `walk did not stop at the .git file: root=${d.root}`)
+  assert.equal(d.state, "missing")
+})
+
+// j15 (R2-5): a binding AT HOME is never adopted (the HOME guard runs before the
+//     binding probe). A .git above HOME makes the binding adoptable by the
+//     R2-1 rule, so only the guard order keeps it out.
+await record("j15/home-binding: binding at HOME itself is not adopted from a subdir", async () => {
+  const outer = path.join(tmp, "h15")
+  const home = path.join(outer, "home")
+  fs.mkdirSync(path.join(home, "sub"), { recursive: true })
+  gitInit(outer)
+  writeTriad(path.join(home, "constitution"))
+  await withHome(home, async () => {
+    const d = await detectConstitution(path.join(home, "sub"), io)
+    assert.equal(d.state, "missing", `got ${d.state} (root=${d.root})`)
+    assert.equal(d.root, path.join(home, "sub"))
+  })
+})
+
+// j12 (R2-2, data safety): exported repository-locating git variables must not let
+//     the suite touch an unrelated repository. Re-runs this very file as a child
+//     with GIT_DIR pointing at a victim repo and asserts the victim is untouched.
+if (!process.env.PI_CONSTITUTION_TEST_CHILD) {
+  await record("j12/git-env-scrub: a set GIT_DIR cannot alter an unrelated repository", async () => {
+    const victim = path.join(tmp, "victim")
+    fs.mkdirSync(victim, { recursive: true })
+    execFileSync("git", ["-C", victim, "init", "-q"], { stdio: "ignore", env: scrubbedEnv() })
+    execFileSync("git", ["-C", victim, "config", "user.email", "victim@example.invalid"], { stdio: "ignore", env: scrubbedEnv() })
+    const before = fs.readFileSync(path.join(victim, ".git", "config"), "utf8")
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, GIT_DIR: path.join(victim, ".git"), GIT_WORK_TREE: victim, PI_CONSTITUTION_TEST_CHILD: "1" },
+      encoding: "utf8",
+    })
+    const after = fs.readFileSync(path.join(victim, ".git", "config"), "utf8")
+    assert.equal(after, before, "victim repository config was modified under GIT_DIR")
+    assert.equal(r.status, 0, `child suite failed under exported GIT_DIR:\n${(r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL")).join("\n")}`)
+  })
+}
+
 const failed = results.filter((r) => !r.ok)
-console.log(`\n${results.length - failed.length}/${results.length} passed`)
+const skipped = results.filter((r) => r.ok && r.skip)
+console.log(`\n${results.length - failed.length - skipped.length} passed, ${skipped.length} skipped, ${failed.length} failed (${results.length} total)`)
 process.exit(failed.length === 0 ? 0 : 1)

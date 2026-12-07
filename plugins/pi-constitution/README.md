@@ -265,10 +265,10 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 
 The handler receives Pi's `SessionStartEvent` (`{ type: "session_start", reason }`) and `ExtensionContext` (`{ cwd, ui, ... }`). It:
 
-1. Resolves the project root by walking up from `ctx.cwd` (nearest ancestor that binds the constitution, else holds `.git` or the canonical triad; bounded to 16 levels, never above `$HOME`; falls back to `ctx.cwd`), then computes `cPath = <root>/submodules/constitution`
-2. Runs `test -d <cPath>` — if absent, records `constitution_submodule_missing`
-3. Runs `git -C <cPath> rev-parse HEAD` — records submodule HEAD
-4. `cat`s each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` — records presence
+1. Resolves the project root by walking up from `ctx.cwd`: the walk stops at the first directory (nearest first) that holds a `.git` entry (file or directory), holds the canonical triad itself, or binds the constitution (`submodules/constitution`, or `constitution/` holding the triad; a binder counts only if it is the start dir, has its own `.git`, or sits inside a git work tree); at most 16 levels, never above `$HOME`; falls back to `ctx.cwd`. It then detects the state (`self`, `submodule:<path>`, `legacy:<path>` or `missing`) from that root with `node:fs` probes (no subprocess), `expectedSubmodule = <root>/submodules/constitution`
+2. If the state is `missing`, records `constitution_submodule_missing` (a `self` or `legacy` binding is accepted; `detection.path` is the bound location)
+3. Runs `git -C <path> rev-parse HEAD` on the bound location — records its HEAD
+4. Reads each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` under the bound location — records presence
 5. Scans each governance file for the four mandate sections — records coverage
 6. Calls `ctx.ui.setStatus("constitution", ...)` with validated data
 7. Sends a `pi-constitution.audit` custom message to the session transcript
