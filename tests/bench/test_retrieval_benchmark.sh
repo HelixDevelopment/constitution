@@ -83,7 +83,7 @@ LT="${BENCH_LUMEN_TIMEOUT:-20}"
 MIN_CG="${BENCH_MIN_CG_HITS:-3}"
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
-  sed -n '2,62p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,74p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
