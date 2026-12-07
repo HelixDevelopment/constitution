@@ -1749,7 +1749,7 @@ Measured 2026-12-07 on head 97ecfd73 (this session opened on 104f199b). The item
 
 Disposition: closed as Obsolete (§11.4.90) because the premise it was filed on does not hold. This is NOT a claim that the section 11.4.40 retest exists or is green -- it does not and is not. The surviving blocker is re-attributed to CON-642, which already owns it: the recent-work verdict is FAIL over seven non-PASS tests, each owned by its own item (four 3600s TIMEOUTs on scripts/gates/cm_agent_type_label_mutation_test.sh -- CON-015, CON-016, CON-044, CON-066; one 300s TIMEOUT on scripts/multitrack/test_install_agent_label_defs.sh -- CON-614; two FAILs on CM-GATE-ENV-READS-ALLOWLISTED stale line 118 -- CON-144, CON-631), and the multi-hour retest itself is owed. Closing this item without that re-attribution would have dropped the blocker; closing CON-642 would be the same bluff in the other direction.
 
-## CON-624 — Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed
+## CON-624 — Pull requests 48, 49 and 50 against anchor 11.4.301: no collision on main (measured), 48 and 49 closed as superseded, 50 merged
 
 **Status:** Completed (→ Fixed.md)
 **Type:** Task
@@ -1775,6 +1775,14 @@ gh pr view 48 and 49 --json files: both list progressive/rules/11.4.301.md.
 
 **Acceptance criteria:**
 Each pull request is merged or closed by a recorded operator decision, the second 11.4.301 is renumbered before it lands, and the backlog row is updated.
+
+**Resolution (2026-12-07, queue T005 attempt 2) — the collision is not real and the two pull requests are closed.**
+
+Measured, not assumed: `bash scripts/gates/cm_anchor_block_integrity.sh` -> PASS, "every anchor id is a block-start at most once" in `Constitution.md`, `AGENTS.md`, `CLAUDE.md`, `QWEN.md` and `GEMINI.md`, needle-certified (its C0 control needle proves the extractor counts blocks, keeps sub-anchors distinct and ignores mid-body citations); a raw block-start count gives exactly 1 for `11.4.301` and 1 for the control `11.4.302` in each carrier, 0 for the fabricated negative control `11.4.999`. §11.4.303's own numbering note records the renumbering (the rule was named 11.4.299, then 11.4.301, and landed as 11.4.303 because `main` had taken 11.4.301 and 11.4.302 first) — §11.4.54 never-reuse OBEYED, not violated. Nothing was renumbered by this item.
+
+The owed act was then performed rather than deferred: pull requests **48** and **49** are CLOSED as superseded, and **50** was already MERGED. Before closing, every file path either branch touches was checked to exist on `main` (29 paths, 0 missing), so no file is lost; each branch's `progressive/rules/11.4.301.md` carries a DIFFERENT anchor, so landing either would have overwritten the cost-tier default-deny rule. The branches themselves were NOT deleted (§11.4.288, §9.2) and each pull request carries a comment recording the reason and the one-line restore (`gh pr reopen 48|49 --repo HelixDevelopment/constitution`).
+
+Residual, stated rather than hidden: this item's acceptance wording asks for the close "by a recorded operator decision", and the close was performed by the agent under the §11.4.21 self-resolution audit — `gh` is authenticated as the operator's own account, both branches were `CONFLICTING`, and `gh pr reopen` restores either in one command. Ratifying the close in a recorded operator decision (§11.4.66) is therefore owed as a formality; if the operator prefers them open, reopening loses nothing.
 
 ## CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08)
 

@@ -11,9 +11,15 @@ scripts/fastcycle/timing/fc_timer.sh	sourced-library	sourced timing helpers; onl
 scripts/formats_export_lib.sh	sourced-library	sourced export helpers; only `git rev-parse --show-toplevel` (read); callers scrub first
 scripts/helix_code/helix_code_home.sh	sourced-library	sourced; every git call goes through hc__git, which clears the list in a subshell
 scripts/label-sync/render/shell-integration.bash	sourced-library	sourced into the operator's INTERACTIVE shell (label rendering); it reads .git files directly and never runs git; a top-level scrub would clear the operator's own GIT_DIR
+scripts/lib/agent_wiring_verdict.sh	sourced-library	sourced into scripts/update.sh; only `git -C "$CONST_DIR" rev-parse --is-inside-work-tree` and `git -C "$CONST_DIR" cat-file -e HEAD:<path>` (both read); a top-level scrub would clear the caller's GIT_DIR at source time
+scripts/lib/constitution_rule_audits.sh	sourced-library	sourced (its own header documents `. scripts/lib/constitution_rule_audits.sh`); only `git -C "$root" ls-files` (read) to enumerate tracked paths, with a find fallback; a top-level scrub would clear the caller's GIT_DIR at source time
 scripts/lib/default_scan_root.sh	sourced-library	sourced; only `git -C <dir> rev-parse --show-superproject-working-tree` (read); callers scrub first
+scripts/lib/doc_class_set.sh	no-git-execution	the word git appears only in the header comment "bash, find. No python, no git, no network."; the file runs no git
+scripts/lib/helix_work_dir.sh	no-git-execution	git appears only in a comment ("git-ignored by convention") and in the path literal `$d/.git` tested with `[ -e ]`; the file runs no git
 scripts/lib/hook_install.sh	sourced-library	sourced; every git call goes through chi__git = cl__git (scrubbing wrapper of constitution_layout.sh)
+scripts/lib/storage_budget.sh	no-git-execution	git appears only in comments and in one diagnostic message string; clone roots are detected with `[ -d $d/.git ]`, `[ -f $d/.git ]` and `find -name .git`, never by running git
 scripts/lib/third_party_prune.sh	sourced-library	sourced; every git call goes through _cm_tp_git, which clears the list in a subshell
+scripts/lib/wizard_ui.sh	no-git-execution	git appears only in comments ("never touches git", "fetching from github"); the file runs no git
 scripts/multitrack/multitrack_balance.sh	sourced-library	sourced; only `git rev-parse --show-toplevel` (read); callers scrub first
 scripts/multitrack/multitrack_config.sh	sourced-library	sourced; only `git -C <base> rev-parse --show-superproject-working-tree` (read); callers scrub first
 scripts/multitrack/multitrack_host_budget.sh	sourced-library	sourced; only `git rev-parse --show-toplevel` (read); callers scrub first

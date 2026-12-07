@@ -102,6 +102,21 @@ def contracts(C):
          lambda: not hit(PW + ": kms:DB_" + PW.upper()) and not hit(PW + "=k8s:DB_" + PW.upper()) and hit(PW + "=Ab:CDEF_9x")),
         ("K6-ident-random", "a random mixed string after a short key is read (no word part)",
          lambda: hit("pw" + "=zq7_k9w2x")),
+        # K7 obfuscation, unlisted tails and heredoc values (CON-590, CON-591)
+        ("K7-tail-unlisted-qualifier", "an unlisted tail qualifier still carries a credential (password_test, db_password_cluster, api_token_beta)",
+         lambda: hit(PW + "_test=" + V) and hit("db_" + PW + "_cluster=" + V) and hit("api_token_beta=" + V)),
+        ("K7-tail-property-cancels", "a property tail still cancels (password_name, secret_name unless the value is a real name)",
+         lambda: not hit(PW + "_name=" + V) and not hit("secret_name=my-secret-name") and not hit(PW + "_expires=" + V)),
+        ("K7-identified-by-unquoted", "an unquoted IDENTIFIED BY value is read",
+         lambda: "canonical-tool" in rules("CREATE USER b IDENTIFIED BY " + V) and hit("CREATE USER b IDENTIFIED BY " + V)),
+        ("K7-leet-key", "a leet-spelled key is read (p4ssw0rd, pa55word)",
+         lambda: hit("p4ssw0rd=" + V) and hit("pa55word=" + V)),
+        ("K7-rot13-key", "a rot13-spelled key is read (cnffjbeq)",
+         lambda: hit("cnffjbeq=" + V)),
+        ("K7-heredoc-value", "a heredoc body as the value is read (KEY=$(cat <<'EOF' and KEY <<EOF)",
+         lambda: hit(PW + "=$(cat <<'EOF'\n" + V + "\nEOF\n)") and hit(PW + " <<EOF\n" + V + "\nEOF")),
+        ("K7-heredoc-multiline", "a multi-line heredoc body is not a value",
+         lambda: not hit(PW + " <<EOF\nthe first line is long\nthe second line too\nEOF")),
     ]
 
 
