@@ -1,7 +1,10 @@
 # config/full_suite_known_failures.tsv -- OPEN known failures for scripts/run_full_suite.sh (section 11.4.40).
 # A FAIL / TIMEOUT / ERROR unit is KNOWN only when its path equals a row's path EXACTLY and the row's
-# signature matches: a literal substring of that unit's log, or `reason:<code>` equal to the verdict
-# reason. KNOWN units are listed in the summary, never hidden, and do not make the exit status non-zero.
+# signature matches: `reason:<code>` equal to the verdict reason, or `reason:<code>+tracked` (that
+# reason AND every `[tracked <id>]` token in the log names the row's tracked_id, so an outcome owned by
+# another item is never attributed here).
+# The former free-text log-substring signature was REMOVED: measured, it kept excusing a test after the
+# failure MODE changed, as long as the old text lingered in the log. A row using it now raises. KNOWN units are listed in the summary, never hidden, and do not make the exit status non-zero.
 # Columns (TAB): path signature tracked_id note   (path, signature and tracked_id must be non-empty)
 #
 # Derivation (2026-11-03): docs/design/known_failures_v73.md, revision 1, lists every item under

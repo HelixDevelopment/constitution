@@ -4557,27 +4557,38 @@ TRACKED_RE = re.compile(r"\[tracked ([^\]\s]+)\]")
 
 
 def match_known(known, path, reason, logtext):
-    """A row matches on exact path plus its signature: a literal log substring, `reason:<code>` (the verdict
-    reason), or `reason:<code>+tracked` (the reason AND the log names at least one `[tracked <id>]` token AND every
-    such token names the row's tracked_id, so an outcome owned by another item is never attributed to this row;
-    CON-047 review F047-1)."""
+    """A row matches on EXACT path plus its signature. Exactly one signature form is accepted:
+    `reason:<code>` (the verdict reason equals <code>) or `reason:<code>+tracked` (that reason AND the log
+    names at least one `[tracked <id>]` token AND every such token names the row's tracked_id, so an outcome
+    owned by another item is never attributed to this row; CON-047 review F047-1).
+
+    The former free-text log-substring branch is GONE, deliberately. Its weakness, measured: a row recorded
+    'known fail because FATAL-SIGNATURE-ALPHA' kept excusing that test after the failure MODE changed, as long
+    as the old text lingered anywhere in the log -- so a row could silently absorb an unrelated new defect.
+    Path matching was already exact, so a test whose NAME merely contains a known substring was never excused
+    (that audit finding was false; verified by probe). Both live rows already used `reason:+tracked`, so
+    removing the branch changes no current verdict. A row using the old form now raises rather than being
+    ignored, because a silently-unmatched row would exempt nothing while LOOKING like it exempted something.
+    """
     for p, sig, tid, _note in known:
         if p != path:
             continue
-        if sig.startswith("reason:"):
-            code = sig[len("reason:") :]
-            need_tracked = code.endswith("+tracked")
-            if need_tracked:
-                code = code[: -len("+tracked")]
-            if reason != code:
+        if not sig.startswith("reason:"):
+            raise ValueError(
+                f"known-failures row for {path!r} uses the REMOVED free-text signature {sig!r}; "
+                f"use 'reason:<code>' or 'reason:<code>+tracked'"
+            )
+        code = sig[len("reason:") :]
+        need_tracked = code.endswith("+tracked")
+        if need_tracked:
+            code = code[: -len("+tracked")]
+        if reason != code:
+            continue
+        if need_tracked:
+            ids = set(TRACKED_RE.findall(logtext))
+            if ids != {tid}:
                 continue
-            if need_tracked:
-                ids = set(TRACKED_RE.findall(logtext))
-                if ids != {tid}:
-                    continue
-            return tid
-        elif sig in logtext:
-            return tid
+        return tid
     return ""
 
 
