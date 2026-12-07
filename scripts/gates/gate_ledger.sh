@@ -388,16 +388,71 @@ shift
 # by `.`/`,`/`:`/`;`/`)` in prose, e.g. "... per CM-EXAMPLE-GATE.") is
 # stripped so the SAME gate is not double-counted under two spellings.
 extract_names() {
-    # Join a gate name split across a LINE WRAP before extraction. `grep -o` is line-scoped, so a
-    # corpus line ending "...-114-50-" followed by "PROPAGATION" yielded the truncated token
-    # "CM-COVENANT-114-50" once the trailing hyphen was stripped -- a phantom gate NOBODY named.
-    # Measured on this corpus: 14 of the 18 reported UNIMPLEMENTED names were exactly such wrap
-    # artefacts (CM-COVENANT-114-50/163/177/214/216/230/239/254/257/262, CM-AF-UI-DRIVEN,
-    # CM-AF-RELIABILITY-CHECK, CM-UNIVERSAL-MARKDOWN, CM-UNIVERSAL-MARKDOWN-EXPORT), and none of
-    # those bare forms occurs anywhere in Constitution.md. Reporting them was a 11.4.201(1)
-    # false-positive REFUSAL: it would send a fixer chasing gate names that do not exist.
+    # Three corpus NOTATION forms manufacture phantom gate names if read literally. Each was measured,
+    # not assumed, and each produced a name NOBODY WROTE -- which the ledger then counted as an
+    # unimplemented gate. Reporting those is a §11.4.201(1) false-positive refusal: it sends a fixer
+    # chasing gates that do not exist, and it hides the real debt behind noise.
+    #
+    #   1. LINE WRAP    "...-114-50-" / "PROPAGATION"              -> truncates to CM-COVENANT-114-50
+    #   2. SLASH GROUP  "CM-COVENANT-114-214/215-PROPAGATION"       -> truncates to CM-COVENANT-114-214
+    #   3. DASH RANGE   "CM-COVENANT-114-239 through ...-254"       -> loses 239..254 entirely
+    #
+    # MEASURED for form 2 (the dominant one): the archive carries
+    #   "Propagation gates CM-COVENANT-114-214/215-PROPAGATION"
+    # and scripts/gates/cm_covenant_114_214_propagation.sh EXISTS. The gate was built; only the
+    # extractor could not see it. Six such forms exist across the corpus + archives.
+    #
+    # A previous session diagnosed forms 2 and 3 EXACTLY and recorded the diagnosis as a COMMENT in
+    # gate_ledger_deferrals.tsv instead of changing this function, so the phantoms survived and every
+    # later run re-counted them. That is why the same debt kept reappearing -- §11.4.197 violated at
+    # the instrument layer. This is the code change it should have been.
     awk '/CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; next } { print }' |
-    grep -ohE 'CM-[A-Z0-9][A-Z0-9-]*' | sed -E 's/[-.,:;)]+$//' | sort -u
+    python3 -c '
+import re, sys
+
+# Capture the COMMON STEM explicitly: prefix up to the last dash, the first variant, any further
+# /variants, then the shared tail. A lazy prefix regex silently ate "-114-" for three-segment
+# groups (CM-COVENANT-114-163/164/165 expanded 164 and 165 WITHOUT the 114), which two-segment
+# groups hid because there the first variant happened to be the last dash token.
+EXPAND = re.compile(r"\b(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?")
+TOKEN = re.compile(r"\bCM-[A-Z0-9][A-Z0-9-]*")
+found = set()
+
+for line in sys.stdin:
+    def _expand(m):
+        stem, first, rest, tail = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+        variants = [first] + rest.lstrip("/").split("/")
+        # ONLY a NUMERIC variant group expands. "...-114-214/215-PROPAGATION" means the same gate
+        # at 214 and 215. But "...-114-166-PROPAGATION/CM-SEMGREP-WIRED" is TWO DIFFERENT gates
+        # written on one line; expanding that manufactured a name nobody wrote.
+        if not all(v.isdigit() for v in variants):
+            return m.group(0)  # unchanged, so the plain scan below still sees each real name
+        for v in variants:
+            found.add(f"{stem}{v}{tail}")
+        return " "
+
+    line = EXPAND.sub(_expand, line)
+    for t in TOKEN.findall(line):
+        found.add(t)
+
+# A gate NAME always ends with a LETTER. "CM-COVENANT-114-239" (bare trailing digits) is an
+# ANCHOR REFERENCE, not a gate -- the real gate is CM-COVENANT-114-239-PROPAGATION. Range notation
+# in the archives ("239 through 254", "216...223") writes those numbers BARE, so expanding a range
+# cannot recover the suffix and only manufactures stems that no gate file declares. Three earlier
+# attempts chased the range forms one at a time and each surfaced another; this single invariant
+# covers every one of them at once.
+#
+# A name that is a strict DASH-PREFIX of another extracted name is itself an abbreviation, not a
+# gate: "CM-AF-UI-DRIVEN" is how prose refers to CM-AF-UI-DRIVEN-VIDEO-COVERAGE. Counting the
+# prefix separately reports the same mandate twice, once as a phantom.
+_sorted = sorted(found)
+_prefix_of = {a for a in _sorted if any(b != a and b.startswith(a + "-") for b in _sorted)}
+for t in _sorted:
+    if t[-1].isdigit() or t in _prefix_of:
+        continue
+    print(t)
+' |
+    sed -E 's/[-.,:;)]+$//' | sort -u
 }
 
 case "$MODE" in
@@ -414,6 +469,10 @@ generate)
     [ -d "$IMPL" ] || { echo "BLIND: impl-dir $IMPL absent" >&2; exit 2; }
     [ -r "$DEF" ] || { echo "BLIND: deferrals-tsv $DEF absent" >&2; exit 2; }
 
+    # Alias registry lives beside the deferrals registry and is OPTIONAL: absent means no mandate is
+    # implemented under a second name, which is a legitimate state, not an error.
+    ALIASES="$(dirname -- "$DEF")/gate_ledger_aliases.tsv"
+
     # Resolve the OWNING repository's tracked set once, before any hit is
     # classified (see the tracked-ness header section). Refuses on BLIND.
     resolve_tracked_set "$IMPL"
@@ -423,6 +482,10 @@ generate)
         echo "BLIND-OR-EMPTY: zero CM- tokens extracted from corpus [$*] — needle the corpus (or the extractor) before trusting this as a real absence, §11.4.201(7)(b)" >&2
         exit 2
     fi
+
+    # generate streams its ledger to stdout, so it is buffered here to let the alias fold below
+    # rewrite rows once the IMPLEMENTED set is known.
+    _genf="$(mktemp)"
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
@@ -481,7 +544,45 @@ EOF
             continue
         fi
         printf '%s\tUNIMPLEMENTED\t-\n' "$g"
-    done <<< "$names"
+    done <<< "$names" > "$_genf"
+
+    # ── alias folding (§11.4.227(A)) ───────────────────────────────────────
+    # A mandate may be NAMED in the corpus under one gate name and IMPLEMENTED under another.
+    # gate_ledger_aliases.tsv records those pairs. Without this pass four mandates whose gates
+    # demonstrably exist stayed UNIMPLEMENTED and kept the ratchet red — because the mapping had
+    # been written as a COMMENT in the deferrals registry, which the parser (correctly) ignores.
+    # A DEFERRAL row means "owed"; an ALIAS row means "done under another name". Folding aliases
+    # into deferrals would claim debt that does not exist, so they are a separate registry.
+    if [ -s "$ALIASES" ]; then
+        # The canonical name is often NOT in the corpus NAMED set at all -- the corpus uses the
+        # alias spelling, so the ledger never lists the canonical one and folding via the ledger's
+        # IMPLEMENTED set silently credits nothing. The direct evidence is whether a real gate file
+        # DECLARES the canonical name, so check the implementation tree itself.
+        _implf="$(mktemp)"
+        while IFS= read -r _row; do
+            case "$_row" in ''|'#'*) continue ;; esac
+            _alias="$(printf '%s' "$_row" | cut -f1)"
+            _canon="$(printf '%s' "$_row" | cut -f2)"
+            [ -n "$_alias" ] && [ -n "$_canon" ] || continue
+            _hit="$(grep -rlE "(^|[^A-Z0-9-])${_canon}([^A-Z0-9-]|$)" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
+            [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
+        done < "$ALIASES"
+        if [ -s "$_implf" ]; then
+            awk -F'\t' -v OFS='\t' -v implf="$_implf" '
+                BEGIN { while ((getline l < implf) > 0) { split(l, a, "\t"); alias[a[1]]=a[2] } }
+                {
+                    if ($2 == "UNIMPLEMENTED" && ($1 in alias)) {
+                        print $1, "IMPLEMENTED", "alias->" alias[$1]
+                    } else {
+                        print
+                    }
+                }
+            ' "$_genf" > "$_genf.a" && mv "$_genf.a" "$_genf"
+        fi
+        rm -f "$_implf"
+    fi
+    cat "$_genf"
+    rm -f "$_genf"
     ;;
 
 check)
@@ -539,7 +640,7 @@ nongate-entries)
     ;;
 
 selfcheck)
-    IMPL_UNUSED="${1:-}"
+    _IMPL_UNUSED="${1:-}"  # accepted for CLI symmetry with `generate`; intentionally unused in selfcheck
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
 

@@ -1,0 +1,20 @@
+# scripts/gates/gate_ledger_aliases.tsv -- §11.4.227(A) IMPLEMENTATION-UNDER-ANOTHER-NAME registry.
+#
+# Schema (parsed by scripts/gates/gate_ledger.sh):  <named-in-corpus>\t<gate-actually-implemented>[\t<note>]
+# Field 1 is a gate NAME the governance corpus uses. Field 2 is the CM-* name of the gate that ACTUALLY
+# implements that mandate under a different name. When field 2 is IMPLEMENTED, field 1 is credited too.
+#
+# WHY THIS FILE EXISTS INSTEAD OF COMMENT ROWS IN gate_ledger_deferrals.tsv
+# A 2026-12-07 session established all four mappings below by READING each gate, and recorded them as a
+# comment block in the deferrals registry. The parser keys on field 1 of DATA rows, so a comment credentials
+# nothing -- the four names stayed UNIMPLEMENTED, kept the ratchet RED, and were re-diagnosed in 2026-12.
+# Diagnosis written into prose instead of code is not a fix (§11.4.197). This is the machine-readable form.
+#
+# A DEFERRAL row means "owed". An ALIAS row means "done, under a different name". They are not
+# interchangeable; putting these in the deferrals file would claim debt that does not exist.
+#
+# named-in-corpus	implemented-as	note
+CM-CODEGRAPH-WRITER-EXCLUSIVE	CM-CODEGRAPH-SINGLE-WRITER	the single writer entry refuses while a live writer holds the index
+CM-DEPENDENCY-EXISTENCE-VERDICT-REGISTER	CM-DEPENDENCY-REGISTER-VERDICTS	the register verifies existence verdicts
+CM-REOPENS-DOC-REVISION-HEADER	CM-DOC-REVISION-HEADER-PRESENT	scope is every .md under docs/, which includes docs/issues/<ATM>/Reopens.md
+CM-SCRIPT-DOCS-SYNC	CM-SCRIPT-DOCS-RATCHET	census lists every script missing its in-source block or docs/scripts companion
