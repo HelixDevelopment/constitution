@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T19:54:52Z |
+| Last modified | 2026-12-07T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,12 +46,17 @@ this file** — `covenant_propagation_wrappers_generate.sh --check` will fail yo
 The block check above proves the four carrier blocks equal EACH OTHER; it cannot see a compact text that
 contradicts the canonical `Constitution.md` block. The independent review of §11.4.305 found exactly that in
 clauses (A) and (D) while this gate was green. The engine therefore also reads the data pack
-`scripts/gates/covenant_clause_assertions.tsv` (format in its header): for §11.4.305 it pins 8 literals, each
-one a phrase that MUST appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact
+`scripts/gates/covenant_clause_assertions.tsv` (format in its header): for §11.4.305 it pins 23 literals
+(Terms and clauses (A), (C), (D), (F), (G), (H), (I), since the round-3 review of 2026-12-07), each one a phrase that MUST appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact
 carrier block, or both. Matching is a fixed-string containment test, never a pattern; a control needle
 (the anchor token must be seen in every text, a fabricated literal must not) runs first.
 
-- On success the gate prints `CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), …` (also under `--quiet`).
+- On success the gate prints `CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), …` (also
+  under `--quiet`). The verdict says only that the pinned phrases are present or absent as required, never
+  that the compact text means the same as the canonical text (it was named `CLAUSE-CONSISTENT` until
+  2026-12-07, which claimed more than the step proves).
+- A malformed data-pack row of ANY anchor makes this gate BLIND (exit 2): the pack is validated as a whole
+  before rows are filtered by anchor, fail-closed by design.
 - A violated literal prints `CLAUSE-DIVERGENT (<clause>) <file> — required literal missing: …` or
   `… forbidden literal present: …` and the gate exits 1.
 - The step applies only when `--root` is the repository the engine lives in, or a consumer that vendors it
@@ -143,5 +148,7 @@ blind, not clean.
 
 2026-12-07 (generated from `covenant_propagation_anchors.tsv` + the anchor headings
 in `Constitution.md`; engine read at `scripts/gates/lib/covenant_propagation_engine.sh`). Round 2, 2026-12-07:
-clause-assertion section added by hand; the gate run on the review worktree printed `CLAUSE-CONSISTENT` and
-exit 0, and on an export of commit `31c5cb2c` printed 33 CLAUSE-DIVERGENT lines and exit 1.
+clause-assertion section added by hand; the gate run on the review worktree printed `CLAUSE-CONSISTENT` (the
+verdict's name at the time) and exit 0, and on an export of commit `31c5cb2c` printed 33 CLAUSE-DIVERGENT lines
+and exit 1. Round 3, 2026-12-07: 23 pinned literals; the gate on the review worktree printed
+`CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s)` and exit 0.

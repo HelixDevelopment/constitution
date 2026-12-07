@@ -445,6 +445,66 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="114305-review-round-3--2026-12-07-not-a-release-independent-review-no-go-fixed">§11.4.305
+review round 3 — 2026-12-07 (not a release): independent review NO-GO
+fixed</h4>
+<ul>
+<li><strong>Contribution-branch retirement (A1):</strong> the §11.4.288
+amendment note now runs
+<code>git cherry &lt;fork&gt;/main &lt;contribution-branch&gt; &lt;base&gt;</code>
+with the recorded contribution base as the limit; without it the newer
+upstream commits are listed as <code>+</code> and a merged branch never
+retires (measured,
+<code>docs/qa/anchor_305_round3_2026-12-07/cherry_exp.txt</code>). A
+<code>+</code> commit, which <code>git cherry</code> cannot tell apart
+from lost work, is first kept in a verified <code>git bundle</code>
+(§9.2). The branch now also retires on a GREEN (D)(3) re-run after a
+<code>closed-unmerged</code> contribution, on a <code>stale</code>
+contribution with an (E) decision, and on a never-opened contribution
+(<code>upstream-pr-prepared</code>, <code>blocked-cla</code>) with a
+GREEN re-run or an (E) decision. An open, <code>changes-requested</code>
+or <code>stale</code> contribution is withdrawn and read back
+<code>closed-unmerged</code> before the row closes, and an (E) decision
+says what happens to a still-open contribution.</li>
+<li><strong><code>fixed-upstream-differently</code> is a return basis
+only (A6):</strong> it is no longer listed as a lifecycle state; a row
+with a GREEN re-run and a failing ancestry check closes
+<code>returned-to-mainstream</code> with that basis. A contribution
+closed, or still open, because upstream fixed the defect another way
+goes to clause (D), not (E).</li>
+<li><strong>Path inventory (§11.4.276(C)):</strong> every lifecycle
+state × contribution state × channel cell was enumerated with a
+control-needled instrument
+(<code>docs/qa/anchor_305_round3_2026-12-07/</code>): 330 cells, 36
+live, 84 terminal, 210 scoped out with the clause that rules each out, 0
+live cells failing; the same model of the round-2 text fails 57 of 60
+live cells.</li>
+<li><strong>Closed lists (A4, A5):</strong> clause (H) now names
+§11.4.288(B)(1) to (4), §11.4.297 where the delivery mode is
+<code>pr</code>, and §11.4.302(A) to (D) (§11.4.302(E) does not bind the
+fork). Clauses (A)(2) and (B)(6) say which parts of §11.4.270 apply: (A)
+to (C) and (E), not (D).</li>
+<li><strong>Clause-assertion gate (A2, A3):</strong> 23 pinned literals
+instead of 8, covering the Terms and clauses (A), (C), (D), (F), (G),
+(H) and (I). The verdict is renamed <code>CLAUSE-LITERALS-PRESENT</code>
+(it was <code>CLAUSE-CONSISTENT</code>, which claimed more than the
+check proves). The paired test adopts the reviewer's mutations RM1 to
+RM8 verbatim and has one case per data-pack row with a twin that deletes
+the row, so every row is shown to fail on its own: 85 gate cases, RED
+first (84 of 85 failed against the engine without the step).</li>
+<li><strong>Deferred gates aligned (A7):</strong> the OWED-GATE-210,
+-211 and -212 contracts now match the canonical gate paragraph; -212
+uses contribution states, not lifecycle states.</li>
+<li><strong>Smaller fixes:</strong> channel-specific supersede wording
+(a <code>review-ref</code> change gets a new patch set and nothing is
+closed); a clearer compact §11.4.270 phrase;
+<code>helix-deps.yaml</code> only for submodule pins; §9.2 for fork
+deletion; §9.2 and §11.4.184 in the Composes list; the (D)(1) operator
+question recorded as owed, not asked; one set of RED counts; the
+manifest row in alphabetical order; the round-2 CHANGELOG wording above
+made non-circular.</li>
+</ul>
+<h4
 id="114305-review-round-2--2026-12-07-not-a-release-independent-review-no-go-fixed">§11.4.305
 review round 2 — 2026-12-07 (not a release): independent review NO-GO
 fixed</h4>
@@ -457,23 +517,28 @@ byte against the Pi transcript. The request is in
 <code>docs/requests/history.md</code> as
 <code>R-2026-12-07T18-47-39Z</code>.</li>
 <li><strong>Compact copy now consistent with the canonical clauses (A)
-and (D):</strong> the compact text no longer limits linking an existing
-upstream report to the case where one exists, and no longer decides the
-return by merge-commit ancestry. (D) now returns as soon as a mainstream
-release or upstream <code>main</code> contains the fix, whichever comes
-first; the deciding evidence is the re-run of the original reproduction
-on the mainstream pin; ancestry is a supporting signal, and a GREEN
-re-run with a failing ancestry check is
-<code>fixed-upstream-differently</code>. The narrowing for dependencies
-that cannot pin a commit is labelled INTERPRETATION (UNCONFIRMED).</li>
+and (D):</strong> the compact clause (A) no longer applies only "when
+upstream already has the report or pull request"; like the canonical
+text, it says an existing upstream report or pull request is linked and
+contributed to rather than duplicated, and that a report with no fix
+does not stop the fork. It also no longer decides the return by
+merge-commit ancestry. (D) now returns as soon as a mainstream release
+or upstream <code>main</code> contains the fix, whichever comes first;
+the deciding evidence is the re-run of the original reproduction on the
+mainstream pin; ancestry is a supporting signal, and a GREEN re-run with
+a failing ancestry check is <code>fixed-upstream-differently</code>. The
+narrowing for dependencies that cannot pin a commit is labelled
+INTERPRETATION (UNCONFIRMED).</li>
 <li><strong>Gate strengthened, RED first:</strong> the propagation
 engine gained a compact-vs-canonical clause-assertion step driven by the
 new data pack <code>scripts/gates/covenant_clause_assertions.tsv</code>
 (8 pinned literals for §11.4.305; an anchor with no row is unaffected).
 Its paired test <code>covenant_clause_assertions_mutation_test.sh</code>
-failed in 9 of 10 cases before the step existed and passes all 11 cases
-after it. On an export of commit <code>31c5cb2c</code> the strengthened
-gate prints 33 CLAUSE-DIVERGENT lines and exits 1.</li>
+failed in 10 of its 11 cases before the step existed (only C7 passed;
+this count was given as "9 of 10" until the round-3 correction) and
+passes all 11 cases after it. On an export of commit
+<code>31c5cb2c</code> the strengthened gate prints 33 CLAUSE-DIVERGENT
+lines and exits 1.</li>
 <li><strong>Fork scope closed (§11.4.227):</strong> forks live in a
 declared fork namespace that is NOT on the own-org list, carry
 <code>third_party: true</code> in <code>helix-deps.yaml</code>

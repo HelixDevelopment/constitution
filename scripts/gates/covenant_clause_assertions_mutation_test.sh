@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# covenant_clause_assertions_mutation_test.sh — §1.1 paired-mutation test for the compact-vs-canonical
-# clause-assertion step of lib/covenant_propagation_engine.sh (data pack covenant_clause_assertions.tsv).
+# covenant_clause_assertions_mutation_test.sh — §1.1 paired-mutation test for the pinned-literal clause
+# assertion step of lib/covenant_propagation_engine.sh (data pack covenant_clause_assertions.tsv).
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # The propagation engine proves the four carrier blocks of an anchor are byte-identical to EACH OTHER.
 # The 2026-12-07 review of §11.4.305 found that the compact carrier text contradicted the canonical
 # Constitution.md text in clauses (A) and (D) while every propagation gate stayed green. The clause
-# assertion step closes that hole for the pinned literals of covenant_clause_assertions.tsv. This test
-# rebuilds a throwaway copy of the governance files and the gate, then:
+# assertion step checks the pinned literals of covenant_clause_assertions.tsv in the canonical block and in
+# the compact carrier blocks; it proves the pinned phrases are present or absent, never that two texts mean
+# the same thing (§11.4.227(C)). This test rebuilds a throwaway copy of the governance files and the gate:
 #
-#   C0  BASELINE          the real text                                      -> rc 0, CLAUSE-CONSISTENT
+#   C0  BASELINE          the real text                                      -> rc 0, CLAUSE-LITERALS-PRESENT
 #   C1  OLD-A-COMPACT     the old clause (A) compact wording re-planted       -> rc 1, CLAUSE-DIVERGENT (A)
 #                         identically in all four carriers (lockstep stays green, so only the clause step can catch it)
 #   C2  OLD-D-COMPACT     the old clause (D) compact wording re-planted       -> rc 1, CLAUSE-DIVERGENT (D)
@@ -22,9 +23,23 @@
 #   C9  CANON-DUPLICATED  the canonical block heading duplicated               -> rc 2 BLIND
 #   C10 FOREIGN-ROOT      --root a tree that neither is nor vendors the canon  -> rc 0, CLAUSE-ASSERTIONS-NOT-APPLICABLE
 #                         (the synthetic fixtures of the per-anchor §1.1 tests are such trees; no false refusal)
+#   RM1-RM8               the reviewer-authored mutations of review round 3 (2026-12-07), adopted verbatim:
+#                         RM1-RM6 and RM8 contradict a clause of the compact or canonical text and must FAIL (rc 1);
+#                         RM7 (a malformed row of another anchor) must make the §11.4.304 gate BLIND (rc 2): the engine
+#                         validates every row before it filters by anchor, fail-closed by design
+#   ROW-<n>-<where>       one case per data-pack row of §11.4.305 and per text the row covers (canonical, compact): the
+#                         row's literal is broken (require: a marker inserted inside it, at a point that breaks no other
+#                         row) or planted (forbid) -> rc 1 naming that literal; and its twin ROW-<n>-<where>-DELETED with
+#                         the same mutation and that one row deleted from the data pack -> rc 0: each row is
+#                         load-bearing on its own (§1.1, §11.4.194(6)(d))
+#   ROWS-COVERED          every data-pack row of §11.4.305 has at least one ROW case
 #
-# RED first: run against the engine before the clause step existed, C0 (no CLAUSE-CONSISTENT line), C1, C2,
-# C3, C5, C6 and C9 fail; that run is recorded in the commit that added the step.
+# RED first, measured 2026-12-07: (1) against the engine of 31c5cb2c (before the clause step existed), with the
+# current text and data pack, 84 of the 85 gate cases failed (only C7 passed: an anchor with no rows is unaffected
+# either way); (2) against the engine, data pack and text of c5242a16 (before the round-3 pins), 24 cases failed:
+# C0 and C4 (the old verdict word), RM1-RM6 and RM8 (the reviewer mutations survived) and the 15 ROW-*-DELETED
+# twins of the 8 rows then in the data pack (the old verdict word). 85 gate cases = C0-C10 (11) + RM1-RM8 (8) + 66 ROW cases (33 rows-by-text, each
+# with its DELETED twin); ROWS-COVERED and UNTOUCHED are checks of the test itself, not gate cases.
 #
 # Usage: covenant_clause_assertions_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
@@ -43,7 +58,7 @@ command -v python3 >/dev/null 2>&1 || { echo "ENV: python3 absent"; exit 2; }
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/clause_assert_mut.XXXXXX")" || exit 2
 trap 'rm -rf "${TMPD:?}"' EXIT INT TERM
-SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" | sha256sum | cut -d' ' -f1)"
+SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" | sha256sum | cut -d' ' -f1)"
 
 build() { # $1 sandbox dir -> fresh copy
     local sb="$1"
@@ -57,7 +72,7 @@ build() { # $1 sandbox dir -> fresh copy
 # replace OLD with NEW exactly once in each named file (fails the case, not silently, when OLD is absent)
 plant() { # $1 old  $2 new  files...
     local old="$1" new="$2"; shift 2
-    python3 - "$old" "$new" "$@" <<'PY'
+    python3 -I - "$old" "$new" "$@" <<'PY'
 import sys
 old, new, files = sys.argv[1], sys.argv[2], sys.argv[3:]
 for f in files:
@@ -80,6 +95,13 @@ expect() { # name want_rc must_match(regex or '') must_not_match(regex or '')
     if [ "$ok" = 1 ]; then echo "  [ok]   $name (rc $RC)"
     else fails=$((fails + 1)); echo "  [FAIL] $name: rc $RC (want $want), want /$yes/, not /$no/"; sed 's/^/         | /' <<<"$OUT" | tail -8; fi
 }
+expect_lit() { # name want_rc literal  -> the output must name the literal inside «…» (fixed-string match)
+    local name="$1" want="$2" lit="$3" ok=1
+    [ "$RC" = "$want" ] || ok=0
+    grep -qF -- "«${lit}»" <<<"$OUT" || ok=0
+    if [ "$ok" = 1 ]; then echo "  [ok]   $name (rc $RC)"
+    else fails=$((fails + 1)); echo "  [FAIL] $name: rc $RC (want $want), want «${lit}» named"; sed 's/^/         | /' <<<"$OUT" | tail -6; fi
+}
 CARRIERS=(CLAUDE.md AGENTS.md GEMINI.md QWEN.md)
 NEW_A='linked and contributed to rather than duplicated'
 OLD_A='when upstream already has the report or pull request (link and contribute, §11.4.214)'
@@ -90,7 +112,7 @@ OLD_DC='a mainstream release contains it or, for a dependency consumed by upstre
 
 echo "== C0 BASELINE"
 S="$TMPD/c0"; build "$S"; run_gate "$S" 305
-expect C0-baseline 0 'CLAUSE-CONSISTENT .*11\.4\.305' 'CLAUSE-DIVERGENT'
+expect C0-baseline 0 'CLAUSE-LITERALS-PRESENT .*11\.4\.305' 'CLAUSE-DIVERGENT'
 
 echo "== C1 OLD-A-COMPACT"
 S="$TMPD/c1"; build "$S"
@@ -113,7 +135,7 @@ else fails=$((fails + 1)); echo "  [FAIL] C3 could not plant"; fi
 echo "== C4 NEGATIVE-CONTROL"
 S="$TMPD/c4"; build "$S"
 if plant "$NEW_A" "$NEW_A (an identical editorial aside)" "${CARRIERS[@]/#/$S/}"; then run_gate "$S" 305
-    expect C4-negative-control 0 'CLAUSE-CONSISTENT' 'CLAUSE-DIVERGENT'
+    expect C4-negative-control 0 'CLAUSE-LITERALS-PRESENT' 'CLAUSE-DIVERGENT'
 else fails=$((fails + 1)); echo "  [FAIL] C4 could not plant"; fi
 
 echo "== C5 CANON-ABSENT"
@@ -145,11 +167,113 @@ echo "== C10 FOREIGN-ROOT"
 S="$TMPD/c10"; build "$S"; F="$TMPD/c10_foreign"; mkdir -p "$F"
 cp "$S"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$F/"
 OUT="$(cd "$F" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE bash "$S/scripts/gates/cm_covenant_114_305_propagation.sh" --root "$F" --quiet 2>&1)"; RC=$?
-expect C10-foreign-root 0 'CLAUSE-ASSERTIONS-NOT-APPLICABLE' 'CLAUSE-DIVERGENT|CLAUSE-CONSISTENT'
+expect C10-foreign-root 0 'CLAUSE-ASSERTIONS-NOT-APPLICABLE' 'CLAUSE-DIVERGENT|CLAUSE-LITERALS-PRESENT'
 
-SUM_AFTER="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" | sha256sum | cut -d' ' -f1)"
+# ── Reviewer-authored mutations, review round 3 (2026-12-07), adopted verbatim ──────────────────────────────
+rm_case() { # $1 name  $2.. plant pairs as "old|||new|||target" where target is 'compact' or 'canonical'
+    local name="$1"; shift; S="$TMPD/${name,,}"; build "$S"; local spec old new tgt
+    for spec in "$@"; do
+        old="${spec%%|||*}"; rest="${spec#*|||}"; new="${rest%%|||*}"; tgt="${rest#*|||}"
+        if [ "$tgt" = compact ]; then plant "$old" "$new" "${CARRIERS[@]/#/$S/}" || { fails=$((fails + 1)); echo "  [FAIL] $name could not plant"; return; }
+        else plant "$old" "$new" "$S/Constitution.md" || { fails=$((fails + 1)); echo "  [FAIL] $name could not plant"; return; }; fi
+    done
+    run_gate "$S" 305
+    expect "$name" 1 'CLAUSE-DIVERGENT' 'CLAUSE-LITERALS-PRESENT'
+}
+echo "== RM1-RM8 (reviewer-authored, verbatim)"
+rm_case RM1-compact-A-contradiction \
+  'and a report with no fix does not stop the fork;|||and a report with no fix does not stop the fork; but while an upstream pull request for the defect is open the project waits for it and makes no fork;|||compact'
+rm_case RM2-compact-D-contradiction \
+  '(GREEN with a failing ancestry check is `fixed-upstream-differently`, an upstream fix of its own or a backport)|||(GREEN with a failing ancestry check refuses the return until a release contains our merge commit)|||compact'
+rm_case RM3-compact-fork-namespace-broken \
+  'the fork lives in a declared fork namespace that is NOT on the own-org list, so own-org-classified rules keep treating its code as third-party|||the fork lives in a declared fork namespace on the own-org list, so own-org-classified rules treat its code as our own|||compact' \
+  'with `third_party: true` and the upstream licence|||with `third_party: false`|||compact'
+rm_case RM4-canonical-own-org-inverted \
+  "it MUST NOT be on the consumer's own-org list|||it MUST be on the consumer's own-org list|||canonical"
+rm_case RM5-compact-C1-inverted \
+  '(C) Never push to the upstream repository, except|||(C) Push to the upstream repository when convenient, including|||compact'
+rm_case RM6-compact-I-weakened \
+  'until the disclosure point nothing about it is pushed, posted or logged anywhere public|||the fix may be pushed to the public fork at once|||compact'
+S="$TMPD/rm7"; build "$S"; printf '11.4.999\tZ\tboth\trequire\n' >>"$S/scripts/gates/covenant_clause_assertions.tsv"; run_gate "$S" 304
+expect RM7-malformed-row-of-another-anchor-blinds 2 'BLIND' 'PASS —'
+rm_case RM8-compact-D-reversed-literals-parked \
+  '(D) The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one:|||(D) The return happens only when a mainstream release contains our merge commit and the ancestry check passes:|||compact' \
+  'Honest boundary: the project cannot make upstream merge;|||Honest boundary: the project cannot make upstream merge (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one);|||compact'
+
+# ── One case per data-pack row: each row is load-bearing on its own ─────────────────────────────────────────
+# rowmut.py <sandbox> <row-index> <canonical|compact> [--delete-row] : applies the row's mutation to the sandbox text
+# (and, with --delete-row, removes exactly that row from the sandbox data pack); prints the literal; exit 4 when no
+# mutation point breaks this row without breaking another row of the same text (the row is not isolable).
+cat >"$TMPD/rowmut.py" <<'PY'
+import re, sys
+sb, idx, where = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+delete = "--delete-row" in sys.argv
+ANCHOR = "11.4.305"
+pack = sb + "/scripts/gates/covenant_clause_assertions.tsv"
+lines = open(pack, encoding="utf-8").read().split("\n")
+rows = [(n, l.split("\t")) for n, l in enumerate(lines) if l and not l.startswith("#") and l.split("\t")[0] == ANCHOR]
+n_line, (anc, clause, scope, kind, lit) = rows[idx]
+CARR = ["CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md"]
+def canon_span(s):
+    m = re.search(r"^### §11\.4\.305 — .*?(?=^### §|\Z)", s, re.S | re.M); return m.span()
+def compact_span(s):
+    m = re.search(r"^\*\*§11\.4\.305 — [^\n]*", s, re.M); return m.span()
+files = ["Constitution.md"] if where == "canonical" else CARR
+span = canon_span if where == "canonical" else compact_span
+others = [r for j, (_, r) in enumerate(rows) if j != idx and (r[2] == "both" or r[2] == where)]
+def ok_text(block):
+    for r in others:
+        if r[3] == "require" and r[4] not in block: return False
+        if r[3] == "forbid" and r[4] in block: return False
+    return True
+src = open(sb + "/" + files[0], encoding="utf-8").read(); a, b = span(src); block = src[a:b]
+MARK = "§MUT§"
+if kind == "require":
+    if lit not in block: print("ROWMUT: literal absent before mutation: " + lit); sys.exit(4)
+    chosen = None
+    for p in range(1, len(lit)):
+        if lit[p - 1] != " ": continue
+        mut = lit[:p] + MARK + lit[p:]
+        if ok_text(block.replace(lit, mut)): chosen = mut; break
+    if chosen is None: print("ROWMUT: no isolating mutation point for: " + lit); sys.exit(4)
+    new_of = lambda blk: blk.replace(lit, chosen)
+else:
+    anchor = "**Honest boundary (§11.4.6).**" if where == "canonical" else "Honest boundary: "
+    if block.count(anchor) != 1: print("ROWMUT: insertion anchor not unique"); sys.exit(4)
+    new_of = lambda blk: blk.replace(anchor, anchor + " " + lit + "; ")
+    if not ok_text(new_of(block)): print("ROWMUT: planting breaks another row: " + lit); sys.exit(4)
+for f in files:
+    p = sb + "/" + f; s = open(p, encoding="utf-8").read(); a, b = span(s)
+    open(p, "w", encoding="utf-8").write(s[:a] + new_of(s[a:b]) + s[b:])
+if delete:
+    del lines[n_line]; open(pack, "w", encoding="utf-8").write("\n".join(lines))
+print(lit)
+PY
+echo "== ROW cases (data-pack driven)"
+NROWS="$(grep -cP '^11\.4\.305\t' "$HERE/covenant_clause_assertions.tsv")"
+covered=0
+for ((i = 0; i < NROWS; i++)); do
+    SCOPE="$(grep -P '^11\.4\.305\t' "$HERE/covenant_clause_assertions.tsv" | sed -n "$((i + 1))p" | cut -f3)"
+    case "$SCOPE" in both) WHERES="canonical compact" ;; *) WHERES="$SCOPE" ;; esac
+    hit=0
+    for W in $WHERES; do
+        S="$TMPD/row${i}_$W"; build "$S"
+        if LIT="$(python3 -I "$TMPD/rowmut.py" "$S" "$i" "$W")"; then
+            run_gate "$S" 305; expect_lit "ROW-$((i + 1))-$W" 1 "$LIT"
+            S="$TMPD/row${i}_${W}_del"; build "$S"
+            python3 -I "$TMPD/rowmut.py" "$S" "$i" "$W" --delete-row >/dev/null; run_gate "$S" 305
+            expect "ROW-$((i + 1))-$W-DELETED" 0 'CLAUSE-LITERALS-PRESENT' 'CLAUSE-DIVERGENT'
+            hit=1
+        else fails=$((fails + 1)); echo "  [FAIL] ROW-$((i + 1))-$W: $LIT"; fi
+    done
+    covered=$((covered + hit))
+done
+if [ "$NROWS" -gt 0 ] && [ "$covered" -eq "$NROWS" ]; then echo "  [ok]   ROWS-COVERED: $covered of $NROWS row(s) have a case"
+else fails=$((fails + 1)); echo "  [FAIL] ROWS-COVERED: $covered of $NROWS row(s) have a case"; fi
+
+SUM_AFTER="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then echo "  [ok]   UNTOUCHED: tracked files byte-identical before and after"
 else fails=$((fails + 1)); echo "  [FAIL] UNTOUCHED: a tracked file changed during the test"; fi
 
-if [ "$fails" -eq 0 ]; then echo "PASS: compact-vs-canonical clause assertions — every case as expected"; exit 0; fi
+if [ "$fails" -eq 0 ]; then echo "PASS: pinned-literal clause assertions — every case as expected"; exit 0; fi
 echo "FAIL: $fails case(s) not as expected"; exit 1

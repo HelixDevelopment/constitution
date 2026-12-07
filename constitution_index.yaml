@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-07T19:53:59.588694+00:00'
+generated_at: '2026-12-07T20:51:17.867952+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 31c5cb2c9a46df6e0b4d17b3f29c3d278edb1d52
-  source_sha256: c77184e1598db1c2dd0107e932a72ab7af95576d8665cc7b9fb5d446139441e9
+  commit: c5242a16fef3f709d17ac067e038bfd473a1c76b
+  source_sha256: a9e5d0ba2763ac48faa41fd68c55c1665f033d4d73a85a5f7dce7718b082edc7
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -8401,6 +8401,7 @@ anchors:
   - 11.4.156
   - 11.4.157
   - 11.4.17
+  - 11.4.184
   - 11.4.208
   - 11.4.209
   - 11.4.214
@@ -8432,6 +8433,7 @@ anchors:
   - 11.4.66
   - 11.4.79
   - 11.4.97
+  - '9.2'
 - id: '12.1'
   title: Forbidden operations — directly OR indirectly
   group: host-and-resource-safety

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T20:30:00Z |
+| Last modified | 2026-12-07T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -31,7 +31,14 @@ scope is `canonical`, `compact` or `both` and kind is `require` or `forbid`. For
 
 The test copies the governance files, the engine, the data packs and two gate wrappers into a `mktemp`
 sandbox, plants known texts, runs the real gate there and checks its exit code and output. It never edits
-the tracked tree, and it proves that with a sha256 check at the end.
+the tracked tree, and it proves that with a sha256 check at the end (the data pack is in that check).
+
+On success the gate prints `CLAUSE-LITERALS-PRESENT` (renamed on 2026-12-07 from `CLAUSE-CONSISTENT`,
+which claimed more than the step proves): the pinned phrases are present or absent as required, nothing more.
+
+The data pack is validated as a whole before its rows are filtered by anchor. A malformed row of ANY anchor
+therefore makes EVERY `CM-COVENANT-114-<N>-PROPAGATION` gate BLIND (exit 2), not only the gate of that row's
+anchor. This is fail-closed by design: a row the engine cannot read is never silently skipped (case RM7).
 
 ## Why the step exists
 
@@ -45,7 +52,7 @@ copies of a wrong summary pass a lockstep check. Semantic equivalence of two tex
 
 | Case | What it plants | Expected |
 | --- | --- | --- |
-| C0 BASELINE | nothing | exit 0, `CLAUSE-CONSISTENT` |
+| C0 BASELINE | nothing | exit 0, `CLAUSE-LITERALS-PRESENT` |
 | C1 OLD-A-COMPACT | the old clause (A) compact wording, identically in all four carriers | exit 1, `CLAUSE-DIVERGENT (A)`; the lockstep line stays clean, so only the clause step can catch it |
 | C2 OLD-D-COMPACT | the old clause (D) compact wording | exit 1, `CLAUSE-DIVERGENT (D)` |
 | C3 OLD-D-CANONICAL | the old canonical (D) narrowing | exit 1, `CLAUSE-DIVERGENT (D) canonical` |
@@ -60,7 +67,29 @@ copies of a wrong summary pass a lockstep check. Semantic equivalence of two tex
 C10 exists because the per-anchor §1.1 tests run the real gate against synthetic fixture trees; comparing
 their synthetic carriers with the real canon would be a false refusal.
 
-RED first: run against the engine before the step existed, every case except C7 failed (exit 1).
+The round-3 review (2026-12-07) added two more groups:
+
+| Case | What it does | Expected |
+| --- | --- | --- |
+| RM1 to RM6, RM8 | the reviewer's own mutations, adopted verbatim: (A) a "makes no fork" clause added; (D) GREEN-with-failing-ancestry made to refuse the return; the fork namespace put on the own-org list with `third_party: false`; the canonical own-org rule inverted; the (C)(1) no-push rule inverted; the (I) disclosure rule weakened; (D) reversed with the old pinned literals parked in an aside | exit 1, `CLAUSE-DIVERGENT` |
+| RM7 | one malformed row for another anchor (`11.4.999`), then the §11.4.304 gate | exit 2 BLIND (fail-closed, see above) |
+| ROW-n-canonical / ROW-n-compact | for every data-pack row of §11.4.305 and every text the row covers: a require literal broken by a marker inserted at a word boundary that breaks no other row, or a forbid literal planted after the Honest-boundary lead | exit 1, the verdict names that literal |
+| ROW-n-...-DELETED | the same mutation with that one row deleted from the sandbox data pack | exit 0, `CLAUSE-LITERALS-PRESENT`: the row is load-bearing on its own |
+| ROWS-COVERED | every data-pack row of §11.4.305 has at least one ROW case | all rows covered |
+
+With 23 rows (10 of scope `both`) there are 33 ROW cases and 33 DELETED twins: 85 gate cases in all, plus
+the ROWS-COVERED and UNTOUCHED checks of the test itself.
+
+RED first, measured on 2026-12-07:
+
+- Against the engine of commit `31c5cb2c` (before the clause step existed), with the current text and data
+  pack: 84 of the 85 gate cases failed. Only C7 passed, because an anchor with no rows is unaffected either way.
+- Against the engine, data pack (8 rows) and text of commit `c5242a16`: 24 cases failed. They were C0 and C4
+  (the old verdict word), RM1 to RM6 and RM8 (the reviewer's mutations survived), and the 15 DELETED twins
+  of the 8 rows then in the pack (the old verdict word).
+- The round-2 note in this file ("every case except C7 failed") referred to the 11 cases C0 to C10. The
+  round-3 reviewer measured it as 10 of 11; the test header had listed 7 and the round-2 commit message said
+  9 of 10. All three counts are superseded by the two measurements above.
 
 ## Prerequisites
 
@@ -94,7 +123,9 @@ bash scripts/gates/covenant_clause_assertions_mutation_test.sh
 ## Honest boundary
 
 The step and this test prove only the pinned phrases. A contradiction worded with none of them passes; that
-stays a review finding (§11.4.142). The step covers the repository the engine lives in and consumers that
+stays a review finding (§11.4.142). A forbid row blocks the old wording exactly as written: the same
+contradiction reworded passes. The ROW cases prove that each row can fail on its own; they do not prove that
+the rows cover every normative sentence. The step covers the repository the engine lives in and consumers that
 vendor it as `constitution/`; a consumer vendoring it under another path is not checked by the step.
 
 ## Related scripts
@@ -106,4 +137,4 @@ vendor it as `constitution/`; a consumer vendoring it under another path is not 
 
 ## Last verified
 
-2026-12-07: all 11 cases and the untouched check passed (exit 0) on the review worktree.
+2026-12-07 (round 3): all 85 gate cases, ROWS-COVERED (23 of 23 rows) and the untouched check passed (exit 0) on the review worktree.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T19:54:52Z |
+| Last modified | 2026-12-07T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -60,7 +60,8 @@ gate refuse everything, which would be a §11.4.201(1) FAIL-bluff of equal sever
 - On the review worktree, where no submodule is initialised and only `submodules/clickup_sync` carries
   governance files: `cm_covenant_114_305_propagation.sh` reported **4 PRESENT**, **2 POINTER-INHERITANCE-SKIP**
   and **0 MISSING** for anchor §11.4.305, exiting **0**; since round 2 it also prints
-  `CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s)`.
+  the clause-assertion verdict: in round 2 `CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s)`, since
+  round 3 `CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s)`.
 - On that worktree plus a populated submodule tree, the independent reviewer measured **4 PRESENT** and
   **43 POINTER-INHERITANCE-SKIP** (every skip a §11.4.35 pointer consumer). That run is the reviewer's,
   not repeated here.

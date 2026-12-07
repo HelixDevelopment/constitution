@@ -196,9 +196,12 @@ _cpe_has_literal() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 # appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact carrier block, or both.
 # Called from covenant_propagation_main; reads GATE, ANCHOR, BLOCK_RE, GENERIC_BLOCK_RE and the block_cmp /
 # hash_owners arrays from the caller (bash dynamic scope).
-# Returns 0 consistent, or no row for this anchor (prints nothing in that case) · 1 a literal violated ·
+# Returns 0 every pinned literal present/absent as required, or no row for this anchor (prints nothing in that case) ·
+# 1 a literal violated ·
 # 2 BLIND (unreadable or malformed data pack, canonical file absent, canonical block absent or duplicated, or the
-# control needle failed). Tests: ../covenant_clause_assertions_mutation_test.sh (cases C0-C9).
+# control needle failed). A malformed row of ANY anchor makes every gate using this engine BLIND: rows are validated
+# before they are filtered by anchor (fail-closed by design). Tests: ../covenant_clause_assertions_mutation_test.sh
+# (cases C0-C10, the reviewer mutations RM1-RM8 and one case per data-pack row with its row-deleted twin).
 _cpe_clause_assertions() {
     local cpack="${_cpe_lib_dir}/../covenant_clause_assertions.tsv"
     [ -e "$cpack" ] || return 0
@@ -309,10 +312,10 @@ _cpe_clause_assertions() {
         fi
     done
     if [ "$viol" -gt 0 ]; then
-        echo "❌ ${GATE}: ${viol} compact-vs-canonical clause violation(s) for §${ANCHOR} (pinned literals: ${cpack##*/})"
+        echo "❌ ${GATE}: ${viol} pinned-literal violation(s) for §${ANCHOR} (pinned literals: ${cpack##*/})"
         return 1
     fi
-    echo "✅ CLAUSE-CONSISTENT §${ANCHOR} — ${#r_lit[@]} pinned literal(s), ${nchecked} check(s), canonical + ${#block_cmp[@]} compact block(s), clauses ${clauses}"
+    echo "✅ CLAUSE-LITERALS-PRESENT §${ANCHOR} — ${#r_lit[@]} pinned literal(s), ${nchecked} check(s), canonical + ${#block_cmp[@]} compact block(s), clauses ${clauses} (pinned phrases only, not equal meaning)"
     return 0
 }
 

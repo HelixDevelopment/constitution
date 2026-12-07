@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 17
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 18
+**Last modified:** 2026-12-07T23:30:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -30,6 +30,10 @@ against the same rule.)
 - [Independent review: follow-up bundle fu_b (CON-184, CON-185, CON-183, CON-102 M6 partial)](review_fu_b_2026_11_11.md)
 - [Independent review: follow-up bundle fu_c (CON-186..CON-191) on main fc57ad0c](review_fu_c_2026_11_11.md)
 - [Independent review: v73.4 release-prep vehicle (`vehicle/rel734`, `ec58c0ae`)](review_rel734c_2026_11_11.md)
+
+## `anchor_305_round3_2026-12-07/`
+
+- [§11.4.305 round 3 — lifecycle path inventory and the contribution-branch retirement test](anchor_305_round3_2026-12-07/README.md)
 
 ## `bug-audit-2026-12-03/`
 

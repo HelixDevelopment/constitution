@@ -826,9 +826,9 @@ scripts/gates/cm_wrapper_stale_lock_auto_reap_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
+scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_superspec_exclusion_test.sh	sh	entry	default	bash	-	auto
