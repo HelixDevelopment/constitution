@@ -22,7 +22,7 @@
 #           unreadable_threads|unreadable_memory|unreadable_active_agents>".
 #           Exit 0.
 #           EXHAUSTED (B3): when a limit's REAL, pre-floor headroom/cap/budget
-#           (thread ulimit minus current threads; agent cap 6 minus active
+#           (thread ulimit minus current threads; agent cap 30 minus active
 #           agents; the 60% memory budget minus already-used memory) is AT OR
 #           BELOW ZERO -- i.e. the limit is ALREADY exceeded before any new
 #           work starts -- the guard MUST NOT let even one more unit of work

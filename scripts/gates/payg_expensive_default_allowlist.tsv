@@ -21,8 +21,32 @@
 # strong model as the whole point. Every metered pay-as-you-go alias is
 # deliberately ABSENT so the gate keeps failing until it is remediated.
 #
+# Extended 2026-12-07 (docs/findings/payg_remediation.md §4.4) with the aliases
+# whose OWN ENDPOINT proves there is no per-call metered charge:
+#   * the Kimi coding-PLAN endpoint (`/coding/v1`), which the provider guide
+#     documents as "Kimi Code — OAuth subscription": a flat-fee plan, so the
+#     subscription-served ids (k3, k3-256k, kimi-for-coding, *-highspeed) have no
+#     per-token price to tier — which is exactly why the gate reads them
+#     UNCLASSIFIED rather than expensive;
+#   * the Z.AI coding-PLAN endpoint, where the provider guide documents EVERY
+#     model, glm-5.2 included, as free access on the Coding Max-Yearly plan; and
+#   * one loopback endpoint documented as a model served on this host's own GPU,
+#     which has no per-token provider cost at all.
+# The evidence for each of those rows is the alias's own `CMA_PROVIDER_BASE_URL`
+# (a plan-only or loopback endpoint) together with the cited guide section, never
+# the shape of a model name (§11.4.6). Every METERED pay-as-you-go alias stays
+# ABSENT: a metered default that is expensive is a real cost finding and belongs
+# to the operator, not to this file (docs/findings/payg_remediation.md §6).
+#
 # ALIAS	REASON
 kimi-code-plan-cn	Subscription coding plan (flat fee, not metered per token); the strong k3.1-pro model is the product being paid for, so a cheap default would under-deliver a capability already bought.
 kimi-code-plan-cn2	Subscription coding plan (flat fee, not metered per token); k3.1-pro is the plan's headline model and a cheap default would leave the purchased capability unused.
 kimi-code-plan-global3	Subscription coding plan (flat fee, not metered per token); k3.1-pro-highspeed is the plan's own tier naming, not a pay-as-you-go cost choice.
 chutes3	Chutes subscription quota (prepaid per-request allowance, not a per-token API key); the thinking model is chosen for reasoning quality within a fixed allowance the operator has already paid for.
+zai-coding-plan	Flat-fee Z.AI Coding Max-Yearly subscription, not a metered API key: the alias target is the plan-only coding endpoint https://api.z.ai/api/coding/paas/v4, and docs/Provider_Aliases_User_Guide.md §12 ("z.ai Coding Plan") documents EVERY model including the glm-5.2 default as free access on that plan, so the strong default costs nothing metered per call — and the glm-4.7 fast tier is on the same plan, so a cheap default would save nothing while losing capability.
+kc-for-coding	Kimi Code flat-fee coding subscription, not a metered API key: the alias target is the plan-only endpoint https://api.kimi.com/coding/v1, and docs/Provider_Aliases_User_Guide.md §12 ("Kimi Code — OAuth subscription") names kc-for-coding as the subscription's account default, so the subscription-served kimi-for-coding id has no published per-token price and costs nothing metered per call.
+kc-for-coding2	Kimi Code flat-fee coding subscription (second plan account): the alias target is the plan-only endpoint https://api.kimi.com/coding/v1 serving the K3-family id k3-256k, a subscription SKU with no per-token price — the same plan class as the already-registered kimi-code-plan-* siblings.
+kimi-code-plan-cn3	Kimi Code flat-fee coding subscription (CN plan, third alias): the alias target is the plan-only endpoint https://api.kimi.com/coding/v1, so the subscription-served kimi-for-coding id has no per-token price and costs nothing metered per call — identical basis to the already-registered kimi-code-plan-cn and -cn2 siblings.
+kimi-code-plan-global	Kimi Code flat-fee coding subscription (global plan): the alias target is the plan-only endpoint https://api.kimi.ai/coding/v1, so the subscription-served kimi-for-coding / kimi-for-coding-highspeed pair has no per-token price and costs nothing metered per call.
+kimi-code-plan-global2	Kimi Code flat-fee coding subscription (global plan, second alias): the alias target is the plan-only endpoint https://api.kimi.ai/coding/v1 serving the K3-family ids k3 and k3.1-pro, subscription SKUs with no published per-token price.
+helixagent	On-host model, no metered provider charge: the alias target is the loopback endpoint http://127.0.0.1:7061/v1, which docs/Provider_Aliases_User_Guide.md §12 ("HelixAgent — local single-GPU model") documents as a local podman HelixLLM container serving Qwen3-Coder-30B on this host's own GPU, so a per-call price does not exist; the id helixagent-llm carries neither a path nor a GGUF marker, which is the ONLY reason the tier vocabulary leaves it unclassified. DELETE this row if that endpoint is ever repointed at a metered upstream.
