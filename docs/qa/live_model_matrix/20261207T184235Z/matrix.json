@@ -1,0 +1,466 @@
+{
+  "captured_utc": "2026-12-07T18:42:51.330470+00:00",
+  "n_iter": 3,
+  "records": [
+    {
+      "provider": "claude",
+      "model": "claude-haiku-4-5",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "200",
+        "200",
+        "200"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL-FLAKY",
+      "error_type": "",
+      "text": "OK",
+      "ms": [
+        758,
+        639,
+        615
+      ],
+      "iterations": [
+        {
+          "http": "200",
+          "error_type": "",
+          "text": "OK",
+          "ms": 758,
+          "sha256": "47215bc3334e7f6ba3c8b597a2e39facca58fc6a6d3261014ab60d92c0bad09b",
+          "raw_len": 512
+        },
+        {
+          "http": "200",
+          "error_type": "",
+          "text": "OK",
+          "ms": 639,
+          "sha256": "6a6de0edd29b65bb24f73dac67f10a98e6123d46fbfc3a8349f8ded02e8ca658",
+          "raw_len": 512
+        },
+        {
+          "http": "200",
+          "error_type": "",
+          "text": "OK",
+          "ms": 615,
+          "sha256": "60c6ae635c0669d99415552b4fb3a10532f64ef545c8303cddc20c5423dc8e26",
+          "raw_len": 512
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "model": "claude-sonnet-4-6",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL",
+      "error_type": "rate_limit_error",
+      "text": "",
+      "ms": [
+        250,
+        232,
+        235
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 250,
+          "sha256": "0b0fd2cf6b37358d8a35aab1fcfe7d54097f7321a827260aa0f8ae0aee9af052",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 232,
+          "sha256": "0055ba0efd6a45ddcae9c9fa546daf1cf1c75f0846de2e379e89929e61f5b554",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 235,
+          "sha256": "7a878d2cbe044130cda2ed103802fffaf250b1d1139cc24e9ce9d845cc90f94e",
+          "raw_len": 114
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "model": "claude-opus-5",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL",
+      "error_type": "rate_limit_error",
+      "text": "",
+      "ms": [
+        494,
+        238,
+        239
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 494,
+          "sha256": "9369d5152f0183baf029e27a15fcd2ff0429aa692c16044145d4cd504dfc6937",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 238,
+          "sha256": "213d2e2af71729ec355a6054f6d7c339de3ee2b412786d4de7421ab1a6e0b4cc",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 239,
+          "sha256": "33939137fbbc371969631166435afff0af488ccf49161becb54ef5a6d8a1dfbe",
+          "raw_len": 114
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "model": "claude-opus-4-8",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL",
+      "error_type": "rate_limit_error",
+      "text": "",
+      "ms": [
+        258,
+        258,
+        234
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 258,
+          "sha256": "458c7e210a8bef5f55677b2e24470b113193942556e21d6fc16402dd898fe662",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 258,
+          "sha256": "11f0133824b1c2a3c1465a01293a939984f3b6b5289cd650278d2977aaf5ee9e",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 234,
+          "sha256": "fa539c05d73732dfa2c06bee6b6dab89e221ae96562a726ae458c3629aba4e79",
+          "raw_len": 114
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "model": "claude-opus-4-5",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL",
+      "error_type": "rate_limit_error",
+      "text": "",
+      "ms": [
+        240,
+        277,
+        247
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 240,
+          "sha256": "3e43159b4a4cf69b913bf33caaf9bd35340c0419f60bb8d488f843e0b1ab2874",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 277,
+          "sha256": "16904941f6cd972786069ef0f07d620b9c333484f7e9a1a3756595a4b00ea954",
+          "raw_len": 114
+        },
+        {
+          "http": "429",
+          "error_type": "rate_limit_error",
+          "text": "",
+          "ms": 247,
+          "sha256": "23698918f7292e71b9ab4680fd7941de9a499d30b9f25d28e5cb9db7e6f8cba9",
+          "raw_len": 114
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "model": "claude-sonnet-4-5",
+      "url": "http://127.0.0.1:41977/anthropic/v1/messages",
+      "n": 3,
+      "codes": [
+        "404",
+        "404",
+        "404"
+      ],
+      "deterministic": false,
+      "verdict": "FAIL",
+      "error_type": "not_found_error",
+      "text": "",
+      "ms": [
+        238,
+        244,
+        237
+      ],
+      "iterations": [
+        {
+          "http": "404",
+          "error_type": "not_found_error",
+          "text": "",
+          "ms": 238,
+          "sha256": "6d15be80892320c637c31cf1311d83eb5d4b3ef9b0351fbf7214bc66e2526bff",
+          "raw_len": 132
+        },
+        {
+          "http": "404",
+          "error_type": "not_found_error",
+          "text": "",
+          "ms": 244,
+          "sha256": "858d1ea1ebad9f15a752835541aebc6470492d3d328048f4d58a8fde643ede93",
+          "raw_len": 132
+        },
+        {
+          "http": "404",
+          "error_type": "not_found_error",
+          "text": "",
+          "ms": 237,
+          "sha256": "a8491d874a1b8d2152f5a58d2b5cbc17af952b55057b173888dcaf06b5a8c66a",
+          "raw_len": 132
+        }
+      ]
+    },
+    {
+      "provider": "kimi",
+      "model": "k3",
+      "url": "https://api.kimi.ai/coding/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": true,
+      "verdict": "FAIL",
+      "error_type": "exceeded_current_quota_error",
+      "text": "",
+      "ms": [
+        912,
+        785,
+        794
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 912,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 785,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 794,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        }
+      ]
+    },
+    {
+      "provider": "kimi",
+      "model": "k3-256k",
+      "url": "https://api.kimi.ai/coding/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": true,
+      "verdict": "FAIL",
+      "error_type": "exceeded_current_quota_error",
+      "text": "",
+      "ms": [
+        835,
+        864,
+        876
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 835,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 864,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 876,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        }
+      ]
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi-for-coding",
+      "url": "https://api.kimi.ai/coding/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": true,
+      "verdict": "FAIL",
+      "error_type": "exceeded_current_quota_error",
+      "text": "",
+      "ms": [
+        786,
+        791,
+        774
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 786,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 791,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 774,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        }
+      ]
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi-for-coding-highspeed",
+      "url": "https://api.kimi.ai/coding/v1/messages",
+      "n": 3,
+      "codes": [
+        "429",
+        "429",
+        "429"
+      ],
+      "deterministic": true,
+      "verdict": "FAIL",
+      "error_type": "exceeded_current_quota_error",
+      "text": "",
+      "ms": [
+        864,
+        798,
+        839
+      ],
+      "iterations": [
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 864,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 798,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        },
+        {
+          "http": "429",
+          "error_type": "exceeded_current_quota_error",
+          "text": "",
+          "ms": 839,
+          "sha256": "ed9c185f4b851e1f5a82262f5981ad87ccdbaaf24dddc30df3fa04b97e07e3f0",
+          "raw_len": 295
+        }
+      ]
+    }
+  ]
+}
