@@ -9,6 +9,6 @@
     "FAIL",
     "FAIL"
   ],
-  "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in mcp.json locations",
+  "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in any mcp.json location",
   "verdict": "FAIL"
 }

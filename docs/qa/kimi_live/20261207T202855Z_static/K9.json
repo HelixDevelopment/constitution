@@ -1,0 +1,20 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "access_expired": false,
+    "access_expires_utc": "2026-12-07T20:41:53+00:00",
+    "credential_file_mtime_utc": "2026-12-07T20:26:53.586573+00:00",
+    "pi_copy_expires_utc": "2026-12-07T18:54:42.468000+00:00",
+    "pi_copy_note": "informational only: pi's own copy of the token, not Kimi Code's credential",
+    "refresh_exp_utc": "2027-01-06T20:26:53+00:00",
+    "refresh_server_side_revocation": "UNKNOWN without a network call",
+    "refresh_token_present": true
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "access token unexpired and refresh token unexpired by exp (revocation unknown)",
+  "verdict": "PASS"
+}

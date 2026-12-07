@@ -17,12 +17,23 @@ Evidence: <evid>/<Kn>.json + summary.json (+ .sha256 each). summary names harnes
 sha256, and every KM_* override. When ANY target override (KM_KIMI_BIN/KM_KIMI_HOME/KM_PI_AUTH/KM_PROJECT_ROOT) is set,
 KM_EVID_DIR is mandatory and docs/qa is refused, so doubles can never write into the evidence tree.
   python3 kimi_live_matrix.py                       run the matrix
+GROUND TRUTH (kimi 2.9.0, read with `strings` on the binary; every kimi-facing oracle cites its source):
+  K1 doctor text "OK config.toml" / "Unknown top-level key(s) ignored by the v2 engine: <comma list>" (doctor output, captured).
+  K3 resolveKimiRegionFromParts: env KIMI_CODE_OAUTH_HOST|KIMI_OAUTH_HOST (full URL, trim + strip trailing '/'; unrecognised =>
+     mainland-cn) > configured oauth_host (recognised) > configuredOAuthKey=="oauth/kimi-code" => mainland-cn > region marker
+     (mainland-cn|global) > default mainland-cn. The JWT region claim is NEVER consulted.
+  K4 failure shapes: stderr "error: <title>\n\nmessage:\n<msg>" (formatStartupError), rc 1, nothing structured on stdout and
+     no resume hint; the structured record is wire.jsonl turn.ended {reason:"failed", error:{code,name,retryable,message,
+     details.statusCode}} (real host records: APIProviderQuotaExhaustedError/429, and 403 "usage limit" provider.auth_error).
+  K7 resolveMcpJsonPaths: <KIMI_CODE_HOME>/mcp.json, <git work tree of cwd, else cwd>/.mcp.json, <cwd>/.kimi-code/mcp.json.
+  K8 ACP initialize result {protocolVersion, agentCapabilities, agentInfo{name,version}} (captured).
+  K9 credentials/*.json {access_token, refresh_token (both JWTs with exp), expires_at(s)}.
   python3 kimi_live_matrix.py --provisional-k4 OLD_K4.json SESSION_ID   relabel an old K4 record PROVISIONAL from kimi's
                                                     own wire.jsonl (offline, NO model call)
-EXIT 0 no FAIL/BLIND  1 any FAIL  2 any BLIND (no FAIL)  3 refused (override without KM_EVID_DIR)
+EXIT 0 every check PASS  1 any FAIL  2 any BLIND  4 any BLOCKED_QUOTA  5 only PASS/PROVISIONAL/SKIP  3 refused (override without KM_EVID_DIR)
 """
 from __future__ import annotations
-import base64, datetime, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time
+import base64, datetime, hashlib, json, os, pathlib, pwd, re, subprocess, sys, tempfile, time
 
 HOME = pathlib.Path.home()
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -31,7 +42,12 @@ BIN = os.environ.get("KM_KIMI_BIN", str(HOME / ".kimi-code/bin/kimi"))
 KH = pathlib.Path(os.environ.get("KM_KIMI_HOME", str(HOME / ".kimi-code")))
 PIAUTH = pathlib.Path(os.environ.get("KM_PI_AUTH", str(HOME / ".pi/agent/auth.json")))
 PROJ = pathlib.Path(os.environ.get("KM_PROJECT_ROOT", str(ROOT)))
-OVERRIDES = [k for k in ("KM_KIMI_BIN", "KM_KIMI_HOME", "KM_PI_AUTH", "KM_PROJECT_ROOT") if k in os.environ]
+OVERRIDES = [k for k in ("KM_KIMI_BIN", "KM_KIMI_HOME", "KM_PI_AUTH", "KM_PROJECT_ROOT", "KIMI_CODE_HOME") if k in os.environ]
+try:
+    if os.environ.get("HOME") and os.environ["HOME"] != pwd.getpwuid(os.getuid()).pw_dir:
+        OVERRIDES.append("HOME")
+except KeyError:
+    OVERRIDES.append("HOME")
 N = 3
 SECRET = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|eyJ[A-Za-z0-9_\-\.]{20,}|Bearer\s+[A-Za-z0-9_\-\.]{8,}|(?:KEY|TOKEN)=\S+)")
 SCRATCH = pathlib.Path(".")  # replaced in main() by an empty temp dir
@@ -113,41 +129,69 @@ def k2():
 
 
 REGION_HOST = {"global": "kimi.ai", "mainland-cn": "kimi.com"}
-OAUTH_REGION = {"auth.kimi.ai": "global", "auth.kimi.com": "mainland-cn"}
-CLAIM_REGION = {"overseas": "global", "global": "global", "cn": "mainland-cn", "mainland-cn": "mainland-cn"}
+OAUTH_REGION = {"https://auth.kimi.ai": "global", "https://auth.kimi.com": "mainland-cn"}  # KIMI_REGION_PROFILES[*].oauthHost
+
+
+def toml_sections(cfg):
+    """{header: [non-comment lines]} (comment lines dropped so a commented-out entry never counts)."""
+    secs, cur = {}, None
+    for line in cfg.splitlines():
+        st = line.strip()
+        if st.startswith("#") or not st:
+            continue
+        if st.startswith("["):
+            cur = st
+            secs.setdefault(cur, [])
+        elif cur is not None:
+            secs[cur].append(st)
+    return secs
+
+
+def kv(lines, key):
+    for l in lines:
+        m = re.match(rf'{key}\s*=\s*"([^"]*)"', l)
+        if m:
+            return m.group(1)
+    return None
+
+
+def region_for_oauth_host(v):
+    return OAUTH_REGION.get(v.strip().rstrip("/"))  # normalizeHost: trim + strip trailing slashes; exact full-URL compare
 
 
 def k3():
     cfg, reg = read(KH / "config.toml"), (read(KH / "region") or "").strip()
     if cfg is None:
         return V("BLIND", "config.toml unreadable")
-    if '[providers."managed:kimi-code"]' not in cfg:  # control needle
+    secs = toml_sections(cfg)
+    prov = secs.get('[providers."managed:kimi-code"]')
+    if prov is None:  # control needle
         return V("BLIND", "provider section needle absent")
-    m = re.search(r'base_url\s*=\s*"https?://([^/"]+)', cfg)
+    base = kv(prov, "base_url")
+    m = re.match(r"https?://([^/]+)", base or "")
     if not m:
-        return V("BLIND", "no base_url")
-    # kimi 2.9.0 resolution order: env oauth host > configured oauth_host > token region claim > marker file.
-    eff, src = None, None
+        return V("BLIND", "no base_url in the managed provider section")
+    oauth = secs.get('[providers."managed:kimi-code".oauth]', [])
+    cfg_host, cfg_key = kv(oauth, "oauth_host"), kv(oauth, "key")
     env_host = os.environ.get("KIMI_CODE_OAUTH_HOST") or os.environ.get("KIMI_OAUTH_HOST")
-    for cand, name in ((env_host, "env"), ((re.search(r'oauth_host\s*=\s*"https?://([^/"]+)', cfg) or [None, None])[1], "config oauth_host")):
-        if cand and cand in OAUTH_REGION:
-            eff, src = OAUTH_REGION[cand], name
-            break
-    if eff is None:
-        cred, _ = own_cred(KH)
-        claim = jwt_claims((cred or {}).get("access_token", "")).get("region")
-        if claim in CLAIM_REGION:
-            eff, src = CLAIM_REGION[claim], "token region claim"
-    if eff is None and reg in REGION_HOST:
-        eff, src = reg, "region marker file"
-    if eff is None:
-        return V("BLIND", "no resolvable effective region", marker=reg)
+    marker = reg if reg in REGION_HOST else None
+    if env_host:
+        eff, src = region_for_oauth_host(env_host) or "mainland-cn", "env"
+    elif cfg_host and region_for_oauth_host(cfg_host):
+        eff, src = region_for_oauth_host(cfg_host), "configured oauth_host"
+    elif cfg_key == "oauth/kimi-code":
+        eff, src = "mainland-cn", "configured oauth key oauth/kimi-code"
+    elif marker:
+        eff, src = marker, "region marker file"
+    else:
+        eff, src = "mainland-cn", "default"
     host, want = m.group(1), REGION_HOST[eff]
     ok = host == want or host.endswith("." + want)
     ev = {"effective_region": eff, "source": src, "base_url_host": host}
-    if reg in REGION_HOST and reg != eff:
-        ev["warn_stale_region_marker"] = f"marker file says {reg} but kimi resolves {eff} via {src}; matters only when logged out"
-    return V("PASS" if ok else "FAIL", "" if ok else f"effective region {eff} expects *.{want} but base_url host={host}", **ev)
+    if marker and marker != eff:
+        ev["warn_stale_region_marker"] = (f"marker file says {marker} but kimi resolves {eff} via {src}; kimi falls back to the marker "
+                                          "whenever no recognised oauth_host/key applies (e.g. logged out)")
+    return V("PASS" if ok else "FAIL", "" if ok else f"effective region {eff} (via {src}) expects *.{want} but base_url host={host}", **ev)
 
 
 def hook_blocks(cfg):
@@ -167,9 +211,9 @@ def k6():
     if cfg is None:
         return V("BLIND", "config unreadable")
     blocks = hook_blocks(cfg)
-    gated = [b for b in blocks if re.search(r"^\s*command\s*=.*(jev-gate|label-sync)", b, re.M)]
+    gated = [b for b in blocks if re.search(r"^\s*command\s*=.*jev-gate", b, re.M)]
     if not gated:
-        return V("FAIL", "no [[hooks]] block whose command runs jev-gate/label-sync", hook_blocks=len(blocks))
+        return V("FAIL", "no [[hooks]] block whose command runs jev-gate", hook_blocks=len(blocks))
     return V("PROVISIONAL", "hook registered in config only; execution (a hook log entry) is UNPROVEN and needs a model call (needs_operator_approval)",
              hook_blocks=len(blocks), gated_blocks=len(gated))
 
@@ -189,21 +233,26 @@ def k7(doctor):
     if cfg is None or "OK config.toml" not in dout:  # needle: doctor parsed the config
         return V("BLIND", "config/doctor needle absent")
     found = []
-    for p in (KH / "mcp.json", PROJ / ".mcp.json", PROJ / ".kimi-code" / "mcp.json"):
+    for p, loaded in ((KH / "mcp.json", True), (PROJ / ".mcp.json", False), (PROJ / ".kimi-code" / "mcp.json", False)):
         t = read(p)
         try:
             if t and has_jev(json.loads(t)):
-                found.append(p.name if p.parent == KH else str(p.relative_to(PROJ)) if PROJ in p.parents else p.name)
+                found.append({"file": p.name if p.parent == KH else str(p.relative_to(PROJ)) if PROJ in p.parents else p.name,
+                              "loaded_from_harness_scratch_cwd": loaded})
         except ValueError:
             pass
     if found:
-        return V("PROVISIONAL", f"jev registered in {found}; MCP call not exercised (needs a model call)", locations=found)
+        any_loaded = any(f["loaded_from_harness_scratch_cwd"] for f in found)
+        return V("PROVISIONAL", ("jev registered in a location kimi loads from the harness's scratch cwd" if any_loaded else
+                                 "jev registered only in project-level mcp.json, which kimi loads only when run inside that project; NOT loaded from the harness's scratch cwd")
+                 + "; MCP call not exercised (needs a model call)", locations=found)
     ign = re.search(r"ignored by the v2 engine:\s*([^\n]+)", dout)
     ignored_keys = [k.strip(" .") for k in re.split(r"[,\s]+", ign.group(1))] if ign else []
-    if "[mcp_servers.jev]" in cfg and "mcp_servers" in ignored_keys:
-        return V("FAIL", "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in mcp.json locations",
+    in_cfg = '[mcp_servers.jev]' in toml_sections(cfg)
+    if in_cfg and "mcp_servers" in ignored_keys:
+        return V("FAIL", "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in any mcp.json location",
                  registered_in="config.toml mcp_servers", ignored_by_engine=True)
-    if "[mcp_servers.jev]" in cfg:
+    if in_cfg:
         return V("PROVISIONAL", "registered in config.toml mcp_servers and not reported ignored; call not exercised", registered_in="config.toml")
     return V("FAIL", "jev MCP not registered in any location the v2 engine reads")
 
@@ -216,9 +265,10 @@ def k8():
             j = json.loads(line)
         except ValueError:
             continue
-        if isinstance(j, dict) and j.get("id") == 1 and "result" in j and "error" not in j:
-            return V("PASS", "", protocolVersion=(j["result"] or {}).get("protocolVersion"), agent=(j["result"] or {}).get("agentInfo") or {})
-    return V("FAIL" if rc != -1 else "BLIND", "no valid initialize result (error reply or none)", out=out[:300])
+        r = j.get("result") if isinstance(j, dict) else None
+        if isinstance(r, dict) and j.get("id") == 1 and "error" not in j and "protocolVersion" in r and isinstance((r.get("agentInfo") or {}).get("name"), str):
+            return V("PASS", "", protocolVersion=r.get("protocolVersion"), agent=r["agentInfo"])
+    return V("FAIL" if rc != -1 else "BLIND", "no valid initialize result (error reply, or no protocolVersion/agentInfo.name)", out=out[:300])
 
 
 def k9():
@@ -236,13 +286,20 @@ def k9():
         exp = to_s(cred["expires_at"])
     except (KeyError, ValueError, TypeError):
         return V("BLIND", "no expires_at in credential")
-    refresh = bool(cred.get("refresh_token"))
-    expired = exp < time.time()
-    ev = dict(info, access_expires_utc=iso(exp), access_expired=expired, refresh_token_present=refresh,
-              last_refresh_utc=iso(path.stat().st_mtime), refresh_usable="UNKNOWN without a network call")
-    if refresh or not expired:
-        return V("PASS", "credential present with refresh token (or unexpired access); refreshability itself not proven", **ev)
-    return V("FAIL", "access token expired and no refresh token", **ev)
+    now = time.time()
+    rexp = jwt_claims(cred.get("refresh_token", "")).get("exp")
+    ev = dict(info, access_expires_utc=iso(exp), access_expired=exp < now, refresh_token_present=bool(cred.get("refresh_token")),
+              refresh_exp_utc=iso(rexp) if isinstance(rexp, (int, float)) else "UNREADABLE",
+              credential_file_mtime_utc=iso(path.stat().st_mtime), refresh_server_side_revocation="UNKNOWN without a network call")
+    if not cred.get("refresh_token"):
+        return V("PASS" if exp >= now else "FAIL", "" if exp >= now else "access token expired and no refresh token", **ev)
+    if not isinstance(rexp, (int, float)):
+        return V("BLIND", "refresh token is not a readable JWT with exp", **ev)
+    if rexp < now:
+        return V("FAIL", "refresh token exp is in the past: credential is dead (re-login needed)", **ev)
+    if exp >= now:
+        return V("PASS", "access token unexpired and refresh token unexpired by exp (revocation unknown)", **ev)
+    return V("PROVISIONAL", "access token expired; refresh token unexpired by exp, but a refresh was not exercised (needs a network call)", **ev)
 
 
 def k10():
@@ -262,58 +319,84 @@ def k10():
             exp = iso(to_s(c["expires_at"]))
         except (KeyError, ValueError, TypeError):
             exp = "unknown"
+        rexp = jwt_claims(c.get("refresh_token", "")).get("exp")
+        rtxt = f"refresh exp {iso(rexp)} (server-side revocation unknown)" if isinstance(rexp, (int, float)) else "refresh exp unreadable"
         if uid and cl.get("user_id") == uid:
             notes.append(f"{s.name}: same user_id as main (not a second subscription)")
         else:
-            notes.append(f"{s.name}: credential for a different user_id than main; access token expired/expires {exp}; refresh usable UNKNOWN without a network call")
+            notes.append(f"{s.name}: credential for a different user_id than main; access token expired/expires {exp}; {rtxt}")
     return V("SKIP", "second-account rerun is operator-scheduled; " + "; ".join(notes), siblings=[s.name for s in sibs])
 
 
+def json_lines(out):
+    """(list of dict events, saw_non_dict_json)"""
+    ev, odd = [], False
+    for line in out.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(j, dict):
+            ev.append(j)
+        else:
+            odd = True
+    return ev, odd
+
+
 def assistant_said_ok(out):
-    for line in out.splitlines():
+    return any(j.get("role") == "assistant" and str(j.get("content", "")).strip().strip(".") == "OK" for j in json_lines(out)[0])
+
+
+def wires():
+    return set(KH.glob("sessions/*/*/agents/main/wire.jsonl"))
+
+
+def wire_fields(f):
+    w = {}
+    for line in (read(f) or "").splitlines():
         try:
             j = json.loads(line)
         except ValueError:
             continue
-        if isinstance(j, dict) and j.get("role") == "assistant" and str(j.get("content", "")).strip().strip(".") == "OK":
-            return True
-    return False
-
-
-def wire_fields(sid):
-    for f in KH.glob(f"sessions/*/{sid}/agents/main/wire.jsonl"):
-        w = {}
-        for line in (read(f) or "").splitlines():
-            try:
-                j = json.loads(line)
-            except ValueError:
-                continue
-            if j.get("type") == "usage.record":
-                w["model"], w["usage"] = j.get("model"), j.get("usage")
-            elif j.get("type") == "turn.ended":
-                w["request_id"], w["reason"], w["reply_model"] = j.get("requestId"), j.get("reason"), j.get("replyModel")
-        return w
-    return {}
-
-
-def error_quota(out):
-    for line in out.splitlines():
-        try:
-            j = json.loads(line)
-        except ValueError:
+        if not isinstance(j, dict):
             continue
-        e = j.get("error") if isinstance(j, dict) else None
-        if j.get("type") == "error" or isinstance(e, dict):
-            e = e if isinstance(e, dict) else j
-            et = str(e.get("type", ""))
-            if e.get("status") == 429 or re.search(r"quota|rate_limit", et, re.I):
-                return et or "429"
+        if j.get("type") == "usage.record":
+            w["model"], w["usage"] = j.get("model"), j.get("usage")
+        elif j.get("type") == "turn.ended":
+            w["request_id"], w["reason"], w["reply_model"] = j.get("requestId"), j.get("reason"), j.get("replyModel")
+            if isinstance(j.get("error"), dict):
+                e = j["error"]
+                w["error"] = {"code": e.get("code"), "name": e.get("name"), "retryable": e.get("retryable"),
+                              "status_code": (e.get("details") or {}).get("statusCode"), "message": redact(str(e.get("message", "")))[:160]}
+    return w
+
+
+QUOTA_MSG = re.compile(r"usage limit|quota", re.I)
+
+
+def wire_quota(w):
+    e = w.get("error")
+    if not e:
+        return None
+    if e.get("name") == "APIProviderQuotaExhaustedError":
+        return e["name"]
+    if e.get("retryable") is False and (e.get("status_code") == 429 or (e.get("status_code") == 403 and QUOTA_MSG.search(e.get("message", "")))):
+        return f"{e.get('name')}/{e.get('status_code')}"
     return None
 
 
+def stderr_quota(err):
+    m = re.search(r"^message:\s*\n(.+)$", err, re.M)
+    return "stderr:message" if m and QUOTA_MSG.search(m.group(1)) else None
+
+
 def endpoint():
-    m = re.search(r'base_url\s*=\s*"([^"]+)"', read(KH / "config.toml") or "")
-    return m.group(1) if m else "UNKNOWN"
+    secs = toml_sections(read(KH / "config.toml") or "")
+    return kv(secs.get('[providers."managed:kimi-code"]', []), "base_url") or "UNKNOWN"
+
+
+def in_git_worktree(d):
+    return subprocess.run(["git", "-C", str(d), "rev-parse", "--is-inside-work-tree"], capture_output=True, check=False).returncode == 0
 
 
 def k4(budget):
@@ -321,24 +404,31 @@ def k4(budget):
         return V("BLIND", "KM_CALL_BUDGET is not an integer")
     if budget < 1:
         return V("SKIP", "call_budget_zero")
+    if in_git_worktree(SCRATCH):
+        return V("BLIND", "scratch cwd is inside a git work tree: kimi would load repo context")
+    before = wires()
     rc, out, err = sh([BIN, "-p", "Reply with the single word OK", "--output-format", "stream-json"], timeout=240)
-    sid = (re.search(r'"session_id"\s*:\s*"([^"]+)"', out) or [None, None])[1]
-    ev = {"rc": rc, "calls": 1, "captured": (out + err)[:800], "session_id": sid, "endpoint": endpoint(),
-          "kimi_bin": BIN.replace(str(HOME), "~"), "kimi_bin_sha256": sha_file(BIN), "wire": wire_fields(sid) if sid else {},
+    new = sorted(wires() - before)
+    wire = wire_fields(new[-1]) if new else {}
+    _, odd = json_lines(out)
+    ev = {"rc": rc, "calls": 1, "captured": (out + err)[:800], "new_sessions": len(new), "endpoint": endpoint(),
+          "kimi_bin": BIN.replace(str(HOME), "~"), "kimi_bin_sha256": sha_file(BIN), "wire": wire,
           "determinism": "single call under budget; N=1 for model path"}
     if rc == 0 and assistant_said_ok(out):  # success is decided FIRST; stderr noise cannot turn it into a quota block
-        return V("PASS", "", **ev)
-    q = error_quota(out)
+        if wire.get("model") and wire.get("request_id"):
+            return V("PASS", "", **ev)
+        return V("PROVISIONAL", "assistant answered OK but provider identity (model id/request id from wire.jsonl) is absent: not proven live (§11.4.289(D)(iv))", **ev)
+    q = wire_quota(wire) or stderr_quota(err)
     if q:
-        return V("BLOCKED_QUOTA", "provider structured quota/429 error captured, no assistant answer", error_type=q, **ev)
-    if rc == -1:
-        return V("BLIND", "kimi not runnable", **ev)
-    return V("FAIL", "no assistant OK and no structured quota error", **ev)
+        return V("BLOCKED_QUOTA", "provider quota refusal captured from kimi's own failure record (wire.jsonl turn.ended.error / stderr), no assistant answer", error_type=q, **ev)
+    if rc == -1 or odd:
+        return V("BLIND", "kimi not runnable or stdout has an unexpected (non-object) JSON shape", **ev)
+    return V("FAIL", "no assistant OK and no recognised quota failure record", **ev)
 
 
 def k5(k4v):
     if k4v["verdict"] == "BLOCKED_QUOTA":
-        return V("BLOCKED_QUOTA", "derived from K4's captured quota error; no extra call", error_type=k4v["evidence"].get("error_type"))
+        return V("BLOCKED_QUOTA", "derived from K4's captured quota failure; no extra call", error_type=k4v["evidence"].get("error_type"))
     return V("SKIP", "call_budget_1_per_run")
 
 
@@ -350,10 +440,13 @@ def collect_static():
 def provisional_k4(old_path, sid):
     old = json.loads(pathlib.Path(old_path).read_text())
     cap = (old.get("evidence") or {}).get("captured", "")
+    f = next(iter(KH.glob(f"sessions/*/{sid}/agents/main/wire.jsonl")), None)
     return V("PROVISIONAL", "committed K4 PASS was produced by an earlier, looser harness with no producer identity; corroborated offline from kimi's own wire.jsonl; not VERIFIED until K4 is re-run with the fixed harness",
              original_verdict=old.get("verdict"), offline_rescore_assistant_ok=assistant_said_ok(cap),
-             wire=wire_fields(sid), session_id=sid, model_call_made_this_round=False,
-             kimi_bin_sha256=sha_file(BIN), harness_sha256=sha_file(SELF))
+             source={"git": "1ab7bb65:docs/qa/kimi_live/20261207T192306Z/K4.json", "sha256": sha_file(old_path)},
+             wire=wire_fields(f) if f else {}, session_id=sid, model_call_made_this_round=False,
+             kimi_bin_sha256_at_relabel_time=sha_file(BIN), harness_sha256=sha_file(SELF),
+             verification_job="OWED: re-run K4 with the fixed harness (1 call, operator approval); tracked item: none found (no id invented)")
 
 
 def main():
@@ -392,6 +485,8 @@ def main():
         (evid / f"{k}.json.sha256").write_text(sha_file(p) + "\n")
     try:
         commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or "UNKNOWN"
+        if commit != "UNKNOWN" and subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", str(SELF)], capture_output=True, text=True, check=False).stdout.strip():
+            commit += "-dirty"
     except OSError:
         commit = "UNKNOWN"
     summ = {"captured_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "harness_sha256": sha_file(SELF), "harness_commit": commit,
@@ -406,8 +501,12 @@ def main():
     for k in order:
         print(f"  {k:4s} {checks[k]['verdict']:14s} {checks[k]['reason'][:110]}")
     print(f"  evidence: {evid}\n  sha256  : {dg}")
+    for k in order:
+        for w in (checks[k]["evidence"].get("warn_stale_region_marker"),):
+            if w:
+                print(f"  WARN {k}: {w}")
     vs = {c["verdict"] for c in checks.values()}
-    return 1 if "FAIL" in vs else 2 if "BLIND" in vs else 0
+    return 1 if "FAIL" in vs else 2 if "BLIND" in vs else 4 if "BLOCKED_QUOTA" in vs else 0 if vs == {"PASS"} else 5
 
 
 if __name__ == "__main__":
