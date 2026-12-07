@@ -1,7 +1,7 @@
 # Agent brief sizing — an entire wave was lost to over-scoped briefs
 
-**Revision:** 1
-**Last modified:** 2026-12-07T15:27:14Z
+**Revision:** 2
+**Last modified:** 2026-12-07T17:32:57Z
 
 | Field | Value |
 | --- | --- |
@@ -62,3 +62,26 @@ The waves that failed all had a list of targets. **A list is a planner's artifac
 Measured: the timeouts, the four missing artifacts, the clean worktree, the host load, and which waves
 completed versus failed. **Not** measured: whether the agents would have finished with a longer wall or
 a quieter host — both were contributors, but this record does not separate their weights.
+
+## ADDENDUM 2026-12-08 — token rate is a second dimension of brief sizing
+
+A live agent was observed consuming **214,572 tokens across 6 turns — ~35,000 tokens per turn.** At
+that rate a 20-turn agent spends ~700k tokens on a task whose deliverable is one file.
+
+The likely cause is the §11.4.141 discipline failing inside the agent: reading large files WHOLE rather
+than targeted slices, and re-reading content already in context. Not confirmed — the agent was alive and
+working, so it was not interrupted to inspect it, and guessing at a live agent's internals would be the
+§11.4.6 error this document exists to avoid.
+
+**The rule this adds to the sizing table:**
+
+| Bound | Value |
+|---|---|
+| Tokens per turn | a brief should not invite whole-file reads; say "read the specific section", not "read the file" |
+| Files per brief | name the files; do not say "find and read what is relevant" |
+
+A brief that says "read the relevant files" authorises unbounded context. A brief that names three
+files and one section bounds it. Same work, a fraction of the cost.
+
+**Honest boundary:** the 35k/turn figure comes from the runtime's own per-run counters. Whether it is
+whole-file reads, repeated reads, or a large system prompt is UNCONFIRMED.
