@@ -1,0 +1,6 @@
+# Upstream fork register (§11.4.305). One row per FORK PIN. TAB-separated; header is the first non-# line.
+# Closed vocabularies: lifecycle_state, pr_state, return_trigger -> see docs/third_party/upstream_fork_register.md and §11.4.305(F).
+# No fork pin exists yet (2026-12-07): this file is intentionally header-only. Candidate defects live in docs/third_party/upstream_fork_register.md (TP-NN), not here, until a fork pin is made.
+# Expiry window, stale-PR window N and read-back cadence are consumer DATA (§11.4.35); none declared yet -> a row added without them is a CONFIG ERROR (§11.4.305(E)).
+# Fields: pr_state is as read back from the hosting platform (open|changes-requested|merged|closed-unmerged|stale|unreadable); use "prepared" in upstream_ref until a PR exists; evidence_path/sha256 cover §11.4.305(B)(7) and (D)(3).
+dependency	pin_mechanism	upstream_url	upstream_base_commit	fork_url	pinned_fork_commit	item_id	upstream_ref	lifecycle_state	pr_state	pr_state_readback_at	expiry	return_trigger	evidence_path	evidence_sha256
