@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T17:12:32Z |
+| Last modified | 2026-12-07T17:22:11Z |
 | Status | active |
 
 ## Table of contents
@@ -45,20 +45,24 @@ is a carrier, not an invocation (comment lines are stripped before the literal s
 never contains the names of the gates it runs — it **constructs** them from a data pack, which is why
 `BOUND-DATA-DISPATCH` mirrors the dispatcher's own derivation instead of inventing a parallel one.
 
-### Measured verdict on this repository (2026-12-05)
-The sweep now runs against the canon's **own** seams and produces a real verdict instead of
-`store_UNREADABLE`:
+### Measured verdict on this repository (2026-12-07T17:21:54Z)
+The sweep runs against the canon's **own** seams and produces a real verdict instead of `store_UNREADABLE`:
 ```text
 OK   inputs: 709 gate file(s); seam code 4947 non-comment line(s) from 11 file(s); needle "__wiring_sweep_control_needle_v1.sh" SEEN; negative control clean
-OK   dispositions: seam-literal=17 data-dispatch=344 paired-mutation=236 deferred=4 retired-cited=0 UNBOUND=108
-CM-UNREFERENCED-GATE-BOUND-OR-RETIRED: REFUSE — 108 of 709 gate(s) UNBOUND
+OK   dispositions: seam-literal=17 data-dispatch=390 paired-mutation=236 deferred=2 retired-cited=0 UNBOUND=64
+CM-UNREFERENCED-GATE-BOUND-OR-RETIRED: REFUSE — 64 of 709 gate(s) UNBOUND
 ```
-**108 gates are reached by no seam in this repository.** That is a true statement about the canon, not a stale
+**64 gates are reached by no seam in this repository.** That is a true statement about the canon, not a stale
 artifact: those gates may be run by a consuming project's pre-build seam, but that reach is invisible from here,
-so the sweep must not claim it. The gate is therefore **not** registered in the §11.4.32 sweep registry
-(`config/constitution_rules_sweep.tsv`): an exit `2` maps to `BLIND` there, which would make every constitution
-pull BLIND. Closing the 108 (a seam each, or a registered deferral with the reason written down) is tracked work,
-not something this doc can assert is done.
+so the sweep must not claim it. Two runs of the same tree produced identical counts; the figures are a **point
+measurement of one tree state**, and the tree moves, so `scripts/gates/wiring_sweep_result.tsv` — which carries the
+fingerprint it was computed against — is the authority, not this excerpt. Of the 64, the gate itself is one
+(`cm_unreferenced_gate_bound_or_retired.sh`), which is the honest consequence of the deliberate decision below.
+
+The gate is **not** registered in the §11.4.32 sweep registry (`config/constitution_rules_sweep.tsv`): an exit `2`
+maps to `BLIND` there, which would make every constitution pull BLIND. That absence is a recorded decision, not an
+oversight — the remedy for the 64 is a seam each, or a registered deferral with the reason written down, and that
+is tracked work rather than something this doc can assert is done.
 
 ## Prerequisites
 - POSIX `sh`, `awk`, `grep`, `sed`, `sort`, `cut`, `find`, and `sha256sum` (or a `cksum` fallback).

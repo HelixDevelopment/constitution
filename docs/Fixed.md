@@ -1727,7 +1727,7 @@ What: gitleaks detect reads history through git log -p, and git honours diff att
 
 Lander follow-up (2026-11-17, link only, PR #19 review r1): F1 the needles live in a separate repository, so scanned-repository config (color.ui=always and similar) can hide a secret while the needles pass; F2 the default --diff-filter drops T, so a secret reached through a type change (symlink-to-file, gitlink-to-file) is not scanned; F7-F10 the fake scanner splits log-opts on any white space, the trailer cites CON-438 for a CON-453 fix, tracker text, and the gitleaksignore fingerprint change note.
 
-## CON-669 — CON-669 — the §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642
+## CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642
 
 **Status:** Obsolete (→ Fixed.md)
 **Type:** Task
