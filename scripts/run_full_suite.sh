@@ -368,6 +368,15 @@ if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
     fi
     if [ "$snap_keep" -eq 1 ]; then
         printf 'run_full_suite: SNAPSHOT kept at %s (a later --snapshot of the same source head will reuse it).\n' "$snap_root"
+        # --snapshot-keep is a PROMISE made here, once the freeze has VERIFIED, so it must hold on EVERY
+        # exit path from this point -- not only on the one that reaches the engine launch (which was the
+        # sole disarm). Measured 2026-12-07: a real run printed "SNAPSHOT kept at ..." and then exited 12
+        # at the section 11.4.46 gate, and the EXIT trap deleted the freeze anyway; the same drop was
+        # reproduced on a 3-file fixture exiting 2 at "the freeze carries no engine". The copy
+        # contradicted itself and the extraction was thrown away (section 11.4.6). A freeze that FAILED
+        # verification is still dropped: nothing is promised for it, and --snapshot-refresh clears a
+        # leftover from a killed run.
+        trap - EXIT
     fi
 fi
 if [ "$rws_run" -eq 1 ]; then
