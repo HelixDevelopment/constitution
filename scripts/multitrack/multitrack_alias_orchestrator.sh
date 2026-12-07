@@ -72,7 +72,8 @@
 #   ~/api_keys.sh OUTSIDE the repo). Resolution order (first non-empty wins):
 #     1. env  MT_ALIAS_ROSTER  = "name:kind,name:kind,..." (used by the tests)
 #     2. an  `aliases:`  YAML block in the per-host config (git-versioned NAMES)
-#     3. the built-in default roster (3 native Claude Max + 3 provider aliases).
+#     3. the built-in default roster: the 4 provider aliases only (D20); native claude1..4 are
+#        added only when MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (exactly "1").
 #
 # Usage:
 #   multitrack_alias_orchestrator.sh aliases
@@ -176,7 +177,7 @@ LOCKF="$MT_ALIAS_DIR/registry.lock"
 #
 # OPERATOR DECISION D20 (2026-12-03, CRITICAL, verbatim): "Do not trigger or use any
 # of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4,
-# claude5) since we are using them now heavily on different project(s)".  The
+# claude5) since we are using them now heavily on different project(s) !!!".  The
 # native aliases are therefore NOT in the built-in default.  They are added ONLY
 # when the operator sets MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (exactly the string "1";
 # "true"/"yes"/"01"/" 1" do NOT count — same default-deny shape as §11.4.301).
@@ -184,7 +185,8 @@ LOCKF="$MT_ALIAS_DIR/registry.lock"
 # data and is honoured as written.
 #
 # DECISION-PENDING NOTE (§11.4.66): this contradicts the §11.4.196 native-alias-first
-# rule (native before ANY provider while a native is operational) for the built-in
+# rule and §11.4.198(A) (native-first multi-alias is the always-on default; provider-first
+# default is listed there as a violation) for the built-in
 # default only.  D20 is the later, more specific operator order and wins until the
 # operator reconciles the two (docs/CONTINUATION.md:534 records D20's currency as
 # UNCONFIRMED).  The native-first CLASS partition in _next_available_alias is
@@ -273,6 +275,10 @@ _roster_from_config() {
     [ -n "${ORCH_CFG:-}" ] && [ -r "$ORCH_CFG" ] || return 1
     awk '
         /^[a-zA-Z0-9_]+:/ { inblk = ($1=="aliases:") ? 1 : 0 }
+        inblk==1 && /^[ \t]*-[ \t]+[A-Za-z0-9._-]+:(native|provider)[ \t]*(#.*)?$/ {
+            # scalar form `- name:kind` (the form the guide and manual show); previously silently ignored
+            t=$2; sub(/[ \t#].*$/,"",t); print t; next
+        }
         inblk==1 {
             if ($1=="-" || $1=="name:") {
                 for(i=1;i<=NF;i++){ if($i=="name:"){ n=$(i+1) } if($i=="kind:"){ k=$(i+1) } }

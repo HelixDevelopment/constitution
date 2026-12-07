@@ -409,6 +409,8 @@ run_iteration() {
     export MT_SCRIPTS_DIR="$CONST_ROOT/scripts/multitrack"
     export MT_REPO_ROOT="$_sib" MT_CONFIG_DIR="$_sib/config" MT_CONFIG="$_sib/config/scratch-host.yaml" \
            MT_ALIAS_DIR="$_sib/aliasdir" MT_HOST="scratch-host"
+    # D20: the built-in default roster no longer contains natives; this hermetic block binds claude1/claude2, so it declares its own roster.
+    export MT_ALIAS_ROSTER="claude1:native claude2:native"
     _sib_ok=1
     bash "$ORCH" bind --track track-1 --alias claude1 --worktree /mnt/track1 >/dev/null 2>"$WORK/sib_bind_${_iter}.err" || _sib_ok=0
     bash "$ORCH" heartbeat --alias claude1 >/dev/null 2>"$WORK/sib_hb_${_iter}.err" || _sib_ok=0

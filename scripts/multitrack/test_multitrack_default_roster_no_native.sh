@@ -30,7 +30,7 @@ tracks:
 Y
 list() {  # $1 orch ; rest = env assignments
     _o=$1; shift
-    env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES "$@" MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$WORK/cfg.yaml" \
+    env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES "$@" MT_SCRIPTS_DIR="$DIR" MT_CONFIG="${CFG:-$WORK/cfg.yaml}" \
         MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" bash "$_o" aliases 2>&1 | awk 'NR>1{print $1}' | sort | tr '\n' ' '
 }
 natives_in() { for n in claude1 claude2 claude3 claude4 claude5; do case " $1" in *" $n "*) printf '%s ' "$n";; esac; done; }
@@ -46,12 +46,26 @@ done
 if [ "$RED_MODE" = 0 ]; then
   d=$(list "$ORCH" MT_ALLOW_NATIVE_CLAUDE_ALIASES=1)
   [ "$(natives_in "$d")" = "claude1 claude2 claude3 claude4 " ] && ok "opt-in =1 re-enables claude1..4 (documented set)" || bad "opt-in =1 gave: $d"
-  for v in true TRUE yes 01 2 0 "" " 1"; do
+  for v in true TRUE yes 01 2 0 "" " 1" "1 " "1	x" "1 yes" "1x" "11" "1
+"; do
     d=$(list "$ORCH" "MT_ALLOW_NATIVE_CLAUDE_ALIASES=$v")
-    [ -z "$(natives_in "$d")" ] && ok "opt-in value '$v' does NOT enable natives" || bad "opt-in value '$v' enabled natives"
+    [ -z "$(natives_in "$d")" ] && ok "opt-in value $(printf %q "$v") does NOT enable natives" || bad "opt-in value $(printf %q "$v") enabled natives"
   done
   d=$(list "$ORCH" "MT_ALIAS_ROSTER=claude2:native,deepseek:provider")
   case " $d" in *" claude2 "*) ok "explicit MT_ALIAS_ROSTER is operator data and honoured" ;; *) bad "explicit roster not honoured: $d" ;; esac
+  # config `aliases:` forms are honoured (M11: ignoring the block must be detected) - incl. the scalar form the docs show
+  { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - claude2:native\n  - zeta:provider\n'; } > "$WORK/cfg_scalar.yaml"
+  d=$(CFG="$WORK/cfg_scalar.yaml" list "$ORCH")
+  [ "$d" = "claude2 zeta " ] && ok "config scalar form 'aliases: - claude2:native' honoured exactly" || bad "config scalar form gave: '$d'"
+  { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - name: claude3\n    kind: native\n  - name: omega\n    kind: provider\n'; } > "$WORK/cfg_nk.yaml"
+  d=$(CFG="$WORK/cfg_nk.yaml" list "$ORCH")
+  [ "$d" = "claude3 omega " ] && ok "config name/kind form honoured exactly" || bad "config name/kind form gave: '$d'"
+  # M11: ignore the config block
+  sed 's/fromcfg=$(_roster_from_config)/fromcfg=""/' "$ORCH" > "$WORK/mut_cfg.sh"
+  cmp -s "$ORCH" "$WORK/mut_cfg.sh" && bad "M11 mutation did not apply (blind)" || { dm=$(CFG="$WORK/cfg_scalar.yaml" list "$WORK/mut_cfg.sh"); [ "$dm" != "claude2 zeta " ] && ok "M11 (config aliases ignored) detected" || bad "M11 survived"; }
+  # M10b: accept trailing whitespace in the opt-in value
+  sed 's/\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" = "1"/${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/;s/"\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/"${MT_ALLOW_NATIVE_CLAUDE_ALIASES%% *}" = "1"/' "$ORCH" > "$WORK/mut_ws.sh"
+  cmp -s "$ORCH" "$WORK/mut_ws.sh" && bad "M10b mutation did not apply (blind)" || { dm=$(list "$WORK/mut_ws.sh" "MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 yes"); [ -n "$(natives_in "$dm")" ] && ok "M10b (whitespace-tolerant opt-in) detected by spelling probe" || bad "M10b survived: '$dm'"; }
   # paired mutation: put natives back into the default -> test must detect it
   sed 's/ALIASES:-}" = "1" \]; then/ALIASES:-}" != "zzz" ]; then/' "$ORCH" > "$WORK/mut.sh"
   if cmp -s "$ORCH" "$WORK/mut.sh"; then bad "mutation did not apply (blind)"; else
