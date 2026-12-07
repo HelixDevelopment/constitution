@@ -17,16 +17,34 @@
 #   The mutation is applied to the golden DATA the suite declares its ground truth in — never to the
 #   suite's assertions, which run byte-for-byte as registered.
 #
-#   BUDGET. Both runs use `BENCH_N=1` and `BENCH_LUMEN_TIMEOUT=1` (both are consumer DATA the entry point
-#   documents for exactly this purpose) so the proof costs ~35 s instead of ~15 min. The reduced N is not a
-#   weakened bar: the assertion this file proves load-bearing (`grep_ground_truth`) is independent of N,
-#   and the control case re-proves on every run that the suite is GREEN at this setting.
+#   BUDGET. Both golden runs use `BENCH_N=1` and `BENCH_LUMEN_TIMEOUT=1` (both are consumer DATA the
+#   entry point documents for exactly this purpose) so the proof costs ~35 s instead of ~15 min. The
+#   determinism cases bypass Lumen entirely (`--lumen-bin ''` => BLOCKED, 0 s) and read no file bodies
+#   (`--no-read`), so they add a few seconds. The reduced N is not a weakened bar: the assertions these
+#   cases prove load-bearing (`grep_ground_truth`, the repeat comparison) are independent of the budget,
+#   and the control cases re-prove on every run that the subject is GREEN at these settings.
 #
 #   CASES
 #     benchmarking.control          real golden, same settings   -> exit 0 (baseline, §11.4.201(1))
 #     benchmarking.mutation_applied  the mutated golden differs AND its needle is absent from the repo
 #     benchmarking.mutation_killed   mutated golden              -> non-zero exit AND a
 #                                    `benchmarking.grep_ground_truth` FAIL line
+#     benchmarking.determinism_killed  a route whose VERDICT changes between repeats -> the harness
+#                                    exits 1 and reports `determinism: DIVERGED`
+#     benchmarking.determinism_control the same stub, held stable -> exit 0 and `determinism: IDENTICAL`
+#                                    (§11.4.201(1): the divergence is attributed to the input change, not
+#                                    to the stub being present)
+#     benchmarking.volume_not_asserted the same verdicts but a DIFFERENT byte length per repeat -> exit 0
+#                                    with `volume: VOLATILE`; this is the regression case for the
+#                                    2026-12-06 defect, so it FAILS on the pre-fix harness (which hashed
+#                                    `bytes` into the canonical form and reported DIVERGED)
+#
+#   WHY THE DETERMINISM CASES DRIVE THE HARNESS DIRECTLY. The registered entry point exposes no
+#   `--codegraph-bin` seam, so a route cannot be made to change its answer through it. The harness is the
+#   real, unmodified script the entry point drives; the injection is in the HARNESS'S OWN documented
+#   binary seam (`--codegraph-bin`) and the divergence is in the ANSWER a route gives, never in an
+#   assertion. `--no-read` plus `--lumen-bin ''` (falsy => the route reports BLOCKED, calls=0) keep the
+#   three cases at a few seconds and remove every route that is not under test from the comparison.
 #
 # Usage
 #   bash tests/bench/test_benchmarking_mutations.sh           # 0 all cases held, 1 failed, 77 SKIP
@@ -38,7 +56,8 @@
 # Inputs
 #   tests/bench/test_retrieval_benchmark.sh            (the registered entry point — RUN, never edited)
 #   docs/qa/codegraph_lumen_2026-12-05/golden_questions.json  (copied, then mutated in the copy)
-#   scripts/bench/retrieval_bench.py                   (the real harness the entry point drives)
+#   scripts/bench/retrieval_bench.py                   (the real harness: the determinism cases drive it
+#                                                       directly through its documented --codegraph-bin seam)
 #   python3, rg, codegraph (the entry point SKIPs at 77 when a prerequisite is absent).
 #
 # Outputs
@@ -73,6 +92,7 @@ set -uo pipefail
 
 ROOT="${BENCH_MUTATIONS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 SUBJECT="$ROOT/tests/bench/test_retrieval_benchmark.sh"
+HARNESS="$ROOT/scripts/bench/retrieval_bench.py"
 GOLDEN="$ROOT/docs/qa/codegraph_lumen_2026-12-05/golden_questions.json"
 N="${BENCH_MUTATIONS_N:-1}"
 LT="${BENCH_MUTATIONS_LUMEN_TIMEOUT:-1}"
@@ -179,6 +199,95 @@ if [ "$MUT_RC" -ne 0 ] && [ "$sig" = 1 ]; then
 else
   fail "benchmarking.mutation_killed expected a non-zero exit AND a 'FAIL benchmarking.grep_ground_truth' line; measured exit=$MUT_RC signature=$sig — the ground-truth assertion is decoration; tail:"
   tail -10 "$SB/mutant.log" | sed 's/^/    /'
+fi
+
+# ---- determinism cases: the repeat comparison must be able to FAIL, and must NOT fail on tree churn -----
+# The three cases below vary ONLY the answer a route gives, through the harness's documented
+# `--codegraph-bin` seam. `--no-read` and `--lumen-bin ''` (falsy => the route reports BLOCKED, calls=0)
+# remove the real file-read and Lumen legs from the comparison, so each case costs a couple of rg calls.
+[ -f "$HARNESS" ] || die "harness missing: $HARNESS"
+SUB2="$SB/golden_two.json"
+if ! python3 - "$GOLDEN" "$SUB2" <<'PY'
+import json
+import sys
+
+src, out = sys.argv[1:3]
+questions = json.load(open(src, encoding="utf-8"))
+if not isinstance(questions, list) or len(questions) < 2:
+    sys.exit("the golden set needs at least 2 questions for the determinism cases")
+json.dump(questions[:2], open(out, "w", encoding="utf-8"), indent=1)
+PY
+then
+  fail "benchmarking.determinism_killed the 2-question golden subset could not be built from the declared set"
+  finish
+  exit 1
+fi
+
+STUB="$SB/codegraph-stub"
+cat >"$STUB" <<'STUBEOF'
+#!/usr/bin/env bash
+# Stand-in for the `codegraph query --json` route, injected through the harness's own --codegraph-bin
+# seam. The answer is chosen by a per-invocation COUNTER, never by timing, so the repeat sequence is
+# decided by data: the only thing that varies between repeats is the answer this route gives.
+n_file="${STUB_COUNTER:?}"
+n=0
+[ -f "$n_file" ] && n="$(cat "$n_file")"
+n=$((n + 1))
+printf '%s' "$n" >"$n_file"
+case "${STUB_MODE:-stable}" in
+  alternate)
+    if [ "$n" -le "${STUB_SPLIT:-2}" ]; then printf '[]'
+    else printf '[{"node":{"filePath":"README.md"}}]'; fi ;;
+  same_verdict_other_bytes)
+    if [ "$n" -le "${STUB_SPLIT:-2}" ]; then printf '[]'
+    else printf '[  ]            '; fi ;;
+  *) printf '[]' ;;
+esac
+STUBEOF
+chmod +x "$STUB"
+
+# run_stub_case <mode> <counter> <outdir> -> prints the harness's exit code
+run_stub_case() {
+  local mode="$1" counter="$2" out="$3"
+  : >"$counter"
+  STUB_MODE="$mode" STUB_SPLIT=2 STUB_COUNTER="$counter" \
+    python3 "$HARNESS" --project "$ROOT" --golden "$SUB2" --out "$out" --n 2 \
+      --no-read --lumen-bin "" --codegraph-bin "$STUB" >"$out.log" 2>&1
+  echo "$?"
+}
+
+# CASE A (control, §11.4.201(1)): a stable injected route must still produce IDENTICAL repeats, so the
+# divergence in CASE B is attributable to the changed ANSWER and not to the stub being present at all.
+OUTD="$SB/det-stable"
+RCS="$(run_stub_case stable "$SB/counter-stable" "$OUTD")"
+if [ "$RCS" -eq 0 ] && grep -q '^determinism: IDENTICAL' "$OUTD/summary.txt" 2>/dev/null; then
+  pass "benchmarking.determinism_control two repeats over an injected route with a CONSTANT answer are IDENTICAL (exit 0) — the comparison does not fire on a healthy sequence"
+else
+  fail "benchmarking.determinism_control expected exit 0 and 'determinism: IDENTICAL' for a constant injected answer; measured exit=$RCS summary=$(grep -m1 '^determinism:' "$OUTD/summary.txt" 2>/dev/null)"
+fi
+
+# CASE B (mutation): the answer CHANGES between repeats, so a STABLE column (verdict) differs. The harness
+# must notice: exit 1 and a DIVERGED verdict. If this case passes with exit 0 the repeat comparison is
+# decoration and every "n repeats agreed" claim in this repository is worthless.
+OUTD="$SB/det-alternate"
+RCA="$(run_stub_case alternate "$SB/counter-alternate" "$OUTD")"
+if [ "$RCA" -eq 1 ] && grep -q '^determinism: DIVERGED' "$OUTD/summary.txt" 2>/dev/null; then
+  pass "benchmarking.determinism_killed a route whose verdict changes between repeats exits 1 with 'determinism: DIVERGED' — the repeat comparison is load-bearing (§1.1, §11.4.50)"
+else
+  fail "benchmarking.determinism_killed expected exit 1 and 'determinism: DIVERGED' when a verdict changes between repeats; measured exit=$RCA summary=$(grep -m1 '^determinism:' "$OUTD/summary.txt" 2>/dev/null)"
+fi
+
+# CASE C (the 2026-12-06 defect itself): the same verdicts, a DIFFERENT byte length per repeat. That is
+# exactly the measured live-tree churn (190346/191417/192586 B). It must be REPORTED (`volume: VOLATILE`)
+# and must NOT fail the run — on the pre-fix harness, which hashed `bytes` into the canonical form, this
+# case reads DIVERGED and exits 1.
+OUTD="$SB/det-volume"
+RCV="$(run_stub_case same_verdict_other_bytes "$SB/counter-volume" "$OUTD")"
+if [ "$RCV" -eq 0 ] && grep -q '^determinism: IDENTICAL' "$OUTD/summary.txt" 2>/dev/null \
+   && grep -q '^volume: VOLATILE' "$OUTD/summary.txt" 2>/dev/null; then
+  pass "benchmarking.volume_not_asserted identical verdicts with different byte lengths stay IDENTICAL and report 'volume: VOLATILE' (exit 0) — tree churn is reported, never turned into a flake"
+else
+  fail "benchmarking.volume_not_asserted expected exit 0, 'determinism: IDENTICAL' and 'volume: VOLATILE' when only the reported bytes differ; measured exit=$RCV determinism=$(grep -m1 '^determinism:' "$OUTD/summary.txt" 2>/dev/null) volume=$(grep -m1 '^volume:' "$OUTD/summary.txt" 2>/dev/null)"
 fi
 
 finish

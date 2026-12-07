@@ -479,6 +479,7 @@ scripts/gates/cm_antimess_level_triggered_loop_mutation_test.sh	sh	entry	heavy	b
 scripts/gates/cm_antimess_loop_is_a_guard_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 804ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_antimess_reconcile_or_refuse_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 952ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_antimess_saga_forward_no_loss_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 934ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_closed_color_vocabulary_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_machine_derived_source_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -631,6 +632,7 @@ scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	
 scripts/gates/cm_crash_free_release_gate_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.7s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_cutting_edge_posture_always_on_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_dangerous_combination_fail_closed_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 scripts/gates/cm_decisions_wizard_safety_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 scripts/gates/cm_dedicated_hook_validation_script_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 867ms (2026-12-05, one direct run, rc 0)
@@ -671,6 +673,7 @@ scripts/gates/cm_gate_mutation_class.sh	sh	excluded	-	-	-	reason: gate: a gate, 
 scripts/gates/cm_gate_mutation_class_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.4s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_gate_reconciled_not_fake_passed_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.1s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_gemini_md_lockstep_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 8.5s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_generated_artifacts_single_writer_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_git_hooks_install_script_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_git_hooks_installed_mutation_test.sh	sh	entry	heavy	sh	-	auto
@@ -780,12 +783,14 @@ scripts/gates/cm_safe_rm_protected_list_equals_guard_mutation_test.sh	sh	entry	h
 scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_script_docs_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_script_target_shell_parseable_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.4s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_session_resumption_file_present_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 611ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_setup_prompt_latest_present.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test (in the census only because 'latest' contains 'test'); its paired test is cm_setup_prompt_latest_present_mutation_test.sh; also run by the pre-build gate sweep
 scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	sh	member	heavy	-	tests/prompts/run_all.sh	auto: run by tests/prompts/run_all.sh
 scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.3s (2026-12-05, one direct run, rc 1); FAILING: L1 live: the CM-SHELL-EXEC-REDIRECTION-SCOPED gate exits 1 on the real repository (4 failing checks)
 scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_state_tracker_mirror_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.2s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_status_custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_status_summary_exists_for_every_status_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 6.9s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_status_summary_revision_header_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 139ms (2026-12-05, one direct run, rc 1); FAILING: META FAIL G1: the CM-STATUS-SUMMARY-REVISION-HEADER gate does not PASS on an untouched copy
@@ -800,20 +805,9 @@ scripts/gates/cm_test_mock_pid_explicit_int_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_track_branch_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_tracker_sync_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 995ms (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC gate returns 1 on the consumer tree (4 violation(s)), so M0 cannot pass
-scripts/gates/cm_work_division_exclusive_claim_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 750ms (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_work_track_binding_hook_main_default_tested.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_work_track_binding_hook_main_default_tested_mutation_test.sh
-scripts/gates/cm_work_track_binding_hook_main_default_tested_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 804ms (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_workable_items_db_present_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 19.3s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_workable_items_db_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_workable_items_md_db_in_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 9.6s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_wrapper_stale_lock_auto_reap_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.4s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
-scripts/gates/gate_mutation_class_hint.py	py	excluded	-	-	-	reason: tool: the hint engine invoked by scripts/gates/cm_gate_mutation_class.sh (arguments --gate <path> --mutation <path>); a standalone run without arguments exits 2, so it is not a test
-scripts/label-sync/adapters/tests/test_pretrap_window_live.sh	sh	entry	default	bash	-	auto: measured 1.5s (2026-12-05, one direct run, rc 0)
-tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC gate returns 1 on the consumer tree (4 violation(s)), so M0 cannot pass
 scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -821,8 +815,16 @@ scripts/gates/cm_user_manual_per_component_mutation_test.sh	sh	entry	heavy	bash	
 scripts/gates/cm_version_increment_on_deploy_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_waiver_rostered_expiry_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_wizard_ui_block_consistent_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_work_division_exclusive_claim_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 750ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_work_track_binding_hook_main_default_tested.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_work_track_binding_hook_main_default_tested_mutation_test.sh
+scripts/gates/cm_work_track_binding_hook_main_default_tested_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 804ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_workable_items_db_present_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 19.3s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_workable_items_db_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_workable_items_md_db_in_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 9.6s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_wrapper_stale_lock_auto_reap_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.4s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -831,6 +833,7 @@ scripts/gates/covenant_propagation_superspec_exclusion_test.sh	sh	entry	default	
 scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_third_party_hub_exclusion_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/fixtures/cm_git_hooks_installed/golden_false_nonhook_decoys/src_a/test_pre_commit_credscan.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+scripts/gates/gate_mutation_class_hint.py	py	excluded	-	-	-	reason: tool: the hint engine invoked by scripts/gates/cm_gate_mutation_class.sh (arguments --gate <path> --mutation <path>); a standalone run without arguments exits 2, so it is not a test
 scripts/gates/lib/covenant_propagation_mutation_engine.sh	sh	excluded	-	-	-	reason: library: mutation engine library called by the cm_covenant_*_mutation_test.sh entries
 scripts/gates/lib/gate_mutation_harness.sh	sh	excluded	-	-	-	reason: library: mutation harness library called by cm_*_mutation_test.sh entries
 scripts/gates/lib/shell_mutation_engine.sh	sh	excluded	-	-	-	reason: library: mutation engine library used by cm_mutation_score_on_diff.sh
@@ -868,6 +871,7 @@ scripts/issue_sync/tests_support_inbound.py	py	entry	default	python3	-	auto
 scripts/label-sync	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/label-sync/adapters/tests/fake_openai.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by cm_label_sync_adapters gate tests (section 11.4.289(C)(2))
 scripts/label-sync/adapters/tests/test_adapters.sh	sh	entry	default	bash	-	auto
+scripts/label-sync/adapters/tests/test_pretrap_window_live.sh	sh	entry	default	bash	-	auto: measured 1.5s (2026-12-05, one direct run, rc 0)
 scripts/label-sync/adapters/tests/test_real_agents.sh	sh	entry	default	bash	-	auto
 scripts/label-sync/hook_mutants.py	py	excluded	-	-	-	reason: library: mutant catalogue module used by prove_hook_mutations.sh and cm_label_sync_hooks
 scripts/label-sync/mcp/prove_mcp_mutations.sh	sh	entry	heavy	bash	-	auto
@@ -953,8 +957,10 @@ tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
+tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/challenges/test_challenges.sh	sh	entry	default	bash	-	§11.4.27(B) Challenges test type: drives the real submodules/challenges checkout (pinned 2cea0bf) — `go build ./...`, then tests/challenges/harness/main.go compiled offline against the pinned framework loads and validates tests/challenges/banks/constitution-hub.bank.json with the real bank loader/validator and evaluates its 5 declared assertions against THIS repo through the real assertion engine; len+sha256 of Constitution.md/README.md cross-checked independently, two-run determinism, and two §1.1 mutations (a mutated assertion value must FAIL exactly one assertion, a duplicated challenge ID must be reported by the real validator)
+tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
 tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
 tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
@@ -1058,9 +1064,6 @@ tests/gates/test_standalone_canon_gates.sh	sh	entry	default	bash	-	auto
 tests/gates/test_type_coverage_probe_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1001ms/994ms/1075ms over three runs (three gate invocations against mktemp fixture trees, no build, no network); it exercises the dependency-submodule probe of tests/test_type_coverage.sh per §1.1: present-submodule+SKIPPED matrix MUST fail, present-submodule+registered PARTIAL MUST pass, and a copy of the gate with the conditional removed MUST fail again (3/3 cases)
 tests/gates/test_workable_items_db_sidecars_ignored.sh	sh	entry	default	bash	-	auto
 tests/helixqa/test_helixqa.sh	sh	entry	default	bash	-	§11.4.27(B) HelixQA test type: drives the real submodules/helixqa checkout (pinned 618b8b4) — scanner self-test exit 0 twice + control needle + determinism, CONST-033 host-power guard, and a paired §1.1 mutation proving the self-test catches a silenced scanner; the Go framework leg is SKIP topology_unsupported until its eight replace-target modules are declared (docs/mission/v74/P4_helixqa_gap.md)
-tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
-tests/replace_targets/lib/replace_targets.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/replace_targets/test_replace_targets_mutations.sh
-tests/replace_targets/test_replace_targets_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 0.51s/0.50s/0.56s over three runs (mktemp fixtures, awk/grep only, no build, no network, no Go toolchain); it is the paired §1.1 mutation proof for the go.mod replace-target derivation (tests/replace_targets/lib/replace_targets.sh) that feeds the helixqa.go_build leg of tests/helixqa/test_helixqa.sh: 12 cases, 4 proven RED-capable (hardcoded-list, directory-counts, declaration-lookup-off, one-line-form-off), incl. the defect it closes — the former hardcoded eight-target literal was blind to an added ninth target, so the leg would have run `go build ./…` and FAILed on absent topology (§11.4.1). Deliberately carries NO test-type token in its path so it neither inflates the HelixQA row count in tests/test_type_coverage.sh nor promotes HelixQA off PARTIAL (§11.4.201(1))
 tests/hooks_range/test_post_update_hook_range.sh	sh	entry	default	bash	-	auto
 tests/install/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/install/test_agent.sh
 tests/install/mutants_round11.sh	sh	entry	heavy	bash	-	auto
@@ -1217,6 +1220,7 @@ tests/layout/test_setup_layout.sh	sh	member	default	-	tests/layout/run_all.sh	au
 tests/layout/test_templates_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tracker builder library used by tests/gates tests
 tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
+tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
@@ -1225,6 +1229,7 @@ tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the 
 tests/net/test_capability_matrix.sh	sh	entry	default	bash	-	auto
 tests/net/test_lib_encoding.sh	sh	entry	default	sh	-	auto
 tests/net/test_py_encoding.py	py	entry	default	python3	-	auto
+tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
 tests/pi-constitution/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 3 heavy member(s)
 tests/pi-constitution/test_attacks.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
@@ -1317,6 +1322,8 @@ tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_render_release_entry.sh	sh	entry	default	bash	-	auto
 tests/release/test_tag_and_release.sh	sh	entry	default	bash	-	auto
+tests/replace_targets/lib/replace_targets.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/replace_targets/test_replace_targets_mutations.sh
+tests/replace_targets/test_replace_targets_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 0.51s/0.50s/0.56s over three runs (mktemp fixtures, awk/grep only, no build, no network, no Go toolchain); it is the paired §1.1 mutation proof for the go.mod replace-target derivation (tests/replace_targets/lib/replace_targets.sh) that feeds the helixqa.go_build leg of tests/helixqa/test_helixqa.sh: 12 cases, 4 proven RED-capable (hardcoded-list, directory-counts, declaration-lookup-off, one-line-form-off), incl. the defect it closes — the former hardcoded eight-target literal was blind to an added ninth target, so the leg would have run `go build ./…` and FAILed on absent topology (§11.4.1). Deliberately carries NO test-type token in its path so it neither inflates the HelixQA row count in tests/test_type_coverage.sh nor promotes HelixQA off PARTIAL (§11.4.201(1))
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto
 tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto
 tests/scaling/test_parallel_scaling_mutations.sh	sh	entry	heavy	bash	-	auto
@@ -1344,6 +1351,7 @@ tests/security/test_history_secret_scan_replace.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_history_secret_scan_shallow.sh	sh	entry	default	bash	-	auto
 tests/security/test_security_scripts_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.91s/1.97s/2.04s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
 tests/sync/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)
 tests/sync/test_chaos.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/sync/test_determinism.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
@@ -1377,6 +1385,7 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
+tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
@@ -1392,17 +1401,19 @@ tests/toon/run_all.sh	runall	entry	default	runall-whole	-	auto
 tests/toon/test_determinism.py	py	entry	default	python3	-	auto
 tests/toon/test_integration.py	py	entry	default	python3	-	auto
 tests/toon/test_mutation.py	py	entry	heavy	python3	-	auto
-tests/toon/test_perf.py	py	entry	heavy	python3	-	auto
+tests/toon/test_perf.py	py	entry	default	python3	-	override: tier: HEAVY_NAME matches 'perf' but this unit is not heavy — measured 0.71s wall (5 assertions, 1311-row ledger encode/decode, budget 5000 ms) over three runs, so the default run executes the §11.4.27 performance type instead of skipping all 7 of its rows as heavy (measured 2026-12-06: 0 of 7 performance rows ran in the default plan); it is the representative the recorded matrix names first (docs/notes/test-type-coverage.md row 10) and its own budget assertions, never a threshold of this row, decide PASS
 tests/toon/test_property.py	py	entry	default	python3	-	auto
 tests/toon/test_security.py	py	entry	default	python3	-	auto
 tests/toon/test_unit.py	py	entry	default	python3	-	auto
 tests/toon/toon_testlib.py	py	entry	default	python3	-	auto
+tests/ui/test_ui_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.28s/1.28s/1.28s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 ui type — runs the real tests/wizard_ui/test_ui.sh twice through the WIZ_OVERRIDE seam: GREEN on the real library, then non-zero with `FAIL no ESC bytes off a TTY` when a copy of scripts/lib/wizard_ui.sh forces colour regardless of the stream
 tests/update/reads_keys.sh	sh	excluded	-	-	-	reason: tool: reads the git-read capture sites ($(...)/(...) around a g call) out of a target script for the update suite's sc_reads_census and to regenerate the READS.md keys; it takes a FILE argument and prints TSV, so a bare run is not a test
 tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_update.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
+tests/ux/test_ux_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 15.01s/14.65s/14.74s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 ux type — runs the real tests/ux/test_ux.sh twice against a mirrored root: GREEN with the real status surface, then non-zero with `FAIL ux.status_snapshot` when that surface drops its Mode section
 tests/wizard_ui/lib.sh	sh	fixture	-	-	-	override: sourced helper for the wizard_ui suites, loaded via $(dirname "${BASH_SOURCE[0]}") so it is never a runnable entry and cannot live under fixtures/
 tests/wizard_ui/run_all.sh	runall	excluded	-	-	-	override: reason: tool: aggregate convenience runner for four suites that are manifest entries themselves; excluded so they run once, not twice
 tests/wizard_ui/test_banner.sh	sh	entry	default	bash	-	entry: run directly by the suite (the aggregate runner is excluded to avoid double-running)
@@ -1423,13 +1434,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-tests/bench/test_benchmarking_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 benchmarking type — runs the real tests/bench/test_retrieval_benchmark.sh twice (n=1, lumen budget 1s): GREEN on the declared golden set, then non-zero with `FAIL benchmarking.grep_ground_truth` against a golden whose gold path does not exist in this repository (negative control); the mutation is in the golden DATA, never in the suite's assertions
-tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
-tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.91s/1.97s/2.04s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
-tests/ui/test_ui_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.28s/1.28s/1.28s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 ui type — runs the real tests/wizard_ui/test_ui.sh twice through the WIZ_OVERRIDE seam: GREEN on the real library, then non-zero with `FAIL no ESC bytes off a TTY` when a copy of scripts/lib/wizard_ui.sh forces colour regardless of the stream
-tests/ux/test_ux_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 15.01s/14.65s/14.74s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 ux type — runs the real tests/ux/test_ux.sh twice against a mirrored root: GREEN with the real status surface, then non-zero with `FAIL ux.status_snapshot` when that surface drops its Mode section
-scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh	sh	entry	heavy	bash	-	auto
-tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto

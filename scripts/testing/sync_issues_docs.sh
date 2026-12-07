@@ -21,21 +21,23 @@
 #                     BEFORE the formats export so the exported README twins carry the
 #                     same row. A tree without scripts/badges/ reports SKIPPED, never
 #                     a silent pass.
-#   2. DOC LINKS   -- scripts/testing/update_readme_doc_links.sh rewrites the
+#   2. TRACKERS    -- `workable-items sync db-to-md` regenerates docs/Issues.md
+#                     and docs/Fixed.md from the database.
+#   3. SUMMARIES   -- scripts/testing/generate_summaries.sh regenerates
+#                     docs/Issues_Summary.md and docs/Fixed_Summary.md.
+#   4. DOC LINKS   -- scripts/testing/update_readme_doc_links.sh rewrites the
 #                     §11.4.57 `Tracked-Items + Status Documents` table in README.md from
 #                     each document's own §11.4.44 header. §11.4.57 requires this
 #                     generator to be invoked FROM this wrapper; measured 2026-12-08 it
 #                     was invoked only from scripts/release/release_all.sh, so README's
 #                     two generated sections had TWO writer paths and only one of them
 #                     was the sync wrapper (efficiency audit v77 acceptance condition 3).
-#                     It runs BEFORE the formats export so the exported README twins
-#                     carry the same table. A tree without the generator reports
-#                     SKIPPED, never a silent pass; a document with no §11.4.44 header is
-#                     reported and fails the stage (exit 9), never filled with a guess.
-#   3. TRACKERS    -- `workable-items sync db-to-md` regenerates docs/Issues.md
-#                     and docs/Fixed.md from the database.
-#   4. SUMMARIES   -- scripts/testing/generate_summaries.sh regenerates
-#                     docs/Issues_Summary.md and docs/Fixed_Summary.md.
+#                     It runs AFTER the summaries (which BUMP those headers — before them
+#                     the table is one revision stale on every run) and BEFORE the formats
+#                     export, so the exported README twins carry the final table. A tree
+#                     without the generator reports SKIPPED, never a silent pass; a
+#                     document with no §11.4.44 header is reported and fails the stage
+#                     (exit 9), never filled with a guess.
 #   5. FORMATS     -- every §11.4.60 documentation class exported to .html + .pdf
 #                     by scripts/testing/export_docs_formats.sh (the ONE exporter
 #                     for all eight classes -- the engine's own `export` covers
@@ -88,14 +90,14 @@
 #
 # Exit codes
 #   0 success (including an honest formats SKIP)   1 stale (--check only)
-#   2 usage / missing binary   3 stage 1 failed   4 stage 2 failed
-#   5 missing input   6 stage 3 failed
+#   2 usage / missing binary   3 stage 2 (trackers) failed   4 stage 3 (summaries) failed
+#   5 missing input   6 stage 5 (formats) failed
 #   7 formats UNVERIFIED (--check only: the switch is OFF or the exporter's
 #     toolchain is absent, so the .html/.pdf legs were NOT verified -- a run that
 #     cannot verify must not report the compliance the unverified stage implied)
 #   8 badge stage failed (stage 1: the README badge row could not be refreshed
 #     into agreement with compute_badges.sh, or --check found it stale)
-#   9 doc-link stage failed (stage 2: the README doc-link table is stale, could not
+#   9 doc-link stage failed (stage 4: the README doc-link table is stale, could not
 #     be verified, or a document carries no §11.4.44 header to read a row from)
 #
 # Last verified: 2026-12-04
@@ -183,7 +185,7 @@ resolve_engine() {
 
 ENGINE="$(resolve_engine)"
 
-# --- stage 0: README badges -------------------------------------------------
+# --- stage 1: README badges -------------------------------------------------
 # The README badge row is the first visual claim this project makes about itself,
 # and its Readiness badge is the PRODUCTION-RELEASE SIGNAL (§11.4.259/§11.4.260).
 # The row is DERIVED from scripts/badges/compute_badges.sh, so the docs-sync path
@@ -219,63 +221,25 @@ else
     fi
 fi
 
-# --- stage 2: README doc links (§11.4.57's other generated section) ---------
-# README.md carries TWO derived sections: the badge row (stage 1) and the
-# `Tracked-Items + Status Documents` table. §11.4.57 requires this generator to be
-# invoked FROM this wrapper. Measured 2026-12-08 it was invoked only from
-# scripts/release/release_all.sh, so the table had a second writer path outside the
-# doc-sync wrapper — which is exactly the "generated artefact committed outside the
-# sync wrapper" churn the efficiency audit v77 measured (acceptance condition 3).
-# Both sections now have ONE writer path: this wrapper. A tree without the generator
-# reports SKIPPED (absence of the tool is not evidence the table is correct,
-# §11.4.201(6)); a document with no §11.4.44 header makes the generator exit 3, which
-# this stage reports and fails on rather than filling a cell with a guess.
-LINKS_UPD="${SCRIPT_DIR}/update_readme_doc_links.sh"
-if [ ! -f "$LINKS_UPD" ]; then
-    log "stage 2/5 doc links: SKIPPED (no ${LINKS_UPD} in this tree) -- the README doc-link table was NOT verified"
-elif [ "$DO_CHECK" -eq 1 ]; then
-    log "stage 2/5 doc links: --check (writes nothing)"
-    set +e
-    bash "$LINKS_UPD" --check --quiet
-    links_rc=$?
-    set -e
-    case "$links_rc" in
-        0) log "stage 2/5 doc links: CHECK PASS -- the README doc-link table is current" ;;
-        1) die 9 "stage 2: the README doc-link table is STALE versus the documents' own headers (re-run without --check to regenerate, then regenerate the README twins in the same commit)" ;;
-        *) die 9 "stage 2: update_readme_doc_links.sh could not verify the table (rc=$links_rc)" ;;
-    esac
-else
-    log "stage 2/5 doc links: rewrite the README doc-link table from the documents' headers"
-    set +e
-    bash "$LINKS_UPD" ${QUIET:+--quiet}
-    links_rc=$?
-    set -e
-    case "$links_rc" in
-        0) log "stage 2/5 doc links: REFRESHED -- the table reads each document's own §11.4.44 header" ;;
-        3) die 9 "stage 2: at least one document carries no §11.4.44 revision header, so its row cannot be truthful (the generator reported which; fix the header, never the table)" ;;
-        *) die 9 "stage 2: update_readme_doc_links.sh failed (rc=$links_rc)" ;;
-    esac
-fi
-
-# --- stage 1: trackers ------------------------------------------------------
+# --- stage 2: trackers ------------------------------------------------------
 if [ "$SKIP_TRACKERS" -eq 0 ]; then
-    log "stage 3/5 trackers: sync db-to-md"
+    log "stage 2/5 trackers: sync db-to-md"
     if ! out="$("$ENGINE" sync db-to-md --db "$DB_PATH" \
             --out-issues "$DOCS_DIR/Issues.md" --out-fixed "$DOCS_DIR/Fixed.md" 2>&1)"; then
         printf '%s\n' "$out" >&2
-        die 3 "stage 1 (sync db-to-md) failed"
+        die 3 "stage 2 (sync db-to-md) failed"
     fi
     [ "$QUIET" -eq 1 ] || printf '%s\n' "$out" | sed 's/^/sync_issues_docs:   /'
 else
-    log "stage 3/5 trackers: SKIPPED (--skip-trackers/--check)"
+    log "stage 2/5 trackers: SKIPPED (--skip-trackers/--check)"
 fi
 
-# --- stage 2: summaries -----------------------------------------------------
+# --- stage 3: summaries -----------------------------------------------------
 if [ "$DO_CHECK" -eq 1 ]; then
-    log "stage 4/5 summaries: --check (writes nothing)"
+    log "stage 3/5 summaries: --check (writes nothing)"
     stage2_args=(--check --db "$DB_PATH" --docs-dir "$DOCS_DIR")
 else
-    log "stage 4/5 summaries: generate_summaries.sh --write"
+    log "stage 3/5 summaries: generate_summaries.sh --write"
     stage2_args=(--write --db "$DB_PATH" --docs-dir "$DOCS_DIR")
 fi
 [ "$QUIET" -eq 1 ] && stage2_args+=(--quiet)
@@ -286,11 +250,57 @@ stage2_rc=$?
 set -e
 case "$stage2_rc" in
     0) ;;
-    1) die 1 "stage 2: summaries are STALE versus the database" ;;
-    *) die 4 "stage 2 (generate_summaries.sh) failed (rc=$stage2_rc)" ;;
+    1) die 1 "stage 3: summaries are STALE versus the database" ;;
+    *) die 4 "stage 3 (generate_summaries.sh) failed (rc=$stage2_rc)" ;;
 esac
 
-# --- stage 3: formats export (all eight §11.4.60 classes) --------------------
+# --- stage 4: README doc links (§11.4.57's other generated section) ---------
+# README.md carries TWO derived sections: the badge row (stage 1) and the
+# `Tracked-Items + Status Documents` table. §11.4.57 requires this generator to be
+# invoked FROM this wrapper. Measured 2026-12-08 it was invoked only from
+# scripts/release/release_all.sh, so the table had a second writer path outside the
+# doc-sync wrapper — which is exactly the "generated artefact committed outside the
+# sync wrapper" churn the efficiency audit v77 measured (acceptance condition 3).
+# Both sections now have ONE writer path: this wrapper. A tree without the generator
+# reports SKIPPED (absence of the tool is not evidence the table is correct,
+# §11.4.201(6)); a document with no §11.4.44 header makes the generator exit 3, which
+# this stage reports and fails on rather than filling a cell with a guess.
+#
+# ORDER IS LOAD-BEARING: the table reads each document's own §11.4.44 header, and the
+# summaries stage BUMPS those headers (it wrote "Issues_Summary.md: update (Revision
+# 1 -> 2)"). Run BEFORE the summaries, as the first draft of this stage did, every
+# single run leaves the table one revision behind — a permanent, self-inflicted staleness
+# that CM-README-DOC-LINK-FRESHNESS would then fail forever. It therefore sits AFTER the
+# summaries and BEFORE the formats export, so the exported README twins carry the final
+# table.
+LINKS_UPD="${SCRIPT_DIR}/update_readme_doc_links.sh"
+if [ ! -f "$LINKS_UPD" ]; then
+    log "stage 4/5 doc links: SKIPPED (no ${LINKS_UPD} in this tree) -- the README doc-link table was NOT verified"
+elif [ "$DO_CHECK" -eq 1 ]; then
+    log "stage 4/5 doc links: --check (writes nothing)"
+    set +e
+    bash "$LINKS_UPD" --check --quiet
+    links_rc=$?
+    set -e
+    case "$links_rc" in
+        0) log "stage 4/5 doc links: CHECK PASS -- the README doc-link table is current" ;;
+        1) die 9 "stage 4: the README doc-link table is STALE versus the documents' own headers (re-run without --check to regenerate, then regenerate the README twins in the same commit)" ;;
+        *) die 9 "stage 4: update_readme_doc_links.sh could not verify the table (rc=$links_rc)" ;;
+    esac
+else
+    log "stage 4/5 doc links: rewrite the README doc-link table from the documents' headers"
+    set +e
+    bash "$LINKS_UPD" ${QUIET:+--quiet}
+    links_rc=$?
+    set -e
+    case "$links_rc" in
+        0) log "stage 4/5 doc links: REFRESHED -- the table reads each document's own §11.4.44 header" ;;
+        3) die 9 "stage 4: at least one document carries no §11.4.44 revision header, so its row cannot be truthful (the generator reported which; fix the header, never the table)" ;;
+        *) die 9 "stage 4: update_readme_doc_links.sh failed (rc=$links_rc)" ;;
+    esac
+fi
+
+# --- stage 5: formats export (all eight §11.4.60 classes) --------------------
 EXPORTER="${SCRIPT_DIR}/export_docs_formats.sh"
 
 if [ "$SKIP_FORMATS" -eq 1 ]; then

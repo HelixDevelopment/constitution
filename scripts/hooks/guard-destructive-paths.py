@@ -97,8 +97,25 @@ DECISIONS (round 7): `rm -rf /tmp/*` is class P and no marker allows it (use
 review round 1 (finding 11): the anchor has no escape hatch, so the class-V unknown-target rule
 has no environment switch; the paired mutation test turns it off by editing a copy of this file.
 """
+
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+
+for _ge_v in [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_QUARANTINE_PATH",
+    "GIT_INTERNAL_SUPER_PREFIX",
+]:
     _ge_os.environ.pop(_ge_v, None)
 import fnmatch
 import functools
@@ -125,7 +142,13 @@ MAX_FRAMES = 40  # total nesting of substitutions, function calls and strings
 MAX_FUNC_EXPANSIONS = 3000
 MAX_WORK_CHARS = 4_000_000  # cumulative text handed to analyse()
 DEFAULT_CLOCK_SECS = 25.0
-_budget = {"deadline": None, "funcs": 0, "chars": 0, "hit": False, "secs": DEFAULT_CLOCK_SECS}
+_budget = {
+    "deadline": None,
+    "funcs": 0,
+    "chars": 0,
+    "hit": False,
+    "secs": DEFAULT_CLOCK_SECS,
+}
 
 
 def _start_budget():
@@ -133,7 +156,9 @@ def _start_budget():
         secs = float(os.environ.get("GUARD_TIME_BUDGET", str(DEFAULT_CLOCK_SECS)))
     except ValueError:
         secs = DEFAULT_CLOCK_SECS
-    if not (0 <= secs <= DEFAULT_CLOCK_SECS):  # can only shorten the clock; NaN/inf/negative -> default
+    if not (
+        0 <= secs <= DEFAULT_CLOCK_SECS
+    ):  # can only shorten the clock; NaN/inf/negative -> default
         secs = DEFAULT_CLOCK_SECS
     _budget["secs"] = secs
     _budget["deadline"] = time.monotonic() + secs
@@ -146,26 +171,106 @@ def _over_budget():
     d = _budget["deadline"]
     return (d is not None and time.monotonic() > d) or _budget["chars"] > MAX_WORK_CHARS
 
+
 SYSTEM_DIRS = {
-    "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/libx32",
-    "/opt", "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/usr", "/var",
-    "/mnt", "/media", "/snap", "/home", "/Users", "/tmp", "/var/lib", "/usr/lib",
-    "/usr/bin", "/usr/local", "/var/log",
+    "/",
+    "/bin",
+    "/boot",
+    "/dev",
+    "/etc",
+    "/lib",
+    "/lib32",
+    "/lib64",
+    "/libx32",
+    "/opt",
+    "/proc",
+    "/root",
+    "/run",
+    "/sbin",
+    "/srv",
+    "/sys",
+    "/usr",
+    "/var",
+    "/mnt",
+    "/media",
+    "/snap",
+    "/home",
+    "/Users",
+    "/tmp",
+    "/var/lib",
+    "/usr/lib",
+    "/usr/bin",
+    "/usr/local",
+    "/var/log",
 }
 HOME_CHILDREN = {
-    "Projects", "backups", "Documents", "Desktop", "Downloads", "Pictures",
-    "Music", "Videos", "Obsidian", "scripts", "bin", "go", "opt", "Android",
-    ".ssh", ".gnupg", ".config", ".local", ".cache", ".claude", ".claude-shared",
-    ".git", ".aws", ".kube", ".docker", ".password-store", "vasic", "ytdlp",
+    "Projects",
+    "backups",
+    "Documents",
+    "Desktop",
+    "Downloads",
+    "Pictures",
+    "Music",
+    "Videos",
+    "Obsidian",
+    "scripts",
+    "bin",
+    "go",
+    "opt",
+    "Android",
+    ".ssh",
+    ".gnupg",
+    ".config",
+    ".local",
+    ".cache",
+    ".claude",
+    ".claude-shared",
+    ".git",
+    ".aws",
+    ".kube",
+    ".docker",
+    ".password-store",
+    "vasic",
+    "ytdlp",
 }
 HOME_CHILD_PREFIXES = (".claude",)  # matches the list entry ~/.claude*
 RECURSIVE_CMDS = {"rm", "shred"}
 OWNERSHIP_CMDS = {"chmod", "chown", "chgrp"}
-WRAPPERS = {"sudo", "env", "command", "exec", "nice", "ionice", "nohup", "time",
-            "timeout", "stdbuf", "setsid", "builtin", "doas", "run0", "pkexec",
-            "flock", "chroot", "busybox", "coproc", "watch", "systemd-run",
-            "chrt", "taskset", "runuser", "unshare", "nsenter", "setpriv", "prlimit", "numactl",
-            "gosu", "su-exec", "fakeroot", "eatmydata"}
+WRAPPERS = {
+    "sudo",
+    "env",
+    "command",
+    "exec",
+    "nice",
+    "ionice",
+    "nohup",
+    "time",
+    "timeout",
+    "stdbuf",
+    "setsid",
+    "builtin",
+    "doas",
+    "run0",
+    "pkexec",
+    "flock",
+    "chroot",
+    "busybox",
+    "coproc",
+    "watch",
+    "systemd-run",
+    "chrt",
+    "taskset",
+    "runuser",
+    "unshare",
+    "nsenter",
+    "setpriv",
+    "prlimit",
+    "numactl",
+    "gosu",
+    "su-exec",
+    "fakeroot",
+    "eatmydata",
+}
 # ---- the option grammar of every wrapper (fix round 5: ONE getopt-faithful parser, review round 4 finding I-1) ----
 # One row per wrapper, read by `take_wrapper_options` (the only place wrapper options are decoded; `strip_wrappers`
 # and `_cwd_effect` both consume its events). Keys:
@@ -180,72 +285,306 @@ WRAPPERS = {"sudo", "env", "command", "exec", "nice", "ionice", "nohup", "time",
 #   strict  the optstring is complete: an unknown letter or long option is not skipped silently, it leaves the
 #           working directory LOST (the command still runs, but the guard cannot know where)
 WRAP_SPEC = {
-    "sudo": {"flags": "AbBEeHiKklnPSsVv", "args": "uDgCprtUThR", "strict": True,
-             "longs": {"askpass": 0, "background": 0, "bell": 0, "close-from": 1, "chdir": 1, "preserve-env": 0,
-                       "edit": 0, "group": 1, "set-home": 0, "help": 0, "host": 1, "login": 0,
-                       "remove-timestamp": 0, "reset-timestamp": 0, "list": 0, "non-interactive": 0,
-                       "preserve-groups": 0, "prompt": 1, "chroot": 1, "role": 1, "stdin": 0, "shell": 0,
-                       "type": 1, "other-user": 1, "update": 0, "user": 1, "version": 0, "validate": 0,
-                       "command-timeout": 1, "login-class": 1, "auth-type": 1}},
-    "env": {"flags": "iv0hV", "args": "uCSaf", "strict": True,
-            "longs": {"ignore-environment": 0, "null": 0, "unset": 1, "chdir": 1, "split-string": 1, "debug": 0,
-                      "argv0": 1, "file": 1, "block-signal": 0, "default-signal": 0, "ignore-signal": 0,
-                      "list-signal-handling": 0, "help": 0, "version": 0}},
+    "sudo": {
+        "flags": "AbBEeHiKklnPSsVv",
+        "args": "uDgCprtUThR",
+        "strict": True,
+        "longs": {
+            "askpass": 0,
+            "background": 0,
+            "bell": 0,
+            "close-from": 1,
+            "chdir": 1,
+            "preserve-env": 0,
+            "edit": 0,
+            "group": 1,
+            "set-home": 0,
+            "help": 0,
+            "host": 1,
+            "login": 0,
+            "remove-timestamp": 0,
+            "reset-timestamp": 0,
+            "list": 0,
+            "non-interactive": 0,
+            "preserve-groups": 0,
+            "prompt": 1,
+            "chroot": 1,
+            "role": 1,
+            "stdin": 0,
+            "shell": 0,
+            "type": 1,
+            "other-user": 1,
+            "update": 0,
+            "user": 1,
+            "version": 0,
+            "validate": 0,
+            "command-timeout": 1,
+            "login-class": 1,
+            "auth-type": 1,
+        },
+    },
+    "env": {
+        "flags": "iv0hV",
+        "args": "uCSaf",
+        "strict": True,
+        "longs": {
+            "ignore-environment": 0,
+            "null": 0,
+            "unset": 1,
+            "chdir": 1,
+            "split-string": 1,
+            "debug": 0,
+            "argv0": 1,
+            "file": 1,
+            "block-signal": 0,
+            "default-signal": 0,
+            "ignore-signal": 0,
+            "list-signal-handling": 0,
+            "help": 0,
+            "version": 0,
+        },
+    },
     "doas": {"flags": "Lns", "args": "uC", "strict": True, "longs": {}},
-    "timeout": {"flags": "fpv", "args": "sk", "strict": True,
-                "longs": {"foreground": 0, "preserve-status": 0, "verbose": 0, "signal": 1, "kill-after": 1,
-                          "help": 0, "version": 0}},
-    "nice": {"flags": "", "args": "n", "digits": True, "strict": True,
-             "longs": {"adjustment": 1, "help": 0, "version": 0}},
-    "ionice": {"flags": "thV", "args": "cnpPu", "strict": True,
-               "longs": {"class": 1, "classdata": 1, "pid": 1, "pgid": 1, "uid": 1, "ignore": 0, "help": 0,
-                         "version": 0}},
-    "stdbuf": {"flags": "", "args": "ioe", "strict": True,
-               "longs": {"input": 1, "output": 1, "error": 1, "help": 0, "version": 0}},
-    "setsid": {"flags": "cfwVh", "args": "", "strict": True,
-               "longs": {"ctty": 0, "fork": 0, "wait": 0, "help": 0, "version": 0}},
-    "nohup": {"flags": "", "args": "", "strict": True, "longs": {"help": 0, "version": 0}},
+    "timeout": {
+        "flags": "fpv",
+        "args": "sk",
+        "strict": True,
+        "longs": {
+            "foreground": 0,
+            "preserve-status": 0,
+            "verbose": 0,
+            "signal": 1,
+            "kill-after": 1,
+            "help": 0,
+            "version": 0,
+        },
+    },
+    "nice": {
+        "flags": "",
+        "args": "n",
+        "digits": True,
+        "strict": True,
+        "longs": {"adjustment": 1, "help": 0, "version": 0},
+    },
+    "ionice": {
+        "flags": "thV",
+        "args": "cnpPu",
+        "strict": True,
+        "longs": {
+            "class": 1,
+            "classdata": 1,
+            "pid": 1,
+            "pgid": 1,
+            "uid": 1,
+            "ignore": 0,
+            "help": 0,
+            "version": 0,
+        },
+    },
+    "stdbuf": {
+        "flags": "",
+        "args": "ioe",
+        "strict": True,
+        "longs": {"input": 1, "output": 1, "error": 1, "help": 0, "version": 0},
+    },
+    "setsid": {
+        "flags": "cfwVh",
+        "args": "",
+        "strict": True,
+        "longs": {"ctty": 0, "fork": 0, "wait": 0, "help": 0, "version": 0},
+    },
+    "nohup": {
+        "flags": "",
+        "args": "",
+        "strict": True,
+        "longs": {"help": 0, "version": 0},
+    },
     "exec": {"flags": "cl", "args": "a", "longs": {}},
     "command": {"flags": "pvV", "args": "", "longs": {}},
     "builtin": {"flags": "", "args": "", "longs": {}},
-    "time": {"flags": "apvVqh", "args": "of",
-             "longs": {"output": 1, "format": 1, "append": 0, "portability": 0, "verbose": 0, "quiet": 0,
-                       "help": 0, "version": 0}},
-    "run0": {"flags": "tEn", "args": "ugDp",
-             "longs": {"user": 1, "group": 1, "chdir": 1, "property": 1, "unit": 1, "description": 1, "slice": 1,
-                       "setenv": 1, "nice": 1, "background": 1, "machine": 1}},
-    "pkexec": {"flags": "", "args": "", "longs": {"user": 1, "disable-internal-agent": 0, "keep-cwd": 0,
-                                                  "help": 0, "version": 0}},
-    "chrt": {"flags": "", "args": "TPD",
-             "longs": {"sched-runtime": 1, "sched-period": 1, "sched-deadline": 1}},
-    "runuser": {"flags": "lmp", "args": "ugGswc",
-                "longs": {"user": 1, "group": 1, "supp-group": 1, "shell": 1, "whitelist-environment": 1,
-                          "command": 1, "login": 0, "preserve-environment": 0, "pty": 0}},
-    "flock": {"flags": "nxsuoF", "args": "wEc",
-              "longs": {"timeout": 1, "wait": 1, "conflict-exit-code": 1, "command": 1, "shared": 0,
-                        "exclusive": 0, "unlock": 0, "nonblock": 0, "nb": 0, "close": 0, "no-fork": 0,
-                        "verbose": 0}},
-    "chroot": {"flags": "", "args": "", "longs": {"userspec": 1, "groups": 1, "skip-chdir": 0}},
+    "time": {
+        "flags": "apvVqh",
+        "args": "of",
+        "longs": {
+            "output": 1,
+            "format": 1,
+            "append": 0,
+            "portability": 0,
+            "verbose": 0,
+            "quiet": 0,
+            "help": 0,
+            "version": 0,
+        },
+    },
+    "run0": {
+        "flags": "tEn",
+        "args": "ugDp",
+        "longs": {
+            "user": 1,
+            "group": 1,
+            "chdir": 1,
+            "property": 1,
+            "unit": 1,
+            "description": 1,
+            "slice": 1,
+            "setenv": 1,
+            "nice": 1,
+            "background": 1,
+            "machine": 1,
+        },
+    },
+    "pkexec": {
+        "flags": "",
+        "args": "",
+        "longs": {
+            "user": 1,
+            "disable-internal-agent": 0,
+            "keep-cwd": 0,
+            "help": 0,
+            "version": 0,
+        },
+    },
+    "chrt": {
+        "flags": "",
+        "args": "TPD",
+        "longs": {"sched-runtime": 1, "sched-period": 1, "sched-deadline": 1},
+    },
+    "runuser": {
+        "flags": "lmp",
+        "args": "ugGswc",
+        "longs": {
+            "user": 1,
+            "group": 1,
+            "supp-group": 1,
+            "shell": 1,
+            "whitelist-environment": 1,
+            "command": 1,
+            "login": 0,
+            "preserve-environment": 0,
+            "pty": 0,
+        },
+    },
+    "flock": {
+        "flags": "nxsuoF",
+        "args": "wEc",
+        "longs": {
+            "timeout": 1,
+            "wait": 1,
+            "conflict-exit-code": 1,
+            "command": 1,
+            "shared": 0,
+            "exclusive": 0,
+            "unlock": 0,
+            "nonblock": 0,
+            "nb": 0,
+            "close": 0,
+            "no-fork": 0,
+            "verbose": 0,
+        },
+    },
+    "chroot": {
+        "flags": "",
+        "args": "",
+        "longs": {"userspec": 1, "groups": 1, "skip-chdir": 0},
+    },
     "watch": {"flags": "dtbecxgp", "args": "n", "longs": {"interval": 1}},
-    "systemd-run": {"flags": "qdtPSGr", "args": "puEMHC",
-                    "longs": {"property": 1, "unit": 1, "uid": 1, "gid": 1, "setenv": 1, "description": 1,
-                              "slice": 1, "working-directory": 1, "machine": 1, "host": 1, "on-active": 1,
-                              "on-calendar": 1, "service-type": 1, "same-dir": 0, "wait": 0, "pty": 0,
-                              "pipe": 0, "quiet": 0, "collect": 0, "scope": 0, "user": 0, "system": 0}},
-    "unshare": {"flags": "rfc", "args": "SGRw", "opt": "muinpUCT",
-                "longs": {"setuid": 1, "setgid": 1, "root": 1, "wd": 1, "propagation": 1, "map-user": 1,
-                          "map-group": 1, "map-users": 1, "map-groups": 1, "monotonic": 1, "boottime": 1}},
-    "nsenter": {"flags": "rFZac", "args": "tSG", "opt": "muinpCTUw",
-                "longs": {"target": 1, "setuid": 1, "setgid": 1, "wd": 0}},
-    "setpriv": {"flags": "", "args": "",
-                "longs": {"reuid": 1, "regid": 1, "ruid": 1, "euid": 1, "rgid": 1, "egid": 1, "groups": 1,
-                          "inh-caps": 1, "ambient-caps": 1, "bounding-set": 1, "securebits": 1, "pdeathsig": 1,
-                          "selinux-label": 1, "apparmor-profile": 1, "landlock-access": 1, "landlock-rule": 1}},
+    "systemd-run": {
+        "flags": "qdtPSGr",
+        "args": "puEMHC",
+        "longs": {
+            "property": 1,
+            "unit": 1,
+            "uid": 1,
+            "gid": 1,
+            "setenv": 1,
+            "description": 1,
+            "slice": 1,
+            "working-directory": 1,
+            "machine": 1,
+            "host": 1,
+            "on-active": 1,
+            "on-calendar": 1,
+            "service-type": 1,
+            "same-dir": 0,
+            "wait": 0,
+            "pty": 0,
+            "pipe": 0,
+            "quiet": 0,
+            "collect": 0,
+            "scope": 0,
+            "user": 0,
+            "system": 0,
+        },
+    },
+    "unshare": {
+        "flags": "rfc",
+        "args": "SGRw",
+        "opt": "muinpUCT",
+        "longs": {
+            "setuid": 1,
+            "setgid": 1,
+            "root": 1,
+            "wd": 1,
+            "propagation": 1,
+            "map-user": 1,
+            "map-group": 1,
+            "map-users": 1,
+            "map-groups": 1,
+            "monotonic": 1,
+            "boottime": 1,
+        },
+    },
+    "nsenter": {
+        "flags": "rFZac",
+        "args": "tSG",
+        "opt": "muinpCTUw",
+        "longs": {"target": 1, "setuid": 1, "setgid": 1, "wd": 0},
+    },
+    "setpriv": {
+        "flags": "",
+        "args": "",
+        "longs": {
+            "reuid": 1,
+            "regid": 1,
+            "ruid": 1,
+            "euid": 1,
+            "rgid": 1,
+            "egid": 1,
+            "groups": 1,
+            "inh-caps": 1,
+            "ambient-caps": 1,
+            "bounding-set": 1,
+            "securebits": 1,
+            "pdeathsig": 1,
+            "selinux-label": 1,
+            "apparmor-profile": 1,
+            "landlock-access": 1,
+            "landlock-rule": 1,
+        },
+    },
     "prlimit": {"flags": "", "args": "p", "longs": {"pid": 1}},
-    "numactl": {"flags": "lsHhV", "args": "NCmip",
-                "longs": {"cpunodebind": 1, "physcpubind": 1, "membind": 1, "interleave": 1, "preferred": 1}},
-    "taskset": {"flags": "ap", "args": "", "opt": "c", "longs": {"cpu-list": 0, "all-tasks": 0, "pid": 0}},
-    "fakeroot": {"flags": "uhv", "args": "lfisb", "longs": {"lib": 1, "faked": 1, "unknown-is-real": 0}},
+    "numactl": {
+        "flags": "lsHhV",
+        "args": "NCmip",
+        "longs": {
+            "cpunodebind": 1,
+            "physcpubind": 1,
+            "membind": 1,
+            "interleave": 1,
+            "preferred": 1,
+        },
+    },
+    "taskset": {
+        "flags": "ap",
+        "args": "",
+        "opt": "c",
+        "longs": {"cpu-list": 0, "all-tasks": 0, "pid": 0},
+    },
+    "fakeroot": {
+        "flags": "uhv",
+        "args": "lfisb",
+        "longs": {"lib": 1, "faked": 1, "unknown-is-real": 0},
+    },
     "gosu": {"flags": "", "args": "", "longs": {}},
     "su-exec": {"flags": "", "args": "", "longs": {}},
     "eatmydata": {"flags": "", "args": "", "longs": {}},
@@ -255,8 +594,23 @@ WRAP_SPEC = {
 WRAP_POS = {"flock": 1, "chroot": 1, "chrt": 1, "taskset": 1, "gosu": 1, "su-exec": 1}
 # a shell-string runner (`-c STR`): the shells proper, plus `su`/`sg`/`script`, whose `-c`/`--command`/
 # `--session-command` carries a command line exactly as `sh -c` does
-SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su", "ash", "hush", "fish", "csh", "tcsh", "mksh", "rbash",
-          "sg", "script"}
+SHELLS = {
+    "bash",
+    "sh",
+    "zsh",
+    "dash",
+    "ksh",
+    "su",
+    "ash",
+    "hush",
+    "fish",
+    "csh",
+    "tcsh",
+    "mksh",
+    "rbash",
+    "sg",
+    "script",
+}
 # the runners whose `-c` argument may be attached (`-cSTR`) and which spell it `--command[=STR]`
 _C_ATTACHED = {"su", "runuser", "flock", "sg", "script"}
 _LONG_C = {"--command", "--session-command"}
@@ -274,24 +628,56 @@ DESTRUCT_RE = re.compile(
     r"|\brsync\b[^\n]*--(?:del|remove)"
     r"|\bmv\b\s+(?:-\S+\s+)*[/~$]"
     r"|\bdd\b[^\n]*\bof=/dev/"
-    r"|\bgit\b[^\n]*\bclean\b[^\n]*(?:\s-\w*f|--force)")
-HEREDOC_RE = re.compile(r"<<(-?)[ \t]*(?:'([^']*)'|\"([^\"]*)\"|\\?([^\s;&|<>()'\"\\]+))")
+    r"|\bgit\b[^\n]*\bclean\b[^\n]*(?:\s-\w*f|--force)"
+)
+HEREDOC_RE = re.compile(
+    r"<<(-?)[ \t]*(?:'([^']*)'|\"([^\"]*)\"|\\?([^\s;&|<>()'\"\\]+))"
+)
 
-XARGS_ITEM = "\0T\0"    # an item xargs reads from input the guard cannot see
-HOMEVAR = "\0HOME\0"   # symbolic $HOME
-TV = "\0T\0"           # tainted: derives from an unguarded positional parameter
-UV = "\0U\0"           # unknown / possibly empty
-SV = "\0S\0"           # guarded or sandbox-derived: cannot be judged
-CV = "\0C\0"           # output of a command substitution the guard cannot compute (may be empty)
+XARGS_ITEM = "\0T\0"  # an item xargs reads from input the guard cannot see
+HOMEVAR = "\0HOME\0"  # symbolic $HOME
+TV = "\0T\0"  # tainted: derives from an unguarded positional parameter
+UV = "\0U\0"  # unknown / possibly empty
+SV = "\0S\0"  # guarded or sandbox-derived: cannot be judged
+CV = "\0C\0"  # output of a command substitution the guard cannot compute (may be empty)
 MARKERS = (TV, UV, SV, CV)
-STRENGTH = (TV, CV, UV, SV)  # strongest first: the marker an operation on a mixed value inherits
-_PH_RE = re.compile("\0E([0-9]+)\0")  # a live $(...) / backtick, kept as ONE word by words_of()
-_SUBST = []                            # placeholder id -> body of that substitution
-BLOCKDEV_RE = re.compile(r"/dev/(?:sd[a-z]+\d*|nvme\d+n\d+(?:p\d+)?|hd[a-z]+\d*|vd[a-z]+\d*|xvd[a-z]+\d*"
-                         r"|mmcblk\d+(?:p\d+)?|md\d+|dm-\d+|loop\d+|mapper/.+|disk/.+)")
+STRENGTH = (
+    TV,
+    CV,
+    UV,
+    SV,
+)  # strongest first: the marker an operation on a mixed value inherits
+_PH_RE = re.compile(
+    "\0E([0-9]+)\0"
+)  # a live $(...) / backtick, kept as ONE word by words_of()
+_SUBST = []  # placeholder id -> body of that substitution
+BLOCKDEV_RE = re.compile(
+    r"/dev/(?:sd[a-z]+\d*|nvme\d+n\d+(?:p\d+)?|hd[a-z]+\d*|vd[a-z]+\d*|xvd[a-z]+\d*"
+    r"|mmcblk\d+(?:p\d+)?|md\d+|dm-\d+|loop\d+|mapper/.+|disk/.+)"
+)
 # command names a command word that is a glob or a brace expansion may resolve to, destructive first
-DCMDS = ("rm", "shred", "rmdir", "unlink", "find", "rsync", "mv", "chmod", "chown", "chgrp", "dd", "git",
-         "xargs", "parallel", "eval", "bash", "sh", "zsh", "dash", "ksh")
+DCMDS = (
+    "rm",
+    "shred",
+    "rmdir",
+    "unlink",
+    "find",
+    "rsync",
+    "mv",
+    "chmod",
+    "chown",
+    "chgrp",
+    "dd",
+    "git",
+    "xargs",
+    "parallel",
+    "eval",
+    "bash",
+    "sh",
+    "zsh",
+    "dash",
+    "ksh",
+)
 
 
 ARRAY_TAG = "\x03"
@@ -316,7 +702,10 @@ def home_ancestors(rh=None):
     the guard protected only /home/<user> and /Users/<user> shapes, so /data/users stayed open)."""
     out = set()
     raw = os.environ.get("HOME", "")
-    for h in {rh or real_home(), posixpath.normpath(raw) if raw.startswith("/") else ""}:
+    for h in {
+        rh or real_home(),
+        posixpath.normpath(raw) if raw.startswith("/") else "",
+    }:
         d = posixpath.dirname(h) if h else ""
         while d not in ("", "/"):
             out.add(d)
@@ -474,10 +863,21 @@ def matching_paren(text, start, heredocs=True):
     pend = []
     while k < n and depth:
         c = text[k]
-        if heredocs and not sq and not dq and c == "<" and text.startswith("<<", k) and not text.startswith("<<<", k):
+        if (
+            heredocs
+            and not sq
+            and not dq
+            and c == "<"
+            and text.startswith("<<", k)
+            and not text.startswith("<<<", k)
+        ):
             m = HEREDOC_RE.match(text, k)
             if m:
-                delim = m.group(2) if m.group(2) is not None else (m.group(3) if m.group(3) is not None else m.group(4))
+                delim = (
+                    m.group(2)
+                    if m.group(2) is not None
+                    else (m.group(3) if m.group(3) is not None else m.group(4))
+                )
                 if delim and (m.group(4) is None or re.match(r"[A-Za-z_]", delim)):
                     pend.append((m.group(1) == "-", delim))
                     k = m.end()
@@ -554,7 +954,7 @@ def segment(text):
                     cur.append(text[i:])
                     i = n
                     continue
-                cur.append(text[i:j + 1])
+                cur.append(text[i : j + 1])
                 i = j + 1
                 continue
             cur.append(c)
@@ -603,7 +1003,7 @@ def segment(text):
             # `$((cmd) )`: not arithmetic, bash reads `$(` followed by a subshell: fall through
         if text.startswith("$(", i) or (c in "<>" and text.startswith("(", i + 1)):
             sub += 1
-            cur.append(text[i:i + 2])
+            cur.append(text[i : i + 2])
             i += 2
             continue
         if sub and c == "(":
@@ -623,7 +1023,11 @@ def segment(text):
         if c == "<" and text.startswith("<<", i):
             m = HEREDOC_RE.match(text, i)
             if m:
-                delim = m.group(2) if m.group(2) is not None else (m.group(3) if m.group(3) is not None else m.group(4))
+                delim = (
+                    m.group(2)
+                    if m.group(2) is not None
+                    else (m.group(3) if m.group(3) is not None else m.group(4))
+                )
                 quoted = m.group(4) is None or m.group(0).find("\\") != -1
                 # owner = the statement that holds `<<` (not the last statement on the line)
                 owner = ("seg", len(segs))
@@ -705,11 +1109,16 @@ def segment(text):
             opener_found = False
             for j in range(k0 - 1, max(-1, k0 - 401), -1):
                 stages.append(segs[j][0])
-                if re.match(r"^\s*(?:\{|\(|if\b|while\b|until\b|for\b|case\b|select\b)", segs[j][0]):
+                if re.match(
+                    r"^\s*(?:\{|\(|if\b|while\b|until\b|for\b|case\b|select\b)",
+                    segs[j][0],
+                ):
                     opener_found = True
                     break
             if not opener_found:
-                stages.append("bash")  # block opener not found: fail closed, treat the body as shell input
+                stages.append(
+                    "bash"
+                )  # block opener not found: fail closed, treat the body as shell input
         resolved.append((otext, body_h, quoted_h, stages))
     heredocs = resolved
     return [s for s in segs if s[0].strip()], heredocs, comments, problems
@@ -730,8 +1139,12 @@ def balanced_subst(text):
     return list(_balanced_subst_cached(text))
 
 
-ARITH_SCAN_LIMIT = 2_000_000  # characters arith_span may scan in one run; past it a `$((` is
-_ARITH_WORK = [0]  # read as `$(` + subshell, so more text is analysed as code, never less
+ARITH_SCAN_LIMIT = (
+    2_000_000  # characters arith_span may scan in one run; past it a `$((` is
+)
+_ARITH_WORK = [
+    0
+]  # read as `$(` + subshell, so more text is analysed as code, never less
 
 
 @functools.lru_cache(maxsize=512)
@@ -762,20 +1175,24 @@ def _balanced_subst_cached(text):
             continue
         if text.startswith("$((", i) and _ARITH_WORK[0] < ARITH_SCAN_LIMIT:
             e, kind = arith_span(text, i)
-            _ARITH_WORK[0] += e - i  # bounded per run: 200 KB of '$((' is otherwise quadratic
+            _ARITH_WORK[0] += (
+                e - i
+            )  # bounded per run: 200 KB of '$((' is otherwise quadratic
             if kind != "cmdsub":
                 # arithmetic is NOT code: `a * b / 2` names no command and no path. Only the command
                 # substitutions inside it run, so scanning continues inside the span, where the
                 # `$(` and backtick branches below pick them up (a nested `$((` is handled again).
                 i += 3
                 continue
-        if text.startswith("$(", i) or (not dq and c in "<>" and text.startswith("(", i + 1)):
+        if text.startswith("$(", i) or (
+            not dq and c in "<>" and text.startswith("(", i + 1)
+        ):
             start = i + 2
             k = matching_paren(text, start)
             if k == -1:
                 out.append(text[start:])
                 break
-            out.append(text[start:k - 1])
+            out.append(text[start : k - 1])
             i = k
             continue
         if c == "`":
@@ -783,9 +1200,9 @@ def _balanced_subst_cached(text):
             while j < n and text[j] != "`":
                 j += 2 if text[j] == "\\" else 1
             if j >= n:
-                out.append(_bt_unescape(text[i + 1:]))
+                out.append(_bt_unescape(text[i + 1 :]))
                 break
-            out.append(_bt_unescape(text[i + 1:j]))
+            out.append(_bt_unescape(text[i + 1 : j]))
             i = j + 1
             continue
         i += 1
@@ -794,7 +1211,8 @@ def _balanced_subst_cached(text):
 
 _FUNC_DEF_RE = re.compile(
     r"(?:^|[\s;&|(){])(?:function\s+)?([A-Za-z_][\w:.-]*)\s*\(\)\s*[{(]"
-    r"|(?:^|[\s;&|(){])function\s+([A-Za-z_][\w:.-]*)\s*[{(]")
+    r"|(?:^|[\s;&|(){])function\s+([A-Za-z_][\w:.-]*)\s*[{(]"
+)
 
 
 def find_functions(text):
@@ -830,8 +1248,11 @@ def find_functions(text):
             elif c == closer:
                 depth -= 1
             i += 1
-        body = text[start:i - 1] if depth == 0 else text[start:]
-        if qs.inside(m.start(0) + (1 if text[m.start(0)] in " \t\n;&|(){" else 0)) and segment(body)[3]:
+        body = text[start : i - 1] if depth == 0 else text[start:]
+        if (
+            qs.inside(m.start(0) + (1 if text[m.start(0)] in " \t\n;&|(){" else 0))
+            and segment(body)[3]
+        ):
             # a "definition" spelled inside quoted text (a sed expression, a
             # mutation spec) whose body does not even parse is data, not code:
             # recording it would report valid bash as unparseable (class X,
@@ -897,7 +1318,9 @@ CASE_RE = re.compile(r"^\s*case\b.*?\bin\b\s+[^\s()]*\)\s*")
 ARM_RE = re.compile(r"^\s*[\w*?\[\]|.\-'\"]+\)\s+")
 FUNC_RE = re.compile(r"^\s*(?:function\s+)?[A-Za-z_][\w:.-]*\s*\(\)\s*")
 FUNCKW_RE = re.compile(r"^\s*function\s+[A-Za-z_][\w:.-]*\s*")
-LEAD_RE = re.compile(r"^\s*(?:\(+|\{\s|\}\s*|!\s|(?:if|then|else|elif|do|while|until|fi|done|esac)\b\s*)")
+LEAD_RE = re.compile(
+    r"^\s*(?:\(+|\{\s|\}\s*|!\s|(?:if|then|else|elif|do|while|until|fi|done|esac)\b\s*)"
+)
 _ANSI_RE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
 _ARRAY_RE = re.compile(r"(?<![\w$])([A-Za-z_]\w*)=\(([^()]*)\)")
 _IFS_RE = re.compile(r"\$\{IFS\}|\$IFS(?![A-Za-z0-9_])")
@@ -920,10 +1343,15 @@ def clean_segment(seg):
 def decode_ansic(s):
     def rep(m):
         try:
-            val = m.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
+            val = (
+                m.group(1)
+                .encode("latin-1", "backslashreplace")
+                .decode("unicode_escape")
+            )
         except Exception:
             val = m.group(1)
         return shlex.quote(val)
+
     return _ANSI_RE.sub(rep, s)
 
 
@@ -934,6 +1362,7 @@ def arrays_flat(s):
         except ValueError:
             items = m.group(2).split()
         return m.group(1) + "=" + shlex.quote(ARRAY_TAG + ARRAY_SEP.join(items))
+
     return _ARRAY_RE.sub(rep, s)
 
 
@@ -963,7 +1392,7 @@ def mark_unquoted(s):
     while i < n:
         c = s[i]
         if c == "\\" and not sq and i + 1 < n:
-            out.append(s[i:i + 2])
+            out.append(s[i : i + 2])
             i += 2
             continue
         if sq:
@@ -976,7 +1405,13 @@ def mark_unquoted(s):
             sq = True
         elif c == '"':
             dq = True
-        elif c == "$" and i + 1 < n and (s[i + 1].isalnum() or s[i + 1] in "_{@*") or c == "\0" and s.startswith("\0E", i):
+        elif (
+            c == "$"
+            and i + 1 < n
+            and (s[i + 1].isalnum() or s[i + 1] in "_{@*")
+            or c == "\0"
+            and s.startswith("\0E", i)
+        ):
             out.append(_UNQ_MARK)
         out.append(c)
         i += 1
@@ -1006,7 +1441,7 @@ def subst_placeholders(s):
     while i < n:
         c = s[i]
         if c == "\\" and i + 1 < n:
-            out.append(s[i:i + 2])
+            out.append(s[i : i + 2])
             i += 2
             continue
         if not dq and c == "'":
@@ -1014,7 +1449,7 @@ def subst_placeholders(s):
             if j < 0:
                 out.append(s[i:])
                 break
-            out.append(s[i:j + 1])
+            out.append(s[i : j + 1])
             i = j + 1
             continue
         if not dq and s.startswith("$'", i):
@@ -1049,7 +1484,7 @@ def subst_placeholders(s):
             if j < 0:
                 out.append(s[i:])
                 break
-            out.append(_ph(s[i + 2:j - 1]))
+            out.append(_ph(s[i + 2 : j - 1]))
             i = j
             continue
         if c == "`":
@@ -1059,7 +1494,7 @@ def subst_placeholders(s):
             if j >= n:
                 out.append(s[i:])
                 break
-            out.append(_ph(_bt_unescape(s[i + 1:j])))
+            out.append(_ph(_bt_unescape(s[i + 1 : j])))
             i = j + 1
             continue
         out.append(c)
@@ -1091,13 +1526,17 @@ def _words_of_cached(seg):
         def _keep(m):
             longs.append(m.group(0))
             return "\x02%d\x03" % (len(longs) - 1)
+
         s = _LONG_RUN_RE.sub(_keep, s)
     try:
         raw = shlex.split(s, posix=True, comments=False)
     except ValueError:
         raw = s.split()
     if longs:
-        raw = [_LONG_PH_RE.sub(lambda m: longs[int(m.group(1))], x) if "\x02" in x else x for x in raw]
+        raw = [
+            _LONG_PH_RE.sub(lambda m: longs[int(m.group(1))], x) if "\x02" in x else x
+            for x in raw
+        ]
     out, skip, spl = [], False, set()
     for x in raw:
         if skip:
@@ -1167,9 +1606,18 @@ def shnorm(words):
             out += ["-c", m.group(2)]
         elif x in _LONG_C:
             out.append("-c")
-        elif base in _C_ATTACHED and len(x) > 2 and x.startswith("-c") and not x.startswith("--"):
+        elif (
+            base in _C_ATTACHED
+            and len(x) > 2
+            and x.startswith("-c")
+            and not x.startswith("--")
+        ):
             out += ["-c", x[2:]]
-        elif base in _C_ATTACHED and re.match(r"^-[A-Za-z]+c.+$", x, re.DOTALL) and not x.startswith("--"):
+        elif (
+            base in _C_ATTACHED
+            and re.match(r"^-[A-Za-z]+c.+$", x, re.DOTALL)
+            and not x.startswith("--")
+        ):
             # a cluster of flag letters ending in `c` with the string attached (`script -qcSTR`)
             m = re.match(r"^(-[A-Za-z]+)c(.+)$", x, re.DOTALL)
             out += [m.group(1), "-c", m.group(2)]
@@ -1185,9 +1633,18 @@ def shnorm(words):
 # unnameable place leaves the cwd LOST (see lost_cwd()), and a RELATIVE destructive target that could name a
 # protected path from there fails closed. This replaces the earlier per-spelling table rows: the question asked
 # is "where does the command run", not "which spelling did the caller use".
-_CHDIR_OPTS = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir"), "run0": ("-D", "--chdir"),
-               "systemd-run": (None, "--working-directory"), "unshare": ("-w", "--wd")}
-_CWD_LOST_WRAPPERS = {"pkexec", "nsenter", "chroot"}       # run in another user's home / namespace / root
+_CHDIR_OPTS = {
+    "env": ("-C", "--chdir"),
+    "sudo": ("-D", "--chdir"),
+    "run0": ("-D", "--chdir"),
+    "systemd-run": (None, "--working-directory"),
+    "unshare": ("-w", "--wd"),
+}
+_CWD_LOST_WRAPPERS = {
+    "pkexec",
+    "nsenter",
+    "chroot",
+}  # run in another user's home / namespace / root
 
 
 _EMPTY_SPEC = {"flags": "", "args": "", "longs": {}}
@@ -1221,7 +1678,7 @@ def take_wrapper_options(base, w):
     while i < n:
         t = w[i]
         if t == "--":
-            return ev, w[i + 1:], True
+            return ev, w[i + 1 :], True
         if t == "-" and base == "env":
             ev.append(("-i", None))
             i += 1
@@ -1250,7 +1707,7 @@ def take_wrapper_options(base, w):
         while j < len(t):
             ch = t[j]
             if ch in spec["args"]:
-                rest = t[j + 1:]
+                rest = t[j + 1 :]
                 if rest:
                     ev.append(("-" + ch, rest))
                 elif i < n:
@@ -1260,7 +1717,7 @@ def take_wrapper_options(base, w):
                     ev.append(("-" + ch, None))
                 break
             if ch in spec.get("opt", ""):
-                rest = t[j + 1:]
+                rest = t[j + 1 :]
                 ev.append(("-" + ch, rest or None))
                 break
             if ch in spec["flags"] or (spec.get("digits") and ch.isdigit()):
@@ -1280,7 +1737,12 @@ def _cwd_effect(base, o, arg):
     ent = _CHDIR_OPTS.get(base)
     if ent and o in ent:
         return ("set", arg) if arg is not None else ("lost",)
-    if base in ("run0", "systemd-run") and o in ("-p", "--property") and arg and arg.startswith("WorkingDirectory="):
+    if (
+        base in ("run0", "systemd-run")
+        and o in ("-p", "--property")
+        and arg
+        and arg.startswith("WorkingDirectory=")
+    ):
         return ("set", arg.split("=", 1)[1])
     if base == "systemd-run" and o in ("-d", "--same-dir"):
         return ("keep",)
@@ -1293,7 +1755,20 @@ def _cwd_effect(base, o, arg):
     return None
 
 
-_DESTRUCTIVE_HEADS = {"rm", "shred", "rmdir", "unlink", "find", "rsync", "chmod", "chown", "chgrp", "mv", "dd", "git"}
+_DESTRUCTIVE_HEADS = {
+    "rm",
+    "shred",
+    "rmdir",
+    "unlink",
+    "find",
+    "rsync",
+    "chmod",
+    "chown",
+    "chgrp",
+    "mv",
+    "dd",
+    "git",
+}
 
 
 def strip_wrappers(words, collect=None, cwd_eff=None):
@@ -1301,7 +1776,7 @@ def strip_wrappers(words, collect=None, cwd_eff=None):
     list, the dropped assignments (and a marker `-i` for `env -i`) are appended in order: they are the
     environment the wrapped command runs with."""
     w = list(words)
-    unknown_opt = False   # a wrapper option the table does not know: its argument may be the next word
+    unknown_opt = False  # a wrapper option the table does not know: its argument may be the next word
     while w:
         head = w[0]
         if ASSIGN_RE.match(head):
@@ -1318,8 +1793,14 @@ def strip_wrappers(words, collect=None, cwd_eff=None):
         saw_dir = False
         if base in ("runuser", "flock"):
             w = shnorm([base] + w)[1:]
-            if cwd_eff is not None and base == "runuser" and any(
-                    x in ("-l", "--login", "-") for x in (w[:w.index("--")] if "--" in w else w)):
+            if (
+                cwd_eff is not None
+                and base == "runuser"
+                and any(
+                    x in ("-l", "--login", "-")
+                    for x in (w[: w.index("--")] if "--" in w else w)
+                )
+            ):
                 cwd_eff.append(("lost",))
             hit = _shell_string_of(base, w)
             if hit is not None:
@@ -1333,7 +1814,11 @@ def strip_wrappers(words, collect=None, cwd_eff=None):
                     unknown_opt = True
                 if base == "taskset" and o in ("-c", "--cpu-list") and a:
                     attached_list = True
-                if base == "env" and o in ("-i", "--ignore-environment") and collect is not None:
+                if (
+                    base == "env"
+                    and o in ("-i", "--ignore-environment")
+                    and collect is not None
+                ):
                     collect.append("-i")
                 if base == "env" and o in ("-S", "--split-string"):
                     if a is not None:
@@ -1353,7 +1838,9 @@ def strip_wrappers(words, collect=None, cwd_eff=None):
             if not resplit or dashdash:
                 break
         if cwd_eff is not None and base in ("run0", "systemd-run") and not saw_dir:
-            cwd_eff.append(("lost",))    # runs in the service manager's directory, not the caller's
+            cwd_eff.append(
+                ("lost",)
+            )  # runs in the service manager's directory, not the caller's
         if base == "timeout" and w and re.fullmatch(r"\d+(?:\.\d+)?[smhd]?", w[0]):
             w.pop(0)
         for _ in range(0 if attached_list else WRAP_POS.get(base, 0)):
@@ -1378,8 +1865,10 @@ def _shell_string_of(base, w):
         if x == "--":
             break
         head.append(x)
-    if base == "runuser" and any(x in ("-u", "--user") or x.startswith("--user=") or
-                                 re.fullmatch(r"-u.+", x) for x in head):
+    if base == "runuser" and any(
+        x in ("-u", "--user") or x.startswith("--user=") or re.fullmatch(r"-u.+", x)
+        for x in head
+    ):
         return None
     for k, x in enumerate(head):
         if x == "-c" and k + 1 < len(w):
@@ -1397,7 +1886,7 @@ def inert_stripped(text):
     while i < n:
         c = text[i]
         if c == "\\" and i + 1 < n:
-            out.append(text[i:i + 2])
+            out.append(text[i : i + 2])
             i += 2
             continue
         if not dq and c == "$" and text.startswith("$'", i):
@@ -1420,10 +1909,34 @@ def inert_stripped(text):
     return "".join(out)
 
 
-_EXIT_WORDS = {"exit", "return"}  # `die` is not a builtin: an undefined one does not leave
+_EXIT_WORDS = {
+    "exit",
+    "return",
+}  # `die` is not a builtin: an undefined one does not leave
 _PRE_SAFE = {"echo", "printf", ":", "true", "logger"}
-_COMPOUND = {"if", "then", "else", "elif", "fi", "while", "until", "do", "done", "case", "esac", "for",
-             "select", "function", "!", "time", "coproc", "}", "{", "(", ")"}
+_COMPOUND = {
+    "if",
+    "then",
+    "else",
+    "elif",
+    "fi",
+    "while",
+    "until",
+    "do",
+    "done",
+    "case",
+    "esac",
+    "for",
+    "select",
+    "function",
+    "!",
+    "time",
+    "coproc",
+    "}",
+    "{",
+    "(",
+    ")",
+}
 _CONT_STRIP = re.compile(r"^(?:\{|then|else|do)\s+")
 
 
@@ -1459,19 +1972,30 @@ def _leaves(segs, j):
         if not w or w in _COMPOUND or w[0] in "({":
             return False
         # a statement that runs BEFORE the exit also runs when the guard fires: it must be harmless
-        if w not in _PRE_SAFE or "`" in text or "$(" in text or "<(" in text or ">(" in text or destructive_text(text):
+        if (
+            w not in _PRE_SAFE
+            or "`" in text
+            or "$(" in text
+            or "<(" in text
+            or ">(" in text
+            or destructive_text(text)
+        ):
             return False
     return False
 
 
-_TEST_GENERIC = re.compile(r"^(?:(?:if|then|elif|while)\s+|\{\s*)?(\[\[|\[|test)\s+(-n|!\s+-z|-z)\s+(\"?)\$\{?([A-Za-z_]\w*|[0-9]|[@*])\}?(\"?)\s*(?:\]\]?)?\s*$")
+_TEST_GENERIC = re.compile(
+    r"^(?:(?:if|then|elif|while)\s+|\{\s*)?(\[\[|\[|test)\s+(-n|!\s+-z|-z)\s+(\"?)\$\{?([A-Za-z_]\w*|[0-9]|[@*])\}?(\"?)\s*(?:\]\]?)?\s*$"
+)
 
 
 @functools.lru_cache(maxsize=1024)
 def guarded_vars(text):
     """Names of variables guarded by a real statement in `text` (computed once per text)."""
     segs = live_segments(text)
-    joined = inert_stripped("".join(("" if i == 0 else sp) + sg for i, (sg, sp) in enumerate(segs)))
+    joined = inert_stripped(
+        "".join(("" if i == 0 else sp) + sg for i, (sg, sp) in enumerate(segs))
+    )
     names = set(re.findall(r"\$\{([A-Za-z_]\w*|[0-9]|[@*]):\?", joined))
     n = len(segs)
     for i in range(n - 1):
@@ -1489,8 +2013,14 @@ def guarded_vars(text):
         if kind == "n" and nxt_sep == "||" and _leaves(segs, i + 1):
             names.add(name)
         elif kind == "z":
-            if nxt_sep == "&&" and _leaves(segs, i + 1) or _plain_seps(segs[i + 1][1]) and re.match(r"^\s*if\b", segs[i][0]) \
-                    and segs[i + 1][0].strip().startswith("then") and _leaves(segs, i + 1):
+            if (
+                nxt_sep == "&&"
+                and _leaves(segs, i + 1)
+                or _plain_seps(segs[i + 1][1])
+                and re.match(r"^\s*if\b", segs[i][0])
+                and segs[i + 1][0].strip().startswith("then")
+                and _leaves(segs, i + 1)
+            ):
                 names.add(name)
     return frozenset(names)
 
@@ -1578,10 +2108,12 @@ def _param(inner, env, ctx, lvl):
     """Value of `${inner}`: every operator the guard can compute is computed; one it cannot yields
     the strongest marker of what it was applied to (or CV when the operand itself is known)."""
     if re.fullmatch(r"#(?:[A-Za-z_]\w*(?:\[[^\]]*\])?|[0-9]+|[@*])", inner):
-        return "1"                                   # a length is a number, never a path
+        return "1"  # a length is a number, never a path
     if inner.startswith("!"):
-        return TV                                    # indirect expansion: any variable's value
-    mm = re.match(r"([A-Za-z_]\w*|[0-9]+|[@*#?!$-])(?:\[([^\]]*)\])?(.*)$", inner, re.DOTALL)
+        return TV  # indirect expansion: any variable's value
+    mm = re.match(
+        r"([A-Za-z_]\w*|[0-9]+|[@*#?!$-])(?:\[([^\]]*)\])?(.*)$", inner, re.DOTALL
+    )
     if not mm:
         return UV
     name, idx, op = mm.group(1), mm.group(2), mm.group(3)
@@ -1603,9 +2135,15 @@ def _param(inner, env, ctx, lvl):
     if dm:
         dflt = expand(dm.group(2), env, ctx, lvl)
         if dflt and base in (UV, TV, CV, ""):
-            if dm.group(1)[-1] == "=" and re.fullmatch(r"[A-Za-z_]\w*", name) and idx is None \
-                    and isinstance(env, dict):
-                env[name] = dflt  # `${X:=v}` / `${X=v}` ASSIGNS: later uses of $X see the default
+            if (
+                dm.group(1)[-1] == "="
+                and re.fullmatch(r"[A-Za-z_]\w*", name)
+                and idx is None
+                and isinstance(env, dict)
+            ):
+                env[name] = (
+                    dflt  # `${X:=v}` / `${X=v}` ASSIGNS: later uses of $X see the default
+                )
             return dflt
         return base
     if op.startswith((":+", "+")):
@@ -1622,7 +2160,7 @@ def _param(inner, env, ctx, lvl):
         if sm.group(2) is None:
             return s[start:]
         ln = int(sm.group(2))
-        return s[start:start + ln] if ln >= 0 else s[start:len(s) + ln]
+        return s[start : start + ln] if ln >= 0 else s[start : len(s) + ln]
     tm = re.match(r"(##|#|%%|%)(.*)$", op, re.DOTALL)
     if tm:
         pat = expand(tm.group(2), env, ctx, lvl)
@@ -1631,7 +2169,7 @@ def _param(inner, env, ctx, lvl):
         return _trim(_plain(base)[:4096], tm.group(1), pat)
     if op.startswith("/"):
         mode = op[1] if len(op) > 1 and op[1] in "/#%" else ""
-        body = op[1 + len(mode):]
+        body = op[1 + len(mode) :]
         parts = re.split(r"(?<!\\)/", body, maxsplit=1)
         pat = expand(parts[0], env, ctx, lvl)
         rep = expand(parts[1], env, ctx, lvl) if len(parts) > 1 else ""
@@ -1646,7 +2184,7 @@ def _param(inner, env, ctx, lvl):
                 return re.sub(f"^(?:{rx})", lambda m: rep, s, count=1)
             if mode == "%":
                 m2 = re.search(f"(?:{rx})$", s)
-                return s[:m2.start()] + rep if m2 else s
+                return s[: m2.start()] + rep if m2 else s
             return re.sub(rx, lambda m: rep, s, count=0 if mode == "/" else 1)
         except re.error:
             return CV
@@ -1674,8 +2212,21 @@ def _param(inner, env, ctx, lvl):
     return mk or CV
 
 
-_ESC1 = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v",
-         "e": "\x1b", "E": "\x1b", "\\": "\\", "'": "'", '"': '"', "?": "?"}
+_ESC1 = {
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    "a": "\a",
+    "b": "\b",
+    "f": "\f",
+    "v": "\v",
+    "e": "\x1b",
+    "E": "\x1b",
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+    "?": "?",
+}
 
 
 def unescape_sh(t, b_mode=False):
@@ -1728,7 +2279,7 @@ def sh_printf(fmt, args):
         return None
     pieces, last = [], 0
     for m in _PRINTF_CONV.finditer(fmt):
-        pieces.append(("lit", unescape_sh(fmt[last:m.start()])[0]))
+        pieces.append(("lit", unescape_sh(fmt[last : m.start()])[0]))
         pieces.append(("pct", m.group(1)))
         last = m.end()
     pieces.append(("lit", unescape_sh(fmt[last:])[0]))
@@ -1787,7 +2338,7 @@ def lit_output(base, args):
         k += 1
     if k >= len(args):
         return ""
-    return sh_printf(args[k], args[k + 1:])
+    return sh_printf(args[k], args[k + 1 :])
 
 
 def _cmd_output(body, env, ctx, lvl):
@@ -1834,7 +2385,9 @@ def _cmd_output(body, env, ctx, lvl):
     if cmd in ("dirname", "basename", "realpath", "readlink"):
         opts = [a for a in args if a.startswith("-")]
         pos = [a for a in args if not a.startswith("-")]
-        if not pos or (cmd == "readlink" and not any(re.search(r"[fem]", o) for o in opts)):
+        if not pos or (
+            cmd == "readlink" and not any(re.search(r"[fem]", o) for o in opts)
+        ):
             return CV
         v = ex(pos[0] if cmd == "basename" else pos[-1])
         mk = strongest(v)
@@ -1863,9 +2416,12 @@ def expand(tok, env, ctx, _lvl=0):
         if m.group(1) is not None:
             return _param(m.group(1), env, ctx, _lvl)
         return var_value(m.group(2), env, ctx)
+
     out = VAR_RE.sub(rep, tok) if "$" in tok else tok
     if "\0E" in out:
-        out = _PH_RE.sub(lambda m: _cmd_output(_SUBST[int(m.group(1))], env, ctx, _lvl), out)
+        out = _PH_RE.sub(
+            lambda m: _cmd_output(_SUBST[int(m.group(1))], env, ctx, _lvl), out
+        )
     return out
 
 
@@ -1903,7 +2459,7 @@ def _find_brace(t):
                 if depth == 0:
                     parts.append(t[last:j])
                     if len(parts) > 1:
-                        return t[:i], parts, t[j + 1:]
+                        return t[:i], parts, t[j + 1 :]
                     break
             elif c == "," and depth == 1:
                 parts.append(t[last:j])
@@ -1970,14 +2526,16 @@ def strip_tail(t):
         changed = False
         for suf in ("/*", "/.*", "/.", "/"):
             if len(t) > len(suf) and t.endswith(suf):
-                t = t[:-len(suf)]
+                t = t[: -len(suf)]
                 changed = True
     return t
 
 
 # /proc/<pid>/root is the filesystem root of that process and /proc/<pid>/cwd its working directory: both are
 # symlinks the kernel resolves at use time, so `rm -rf /proc/self/root/*` is `rm -rf /*` (review round 5 M-1).
-PROC_ALIAS_RE = re.compile(r"/proc/(?:self|thread-self|\d+)(?:/task/\d+)?/(root|cwd)(?=/|$)")
+PROC_ALIAS_RE = re.compile(
+    r"/proc/(?:self|thread-self|\d+)(?:/task/\d+)?/(root|cwd)(?=/|$)"
+)
 
 
 def proc_alias(path):
@@ -1985,7 +2543,7 @@ def proc_alias(path):
     m = PROC_ALIAS_RE.match(re.sub(r"/{2,}", "/", path))
     if not m:
         return None
-    return m.group(1), re.sub(r"/{2,}", "/", path)[m.end():].lstrip("/")
+    return m.group(1), re.sub(r"/{2,}", "/", path)[m.end() :].lstrip("/")
 
 
 def real_alias(path):
@@ -1994,14 +2552,16 @@ def real_alias(path):
     if any(mk in path for mk in MARKERS):
         return None
     if path.startswith(HOMEVAR):
-        path = real_home() + path[len(HOMEVAR):]
+        path = real_home() + path[len(HOMEVAR) :]
     if not path.startswith("/"):
         return None
     pa = proc_alias(path)
     if pa is not None:
         if pa[0] == "cwd":
             return None  # the process the link names is not the shell the command runs in: handled as a LOST cwd
-        return "/" + pa[1] if pa[1] else "/"  # also right for a pid the guard may not read (sudo)
+        return (
+            "/" + pa[1] if pa[1] else "/"
+        )  # also right for a pid the guard may not read (sudo)
     if GLOB_RE.search(path):
         comps = path.split("/")
         k = next(i for i, c in enumerate(comps) if GLOB_RE.search(c))
@@ -2031,10 +2591,10 @@ def glob_below_protected_child(t):
     t = re.sub(r"/{2,}", "/", t).rstrip("/")
     rh = real_home()
     if t.startswith(rh + "/"):
-        t = HOMEVAR + t[len(rh):]
+        t = HOMEVAR + t[len(rh) :]
     if not t.startswith(HOMEVAR + "/"):
         return False
-    parts = t[len(HOMEVAR) + 1:].split("/")
+    parts = t[len(HOMEVAR) + 1 :].split("/")
     if len(parts) != 2 or GLOB_RE.search(parts[0]) or not GLOB_RE.search(parts[1]):
         return False
     return parts[0] in HOME_CHILDREN or parts[0].startswith(HOME_CHILD_PREFIXES)
@@ -2048,7 +2608,7 @@ def protected_reason(t):
         return "the filesystem root"
     rh = real_home()
     if (t.startswith(("/", HOMEVAR))) and GLOB_RE.search(t):
-        probe = rh + t[len(HOMEVAR):] if t.startswith(HOMEVAR) else t
+        probe = rh + t[len(HOMEVAR) :] if t.startswith(HOMEVAR) else t
         prot = protected_paths(rh)
         for pat in (probe, strip_tail(probe)):
             if GLOB_RE.search(pat):
@@ -2062,13 +2622,17 @@ def protected_reason(t):
         if t == rh:
             t = HOMEVAR
         elif t.startswith(rh + "/"):
-            t = HOMEVAR + t[len(rh):]
+            t = HOMEVAR + t[len(rh) :]
     if t == HOMEVAR:
         return "the home directory"
     if t.startswith(HOMEVAR + "/"):
-        rest = t[len(HOMEVAR) + 1:]
+        rest = t[len(HOMEVAR) + 1 :]
         first = rest.split("/")[0]
-        if "/" not in rest and (first in HOME_CHILDREN or first.startswith(HOME_CHILD_PREFIXES) or first in ("*", ".*")):
+        if "/" not in rest and (
+            first in HOME_CHILDREN
+            or first.startswith(HOME_CHILD_PREFIXES)
+            or first in ("*", ".*")
+        ):
             return f"a protected directory under the home directory ({first})"
         return None
     if t in SYSTEM_DIRS:
@@ -2098,8 +2662,10 @@ def lost_cwd_reason(s, kind):
     prot = protected_paths(rh) | {"/"}
     for p in sorted(prot):
         pc = [c for c in p.split("/") if c]
-        if len(comps) <= len(pc) and all(fnmatch.fnmatchcase(pc[len(pc) - len(comps) + i], comps[i])
-                                         for i in range(len(comps))):
+        if len(comps) <= len(pc) and all(
+            fnmatch.fnmatchcase(pc[len(pc) - len(comps) + i], comps[i])
+            for i in range(len(comps))
+        ):
             return f"a protected path ({p})"
     return None
 
@@ -2107,7 +2673,7 @@ def lost_cwd_reason(s, kind):
 def at_risk(path):
     """Full paths a `find` rooted at `path` could delete that are protected: itself and protected children."""
     rh = real_home()
-    base = rh + path[len(HOMEVAR):] if path.startswith(HOMEVAR) else path
+    base = rh + path[len(HOMEVAR) :] if path.startswith(HOMEVAR) else path
     base = base.rstrip("/") or "/"
     prot = protected_paths(rh)
     return {base} | {p for p in prot if posixpath.dirname(p) == base and p != base}
@@ -2120,8 +2686,12 @@ def at_risk(path):
 # switch (review round 1, finding 11): only the mutation test edits it, in a scratch copy of this file.
 R7_UNKNOWN_RECURSIVE = True
 RECURSIVE_DELETE_KINDS = ("rm -r", "shred -r", "find -delete", "git clean")
-INTERP_RE = re.compile(r"(?:python[0-9.]*|perl[0-9.]*|node(?:js)?|ruby[0-9.]*|php[0-9.]*)")
-INTERP_DELETE_RE = re.compile(r"(?:\brmtree|\bremove_tree|\brm_rf|\brm_r|\brmSync|\brimraf(?:\.sync)?|\brmdirSync|\bFileUtils\.rm_rf|\bshutil\.rmtree)\s*\(\s*([^,)]*)")
+INTERP_RE = re.compile(
+    r"(?:python[0-9.]*|perl[0-9.]*|node(?:js)?|ruby[0-9.]*|php[0-9.]*)"
+)
+INTERP_DELETE_RE = re.compile(
+    r"(?:\brmtree|\bremove_tree|\brm_rf|\brm_r|\brmSync|\brimraf(?:\.sync)?|\brmdirSync|\bFileUtils\.rm_rf|\bshutil\.rmtree)\s*\(\s*([^,)]*)"
+)
 _SCRIPT_TEXT = [""]
 _REF_RE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 
@@ -2137,7 +2707,9 @@ def never_assigned_target(tgt):
         return False
     names = _REF_RE.findall(tgt)
     if tgt.strip("'\"") == "~-":
-        names = ["OLDPWD"]  # `~-` is $OLDPWD; unset-in-the-text means it comes from the caller's environment
+        names = [
+            "OLDPWD"
+        ]  # `~-` is $OLDPWD; unset-in-the-text means it comes from the caller's environment
     if not names:
         return False
     text = _SCRIPT_TEXT[0]
@@ -2145,12 +2717,33 @@ def never_assigned_target(tgt):
         if re.search(r"(?<![$\w{])" + re.escape(n) + r"(?!\w)", text):
             return False
     return True
+
+
 XARGS_ARG = {"-n", "-I", "-P", "-d", "-L", "-s", "-E", "-a", "-J"}
-PARALLEL_ARG = {"-j", "-n", "-N", "-a", "-S", "-I", "--jobs", "--max-args", "--arg-file",
-                "--sshlogin", "--replace"}
+PARALLEL_ARG = {
+    "-j",
+    "-n",
+    "-N",
+    "-a",
+    "-S",
+    "-I",
+    "--jobs",
+    "--max-args",
+    "--arg-file",
+    "--sshlogin",
+    "--replace",
+}
 FIND_ACTIONS = ("-exec", "-execdir", "-ok", "-okdir")
-FIND_NAMES = ("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename",
-              "-regex", "-iregex")
+FIND_NAMES = (
+    "-name",
+    "-iname",
+    "-path",
+    "-ipath",
+    "-wholename",
+    "-iwholename",
+    "-regex",
+    "-iregex",
+)
 
 
 def parse_find(args):
@@ -2164,14 +2757,22 @@ def parse_find(args):
         else:
             break
     paths = []
-    while i < len(args) and not args[i].startswith("-") and args[i] not in ("(", "!", ")"):
+    while (
+        i < len(args) and not args[i].startswith("-") and args[i] not in ("(", "!", ")")
+    ):
         paths.append(args[i])
         i += 1
     return paths, args[i:]
 
 
 def find_expr(rest):
-    info = {"delete": False, "execs": [], "names": [], "unsafe": False, "action_idx": len(rest)}
+    info = {
+        "delete": False,
+        "execs": [],
+        "names": [],
+        "unsafe": False,
+        "action_idx": len(rest),
+    }
     k = 0
     while k < len(rest):
         a = rest[k]
@@ -2284,9 +2885,12 @@ def _xargs_like(cmd, args, pipe):
         sep = next((s for s in (":::", "::::") if s in body), None)
         if sep:
             k = body.index(sep)
-            cmdw, vals = body[:k], body[k + 1:]
-            variants = ([[v if x == "{}" else x for x in cmdw] for v in vals]
-                        if "{}" in cmdw else [cmdw + vals])
+            cmdw, vals = body[:k], body[k + 1 :]
+            variants = (
+                [[v if x == "{}" else x for x in cmdw] for v in vals]
+                if "{}" in cmdw
+                else [cmdw + vals]
+            )
             kind, tgs = None, []
             for var in variants:
                 r = delete_targets(var, None)
@@ -2358,7 +2962,7 @@ def delete_targets(words, pipe=None):
             if a.startswith("-") and len(a) > 1:
                 letters = a[1:]
                 if cmd == "chmod" and not re.fullmatch(r"[RvcfHLP]+", letters):
-                    mode_done = True   # a symbolic mode such as -w or -rwx
+                    mode_done = True  # a symbolic mode such as -w or -rwx
                     continue
                 if "R" in letters:
                     rec = True
@@ -2379,7 +2983,7 @@ def delete_targets(words, pipe=None):
             if b in ("rm", "shred", "unlink", "rmdir"):
                 deletes = True
             elif b in OWNERSHIP_CMDS:
-                own = own or b   # find recurses by itself: no -R needed
+                own = own or b  # find recurses by itself: no -R needed
             elif b in SHELLS:
                 cw = shnorm(cw)
                 for k, x in enumerate(cw[1:], 1):
@@ -2390,12 +2994,24 @@ def delete_targets(words, pipe=None):
                         break
         if not deletes:
             if own:
-                return f"find -exec {own}", (paths or ["."]), {"find": info, "shell_strings": strings}
+                return (
+                    f"find -exec {own}",
+                    (paths or ["."]),
+                    {"find": info, "shell_strings": strings},
+                )
             return None
-        return "find -delete", (paths or ["."]), {"find": info, "shell_strings": strings}
+        return (
+            "find -delete",
+            (paths or ["."]),
+            {"find": info, "shell_strings": strings},
+        )
     if cmd == "rsync":
-        flag = any(a == "--del" or a.startswith("--delete") or a in ("--remove-source-files", "--remove-sent-files")
-                   for a in args)
+        flag = any(
+            a == "--del"
+            or a.startswith("--delete")
+            or a in ("--remove-source-files", "--remove-sent-files")
+            for a in args
+        )
         if flag:
             pos = [a for a in args if not a.startswith("-")]
             rem = "--remove-source-files" in args or "--remove-sent-files" in args
@@ -2434,10 +3050,25 @@ def delete_targets(words, pipe=None):
         k, wd = 0, None
         while k < len(args) and args[k].startswith("-"):
             a = args[k]
-            if a in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"):
+            if a in (
+                "-C",
+                "-c",
+                "--git-dir",
+                "--work-tree",
+                "--namespace",
+                "--exec-path",
+            ):
                 if a in ("-C", "--work-tree") and k + 1 < len(args):
                     nxt = args[k + 1]
-                    wd = nxt if (wd is None or a == "--work-tree" or nxt.startswith(("/", "~", "$"))) else wd.rstrip("/") + "/" + nxt
+                    wd = (
+                        nxt
+                        if (
+                            wd is None
+                            or a == "--work-tree"
+                            or nxt.startswith(("/", "~", "$"))
+                        )
+                        else wd.rstrip("/") + "/" + nxt
+                    )
                 k += 2
                 continue
             if a.startswith("--work-tree="):
@@ -2445,9 +3076,13 @@ def delete_targets(words, pipe=None):
             k += 1
         if k >= len(args) or args[k] != "clean":
             return None
-        opts = args[k + 1:]
-        dry = any(o == "--dry-run" or re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", o) for o in opts)
-        force = any(o == "--force" or re.fullmatch(r"-[A-Za-z]*f[A-Za-z]*", o) for o in opts)
+        opts = args[k + 1 :]
+        dry = any(
+            o == "--dry-run" or re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", o) for o in opts
+        )
+        force = any(
+            o == "--force" or re.fullmatch(r"-[A-Za-z]*f[A-Za-z]*", o) for o in opts
+        )
         if dry or not force:
             return None
         return ("git clean -f", [wd or "."], {})
@@ -2467,8 +3102,18 @@ def _match(name, pat, ci):
 
 
 class State:
-    def __init__(self, ctx, env=None, cwd=None, findings=None, markers=None,
-                 funcs=None, links=None, active=None, _lazy=None):
+    def __init__(
+        self,
+        ctx,
+        env=None,
+        cwd=None,
+        findings=None,
+        markers=None,
+        funcs=None,
+        links=None,
+        active=None,
+        _lazy=None,
+    ):
         self._ctx = ctx
         self._lazy = _lazy  # (parent State, text, fresh): ctx is joined on first use
         self.env = env if env is not None else {}
@@ -2511,7 +3156,9 @@ class State:
                 # Unreachable: _ctx and _lazy are set together, so a None _ctx means
                 # _lazy still holds the seed. Fail loud rather than unpacking None --
                 # a guard that crashes here must not look like a guard that passed.
-                raise AssertionError("guard ctx: internal state lost (_ctx None with _lazy None)")
+                raise AssertionError(
+                    "guard ctx: internal state lost (_ctx None with _lazy None)"
+                )
             parent, text, fresh = lazy
             pc = parent.ctx
             self._ctx = (text + "\n" + pc) if fresh else (pc + "\n" + text)
@@ -2520,11 +3167,29 @@ class State:
 
     def child(self, text, fresh=False, positional=None, zero=None):
         if fresh:
-            st = State(None, {}, None, self.findings, self.markers,
-                       self.funcs, self.links, self.active, _lazy=(self, text, True))
+            st = State(
+                None,
+                {},
+                None,
+                self.findings,
+                self.markers,
+                self.funcs,
+                self.links,
+                self.active,
+                _lazy=(self, text, True),
+            )
         else:
-            st = State(None, dict(self.env), self.cwd, self.findings,
-                       self.markers, self.funcs, self.links, self.active, _lazy=(self, text, False))
+            st = State(
+                None,
+                dict(self.env),
+                self.cwd,
+                self.findings,
+                self.markers,
+                self.funcs,
+                self.links,
+                self.active,
+                _lazy=(self, text, False),
+            )
         st._gsrc = (self, text)
         if positional is not None:
             for k in [k for k in st.env if k.isdigit()]:
@@ -2538,12 +3203,18 @@ class State:
         return st
 
     def add(self, cls, msg):
-        self.findings.append((cls, unph(msg)))  # show `$(...)`, never the internal placeholder
+        self.findings.append(
+            (cls, unph(msg))
+        )  # show `$(...)`, never the internal placeholder
 
     def apply_assign(self, name, raw, plus, env):
         if raw.startswith(ARRAY_TAG):
             body = raw[1:]
-            val = ARRAY_SEP.join(expand(x, env, self) for x in body.split(ARRAY_SEP)) if body else ""
+            val = (
+                ARRAY_SEP.join(expand(x, env, self) for x in body.split(ARRAY_SEP))
+                if body
+                else ""
+            )
         else:
             val = expand(raw, env, self)
         # a variable holding unknown command output behaves like any unknown variable
@@ -2561,7 +3232,7 @@ class State:
             hit = None
             for link, target in self.links.items():
                 if p == link or p.startswith(link + "/"):
-                    hit = target + p[len(link):]
+                    hit = target + p[len(link) :]
                     break
             if hit is None:
                 break
@@ -2595,7 +3266,11 @@ class State:
         for v in vals:
             for piece in brace_expand(v):
                 path = self.link_resolve(resolve_path(piece, self.cwd))
-                if glob_below_protected_child(path) or protected_reason(path) or protected_reason(real_alias(path) or "/nonexistent-x"):
+                if (
+                    glob_below_protected_child(path)
+                    or protected_reason(path)
+                    or protected_reason(real_alias(path) or "/nonexistent-x")
+                ):
                     return piece
         return vals[0]
 
@@ -2614,7 +3289,10 @@ class State:
             home_taint = home_taint or CV in hv
             if home_taint:
                 if not only_p:
-                    self.add("H", f"HOME is reassigned from an expansion that can be empty or tainted, then {kind} deletes {tgt} — if the expansion is empty HOME becomes a real directory such as /home")
+                    self.add(
+                        "H",
+                        f"HOME is reassigned from an expansion that can be empty or tainted, then {kind} deletes {tgt} — if the expansion is empty HOME becomes a real directory such as /home",
+                    )
                 return
         expanded = expand(tilde(tgt, self.cwd), env, self)
         for piece in expanded.split(ARRAY_SEP):
@@ -2623,55 +3301,95 @@ class State:
     def _check_expanded(self, kind, tgt, s, filt, only_p):
         if TV in s:  # MUT-V
             if not only_p:
-                self.add("V", f"{kind} deletes {tgt} but it derives from an unguarded positional parameter, input read at run time (read/mapfile) or an indirect expansion — an empty or wrong value makes the target wrong; use ${{VAR:?}}")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt} but it derives from an unguarded positional parameter, input read at run time (read/mapfile) or an indirect expansion — an empty or wrong value makes the target wrong; use ${{VAR:?}}",
+                )
             return
         if SV in s:
             if not re.search(r"(?:^|/)\.\.(?:/|$)", s):
                 return
             # a safe prefix followed by '..' can land anywhere (even on a sibling of the prefix)
             if not only_p:
-                self.add("V", f"{kind} deletes {tgt}: a '..' component after a guarded or temporary prefix can leave that prefix's subtree")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt}: a '..' component after a guarded or temporary prefix can leave that prefix's subtree",
+                )
             return
         if UV in s or CV in s:
             u = s.replace(UV, "").replace(CV, "")
             if u and (u.startswith(("/", HOMEVAR))):
                 why = protected_reason(self.link_resolve(resolve_path(u, None)))
                 if why and not only_p:
-                    self.add("V", f"{kind} deletes {tgt}; if the unknown/empty expansion in it is empty the target is {why} — use ${{VAR:?}} or safe_rm_rf")
+                    self.add(
+                        "V",
+                        f"{kind} deletes {tgt}; if the unknown/empty expansion in it is empty the target is {why} — use ${{VAR:?}} or safe_rm_rf",
+                    )
                 return
             whole = u in ("", "*", ".*", ".", "./")
-            if UV in s and CV not in s and whole and not only_p and R7_UNKNOWN_RECURSIVE and kind.startswith(RECURSIVE_DELETE_KINDS) and never_assigned_target(tgt):
+            if (
+                UV in s
+                and CV not in s
+                and whole
+                and not only_p
+                and R7_UNKNOWN_RECURSIVE
+                and kind.startswith(RECURSIVE_DELETE_KINDS)
+                and never_assigned_target(tgt)
+            ):
                 # round 7: a recursive delete whose WHOLE target is a value the guard cannot know (an
                 # unset or computed variable) can be empty or anything, `/` and `$HOME` included
-                if filt is not None and not filt["unsafe"] and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"]):
+                if (
+                    filt is not None
+                    and not filt["unsafe"]
+                    and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"])
+                ):
                     return
-                self.add("V", f"{kind} deletes {tgt}: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${{VAR:?}} or compute it from a literal")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt}: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${{VAR:?}} or compute it from a literal",
+                )
                 return
             if CV in s and whole and not only_p:
-                if filt is not None and not filt["unsafe"] and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"]):
+                if (
+                    filt is not None
+                    and not filt["unsafe"]
+                    and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"])
+                ):
                     return
-                self.add("V", f"{kind} deletes {tgt}: the whole target is the output of a command the guard cannot compute — it can be any path, including a protected one; compute it into a guarded variable (${{VAR:?}}) first")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt}: the whole target is the output of a command the guard cannot compute — it can be any path, including a protected one; compute it into a guarded variable (${{VAR:?}}) first",
+                )
             return
         if lost_cwd(self.cwd) and not only_p and not (s.startswith(("/", HOMEVAR))):
             why = lost_cwd_reason(s, kind)
             if why:
-                self.add("V", f"{kind} deletes {tgt}: the working directory is not known here (a cd, popd, CDPATH lookup or "
-                         f"wrapper moved it somewhere the guard cannot resolve) and this relative target can name {why} "
-                         "from there — cd to a literal directory first, guard the cd with ${VAR:?}, or use an "
-                         "absolute path")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt}: the working directory is not known here (a cd, popd, CDPATH lookup or "
+                    f"wrapper moved it somewhere the guard cannot resolve) and this relative target can name {why} "
+                    "from there — cd to a literal directory first, guard the cd with ${VAR:?}, or use an "
+                    "absolute path",
+                )
                 return
         pa = proc_alias(s) if s.startswith("/") else None
         if pa is not None and pa[0] == "cwd" and not only_p:
             # /proc/<pid>/cwd is that process's working directory: not the shell's, so it is a LOST directory
             why = lost_cwd_reason(pa[1] or ".", kind)
             if why:
-                self.add("V", f"{kind} deletes {tgt}: /proc/<pid>/cwd is a working directory the guard cannot name and this "
-                         f"target can name {why} from there — use a literal directory")
+                self.add(
+                    "V",
+                    f"{kind} deletes {tgt}: /proc/<pid>/cwd is a working directory the guard cannot name and this "
+                    f"target can name {why} from there — use a literal directory",
+                )
                 return
         path = self.link_resolve(resolve_path(s, self.cwd))
         if glob_below_protected_child(path):
             if not only_p:
-                self.add("V", f"{kind} deletes the contents of a protected home directory ({tgt}) in bulk — overridable with a reasoned '# guardrails:allow' marker")
+                self.add(
+                    "V",
+                    f"{kind} deletes the contents of a protected home directory ({tgt}) in bulk — overridable with a reasoned '# guardrails:allow' marker",
+                )
             return
         why = protected_reason(path)
         if not why:
@@ -2684,7 +3402,11 @@ class State:
             self.add("P", f"{kind} targets {why} ({tgt})")
 
 
-READ_ARG_OPTS = {"read": set("dnNptui"), "mapfile": set("dnOsuCc"), "readarray": set("dnOsuCc")}
+READ_ARG_OPTS = {
+    "read": set("dnNptui"),
+    "mapfile": set("dnOsuCc"),
+    "readarray": set("dnOsuCc"),
+}
 
 
 def read_targets(base, args):
@@ -2694,11 +3416,15 @@ def read_targets(base, args):
     while i < len(args):
         a = args[i]
         if a == "--":
-            names.extend(args[i + 1:])
+            names.extend(args[i + 1 :])
             break
         if a.startswith("-") and len(a) > 1:
             # a clustered option whose last letter takes an argument consumes the next word
-            if a[-1] in takes and len(a) == 2 or (len(a) > 2 and a[-1] in takes and a[1] not in takes):
+            if (
+                a[-1] in takes
+                and len(a) == 2
+                or (len(a) > 2 and a[-1] in takes and a[1] not in takes)
+            ):
                 i += 1
             i += 1
             continue
@@ -2709,8 +3435,31 @@ def read_targets(base, args):
 
 
 _STMT_SPLIT_RE = re.compile(r"[;&|\n]")
-_HIDE_HEADS = {"eval", "source", ".", "bash", "sh", "zsh", "dash", "ksh", "xargs", "parallel"}
-_LEAD_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "(", "time"}
+_HIDE_HEADS = {
+    "eval",
+    "source",
+    ".",
+    "bash",
+    "sh",
+    "zsh",
+    "dash",
+    "ksh",
+    "xargs",
+    "parallel",
+}
+_LEAD_KEYWORDS = {
+    "if",
+    "then",
+    "else",
+    "elif",
+    "do",
+    "while",
+    "until",
+    "!",
+    "{",
+    "(",
+    "time",
+}
 
 
 def _hiding_head(stmt):
@@ -2718,7 +3467,9 @@ def _hiding_head(stmt):
     a quoted expansion, a brace/glob head, an escaped word, or a command that runs another string."""
     toks = stmt.split()
     i = 0
-    while i < len(toks) and (ASSIGN_RE.match(toks[i]) or toks[i] in WRAPPERS or toks[i] in _LEAD_KEYWORDS):
+    while i < len(toks) and (
+        ASSIGN_RE.match(toks[i]) or toks[i] in WRAPPERS or toks[i] in _LEAD_KEYWORDS
+    ):
         i += 1
     if i >= len(toks):
         return False
@@ -2763,7 +3514,9 @@ def inert_functions(funcs):
         return hit
     names = set(funcs)
     bad = {n for n, b in funcs.items() if not _body_inert(b)}
-    calls = {n: set(re.findall(r"[A-Za-z_][\w:.-]*", b)) & names for n, b in funcs.items()}
+    calls = {
+        n: set(re.findall(r"[A-Za-z_][\w:.-]*", b)) & names for n, b in funcs.items()
+    }
     changed = True
     while changed:
         changed = False
@@ -2783,11 +3536,17 @@ class _BudgetExhausted(BaseException):
     input to fallback_scan()."""
 
 
-MAX_FALLBACK_DEPTH = 3            # eval / sh -c strings re-scanned on the degraded path
-MAX_FALLBACK_WORK = 20_000_000    # characters of expanded words before the degraded path gives up
-FALLBACK_VALUE_CAP = 4096         # a longer variable value is treated as unknown on the degraded path
+MAX_FALLBACK_DEPTH = 3  # eval / sh -c strings re-scanned on the degraded path
+MAX_FALLBACK_WORK = (
+    20_000_000  # characters of expanded words before the degraded path gives up
+)
+FALLBACK_VALUE_CAP = (
+    4096  # a longer variable value is treated as unknown on the degraded path
+)
 _FN_HEAD_RE = re.compile(r"^(?:function\s+)?[A-Za-z_][\w.:-]*\s*\(\s*\)\s*")
-_FORCE_RE = re.compile(r"-[A-Za-z]*[rRf][A-Za-z]*|--recursive|--force|-delete|--del\S*|--remove\S*")
+_FORCE_RE = re.compile(
+    r"-[A-Za-z]*[rRf][A-Za-z]*|--recursive|--force|-delete|--del\S*|--remove\S*"
+)
 _FB_SKIP_WORDS = _LEAD_KEYWORDS | {"}", ")", "fi", "done", "esac", ";;"}
 
 
@@ -2796,9 +3555,38 @@ def _forceful(words):
     return any(_FORCE_RE.fullmatch(x) for x in words)
 
 
-_FB_VERBS = ("rm", "shred", "rmdir", "unlink", "chmod", "chown", "chgrp", "find", "rsync", "mv", "dd",
-             "git", "eval", "xargs", "env", "sudo", "doas", "command", "exec", "busybox", "trap",
-             "sh", "bash", "dash", "zsh", "ksh", "mksh", "fish", "mkfs", "wipefs")
+_FB_VERBS = (
+    "rm",
+    "shred",
+    "rmdir",
+    "unlink",
+    "chmod",
+    "chown",
+    "chgrp",
+    "find",
+    "rsync",
+    "mv",
+    "dd",
+    "git",
+    "eval",
+    "xargs",
+    "env",
+    "sudo",
+    "doas",
+    "command",
+    "exec",
+    "busybox",
+    "trap",
+    "sh",
+    "bash",
+    "dash",
+    "zsh",
+    "ksh",
+    "mksh",
+    "fish",
+    "mkfs",
+    "wipefs",
+)
 
 
 def _fb_glob_can_name_verb(head):
@@ -2806,6 +3594,7 @@ def _fb_glob_can_name_verb(head):
     A test bracket ('[', '[['), a jq-style '[.x]' or any pattern that cannot match such a name is
     not a hidden command."""
     import fnmatch
+
     if head in ("[", "[[", "]", "]]"):
         return False
     base = head.rsplit("/", 1)[-1] or head
@@ -2827,7 +3616,10 @@ def fallback_scan(text, st, why):
     try:
         _fallback(text, st, 0, [0], why)
     except Exception as exc:
-        st.add("X", f"{why}, and the degraded check itself failed ({type(exc).__name__}: {exc}) — the text cannot be inspected")
+        st.add(
+            "X",
+            f"{why}, and the degraded check itself failed ({type(exc).__name__}: {exc}) — the text cannot be inspected",
+        )
 
 
 def _fb_expand(tok, env, local, work):
@@ -2862,7 +3654,20 @@ def _fb_protected_arg(args, env, local, work):
     return False
 
 
-_SHELLISH = ("bash", "sh", "zsh", "dash", "ksh", "mksh", "source", ".", "su", "eval", "sudo", "doas")
+_SHELLISH = (
+    "bash",
+    "sh",
+    "zsh",
+    "dash",
+    "ksh",
+    "mksh",
+    "source",
+    ".",
+    "su",
+    "eval",
+    "sudo",
+    "doas",
+)
 
 
 def _fb_statements(text, st, why):
@@ -2873,7 +3678,9 @@ def _fb_statements(text, st, why):
     tokenizer cannot parse the text, the quote-blind split is used, and a text that also contains a
     destructive command is class X, exactly as on the full path."""
     out, todo, n, chars = [], [text], 0, 0
-    limit = max(4 * len(text), 400_000)  # nested bodies re-scan the same text: bound the total
+    limit = max(
+        4 * len(text), 400_000
+    )  # nested bodies re-scan the same text: bound the total
     while todo and n < 20000 and chars < limit:
         t = todo.pop()
         n += 1
@@ -2884,7 +3691,12 @@ def _fb_statements(text, st, why):
             segs, heredocs, problems = None, [], ["tokenizer failure"]
         if problems or segs is None:
             if destructive_text(t):
-                st.add("X", "{}; the command cannot be parsed reliably ({}) and it contains a destructive command".format(why, "; ".join(sorted(set(problems)))))
+                st.add(
+                    "X",
+                    "{}; the command cannot be parsed reliably ({}) and it contains a destructive command".format(
+                        why, "; ".join(sorted(set(problems)))
+                    ),
+                )
             out.extend(_STMT_SPLIT_RE.split(t))
             continue
         for seg_text, _sep in segs:
@@ -2892,13 +3704,25 @@ def _fb_statements(text, st, why):
             todo.extend(balanced_subst(seg_text))
         for owner, body, quoted, stages in heredocs:
             otext = " ".join([owner] + list(stages))
-            if any(re.search(rf"(?<![\w.-]){re.escape(x)}(?![\w.-])", otext) for x in _SHELLISH) or ">" in otext or "tee" in otext:
+            if (
+                any(
+                    re.search(rf"(?<![\w.-]){re.escape(x)}(?![\w.-])", otext)
+                    for x in _SHELLISH
+                )
+                or ">" in otext
+                or "tee" in otext
+            ):
                 todo.append(body)
             elif not quoted:
                 todo.extend(balanced_subst(body))
-    if todo and (destructive_text(text) or any(destructive_text(t) for t in todo[:200])):
+    if todo and (
+        destructive_text(text) or any(destructive_text(t) for t in todo[:200])
+    ):
         # a pending body is a substring of `text` (a backtick body is unescaped, hence the extra look)
-        st.add("X", f"{why}; the degraded check reached its statement limit on text that contains a destructive command")
+        st.add(
+            "X",
+            f"{why}; the degraded check reached its statement limit on text that contains a destructive command",
+        )
     return out
 
 
@@ -2906,26 +3730,51 @@ def _fallback(text, st, depth, work, why):
     text = text.replace("\\\n", "")
     env = dict(st.env)
     found = []
-    local = State(text, env, st.cwd, findings=found, markers=[], funcs=st.funcs, links=st.links)
+    local = State(
+        text, env, st.cwd, findings=found, markers=[], funcs=st.funcs, links=st.links
+    )
     fb_restore = []  # cwd to put back after a command whose wrapper changed it
 
     def run_str(s):
         v = _fb_expand(s, env, local, work)
         if strongest(v):
             if destructive_text(text) or destructive_text(unph(s)):
-                st.add("U", f"{why}; a shell would run {unph(s).strip()}, whose value the guard cannot read, in text that contains a destructive command")
+                st.add(
+                    "U",
+                    f"{why}; a shell would run {unph(s).strip()}, whose value the guard cannot read, in text that contains a destructive command",
+                )
             return
         v = unph(v)
         if depth >= MAX_FALLBACK_DEPTH:
             if destructive_text(v):
-                st.add("X", f"{why}; a string run by eval or sh -c is nested too deeply to inspect and contains a destructive command")
+                st.add(
+                    "X",
+                    f"{why}; a string run by eval or sh -c is nested too deeply to inspect and contains a destructive command",
+                )
             return
-        _fallback(v, State(v, dict(env), local.cwd, findings=st.findings, markers=[], funcs=st.funcs, links=st.links), depth + 1, work, why)
+        _fallback(
+            v,
+            State(
+                v,
+                dict(env),
+                local.cwd,
+                findings=st.findings,
+                markers=[],
+                funcs=st.funcs,
+                links=st.links,
+            ),
+            depth + 1,
+            work,
+            why,
+        )
 
     for raw in _fb_statements(text, st, why):
         if work[0] > MAX_FALLBACK_WORK:
             if destructive_text(text):
-                st.add("X", f"{why}, and the degraded check reached its own work limit on text that contains a destructive command")
+                st.add(
+                    "X",
+                    f"{why}, and the degraded check reached its own work limit on text that contains a destructive command",
+                )
             return
         s = _FN_HEAD_RE.sub("", raw.strip())
         if not s or s.startswith("#"):
@@ -2937,7 +3786,9 @@ def _fallback(text, st, depth, work, why):
             words = s.split()
         while words and (words[0] in _FB_SKIP_WORDS or words[0][:1] in "({"):
             first = words[0].lstrip("({")
-            words = ([first] if first and words[0] not in _FB_SKIP_WORDS else []) + words[1:]
+            words = (
+                [first] if first and words[0] not in _FB_SKIP_WORDS else []
+            ) + words[1:]
         assigns, rest = split_assign(words)
         for a in assigns:
             _fb_assign(local, ASSIGN_RE.match(a), env, work)
@@ -2953,8 +3804,15 @@ def _fallback(text, st, depth, work, why):
                 else:
                     v = _fb_expand(tilde(e[1], local.cwd), env, local, work)
                     sg = strongest(v)
-                    local.cwd = (None if sg == SV else UV) if sg else (
-                        local.cwd if (lost_cwd(local.cwd) and not v.startswith("/")) else resolve_path(v, local.cwd))
+                    local.cwd = (
+                        (None if sg == SV else UV)
+                        if sg
+                        else (
+                            local.cwd
+                            if (lost_cwd(local.cwd) and not v.startswith("/"))
+                            else resolve_path(v, local.cwd)
+                        )
+                    )
         if not w:
             continue
         base = os.path.basename(w[0])
@@ -2978,12 +3836,18 @@ def _fallback(text, st, depth, work, why):
                 env[w[1]] = local.loop_value(vals)
             continue
         if base in ("cd", "pushd"):
+
             def _fb_resolve(raw):
                 v = _fb_expand(tilde(raw, local.cwd), env, local, work)
                 sg = strongest(v)
                 if sg is None:
-                    return resolve_path(v, local.cwd) if not (lost_cwd(local.cwd) and not v.startswith("/")) else local.cwd
+                    return (
+                        resolve_path(v, local.cwd)
+                        if not (lost_cwd(local.cwd) and not v.startswith("/"))
+                        else local.cwd
+                    )
                 return None if sg == SV else UV
+
             _old = local.cwd if isinstance(local.cwd, str) else UV
             local.cwd = cwd_transition(base, w[1:], local.cwd, env, _fb_resolve)
             env["OLDPWD"] = _old
@@ -3041,14 +3905,20 @@ def _fallback(text, st, depth, work, why):
             # command word next to a destructive word alone is uncertain, so class U (a marker can
             # allow it). Review round 4 B2-r4: '$0' in awk text was a non-overridable X.
             if force or _fb_protected_arg(args, env, local, work):
-                st.add("X", f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a recursive/force flag or a protected path")
+                st.add(
+                    "X",
+                    f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a recursive/force flag or a protected path",
+                )
             elif destructive_text(unph(" ".join(w))):
-                st.add("U", f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a destructive command")
+                st.add(
+                    "U",
+                    f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a destructive command",
+                )
             continue
         if base == "eval":
             run_str(" ".join(args))
             if _CD_WORD_RE.search(" ".join(args)) or "$" in " ".join(args):
-                local.cwd = UV      # the string runs in this shell and may move it (fix round 5, M-2)
+                local.cwd = UV  # the string runs in this shell and may move it (fix round 5, M-2)
         elif base in SHELLS:
             args = shnorm([base] + list(args))[1:]
             for k, x in enumerate(args):
@@ -3058,13 +3928,16 @@ def _fallback(text, st, depth, work, why):
         elif base == "trap" and args and not args[0].startswith("-"):
             run_str(args[0])
             if _CD_WORD_RE.search(args[0]):
-                local.cwd = UV      # a trap body runs in this shell and can move it before a later command
+                local.cwd = UV  # a trap body runs in this shell and can move it before a later command
         try:
             res = delete_targets(w)
         except Exception:
             res = None
             if destructive_text(s) and force:
-                st.add("X", f"{why}; a recursive or forced delete could not be parsed: {unph(s)[:120]}")
+                st.add(
+                    "X",
+                    f"{why}; a recursive or forced delete could not be parsed: {unph(s)[:120]}",
+                )
         if not res:
             continue
         kind, targets, extra = res
@@ -3072,7 +3945,9 @@ def _fallback(text, st, depth, work, why):
             run_str(ss)
         hard = force or kind.startswith("git clean") or extra.get("find") is not None
         if extra.get("unknown_input"):
-            found.append(("V", f"{kind} reads its targets from input the guard cannot inspect"))
+            found.append(
+                ("V", f"{kind} reads its targets from input the guard cannot inspect")
+            )
         for tgt in targets:
             local.check_target(kind, tgt, env, extra.get("find"))
         for cls, msg in found:
@@ -3107,8 +3982,14 @@ def new_cwd(raw, env, st):
     if not absolute and lost_cwd(st.cwd):
         return st.cwd
     cdpath = env.get("CDPATH")
-    if (isinstance(cdpath, str) and cdpath and not absolute and s not in (".", "..")
-            and not s.startswith("./") and not s.startswith("../")):
+    if (
+        isinstance(cdpath, str)
+        and cdpath
+        and not absolute
+        and s not in (".", "..")
+        and not s.startswith("./")
+        and not s.startswith("../")
+    ):
         return UV
     return resolve_path(s, st.cwd)
 
@@ -3126,14 +4007,16 @@ def cwd_transition(base, args, cur, env, resolve):
     argv = [x for x in args if x == "-" or not x.startswith("-")]
     argv = [x for x in argv if x != "--"]
     if base == "pushd" and any(re.fullmatch(r"[+-]\d+", x) for x in args):
-        return UV           # `pushd +N` / `-N` rotates the directory stack: the guard does not track it
+        return UV  # `pushd +N` / `-N` rotates the directory stack: the guard does not track it
     if base == "pushd" and "-n" in args:
-        return cur          # `pushd -n DIR` adds to the stack WITHOUT changing the directory
+        return cur  # `pushd -n DIR` adds to the stack WITHOUT changing the directory
     if not argv:
         return resolve("~") if base == "cd" else UV
     if argv[0] == "-":
         ov = env.get("OLDPWD", UV)
-        return UV if (not isinstance(ov, str) or any(mk in ov for mk in MARKERS)) else ov
+        return (
+            UV if (not isinstance(ov, str) or any(mk in ov for mk in MARKERS)) else ov
+        )
     return resolve(argv[0])
 
 
@@ -3157,12 +4040,21 @@ def _analyse(text, st, depth, root):
     if _over_budget():
         raise _BudgetExhausted()
     if depth > MAX_DEPTH or _FRAMES[0] > MAX_FRAMES:
-        fallback_scan(text, st, "nesting deeper than %d levels cannot be fully analysed"
-                      % (MAX_DEPTH if depth > MAX_DEPTH else MAX_FRAMES))
+        fallback_scan(
+            text,
+            st,
+            "nesting deeper than %d levels cannot be fully analysed"
+            % (MAX_DEPTH if depth > MAX_DEPTH else MAX_FRAMES),
+        )
         return
     segs, heredocs, comments, problems = segment(text)
     if problems and destructive_text(text):
-        st.add("X", "the command cannot be parsed reliably ({}) and it contains a destructive command".format("; ".join(sorted(set(problems)))))
+        st.add(
+            "X",
+            "the command cannot be parsed reliably ({}) and it contains a destructive command".format(
+                "; ".join(sorted(set(problems)))
+            ),
+        )
     if root:
         for c, nested in comments:
             if nested:
@@ -3203,7 +4095,10 @@ def _analyse(text, st, depth, root):
                     st.cwd = ch.cwd
             elif TV in s2 or UV in s2 or CV in s2:
                 if DESTRUCT_RE.search(st.ctx):
-                    st.add("U", f"a shell would run {unph(s).strip()}, whose value the guard cannot read, in a command that also contains a destructive command")
+                    st.add(
+                        "U",
+                        f"a shell would run {unph(s).strip()}, whose value the guard cannot read, in a command that also contains a destructive command",
+                    )
                 if adopt:
                     st.cwd = UV
             elif adopt:
@@ -3235,7 +4130,12 @@ def _analyse(text, st, depth, root):
         head = w[0]
         if n > 4 or head in ("[", "[[", "{", "}", "!"):
             return w
-        if "$" not in head and "\0E" not in head and "{" not in head and not GLOB_RE.search(head):
+        if (
+            "$" not in head
+            and "\0E" not in head
+            and "{" not in head
+            and not GLOB_RE.search(head)
+        ):
             return w
         if "$" not in head and "\0E" not in head:
             variants = brace_expand(head)
@@ -3262,20 +4162,30 @@ def _analyse(text, st, depth, root):
             if ARRAY_SEP in h2:
                 parts = [x for x in h2.split(ARRAY_SEP) if x != ""]
             elif len(h2) > 4096:
-                parts = h2.split()  # shlex is too slow on a huge value; plain splitting keeps the words
+                parts = (
+                    h2.split()
+                )  # shlex is too slow on a huge value; plain splitting keeps the words
             else:
                 try:
                     parts = shlex.split(h2)
                 except ValueError:
                     parts = h2.split()
-            return resolve_head(strip_wrappers(parts + w[1:]), env, n + 1) if parts else w
+            return (
+                resolve_head(strip_wrappers(parts + w[1:]), env, n + 1) if parts else w
+            )
         # a guarded (${X:?}) command word is non-empty but still unknown: it can name a delete
         if any(RECUR_FLAG_RE.fullmatch(a) for a in w[1:]) or arg_protected(w[1:], env):
-            st.add("V", f"the command word {unph(head)} is an expansion the guard cannot resolve, used with recursive/force flags or a protected path — it may be a destructive command; use a literal command")
+            st.add(
+                "V",
+                f"the command word {unph(head)} is an expansion the guard cannot resolve, used with recursive/force flags or a protected path — it may be a destructive command; use a literal command",
+            )
             return w
         if mk == SV:
             return w
-        if not h2.replace(TV, "").replace(UV, "").replace(CV, "").strip() and len(w) > 1:
+        if (
+            not h2.replace(TV, "").replace(UV, "").replace(CV, "").strip()
+            and len(w) > 1
+        ):
             # an unknown, possibly empty command word: if it is empty the next word runs
             return resolve_head(strip_wrappers(w[1:]), env, n + 1)
         return w
@@ -3289,7 +4199,7 @@ def _analyse(text, st, depth, root):
         cmdw = shnorm(cmdw)
         for k, x in enumerate(cmdw[1:], 1):
             if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", x) and k + 1 < len(cmdw):
-                script, extra = cmdw[k + 1], [a for a in cmdw[k + 2:] if a != "--"]
+                script, extra = cmdw[k + 1], [a for a in cmdw[k + 2 :] if a != "--"]
                 break
         else:
             return
@@ -3298,7 +4208,7 @@ def _analyse(text, st, depth, root):
         if known and pipe[0] == "lit" and len(pipe) > 2 and pipe[2]:
             items += [x for x in pipe[2].split("\0") if x.strip()]
         if repl:
-            for it in (items if known else [XARGS_ITEM]):
+            for it in items if known else [XARGS_ITEM]:
                 run_string(script.replace(repl, it), env, extra)
             return
         if known:
@@ -3386,7 +4296,7 @@ def _analyse(text, st, depth, root):
             return None
         if base == "set":
             if "--" in w:
-                vals = [expand(x, env, st) for x in w[w.index("--") + 1:]]
+                vals = [expand(x, env, st) for x in w[w.index("--") + 1 :]]
                 for k in [k for k in env if k.isdigit()]:
                     del env[k]
                 for n, v in enumerate(vals, 1):
@@ -3397,7 +4307,7 @@ def _analyse(text, st, depth, root):
             k = w.index("-v")
             if k + 1 < len(w):
                 fmt = w[k + 2] if k + 2 < len(w) else ""
-                vals = [expand(tilde(x, st.cwd), env, st) for x in w[k + 2:]]
+                vals = [expand(tilde(x, st.cwd), env, st) for x in w[k + 2 :]]
                 out = None
                 if not any(strongest(v) for v in vals) and vals:
                     out = sh_printf(vals[0], vals[1:])
@@ -3411,7 +4321,9 @@ def _analyse(text, st, depth, root):
             return None
         if base in ("cd", "pushd"):
             old = st.cwd if isinstance(st.cwd, str) else UV
-            new = cwd_transition(base, w[1:], st.cwd, env, lambda raw: new_cwd(raw, env, st))
+            new = cwd_transition(
+                base, w[1:], st.cwd, env, lambda raw: new_cwd(raw, env, st)
+            )
             st.cwd = new
             st.env["OLDPWD"] = env["OLDPWD"] = old
             return None
@@ -3427,9 +4339,15 @@ def _analyse(text, st, depth, root):
                 tgt = expand(tilde(pos[0]), env, st)
                 link = expand(tilde(pos[-1]), env, st)
                 if not any(mk in tgt + link for mk in MARKERS):
-                    st.links[strip_tail(resolve_path(link, st.cwd))] = strip_tail(resolve_path(tgt, st.cwd))
+                    st.links[strip_tail(resolve_path(link, st.cwd))] = strip_tail(
+                        resolve_path(tgt, st.cwd)
+                    )
             return None
-        if base in st.funcs and base not in st.active and base in inert_functions(st.funcs):
+        if (
+            base in st.funcs
+            and base not in st.active
+            and base in inert_functions(st.funcs)
+        ):
             return None  # nothing in the body (or what it calls) can delete or hide a command
         if base in st.funcs and base not in st.active:
             body = st.funcs[base]
@@ -3454,12 +4372,16 @@ def _analyse(text, st, depth, root):
                 if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", x) and k + 1 < len(w):
                     has_c = True
                     # `su -`, `su -l`, `su --login` start the string in the target user's home, not here
-                    login = base == "su" and any(a in ("-", "-l", "--login") for a in w[1:k])
+                    login = base == "su" and any(
+                        a in ("-", "-l", "--login") for a in w[1:k]
+                    )
                     saved_cwd = st.cwd
                     if login:
                         st.cwd = UV
                     try:
-                        run_string(w[k + 1], env, [a for a in w[k + 2:] if a != "--"] or None)
+                        run_string(
+                            w[k + 1], env, [a for a in w[k + 2 :] if a != "--"] or None
+                        )
                     finally:
                         st.cwd = saved_cwd
                     break
@@ -3468,17 +4390,23 @@ def _analyse(text, st, depth, root):
             # "all words are flags" as the only stdin shape let `-s` plus a positional argument walk
             # straight past the stdin analysis.
             stdin_mode = all(x.startswith("-") for x in w[1:]) or any(
-                re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:])
+                re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:]
+            )
             if not has_c and base in STDIN_SHELLS and stdin_mode:
                 for s in herestrings(seg_text):
                     run_string(s, env)
                 if sep in ("|", "|&"):
                     if prev and prev[0] == "lit":
                         raw = [prev[2]] if len(prev) > 2 and prev[2] else []
-                        for s in [unph(" ".join(prev[1]))] + [unph(x) for x in prev[1]] + raw:
+                        for s in (
+                            [unph(" ".join(prev[1]))] + [unph(x) for x in prev[1]] + raw
+                        ):
                             analyse(s, st.child(s), depth + 1)
                     elif not (prev and prev[0] == "heredoc"):
-                        st.add("U", "code is piped into a shell from a source the guard cannot read — it could contain a destructive command")
+                        st.add(
+                            "U",
+                            "code is piped into a shell from a source the guard cannot read — it could contain a destructive command",
+                        )
                 elif st.stdin_text:
                     # stdin arrived from the CALLER through a function body (CON-374)
                     for s in [st.stdin_text]:
@@ -3494,7 +4422,9 @@ def _analyse(text, st, depth, root):
             # tree. A literal protected argument is judged like `rm -rf <it>`; a computed argument is class V.
             # Script FILES run by an interpreter are not scanned (documented limit).
             for k, x in enumerate(w[1:], 1):
-                if re.fullmatch(r"-[A-Za-z]*[ceE][A-Za-z]*|--eval|--command|-r", x) and k + 1 < len(w):
+                if re.fullmatch(
+                    r"-[A-Za-z]*[ceE][A-Za-z]*|--eval|--command|-r", x
+                ) and k + 1 < len(w):
                     code = expand(w[k + 1], env, st)
                     for m in INTERP_DELETE_RE.finditer(code):
                         arg = m.group(1).strip()
@@ -3502,7 +4432,10 @@ def _analyse(text, st, depth, root):
                         if lit:
                             st.check_target("rm -r", lit.group(2), env, None, False)
                         else:
-                            st.add("V", f"inline {base} code deletes a tree whose path ({arg[:60]}) is computed at run time — the guard cannot know it; delete a literal, guarded path instead")
+                            st.add(
+                                "V",
+                                f"inline {base} code deletes a tree whose path ({arg[:60]}) is computed at run time — the guard cannot know it; delete a literal, guarded path instead",
+                            )
                     break
         pipe = prev if sep in ("|", "|&") else None
         if base == "xargs":
@@ -3513,7 +4446,10 @@ def _analyse(text, st, depth, root):
             for s in extra.get("shell_strings", []):
                 run_string(s, env)
             if extra.get("unknown_input"):
-                st.add("V", f"{kind} reads its targets from input the guard cannot inspect — pass explicit, guarded paths")
+                st.add(
+                    "V",
+                    f"{kind} reads its targets from input the guard cannot inspect — pass explicit, guarded paths",
+                )
             for tgt in targets:
                 st.check_target(kind, tgt, env, extra.get("find"), kind == "mv")
         if base == "find":
@@ -3536,12 +4472,18 @@ def _analyse(text, st, depth, root):
     scope, prev = [], None
     for seg_i, (seg_text, sep) in enumerate(segs):
         stripped = strip_quoted(seg_text).strip()
-        lead = 0 if stripped.startswith("((") else len(stripped) - len(stripped.lstrip("("))
+        lead = (
+            0
+            if stripped.startswith("((")
+            else len(stripped) - len(stripped.lstrip("("))
+        )
         for _ in range(lead):
             scope.append((st.cwd, dict(st.env)))
         # every element of a pipeline runs in a SUBSHELL: a `cd` there does not move the shell that follows it
         # (fix round 5, M-1). The cwd the element started with is put back.
-        in_pipe = sep in ("|", "|&") or (seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&"))
+        in_pipe = sep in ("|", "|&") or (
+            seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&")
+        )
         cwd_before = st.cwd
         prev = handle(seg_text, sep, prev)
         if in_pipe:
@@ -3568,21 +4510,35 @@ def _analyse(text, st, depth, root):
             if not ws:
                 return False
             b0 = os.path.basename(ws[0])
-            if b0 in ("sudo", "doas", "pkexec", "run0") and any(x in ("--shell", "--login") or re.fullmatch(r"-[A-Za-z]*[si][A-Za-z]*", x) for x in ws[1:]):
+            if b0 in ("sudo", "doas", "pkexec", "run0") and any(
+                x in ("--shell", "--login")
+                or re.fullmatch(r"-[A-Za-z]*[si][A-Za-z]*", x)
+                for x in ws[1:]
+            ):
                 return True
             sw2 = strip_wrappers(ws)
             h2 = os.path.basename(sw2[0]) if sw2 else ""
             if h2 in shellish:
                 return True
-            return h2 == "xargs" and any(os.path.basename(x) in shellish for x in sw2[1:])
+            return h2 == "xargs" and any(
+                os.path.basename(x) in shellish for x in sw2[1:]
+            )
 
-        feeds_shell = head in shellish or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
+        feeds_shell = (
+            head in shellish
+            or starts_shell(seg_text)
+            or any(starts_shell(t) for t in stages)
+        )
         if not feeds_shell and head in st.funcs:
-            feeds_shell = any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[head]))
+            feeds_shell = any(
+                starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[head])
+            )
         if not feeds_shell:
             # the `<<` may sit inside a substitution of the owner statement: `x=$(bash <<E); y=$(...)`
             for inner in balanced_subst(seg_text):
-                if "<<" in inner and any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner)):
+                if "<<" in inner and any(
+                    starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner)
+                ):
                     feeds_shell = True
                     break
         if head in ("cat", "tee") and writes_file:
@@ -3616,15 +4572,23 @@ def file_kind(path, body, head="", extless_is_script=False):
     path = path or ""
     low = os.path.basename(path).lower()
     ext = os.path.splitext(low)[1]
-    if ext in (".sh", ".bash", ".zsh", ".ksh") or SHEBANG_SHELL_RE.match(body) or (head and SHEBANG_SHELL_RE.match(head)):
+    if (
+        ext in (".sh", ".bash", ".zsh", ".ksh")
+        or SHEBANG_SHELL_RE.match(body)
+        or (head and SHEBANG_SHELL_RE.match(head))
+    ):
         return "shell"
     if low in ("makefile", "gnumakefile") or ext == ".mk":
         return "make"
     if low == "justfile":
         return "just"
-    if low == ".gitlab-ci.yml" or re.search(r"(^|/)\.github/workflows/[^/]+\.ya?ml$", path):
+    if low == ".gitlab-ci.yml" or re.search(
+        r"(^|/)\.github/workflows/[^/]+\.ya?ml$", path
+    ):
         return "yaml"
-    if re.match(r"(dockerfile|containerfile)(\..+)?$", low) or re.search(r"\.(dockerfile|containerfile)$", low):
+    if re.match(r"(dockerfile|containerfile)(\..+)?$", low) or re.search(
+        r"\.(dockerfile|containerfile)$", low
+    ):
         return "docker"
     if extless_is_script and (not path or "$" in path or ext == ""):
         return "shell"
@@ -3632,7 +4596,10 @@ def file_kind(path, body, head="", extless_is_script=False):
 
 
 def scriptish(dest, body):
-    return body.startswith("#!") or file_kind(dest, body, extless_is_script=True) is not None
+    return (
+        body.startswith("#!")
+        or file_kind(dest, body, extless_is_script=True) is not None
+    )
 
 
 def make_lines(body, just=False):
@@ -3641,7 +4608,11 @@ def make_lines(body, just=False):
         if line[:1] == "\t" or (just and line[:1] == " " and line.strip()):
             item = line.strip()
             item = re.sub(r"^[@\-+]+", "", item)
-            item = item.replace("$(RM)", "rm -f").replace("${RM}", "rm -f").replace("$$", "$")
+            item = (
+                item.replace("$(RM)", "rm -f")
+                .replace("${RM}", "rm -f")
+                .replace("$$", "$")
+            )
             item = re.sub(r"\$\(([A-Za-z_][\w-]*)\)", r"${\1}", item)
             out.append(item)
     return "\n".join(out)
@@ -3652,7 +4623,11 @@ def yaml_lines(body):
     for line in body.split("\n"):
         item = line.strip()
         item = re.sub(r"^-\s+", "", item)
-        item = re.sub(r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*", "", item)
+        item = re.sub(
+            r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*",
+            "",
+            item,
+        )
         item = item.strip()
         if len(item) > 1 and item[0] == item[-1] and item[0] in "'\"":
             item = item[1:-1]
@@ -3674,7 +4649,11 @@ def script_text(path, body, head="", extless_is_script=False):
     if kind == "yaml":
         return yaml_lines(body)
     if kind == "docker":
-        return "\n".join(re.sub(r"^\s*RUN\s+", "", item) for item in body.split("\n") if re.match(r"\s*RUN\s", item))
+        return "\n".join(
+            re.sub(r"^\s*RUN\s+", "", item)
+            for item in body.split("\n")
+            if re.match(r"\s*RUN\s", item)
+        )
     return None
 
 
@@ -3709,22 +4688,36 @@ def run(payload):
     if tool == "Bash":
         cmd = ti.get("command", "")
         if not isinstance(cmd, str):
-            print(f"guardrails: BLOCKED — §11.4.287 class X: the command is not a string ({type(cmd).__name__}), so it cannot be inspected (fail closed)", file=sys.stderr)
+            print(
+                f"guardrails: BLOCKED — §11.4.287 class X: the command is not a string ({type(cmd).__name__}), so it cannot be inspected (fail closed)",
+                file=sys.stderr,
+            )
             return 2
         texts.append(cmd)
     elif tool in ("Write", "Edit", "MultiEdit"):
         path = ti.get("file_path", "") or ""
         body = ti.get("content") or ti.get("new_string") or ""
         if tool == "MultiEdit":
-            body = "\n".join(str(e.get("new_string", "")) for e in ti.get("edits", []) or [])
+            body = "\n".join(
+                str(e.get("new_string", "")) for e in ti.get("edits", []) or []
+            )
         if not isinstance(body, str):
-            print(f"guardrails: BLOCKED — §11.4.287 class X: the content is not a string ({type(body).__name__}), so it cannot be inspected (fail closed)", file=sys.stderr)
+            print(
+                f"guardrails: BLOCKED — §11.4.287 class X: the content is not a string ({type(body).__name__}), so it cannot be inspected (fail closed)",
+                file=sys.stderr,
+            )
             return 2
         head = ""
         if tool in ("Edit", "MultiEdit"):
             head = disk_head(path)
-            if not head:  # file unreadable: the text being replaced is the best available context
-                olds = [str(e.get("old_string", "")) for e in ti.get("edits", []) or []] if tool == "MultiEdit" else [str(ti.get("old_string", ""))]
+            if (
+                not head
+            ):  # file unreadable: the text being replaced is the best available context
+                olds = (
+                    [str(e.get("old_string", "")) for e in ti.get("edits", []) or []]
+                    if tool == "MultiEdit"
+                    else [str(ti.get("old_string", ""))]
+                )
                 head = next((o for o in olds if SHEBANG_SHELL_RE.match(o)), "")
         text = script_text(path, body, head)
         if text is not None:
@@ -3737,7 +4730,12 @@ def run(payload):
     findings, markers = [], []
     pcwd = payload.get("cwd")
     start_cwd = None
-    if tool == "Bash" and isinstance(pcwd, str) and pcwd.startswith("/") and "\0" not in pcwd:
+    if (
+        tool == "Bash"
+        and isinstance(pcwd, str)
+        and pcwd.startswith("/")
+        and "\0" not in pcwd
+    ):
         # the hook payload's cwd is where a Bash command really runs: relative targets (`./*`, `.`,
         # `..`, `Projects`) are judged against it. A Write/Edit script body runs elsewhere (cwd unknown).
         start_cwd = posixpath.normpath(pcwd)
@@ -3748,11 +4746,24 @@ def run(payload):
             analyse(t, st)
         except _BudgetExhausted:
             _budget["hit"] = True
-            fallback_scan(t, State(t, findings=findings, markers=[]),
-                          "the analysis budget ran out (%d characters of work, %d function expansions, or the %gs clock)" % (MAX_WORK_CHARS, MAX_FUNC_EXPANSIONS, _budget["secs"]))
-        except Exception as exc:  # an analysis bug must never allow an uninspected command
-            findings.append(("X", f"internal failure in the guard ({type(exc).__name__}: {exc}) — the command was not fully inspected; blocked (fail closed)"))
-            fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
+            fallback_scan(
+                t,
+                State(t, findings=findings, markers=[]),
+                "the analysis budget ran out (%d characters of work, %d function expansions, or the %gs clock)"
+                % (MAX_WORK_CHARS, MAX_FUNC_EXPANSIONS, _budget["secs"]),
+            )
+        except (
+            Exception
+        ) as exc:  # an analysis bug must never allow an uninspected command
+            findings.append(
+                (
+                    "X",
+                    f"internal failure in the guard ({type(exc).__name__}: {exc}) — the command was not fully inspected; blocked (fail closed)",
+                )
+            )
+            fallback_scan(
+                t, State(t, findings=findings, markers=[]), "the full analysis failed"
+            )
     if not findings:
         return 0
     if _budget["hit"]:
@@ -3762,15 +4773,24 @@ def run(payload):
     hard = ("P", "X")
     blocking = [f for f in findings if f[0] in hard or marker is None]
     for cls, msg in findings:
-        tag = "BLOCKED" if (cls in hard or marker is None) else f"WARNING (allowed by '# guardrails:allow {marker}')"
+        tag = (
+            "BLOCKED"
+            if (cls in hard or marker is None)
+            else f"WARNING (allowed by '# guardrails:allow {marker}')"
+        )
         print(f"guardrails: {tag} — §11.4.287 class {cls}: {msg}", file=sys.stderr)
     if blocking:
-        print("Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are not overridable.", file=sys.stderr)
+        print(
+            "Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are not overridable.",
+            file=sys.stderr,
+        )
         return 2
     return 0
 
 
-_RAW_FIELD_RE = re.compile(r'"(command|content|new_string)"\s*:\s*"((?:[^"\\]|\\.)*)', re.DOTALL)
+_RAW_FIELD_RE = re.compile(
+    r'"(command|content|new_string)"\s*:\s*"((?:[^"\\]|\\.)*)', re.DOTALL
+)
 
 
 def raw_candidates(raw):
@@ -3792,7 +4812,10 @@ def raw_scan(raw):
     """Unparsable payload: the guard still cannot know the intent (allow-by-default, §11.4.201(4) tension,
     documented), but a destructive command visible in the raw text is blocked with the same analysis a
     well-formed payload gets. Returns 2 on a block, 0 otherwise."""
-    cands = [("command", v) if k == "command" else ("content", v) for k, v in raw_candidates(raw)]
+    cands = [
+        ("command", v) if k == "command" else ("content", v)
+        for k, v in raw_candidates(raw)
+    ]
     cands.append(("command", raw))
     for kind, text in cands:
         if not text.strip():
@@ -3812,14 +4835,23 @@ def main():
         payload = json.loads(raw)
     except Exception:
         if raw_scan(raw) == 2:
-            print("guard-destructive-paths: BLOCKED — the payload is not valid JSON, but a destructive command is visible in its raw text (§11.4.287; unparsable input is otherwise allowed because the guard cannot know the intent)", file=sys.stderr)
+            print(
+                "guard-destructive-paths: BLOCKED — the payload is not valid JSON, but a destructive command is visible in its raw text (§11.4.287; unparsable input is otherwise allowed because the guard cannot know the intent)",
+                file=sys.stderr,
+            )
             return 2
-        print("guard-destructive-paths: WARNING — unparsable payload, allowing (cannot inspect)", file=sys.stderr)
+        print(
+            "guard-destructive-paths: WARNING — unparsable payload, allowing (cannot inspect)",
+            file=sys.stderr,
+        )
         return 0
     try:
         return run(payload)
     except Exception as exc:  # fail closed: an uninspected command is never allowed
-        print(f"guard-destructive-paths: ERROR — internal failure ({type(exc).__name__}: {exc}); BLOCKED, the command could not be inspected (fail closed)", file=sys.stderr)
+        print(
+            f"guard-destructive-paths: ERROR — internal failure ({type(exc).__name__}: {exc}); BLOCKED, the command could not be inspected (fail closed)",
+            file=sys.stderr,
+        )
         return 2
 
 

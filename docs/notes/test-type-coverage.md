@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T19:37:03Z |
+| Last modified | 2026-12-07T13:48:11Z |
 | Status | active |
 
 ## Table of contents
@@ -246,6 +246,8 @@ truthful while the rows exist. Rows landed on 2026-12-04 by the change that clos
 
 ```text
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
+tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
+tests/toon/test_perf.py	py	entry	default	python3	-	override: tier: HEAVY_NAME matches 'perf' but this unit is not heavy — measured 0.71s wall (5 assertions, 1311-row ledger encode/decode, budget 5000 ms) over three runs, so the default run executes the §11.4.27 performance type instead of skipping all 7 of its rows as heavy (measured 2026-12-06: 0 of 7 performance rows ran in the default plan); it is the representative the recorded matrix names first (docs/notes/test-type-coverage.md row 10) and its own budget assertions, never a threshold of this row, decide PASS
 tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
 tests/helixqa/test_helixqa.sh	sh	entry	default	bash	-	§11.4.27(B) HelixQA type (landed 2026-12-06): drives the real submodules/helixqa checkout — scanner self-test exit 0 twice + control needle + determinism, CONST-033 host-power guard, and a paired §1.1 mutation proving the self-test catches a silenced scanner; the Go framework leg is SKIP topology_unsupported until its eight replace-target modules are declared
 tests/gates/test_type_coverage_probe_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1001ms/994ms/1075ms over three runs (landed 2026-12-06): the §1.1 mutation for the dependency-submodule probe of tests/test_type_coverage.sh
@@ -401,6 +403,36 @@ remaining seven types were unproven).
 Two counts in this document are now stale by design and should not be quoted: the manifest census
 block in `docs/guides/full_suite_runner_guide.md` recorded `sh/entry=524 total=1277` and now reads
 `sh/entry=534 total=1287` after `bash scripts/run_full_suite.sh --sync-guide` regenerated it.
+
+## 2026-12-06 (later the same day): `performance` and `benchmarking` gain a `default`-tier representative
+
+A COVERED type whose every row is `heavy` is a type the DEFAULT full-suite run never exercises — the same
+shape R-01 answered for the `*_mutation_test.sh` rows (a discipline that runs 0 % of the time is not a
+discipline, §11.4.226). Measured before this change with the runner's own plan code
+(`read_manifest -> plan`): default mode **612 RUN / 486 SKIPPED-heavy**, and ALL 9 of the
+`performance` (7) + `benchmarking` (2) rows were `SKIPPED-heavy (heavy_excluded)`. Measured after:
+**614 RUN / 484 SKIPPED-heavy**, with one cheap representative of each type in the default set:
+
+| type | row | why this one | measured wall |
+|---|---|---|---|
+| `performance` | `tests/toon/test_perf.py` | the fastest of the 7 perf rows (the representative this matrix names first) and the one that asserts real budgets: a 1311-row ledger encode + decode against a 5000 ms budget with a scaling ratio check. 0.71 s, so the default run stays affordable | 0.71 s |
+| `benchmarking` | `tests/bench/test_benchmarking_mutations.sh` | the registered ENTRY point measures 450 s at its declared `n=3` / 20 s Lumen budget (420 s of that is 21 Lumen calls that all report `BLOCKED`), so it stays `heavy`; the mutation row already runs that same entry point TWICE (control + mutant) in ≈44 s and adds the determinism cases, i.e. it is the cheapest row that really executes the benchmark | 43.8 s |
+
+Both rows carry an `override:` note with the measurement, because `HEAVY_NAME` matches `perf` / `mutation`
+and the manifest's own rule then demands `heavy` or a curated deviation (§11.4.6: the note states the
+measured runtime, never a guess). Added cost to the default plan: ≈44.5 s.
+
+The `benchmarking` entry point itself was RED before this change — `FAIL benchmarking.determinism the 3
+repeat(s) DIVERGED` — and the cause was measured at its root rather than tolerated (§11.4.102): its
+canonical hash included `bytes`, which for the `grep` route is `len(rg output + one file read)` over a
+LIVE tree. With 89 files changing during a run the same query returned 190346 / 191417 / 192586 B, so the
+verdict was a property of tree churn. The hash now covers the stable columns only
+(`id,kind,class,route,verdict,calls`); the volume columns are reported per repeat (`volume: VOLATILE`) and
+a run with no bytes at all is rejected (`volume: BLIND`). Pinning the input was rejected because the
+`codegraph`/`lumen` routes answer from an index keyed to the real project root and would have to be
+re-indexed. See `docs/testing/test_retrieval_benchmark.md` §Determinism scope, and
+`tests/bench/test_benchmarking_mutations.sh` for the three mutation cases that prove the narrowed
+assertion still fails when a verdict changes (and no longer fails when only bytes move).
 
 ## Cross-references
 

@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 1 <strong>Last modified:</strong>
-2026-12-07T11:15:49Z</p>
+<p><strong>Revision:</strong> 2 <strong>Last modified:</strong>
+2026-12-07T13:44:08Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -200,7 +200,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>115</td>
+<td>112</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -220,12 +220,12 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Feature</td>
 <td>Queued</td>
-<td>19</td>
+<td>18</td>
 </tr>
 <tr>
 <td>Task</td>
 <td>In progress</td>
-<td>21</td>
+<td>19</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -235,7 +235,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>355</td>
+<td>350</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>546</strong></td>
+<td><strong>535</strong></td>
 </tr>
 </tbody>
 </table>
@@ -599,16 +599,6 @@ gc/doctor handling of X.refs (wave 4)</td>
 (§11.4.209)</td>
 <td>UNSET</td>
 <td>UNSET</td>
-</tr>
-<tr>
-<td>CON-046</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>auto-commit tooling downgraded the Containers submodule pin
-(724d818); restored in 84084a2</td>
-<td>none — UNREPRODUCED</td>
-<td>in-progress</td>
 </tr>
 <tr>
 <td>CON-047</td>
@@ -3514,16 +3504,6 @@ accept-list (CON-425 review F8, operator decision)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-443</td>
-<td>Task</td>
-<td>In progress</td>
-<td>High</td>
-<td>Drift-seam checks do not run on the pull-request landing path
-(GitHub PR merges bypass land_vehicle.sh publish step 6b)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
 <td>CON-444</td>
 <td>Task</td>
 <td>In progress</td>
@@ -4019,9 +3999,6 @@ follow-up CON-PENDING-6) | UNSET | UNSET |
 append-body subcommand so progress paragraphs can be added to an item
 body without the lossy md-to-db sync (fc097 author follow-up
 CON-PENDING-7) | UNSET | UNSET |
-| CON-496 | Task | In progress | High | Declare pull-request delivery
-(§11.4.297) for this repository and its own submodules (operator
-decision 2026-11-16) | UNSET | UNSET |
 | CON-497 | Bug | In progress | Medium |
 CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot serve a repository that is its
 own consumer: own config not found by default, --changed-since flags the
@@ -4117,10 +4094,6 @@ D9, D10) | UNSET | UNSET |
 (LDC_REF=HEAD in the lander) is not equivalent; add case D11b (HEAD
 detached at the same commit, then main moved) and correct the V02 note
 and the drift-check-head-repoint follow-up text | UNSET | UNSET |
-| CON-523 | Task | Queued | Medium | CON-443 review F2: drift checks run
-from the candidate tree, so a pull request that rewrites its own check
-passes while stale; state the limit and consider running the base tree's
-copy | UNSET | UNSET |
 | CON-524 | Bug | Queued | Low | CON-443 review F3: pr_landing_check.sh
 builds the merge candidate under the caller's git config (system,
 global, GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS); merge.renames=false
@@ -4220,10 +4193,6 @@ the clone (lander item C-4) | UNSET | UNSET |
 | CON-552 | Bug | Queued | Low | test_triple_harness_red leaves a
 tmp.XXXXXXXXXX harness work dir after a full run (temp-dir leak; lander
 item C-6) | none — UNREPRODUCED | in-progress |
-| CON-553 | Task | Queued | Low | Multiforge r4 follow-up U3: the
-fg_scrub multi-line test checks substrings, not the exact output, so
-reviewer mutants V2 (lines joined by a space) and V3 (blank lines
-dropped) survive | UNSET | UNSET |
 | CON-554 | Task | Queued | Low | Multiforge r4 follow-up: the three
 forge docs (guide, manual, FAQ) move 'Last modified' backwards
 (23:30:00Z in revision 3 to 17:49:00Z in revision 4); timestamps must
@@ -4490,21 +4459,6 @@ non-zero and name the real cause.</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-638</td>
-<td>Feature</td>
-<td>Queued</td>
-<td>high</td>
-<td>Constitution setup/pull and periodic actions insert the Ask DeepWiki
-badge into a consumer’s main README, pointing at that project’s own
-DeepWiki URL, ONLY when the main repo or one of its declared upstreams
-is verified indexed via the DeepWiki MCP endpoint (the web UI is
-bot-gated and cannot discriminate). Badge IMAGE is shields.io so it
-renders; detection ‘cannot determine’ is an honest SKIP, never a
-negative verdict.</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-639</td>
 <td>Feature</td>
 <td>Queued</td>
@@ -4528,24 +4482,17 @@ PR.</td>
 <td>Task</td>
 <td>Queued</td>
 <td>high</td>
-<td>MEASURED 2026-12-04 by an independent audit. §11.4.18: of 1353
-scripts, only 56 (4%) have BOTH an in-source doc block and
-docs/scripts/&lt;name&gt;.md; 1283 have no companion guide (738 non-test, 545
-test), 316 have neither. In-source headers are good (gates 407/436), so
-the gap is the EXTERNAL guide. §11.4.44: 452 in-scope docs miss the
-Revision/Last-modified pair (docs/qa 285/293, research 33, guides 27/29,
-diagrams 11, jev 11, faq 9, manuals 9, tutorials 8) and 29 are malformed
-(28 changelogs use +HH:MM instead of Z). §11.4.212: 461 orphans, 176
-excluding docs/qa; the single largest cause is a missing
-docs/scripts/README.md index (63 orphans, one file). §11.4.257:
-manual/guide/FAQ trios missing for the gate system, codegraph, tracker,
-multitrack, lumen. §11.4.258: data-flow diagram class entirely absent.
-PLAN: (1) mechanical sweep for the index + headers (in flight); (2) add
-a monotone-decreasing ratchet so the companion-guide count cannot grow
-while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by
-anchor unblocked, not by file count. This is NOT closed by the sweep:
-the 1283 guides remain owed and must be worked down, never silently
-declared done (§11.4.197).</td>
+<td>Documentation debt re-scoped from measurement (v77 inventory pass,
+2026-12-07). The original magnitudes in the title did not reproduce:
+1283 scripts lacking a guide is measurably 753 of 2127 tracked .sh, and
+the 461-orphaned-from-README figure was not re-derived in this pass.
+What IS real and remains open is the residual: 753 tracked .sh files
+have no docs/scripts/&lt;name&gt;.md companion (§11.4.18), and 364 of a
+400-file sample of tracked docs/**/*.md carry no
+<strong>Revision:</strong> header (§11.4.44). Evidence:
+docs/mission/v77/evidence/CON-640-stale-measurement.txt. Closure
+requires the re-scoped gap to reach zero or to have a per-file tracked
+item.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -4671,55 +4618,6 @@ launcher; new gate over mcp/*.json</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-644</td>
-<td>Task</td>
-<td>Queued</td>
-<td>High</td>
-<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>issue</code> on 2026-12-05T08:22:58Z <strong>Reported-By:</strong>
-Conductor <strong>What (the report, verbatim):</strong> Measured
-2026-12-05 on 2cf6ae35 with git submodule status: all 27 declared
-submodules are uninitialised (every row carries the ‘-’ prefix),
-e.g. submodules/llmctl, submodules/containers,
-submodules/claude_toolkit, submodules/continuum, submodules/docs_chain,
-submodules/design-toolkit, submodules/anti_bluff,
-submodules/helix_perf_cache. The declared/linked count of 27/27 is what
-the Submodules badge checks (scripts/badges/compute_badges.sh –facts
-prints SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27), which is a
-.gitmodules-vs-gitlink consistency check and NOT an initialisation
-check; the badge therefore reads green while none of the capability
-behind those 27 repositories is present. Concrete downstream effects
-measured on this tree: scripts/jev/* requires llmctl and
-claude-providers for the decision layer (§11.4.277-§11.4.291), so the
-decision layer is unavailable; the CHANGELOG entry for 2026-12-05
-records that claude_toolkit’s jev-gate.sh ‘is not checked out in this
-worktree’ so its live failover evidence could not be re-run;
-scripts/codegraph requires the codegraph CLI, submodules/containers is
-required by the PenPot/design stack (§11.4.220). Nothing in
-scripts/gates asserts ‘capability X is registered but its submodule is
-absent, therefore record the capability as unavailable’ — the absence is
-silent until something fails. Fix: a gate that, per declared capability
-(see docs/services/CAPABILITY_MATRIX.md), resolves the required
-submodule and reports PRESENT/ABSENT with the capability’s status, so an
-uninitialised tree yields an explicit ‘capabilities unavailable’ list
-rather than a green badge. Acceptance: on this exact worktree the gate
-names llmctl, containers, claude_toolkit and every other
-required-but-absent repository and the affected capabilities, and exits
-non-zero in a mode where those capabilities are claimed.
-<strong>Affected scope / file-scope manifest:</strong> new gate over
-.gitmodules vs git submodule status vs required-capability map;
-docs/services/CAPABILITY_MATRIX.md; scripts/badges/compute_badges.sh
-(Submodules badge semantics) <strong>Reproduction / context:</strong>
-UNKNOWN: not stated in the report — a reproduction MUST be established
-before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
-<strong>Acceptance criteria:</strong> The reported behaviour is resolved
-AND proven by captured physical evidence on a clean deployment (§11.4.5
-/ §11.4.69 / §11.4.108), with a permanent regression guard
-(§11.4.135).</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-645</td>
 <td>Task</td>
 <td>Queued</td>
@@ -4814,93 +4712,6 @@ AND proven by captured physical evidence on a clean deployment (§11.4.5
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-647</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Medium</td>
-<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>issue</code> on 2026-12-05T08:23:14Z <strong>Reported-By:</strong>
-Conductor <strong>What (the report, verbatim):</strong> Measured
-2026-12-05 on 2cf6ae35 by running scripts/badges/compute_badges.sh
-–print: the Readiness badge reads ‘readiness-ready-green’ while
-docs/qa/release-evidence/ does not exist and no §11.4.40 retest record
-and no §11.4.185 manual-QA confirmation exist for this tree. The colour
-is correct per its own contract — docs/BADGES.md states ‘Readiness:
-composite per §11.4.259(D): green only when every other badge is green’
-and every OTHER badge (Version, Anchors, Groups, Gates 215/215 paired,
-Mutation 221, Progressive 312 rules, Submodules 27/27 linked, Twins 7/7
-current) is green — so the gauge measures build health, NOT the ten
-§11.4.260 production-readiness invariants whose source of truth is
-docs/PRODUCTION_READINESS.md (created by CON-670). Two distinct things
-share one word and a reader takes the stronger meaning. Fix: (1) a
-machine gate CM-PRODUCTION-READINESS-TRACKER-PRESENT that parses
-docs/PRODUCTION_READINESS.md and fails when a cell is green without an
-evidence pointer satisfying the §11.4.226 evidence-class floor for its
-defect layer; (2) either derive the Readiness badge from that tracker
-(green only when every invariant is green for every shipped component)
-or rename the current badge so it cannot be read as production
-readiness; (3) the tracker is already registered as the source of truth
-for the gauge by §11.4.260, so the gate is the missing seam, not a new
-doctrine. Acceptance: the gate fails on a seeded tracker with a green
-cell and no evidence pointer, and the README badge’s alt text or its
-derivation no longer implies the invariant set is satisfied.
-<strong>Affected scope / file-scope manifest:</strong>
-docs/PRODUCTION_READINESS.md; scripts/badges/compute_badges.sh;
-docs/BADGES.md; new gate
-scripts/gates/cm_production_readiness_tracker_present.sh + paired
-mutation test <strong>Reproduction / context:</strong> UNKNOWN: not
-stated in the report — a reproduction MUST be established before any fix
-(§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292) <strong>Acceptance
-criteria:</strong> The reported behaviour is resolved AND proven by
-captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 /
-§11.4.108), with a permanent regression guard (§11.4.135).</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-648</td>
-<td>Task</td>
-<td>Queued</td>
-<td>High</td>
-<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
-<code>issue</code> on 2026-12-05T08:23:15Z <strong>Reported-By:</strong>
-Conductor <strong>What (the report, verbatim):</strong> Measured
-2026-12-05 on 2cf6ae35. Four artefacts that the corpus mandates as the
-recorded state of this project did not exist:
-docs/security/SLSA_LEVEL.md (§11.4.246),
-docs/services/CAPABILITY_MATRIX.md (§11.4.254 boot invariants +
-offered/required capabilities), docs/PRODUCTION_READINESS.md (§11.4.260
-component x invariant x evidence tracker) and docs/requests/history.md
-(§11.4.208 operator-request ledger). A grep for each path across the
-whole tree found only anchor and mirror prose (Constitution.md,
-CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, groups/<em>,
-progressive/rules/</em>) and no file, and no gate asserted presence —
-the 215 gates and 1870 documents were all green while four mandated
-records of record were simply missing. That is the §11.4.205 ‘if nobody
-implemented the seam, would anything catch it?’ test failing in the
-documentation layer, and it is the same class as the measured 2026-07-22
-governance finding that prose does not bind, seams do. CON-670 created
-the four documents; this item covers the missing seams for them: a
-presence-and-freshness gate per document (file exists, §11.4.44 revision
-header present, its evidence pointers resolve, and for the request
-ledger the newest row is newer than the newest commit elsewhere in the
-tree), wired into the pre-build sweep and the §11.4.32 constitution-pull
-verifier. Acceptance: deleting any one of the four files, or removing an
-evidence pointer inside one, makes the sweep fail; a control needle
-proves the gate can see an absent file rather than reporting a silent
-zero. <strong>Affected scope / file-scope manifest:</strong> new gates;
-scripts/post_update_hook.sh; scripts/verify-all-constitution-rules.sh;
-the four documents themselves <strong>Reproduction / context:</strong>
-UNKNOWN: not stated in the report — a reproduction MUST be established
-before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
-<strong>Acceptance criteria:</strong> The reported behaviour is resolved
-AND proven by captured physical evidence on a clean deployment (§11.4.5
-/ §11.4.69 / §11.4.108), with a permanent regression guard
-(§11.4.135).</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-649</td>
 <td>Task</td>
 <td>Queued</td>
@@ -4978,69 +4789,6 @@ downloaded setup.sh being compared against a checked-in pin, a mismatch
 refuses with evidence, and the offline path installs with no network
 access at all. <strong>Affected scope / file-scope manifest:</strong>
 scripts/install.sh; new sha256 pin file; scripts/setup.sh</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-651</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the
-canonical document-sync engine (scripts/reporting/report_item.sh, which
-invokes the configured sync_command
-‘scripts/workable-items/bin/workable-items export –db
-docs/workable_items.db –out-dir docs –no-formats’) regenerated
-docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44
-header: the committed versions began ‘# Issues_Summary’ then
-‘<strong>Revision:</strong> 23’ and ‘<strong>Last modified:</strong>
-2026-12-04T21:39:08Z’ (and ‘# Fixed_Summary’ with Revision 17), and
-after the export those two lines were gone (git diff HEAD~1 –
-docs/Fixed_Summary.md shows exactly ‘-<strong>Revision:</strong> 17 /
--<strong>Last modified:</strong> …’ as the only removals).
-docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is
-specific to the two SUMMARY generators, not to the exporter as a whole.
-Consequences: §11.4.44 requires every IN-scope tracked Markdown document
-to carry the header, and §11.4.53/§11.4.19 make these summaries
-mandatory companions regenerated on every change — so the canonical,
-mandated path (regenerate from the DB) produces a document that violates
-a pre-build gate, and the only way to keep the gate green is to
-hand-author a header the generator will strip again on the next run.
-scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED
-with ‘no §11.4.44 Revision header within the first 40 lines — nothing
-written (this script never creates a header)’. Fix: make the summary
-generation emit the header (revision carried forward and incremented,
-timestamp set at generation), so that regeneration is idempotent with
-respect to §11.4.44; add a paired regression test that runs the export
-twice and asserts the header survives with a rising revision; and add
-the header assertion to the summary generator’s own gate rather than
-relying on a downstream check. Acceptance: the export, run twice on the
-same tree, leaves both summaries with a §11.4.44 header and a strictly
-increasing Revision, and no human hand-edit is needed to keep the
-pre-build sweep green. <strong>Affected scope / file-scope
-manifest:</strong> scripts/workable-items (export/summary generator);
-docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
-the summary gate</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-652</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>Commit fce6556f (a ruff lint cleanup claiming behaviour proven
-unchanged) wrapped the two implicitly concatenated literals of
-tree_ident’s git submodule foreach command in parentheses INSIDE the
-argv list, so git received two arguments instead of one; git
-concatenates them into a broken sh -c command, foreach returns 128,
-tree_ident fail-closes to dirty=unknown and main() returns
-PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised
-submodule, so no such run can ever be a section 11.4.40 full retest.
-Reproduced in isolation on a clean two-commit fixture with one submodule
-(sub dir): two args -&gt; rc 128 ‘run_command returned non-zero status’;
-one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
-assertion reaches rc 10 for this reason.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

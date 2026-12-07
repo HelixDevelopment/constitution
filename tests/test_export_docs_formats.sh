@@ -189,16 +189,16 @@ else
     sed 's/^/    /' "$tmp/off.log" | head -4
 fi
 
-# --- 4. the wrapper's stage-3 contract (unit-level, no writes) --------------
+# --- 4. the wrapper's formats-stage contract (unit-level, no writes) --------
 if bash -n "$root/scripts/testing/sync_issues_docs.sh" 2>/dev/null; then
     pass "sync_issues_docs.sh parses (bash -n)"
 else
     bad "sync_issues_docs.sh does not parse"
 fi
-if grep -q 'stage 3/3 formats: EXPORTED' "$root/scripts/testing/sync_issues_docs.sh"; then
-    pass "stage 3 reports EXPORTED (it can never print SKIPPED after writing files)"
+if grep -q 'stage 5/5 formats: EXPORTED' "$root/scripts/testing/sync_issues_docs.sh"; then
+    pass "stage 5 reports EXPORTED (it can never print SKIPPED after writing files)"
 else
-    bad "stage 3 has no EXPORTED branch"
+    bad "stage 5 has no EXPORTED branch"
 fi
 
 echo

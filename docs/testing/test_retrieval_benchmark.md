@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T23:40:00Z |
+| Last modified | 2026-12-07T13:48:11Z |
 | Status | active |
 
 ## Table of contents
@@ -13,6 +13,7 @@
 - [Prerequisites](#prerequisites)
 - [Usage](#usage)
 - [What it asserts](#what-it-asserts)
+- [Determinism scope (and why `bytes` is not in it)](#determinism-scope-and-why-bytes-is-not-in-it)
 - [Measured baseline (2026-12-05, this checkout)](#measured-baseline-2026-12-05-this-checkout)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
@@ -71,8 +72,10 @@ BENCH_N=1 BENCH_LUMEN_TIMEOUT=1 bash tests/bench/test_retrieval_benchmark.sh
 ## What it asserts
 
 1. `benchmarking.bench_exit` — the harness reached a verdict (rc 0 or 1); a crash or usage error is a FAIL.
-2. `benchmarking.determinism` — `BENCH_N` repeats produced ONE canonical hash. A divergent run means the
-   numbers are not evidence, so the entry point fails with it.
+2. `benchmarking.determinism` — `BENCH_N` repeats produced ONE canonical hash over the **stable
+   columns** (`id, kind, class, route, verdict, calls`). A divergent run means the numbers are not
+   evidence, so the entry point fails with it. The volume columns (`bytes`, `est_tokens`) are NOT in the
+   hash and are printed next to the verdict instead — see [Determinism scope](#determinism-scope-and-why-bytes-is-not-in-it).
 3. `benchmarking.table_complete` — **control needle** (§11.4.201(7)(b)): the results table holds exactly
    `questions × 3` rows. A zero-row or truncated table is a blind instrument, never a pass.
 4. `benchmarking.grep_ground_truth` — the grep+read route found the declared gold answer for EVERY question.
@@ -85,6 +88,33 @@ BENCH_N=1 BENCH_LUMEN_TIMEOUT=1 bash tests/bench/test_retrieval_benchmark.sh
    reported non-measurement; silently dropping the route is not allowed.
 
 The aggregates are echoed with the verdict so the claim carries its numbers (§11.4.262).
+
+## Determinism scope (and why `bytes` is not in it)
+
+The canonical hash covers the columns whose value is a SEMANTIC OUTCOME and therefore reproducible by
+construction: `id`, `kind`, `class`, `route`, `verdict`, `calls`. The volume columns (`bytes`,
+`est_tokens`) are reported per repeat (`summary.txt` `volume:` line) and are never asserted equal.
+
+Root cause, measured (§11.4.102, not a tolerance): every route measures a **live, mutable working tree**.
+Route `grep` measures `len(rg output + one capped file read)` over the repository, so when 89 files of
+this checkout changed while a default run was in flight, the same query returned **190346 B / 191417 B /
+192586 B** in three consecutive repeats and the old canonical hash (which included `bytes`) reported
+`DIVERGED` — a verdict about tree churn, not about the instrument. §11.4.50 asks for repeated measurement
+of the same thing to agree; a quantity whose INPUT moves during the measurement is not that thing, and
+§11.4.248 calls a test whose verdict depends on external churn the defect.
+
+Why the input is not pinned instead: routes `codegraph` and `lumen` answer from an index keyed to the real
+project root, so a snapshot would have to be re-indexed (minutes) before it could be measured — which
+would defeat the affordable default-tier run this change also delivers. The exclusion is bounded, not
+silent: every byte value stays in `results.rep<N>.tsv` and `raw/*.meta`, the per-repeat totals are
+printed, and a run in which NO route reports a byte is rejected (`exit 1`, `volume: BLIND`) so the
+reported metric cannot rot into a constant zero.
+
+Proof the narrowed assertion still bites, and that the exclusion is real — `tests/bench/test_benchmarking_mutations.sh`
+now drives the harness through its own `--codegraph-bin` seam in three cases: a constant injected answer
+→ `IDENTICAL` (control); an answer that CHANGES between repeats → `exit 1`, `DIVERGED` (the comparison is
+load-bearing); identical verdicts with a DIFFERENT byte length → `exit 0`, `volume: VOLATILE` (the defect
+above, reproduced deterministically — it reads `DIVERGED` on the pre-fix harness).
 
 ## Measured baseline (2026-12-05, this checkout)
 
@@ -106,8 +136,10 @@ BLOCKED), which is "could not measure", never "the route is useless" and never a
   (§11.4.201(10)).
 - **Evidence on failure** — the scratch is kept when an assertion fails and its path is printed; it holds
   `results.tsv`, `summary.txt`, `canonical.sha256` and the raw bytes of every route answer.
-- **Concurrency** — the determinism check compares verdicts, calls and bytes; an edit to the tree during a
-  run can legitimately change grep bytes between repeats. Run it on a quiescent tree.
+- **Concurrency** — RESOLVED 2026-12-06. The determinism check no longer compares the volume columns, so an
+  edit to the tree during a run changes the REPORTED bytes (`volume: VOLATILE`) without failing the run.
+  The semantic columns are still asserted, so a gold file disappearing mid-run still fails, which is the
+  intended signal. Running on a quiescent tree is no longer a precondition of a green verdict.
 - **A moved gold file** — the golden must travel with the refactor that moves it; otherwise assertion 4
   fails, which is the intended signal (§11.4.243 characterization discipline).
 
@@ -128,5 +160,7 @@ re-implementation of its measurement, no threshold that duplicates what the harn
 
 ## Last verified
 
-2026-12-05 — `BENCH_N=1 BENCH_LUMEN_TIMEOUT=1` → exit 0, 18 s, 6/6 assertions PASS; the registered heavy
-run (`BENCH_N=3`, default Lumen budget) is recorded in `docs/mission/v74/P4_test_gaps.md` §3.
+2026-12-06 — default settings (`BENCH_N=3`, Lumen budget 20 s), 6/6 assertions PASS, `determinism:
+IDENTICAL`, `volume: VOLATILE` — and that run was executed **while the working tree was being edited on
+purpose**, which is the condition that used to make this entry point flake. Fast smoke run
+(`BENCH_N=1 BENCH_LUMEN_TIMEOUT=1`) ≈ 18 s and is what the paired mutation test uses.

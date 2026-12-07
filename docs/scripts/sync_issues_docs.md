@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 12 |
+| Revision | 13 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-05T19:30:35Z |
+| Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -27,26 +27,45 @@ existed (a `sync_issues_docs.sh` was expected but absent), which is how the
 committed summaries drifted 581/12 against a database holding 569/24
 open/closed items.
 
-Four stages, in this exact order; any stage failure stops the run:
+Five stages, in this exact order; any stage failure stops the run:
 
 | Stage | Command | Writes |
 | --- | --- | --- |
-| 0. badges | `scripts/testing/update_readme_badges.sh` then `--check` | `README.md`'s badge row |
-| 1. trackers | `workable-items sync db-to-md` | `docs/Issues.md`, `docs/Fixed.md` |
-| 2. summaries | `scripts/testing/generate_summaries.sh` | `docs/Issues_Summary.md`, `docs/Fixed_Summary.md` |
-| 3. formats | `workable-items export --formats` (**gated**) | `.html` / `.pdf` / `.docx` siblings |
+| 1. badges | `scripts/testing/update_readme_badges.sh` then `--check` | `README.md`'s badge row |
+| 2. doc links | `scripts/testing/update_readme_doc_links.sh` | `README.md`'s `Tracked-Items + Status Documents` table |
+| 3. trackers | `workable-items sync db-to-md` | `docs/Issues.md`, `docs/Fixed.md` |
+| 4. summaries | `scripts/testing/generate_summaries.sh` | `docs/Issues_Summary.md`, `docs/Fixed_Summary.md` |
+| 5. formats | `workable-items export --formats` (**gated**) | `.html` / `.pdf` / `.docx` siblings |
 
-Stage 0 exists because the badge row is *derived* and nothing forced it to stay
+The stage numbers moved `0..3` → `1..5` when stage 2 was added (2026-12-08). A
+label that keeps saying `/3` while the wrapper runs five stages is the same class
+of claim the wrapper exists to prevent, so the labels moved with the code. The one
+quoted historical literal deliberately NOT rewritten is the `stage 3/3 formats:
+SKIPPED` line in `docs/notes/export-toolchain.md`: that is a captured fault report
+of what the tool printed at the time, not a description of current behaviour
+(§11.4.6 — captured evidence is not retro-edited).
+
+Stage 1 exists because the badge row is *derived* and nothing forced it to stay
 derived. Measured 2026-12-05 (CON-707): every derived badge in `README.md` was
 green — including `readiness: ready` — while `scripts/badges/compute_badges.sh`
 computed five of them otherwise, because the source digests in
-`constitution_index.yaml` and `progressive/catalog.json` had gone stale. Stage 0
+`constitution_index.yaml` and `progressive/catalog.json` had gone stale. Stage 1
 refreshes the row from the computer and then **proves the refresh converged**;
-under `--check` it verifies without writing. It runs before stage 3 so the
+under `--check` it verifies without writing. It runs before stage 5 so the
 exported README twins carry the same row. A tree without `scripts/badges/`
 reports `SKIPPED`, never a silent pass.
 
-Stage 3 never fakes an export. It resolves the one formats-export switch
+Stage 2 is `README.md`'s *second* derived section (§11.4.57). §11.4.57 requires
+the generator to be invoked from THIS wrapper; measured 2026-12-08 it was invoked
+only from `scripts/release/release_all.sh`, so the table had a writer path outside
+the doc-sync wrapper — the "generated artefact committed outside the sync wrapper"
+churn class of efficiency audit v77 acceptance condition 3. Both of `README.md`'s
+generated sections now have exactly one writer path: this wrapper. Under `--check`
+it verifies without writing (exit `1` when stale); outside `--check` a document
+with no §11.4.44 header makes the generator exit `3`, which fails the stage as
+exit `9` rather than filling a cell with a guess.
+
+Stage 5 never fakes an export. It resolves the one formats-export switch
 (`scripts/formats_export_lib.sh`) and probes for `pandoc` / `weasyprint`; when
 the switch is OFF or a tool is missing it prints an explicit honest line, leaves
 the Markdown as canonical, and the run still exits `0` (§11.4.6).
@@ -57,7 +76,7 @@ the Markdown as canonical, and the run still exits `0` (§11.4.6).
   `generate_summaries.sh`: `$WORKABLE_ITEMS_BIN` →
   `scripts/workable-items/bin/workable-items` → `PATH`).
 - `docs/workable_items.db`.
-- Stage 3 only: the formats switch ON **and** `pandoc` (and `weasyprint` for
+- Stage 5 only: the formats switch ON **and** `pandoc` (and `weasyprint` for
   PDF) on `PATH`.
 
 ## Usage examples
@@ -83,9 +102,10 @@ Exit codes: `0` success (including an honest formats skip) · `1` stale
 `7` formats UNVERIFIED (`--check` only: the switch is OFF or the exporter's
  toolchain is absent, so the `.html`/`.pdf` legs were NOT verified — deliberately
 not `0`, because a run that could not verify must not inherit the compliance the
-skipped stage implied) · `8` badge stage failed (stage 0 could not bring
+skipped stage implied) · `8` badge stage failed (stage 1 could not bring
 `README.md`'s badge row into agreement with `compute_badges.sh`, or `--check`
-found it stale).
+found it stale) · `9` doc-link stage failed (stage 2: the table is stale, could not
+be verified, or a document carries no §11.4.44 header to read a row from).
 
 ## Edge cases
 
@@ -101,14 +121,14 @@ found it stale).
   regenerated from the database, which is the source of truth either way.
 - **Formats switch OFF.** Operator order 2026-10-26 sets
   `config/formats_export.conf` to `formats_export=false`. A normal run reports
-  `stage 3/3 formats: SKIPPED (UNVERIFIED)` naming the source and exits `0` (the
+  `stage 5/5 formats: SKIPPED (UNVERIFIED)` naming the source and exits `0` (the
   `.md` files are complete and nothing is faked); `--check` exits `7` instead,
   because a check must not report compliance it could not verify. This repository
   opts in through `docs/context/doc_export.policy` (`enabled=1`), so the exports
   are produced here.
 - **Switch ON but tools absent.** Reports `SKIPPED (UNVERIFIED)` naming the
   missing tools (exporter exit `4`); nothing is written. `--check` exits `7`.
-- **Stage 3 never lies about what it did.** It prints `EXPORTED` (with the
+- **Stage 5 never lies about what it did.** It prints `EXPORTED` (with the
   exporter's own count line) when it wrote siblings, `CHECK PASS` for a
   read-only verification, and `SKIPPED` with a reason ONLY when it produced and
   checked nothing.
@@ -119,11 +139,11 @@ found it stale).
 ## Internal behaviour
 
 1. Parse flags; validate DB + docs dir; resolve the engine.
-2. Stage 1 (unless skipped): `sync db-to-md --db <db> --out-dir <docs>`; non-zero
+2. Stage 3 (unless skipped): `sync db-to-md --db <db> --out-dir <docs>`; non-zero
    is a hard stop (`3`).
-3. Stage 2: `generate_summaries.sh --write` (or `--check`), forwarding `--db`,
+3. Stage 4: `generate_summaries.sh --write` (or `--check`), forwarding `--db`,
    `--docs-dir`, `--quiet`; staleness exits `1`, other failures `4`.
-4. Stage 3 (unless skipped): delegate to `scripts/testing/export_docs_formats.sh`,
+4. Stage 5 (unless skipped): delegate to `scripts/testing/export_docs_formats.sh`,
    which owns the switch, the class set and the pandoc/weasyprint legs for ALL
    eight §11.4.60 classes (the engine's `export --formats` covers only the four
    tracker docs). Its exit code is mapped explicitly: `0` → `EXPORTED`/
@@ -153,7 +173,7 @@ the precedence (env `DOCS_EXPORT` > `docs/context/doc_export.policy` >
 ## Last verified
 
 2026-12-04 — stage 3 re-pointed at `export_docs_formats.sh`: a full run reports
-`stage 3/3 formats: EXPORTED` with the exporter's count, `--check` reports
+`stage 5/5 formats: EXPORTED` with the exporter's count, `--check` reports
 `CHECK PASS` on a fresh tree (exit `0`), exits `1` with a backdated sibling, and
 exits `7` with `DOCS_EXPORT=0` (UNVERIFIED). All eight class instances have
 `.html` + `.pdf` siblings that validate clean.

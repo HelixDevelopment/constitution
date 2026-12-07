@@ -51,7 +51,13 @@
 #
 # Determinism
 #   The verdict of this entry point is the bench's own determinism check: BENCH_N repeats must produce
-#   one canonical hash (§11.4.50). Timing is excluded from the canonical form and reported separately.
+#   one canonical hash (§11.4.50). The hash covers the STABLE projection only — id, kind, class, route,
+#   verdict, calls — because bytes/est_tokens are measured over a LIVE, MUTABLE working tree and are
+#   therefore not deterministic by construction (measured 2026-12-06: three consecutive repeats of the
+#   same query returned 190346 B / 191417 B / 192586 B while 89 files of this repository changed during
+#   the run). Timing is excluded from the hash and reported separately, and the volume columns are
+#   reported per repeat (summary.txt `volume:` line) but never asserted — see the harness's DETERMINISM
+#   block for why pinning the input is not available for the CodeGraph/Lumen routes.
 #
 # Cross-references
 #   §11.4.27  test-type breadth — this file is the `benchmarking` type's entry point
@@ -126,11 +132,16 @@ else
 fi
 
 # ---- assertion 2: determinism (§11.4.50) — the harness exits 0 only when every repeat's canonical hash
-# is identical; a divergent run means the numbers are NOT evidence.
+# is identical over the STABLE columns. The volume columns are reported next to it, never asserted: their
+# input is the live tree, so asserting them would make the verdict a property of tree churn, not of the
+# instrument (the measured root cause is in the harness's DETERMINISM block).
 if [ "$RC" -eq 0 ]; then
-  echo "PASS benchmarking.determinism $N repeat(s) produced one canonical hash: $(head -1 "$OUT/canonical.sha256" 2>/dev/null)"
+  echo "PASS benchmarking.determinism $N repeat(s) produced one canonical hash over the stable columns (id,kind,class,route,verdict,calls): $(head -1 "$OUT/canonical.sha256" 2>/dev/null)"
+  grep -m1 '^volume: ' "$OUT/summary.txt" 2>/dev/null | sed 's/^/# /'
 else
-  fail "benchmarking.determinism the $N repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence"
+  sed -n 's/^\(determinism:.*\)/# \1/p' "$OUT/summary.txt" 2>/dev/null | head -1
+  grep -m1 '^volume: BLIND' "$OUT/summary.txt" 2>/dev/null | sed 's/^/# /'
+  fail "benchmarking.determinism the $N repeat(s) DIVERGED over the stable columns, or the volume metric was blind — a non-deterministic measurement is not evidence"
 fi
 
 # ---- assertion 3: CONTROL NEEDLE (§11.4.201(7)(b)) — the table must really contain one row per declared

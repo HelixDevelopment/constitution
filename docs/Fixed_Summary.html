@@ -178,8 +178,8 @@
 <h1 class="title">Fixed_Summary</h1>
 </header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 1 <strong>Last modified:</strong>
-2026-12-07T11:15:49Z</p>
+<p><strong>Revision:</strong> 2 <strong>Last modified:</strong>
+2026-12-07T13:44:08Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +195,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>46</td>
+<td>49</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -205,22 +205,22 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Feature</td>
 <td>Implemented (→ Fixed.md)</td>
-<td>3</td>
+<td>4</td>
 </tr>
 <tr>
 <td>Task</td>
 <td>Completed (→ Fixed.md)</td>
-<td>40</td>
+<td>43</td>
 </tr>
 <tr>
 <td>Task</td>
 <td>Obsolete (→ Fixed.md)</td>
-<td>2</td>
+<td>6</td>
 </tr>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>92</strong></td>
+<td><strong>103</strong></td>
 </tr>
 </tbody>
 </table>
@@ -368,13 +368,24 @@ cm_oracle_strategy_named_and_independent.sh</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
+<td>CON-046 — auto-commit tooling downgraded the Containers submodule
+pin (724d818); restored in 84084a2</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
 <td>CON-054 — five default-tier multitrack guard tests build their RED
 artifact from ‘git show HEAD:’ and fail on main</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>13</td>
+<td>14</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -385,7 +396,7 @@ artifact from ‘git show HEAD:’ and fail on main</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>14</td>
+<td>15</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -397,7 +408,7 @@ prints nothing</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>15</td>
+<td>16</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -408,7 +419,7 @@ equivalent mutant on this path (review R2-8, nit)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>16</td>
+<td>17</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -419,7 +430,7 @@ note named the wrong importer and a test that does not cover it</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>17</td>
+<td>18</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -431,7 +442,7 @@ a standalone clone</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>18</td>
+<td>19</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -442,7 +453,7 @@ whole test (review F3)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>19</td>
+<td>20</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -453,7 +464,7 @@ consumer data, not converted (review F13)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>20</td>
+<td>21</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -464,7 +475,7 @@ dependency is present (review F12)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>21</td>
+<td>22</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -476,7 +487,7 @@ A)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>22</td>
+<td>23</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -487,7 +498,7 @@ a root cause (inventory class C)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>23</td>
+<td>24</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -499,7 +510,7 @@ D)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>24</td>
+<td>25</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -510,7 +521,7 @@ siblings (mock override, honest SKIP) (review R2-4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>25</td>
+<td>26</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -521,7 +532,7 @@ still says the /constitution command is planned, not landed</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>26</td>
+<td>27</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -532,7 +543,7 @@ by /bin/sh tests (dash syntax error)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>27</td>
+<td>28</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -543,7 +554,7 @@ standalone canon, and leaked RED_MODE=0 into redpin’s children</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>28</td>
+<td>29</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -554,7 +565,7 @@ absent under a clean environment and exited 2</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>29</td>
+<td>30</td>
 <td>low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -565,7 +576,7 @@ with AF_UNIX path too long under a deep TMPDIR</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>30</td>
+<td>31</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -577,7 +588,7 @@ snapshot</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>31</td>
+<td>32</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -589,7 +600,7 @@ cm_github_issues_source_anchor_wired.sh:334 eval as UNCOVERED since
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>32</td>
+<td>33</td>
 <td>high</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -601,7 +612,7 @@ stripped</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>33</td>
+<td>34</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -613,7 +624,7 @@ untracked</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>34</td>
+<td>35</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -625,7 +636,7 @@ only</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>35</td>
+<td>36</td>
 <td>low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -637,7 +648,7 @@ while calling it a SKIP</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>36</td>
+<td>37</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -649,7 +660,7 @@ gates</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>37</td>
+<td>38</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -660,7 +671,7 @@ garbled on git 2.53.0, so every stash land is refused</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>38</td>
+<td>39</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -671,7 +682,7 @@ garbled on git 2.53.0, so every stash land is refused</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>39</td>
+<td>40</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -682,7 +693,7 @@ literal backslash-n into a newline</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>40</td>
+<td>41</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -693,7 +704,7 @@ point matched by the closed operator list, not every decision point</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>41</td>
+<td>42</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -704,7 +715,7 @@ no fixture makes git fail (reviewer mutants Y12, Y14 survive)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>42</td>
+<td>43</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -716,7 +727,7 @@ Y6 survive)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>43</td>
+<td>44</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -728,7 +739,7 @@ stash_index_unpatched, vehicle items left Queued</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>44</td>
+<td>45</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -740,7 +751,7 @@ openers: a commented opener before the real list merges into one match
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>45</td>
+<td>46</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -752,7 +763,7 @@ without a lock; a concurrent –force build of the same key could lose its
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>46</td>
+<td>47</td>
 <td>Low</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -764,7 +775,7 @@ default (fkidx1,resolve1) follow the CON-147 Option A runner default
 <td>UNSET</td>
 </tr>
 <tr>
-<td>47</td>
+<td>48</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -776,7 +787,7 @@ survives)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>48</td>
+<td>49</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -788,7 +799,7 @@ echoes it through san (cut -c1-200)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>49</td>
+<td>50</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -800,7 +811,7 @@ review M1)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>50</td>
+<td>51</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -812,7 +823,7 @@ survives)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>51</td>
+<td>52</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -824,7 +835,7 @@ survives)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>52</td>
+<td>53</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -835,7 +846,7 @@ main() of the decision-mutant census (reviewer mutant RI survives)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>53</td>
+<td>54</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -846,7 +857,7 @@ the three historical phrases (reviewer mutant RH survives)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>54</td>
+<td>55</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -857,7 +868,7 @@ mutant is KILLED-TIMEOUT is flagged STALE</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>55</td>
+<td>56</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -868,7 +879,7 @@ twice instead of refusing it</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>56</td>
+<td>57</td>
 <td>Low</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -880,7 +891,7 @@ test</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>57</td>
+<td>58</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -891,7 +902,7 @@ main</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>58</td>
+<td>59</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -902,7 +913,7 @@ main</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>59</td>
+<td>60</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -913,7 +924,7 @@ on bash 5.2: record it (review R2-F4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>60</td>
+<td>61</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -924,7 +935,7 @@ refusal case; two suites missing from SUITES (review R2-F5)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>61</td>
+<td>62</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -935,7 +946,7 @@ swapped) survives all five suites (review R2-F6)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>62</td>
+<td>63</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -947,7 +958,7 @@ README, contradicting the R18 ‘no orphan under docs/’ claim (section
 <td>UNSET</td>
 </tr>
 <tr>
-<td>63</td>
+<td>64</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -959,7 +970,7 @@ CM-README-DOC-ENTRYPOINT-COMPLETE (silent gate debt, section
 <td>UNSET</td>
 </tr>
 <tr>
-<td>64</td>
+<td>65</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -970,7 +981,7 @@ none-doc-only’, which is not an item id (section 11.4.293(A))</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>65</td>
+<td>66</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -981,7 +992,7 @@ revisions only up to R14 (R15 to R23 missing)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>66</td>
+<td>67</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -993,7 +1004,7 @@ round 2)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>67</td>
+<td>68</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1018,7 +1029,7 @@ docs/qa/con-312/VERIFICATION.md.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>68</td>
+<td>69</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1029,7 +1040,7 @@ items.created_at; restore-created-at repairs rewritten rows</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>69</td>
+<td>70</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1042,7 +1053,7 @@ bootstrap)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>70</td>
+<td>71</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1054,7 +1065,7 @@ of 2026-11-05)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>71</td>
+<td>72</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1065,7 +1076,7 @@ atomically across rows (documented in its header)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>72</td>
+<td>73</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1077,7 +1088,7 @@ gate CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>73</td>
+<td>74</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1088,7 +1099,7 @@ cases) is unclear (review F4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>74</td>
+<td>75</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1100,7 +1111,7 @@ hides a commit (CON-425 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>75</td>
+<td>76</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1112,7 +1123,7 @@ F3)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>76</td>
+<td>77</td>
 <td>low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1124,7 +1135,18 @@ review F4)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>77</td>
+<td>78</td>
+<td>High</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-443 — Drift-seam checks do not run on the pull-request landing
+path (GitHub PR merges bypass land_vehicle.sh publish step 6b)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>79</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1137,7 +1159,7 @@ review F1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>78</td>
+<td>80</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1150,7 +1172,18 @@ SKIP (fc097 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>79</td>
+<td>81</td>
+<td>High</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-496 — Declare pull-request delivery (§11.4.297) for this
+repository and its own submodules (operator decision 2026-11-16)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>82</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1163,7 +1196,7 @@ word (rehearsal B-M1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>80</td>
+<td>83</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1175,7 +1208,19 @@ included) (rehearsal B-M2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>81</td>
+<td>84</td>
+<td>Medium</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-523 — CON-443 review F2: drift checks run from the candidate
+tree, so a pull request that rewrites its own check passes while stale;
+state the limit and consider running the base tree’s copy</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>85</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1186,7 +1231,19 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>82</td>
+<td>86</td>
+<td>Low</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-553 — Multiforge r4 follow-up U3: the fg_scrub multi-line test
+checks substrings, not the exact output, so reviewer mutants V2 (lines
+joined by a space) and V3 (blank lines dropped) survive</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>87</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1199,7 +1256,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>83</td>
+<td>88</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1211,7 +1268,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>84</td>
+<td>89</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1222,7 +1279,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>85</td>
+<td>90</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1233,7 +1290,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>86</td>
+<td>91</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1245,7 +1302,7 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>87</td>
+<td>92</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1256,7 +1313,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>88</td>
+<td>93</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1267,7 +1324,7 @@ was fixed</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>89</td>
+<td>94</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1278,7 +1335,7 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>90</td>
+<td>95</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1304,7 +1361,7 @@ production tag.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>91</td>
+<td>96</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1332,7 +1389,228 @@ a clean checkout.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>92</td>
+<td>97</td>
+<td>high</td>
+<td>Implemented (→ Fixed.md)</td>
+<td>Feature</td>
+<td>—</td>
+<td>CON-638 — Constitution setup/pull and periodic actions insert the
+Ask DeepWiki badge into a consumer’s main README, pointing at that
+project’s own DeepWiki URL, ONLY when the main repo or one of its
+declared upstreams is verified indexed via the DeepWiki MCP endpoint
+(the web UI is bot-gated and cannot discriminate). Badge IMAGE is
+shields.io so it renders; detection ‘cannot determine’ is an honest
+SKIP, never a negative verdict.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>98</td>
+<td>High</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-644 — <strong>Reported-Via:</strong> §11.4.202 reporting
+directive <code>issue</code> on 2026-12-05T08:22:58Z
+<strong>Reported-By:</strong> Conductor <strong>What (the report,
+verbatim):</strong> Measured 2026-12-05 on 2cf6ae35 with git submodule
+status: all 27 declared submodules are uninitialised (every row carries
+the ‘-’ prefix), e.g. submodules/llmctl, submodules/containers,
+submodules/claude_toolkit, submodules/continuum, submodules/docs_chain,
+submodules/design-toolkit, submodules/anti_bluff,
+submodules/helix_perf_cache. The declared/linked count of 27/27 is what
+the Submodules badge checks (scripts/badges/compute_badges.sh –facts
+prints SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27), which is a
+.gitmodules-vs-gitlink consistency check and NOT an initialisation
+check; the badge therefore reads green while none of the capability
+behind those 27 repositories is present. Concrete downstream effects
+measured on this tree: scripts/jev/* requires llmctl and
+claude-providers for the decision layer (§11.4.277-§11.4.291), so the
+decision layer is unavailable; the CHANGELOG entry for 2026-12-05
+records that claude_toolkit’s jev-gate.sh ‘is not checked out in this
+worktree’ so its live failover evidence could not be re-run;
+scripts/codegraph requires the codegraph CLI, submodules/containers is
+required by the PenPot/design stack (§11.4.220). Nothing in
+scripts/gates asserts ‘capability X is registered but its submodule is
+absent, therefore record the capability as unavailable’ — the absence is
+silent until something fails. Fix: a gate that, per declared capability
+(see docs/services/CAPABILITY_MATRIX.md), resolves the required
+submodule and reports PRESENT/ABSENT with the capability’s status, so an
+uninitialised tree yields an explicit ‘capabilities unavailable’ list
+rather than a green badge. Acceptance: on this exact worktree the gate
+names llmctl, containers, claude_toolkit and every other
+required-but-absent repository and the affected capabilities, and exits
+non-zero in a mode where those capabilities are claimed.
+<strong>Affected scope / file-scope manifest:</strong> new gate over
+.gitmodules vs git submodule status vs required-capability map;
+docs/services/CAPABILITY_MATRIX.md; scripts/badges/compute_badges.sh
+(Submodules badge semantics) <strong>Reproduction / context:</strong>
+UNKNOWN: not stated in the report — a reproduction MUST be established
+before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+<strong>Acceptance criteria:</strong> The reported behaviour is resolved
+AND proven by captured physical evidence on a clean deployment (§11.4.5
+/ §11.4.69 / §11.4.108), with a permanent regression guard
+(§11.4.135).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>99</td>
+<td>Medium</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-647 — <strong>Reported-Via:</strong> §11.4.202 reporting
+directive <code>issue</code> on 2026-12-05T08:23:14Z
+<strong>Reported-By:</strong> Conductor <strong>What (the report,
+verbatim):</strong> Measured 2026-12-05 on 2cf6ae35 by running
+scripts/badges/compute_badges.sh –print: the Readiness badge reads
+‘readiness-ready-green’ while docs/qa/release-evidence/ does not exist
+and no §11.4.40 retest record and no §11.4.185 manual-QA confirmation
+exist for this tree. The colour is correct per its own contract —
+docs/BADGES.md states ‘Readiness: composite per §11.4.259(D): green only
+when every other badge is green’ and every OTHER badge (Version,
+Anchors, Groups, Gates 215/215 paired, Mutation 221, Progressive 312
+rules, Submodules 27/27 linked, Twins 7/7 current) is green — so the
+gauge measures build health, NOT the ten §11.4.260 production-readiness
+invariants whose source of truth is docs/PRODUCTION_READINESS.md
+(created by CON-670). Two distinct things share one word and a reader
+takes the stronger meaning. Fix: (1) a machine gate
+CM-PRODUCTION-READINESS-TRACKER-PRESENT that parses
+docs/PRODUCTION_READINESS.md and fails when a cell is green without an
+evidence pointer satisfying the §11.4.226 evidence-class floor for its
+defect layer; (2) either derive the Readiness badge from that tracker
+(green only when every invariant is green for every shipped component)
+or rename the current badge so it cannot be read as production
+readiness; (3) the tracker is already registered as the source of truth
+for the gauge by §11.4.260, so the gate is the missing seam, not a new
+doctrine. Acceptance: the gate fails on a seeded tracker with a green
+cell and no evidence pointer, and the README badge’s alt text or its
+derivation no longer implies the invariant set is satisfied.
+<strong>Affected scope / file-scope manifest:</strong>
+docs/PRODUCTION_READINESS.md; scripts/badges/compute_badges.sh;
+docs/BADGES.md; new gate
+scripts/gates/cm_production_readiness_tracker_present.sh + paired
+mutation test <strong>Reproduction / context:</strong> UNKNOWN: not
+stated in the report — a reproduction MUST be established before any fix
+(§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292) <strong>Acceptance
+criteria:</strong> The reported behaviour is resolved AND proven by
+captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 /
+§11.4.108), with a permanent regression guard (§11.4.135).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>100</td>
+<td>High</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-648 — <strong>Reported-Via:</strong> §11.4.202 reporting
+directive <code>issue</code> on 2026-12-05T08:23:15Z
+<strong>Reported-By:</strong> Conductor <strong>What (the report,
+verbatim):</strong> Measured 2026-12-05 on 2cf6ae35. Four artefacts that
+the corpus mandates as the recorded state of this project did not exist:
+docs/security/SLSA_LEVEL.md (§11.4.246),
+docs/services/CAPABILITY_MATRIX.md (§11.4.254 boot invariants +
+offered/required capabilities), docs/PRODUCTION_READINESS.md (§11.4.260
+component x invariant x evidence tracker) and docs/requests/history.md
+(§11.4.208 operator-request ledger). A grep for each path across the
+whole tree found only anchor and mirror prose (Constitution.md,
+CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, groups/<em>,
+progressive/rules/</em>) and no file, and no gate asserted presence —
+the 215 gates and 1870 documents were all green while four mandated
+records of record were simply missing. That is the §11.4.205 ‘if nobody
+implemented the seam, would anything catch it?’ test failing in the
+documentation layer, and it is the same class as the measured 2026-07-22
+governance finding that prose does not bind, seams do. CON-670 created
+the four documents; this item covers the missing seams for them: a
+presence-and-freshness gate per document (file exists, §11.4.44 revision
+header present, its evidence pointers resolve, and for the request
+ledger the newest row is newer than the newest commit elsewhere in the
+tree), wired into the pre-build sweep and the §11.4.32 constitution-pull
+verifier. Acceptance: deleting any one of the four files, or removing an
+evidence pointer inside one, makes the sweep fail; a control needle
+proves the gate can see an absent file rather than reporting a silent
+zero. <strong>Affected scope / file-scope manifest:</strong> new gates;
+scripts/post_update_hook.sh; scripts/verify-all-constitution-rules.sh;
+the four documents themselves <strong>Reproduction / context:</strong>
+UNKNOWN: not stated in the report — a reproduction MUST be established
+before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+<strong>Acceptance criteria:</strong> The reported behaviour is resolved
+AND proven by captured physical evidence on a clean deployment (§11.4.5
+/ §11.4.69 / §11.4.108), with a permanent regression guard
+(§11.4.135).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>101</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-651 — Measured 2026-12-05 on 2cf6ae35 while landing CON-670.
+Running the canonical document-sync engine
+(scripts/reporting/report_item.sh, which invokes the configured
+sync_command ‘scripts/workable-items/bin/workable-items export –db
+docs/workable_items.db –out-dir docs –no-formats’) regenerated
+docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44
+header: the committed versions began ‘# Issues_Summary’ then
+‘<strong>Revision:</strong> 23’ and ‘<strong>Last modified:</strong>
+2026-12-04T21:39:08Z’ (and ‘# Fixed_Summary’ with Revision 17), and
+after the export those two lines were gone (git diff HEAD~1 –
+docs/Fixed_Summary.md shows exactly ‘-<strong>Revision:</strong> 17 /
+-<strong>Last modified:</strong> …’ as the only removals).
+docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is
+specific to the two SUMMARY generators, not to the exporter as a whole.
+Consequences: §11.4.44 requires every IN-scope tracked Markdown document
+to carry the header, and §11.4.53/§11.4.19 make these summaries
+mandatory companions regenerated on every change — so the canonical,
+mandated path (regenerate from the DB) produces a document that violates
+a pre-build gate, and the only way to keep the gate green is to
+hand-author a header the generator will strip again on the next run.
+scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED
+with ‘no §11.4.44 Revision header within the first 40 lines — nothing
+written (this script never creates a header)’. Fix: make the summary
+generation emit the header (revision carried forward and incremented,
+timestamp set at generation), so that regeneration is idempotent with
+respect to §11.4.44; add a paired regression test that runs the export
+twice and asserts the header survives with a rising revision; and add
+the header assertion to the summary generator’s own gate rather than
+relying on a downstream check. Acceptance: the export, run twice on the
+same tree, leaves both summaries with a §11.4.44 header and a strictly
+increasing Revision, and no human hand-edit is needed to keep the
+pre-build sweep green. <strong>Affected scope / file-scope
+manifest:</strong> scripts/workable-items (export/summary generator);
+docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
+the summary gate</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>102</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-652 — Commit fce6556f (a ruff lint cleanup claiming behaviour
+proven unchanged) wrapped the two implicitly concatenated literals of
+tree_ident’s git submodule foreach command in parentheses INSIDE the
+argv list, so git received two arguments instead of one; git
+concatenates them into a broken sh -c command, foreach returns 128,
+tree_ident fail-closes to dirty=unknown and main() returns
+PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised
+submodule, so no such run can ever be a section 11.4.40 full retest.
+Reproduced in isolation on a clean two-commit fixture with one submodule
+(sub dir): two args -&gt; rc 128 ‘run_command returned non-zero status’;
+one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
+assertion reaches rc 10 for this reason.</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>103</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>

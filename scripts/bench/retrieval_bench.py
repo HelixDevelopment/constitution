@@ -24,7 +24,7 @@ Usage
                       a Lumen index is keyed to the absolute root it was built for
   --n                 determinism repeats (§11.4.50): every repeat must produce an identical
                       canonical result set, or the run FAILS (exit 1) — timing is excluded from
-                      the canonical form and reported separately
+                      the canonical form and reported separately (see DETERMINISM below)
   --no-read           skip the full-file read leg of route (a) (measures grep alone)
   --lumen-timeout     per-query Lumen timeout in seconds (default 120)
 
@@ -39,13 +39,33 @@ Inputs (golden JSON) — one object per question:
   runs, so no route gets a better prompt than another (§11.4.6).
 
 Outputs  <out>/results.tsv        deterministic, sorted by (id, route), no timestamps
-         <out>/summary.txt        one-line verdict summary + per-route aggregates
-         <out>/canonical.sha256   sha256 of the canonical result set (the determinism evidence)
+         <out>/summary.txt        one-line verdict summary + per-route aggregates + the
+                                  volume report (see DETERMINISM)
+         <out>/canonical.sha256   sha256 of the STABLE projection (the determinism evidence)
          <out>/raw/<id>.<route>.out the exact bytes each route returned (the raw evidence)
          <out>/raw/<id>.<route>.meta TSV: calls, bytes, wall seconds, exit/latency note
 
-Exit codes  0 every repeat identical (the measurement is trustworthy)
-            1 the repeats DIVERGED (non-deterministic measurement — the numbers are not evidence)
+DETERMINISM (§11.4.50) — which columns are asserted, and why not all of them
+  The canonical hash covers the STABLE projection only: id, kind, class, route, VERDICT and
+  CALLS. Those are the semantic outcome of a measurement and are reproducible by construction.
+  The volume columns (bytes, est_tokens) are NOT in the hash and are REPORTED per repeat instead.
+  Reason (measured 2026-12-06, §11.4.102 root cause, not a tolerance): the routes measure a LIVE,
+  MUTABLE tree. `bytes` for route (a) is len(rg output + one file read) over ./ — 89 files of this
+  repository changed while a default run was in flight, so the same query returned 190346 B,
+  191417 B and 192586 B in three consecutive repeats. A quantity whose INPUT changes during the
+  measurement is not a deterministic quantity, so asserting equality on it makes the verdict a
+  property of tree churn rather than of the instrument (§11.4.50 says nothing about tolerating a
+  flake; §11.4.248 says such a test is the defect). Pinning the input instead of dropping the
+  column is not available: routes (b) and (c) answer from a CodeGraph/Lumen index keyed to the
+  real project root, so a snapshot would have to be re-indexed (minutes) before it could be
+  measured. The exclusion is bounded, not silent: the volume columns stay in every evidence file,
+  their per-repeat totals are printed, and a run in which NO route reports a byte is rejected
+  (exit 1, `volume instrument blind`) so the excluded metric cannot rot into a constant zero.
+
+Exit codes  0 every repeat identical (the measurement is trustworthy) AND the volume columns are
+              live (at least one route returned bytes)
+            1 the repeats DIVERGED (non-deterministic measurement — the numbers are not evidence),
+              or the volume measurement is blind (every route reported 0 B)
             2 usage / missing input / no route could run at all
 
 Side effects  read-only: runs rg/codegraph/lumen queries. Route (c) uses `lumen search`, whose
@@ -67,6 +87,20 @@ import sys
 import time
 
 ROUTES = ("grep", "codegraph", "lumen")
+
+# Result-row columns: id, kind, class, route, verdict, calls, bytes, est_tokens, note.
+# STABLE is the projection the determinism assertion hashes (§11.4.50): a semantic outcome that is
+# reproducible by construction. VOLUME is measured over a live, mutable working tree, so it is
+# reported per repeat and never asserted equal (see the DETERMINISM block in the module docstring
+# for the measured root cause and for why pinning the input is not available here).
+STABLE = (0, 1, 2, 3, 4, 5)
+VOLUME = (6, 7)
+
+
+def fingerprint(rows, cols):
+    """sha256 over one projection of the result rows, columns in the given order."""
+    text = "\n".join("\t".join(str(row[i]) for i in cols) for row in rows)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def run(cmd, cwd, timeout):
@@ -234,6 +268,7 @@ def main():
     os.makedirs(os.path.join(a.out, "raw"), exist_ok=True)
 
     canon_runs = []
+    volume_runs = []
     for rep in range(1, a.n + 1):
         rows = []
         for q in sorted(questions, key=lambda x: x["id"]):
@@ -251,14 +286,20 @@ def main():
                              f"verdict\t{r['verdict']}\nnote\t{r['note']}\n")
                 rows.append((q["id"], q["kind"], q.get("class", "-"), route, r["verdict"],
                              r["calls"], r["bytes"], round(r["bytes"] / 4.0), r["note"]))
-        canon = hashlib.sha256("\n".join("\t".join(str(c) for c in row[:8]) for row in rows).encode()).hexdigest()
+        canon = fingerprint(rows, STABLE)
         with open(os.path.join(a.out, f"results.rep{rep}.tsv"), "w") as fh:
             fh.writelines(["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
                           + ["\t".join(str(c) for c in row) + "\n" for row in rows])
         canon_runs.append((rep, canon, rows))
+        volume_runs.append((rep, fingerprint(rows, VOLUME),
+                            {route: sum(row[6] for row in rows if row[3] == route) for route in ROUTES}))
         print(f"repeat {rep}/{a.n} canonical={canon[:16]}")
 
     same = len({c for _, c, _ in canon_runs}) == 1
+    volume_same = len({v for _, v, _ in volume_runs}) == 1
+    # Control needle (§11.4.201(7)(b)) for the REPORTED-only metric: an excluded column that silently
+    # rotted into a constant zero would make "not asserted" indistinguishable from "not measured".
+    volume_blind = all(t == 0 for _, _, tots in volume_runs for t in tots.values())
     rows = canon_runs[0][2]
     with open(os.path.join(a.out, "results.tsv"), "w") as fh:
         fh.writelines(["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
@@ -273,7 +314,12 @@ def main():
         b["bytes"] += row[6]
         b[row[4]] += 1
         b["n"] += 1
-    lines = [f"determinism: {'IDENTICAL' if same else 'DIVERGED'} (n={a.n}, canonical={canon_runs[0][1][:16]})"]
+    lines = [
+        (
+            f"determinism: {'IDENTICAL' if same else 'DIVERGED'} "
+            f"(n={a.n}, canonical={canon_runs[0][1][:16]}, columns=id,kind,class,route,verdict,calls)"
+        )
+    ]
     for route in ROUTES:
         b = agg.get(route)
         if not b:
@@ -291,10 +337,23 @@ def main():
             secs = "?"
         timeline.append(f"{row[0]}/{row[3]}={secs}s")
     lines.append("wall_seconds (excluded from the canonical hash): " + " ".join(timeline))
+    # The volume columns are evidence, not an assertion: reported every repeat so a human (or a later
+    # gate) can SEE the tree move, and never turned into a flake by comparing them across repeats.
+    per_route = " ".join(
+        f"{route}=" + "/".join(str(tots[route]) for _, _, tots in volume_runs) for route in ROUTES
+    )
+    lines.append(
+        "volume: " + ("STABLE" if volume_same else "VOLATILE")
+        + " (live tree; bytes/est_tokens are REPORTED, never asserted — see DETERMINISM) bytes-per-repeat "
+        + per_route
+    )
+    if volume_blind:
+        lines.append("volume: BLIND — every route reported 0 B on every repeat; the reported metric "
+                     "measures nothing, so this run is not evidence")
     with open(os.path.join(a.out, "summary.txt"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
-    return 0 if same else 1
+    return 0 if (same and not volume_blind) else 1
 
 
 if __name__ == "__main__":

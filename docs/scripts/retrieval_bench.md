@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T02:10:00Z |
+| Last modified | 2026-12-07T13:48:11Z |
 | Status | active |
 
 ## Table of contents
@@ -69,6 +69,17 @@ gets a better prompt than another (§11.4.6).
   (§11.4.50). Determinism required two fixes found by this very measurement: `rg` must run
   `-j 1 --sort path` (parallel traversal changes which file is "top-ranked" between runs), and the
   read leg is capped so one accidental documentation hit cannot dominate.
+* **Which columns the hash covers, and why not all of them.** The canonical hash is taken over the
+  STABLE projection only — `id`, `kind`, `class`, `route`, `verdict`, `calls` — because those are the
+  semantic outcome of a measurement. `bytes` and `est_tokens` are measured over a LIVE, MUTABLE working
+  tree and are therefore not deterministic *by construction*: measured 2026-12-06, the same `grep`
+  question returned 190346 B / 191417 B / 192586 B in three consecutive repeats while 89 files of the
+  checkout changed during the run, and the old hash (bytes included) reported `DIVERGED` — a verdict
+  about tree churn, not about the instrument. Pinning the input is not available: `codegraph` and
+  `lumen` answer from an index keyed to the real project root, so a snapshot would have to be
+  re-indexed before it could be measured. The volume columns are instead REPORTED per repeat
+  (`summary.txt` `volume:` line, `VOLATILE`/`STABLE`) and a run in which no route reports a byte exits
+  `1` (`volume: BLIND`), so the reported metric cannot rot into a constant zero.
 * **An empty result is not "absent".** `EMPTY` is its own verdict; it is never counted as a gold
   miss without a control (§11.4.273).
 * **Lumen's freshness pass is part of the cost** — `lumen search` may incrementally index the target
@@ -79,8 +90,9 @@ gets a better prompt than another (§11.4.6).
 
 ```text
 <out>/results.tsv        id, kind, class, route, verdict, calls, bytes, est_tokens, note (sorted, no timestamps)
-<out>/summary.txt        determinism verdict + per-route aggregates + per-cell wall seconds
-<out>/canonical.sha256   the determinism evidence
+<out>/summary.txt        determinism verdict (canonical columns named) + per-route aggregates + volume
+                         per repeat + per-cell wall seconds
+<out>/canonical.sha256   the determinism evidence (the STABLE projection)
 <out>/raw/<id>.<route>.out    the exact bytes the route returned
 <out>/raw/<id>.<route>.meta   calls / bytes / secs / verdict / note
 ```text
@@ -92,6 +104,8 @@ gets a better prompt than another (§11.4.6).
 
 ## Last verified
 
-2026-12-05 — on this repository, 7 questions × 3 routes × 3 repeats; determinism IDENTICAL after the
-`rg` ordering + read-cap fixes; Lumen recorded `BLOCKED` with the measured embedder latency
-(20–30 s/request at load average 29).
+2026-12-06 — on this repository, 7 questions × 3 routes × 3 repeats, executed **while the working tree
+was being edited on purpose**: `determinism: IDENTICAL` over the stable columns,
+`volume: VOLATILE` (grep bytes moved between repeats, reported and not asserted). Lumen still recorded
+`BLOCKED` with the measured embedder latency (20–84 s/request at load average 29). Earlier (2026-12-05):
+determinism IDENTICAL after the `rg` ordering + read-cap fixes.
