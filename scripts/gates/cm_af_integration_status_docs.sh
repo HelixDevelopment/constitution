@@ -57,8 +57,14 @@ GATE="CM-AF-INTEGRATION-STATUS-DOCS"
 ANCHOR="11.4.45"
 VOCAB=(PASS FAIL SKIP PENDING_FORENSICS OPERATOR-BLOCKED)
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_AF_INTEGRATION_STATUS_DOCS_ROOT:-}"
-docs="${CM_AF_INTEGRATION_STATUS_DOCS_DOCS:-}"
+# verdict-affecting ambient overrides are guarded (§11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ a temp path)
+# An unhonoured value is IGNORED and the real default used (fail closed): a stray 
+# CM_AF_INTEGRATION_STATUS_DOCS_ROOT pointed at an empty tree can never turn this verdict into PASS.
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set root CM_AF_INTEGRATION_STATUS_DOCS_ROOT "" path
+cm_gate_env_set docs CM_AF_INTEGRATION_STATUS_DOCS_DOCS "" path
 verbose=0
 
 while [ $# -gt 0 ]; do

@@ -35,6 +35,10 @@ ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+# This harness points the gate at a fixture translation directory and at the explicitly-disabled
+# declaration (CM_TRANSLATION_DIR=-) through the environment: a guarded override
+# (scripts/lib/gate_env_override.sh) is honoured only under the test switch, which is what this is.
+export HELIX_TEST_MODE=1
 
 mk_driver() {
     mkdir -p "$(dirname "$1")"

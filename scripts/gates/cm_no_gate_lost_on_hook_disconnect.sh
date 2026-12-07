@@ -26,6 +26,10 @@
 #                              (default: scripts/commit-push-all.sh)
 #   CM_DEFERRAL_MARKER         the deferral-record marker the script must use
 #                              (default: DEFERRED:)
+#   All three select WHAT is compared, so each is verdict-affecting and is a
+#   TEST SEAM only: a value is honoured only under HELIX_TEST_MODE=1
+#   (scripts/lib/gate_env_override.sh); with the switch off the defaults above
+#   are used and the ambient value is ignored with a stderr note (§11.4.201(6)).
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
 #   stdout : `VERDICT: PASS|FAIL|BLIND|SKIP` + one line per finding
@@ -69,9 +73,13 @@ done
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-HOOK_REL="${CM_PRESERVED_HOOK:-scripts/hooks/pre-push}"
-SCRIPT_REL="${CM_HOOK_VALIDATION_SCRIPT:-scripts/commit-push-all.sh}"
-MARKER="${CM_DEFERRAL_MARKER:-DEFERRED:}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set HOOK_REL CM_PRESERVED_HOOK scripts/hooks/pre-push value
+cm_gate_env_set SCRIPT_REL CM_HOOK_VALIDATION_SCRIPT scripts/commit-push-all.sh value
+cm_gate_env_set MARKER CM_DEFERRAL_MARKER 'DEFERRED:' value
 [ -n "$MARKER" ] || blind "CM_DEFERRAL_MARKER is empty"
 
 hook="$ROOT/$HOOK_REL"

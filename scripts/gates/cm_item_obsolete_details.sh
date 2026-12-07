@@ -79,13 +79,21 @@ set -uo pipefail
 GATE="CM-ITEM-OBSOLETE-DETAILS"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
-ROOT="${CM_OBSOLETE_ROOT:-}"
-TRACKERS="${CM_OBSOLETE_TRACKERS:-docs/Fixed.md docs/Issues.md}"
-STATUS_PREFIX="${CM_OBSOLETE_STATUS_PREFIX:-Obsolete}"
-FIELD="${CM_OBSOLETE_FIELD:-**Obsolete-Details:**}"
-WINDOW="${CM_OBSOLETE_WINDOW:-8}"
-REQUIRE_NONEMPTY="${CM_OBSOLETE_REQUIRE_NONEMPTY:-1}"
-QUIET="${CM_OBSOLETE_QUIET:-0}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# Every one of these decides what counts as an obsolete item and whether its details are checked: the root is the scan
+# root (path), the trackers are ROOT-RELATIVE file names, and the rest are the status literal, the required field, the
+# look-ahead window, the non-empty requirement and the quiet flag (values). --root/--trackers/--window/--quiet stay honoured.
+cm_gate_env_set ROOT CM_OBSOLETE_ROOT "" path
+cm_gate_env_set TRACKERS CM_OBSOLETE_TRACKERS "docs/Fixed.md docs/Issues.md" value
+cm_gate_env_set STATUS_PREFIX CM_OBSOLETE_STATUS_PREFIX "Obsolete" value
+cm_gate_env_set FIELD CM_OBSOLETE_FIELD "**Obsolete-Details:**" value
+cm_gate_env_set WINDOW CM_OBSOLETE_WINDOW "8" value
+cm_gate_env_set REQUIRE_NONEMPTY CM_OBSOLETE_REQUIRE_NONEMPTY "1" value
+cm_gate_env_set QUIET CM_OBSOLETE_QUIET "0" value
 
 while [ $# -gt 0 ]; do
     case "$1" in

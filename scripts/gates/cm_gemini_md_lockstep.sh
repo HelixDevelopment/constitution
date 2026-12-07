@@ -98,7 +98,13 @@ while [ $# -gt 0 ]; do
 done
 [ -d "$ROOT" ] || { echo "${GATE}: BLIND -- root not found: $ROOT" >&2; exit 2; }
 ROOT="$(cd "$ROOT" && pwd)"
-SCAN="${CM_ANCHOR_BLOCK_SCAN:-$HERE/lib/anchor_block_scan.py}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+# The shared extractor decides every block it reports, so a substituted extractor forges the verdict: only the one
+# shipped beside this gate is a legitimate target, anything else needs the test switch.
+cm_gate_env_set SCAN CM_ANCHOR_BLOCK_SCAN "$HERE/lib/anchor_block_scan.py" path --trusted "$HERE/lib/anchor_block_scan.py"
 [ -r "$SCAN" ] || { echo "${GATE}: BLIND -- shared extractor missing at $SCAN" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "${GATE}: BLIND -- python3 required by the shared extractor" >&2; exit 2; }
 [ -n "$CARRIERS" ] || CARRIERS="$ROOT/config/anchor_block_carriers.tsv"

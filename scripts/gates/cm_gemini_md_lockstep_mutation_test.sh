@@ -37,9 +37,11 @@
 #
 # ── Inputs ───────────────────────────────────────────────────────────────────
 #   CM_GEMINI_LOCKSTEP_GATE_UNDER_TEST  optional override of the gate path (the
-#   harness sets it for mutants). CM_ANCHOR_BLOCK_SCAN is pinned to the REAL
-#   extractor so a mutant living in a scratch dir is caught for the check it
-#   disables, never merely for being unable to find its sibling extractor.
+#   harness sets it for mutants). CM_ANCHOR_BLOCK_SCAN is pinned to a scratch COPY
+#   of the REAL extractor so a mutant living in a scratch dir is caught for the
+#   check it disables, never merely for being unable to find its sibling extractor
+#   (the gate guards that variable: a pin is honoured only under HELIX_TEST_MODE=1
+#   and under the temp root, which is exactly where the copy is made).
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
 #   `PASS:` / `FAIL:` lines per case and mutation, then `SUMMARY pass=N fail=M`.
@@ -69,10 +71,18 @@ command -v python3 >/dev/null 2>&1 || { echo "BLIND: python3 required for mutant
 
 REAL_SCAN="$HERE/lib/anchor_block_scan.py"
 [ -r "$REAL_SCAN" ] || { echo "BLIND: shared extractor missing at $REAL_SCAN" >&2; exit 2; }
-export CM_ANCHOR_BLOCK_SCAN="$REAL_SCAN"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_gemini_lock_mut.XXXXXX")" || exit 2
 trap 'rm -rf -- "${TMP:?}"' EXIT
+# This harness points gates at fixture roots and at a pinned extractor: a guarded override
+# (scripts/lib/gate_env_override.sh) is honoured only under the test switch, and a path only
+# under the temp root. Mutant copies live in $TMP, so a scratch copy of the REAL extractor is
+# what keeps a mutant BLIND-proof without weakening the gate's own guard.
+export HELIX_TEST_MODE=1
+mkdir -p "${TMP:?}/lib" || exit 2
+cp -p "$REAL_SCAN" "${TMP:?}/lib/anchor_block_scan.py" || exit 2
+PINNED_SCAN="${TMP:?}/lib/anchor_block_scan.py"
+export CM_ANCHOR_BLOCK_SCAN="$PINNED_SCAN"
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
@@ -146,7 +156,7 @@ expect() { # expect <case-id> <expected-rc> <fixture-mode> <gate>
     local id="$1" want="$2" mode="$3" gate="$4" d out rc
     d="$TMP/case_${id}_$(basename "$gate" .sh)"
     fixture "$d" "$mode"
-    out="$(CM_ANCHOR_BLOCK_SCAN="$REAL_SCAN" bash "$gate" --root "$d" --quiet 2>&1)"; rc=$?
+    out="$(CM_ANCHOR_BLOCK_SCAN="$PINNED_SCAN" bash "$gate" --root "$d" --quiet 2>&1)"; rc=$?
     if [ "$rc" -eq "$want" ]; then
         ok "${id} $(basename "$gate") -> exit $rc as expected"
     else

@@ -72,9 +72,17 @@ blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 
-INVOKE_RE="${CM_VALIDATION_INVOKE_RE:-(^|[^A-Za-z0-9_])(gate|gates/|sweep|mutation_test|pre_build|pre-build|verif|build-all|CM-[A-Z0-9])}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# Both lists decide what this gate looks at: a narrowed invoker regex or an emptied routine-script list would make
+# "no hook invokes a validation" true by construction. The hooks path is the scan root for check (i).
+cm_gate_env_set INVOKE_RE CM_VALIDATION_INVOKE_RE '(^|[^A-Za-z0-9_])(gate|gates/|sweep|mutation_test|pre_build|pre-build|verif|build-all|CM-[A-Z0-9])' value
 DEFAULT_SCRIPTS="scripts/commit-push-all.sh:scripts/push-all.sh:scripts/commit_all.sh"
-SCRIPTS="${CM_ROUTINE_PUSH_SCRIPTS-$DEFAULT_SCRIPTS}"
+cm_gate_env_set SCRIPTS CM_ROUTINE_PUSH_SCRIPTS "$DEFAULT_SCRIPTS" value
+cm_gate_env_set HOOKS_PATH CM_HOOKS_PATH "" path
 
 is_git=0
 git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 && is_git=1
@@ -98,10 +106,10 @@ done
 
 # ── (i) no AUTOMATIC hook invokes a validation ───────────────────────────────
 hooks_dir=""
-# An EMPTY CM_HOOKS_PATH is NOT an exemption: treating it as "no hooks path"
+# An EMPTY hooks path is NOT an exemption: treating it as "no hooks path"
 # would let a caller with a wired blocking hook hide it (§11.4.201(1)/(6)).
-if [ -n "${CM_HOOKS_PATH:-}" ]; then
-    hooks_dir="$CM_HOOKS_PATH"
+if [ -n "$HOOKS_PATH" ]; then
+    hooks_dir="$HOOKS_PATH"
 elif [ "$is_git" -eq 1 ]; then
     configured=$(git -C "$ROOT" config --get core.hooksPath 2>/dev/null || true)
     if [ -n "$configured" ]; then hooks_dir="$configured"

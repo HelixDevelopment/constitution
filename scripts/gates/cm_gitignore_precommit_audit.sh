@@ -87,17 +87,24 @@ set -uo pipefail
 GATE="CM-GITIGNORE-PRECOMMIT-AUDIT"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
-ROOT="${CM_GITIGNORE_ROOT:-}"
-IGNORE_FILE="${CM_GITIGNORE_FILE:-.gitignore}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# The root is a scan root; the rest are the forbidden-class EREs, the allowed exceptions, the required literals,
+# the ignore-file NAME (joined to the root, so value not path) and the quiet flag — every one decides the verdict.
+cm_gate_env_set ROOT CM_GITIGNORE_ROOT "" path
+cm_gate_env_set IGNORE_FILE CM_GITIGNORE_FILE ".gitignore" value
 
 CLASSES_DEFAULT='(^|/)\.env(\.[A-Za-z0-9_-]+)?$;(^|/)(id_rsa|id_ed25519|id_ecdsa)(\.pub)?$;\.(pem|key|p12|pfx)$;\.(pyc|class|so|exe|o)$;(^|/)__pycache__/;(^|/)node_modules/;\.(tmp|swp)$;(^|/)\.DS_Store$;(^|/)(coverage\.out|htmlcov)/'
 EXCEPTIONS_DEFAULT='(^|/)\.env\.example$'
 REQUIRED_RULES_DEFAULT='.env'
 
-CLASSES="${CM_GITIGNORE_CLASSES:-$CLASSES_DEFAULT}"
-EXCEPTIONS="${CM_GITIGNORE_IGNORE_EXCEPTIONS:-$EXCEPTIONS_DEFAULT}"
-REQUIRED_RULES="${CM_GITIGNORE_REQUIRED_RULES:-$REQUIRED_RULES_DEFAULT}"
-QUIET="${CM_GITIGNORE_QUIET:-0}"
+cm_gate_env_set CLASSES CM_GITIGNORE_CLASSES "$CLASSES_DEFAULT" value
+cm_gate_env_set EXCEPTIONS CM_GITIGNORE_IGNORE_EXCEPTIONS "$EXCEPTIONS_DEFAULT" value
+cm_gate_env_set REQUIRED_RULES CM_GITIGNORE_REQUIRED_RULES "$REQUIRED_RULES_DEFAULT" value
+cm_gate_env_set QUIET CM_GITIGNORE_QUIET "0" value
 
 while [ $# -gt 0 ]; do
     case "$1" in

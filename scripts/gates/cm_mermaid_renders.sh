@@ -88,12 +88,22 @@ set -u
 
 ROOT=""
 FILES=()
-JOBS="${MERMAID_JOBS:-4}"
 QUIET=0
 REPORT_NEEDLE=0
-MERMAID_CMD="${MERMAID_CMD:-mmdc}"
-MERMAID_MIN_SVG="${MERMAID_MIN_SVG:-600}"
-MERMAID_ROOTS="${MERMAID_ROOTS:-docs}"
+
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# Each of these decides the verdict: the renderer (a command NAME resolved on PATH, so value not path — a resolved
+# absolute path would defeat command -v), the minimum SVG size, the ROOT-RELATIVE scan roots and the job count. Guarding
+# straight into the canonical names means the renderer children (exported below) inherit ONLY the guarded values, never a
+# rejected ambient one.
+cm_gate_env_set JOBS MERMAID_JOBS "4" value
+cm_gate_env_set MERMAID_CMD MERMAID_CMD "mmdc" value
+cm_gate_env_set MERMAID_MIN_SVG MERMAID_MIN_SVG "600" value
+cm_gate_env_set MERMAID_ROOTS MERMAID_ROOTS "docs" value
 
 while [ $# -gt 0 ]; do
     case "$1" in

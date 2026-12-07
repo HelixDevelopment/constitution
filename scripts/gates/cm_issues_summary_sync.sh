@@ -56,9 +56,17 @@ set -uo pipefail
 GATE="CM-ISSUES-SUMMARY-SYNC"
 ANCHOR="11.4.12"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-root="${CM_ISSUES_SUMMARY_SYNC_ROOT:-}"
-wrapper="${CM_ISSUES_SUMMARY_SYNC_WRAPPER:-}"
-exports="${CM_ISSUES_SUMMARY_SYNC_EXPORTS:-enabled}"
+
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# The root is the scan root and the wrapper is the program whose presence is asserted; both are guarded with NO trusted
+# production path, because the shipped defaults (below) ARE the production values — --root/--wrapper/--exports stay honoured.
+cm_gate_env_set root CM_ISSUES_SUMMARY_SYNC_ROOT "" path
+cm_gate_env_set wrapper CM_ISSUES_SUMMARY_SYNC_WRAPPER "" path
+cm_gate_env_set exports CM_ISSUES_SUMMARY_SYNC_EXPORTS "enabled" value
 verbose=0
 
 while [ $# -gt 0 ]; do

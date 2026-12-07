@@ -63,9 +63,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-TDIR="${CM_TRANSLATION_DIR:-scripts/translation}"
-DRIVER_NAME="${CM_REVIEW_DRIVER:-review-translations.sh}"
-ENGINE_NAME="${CM_REVIEW_ENGINE:-review_translation.py}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# All three decide the verdict: the translation directory is ROOT-RELATIVE (joined as "$ROOT/$TDIR", so value not path —
+# a resolved absolute path would be mangled by the join; "-" means an explicit SKIP) and the two mechanism names are the
+# driver and the independent reviewer engine this gate asserts.
+cm_gate_env_set TDIR CM_TRANSLATION_DIR "scripts/translation" value
+cm_gate_env_set DRIVER_NAME CM_REVIEW_DRIVER "review-translations.sh" value
+cm_gate_env_set ENGINE_NAME CM_REVIEW_ENGINE "review_translation.py" value
 
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 note()  { echo "NOTE: mechanism CONTRACT only — that a given artifact WAS reviewed, and how well, needs a real credentialed run (§11.4.256 / §11.4.107(10))"; }

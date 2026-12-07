@@ -60,9 +60,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-TDIR="${CM_TRANSLATION_DIR:-scripts/translation}"
-PIPE_NAME="${CM_TRANSLATE_PIPELINE:-translate-pipeline.sh}"
-FOREIGN_RE="${CM_FOREIGN_ENGINE_RE:-translate\.google|googleapis\.com/translate|deepl\.com|api\.deepl|api\.openai\.com|api\.anthropic\.com}"
+# verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
+_ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+
+# All three decide the verdict: the translation directory is ROOT-RELATIVE (joined as "$ROOT/$TDIR", so value not path —
+# a resolved absolute path would be mangled by the join; "-" means an explicit SKIP), the pipeline is a file NAME inside
+# it, and the foreign-engine regex decides which engines count as foreign.
+cm_gate_env_set TDIR CM_TRANSLATION_DIR "scripts/translation" value
+cm_gate_env_set PIPE_NAME CM_TRANSLATE_PIPELINE "translate-pipeline.sh" value
+cm_gate_env_set FOREIGN_RE CM_FOREIGN_ENGINE_RE 'translate\.google|googleapis\.com/translate|deepl\.com|api\.deepl|api\.openai\.com|api\.anthropic\.com' value
 
 blind() { echo "VERDICT: BLIND"; echo "${GATE}: BLIND -- $1"; exit 2; }
 note()  { echo "NOTE: pipeline SHAPE only — translation ACCURACY is §11.4.256/§11.4.237 territory, not asserted here"; }
