@@ -1,0 +1,27 @@
+{
+  "evidence": {
+    "harness_sha256": "95630533734a6ae23189d88e84ff510eb62602f3d5acc7a60a865485488355ae",
+    "kimi_bin_sha256": "1ff0f4d4f4b335de88739e0c5e83ea139f4da813cc76e784f7d764dad350b39f",
+    "model_call_made_this_round": false,
+    "offline_rescore_assistant_ok": true,
+    "original_verdict": "PASS",
+    "session_id": "session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854",
+    "wire": {
+      "model": "kimi-code/kimi-for-coding-highspeed",
+      "reason": "completed",
+      "reply_model": {
+        "model": "kimi-for-coding-highspeed",
+        "provider": "openai"
+      },
+      "request_id": "fa4769424a22935fc28c52c4a44b273e",
+      "usage": {
+        "inputCacheCreation": 0,
+        "inputCacheRead": 6144,
+        "inputOther": 243732,
+        "output": 79
+      }
+    }
+  },
+  "reason": "committed K4 PASS was produced by an earlier, looser harness with no producer identity; corroborated offline from kimi's own wire.jsonl; not VERIFIED until K4 is re-run with the fixed harness",
+  "verdict": "PROVISIONAL"
+}

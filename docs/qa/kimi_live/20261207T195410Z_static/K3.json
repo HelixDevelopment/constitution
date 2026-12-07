@@ -1,0 +1,16 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "base_url_host": "api.kimi.ai",
+    "effective_region": "global",
+    "source": "config oauth_host",
+    "warn_stale_region_marker": "marker file says mainland-cn but kimi resolves global via config oauth_host; matters only when logged out"
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

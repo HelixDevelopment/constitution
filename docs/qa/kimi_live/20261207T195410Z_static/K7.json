@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "ignored_by_engine": true,
+    "registered_in": "config.toml mcp_servers"
+  },
+  "iterations": [
+    "FAIL",
+    "FAIL",
+    "FAIL"
+  ],
+  "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in mcp.json locations",
+  "verdict": "FAIL"
+}

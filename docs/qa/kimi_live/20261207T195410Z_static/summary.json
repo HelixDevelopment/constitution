@@ -1,0 +1,148 @@
+{
+  "captured_utc": "2026-12-07T19:54:25.515711+00:00",
+  "checks": {
+    "K1": {
+      "deterministic": true,
+      "evidence": {
+        "out": "Kimi doctor\n\nOK config.toml  ~/.kimi-code/config.toml\n  Unknown top-level key ignored by the v2 engine: mcp_servers.\nOK tui.toml     ~/.kimi-code/tui.toml\n\nAll checked config files are valid.\n",
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K10": {
+      "deterministic": true,
+      "evidence": {
+        "siblings": [
+          ".kimi-code-kimi1",
+          ".kimi-code-kimi2"
+        ]
+      },
+      "iterations": [
+        "SKIP",
+        "SKIP",
+        "SKIP"
+      ],
+      "reason": "second-account rerun is operator-scheduled; .kimi-code-kimi1: credential for a different user_id than main; access token expired/expires 2026-12-03T17:27:18+00:00; refresh usable UNKNOWN without a network call; .kimi-code-kimi2: same user_id as main (not a second subscription)",
+      "verdict": "SKIP"
+    },
+    "K2": {
+      "deterministic": true,
+      "evidence": {
+        "out": "managed:kimi-code  type=kimi  models=6  source=oauth\n\nDefault model: kimi-code/kimi-for-coding-highspeed\n",
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K3": {
+      "deterministic": true,
+      "evidence": {
+        "base_url_host": "api.kimi.ai",
+        "effective_region": "global",
+        "source": "config oauth_host",
+        "warn_stale_region_marker": "marker file says mainland-cn but kimi resolves global via config oauth_host; matters only when logged out"
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K4": {
+      "evidence": {},
+      "reason": "call_budget_zero",
+      "verdict": "SKIP"
+    },
+    "K5": {
+      "evidence": {},
+      "reason": "call_budget_1_per_run",
+      "verdict": "SKIP"
+    },
+    "K6": {
+      "deterministic": true,
+      "evidence": {
+        "gated_blocks": 1,
+        "hook_blocks": 1
+      },
+      "iterations": [
+        "PROVISIONAL",
+        "PROVISIONAL",
+        "PROVISIONAL"
+      ],
+      "reason": "hook registered in config only; execution (a hook log entry) is UNPROVEN and needs a model call (needs_operator_approval)",
+      "verdict": "PROVISIONAL"
+    },
+    "K7": {
+      "deterministic": true,
+      "evidence": {
+        "ignored_by_engine": true,
+        "registered_in": "config.toml mcp_servers"
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine; not in mcp.json locations",
+      "verdict": "FAIL"
+    },
+    "K8": {
+      "deterministic": true,
+      "evidence": {
+        "agent": {
+          "name": "Kimi Code CLI",
+          "version": "2.9.0"
+        },
+        "protocolVersion": 1
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K9": {
+      "deterministic": true,
+      "evidence": {
+        "access_expired": true,
+        "access_expires_utc": "2026-12-07T19:38:31+00:00",
+        "last_refresh_utc": "2026-12-07T19:23:31.950135+00:00",
+        "pi_copy_expires_utc": "2026-12-07T18:54:42.468000+00:00",
+        "pi_copy_note": "informational only: pi's own copy of the token, not Kimi Code's credential",
+        "refresh_token_present": true,
+        "refresh_usable": "UNKNOWN without a network call"
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "credential present with refresh token (or unexpired access); refreshability itself not proven",
+      "verdict": "PASS"
+    }
+  },
+  "harness_commit": "1ab7bb65",
+  "harness_sha256": "95630533734a6ae23189d88e84ff510eb62602f3d5acc7a60a865485488355ae",
+  "k4_qualifier": "no model call made",
+  "kimi_bin": "~/.kimi-code/bin/kimi",
+  "kimi_bin_sha256": "1ff0f4d4f4b335de88739e0c5e83ea139f4da813cc76e784f7d764dad350b39f",
+  "kimi_version": "2.9.0",
+  "model_calls_budget": "0",
+  "n_iter_static": 3,
+  "overrides": []
+}
