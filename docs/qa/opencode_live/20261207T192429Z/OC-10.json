@@ -1,0 +1,30 @@
+{
+  "id": "OC-10",
+  "title": "constitution_ext wire opencode scratch",
+  "n_iter": 3,
+  "opencode": "opencode",
+  "ts": "2026-12-07T19:24:33.469487+00:00",
+  "verdict": "FAIL",
+  "detail": "wire --agent opencode in scratch git dir",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "FAIL",
+      "obs_sha256": "c5b3fc6bb30c98bc3857c6e5e5361d4c05102d9fc7747dad60f1014ac6523109",
+      "raw": "OC-10.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "FAIL",
+      "obs_sha256": "c5b3fc6bb30c98bc3857c6e5e5361d4c05102d9fc7747dad60f1014ac6523109",
+      "raw": "OC-10.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "FAIL",
+      "obs_sha256": "c5b3fc6bb30c98bc3857c6e5e5361d4c05102d9fc7747dad60f1014ac6523109",
+      "raw": "OC-10.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}

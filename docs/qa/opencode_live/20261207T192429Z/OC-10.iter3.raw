@@ -1,0 +1,1 @@
+wire rc=0 out=wired 0 shim(s) for 0 extension(s) into <scratch> | verify rc=0 out=nothing to verify (lock is empty) | .opencode/commands files=0

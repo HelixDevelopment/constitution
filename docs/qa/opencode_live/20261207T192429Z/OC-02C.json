@@ -1,0 +1,30 @@
+{
+  "id": "OC-02C",
+  "title": "cloudflare-docs MCP endpoint reachable",
+  "n_iter": 3,
+  "opencode": "opencode",
+  "ts": "2026-12-07T19:24:29.908454+00:00",
+  "verdict": "FAIL",
+  "detail": "cloudflare-docs endpoint http=410 (config NOT modified, removal needs operator decision \u00a711.4.122)",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "FAIL",
+      "obs_sha256": "a2d29247b3d9ba50f5eaa9ec97e8162ee3f450d4b21d2bbcba89d51a817c91f9",
+      "raw": "OC-02C.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "FAIL",
+      "obs_sha256": "a2d29247b3d9ba50f5eaa9ec97e8162ee3f450d4b21d2bbcba89d51a817c91f9",
+      "raw": "OC-02C.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "FAIL",
+      "obs_sha256": "a2d29247b3d9ba50f5eaa9ec97e8162ee3f450d4b21d2bbcba89d51a817c91f9",
+      "raw": "OC-02C.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}

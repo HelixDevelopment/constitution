@@ -1,0 +1,30 @@
+{
+  "id": "OC-02",
+  "title": "opencode mcp list lists jev",
+  "n_iter": 3,
+  "opencode": "opencode",
+  "ts": "2026-12-07T19:24:29.365829+00:00",
+  "verdict": "PASS",
+  "detail": "rc=0; declared 21 MCP names in host config, CLI list shows: '\u2717 cloudflare-docs      failed: Error POSTing to endpoint: {\"type\":\"https://devel'",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "PASS",
+      "obs_sha256": "718c373dcb87a5806e69f98b4b63e1db8179f3422c2ba61f2889bcabb2ecc742",
+      "raw": "OC-02.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "PASS",
+      "obs_sha256": "718c373dcb87a5806e69f98b4b63e1db8179f3422c2ba61f2889bcabb2ecc742",
+      "raw": "OC-02.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "PASS",
+      "obs_sha256": "718c373dcb87a5806e69f98b4b63e1db8179f3422c2ba61f2889bcabb2ecc742",
+      "raw": "OC-02.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}

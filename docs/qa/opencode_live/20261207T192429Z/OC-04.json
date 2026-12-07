@@ -1,0 +1,11 @@
+{
+  "id": "OC-04",
+  "title": "jev_models tool call via run",
+  "n_iter": 3,
+  "opencode": "opencode",
+  "ts": "2026-12-07T19:24:30.229061+00:00",
+  "verdict": "SKIP",
+  "reason": "needs_operator_approval",
+  "detail": "model-bearing; harness never calls a model without operator approval",
+  "iterations": []
+}

@@ -1,0 +1,73 @@
+✗ cloudflare-docs      failed: Error POSTing to endpoint: {"type":"https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/","title":"This MCP URL has moved to /mcp","status":410,"detail":"The /sse URL is no longer served. Update your MCP client configuration to https://docs.mcp.cloudflare.com/mcp?codemode=false.","url":"https://docs.mcp.cloudflare.com/mcp?codemode=false"} (HTTP 410)
+✓ codegraph            connected
+✗ commands             failed: Connection closed: MCP server process exited with code 1: ^
+
+Error: Cannot find package '/mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/zod/index.js' imported from /mnt/DATA1TB/claude-work/npm/_npx/d597531c0c0615ae/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+    at legacyMainResolve (node:internal/modules/esm/resolve:202:26)
+    at packageResolve (node:internal/modules/esm/resolve:796:12)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v26.8.1
+✓ context7             connected
+✓ deepwiki             connected
+✓ docker               connected
+✓ everything           connected
+✓ fetch                connected
+✓ filesystem           connected
+✗ git                  failed: Connection closed: MCP server process exited with code 1: resolving ES modules imported from /mnt/DATA1TB/claude-work/npm/_npx/d8c3e51813614126/node_modules/zod-to-json-schema/dist/esm/selectParser.js
+    at finalizeResolution (node:internal/modules/esm/resolve:260:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+    at #resolve (node:internal/modules/esm/loader:690:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:389:17) {
+  code: 'ERR_UNSUPPORTED_DIR_IMPORT',
+  url: 'file:///mnt/DATA1TB/claude-work/npm/_npx/d8c3e51813614126/node_modules/zod/v3'
+}
+
+Node.js v26.8.1
+✓ github               connected
+✓ jev                  connected
+✗ markdown             failed: Connection closed: MCP server process exited with code 1: js
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1569:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1123:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1147:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1174:12)
+    at Module._load (node:internal/modules/cjs/loader:1346:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1679:12)
+    at require (node:internal/modules/helpers:196:16)
+    at Object.<anonymous> (/mnt/DATA1TB/claude-work/npm/_npx/e247b22b422e3b85/node_modules/ajv-formats/dist/limit.js:4:15)
+    at Module._compile (node:internal/modules/cjs/loader:1934:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/DATA1TB/claude-work/npm/_npx/e247b22b422e3b85/node_modules/ajv-formats/dist/limit.js',
+    '/mnt/DATA1TB/claude-work/npm/_npx/e247b22b422e3b85/node_modules/ajv-formats/dist/index.js'
+  ]
+}
+
+Node.js v26.8.1
+✓ memory               connected
+✓ notion               connected
+✓ postgres             connected
+✗ puppeteer            failed: Connection closed: MCP server process exited with code 1: npm warn deprecated @modelcontextprotocol/server-puppeteer@2025.5.12: Archived and unmaintained; no security guarantees. See https://github.com/modelcontextprotocol/servers-archived
+npm warn deprecated puppeteer@23.11.1: < 24.15.0 is no longer supported
+✓ sequential-thinking  connected
+✓ shell                connected
+✓ sqlite               connected
+✓ tavily               connected
+✓ time                 connected
+#declared_in_config=['cloudflare-docs', 'commands', 'context7', 'deepwiki', 'docker', 'everything', 'fetch', 'filesystem', 'git', 'github', 'jev', 'markdown', 'memory', 'notion', 'postgres', 'puppeteer', 'sequential-thinking', 'shell', 'sqlite', 'tavily', 'time']

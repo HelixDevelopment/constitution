@@ -1,0 +1,30 @@
+{
+  "id": "OC-08",
+  "title": "serve + health",
+  "n_iter": 3,
+  "opencode": "opencode",
+  "ts": "2026-12-07T19:24:31.673138+00:00",
+  "verdict": "PASS",
+  "detail": "serve + /health (port randomised, not in observation)",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "PASS",
+      "obs_sha256": "357b732b5942c964ba737f8b6237d946d108c3169f45d20f845778834ff07336",
+      "raw": "OC-08.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "PASS",
+      "obs_sha256": "357b732b5942c964ba737f8b6237d946d108c3169f45d20f845778834ff07336",
+      "raw": "OC-08.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "PASS",
+      "obs_sha256": "357b732b5942c964ba737f8b6237d946d108c3169f45d20f845778834ff07336",
+      "raw": "OC-08.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}
