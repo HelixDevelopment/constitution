@@ -1,5 +1,8 @@
 # cm_codegraph_bulk_by_backlog.sh — CM-CODEGRAPH-BULK-BY-BACKLOG gate
 
+**Revision:** 1
+**Last modified:** 2026-12-07T15:23:40Z
+
 | Field | Value |
 |---|---|
 | Gate | `CM-CODEGRAPH-BULK-BY-BACKLOG` (constitution §11.4.275(G), §11.4.80(5)) |

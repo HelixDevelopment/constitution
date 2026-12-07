@@ -1,5 +1,8 @@
 # cm_code_index_complete_before_ready.sh — CM-CODE-INDEX-COMPLETE-BEFORE-READY gate
 
+**Revision:** 1
+**Last modified:** 2026-12-07T15:23:40Z
+
 | Field | Value |
 |---|---|
 | Gate | `CM-CODE-INDEX-COMPLETE-BEFORE-READY` (constitution §11.4.275(C)) |
