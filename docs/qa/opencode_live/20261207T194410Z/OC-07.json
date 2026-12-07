@@ -1,0 +1,37 @@
+{
+  "id": "OC-07",
+  "title": "ACP initialize",
+  "n_iter": 3,
+  "ts": "2026-12-07T19:44:11.584725+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2",
+    "pid": 2822415,
+    "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
+  },
+  "verdict": "PASS",
+  "detail": "ACP initialize over stdio (bounded by OC_TIMEOUT)",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "PASS",
+      "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
+      "raw": "OC-07.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "PASS",
+      "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
+      "raw": "OC-07.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "PASS",
+      "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
+      "raw": "OC-07.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}

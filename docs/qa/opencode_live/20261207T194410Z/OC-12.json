@@ -1,0 +1,34 @@
+{
+  "id": "OC-12",
+  "title": "opencode-agent-skills in plugin cache",
+  "n_iter": 3,
+  "ts": "2026-12-07T19:44:30.585074+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2"
+  },
+  "verdict": "PASS",
+  "detail": "package presence in opencode's npm cache ONLY; that opencode LOADS the plugin is NOT proven (needs a run, OC-05 SKIP)",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "PASS",
+      "obs_sha256": "8b1e030244e9c77a110ba7bbcd08f4637511f451436ffc11193d5ea524e0f2b0",
+      "raw": "OC-12.iter1.raw"
+    },
+    {
+      "iter": 2,
+      "verdict": "PASS",
+      "obs_sha256": "8b1e030244e9c77a110ba7bbcd08f4637511f451436ffc11193d5ea524e0f2b0",
+      "raw": "OC-12.iter2.raw"
+    },
+    {
+      "iter": 3,
+      "verdict": "PASS",
+      "obs_sha256": "8b1e030244e9c77a110ba7bbcd08f4637511f451436ffc11193d5ea524e0f2b0",
+      "raw": "OC-12.iter3.raw"
+    }
+  ],
+  "control_needle": "passed"
+}
