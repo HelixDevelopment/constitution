@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 19
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 20
+**Last modified:** 2026-12-07T18:23:50Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -51,4 +51,5 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [MISSION.md](v75/MISSION.md) | Mission v75 — Full Corpus Completion |
 | [PHASE2_FINDINGS.md](v75/PHASE2_FINDINGS.md) | v75 phase 2 — consolidated discovery findings (5 of 9 lanes returned) |
 | [P4_custody_blockers_round2.md](v74/P4_custody_blockers_round2.md) | P4 custody round 2: what closed, and the MEASURED blockers on the rest |
+| [LLM_CATALOG_LOOP.md](v74/LLM_CATALOG_LOOP.md) | LLM Catalog verification loop runbook: re-measured pin states (22 behind `main`), `--check` re-confirmed lying (I1 still open), exact v74 `--ref` command sequence, and a measured 8-stage `ci-local` assessment (I5 fixed) |
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing
