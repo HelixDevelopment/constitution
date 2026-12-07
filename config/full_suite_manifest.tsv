@@ -907,6 +907,7 @@ scripts/multitrack/test_multitrack_bootstrap.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_conductor_autoarm.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_cwd_hook_consumer_root.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_cwd_hook_owner_guard.sh	sh	entry	default	bash	-	auto
+scripts/multitrack/test_multitrack_default_roster_no_native.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_excluded_aliases.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_host_budget_jvm_daemons.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_host_budget_rb02_pgrep.sh	sh	entry	default	sh	-	auto
@@ -938,6 +939,8 @@ scripts/sonarqube/tests/test_registry_login_mutation_test.sh	sh	entry	heavy	bash
 scripts/sonarqube/tests/test_registry_login_wiring.sh	sh	entry	default	bash	-	auto
 scripts/sync/verify_constitution_latest.sh	sh	member	heavy	-	scripts/gates/cm_upstream_parity_mutation_test.sh	operator tool, not a standalone test: it needs `--root <project>` and exits 2 (usage) on a bare run, so an entry row was a guaranteed rc_2 FAIL; it is invoked with `--root` by its gate mutation test scripts/gates/cm_upstream_parity_mutation_test.sh (cases L1-L5, the shell model proves the invocation), which is tier heavy, so this member is heavy too
 scripts/test_portable_skill_symlink.sh	sh	entry	default	bash	-	auto
+scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
+scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
 scripts/validation/enumerate_decision_mutants.py	py	entry	heavy	python3	-	override: the decision-mutant census (CON-158 / CON-147 round 6): runs every single-edit mutant of meta_test_verification.sh, host_guard.sh and host_report.py against its regression test; exit 0 only when each is KILLED or listed EQUIVALENT with a proof; takes hours, so heavy
