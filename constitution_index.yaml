@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-07T14:56:50.528304+00:00'
+generated_at: '2026-12-07T19:00:25.385541+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 4c3113a3acd67b7ac5b2fa8090ab7d45e7d515e8
-  source_sha256: cff332035aa828d838a1d5190a016b196ac114a78200387b9d01e82c92908b1a
+  commit: bdc162a44b5673852b8d34acc1522dfb2b91d437
+  source_sha256: 09fbfc4b977bb8c67fd4e3fbb6078f9b093eeb6906e6f689b0a6770e41ca9046
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -19,7 +19,7 @@ groups:
   anchor_count: 27
 - name: git-and-data-safety
   path: constitution/groups/git-and-data-safety.md
-  anchor_count: 27
+  anchor_count: 28
 - name: governance-and-constitution-meta
   path: constitution/groups/governance-and-constitution-meta.md
   anchor_count: 41
@@ -8373,6 +8373,50 @@ anchors:
   - 11.4.35
   - 11.4.6
   - 11.4.96
+- id: 11.4.305
+  title: '— Upstream fork-fix-contribute-return: a defect found in a third-party component
+    is root-caused, fixed in a fork the project owns, pinned to that fork at a recorded
+    commit only for as long as it is needed, contributed back as an official pull
+    request, and the pin returns to the mainstream release or `main` once that contains
+    the fix; every fork pin is a tracked item with an expiry, and a fork never becomes
+    permanent without a recorded operator decision (User mandate, 2026-12-07)'
+  group: git-and-data-safety
+  location: constitution/groups/git-and-data-safety.md
+  classification: universal
+  propagation_gate: CM-COVENANT-114-305-PROPAGATION
+  binds_principle: []
+  cross_references:
+  - '1.1'
+  - 11.4.10
+  - 11.4.102
+  - 11.4.113
+  - 11.4.118
+  - 11.4.135
+  - 11.4.142
+  - 11.4.17
+  - 11.4.209
+  - 11.4.214
+  - 11.4.224
+  - 11.4.227
+  - 11.4.233
+  - 11.4.261
+  - 11.4.262
+  - 11.4.267
+  - 11.4.270
+  - 11.4.271
+  - 11.4.28
+  - 11.4.288
+  - 11.4.289
+  - 11.4.292
+  - 11.4.297
+  - 11.4.299
+  - 11.4.302
+  - 11.4.303
+  - 11.4.305
+  - 11.4.31
+  - 11.4.35
+  - 11.4.6
+  - 11.4.66
 - id: '12.1'
   title: Forbidden operations — directly OR indirectly
   group: host-and-resource-safety

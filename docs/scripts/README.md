@@ -71,6 +71,8 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_covenant_114_302_propagation_mutation_test](cm_covenant_114_302_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-302-PROPAGATION`. |
 | [cm_covenant_114_304_propagation](cm_covenant_114_304_propagation.md) | The §11.4.304 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.304 (Pi spinner + required extension surface) block. |
 | [cm_covenant_114_304_propagation_mutation_test](cm_covenant_114_304_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-304-PROPAGATION`. |
+| [cm_covenant_114_305_propagation](cm_covenant_114_305_propagation.md) | The §11.4.305 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.305 (upstream fork-fix-contribute-return) block. |
+| [cm_covenant_114_305_propagation_mutation_test](cm_covenant_114_305_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-305-PROPAGATION`. |
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
 | [cm_pi_required_extensions_present](cm_pi_required_extensions_present.md) | The §11.4.304 gate: every Pi extension this project declares must be genuinely installed, verified by re-reading BOTH settings.json and `pi list` rather than trusting an installer's exit status. |
 | [cm_readme_badges_match_computed](cm_readme_badges_match_computed.md) | The §11.4.259 gate: the README badge row must equal what `compute_badges.sh` computes, so a stale or hand-edited badge — including a false `readiness: ready` — cannot pass silently. |

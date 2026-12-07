@@ -1359,6 +1359,24 @@ The v74 P2 audit (`docs/mission/v74/P2_anchor_enforcement_gap.md`) measured 19 a
   - **Golden-FALSE:** a working set with no audio item
   - **Paired §1.1 mutation:** a non-audio item dispatched ahead of a ready audio fix on the same serial resource; the gate MUST FAIL
 
+- **OWED-GATE-209** — `CM-UPSTREAM-FORK-REGISTER-COMPLETE` (§11.4.305)
+  - **Must assert:** every dependency reference that points at a fork has a fork-register row carrying every §11.4.305(F) field and an unexpired expiry
+  - **Blocked on:** the fork register, the pin mechanisms and the expiry windows are consuming-project DATA (§11.4.35); this governance repo pins no dependency to a fork, so there is no register to read
+  - **Golden-FALSE:** a project with no fork pins
+  - **Paired §1.1 mutation:** a fork pin with no register row, a row missing a field, or a row past its expiry; the gate MUST FAIL
+
+- **OWED-GATE-210** — `CM-UPSTREAM-FORK-RETURN-PROVEN` (§11.4.305)
+  - **Must assert:** a row closed `returned-to-mainstream` cites the merged pull-request read-back, the merge-base ancestry check against the mainstream ref and a GREEN re-run of the §11.4.135 guard and the §11.4.292(E) pair on the mainstream pin; a row whose fix is already in mainstream but is still `fork-pinned` past the declared window fails
+  - **Blocked on:** needs a live hosting-platform read-back and a real fork pin, neither present in this governance repo
+  - **Golden-FALSE:** a row still `fork-pinned` with its upstream pull request open
+  - **Paired §1.1 mutation:** closing a row without the re-run evidence; the gate MUST FAIL
+
+- **OWED-GATE-211** — `CM-UPSTREAM-FORK-NO-SILENT-PERMANENT` (§11.4.305)
+  - **Must assert:** a fork pin past its expiry, or whose upstream pull request reads `closed-unmerged` or `stale`, carries a recorded operator decision naming one of the four §11.4.305(E) outcomes; a project with fork pins declares its expiry and stale windows
+  - **Blocked on:** the register, the windows and the decision records are consuming-project DATA; this repo has no fork pin
+  - **Golden-FALSE:** an unexpired fork pin with an open pull request
+  - **Paired §1.1 mutation:** an expiry passing with no decision record, or the declared windows deleted; the gate MUST FAIL
+
 ## OWED-GATE-191 — §11.4.* propagation gates with no generated wrapper (137 gates)
 
 **Type:** Task · **Status:** Queued · **Found:** 2026-12-04 by the §11.4.227 ledger

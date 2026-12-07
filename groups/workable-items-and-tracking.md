@@ -1202,3 +1202,4 @@ Classification: universal (§11.4.17) — no repository, account, host, path or 
 **Canonical authority:** constitution submodule [`Constitution.md`](Constitution.md) §11.4.303.
 
 **Non-compliance is a release blocker. No escape hatch — no `--secrets-in-public-repo-OK`, `--assume-private`, `--skip-visibility-readback`, `--fallback-to-plaintext`, `--stub-key-when-absent`, `--unencrypted-signing-key`, `--commit-passphrase`, `--print-secret`, `--rewrite-pushed-history-to-remove-secret`, `--force-push-secret-purge`, `--inventory-with-values`, `--decrypted-key-on-disk`, `--force-add-ignored-submodule-path` flag exists.**
+

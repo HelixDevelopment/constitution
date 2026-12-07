@@ -628,6 +628,7 @@ scripts/gates/cm_covenant_114_301_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_302_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_303_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_304_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_114_305_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_crash_free_release_gate_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.7s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_cutting_edge_posture_always_on_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.6s (2026-12-05, one direct run, rc 0)
