@@ -1,0 +1,24 @@
+# full_suite_excluded_ratchet_baseline.txt -- the monotone-decreasing ratchet on the excluded set of
+# config/full_suite_manifest.tsv (R-05, docs/mission/v76/RISK_AUDIT.md: "the excluded set accepts itself
+# and only grows"). Read by scripts/full_suite/run_full_suite.py (excl_check / excl_accept).
+#
+# `ceiling` is the most `excluded` rows the manifest may carry. Measured at adoption on 2026-12-08: 100
+# rows. The lock's own acceptance history is the evidence the ratchet exists for -- 44 rows on 2026-11-04
+# to 100 rows on 2026-12-07 over 17 acceptances, the first recording an author accepting its OWN change
+# "pending independent review", and not one of them naming a tracked item: nothing bounded the set and
+# nothing made a removal from the run cost anything.
+#
+# DIRECTION: lowering the ceiling is the intended direction and is a one-line edit. RAISING it is an
+# explicit, reviewable commit, and it is not sufficient on its own: every path added since the accepted
+# review needs its own justification row (tracked item + a reason a reviewer can falsify) in
+# config/full_suite_excluded_items.tsv, and an acceptance that grows the set past `adopted_rows` must name
+# that tracked item (--verify-manifest --accept-excluded-change WHO --accept-excluded-item ID).
+#
+# An absent or half-declared file is REFUSED by the runner, never read as "no limit": a ceiling the
+# producer can delete is not a ceiling.
+#
+# `adopted_rows` is the FIXED historical count at which the ratchet was adopted. Acceptance lines whose
+# rows= does not exceed it are pre-ratchet history (44 .. 100); they are read as such and it is never
+# edited. Only lines that grow the set PAST it must name a tracked item.
+ceiling=100
+adopted_rows=100

@@ -1,0 +1,24 @@
+{
+  "name": "pi-msub",
+  "version": "0.1.0",
+  "description": "Multi-subscription credential slots for Pi: capture the LIVE credential into a named slot AFTER login (capture-after cannot overwrite), list slots, place one back, and gate the pool on N slots / N distinct identities / all oauth",
+  "type": "module",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "subscription",
+    "credentials",
+    "multi-account"
+  ],
+  "files": [
+    "index.ts",
+    "cli.ts",
+    "msub_mutation_test.sh"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

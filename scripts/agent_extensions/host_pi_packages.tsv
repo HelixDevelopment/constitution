@@ -1,6 +1,31 @@
-# scripts/agent_extensions/host_pi_packages.tsv — the inventory of Pi PACKAGES
-# registered in ~/.pi/agent/settings.json (`packages`), with the management class
-# and, where a capability is EVIDENCED, the capability + its implementation role.
+# scripts/agent_extensions/host_pi_packages.tsv — the inventory of Pi PACKAGES on
+# this host: every entry registered in ~/.pi/agent/settings.json (`packages`) AND
+# every package present in the Pi npm store (~/.pi/agent/npm/node_modules) that is
+# NOT registered, with the management class and, where a capability is EVIDENCED,
+# the capability + its implementation role.
+#
+# ── Why the inventory covers BOTH surfaces (§11.4.6, §11.4.273) ─────────────
+#   A package that is INSTALLED but not REGISTERED is invisible in settings.json
+#   and loaded by nothing — an orphan the operator paid for and no seam reported.
+#   Measured on this host 2026-12-08: 37 packages physically present in the Pi
+#   store, 33 registered, 5 installed-but-unregistered (2 orphans, 3 transitive
+#   support libraries). Declaring only the registered surface left those five
+#   undeclared in both directions, which is the "inventory the seam does not
+#   cover is the inventory that drifts" failure this file exists to close.
+#   An unregistered row is NOT a demand to register it: registering or removing a
+#   package is an OPERATOR action on the live host (§11.4.287/§11.4.10 — no agent
+#   edits the operator's ~/.pi), and the reason column states which one is owed.
+#
+# ── Path sources (§11.4.111 resolve-by-stable-name) ─────────────────────────
+#   Column 1 is a PATH here for a locally-vendored or in-tree package. A path is
+#   written in a host-independent form (repo-relative for this repository's own
+#   extension: scripts/agent_extensions/pi-msub), while the pi CLI stores a path
+#   exactly as it was handed to `pi install`, so the SAME package can appear as an
+#   absolute path in settings.json. The two spellings are ONE row: a path source is
+#   matched by identity (same resolved directory, or same basename), never by the
+#   literal string. The engine (install_pi_required_packages.sh, same_source)
+#   implements exactly that comparison, so "declared" and "registered" cannot
+#   disagree over how a path was spelled.
 #
 # ── Why this file exists (§11.4.6, §11.4.227 extend-don't-duplicate) ────────
 #   The extension DIRECTORY is only one of the two surfaces through which Pi
@@ -10,7 +35,18 @@
 #   would notice — which is exactly what happened: BOTH `pi-subagents` 0.90.0 and
 #   `@tintinweb/pi-subagents` 0.26.3 are registered and loaded
 #   (audit SC-11, 2026-12-05). This file makes the surface declarable and the
-#   duplicate detectable.
+#   duplicate detectable. (Re-measured 2026-12-08: `@tintinweb/pi-subagents` is
+#   present in the store but NO LONGER registered — its row below is corrected to
+#   `installed-inactive`, and the duplicate is currently avoided by that fact, not
+#   by the decision. The decision still stands so a re-registration cannot silently
+#   restore two loaded implementations.)
+#
+# ── Distinguishing the two registration states in this schema ──────────────
+#   There is no extra column for it: a row whose `role` is `external` and whose
+#   reason begins `installed-inactive` is present in the npm store but NOT in the
+#   `packages` array. Every other row is registered. The reason is mandatory and
+#   carries the evidence, so the state is read from data the schema already has
+#   rather than from a second parallel table (§11.4.201(8)).
 #
 # ── Schema (TAB separated, `#` = comment) ───────────────────────────────────
 #   1 source           the `packages` entry verbatim (npm:<name> or a path)
@@ -54,7 +90,9 @@
 #
 # source	capability	role	removal_ticket	reason
 npm:pi-subagents	delegation	authoritative	-	authoritative delegation implementation (0.90.0): the family this repository's own harness and agent-dispatch guidance are written against; broader surface (workflows, tiers, resume/steer, background, worktrees)
-npm:@tintinweb/pi-subagents	delegation	superseded-by:npm:pi-subagents	CON-657	superseded (0.26.3): Claude-Code-compatibility delegation layer overlapping pi-subagents; removal owed by the operator on the live host (`pi remove npm:@tintinweb/pi-subagents`)
+npm:pi-multi-account	multi-account-failover	authoritative	-	authoritative multi-account rotation/failover implementation (1.29.0, registered): auto-discovers authenticated accounts and drops one that hits a quota or rate-limit boundary, so a single boundary does not end the session. Required by the declared set — pi_required_packages.tsv; the measurement that made it load-bearing (one login per account, slots=1) is in docs/multi_subscription/EXTENSION_OWNERSHIP.md
+scripts/agent_extensions/pi-msub	multi-subscription-control	authoritative	-	OURS, in-tree (§11.4.28(B): installed FROM this path, never copied): captures the LIVE credential into a named slot AFTER each login so the /login picker is never in the decision path. Source present at this path; the engine installs it from there, and the registration entry the pi CLI writes carries the ABSOLUTE path — the declaration is matched to it by identity, not by spelling (see the Path sources section above)
+npm:@tintinweb/pi-subagents	delegation	superseded-by:npm:pi-subagents	CON-657	installed-inactive (0.26.3): present in the Pi npm store but NOT registered in `packages`, so it is loaded by nothing — the December-2026 audit recorded this row as registered and that was DRIFT. The supersession decision (pi-subagents is authoritative) still forbids re-registering it; the removal from the store is OWED by the operator (`pi remove npm:@tintinweb/pi-subagents`; §11.4.287/§11.4.10 — no agent edits ~/.pi)
 npm:pi-lmstudio	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
 npm:pi-model-customize	-	external	-	third-party: operator-installed pi package; it READS the config data scripts/agent_extensions/host_pi_extensions.tsv classes as external-config-data
 npm:pi-compaction-control	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
@@ -86,3 +124,7 @@ npm:@henryqw/pi-auto-compact	-	external	-	third-party: operator-installed pi pac
 npm:@narumitw/pi-auto-thinking	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
 npm:@pi-plugins/no-spinner	working-indicator	authoritative	-	authoritative working-indicator remedy (§11.4.304): removes pi working spinner; pi otherwise redraws the transcript 12x/s while the agent works (~40% of a core fullscreen / ~18% regular, vs 4-6% without) which makes a long session appear STUCK. Declared set + evidence: pi_required_packages.tsv
 npm:pi-static-working-indicator	working-indicator	superseded-by:npm:@pi-plugins/no-spinner	CON-704	the SAME defect remedied a narrower way (static dot instead of the animation) and still registered beside the authoritative package; one source of truth for the working-indicator remedy is required, so removal is OWED by the operator on the live host (`pi remove npm:pi-static-working-indicator`; §11.4.287/§11.4.10 — no agent edits ~/.pi)
+npm:lumen-pi-extension	post-turn-diff-review	external	-	installed-inactive: present in the Pi npm store, registered by NOTHING (no registered package depends on it and it is not in `packages`), so the capability it provides is available to no session. Declared so the surface is complete; registering or removing it is the OPERATOR's decision (§11.4.287/§11.4.10)
+npm:@juicesharp/rpiv-todo	todo-overlay	external	-	installed-inactive: present in the Pi npm store and NOT registered, and no registered package declares it as a dependency — an orphan install beside npm:@juicesharp/rpiv-ask-user-question from the same publisher. Declared so the surface is complete; registering or removing it is the OPERATOR's decision (§11.4.287/§11.4.10)
+npm:@henryqw/pi-config-store	-	external	-	installed-inactive transitive support library: present ONLY because registered packages depend on it (npm:@henryqw/pi-auto-compact and npm:@henryqw/pi-task-models declare it), so it is never registered on its own. Declared here because an unlisted install is the drift this inventory closes
+npm:@narumitw/pi-tui-kit	-	external	-	installed-inactive transitive support library: present ONLY because npm:@narumitw/pi-goal declares it, so it is never registered on its own. Declared here because an unlisted install is the drift this inventory closes

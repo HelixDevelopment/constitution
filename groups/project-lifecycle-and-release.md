@@ -1,11 +1,5 @@
 # Project Lifecycle And Release
 
-| Field | Value |
-|---|---|
-| Revision | 1 |
-| Created | 2026-09-26 |
-| Last modified | 2026-12-05T19:31:20Z |
-| Status | active |
 ### §11.4.8 — Deep-web-research-before-implementation
 
 Before designing a non-trivial fix, before implementing a new

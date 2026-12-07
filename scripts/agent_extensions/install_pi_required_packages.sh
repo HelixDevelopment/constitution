@@ -19,6 +19,12 @@
 # settings.json itself, and a failed fetch is a recorded SKIP — never a hard
 # failure of the caller's setup/update run (§11.4.3).
 #
+# It also installs this repository's OWN in-tree extension (`pi-msub`, declared
+# with a PATH source — §11.4.28(B): installed FROM its canonical location, never
+# copied) and, when a run installs ANYTHING, it says so loudly as
+# RESTART-REQUIRED: a Pi session loads its extensions when it STARTS, so a
+# package installed during a session cannot run inside that session.
+#
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   install_pi_required_packages.sh [options]
 #     --check | --dry-run     inspect only; write/install nothing (alias of each other)
@@ -40,6 +46,13 @@
 #   pi_required_packages.tsv — the DATA pack: one row per package with its
 #     requirement class, the capability GROUP it satisfies, the defect id it
 #     prevents, and a reason carrying the measured evidence (§11.4.35).
+#     A `source` is EITHER an `npm:`-style registry entry, installed verbatim, OR
+#     a PATH to a package directory. A path is written REPO-RELATIVE in the
+#     declaration (host-independent DATA) and resolved against the constitution
+#     root here, at install time; a path whose directory does not exist on this
+#     host is a SKIP with reason `source-absent`, never a PASS and never a
+#     missing-group FAIL (the in-tree extension is declared before its source
+#     lands).
 #   <settings.json> — read (never written) for the live `packages` array.
 #   `pi` on PATH — the installer, and `pi list` for the second verification
 #     surface. With no `pi` on PATH the run is SKIP (3) with reason
@@ -49,7 +62,15 @@
 #   stdout, one line per declared row:
 #     RESULT <source> <status> <detail>
 #       status ∈ present | installed | missing | skipped | unverified | unsupported
-#     SUMMARY required-groups=<n> satisfied=<n> missing=<n> installed=<n> skipped=<n>
+#     SUMMARY required-groups=<n> optional-groups=<n> satisfied=<n> missing=<n>
+#             installed=<n> present=<n> skipped=<n> mode=<apply|check>
+#     RESTART-REQUIRED installed=<n> sources=<comma list>
+#       Printed ONLY when this run installed something. An already-running Pi
+#       session resolves its `packages` array at session start, so a package
+#       installed mid-session is not in the running process's module graph: the
+#       capability is absent from THAT session until a new one starts. The line is
+#       a machine-greppable instruction, not advice (§11.4.205: a rule that lives
+#       only in prose does not bind).
 #     VERDICT:<PASS|FAIL|BLIND|SKIP> <one line>
 #   Exit: 0 PASS (every required group satisfied) · 1 FAIL (`PI_REQUIRED_PACKAGES_
 #   STRICT=1` and a required group is unsatisfied — the caller opted into failure)
@@ -86,6 +107,10 @@
 set -uo pipefail
 
 SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
+# The constitution root: a REPO-RELATIVE `source` in the declaration is resolved
+# against it, so the declaration never carries any one host's absolute path
+# (§11.4.35 DATA, §11.4.6 no host-specific literal).
+ROOT_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
 DATA_FILE=${HELIX_PI_REQUIRED_PACKAGES_FILE:-$SELF_DIR/pi_required_packages.tsv}
 
 HOME_DIR=${HOME:-}
@@ -143,8 +168,8 @@ while IFS=$'\t' read -r _src _req _grp _def _why || [ -n "${_src:-}" ]; do
     case "$_src" in ''|\#*) continue ;; esac
     [ -n "${_req:-}" ] && [ -n "${_grp:-}" ] || die_usage "malformed row in $DATA_FILE (source/requirement/satisfies are mandatory): $_src"
     case "$_req" in
-        required|alternate) ;;
-        *) die_usage "row '$_src' has requirement='$_req' (closed set: required|alternate)" ;;
+        required|optional|alternate) ;;
+        *) die_usage "row '$_src' has requirement='$_req' (closed set: required|optional|alternate)" ;;
     esac
     R_SRC[$_n]=$_src; R_REQ[$_n]=$_req; R_GROUP[$_n]=$_grp
     R_DEFECT[$_n]=${_def:--}
@@ -221,10 +246,71 @@ pi_list() {
 }
 
 # in_settings <source> / in_pi_list <source>
-in_settings() { case $'\n'"$1"$'\n' in *$'\n'"$2"$'\n'*) return 0 ;; esac; return 1; }
-in_pi_list() {
+#
+# ── source forms and source IDENTITY ───────────────────────────────────────
+# A declared `source` is ONE OF: an `npm:`-style registry entry, or a PATH to a
+# package directory (this repository's own in-tree extension, §11.4.28(B) — it is
+# installed FROM its canonical location, never copied into the declaration).
+#
+# A registry entry is matched verbatim. A PATH entry is matched by IDENTITY, not
+# by spelling: the pi CLI stores a path exactly as it was handed to `pi install`,
+# so the same package appears as an absolute path on one host and a relative path
+# on another. Comparing the strings alone would report the in-tree extension
+# ABSENT on a host where it is registered — a FALSE-NULL (§11.4.201(6)) that
+# silently reinstalls on every run. So a path entry matches its declaration when
+# either side resolves to the same directory, or the basenames agree.
+is_path_source() { # is_path_source <source> -> 0 when the source is a filesystem path
+    case "$1" in npm:*|file:*|http:*|https:*|git:*|github:*|gitlab:*) return 1 ;; esac
+    return 0
+}
+
+resolve_source() { # resolve_source <source> -> printable resolved form
+    local s=$1
+    is_path_source "$s" || { printf '%s' "$s"; return 0; }
+    case "$s" in
+        /*) printf '%s' "$s" ;;
+        *)  printf '%s' "$ROOT_DIR/${s#./}" ;;
+    esac
+}
+
+same_source() { # same_source <declared> <live-entry> -> 0 when they are one package
+    local decl=$1 live=$2 r1 r2 b1 b2
+    [ "$decl" = "$live" ] && return 0
+    is_path_source "$decl" || return 1     # a registry entry is compared verbatim
+    is_path_source "$live" || return 1     # npm:... never equals a path
+    r1=$(resolve_source "$decl"); r2=$(resolve_source "$live")
+    [ "$r1" = "$r2" ] && return 0
+    # `pi list` prints the resolved absolute path under each entry, so realpath
+    # equality catches a relative/absolute spelling pair without a basename guess.
+    if [ -e "$r1" ] && [ -e "$r2" ]; then
+        r1=$(cd -- "$r1" 2>/dev/null && pwd -P) || :
+        r2=$(cd -- "$r2" 2>/dev/null && pwd -P) || :
+        [ "$r1" = "$r2" ] && return 0
+        return 1
+    fi
+    b1=$(basename -- "${decl%/}"); b2=$(basename -- "${live%/}")
+    [ -n "$b1" ] && [ "$b1" = "$b2" ] && return 0
+    return 1
+}
+
+in_settings() { # in_settings <live-settings-list> <source>
+    local want=$2 line
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        same_source "$want" "$line" && return 0
+    done <<<"$1"
+    return 1
+}
+
+in_pi_list() { # in_pi_list <source>
     [ "$PI_LIST_RC" -eq 0 ] || return 1
-    printf '%s\n' "$PI_LIST" | tr -d ' ' | grep -qxF -- "$1"
+    local want=$1 line
+    while IFS= read -r line; do
+        line=${line#  }; line=${line#  }; line=${line% }   # indent-stripped
+        [ -n "$line" ] || continue
+        same_source "$want" "$line" && return 0
+    done <<<"$PI_LIST"
+    return 1
 }
 
 # ── decision + action per row ───────────────────────────────────────────────
@@ -232,6 +318,7 @@ in_pi_list() {
 # nobody reads is decoration (§11.4.201(8)), so no second parallel table exists.
 declare -A ST=()
 N_INSTALLED=0; N_SKIPPED=0; N_PRESENT=0
+INSTALLED_SOURCES=""
 
 emit() { # emit <source> <status> <detail>
     ST[$1]=$2
@@ -239,14 +326,27 @@ emit() { # emit <source> <status> <detail>
     return 0
 }
 
-install_one() { # install_one <source> — 0 installed+verified, 1 skipped
-    local src=$1 out rc
+install_one() { # install_one <declared-source> — 0 installed+verified, 1 skipped
+    local decl=$1 src=$1 out rc target
+    if is_path_source "$src"; then
+        target=$(resolve_source "$src")
+        if [ ! -d "$target" ]; then
+            # Declared, but its source is not on this host (yet). Never fatal and
+            # never a pass: a declared `optional` path row exists precisely so the
+            # declaration is COMPLETE before its source lands (§11.4.3
+            # SKIP-with-reason, §11.4.201(1) — failing here would be a false refusal).
+            emit "$decl" skipped "source-absent($target) — declared, the package directory does not exist on this host"
+            N_SKIPPED=$((N_SKIPPED + 1))
+            return 1
+        fi
+        src=$target        # install FROM the canonical location (§11.4.28(B))
+    fi
     if [ ! -d "$SETTINGS_DIR" ]; then
         mkdir -p "$SETTINGS_DIR" 2>/dev/null || return 1
     fi
     out=$(timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
     if [ "$rc" -ne 0 ]; then
-        emit "$src" skipped "install-failed(rc=$rc) — recorded, not fatal (§11.4.3): $(printf '%s' "$out" | tail -n 1 | cut -c1-160)"
+        emit "$decl" skipped "install-failed(rc=$rc) — recorded, not fatal (§11.4.3): $(printf '%s' "$out" | tail -n 1 | cut -c1-160)"
         N_SKIPPED=$((N_SKIPPED + 1))
         return 1
     fi
@@ -315,6 +415,7 @@ for _i in "${!R_SRC[@]}"; do
                 emit "$src" installed "verified in settings.json AND pi list"
                 GROUP_SAT[$grp]=1
                 N_INSTALLED=$((N_INSTALLED + 1))
+                INSTALLED_SOURCES="${INSTALLED_SOURCES:+$INSTALLED_SOURCES,}$src"
             else
                 emit "$src" unverified "installed but 'pi list' does not show it"
             fi
@@ -333,7 +434,11 @@ defect_of() { # defect_of <group> — the defect id the group prevents
 }
 
 # ── group satisfaction (§11.4.228 duplicate rule: one member is enough) ─────
-N_MISSING=0; N_SAT=0
+# A group is REQUIRED when at least one member is declared `required`; a group
+# built only of `optional`/`alternate` members can never be counted missing —
+# `optional` means "declare it, install it when it is absent, but do not fail the
+# assertion on it" (the in-tree extension is declared before its source lands).
+N_MISSING=0; N_SAT=0; N_REQ_GROUPS=0; N_OPT_GROUPS=0
 for g in "${GRP_LIST[@]}"; do
     _sat=0; _required=0; _members=""
     for _i in "${!R_SRC[@]}"; do
@@ -343,6 +448,11 @@ for g in "${GRP_LIST[@]}"; do
         [ "${R_REQ[$_i]}" = required ] && _required=1
         case "${ST[$src]:-}" in present|installed) _sat=1 ;; esac
     done
+    if [ "$_required" -eq 1 ]; then
+        N_REQ_GROUPS=$((N_REQ_GROUPS + 1))
+    else
+        N_OPT_GROUPS=$((N_OPT_GROUPS + 1))
+    fi
     if [ "$_sat" -eq 1 ]; then
         N_SAT=$((N_SAT + 1))
     elif [ "$_required" -eq 1 ]; then
@@ -351,8 +461,22 @@ for g in "${GRP_LIST[@]}"; do
     fi
 done
 
-printf 'SUMMARY required-groups=%d satisfied=%d missing=%d installed=%d present=%d skipped=%d mode=%s\n' \
-    "${#GRP_LIST[@]}" "$N_SAT" "$N_MISSING" "$N_INSTALLED" "$N_PRESENT" "$N_SKIPPED" "$MODE"
+printf 'SUMMARY required-groups=%d optional-groups=%d satisfied=%d missing=%d installed=%d present=%d skipped=%d mode=%s\n' \
+    "$N_REQ_GROUPS" "$N_OPT_GROUPS" "$N_SAT" "$N_MISSING" "$N_INSTALLED" "$N_PRESENT" "$N_SKIPPED" "$MODE"
+
+# ── RESTART-REQUIRED ───────────────────────────────────────────────────────
+# A Pi session resolves its `packages` array when it STARTS and loads those
+# extension modules into that process; a module installed while the session runs
+# is not in the running process's module graph, so the capability is absent from
+# THAT session no matter what settings.json now says. Reporting the install as
+# done and saying nothing about the restart is how a host reads "installed" while
+# the session keeps running without the extension — the shape that left the
+# operator believing five subscriptions were pooled when one was
+# (docs/multi_subscription/EXTENSION_OWNERSHIP.md).
+if [ "$N_INSTALLED" -gt 0 ]; then
+    printf 'RESTART-REQUIRED installed=%d sources=%s\n' "$N_INSTALLED" "$INSTALLED_SOURCES"
+    printf 'RESTART-REQUIRED a Pi session loads its extensions at session start: start a NEW Pi session before relying on them (they are NOT active in the session that installed them)\n'
+fi
 
 if [ "$HAVE_PI" -eq 0 ]; then
     printf 'VERDICT:UNSUPPORTED no pi CLI on PATH — the declared set cannot be asserted here (latent, §11.4.96)\n'

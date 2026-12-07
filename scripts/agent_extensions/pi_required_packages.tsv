@@ -21,9 +21,23 @@
 #   left a fresh host without it.
 #
 # ── Schema (TAB separated; `#` = comment) ───────────────────────────────────
-#   1 source        the `packages` entry verbatim (`npm:<name>`, or a path)
-#   2 requirement   required | alternate
+#   1 source        the `packages` entry verbatim (`npm:<name>`), or a PATH to a
+#                   package directory. A path is written REPO-RELATIVE (host-
+#                   independent DATA, §11.4.35) and resolved against the
+#                   constitution root by the engine at install time, so the
+#                   declaration never carries one host's absolute path. A path
+#                   whose directory does not exist yet is a SKIP with reason
+#                   `source-absent` — the declaration is COMPLETE before the
+#                   source lands (§11.4.3), never a missing-group failure.
+#   2 requirement   required | optional | alternate
 #                     required  — the group MUST be satisfied on every Pi host
+#                     optional  — DECLARED and INSTALLED when absent, but an
+#                                 unsatisfied optional group is NOT counted as
+#                                 missing: it is the class for a package that must
+#                                 ship with the constitution while its installable
+#                                 form is still landing. Counting it required
+#                                 before that would turn the gate into a
+#                                 §11.4.201(1) false refusal.
 #                     alternate — never independently required; counts ONLY as an
 #                                 alternative satisfier of its group
 #   3 satisfies     the capability group this row satisfies. A group is satisfied
@@ -64,6 +78,19 @@
 #   this remedy. Removal is an OPERATOR action on the live host (`pi remove …`,
 #   §11.4.287/§11.4.10 — no agent edits the operator's ~/.pi).
 #
+# ── The multi-subscription rows (2026-12-08, §11.4.28(B) in-tree source) ─────
+#   `pi-multi-account` is the rotation/failover mechanism and is REQUIRED: with a
+#   single authenticated account one quota or rate-limit boundary ends the session.
+#   `pi-msub` is THIS REPOSITORY'S OWN extension, declared with a path source
+#   because its source lives in-tree and is installed from there — never copied
+#   into a consumer (§11.4.28(B), §11.4.177). It is declared `optional` until that
+#   source is TRACKED in the repository (§11.4.215 — a requirement may not bind to
+#   a path no clone receives) and flips to `required` then; the reason records what
+#   it exists to prevent and the measurement behind it
+#   (docs/multi_subscription/EXTENSION_OWNERSHIP.md, auth.json identity hashes:
+#   login 3 replaced login 1's credential, slots=1 — two subscriptions replaced
+#   instead of pooled).
+#
 # ── Cross-references ────────────────────────────────────────────────────────
 #   §11.4.304 (the anchor), §11.4.228(A) (per-platform compatibility declaration),
 #   §11.4.280 (per-agent installation), §11.4.3 (SKIP-with-reason),
@@ -71,5 +98,7 @@
 #   `packages` surface), install_pi_required_packages.sh (the engine).
 #
 # source	requirement	satisfies	defect_ref	reason
+npm:pi-multi-account	required	multi-account-failover	quota-exhaustion-no-failover	automatic multi-account rotation + failover across Anthropic/OpenAI/Kimi/Cursor/Qwen/Ollama (1.29.0, registered and live on this host 2026-12-08); without it one authenticated account means a single quota or rate-limit boundary ends the session. Evidence: the package's own description/keywords name rotation, failover and drop-on-quota; docs/multi_subscription/UNIFIED_FAILOVER_DECISION.md documents the command surface the project relies on
+scripts/agent_extensions/pi-msub	optional	multi-subscription-control	credential-overwrite-on-relogin	THIS REPOSITORY'S OWN extension, installed from its canonical in-tree path and never copied (§11.4.28(B)); it captures the LIVE credential into a named slot AFTER each login so Pi's /login picker is never in the decision path. MEASURED (docs/multi_subscription/EXTENSION_OWNERSHIP.md, auth.json identity hashes, Pi 1.8.0): the picker never rendered a numbered slot in three attempts and login 3 REPLACED login 1's credential (anthropic id=68ae111d23 -> id=8ac648ff4f, slots=1) — two subscriptions replaced, not pooled. OPTIONAL until the in-tree source is TRACKED in the repository (§11.4.215: a requirement may not bind to a path no clone receives), then flips to required; the engine installs it from this path the moment the directory exists
 npm:@pi-plugins/no-spinner	required	working-indicator	pi-spinner-cpu	removes the working spinner: pi otherwise redraws the whole transcript 12x/s while the agent works, ~40% of a core fullscreen / ~18% regular vs 4-6% without it (upstream package.json description + README "Why", re-readable on any host)
 npm:pi-static-working-indicator	alternate	working-indicator	pi-spinner-cpu	alternate remedy for the same defect (static dot instead of the animation); never independently required — at least one member of the working-indicator group must be present, never both by force

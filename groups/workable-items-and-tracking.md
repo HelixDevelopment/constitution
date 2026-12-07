@@ -1,11 +1,5 @@
 # Workable Items And Tracking
 
-| Field | Value |
-|---|---|
-| Revision | 1 |
-| Created | 2026-09-26 |
-| Last modified | 2026-12-06T22:56:36Z |
-| Status | active |
 ### §11.4.15 — Item-status tracking mandate
 
 Every active item tracked in the project's Issues file MUST carry a

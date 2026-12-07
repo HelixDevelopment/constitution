@@ -185,13 +185,31 @@ eq "T11 --check writes NOTHING (settings byte-identical)" "$before" "$(sha256sum
 run_engine "$H"
 eq "T2 an apply run installs the missing package (exit 0 = PASS)" 0 "$RC"
 has "T2 the install is verified on BOTH surfaces (settings + pi list)" "verified in settings.json AND pi list" "$OUT"
-eq "T2 the package really landed in settings.json" "npm:@pi-plugins/no-spinner" "$(pkgs_of "$S" | tail -n 1)"
+has "T2 the package really landed in settings.json" "npm:@pi-plugins/no-spinner" "$(pkgs_of "$S")"
+hasnt "T2b the working-indicator alternate is not forced on top of the first satisfier" "RESULT npm:pi-static-working-indicator installed" "$OUT"
+# The in-tree row must be CLASSIFIED either way — installed when its source exists,
+# skipped with `source-absent` when it does not. What is forbidden is silence.
+has "T2b the optional in-tree row is reported, never silently ignored" "RESULT scripts/agent_extensions/pi-msub " "$OUT"
+has "T2c an install makes a restart necessary and the run SAYS so" "RESTART-REQUIRED installed=" "$OUT"
+has "T2c the restart line names the session-scope reason" "start a NEW Pi session" "$OUT"
 after1=$(sha256sum "$S" | cut -d' ' -f1)
+count1=$(pkgs_of "$S" | wc -l | tr -d ' ')
 run_engine "$H"
 eq "T3 a SECOND run is a no-op (exit 0)" 0 "$RC"
 has "T3 the second run reports present, not installed" "RESULT npm:@pi-plugins/no-spinner present" "$OUT"
 eq "T3 the second run leaves settings byte-identical (idempotent)" "$after1" "$(sha256sum "$S" | cut -d' ' -f1)"
-eq "T3 nothing was appended twice" "3" "$(pkgs_of "$S" | wc -l | tr -d ' ')"
+# No magic number: the count after the first run is the baseline, and a second run
+# must not move it. (A hardcoded count silently asserts "the declaration has N
+# rows", which is not what idempotence means and reddens on every declaration
+# change — the assertion was decoration for the property it claimed, §11.4.201(8).)
+eq "T3 the second run appends nothing (count unchanged)" "$count1" "$(pkgs_of "$S" | wc -l | tr -d ' ')"
+if [ "$count1" -gt 2 ]; then
+    ok "T3 the first run really installed the missing declared packages ($count1 rows, 2 were the fixture's own)"
+else
+    nok "T3 the first run installed NOTHING — the install assertion above proves nothing"
+fi
+hasnt "T3 the second run does not claim an install" "RESULT npm:@pi-plugins/no-spinner installed" "$OUT"
+hasnt "T3 the second run does not demand a restart (nothing was installed)" "RESTART-REQUIRED" "$OUT"
 
 # ── T5 never clobbers the operator's entries ───────────────────────────────
 has "T5 the operator's first entry is untouched" "npm:pi-lmstudio" "$(pkgs_of "$S")"
@@ -237,17 +255,23 @@ has "T7 the BLIND verdict is explicit" "VERDICT:BLIND" "$OUT"
 
 # ── T8 the alternate member satisfies the group ────────────────────────────
 new_home h5
+# The fixture carries the OTHER required group's member so the working-indicator
+# group is the only variable this case measures (the declaration gained a required
+# group with the multi-subscription rows; a home without it would leave the run
+# legitimately unsatisfied and this case would assert nothing about alternates).
 python3 - "$S" <<'PY'
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p, encoding="utf-8"))
+d["packages"].append("npm:pi-multi-account")
 d["packages"].append("npm:pi-static-working-indicator")
 json.dump(d, open(p, "w", encoding="utf-8"), indent=2)
 PY
 run_engine "$H" --check
 eq "T8 the ALTERNATE member satisfies the group (nothing missing)" 0 "$RC"
-has "T8 the group is satisfied by the alternate, not both" "satisfied=1" "$OUT"
-hasnt "T8 the authoritative package is not demanded on top" "missing=1" "$OUT"
+has "T8 both required groups are satisfied" "satisfied=2" "$OUT"
+has "T8 nothing is counted missing" "missing=0" "$OUT"
+has "T8 the optional in-tree group is counted separately, not as missing" "optional-groups=1" "$OUT"
 
 # ── T9/T10 the gate ────────────────────────────────────────────────────────
 new_home h6
@@ -277,5 +301,64 @@ OUT=$(PATH="$STUBDIR:$PATH" PI_STUB_SETTINGS="$S" HELIX_PI_REQUIRED_PACKAGES_FIL
       bash "$ENGINE" --home "$H" --check </dev/null 2>&1); RC=$?
 eq "T13 an EMPTY declaration is a usage/BLIND refusal (exit 2), never a clean pass" 2 "$RC"
 has "T13 the refusal explains itself" "empty declaration is BLIND" "$OUT"
+
+# ── T14 a PATH source that EXISTS is installed FROM the absolute path ─────
+#    (the in-tree extension mechanism: §11.4.28(B) — installed from its canonical
+#    location, never carried as one host's absolute path in the declaration)
+new_home h8
+mkdir -p "$SB/inext"
+printf '{"name":"inext","version":"0.0.1"}\n' > "$SB/inext/package.json"
+printf '# path declaration\n%s\trequired\tin-tree\tin-tree-probe\ta fixture in-tree package\n' "$SB/inext" > "$SB/path.tsv"
+OUT=$(PATH="$STUBDIR:$PATH" PI_STUB_SETTINGS="$S" HELIX_PI_REQUIRED_PACKAGES_FILE="$SB/path.tsv" \
+      bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+eq "T14 an EXISTING path source is installed (exit 0)" 0 "$RC"
+has "T14 the install is verified on both surfaces" "verified in settings.json AND pi list" "$OUT"
+has "T14 the absolute path really landed in settings.json" "$SB/inext" "$(pkgs_of "$S")"
+has "T14 the run demands a restart for the new package" "RESTART-REQUIRED installed=1" "$OUT"
+# A second run must recognise the installed path entry as the SAME package as its
+# declaration (identity, not spelling) — otherwise it reinstalls on every pass.
+OUT=$(PATH="$STUBDIR:$PATH" PI_STUB_SETTINGS="$S" HELIX_PI_REQUIRED_PACKAGES_FILE="$SB/path.tsv" \
+      bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+eq "T15 a path package is recognised on the second run (idempotent)" 0 "$RC"
+has "T15 it is reported PRESENT, not reinstalled" "RESULT $SB/inext present" "$OUT"
+hasnt "T15 no second install, so no second restart demand" "RESTART-REQUIRED" "$OUT"
+
+# ── T15b a declared PATH whose directory is ABSENT is a SKIP, never a FAIL ──
+#    (the state the in-tree row is in before its source is TRACKED: declared,
+#    reported, and never counted as a missing REQUIRED group)
+new_home h10
+printf '# absent in-tree declaration\nscripts/agent_extensions/__absent_test_pkg__\toptional\tin-tree-absent\tin-tree-probe\tfixture row whose source does not exist\n' > "$SB/absent.tsv"
+OUT=$(PATH="$STUBDIR:$PATH" PI_STUB_SETTINGS="$S" HELIX_PI_REQUIRED_PACKAGES_FILE="$SB/absent.tsv" \
+      bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+has "T15b an absent path source is SKIPPED with a reason" "skipped source-absent" "$OUT"
+has "T15b the skip names the RESOLVED absolute path" "$ROOT/scripts/agent_extensions/__absent_test_pkg__" "$OUT"
+has "T15b an optional group is NOT a missing required group" "missing=0" "$OUT"
+has "T15b nothing was installed, so no restart demand" "installed=0" "$OUT"
+
+# ── T16 a repo-relative declaration matches an ABSOLUTE registration ──────
+#    (the real-world in-tree case: the pi CLI stores the path it was handed)
+new_home h9
+python3 - "$S" "$ROOT/scripts/agent_extensions/pi-msub" <<'PY'
+import json, sys
+p, abs_path = sys.argv[1], sys.argv[2]
+d = json.load(open(p, encoding="utf-8"))
+d["packages"].append("npm:pi-multi-account")
+d["packages"].append("npm:@pi-plugins/no-spinner")   # every OTHER required group satisfied, so this case measures only the path match
+d["packages"].append(abs_path)
+json.dump(d, open(p, "w", encoding="utf-8"), indent=2)
+PY
+run_engine "$H" --check
+eq "T16 a repo-relative declaration matches an absolute registration (nothing missing)" 0 "$RC"
+has "T16 the in-tree row is PRESENT although its registered spelling is absolute" "RESULT scripts/agent_extensions/pi-msub present" "$OUT"
+hasnt "T16 it is not reported missing" "RESULT scripts/agent_extensions/pi-msub missing" "$OUT"
+
+# ── T17 the DECLARATION is complete: the multi-subscription rows are real ──
+DECL=$(cat "$ROOT/scripts/agent_extensions/pi_required_packages.tsv")
+has "T17 pi-multi-account is DECLARED required" "npm:pi-multi-account	required	" "$DECL"
+has "T17 pi-msub is DECLARED with its in-tree path source" "scripts/agent_extensions/pi-msub	optional	" "$DECL"
+HOSTDECL=$(cat "$ROOT/scripts/agent_extensions/host_pi_packages.tsv")
+has "T17 the registered multi-account package is in the host inventory" "npm:pi-multi-account	multi-account-failover" "$HOSTDECL"
+has "T17 the in-tree extension is in the host inventory" "scripts/agent_extensions/pi-msub	multi-subscription-control" "$HOSTDECL"
+has "T17 an installed-but-unregistered package is declared, never left undeclared" "installed-inactive" "$HOSTDECL"
 
 finish

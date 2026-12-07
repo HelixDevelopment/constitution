@@ -1745,8 +1745,67 @@ KIND_RUNNERS = {
 # data    -- input data with a script extension
 EXCL_CATS = ("helper", "library", "oracle", "fake", "gate", "tool", "data")
 EXCL_LOCK = "full_suite_excluded.lock"
+EXCL_ITEMS = "full_suite_excluded_items.tsv"  # per-row justification of a row added after adoption (R-05)
+EXCL_RATCHET = (
+    "full_suite_excluded_ratchet_baseline.txt"  # monotone-decreasing ceiling (R-05)
+)
 ROSTER = "full_suite_operators.roster"
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
+# A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
+# CON-118, ATM-1117, R20-669, OWED-GATE-191. The grammar is decidable; whether the id NAMES a real item is
+# a reviewer's duty (R-05's honest boundary, docs/scripts/run_full_suite.md). A placeholder-shaped id is
+# refused outright, so "TBD-1" or "XXX-9" can never stand in for a tracking reference.
+ITEM_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,9}$")
+ITEM_PLACEHOLDER = frozenset(
+    {
+        "TBD",
+        "TODO",
+        "FIXME",
+        "XXX",
+        "XX",
+        "NONE",
+        "NIL",
+        "NA",
+        "FAKE",
+        "DUMMY",
+        "MOCK",
+        "SAMPLE",
+        "EXAMPLE",
+        "TEST",
+        "WHATEVER",
+        "PLACEHOLDER",
+        "UNKNOWN",
+        "MISC",
+    }
+)
+# The reason a reviewer must be able to FALSIFY: an empty or placeholder token is not a reason.
+REASON_PLACEHOLDER = frozenset(
+    {
+        "-",
+        "--",
+        "n/a",
+        "na",
+        "nil",
+        "none",
+        "null",
+        "tbd",
+        "todo",
+        "fixme",
+        "x",
+        "xx",
+        "?",
+        "??",
+        "unknown",
+        "misc",
+        "whatever",
+        "no reason",
+        "same as above",
+        "see above",
+        "as before",
+        "because",
+        "obvious",
+    }
+)
 CHAIN0 = "0" * 16
 IGNORED_NOT_HASHED = (
     re.compile(r"(^|/)__pycache__/"),
@@ -2720,20 +2779,66 @@ def acc_chain(prev, ts, who, seth, rows):
 
 
 ACC_RE = re.compile(
-    r"^# accepted (\S+) accepted_by=(\S+)(?: \([^)]*\))? set=([0-9a-f]{16}) rows=(\d+)(?: chain=([0-9a-f]{16}))?$"
+    r"^# accepted (\S+) accepted_by=(\S+)(?: \(([^)]*)\))?(?: item=(\S+))? set=([0-9a-f]{16}) rows=(\d+)(?: chain=([0-9a-f]{16}))?$"
 )
 
 
-def acc_problems(acc):
-    """Integrity of the `# accepted` lines (O5): every chained line's chain= is recomputed from the line
-    before it; once a chained line exists every later line must be chained (no downgrade)."""
+def excl_item_problem(value):
+    """'' when `value` is a well-formed tracked-item id, else why it is not (R-05)."""
+    if not ITEM_RE.match(value):
+        return f"tracked item id {value!r} is not of the form <KEY>-<number> (for example CON-118)"
+    if value.split("-")[0] in ITEM_PLACEHOLDER:
+        return f"tracked item id {value!r} is a placeholder, not a tracked item"
+    return ""
+
+
+def excl_reason_problem(value):
+    """'' when `value` is a reason a reviewer can falsify, else why it is not (R-05)."""
+    v = value.strip()
+    if not v:
+        return "the reason is empty"
+    if v.lower() in REASON_PLACEHOLDER:
+        return f"the reason {value!r} is a placeholder, not a reason a reviewer can falsify"
+    return ""
+
+
+def acc_problems(acc, adopted=None):
+    """Integrity of the `# accepted` lines (O5), plus R-05's two refusals of an acceptance that authorises
+    ITSELF: (a) the acceptance IN FORCE may carry no free-text parenthetical — the shape this file's own
+    first line records, "accepted_by=<author> (pending independent review)", which past every check and
+    said nothing; (b) an acceptance that grows the excluded set past the ADOPTED count must name the tracked
+    item that justified the growth, because growth is the operation a reviewer has to be able to audit.
+    Every chained line's chain= is recomputed from the line before it; once a chained line exists every
+    later line must be chained (no downgrade)."""
     probs, prev, chained = [], CHAIN0, False
-    for line in acc:
+    for i, line in enumerate(acc):
         mm = ACC_RE.match(line)
         if not mm:
             probs.append(f"malformed acceptance line: {line[:120]!r}")
             continue
-        ts, who, seth, rows, ch = mm.groups()
+        ts, who, qual, item, seth, rows, ch = mm.groups()
+        n = int(rows)
+        grew = adopted is not None and n > adopted
+        if qual is not None:
+            if i == len(acc) - 1:
+                probs.append(
+                    "the acceptance in force carries a free-text qualifier, so it is not an acceptance by an "
+                    f"identity: {line[:140]!r} (append an unqualified acceptance instead of annotating one)"
+                )
+            elif grew:
+                probs.append(
+                    "an acceptance that grows the excluded set past the adopted count carries a free-text "
+                    f"qualifier instead of a review: {line[:140]!r}"
+                )
+        if grew and not item:
+            probs.append(
+                f"an acceptance line grows the excluded set past the adopted count {adopted} without naming "
+                f"the tracked item that justified it (item=<id>): {line[:140]!r}"
+            )
+        if item is not None:
+            ip = excl_item_problem(item)
+            if ip:
+                probs.append(f"acceptance line: {ip} ({line[:140]!r})")
         if ch is None:
             if chained:
                 probs.append(
@@ -2839,9 +2944,112 @@ def read_excl_lock(path):
     return body, last, acc
 
 
+def read_excl_ratchet(path):
+    """(ceiling, adopted_rows, problem or None) — R-05's monotone-decreasing ratchet declaration.
+
+    `ceiling` is the most `excluded` rows the manifest may carry; it may only fall (lowering it is the
+    intended direction, raising it is an explicit reviewed commit, never a silent bump to make room).
+    `adopted_rows` is the FIXED historical count at which the ratchet was adopted: acceptance lines whose
+    rows= does not exceed it are pre-ratchet history and are read as such, and it is never edited."""
+    if not os.path.isfile(path):
+        return (
+            None,
+            None,
+            (
+                f"{EXCL_RATCHET} is absent: the excluded set has no monotone-decreasing ceiling to hold it, so a row "
+                "removed from the run would cost nothing; declare `ceiling=<n>` and `adopted_rows=<n>` (R-05)"
+            ),
+        )
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        return None, None, f"excluded-set ratchet: {e}"
+    vals, prob = {}, ""
+    for n, line in lines:
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        k, _eq, v = s.partition("=")
+        k, v = k.strip(), v.strip()
+        if k not in ("ceiling", "adopted_rows"):
+            prob = f"{path}:{n} — only `ceiling=<n>` and `adopted_rows=<n>` lines are read (got {s[:80]!r})"
+            break
+        if not re.match(r"^[0-9]{1,9}$", v):
+            prob = f"{path}:{n} — {k} must be a bare non-negative integer (got {v!r})"
+            break
+        if k in vals:
+            prob = f"{path}:{n} — {k} is declared twice"
+            break
+        vals[k] = int(v)
+    if prob:
+        return None, None, prob
+    if "ceiling" not in vals or "adopted_rows" not in vals:
+        return (
+            None,
+            None,
+            (
+                f"{path} must declare both `ceiling=<n>` and `adopted_rows=<n>` (found {sorted(vals)}); a half-declared "
+                "ratchet is never read as a complete one"
+            ),
+        )
+    return vals["ceiling"], vals["adopted_rows"], None
+
+
+def read_excl_items(path):
+    """({path: (item, reason)}, problems) — the justification of every excluded row added after adoption.
+
+    Columns: path TAB tracked-item-id TAB reason. An absent file justifies nothing (the rows added after
+    adoption then fail one by one, naming it); a malformed, duplicated, placeholder or stale row fails."""
+    if not os.path.isfile(path):
+        return {}, []
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        return {}, [f"excluded-set justification ledger: {e}"]
+    out, probs = {}, []
+    for n, line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        c = [x.strip() for x in line.split("\t")]
+        if len(c) != 3:
+            probs.append(
+                f"{path}:{n} — a justification row needs 3 TAB fields (path, tracked item id, reason), got {len(c)}"
+            )
+            continue
+        p_, item, reason = c
+        if not p_:
+            probs.append(f"{path}:{n} — the path column is empty")
+            continue
+        if p_ in out:
+            probs.append(f"{path}:{n} — {p_} is justified twice")
+            continue
+        bad = excl_item_problem(item) or excl_reason_problem(reason)
+        if bad:
+            probs.append(f"{path}:{n} — {bad}")
+            continue
+        out[p_] = (item, reason)
+    return out, probs
+
+
 def excl_check(lock_path, rows):
-    """Problems between the manifest's excluded rows and the reviewed lock (P4)."""
+    """Problems between the manifest's excluded rows and the reviewed lock (P4), plus R-05's three refusals:
+    the set may not exceed its checked-in ceiling, every row added since the accepted review needs its own
+    tracked item and falsifiable reason, and the acceptance in force may not be a qualified note about itself."""
     ex = excluded_rows(rows)
+    probs = []
+    cfg = os.path.dirname(lock_path)
+    ceiling = adopted = None
+    if ex:
+        ceiling, adopted, rprob = read_excl_ratchet(os.path.join(cfg, EXCL_RATCHET))
+        if rprob:
+            probs.append(rprob)
+        elif len(ex) > ceiling:
+            probs.append(
+                f"excluded-set ratchet violated — {len(ex)} row(s) exceed the checked-in ceiling {ceiling} in "
+                f"{EXCL_RATCHET}: the excluded set may only shrink. Removing a unit from the run needs a reviewed "
+                f"commit that raises the ceiling AND a justification row (tracked item + reason) for each added "
+                f"path in {EXCL_ITEMS}; it is never a side effect of an acceptance"
+            )
     lk = read_excl_lock(lock_path)
     if lk is None:
         if ex:
@@ -2855,7 +3063,7 @@ def excl_check(lock_path, rows):
             f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it as a regular file"
         ]
     want = {p_: hashlib.sha256(n.encode()).hexdigest()[:16] for p_, n in ex}
-    probs = [f"{lock_path}: {x}" for x in acc_problems(acc)]
+    probs = [f"{lock_path}: {x}" for x in acc_problems(acc, adopted)]
     if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):
         probs.append(
             f"{lock_path}: body does not match its last `# accepted ... set=` line (edited by hand?)"
@@ -2868,10 +3076,63 @@ def excl_check(lock_path, rows):
             f"excluded set differs from the accepted lock {lock_path} (added {added}, removed {removed}, note changed {changed}); review and "
             "run --verify-manifest --accept-excluded-change <reviewer>"
         )
+    # R-05: a row ADDED since the accepted review is not covered by that review, so it carries its own
+    # justification — a tracked item and a reason a reviewer can falsify. A justification whose path is no
+    # longer excluded is stale and fails too, so the ledger can only shrink.
+    just, jprobs = read_excl_items(os.path.join(cfg, EXCL_ITEMS))
+    probs += jprobs
+    for p_ in added:
+        if p_ not in just:
+            probs.append(
+                f"excluded row {p_} was added since the accepted review of {lock_path} and has no justification row "
+                f"in {EXCL_ITEMS}: give it a tracked item id and a reason a reviewer can falsify, then accept the set"
+            )
+    for p_ in sorted(set(just) - set(want)):
+        probs.append(
+            f"{EXCL_ITEMS}: {p_} is justified but is not an excluded row (stale row — delete it, so the ledger can "
+            "only shrink)"
+        )
     return probs
 
 
-def excl_accept(root, lock_path, rows, who, roster_path):
+def excl_r05_admit(cfg, body, who, item, old):
+    """Raise Fatal(3) when an acceptance would LAUNDER growth (R-05). Every brake is checked BEFORE the lock is
+    written, so a refused acceptance leaves the reviewed set exactly as it was: the ceiling, the tracked item a
+    growth acceptance must name, and a justification row for every path added since the accepted review."""
+    if not body:
+        return
+    n = len(body)
+    ceiling, adopted, rprob = read_excl_ratchet(os.path.join(cfg, EXCL_RATCHET))
+    if rprob:
+        raise Fatal(3, f"--accept-excluded-change {who!r} refused: {rprob}")
+    if n > ceiling:
+        raise Fatal(
+            3,
+            f"--accept-excluded-change {who!r} refused: the set has {n} excluded row(s) and the ceiling in "
+            f"{EXCL_RATCHET} is {ceiling}; raise the ceiling in a reviewed commit first (the ratchet may only "
+            "shrink on its own)",
+        )
+    if n > adopted and not item:
+        raise Fatal(
+            3,
+            f"--accept-excluded-change {who!r} refused: the set grows past the adopted count {adopted} (now {n}), "
+            "so the acceptance must name the tracked item that justified the growth: --accept-excluded-item <id>",
+        )
+    just, jprobs = read_excl_items(os.path.join(cfg, EXCL_ITEMS))
+    if jprobs:
+        raise Fatal(3, f"--accept-excluded-change {who!r} refused: {'; '.join(jprobs)}")
+    if old is None:
+        return
+    missing = [p_ for p_, _h in body if p_ not in old[0] and p_ not in just]
+    if missing:
+        raise Fatal(
+            3,
+            f"--accept-excluded-change {who!r} refused: added row(s) with no justification row in {EXCL_ITEMS}: "
+            f"{missing} — give each a tracked item id and a reason a reviewer can falsify",
+        )
+
+
+def excl_accept(root, lock_path, rows, who, roster_path, item=None):
     ids, prob = read_roster(root, roster_path)
     if prob or who not in ids:
         raise Fatal(
@@ -2880,6 +3141,10 @@ def excl_accept(root, lock_path, rows, who, roster_path):
                 who, prob or f"{who!r} is not an operator id in {roster_path}"
             ),
         )
+    if item is not None:
+        ip = excl_item_problem(item)
+        if ip:
+            raise Fatal(3, f"--accept-excluded-item {item!r} refused: {ip}")
     if os.path.islink(lock_path):
         # CON-235: fail closed; never replace a symlinked lock (dangling or not) or write through it.
         raise Fatal(
@@ -2896,13 +3161,16 @@ def excl_accept(root, lock_path, rows, who, roster_path):
             3,
             f"--accept-excluded-change refused: the acceptance lines of {lock_path} are not intact",
         )
+    # R-05: an acceptance may not LAUNDER a grown set (ceiling, tracked item, justification rows).
+    excl_r05_admit(os.path.dirname(lock_path), body, who, item, old)
     prev = CHAIN0
     mm = ACC_RE.match(acc[-1]) if acc else None
-    if mm and mm.group(5):
-        prev = mm.group(5)
+    if mm and mm.group(7):
+        prev = mm.group(7)
     ts, seth = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), excl_set_hash(body)
+    named = f" item={item}" if item else ""
     acc.append(
-        f"# accepted {ts} accepted_by={who} set={seth} rows={len(body)} chain={acc_chain(prev, ts, who, seth, len(body))}"
+        f"# accepted {ts} accepted_by={who}{named} set={seth} rows={len(body)} chain={acc_chain(prev, ts, who, seth, len(body))}"
     )
     tmp = lock_path + f".tmp.{os.getpid()}"
     with open(tmp, "w") as fh:  # io: write
@@ -3421,9 +3689,12 @@ def write_manifest(path, rows):
 
 
 # ----------------------------------------------------------------------------- plan
-rotate_heavy = (
-    20  # default slice of heavy gate-mutation units; --rotate-heavy overrides
-)
+# Default slice of heavy gate-mutation units; --rotate-heavy overrides it. The name is DELIBERATELY not
+# `rotate_heavy`: a module-level binding of that name plus a `rotate_heavy = int(val())` in main() made every
+# non-heavy run die with `UnboundLocalError: cannot access local variable 'rotate_heavy'` -- the assignment
+# turned the name local for the WHOLE function, so the default branch read it before it was ever set. Parsing
+# proves syntax, never that a name resolves at run time; this default is read only through DEFAULT_ROTATE_HEAVY.
+DEFAULT_ROTATE_HEAVY = 20
 
 
 def _mutation_cursor_path():
@@ -4164,7 +4435,7 @@ def unit_env_path():
     return os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"
 
 
-def unit_env(home, token, runner, extras, gomodcache):
+def unit_env(home, token, runner, extras, gomodcache, gocache):
     env = {k: os.environ[k] for k in ENV_BASE if k in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     for k in extras:
@@ -4196,6 +4467,13 @@ def unit_env(home, token, runner, extras, gomodcache):
         )
         if gomodcache:
             env["GOMODCACHE"] = gomodcache
+        # The Go BUILD cache is shared with the host's own, for the same reason GOMODCACHE is: it is a cache of
+        # content-addressed compile actions (the key covers toolchain + inputs + flags), never an input to the
+        # verdict, so sharing it cannot change a verdict -- but a per-unit fresh GOCACHE forces a full stdlib
+        # compile every time. Measured on this host for a no-dependency module under the runner's own
+        # `nice -n 15 ionice -c3`: 43.8s cold against 1.04s warm, which is what pushed the Go unit past its
+        # timeout whenever the disk was busy. Falls back to the per-unit cache when the host cache is unknown.
+        env["GOCACHE"] = gocache or os.path.join(home, ".cache", "go-build")
     return env
 
 
@@ -4272,13 +4550,13 @@ def go_test_needs_network(rc, text, complete, env, vendored):
     return sorted(names)
 
 
-def run_unit(u, tmo, log, scratch, extras, gomodcache, cap):
+def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
     """Run one unit; stream its output into `log` up to `cap` bytes. Returns
     (rc, timed_out, secs, leaked, env_names, tail_text, overflow, log_sha256, go_env), where go_env holds the
     values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network)."""
     home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
     token = secrets.token_hex(16)
-    env = unit_env(home, token, u["runner"], extras, gomodcache)
+    env = unit_env(home, token, u["runner"], extras, gomodcache, gocache)
     if u["runner"] == "go-test":
         argv, cwd = ["go", "test", "-count=1", "./..."], os.path.join(ROOT, u["path"])
     else:
@@ -4573,6 +4851,21 @@ def load_known(path):
                 2,
                 f"known-failures {path} line {n}: want 4 TAB columns path, signature, tracked_id, note (first three non-empty)",
             )
+        # The signature FORM is validated here, when the table is loaded, not first met at match time. It used to
+        # be met only by match_known(), whose ValueError escaped as a traceback in the middle of a run: no RESULT
+        # line, and rc 1 -- indistinguishable to a caller from an ordinary unit FAIL, so a table written in the
+        # removed free-text form turned into a crash that LOOKED like the run working. A row is refused up front
+        # with the same clean exit 2 the malformed-row check above uses. The code is parsed exactly as
+        # match_known() parses it, so a row this check accepts is a row match_known can act on.
+        sig = c[1]
+        code = sig[len("reason:") :] if sig.startswith("reason:") else ""
+        code = code.removesuffix("+tracked")
+        if not code.strip():
+            raise Fatal(
+                2,
+                f"known-failures {path} line {n}: signature {sig!r} is not a usable `reason:<code>` or "
+                f"`reason:<code>+tracked` (the free-text log-substring form is REMOVED)",
+            )
         rows.append(c)
     return rows, f"{len(rows)} open row(s)"
 
@@ -4717,7 +5010,7 @@ def main(argv):
     here = os.path.dirname(os.path.abspath(__file__))
     SAFE_RM = os.path.realpath(os.path.join(here, "..", "lib", "safe_rm.sh"))
     root = os.path.realpath(os.path.join(here, "..", ".."))
-    outdir = known = only = manifest = accept = kdb = ""
+    outdir = known = only = manifest = accept = accept_item = kdb = ""
     kopen = False
     allow_topo = False
     tmo, heavy, rerun, lst, gen, write, verify_only, sync = (
@@ -4732,6 +5025,9 @@ def main(argv):
     )
     cap_mb = 64
     extras = []
+    # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
+    # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
+    rotate_heavy = DEFAULT_ROTATE_HEAVY
     a = list(argv)
     while a:
         x = a.pop(0)
@@ -4798,6 +5094,10 @@ def main(argv):
             accept = val()
             if not WHO_RE.match(accept):
                 raise Fatal(2, f"bad --accept-excluded-change reviewer {accept!r}")
+        elif x == "--accept-excluded-item":
+            accept_item = val()
+            if not accept_item:
+                raise Fatal(2, "--accept-excluded-item needs a tracked item id")
         elif x == "--allow-topology-gaps":
             allow_topo = True
         elif x in ("-h", "--help"):
@@ -4863,6 +5163,8 @@ def main(argv):
     roster_path = os.path.join(os.path.dirname(manifest), ROSTER)
     if accept and not verify_only:
         raise Fatal(2, "--accept-excluded-change is used with --verify-manifest")
+    if accept_item and not accept:
+        raise Fatal(2, "--accept-excluded-item is used with --accept-excluded-change")
     if sync:
         prob = guide_check(root, rows, fix=True) or guide_check(root, rows)
         if prob:
@@ -4882,7 +5184,7 @@ def main(argv):
     probs = verify(root, rows)
     eprobs = excl_check(lock_path, rows)
     if accept and not probs and eprobs:
-        excl_accept(root, lock_path, rows, accept, roster_path)
+        excl_accept(root, lock_path, rows, accept, roster_path, accept_item or None)
         out(
             f"accepted the excluded set ({len(excluded_rows(rows))} row(s)) as {accept} in {lock_path}"
         )
@@ -4912,6 +5214,18 @@ def main(argv):
             out(
                 f"NOTE: {excl_who}; a run cannot end green until an operator on the roster accepts it (exit 11)"
             )
+        # R-05: the headroom is SURFACED, never left silent — the ratchet's only direction is down, and a
+        # ceiling nobody is told about is never lowered.
+        n_ex = len(excluded_rows(rows))
+        if n_ex:
+            ceiling, _adopted, rprob = read_excl_ratchet(
+                os.path.join(os.path.dirname(manifest), EXCL_RATCHET)
+            )
+            if not rprob and n_ex < ceiling:
+                out(
+                    f"NOTE: excluded-set ratchet: {n_ex} row(s) is below the checked-in ceiling {ceiling} in "
+                    f"{EXCL_RATCHET}; lower the ceiling to {n_ex} so it can only shrink"
+                )
         out("RESULT: MANIFEST-OK")
         return 0
     alone = discarded_members(root, rows, heavy)
@@ -4983,15 +5297,19 @@ def main(argv):
         _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
-    gomodcache = ""
+    gomodcache = gocache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
-        p = subprocess.run(
-            ["go", "env", "GOMODCACHE"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        gomodcache = p.stdout.decode().strip()
+
+        def go_env_dir(var):
+            p = subprocess.run(
+                ["go", "env", var],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            return p.stdout.decode().strip()
+
+        gomodcache, gocache = go_env_dir("GOMODCACHE"), go_env_dir("GOCACHE")
 
     def key_ok(o, u):
         return rec_matches(o, u, sha, tree, rhash, ctx)
@@ -5121,6 +5439,7 @@ def main(argv):
                     scratch,
                     extras,
                     gomodcache,
+                    gocache,
                     cap_mb << 20,
                 )
             )

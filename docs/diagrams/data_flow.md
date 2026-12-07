@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T01:24:33Z |
-| Status | draft |
-| Status summary | The five data flows this repository actually has: the rule path, the work-item path, the evidence path, the release path, the sync paths. Every arrow traced to a file that was opened; unverified stages are named as gaps, not drawn. |
+| Last modified | 2026-12-07T15:40:00Z |
+| Status | active, PART-DERIVED |
+| Status summary | The five data flows this repository actually has: the rule path, the work-item path, the evidence path, the release path, the sync paths. Every arrow traced to a file that was opened; unverified stages are named as gaps, not drawn. One section — [the work-item path, measured](#derived-section-the-work-item-path-measured) — is DERIVED from the live store by a recorded command; every other arrow is HAND-MAINTAINED and carries a cadence check. |
 | Authority | Documentation only; no new anchor. §11.4.258 (architecture / data-flow / state-machine / sequence diagrams) governs. |
 | Scope | This repository (the constitution hub itself): `Constitution.md`, `progressive/`, `constitution_index.yaml`, `scripts/gates/`, `scripts/badges/`, `docs/`, `scripts/release/`, `scripts/sync/`. |
 | Issues | none |
@@ -19,6 +19,7 @@
 - [3. The evidence path — a verdict to an admissible closure](#3-the-evidence-path-a-verdict-to-an-admissible-closure)
 - [4. The release path — source to tag to published release](#4-the-release-path-source-to-tag-to-published-release)
 - [5. The sync paths — who pushes to whom, and what runs after a pull](#5-the-sync-paths-who-pushes-to-whom-and-what-runs-after-a-pull)
+- [Derived section — the work-item path, measured](#derived-section-the-work-item-path-measured)
 - [What is deliberately not drawn](#what-is-deliberately-not-drawn)
 - [Rendering verification](#rendering-verification)
 - [Related diagrams](#related-diagrams)
@@ -500,6 +501,58 @@ re-reads the `DEEPWIKI_SYNC verdict=` line to report which verdict it got.
 `scripts/post_update_hook.sh`; `scripts/deepwiki/deepwiki.sh`; `scripts/deepwiki/deepwiki.py`;
 `scripts/deepwiki/deepwiki_badge.conf.example`; `config/static_badges.list` (where the resulting "Ask DeepWiki"
 link badge is declared as a static badge).
+
+---
+
+## Derived section — the work-item path, measured
+
+Every arrow in §2 was traced by hand to a file that was opened. This section exists because a traced
+arrow and a live data flow are two different claims: the arrows say *where data can go*; these
+counts say *where it actually went*. Unlike the rest of this document, the table below is **DERIVED**
+— regenerate it with the commands shown and it either matches or the flow has changed.
+
+```bash
+cd "$(git rev-parse --show-toplevel)"
+sqlite3 docs/workable_items.db "select 'schema_version', value from meta where key='schema_version';"
+sqlite3 docs/workable_items.db "select 'items', count(*) from items;"
+sqlite3 docs/workable_items.db "select 'doc_segments', count(*) from doc_segments;"
+sqlite3 docs/workable_items.db "select 'item_history', count(*) from item_history;"
+for f in docs/Issues.md docs/Fixed.md docs/Issues_Summary.md docs/Fixed_Summary.md; do
+  printf '%s\t%s headings\n' "$f" "$(grep -c '^## ' "$f")"
+done
+```
+
+Measured 2026-12-07:
+
+| Stage of the §2 flow | Live figure | Meaning |
+|---|---|---|
+| `docs/workable_items.db` `meta.schema_version` | 8 | matches the engine's current schema (`CM-WORKABLE-ITEMS-DB-PRESENT` check C6) |
+| `items` rows | 639 | the store the renderers read |
+| `doc_segments` rows | 641 | per-item document segments, slightly ahead of `items` because raw segments exist |
+| `item_history` rows | 1261 | every status move is recorded, so a rendered status has a history row behind it |
+| `docs/Issues.md` H2 headings | 546 | the open tracker as rendered |
+| `docs/Fixed.md` H2 headings | 92 | the closed archive as rendered |
+
+The two heading counts exceed the item counts on purpose and must not be read as a discrepancy: a
+tracker file also carries carrier sections (governance prose, per-anchor blocks) that are `## `
+headings but not items. `items` is the exact figure; the heading counts are a shape indicator.
+
+What this section is for, and what it is not:
+
+- **For:** a stage that stops writing is visible as a count that stops moving. If `items` grows while
+  `Issues.md` headings do not, the `sync db-to-md` arrow in §2 is broken, and this table says so
+  without anyone re-reading the flow.
+- **Not for:** proving the arrows are the *only* paths. A count cannot show that no other writer
+  exists; only reading the writers can, which is what §2's per-arrow file references are for.
+- **Known asymmetry:** `doc_segments` (641) exceeds `items` (639). That is expected — the segment
+  table carries `kind='raw'` rows for document text that is not an item (headings and prose between
+  items). A `doc_segments` count *equal* to `items` would be the surprising observation.
+
+**The DDL under this flow was reconciled on 2026-12-07.** §2 lists `scripts/workable-items/schema.sql`
+as one of the files involved. That file was a stale reference copy — a database materialised from it
+did not reproduce the live schema — and it is now a generated mirror of the authoritative embedded
+DDL, with the divergence and the measurement recorded in its own header. Anything reading §2's last
+paragraph as "`schema.sql` is the schema" should read that header instead.
 
 ---
 

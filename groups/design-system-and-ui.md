@@ -1,11 +1,5 @@
 # Design System And Ui
 
-| Field | Value |
-|---|---|
-| Revision | 1 |
-| Created | 2026-09-26 |
-| Last modified | 2026-10-21T23:38:54Z |
-| Status | active |
 ### §11.4.162 — OpenDesign UI design system mandate (User mandate, 2026-06-21)
 
 **Forensic anchor — direct user mandate (2026-06-21).**

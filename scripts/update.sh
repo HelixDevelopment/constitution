@@ -578,6 +578,10 @@ index_locked() {
 # ── results ───────────────────────────────────────────────────────────────
 R_PATH=(); R_STATUS=(); R_DETAIL=(); R_ORDER=0
 CONFLICT_BLOCKS=()
+# Step 8's closing notices (extension wiring verdict, RESTART-REQUIRED, the exact
+# repair command). Replayed unconditionally by print_summary: a wiring failure that
+# only appeared mid-scroll was the defect this exists to remove (§11.4.201).
+EXT_SUMMARY=()
 INTERRUPTED=0
 TOTAL_SEEN=0
 rec() { # rel STATUS detail
@@ -1728,6 +1732,19 @@ print_summary() {
       printf '  %s%-12s%s %s%s\n' "$(color_for "${R_STATUS[$i]}")" "${R_STATUS[$i]}" "$C_RESET" "${R_PATH[$i]}" "${R_DETAIL[$i]:+  (${R_DETAIL[$i]})}"
     done
   fi
+  # Step 8's notices are replayed HERE, unconditionally (never gated on --quiet):
+  # a wiring failure or a RESTART-REQUIRED notice that only appeared mid-scroll was
+  # the defect this block removes (§11.4.201 — a guard whose output nobody sees is
+  # decoration). Extensions are how the constitution reaches the agent at all, so
+  # their outcome belongs next to the run's verdict.
+  if [ "${#EXT_SUMMARY[@]}" -gt 0 ]; then
+    local _es
+    {
+      echo
+      echo "${C_BOLD}Extensions (§11.4.228(D) / §11.4.304)${C_RESET}"
+      for _es in "${EXT_SUMMARY[@]}"; do echo "  - $_es"; done
+    } >&2
+  fi
   if [ "${#POINTERS[@]}" -gt 0 ] && [ "$DRY" = 0 ] && [ "$QUIET" = 0 ]; then
     echo
     echo "Submodule pointers that now differ from what their parent records (expected after an update; this script"
@@ -1894,15 +1911,38 @@ main() {
     if [ "$_ae_mode" = off ]; then
       say "  AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."
     elif [ ! -f "$cdir/scripts/agent_extensions/install_agent_extensions.sh" ]; then
-      warn "update.sh: agent-extension installer missing — extensions stay UNWIRED"
-      _ae_rc=1
+      # TWO different meanings, decided by the ONE shared classifier (§11.4.227): a
+      # checkout that never CARRIED the mechanism (vendored subset / fixture) cannot
+      # wire anything for an EXTERNAL reason and must not be reported as a defect
+      # (§11.4.201(1)); a checkout whose git HEAD tracks it while the disk copy is
+      # gone is a broken checkout — a DEFECT.
+      _ae_mech=UNKNOWN
+      if [ -r "$cdir/scripts/lib/agent_wiring_verdict.sh" ]; then
+        # shellcheck source=lib/agent_wiring_verdict.sh
+        . "$cdir/scripts/lib/agent_wiring_verdict.sh"
+        _ae_mech=$(CONST_DIR="$cdir" _agent_wiring_missing_mechanism "scripts/agent_extensions/install_agent_extensions.sh")
+      fi
+      case "$_ae_mech" in
+        MISSING-DEFECT)
+          warn "update.sh: agent-extension installer missing from a checkout that TRACKS it — broken checkout, extensions stay UNWIRED"
+          EXT_SUMMARY+=("agent-extension installer missing from a checkout that TRACKS it — broken checkout; extensions stay UNWIRED.")
+          _ae_rc=1 ;;
+        *)
+          say "  this constitution checkout does not carry the agent-extension wiring — nothing to wire here (§11.4.108)" ;;
+      esac
     else
       local -a _ae_args=(--non-interactive --project-root "$ROOT_ABS")
       [ "$DRY" = 1 ] && _ae_mode=dry-run
       [ "$_ae_mode" = dry-run ] && _ae_args+=(--dry-run)
       say "  wiring constitution extensions into the detected agents (mode: $_ae_mode, scope: project)"
       local _ae_out=""
-      _ae_out=$(bash "$cdir/scripts/agent_extensions/install_agent_extensions.sh" \
+      # §11.4.304: AGENT_EXTENSIONS_STRICT must reach the DECLARED (required) Pi
+      # package set too, or "strict wiring" would silently exempt the one set the
+      # constitution marks required. Scoped to this call (env prefix), never exported
+      # into the rest of the update.
+      local -a _ae_env=()
+      [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ] && _ae_env+=(PI_REQUIRED_PACKAGES_STRICT=1)
+      _ae_out=$(env ${_ae_env[@]+"${_ae_env[@]}"} bash "$cdir/scripts/agent_extensions/install_agent_extensions.sh" \
         "${_ae_args[@]}" 2>&1) || _ae_rc=$?
       # Per-platform lines are printed so the operator sees WHICH agent failed.
       while IFS= read -r _ae_l; do [ -n "$_ae_l" ] && say "    $_ae_l"; done <<<"$_ae_out"
@@ -1917,9 +1957,48 @@ main() {
       # re-assertion and any drift it found are reported here explicitly.
       if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*RESULT.*[[:space:]]installed[[:space:]]'; then
         warn "update.sh: Pi extension DRIFT detected and REPAIRED after the update (§11.4.304) — see the PI-PKG lines above"
+        EXT_SUMMARY+=("Pi extension drift REPAIRED (§11.4.304): a declared package was missing and 'pi install' added it.")
       fi
       if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:SKIP'; then
         warn "update.sh: Pi extension set is NOT satisfied after the update — run: bash $cdir/scripts/agent_extensions/install_pi_required_packages.sh  (§11.4.304)"
+        EXT_SUMMARY+=("Pi extension set NOT satisfied (§11.4.304) — repair: bash $cdir/scripts/agent_extensions/install_pi_required_packages.sh")
+      fi
+      # A FAILED / BLIND declared-set verdict is a failure of THIS step even when the
+      # installer exits 0 (it records the delegate outcome as a RESULT line). BLIND is
+      # an unreadable instrument, never a clean pass (§11.4.201). As with every other
+      # wiring failure the EXIT CODE follows the documented contract below; the SUMMARY
+      # line makes it impossible to miss.
+      if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:\(FAIL\|BLIND\)'; then
+        _ae_pi_v=$(printf '%s\n' "$_ae_out" | sed -n 's/^PI-PKG[[:space:]]*VERDICT:\(FAIL\|BLIND\).*/\1/p' | head -n1)
+        [ "$_ae_rc" -eq 0 ] && _ae_rc=1
+        warn "update.sh: declared REQUIRED Pi extension set: VERDICT:${_ae_pi_v:-FAIL} — a required extension did not install (§11.4.304)"
+        EXT_SUMMARY+=("declared REQUIRED Pi extension set: VERDICT:${_ae_pi_v:-FAIL} — a required extension did NOT install.")
+      fi
+      # ── RESTART-REQUIRED (§11.4.304(A), §11.4.228(D)) ─────────────────────
+      # MEASURED TRAP, the reason this notice exists: agents read the extension /
+      # command / picker surface ONCE, at startup. A mid-session install left
+      # pi-multi-account INVISIBLE and the operator lost two Claude subscriptions
+      # before discovering it. "installed" is not "visible" until the session is
+      # restarted, so the count comes from the installer's own machine-readable
+      # SUMMARY line (never from prose) and is replayed by print_summary.
+      _ae_new=0; _ae_rel=0
+      _ae_sum=$(printf '%s\n' "$_ae_out" | grep -m1 '^SUMMARY' || true)
+      if [ -n "$_ae_sum" ]; then
+        _ae_new=$(printf '%s' "$_ae_sum" | sed -n 's/.*[[:space:]]installed=\([0-9][0-9]*\).*/\1/p')
+        _ae_rel=$(printf '%s' "$_ae_sum" | sed -n 's/.*[[:space:]]relinked=\([0-9][0-9]*\).*/\1/p')
+        [ -n "$_ae_new" ] || _ae_new=0
+        [ -n "$_ae_rel" ] || _ae_rel=0
+      fi
+      if [ "$_ae_new" -gt 0 ] || [ "$_ae_rel" -gt 0 ]; then
+        if [ "$_ae_mode" = dry-run ]; then
+          EXT_SUMMARY+=("RESTART WOULD BE REQUIRED — $_ae_new extension link(s) would be installed and $_ae_rel relinked (--dry-run wrote NOTHING).")
+        else
+          EXT_SUMMARY+=("RESTART REQUIRED — $_ae_new extension link(s) were NEWLY installed and $_ae_rel relinked.")
+          EXT_SUMMARY+=("  Pi reads its extension/command/picker surface ONCE, at STARTUP: a session already running")
+          EXT_SUMMARY+=("  when this update ran will NOT see them. MEASURED TRAP: a mid-session install left")
+          EXT_SUMMARY+=("  pi-multi-account invisible and the operator lost two Claude subscriptions discovering it.")
+          EXT_SUMMARY+=("  Restart pi (and any open agent session) before using the new commands or pickers.")
+        fi
       fi
     fi
   fi

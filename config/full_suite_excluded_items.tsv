@@ -1,0 +1,21 @@
+# full_suite_excluded_items.tsv -- the justification ledger for rows ADDED to the excluded set of
+# config/full_suite_manifest.tsv after the reviewed set was accepted (R-05).
+#
+# One row per excluded path added since the acceptance in force, read by
+# scripts/full_suite/run_full_suite.py (read_excl_items / excl_check / excl_accept):
+#
+#   <path relative to the repository root><TAB><tracked item id><TAB><reason a reviewer can falsify>
+#
+# The tracked item id is the §11.4.54 shape -- a project key, then dash-separated groups ending in a
+# number (CON-118, ATM-1117, R20-669, OWED-GATE-191). A placeholder-shaped id (TBD-1, XXX-9, TODO-2) and
+# a placeholder reason (-, n/a, "same as above") are refused. The grammar is decidable; whether the id
+# NAMES a real item is the reviewer's duty, and the growth commit is where a human reads it (R-05's
+# honest boundary, docs/scripts/run_full_suite.md).
+#
+# DIRECTION: a row whose path is no longer excluded is STALE and fails the runner, so the ledger shrinks
+# with the set. A ledger that only grows would be the same defect one file over.
+#
+# EMPTY ON PURPOSE at adoption (2026-12-08): the 100 rows the set already carried were reviewed as a
+# set, and manufacturing a tracked-item id for each of them would have been a fabricated reference
+# (§11.4.6). The ceiling in config/full_suite_excluded_ratchet_baseline.txt records that adopted count;
+# from here on, growth pays for itself one row at a time.

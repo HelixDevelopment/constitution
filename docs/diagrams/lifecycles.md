@@ -2,18 +2,23 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T01:24:33Z |
-| Status | draft |
+| Last modified | 2026-12-07T15:35:00Z |
+| Status | active, PART-DERIVED |
+| Status summary | The workable-item status set in §0 is DERIVED from the DDL's own `CHECK (status IN …)` constraint by a recorded command (measured 2026-12-07: 10 declared values, 9 in live use). Every other diagram in this document is HAND-TRACED to the file named beneath it — accurate on the date read, and carrying a cadence check instead of a generator. |
 | Scope | The four lifecycles and three flows of the Helix Constitution that had no diagram: workable items, long ops, releases; gate-to-evidence-to-release, multi-upstream push, work-item doc sync. |
 | Authority | Documentation only; no new anchor. §11.4.258 (four diagram classes) governs; the data-flow class lives in [data_flow.md](data_flow.md). |
-| Grounding | Every state and every arrow below was read from the file named under its diagram, first on 2026-12-04 and **re-verified line by line on 2026-12-05** (see the verification record below). Two diagrams are drawn from `Constitution.md` alone and are marked **specification only** because no implementing code exists in this repository; that is stated per diagram, not hidden. |
+| Grounding | Every state and every arrow below was read from the file named under its diagram, first on 2026-12-04 and **re-verified line by line on 2026-12-05** (see the verification record below). §0's state set is additionally derived from source by command, so it cannot drift silently. Two diagrams are drawn from `Constitution.md` alone and are marked **specification only** because no implementing code exists in this repository; that is stated per diagram, not hidden. |
 
 ## Table of contents
 
 - [Verification record (2026-12-05)](#verification-record-2026-12-05)
 - [How to read this document](#how-to-read-this-document)
+- [0. Derived from source: the status closed set](#0-derived-from-source-the-status-closed-set)
+  - [The derivation](#the-derivation)
+  - [What the derivation is for, and what it is not](#what-the-derivation-is-for-and-what-it-is-not)
+  - [Cadence check for the hand-maintained diagrams](#cadence-check-for-the-hand-maintained-diagrams)
 - [1. Workable-item lifecycle](#1-workable-item-lifecycle)
   - [Source of truth](#source-of-truth)
   - [What is refused](#what-is-refused)
@@ -73,6 +78,113 @@ machine that does not name what is forbidden is decorative, so nothing below is 
 "Implemented" means the behaviour was read in code that runs. "Specification only" means the behaviour
 is mandated by `Constitution.md` and no code in this repository performs it — the diagram is then a
 faithful picture of the *rule*, and it says so.
+
+---
+
+---
+
+## 0. Derived from source: the status closed set
+
+This is the one state machine in this document that is **DERIVED**, not hand-traced. The set of legal
+statuses is not a convention somebody wrote down in prose — it is a `CHECK` constraint in the DDL the
+engine executes. So the state set can be read out of source mechanically, and any drift between the
+prose here and the constraint is detectable rather than a matter of opinion.
+
+### The derivation
+
+```bash
+python3 - <<'PY'
+import re, pathlib
+src = pathlib.Path("scripts/workable-items/cmd/workable-items/schema_embed.sql").read_text()
+m = re.search(r"status\s+TEXT NOT NULL CHECK \(status IN \((.*?)\)\)", src, re.S)
+vals = re.findall(r"'([^']+)'", m.group(1))
+print("declared=%d" % len(vals))
+for v in vals: print("  -", v)
+PY
+```
+
+Measured 2026-12-07 — **10 declared values**:
+
+`Queued`, `In progress`, `Ready for testing`, `In testing`, `Reopened`, `Operator-blocked`,
+`Fixed (→ Fixed.md)`, `Implemented (→ Fixed.md)`, `Completed (→ Fixed.md)`, `Obsolete (→ Fixed.md)`.
+
+The last four are the §11.4.33 type-aware closure values, kept in the set on purpose so a closure is
+machine-readable as *which kind* of item closed.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Queued
+    Queued --> InProgress: pick up
+    InProgress --> ReadyForTesting: work done
+    ReadyForTesting --> InTesting: QA takes it
+    InTesting --> ReadyForTesting: QA finds a defect
+    InTesting --> Reopened: defect confirmed
+    Reopened --> InProgress: rework
+    InProgress --> OperatorBlocked: self-resolution exhausted (§11.4.21)
+    OperatorBlocked --> InProgress: unblock condition met
+    ReadyForTesting --> Fixed: Bug closed (§11.4.33)
+    ReadyForTesting --> Implemented: Feature closed
+    ReadyForTesting --> Completed: Task closed
+    Reopened --> Obsolete: no longer applicable (§11.4.90)
+    Fixed --> [*]
+    Implemented --> [*]
+    Completed --> [*]
+    Obsolete --> [*]
+
+    state "Queued" as Queued
+    state "In progress" as InProgress
+    state "Ready for testing" as ReadyForTesting
+    state "In testing" as InTesting
+    state "Reopened" as Reopened
+    state "Operator-blocked" as OperatorBlocked
+    state "Fixed (→ Fixed.md)" as Fixed
+    state "Implemented (→ Fixed.md)" as Implemented
+    state "Completed (→ Fixed.md)" as Completed
+    state "Obsolete (→ Fixed.md)" as Obsolete
+```
+
+How much of that set is actually in use, measured against the live store the same day:
+
+```bash
+sqlite3 docs/workable_items.db "select status, count(*) from items group by status order by 2 desc"
+```
+
+| Status | Rows | Note |
+|---|---|---|
+| `Queued` | 481 | the queue dominates; expected |
+| `Fixed (→ Fixed.md)` | 49 | terminal |
+| `Completed (→ Fixed.md)` | 43 | terminal |
+| `In progress` | 35 | |
+| `Ready for testing` | 16 | |
+| `Obsolete (→ Fixed.md)` | 7 | terminal |
+| `Implemented (→ Fixed.md)` | 4 | terminal |
+| `Operator-blocked` | 2 | §11.4.21 |
+| `Reopened` | 2 | §11.4.34 |
+| `In testing` | 0 | **declared but unused** |
+
+639 items, `meta.schema_version` 8, 641 `doc_segments` rows.
+
+### What the derivation is for, and what it is not
+
+- **For:** the state set in the diagram above cannot silently disagree with the constraint the engine
+  enforces. If someone adds an eleventh value to the DDL, this table is wrong and re-running the
+  command shows it.
+- **Not for:** the *transitions*. The DDL constrains which values are legal, not which transitions are
+  legal — the transition rules live in the engine's commands (`close`, `reopen`, `move`, `block`) and
+  in §11.4.15/§11.4.21/§11.4.33/§11.4.34/§11.4.90. **The arrows are HAND-MAINTAINED.** That split is
+  the honest position, and it is why the box above is not labelled fully generated.
+- `In testing` having 0 rows is a fact, not a defect — but it is worth knowing that a state exists in
+  the constraint that the workflow never enters, because a reader would otherwise assume it is live.
+
+### Cadence check for the hand-maintained diagrams
+
+Run at every release tag, and whenever the live DDL or an engine command changes:
+
+1. Re-run §0's derivation. If `declared=` changes, this document's state diagram is stale — update it.
+2. Re-run the live-count query. A newly-used state that had 0 rows means the transitions changed.
+3. For each numbered lifecycle below, open the file named under it and confirm the states it names
+   still exist. That step is human and cannot be mechanised while the transitions live in Go.
+4. Bump this document's Revision and `Last modified` (§11.4.44).
 
 ---
 

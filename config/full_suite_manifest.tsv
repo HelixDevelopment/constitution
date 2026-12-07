@@ -1434,3 +1434,6 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
+scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	sh	entry	heavy	bash	-	auto

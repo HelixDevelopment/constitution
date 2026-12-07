@@ -28,13 +28,16 @@ has(){ if grep -qE -- "$2" "$3" 2>/dev/null; then ok "$1"; else ko "$1 (no /$2/ 
 hasnt(){ if grep -qE -- "$2" "$3" 2>/dev/null; then ko "$1 (unexpected /$2/ in $3)"; else ok "$1"; fi; }
 gitc(){ git -C "$1" -c user.email=a@b -c user.name=t "${@:2}"; }
 roster(){ # $1 root, rest: operator ids -> committed config/full_suite_operators.roster
-  local r=$1; shift; mkdir -p "$r/config"
+  local r=$1 i; shift; mkdir -p "$r/config"
   { echo '# id<TAB>who'; for i in "$@"; do printf '%s\toperator %s\n' "$i" "$i"; done; } > "$r/config/full_suite_operators.roster"
   gitc "$r" add config/full_suite_operators.roster && gitc "$r" commit -q -m roster
 }
-mkroot(){ # $1 dir: empty git repo with one commit
+mkroot(){ # $1 dir: empty git repo with one commit, plus the declared excluded-set ceiling (R-05)
   mkdir -p "$1/tests/a" "$1/config"
-  git init -q "$1" && gitc "$1" commit -q --allow-empty -m init
+  # R-05: an excluded set is only verifiable against a DECLARED ceiling, so every scratch root declares one
+  # (2 rows, so the one-excluded-row fixtures below sit below it) and commits it, or the tree reads dirty.
+  printf 'ceiling=2\nadopted_rows=2\n' > "$1/config/full_suite_excluded_ratchet_baseline.txt"
+  git init -q "$1" && gitc "$1" add -A && gitc "$1" commit -q -m init
 }
 sut(){ # $1 root $2 rel path, rest: body lines
   local f="$1/$2"; mkdir -p "$(dirname "$f")"; shift 2
@@ -2548,6 +2551,121 @@ chk "SNAPSHOT: the freeze holds the CAPTURED commit, not the one that landed mid
   "$([ -n "$s3_snap" ] && [ -d "$s3_snap" ] && [ ! -e "$s3_snap/MIDRUN_COMMIT.txt" ] && echo captured || echo moved-head)" "captured"
 [ -n "$s3_snap" ] && TMPDIR="$(dirname "$s3_snap")" safe_rm_rf "${s3_snap:?}" >/dev/null 2>&1
 unset FULL_SUITE_SNAPSHOT_DIR FULL_SUITE_SNAPSHOT_MIN_FREE_MB
+
+# --- 40 R-05: the excluded set carries a tracked item + a falsifiable reason and a monotone-decreasing
+# ceiling (docs/mission/v76/RISK_AUDIT.md R-05, "the excluded set accepts itself and only grows").
+# The acceptance chain is a PLAIN hash chain: anyone who can edit the lock can forge it, so the cases below
+# forge VALID chains on purpose (accforged) and require the runner to refuse on the ground of what the line
+# SAYS — a free-text qualifier instead of a review, or growth that names no tracked item — never on whether
+# the chain hashes out.
+rat(){ printf 'ceiling=%s\nadopted_rows=%s\n' "$2" "$3" > "$1/config/full_suite_excluded_ratchet_baseline.txt"; }
+just(){ # $1 root, rest: "path<TAB>item<TAB>reason" -> the per-row justification ledger
+  local r=$1; shift; local row
+  { printf '# path\titem\treason\n'; for row in "$@"; do printf '%s\n' "$row"; done; } > "$r/config/full_suite_excluded_items.tsv"
+}
+exclfor(){ # $1 root: a committed root with one excluded row, its ceiling, a roster, and an accepted set
+  local r=$1
+  mkroot "$r"; sut "$r" tests/a/lib.sh 'true'; sut "$r" tests/a/test_a.sh 'echo "passed=1 failed=0"'
+  gen "$r"
+  setrow "$r/config/full_suite_manifest.tsv" tests/a/lib.sh 'tests/a/lib.sh\tsh\texcluded\t-\t-\t-\treason: tool: manual helper'
+  roster "$r" alice bob
+  gitc "$r" add -A; gitc "$r" commit -q -m r5
+  bash "$R" --root "$r" --verify-manifest --accept-excluded-change alice >"$r.acc.log" 2>&1
+}
+growrow(){ # $1 root: a SECOND excluded row tests/a/lib2.sh, its file created and the manifest regenerated
+  local r=$1
+  sut "$r" tests/a/lib2.sh 'true'; gen "$r"
+  setrow "$r/config/full_suite_manifest.tsv" tests/a/lib2.sh 'tests/a/lib2.sh\tsh\texcluded\t-\t-\t-\treason: tool: manual helper'
+}
+accforged(){ # $1 lock  $2 rows= value  $3 middle text after accepted_by (" item=CON-118" / " (self-accepted)")  $4 who
+  python3 -I - "$1" "$2" "$3" "$4" <<'PY'
+import hashlib, re, sys, time
+p, rows, mid, who = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+text = open(p, encoding="utf-8").read().split("\n")
+acc = [line for line in text if line.startswith("# accepted ")]
+body = sorted(line for line in text if line and not line.startswith("#"))
+seth = hashlib.sha256("".join(l.split("\t")[0] + "\t" + l.split("\t")[1] + "\n" for l in body).encode()).hexdigest()[:16]
+prev = "0" * 16
+if acc:
+    m = re.search(r"chain=([0-9a-f]{16})", acc[-1])
+    if m:
+        prev = m.group(1)
+ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+chain = hashlib.sha256(f"{prev}|{ts}|{who}|{seth}|{rows}".encode()).hexdigest()[:16]
+head = [line for line in text if line.startswith("#") and not line.startswith("# accepted ")]
+new = head + acc + [f"# accepted {ts} accepted_by={who}{mid} set={seth} rows={rows} chain={chain}"] + body
+open(p, "w", encoding="utf-8").write("\n".join(new) + "\n")
+PY
+}
+g="$T/r5g"; exclfor "$g"; rat "$g" 1 1
+vfy "$g" "$T/r5g0.log"
+chk "R5: an accepted excluded set AT its ceiling verifies (golden-FALSE)" "$RC" "0"
+growrow "$g"
+vfy "$g" "$T/r5g1.log"
+chk "R5: a SECOND excluded row over the checked-in ceiling is REFUSED" "$RC" "3"
+has "R5: the refusal names the count, the ceiling and the ratchet file" \
+  'excluded-set ratchet violated — 2 row\(s\) exceed the checked-in ceiling 1 in full_suite_excluded_ratchet_baseline.txt' "$T/r5g1.log"
+rat "$g" 3 1
+vfy "$g" "$T/r5g2.log"
+chk "R5: raising the ceiling alone does not admit the row — the answer is still 3" "$RC" "3"
+has "R5: the growth then needs its own justification row" \
+  'tests/a/lib2.sh was added since the accepted review .* and has no justification row in full_suite_excluded_items.tsv' "$T/r5g2.log"
+just "$g" $'tests/a/lib2.sh\tCON-118\tthe round-5 evidence generator is not a test: a bare run exits 2'
+vfy "$g" "$T/r5g3.log"
+chk "R5: a justified row still needs the reviewed lock body (the set is not re-pinned by accident)" "$RC" "3"
+bash "$R" --root "$g" --verify-manifest --accept-excluded-change bob --accept-excluded-item CON-118 >"$T/r5g4.log" 2>&1; RC=$?
+chk "R5: a rostered acceptance of the justified growth, naming the tracked item, is accepted" "$RC" "0"
+has "R5: the acceptance line records the tracked item" 'accepted_by=bob item=CON-118 set=[0-9a-f]{16} rows=2' "$g/config/full_suite_excluded.lock"
+vfy "$g" "$T/r5g5.log"
+chk "R5: the justified, accepted growth verifies (golden-FALSE)" "$RC" "0"
+s="$T/r5s"; exclfor "$s"; rat "$s" 5 1
+vfy "$s" "$T/r5s1.log"
+chk "R5: a set below its ceiling verifies" "$RC" "0"
+has "R5: the headroom is SURFACED so the ceiling can be lowered (the ratchet's only direction)" \
+  'NOTE: excluded-set ratchet: 1 row\(s\) is below the checked-in ceiling 5' "$T/r5s1.log"
+a="$T/r5a"; exclfor "$a"; accforged "$a/config/full_suite_excluded.lock" "1" " (self-accepted, pending independent review)" "alice"
+vfy "$a" "$T/r5a1.log"
+chk "R5: a free-text qualifier on the acceptance IN FORCE is REFUSED (the lock's own first line shape)" "$RC" "3"
+has "R5: the qualifier refusal says what the line is missing" \
+  'the acceptance in force carries a free-text qualifier, so it is not an acceptance by an identity' "$T/r5a1.log"
+a2="$T/r5a2"; exclfor "$a2"; accforged "$a2/config/full_suite_excluded.lock" "1" "" "alice"
+vfy "$a2" "$T/r5a2.log"
+chk "R5: the same rostered id, unqualified, verifies (golden-FALSE)" "$RC" "0"
+i="$T/r5i"; exclfor "$i"; rat "$i" 3 1; growrow "$i"
+just "$i" $'tests/a/lib2.sh\tCON-118\tthe round-5 evidence generator is not a test: a bare run exits 2'
+bash "$R" --root "$i" --verify-manifest --accept-excluded-change bob --accept-excluded-item CON-118 >"$T/r5i0.log" 2>&1; RC=$?
+chk "R5: the justified growth accepted WITH item= verifies (golden-FALSE baseline)" "$RC" "0"
+accforged "$i/config/full_suite_excluded.lock" "2" "" "bob"
+vfy "$i" "$T/r5i1.log"
+chk "R5: a growth acceptance line that names NO tracked item is REFUSED" "$RC" "3"
+has "R5: the growth refusal asks for item=" \
+  'grows the excluded set past the adopted count 1 without naming the tracked item' "$T/r5i1.log"
+j="$T/r5j"; exclfor "$j"; rat "$j" 3 1; growrow "$j"; just "$j" $'tests/a/lib2.sh\tTBD-1\tsome reason'
+bash "$R" --root "$j" --verify-manifest --accept-excluded-change bob --accept-excluded-item TBD-1 >"$T/r5j1.log" 2>&1; RC=$?
+chk "R5: a placeholder tracked item id is REFUSED" "$RC" "3"
+has "R5: the placeholder id is named as one" 'is a placeholder, not a tracked item' "$T/r5j1.log"
+chk "R5: the refused acceptance appended no line" "$(grep -c '^# accepted ' "$j/config/full_suite_excluded.lock")" "1"
+k="$T/r5k"; exclfor "$k"; rat "$k" 3 1; growrow "$k"; just "$k" $'tests/a/lib2.sh\tCON-118\t-'
+bash "$R" --root "$k" --verify-manifest --accept-excluded-change bob --accept-excluded-item CON-118 >"$T/r5k1.log" 2>&1; RC=$?
+chk "R5: a placeholder reason is REFUSED (the ledger demands a falsifiable one)" "$RC" "3"
+has "R5: the placeholder reason is named as one" 'is a placeholder, not a reason a reviewer can falsify' "$T/r5k1.log"
+m="$T/r5m"; exclfor "$m"; rat "$m" 3 1; just "$m" $'tests/a/lib.sh\tCON-118\tkept for the row that was excluded when it was written'
+vfy "$m" "$T/r5m1.log"
+chk "R5: a justification row for a path that IS excluded verifies" "$RC" "0"
+setrow "$m/config/full_suite_manifest.tsv" tests/a/lib.sh 'tests/a/lib.sh\tsh\tentry\tdefault\tbash\t-\tauto'
+vfy "$m" "$T/r5m2.log"
+chk "R5: a STALE justification row is REFUSED (the ledger may only shrink)" "$RC" "3"
+has "R5: the stale row is named" 'is justified but is not an excluded row \(stale row' "$T/r5m2.log"
+e="$T/r5e"; exclfor "$e"; rm -f "$e/config/full_suite_excluded_ratchet_baseline.txt"
+vfy "$e" "$T/r5e1.log"
+chk "R5: an ABSENT ceiling is REFUSED — an unratcheted excluded set can only grow" "$RC" "3"
+has "R5: the absent ceiling is named with its remedy" \
+  'full_suite_excluded_ratchet_baseline.txt is absent: the excluded set has no monotone-decreasing ceiling' "$T/r5e1.log"
+printf 'ceiling=2\n' > "$e/config/full_suite_excluded_ratchet_baseline.txt"
+vfy "$e" "$T/r5e2.log"
+chk "R5: a half-declared ceiling is REFUSED, never read as complete" "$RC" "3"
+has "R5: both declarations are demanded" 'must declare both .ceiling=<n>. and .adopted_rows=<n>.' "$T/r5e2.log"
+
 
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

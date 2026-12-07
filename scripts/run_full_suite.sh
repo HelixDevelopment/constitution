@@ -24,6 +24,14 @@
 #   WHO must be an id of the committed config/full_suite_operators.roster, else refused (exit 3).
 #   A set last accepted by an id not on that roster ends a run PARTIAL-EXCLUSIONS-UNACCEPTED.
 #   Every run lists excluded rows in summary.txt and counts them in the RESULT line.
+#   RATCHET (R-05): the number of excluded rows may only SHRINK. config/
+#   full_suite_excluded_ratchet_baseline.txt declares `ceiling=<n>` (the most rows allowed; raising it is
+#   an explicit reviewed commit, never a silent bump) and `adopted_rows=<n>` (the fixed count at adoption);
+#   an absent or half-declared file is refused, never read as "no limit". A row ADDED since the accepted
+#   review needs its own line in config/full_suite_excluded_items.tsv (path TAB tracked-item-id TAB reason
+#   a reviewer can falsify — a placeholder id or reason is refused), and an acceptance that grows the set
+#   past the adopted count must name that tracked item with --accept-excluded-item. An acceptance line in
+#   force may carry no free-text parenthetical: "accepted_by=<who> (pending review)" is not a review.
 # MEMBERSHIP  a member must be run by its covered_by entry according to a shell model
 #   (lexer + parser + abstract interpreter over executable code; comments, heredoc bodies
 #   and quoted text are not code). The model also tracks whether each invocation's exit
@@ -160,7 +168,7 @@
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
 #          [--log-cap-mb N] [--env-extra NAME]... [--list] [--allow-topology-gaps]
 #          [--allow-unvalidated-recent-work]
-#          [--verify-manifest [--accept-excluded-change WHO]] [--sync-guide]
+#          [--verify-manifest [--accept-excluded-change WHO [--accept-excluded-item ID]]]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
 #          [--snapshot [--snapshot-refresh] [--snapshot-keep]]
 #   --snapshot: run against a frozen copy of the tracked tree (see SNAPSHOT above). --root then names

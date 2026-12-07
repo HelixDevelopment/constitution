@@ -107,9 +107,32 @@ write_mutator M4 <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = '    if [ "$rc" -ne 0 ]; then\n        emit "$src" skipped'
-new = '    if false; then\n        emit "$src" skipped'
+old = '    if [ "$rc" -ne 0 ]; then\n        emit "$decl" skipped'
+new = '    if false; then\n        emit "$decl" skipped'
 assert old in s, "M4 anchor not found"
+open(p, "w").write(s.replace(old, new, 1))
+PY
+
+write_mutator M8 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "if [ \"$N_INSTALLED\" -gt 0 ]; then\n    printf 'RESTART-REQUIRED installed=%d sources=%s\\n'"
+new = "if false; then\n    printf 'RESTART-REQUIRED installed=%d sources=%s\\n'"
+assert old in s, "M8 anchor not found"
+open(p, "w").write(s.replace(old, new, 1))
+PY
+
+write_mutator M9 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+# same_source loses its path-IDENTITY branch: a path entry then matches only its
+# own spelling, so a registered absolute path reads as the declared relative one
+# being absent — the false-null that reinstalls on every run.
+old = '    is_path_source "$decl" || return 1     # a registry entry is compared verbatim'
+new = '    return 1     # MUTANT: verbatim comparison only'
+assert old in s, "M9 anchor not found"
 open(p, "w").write(s.replace(old, new, 1))
 PY
 
@@ -195,5 +218,7 @@ mutant M4 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M5 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M6 CONSTITUTION_PI_GATE   "$GATE"
 mutant M7 CONSTITUTION_PI_ENGINE "$ENGINE"
+mutant M8 CONSTITUTION_PI_ENGINE "$ENGINE"
+mutant M9 CONSTITUTION_PI_ENGINE "$ENGINE"
 
 finish

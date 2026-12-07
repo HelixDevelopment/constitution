@@ -234,6 +234,10 @@ HOME_CHILDREN = {
     "ytdlp",
 }
 HOME_CHILD_PREFIXES = (".claude",)  # matches the list entry ~/.claude*
+# Variables whose value names a home ROOT. A taint on one of these belongs to its ASSIGNMENT: a
+# later guarded expansion (${HOME:?}) proves only non-emptiness, never safety, so it must not
+# clear the finding (CON-373/374 review, section 11.4.287).
+HOME_ROOT_VARS = {"HOME"}
 RECURSIVE_CMDS = {"rm", "shred"}
 OWNERSHIP_CMDS = {"chmod", "chown", "chgrp"}
 WRAPPERS = {
@@ -3235,7 +3239,15 @@ class State:
         val = val.replace(CV, UV)
         if plus and name in env:
             val = env[name] + val
-        if name in self.guards:
+        # A guarded EXPANSION (`${HOME:?}`) proves only that the value is NON-EMPTY; it does not
+        # prove the value is safe. For a home-root variable the taint belongs to the ASSIGNMENT, so
+        # a later `${HOME:?}` at the delete site must not launder it: with
+        # `W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}"` and `W` empty, HOME is "/home"
+        # (non-empty, so the guard passes) and the delete removes /home. Every other variable keeps
+        # the laundering. (section 11.4.287; class H must be decided by the assignment.)
+        if name in self.guards and not (
+            name in HOME_ROOT_VARS and any(m in val for m in (TV, UV, CV))
+        ):
             val = val.replace(TV, SV).replace(UV, SV).replace(CV, SV)
         env[name] = val
 

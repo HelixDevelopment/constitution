@@ -1718,6 +1718,13 @@ hs_main() {
     WU_FAILED+=("verification failed ($FAILS check(s))")
   fi
   ui_summary "setup" || true
+  # The restart notice is printed LAST, unconditionally (not gated on --quiet or on
+  # the dry-run branch): it is the one line an operator must not miss after an
+  # install that changed the extension surface. stderr keeps it visible even when
+  # stdout is piped to a log (§11.4.304(A)).
+  if [ -n "${EXT_RESTART_NOTE:-}" ]; then
+    printf '\n%b\n' "$EXT_RESTART_NOTE" >&2
+  fi
   if [ "$HS_DRY" != 1 ]; then
     hs_say ""
     hs_say "Next steps: review 'git status' and commit the new/changed files yourself (setup never commits or pushes);"
@@ -2181,37 +2188,104 @@ fi
 # delegation: a missing package degrades SILENTLY (the working spinner costs ~40%
 # of a core and the session looks STUCK), so drift is repaired and reported here.
 # Modes (env AGENT_EXTENSIONS): apply (default) | dry-run | off. --dry-run implies
-# dry-run. A failure is a WARNING (recorded, printed in the summary); set
-# AGENT_EXTENSIONS_STRICT=1 to make it fatal.
+# dry-run. The installer is the ONE authoritative seam both setup.sh and update.sh
+# invoke, resolved from THIS constitution checkout (`$SCRIPT_DIR`) — a consuming
+# project inherits it by reference and never carries its own copy (§11.4.177).
+# A failure is recorded as a WARNING that is REPLAYED by text in the closing summary
+# and counted in SETUP VERDICT (a bare warn would scroll past); set
+# AGENT_EXTENSIONS_STRICT=1 to make it fatal (exit 1) AND to make the declared
+# REQUIRED Pi package set strict in the same call (§11.4.304).
+# When anything was NEWLY installed, a RESTART-REQUIRED notice is printed at the end
+# of the run: agents read their extension/command/picker surface only at STARTUP.
 AGENT_EXT_RC=0
+EXT_RESTART_NOTE=""
 _ae_mode=$(printf '%s' "${AGENT_EXTENSIONS:-apply}" | tr 'A-Z' 'a-z')
 _exb="$SCRIPT_DIR/agent_extensions/install_agent_extensions.sh"
 if [ "$_ae_mode" = off ]; then
   info "AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."
 elif [ ! -f "$_exb" ]; then
-  warn "agent-extension installer missing: $_exb — extensions stay UNWIRED"
+  # A missing installer means one of TWO different things, and the shared classifier
+  # (scripts/lib/agent_wiring_verdict.sh — the ONE place that decides this, §11.4.227)
+  # answers which: a checkout that never CARRIED the mechanism (a vendored subset or a
+  # fixture) cannot wire anything for an EXTERNAL reason and must not be reported as a
+  # defect (§11.4.201(1): a false refusal is as bad as a false pass); a checkout whose
+  # git HEAD tracks it while the disk copy is gone is a BROKEN checkout — a DEFECT.
+  _ae_mech=UNKNOWN
+  _ae_awv="$SCRIPT_DIR/lib/agent_wiring_verdict.sh"
+  if [ -r "$_ae_awv" ]; then
+    # shellcheck source=lib/agent_wiring_verdict.sh
+    . "$_ae_awv"
+    _ae_mech=$(CONST_DIR="$SCRIPT_DIR/.." _agent_wiring_missing_mechanism "scripts/agent_extensions/install_agent_extensions.sh")
+  fi
+  case "$_ae_mech" in
+    MISSING-DEFECT)
+      hs_warn "agent-extension installer missing from a checkout that TRACKS it: $_exb — broken checkout, extensions stay UNWIRED"
+      AGENT_EXT_RC=1 ;;
+    *)
+      info "agent-extension installer not carried by this checkout ($_exb) — nothing to wire here (§11.4.108); extensions stay unwired on this checkout" ;;
+  esac
 else
   _exb_args=(--non-interactive)
   [ "$HS_DRY" -eq 1 ] && _ae_mode=dry-run
   [ "$_ae_mode" = dry-run ] && _exb_args+=(--dry-run)
   info "Wiring constitution extensions into the detected agents (mode: $_ae_mode, scope: project)"
-  _ae_out=$(bash "$_exb" "${_exb_args[@]}" --project-root "$PROJECT_ROOT" 2>&1) || AGENT_EXT_RC=$?
+  # §11.4.304: AGENT_EXTENSIONS_STRICT must reach the DECLARED (required) Pi package
+  # set as well, or "strict wiring" would silently exempt the one set the constitution
+  # marks required. Scoped to this call (env prefix), never leaked into the rest of
+  # the run. On a single authoritative path: this is the SAME one installer both
+  # flows invoke, resolved from THIS (constitution) checkout — never a consumer copy.
+  _ae_env=()
+  [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ] && _ae_env+=(PI_REQUIRED_PACKAGES_STRICT=1)
+  _ae_out=$(env ${_ae_env[@]+"${_ae_env[@]}"} bash "$_exb" "${_exb_args[@]}" --project-root "$PROJECT_ROOT" 2>&1) || AGENT_EXT_RC=$?
   while IFS= read -r _l; do [ -n "$_l" ] && info "  $_l"; done <<<"$_ae_out"
   case "$AGENT_EXT_RC" in
     0) info "  -> extensions wired/verified (§11.4.228(D))." ;;
-    4) warn "no agent platform detected — nothing wired (BLIND, not a pass)" ;;
-    *) warn "install_agent_extensions.sh exited $AGENT_EXT_RC — see the lines above" ;;
+    4) info "  -> no agent platform detected — nothing wired (BLIND, not a pass; nothing to wire on this host)" ;;
+    *) hs_warn "install_agent_extensions.sh exited $AGENT_EXT_RC — extensions this checkout is responsible for were NOT wired" ;;
   esac
   # §11.4.304: the DECLARED Pi package set is asserted in the same run (the
   # installer delegates to install_pi_required_packages.sh). A package that was
   # missing is repaired there and the repair is reported here, so drift after an
   # install or an update is never silent; an unsatisfied set is surfaced with the
-  # one command that fixes it. Neither is fatal (§11.4.3).
+  # one command that fixes it. A REQUIRED-group failure is loud and, with
+  # AGENT_EXTENSIONS_STRICT=1 or PI_REQUIRED_PACKAGES_STRICT=1, non-zero; a failed
+  # FETCH stays an honest §11.4.3 SKIP (§11.4.304(D)) and never fails the run.
   if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*RESULT.*[[:space:]]installed[[:space:]]'; then
-    info "  -> Pi extension DRIFT repaired during setup (§11.4.304) — see the PI-PKG lines above."
+    hs_warn "  -> Pi extension DRIFT repaired during setup (§11.4.304) — see the PI-PKG lines above"
   fi
   if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:SKIP'; then
-    warn "Pi extension set is NOT satisfied (pi present, a declared package missing) — run: bash $SCRIPT_DIR/agent_extensions/install_pi_required_packages.sh  (§11.4.304)"
+    hs_warn "Pi extension set is NOT satisfied (pi present, a declared package missing) — run: bash $SCRIPT_DIR/agent_extensions/install_pi_required_packages.sh  (§11.4.304)"
+  fi
+  # A FAILED / BLIND declared-set verdict is a failure of THIS step even when the
+  # installer exits 0 (it records the delegate outcome as a RESULT line). BLIND is an
+  # unreadable instrument, never a clean pass (§11.4.201). Like every other wiring
+  # failure it is fatal only on request (the documented exit contract).
+  if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:\(FAIL\|BLIND\)'; then
+    _ae_pi_v=$(printf '%s\n' "$_ae_out" | sed -n 's/^PI-PKG[[:space:]]*VERDICT:\(FAIL\|BLIND\).*/\1/p' | head -n1)
+    [ "$AGENT_EXT_RC" -eq 0 ] && AGENT_EXT_RC=1
+    hs_warn "declared REQUIRED Pi extension set: VERDICT:${_ae_pi_v:-FAIL} — a required extension did not install; fix it before relying on Pi (§11.4.304)"
+  fi
+  # ── RESTART-REQUIRED (§11.4.304(A), §11.4.228(D)) ────────────────────────
+  # MEASURED TRAP, the reason this notice exists: agents read the extension /
+  # command / picker surface ONCE, at startup. A mid-session install left
+  # pi-multi-account INVISIBLE and the operator lost two Claude subscriptions
+  # before discovering it. "installed" is not "visible" until the session is
+  # restarted, so the count is parsed from the installer's own machine-readable
+  # SUMMARY line (never guessed from prose) and echoed at the END of the run.
+  _ae_new=0; _ae_rel=0
+  _ae_sum=$(printf '%s\n' "$_ae_out" | grep -m1 '^SUMMARY' || true)
+  if [ -n "$_ae_sum" ]; then
+    _ae_new=$(printf '%s' "$_ae_sum" | sed -n 's/.*[[:space:]]installed=\([0-9][0-9]*\).*/\1/p')
+    _ae_rel=$(printf '%s' "$_ae_sum" | sed -n 's/.*[[:space:]]relinked=\([0-9][0-9]*\).*/\1/p')
+    [ -n "$_ae_new" ] || _ae_new=0
+    [ -n "$_ae_rel" ] || _ae_rel=0
+  fi
+  if [ "$_ae_new" -gt 0 ] || [ "$_ae_rel" -gt 0 ]; then
+    if [ "$_ae_mode" = dry-run ]; then
+      EXT_RESTART_NOTE="RESTART WOULD BE REQUIRED — $_ae_new extension link(s) would be installed and $_ae_rel relinked (--dry-run wrote NOTHING, so no restart is needed yet)."
+    else
+      EXT_RESTART_NOTE="RESTART REQUIRED — $_ae_new extension link(s) were NEWLY installed and $_ae_rel relinked.\n  Pi (and every other agent CLI detected) reads its extension/command/picker surface ONCE, at STARTUP:\n  a session that was already running when this run happened will NOT see them.\n  MEASURED TRAP: a mid-session install left pi-multi-account invisible and the operator lost two Claude\n  subscriptions before discovering it. Restart pi (and any open agent session) before using the new\n  commands or pickers (§11.4.304(A))."
+    fi
   fi
 fi
 if [ "$AGENT_EXT_RC" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then

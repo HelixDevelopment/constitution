@@ -1,11 +1,5 @@
 # Testing And Tdd
 
-| Field | Value |
-|---|---|
-| Revision | 1 |
-| Created | 2026-09-26 |
-| Last modified | 2026-11-07T12:40:36Z |
-| Status | active |
 ### 1.1 False-positive immunity is an invariant
 
 A test that always returns PASS because its regex never matches, its

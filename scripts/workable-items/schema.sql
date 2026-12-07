@@ -3,17 +3,128 @@
 -- Canonical authority: constitution/Constitution.md §11.4.93
 -- Forensic anchor: User mandate 2026-05-27.
 --
--- This schema is the AUTHORITATIVE source for every workable item.
--- All Markdown / HTML / PDF / Summary / Status surfaces are generator
--- output derived from this DB. Sync drift is mechanically impossible
--- because every regeneration starts from these tables.
+-- ============================================================================
+-- THIS FILE IS A GENERATED MIRROR. IT IS NOT THE SOURCE OF TRUTH.
+-- ============================================================================
 --
--- Bidirectional regeneration guarantee (§11.4.93):
---   md→db: `workable-items sync md-to-db` parses Issues.md + Fixed.md +
---          Status.md fleet, upserts here.
---   db→md: `workable-items sync db-to-md` regenerates the same docs from
---          this DB. Round-trip MUST be byte-identical modulo whitespace.
-
+-- The DDL the engine actually executes is EMBEDDED in the binary:
+--
+--     scripts/workable-items/cmd/workable-items/schema_embed.sql
+--
+-- (Go `//go:embed`; see cmd/workable-items/db.go, "no runtime dependency on the
+-- schema.sql file location"). That embedded copy is authoritative because it is
+-- the one every `openDB` re-execs, and it is the one the migrations build on.
+--
+-- WHY THIS FILE EXISTS AT ALL. Three consumers read THIS PATH and cannot read
+-- the embedded copy:
+--
+--   scripts/gates/cm_workable_items_db_present.sh          presence of the
+--                                                          committed DDL (§11.4.77)
+--   scripts/gates/cm_idempotency_db_level_unique_guard.sh  builds a scratch DB
+--                                                          from this DDL, then
+--                                                          asserts every table
+--                                                          declares a real
+--                                                          PRIMARY KEY / UNIQUE
+--   scripts/testing/tests/test_generate_summaries.sh       builds its fixture DB
+--                                                          from this DDL
+--
+-- Deleting this file would break those three. So it is a MIRROR, and the mirror
+-- invariant below is what keeps it honest.
+--
+-- ----------------------------------------------------------------------------
+-- THE MIRROR INVARIANT (check this whenever either file changes)
+-- ----------------------------------------------------------------------------
+--
+-- Every line from `PRAGMA foreign_keys` to EOF below is BYTE-IDENTICAL to the
+-- same range of schema_embed.sql. Verify:
+--
+--     diff <(sed -n '/^PRAGMA foreign_keys/,$p' scripts/workable-items/schema.sql) \
+--          <(sed -n '/^PRAGMA foreign_keys/,$p' \
+--                scripts/workable-items/cmd/workable-items/schema_embed.sql) \
+--       && echo "MIRROR INTACT"
+--
+-- Regenerate (the whole file, header included):
+--
+--     { sed -n '1,/^-- THIS FILE IS A GENERATED MIRROR/p' scripts/workable-items/schema.sql
+--       sed -n '/^-- ============================================================================$/,$p' \
+--           scripts/workable-items/cmd/workable-items/schema_embed.sql
+--     } > /tmp/schema.sql   # then move it into place
+--
+-- ...or, more simply, take the reliable route and rebuild from the embed body:
+--
+--     python3 - <<'PY'
+--     import pathlib, re
+--     root = pathlib.Path("scripts/workable-items")
+--     head = (root / "schema.sql").read_text().split("PRAGMA foreign_keys", 1)[0]
+--     body = ("PRAGMA foreign_keys" +
+--             (root / "cmd/workable-items/schema_embed.sql").read_text().split("PRAGMA foreign_keys", 1)[1])
+--     (root / "schema.sql").write_text(head + body)
+--     PY
+--
+-- OWED (§11.4.197, tracked — not claimed shipped): a generator script under
+-- scripts/workable-items/ plus a gate that asserts the mirror invariant, so
+-- drift fails a build instead of relying on this comment. Until that lands the
+-- invariant is honoured by hand at every change to schema_embed.sql.
+--
+-- ----------------------------------------------------------------------------
+-- THE DIVERGENCE THIS MIRROR CLOSES (measured 2026-12-07, this checkout)
+-- ----------------------------------------------------------------------------
+--
+-- Before this regeneration the file was NOT a mirror of the embedded DDL. It
+-- had been left behind while the engine's schema moved on, and it was being
+-- consumed by all three tools listed above as if it were the real DDL:
+--
+--                                  before            schema_embed.sql / live DB
+--   meta.schema_version seed        4                 8
+--   items columns                   32                38
+--   test_diary table                absent            present
+--   group_paths table               present           absent
+--
+-- The six `items` columns it lacked: closure_date, commit_ref, parent_atm_id,
+-- representation, round, session_ref.
+--
+-- WHY THAT WAS DANGEROUS, not merely untidy (measured by experiment, not
+-- inferred). A DB materialised from the old file and then opened by the engine
+-- does NOT come out equal to production:
+--
+--   $ sqlite3 /tmp/stale.db < scripts/workable-items/schema.sql        # v4
+--   $ scripts/workable-items/workable-items validate --db /tmp/stale.db
+--   $ sqlite3 /tmp/stale.db "select value from meta where key='schema_version'"   # -> 8
+--   $ sqlite3 /tmp/stale.db 'PRAGMA table_info(items)' | wc -l                    # -> 39
+--
+-- It reaches version 8, but with 39 `items` columns rather than 38, because a
+-- v4-shaped `items` table lacks `representation`, which puts `openDB` on the
+-- legacy `migrateRepresentationColumn` rebuild path (db.go); that rebuild
+-- creates `items_new` with an unconditional `version_tags` column, so the
+-- column materialises even though nothing ever asked for it. The phantom
+-- `group_paths` table it also creates is never dropped. Result: a schema shape
+-- the production database has never had, produced silently, by a file whose
+-- whole purpose is to be the readable reference.
+--
+-- Measured, the other way round — `schema_embed.sql` + engine == the live DB,
+-- exactly, with no difference in either direction:
+--
+--   items columns 38 == 38;  user tables 10 == 10;  schema_version 8 == 8;
+--   comm -3 of the two `PRAGMA table_info(items)` name lists is empty.
+--
+-- That is the evidence for which DDL is authoritative. It is schema_embed.sql.
+--
+-- ----------------------------------------------------------------------------
+-- group_paths — read this before wondering where the table went
+-- ----------------------------------------------------------------------------
+--
+-- The old file declared a `group_paths` table (§11.4.191 file-scope manifest).
+-- The live database has never had it, no Go code creates or queries it, and its
+-- only references are prose comments in `cmd/workable-items/pathresolve.go` and
+-- `scripts/hooks/guard-work-track-binding.sh`, plus that guard's own standalone
+-- test fixture (`scripts/hooks/test_guard_work_track_binding.sh`, which builds
+-- the table itself and does not read this file). It was a DECLARED-BUT-UNLANDED
+-- table, not live schema, so the mirror does not carry it. §11.4.191's file-scope
+-- manifest is still owed as real work — this note is where that is recorded, so
+-- dropping the declaration does not drop the requirement. Tracked per §11.4.197;
+-- NOT claimed implemented.
+--
+-- ============================================================================
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;       -- crash-resistant + concurrent read
 PRAGMA synchronous = NORMAL;     -- balance durability vs throughput
@@ -59,8 +170,8 @@ CREATE TABLE IF NOT EXISTS items (
     composes_with    TEXT,                    -- JSON-encoded array
 
     -- Group-atomic track-assignment (docs/tracks/ASSIGNMENT_MECHANISM_DESIGN.md
-    -- §3.1; §11.4.176/§11.4.119/§11.4.111). destination = the branch this item
-    -- lands on ('main' | 'feature:<slug>'); logic_group = the single
+    -- §3.1; §11.4.176/§11.4.119/§11.4.111 — v6). destination = the branch this
+    -- item lands on ('main' | 'feature:<slug>'); logic_group = the single
     -- mutually-exclusive set the item belongs to. Referential integrity
     -- (logic_group -> logic_groups.group_id) is enforced at the Go layer by
     -- `validate-groups` (a later phase) — no DB-level FOREIGN KEY, consistent
@@ -69,7 +180,8 @@ CREATE TABLE IF NOT EXISTS items (
     -- columns are NULL until classified (one-time seeding, a later phase); NULL
     -- means "not yet classified", never "no group" — every item whose status is
     -- open MUST carry non-null values before it is dispatchable (a later
-    -- phase's totality invariant).
+    -- phase's totality invariant). Additive + nullable: existing rows are
+    -- unaffected (migrateColumns ADDs them on a pre-v6 DB).
     destination      TEXT,
     logic_group      TEXT,
 
@@ -90,13 +202,42 @@ CREATE TABLE IF NOT EXISTS items (
     -- doc_segments raw prose) to reproduce the source byte-for-byte.
     body_md          TEXT,
 
-    -- §11.4.292 reproduce-first (v8): reproduction + investigation states on
-    -- EVERY item ('UNSET' = never assessed; never invented). Rendered into
-    -- body_md as one `**Reproduction:**` + one `**Investigation:**` record line
-    -- (cmd/workable-items/states.go). Additive: a pre-v8 DB gets these columns
-    -- from migrateStatesColumns (ALTER TABLE ADD COLUMN, idempotent). The
-    -- binary applies cmd/workable-items/schema_embed.sql, which carries the
-    -- same block.
+    -- Representation discriminator (GAP A). The SAME ticket id can be present in
+    -- the SAME tracker under TWO surface forms: a pipe-table closure ROW
+    -- ('table') AND a detailed H2 SECTION ('section') — e.g. HXC-044 in Fixed.md.
+    -- (atm_id, current_location) alone collided; the identity is therefore
+    -- (atm_id, current_location, representation). Default 'section': CRUD-created
+    -- items + every H2-form item are 'section'; only legacy pipe-table rows are
+    -- 'table'. A DB materialised before this column carries the old 2-tuple PK
+    -- and is rebuilt by migrateRepresentationColumn (lossless, idempotent).
+    representation   TEXT NOT NULL DEFAULT 'section'
+                     CHECK (representation IN ('section', 'table')),
+
+    -- Per-item closure metadata (GAP B). Parsed FROM a Fixed.md pipe-table row
+    -- (`| Closure | Title | Type | Status | Round | Commit(s) | Evidence |`) so
+    -- db→md can SYNTHESIZE a pipe row from DB fields (not only replay raw
+    -- body_md). NULL when the item has no pipe-table representation. Additive +
+    -- nullable: existing rows are unaffected (migrateColumns ADDs them).
+    closure_date     TEXT,
+    round            TEXT,
+    commit_ref       TEXT,
+
+    -- §11.4.148/§11.4.149 sub-task hierarchy. A testing session against a parent
+    -- item is itself a first-class workable item distinguished by a non-NULL
+    -- parent_atm_id (the parent's id). session_ref is the human session label.
+    -- NULL parent_atm_id = a top-level item. Back-compat: rows materialised under
+    -- an older schema have these columns ADDed by migrateColumns (NULL = top-level).
+    parent_atm_id    TEXT,
+    session_ref      TEXT,
+
+    -- §11.4.292 reproduce-first (v8): the reproduction + investigation state
+    -- machines carried by EVERY item, rendered into body_md as one
+    -- `**Reproduction:**` and one `**Investigation:**` record line (states.go).
+    -- 'UNSET' = never assessed (no record line); a state is never invented.
+    -- Closed sets mirror states.go reproStates / investigationStates /
+    -- reproSurfaces (TestStates_SchemaCheckMatchesGoClosedSets pins them).
+    -- Details are NULL when not recorded. Additive: a pre-v8 DB gets these
+    -- columns from migrateStatesColumns (ALTER TABLE ADD COLUMN, idempotent).
     reproduction_state       TEXT NOT NULL DEFAULT 'UNSET'
                              CHECK (reproduction_state IN ('UNSET', 'UNREPRODUCED',
                                  'reproduced-live', 'reproduced-host-fixture',
@@ -125,44 +266,18 @@ CREATE TABLE IF NOT EXISTS items (
     created_at       TEXT NOT NULL DEFAULT (datetime('now')),
     last_modified    TEXT NOT NULL DEFAULT (datetime('now')),
 
-    -- Composite identity: a ticket may be present in both trackers at once.
-    PRIMARY KEY (atm_id, current_location)
+    -- Composite identity: a ticket may be present in both trackers at once AND,
+    -- within ONE tracker, under both a pipe-table row + an H2 section (GAP A).
+    PRIMARY KEY (atm_id, current_location, representation)
 );
 
-CREATE INDEX IF NOT EXISTS idx_items_reproduction_state ON items(reproduction_state);
-CREATE INDEX IF NOT EXISTS idx_items_investigation_state ON items(investigation_state);
-
--- §11.4.292 (v8): items already closed when the reproduction closure gate was
--- armed (`states freeze`, one-time); pruned when the item leaves Fixed.
-CREATE TABLE IF NOT EXISTS repro_gate_exemptions (
-    atm_id          TEXT NOT NULL,
-    representation  TEXT NOT NULL DEFAULT 'section',
-    status          TEXT NOT NULL,
-    frozen_at       TEXT NOT NULL,
-    PRIMARY KEY (atm_id, representation)
-);
-
--- Performance: covering indexes for the most frequent query patterns.
--- status + type are the primary filter axes for status-summary generation and
--- per-status sweeps (Issues_Summary, Fixed_Summary, gate checks).
-CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
-CREATE INDEX IF NOT EXISTS idx_items_type ON items(type);
-CREATE INDEX IF NOT EXISTS idx_items_status_type ON items(status, type);
-
--- logic_group + destination are the join+filter axes for work-track-binding
--- guards (§11.4.191) and group-completion sweeps. Queried on every PreToolUse
--- git-commit check.
-CREATE INDEX IF NOT EXISTS idx_items_logic_group ON items(logic_group);
-CREATE INDEX IF NOT EXISTS idx_items_destination ON items(destination);
-
--- current_location is the discriminator for "open vs closed" queries; filtered
--- on every sync/validation pass.
-CREATE INDEX IF NOT EXISTS idx_items_current_location ON items(current_location);
-
--- created_by + assigned_to are the participant-attribution lookup axes
--- (§11.4.104), queried on notification-tagging sweeps.
-CREATE INDEX IF NOT EXISTS idx_items_created_by ON items(created_by);
-CREATE INDEX IF NOT EXISTS idx_items_assigned_to ON items(assigned_to);
+-- NOTE: idx_items_parent (on items.parent_atm_id) is created in migrateColumns
+-- AFTER the parent_atm_id column is ensured present — a CREATE INDEX here would
+-- reference a not-yet-added column when an older (pre-v4) items table is opened.
+--
+-- Same reasoning applies to idx_items_logic_group / idx_items_destination
+-- (v6, ASSIGNMENT_MECHANISM_DESIGN.md §3.1): both are created in migrateColumns
+-- AFTER destination/logic_group are ensured present.
 
 -- ============================================================
 -- §11.4.93 — item_history: append-only audit log
@@ -195,7 +310,9 @@ CREATE TABLE IF NOT EXISTS item_history (
     -- ISO-8601, seconds), DISTINCT from created_at (row-INSERT wall-clock
     -- time, §11.4.226 evidence-class-at-closure). NULL unless a requester
     -- supplied it or a provable artefact backfilled it. NEVER guessed
-    -- (§11.4.6) and NEVER copied from created_at (§11.4.226).
+    -- (§11.4.6) and NEVER copied from created_at (§11.4.226). Additive +
+    -- nullable: existing rows are unaffected (migrateItemHistoryOccurredAt
+    -- ADDs it on a pre-existing DB, mirroring migrateColumns' pattern).
     occurred_at      TEXT,
 
     -- Provenance of occurred_at: "commit:<sha>", "evidence:<path>",
@@ -210,7 +327,6 @@ CREATE TABLE IF NOT EXISTS item_history (
 
 CREATE INDEX IF NOT EXISTS idx_item_history_atm_id ON item_history(atm_id);
 CREATE INDEX IF NOT EXISTS idx_item_history_event_type ON item_history(event_type);
-CREATE INDEX IF NOT EXISTS idx_item_history_atm_id_event ON item_history(atm_id, event_type);
 
 -- ============================================================
 -- §11.4.90 — obsolete_details: triple-check evidence for Obsolete items
@@ -222,12 +338,16 @@ CREATE TABLE IF NOT EXISTS obsolete_details (
     since                   TEXT NOT NULL,
 
     -- §11.4.90 closed-set Reason vocabulary
+    -- 'not-reproducible' = a reported defect that does NOT reproduce on the
+    -- canonical tree/baseline (environment / isolated-worktree artifact), not a
+    -- real product defect; triple_check_evidence captures the non-reproduction.
     reason                  TEXT NOT NULL CHECK (reason IN (
                                 'superseded-by-design-change',
                                 'superseded-by-later-mandate',
                                 'feature-removed',
                                 'duplicate-of',
-                                'unsupported-topology'
+                                'unsupported-topology',
+                                'not-reproducible'
                             )),
 
     -- §-letter / ATM-NNN reference of the work that obsoleted this item
@@ -261,7 +381,7 @@ CREATE TABLE IF NOT EXISTS firebase_metadata (
 );
 
 -- ============================================================
--- docs/tracks/ASSIGNMENT_MECHANISM_DESIGN.md §3.2 — logic_groups: the
+-- docs/tracks/ASSIGNMENT_MECHANISM_DESIGN.md §3.2 (v6) — logic_groups: the
 -- group-atomic track-assignment mechanism's authoritative group registry
 -- (§11.4.176/§11.4.119/§11.4.111). A track claims ONE group_id at a time
 -- (exactly-once, multitrack_claim.sh) and works every item whose
@@ -269,7 +389,12 @@ CREATE TABLE IF NOT EXISTS firebase_metadata (
 -- Referential integrity (items.logic_group -> logic_groups.group_id) is
 -- enforced at the Go layer (a later phase's `validate-groups`) rather than a
 -- SQL FOREIGN KEY, consistent with the rest of this schema's cross-reference
--- style (obsolete_details / operator_block_details / firebase_metadata).
+-- style (obsolete_details / operator_block_details / firebase_metadata). A
+-- brand-new table: CREATE TABLE IF NOT EXISTS is naturally idempotent for both
+-- a fresh DB and a pre-v6 DB re-opened after this change — no ALTER-TABLE-
+-- style Go migration is needed for the table itself (unlike the two new
+-- `items` columns above, which DO need migrateColumns' ADD COLUMN because
+-- SQLite cannot conditionally add a column via CREATE TABLE IF NOT EXISTS).
 -- ============================================================
 CREATE TABLE IF NOT EXISTS logic_groups (
     -- Stable id, lowercase snake/kebab (§11.4.29), e.g. 'mistiq-vader-rebrand',
@@ -301,43 +426,11 @@ CREATE TABLE IF NOT EXISTS logic_groups (
 
     -- Pointer to the ROADMAP / priority-doc line that set this group's
     -- priority (audit trail for §11.4.66 operator-confirmed priorities).
-    roadmap_ref  TEXT,
-
-    -- §11.4.191 work-to-track/branch binding: the operator-pinned canonical
-    -- track id this group's work MUST land on ('track-1'..'track-N', matching
-    -- config/multitrack/<host>.yaml tracks[].id). `destination` stays the
-    -- authoritative BRANCH (already read by guard-branch-consistency.sh);
-    -- `canonical_track` records the TRACK. NULL = "branch-bound but not
-    -- track-pinned" (branch enforced, track not) — additive, every existing
-    -- consumer of `destination` is unaffected. Go-side seeded (a later phase);
-    -- the guard/resolver treat NULL as "no track assertion" (honest boundary).
-    canonical_track TEXT
+    roadmap_ref  TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_logic_groups_destination ON logic_groups(destination);
 CREATE INDEX IF NOT EXISTS idx_logic_groups_state ON logic_groups(state);
-
--- ============================================================
--- §11.4.191 — group_paths: the file-scope manifest (the missing datum).
--- One row per repo-root-relative glob; many globs per group. Answers the
--- question guard-branch-consistency.sh could NOT: "does this changed file
--- belong to a group whose canonical branch/track != the current checkout?".
--- Referential integrity (group_id -> logic_groups.group_id) is Go-validated
--- (schema style §11.4.93), not a SQL FOREIGN KEY. A path owned by NO row is
--- UNCLASSIFIED -> main-eligible (belongs to no feature group); only a path
--- matching a glob whose group's destination != the current branch is a
--- violation. Globs MUST be as specific as the real ownership (§11.4.6 — avoid
--- over-blocking); longest-glob (most-specific) wins at resolution time.
--- ============================================================
-CREATE TABLE IF NOT EXISTS group_paths (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_id     TEXT NOT NULL,          -- FK-ish -> logic_groups.group_id (Go-validated)
-    path_glob    TEXT NOT NULL,          -- repo-root-relative glob, e.g. 'device/rockchip/atmosphere/remote_host/**'
-    note         TEXT,                   -- audit rationale (why this path is this group's exclusive scope)
-    UNIQUE(group_id, path_glob)
-);
-
-CREATE INDEX IF NOT EXISTS idx_group_paths_group_id ON group_paths(group_id);
 
 -- ============================================================
 -- §11.4.93 — doc_segments: ordered byte-identical-round-trip ledger
@@ -360,11 +453,87 @@ CREATE TABLE IF NOT EXISTS doc_segments (
     seq         INTEGER NOT NULL,
     kind        TEXT NOT NULL CHECK (kind IN ('item', 'raw')),
     atm_id      TEXT,          -- set when kind='item' (FK-ish to items.atm_id)
+    -- Which item REPRESENTATION this segment points to (GAP A): a 'table' segment
+    -- references the pipe-table row, a 'section' segment the H2 block, so the
+    -- renderer disambiguates when the SAME atm_id has both in one document.
+    -- Default 'section' (raw segments + legacy DBs); raw segments ignore it.
+    representation TEXT NOT NULL DEFAULT 'section',
     raw         TEXT,          -- set when kind='raw'
     UNIQUE(document, seq)
 );
 
 CREATE INDEX IF NOT EXISTS idx_doc_segments_document ON doc_segments(document);
+
+-- ============================================================
+-- §11.4.149 — test_diary: append-only per-item testing diary.
+--
+-- One row per TEST RUN against an item / ATM-NNN-SSS sub-task. Distinct from
+-- item_history (lifecycle STATE transitions): the diary records test EXECUTIONS
+-- (which may or may not change status). The diary is the in-depth forensic
+-- record; test_diary_summary is the DERIVED at-a-glance rollup (never a second
+-- source of truth — §11.4.93).
+--
+-- §11.4.149 PASS-requires-evidence: the CHECK makes a PASS row with an empty /
+-- NULL evidence_path IMPOSSIBLE at the storage layer — a PASS-bluff is rejected
+-- by the schema itself, independent of any CLI guard.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS test_diary (
+    entry_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    atm_id         TEXT NOT NULL,
+    date_time      TEXT NOT NULL,            -- ISO-8601 UTC
+    tested_by      TEXT NOT NULL CHECK (tested_by IN ('User', 'Operator', 'AI-agent', 'HelixQA')),
+    result         TEXT NOT NULL CHECK (result IN ('PASS', 'FAIL', 'SKIP')),
+    result_detail  TEXT,
+    observations   TEXT NOT NULL,
+    action_taken   TEXT NOT NULL,
+    status_changed INTEGER NOT NULL DEFAULT 0,
+    status_from    TEXT,
+    status_to      TEXT,
+    evidence_path  TEXT,                     -- §11.4.69 captured-evidence path
+    feature_class  TEXT,                     -- §11.4.69 sink-side feature class
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    -- §11.4.149: a PASS run MUST cite captured evidence.
+    CHECK (result <> 'PASS' OR (evidence_path IS NOT NULL AND evidence_path <> ''))
+);
+
+CREATE INDEX IF NOT EXISTS idx_test_diary_atm_id ON test_diary(atm_id);
+
+-- Derived at-a-glance rollup per item (§11.4.149(b)). last_result is the result
+-- of the newest run (by date_time, then entry_id).
+CREATE VIEW IF NOT EXISTS test_diary_summary AS
+SELECT
+    d.atm_id                                                   AS atm_id,
+    COUNT(*)                                                   AS total_runs,
+    SUM(CASE WHEN d.result = 'PASS' THEN 1 ELSE 0 END)         AS pass_runs,
+    SUM(CASE WHEN d.result = 'FAIL' THEN 1 ELSE 0 END)         AS fail_runs,
+    SUM(CASE WHEN d.result = 'SKIP' THEN 1 ELSE 0 END)         AS skip_runs,
+    MAX(d.date_time)                                           AS last_run,
+    (SELECT l.result FROM test_diary l WHERE l.atm_id = d.atm_id
+        ORDER BY l.date_time DESC, l.entry_id DESC LIMIT 1)    AS last_result,
+    SUM(d.status_changed)                                      AS status_changes,
+    (SELECT GROUP_CONCAT(t) FROM (SELECT DISTINCT tested_by AS t
+        FROM test_diary WHERE atm_id = d.atm_id ORDER BY t))   AS testers,
+    (SELECT GROUP_CONCAT(c) FROM (SELECT DISTINCT feature_class AS c
+        FROM test_diary WHERE atm_id = d.atm_id AND feature_class IS NOT NULL
+        AND feature_class <> '' ORDER BY c))                   AS feature_classes
+FROM test_diary d
+GROUP BY d.atm_id;
+
+-- ============================================================
+-- §11.4.292 (v8) — repro_gate_exemptions: items that were ALREADY closed when
+-- the reproduction closure gate was armed (`states freeze`, one-time). The
+-- gate's "a closed defect carries a reproduction record" checks skip an item
+-- only while it still sits at (atm_id, Fixed, representation) in the frozen
+-- status; an exemption is pruned the moment the item leaves Fixed (reopen,
+-- move, md→db), so a re-closure is always checked. Never grows after arming.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS repro_gate_exemptions (
+    atm_id          TEXT NOT NULL,
+    representation  TEXT NOT NULL DEFAULT 'section',
+    status          TEXT NOT NULL,
+    frozen_at       TEXT NOT NULL,
+    PRIMARY KEY (atm_id, representation)
+);
 
 -- ============================================================
 -- meta: schema version + sync state
@@ -375,8 +544,18 @@ CREATE TABLE IF NOT EXISTS meta (
     last_modified        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-INSERT OR REPLACE INTO meta(key, value) VALUES
-    ('schema_version', '4'),
+-- INSERT OR IGNORE (NOT OR REPLACE): the schema is re-exec'd on every openDB, so
+-- OR REPLACE would clobber live sync state ('last_sync_direction' etc.) back to
+-- the seed values on every re-open. OR IGNORE seeds these keys ONLY when absent
+-- (first materialisation), preserving subsequent sync updates. migrateColumns
+-- advances 'schema_version' to '6' on an older DB (v6 = destination/logic_group
+-- + logic_groups, ASSIGNMENT_MECHANISM_DESIGN.md); migrateItemHistoryOccurredAt
+-- (T-A05) further advances it to '7' (v7 = item_history.occurred_at +
+-- occurred_at_source); migrateStatesColumns advances it to '8' (v8 = the
+-- §11.4.292 reproduction / investigation state columns +
+-- repro_gate_exemptions); a fresh DB is seeded '8' here directly.
+INSERT OR IGNORE INTO meta(key, value) VALUES
+    ('schema_version', '8'),
     ('last_sync_direction', 'none'),
     ('last_sync_timestamp', ''),
     ('integrity_hash', '');

@@ -16,6 +16,8 @@
     "**/*.log",
     "**/*.diff",
     "**/*.out",
+    "**/.env",
+    "**/.env.*",
     "**/qa-results/",
     "scripts/workable-items/bin/",
     "scripts/workable-items/workable-items",

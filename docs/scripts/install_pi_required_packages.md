@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T19:09:48Z |
+| Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -13,6 +13,8 @@
 - [Prerequisites](#prerequisites)
 - [Usage examples](#usage-examples)
 - [The declaration (DATA)](#the-declaration-data)
+- [Path sources and the in-tree extension](#path-sources-and-the-in-tree-extension)
+- [RESTART-REQUIRED](#restart-required)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
 - [Related scripts](#related-scripts)
@@ -75,16 +77,65 @@ Exit codes: `0` PASS (every required group satisfied) · `1` FAIL (only when
 
 | # | Column | Meaning |
 |---|---|---|
-| 1 | `source` | the `packages` entry verbatim (`npm:<name>`, or a path) |
-| 2 | `requirement` | `required` (the group must be satisfied) or `alternate` (counts only as an alternative satisfier) |
+| 1 | `source` | the `packages` entry — `npm:<name>`, or a PATH to a package directory (see below) |
+| 2 | `requirement` | `required` (the group **must** be satisfied) · `optional` (declared and installed when absent, but an unsatisfied optional group is **not** counted as missing) · `alternate` (counts only as an alternative satisfier) |
 | 3 | `satisfies` | the capability GROUP. A group is satisfied when **at least one** of its rows is installed |
-| 4 | `defect_ref` | the defect id the group prevents (`pi-spinner-cpu` for the working indicator) |
+| 4 | `defect_ref` | the defect id the group prevents (`pi-spinner-cpu` for the working indicator, `quota-exhaustion-no-failover` for the multi-account rotation, `credential-overwrite-on-relogin` for the in-tree extension) |
 | 5 | `reason` | non-empty, and it cites re-readable evidence |
+
+`optional` exists for exactly one situation: a package that must SHIP with the
+constitution while its installable form is still landing. Counting it `required`
+before that would make the gate refuse a host for a package nobody can install yet
+(§11.4.201(1) false refusal); leaving it undeclared would put the extension outside
+the constitution, which is the operator mandate this file serves. The row's `reason`
+states the condition on which it flips to `required`.
 
 The **one-satisfier-per-group** rule (§11.4.228 duplicate discipline) is why two
 packages that remedy the same defect are never both forced onto a host: the first
 unsatisfied member in declaration order is installed, and the remaining members are
 reported `skipped` with the group that already satisfied them.
+
+## Path sources and the in-tree extension
+
+The declaration carries this repository's **own** extension as a PATH row
+(`scripts/agent_extensions/pi-msub`), because §11.4.28(B) requires it to be installed
+FROM its canonical location and never copied into a consumer. Two mechanics follow:
+
+- **The path is resolved at install time.** The declaration is host-independent DATA
+  (§11.4.35): a relative `source` is resolved against the constitution root
+  (`<script>/../..`) by the engine, so no host's absolute path is ever committed. A
+  directory that does not exist yet is a `skipped source-absent(<resolved path>)`
+  result — declared, reported, and never a missing-required-group failure.
+- **A path is matched by IDENTITY, never by spelling.** The pi CLI stores a path
+  exactly as it was handed over, so the same package shows up as an absolute path in
+  `settings.json` on one host and as a relative one on another. Comparing the strings
+  alone would report the in-tree extension ABSENT where it is registered — a
+  false-null that reinstalls on every run. The engine therefore matches a path entry
+  by the same resolved directory, or by the same basename, and a registry entry
+  verbatim.
+
+The in-tree row is declared `optional` until its source is TRACKED in the repository
+(§11.4.215 — a requirement may not bind to a path no clone receives), and flips to
+`required` then.
+
+## RESTART-REQUIRED
+
+When a run installs **anything**, it prints:
+
+```text
+RESTART-REQUIRED installed=<n> sources=<comma list>
+RESTART-REQUIRED a Pi session loads its extensions at session start: start a NEW Pi session before relying on them (they are NOT active in the session that installed them)
+```
+
+A Pi session resolves its `packages` array and loads those extension modules into its
+process **when it starts**, so a module installed while the session runs is not in that
+process's module graph: the capability is absent from THAT session no matter what
+`settings.json` now says. Reporting an install as done and saying nothing about the
+restart is how a host reads "installed" while the session keeps running without the
+extension — the shape recorded in `docs/multi_subscription/EXTENSION_OWNERSHIP.md`,
+where the operator believed five subscriptions were pooled and one was. The line is a
+machine-greppable instruction, not advice (§11.4.205), and it is printed ONLY when
+this run installed something, so an idempotent re-run stays silent.
 
 ## Edge cases
 
@@ -115,8 +166,10 @@ reported `skipped` with the group that already satisfied them.
 3. Read the live `packages` array (`python3`, strict JSON) and, once and lazily, the
    `pi list` output (both cached — never re-shelled per row).
 4. Per row, in declaration order: if its group is already satisfied → `skipped`;
-   if it is registered **and** listed → `present`; in check mode → `missing`;
-   otherwise install, then **re-read both surfaces** and demand the package in each
+   if it is registered **and** listed → `present` (a path row matched by identity);
+   in check mode → `missing`; otherwise install — a path row whose directory is
+   absent is `skipped source-absent(...)` instead — then **re-read both surfaces**
+   and demand the package in each
    (`installed` only when both confirm — the install's exit status is not proof).
 5. Report the group summary, then the verdict.
 6. Never prompts; `--non-interactive` is accepted and inert by design.
@@ -134,5 +187,12 @@ reported `skipped` with the group that already satisfied them.
 
 ## Last verified date
 
-2026-12-05 — functional suite 37/37 GREEN, mutation suite 7/7 killed, live host gate
-PASS with the authoritative member present on both surfaces.
+2026-12-08 — functional suite 64/64 GREEN, paired-mutation suite 9/9 killed, and on
+this host: `--check` PASS (`required-groups=2 optional-groups=1 satisfied=2 missing=0`),
+an apply run that changed nothing (`settings.json` byte-identical before and after, no
+`RESTART-REQUIRED` line, because nothing was installed), and the
+`CM-AGENT-EXTENSION-SURFACE-COMPLETE` A4 invariant PASS with all 33 registered
+packages declared.
+
+Previous: 2026-12-05 — functional suite 37/37 GREEN, mutation suite 7/7 killed, live
+host gate PASS with the authoritative member present on both surfaces.
