@@ -1,3 +1,7 @@
+# NOTE: render-budget settings (hideThinkingBlock + compaction) are applied by
+# scripts/agent_extensions/tune_pi_render_budget.sh — see
+# docs/research/pi_tui_slowdown_root_cause.md. They are SETTINGS, not packages,
+# so they cannot live in this package list.
 # scripts/agent_extensions/pi_required_packages.tsv — the DECLARED Pi package set
 # every host running Pi for this project must carry (§11.4.304, §11.4.228(A),
 # §11.4.280). DATA, never code (§11.4.35): a consumer with a different required
