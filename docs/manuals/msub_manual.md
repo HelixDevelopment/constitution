@@ -1,5 +1,8 @@
 # pi-msub user manual
 
+**Revision:** 1
+**Last modified:** 2026-12-07T15:30:11Z
+
 | Field | Value |
 |---|---|
 | **Revision** | 1 |
