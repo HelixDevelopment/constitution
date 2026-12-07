@@ -174,9 +174,6 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Issues</h1>
-</header>
 <h1 id="issues">Issues</h1>
 <table>
 <thead>
@@ -741,7 +738,7 @@ source-defect): ignored files, including ones excluded via
 ignored package shadowed a committed module, PASS-FULL with dirty=clean
 and only tree= differing). Documented, but the ident claims ‘identity of
 the code that ran’. Suggested fix: add
-ign=&lt;hash of ignored non-pycache files&gt; to ident, or treat local and
+ign=<hash of ignored non-pycache files> to ident, or treat local and
 global exclude rules as dirty.</p>
 <p>Source report(s) in
 /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/:
@@ -791,7 +788,7 @@ Conductor</p>
 Conductor</p>
 <p><strong>What (the report, verbatim):</strong> Review r5 R5-5 (minor,
 source-defect): status-model residuals (‘||
-rc=&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;?&lt;/mi&gt;&lt;mo&gt;;&lt;/mo&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;msup&gt;&lt;mn&gt;0&lt;/mn&gt;&lt;mo&gt;′&lt;/mo&gt;&lt;/msup&gt;&lt;msup&gt;&lt;mo&gt;,&lt;/mo&gt;&lt;mo&gt;′&lt;/mo&gt;&lt;/msup&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mo&gt;=&lt;/mo&gt;&lt;/mrow&gt;&lt;annotation encoding="application/x-tex"&gt;?; exit 0&#39;, &#39;x=&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;rc’,
+rc=<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>?</mi><mo>;</mo><mi>e</mi><mi>x</mi><mi>i</mi><mi>t</mi><msup><mn>0</mn><mo>′</mo></msup><msup><mo>,</mo><mo>′</mo></msup><mi>x</mi><mo>=</mo></mrow><annotation encoding="application/x-tex">?; exit 0&#39;, &#39;x=</annotation></semantics></math>rc’,
 ‘case $?’, ‘rc=0’ overwrite, ‘while’ condition). The guide’s sentence
 ‘conservative in one direction only’ is inaccurate. Correct the
 sentence; optionally treat an assignment-only ‘||’ right-hand side as
@@ -1106,7 +1103,7 @@ item).</p>
 <p>Relayed operator decision, 2026-11-11 (record
 docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 6:
 the agent may run ‘bash scripts/run_full_suite.sh –verify-manifest
-–accept-excluded-change &lt;id&gt;’ for the excluded-lock rows after the
+–accept-excluded-change <id>’ for the excluded-lock rows after the
 reviewer’s GO (relayed; mapping of the excluded-lock rows to this item’s
 vehicle UNCONFIRMED). A fast-forward-only pull of the live checkout is
 authorised once landings settle and the live tree is clean.</p>
@@ -1323,7 +1320,7 @@ test_oracle_frozen_exclusions.sh and add a run-from-sha256-cwd case</h2>
 <strong>Severity:</strong> Medium <strong>Created-By:</strong>
 Conductor</p>
 <p>Lines 69, 210 and 222 of tests/gates/test_oracle_frozen_exclusions.sh
-call ‘git hash-object –no-filters &lt;path&gt;’ without -C, so git uses the
+call ‘git hash-object –no-filters <path>’ without -C, so git uses the
 object format of the repository that contains the cwd. Run from inside a
 sha256 repository the test reports pass=72 fail=7 (false FAILs), while
 the gate itself PASSes there with excluded=3. Hash inside the fixture’s
@@ -1859,7 +1856,7 @@ tests/gates/test_gate_env_census_closure.sh;
 tests/gates/test_gate_env_census_jq_regions.sh</p>
 <p>fixu round 2 (2026-11-06), review F047-1 and F047-2: the two
 known-failure rows use the new signature form reason:rc_3+tracked (the
-reason AND every [tracked &lt;id&gt;] token in the unit log names CON-047, at
+reason AND every [tracked <id>] token in the unit log names CON-047, at
 least one), so an rc 3 from a KNOWN-FAIL case pinned to another item is
 not attributed to CON-047; and bash scripts/run_full_suite.sh
 –check-known-open exits 1 naming a row whose tracked item has left
@@ -2756,7 +2753,7 @@ opens and could not see terminal access through an inherited tty stdin
 or tcsetattr (§11.4.273 class-incomplete needle). Fix direction:
 non-interactive routes run detached from the controlling terminal
 (setsid -w, stdin
-&lt;/dev/null) so no member of the class can exist for them and timeout's group kill covers their children; add a class-wide pty probe that runs EVERY dispatcher route (all 189 gates included) at a real pty under both timeout implementations and asserts exit within budget. Acceptance: the probe reports 0 STOPPED routes; paired mutation. Severity minor: fails safe, agents have no controlling tty. Roadmap-Item: wave 2 round 4.
+</dev/null) so no member of the class can exist for them and timeout's group kill covers their children; add a class-wide pty probe that runs EVERY dispatcher route (all 189 gates included) at a real pty under both timeout implementations and asserts exit within budget. Acceptance: the probe reports 0 STOPPED routes; paired mutation. Severity minor: fails safe, agents have no controlling tty. Roadmap-Item: wave 2 round 4.
 
 **Affected scope / file-scope manifest:**
 scripts/constitution_cmd/constitution_cmd.sh (cmd_gates, deleg, tmo); tests/constitution_cmd/test_constitution_cmd_pty.sh (class-wide probe)
@@ -2768,7 +2765,7 @@ scripts/constitution_cmd/constitution_cmd.sh (cmd_gates, deleg, tmo); tests/cons
 **Severity:** Low
 **Created-By:** Conductor
 
-Review round 4 of vehicle/ownership-wave2 (N10). Five reviewer mutants survived their suites and are non-equivalent; adopt each verbatim as a leg that kills it (§11.4.276(D)). RV4-2 (minor source-defect, attacks the N1 fix): dispatcher interactive routing made conditional on [ -t 0 ]; at a pty with stdin &lt;/dev/null typing y to enable gives rc 0 on the real code, the mutant is killed only by a driver timeout. RV4-3 (minor test-instrumentation, pre-existing consent()): consent defaults to yes on an empty answer; survives every suite including tests/run_all.sh --quick. RV4-4 (minor test-instrumentation, pre-existing): the CONSTITUTION_EXT_NO_TTY=1 refusal removed in consent(); RN3 covers that knob for _confirm_adopt only. RV4-7 (nit): ledger default mode 0o644 to 0o666, not pinned under umask 002. RV4-8 (minor): restored wiring.local.json written with mode None instead of 0600, no test checks a restored record mode under umask 022. Acceptance: each mutant fails a suite leg in the vehicle's own suites; the mutant patterns are listed in the round-4 review record. Roadmap-Item: wave 2 round 4.
+Review round 4 of vehicle/ownership-wave2 (N10). Five reviewer mutants survived their suites and are non-equivalent; adopt each verbatim as a leg that kills it (§11.4.276(D)). RV4-2 (minor source-defect, attacks the N1 fix): dispatcher interactive routing made conditional on [ -t 0 ]; at a pty with stdin </dev/null typing y to enable gives rc 0 on the real code, the mutant is killed only by a driver timeout. RV4-3 (minor test-instrumentation, pre-existing consent()): consent defaults to yes on an empty answer; survives every suite including tests/run_all.sh --quick. RV4-4 (minor test-instrumentation, pre-existing): the CONSTITUTION_EXT_NO_TTY=1 refusal removed in consent(); RN3 covers that knob for _confirm_adopt only. RV4-7 (nit): ledger default mode 0o644 to 0o666, not pinned under umask 002. RV4-8 (minor): restored wiring.local.json written with mode None instead of 0600, no test checks a restored record mode under umask 022. Acceptance: each mutant fails a suite leg in the vehicle's own suites; the mutant patterns are listed in the round-4 review record. Roadmap-Item: wave 2 round 4.
 
 **Affected scope / file-scope manifest:**
 tests/constitution_cmd/test_constitution_cmd_pty.sh; tests/extensions/test_ownership_e01.sh; tests/extensions/test_wiring_ledger.sh; scripts/constitution_ext/ext_engine.py (consent)
@@ -2818,9 +2815,9 @@ Id history (§11.4.214): first minted in the fixu vehicle as CON-115 (commit 7b5
 **Severity:** medium
 **Created-By:** AI
 **Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u7_run_all_signals/U7_run_all_setsid_RED.out` — red-command `setsid -w env -i HOME=&lt;tmp&gt;
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u7_run_all_signals/U7_run_all_setsid_RED.out` — red-command `setsid -w env -i HOME=<tmp>
 PATH=/usr/bin:/bin bash scripts/fastcycle/tests/test_run_all.sh
-&lt;/dev/null` — green-command `same command` — env `host anton, setsid -w env -i HOME=&lt;tmp&gt;
+</dev/null` — green-command `same command` — env `host anton, setsid -w env -i HOME=<tmp>
 PATH=/usr/bin:/bin, no controlling terminal<code>— signature</code>set:
 can’t access tty; job control turned off; NOT ok r7f2
 …<code>— updated 2026-11-06T10:48:39Z — by</code>AI (Claude Opus 5.5,
@@ -2876,7 +2873,7 @@ root-cause-found-with-evidence — root-cause
 <p>The full-suite runner gives each unit a clean environment without
 XDG_RUNTIME_DIR. systemctl –user and systemd-run –user then fail with
 Failed to connect to user scope bus via local transport although
-/run/user/&lt;uid&gt;/bus is live (control needle measured for CON-118: env -i
+/run/user/<uid>/bus is live (control needle measured for CON-118: env -i
 rc 1, with XDG_RUNTIME_DIR=/run/user/1000 rc 0).
 test_precheck_shellcheck_red.sh fails its N2 control needle (the hard
 memory cap mechanism is not usable) and
@@ -3526,7 +3523,7 @@ report of 2026-11-05 (root cause proven there, reproduced again in the
 fix vehicle). What:
 scripts/fastcycle/tests/test_gate_shard_r3_regression.sh copied the
 mutant to $WORK/*.py; gate_runner_shard.py imports fc_common from
-&lt;its dir&gt;/../../lib, so the copy crashed, wrote no plan.json, and B1
+<its dir>/../../lib, so the copy crashed, wrote no plan.json, and B1
 reported ‘mutation-flip FAILED’. Fix: the mutant (and an unmutated
 control copy) run in a scratch copy of the gates/lib + lib layout; a
 mutant or control that writes no plan reports BLIND. With the fix the
@@ -3563,7 +3560,7 @@ runs wait, 0 of 8 without it; mechanism UNCONFIRMED (intermittent).
 scripts/fastcycle/tests/test_foundational_mutations.sh
 <strong>Reproduction / context:</strong> timeout -k 12 20 bash
 scripts/fastcycle/tests/test_foundational_mutations.sh, sample
-/proc/&lt;pid&gt;/stat utime while it runs, then look for the leftover
+/proc/<pid>/stat utime while it runs, then look for the leftover
 $TMPDIR/tmp.* work dir. <strong>Acceptance criteria:</strong> reproduce
 with the run_all.sh shape; root cause decided by experiment; no spin and
 no leftover work dir in many repeated group-TERM runs; the reproduction
@@ -3728,7 +3725,7 @@ verdict uses it; UNCONFIRMED whether anything relies on it.
 scripts/fastcycle/orchestration/custody_sweep.py
 (stash_files_touched_why, DIFF_FILE_RE) <strong>Reproduction /
 context:</strong> inventory a stash holding git mv c.txt ‘sp
-ace&lt;TAB&gt;tab.txt’ plus an edit to d.txt; files_touched shows only d.txt.
+ace<TAB>tab.txt’ plus an edit to d.txt; files_touched shows only d.txt.
 <strong>Acceptance criteria:</strong> decide (display-only, documented)
 or list both rename paths and unquoted names; covered by a test. Fixed
 in round 3 (test first): stash_files_touched_why now reads paths with
@@ -3882,8 +3879,8 @@ P2e P2f P4a P4b were RED against scripts/codegraph/fk_index_patch.py
 (SUMMARY fails=9). Fix (fix vehicle 2026-11-05): fkidx1.parse_lists
 refuses a list anchor that occurs more than once; receipt_valid requires
 an executable launcher and a whole-tree equality (sha256 + exec bit per
-file, symlink targets) between &lt;dst&gt; and the source with this run’s
-edits; a stale &lt;dst&gt;.partial is removed on REUSED; load_receipt refuses
+file, symlink targets) between <dst> and the source with this run’s
+edits; a stale <dst>.partial is removed on REUSED; load_receipt refuses
 an unreadable/corrupt receipt with a message naming –force. RED/GREEN:
 same command PYTHONDONTWRITEBYTECODE=1 python3
 scripts/codegraph/tests/test_patch_machinery.py; before fails=9, after
@@ -3954,7 +3951,7 @@ runner_patches/<strong>init</strong>.py adds
 UNTESTED={lockfix1,datafrag1} and DEFAULT_EXCLUDED=OPT_IN|UNTESTED, so
 load() with no ids gives fkidx1,resolve1,resolve2; lockfix1/datafrag1
 stay selectable by name. test_patch_machinery.py gains P3b (bare run on
-the real installed package must build &lt;ver&gt;-fkidx1-resolve1-resolve2;
+the real installed package must build <ver>-fkidx1-resolve1-resolve2;
 SKIP artifact_not_yet_built when the package cannot be resolved) and P3c
 (opt-in by name). RED: fails=2 P3 P3b; GREEN: fails=0; bare run on 1.6.2
 went from REFUSED (datafrag1 anchor) to CREATED
@@ -4108,7 +4105,7 @@ GOMODCACHE, so a missing module made the unit FAIL rc_1
 unit the runner runs go mod download in the unit env; when it fails and
 every error line is ‘module lookup disabled by GOPROXY=off’, the unit is
 SKIP network_unreachable_external (verdict_source go-module-preflight)
-and the progress line names go_module_not_cached: &lt;mod&gt;@&lt;ver&gt; (first
+and the progress line names go_module_not_cached: <mod>@<ver> (first
 missing only) and the prepare command; any other failure is not
 reclassified. Guide gained a prepare step. FLAG for the operator: the
 §11.4.69 closed set has no code for ‘dependency not in the offline
@@ -4119,7 +4116,7 @@ killed. Real unit: old runner + empty GOMODCACHE FAIL rc_1; new runner
 SKIP naming github.com/mattn/go-sqlite3@v1.14.48; new runner + prepared
 private cache PASS. A SKIP keeps the run PARTIAL-SKIPS (exit 6), never
 PASS-FULL. Round 2 (2026-11-06, after review NO-GO): the probe now runs
-go mod download -modfile=&lt;scratch copy&gt; on scratch copies of go.mod and
+go mod download -modfile=<scratch copy> on scratch copies of go.mod and
 go.sum, so the unit’s own tree is never written (RV-G3, a committed
 module with GOSUMDB=off, used to leave m/go.sum and trip IDENTITY
 CHANGED); and a unit is SKIP only when every named module is also absent
@@ -5194,7 +5191,7 @@ bypassed. Docs: codegraph_safe.md rev 6, fk_index_patch.md rev 5,
 resolve2.md rev 2, resolve1.md rev 4, lockfix1.md rev 3, fkidx1.md rev
 2. Review (section 11.4.142/11.4.209) owed before landing. Effect after
 landing: the next writer bulk run builds a new runner key
-&lt;version&gt;-fkidx1-resolve1-resolve2 (one package copy, about 286 MB on
+<version>-fkidx1-resolve1-resolve2 (one package copy, about 286 MB on
 1.6.2) and existing indexes are not rewritten by the switch itself. Id
 map (re-minted 2026-11-11 at landing, CON-117 and CON-120 collided with
 other items on main): bundle CON-117 = this item; bundle CON-120 =
@@ -5418,7 +5415,7 @@ testing; a fix is claimed and is PROVISIONAL-DONE (section 11.4.290)
 until its own verification job passes; not VERIFIED-DONE.</p>
 <p>Fix note (fix216, 2026-11-11): when FC_L29_CANDIDATES is set at all
 (also empty or blank), the helper test prints ‘note: FC_L29_CANDIDATES
-override in effect: [&lt;value&gt;] (CON-223; a SKIP it causes ends the run
+override in effect: [<value>] (CON-223; a SKIP it causes ends the run
 with 77)’, and a SKIP the override causes now ends the run with exit 77
 (CON-222). The expansion is unchanged (an empty value still falls back
 to the default list, a blank one gives an empty list and so a counted
@@ -5490,7 +5487,7 @@ until its own verification job passes; not VERIFIED-DONE.</p>
 <p>Fix note (fix216, 2026-11-11): Part 3b of
 scripts/fastcycle/tests/test_consumer_required_helper.sh gains a leg
 with the consumer root reached through a symlinked PARENT ($SYM/lp -&gt;
-&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;S&lt;/mi&gt;&lt;mi&gt;Y&lt;/mi&gt;&lt;mi&gt;M&lt;/mi&gt;&lt;mo&gt;;&lt;/mo&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mo&gt;:&lt;/mo&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;g&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;p&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mi&gt;y&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;f&lt;/mi&gt;&lt;mi&gt;f&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mo stretchy="false" form="postfix"&gt;)&lt;/mo&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mo&gt;,&lt;/mo&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;b&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mo&gt;,&lt;/mo&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mn&gt;77&lt;/mn&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;S&lt;/mi&gt;&lt;mi&gt;K&lt;/mi&gt;&lt;mi&gt;I&lt;/mi&gt;&lt;mi&gt;P&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;m&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;g&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;g&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mo stretchy="false" form="prefix"&gt;(&lt;/mo&gt;&lt;/mrow&gt;&lt;annotation encoding="application/x-tex"&gt;SYM; needle: logical and physical root differ) that asserts, in bash and dash, rc 77 and a SKIP line naming the logical root (&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;SYM/lp/consumer).
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mi>Y</mi><mi>M</mi><mo>;</mo><mi>n</mi><mi>e</mi><mi>e</mi><mi>d</mi><mi>l</mi><mi>e</mi><mo>:</mo><mi>l</mi><mi>o</mi><mi>g</mi><mi>i</mi><mi>c</mi><mi>a</mi><mi>l</mi><mi>a</mi><mi>n</mi><mi>d</mi><mi>p</mi><mi>h</mi><mi>y</mi><mi>s</mi><mi>i</mi><mi>c</mi><mi>a</mi><mi>l</mi><mi>r</mi><mi>o</mi><mi>o</mi><mi>t</mi><mi>d</mi><mi>i</mi><mi>f</mi><mi>f</mi><mi>e</mi><mi>r</mi><mo stretchy="false" form="postfix">)</mo><mi>t</mi><mi>h</mi><mi>a</mi><mi>t</mi><mi>a</mi><mi>s</mi><mi>s</mi><mi>e</mi><mi>r</mi><mi>t</mi><mi>s</mi><mo>,</mo><mi>i</mi><mi>n</mi><mi>b</mi><mi>a</mi><mi>s</mi><mi>h</mi><mi>a</mi><mi>n</mi><mi>d</mi><mi>d</mi><mi>a</mi><mi>s</mi><mi>h</mi><mo>,</mo><mi>r</mi><mi>c</mi><mn>77</mn><mi>a</mi><mi>n</mi><mi>d</mi><mi>a</mi><mi>S</mi><mi>K</mi><mi>I</mi><mi>P</mi><mi>l</mi><mi>i</mi><mi>n</mi><mi>e</mi><mi>n</mi><mi>a</mi><mi>m</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>t</mi><mi>h</mi><mi>e</mi><mi>l</mi><mi>o</mi><mi>g</mi><mi>i</mi><mi>c</mi><mi>a</mi><mi>l</mi><mi>r</mi><mi>o</mi><mi>o</mi><mi>t</mi><mo stretchy="false" form="prefix">(</mo></mrow><annotation encoding="application/x-tex">SYM; needle: logical and physical root differ) that asserts, in bash and dash, rc 77 and a SKIP line naming the logical root (</annotation></semantics></math>SYM/lp/consumer).
 Reviewer mutant RV-C (‘&amp;&amp; pwd)’ -&gt; ‘&amp;&amp; pwd -P)’) is
 adopted verbatim as hand-table row CON224-RVC in
 test_consumer_required_mutations.sh. RED: RV-C survived the pre-change
@@ -6113,7 +6110,7 @@ names are not shell identifiers reached every child (L2). rc_env_clean
 re-executes the script with exec -c (empty environment, no caller shell
 option) and rebuilds the allow-listed and the read variables from
 NUL-separated records on a pipe; clean state = marker argv0 + empty
-/proc/&lt;math display="block" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;v&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mo&gt;,&lt;/mo&gt;&lt;mi&gt;u&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;b&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;mi&gt;p&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mn&gt;3&lt;/mn&gt;&lt;mo&gt;,&lt;/mo&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;v&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;v&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;m&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mn&gt;2&lt;/mn&gt;&lt;mi&gt;.&lt;/mi&gt;&lt;mi&gt;R&lt;/mi&gt;&lt;mi&gt;u&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;m&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;u&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;msub&gt;&lt;mi&gt;v&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;/msub&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;u&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;.&lt;/mi&gt;&lt;mi&gt;p&lt;/mi&gt;&lt;mi&gt;y&lt;/mi&gt;&lt;mo stretchy="false" form="prefix"&gt;(&lt;/mo&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;h&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;w&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;mi&gt;p&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;mi&gt;/&lt;/mi&gt;&lt;/mrow&gt;&lt;annotation encoding="application/x-tex"&gt;/environ, unreadable /proc exits 3, reserved or invalid name exits 2. Runtime census tests/release/env_census.py (recorders read their own /proc/&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;/environ;
+/proc/<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>/</mi><mi>e</mi><mi>n</mi><mi>v</mi><mi>i</mi><mi>r</mi><mi>o</mi><mi>n</mi><mo>,</mo><mi>u</mi><mi>n</mi><mi>r</mi><mi>e</mi><mi>a</mi><mi>d</mi><mi>a</mi><mi>b</mi><mi>l</mi><mi>e</mi><mi>/</mi><mi>p</mi><mi>r</mi><mi>o</mi><mi>c</mi><mi>e</mi><mi>x</mi><mi>i</mi><mi>t</mi><mi>s</mi><mn>3</mn><mo>,</mo><mi>r</mi><mi>e</mi><mi>s</mi><mi>e</mi><mi>r</mi><mi>v</mi><mi>e</mi><mi>d</mi><mi>o</mi><mi>r</mi><mi>i</mi><mi>n</mi><mi>v</mi><mi>a</mi><mi>l</mi><mi>i</mi><mi>d</mi><mi>n</mi><mi>a</mi><mi>m</mi><mi>e</mi><mi>e</mi><mi>x</mi><mi>i</mi><mi>t</mi><mi>s</mi><mn>2</mn><mi>.</mi><mi>R</mi><mi>u</mi><mi>n</mi><mi>t</mi><mi>i</mi><mi>m</mi><mi>e</mi><mi>c</mi><mi>e</mi><mi>n</mi><mi>s</mi><mi>u</mi><mi>s</mi><mi>t</mi><mi>e</mi><mi>s</mi><mi>t</mi><mi>s</mi><mi>/</mi><mi>r</mi><mi>e</mi><mi>l</mi><mi>e</mi><mi>a</mi><mi>s</mi><mi>e</mi><mi>/</mi><mi>e</mi><mi>n</mi><msub><mi>v</mi><mi>c</mi></msub><mi>e</mi><mi>n</mi><mi>s</mi><mi>u</mi><mi>s</mi><mi>.</mi><mi>p</mi><mi>y</mi><mo stretchy="false" form="prefix">(</mo><mi>r</mi><mi>e</mi><mi>c</mi><mi>o</mi><mi>r</mi><mi>d</mi><mi>e</mi><mi>r</mi><mi>s</mi><mi>r</mi><mi>e</mi><mi>a</mi><mi>d</mi><mi>t</mi><mi>h</mi><mi>e</mi><mi>i</mi><mi>r</mi><mi>o</mi><mi>w</mi><mi>n</mi><mi>/</mi><mi>p</mi><mi>r</mi><mi>o</mi><mi>c</mi><mi>/</mi></mrow><annotation encoding="application/x-tex">/environ, unreadable /proc exits 3, reserved or invalid name exits 2. Runtime census tests/release/env_census.py (recorders read their own /proc/</annotation></semantics></math>/environ;
 names only) checks every child under a dirty environment,
 SHELLOPTS=allexport and bash -a (tag C48, publisher 29, derive L2). C49
 kills Z8, Z9; suites skip HUP cases under an ignored SIGHUP with a
@@ -6318,7 +6315,7 @@ test_host_report_probe_thread_headroom_r2_regression.sh nor
 test_host_report_thread_limit_r1_regression.sh drives it: RV2 (count off
 by 1000) and RV3 (-U uid replaced by -e, all users) survive both. Fix: a
 PATH-shim ps that prints N lines and an assertion that thr == N, an
-assertion that the argv carries -U &lt;real uid&gt;, and RV2 and RV3 adopted
+assertion that the argv carries -U <real uid>, and RV2 and RV3 adopted
 as paired mutants. Follow-up of the independent Opus review of the
 fix216 vehicle (CON-216..CON-220, CON-222..CON-224; verdict
 GO-with-follow-ups, 0 critical, 0 important; record scratchpad
@@ -6386,13 +6383,13 @@ until its own verification job passes.</p>
 <h2
 id="con-246-con-235-follow-up-review-m-1-excl_accept-opens-its-temp-file-lock_path.tmp.-with-a-plain-open-that-follows-a-symlink">CON-246
 — CON-235 follow-up (review M-1): excl_accept opens its temp file
-lock_path+‘.tmp.&lt;pid&gt;’ with a plain open that follows a symlink</h2>
+lock_path+‘.tmp.<pid>’ with a plain open that follows a symlink</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Task
 <strong>Severity:</strong> Low <strong>Created-By:</strong> AI</p>
 <p>Parent: CON-235 (Roadmap: CON-190 excluded-set lock chain). Review
 docs/qa/review_fix235_2026_11_11.md finding M-1 (minor, source-defect,
 pre-existing). In scripts/full_suite/run_full_suite.py excl_accept opens
-lock_path + ‘.tmp.&lt;pid&gt;’ with open(…, ‘w’), which follows a symlink
+lock_path + ‘.tmp.<pid>’ with open(…, ‘w’), which follows a symlink
 planted at that name; use os.open(tmp,
 O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0o644). Acceptance (test-first,
 section 11.4.224): a self-test plants a symlink at the tmp name and the
@@ -6964,11 +6961,11 @@ scripts/fastcycle/cycle/baseline_replay.sh:1049-1052
 <code>IFS=' ' read -r key path</code> over <code>--get-regexp</code>
 output: measured name=[submodules/my] path=[engine.path submodules/my
 engine] for the spaced submodule, plain one correct; effect on the
-replay (wrong modules/&lt;name&gt; reference) UNCONFIRMED. (5)
+replay (wrong modules/<name> reference) UNCONFIRMED. (5)
 scripts/gates/cm_helix_deps_ref_matches_gitlink.sh:79, :95, :105
 <code>--get-regexp</code> plus an awk equality on field 2: measured
 key=[] for “submodules/my engine” (key found for the plain path), so
-line 79 reports a false DRIFT with url &lt;none&gt; (fail closed); end to end
+line 79 reports a false DRIFT with url <none> (fail closed); end to end
 UNCONFIRMED. (6) low: scripts/fastcycle/consumers/migrate.sh:2432-2433
 and docs/prompts/setup/latest.md:290 compare against fixed constitution
 paths. (7) scripts/deps_manifest/helix_deps_manifest.py:318-325 (review
@@ -7121,7 +7118,7 @@ tree_ident: the ‘subs’ hash of ‘git submodule status –recursive’ and t
 dirty-list hash of ‘git status –porcelain=v1’). Both outputs are split
 with str.splitlines() (which also splits on NEL, LS, PS, CR, VT, FF) and
 joined with LF before hashing. With core.quotePath=false a path holding
-U+0085 is printed raw, so one untracked path ‘a&lt;NEL&gt;?? b’ and the two
+U+0085 is printed raw, so one untracked path ‘a<NEL>?? b’ and the two
 untracked paths ‘a’ and ‘b’ give the same dirty fragments and the same
 dirty hash. Parent: CON-030. <strong>Why no verdict effect (reasoned
 from the code, not measured):</strong> a dirty tree at the start already
@@ -7207,7 +7204,7 @@ Claude Opus 5.5 (CON-030 round 6 fixer subagent); re-minted after the
 fc57ad0c merge by Claude Opus 5.5 (CON-030 round 7 fixer subagent);
 re-minted at the landing on main f25acdee by Claude Opus 5.5 (CON-030
 round 8 lander subagent)</p>
-<p><strong>What:</strong> a record in &lt;out&gt;/results.jsonl is reused when
+<p><strong>What:</strong> a record in <out>/results.jsonl is reused when
 its key matches; the context part of the key
 (scripts/full_suite/run_full_suite.py, ctx) hashes the manifest, the
 known-failures table and the excluded lock only. The names and values of
@@ -7317,14 +7314,14 @@ subagent) <strong>Reproduction:</strong> none — UNREPRODUCED — evidence
 on the CON-030 vehicle (after the merge of main 90efceb8, 2026-11-10)
 reported 8 failures. Its log shows the self-test’s own mktemp tree
 losing files while the run was going: git said ‘fatal: cannot change to
-&lt;tmp&gt;/rfs_selftest.XXXXXX/good: No such file or directory’. The re-run
+<tmp>/rfs_selftest.XXXXXX/good: No such file or directory’. The re-run
 of the identical files passed (364/0), and every later run passed
 (440/0, 454/0, 461/0). <strong>Affected scope:</strong> the proving
 suite of the full-suite runner (tests/test_run_full_suite.sh) and
 anything run beside it that may delete under the same TMPDIR.
 <strong>Evidence:</strong>
 docs/qa/con030_review/con030_r5_selftest_flake_2026_11_10.log (scratch
-paths replaced by &lt;scratch&gt;; the original log sha256 is in the CON-030
+paths replaced by <scratch>; the original log sha256 is in the CON-030
 round-6 report). <strong>Reproduction:</strong> not reproduced; UNKNOWN
 which process removed the directory (candidates, none confirmed: another
 test’s cleanup under a shared TMPDIR, a concurrent process cleaning the
@@ -8326,8 +8323,8 @@ scripts/hooks/guard-git-identity.sh is NOT on main. Approved list FU-59
 id="con-343-git-identity-guard-a-git-command-assembled-from-split-variables-ag-bit-nice-ab-cd-is-not-recognised">CON-343
 — Git identity guard: a git command assembled from split variables (a=g;
 b=it; nice
-&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;annotation encoding="application/x-tex"&gt;a&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;b
-&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mi&gt;c&lt;/mi&gt;&lt;annotation encoding="application/x-tex"&gt;c&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;d)
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>b
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>d)
 is not recognised</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
 <strong>Severity:</strong> Low <strong>Created-By:</strong> Claude Opus
@@ -9740,7 +9737,7 @@ injection not measured</h2>
 5.5 (lander subagent)</p>
 <p>What: the scrub list does not include GIT_CONFIG_* or
 GIT_CONFIG_PARAMETERS (documented). One probe
-(GIT_CONFIG_COUNT/KEY/VALUE core.worktree=&lt;foreign&gt;) did not redirect
+(GIT_CONFIG_COUNT/KEY/VALUE core.worktree=<foreign>) did not redirect
 git -C A checkout – f. core.hooksPath injection through these variables
 is not measured. Acceptance: measure core.hooksPath and other
 config-injected redirections; either extend the class with evidence or
@@ -10239,7 +10236,7 @@ class, other script), CON-401. Scope:
 scripts/gitleaks/gitleaks_run_scan.sh and its tests. Reproduction:
 reproduced-live on the host (see the reproduction record; the original
 wording said UNREPRODUCED). Acceptance: a RED with a repository carrying
-refs/replace/&lt;secret-blob&gt; -&gt; &lt;clean-blob&gt; scanned by the real
+refs/replace/<secret-blob> -&gt; <clean-blob> scanned by the real
 gitleaks binary, then GREEN with the secret found; paired mutant that
 drops the export is killed. Source: independent review of the CON-425
 vehicle (bundle 778debdb, landed as 5999ff05), verdict
@@ -11002,7 +10999,7 @@ wip/preserve-20261115/agentlabel_r7, tip
 70b8cd9695d00d4d988835cb9aa6aebdbf27aa22, on remotes
 gitflic,github,github_vasic_digital,gitlab_helixdevelopment1,gitlab_vasic_digital,gitverse,origin,
 1 commit(s) not on main, last commit 2026-10-15T09:32:03+05:00:
-‘agent-label definitions round 2: T&lt;N&gt;-&lt;branch&gt;-&lt;alias&gt;-&lt;model&gt;-&lt;effort&gt;
+‘agent-label definitions round 2: T<N>-<branch>-<alias>-<model>-<effort>
 agent types (gener’. Scope: decide per section 11.4.288 (B)(4)/(C.7)(4):
 land the work (review to GO, merge onto main) or retire it after a
 per-mirror bundle and an ls-remote read-back, with a recorded operator
@@ -11545,7 +11542,7 @@ config itself and goes BLIND on the tracker DB</h2>
 <p>What: measured 2026-11-16 in a scratch clone (evidence
 docs/qa/pr_delivery_decision_20261116/gate_account_free_default.txt,
 gate_account_free_changed_since.txt, probe_selfflag.txt). (1) Without
-–consumer-config the gate looks only at &lt;root&gt;/../config/delivery.conf
+–consumer-config the gate looks only at <root>/../config/delivery.conf
 (the submodule layout), so in this repository, whose declaration is
 config/delivery.conf inside the root, the post-update run SKIPs (exit
 3). (2) With –changed-since, the consumer’s own config/delivery.conf is
@@ -11565,7 +11562,7 @@ scripts/gates/cm_pr_delivery_account_name_free.sh: the default
 configuration was only $(dirname ROOT)/config/delivery.conf; the
 –changed-since loop added every changed file, including the
 configuration just read and a binary SQLite database, to the corpus.
-Fix: both &lt;root&gt;/config/delivery.conf and &lt;root&gt;/../config/delivery.conf
+Fix: both <root>/config/delivery.conf and <root>/../config/delivery.conf
 are read by default; under –changed-since a configuration read in this
 run is left out by its resolved path, and a file starting with the
 SQLite header is left out; both are named in the output and in the
@@ -11717,7 +11714,7 @@ gets a PASS against this repository’s accounts instead of a SKIP
 <strong>Severity:</strong> Low <strong>Created-By:</strong> AI</p>
 <p>What: review finding 9 (minor, source-defect in the gate default).
 After round 3, CM-PR-DELIVERY-ACCOUNT-NAME-FREE reads
-&lt;root&gt;/config/delivery.conf by default; run from
+<root>/config/delivery.conf by default; run from
 scripts/post_update_hook.sh in a consumer, the hub’s own tracked
 config/delivery.conf is found, so a consumer that has not declared
 pull-request delivery is checked against this repository’s accounts and
@@ -11890,7 +11887,7 @@ RLIMIT_NPROC headroom … the consumer measures the RLIMIT_NPROC headroom
 itself’. The live output llmctl_capacity.json has schema
 llmctl.capacity/1 and host.nproc = {headroom 121072, rlimit_soft 123694,
 rlimit_hard 123694, user_threads 2622, source ‘getrlimit(RLIMIT_NPROC) +
-/proc/&lt;pid&gt;/status Threads of uid 1000’}. The note is stale for the
+/proc/<pid>/status Threads of uid 1000’}. The note is stale for the
 current llmctl. No existing tracker item for the planned Jev landing
 amendment was found (dedupe 2026-11-16), so this is filed for that
 amendment to absorb. Scope: section 11.4.291 contract table and its
@@ -12044,7 +12041,7 @@ root-cause
 — updated 2026-11-17T15:08:15Z — by <code>AI</code></p>
 <p>What: rehearsal B-M4: scripts/release/render_release_entry.py refuses
 only TODO/TBD; cut_date = DRAFT or ‘UNCONFIRMED-CUT-DATE …’,
-retest_item_id = ‘&lt;CON-NNN&gt;’, waiver_expiry = ‘&lt;recorded date + 30
+retest_item_id = ‘<CON-NNN>’, waiver_expiry = ‘&lt;recorded date + 30
 days&gt;’ and killpg_summary_line = ‘&lt;paste …&gt;’ all render with rc
 0 (negative controls rc 3 confirm the check runs); cut_date is never
 checked as a bare YYYY-MM-DD date and there is no –draft mode, so a
@@ -12220,7 +12217,7 @@ b89a0b5a165a660d7ee9b435c14dd244beb62469228fa142dc4fbfcb36cc77fd, head
 6d90e55aa4ae1ad9c27049266dbb4937d438aa46d8021122231fadf48aa7583f),
 verdict NO-GO: RV11-1 (important, data safety) evaluate_upstream
 resolves the upstream with rev-parse, so a local tag or branch named
-refs/remotes/&lt;r&gt;/&lt;b&gt; is taken as the upstream and –apply –no-fetch
+refs/remotes/<r>/<b> is taken as the upstream and –apply –no-fetch
 fast-forwards to a commit not upstream; RV11-2 (important, data safety,
 partly an r11 regression) the widened env scrub drops the user’s
 GIT_NO_REPLACE_OBJECTS=1, and replace refs or info/grafts let the
@@ -12368,7 +12365,7 @@ V02 (LDC_REF=HEAD in scripts/release/land_vehicle.sh) as
 equivalent-or-stricter; the reviewer killed it with a direct ldc_run
 harness
 (/mnt/DATA1TB/claude-work/scratch/rev443.6DcUhl/review/v02_kill.log): a
-check that runs git checkout –detach &lt;same commit&gt; and then moves
+check that runs git checkout –detach <same commit> and then moves
 refs/heads/main gives FAIL (‘landing candidate moved’) on the original
 and PASS on the mutant. Harmless for what is pushed (publish pushes
 local_main read before the checks), but
@@ -12486,7 +12483,7 @@ HEAD refuses the shape (rc 3 vs 0,
 /mnt/DATA1TB/claude-work/scratch/rev_relmach_safe.CFVOB2/ev/survivor_probe.txt),
 so this is a test gap, not a defect. Scope:
 tests/release/test_render_release_entry.sh. Acceptance: a case ‘see <a
-href="https://x" class="uri">https://x</a> and &lt;CON-NNN&gt;’ in one manual
+href="https://x" class="uri">https://x</a> and <CON-NNN>’ in one manual
 value expects exit 3; MV3 then killed. Parent: CON-513. Source:
 independent review
 /mnt/DATA1TB/claude-work/scratch/rev_relmach_safe.CFVOB2/REVIEW.md
@@ -12585,7 +12582,7 @@ by the lander.</p>
 <h2
 id="con-531-render_release_entry.py-verdict-word-match-is-a-prefix-match-pass-fullwith-known-and-other-separators-render-as-bare-pass-full-review-n5-carried-f1">CON-531
 — render_release_entry.py verdict-word match is a prefix match:
-‘PASS-FULL&lt;TAB&gt;WITH-KNOWN’ and other separators render as bare PASS-FULL
+‘PASS-FULL<TAB>WITH-KNOWN’ and other separators render as bare PASS-FULL
 (review N5, carried F1)</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
 <strong>Severity:</strong> Low <strong>Created-By:</strong> AI</p>
@@ -12595,7 +12592,7 @@ F1 (fu_plan row FU-RM-F1,
 sha256
 3fdea5fc1a4d22eeca8b1275c186d7af11d8b7ebd657b1f1ba0d7ffde1e05237): the
 retest verdict word is accepted when the next character is anything
-outside [-] (TAB, U+2013, ‘/’, ‘.’), so ‘PASS-FULL&lt;TAB&gt;WITH-KNOWN’
+outside [-] (TAB, U+2013, ‘/’, ‘.’), so ‘PASS-FULL<TAB>WITH-KNOWN’
 renders as bare PASS-FULL
 (/mnt/DATA1TB/claude-work/scratch/rev_relmach_safe.CFVOB2/ev/probe_render.txt).
 Scope: scripts/release/render_release_entry.py and its tests.
@@ -12616,8 +12613,8 @@ release-machinery safe subset (B-M1 87d61ba4, B-M4 87923dc6, B-M2
 by the lander.</p>
 <h2
 id="con-532-render_release_entry.py-lets-one-word-lower-case-angle-tokens-and-lookalike-placeholders-render-rc-0-also-inside-retest_statement-review-n6-carried-f2">CON-532
-— render_release_entry.py lets one-word lower-case angle tokens (&lt;sha&gt;,
-&lt;todo&gt;, &lt;date&gt;) and lookalike placeholders render rc 0, also inside
+— render_release_entry.py lets one-word lower-case angle tokens (<sha>,
+<todo>, <date>) and lookalike placeholders render rc 0, also inside
 retest_statement (review N6, carried F2)</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
 <strong>Severity:</strong> Low <strong>Created-By:</strong> AI</p>
@@ -12625,8 +12622,8 @@ retest_statement (review N6, carried F2)</h2>
 (fu_plan row FU-RM-F2,
 /mnt/DATA1TB/claude-work/scratch/fu_plan_20261117_101442/fu_plan.tsv)
 and the renderer’s documented limit: one-word lower-case angle tokens
-(&lt;sha&gt;, &lt;todo&gt;, &lt;date&gt;, ‘PASS-FULL on base &lt;sha&gt;’) and the F2 lookalikes
-(Cyrillic DRAFT, ZWSP, <em>DRAFT</em>, fullwidth &lt;CON-NNN&gt;,
+(<sha>, <todo>, <date>, ‘PASS-FULL on base <sha>’) and the F2 lookalikes
+(Cyrillic DRAFT, ZWSP, <em>DRAFT</em>, fullwidth <CON-NNN>,
 &lt;CON-NNN&gt;, padded cut_date) render with rc 0
 (/mnt/DATA1TB/claude-work/scratch/rev_relmach_safe.CFVOB2/ev/probe_render.txt).
 Scope: scripts/release/render_release_entry.py and its tests.
@@ -14612,7 +14609,7 @@ Conductor</p>
 <p><strong>What:</strong> Review round 7 finding N8 (nit, process-doc,
 CON-310 scope): rc_url_has_userinfo on an https URL with leading blanks
 whose user-info part carries a password (the shape ’
-https://&lt;user&gt;:&lt;password&gt;@&lt;host&gt;/&lt;path&gt;’, written here with placeholders
+https://<user>:<password>@<host>/<path>’, written here with placeholders
 only) returns 1; git treats such a URL as scp-like, and the user-info
 part then sits in ssh’s argv. Amend the vehicle’s CON-310 description
 with a sentence naming the leading-blanks shape and an acceptance
@@ -14953,7 +14950,7 @@ engine: docs/qa/tracker_intake_2026_11_12_v4/engine_repro.txt sections
 F2 and F3 (script engine_repro.sh in the same directory; the item ids
 print as placeholders, so the capture stays true after a re-mint).
 Reproduced again at b48091ea with the script’s conditions checked
-(HELIX_RELEASE_PREFIX set to the id prefix; &lt;open&gt; and &lt;probe&gt; of Type
+(HELIX_RELEASE_PREFIX set to the id prefix; <open> and <probe> of Type
 Task): docs/qa/tracker_intake_2026_11_12_v5/engine_repro.txt sections F2
 and F3 (the item ids print as placeholders, so the capture stays true
 after a re-mint). The first capture,
@@ -15011,7 +15008,7 @@ F2 (control F4: ‘In progress’ is accepted and changes the row; script
 engine_repro.sh in the same directory; the item ids print as
 placeholders, so the capture stays true after a re-mint). Reproduced
 again at b48091ea with the script’s conditions checked
-(HELIX_RELEASE_PREFIX set to the id prefix; &lt;open&gt; and &lt;probe&gt; of Type
+(HELIX_RELEASE_PREFIX set to the id prefix; <open> and <probe> of Type
 Task): docs/qa/tracker_intake_2026_11_12_v5/engine_repro.txt sections F1
 and F2 (control F4) (the item ids print as placeholders, so the capture
 stays true after a re-mint). The first capture,
@@ -15109,7 +15106,7 @@ checksums in its SHA256SUMS). Reproduced again at 53b6d9ed:
 docs/qa/tracker_intake_2026_11_12_v4/engine_repro.txt section G2 and G3
 (the item ids print as placeholders, so the capture stays true after a
 re-mint). Reproduced again at b48091ea with the script’s conditions
-checked (HELIX_RELEASE_PREFIX set to the id prefix; &lt;open&gt; and &lt;probe&gt;
+checked (HELIX_RELEASE_PREFIX set to the id prefix; <open> and <probe>
 of Type Task): docs/qa/tracker_intake_2026_11_12_v5/engine_repro.txt
 sections G2 and G3 (the item ids print as placeholders, so the capture
 stays true after a re-mint). The cause is not investigated; the source
@@ -15170,7 +15167,7 @@ its SHA256SUMS). Reproduced again at 53b6d9ed:
 docs/qa/tracker_intake_2026_11_12_v4/engine_repro.txt section G3 (the
 item ids print as placeholders, so the capture stays true after a
 re-mint). Reproduced again at b48091ea with the script’s conditions
-checked (HELIX_RELEASE_PREFIX set to the id prefix; &lt;open&gt; and &lt;probe&gt;
+checked (HELIX_RELEASE_PREFIX set to the id prefix; <open> and <probe>
 of Type Task): docs/qa/tracker_intake_2026_11_12_v5/engine_repro.txt
 section G3 (the item ids print as placeholders, so the capture stays
 true after a re-mint). The cause is not investigated; the source file
@@ -15225,7 +15222,7 @@ its SHA256SUMS). Reproduced again at 53b6d9ed:
 docs/qa/tracker_intake_2026_11_12_v4/engine_repro.txt section G4 (the
 item ids print as placeholders, so the capture stays true after a
 re-mint). Reproduced again at b48091ea with the script’s conditions
-checked (HELIX_RELEASE_PREFIX set to the id prefix; &lt;open&gt; and &lt;probe&gt;
+checked (HELIX_RELEASE_PREFIX set to the id prefix; <open> and <probe>
 of Type Task): docs/qa/tracker_intake_2026_11_12_v5/engine_repro.txt
 section G4 (the item ids print as placeholders, so the capture stays
 true after a re-mint). The cause is not investigated; the source file
@@ -15332,8 +15329,8 @@ scan; the scan prints no matched text). Out of the vehicle’s scope
 (section 11.4.293), so it is carried here. Not reproduced again in round
 6.</p>
 <p><strong>Acceptance criteria:</strong> every one of the strings is
-rewritten through the engine with a placeholder (for example &lt;home&gt; or
-&lt;user&gt;), the Issues and Fixed documents are re-exported, and the leak
+rewritten through the engine with a placeholder (for example <home> or
+<user>), the Issues and Fixed documents are re-exported, and the leak
 scan, with its control needles passing, reports zero identity hits on
 the database and on the documents.</p>
 <p>Parent / links: round-5 review of the tracker-intake vehicle (owed
@@ -15429,7 +15426,7 @@ findings).</p>
 <h2
 id="con-593-issues.md-export-con-112-and-con-113-text-report_issue-or-issue-followed-by-description-this-is-like-all-other-commands-we-have-created-universal-reusable-command-which-must-be-generally-generically-and-as-much-as-possible-dynamically-implemented-under-the-constitution-submodule-with-all-plugins-skills.-additional-mcps-and-other-means-we-may-neeed-any-project-which-updates-its-constitution-submodule-must-be-able-to-use-this-command-out-of-the-box.">CON-593
 — Issues.md export: CON-112 and CON-113 text
-’&lt;/dev/null)' breaks the pandoc render (PR #17 r10 README)
+’</dev/null)' breaks the pandoc render (PR #17 r10 README)
 
 **Status:** Queued
 **Type:** Bug
@@ -15703,7 +15700,7 @@ A dummy command manufactured by the factory on a clone passes every gate of the 
 **Reported-By:** Conductor
 
 **What (the report, verbatim):**
-Source: R-2026-11-16-135011. Verbatim intent: "Let's create one more command for the System ---&gt;
+Source: R-2026-11-16-135011. Verbatim intent: "Let's create one more command for the System --->
 “/report_issue or /issue” followed by description”; “This is like all
 other commands we have created UNIVERSAL reusable command which MUST BE
 generally / generically and as much as possible dynamically implemented
@@ -15721,7 +15718,7 @@ docs/requests/constitution_requests.md).</p>
 on top of scripts/reporting, adapters, docs/guides, tests.</p>
 <p><strong>Reproduction / context:</strong> No /report_issue or /issue
 command on main.</p>
-<p><strong>Acceptance criteria:</strong> Typing /report_issue &lt;text&gt; in
+<p><strong>Acceptance criteria:</strong> Typing /report_issue <text> in
 a consumer session creates the item, assigns its Roadmap group when the
 project has one, starts the investigation and syncs every configured
 tracker, with tests and documentation.</p>
@@ -16227,7 +16224,7 @@ then silently stays in the list. Reproduction in a scratch repo: s=$(git
 stash create), then from a second shell ‘git stash push -m other’ in the
 same milliseconds, then ‘git stash drop’ - the other entry vanishes.
 Source already documents this as ‘G2, not closed’ and explains git has
-no atomic single-entry delete (‘update-ref -d refs/stash &lt;old&gt;’ would
+no atomic single-entry delete (‘update-ref -d refs/stash <old>’ would
 delete the whole list). Effect is cross-process stash-entry loss,
 recoverable via ‘git fsck –unreachable’ until ‘git gc’. Fix direction:
 narrow the window (resolve our sha to an index via ‘stash list
@@ -16246,7 +16243,7 @@ breaks the prefix match and the run/worktree dir is never reaped (leak).
 Never a wrongful delete, because of the :? guard and the literal-prefix
 shape. Fix: match on basename and compare the resolved parent
 separately. Reproduction: mkdir ’/tmp/upd[1]’; TMPDIR=’/tmp/upd[1]’ bash
-update.sh –dry-run –root &lt;scratch&gt;; observe update-sh-run.</em> and
+update.sh –dry-run –root <scratch>; observe update-sh-run.</em> and
 update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g
 merge-tree …) falls back to empty on ANY non-zero exit, and the later
 refusal message attributes it to ’would drop manual changes made inside
@@ -16286,7 +16283,7 @@ Conductor</p>
 1283 scripts lacking a guide is measurably 753 of 2127 tracked .sh, and
 the 461-orphaned-from-README figure was not re-derived in this pass.
 What IS real and remains open is the residual: 753 tracked .sh files
-have no docs/scripts/&lt;name&gt;.md companion (§11.4.18), and 364 of a
+have no docs/scripts/<name>.md companion (§11.4.18), and 364 of a
 400-file sample of tracked docs/**/*.md carry no
 <strong>Revision:</strong> header (§11.4.44). Evidence:
 docs/mission/v77/evidence/CON-640-stale-measurement.txt. Closure
@@ -17381,9 +17378,9 @@ scripts/custody/probes/con020_live_target.py
 scripts/sync/sync_all_upstreams.py scripts/full_suite/run_full_suite.py
 scripts/sync/robustness_checks.py</p>
 <p>MEASURED 2026-12-06, control-needled (§11.4.273, same instrument,
-same rules, positive and negative): ruff check &lt;the five files&gt; under
+same rules, positive and negative): ruff check <the five files> under
 the repository configuration -&gt; 0 findings, exit 0 (“All checks
-passed!”). ruff check –select UP031,PLW1510 EXE001 &lt;the five files&gt;
+passed!”). ruff check –select UP031,PLW1510 EXE001 <the five files>
 (exactly the ruff rule classes the lens cites on them) -&gt; 0 findings,
 exit 0. Control needle: a two-line synthetic file carrying the same two
 rule classes -&gt; PLW1510 “subprocess.run without explicit check

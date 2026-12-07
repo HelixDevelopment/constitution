@@ -53,9 +53,13 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import os
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import re
 import subprocess
 import sys
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
+    _ge_os.environ.pop(_ge_v, None)
 
 TWIN_KEY = "twins"
 TWIN_SUFFIXES = (".html", ".pdf")
@@ -78,10 +82,8 @@ ENV_SCRUB = (
 )
 PREFIX = "GENERATED-ARTIFACTS:"
 
-
 class Blind(Exception):
     """The instrument cannot be trusted — never a clean answer (§11.4.201(6))."""
-
 
 def git(root: str, *args: str) -> tuple[int, str, str]:
     """Run one read-only git command with the caller's repository-locating env removed."""
@@ -95,7 +97,6 @@ def git(root: str, *args: str) -> tuple[int, str, str]:
         env=env,
     )
     return proc.returncode, proc.stdout, proc.stderr
-
 
 def load_registry(path: str) -> tuple[list[dict], list[str] | None]:
     """Parse the registry. Returns (derivatives, twin_sources).
@@ -148,13 +149,11 @@ def load_registry(path: str) -> tuple[list[dict], list[str] | None]:
         )
     return derivatives, twin_sources
 
-
 def tracked_files(root: str, rev: str) -> list[str]:
     rc, out, err = git(root, "ls-tree", "-r", "--name-only", "-z", rev)
     if rc != 0:
         raise Blind(f"cannot list the tree of {rev}: {err.strip() or 'git failed'}")
     return [p for p in out.split("\0") if p]
-
 
 def resolve_commits(root: str, spec: str) -> tuple[list[str], str]:
     if not spec:
@@ -177,7 +176,6 @@ def resolve_commits(root: str, spec: str) -> tuple[list[str], str]:
             f"cannot resolve {spec} to a commit: {err.strip() or 'unknown rev'}"
         )
     return [out.strip()], out.strip()
-
 
 def changed_paths(root: str, commit: str) -> list[str]:
     rc, out, err = git(
@@ -205,7 +203,6 @@ def changed_paths(root: str, commit: str) -> list[str]:
             raise Blind(f"cannot diff {commit[:12]}: {err.strip() or 'git failed'}")
     return [p for p in out.split("\n") if p]
 
-
 def commit_message(root: str, commit: str) -> str:
     rc, out, err = git(root, "log", "-1", "--format=%B", commit)
     if rc != 0:
@@ -213,7 +210,6 @@ def commit_message(root: str, commit: str) -> str:
             f"cannot read the message of {commit[:12]}: {err.strip() or 'git failed'}"
         )
     return out
-
 
 def marker_paths(message: str) -> dict[str, str | None]:
     """Paths this commit explicitly declares a regeneration for, with a reason when one is present."""
@@ -234,7 +230,6 @@ def marker_paths(message: str) -> dict[str, str | None]:
         marked[path] = reason
     return marked
 
-
 def source_hits(path: str, sources: list[str]) -> bool:
     """True when `path` is one of the declared sources (a glob, a `/`-terminated dir, or a path)."""
     for src in sources:
@@ -247,7 +242,6 @@ def source_hits(path: str, sources: list[str]) -> bool:
         elif path == src:
             return True
     return False
-
 
 def classify(
     root: str,
@@ -336,7 +330,6 @@ def classify(
             )
     return 0, findings, marked_seen, churn, twins, len(tracked)
 
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument("--root", required=True)
@@ -414,7 +407,6 @@ def main(argv: list[str]) -> int:
         "0 uncaused change"
     )
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 # cm_issue_sync_template_default_off_mutation_test.sh -- §1.1 paired mutation for CM-ISSUE-SYNC-TEMPLATE-DEFAULT-OFF (§11.4.300).
 # Plants, in a THROWAWAY copy, each defect and asserts the gate FAILs (or rc 2 for a missing template); asserts the clean copy PASSes.
 #   M1 template enabled: true   M2 template mode: apply   M3 unknown key   M4 token value in token_vars   M5 template removed (rc 2)

@@ -174,12 +174,7 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Fixed_Summary</h1>
-</header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 3 <strong>Last modified:</strong>
-2026-12-07T17:19:35Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +190,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>53</td>
+<td>57</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -210,7 +205,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Task</td>
 <td>Completed (→ Fixed.md)</td>
-<td>43</td>
+<td>44</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -220,7 +215,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>108</strong></td>
+<td><strong>113</strong></td>
 </tr>
 </tbody>
 </table>
@@ -756,7 +751,7 @@ openers: a commented opener before the real list merges into one match
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-171 — fk_index_patch.py REUSED path removes &lt;dst&gt;.partial
+<td>CON-171 — fk_index_patch.py REUSED path removes <dst>.partial
 without a lock; a concurrent –force build of the same key could lose its
 .partial (review I1-3)</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
@@ -1009,22 +1004,8 @@ round 2)</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-312 — Installer SIGPIPE behaviour under set -o pipefail, closed
-2026-12-04 on a reconstructed pre-fix RED. RED reproduced on the fix
-commit’s own parent 763726e0 (installer blob dd70e9d1, byte-identical to
-the b5a1815a copy the original session measured), same harness and
-N=3000: hi_push_changed reads b == a as a push (real_small 92/3000,
-real_medium 107/3000, real_large 3/3) and the Z fail-closed line is not
-seen (z_fail_closed_large 0/3). GREEN at HEAD 05344682 with the same
-harness and N: 0/3000, 0/3000, 0/3 and 3/3, plus
-tests/install/test_sigpipe.sh -&gt; sigpipe: PASS 67 FAIL 0 three times
-identical. Harness controls hold in both runs: control_needle 3/3 (it
-can see a SIGPIPE death) and positive_needle 3/3 (it still sees a real
-change), so the RED is not a blind instrument. Note
-tests/install/test_sigpipe.sh was CREATED by the fix and does not exist
-at the pre-fix tree, so the pre-fix-capable instrument is the
-red_harness.sh the original record already names. Evidence
-docs/qa/con-312/VERIFICATION.md.</td>
+<td>CON-312 — Installer SIGPIPE under pipefail: a pipe into an
+early-exit reader (grep -q) reads a match as no match</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
@@ -1054,6 +1035,17 @@ bootstrap)</td>
 </tr>
 <tr>
 <td>71</td>
+<td>Low</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-373 — Destructive-path guard allows ‘sh -s foo’ (code from
+stdin, P07)</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>72</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1065,7 +1057,7 @@ of 2026-11-05)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>72</td>
+<td>73</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1076,7 +1068,7 @@ atomically across rows (documented in its header)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>73</td>
+<td>74</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1088,7 +1080,7 @@ gate CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>74</td>
+<td>75</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1099,7 +1091,7 @@ repository with a few thousand blobs</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>75</td>
+<td>76</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1111,7 +1103,7 @@ NEW-1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>76</td>
+<td>77</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1122,7 +1114,7 @@ cases) is unclear (review F4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>77</td>
+<td>78</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1134,7 +1126,7 @@ hides a commit (CON-425 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>78</td>
+<td>79</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1146,7 +1138,7 @@ F3)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>79</td>
+<td>80</td>
 <td>low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1158,7 +1150,7 @@ review F4)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>80</td>
+<td>81</td>
 <td>High</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1169,7 +1161,7 @@ path (GitHub PR merges bypass land_vehicle.sh publish step 6b)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>81</td>
+<td>82</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1181,7 +1173,7 @@ test_fc_safepath_v4r12..v4r15 FAIL on main (audit F1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>82</td>
+<td>83</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1194,7 +1186,7 @@ CON-438 class)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>83</td>
+<td>84</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1207,7 +1199,7 @@ review F1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>84</td>
+<td>85</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1220,7 +1212,7 @@ SKIP (fc097 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>85</td>
+<td>86</td>
 <td>High</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1231,7 +1223,7 @@ repository and its own submodules (operator decision 2026-11-16)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>86</td>
+<td>87</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1244,7 +1236,7 @@ word (rehearsal B-M1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>87</td>
+<td>88</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1256,7 +1248,7 @@ included) (rehearsal B-M2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>88</td>
+<td>89</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1268,7 +1260,7 @@ state the limit and consider running the base tree’s copy</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>89</td>
+<td>90</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1279,7 +1271,7 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>90</td>
+<td>91</td>
 <td>Low</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1291,7 +1283,30 @@ joined by a space) and V3 (blank lines dropped) survive</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>91</td>
+<td>92</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-590 — secret_canon.hits() misses credential keys with an
+unlisted tail word (PR #21 review finding 1)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>93</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-591 — Secret readers miss an unquoted IDENTIFIED BY value,
+heredoc values and leet or rot13 key names (PR #21 review finding
+2)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>94</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1304,7 +1319,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>92</td>
+<td>95</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1316,7 +1331,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>93</td>
+<td>96</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1327,7 +1342,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>94</td>
+<td>97</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1338,7 +1353,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>95</td>
+<td>98</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1350,7 +1365,19 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>96</td>
+<td>99</td>
+<td>High</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-624 — Pull requests 48, 49 and 50 against anchor 11.4.301: no
+collision on main (measured), 48 and 49 closed as superseded, 50
+merged</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>100</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1361,7 +1388,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>97</td>
+<td>101</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1372,7 +1399,7 @@ was fixed</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>98</td>
+<td>102</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1383,358 +1410,129 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>99</td>
+<td>103</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-636 — Severity important for release gating. The full-suite run
-at 97e7edad reported: scripts/codegraph/tests/test_codegraph_mcp.sh FAIL
-(W1 ‘wrapper serves a real read-only MCP session’ raises
-json.JSONDecodeError: Expecting value: line 1 column 1 - the wrapper
-returns nothing when there is no prepared codegraph DB in the copied
-tree; W3 and W4 cascade), test_codegraph_mcp_mutations.sh FAIL (same
-subject), and run_scope_tests.sh FAIL on T17 only (‘scan mode is
-reported: git on the pristine runner, walk_fallback:ENOBUFS’ - git’s
-listing overflowed the buffer under a loaded host, so the fallback was
-taken and the assertion rejected it). These are TOPOLOGY failures, not
-product defects: the tests need a topology they do not declare. Per
-section 11.4.69 a test whose topology is absent must report SKIP with a
-closed reason code (topology_unsupported / hardware_not_present), never
-FAIL; and T17 must accept a documented fallback reason rather than
-demanding the git path when git itself reports ENOBUFS. Until fixed, the
-full suite can never be green on a pristine checkout, which blocks every
-production tag.</td>
+<td>CON-636 — Three codegraph suite entries FAIL in a pristine runner
+copy because they need a prepared DB/index (must SKIP-with-reason)</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>100</td>
+<td>104</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-637 — Severity important - blocks the codegraph MCP suite.
-Reproduced 2026-12-04 on main: bash
-scripts/codegraph/tests/test_codegraph_mcp.sh -&gt; W1 FAIL with
-err=‘codegraph_mcp: cannot provide the read-only runner (no fallback to
-the PATH codegraph): {“status”: “REFUSED”, “reason”: “mcpro1: anchor
-‘daemonOptOutSet -&gt; always direct’ occurs 0x in lib/dist/mcp/index.js
-(expected exactly 1) - upstream shape changed, re-derive the patch”}’.
-So the wrapper refuses correctly (fail-closed, no PATH fallback - that
-part works), but the vendored codegraph upstream changed shape and our
-mcpro1 receipt no longer matches, which makes every W1/W3/W4-style case
-and both MCP mutation suites fail. Second effect: run_scope_tests.sh
-fails T17 only, with walk_fallback:ENOBUFS (git’s listing overflowed the
-buffer under a loaded host) - the case demands the git scan path and
-does not accept a documented fallback reason. Work needed: re-derive the
-mcpro1 patch against the current upstream (section 11.4.79/11.4.80
-runner-patch discipline: a patch without its own RED-&gt;GREEN plus
-paired mutation never touches a live index), and let T17 accept a
-documented fallback reason. Until then the full suite cannot be green on
-a clean checkout.</td>
+<td>CON-637 — mcpro1 runner receipt is stale: its patch anchor no longer
+exists in the codegraph upstream</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>101</td>
+<td>105</td>
 <td>high</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
 <td>—</td>
-<td>CON-638 — Constitution setup/pull and periodic actions insert the
-Ask DeepWiki badge into a consumer’s main README, pointing at that
-project’s own DeepWiki URL, ONLY when the main repo or one of its
-declared upstreams is verified indexed via the DeepWiki MCP endpoint
-(the web UI is bot-gated and cannot discriminate). Badge IMAGE is
-shields.io so it renders; detection ‘cannot determine’ is an honest
-SKIP, never a negative verdict.</td>
+<td>CON-638 — DeepWiki ‘Ask DeepWiki’ badge auto-inserted for every
+Constitution consumer, only when the repo is verified indexed</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>102</td>
+<td>106</td>
 <td>High</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
 <td>—</td>
-<td>CON-644 — <strong>Reported-Via:</strong> §11.4.202 reporting
-directive <code>issue</code> on 2026-12-05T08:22:58Z
-<strong>Reported-By:</strong> Conductor <strong>What (the report,
-verbatim):</strong> Measured 2026-12-05 on 2cf6ae35 with git submodule
-status: all 27 declared submodules are uninitialised (every row carries
-the ‘-’ prefix), e.g. submodules/llmctl, submodules/containers,
-submodules/claude_toolkit, submodules/continuum, submodules/docs_chain,
-submodules/design-toolkit, submodules/anti_bluff,
-submodules/helix_perf_cache. The declared/linked count of 27/27 is what
-the Submodules badge checks (scripts/badges/compute_badges.sh –facts
-prints SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27), which is a
-.gitmodules-vs-gitlink consistency check and NOT an initialisation
-check; the badge therefore reads green while none of the capability
-behind those 27 repositories is present. Concrete downstream effects
-measured on this tree: scripts/jev/* requires llmctl and
-claude-providers for the decision layer (§11.4.277-§11.4.291), so the
-decision layer is unavailable; the CHANGELOG entry for 2026-12-05
-records that claude_toolkit’s jev-gate.sh ‘is not checked out in this
-worktree’ so its live failover evidence could not be re-run;
-scripts/codegraph requires the codegraph CLI, submodules/containers is
-required by the PenPot/design stack (§11.4.220). Nothing in
-scripts/gates asserts ‘capability X is registered but its submodule is
-absent, therefore record the capability as unavailable’ — the absence is
-silent until something fails. Fix: a gate that, per declared capability
-(see docs/services/CAPABILITY_MATRIX.md), resolves the required
-submodule and reports PRESENT/ABSENT with the capability’s status, so an
-uninitialised tree yields an explicit ‘capabilities unavailable’ list
-rather than a green badge. Acceptance: on this exact worktree the gate
-names llmctl, containers, claude_toolkit and every other
-required-but-absent repository and the affected capabilities, and exits
-non-zero in a mode where those capabilities are claimed.
-<strong>Affected scope / file-scope manifest:</strong> new gate over
-.gitmodules vs git submodule status vs required-capability map;
-docs/services/CAPABILITY_MATRIX.md; scripts/badges/compute_badges.sh
-(Submodules badge semantics) <strong>Reproduction / context:</strong>
-UNKNOWN: not stated in the report — a reproduction MUST be established
-before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
-<strong>Acceptance criteria:</strong> The reported behaviour is resolved
-AND proven by captured physical evidence on a clean deployment (§11.4.5
-/ §11.4.69 / §11.4.108), with a permanent regression guard
-(§11.4.135).</td>
+<td>CON-644 — A fresh checkout has 0 of 27 submodules initialised and no
+gate reports which capabilities that removes</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>103</td>
+<td>107</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
 <td>—</td>
-<td>CON-647 — <strong>Reported-Via:</strong> §11.4.202 reporting
-directive <code>issue</code> on 2026-12-05T08:23:14Z
-<strong>Reported-By:</strong> Conductor <strong>What (the report,
-verbatim):</strong> Measured 2026-12-05 on 2cf6ae35 by running
-scripts/badges/compute_badges.sh –print: the Readiness badge reads
-‘readiness-ready-green’ while docs/qa/release-evidence/ does not exist
-and no §11.4.40 retest record and no §11.4.185 manual-QA confirmation
-exist for this tree. The colour is correct per its own contract —
-docs/BADGES.md states ‘Readiness: composite per §11.4.259(D): green only
-when every other badge is green’ and every OTHER badge (Version,
-Anchors, Groups, Gates 215/215 paired, Mutation 221, Progressive 312
-rules, Submodules 27/27 linked, Twins 7/7 current) is green — so the
-gauge measures build health, NOT the ten §11.4.260 production-readiness
-invariants whose source of truth is docs/PRODUCTION_READINESS.md
-(created by CON-670). Two distinct things share one word and a reader
-takes the stronger meaning. Fix: (1) a machine gate
-CM-PRODUCTION-READINESS-TRACKER-PRESENT that parses
-docs/PRODUCTION_READINESS.md and fails when a cell is green without an
-evidence pointer satisfying the §11.4.226 evidence-class floor for its
-defect layer; (2) either derive the Readiness badge from that tracker
-(green only when every invariant is green for every shipped component)
-or rename the current badge so it cannot be read as production
-readiness; (3) the tracker is already registered as the source of truth
-for the gauge by §11.4.260, so the gate is the missing seam, not a new
-doctrine. Acceptance: the gate fails on a seeded tracker with a green
-cell and no evidence pointer, and the README badge’s alt text or its
-derivation no longer implies the invariant set is satisfied.
-<strong>Affected scope / file-scope manifest:</strong>
-docs/PRODUCTION_READINESS.md; scripts/badges/compute_badges.sh;
-docs/BADGES.md; new gate
-scripts/gates/cm_production_readiness_tracker_present.sh + paired
-mutation test <strong>Reproduction / context:</strong> UNKNOWN: not
-stated in the report — a reproduction MUST be established before any fix
-(§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292) <strong>Acceptance
-criteria:</strong> The reported behaviour is resolved AND proven by
-captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 /
-§11.4.108), with a permanent regression guard (§11.4.135).</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>104</td>
-<td>High</td>
-<td>Obsolete (→ Fixed.md)</td>
-<td>Task</td>
-<td>—</td>
-<td>CON-648 — <strong>Reported-Via:</strong> §11.4.202 reporting
-directive <code>issue</code> on 2026-12-05T08:23:15Z
-<strong>Reported-By:</strong> Conductor <strong>What (the report,
-verbatim):</strong> Measured 2026-12-05 on 2cf6ae35. Four artefacts that
-the corpus mandates as the recorded state of this project did not exist:
-docs/security/SLSA_LEVEL.md (§11.4.246),
-docs/services/CAPABILITY_MATRIX.md (§11.4.254 boot invariants +
-offered/required capabilities), docs/PRODUCTION_READINESS.md (§11.4.260
-component x invariant x evidence tracker) and docs/requests/history.md
-(§11.4.208 operator-request ledger). A grep for each path across the
-whole tree found only anchor and mirror prose (Constitution.md,
-CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, groups/<em>,
-progressive/rules/</em>) and no file, and no gate asserted presence —
-the 215 gates and 1870 documents were all green while four mandated
-records of record were simply missing. That is the §11.4.205 ‘if nobody
-implemented the seam, would anything catch it?’ test failing in the
-documentation layer, and it is the same class as the measured 2026-07-22
-governance finding that prose does not bind, seams do. CON-670 created
-the four documents; this item covers the missing seams for them: a
-presence-and-freshness gate per document (file exists, §11.4.44 revision
-header present, its evidence pointers resolve, and for the request
-ledger the newest row is newer than the newest commit elsewhere in the
-tree), wired into the pre-build sweep and the §11.4.32 constitution-pull
-verifier. Acceptance: deleting any one of the four files, or removing an
-evidence pointer inside one, makes the sweep fail; a control needle
-proves the gate can see an absent file rather than reporting a silent
-zero. <strong>Affected scope / file-scope manifest:</strong> new gates;
-scripts/post_update_hook.sh; scripts/verify-all-constitution-rules.sh;
-the four documents themselves <strong>Reproduction / context:</strong>
-UNKNOWN: not stated in the report — a reproduction MUST be established
-before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
-<strong>Acceptance criteria:</strong> The reported behaviour is resolved
-AND proven by captured physical evidence on a clean deployment (§11.4.5
-/ §11.4.69 / §11.4.108), with a permanent regression guard
-(§11.4.135).</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>105</td>
-<td>Medium</td>
-<td>Fixed (→ Fixed.md)</td>
-<td>Bug</td>
-<td>—</td>
-<td>CON-651 — Measured 2026-12-05 on 2cf6ae35 while landing CON-670.
-Running the canonical document-sync engine
-(scripts/reporting/report_item.sh, which invokes the configured
-sync_command ‘scripts/workable-items/bin/workable-items export –db
-docs/workable_items.db –out-dir docs –no-formats’) regenerated
-docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44
-header: the committed versions began ‘# Issues_Summary’ then
-‘<strong>Revision:</strong> 23’ and ‘<strong>Last modified:</strong>
-2026-12-04T21:39:08Z’ (and ‘# Fixed_Summary’ with Revision 17), and
-after the export those two lines were gone (git diff HEAD~1 –
-docs/Fixed_Summary.md shows exactly ‘-<strong>Revision:</strong> 17 /
--<strong>Last modified:</strong> …’ as the only removals).
-docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is
-specific to the two SUMMARY generators, not to the exporter as a whole.
-Consequences: §11.4.44 requires every IN-scope tracked Markdown document
-to carry the header, and §11.4.53/§11.4.19 make these summaries
-mandatory companions regenerated on every change — so the canonical,
-mandated path (regenerate from the DB) produces a document that violates
-a pre-build gate, and the only way to keep the gate green is to
-hand-author a header the generator will strip again on the next run.
-scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED
-with ‘no §11.4.44 Revision header within the first 40 lines — nothing
-written (this script never creates a header)’. Fix: make the summary
-generation emit the header (revision carried forward and incremented,
-timestamp set at generation), so that regeneration is idempotent with
-respect to §11.4.44; add a paired regression test that runs the export
-twice and asserts the header survives with a rising revision; and add
-the header assertion to the summary generator’s own gate rather than
-relying on a downstream check. Acceptance: the export, run twice on the
-same tree, leaves both summaries with a §11.4.44 header and a strictly
-increasing Revision, and no human hand-edit is needed to keep the
-pre-build sweep green. <strong>Affected scope / file-scope
-manifest:</strong> scripts/workable-items (export/summary generator);
-docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
-the summary gate</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>106</td>
-<td>Medium</td>
-<td>Fixed (→ Fixed.md)</td>
-<td>Bug</td>
-<td>—</td>
-<td>CON-652 — Commit fce6556f (a ruff lint cleanup claiming behaviour
-proven unchanged) wrapped the two implicitly concatenated literals of
-tree_ident’s git submodule foreach command in parentheses INSIDE the
-argv list, so git received two arguments instead of one; git
-concatenates them into a broken sh -c command, foreach returns 128,
-tree_ident fail-closes to dirty=unknown and main() returns
-PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised
-submodule, so no such run can ever be a section 11.4.40 full retest.
-Reproduced in isolation on a clean two-commit fixture with one submodule
-(sub dir): two args -&gt; rc 128 ‘run_command returned non-zero status’;
-one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
-assertion reaches rc 10 for this reason.</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>107</td>
-<td>high</td>
-<td>Obsolete (→ Fixed.md)</td>
-<td>Task</td>
-<td>—</td>
-<td>CON-669 — Measured 2026-12-07 on head 97ecfd73 (this session opened
-on 104f199b). The item’s stated mechanism is REFUTED; the refusal it
-reports is real but its cause is not the one this item names. Evidence
-and a read-only re-measurement script:
-docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md,
-measure.sh, measure.out. (1) The named cause is stale. The item measures
-“29 dirty paths at HEAD 66aad03”. That head is an ancestor 111 commits
-back, and the tree carried 0 dirty paths when this session opened; the 6
-paths present at measurement time are other concurrent agents’ in-flight
-edits (docs/workable_items.db, scripts/gates/wiring_sweep_result.tsv,
-three scripts/hooks/ files), not the code under test. (2) The
-self-dirtying writer that made “a clean run could never be a valid
-retest” true is fixed. run_full_suite.py wrote its mutation-rotation
-cursor into the tree before taking the tree snapshot, and its own
-comment at scripts/full_suite/run_full_suite.py:3711 records the
-consequence (RESULT: PARTIAL-DIRTY-TREE, exit 10). The cursor now lives
-at ~/.cache/helix/full_suite/mutation_cursor-&lt;key&gt;.json
-(run_full_suite.py:3715-3723); one such file exists there and git
-ls-files – ‘<em>mutation_cursor</em>’ returns 0 tracked cursors. (3)
-“Any artefact written before those changes settle is stale by
-construction” is refuted by disk. Two recorded artefacts validate CLEAN
-trees (tree_state = e3b0c442…, the sha256 of an empty status): head
-611e878e at 2026-12-07T10:31:29Z (7 fails / 63 tests) and head f23514c0
-at 2026-12-07T02:16:41Z (9 / 63). The tree_state field takes 3 distinct
-values across the four artefacts, so it distinguishes clean from dirty
-rather than reporting a constant (control needle). (4) What actually
-produces exit 12 is the VERDICT, not tree movement.
-recent_work_validate.py:1147 refuses a stored verdict outside {PASS,
-PARTIAL-SKIPS} unless –allow-failures is passed, and both clean-tree
-artefacts record verdict=FAIL. The live –check on this root answers
-RECENT-WORK: MISSING (exit 1) for the current head for the ordinary
-reason that no artefact has been written since HEAD advanced. (5) The
-mechanism that makes a moving source tree irrelevant already ships.
-run_full_suite.sh –snapshot runs against a git archive HEAD freeze whose
-snapshot commit is deterministic (“the SAME source HEAD always yields
-the SAME snapshot commit”) and writes the section 11.4.46 artefact
-INSIDE the freeze, so “the artefact binds to the snapshot’s own HEAD and
-tree state, which no concurrent writer can move”
-(scripts/run_full_suite.sh:61-67, 202). Disposition: closed as Obsolete
-(§11.4.90) because the premise it was filed on does not hold. This is
-NOT a claim that the section 11.4.40 retest exists or is green – it does
-not and is not. The surviving blocker is re-attributed to CON-642, which
-already owns it: the recent-work verdict is FAIL over seven non-PASS
-tests, each owned by its own item (four 3600s TIMEOUTs on
-scripts/gates/cm_agent_type_label_mutation_test.sh – CON-015, CON-016,
-CON-044, CON-066; one 300s TIMEOUT on
-scripts/multitrack/test_install_agent_label_defs.sh – CON-614; two FAILs
-on CM-GATE-ENV-READS-ALLOWLISTED stale line 118 – CON-144, CON-631), and
-the multi-hour retest itself is owed. Closing this item without that
-re-attribution would have dropped the blocker; closing CON-642 would be
-the same bluff in the other direction.</td>
+<td>CON-647 — The readiness badge is a composite of the other badges,
+not the 11.4.260 invariant set, and no machine gate reads the component
+x invariant ledger</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
 <tr>
 <td>108</td>
+<td>High</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-648 — No machine check binds the four mandated status documents
+to reality: an absent SLSA record, capability matrix, readiness tracker
+or request ledger was invisible</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>109</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-651 — The tracker exporter drops the 11.4.44 revision header
+from the generated summaries</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>110</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-652 — full-suite tree_ident: the submodule foreach command
+became TWO argv entries in a lint change, so every checkout with an
+initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10,
+never a 11.4.40 retest)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>111</td>
+<td>high</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the
+working tree (rotation cursor relocated, artefacts exist on clean trees,
+–snapshot freezes the certified tree) but the recent-work verdict FAIL;
+premise refuted, residual re-attributed to CON-642</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>112</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-673 — Route verdict-steering ambient environment reads in gate
-scripts through cm_gate_env_set so a gate verdict cannot be changed by a
-stray environment variable (11.4.201(6)-(8), 11.4.252). Measured at
-intake: uncovered=136 allowlisted=149 stale=0 over 47 gate files (129
-ambient, 4 ambient-default, 1 read-before-assign, 1 indirect, 1
-env-api). A shape exemption for VAR-X-default was proposed and FALSIFIED
-empirically: DIR-EVIL_SCOPE-default steers the verdict when that env is
-set, so a default IS NOT a guard. Remedy: cm_gate_env_set
-(scripts/lib/gate_env_override.sh) honours a value only under
-HELIX_TEST_MODE or a trusted path, else FAILS CLOSED. Each migration
-must prove the gate verdict on the real tree is UNCHANGED before and
-after.</td>
+<td>CON-673 — Route verdict-steering ambient env reads through
+cm_gate_env_set (gate was BLIND 2026-12-05..07)</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>113</td>
+<td>high</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-675 — Destructive-path guard allows a shell whose script word
+names the stdin stream (sh /dev/stdin, P08)</td>
 <td>reproduced-live — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
 </tr>

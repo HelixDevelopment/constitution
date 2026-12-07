@@ -73,8 +73,12 @@ this negative case explicitly (§11.4.201(7)(b)).
 Classification: universal (§11.4.17).
 """
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import re
 import sys
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
+    _ge_os.environ.pop(_ge_v, None)
 
 # The id must be followed by a non-id character (or end of line) so a
 # sub-anchor never prefix-matches its parent, and a bare number never swallows
@@ -87,11 +91,9 @@ FORMS = {
     "bold": re.compile(r"^\*\*(" + ID + r")" + _END),
 }
 
-
 def usage(rc=2):
     sys.stderr.write("usage: anchor_block_scan.py --file PATH --form heading|bold\n")
     sys.exit(rc)
-
 
 def main(argv):
     path = form = None
@@ -136,7 +138,6 @@ def main(argv):
         except BrokenPipeError:  # a pager/head closed the pipe; not an error
             return 0
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

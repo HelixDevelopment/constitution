@@ -16,11 +16,13 @@ subset that was resolved, and what is owed.
 | --- | --- | --- | --- | --- | --- |
 | before (this wave) | 1161 | 639 | 193 | **329** | 1 |
 | after (this wave)  | 1161 | 639 | 198 | **324** | 1 |
+| observed later, same day (see §8) | 1161 | 743 | 198 | **220** | 1 |
 
 The figure recorded on the item (328) is **not** accurate: the re-measure is
 **329**, a drift of +1 since the item was written. The universe and the hermetic
-count are unchanged between the two runs above, so the wave's delta is exactly
-attributable to the exemption rows added.
+count are unchanged between the first two runs above, so the wave's delta is
+exactly attributable to the exemption rows added. The third row is a later
+concurrent wave and is not part of this wave's delta — see §8.
 
 ## 2. Why the remainder is not a bulk scrub
 
@@ -107,7 +109,6 @@ files with per-file judgement, then the 3 TypeScript members once a canonical
 form exists in the instrument.
 
 ## 7. Honest boundary (§11.4.6)
-
 This wave resolved 5 of 329 members; it did **not** move the census to exit 0
 and does not claim to. The `324` figure is a point measurement of this checkout
 at this revision. The categorisation is derived from the census's own detail
@@ -120,3 +121,28 @@ concretely by `scripts/lib/storage_budget.sh` in §5.
 ```sh
 python3 scripts/validation/git_env_class_census.py --tsv   # exit 1, unscrubbed=324
 ```
+
+## 8. The tree moved during this wave (2026-12-07, same day)
+
+The remainder is being worked in parallel. A later re-measure on the same
+checkout, after this wave's work was committed, returned
+`members=1161 hermetic=743 exempt=198 unscrubbed=220`: `hermetic` rose by
+exactly **104**, which is precisely the `scripts/gates` class count recorded in
+§3 (104). That class therefore received real file-level scrubs from a
+concurrent worker, not exemption rows.
+
+Consequences, stated plainly:
+
+- The `329 → 324` figures in §1 are this wave's own measurement and remain
+  accurate for this wave's delta (−5, the five `scripts/lib` rows).
+- They are **no longer the current state of the tree**. The current figure at
+  the time of writing is **220**.
+- The categorisation in §3 was measured at 324. Its largest class
+  (`scripts/gates`, 104) is now resolved, so that table is a snapshot of the
+  remainder *at this wave's end*, not a live inventory.
+- The per-class reasoning in §2 and §5 is unaffected: it is about *how* each
+  class must be resolved, which did not change.
+
+Anyone picking up CON-676 should re-run the census first and re-derive the
+per-class counts rather than trusting §3's numbers; the reproduction command in
+the Reproduction section below does that.

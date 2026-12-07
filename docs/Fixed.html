@@ -174,9 +174,6 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Fixed</h1>
-</header>
 <h1 id="fixed">Fixed</h1>
 <table>
 <thead>
@@ -271,7 +268,7 @@ updated 2026-11-05T18:46:04Z — by
 <p>RED measured 2026-11-05 on main 7f723954 in a fresh standalone clone:
 test_capture_fc_timer_triplet.sh check (H15) NOT ok rc=2: FATAL:
 pre-build script not found:
-&lt;parent&gt;/device/rockchip/rk3588/tests/pre_build_verification.sh. Root
+<parent>/device/rockchip/rk3588/tests/pre_build_verification.sh. Root
 cause: the tool’s existence check of the consumer pre-build file ran
 before the CAPTURE_TRIPLET_TREE_ROOT refusal, though the mode is decided
 from paths alone. Vehicle commit 322c25ef moves the refusal first; same
@@ -1240,7 +1237,7 @@ threads: with FC_GUARD_THREADS unset and a PATH shim ps that exits 3 the
 real function returned (1000, 0) and probe_thread_headroom went on with
 thread_headroom=1000 (the whole soft limit), exactly the behaviour of
 reviewer mutant RD. ps now runs directly (ps -L –no-headers -U
-&lt;real uid&gt;) and its lines are counted in Python, so a failed or
+<real uid>) and its lines are counted in Python, so a failed or
 unrunnable ps leaves the count None and the probe reports
 reason=unmeasured. Note: the count no longer includes the sh and wc
 processes of the old pipeline. Test:
@@ -1658,7 +1655,7 @@ root-cause
 <p>scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh
 probed systemctl –user without XDG_RUNTIME_DIR. The full-suite runner
 gives each unit a clean environment with no XDG_RUNTIME_DIR, so the
-probe failed although /run/user/&lt;uid&gt;/bus was live, and the test printed
+probe failed although /run/user/<uid>/bus was live, and the test printed
 SKIP but exited 2 (a FAIL to the runner). Control needle: env -i
 systemctl –user rc 1, the same with XDG_RUNTIME_DIR=/run/user/1000 rc 0.
 The test now derives XDG_RUNTIME_DIR from a bus socket we own; a present
@@ -1765,16 +1762,16 @@ uncovered=1 and tests/gates/test_gate_env_census_closure.sh failed its
 control. Read of the eval: it reads only DG and BLK, both set by the
 gate itself; no environment variable is read through it. A row with the
 same class and wording as the siblings is added.</p>
-<p>fixu round 2 (2026-11-06), review F113-1 (class recurrence: &lt;eval&gt;
+<p>fixu round 2 (2026-11-06), review F113-1 (class recurrence: <eval>
 rows were file-scoped, so a later env-reading eval in the same file was
 hidden): the census now emits one pseudo-variable per eval statement,
-&lt;eval&gt;#&lt;first 12 hex of sha256 of the stripped source line&gt;, and
+<eval>#&lt;first 12 hex of sha256 of the stripped source line&gt;, and
 the 8 eval rows of config/gate_env_allowlist.tsv are pinned to their own
 statements (5 *_anchor_wired.sh gates bea59a1ee0f8,
 shell_mutation_engine 44edb45288f3, constitution_layout 33c450208749,
 safe_rm fa157096b76d). RED: a second eval appended to the github gate
 gave VERDICT PASS; GREEN: real tree PASS (allowlisted=117), the second
-eval is UNCOVERED &lt;eval&gt;#b1e750228c4a (rc 1). The meta-test has two new
+eval is UNCOVERED <eval>#b1e750228c4a (rc 1). The meta-test has two new
 discriminators (pinned row covers its own eval rc 0; second eval
 uncovered rc 1, its hash computed independently with sha256sum) and
 mutant M13 (hash the path instead of the statement) is killed. Evidence
@@ -1814,7 +1811,7 @@ root-cause-found-with-evidence — root-cause
 — updated 2026-11-06T08:58:01Z — by <code>AI</code></p>
 <p>scripts/skill_activation/skill_activation_lib.sh runs under set -uo
 pipefail. sa_session_alive matched CLAUDE_CONFIG_DIR with tr ‘\0’ ‘’
-&lt; /proc/&lt;pid&gt;/environ | grep -qx …; grep -q exits on the first match,
+&lt; /proc/<pid>/environ | grep -qx …; grep -q exits on the first match,
 tr then dies of SIGPIPE (141) and pipefail makes the match a failure. A
 live session therefore read as dead whenever the environment took more
 than one write: 72 of 200 probes on a 14 KB environment, every probe at
@@ -1873,11 +1870,11 @@ manifest-triage; split out per CON-106). Source: full-suite root-cause
 report of 2026-11-05 (root cause proven there, reproduced again in the
 fix vehicle). What: scripts/fastcycle/orchestration/custody_sweep.py
 derived the stash patch (inventory hash and verify-proposal live hash)
-with git stash show -p &lt;CANONICAL_PATCH_OPTS&gt;. On git 2.53.0 that
+with git stash show -p <CANONICAL_PATCH_OPTS>. On git 2.53.0 that
 command ignores –src-prefix/–dst-prefix and prints headers that change
 on every run (diff –git f sf, diff –git f |f), so no backup can ever
 match and every stash land is REFUSED (fails closed, no data loss). Fix:
-derive with git diff &lt;CANONICAL_PATCH_OPTS&gt; &lt;ref&gt;^1 &lt;ref&gt;; self-check
+derive with git diff <CANONICAL_PATCH_OPTS> <ref>^1 <ref>; self-check
 every diff –git header carries a/ b/ prefixes, else UNMEASURED (never
 hashed); tests r11, r13, r15 build their backups the same way; new guard
 scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh
@@ -2124,7 +2121,7 @@ updated 2026-11-11T10:51:47Z — by
 <p>Found at the fixu landing (2026-11-10). On a clean worktree of main
 90efceb8, bash scripts/gates/cm_gate_env_reads_allowlisted.sh exits 1
 with uncovered=3:
-scripts/gates/cm_github_issues_source_anchor_wired.sh:334 &lt;eval&gt; (fixed
+scripts/gates/cm_github_issues_source_anchor_wired.sh:334 <eval> (fixed
 by the fixu vehicle, CON-121),
 scripts/gates/cm_pr_delivery_anchor_wired.sh:130 BLK
 (read-before-assign) and
@@ -3179,7 +3176,7 @@ this note is the correction (history is append-only).</p>
 docs/qa/con071_reproduction_2026_11_05.txt: RED ‘sh
 scripts/multitrack/multitrack_sessions.sh’ rc=2 with 0 stderr bytes, 3
 of 3 runs; control under bash rc=2 with 490 stderr bytes starting
-‘usage: multitrack_sessions.sh &lt;command&gt; [args]’. Decisive experiment in
+‘usage: multitrack_sessions.sh <command> [args]’. Decisive experiment in
 the same record: sh -c ‘shift 2&gt;/dev/null || true; echo survived’
 prints nothing (rc 2); sh -c ‘[ $# -gt 0 ] &amp;&amp; shift; echo
 survived’ prints survived (rc 0); bash prints survived for both.</p>
@@ -3907,7 +3904,7 @@ root-cause
 <code>tests/security/test_history_secret_scan_ref_collision.sh</code> —
 updated 2026-12-06T15:37:04Z — by <code>AI</code></p>
 <p>What: review F2 (pre-existing, important): the multi-remote fetch
-into refs/fetched/r&lt;N&gt;/… can collide; a forced fetch from remote #2
+into refs/fetched/r<N>/… can collide; a forced fetch from remote #2
 overwrites a ref written by remote #1, so a commit only reachable from
 the first copy is no longer scanned and the verdict can be clean.
 Related: CON-425. Scope: scripts/security/history_secret_scan.sh fetch
@@ -4006,7 +4003,7 @@ e446e8235d28b5ddeb814bfa9d30082795ec1905bb00ab299313032646ffaf7b),
 gate-logic class (section 11.4.289).</p>
 <h2
 id="con-171-fk_index_patch.py-reused-path-removes-.partial-without-a-lock-a-concurrent-force-build-of-the-same-key-could-lose-its-.partial-review-i1-3">CON-171
-— fk_index_patch.py REUSED path removes &lt;dst&gt;.partial without a lock; a
+— fk_index_patch.py REUSED path removes <dst>.partial without a lock; a
 concurrent –force build of the same key could lose its .partial (review
 I1-3)</h2>
 <p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
@@ -4442,7 +4439,7 @@ this vehicle. Q8 answered: the extra keys stay; the gate test pins that
 they parse. Answered conservatively by the agent and still UNCONFIRMED
 (operator may narrow or change): Q2 GO record = a pull-request comment
 naming the reviewed head, never committed into the task branch (whether
-a committed copy under docs/qa/&lt;id&gt;/ is also wanted is open); Q9
+a committed copy under docs/qa/<id>/ is also wanted is open); Q9
 shared_single_files widened to the tracker and its rendered docs, canon
 and four mirrors, index, rule catalogue, deferral ledger, README; Q10
 direct_push_guard stays off (no guard exists; installing one needs
@@ -5044,8 +5041,8 @@ root-cause
 <code>docs/qa/secscan_replace_2026_11_16/toggle_minus_export.txt</code>
 — updated 2026-11-16T15:54:50Z — by <code>AI</code></p>
 <p>What: scripts/security/history_secret_scan.sh honours replace refs,
-so a repository that carries refs/replace/&lt;secret-blob&gt; -&gt;
-&lt;clean-blob&gt; is scanned through the replacement. Measured by the CON-423
+so a repository that carries refs/replace/<secret-blob> -&gt;
+<clean-blob> is scanned through the replacement. Measured by the CON-423
 review round 2 (rev2_secscan_dl_ev, SHA256SUMS verified):
 replace_probe.txt, –exact-only, mode=plain rc=1 MYKEY=1, mode=replaced
 rc=0 MYKEY=0 (secret not found, clean verdict); replace_log_probe.txt:
@@ -5176,7 +5173,7 @@ valid retest” true is fixed. run_full_suite.py wrote its
 mutation-rotation cursor into the tree before taking the tree snapshot,
 and its own comment at scripts/full_suite/run_full_suite.py:3711 records
 the consequence (RESULT: PARTIAL-DIRTY-TREE, exit 10). The cursor now
-lives at ~/.cache/helix/full_suite/mutation_cursor-&lt;key&gt;.json
+lives at ~/.cache/helix/full_suite/mutation_cursor-<key>.json
 (run_full_suite.py:3715-3723); one such file exists there and git
 ls-files – ‘<em>mutation_cursor</em>’ returns 0 tracked
 cursors.</p></li>
