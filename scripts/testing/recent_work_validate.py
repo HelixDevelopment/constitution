@@ -914,6 +914,22 @@ def do_list(root, args, entries) -> int:
 
 
 def do_write(root, args, entries) -> int:
+    # ROOT CAUSE FIX (measured 2026-12-07): this used to run happily against a root
+    # that is NOT a git tree, recording `fingerprint.head = "nogit"` and then
+    # reporting dozens of ENOENT-driven FAILs. The artefact that carried 31 FAILs
+    # was exactly that (head=nogit, root an already-deleted temp snapshot), while
+    # every artefact with a real 40-char SHA was verdict=PASS. A validation of a
+    # tree whose identity cannot be established is not a failed tree -- it is a
+    # BLIND instrument, and per 11.4.201(4) it must refuse rather than publish
+    # failures it cannot attribute. Refuse BEFORE running 63 tests for hours.
+    if fingerprint(root)["head"] == "nogit":
+        err(
+            f"RECENT-WORK: BLIND -- {root} is not a git work tree (fingerprint head=nogit). "
+            "A run here would report failures it cannot attribute to a tree. "
+            "Point --root at a real checkout, or at a snapshot that was `git init`-ed."
+        )
+        out("RECENT-WORK: BLIND")
+        return EXIT_USAGE  # 2 = BLIND convention across this project (never a PASS, never a plain FAIL)
     now = time.time()
     data = collect(
         root, args.window_days, now, args.max_items, args.max_tests, entries, args.quiet
