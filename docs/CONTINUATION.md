@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 17 |
+| Revision | 19 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-07T01:42:31Z |
+| Last modified | 2026-12-07T18:30:30Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -15,7 +15,7 @@
 - [CURRENT STATE](#current-state)
   - [REV 18 — read these five sections first](#rev-18--read-these-five-sections-first)
   - [The wave queue owns the loop — `wave_supervisor.py`](#the-wave-queue-owns-the-loop--wave_supervisorpy)
-  - [The multi-subscription workstream and its ACTIVE blocker](#the-multi-subscription-workstream-and-its-active-blocker)
+  - [The multi-subscription workstream and its blocker (corrected)](#the-multi-subscription-workstream-and-its-blocker-corrected)
   - [The v74 tag bar: 34 items in, 502 deferred by class](#the-v74-tag-bar-34-items-in-502-deferred-by-class)
   - [SpecKit spec 002 (v77) — unblocked, and its task list is NOT the queue](#speckit-spec-002-v77--unblocked-and-its-task-list-is-not-the-queue)
   - [Session corrections a successor MUST carry](#session-corrections-a-successor-must-carry)
@@ -131,6 +131,8 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 
 ## CURRENT STATE
 
+### REV 18 — read these five sections first
+
 > **REV 18 (2026-12-07T18:30Z) — read the five sections below before anything else.** They record the two
 > biggest things built in the 2026-12-07 session — the durable wave **QUEUE** and the multi-subscription
 > **WORKSTREAM**, neither of which appeared anywhere in REV 17 — plus the v74 tag bar, the SpecKit feature,
@@ -182,7 +184,7 @@ Write state only through `start` / `done` / `fail` with `--note "<the measured o
 `running` rows older than `--stale-min` (default 35) to `pending` and **preserves the attempt**, which is
 the §11.4.147 crash-respawn path rather than a hand-written retry.
 
-### The multi-subscription workstream and its ACTIVE blocker
+### The multi-subscription workstream and its blocker (corrected)
 
 **Two components, one workstream.** `pi-multi-account` **^1.29.0** (declared in `~/.pi/agent/npm/package.json`,
 live on this host) exposes numbered account slots through Pi's interactive `/login` picker. On Pi **1.8.0**
@@ -195,6 +197,49 @@ the credential that is already live into a named slot file, AFTER the fact** —
 overwrite a subscription; select-before can.* `/msub verify` is the gate that makes pool integrity a machine
 verdict (N slots, N **distinct** identities, every slot `oauth`; exits `0` PASS / `1` FAIL / `2` BLIND /
 `3` SKIP / `64` usage). Guides: `docs/scripts/msub.md`, ownership `docs/multi_subscription/EXTENSION_OWNERSHIP.md`.
+
+**CLAUDE WORKS — the earlier "zero slots published" diagnosis is WITHDRAWN. Kimi is AUTHENTICATED but
+UNPROVISIONED.** Both halves re-measured first-hand at 2026-12-07T18:32Z, not copied from a commit message.
+
+*The corrected chain, and why the first reading was wrong.* `docs/findings/claude-api-failure-root-cause.md`
+(commit `e61cf1d9`) concluded that **zero slots were published** and the proxy had nothing to serve. **That
+conclusion was wrong**: the probe sent **no auth header at all**, so the proxy's `presentedCredential()`
+returned `undefined` and admission correctly refused with **401**. The 401 was a refusal of *the probe*, not
+evidence of an empty pool. Corrected by `docs/findings/live-model-verification.md` (commit `f2255467`) and
+re-verified independently here — the same error, twice, in one session, is the reason this section states
+the **discriminating test** instead of a conclusion:
+
+```bash
+# The proxy accepts three fixed PUBLISHED placeholder constants (slot-proxy.ts:72-75).
+# ~/.pi/agent/models.json already holds ANTHROPIC_PROXY_PLACEHOLDER_KEY EXACTLY (len 35,
+# string-equal) -- it is a published placeholder, NOT a leaked token.
+K=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.pi/agent/models.json")))["providers"]["anthropic"]["apiKey"])')
+# control: assert the value IS the published placeholder before sending it (§11.4.273)
+[ "$K" = "sk-ant-oat01-pi-multi-account-proxy" ] && [ ${#K} -eq 35 ] || { echo 'NOT the placeholder — stop'; }
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 40 -X POST http://127.0.0.1:41977/anthropic/v1/messages \
+  -H "x-api-key: $K" -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' -d '{}'
+#   -> 400 {"error":{"message":"model: Field required"},"request_id":"req_011…"}  = the request REACHED Anthropic
+```
+
+| Probe (2026-12-07T18:32Z) | Result | Reading |
+| --- | --- | --- |
+| no auth header, `POST /anthropic/v1/messages` | **401** `this route serves published slots only` | the probe was unauthorised — **NOT** an empty pool |
+| `GET /` on the same listener | **404** `not a slot route` | control: the route set is live and answers by name |
+| `GET /health` | **404** `unknown slot` | control: a *missing slot* is 404, a refusal is 401 — **different code, different cause** |
+| placeholder key + `{}` body | **400** `model: Field required` + real `request_id` | the proxy forwards to Anthropic |
+| placeholder key + `claude-haiku-4-5` | **200**, `"model":"claude-haiku-4-5-20251001"`, content `"OK"` | **CLAUDE IS USABLE NOW** (the finding's own run was 3/3 identical, §11.4.50) |
+
+**What to select, and what it costs.** `models.json` `providers.anthropic` exposes **6** models:
+`claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-5`, `claude-sonnet-4-6`, `claude-sonnet-4-5`,
+`claude-haiku-4-5`. `claude-sonnet-4-6` answered **429 `rate_limit_error`** (a real limit, not
+misconfiguration) in the finding's run. The verified-green, cheap-tier choice is **`claude-haiku-4-5`**
+(§11.4.301 default-deny: the cheap tier is the default and an expensive tier needs `HELIX_ALLOW_EXPENSIVE_MODELS=1`).
+
+**Kimi is a DIFFERENT defect — provisioning, not a login.** Measured: the credential is present and `oauth`,
+but **`models.json` declares no `kimi` provider at all** (12 providers, none matching `kimi`), and the kimi
+routes answer **404 on both** loopback proxies — `:41977` (the `pi` slot proxy, pid 2070867) and `:38917`
+(the cursor proxy, which answers `/v1/models` **200**, so the 404 is about the kimi path, not a dead listener).
+A credential with no provider entry and no route is **unprovisioned**; re-logging in would not change it.
 
 | Pool fact | Measured 2026-12-07T18:25Z | Command |
 | --- | --- | --- |
@@ -223,17 +268,18 @@ The `/anthropic/v1/messages` route **is registered** (it answers a slot-specific
 authentication failure. **Not** an Anthropic outage, **not** billing, **not** model availability, **not** an
 expired token — each was measured and excluded in the finding document.
 
-**What unblocks it, in order.** (1) Logins that actually *create* slots — **publication is the login's job**;
-`/msub capture` preserves a credential and **does not publish it**. (2) Confirm publication, not credential
-presence: `127.0.0.1:41977/anthropic/v1/messages` must stop answering `serves published slots only`. (3) Only
-then select a model. Queue rows carrying this: `T049` (Claude logins 2–5), `T050` (Kimi login 2) — both
-**operator-only** — then `T051` (verify the pool) and `T052` (prove failover under a real limit, which cannot
-be claimed without a real limit hit).
+**What actually unblocks the POOL (as distinct from Claude being usable).** The blocker that remains is
+**breadth**, not reachability: 5 Claude + 2 Kimi distinct identities. (1) Logins that actually *create* slots
+— **publication is the login's job**; `/msub capture` preserves a credential and **does not publish it**.
+(2) Confirm publication, not credential presence, with the keyed probe above. (3) Kimi needs a **provider
+entry + a route** (provisioning), after a re-login of the dead credential. Queue rows: `T049` (Claude logins
+2–5) and `T050` (Kimi login 2) are **operator-only**; `T051` verifies the pool; `T052` proves failover under a
+real limit, which cannot be claimed without a real limit hit.
 
-`UNCONFIRMED:` the proxy's **internal** publication logic — the finding read the client side only. Also
-honest: my unauthenticated probe returns the *same* 401 body a keyed request does, so the body alone does not
-exclude an auth failure; the publication reading rests on the **keyed** measurement in the finding document
-(`apiKey` len 35) **plus** the route-versus-route control above.
+**Do not chase the 401.** A successor who reads the withdrawn diagnosis will spend a session trying to
+"publish slots" for a pool that already serves requests. The state to start from is: **Claude usable on
+`claude-haiku-4-5`; Kimi unprovisioned; the pool gate still `BLIND` because no valid slot has been
+captured.**
 
 ### The v74 tag bar: 34 items in, 502 deferred by class
 
@@ -325,9 +371,10 @@ So an id is a **slot**, not a description. Before starting a row, read its `note
 session inherits evidence instead of a claim. The same trap applies to `T006` (`CON-624`), whose *"operator
 act"* was provably false.
 
-**3. My own measurement bugs — the count is 9, only some of which are recorded in the tree.** The conductor's
-session tally is **nine** ad-hoc instrument defects. Six are named here with the evidence that survives, and
-the honest statement is that **the remaining three live only in the session transcript — which is precisely
+**3. My own measurement bugs — the count was 9, and this revision contributed the tenth.** The conductor's
+session tally was **nine** ad-hoc instrument defects. Six are named here with the evidence that survives; the
+seventh (#7, below) is **mine, made while writing this document**, and it is the most instructive of the set.
+The honest statement is that **the remaining three live only in the session transcript — which is precisely
 why the count must not be trusted and the rules must be**:
 
 | # | Defect | Evidence | Rule |
@@ -338,6 +385,7 @@ why the count must not be trusted and the rules must be**:
 | 4 | A validator reported **31 recent-work FAILs** from `fingerprint: {"head": "nogit"}` and a temp `root` that had already been deleted — every artefact with a real 40-char SHA was PASS | `## CORRECTIONS` §1 above; fixed at root with `RECENT-WORK: BLIND`, exit 2 | an instrument that cannot establish WHICH TREE it measured has produced no measurement |
 | 5 | The mutation ratchet read `artefact=0` while **94 of 347 gates were `unknown`** — "no gate is artefact-class" was a consequence of not looking; reading 30 real bodies found **2** | `## CORRECTIONS` §4 above | `unknown`/`BLIND` is never zero |
 | 6 | `ps -eo pcpu` read as current CPU, but it is a **lifetime average** | `## CORRECTIONS` §5 above | sample `/proc/<pid>/stat` fields 14+15 over a window |
+| 7 | **The tenth, added by the author of this section while writing it.** Two hypotheses — *no credential* and *no published slot* — produce the **identical 401 body**. I ran a route-vs-route control (404 `not a slot route` for `/`, 401 for the messages route) and concluded "the route is registered, so it refuses on publication". That control proves **route existence**, not **which condition fired**: a request with no auth header is refused by admission **before** the slot question is asked, so the 401 body says nothing about publication. The discriminator is the **credential**, not the route — one request carrying the published placeholder key settles it in 15 ms (400 `model: Field required` + a real `request_id`) and Claude answers **200**. A control must exercise the **condition**, not a neighbouring one | this document's [blocker section](#the-multi-subscription-workstream-and-its-blocker-corrected); `docs/findings/live-model-verification.md` records the same error made twice in one session | §11.4.273: name the condition your needle proves, and do not let a passed probe certify a question it never asked |
 
 The standing rule they produce: **a count is a lead; the lines are the finding** (§11.4.201(6), §11.4.273).
 Every number in this document is unverified until you re-run the command beside it.
@@ -519,7 +567,32 @@ git tag --sort=-v:refname | head -3
 bash scripts/run_full_suite.sh --verify-manifest          # must print RESULT: MANIFEST-OK
 bash scripts/release.sh --help                            # the supported release path and every flag
 grep '^\*\*Status:\*\*' docs/Issues.md | sed 's/.*Status:\*\* *//' | sort | uniq -c
+
+# --- REV 18: the workstream state that REV 17 did not carry ---
+python3 scripts/agent_extensions/wave_supervisor.py status            # 15 done / 2 running / 13 pending at REV 18
+python3 scripts/agent_extensions/wave_supervisor.py next -n 5         # what a wave should launch NEXT; never hand-write a wave
+git log --oneline -1 -- docs/mission/v77/wave_queue.tsv               # the queue is tracked: its history IS the audit trail
+
+# --- REV 18: is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---
+# An UNAUTHENTICATED request returns 401 "this route serves published slots only" — that refusal is about the
+# missing credential and says NOTHING about the pool. Never diagnose from it (this document did, twice).
+K=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.pi/agent/models.json")))["providers"]["anthropic"]["apiKey"])')
+[ "$K" = "sk-ant-oat01-pi-multi-account-proxy" ] && [ ${#K} -eq 35 ] || echo 'NOT the published placeholder — stop'   # control
+curl -s --max-time 40 -X POST http://127.0.0.1:41977/anthropic/v1/messages -H "x-api-key: $K" \
+     -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' \
+     -d '{"model":"claude-haiku-4-5","max_tokens":8,"messages":[{"role":"user","content":"reply with OK"}]}'
+#   -> HTTP 200, "model":"claude-haiku-4-5-20251001", content "OK"   (measured 2026-12-07T18:32Z)
+printf 'kimi route :41977 -> %s (404 = no route; Kimi is AUTHENTICATED BUT UNPROVISIONED)\n' \
+       "$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:41977/kimi/v1/messages)"
+
+# --- REV 18: pool state (metadata only; never print a secret, §11.4.10) ---
+out=$(node scripts/agent_extensions/pi-msub/cli.ts slots 2>&1); rc=$?; printf 'rc=%s\n%s\n' "$rc" "$out"   # rc=2 BLIND at REV 18
+ls -la ~/.pi/agent/msub-slots/                            # 0775 + {type,access,refresh,expires} = capture never ran
 ```
+
+**Do not run `seed`.** It rebuilds `wave_queue.tsv` from `tasks.md` with every row `pending` and every `note`
+blank — it would erase 15 done rows, 2 running rows and the only record of their outcomes
+(see [the wave queue](#the-wave-queue-owns-the-loop--wave_supervisorpy)).
 
 Last measured state of that suite check (2026-12-04T12:31Z):
 `census: go/entry=5 js/entry=1 js/excluded=5 py/entry=32 py/excluded=49 py/fixture=22 py/member=37
