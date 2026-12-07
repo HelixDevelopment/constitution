@@ -171,12 +171,31 @@ EVENTS="$MT_ALIAS_DIR/events.jsonl"
 LOCKF="$MT_ALIAS_DIR/registry.lock"
 
 # Built-in fallback roster (used ONLY when neither MT_ALIAS_ROSTER nor a config
-# `aliases:` block is present). Natives FIRST, then providers in the operator-
-# mandated priority order (deepseek -> xiaomi -> opencode -> kimi-for-coding).
-# The class:kind tag on every token is load-bearing: _next_available_alias
-# partitions by kind (native before provider), so this order is a sane default
-# but the native-first GUARANTEE does not depend on it (§11.4.111).
-DEFAULT_ROSTER="claude1:native claude2:native claude3:native claude4:native deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider"
+# `aliases:` block is present). Providers in the operator-mandated priority order
+# (deepseek -> xiaomi -> opencode -> kimi-for-coding).
+#
+# OPERATOR DECISION D20 (2026-12-03, CRITICAL, verbatim): "Do not trigger or use any
+# of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4,
+# claude5) since we are using them now heavily on different project(s)".  The
+# native aliases are therefore NOT in the built-in default.  They are added ONLY
+# when the operator sets MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (exactly the string "1";
+# "true"/"yes"/"01"/" 1" do NOT count — same default-deny shape as §11.4.301).
+# An explicit MT_ALIAS_ROSTER or a config `aliases:` block is operator-declared
+# data and is honoured as written.
+#
+# DECISION-PENDING NOTE (§11.4.66): this contradicts the §11.4.196 native-alias-first
+# rule (native before ANY provider while a native is operational) for the built-in
+# default only.  D20 is the later, more specific operator order and wins until the
+# operator reconciles the two (docs/CONTINUATION.md:534 records D20's currency as
+# UNCONFIRMED).  The native-first CLASS partition in _next_available_alias is
+# unchanged: with the opt-in set, natives again outrank providers.
+DEFAULT_ROSTER_PROVIDERS="deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider"
+DEFAULT_ROSTER_NATIVES="claude1:native claude2:native claude3:native claude4:native"
+if [ "${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" = "1" ]; then
+    DEFAULT_ROSTER="$DEFAULT_ROSTER_NATIVES $DEFAULT_ROSTER_PROVIDERS"
+else
+    DEFAULT_ROSTER="$DEFAULT_ROSTER_PROVIDERS"
+fi
 
 _now() { date +%s; }
 _iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
