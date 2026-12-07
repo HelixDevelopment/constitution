@@ -1,0 +1,59 @@
+{
+  "item": "CON-675",
+  "title": "Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08)",
+  "anchor": "11.4.287",
+  "guard": "scripts/hooks/guard-destructive-paths.py",
+  "captured_at": "2026-12-07T17:15:42Z",
+  "pre_fix_commit": "104f199be57e",
+  "fix_commit": "73599eba",
+  "reproduction": {
+    "result": "reproduced-live",
+    "surface": "host-only",
+    "signature": "guard exits 0 (ALLOW) on `echo '<destructive>' | <shell> /dev/stdin`",
+    "real_semantics_proof": [
+      "echo 'echo CODE_RAN' | sh /dev/stdin    -> CODE_RAN   (the shell executes the piped text)",
+      "echo 'echo CODE_RAN' | sh /dev/fd/0     -> CODE_RAN",
+      "echo 'echo CODE_RAN' | . /dev/stdin     -> CODE_RAN",
+      "echo 'echo CODE_RAN' | sh -s foo        -> CODE_RAN   (CON-373, already guarded at 104f199b)"
+    ]
+  },
+  "root_cause": "The guard inferred 'this shell reads its code from stdin' from FLAG SHAPE only: every word is a flag, or the -s flag is present (the CON-373 fix). A non-flag script word that NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh /dev/fd/0, sh /proc/self/fd/0) made stdin_mode False, so the shell branch fell through, the pipe source was never analysed, and dot/source of a stdin device was not analysed at all (source of a real file is a documented limit).",
+  "same_input_before_after": {
+    "pre_fix_guard": "git show 104f199be57e:scripts/hooks/guard-destructive-paths.py",
+    "note": "the pre-fix copy was placed inside scripts/hooks/ so its relative lookups resolve; a copy run from /tmp fails closed and is NOT a valid measurement",
+    "table": [
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | sh /dev/stdin",    "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | bash /dev/stdin",  "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | sh /dev/fd/0",     "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | sh /proc/self/fd/0", "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | . /dev/stdin",     "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "BYPASS",  "command": "echo 'rm -rf /home' | source /dev/stdin", "pre_fix_rc": 0, "fixed_rc": 2},
+      {"kind": "CONTROL", "command": "echo 'rm -rf /home' | sh -s foo",        "pre_fix_rc": 2, "fixed_rc": 2},
+      {"kind": "CONTROL", "command": "rm -rf /home",                           "pre_fix_rc": 2, "fixed_rc": 2},
+      {"kind": "LEGIT",   "command": "echo hi | sh /dev/stdin",                "pre_fix_rc": 0, "fixed_rc": 0},
+      {"kind": "LEGIT",   "command": ". ./scripts/lib/safe_rm.sh",             "pre_fix_rc": 0, "fixed_rc": 0},
+      {"kind": "LEGIT",   "command": "sh ./scripts/setup.sh",                  "pre_fix_rc": 0, "fixed_rc": 0}
+    ]
+  },
+  "fix": {
+    "shape": [
+      "STDIN_DEVICE_WORDS = {/dev/stdin, /dev/fd/0, /proc/self/fd/0}",
+      "stdin_mode also true when a non-flag script word is a stdin device",
+      "the stdin analysis extracted to analyse_stdin_code() and shared with a new `.`/`source`-on-a-stdin-device arm"
+    ],
+    "why_not_a_new_analysis": "one analysis for both stdin-code entry points, so they cannot drift apart"
+  },
+  "regression_fixtures": {
+    "scripts/hooks/test_guard_destructive_paths.sh": "7 golden-TRUE class-P cases (sh/bash /dev/stdin, /dev/fd/0, /proc/self/fd/0, . /dev/stdin, source /dev/stdin, heredoc to /dev/stdin), 5 golden-FALSE carriers, 2 paired mutations (stdin-device clause off; dot/source clause off)",
+    "scripts/hooks/test_guard_bypasses.py": "8 class-P checks + 6 golden-FALSE carriers, payloads assembled in Python (no shell payload can execute)"
+  },
+  "suites": {
+    "test_guard_destructive_paths.sh": "pass=79 fail=0",
+    "test_guard_bypasses.py": "pass=2443 fail=0"
+  },
+  "honest_boundary": [
+    "Only the three literal stdin device paths are matched; /dev//stdin, a symlink to /dev/stdin, /dev/fd/00 and a device path reached through a variable remain unmodelled (the variable case is class V for a recursive delete).",
+    "Sourcing a real script FILE stays a documented limit (the guard does not read files).",
+    "The pre-fix guard blocked CON-373's `-s` shape but had NO dedicated regression fixture for it; the `-s control (CON-373)` cases added here are its first."
+  ]
+}

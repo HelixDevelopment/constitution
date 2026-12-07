@@ -28,3 +28,4 @@ T058	P7	Exhaustive LIVE testing; gather issues.	pending	0	3
 T059	P7	Repeat until zero Constitution-related findings.	pending	0	3		
 T060	P8	Constitution merged to main through the PR path.	pending	0	3		
 T061	P8	LLM Catalog merged to main through the PR path.	pending	0	3		
+T003b	P2	VERIFY destructive-path guard bypass CLOSED (read-only) — DONE: bypass rc=2, control rc=2	done	1	3		verified independently; bypass now blocked
