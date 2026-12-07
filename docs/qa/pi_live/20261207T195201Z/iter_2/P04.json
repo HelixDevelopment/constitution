@@ -1,0 +1,26 @@
+{
+  "id": "P04",
+  "iteration": 2,
+  "observed": {
+    "collision_count": 4,
+    "collision_names": [
+      "constitution",
+      "jev-decision-layer",
+      "label-sync",
+      "skill-catalog"
+    ],
+    "cwd": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+    "diagnostic_count": 18,
+    "diagnostic_kinds": [
+      "collision",
+      "warning"
+    ],
+    "needle_diagnostics": 2,
+    "skills_loaded": 987
+  },
+  "pi_bin": "pi",
+  "reason": "18 skill diagnostics from pi's loadSkills (collisions: constitution, jev-decision-layer, label-sync, skill-catalog)",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:52:22+00:00",
+  "verdict": "FAIL"
+}

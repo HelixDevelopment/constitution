@@ -1,0 +1,15 @@
+{
+  "id": "P07",
+  "iteration": 1,
+  "observed": {
+    "default": "fcm-openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "free_or_nemotron": true,
+    "policy_file": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix/tests/agents/pi/default_model_policy.json",
+    "policy_present": false
+  },
+  "pi_bin": "pi",
+  "reason": "default is a free/nemotron model; plan Task 1.4 requires a Sonnet default or a strongest-validated model with recorded reason, and a free model is never that",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:52:08+00:00",
+  "verdict": "FAIL"
+}

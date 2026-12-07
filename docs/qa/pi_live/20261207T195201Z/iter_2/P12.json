@@ -1,0 +1,30 @@
+{
+  "id": "P12",
+  "iteration": 2,
+  "observed": {
+    "cwd": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+    "missing_or_disabled": [
+      "jev"
+    ],
+    "resolved": {
+      "codegraph": {
+        "disabled": false
+      },
+      "lumen": {
+        "disabled": false
+      },
+      "ory-lumen": {
+        "disabled": false
+      }
+    },
+    "resolved_at_home": [
+      "jev",
+      "ory-lumen"
+    ]
+  },
+  "pi_bin": "pi",
+  "reason": "jev/codegraph missing or disabled at cwd: ['jev']",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:52:31+00:00",
+  "verdict": "FAIL"
+}

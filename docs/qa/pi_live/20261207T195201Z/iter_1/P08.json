@@ -1,0 +1,15 @@
+{
+  "id": "P08",
+  "iteration": 1,
+  "observed": {
+    "detail": "needs_operator_approval (model call)",
+    "enabled": true,
+    "order": null,
+    "why": "live failover (kill provider -> state switch) needs a model call"
+  },
+  "pi_bin": "pi",
+  "reason": "operator_attended",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:52:08+00:00",
+  "verdict": "SKIP(operator_attended)"
+}
