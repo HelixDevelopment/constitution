@@ -1,0 +1,15 @@
+pre-fix revisions: CON-423 bbdf4ac1 · CON-425 cc51c320 · CON-453 3e5e7e7d
+ok   1 CON-423 control: the fixture carries the value in 2 of 2500 blobs (git grep -c over --no-replace-objects)
+ok   2 CON-423 PRE-FIX 5fed41df^: the exact-match pass never returns (rc 124, the deadlock)
+ok   3 CON-423 CURRENT: the same input ends with rc 1 and KEY_A counted in exactly 2 blobs
+ok   4 CON-423 the fix is what differs: the two runs did NOT reach the same verdict
+ok   5 CON-425 control: the replacement is real (cat-file follows it, --no-replace-objects shows the value)
+ok   6 CON-425 PRE-FIX 778debdb^: rc 0 and MYKEY=0 -- a CLEAN verdict about a blob that holds the value (false PASS)
+ok   7 CON-425 CURRENT: rc 1, MYKEY=1 and the replace ref listed (nothing hidden)
+ok   8 CON-425 the fix is what differs: the two runs did NOT reach the same verdict
+ok   9 CON-453 control: the value IS in the history (git log -p --all -m --text shows it)
+ok   10 CON-453 control: the caller attribute source really hides it (git log -p --all -m without --text shows nothing)
+ok   11 CON-453 PRE-FIX 4989c322^: findings=0, rc 0 -- a CLEAN verdict while the token is in history (false PASS)
+ok   12 CON-453 CURRENT: the same input finds it (rc 1, the token in one finding) with --text --no-textconv in the log options
+ok   13 CON-453 the fix is what differs: the two runs did NOT reach the same verdict
+RESULT: 13/13 passed (pre-fix revisions reverted in place; scanner: fake, gate-logic class §11.4.289)
