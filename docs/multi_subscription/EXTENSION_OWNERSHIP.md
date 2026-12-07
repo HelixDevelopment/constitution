@@ -1,7 +1,7 @@
 # Extension ownership — the Constitution is the single authority
 
-**Revision:** 1
-**Last modified:** 2026-12-07T14:50:34Z
+**Revision:** 2
+**Last modified:** 2026-12-07T15:43:40Z
 
 | Field | Value |
 |---|---|
@@ -36,11 +36,18 @@ each `/login` **overwrote** the previous credential.
 
 Evidence, from `auth.json` identity hashes:
 
-```
+```text
 baseline after login 1 : anthropic id=68ae111d23   slots=1
 after login 2          : anthropic id=68ae111d23 -> unchanged?  slots=1
 after login 3          : anthropic id=8ac648ff4f   slots=1
 ```
+
+Provenance of those hashes: they were produced by the **pre-fix** identity rule, `sha256(secret)[:12]`.
+That rule was itself a defect — it cannot tell one account logged in twice from two accounts
+([`docs/findings/msub-identity-defect.md`](../findings/msub-identity-defect.md)) — so the figures above are
+not reproducible with the current tool, which derives identity from a stable account claim. They remain
+valid as evidence for the **overwrite** defect they were recorded for (`slots=1` after each login), and that
+is the claim they support.
 
 Two subscriptions were replaced, not pooled. The operator believed five were registered; one was.
 

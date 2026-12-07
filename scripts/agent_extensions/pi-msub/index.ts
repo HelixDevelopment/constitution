@@ -13,7 +13,30 @@
 // cannot overwrite a subscription; select-before can. That is the whole design.
 //
 // `/msub verify` is the gate that makes the pool's integrity a machine verdict:
-// N slots, N DISTINCT identity hashes, every slot an `oauth` entry.
+// N slots, N DISTINCT ACCOUNT identities, every slot an `oauth` entry.
+//
+// ── Why identity is a CLAIM, never the secret ────────────────────────────────
+// Identity used to be sha256(secret)[:12]. That is unsound: a provider that issues a
+// fresh token per login turns one account into as many identities as it has logins,
+// so `verify` reported PASS for one quota wearing two slot names — a false PASS on
+// the gate whose whole purpose is to prevent exactly that (§11.4.1). See
+// `docs/findings/msub-identity-defect.md`.
+//
+// Identity is therefore derived from a STABLE ACCOUNT CLAIM, in this order:
+//   1. an account-identifying field of the credential entry (a provider that stores
+//      the account id / email next to the token — ACCOUNT_FIELDS);
+//   2. an account claim of the token's JWT payload (measured on a real Kimi access
+//      token, 2026-12-07: `user_id` is byte-identical across the login's access and
+//      refresh tokens, so it names the ACCOUNT — ACCOUNT_CLAIMS);
+//   3. nothing stable ⇒ the slot's identity is UNDETERMINED and `verify` says so.
+// `jti`, `token_id`, `iat`, `exp`, `nbf`, `nonce`, `auth_time` and `type` are
+// PER-TOKEN (measured: `jti`, `token_id` and `type` differ between one login's
+// access and refresh tokens) and are NEVER used as identity (PER_TOKEN_CLAIMS).
+//
+// UNDETERMINED never counts as distinct: a pool with an undetermined slot cannot
+// prove N distinct accounts, so `verify` is BLIND (exit 2) with `undetermined=` in
+// its verdict line — an honest "cannot distinguish", never a hash that looks
+// authoritative and changes per login.
 //
 // ── Usage (inside Pi) ────────────────────────────────────────────────────────
 //   /msub capture <slot> [--provider <p>] [--force]   capture the LIVE credential
@@ -36,16 +59,25 @@
 //
 // ── Outputs ──────────────────────────────────────────────────────────────────
 //   One line per observation on stdout, then a `VERDICT:` line for the gate.
-//   Exit codes: 0 PASS · 1 FAIL · 2 BLIND (unreadable / undeterminable) · 3 SKIP
-//   (no slots) · 64 usage error. The gate's four codes are the §11.4.201 contract:
-//   a state that cannot be determined is BLIND, never PASS.
+//   Exit codes: 0 PASS · 1 FAIL · 2 BLIND (unreadable / UNDETERMINED identity) ·
+//   3 SKIP (no slots) · 64 usage error. The gate's four codes are the §11.4.201
+//   contract: a state that cannot be determined is BLIND, never PASS. `verify` has
+//   THREE answers, not two — PASS (n slots, n distinct ACCOUNT identities), FAIL
+//   (a duplicate identity, a non-oauth slot, a tampered slot file) and BLIND
+//   (something could not be determined, INCLUDING a slot whose identity is
+//   UNDETERMINED). `undetermined=` in the verdict line tells the two BLIND causes
+//   apart without inventing a fifth exit code.
 //
 // ── Never printed ────────────────────────────────────────────────────────────
 //   No access token, refresh token or API key is ever printed, logged or written
-//   anywhere but the slot file and auth.json itself (§11.4.10). The only value
-//   derived from a credential is its identity hash: sha256(secret)[:12], the same
-//   function `pi-multi-account` uses for `credentialHash` (index.ts:2373-2377),
-//   so the two tools agree about which credential is which.
+//   anywhere but the slot file and auth.json itself (§11.4.10). Two values derived
+//   from a credential are written to the slot file, and neither is reversible:
+//     `identity`      sha256(<stable account claim>)[:12] — what `verify` compares.
+//     `identity_basis` which field/claim that was, so a wrong choice is auditable.
+//   `credential_hash` (sha256(secret)[:12]) is kept ONLY to look up
+//   `pi-multi-account`'s optional plan cache, whose file is keyed by it
+//   (`index.ts:2373-2377`). It is a credential reference, never an identity: using
+//   it as one is the defect this file exists to stop repeating.
 //
 // ── Side-effects ─────────────────────────────────────────────────────────────
 //   `capture` creates/updates one slot file (mkdir -p the directory at 0700, file at
@@ -87,8 +119,12 @@ import {
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-export const MSUB_VERSION = "0.1.0"
-export const SLOT_SCHEMA = "pi-msub/slot/1"
+export const MSUB_VERSION = "0.2.0"
+export const SLOT_SCHEMA = "pi-msub/slot/2"
+// A slot written under the superseded rule stored a CREDENTIAL-derived identity and
+// no basis. It is still readable, but its identity cannot certify distinctness, so
+// `verify` reports it UNDETERMINED and names it for re-capture.
+export const LEGACY_SLOT_SCHEMA = "pi-msub/slot/1"
 
 // The provider whose credential the overwrite defect was measured on. DATA, not
 // mechanism: `--provider` and PI_MSUB_PROVIDER override it, and a consumer with a
@@ -106,6 +142,34 @@ export const EXIT_USAGE = 64
 const IDENTITY_HEX = 12
 const SLOT_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
+// ── identity inputs (DATA, ordered, §11.4.35) ────────────────────────────────
+// Credential-entry fields that carry the ACCOUNT. A provider that stores its
+// account id / email beside the token is served by this list; the names are the
+// same set `capture` already recorded as `email`.
+export const ACCOUNT_FIELDS = ["accountId", "account_id", "account", "email", "login", "username"]
+
+// JWT payload claims that carry the ACCOUNT, most specific first. `user_id` is
+// measured (2026-12-07) byte-identical across one Kimi login's access and refresh
+// tokens, so it names the account; `sub` is the OAuth subject and agreed with it.
+export const ACCOUNT_CLAIMS = ["user_id", "sub", "email"]
+
+// Claims that are PER-TOKEN and must NEVER be identity. `jti`, `token_id` and `type`
+// were measured to DIFFER between one login's access and refresh tokens; `iat`,
+// `exp`, `nbf`, `nonce` and `auth_time` are timestamps by construction.
+export const PER_TOKEN_CLAIMS = [
+    "jti",
+    "token_id",
+    "iat",
+    "exp",
+    "nbf",
+    "nonce",
+    "auth_time",
+    "type",
+    "sid",
+    "session_id",
+    "sessionId",
+]
+
 export type Result = { code: number; lines: string[] }
 export type MsubEnv = {
     dir: string
@@ -114,11 +178,16 @@ export type MsubEnv = {
     failoverState: string | null
 }
 type Json = Record<string, unknown>
+
 type SlotFile = {
     schema: string
     slot: string
     provider: string
-    identity: string
+    // null when no stable account claim exists — carried through verbatim so a slot
+    // file never claims an identity it cannot support.
+    identity: string | null
+    identity_basis: string
+    credential_hash: string
     type: string
     expires: number | null
     captured_at: string
@@ -126,6 +195,15 @@ type SlotFile = {
     plan: string | null
     entry: Json
 }
+
+/**
+ * The result of deriving a slot's identity.
+ * `hash` is null when the credential carries no stable account claim; `basis` names
+ * the field/claim that produced the hash (`entry:<field>`, `jwt:<claim>`) or is
+ * `undetermined`. Recording the basis is what makes a wrong choice auditable.
+ */
+export type DerivedIdentity = { hash: string | null; basis: string }
+
 type ReadOutcome = { ok: true; value: unknown } | { ok: false; reason: string }
 
 // ── env / paths ──────────────────────────────────────────────────────────────
@@ -153,9 +231,102 @@ export function resolveEnv(env: Record<string, string | undefined> = process.env
 
 // ── credential helpers ───────────────────────────────────────────────────────
 
-/** sha256(secret)[:12] — the identity hash `pi-multi-account` also computes. */
+/**
+ * sha256(secret)[:12] — a CREDENTIAL reference, NOT an identity.
+ *
+ * Kept because `pi-multi-account`'s optional plan cache is keyed by exactly this
+ * value (`index.ts:2373-2377`), so the plan label of a slot can still be looked up.
+ * It must never decide whether two slots are two accounts: a provider that issues a
+ * fresh token per login (measured: Kimi) hashes one account into a new value on
+ * every login, which is the defect `docs/findings/msub-identity-defect.md` records.
+ * Identity comes from {@link deriveIdentity}.
+ */
 export function credentialIdentity(secret: string): string {
     return createHash("sha256").update(secret).digest("hex").slice(0, IDENTITY_HEX)
+}
+
+function hashClaim(value: string): string {
+    return createHash("sha256").update(value).digest("hex").slice(0, IDENTITY_HEX)
+}
+
+/**
+ * The JSON payload of a JWT, or null when the value is not a JWS-shaped token.
+ *
+ * The signature is deliberately NOT verified: this reads a claim to name an account
+ * for a duplicate check, never to authorise anything, and the token was already
+ * accepted by the provider that issued it. A token that does not decode is simply
+ * "no claim", which falls through to UNDETERMINED rather than being guessed at.
+ */
+export function decodeJwtPayload(token: string): Json | null {
+    const parts = token.split(".")
+    if (parts.length !== 3) return null
+    const payload = parts[1]
+    if (!payload) return null
+    try {
+        const json = Buffer.from(payload, "base64url").toString("utf8")
+        return asRecord(JSON.parse(json))
+    } catch {
+        return null
+    }
+}
+
+/**
+ * The ACCOUNT identity of a credential entry, from a stable claim where one exists.
+ *
+ * Order: an account-identifying ENTRY field first (a provider that stores the account
+ * id / email beside the token states it plainly), then an account CLAIM of the token's
+ * JWT payload. Per-token claims are skipped by construction. When neither yields a
+ * value the result is `undetermined` — an honest "cannot distinguish", never a hash
+ * of the secret that changes per login.
+ */
+export function deriveIdentity(entry: unknown): DerivedIdentity {
+    const record = asRecord(entry)
+    if (!record) return { hash: null, basis: "undetermined" }
+
+    for (const field of ACCOUNT_FIELDS) {
+        const value = record[field]
+        if (typeof value !== "string") continue
+        const trimmed = value.trim()
+        if (!trimmed) continue
+        return { hash: hashClaim(trimmed), basis: `entry:${field}` }
+    }
+
+    const secret = secretOf(record)
+    const claims = secret === null ? null : decodeJwtPayload(secret)
+    if (claims) {
+        for (const claim of ACCOUNT_CLAIMS) {
+            if (PER_TOKEN_CLAIMS.includes(claim)) continue
+            const value = claims[claim]
+            if (typeof value !== "string") continue
+            const trimmed = value.trim()
+            if (!trimmed) continue
+            return { hash: hashClaim(trimmed), basis: `jwt:${claim}` }
+        }
+    }
+
+    return { hash: null, basis: "undetermined" }
+}
+
+/** Why a slot's identity could not be determined, for the `verify`/`capture` output. */
+function undeterminedWhy(entry: unknown): string {
+    const record = asRecord(entry)
+    const secret = record ? secretOf(record) : null
+    if (secret !== null && decodeJwtPayload(secret)) {
+        return (
+            "its token is a JWT but carries no account claim from [" +
+            ACCOUNT_CLAIMS.join(", ") +
+            "] (per-token claims such as " +
+            PER_TOKEN_CLAIMS.slice(0, 3).join(", ") +
+            " are never identity), and its credential entry carries no account field from [" +
+            ACCOUNT_FIELDS.join(", ") +
+            "]"
+        )
+    }
+    return (
+        "its credential entry carries no account field from [" +
+        ACCOUNT_FIELDS.join(", ") +
+        "] and its token is not a JWT, so only the credential secret is available — which changes on every login"
+    )
 }
 
 /** The secret a Pi auth entry carries: `access` (oauth) or `key` (api_key). */
@@ -262,7 +433,19 @@ function listSlotFiles(env: MsubEnv): DirListing {
     }
 }
 
-type LoadedSlot = { file: string; record: SlotFile; identity: string; mode: number | null }
+type LoadedSlot = {
+    file: string
+    record: SlotFile
+    /** The ACCOUNT identity derived from the credential, or null when undetermined. */
+    identity: string | null
+    /** `entry:<field>` / `jwt:<claim>` / `undetermined` — why that identity. */
+    basis: string
+    /** Secret-derived, for `pi-multi-account`'s plan cache only. Never an identity. */
+    credentialHash: string
+    /** Written under the superseded secret-derived rule, so its stored id proves nothing. */
+    legacy: boolean
+    mode: number | null
+}
 
 type LoadOutcome =
     | { ok: true; slots: LoadedSlot[] }
@@ -294,18 +477,30 @@ function loadSlots(env: MsubEnv): LoadOutcome {
         } catch {
             mode = null
         }
-        const storedIdentity = record["identity"]
+        const storedIdentity = typeof record["identity"] === "string" ? (record["identity"] as string) : null
+        const schema = typeof record["schema"] === "string" ? (record["schema"] as string) : ""
+        const derived = deriveIdentity(entry)
         slots.push({
             file,
             mode,
-            identity: credentialIdentity(secret),
+            identity: derived.hash,
+            basis: derived.basis,
+            credentialHash: credentialIdentity(secret),
+            // A slot written under the old rule stored a credential-derived identity,
+            // which cannot certify distinctness for any family that re-issues tokens.
+            // Absent or superseded schema = legacy; the slot stays readable.
+            legacy: schema !== SLOT_SCHEMA,
             record: {
-                schema: typeof record["schema"] === "string" ? record["schema"] : SLOT_SCHEMA,
+                schema,
                 slot: typeof record["slot"] === "string" ? record["slot"] : file.replace(/\.json$/, ""),
                 provider: typeof record["provider"] === "string" ? record["provider"] : "unknown",
                 // The STORED value is kept verbatim so a mismatch against the
                 // recomputed identity is detectable rather than silently repaired.
-                identity: typeof storedIdentity === "string" ? storedIdentity : "",
+                identity: storedIdentity,
+                identity_basis:
+                    typeof record["identity_basis"] === "string" ? (record["identity_basis"] as string) : "",
+                credential_hash:
+                    typeof record["credential_hash"] === "string" ? (record["credential_hash"] as string) : "",
                 type: entryType(entry),
                 expires: typeof record["expires"] === "number" ? record["expires"] : null,
                 captured_at: typeof record["captured_at"] === "string" ? record["captured_at"] : "unknown",
@@ -319,7 +514,7 @@ function loadSlots(env: MsubEnv): LoadOutcome {
 }
 
 /** Optional, read-only: `pi-multi-account`'s cached plan label for a credential hash. */
-function planFor(env: MsubEnv, provider: string, identity: string): string | null {
+function planFor(env: MsubEnv, provider: string, credentialHash: string): string | null {
     if (!env.failoverState) return null
     const parsed = readJson(env.failoverState)
     if (!parsed.ok) return null
@@ -327,7 +522,7 @@ function planFor(env: MsubEnv, provider: string, identity: string): string | nul
     const usage = root ? asRecord(root["usageByProvider"]) : null
     const record = usage ? asRecord(usage[provider]) : null
     if (!record) return null
-    if (record["credentialHash"] !== identity) return null
+    if (record["credentialHash"] !== credentialHash) return null
     const plan = record["plan"]
     return typeof plan === "string" && plan.trim() ? plan.trim() : null
 }
@@ -373,9 +568,9 @@ function usageLines(): string[] {
         "  capture <slot> [--provider <p>] [--force]  move the LIVE credential into slot <slot>",
         "  slots                                      list slots, identities and duplicate flags",
         "  use <slot>                                 place a slot back into auth.json",
-        "  verify                                     the gate: N slots, N distinct ids, all oauth",
+        "  verify                                     the gate: N slots, N distinct ACCOUNT ids, all oauth",
         "  help | version",
-        "exit codes: 0 PASS · 1 FAIL · 2 BLIND · 3 SKIP (no slots) · 64 usage",
+        "exit codes: 0 PASS · 1 FAIL · 2 BLIND (incl. an UNDETERMINED slot) · 3 SKIP (no slots) · 64 usage",
     ]
 }
 
@@ -427,7 +622,10 @@ export function commandCapture(argv: string[], env: MsubEnv): Result {
         return { code: EXIT_FAIL, lines: [`FAIL the '${provider}' entry carries no access/key, so it cannot be captured`] }
     }
     const entry = asRecord(live) ?? {}
-    const identity = credentialIdentity(secret)
+    // The identity is the ACCOUNT's, from a stable claim — never the secret, which a
+    // re-issuing provider changes on every login (docs/findings/msub-identity-defect.md).
+    const derived = deriveIdentity(entry)
+    const identity = derived.hash
     const path = slotPath(env, slot)
     const replacing = existsSync(path)
 
@@ -460,6 +658,8 @@ export function commandCapture(argv: string[], env: MsubEnv): Result {
         slot,
         provider,
         identity,
+        identity_basis: derived.basis,
+        credential_hash: credentialIdentity(secret),
         type: entryType(entry),
         expires: typeof entry["expires"] === "number" ? (entry["expires"] as number) : null,
         captured_at: new Date().toISOString(),
@@ -469,16 +669,28 @@ export function commandCapture(argv: string[], env: MsubEnv): Result {
     }
     try {
         mkdirSync(env.dir, { recursive: true, mode: 0o700 })
+        // `mkdir` applies its mode only when it CREATES the directory, so a slot directory
+        // left group/other-readable by an earlier run (or created by hand) would keep
+        // exposing every credential in it. Enforce the mode on every capture (§11.4.10).
+        chmodSync(env.dir, 0o700)
         atomicWrite(path, `${JSON.stringify(record, null, 2)}\n`, 0o600)
     } catch (err) {
         return { code: EXIT_FAIL, lines: [...lines, `FAIL cannot write ${path}: ${(err as Error).message}`] }
     }
 
     lines.push(
-        `CAPTURED slot=${slot} provider=${provider} type=${record.type} identity=${identity} ` +
+        `CAPTURED slot=${slot} provider=${provider} type=${record.type} ` +
+            `identity=${identity ?? "UNDETERMINED"} basis=${derived.basis} ` +
             `expires=${formatExpiry(record.expires)} file=${path}`,
         "the credential now survives a later /login overwriting the live entry",
     )
+    if (identity === null) {
+        lines.push(
+            `WARN identity is UNDETERMINED: ${undeterminedWhy(entry)}`,
+            "     this slot is still a usable credential (use/slots work), but 'verify' cannot prove it is a",
+            "     DIFFERENT account from another slot, so it reports BLIND rather than a false PASS",
+        )
+    }
     return { code: EXIT_PASS, lines }
 }
 
@@ -489,8 +701,15 @@ export function commandSlots(env: MsubEnv): Result {
         return { code: EXIT_PASS, lines: [`no slots in ${env.dir}`, "capture one after logging in: /msub capture <slot>"] }
     }
 
+    // Only a DETERMINED identity can be counted as distinct; an undetermined slot is
+    // listed by name instead, so "2 slots / 2 distinct" never counts a guess.
     const counts = new Map<string, string[]>()
+    const undetermined: string[] = []
     for (const slot of loaded.slots) {
+        if (slot.identity === null) {
+            undetermined.push(slot.record.slot)
+            continue
+        }
         const list = counts.get(slot.identity) ?? []
         list.push(slot.record.slot)
         counts.set(slot.identity, list)
@@ -498,26 +717,35 @@ export function commandSlots(env: MsubEnv): Result {
 
     const lines: string[] = []
     for (const slot of loaded.slots) {
-        const plan = planFor(env, slot.record.provider, slot.identity) ?? slot.record.plan ?? "-"
+        const plan = planFor(env, slot.record.provider, slot.credentialHash) ?? slot.record.plan ?? "-"
         const perm = slot.mode === null ? "mode=?" : slot.mode === 0o600 ? "mode=600" : `mode=${slot.mode.toString(8)}`
         lines.push(
             `SLOT ${slot.record.slot} provider=${slot.record.provider} type=${slot.record.type} ` +
-                `identity=${slot.identity} expires=${formatExpiry(slot.record.expires)} ` +
+                `identity=${slot.identity ?? "UNDETERMINED"} basis=${slot.basis} ` +
+                `expires=${formatExpiry(slot.record.expires)} ` +
                 `email=${slot.record.email ?? "-"} plan=${plan} captured=${slot.record.captured_at} ${perm}`,
         )
-        if (slot.record.identity !== slot.identity) {
+        if (slot.legacy) {
             lines.push(
-                `  STALE stored identity=${slot.record.identity || "(absent)"} but the credential hashes to ` +
-                    `${slot.identity} — the slot file was edited; 'verify' FAILs on this`,
+                `  LEGACY stored identity=${slot.record.identity ?? "(absent)"} was derived from the credential ` +
+                    "secret under the superseded rule, so it cannot prove distinctness — re-capture this slot",
+            )
+        } else if (slot.record.identity !== slot.identity) {
+            lines.push(
+                `  STALE stored identity=${slot.record.identity || "(absent)"} but the credential's account claim ` +
+                    `hashes to ${slot.identity ?? "UNDETERMINED"} — the slot file was edited; 'verify' FAILs on this`,
             )
         }
         if (slot.mode !== null && slot.mode !== 0o600) {
             lines.push(`  WARN slot file mode is ${slot.mode.toString(8)}, not 600 — the credential is readable by others (§11.4.10)`)
         }
-        const shared = counts.get(slot.identity) ?? []
+        const shared = slot.identity === null ? [] : (counts.get(slot.identity) ?? [])
         if (shared.length > 1) lines.push(`  DUPLICATE identity ${slot.identity} is shared by slots: ${shared.join(", ")}`)
     }
-    lines.push(`SLOTS n=${loaded.slots.length} distinct=${counts.size} dir=${env.dir}`)
+    lines.push(
+        `SLOTS n=${loaded.slots.length} distinct=${counts.size} undetermined=${undetermined.length} dir=${env.dir}` +
+            (undetermined.length > 0 ? ` (cannot certify as distinct: ${undetermined.join(", ")})` : ""),
+    )
     return { code: EXIT_PASS, lines }
 }
 
@@ -541,7 +769,8 @@ export function commandUse(argv: string[], env: MsubEnv): Result {
     if (!record || !entry) return { code: EXIT_BLIND, lines: [`BLIND slot '${slot}' carries no entry object`] }
     const secret = secretOf(entry)
     if (secret === null) return { code: EXIT_BLIND, lines: [`BLIND slot '${slot}' carries no access/key`] }
-    const identity = credentialIdentity(secret)
+    const derived = deriveIdentity(entry)
+    const identity = derived.hash
     const provider = typeof record["provider"] === "string" && record["provider"] ? record["provider"] : env.provider
 
     let auth: Json = {}
@@ -562,7 +791,8 @@ export function commandUse(argv: string[], env: MsubEnv): Result {
     }
 
     const replaced = auth[provider]
-    const replacedIdentity = secretOf(replaced)
+    const replacedEntry = asRecord(replaced)
+    const replacedDerived = replacedEntry === null ? null : deriveIdentity(replacedEntry)
     auth[provider] = entry
     try {
         atomicWrite(env.authPath, `${JSON.stringify(auth, null, 2)}\n`, 0o600)
@@ -571,11 +801,12 @@ export function commandUse(argv: string[], env: MsubEnv): Result {
     }
 
     const lines = [
-        `PLACED slot=${slot} provider=${provider} identity=${identity} auth=${env.authPath}`,
-        replacedIdentity === null
+        `PLACED slot=${slot} provider=${provider} identity=${identity ?? "UNDETERMINED"} basis=${derived.basis} ` +
+            `auth=${env.authPath}`,
+        replacedDerived === null
             ? "the live entry for this provider was absent and is now present"
-            : `it replaced live identity=${credentialIdentity(replacedIdentity)}` +
-              (credentialIdentity(replacedIdentity) === identity ? " (the same credential)" : ""),
+            : `it replaced live identity=${replacedDerived.hash ?? "UNDETERMINED"}` +
+              (identity !== null && replacedDerived.hash === identity ? " (the same account)" : ""),
     ]
     if (backup) lines.push(`backup=${backup}`)
     lines.push(
@@ -601,52 +832,84 @@ export function commandVerify(env: MsubEnv): Result {
     const lines: string[] = []
     const failures: string[] = []
     const warnings: string[] = []
+    // An undetermined slot CANNOT be counted as distinct: that is the whole fix. Two
+    // slots of one account whose tokens re-issue per login look exactly like two
+    // distinct credentials to a secret-derived hash, which was a false PASS.
+    const undetermined: Array<{ name: string; why: string }> = []
     const counts = new Map<string, string[]>()
 
     for (const slot of loaded.slots) {
         const name = slot.record.slot
         lines.push(
-            `slot=${name} provider=${slot.record.provider} type=${slot.record.type} identity=${slot.identity} ` +
+            `slot=${name} provider=${slot.record.provider} type=${slot.record.type} ` +
+                `identity=${slot.identity ?? "UNDETERMINED"} basis=${slot.basis} ` +
                 `expires=${formatExpiry(slot.record.expires)}`,
         )
         if (slot.record.type !== "oauth") {
             failures.push(`slot '${name}' is type=${slot.record.type}, not oauth — it is not a subscription credential`)
         }
-        if (slot.record.identity !== slot.identity) {
+        if (slot.legacy) {
+            warnings.push(
+                `slot '${name}' was captured under the superseded rule (schema=${slot.record.schema || "(absent)"}), ` +
+                    "whose stored identity was derived from the credential secret — re-capture it to give it a verifiable account identity",
+            )
+            undetermined.push({
+                name,
+                why: "its stored identity predates the account-claim rule, so it can neither be trusted nor recomputed",
+            })
+        } else if (slot.identity === null) {
+            undetermined.push({ name, why: undeterminedWhy(slot.record.entry) })
+        } else if (slot.record.identity !== slot.identity) {
             failures.push(
-                `slot '${name}' stores identity=${slot.record.identity || "(absent)"} but its credential hashes to ` +
-                    `${slot.identity} — the slot file was edited or corrupted, so its recorded identity cannot be trusted`,
+                `slot '${name}' stores identity=${slot.record.identity || "(absent)"} but its credential's account claim ` +
+                    `hashes to ${slot.identity} — the slot file was edited or corrupted, so its recorded identity cannot be trusted`,
             )
         }
         if (slot.mode !== null && slot.mode !== 0o600) {
             warnings.push(`slot '${name}' file mode is ${slot.mode.toString(8)}, not 600 (§11.4.10)`)
         }
-        const list = counts.get(slot.identity) ?? []
-        list.push(name)
-        counts.set(slot.identity, list)
+        if (slot.identity !== null && !slot.legacy) {
+            const list = counts.get(slot.identity) ?? []
+            list.push(name)
+            counts.set(slot.identity, list)
+        }
     }
 
     for (const [identity, slots] of counts) {
         if (slots.length > 1) {
-            failures.push(`duplicate identity ${identity} is shared by slots: ${slots.join(", ")} — they are ONE credential, not ${slots.length}`)
+            failures.push(
+                `duplicate identity ${identity} is shared by slots: ${slots.join(", ")} — they are ONE account, not ${slots.length}`,
+            )
         }
     }
 
+    for (const entry of undetermined) {
+        lines.push(
+            `UNDETERMINED slot '${entry.name}': ${entry.why}`,
+            `  it is NOT counted as distinct, so this pool cannot be shown to hold ${loaded.slots.length} separate subscriptions`,
+        )
+    }
+
     // Informational only (§11.4.6): the most likely next loss is forgetting to capture
-    // a fresh login, so say so — but this is not one of the three gate conditions.
+    // a fresh login, so say so — but this is not one of the gate conditions.
     const liveAuth = readJson(env.authPath)
     if (liveAuth.ok) {
         const auth = asRecord(liveAuth.value)
-        const liveSecret = auth ? secretOf(auth[env.provider]) : null
-        if (liveSecret === null) {
+        const liveEntry = auth ? auth[env.provider] : null
+        const liveDerived = asRecord(liveEntry) === null ? null : deriveIdentity(liveEntry)
+        if (liveDerived === null) {
             lines.push(`live ${env.provider}: no credential present`)
+        } else if (liveDerived.hash === null) {
+            lines.push(
+                `live ${env.provider}: identity UNDETERMINED (${liveDerived.basis}) — ` +
+                    "whether it is already captured cannot be told from a stable claim",
+            )
         } else {
-            const liveIdentity = credentialIdentity(liveSecret)
-            const owner = counts.get(liveIdentity)
+            const owner = counts.get(liveDerived.hash)
             lines.push(
                 owner
-                    ? `live ${env.provider} identity=${liveIdentity} matches slot '${owner[0]}'`
-                    : `live ${env.provider} identity=${liveIdentity} is NOT captured in any slot — capture it now, ` +
+                    ? `live ${env.provider} identity=${liveDerived.hash} matches slot '${owner[0]}'`
+                    : `live ${env.provider} identity=${liveDerived.hash} is NOT captured in any slot — capture it now, ` +
                           "because the next /login would overwrite it",
             )
         }
@@ -656,10 +919,23 @@ export function commandVerify(env: MsubEnv): Result {
     for (const failure of failures) lines.push(`FAIL ${failure}`)
 
     const total = loaded.slots.length
-    const summary = `n=${total} distinct=${counts.size} oauth=${loaded.slots.filter((s) => s.record.type === "oauth").length}`
+    const summary =
+        `n=${total} determined=${total - undetermined.length} distinct=${counts.size} ` +
+        `undetermined=${undetermined.length} oauth=${loaded.slots.filter((s) => s.record.type === "oauth").length}`
     if (failures.length > 0) {
         lines.push(`VERDICT: FAIL ${summary} failures=${failures.length}`)
         return { code: EXIT_FAIL, lines }
+    }
+    if (undetermined.length > 0) {
+        // The third outcome. Not PASS (distinctness is unproven), not FAIL (nothing is
+        // shown to be wrong): BLIND, per the §11.4.201 rule that what cannot be
+        // determined is never reported as a pass.
+        lines.push(
+            `VERDICT: BLIND ${summary} failures=0 warnings=${warnings.length}`,
+            `the pool holds ${total} slots but ${undetermined.length} of them cannot be shown to be separate accounts — ` +
+                "this gate cannot certify them, which is not the same as certifying them",
+        )
+        return { code: EXIT_BLIND, lines }
     }
     lines.push(`VERDICT: PASS ${summary} failures=0 warnings=${warnings.length}`)
     return { code: EXIT_PASS, lines }

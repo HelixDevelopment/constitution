@@ -39,6 +39,17 @@
 //
 // Classification: universal (§11.4.17).
 
+// This package carries no `@types/node` — it is executed by Node's TypeScript type
+// STRIPPING, not compiled by tsc (see index.ts "Dependencies"). Declaring the three
+// Node globals this entry point touches is what makes an editor/lens type-check of this
+// file quiet, without adding an npm dependency its single-file install cannot carry.
+declare const process: {
+    argv: string[]
+    // Node's Writable.write() returns backpressure (false when the buffer is full).
+    stdout: { write(chunk: string): boolean }
+    exitCode: number
+}
+
 import { resolveEnv, runMsub } from "./index.ts"
 
 const result = runMsub(process.argv.slice(2), resolveEnv())

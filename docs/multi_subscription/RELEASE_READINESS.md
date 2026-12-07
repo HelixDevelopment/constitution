@@ -1,7 +1,7 @@
 # Release readiness — dry-run audit of `scripts/release/release_all.sh`
 
-**Revision:** 1
-**Last modified:** 2026-12-07T15:05:00Z
+**Revision:** 2
+**Last modified:** 2026-12-07T15:46:35Z
 
 | Field | Value |
 |---|---|
@@ -101,31 +101,51 @@ Probe detail: the *prior release* column is a live read of `…/releases/tags/he
 (or GitFlic's paged list) — `200` proves the release object exists there today, i.e. that platform's
 publisher has actually produced a release through this engine.
 
-### The one AMBER, and its precise fix
+### The one AMBER, and its precise fix — BOTH HALVES APPLIED 2026-12-07
 
 `vasic-digital/HelixConstitution` was **renamed upstream** to `vasic-digital/helix_constitution`
 (repo id `1250168567`; deterministic `301` on both the repo GET and the by-tag read-back, N=3).
 
-| Path | Behaviour today |
+| Path | Behaviour when this audit was written |
 |---|---|
 | **Create** (`gh release create --repo vasic-digital/HelixConstitution`) | **Works** — `gh` follows the redirect (`gh repo view` → `nameWithOwner: vasic-digital/helix_constitution`, rc 0) |
-| **Read-back** (`rb_fetch_github` → `rb_curl`) | `301` → falls into the `*)` catch-all → **`UNCONFIRMED`**, detail *"the read-back GET answered HTTP 301"* (`rb_curl` at `release_all.sh:679-682` passes no `-L`) |
+| **Read-back** (`rb_fetch_github` → `rb_curl`) | `301` → falls into the `*)` catch-all → **`UNCONFIRMED`**, detail *"the read-back GET answered HTTP 301"* (`rb_curl` passed no `-L`) |
 
-Consequence: the run still **exits 0** but prints `NOT PROVEN PUBLISHED on 1 platform(s)`, so that
-target can never reach `PASS` again while the old name is configured. This is a §11.4.201
-false-negative announcement — the instrument, not the provider, is blind. It is **new since v73.8**
-(the rename postdates 2026-12-04), and it did not exist in the release that was measured.
+Consequence: the run still **exited 0** but printed `NOT PROVEN PUBLISHED on 1 platform(s)`, so that
+target could never reach `PASS` again while the old name was configured. This was a §11.4.201(2)
+false-negative announcement — the instrument, not the provider, was blind. It was **new since v73.8**
+(the rename postdates 2026-12-04).
 
-**Fix (choose one — either is sufficient, neither is applied here):**
+**Fix — applied 2026-12-07. Both halves, not one:**
 
-1. *Configuration, narrowest:* in `config/release.conf:28` change the slot to the canonical name —
-   `TARGET=github|https://api.github.com|vasic-digital/helix_constitution|GITHUB_TOKEN_PR_WRITE`.
-   The create path already resolves through the redirect, so only the read-back needs the real name.
-2. *Instrument, broader:* add `-L` to the `curl` in `rb_curl` (`release_all.sh:681`) so every
-   platform's read-back follows redirects. Broader blast radius — it changes read semantics for all
-   8 targets, so it wants its own review round rather than riding a release.
+1. *Configuration* — `config/release.conf` now pins the canonical slot
+   `TARGET=github|https://api.github.com|vasic-digital/helix_constitution|GITHUB_TOKEN_PR_WRITE`,
+   with a comment recording the rename so the old spelling is not restored. The GitLab and GitVerse
+   slots that share the old spelling were **re-measured and left alone**: `gitlab.com`
+   `vasic-digital/HelixConstitution` still answers `200` (and `…/helix_constitution` answers `404`),
+   so only GitHub was renamed.
+2. *Instrument* — `rb_curl` sends `-L` and follows up to `RELEASE_READBACK_MAX_REDIRS` (default 5)
+   hops, so a renamed repository is read through the redirect rather than reported blind. Blast radius
+   was contained by a rule that does not depend on the redirect being followable: an unfollowed `3xx`
+   in any of the six fetchers is now a NAMED `FAIL` (`rb_redirect_verdict`) whose detail gives the
+   redirect target and says it is **not** a verdict on the release — so no future `3xx` can hide in a
+   generic `answered HTTP <code>` again.
 
-Option 1 is recommended for a release that must go out now.
+Measured before/after through the real read-back functions against the real API (read-only GETs):
+
+| Code | Slot | Result |
+|---|---|---|
+| pre-fix (`git HEAD`, no `-L`) | `vasic-digital/HelixConstitution` | `UNCONFIRMED` — *the read-back GET answered HTTP 301* |
+| fixed | `vasic-digital/HelixConstitution` | **`PASS`** — *read back: tag, not-a-draft, body 3368/3378 bytes, pre-release flag* (1 redirect followed) |
+| fixed | `vasic-digital/helix_constitution` | **`PASS`** — same detail (0 redirects) |
+| fixed, `RELEASE_READBACK_MAX_REDIRS=0` | `vasic-digital/HelixConstitution` | `FAIL` — *…HTTP 301 redirecting to `https://api.github.com/repositories/1250168567/…` and that redirect could not be followed … NOT a verdict on the release; point TARGET at the canonical name* |
+
+Regression coverage: `tests/release/test_release_all.sh` gained four assertions (a `301` is followed
+to `PASS`; an unfollowable `3xx` is a named `FAIL` that NAMES the target; a paired §1.1 mutation that
+removes `-L` and must reproduce `UNCONFIRMED`; and the named branch holding without `-L`). Its stub
+`curl` now models `-L`/`--max-redirs` and honours the `-w` format it is given, because a stub that
+always printed both fields made the create path read `"201 "` and fail — the stub has to be the same
+instrument the code talks to.
 
 ## External tools the script shells out to
 

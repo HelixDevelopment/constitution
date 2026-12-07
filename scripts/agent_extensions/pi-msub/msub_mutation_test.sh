@@ -2,15 +2,25 @@
 # msub_mutation_test.sh — the paired §1.1 mutation proof for `pi-msub`'s `verify` gate.
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
-# `/msub verify` claims to gate the credential pool: N slots, N DISTINCT identity
-# hashes, every slot an `oauth` entry. A gate nobody has seen FAIL is an unvalidated
+# `/msub verify` claims to gate the credential pool: N slots, N DISTINCT ACCOUNT
+# identities, every slot an `oauth` entry. A gate nobody has seen FAIL is an unvalidated
 # instrument (§11.4.115(F), §11.4.201). This script drives the REAL command surface
 # (`cli.ts`, the same `runMsub()` the Pi command calls) against a synthetic pool and
-# shows BOTH polarities on the same instrument: a clean pool must PASS, and a pool
-# mutated to carry one credential twice must FAIL naming the shared identity and both
-# slots. It also pins the two failure shapes a "verify" is worthless without — a
-# non-oauth slot, and a slot whose stored identity lies about its credential — plus
-# the BLIND and SKIP states, the capture/use lifecycle, and the Pi command wiring.
+# shows the polarities on the same instrument: a clean pool must PASS; a pool carrying
+# one account twice must FAIL naming the account and both slots; and a pool whose slots
+# carry NO stable account claim must be BLIND (the third outcome) rather than a PASS.
+# It also pins the two failure shapes a "verify" is worthless without — a non-oauth
+# slot, and a slot whose stored identity lies about its credential — plus the BLIND and
+# SKIP states, the capture/use lifecycle, and the Pi command wiring.
+#
+# ── The mutant that proves the identity fix (C2b) ────────────────────────────
+# `docs/findings/msub-identity-defect.md` records that identity used to be
+# sha256(secret)[:12]. A provider that issues a fresh token per login (measured: Kimi)
+# then hashes ONE account into as many identities as it has logins, so `verify` said
+# PASS for one quota wearing two slot names. C2b is that exact scenario: two slots with
+# DIFFERENT tokens (asserted different) for the SAME `user_id` claim. The old
+# secret-derived rule called them distinct=2 and PASSed; the account-claim rule calls
+# them distinct=1 and FAILs. If C2b ever passes, the identity fix is decoration.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/agent_extensions/pi-msub/msub_mutation_test.sh [--verbose]
@@ -78,7 +88,12 @@ SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/pi-msub-test.XXXXXX")" || blind "cannot cr
 cleanup() { safe_rm_rf "$SANDBOX" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# ── helpers ─────────────────────────────────────────────────────────────────
+# ── helpers ───────────────────────────────────────────────────────────────
+# The provider under test. `kimi-coding` because it is the family the identity defect
+# was MEASURED on (`docs/findings/msub-identity-defect.md`); a case that needs the
+# Anthropic shape sets PROVIDER=anthropic for its own section.
+PROVIDER=kimi-coding
+
 # case_dir <name> — a fresh directory for one case, holding auth.json + slots/
 case_dir() {
     local d="${SANDBOX}/$1"
@@ -86,17 +101,56 @@ case_dir() {
     printf '%s' "$d"
 }
 
-# seed_auth <dir> <provider> <secret> — write a Pi-shaped auth.json with ONE oauth entry.
+# hash_of <value> — sha256(value)[:12], the truncation the tool uses.
+hash_of() {
+    V="$1" node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update(process.env.V, "utf8").digest("hex").slice(0, 12))'
+}
+
+# fake_jwt <user_id> <token_id> — a JWT-shaped FAKE token. `user_id` is the STABLE
+# account claim (its shape matches a real Kimi access token, measured 2026-12-07);
+# `token_id` stands in for everything that re-issues on each login (jti, iat, exp and
+# the signature), so two logins of ONE account differ in every part EXCEPT `user_id`.
+fake_jwt() {
+    U="$1" T="$2" node -e '
+        const b64 = (s) => Buffer.from(s, "utf8").toString("base64url");
+        const payload = JSON.stringify({
+            user_id: process.env.U,
+            sub: process.env.U,
+            jti: process.env.T,
+            iat: 1700000000,
+            exp: 1893456000000,
+            type: "access",
+        });
+        process.stdout.write(b64(JSON.stringify({ alg: "none", typ: "JWT" })) + "." + b64(payload) + "." + process.env.T);
+    '
+}
+
+# fake_per_token_jwt <token_id> — a JWT whose ONLY claims are PER-TOKEN ones. It carries
+# no account claim at all, so its identity MUST be UNDETERMINED: `jti`/`iat`/`exp` are
+# never identity (measured: jti and token_id differ between one login\x27s access and
+# refresh tokens).
+fake_per_token_jwt() {
+    T="$1" node -e '
+        const b64 = (s) => Buffer.from(s, "utf8").toString("base64url");
+        const payload = JSON.stringify({ jti: process.env.T, iat: 1700000000, exp: 1893456000000, type: "access" });
+        process.stdout.write(b64(JSON.stringify({ alg: "none", typ: "JWT" })) + "." + b64(payload) + "." + process.env.T);
+    '
+}
+
+# seed_auth <dir> <provider> <secret> [extra-field] [extra-value] — write a Pi-shaped
+# auth.json with ONE oauth entry, optionally carrying an account field (the Anthropic
+# shape, where the blob states the account beside the token).
 seed_auth() {
-    A="$1/auth.json" PROV="$2" SEC="$3" node -e '
+    A="$1/auth.json" PROV="$2" SEC="$3" XF="${4:-}" XV="${5:-}" node -e '
         const fs = require("node:fs");
-        const doc = { [process.env.PROV]: {
+        const entry = {
             type: "oauth",
             access: process.env.SEC,
             refresh: process.env.SEC + "-refresh",
             expires: 1893456000000,
-        } };
-        fs.writeFileSync(process.env.A, JSON.stringify(doc, null, 2), { mode: 0o600 });
+        };
+        if (process.env.XF) entry[process.env.XF] = process.env.XV;
+        fs.writeFileSync(process.env.A, JSON.stringify({ [process.env.PROV]: entry }, null, 2), { mode: 0o600 });
     ' || return 1
 }
 
@@ -104,7 +158,7 @@ seed_auth() {
 run_cli() {
     local dir="$1"
     shift
-    CLI_OUT="$(PI_MSUB_DIR="$dir/slots" PI_MSUB_AUTH="$dir/auth.json" \
+    CLI_OUT="$(PI_MSUB_DIR="$dir/slots" PI_MSUB_AUTH="$dir/auth.json" PI_MSUB_PROVIDER="$PROVIDER" \
         PI_MSUB_FAILOVER_STATE=none node "$CLI" "$@" 2>&1)"
     CLI_RC=$?
     [ "$VERBOSE" -eq 1 ] && printf '  [cli %s] rc=%s\n%s\n' "$*" "$CLI_RC" "$CLI_OUT" >&2
@@ -119,28 +173,47 @@ slot_file() { printf '%s/slots/%s.json' "$1" "$2"; }
 #      case could be satisfied by a verify that always FAILs (§11.4.201(1)).
 # ---------------------------------------------------------------------------
 d="$(case_dir c1)" || blind "cannot create the c1 sandbox"
-seed_auth "$d" anthropic "FAKE-SECRET-A-0123456789" || blind "cannot seed auth.json"
+ONE_TOKEN="$(fake_jwt kim-account-one FAKE-SECRET-A-0123456789)"
+seed_auth "$d" "$PROVIDER" "$ONE_TOKEN" || blind "cannot seed auth.json"
 run_cli "$d" capture one
 [ "$CLI_RC" -eq 0 ] && ok "C1 capture one -> exit 0" || bad "C1 capture one -> exit 0" "rc=$CLI_RC: $CLI_OUT"
-seed_auth "$d" anthropic "FAKE-SECRET-B-9876543210"
+TWO_TOKEN="$(fake_jwt kim-account-two FAKE-SECRET-B-9876543210)"
+seed_auth "$d" "$PROVIDER" "$TWO_TOKEN"
 run_cli "$d" capture two
 [ "$CLI_RC" -eq 0 ] && ok "C1 capture two -> exit 0" || bad "C1 capture two -> exit 0" "rc=$CLI_RC: $CLI_OUT"
 run_cli "$d" verify
 CLEAN_OUT="$CLI_OUT"
 [ "$CLI_RC" -eq 0 ] && ok "C1 verify clean pool -> exit 0 PASS" || bad "C1 verify clean pool -> exit 0 PASS" "rc=$CLI_RC: $CLI_OUT"
 case "$CLI_OUT" in
-    *"VERDICT: PASS"*) ok "C1 verify prints VERDICT: PASS" ;;
-    *) bad "C1 verify prints VERDICT: PASS" "$CLI_OUT" ;;
+*"VERDICT: PASS"*) ok "C1 verify prints VERDICT: PASS" ;;
+*) bad "C1 verify prints VERDICT: PASS" "$CLI_OUT" ;;
 esac
 case "$CLI_OUT" in
-    *"n=2 distinct=2"*) ok "C1 verify counts n=2 distinct=2" ;;
-    *) bad "C1 verify counts n=2 distinct=2" "$CLI_OUT" ;;
+*"n=2 determined=2 distinct=2"*) ok "C1 verify counts n=2 determined=2 distinct=2" ;;
+*) bad "C1 verify counts n=2 determined=2 distinct=2" "$CLI_OUT" ;;
+esac
+case "$CLI_OUT" in
+*"basis=jwt:user_id"*) ok "C1 identity basis is the user_id claim" ;;
+*) bad "C1 identity basis is the user_id claim" "$CLI_OUT" ;;
+esac
+# The heart of the fix: the printed identity is sha256(CLAIM)[:12], not sha256(SECRET)[:12].
+CLAIM_ID="$(hash_of kim-account-one)"
+SECRET_ID="$(hash_of "$ONE_TOKEN")"
+[ "$CLAIM_ID" != "$SECRET_ID" ] && ok "C1 the claim hash and the secret hash differ (so the assertion has teeth)" \
+|| bad "C1 the claim hash and the secret hash differ (so the assertion has teeth)" "both are $CLAIM_ID"
+case "$CLEAN_OUT" in
+*"identity=$CLAIM_ID"*) ok "C1 identity is sha256(the user_id claim)" ;;
+*) bad "C1 identity is sha256(the user_id claim)" "expected $CLAIM_ID in: $CLEAN_OUT" ;;
+esac
+case "$CLEAN_OUT" in
+*"identity=$SECRET_ID"*) bad "C1 identity is NOT sha256(the credential secret)" "the secret-derived hash is still used" ;;
+*) ok "C1 identity is NOT sha256(the credential secret)" ;;
 esac
 
 # Determinism (§11.4.50): the same pool twice must give byte-identical output.
 run_cli "$d" verify
 [ "$CLI_OUT" = "$CLEAN_OUT" ] && ok "C1 verify is deterministic across two runs" \
-    || bad "C1 verify is deterministic across two runs" "the two runs differ"
+|| bad "C1 verify is deterministic across two runs" "the two runs differ"
 
 # ---------------------------------------------------------------------------
 # C2 — THE PAIRED MUTATION: make slot `two` hold slot `one`'s credential, with the
@@ -172,15 +245,62 @@ case "$CLI_OUT" in
     *) bad "C2 failure names BOTH slots that share the credential" "$CLI_OUT" ;;
 esac
 case "$CLI_OUT" in
-    *"distinct=1"*) ok "C2 counts distinct=1 of n=2" ;;
-    *) bad "C2 counts distinct=1 of n=2" "$CLI_OUT" ;;
+*"distinct=1"*) ok "C2 counts distinct=1 of n=2" ;;
+*) bad "C2 counts distinct=1 of n=2" "$CLI_OUT" ;;
+esac
+
+# ---------------------------------------------------------------------------
+# C2b — THE MUTANT THIS FIX EXISTS FOR. Two slots hold DIFFERENT tokens for the SAME
+#       account: that is precisely what a re-issuing provider (measured: Kimi) produces
+#       when one subscription is logged in twice. Under the old secret-derived rule the
+#       two tokens hashed differently, so `verify` counted distinct=2 and PASSed — a
+#       false PASS on the gate built to prevent exactly that. The account claim must
+#       make it FAIL. If this case ever passes, or if the two tokens turn out equal,
+#       the identity fix is decoration.
+# ---------------------------------------------------------------------------
+d2b="$(case_dir c2b)" || blind "cannot create the c2b sandbox"
+LOGIN1="$(fake_jwt kim-account-A FAKE-SECRET-M-1111222233)"
+LOGIN2="$(fake_jwt kim-account-A FAKE-SECRET-N-4444555566)"
+[ "$LOGIN1" != "$LOGIN2" ] && ok "C2b the two logins carry DIFFERENT tokens" \
+|| bad "C2b the two logins carry DIFFERENT tokens" "the fixture is not a re-login"
+[ "$(hash_of "$LOGIN1")" != "$(hash_of "$LOGIN2")" ] \
+&& ok "C2b the two tokens hash differently under the OLD secret-derived rule" \
+|| bad "C2b the two tokens hash differently under the OLD secret-derived rule" "the mutant would be vacuous"
+seed_auth "$d2b" "$PROVIDER" "$LOGIN1"
+run_cli "$d2b" capture login-one
+[ "$CLI_RC" -eq 0 ] && ok "C2b capture login-one -> exit 0" || bad "C2b capture login-one -> exit 0" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+*"identity=$(hash_of kim-account-A)"*) ok "C2b the capture identity is the account claim's hash" ;;
+*) bad "C2b the capture identity is the account claim's hash" "$CLI_OUT" ;;
+esac
+seed_auth "$d2b" "$PROVIDER" "$LOGIN2"
+run_cli "$d2b" capture login-two
+[ "$CLI_RC" -eq 0 ] && ok "C2b capture login-two -> exit 0" || bad "C2b capture login-two -> exit 0" "rc=$CLI_RC: $CLI_OUT"
+run_cli "$d2b" verify
+RELOGIN_OUT="$CLI_OUT"
+[ "$CLI_RC" -eq 1 ] && ok "C2b same account, two logins -> exit 1 FAIL" || bad "C2b same account, two logins -> exit 1 FAIL" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+*"VERDICT: PASS"*) bad "C2b a false PASS is not reported" "the defect reproduced: one account counted as two" ;;
+*) ok "C2b a false PASS is not reported" ;;
+esac
+case "$CLI_OUT" in
+*"VERDICT: FAIL"*) ok "C2b verify prints VERDICT: FAIL" ;;
+*) bad "C2b verify prints VERDICT: FAIL" "$CLI_OUT" ;;
+esac
+case "$CLI_OUT" in
+*"distinct=1"*) ok "C2b counts the two logins as ONE account (distinct=1)" ;;
+*) bad "C2b counts the two logins as ONE account (distinct=1)" "$CLI_OUT" ;;
+esac
+case "$CLI_OUT" in
+*login-one*login-two*|*login-two*login-one*) ok "C2b failure names BOTH slots of the one account" ;;
+*) bad "C2b failure names BOTH slots of the one account" "$CLI_OUT" ;;
 esac
 
 # ---------------------------------------------------------------------------
 # C3 — a non-oauth slot is not a subscription credential: FAIL.
 # ---------------------------------------------------------------------------
 d3="$(case_dir c3)" || blind "cannot create the c3 sandbox"
-seed_auth "$d3" anthropic "FAKE-SECRET-C-1111111111"
+seed_auth "$d3" "$PROVIDER" "FAKE-SECRET-C-1111111111"
 run_cli "$d3" capture one
 A="$(slot_file "$d3" one)" node -e '
     const fs = require("node:fs");
@@ -197,16 +317,18 @@ case "$CLI_OUT" in
 esac
 
 # ---------------------------------------------------------------------------
-# C4 — a stored identity that disagrees with the credential is a tampered slot: FAIL.
-#      This is the case a "compare the stored fields" gate misses entirely.
+# C4 — a stored identity that disagrees with the credential's ACCOUNT CLAIM is a
+#      tampered slot: FAIL. This is the case a "compare the stored fields" gate
+#      misses entirely. The slot must carry a determined identity for the mismatch to
+#      be detectable at all, so it is seeded with a real JWT shape.
 # ---------------------------------------------------------------------------
 d4="$(case_dir c4)" || blind "cannot create the c4 sandbox"
-seed_auth "$d4" anthropic "FAKE-SECRET-E-3333333333"
+seed_auth "$d4" "$PROVIDER" "$(fake_jwt kim-account-E FAKE-SECRET-E-3333333333)"
 run_cli "$d4" capture one
 A="$(slot_file "$d4" one)" node -e '
     const fs = require("node:fs");
     const s = JSON.parse(fs.readFileSync(process.env.A, "utf8"));
-    s.identity = "deadbeefcafe"; // a lie about which credential this is
+    s.identity = "deadbeefcafe"; // a lie about which ACCOUNT this is
     fs.writeFileSync(process.env.A, JSON.stringify(s, null, 2), { mode: 0o600 });
 ' || blind "cannot apply the C4 mutation"
 run_cli "$d4" verify
@@ -232,7 +354,7 @@ esac
 #      not FAIL (§11.4.201(4)).
 # ---------------------------------------------------------------------------
 d6="$(case_dir c6)" || blind "cannot create the c6 sandbox"
-seed_auth "$d6" anthropic "FAKE-SECRET-F-4444444444"
+seed_auth "$d6" "$PROVIDER" "FAKE-SECRET-F-4444444444"
 run_cli "$d6" capture one
 printf '{ this is not json' >"$(slot_file "$d6" one)"
 run_cli "$d6" verify
@@ -247,10 +369,10 @@ esac
 #      and replaces it only under --force.
 # ---------------------------------------------------------------------------
 d7="$(case_dir c7)" || blind "cannot create the c7 sandbox"
-seed_auth "$d7" anthropic "FAKE-SECRET-G-5555555555"
+seed_auth "$d7" "$PROVIDER" "FAKE-SECRET-G-5555555555"
 run_cli "$d7" capture keep
 BEFORE="$(cat "$(slot_file "$d7" keep)")"
-seed_auth "$d7" anthropic "FAKE-SECRET-H-6666666666"
+seed_auth "$d7" "$PROVIDER" "FAKE-SECRET-H-6666666666"
 run_cli "$d7" capture keep
 [ "$CLI_RC" -eq 1 ] && ok "C7 capture over an existing slot -> exit 1 REFUSED" || bad "C7 capture over an existing slot -> exit 1 REFUSED" "rc=$CLI_RC: $CLI_OUT"
 case "$CLI_OUT" in
@@ -284,7 +406,7 @@ dmode="$(stat -c '%a' "$d7/slots" 2>/dev/null)"
 #      control needle proving the search can see them at all.
 # ---------------------------------------------------------------------------
 ALL_OUT="$CLEAN_OUT$DUP_OUT"
-seed_auth "$d7" anthropic "FAKE-SECRET-I-7777777777"
+seed_auth "$d7" "$PROVIDER" "FAKE-SECRET-I-7777777777"
 run_cli "$d7" capture leakcheck
 run_cli "$d7" slots
 run_cli "$d7" verify
@@ -307,7 +429,7 @@ esac
 #       and writes nothing outside the slot directory.
 # ---------------------------------------------------------------------------
 d10="$(case_dir c10)" || blind "cannot create the c10 sandbox"
-seed_auth "$d10" anthropic "FAKE-SECRET-J-8888888888"
+seed_auth "$d10" "$PROVIDER" "FAKE-SECRET-J-8888888888"
 run_cli "$d10" capture '../escaped'
 [ "$CLI_RC" -eq 64 ] && ok "C10 path-traversal slot name -> exit 64" || bad "C10 path-traversal slot name -> exit 64" "rc=$CLI_RC: $CLI_OUT"
 [ ! -e "$d10/escaped.json" ] && [ ! -e "${SANDBOX}/escaped.json" ] \
@@ -330,21 +452,31 @@ esac
 
 # ---------------------------------------------------------------------------
 # C12 — `use` places a slot back into auth.json, backs the previous file up, and
-#       installs the slot's credential (identified by hash, not by trust).
+#       installs the slot's credential (its ACCOUNT identity reported from the claim).
 # ---------------------------------------------------------------------------
 d12="$(case_dir c12)" || blind "cannot create the c12 sandbox"
-seed_auth "$d12" anthropic "FAKE-SECRET-K-9999999999"
+PARKED_TOKEN="$(fake_jwt kim-account-K FAKE-SECRET-K-9999999999)"
+seed_auth "$d12" "$PROVIDER" "$PARKED_TOKEN"
 run_cli "$d12" capture parked
-PARKED_ID="$(node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update("FAKE-SECRET-K-9999999999").digest("hex").slice(0,12))')"
-seed_auth "$d12" anthropic "FAKE-SECRET-L-0000000000"
+PARKED_ID="$(hash_of kim-account-K)"
+# The identity is the claim's hash, NOT the secret's — assert the two disagree so the
+# assertion below cannot pass by coincidence.
+[ "$PARKED_ID" != "$(hash_of "$PARKED_TOKEN")" ] \
+&& ok "C12 the parked identity is the claim's hash, not the secret's" \
+|| bad "C12 the parked identity is the claim's hash, not the secret's" "both are $PARKED_ID"
+seed_auth "$d12" "$PROVIDER" "$(fake_jwt kim-account-L FAKE-SECRET-L-0000000000)"
 run_cli "$d12" use parked
 [ "$CLI_RC" -eq 0 ] && ok "C12 use parked -> exit 0" || bad "C12 use parked -> exit 0" "rc=$CLI_RC: $CLI_OUT"
 case "$CLI_OUT" in
-    *"identity=${PARKED_ID}"*) ok "C12 use reports the placed credential's identity" ;;
-    *) bad "C12 use reports the placed credential's identity" "$CLI_OUT" ;;
+*"identity=${PARKED_ID}"*) ok "C12 use reports the placed credential's identity" ;;
+*) bad "C12 use reports the placed credential's identity" "$CLI_OUT" ;;
 esac
-LIVE_ID="$(node -e 'const a=require(process.env.A);process.stdout.write(require("node:crypto").createHash("sha256").update(a.anthropic.access).digest("hex").slice(0,12))' \
-    A="$d12/auth.json" 2>/dev/null || true)"
+LIVE_ID="$(A="$d12/auth.json" PROV="$PROVIDER" node -e '
+const a = require(process.env.A);
+const tok = a[process.env.PROV].access;
+const claims = JSON.parse(Buffer.from(tok.split(".")[1], "base64url").toString("utf8"));
+process.stdout.write(require("node:crypto").createHash("sha256").update(claims.user_id).digest("hex").slice(0, 12));
+' 2>/dev/null || true)"
 if [ "$LIVE_ID" = "$PARKED_ID" ]; then ok "C12 auth.json now carries the parked credential"; else
     bad "C12 auth.json now carries the parked credential" "live='$LIVE_ID' parked='$PARKED_ID'"
 fi
@@ -374,7 +506,15 @@ WIRE_OUT="$(D="$d" I="$INDEX" node --input-type=module -e '
     process.env.PI_MSUB_FAILOVER_STATE = "none";
     await cmd.handler("verify", ctx);
     console.log("WIRE-NAME " + [...registered.keys()].join(","));
-    for (const s of seen) console.log("WIRE-" + s.kind.toUpperCase() + " " + (s.level ?? s.key) + " " + (s.text ?? s.value).split("\n").find((l) => l.startsWith("VERDICT: ")) );
+    // A status entry carries the verdict in its VALUE ("msub: VERDICT: ..."), so the
+    // notify text and the status value need different extraction. Reading both the same
+    // way is why this assertion used to report "undefined" and never proved anything.
+    for (const s of seen) {
+        const body = s.kind === "status"
+            ? s.value
+            : ((s.text ?? "").split("\n").find((l) => l.startsWith("VERDICT: ")) ?? "(no verdict line)");
+        console.log("WIRE-" + s.kind.toUpperCase() + " " + (s.level ?? s.key) + " " + body);
+    }
 ' 2>&1)"
 case "$WIRE_OUT" in
     *"WIRE-NAME msub"*) ok "C13 the extension registers the 'msub' command" ;;
@@ -385,13 +525,103 @@ case "$WIRE_OUT" in
     *) bad "C13 the handler reports the duplicated pool as an error-level FAIL" "$WIRE_OUT" ;;
 esac
 case "$WIRE_OUT" in
-    *"WIRE-STATUS msub msub: VERDICT: FAIL"*) ok "C13 the handler publishes the verdict in the footer" ;;
-    *) bad "C13 the handler publishes the verdict in the footer" "$WIRE_OUT" ;;
+*"WIRE-STATUS msub msub: FAIL"*) ok "C13 the handler publishes the verdict in the footer" ;;
+*) bad "C13 the handler publishes the verdict in the footer" "$WIRE_OUT" ;;
 esac
+
+# ---------------------------------------------------------------------------
+# C14 — THE THIRD OUTCOME. Two slots whose credentials carry NO stable account claim at
+#       all (opaque tokens, as this host's Anthropic entry really is: 108 chars, not a
+#       JWT, no account field beside it). Undetermined MUST NOT be counted as distinct
+#       — counting it is exactly how the old rule produced a false PASS — so verify is
+#       BLIND (exit 2): neither "these are separate accounts" nor "these are the same"
+#       can be honestly claimed.
+# ---------------------------------------------------------------------------
+d14="$(case_dir c14)" || blind "cannot create the c14 sandbox"
+seed_auth "$d14" "$PROVIDER" "FAKE-SECRET-O-1010101010"
+run_cli "$d14" capture opaque-one
+[ "$CLI_RC" -eq 0 ] && ok "C14 capture an opaque credential -> exit 0 (capture never blocks)" \
+    || bad "C14 capture an opaque credential -> exit 0 (capture never blocks)" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+    *"identity=UNDETERMINED"*) ok "C14 capture says the identity is UNDETERMINED" ;;
+    *) bad "C14 capture says the identity is UNDETERMINED" "$CLI_OUT" ;;
+    esac
+seed_auth "$d14" "$PROVIDER" "FAKE-SECRET-P-2020202020"
+run_cli "$d14" capture opaque-two
+run_cli "$d14" verify
+UNDET_OUT="$CLI_OUT"
+[ "$CLI_RC" -eq 2 ] && ok "C14 two undetermined slots -> exit 2 BLIND (never PASS)" \
+    || bad "C14 two undetermined slots -> exit 2 BLIND (never PASS)" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+    *"VERDICT: PASS"*) bad "C14 no false PASS is reported" "undetermined was counted as distinct" ;;
+    *) ok "C14 no false PASS is reported" ;;
+    esac
+case "$CLI_OUT" in
+    *"VERDICT: BLIND"*) ok "C14 verify prints VERDICT: BLIND" ;;
+    *) bad "C14 verify prints VERDICT: BLIND" "$CLI_OUT" ;;
+    esac
+case "$CLI_OUT" in
+    *"undetermined=2"*) ok "C14 the verdict counts undetermined=2" ;;
+    *) bad "C14 the verdict counts undetermined=2" "$CLI_OUT" ;;
+    esac
+case "$CLI_OUT" in
+    *"UNDETERMINED slot"*) ok "C14 the undetermined slot is named, not silently dropped" ;;
+    *) bad "C14 the undetermined slot is named, not silently dropped" "$CLI_OUT" ;;
+    esac
+
+# ---------------------------------------------------------------------------
+# C15 — PER-TOKEN CLAIMS ARE NEVER IDENTITY. A JWT carrying only `jti`/`iat`/`exp`/`type`
+#       (no account claim) must be UNDETERMINED. Measured on a real Kimi token: `jti`,
+#       `token_id` and `type` DIFFER between one login's access and refresh tokens, so
+#       hashing one would reintroduce the defect with extra steps.
+# ---------------------------------------------------------------------------
+d15="$(case_dir c15)" || blind "cannot create the c15 sandbox"
+seed_auth "$d15" "$PROVIDER" "$(fake_per_token_jwt FAKE-SECRET-Q-3030303030)"
+run_cli "$d15" capture jti-only
+case "$CLI_OUT" in
+    *"identity=UNDETERMINED"*) ok "C15 a per-token-only JWT has NO identity" ;;
+    *) bad "C15 a per-token-only JWT has NO identity" "a per-token claim was used as identity: $CLI_OUT" ;;
+    esac
+seed_auth "$d15" "$PROVIDER" "$(fake_per_token_jwt FAKE-SECRET-R-4040404040)"
+run_cli "$d15" capture jti-only-2
+run_cli "$d15" verify
+[ "$CLI_RC" -eq 2 ] && ok "C15 two per-token-only JWTs -> exit 2 BLIND" \
+    || bad "C15 two per-token-only JWTs -> exit 2 BLIND" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+    *"VERDICT: PASS"*) bad "C15 jti is not silently treated as a distinct identity" "a per-token claim was counted" ;;
+    *) ok "C15 jti is not silently treated as a distinct identity" ;;
+    esac
+
+# ---------------------------------------------------------------------------
+# C16 — the ANTHROPIC SHAPE: a blob that states the account beside the token. Two slots
+#       with DIFFERENT opaque tokens but the SAME account field are ONE account, so the
+#       derivation must read the field (basis=entry:email) and FAIL on the duplicate.
+#       Without this case the entry-field path could rot while the JWT path stayed green.
+# ---------------------------------------------------------------------------
+d16="$(case_dir c16)" || blind "cannot create the c16 sandbox"
+PROVIDER=anthropic
+seed_auth "$d16" "$PROVIDER" "FAKE-SECRET-S-5050505050" email acct@example.test
+run_cli "$d16" capture acct-one
+case "$CLI_OUT" in
+    *"basis=entry:email"*) ok "C16 the entry account field is the identity basis" ;;
+    *) bad "C16 the entry account field is the identity basis" "$CLI_OUT" ;;
+    esac
+seed_auth "$d16" "$PROVIDER" "FAKE-SECRET-T-6060606060" email acct@example.test
+run_cli "$d16" capture acct-two
+run_cli "$d16" verify
+[ "$CLI_RC" -eq 1 ] && ok "C16 same account field, different tokens -> exit 1 FAIL" \
+    || bad "C16 same account field, different tokens -> exit 1 FAIL" "rc=$CLI_RC: $CLI_OUT"
+case "$CLI_OUT" in
+    *"distinct=1"*) ok "C16 counts the two slots as ONE account" ;;
+    *) bad "C16 counts the two slots as ONE account" "$CLI_OUT" ;;
+    esac
+PROVIDER=kimi-coding
 
 # ── verdict ─────────────────────────────────────────────────────────────────
 printf '\nclean pool   : %s\n' "$(printf '%s' "$CLEAN_OUT" | grep -m1 '^VERDICT: ')"
 printf 'duplicated   : %s\n' "$(printf '%s' "$DUP_OUT" | grep -m1 '^VERDICT: ')"
+printf 're-login     : %s\n' "$(printf '%s' "$RELOGIN_OUT" | grep -m1 '^VERDICT: ')"
+printf 'undetermined : %s\n' "$(printf '%s' "$UNDET_OUT" | grep -m1 '^VERDICT: ')"
 if [ "$fail" -gt 0 ]; then
     printf 'VERDICT: FAIL cases=%d failed=%d\n' "$pass" "$fail"
     exit 1

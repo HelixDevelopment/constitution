@@ -675,10 +675,40 @@ RB_VERDICT=""     # PASS | FAIL | UNCONFIRMED, set by read_back / the rb_fetch_*
 RB_DETAIL=""      # the detail that travels with it
 RB_FETCHED=0       # 1 only when a release object is sitting in $RUN_TMP/rb.json ready to be judged
 RB_PRE=no          # yes | no | na — what the release class claims about the pre-release flag
+# A renamed repository is a LIVE state of this project's own upstreams, so the read-back MUST follow it:
+# `vasic-digital/HelixConstitution` was renamed to `vasic-digital/helix_constitution` and the API answers a
+# deterministic 301 on every read (measured 2026-12-07: `301 → /repositories/1250168567`, N=3). Without -L the
+# read-back received the 301 ITSELF, fell into a fetcher's `*)` catch-all and reported UNCONFIRMED — a
+# §11.4.201(2) false negative in which the INSTRUMENT, not the provider, was blind, while the create (which
+# follows the redirect) worked. Hence two rules: follow redirects, and if a 3xx still comes back (the budget
+# below exhausted, or a 3xx with no Location) name it through rb_redirect_verdict — never a catch-all.
+RB_MAX_REDIRS="${RELEASE_READBACK_MAX_REDIRS:-5}"; case "$RB_MAX_REDIRS" in ''|*[!0-9]*) RB_MAX_REDIRS=5 ;; esac
 
 rb_curl() { # out-file url [curl args...] -> the HTTP status, or an empty string when no answer arrived
     local out="$1" url="$2"; shift 2
-    curl -sS -o "$out" -w '%{http_code}' --max-time 30 "$@" "$url" 2>/dev/null
+    local w
+    # -L follows 301/302/303/307/308, so what gets judged is the status of the RELEASE OBJECT and not of the
+    # redirect notice; %{redirect_url} is captured so an unfollowable redirect can be NAMED rather than guessed.
+    w="$(curl -sS -L --max-redirs "$RB_MAX_REDIRS" -o "$out" \
+            -w '%{http_code} %{redirect_url}' --max-time 30 "$@" "$url" 2>/dev/null)"
+    # The redirect target travels through a FILE, not a variable: every caller runs this inside a command
+    # substitution, and a variable set in a subshell never reaches the caller — a global would read as empty
+    # for ever and the 3xx detail would silently lose the one fact it exists to report (measured: exactly that).
+    printf '%s' "${w#* }" >"$out.redirect"
+    printf '%s' "${w%% *}"
+}
+
+rb_redirect_verdict() { # status redirect-url-file -> RB_VERDICT/RB_DETAIL for a 3xx the read-back could not follow
+    # An unfollowed redirect is a STALE SLOT, not a statement about the release: the detail says so in as many
+    # words, so this FAIL can never be read as 'the release is absent' and the cause is not left to be guessed.
+    local code="$1" loc=""
+    [ -s "$2" ] && loc="$(cat "$2" 2>/dev/null)"
+    RB_VERDICT=FAIL
+    if [ -n "$loc" ]; then
+        RB_DETAIL="the read-back was NOT performed: the endpoint answers HTTP $code redirecting to $loc and that redirect could not be followed (RELEASE_READBACK_MAX_REDIRS=$RB_MAX_REDIRS) — the configured slot is stale (the repository was renamed upstream), which is NOT a verdict on the release; point TARGET at the canonical name"
+    else
+        RB_DETAIL="the read-back was NOT performed: the endpoint answers HTTP $code and reported no redirect target, so there is nothing to follow — the configured slot or the API base is wrong, which is NOT a verdict on the release"
+    fi
 }
 
 rb_get_json() { # out-file url [args...] -> the last HTTP status (retried only when NO answer arrived)
@@ -816,6 +846,7 @@ rb_fetch_github() { # base slot token
         200) RB_FETCHED=1; return 0 ;;
         404) ;;                                  # absent — or a DRAFT, which is invisible here
         '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        3??) rb_redirect_verdict "$code" "$RUN_TMP/rb.json.redirect"; return 0 ;;
         *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
     esac
     # A DRAFT is invisible to GET /releases/tags/<tag> (measured: scripts/forge/providers/github.sh), so the
@@ -856,6 +887,7 @@ rb_fetch_gitlab() { # base encoded-project token
         200) RB_FETCHED=1 ;;
         404) RB_VERDICT=FAIL; RB_DETAIL="the create succeeded, but no release is readable at projects/$2/releases/$TAG (HTTP 404)" ;;
         '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)" ;;
+        3??) rb_redirect_verdict "$code" "$RUN_TMP/rb.json.redirect" ;;
         *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code" ;;
     esac
     return 0
@@ -877,6 +909,7 @@ rb_fetch_gitea() { # base slot token
                  RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404)"
              fi ;;
         '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)" ;;
+        3??) rb_redirect_verdict "$code" "$RUN_TMP/rb.json.redirect" ;;
         *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code" ;;
     esac
     return 0
@@ -890,6 +923,7 @@ rb_fetch_gitverse() { # base slot token
         200) RB_FETCHED=1; return 0 ;;
         404) ;;
         '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        3??) rb_redirect_verdict "$code" "$RUN_TMP/rb.json.redirect"; return 0 ;;
         *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
     esac
     lcode="$(rb_get_json "$RUN_TMP/rb_list.json" "${1%/}/repos/$2/releases?per_page=1" \
@@ -914,12 +948,14 @@ rb_fetch_gitee() { # base slot token
         200) RB_FETCHED=1; return 0 ;;
         404) ;;
         '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        3??) rb_redirect_verdict "$code" "$RUN_TMP/rb.json.redirect"; return 0 ;;
         *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
     esac
     lcode="$(rb_get_json "$RUN_TMP/rb_list.json" "${1%/}/repos/$2/releases?per_page=1&$q")"
     case "$lcode" in
         200) RB_VERDICT=FAIL
              RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404) while the release list IS readable — the release is absent" ;;
+        3??) rb_redirect_verdict "$lcode" "$RUN_TMP/rb_list.json.redirect" ;;
         *)   RB_VERDICT=UNCONFIRMED
              RB_DETAIL="Gitee's release read endpoints are unmeasured in this project: the create was accepted, but neither read path answered 200, so publication could not be confirmed" ;;
     esac
@@ -973,6 +1009,7 @@ PY
                  RB_DETAIL="the create succeeded, but no release for tag $TAG appears in GitFlic's paged release list" ;;
             '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back list request got no HTTP answer (the create may have landed)" ;;
             404) RB_VERDICT=UNCONFIRMED; RB_DETAIL="GitFlic answered 404 for its paged release list (endpoint assumption unmeasured), so the create could not be confirmed" ;;
+            3??) rb_redirect_verdict "$code" "$RUN_TMP/rb_page.json.redirect" ;;
             *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back list answered HTTP $code" ;;
         esac
         return 0

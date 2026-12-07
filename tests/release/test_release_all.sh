@@ -316,6 +316,9 @@ out = None
 method = 'GET'
 url = ''
 data = None
+follow = False
+max_redirs = 5
+wfmt = '%{http_code}'
 i = 0
 while i < len(args):
     a = args[i]
@@ -323,10 +326,19 @@ while i < len(args):
         out = args[i + 1]; i += 2; continue
     if a == '-X':
         method = args[i + 1]; i += 2; continue
-    if a in ('-w', '-H', '--max-time', '--connect-timeout', '-u'):
+    if a == '--max-redirs':
+        try:
+            max_redirs = int(args[i + 1])
+        except (IndexError, ValueError):
+            max_redirs = 0
+        i += 2; continue
+    if a == '-w':
+        wfmt = args[i + 1] if i + 1 < len(args) else ''
+        i += 2; continue
+    if a in ('-H', '--max-time', '--connect-timeout', '-u'):
         i += 2; continue
     if a == '-L':
-        i += 1; continue
+        follow = True; i += 1; continue
     if a == '--data-binary':
         v = args[i + 1]; i += 2
         if v.startswith('@') and os.path.exists(v[1:]):
@@ -369,10 +381,13 @@ def sent_body():
     return 'body the stub provider received'
 
 
-def emit(code, obj):
+def emit(code, obj, location=''):
     if out:
         open(out, 'w').write(json.dumps(obj) if not isinstance(obj, str) else obj)
-    sys.stdout.write(str(code))
+    # real `curl -w` writes out EXACTLY the fields the caller asked for, so the stub does too: a caller that
+    # asks for `%{http_code} %{redirect_url}` gets both, and one that asks for `%{http_code}` gets the status
+    # alone (a stub that always printed both made the status read as '201 ' and broke the create path).
+    sys.stdout.write(('%s %s' % (code, location)) if 'redirect_url' in wfmt else str(code))
     sys.exit(0)
 
 
@@ -404,6 +419,15 @@ except Exception:
     n = 0
 n += 1
 open(COUNTER, 'w').write(str(n))
+
+# A RENAMED repository answers 301 to its OLD name (measured: `vasic-digital/HelixConstitution` moved to
+# `vasic-digital/helix_constitution`). The stub models curl exactly, because the read-back's whole job is to
+# tell these three states apart: without -L the 301 and its Location ARE the answer; with -L the redirect is
+# followed and the release object is the answer; with the redirect budget exhausted the 3xx survives even
+# under -L. A stub that ignored -L could not distinguish them and would hide the very defect it tests.
+rloc = scen.get('redirect_location', 'https://api.stub.invalid/repositories/1250168567/releases/tags/' + tag)
+if scen.get('redirect_code') and (not follow or max_redirs < 1 or scen.get('redirect_loop')):
+    emit(scen['redirect_code'], {'message': 'Moved Permanently'}, rloc)
 
 if '/release/' in url and url.rstrip('/').rsplit('/', 1)[-1].isdigit():
     emit(scen.get('detail_code', '200'), merged(scen.get('detail_body')))
@@ -661,6 +685,61 @@ if [ "$MUTP_RC" -eq 0 ]; then
     esac
 else
     bad "could not apply the read-back mutation (anchor moved) — read-back adequacy is UNCONFIRMED"
+fi
+
+# ---- a RENAMED repository: a 301 on the read-back must be FOLLOWED, never absorbed by a catch-all ----
+# The defect this closes (measured 2026-12-05): `vasic-digital/HelixConstitution` was renamed upstream to
+# `vasic-digital/helix_constitution`, so the read-back GET answered a deterministic 301. `rb_curl` passed no
+# `-L`, the 301 fell into `rb_fetch_github`'s `*)` catch-all and the platform reported UNCONFIRMED for ever
+# while the run still exited 0 — a §11.4.201(2) false NEGATIVE: the instrument, not the provider, was blind.
+RBR="$W/rb-redir"; rbfix "$RBR" 'github|https://old-name.stub.invalid|acme/thing|STUB_GH_TOKEN'
+out="$(rbrun "$RBR" '{"redirect_code":"301"}' 1)"
+case "$out" in
+    *"github:acme/thing: UNCONFIRMED"*) bad "github: a renamed repository (301) reports UNCONFIRMED — the read-back is blind again" ;;
+    *"github:acme/thing: PASS"*) ok "github: a 301 on the read-back is FOLLOWED and the release is verified (before the fix this was UNCONFIRMED for ever)" ;;
+    *) bad "github: a 301 on the read-back produced no verdict" ;;
+esac
+# ... and a redirect that CANNOT be followed (budget exhausted, or a 3xx with no Location) is a NAMED failure
+# about the configured slot, never a silent catch-all UNCONFIRMED: the blindness must not be able to hide in a
+# generic "answered HTTP <code>" again.
+out="$(rbrun "$RBR" '{"redirect_code":"301","redirect_loop":true}' 1)"
+case "$out" in
+    *"github:acme/thing: UNCONFIRMED"*) bad "github: an unfollowable 3xx is still UNCONFIRMED — the catch-all absorbed it again" ;;
+    *repositories/1250168567*"NOT a verdict on the release"*)
+        ok "github: an unfollowed 3xx is a NAMED failure that says it is not a verdict on the release AND names the redirect target" ;;
+    *"github:acme/thing: FAIL"*"NOT a verdict on the release"*)
+        bad "github: the unfollowed-3xx detail did not name the redirect target (the Location was lost — a subshell-swallowed global reads as empty)" ;;
+    *) bad "github: an unfollowed 3xx was not named as the stale slot it is" ;;
+esac
+# paired mutation (§1.1): put the missing -L back and the FOLLOWED-redirect case must regress to UNCONFIRMED
+FMU="$W/rb-redir-mutant"; rbfix "$FMU" 'github|https://old-name.stub.invalid|acme/thing|STUB_GH_TOKEN'
+MUTR_RC=0
+python3 - "$FMU/scripts/release/release_all.sh" <<'PY' 2>/dev/null || MUTR_RC=$?
+import sys
+p = sys.argv[1]
+s = open(p).read()
+# the pre-fix shape: no -L, so a 301 is handed to the fetcher as-is
+old = '    w="$(curl -sS -L --max-redirs "$RB_MAX_REDIRS" -o "$out" \\'
+new = '    w="$(curl -sS --max-redirs "$RB_MAX_REDIRS" -o "$out" \\'
+if old not in s:
+    sys.exit(9)
+open(p, 'w').write(s.replace(old, new, 1))
+PY
+if [ "$MUTR_RC" -eq 0 ]; then
+    out="$(rbrun "$FMU" '{"redirect_code":"301"}' 1)"
+    case "$out" in
+        *"github:acme/thing: UNCONFIRMED"*) ok "mutant killed: with -L removed the renamed repository reports UNCONFIRMED again, which the case above rejects" ;;
+        *"github:acme/thing: PASS"*) bad "mutant NOT killed: removing -L still reported PASS on a 301" ;;
+        *) ok "mutant killed: with -L removed a 301 no longer reaches PASS (the case above rejects it)" ;;
+    esac
+    # the NAMED 3xx branch does not depend on -L: it is what a 3xx becomes when it cannot be followed
+    out="$(rbrun "$FMU" '{"redirect_code":"301","redirect_loop":true}' 1)"
+    case "$out" in
+        *"github:acme/thing: FAIL"*"NOT a verdict on the release"*) ok "the named 3xx failure holds without -L too (the two halves of the fix are independent)" ;;
+        *) bad "the named 3xx failure depended on -L, so the catch-all is still reachable" ;;
+    esac
+else
+    bad "could not apply the -L mutation (anchor moved) — the redirect fix is UNCONFIRMED"
 fi
 
 # ---- the per-project shim (scripts/release.sh) and the confirmation gate ----

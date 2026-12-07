@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 20 |
+| Revision | 21 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T00:28:34Z |
+| Last modified | 2026-12-07T15:46:35Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -565,6 +565,16 @@ The verdicts are therefore:
   1 s apart) because a provider may need a moment before a fresh object is readable; an answered
   status is never retried, so a genuine `404` is reported at once. Tune with `RELEASE_READBACK_TRIES`
   and `RELEASE_READBACK_DELAY` (both are validated: a non-numeric value falls back to the default).
+- **A redirect is followed, and a redirect that cannot be followed is NAMED.** A repository that is
+  renamed upstream answers `301` to its old name (`vasic-digital/HelixConstitution` →
+  `vasic-digital/helix_constitution`, measured 2026-12-07). Every read-back therefore sends `-L` and
+  follows up to `RELEASE_READBACK_MAX_REDIRS` (default 5) hops, so what gets judged is the RELEASE
+  OBJECT and not the redirect notice. If a `3xx` still comes back — the hop budget exhausted, or a
+  `3xx` with no `Location` — the result is a `FAIL` whose detail names the redirect target and states
+  in as many words that it is **not** a verdict on the release: the configured slot is stale, the
+  release is not missing. Before 2026-12-07 the `301` fell into the per-provider catch-all and the
+  target reported `UNCONFIRMED` for ever while the run still exited `0` — a §11.4.201(2) false
+  negative in which the instrument, not the provider, was blind.
 - **A dry run reads nothing back.** Every read-back sits inside the same `DO_IT` gate as the write.
 
 ## Platform contracts

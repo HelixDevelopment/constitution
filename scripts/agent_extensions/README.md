@@ -91,6 +91,37 @@ Docs: `docs/scripts/cm_agent_extension_surface_complete.md`,
 `docs/manuals/agent_extensions_manual.md`, `docs/faq/agent_extensions_faq.md`,
 `docs/extensions/EXTENSIONS_CATALOG.md`.
 
+### Reachability means MEASURED, not merely present (codegraph, 2026-12-07)
+
+A declaration row can name a package that is installed and still be wrong about
+the capability. The `npm:@henryqw/pi-codegraph` row (`codegraph-index`) was
+re-measured because async runner stderr carried
+`pi-codegraph: setup skipped. codegraph --version failed (timed out or killed)`,
+which reads like an absent dependency. The measurement says otherwise:
+
+| Check | Result |
+|---|---|
+| `pi list` | package registered, resolving to `~/.pi/agent/npm/node_modules/@henryqw/pi-codegraph` (v0.10.0) |
+| `codegraph --version` via Pi's own `execCommand` | `code=0 killed=false`, 164 ms, stdout `1.6.4` |
+| `codegraph` resolution on Pi's PATH | `/home/milosvasic/.local/bin/codegraph` -> `@colbymchenry/codegraph/npm-shim.js` |
+| 20-way concurrent burst of that call | 0 failures, max 561 ms |
+
+The warning is the extension's 10 s version probe being killed during a cold
+multi-runner startup burst. It is NON-FATAL: the extension catches its own
+`PrerequisitesError` and only `console.warn`s it (`codegraph.ts`, the
+`session_start` catch), so the runner continues without the index. The four
+runners that printed it were terminated together by SIGTERM
+(`process-terminal.json`: `signal=SIGTERM`, `state=unknown`,
+`reason=writer-close-unverified`) after ~8 minutes of real tool work, so their
+failure has a different cause than the warning.
+
+Consequences for anyone re-reading a row here: a package being PRESENT is not
+the claim; the claim is that the capability's entry point exits 0 through the
+path the platform actually uses. Where that is measurable, measure it and put
+the measurement in the row. The residual risk is stated in the row itself - a
+future startup burst can kill the probe again, and the row records reachability,
+not probe latency.
+
 ## Honest gaps (tracked, not hidden)
 
 1. **No platform runtime-load probe exists yet.** Every catalogue cell is
