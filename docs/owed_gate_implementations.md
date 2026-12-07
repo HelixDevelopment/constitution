@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 29 |
+| Revision | 30 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-06T21:02:29Z |
+| Last modified | 2026-12-07T19:54:51Z |
 | Status | active |
 
 ## Table of contents
@@ -1287,6 +1287,34 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Blocked on:** the inventory location and format are consuming-project DATA
   - **Paired §1.1 mutation:** a value written into the inventory; the gate MUST FAIL
 
+### §11.4.305 upstream fork-fix-contribute-return (registered 2026-12-07)
+
+Moved here on 2026-12-07 from the v74 / P4 list further down, which covers the 19 anchors of that wave and not §11.4.305; contract of OWED-GATE-210 amended and OWED-GATE-212 added after the independent review of §11.4.305.
+
+- **OWED-GATE-209** — `CM-UPSTREAM-FORK-REGISTER-COMPLETE`
+  - **Must assert:** (per §11.4.305(B)/(E)/(F)) every dependency reference that points at a fork has a fork-register row carrying every §11.4.305(F) field and an unexpired expiry, and a §11.4.270 existence-verdict row at the pin
+  - **Blocked on:** the fork register, the pin mechanisms and the expiry windows are consuming-project DATA (§11.4.35); this governance repo pins no dependency to a fork, so there is no register to read
+  - **Golden-FALSE:** a project with no fork pins
+  - **Paired §1.1 mutation:** a fork pin with no register row, a row missing a field, or a row past its expiry; the gate MUST FAIL
+
+- **OWED-GATE-210** — `CM-UPSTREAM-FORK-RETURN-PROVEN`
+  - **Must assert:** (per §11.4.305(D)) a row closed `returned-to-mainstream` cites, as its DECIDING evidence, a GREEN re-run of the original §11.4.292(E) reproduction and of the §11.4.135 guard on the mainstream pin; the platform merge state, `git merge-base --is-ancestor` and `git cherry` are recorded as supporting signals only; the return basis is `our-change-merged` or `fixed-upstream-differently` (GREEN with a failing ancestry check); a RED re-run keeps the row `fork-pinned`; a row whose candidate mainstream ref is GREEN but is still `fork-pinned` past the declared window fails
+  - **Blocked on:** needs a live hosting-platform read-back and a real fork pin, neither present in this governance repo
+  - **Golden-FALSE:** a row still `fork-pinned` with its upstream contribution open; a row closed `fixed-upstream-differently` with a GREEN re-run and a failing ancestry check
+  - **Paired §1.1 mutation:** closing a row on an ancestry check alone, without the re-run evidence; the gate MUST FAIL
+
+- **OWED-GATE-211** — `CM-UPSTREAM-FORK-NO-SILENT-PERMANENT`
+  - **Must assert:** (per §11.4.305(E)) a fork pin past its expiry, or whose upstream contribution reads `closed-unmerged` or `stale`, carries a recorded operator decision naming one of the four §11.4.305(E) outcomes; a project with fork pins declares its expiry and stale windows
+  - **Blocked on:** the register, the windows and the decision records are consuming-project DATA; this repo has no fork pin
+  - **Golden-FALSE:** an unexpired fork pin with an open contribution
+  - **Paired §1.1 mutation:** an expiry passing with no decision record, or the declared windows deleted; the gate MUST FAIL
+
+- **OWED-GATE-212** — `CM-UPSTREAM-CONTRIBUTION-READBACK`
+  - **Must assert:** (per §11.4.305(B)/(C)/(F) and the §11.4.302(E) amendment note of 2026-12-07) every register row in a contribution state other than `upstream-pr-prepared` or `security-private` names a contribution URL on the declared channel (`fork-pull-request`, `review-ref` or `mailing-list-patch`) whose state, read back from the hosting platform or list archive within the declared cadence, is the state the row records; an unreadable read-back is recorded `unreadable`, never `merged`; an `upstream-pr-prepared` row appears in the latest §11.4.97 progress report
+  - **Blocked on:** the read-back needs the upstream hosting platform or list archive and the declared contribution account, which are consuming-project DATA (§11.4.35); this governance repo has no fork and no contribution. Until it lands, a contribution branch run through `scripts/sync/verify_unmerged_have_prs.sh` on a fork is recorded with the instrument's existing `--exempt` row, which is a recorded disposition, not this read-back
+  - **Golden-FALSE:** a project with no fork pins; a row whose read-back is fresh and matches
+  - **Paired §1.1 mutation:** a row recording `merged` while the read-back says open or is unreadable; the gate MUST FAIL
+
 ### Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)
 
 The independent review of §11.4.291 (round 2) found that `scripts/gates/cm_gate_ledger_ratchet.sh` does not refuse two rows of `gate_ledger_deferrals.tsv` that carry the same `OWED-GATE-NNN` id: the reviewer's mutant M4 (a duplicated deferral id) survived the ratchet's mutation test. Not fixed in that change and no gate name is minted for it here (minting one would add a named gate to the corpus without its seam, §11.4.227(A)). The round-2 review of the fix also found that a renumbered deferral id (reviewer mutant N3: a row's `OWED-GATE-NNN` changed to another value) is not refused either, and neither is a swap of two existing ids (reviewer mutant P4: the ids of `OWED-GATE-165` and `OWED-GATE-166` exchanged between their rows). Owed work: make the ratchet FAIL on a duplicated deferral id, on a duplicated gate name and on a deferral id that changed for an existing gate name without a recorded renumbering, add M4, N3 and P4 to `cm_gate_ledger_ratchet_mutation_test.sh` as killed mutants, and keep a golden-FALSE with all ids unique and stable. The round-4 review also found that the contract text of a deferral row is not checked against the gate wording in its anchor (reviewer mutant Q4: a TSV contract edited away from the anchor's FAIL/golden-FALSE wording survived every gate); owed work: a check that a deferral row's contract still matches its anchor's recommended-gate text, with Q4 added as a killed mutant beside M4, N3 and P4. Tracked as a follow-up of the §11.4.291 change, per §11.4.197.
@@ -1358,24 +1386,6 @@ The v74 P2 audit (`docs/mission/v74/P2_anchor_enforcement_gap.md`) measured 19 a
   - **Blocked on:** orders a serial dispatch queue this tree does not own — no queue artefact exists to assert an ordering against, and a gate over a plan rather than a product is a proxy-signal guard, which §11.4.201 forbids; the priority order is already carried by §11.4.42's selection step and checked in review
   - **Golden-FALSE:** a working set with no audio item
   - **Paired §1.1 mutation:** a non-audio item dispatched ahead of a ready audio fix on the same serial resource; the gate MUST FAIL
-
-- **OWED-GATE-209** — `CM-UPSTREAM-FORK-REGISTER-COMPLETE` (§11.4.305)
-  - **Must assert:** every dependency reference that points at a fork has a fork-register row carrying every §11.4.305(F) field and an unexpired expiry
-  - **Blocked on:** the fork register, the pin mechanisms and the expiry windows are consuming-project DATA (§11.4.35); this governance repo pins no dependency to a fork, so there is no register to read
-  - **Golden-FALSE:** a project with no fork pins
-  - **Paired §1.1 mutation:** a fork pin with no register row, a row missing a field, or a row past its expiry; the gate MUST FAIL
-
-- **OWED-GATE-210** — `CM-UPSTREAM-FORK-RETURN-PROVEN` (§11.4.305)
-  - **Must assert:** a row closed `returned-to-mainstream` cites the merged pull-request read-back, the merge-base ancestry check against the mainstream ref and a GREEN re-run of the §11.4.135 guard and the §11.4.292(E) pair on the mainstream pin; a row whose fix is already in mainstream but is still `fork-pinned` past the declared window fails
-  - **Blocked on:** needs a live hosting-platform read-back and a real fork pin, neither present in this governance repo
-  - **Golden-FALSE:** a row still `fork-pinned` with its upstream pull request open
-  - **Paired §1.1 mutation:** closing a row without the re-run evidence; the gate MUST FAIL
-
-- **OWED-GATE-211** — `CM-UPSTREAM-FORK-NO-SILENT-PERMANENT` (§11.4.305)
-  - **Must assert:** a fork pin past its expiry, or whose upstream pull request reads `closed-unmerged` or `stale`, carries a recorded operator decision naming one of the four §11.4.305(E) outcomes; a project with fork pins declares its expiry and stale windows
-  - **Blocked on:** the register, the windows and the decision records are consuming-project DATA; this repo has no fork pin
-  - **Golden-FALSE:** an unexpired fork pin with an open pull request
-  - **Paired §1.1 mutation:** an expiry passing with no decision record, or the declared windows deleted; the gate MUST FAIL
 
 ## OWED-GATE-191 — §11.4.* propagation gates with no generated wrapper (137 gates)
 

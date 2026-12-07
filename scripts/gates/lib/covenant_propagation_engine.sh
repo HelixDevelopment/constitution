@@ -184,6 +184,138 @@ _cpe_sha256() {
     fi
 }
 
+# _cpe_has_literal <text> <literal> — fixed-string containment, no pipeline (a `grep -q` behind a pipe under
+# `pipefail` produced false refusals in this engine before; see the CORRECTED note in covenant_propagation_main).
+_cpe_has_literal() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+
+# _cpe_clause_assertions — compact-vs-canonical clause check, added 2026-12-07 after the independent review of
+# §11.4.305 found the compact carrier text contradicting the canonical Constitution.md text in clauses (A) and (D)
+# while every propagation gate stayed green: the lockstep check compares carriers with EACH OTHER, never with the
+# canon. Semantic equivalence of two different texts is not decidable (§11.4.227(C)); the decidable projection is a
+# set of pinned literals in the data pack `covenant_clause_assertions.tsv` (format in its header): a phrase that MUST
+# appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact carrier block, or both.
+# Called from covenant_propagation_main; reads GATE, ANCHOR, BLOCK_RE, GENERIC_BLOCK_RE and the block_cmp /
+# hash_owners arrays from the caller (bash dynamic scope).
+# Returns 0 consistent, or no row for this anchor (prints nothing in that case) · 1 a literal violated ·
+# 2 BLIND (unreadable or malformed data pack, canonical file absent, canonical block absent or duplicated, or the
+# control needle failed). Tests: ../covenant_clause_assertions_mutation_test.sh (cases C0-C9).
+_cpe_clause_assertions() {
+    local cpack="${_cpe_lib_dir}/../covenant_clause_assertions.tsv"
+    [ -e "$cpack" ] || return 0
+    if [ ! -r "$cpack" ]; then
+        echo "${GATE}: BLIND — clause-assertion data pack not readable: $cpack" >&2
+        return 2
+    fi
+    local tab=$'\t' line ln=0 tabs f1 f2 f3 f4 f5 rest
+    local -a r_clause=() r_scope=() r_kind=() r_lit=()
+    while IFS= read -r line || [ -n "$line" ]; do
+        ln=$((ln + 1))
+        case "$line" in ''|'#'*) continue ;; esac
+        tabs="${line//[!$tab]/}"
+        if [ "${#tabs}" -ne 4 ]; then
+            echo "${GATE}: BLIND — ${cpack}:${ln}: expected exactly five tab-separated fields, found $(( ${#tabs} + 1 ))" >&2
+            return 2
+        fi
+        f1="${line%%"$tab"*}"; rest="${line#*"$tab"}"
+        f2="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
+        f3="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
+        f4="${rest%%"$tab"*}"; f5="${rest#*"$tab"}"
+        if ! [[ "$f1" =~ ^11\.4\.[0-9]+$ ]] || [ -z "$f2" ] || [ -z "$f5" ]; then
+            echo "${GATE}: BLIND — ${cpack}:${ln}: malformed row (anchor '${f1}', clause '${f2}', empty literal?)" >&2
+            return 2
+        fi
+        case "$f3" in canonical|compact|both) ;; *)
+            echo "${GATE}: BLIND — ${cpack}:${ln}: scope '${f3}' is outside the closed set {canonical|compact|both}" >&2
+            return 2 ;; esac
+        case "$f4" in require|forbid) ;; *)
+            echo "${GATE}: BLIND — ${cpack}:${ln}: kind '${f4}' is outside the closed set {require|forbid}" >&2
+            return 2 ;; esac
+        [ "$f1" = "$ANCHOR" ] || continue
+        r_clause+=("$f2"); r_scope+=("$f3"); r_kind+=("$f4"); r_lit+=("$f5")
+    done < "$cpack"
+    [ "${#r_lit[@]}" -gt 0 ] || return 0
+
+    # Scope: the step compares the carriers under --root with the canon that governs THAT root, i.e. the
+    # Constitution.md beside this engine (<repo>/scripts/gates/lib/../../..). It applies when the root IS that
+    # repository (the canon must then exist: absent = BLIND), or when the root vendors it as constitution/
+    # (a consumer; same file). Any other root (a synthetic fixture tree, a foreign checkout) is not governed by
+    # this canon copy: the step says so and adds no verdict, so the gate's other checks decide (no false refusal
+    # on a tree this canon never governed, §11.4.201(1)).
+    local engine_repo canon ccount cstart cnext cend ctext
+    engine_repo="$(cd "${_cpe_lib_dir}/../../.." 2>/dev/null && pwd -P)" || engine_repo=""
+    canon="${engine_repo}/Constitution.md"
+    local root_p; root_p="$(cd "$root" 2>/dev/null && pwd -P)" || root_p=""
+    if [ -z "$engine_repo" ] || [ -z "$root_p" ]; then
+        echo "${GATE}: BLIND — clause assertions could not resolve the engine repository or the root" >&2
+        return 2
+    fi
+    if [ "$root_p" != "$engine_repo" ]; then
+        local vend=""
+        if [ -d "$root_p/constitution" ]; then vend="$(cd "$root_p/constitution" 2>/dev/null && pwd -P)" || vend=""; fi
+        if [ "$vend" != "$engine_repo" ]; then
+            echo "⏭ CLAUSE-ASSERTIONS-NOT-APPLICABLE §${ANCHOR} — ${root} is neither the canon repository (${engine_repo}) nor a consumer vendoring it as constitution/; no clause verdict"
+            return 0
+        fi
+    fi
+    if [ ! -r "$canon" ]; then
+        echo "${GATE}: BLIND — canonical file not readable for the clause assertions: ${canon}" >&2
+        return 2
+    fi
+    ccount="$(grep -cE "$BLOCK_RE" "$canon" || true)"
+    if [ "${ccount:-0}" -ne 1 ]; then
+        echo "${GATE}: BLIND — canonical ${ANCHOR} block-starts in Constitution.md: ${ccount:-0} (exactly one needed to compare the compact text against it)" >&2
+        return 2
+    fi
+    cstart="$(grep -nE "$BLOCK_RE" "$canon" | head -1 | cut -d: -f1)"
+    cnext="$(awk -v s="$cstart" 'NR>s && /'"${GENERIC_BLOCK_RE}"'/{print NR; exit}' "$canon")"
+    if [ -n "$cnext" ]; then cend=$((cnext - 1)); else cend="$(wc -l < "$canon")"; fi
+    ctext="$(sed -n "${cstart},${cend}p" "$canon")"
+
+    # Control needle (§11.4.201(7)(b)): the containment instrument must see the anchor token in every text it is
+    # about to judge, and must NOT see a fabricated literal; otherwise a "required literal missing" verdict could
+    # come from a blind instrument.
+    local t i owner viol=0 nchecked=0 clauses=""
+    if ! _cpe_has_literal "$ctext" "§${ANCHOR}" || _cpe_has_literal "$ctext" "§${ANCHOR}-clause-needle-absent-$$"; then
+        echo "${GATE}: BLIND — clause-assertion control needle failed on the canonical block" >&2
+        return 2
+    fi
+    for t in ${block_cmp[@]+"${block_cmp[@]}"}; do
+        if ! _cpe_has_literal "$t" "§${ANCHOR}"; then
+            echo "${GATE}: BLIND — clause-assertion control needle failed on a compact carrier block" >&2
+            return 2
+        fi
+    done
+
+    for i in "${!r_lit[@]}"; do
+        case "$clauses" in *"(${r_clause[$i]})"*) ;; *) clauses="${clauses}(${r_clause[$i]})" ;; esac
+        if [ "${r_scope[$i]}" != compact ]; then
+            nchecked=$((nchecked + 1))
+            if [ "${r_kind[$i]}" = require ] && ! _cpe_has_literal "$ctext" "${r_lit[$i]}"; then
+                viol=$((viol + 1)); echo "❌ CLAUSE-DIVERGENT (${r_clause[$i]}) canonical Constitution.md — required literal missing: «${r_lit[$i]}»"
+            elif [ "${r_kind[$i]}" = forbid ] && _cpe_has_literal "$ctext" "${r_lit[$i]}"; then
+                viol=$((viol + 1)); echo "❌ CLAUSE-DIVERGENT (${r_clause[$i]}) canonical Constitution.md — forbidden literal present: «${r_lit[$i]}»"
+            fi
+        fi
+        if [ "${r_scope[$i]}" != canonical ]; then
+            local j=0
+            for t in ${block_cmp[@]+"${block_cmp[@]}"}; do
+                owner="${hash_owners[$j]}"; j=$((j + 1)); nchecked=$((nchecked + 1))
+                if [ "${r_kind[$i]}" = require ] && ! _cpe_has_literal "$t" "${r_lit[$i]}"; then
+                    viol=$((viol + 1)); echo "❌ CLAUSE-DIVERGENT (${r_clause[$i]}) compact ${owner} — required literal missing: «${r_lit[$i]}»"
+                elif [ "${r_kind[$i]}" = forbid ] && _cpe_has_literal "$t" "${r_lit[$i]}"; then
+                    viol=$((viol + 1)); echo "❌ CLAUSE-DIVERGENT (${r_clause[$i]}) compact ${owner} — forbidden literal present: «${r_lit[$i]}»"
+                fi
+            done
+        fi
+    done
+    if [ "$viol" -gt 0 ]; then
+        echo "❌ ${GATE}: ${viol} compact-vs-canonical clause violation(s) for §${ANCHOR} (pinned literals: ${cpack##*/})"
+        return 1
+    fi
+    echo "✅ CLAUSE-CONSISTENT §${ANCHOR} — ${#r_lit[@]} pinned literal(s), ${nchecked} check(s), canonical + ${#block_cmp[@]} compact block(s), clauses ${clauses}"
+    return 0
+}
+
 covenant_propagation_main() {
     local GATE="${1:?covenant_propagation_main: <gate-name> required}"; shift
     local ANCHOR root quiet
@@ -436,6 +568,7 @@ covenant_propagation_main() {
     local pass=0 fail=0 skip=0 f rel count start_line next_line end_line block_text h
     local -a hashes=()
     local -a hash_owners=()
+    local -a block_cmp=()   # the text each carrier block is compared by (clause assertions read it)
 
     while IFS= read -r f; do
         [ -n "$f" ] || continue
@@ -480,7 +613,8 @@ covenant_propagation_main() {
             #      carrier by the basename rule.
             # Tests: fixtures 9-18 of lib/covenant_propagation_mutation_engine.sh, and the engine mutants of
             # covenant_propagation_engine_compact_mutation_test.sh.
-            local _cpe_first _cpe_ptr _cpe_t _cpe_tcount _cpe_ts _cpe_tn _cpe_te _cpe_tt
+            local _cpe_first _cpe_ptr _cpe_t _cpe_tcount _cpe_ts _cpe_tn _cpe_te _cpe_tt _cpe_cmp
+            _cpe_cmp="$block_text"
             IFS= read -r _cpe_first <<< "$block_text" || true
             if [[ "$_cpe_first" =~ ^-\ §11\.4\.[0-9.]+.*\[full\ →\ ([^]#]+) ]]; then
                 _cpe_ptr="${BASH_REMATCH[1]}"
@@ -503,12 +637,14 @@ covenant_propagation_main() {
                         done
                         # The compact line is replaced by the verified full target; any mirror-resident TRAILER
                         # (paragraphs after the compact line, up to the next anchor/H2) is compared EXACTLY as-is.
+                        _cpe_cmp="${_cpe_tt}${block_text#"$_cpe_first"}"
                         h="$(printf '%s' "${_cpe_tt}${block_text#"$_cpe_first"}" | _cpe_sha256)"
                         [ -n "$quiet" ] || echo "↪ COMPACT-INDEX ${rel} -> ${_cpe_ptr}: compared via the pointed-to full block"
                     fi
                 fi
             fi
             hashes+=("$h")
+            block_cmp+=("$_cpe_cmp")
             hash_owners+=("$rel")
             pass=$((pass + 1))
             [ -n "$quiet" ] || echo "✅ PRESENT     ${rel}  — exactly one ${ANCHOR} block (lines ${start_line}-${end_line})"
@@ -531,9 +667,20 @@ covenant_propagation_main() {
 
     echo "----------------------------------------------------------------------"
     echo "${GATE}: ${pass} single-block-PRESENT, ${skip} POINTER-INHERITANCE-SKIP, ${fail} MISSING/DUPLICATED, ${lockstep_fail} DIVERGENT (anchor ${ANCHOR}) under ${root}"
-    if [ "$fail" -gt 0 ] || [ "$lockstep_fail" -gt 0 ]; then
-        echo "❌ ${GATE}: FAIL — anchor-block integrity violated for §${ANCHOR}"
+    # Compact-vs-canonical clause assertions (data pack covenant_clause_assertions.tsv). An anchor with no row there
+    # is unaffected: the step prints nothing and returns 0. See _cpe_clause_assertions above.
+    local _cpe_clause_rc=0; _cpe_clause_assertions || _cpe_clause_rc=$?
+    if [ "$fail" -gt 0 ] || [ "$lockstep_fail" -gt 0 ] || [ "$_cpe_clause_rc" -eq 1 ]; then
+        if [ "$fail" -gt 0 ] || [ "$lockstep_fail" -gt 0 ]; then
+            echo "❌ ${GATE}: FAIL — anchor-block integrity violated for §${ANCHOR}"
+        else
+            echo "❌ ${GATE}: FAIL — compact-vs-canonical clause assertions violated for §${ANCHOR} (the blocks themselves are intact)"
+        fi
         return 1
+    fi
+    if [ "$_cpe_clause_rc" -ne 0 ]; then
+        echo "${GATE}: BLIND — the compact-vs-canonical clause assertions could not be evaluated (exit ${_cpe_clause_rc}); refusing to report PASS on an unchecked text (§11.4.201(7)(b))" >&2
+        return 2
     fi
     echo "✅ ${GATE}: PASS — every owned carrier carries exactly one byte-identical §${ANCHOR} block"
     return 0

@@ -1,0 +1,32 @@
+# covenant_clause_assertions.tsv — DATA PACK: compact-vs-canonical clause assertions
+#
+# The CM-COVENANT-114-<N>-PROPAGATION engine (lib/covenant_propagation_engine.sh) proves that every
+# carrier holds exactly one byte-identical block for an anchor (§11.4.227(B)). It cannot prove that the
+# COMPACT carrier block says the same thing as the CANONICAL block in Constitution.md: semantic
+# equivalence of two different texts is not decidable by hashing (§11.4.227(C)). The decidable
+# projection is a set of pinned literals: a normative phrase that MUST appear (require) or MUST NOT
+# appear (forbid) in the canonical block, the compact block, or both. A row is added when a review
+# finds a compact text that contradicts its canonical text; the forbid rows keep the old contradiction
+# from coming back.
+#
+# Format (tab-separated, exactly five fields):
+#   <anchor>\t<clause>\t<scope>\t<kind>\t<literal>
+#     anchor   the anchor number, e.g. 11.4.305 (must equal the data-pack anchor of the gate)
+#     clause   the clause letter the literal belongs to (reported in the verdict line)
+#     scope    canonical | compact | both
+#     kind     require | forbid
+#     literal  a fixed string (no tab), matched literally, never as a pattern
+# Lines beginning with '#' and blank lines are ignored. A malformed row makes the gate BLIND (exit 2):
+# a silently ignored assertion would let the gate pass on a text it never checked.
+#
+# An anchor with no row here is unaffected: the engine prints nothing extra and behaves exactly as
+# before. Cross-references: §11.4.227(B)/(C), §11.4.201(1)/(7)(b), §11.4.251 (role-as-data-pack),
+# §11.4.305 (the anchor whose 2026-12-07 review found the two contradictions pinned below).
+11.4.305	A	both	require	linked and contributed to rather than duplicated
+11.4.305	A	both	require	a report with no fix does not stop the fork
+11.4.305	A	compact	forbid	when upstream already has the report or pull request
+11.4.305	D	both	require	a mainstream release or upstream `main` contains the fix, whichever comes first
+11.4.305	D	both	require	the deciding evidence for the return is the re-run of the original reproduction
+11.4.305	D	both	require	ancestry is a supporting signal, never the deciding one
+11.4.305	D	both	forbid	contains its merge commit (`git merge-base --is-ancestor`)
+11.4.305	D	both	forbid	for a dependency consumed by upstream commit, upstream `main` contains it

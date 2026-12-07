@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-07T19:00:25.385541+00:00'
+generated_at: '2026-12-07T19:53:59.588694+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: bdc162a44b5673852b8d34acc1522dfb2b91d437
-  source_sha256: 09fbfc4b977bb8c67fd4e3fbb6078f9b093eeb6906e6f689b0a6770e41ca9046
+  commit: 31c5cb2c9a46df6e0b4d17b3f29c3d278edb1d52
+  source_sha256: c77184e1598db1c2dd0107e932a72ab7af95576d8665cc7b9fb5d446139441e9
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -7680,6 +7680,7 @@ anchors:
   - 11.4.287
   - 11.4.288
   - 11.4.297
+  - 11.4.305
   - 11.4.31
   - 11.4.33
   - 11.4.35
@@ -8290,6 +8291,7 @@ anchors:
   - 11.4.297
   - 11.4.299
   - 11.4.302
+  - 11.4.305
   - 11.4.6
   - 11.4.66
   - 11.4.67
@@ -8375,11 +8377,14 @@ anchors:
   - 11.4.96
 - id: 11.4.305
   title: '— Upstream fork-fix-contribute-return: a defect found in a third-party component
-    is root-caused, fixed in a fork the project owns, pinned to that fork at a recorded
-    commit only for as long as it is needed, contributed back as an official pull
-    request, and the pin returns to the mainstream release or `main` once that contains
-    the fix; every fork pin is a tracked item with an expiry, and a fork never becomes
-    permanent without a recorded operator decision (User mandate, 2026-12-07)'
+    is root-caused, fixed in a fork the project controls, pinned to that fork at a
+    recorded commit only for as long as it is needed, contributed back through the
+    upstream''s official contribution channel (a pull request, or the review ref or
+    patch list the upstream documents), and the pin returns to the mainstream release
+    or upstream `main` once a re-run of the original reproduction proves the defect
+    gone there; every fork pin is a tracked item with an expiry, a security fix stays
+    private until its disclosure point, and a fork never becomes permanent without
+    a recorded operator decision (User mandate, 2026-12-07)'
   group: git-and-data-safety
   location: constitution/groups/git-and-data-safety.md
   classification: universal
@@ -8393,21 +8398,29 @@ anchors:
   - 11.4.118
   - 11.4.135
   - 11.4.142
+  - 11.4.156
+  - 11.4.157
   - 11.4.17
+  - 11.4.208
   - 11.4.209
   - 11.4.214
   - 11.4.224
   - 11.4.227
   - 11.4.233
+  - 11.4.257
+  - 11.4.259
   - 11.4.261
   - 11.4.262
   - 11.4.267
   - 11.4.270
   - 11.4.271
   - 11.4.28
+  - 11.4.287
   - 11.4.288
   - 11.4.289
+  - 11.4.29
   - 11.4.292
+  - 11.4.294
   - 11.4.297
   - 11.4.299
   - 11.4.302
@@ -8417,6 +8430,8 @@ anchors:
   - 11.4.35
   - 11.4.6
   - 11.4.66
+  - 11.4.79
+  - 11.4.97
 - id: '12.1'
   title: Forbidden operations — directly OR indirectly
   group: host-and-resource-safety

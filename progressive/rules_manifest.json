@@ -1245,15 +1245,15 @@
   },
   "§11.4.288": {
    "file": "progressive/rules/11.4.288.md",
-   "hash": "sha256:10546ff304bf0d56840d3b039a4a04b3e01ada7465b541f571013a72b3c7cca3",
-   "line_end": 12802,
+   "hash": "sha256:9ae6c82c1916f88ae49891aba49d5ded00f4a8b1e3c8f5011c6df326b7f284de",
+   "line_end": 12804,
    "line_start": 12759
   },
   "§11.4.289": {
    "file": "progressive/rules/11.4.289.md",
    "hash": "sha256:3d386eb5802057debf8d45b4fdba6ae4bccb963f00b37f4d31e520e2a055475a",
-   "line_end": 12836,
-   "line_start": 12803
+   "line_end": 12838,
+   "line_start": 12805
   },
   "§11.4.29": {
    "file": "progressive/rules/11.4.29.md",
@@ -1264,62 +1264,62 @@
   "§11.4.290": {
    "file": "progressive/rules/11.4.290.md",
    "hash": "sha256:da31f426925e1b1f2b57ceab07f99d538bbae97bc0e2be12419b015e7c677793",
-   "line_end": 12880,
-   "line_start": 12837
+   "line_end": 12882,
+   "line_start": 12839
   },
   "§11.4.291": {
    "file": "progressive/rules/11.4.291.md",
    "hash": "sha256:555f1f4c80b25e93de4ea8d7444ddcf5f0467cd56f1715f28a5377145f9d2233",
-   "line_end": 12936,
-   "line_start": 12881
+   "line_end": 12938,
+   "line_start": 12883
   },
   "§11.4.292": {
    "file": "progressive/rules/11.4.292.md",
    "hash": "sha256:4e922d98c989926e0358450b0b5c94dc13d111ccb981bb8766bf203f4e307e40",
-   "line_end": 12985,
-   "line_start": 12937
+   "line_end": 12987,
+   "line_start": 12939
   },
   "§11.4.293": {
    "file": "progressive/rules/11.4.293.md",
    "hash": "sha256:5ade9a4e4ef1fd8471684890a680e39655d89dc13a747b39828f6021ba33f777",
-   "line_end": 13031,
-   "line_start": 12986
+   "line_end": 13033,
+   "line_start": 12988
   },
   "§11.4.294": {
    "file": "progressive/rules/11.4.294.md",
    "hash": "sha256:2955c0c749315822f026dd3d9f38d786786b0336d724b157f8f9b653d2bf0090",
-   "line_end": 13145,
-   "line_start": 13032
+   "line_end": 13147,
+   "line_start": 13034
   },
   "§11.4.295": {
    "file": "progressive/rules/11.4.295.md",
    "hash": "sha256:027d2362bd404483e1d61960c3ba6d9c472e2251785666b13d5fe19097aeab79",
-   "line_end": 13175,
-   "line_start": 13146
+   "line_end": 13177,
+   "line_start": 13148
   },
   "§11.4.296": {
    "file": "progressive/rules/11.4.296.md",
    "hash": "sha256:6ad780a757b1831fe3198e18db04978e0d63501de65be2091c4d6d2afa20ad64",
-   "line_end": 13215,
-   "line_start": 13176
+   "line_end": 13217,
+   "line_start": 13178
   },
   "§11.4.297": {
    "file": "progressive/rules/11.4.297.md",
    "hash": "sha256:6ac4b85908e977ffdbf6531bb69723a93f97858a871bfc025e8be66c7274d905",
-   "line_end": 13255,
-   "line_start": 13216
+   "line_end": 13257,
+   "line_start": 13218
   },
   "§11.4.298": {
    "file": "progressive/rules/11.4.298.md",
    "hash": "sha256:4d9c67bbadd83ef2d57b116fab5ddb968086c587db39208b60297614351275e7",
-   "line_end": 13346,
-   "line_start": 13256
+   "line_end": 13348,
+   "line_start": 13258
   },
   "§11.4.299": {
    "file": "progressive/rules/11.4.299.md",
    "hash": "sha256:06dd947c23601018edced12a6db0f73046f186263d9b8a7b1a1437bbfecef805",
-   "line_end": 13378,
-   "line_start": 13347
+   "line_end": 13380,
+   "line_start": 13349
   },
   "§11.4.3": {
    "file": "progressive/rules/11.4.3.md",
@@ -1336,38 +1336,38 @@
   "§11.4.300": {
    "file": "progressive/rules/11.4.300.md",
    "hash": "sha256:dc22626d97e4832b275c9bd1e3d0a619bd29220e67097715ab2431f556a3a878",
-   "line_end": 13408,
-   "line_start": 13379
+   "line_end": 13410,
+   "line_start": 13381
   },
   "§11.4.301": {
    "file": "progressive/rules/11.4.301.md",
    "hash": "sha256:d52f145d4358f412cb676ef3a9b89af6133ee83bcb6e82ee3e60db85129ef69e",
-   "line_end": 13440,
-   "line_start": 13409
+   "line_end": 13442,
+   "line_start": 13411
   },
   "§11.4.302": {
    "file": "progressive/rules/11.4.302.md",
-   "hash": "sha256:d0d40418a99ffff543836489d6abd88927cd1cbca4a195abf2f53f7cb996c988",
-   "line_end": 13468,
-   "line_start": 13441
+   "hash": "sha256:28e70009d06c7774305fa985cbb0cb8a6e02a4773566850f3fb188f8872e418a",
+   "line_end": 13472,
+   "line_start": 13443
   },
   "§11.4.303": {
    "file": "progressive/rules/11.4.303.md",
    "hash": "sha256:5b88b5bf92c828c2eda24fc777d53af7e9a5c995d9d8c791fcdcadf8b680035f",
-   "line_end": 13544,
-   "line_start": 13505
+   "line_end": 13548,
+   "line_start": 13509
   },
   "§11.4.304": {
    "file": "progressive/rules/11.4.304.md",
    "hash": "sha256:03538c706be9700e88e554f4e5802686572d0f3ee29653f0ae92d743d55c43c9",
-   "line_end": 13504,
-   "line_start": 13469
+   "line_end": 13508,
+   "line_start": 13473
   },
   "§11.4.305": {
    "file": "progressive/rules/11.4.305.md",
-   "hash": "sha256:fdd33eab4b0ec72a235d4e65d2e6f20c3433aa8586b1e8a1379e05993a428891",
-   "line_end": 13577,
-   "line_start": 13545
+   "hash": "sha256:656eb889f99b64b244e464747e0f7006e3940b5541d5ae98cf33762824b2ec97",
+   "line_end": 13585,
+   "line_start": 13549
   },
   "§11.4.31": {
    "file": "progressive/rules/11.4.31.md",
@@ -1906,5 +1906,5 @@
  },
  "schema_version": 1,
  "source": "Constitution.md",
- "source_sha256": "09fbfc4b977bb8c67fd4e3fbb6078f9b093eeb6906e6f689b0a6770e41ca9046"
+ "source_sha256": "c77184e1598db1c2dd0107e932a72ab7af95576d8665cc7b9fb5d446139441e9"
 }

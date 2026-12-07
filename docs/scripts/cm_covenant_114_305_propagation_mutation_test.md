@@ -2,16 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T18:00:00Z |
+| Last modified | 2026-12-07T19:54:52Z |
 | Status | active |
 
 ## Table of contents
 
 - [Overview](#overview)
   - [What the shared harness actually plants](#what-the-shared-harness-actually-plants)
-  - [Measured carrier state on this tree (2026-12-05)](#measured-carrier-state-on-this-tree-2026-12-05)
+  - [Measured carrier state (2026-12-07), and the tree each count was measured on](#measured-carrier-state-2026-12-07-and-the-tree-each-count-was-measured-on)
 - [Prerequisites](#prerequisites)
 - [Usage examples](#usage-examples)
 - [Exit-code contract](#exit-code-contract)
@@ -55,10 +55,20 @@ fixture, or it is decoration):
 `CLEAN` and `ANCHOR-BOUNDARY` are the half that stops the mutation being "satisfied" by making the
 gate refuse everything, which would be a §11.4.201(1) FAIL-bluff of equal severity to a false pass.
 
-### Measured carrier state on this tree (2026-12-07)
+### Measured carrier state (2026-12-07), and the tree each count was measured on
 
-`cm_covenant_114_305_propagation.sh` reported **4 PRESENT**, **2 POINTER-INHERITANCE-SKIP**
-and **0 MISSING** for anchor §11.4.305, exiting **0**.
+- On the review worktree, where no submodule is initialised and only `submodules/clickup_sync` carries
+  governance files: `cm_covenant_114_305_propagation.sh` reported **4 PRESENT**, **2 POINTER-INHERITANCE-SKIP**
+  and **0 MISSING** for anchor §11.4.305, exiting **0**; since round 2 it also prints
+  `CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s)`.
+- On that worktree plus a populated submodule tree, the independent reviewer measured **4 PRESENT** and
+  **43 POINTER-INHERITANCE-SKIP** (every skip a §11.4.35 pointer consumer). That run is the reviewer's,
+  not repeated here.
+
+The clause-assertion step has its own paired test, `covenant_clause_assertions_mutation_test.sh`
+(companion `covenant_clause_assertions_mutation_test.md`). This test's synthetic fixtures are not governed
+by the canon beside the engine, so the step reports `CLAUSE-ASSERTIONS-NOT-APPLICABLE` on them and adds no
+verdict.
 
 ## Prerequisites
 

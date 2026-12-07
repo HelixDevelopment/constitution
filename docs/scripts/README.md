@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 20
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 21
+**Last modified:** 2026-12-07T19:54:51Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1169,6 +1169,7 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_version_increment_on_deploy_mutation_test](cm_version_increment_on_deploy_mutation_test.md) | The widest exit contract in the directory: gate verdicts PASS/FAIL/ERROR/UNDECLARED/SKIP on 0/1/2/3/4, plus the positional-digit carry grammar. |
 | [cm_zero_findings_audit_sweep_mutation_test](cm_zero_findings_audit_sweep_mutation_test.md) | Eleven sub-cases whose T11 records the gate's honest boundary: a class named only in a comment still counts as covering it. |
 | [cm_zero_findings_monotone_ratchet_mutation_test](cm_zero_findings_monotone_ratchet_mutation_test.md) | The invariant is <=, not <: a live count exactly equal to its ceiling must pass, and a deleted snapshot is a FAIL, never BLIND. |
+| [covenant_clause_assertions_mutation_test](covenant_clause_assertions_mutation_test.md) | Paired §1.1 test of the compact-vs-canonical clause-assertion step of the propagation engine (data pack `covenant_clause_assertions.tsv`): the old §11.4.305 (A)/(D) contradictions must FAIL, a foreign root must be NOT-APPLICABLE, a malformed row or absent canon must be BLIND. |
 | [covenant_propagation_engine_compact_mutation_test](covenant_propagation_engine_compact_mutation_test.md) | Seven engine mutants (ME1-ME7) against the compact-index PASS path and the level-two block boundary, plus a negative control that must flip nothing. |
 | [covenant_propagation_suite_accounting_mutation_test](covenant_propagation_suite_accounting_mutation_test.md) | The archetypal two-mutation false PASS: RM1 alone is invisible, RM1+ME1 printed 0 non-zero with rc 0 while the engine self-test failed. |
 | [scanner_gate_false_positive_repairs_mutation_test](scanner_gate_false_positive_repairs_mutation_test.md) | Each repaired false positive is re-introduced in a private copy and the repair suite must fail, with an unmutated golden-TRUE control. |

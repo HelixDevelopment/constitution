@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T18:00:00Z |
+| Last modified | 2026-12-07T19:54:52Z |
 | Status | active |
 
 ## Table of contents
@@ -25,7 +25,7 @@ Asserts that anchor **§11.4.305** reaches every owned governance carrier as a
 real BLOCK, exactly once, byte-identical everywhere.
 
 The anchor it enforces, in one line from `Constitution.md`:
-> Upstream fork-fix-contribute-return: a defect found in a third-party component is root-caused, fixed in a fork the project owns, pinned to that fork only as long as needed, contributed back as an official pull request, and returned to mainstream once that contains the fix: …
+> Upstream fork-fix-contribute-return: a defect found in a third-party component is root-caused, fixed in a fork the project controls, pinned to that fork at a recorded commit only for as long as it is needed, contributed back through the upstream's official contribution channel, and the pin returns to the mainstream release or upstream `main` once a re-run of the original reproduction proves the defect gone there: …
 
 What a block is, and is not: the engine counts **block-starts** — a line that
 begins with the anchor marker (`**§11.4.305`, `### §11.4.305`, or `- §11.4.305`,
@@ -40,6 +40,26 @@ content is the gate name, which it resolves to `11.4.305` through
 `covenant_propagation_anchors.tsv`. The check itself lives once in
 `lib/covenant_propagation_engine.sh`. **Edit the engine or the data pack, never
 this file** — `covenant_propagation_wrappers_generate.sh --check` will fail you.
+
+### Compact-vs-canonical clause assertions (added 2026-12-07, round 2)
+
+The block check above proves the four carrier blocks equal EACH OTHER; it cannot see a compact text that
+contradicts the canonical `Constitution.md` block. The independent review of §11.4.305 found exactly that in
+clauses (A) and (D) while this gate was green. The engine therefore also reads the data pack
+`scripts/gates/covenant_clause_assertions.tsv` (format in its header): for §11.4.305 it pins 8 literals, each
+one a phrase that MUST appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact
+carrier block, or both. Matching is a fixed-string containment test, never a pattern; a control needle
+(the anchor token must be seen in every text, a fabricated literal must not) runs first.
+
+- On success the gate prints `CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), …` (also under `--quiet`).
+- A violated literal prints `CLAUSE-DIVERGENT (<clause>) <file> — required literal missing: …` or
+  `… forbidden literal present: …` and the gate exits 1.
+- The step applies only when `--root` is the repository the engine lives in, or a consumer that vendors it
+  as `constitution/`. Any other root (the synthetic fixtures of the per-anchor §1.1 tests, a foreign
+  checkout) prints `CLAUSE-ASSERTIONS-NOT-APPLICABLE` and adds no verdict. A consumer that vendors the
+  constitution under another path is not covered by this step (honest gap, §11.4.6).
+- Semantic equivalence of two different texts is not decidable (§11.4.227(C)); the step proves only the
+  pinned phrases. A contradiction phrased with none of them passes it, and review stays the check for that.
 
 ## Prerequisites
 
@@ -67,8 +87,8 @@ bash scripts/gates/cm_covenant_114_305_propagation.sh --root /path/to/consumer -
 | Code | Meaning |
 | --- | --- |
 | `0` | every discovered owned carrier carries exactly ONE §11.4.305 block, all byte-identical |
-| `1` | MISSING, DUPLICATED, or DIVERGENT in at least one owned carrier |
-| `2` | environment error / BLIND — unknown gate name, data pack or root not found, no carriers discovered, or the control-needle self-test failed |
+| `1` | MISSING, DUPLICATED, or DIVERGENT in at least one owned carrier, or a CLAUSE-DIVERGENT pinned literal |
+| `2` | environment error / BLIND — unknown gate name, data pack or root not found, no carriers discovered, the control-needle self-test failed, or the clause assertions could not be evaluated (malformed clause row, canonical file unreadable, canonical block absent or duplicated, clause control needle failed); a real FAIL is never masked by BLIND |
 
 There is **no SKIP exit code**. A §11.4.35 pointer-inheritance carrier (one with a
 real, non-fenced, line-anchored `## INHERITED FROM …` heading) legitimately
@@ -116,8 +136,12 @@ blind, not clean.
   `CM-COVENANT-114-305-PROPAGATION\t11.4.305`.
 - `covenant_propagation_suite.sh` — runs the whole family.
 - `covenant_propagation_wrappers_generate.sh --check` — drift gate for the wrappers.
+- `covenant_clause_assertions.tsv` — the pinned clause literals; `covenant_clause_assertions_mutation_test.sh`
+  — its paired §1.1 test (companion `covenant_clause_assertions_mutation_test.md`).
 
 ## Last verified date
 
 2026-12-07 (generated from `covenant_propagation_anchors.tsv` + the anchor headings
-in `Constitution.md`; engine read at `scripts/gates/lib/covenant_propagation_engine.sh`).
+in `Constitution.md`; engine read at `scripts/gates/lib/covenant_propagation_engine.sh`). Round 2, 2026-12-07:
+clause-assertion section added by hand; the gate run on the review worktree printed `CLAUSE-CONSISTENT` and
+exit 0, and on an export of commit `31c5cb2c` printed 33 CLAUSE-DIVERGENT lines and exit 1.
