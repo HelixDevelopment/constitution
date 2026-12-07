@@ -1,0 +1,135 @@
+{
+  "captured_utc": "2026-12-07T19:25:16.095384+00:00",
+  "checks": {
+    "K1": {
+      "deterministic": true,
+      "evidence": {
+        "out": "Kimi doctor\n\nOK config.toml  /home/milosvasic/.kimi-code/config.toml\n  Unknown top-level key ignored by the v2 engine: mcp_servers.\nOK tui.toml     /home/milosvasic/.kimi-code/tui.toml\n\nAll checked config files are valid.\n",
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K10": {
+      "deterministic": true,
+      "evidence": {},
+      "iterations": [
+        "SKIP",
+        "SKIP",
+        "SKIP"
+      ],
+      "reason": "subscription_2_not_logged_in (credential files=1); operator login required",
+      "verdict": "SKIP"
+    },
+    "K2": {
+      "deterministic": true,
+      "evidence": {
+        "out": "managed:kimi-code  type=kimi  models=6  source=oauth\n\nDefault model: kimi-code/kimi-for-coding-highspeed\n",
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K3": {
+      "deterministic": true,
+      "evidence": {
+        "base_url_host": "api.kimi.ai",
+        "region": "mainland-cn"
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "region=mainland-cn expects *kimi.com but base_url host=api.kimi.ai",
+      "verdict": "FAIL"
+    },
+    "K4": {
+      "evidence": {
+        "calls": 1,
+        "captured": "{\"role\":\"meta\",\"type\":\"system.version\",\"version\":\"2.9.0\"}\n{\"role\":\"assistant\",\"content\":\"OK\"}\n{\"role\":\"meta\",\"type\":\"session.resume_hint\",\"session_id\":\"session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\",\"command\":\"kimi -r session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\",\"content\":\"To resume this session: kimi -r session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\"}\nWarning: this project is not trusted; skipped 2 project-level MCP servers: codegraph (stdio: bash ${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegr",
+        "determinism": "single call under budget; N=1 for model path",
+        "rc": 0
+      },
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K5": {
+      "evidence": {},
+      "reason": "call_budget_1_per_run",
+      "verdict": "SKIP"
+    },
+    "K6": {
+      "deterministic": true,
+      "evidence": {
+        "gate_referenced": true,
+        "hook_blocks": 1
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "static registration only; hook EXECUTION needs a model call (budget)",
+      "verdict": "PASS"
+    },
+    "K7": {
+      "deterministic": true,
+      "evidence": {
+        "ignored_by_engine": true,
+        "registered": true
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine",
+      "verdict": "FAIL"
+    },
+    "K8": {
+      "deterministic": true,
+      "evidence": {
+        "agent": {
+          "name": "Kimi Code CLI",
+          "version": "2.9.0"
+        },
+        "protocolVersion": 1
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K9": {
+      "deterministic": true,
+      "evidence": {
+        "expires_utc": "2026-12-07T18:54:42.468000+00:00",
+        "seconds_left": -1710
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "token expired",
+      "verdict": "FAIL"
+    }
+  },
+  "kimi_version": "2.9.0",
+  "model_calls_budget": 1,
+  "n_iter_static": 3
+}

@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "base_url_host": "api.kimi.ai",
+    "region": "mainland-cn"
+  },
+  "iterations": [
+    "FAIL",
+    "FAIL",
+    "FAIL"
+  ],
+  "reason": "region=mainland-cn expects *kimi.com but base_url host=api.kimi.ai",
+  "verdict": "FAIL"
+}

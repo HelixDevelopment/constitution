@@ -1,0 +1,10 @@
+{
+  "evidence": {
+    "calls": 1,
+    "captured": "{\"role\":\"meta\",\"type\":\"system.version\",\"version\":\"2.9.0\"}\n{\"role\":\"assistant\",\"content\":\"OK\"}\n{\"role\":\"meta\",\"type\":\"session.resume_hint\",\"session_id\":\"session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\",\"command\":\"kimi -r session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\",\"content\":\"To resume this session: kimi -r session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854\"}\nWarning: this project is not trusted; skipped 2 project-level MCP servers: codegraph (stdio: bash ${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegr",
+    "determinism": "single call under budget; N=1 for model path",
+    "rc": 0
+  },
+  "reason": "",
+  "verdict": "PASS"
+}

@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "out": "Kimi doctor\n\nOK config.toml  /home/milosvasic/.kimi-code/config.toml\n  Unknown top-level key ignored by the v2 engine: mcp_servers.\nOK tui.toml     /home/milosvasic/.kimi-code/tui.toml\n\nAll checked config files are valid.\n",
+    "rc": 0
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

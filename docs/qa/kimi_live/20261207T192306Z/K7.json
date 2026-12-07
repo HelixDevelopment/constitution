@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "ignored_by_engine": true,
+    "registered": true
+  },
+  "iterations": [
+    "FAIL",
+    "FAIL",
+    "FAIL"
+  ],
+  "reason": "jev MCP registered under mcp_servers, which kimi doctor reports as IGNORED by the v2 engine",
+  "verdict": "FAIL"
+}

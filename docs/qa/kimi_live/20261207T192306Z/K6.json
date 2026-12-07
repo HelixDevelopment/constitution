@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "gate_referenced": true,
+    "hook_blocks": 1
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "static registration only; hook EXECUTION needs a model call (budget)",
+  "verdict": "PASS"
+}
