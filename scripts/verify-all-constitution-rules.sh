@@ -138,12 +138,24 @@ fi
 # Both kinds are executed as `bash <target> …` — never by trusting a shebang or
 # an exec bit, because this repository invokes its gates as `bash <file>` and
 # requiring +x would be a §11.4.201(1) false-positive refusal.
+#
+# Both `timeout` sites ignore SIGTTIN/SIGTTOU first, in the substitution that runs
+# them (CON-314's mechanism class, tests/install/test_timeout_tty.sh). Why they are
+# not provably non-interactive: `timeout` without --foreground puts itself and the
+# check into a NEW process group, which is a BACKGROUND group of the caller's
+# terminal, and a command substitution redirects stdout, never stdin — so when a
+# human runs this sweep from a terminal, a check's stdin IS that terminal. A check
+# that then touches it (a read, tcsetattr) makes the kernel signal the whole group;
+# uutils timeout does not ignore those signals, is stopped with the check and never
+# fires its timer, so the sweep hangs with no verdict. The check set is DATA
+# (config/constitution_rules_sweep.tsv), so no per-runner argument can close this
+# for future rows: the ignore is set before the timer instead.
 run_check() {
     local kind="$1" runner="$2" args="$3" target out rc
     if [ "$kind" = "builtin" ]; then
         target="$LIB"
         # shellcheck disable=SC2086
-        out="$(CRA_REGISTRY="$REGISTRY" timeout "$TIMEOUT" bash "$target" "$runner" \
+        out="$(trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" timeout "$TIMEOUT" bash "$target" "$runner" \
                  --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" 2>&1)"
         rc=$?
     else
@@ -157,7 +169,7 @@ run_check() {
             return 2
         fi
         # shellcheck disable=SC2086
-        out="$(cd "$ROOT" && timeout "$TIMEOUT" bash "$target" $args 2>&1)"
+        out="$(trap '' TTIN TTOU; cd "$ROOT" && timeout "$TIMEOUT" bash "$target" $args 2>&1)"
         rc=$?
     fi
     LAST_OUT="$out"

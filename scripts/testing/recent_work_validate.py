@@ -540,8 +540,15 @@ def manifest_timeout_class(root: str) -> dict:
 # and ONE gate run takes 78.5 s (902 traced commands, longest single gap 2.2 s -- it is thorough, not
 # stuck). 15 x 78.5 = ~1178 s of unavoidable gate work, so a 4x budget (1200 s) landed exactly on the
 # boundary and would still have timed out. 6x = 1800 s leaves real headroom for fixture setup.
+# OBSERVED UNDER LOAD 2026-12-07: the same test reached M11 of M0..M14 after ~35 min of concurrent
+# agent activity -- ~2.2 min per mutation, i.e. ~45 min end to end. That is 2x the pure gate cost
+# (15 x 78.5 s = 20 min), so roughly half the time is fixture setup and process overhead. 6x (1800 s)
+# was therefore STILL too small, and I would have shipped a third timeout by guesswork.
+# 12x = 3600 s is set from that observation and is deliberately generous.
 # This is a CEILING, not a duration: a fast heavy test still finishes in seconds.
-HEAVY_TIMEOUT_MULTIPLIER = 6
+# KNOWN DEBT (tracked, not hidden): 45 min for one mutation test is expensive. The optimisation
+# target is the ~2x fixture overhead, not the gate. Do not shrink the mutation set to win time.
+HEAVY_TIMEOUT_MULTIPLIER = 12
 
 
 def path_tokens(value: str) -> list[str]:

@@ -280,7 +280,9 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
     'scripts/release/tag_and_release.sh|nt|no' \
     'scripts/setup.sh|hs_to|no' 'scripts/setup.sh|hs_drain_stdin|no' \
     'scripts/sync/verify_upstream_parity.sh|check_repo|no' 'scripts/update.sh|gnx|no' \
-    'scripts/update_constitution.sh|hi_gx|yes' 'scripts/update_constitution.sh|up_lock_pid|no')"
+    'scripts/update_constitution.sh|hi_gx|yes' 'scripts/update_constitution.sh|up_lock_pid|no' \
+    'scripts/verify-all-constitution-rules.sh|run_check|yes' \
+    'scripts/verify-all-constitution-rules.sh|run_check|yes')"
   eq "every timeout site reachable from the four entry scripts is classified (new sites must be added here)" "$want" "$got"  # The sixteen "no" lines (15 distinct sites: jev-status local_models_json is two lines), each with the reason the
   # timed command cannot reach the terminal. A "no" line must name its closed path here; a bare string is what rotted
   # this list once already (a new site was accepted without anyone saying WHY it was safe).
@@ -319,6 +321,15 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
   #     the same command line (`timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1`,
   #     `timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null`) with stdout captured in a command substitution,
   #     so the timed child never has the terminal as its stdin and never opens /dev/tty.
+  # The two `yes` lines of verify-all-constitution-rules.sh run_check (added 2026-12-07, reviewer-added: the "no"
+  #   reason above does NOT hold for them, which is why they are `yes` and not a stretch of this list). A command
+  #   substitution redirects stdout only, so when the sweep is run from a terminal the check inherits that terminal
+  #   as its stdin, and the check set is DATA (config/constitution_rules_sweep.tsv, §11.4.251) — a future row could
+  #   name a runner that reads it. Read on 2026-12-07 for the current runners: cm_no_active_ci.sh and
+  #   cm_gate_reconciled_not_fake_passed.sh have no /dev/tty and every `read` is fed by a file, a heredoc or a pipe,
+  #   so today's set is in fact tty-free; that is an observation about two rows of a DATA file, not a property of the
+  #   site, so both sites carry the ignore (`trap '' TTIN TTOU` in the substitution that runs `timeout`, the same form
+  #   as hi_run_agent and multitrack_balance) and read `yes`.
   eq "hi_run_agent: the job that runs the timeout array ignores SIGTTIN/SIGTTOU" 1 \
     "$(grep -cF "(trap '' TTIN TTOU; cd \"\$O_ROOT\" && umask" "$INSTALLER")"
   eq "multitrack_balance: the substitution that runs the timeout word list ignores SIGTTIN/SIGTTOU" 1 \
