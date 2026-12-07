@@ -536,8 +536,12 @@ def manifest_timeout_class(root: str) -> dict:
 
 
 # A heavy test builds a fresh tree per mutation, so its cost is a multiple of a default test's.
-# 4x is a declared multiplier, not a guess: the measured case exceeded 10 min against a 300 s base.
-HEAVY_TIMEOUT_MULTIPLIER = 4
+# MEASURED 2026-12-07, not guessed: cm_agent_type_label_mutation_test.sh runs M0..M14 (15 mutations)
+# and ONE gate run takes 78.5 s (902 traced commands, longest single gap 2.2 s -- it is thorough, not
+# stuck). 15 x 78.5 = ~1178 s of unavoidable gate work, so a 4x budget (1200 s) landed exactly on the
+# boundary and would still have timed out. 6x = 1800 s leaves real headroom for fixture setup.
+# This is a CEILING, not a duration: a fast heavy test still finishes in seconds.
+HEAVY_TIMEOUT_MULTIPLIER = 6
 
 
 def path_tokens(value: str) -> list[str]:
