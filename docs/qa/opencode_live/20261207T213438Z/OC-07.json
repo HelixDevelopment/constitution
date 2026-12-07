@@ -2,15 +2,45 @@
   "id": "OC-07",
   "title": "ACP initialize",
   "n_iter": 3,
-  "ts": "2026-12-07T20:25:42.983549+00:00",
+  "ts": "2026-12-07T21:35:10.725908+00:00",
   "identity": {
     "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
     "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
     "version_out": "opencode v2.3.2",
-    "pid": 4057214,
+    "run_context": {
+      "argv": [
+        "scripts/testing/opencode_live_matrix.py"
+      ],
+      "cwd": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+      "overrides": {},
+      "unknown_overrides": [],
+      "target_redirects": [],
+      "live_evidence": true,
+      "ambient_env": {
+        "HOME": "/home/milosvasic"
+      },
+      "ambient_opencode_env_names": [
+        "OPENCODE_AGENT_SKILLS_SUPERPOWERS_MODE"
+      ],
+      "paths": {
+        "driver": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/scripts/testing/opencode_live_matrix.py",
+        "root": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+        "home": "/home/milosvasic",
+        "config": "/home/milosvasic/.config/opencode/opencode.json",
+        "plugin_cache": "/home/milosvasic/.cache/opencode/npm",
+        "skills_src": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/skills",
+        "skills_wired": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/.opencode/skills",
+        "ext_fixture": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/tests/extensions/fixtures/hello-fixture",
+        "proc_root": "/proc",
+        "opencode_bin": "/home/milosvasic/.opencode/bin/opencode"
+      },
+      "expect_version": "2.3.2"
+    },
+    "pid": 1449046,
     "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
     "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
   },
+  "live_evidence": true,
   "verdict": "PASS",
   "detail": "ACP initialize over stdio; agentInfo.version must equal --version (2.3.2); bounded by OC_TIMEOUT",
   "iterations": [
@@ -20,7 +50,7 @@
       "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
       "raw": "OC-07.iter1.raw",
       "extra": {
-        "pid": 4056677,
+        "pid": 1448872,
         "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
         "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
       }
@@ -31,7 +61,7 @@
       "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
       "raw": "OC-07.iter2.raw",
       "extra": {
-        "pid": 4056886,
+        "pid": 1448976,
         "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
         "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
       }
@@ -42,7 +72,7 @@
       "obs_sha256": "9900908339bbfae4cc4a441306cfbe881d2831a84245c767c162671c6ad0e457",
       "raw": "OC-07.iter3.raw",
       "extra": {
-        "pid": 4057214,
+        "pid": 1449046,
         "exe_realpath": "/home/milosvasic/.opencode/bin/opencode",
         "exe_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad"
       }

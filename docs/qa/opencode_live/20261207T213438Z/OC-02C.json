@@ -1,0 +1,82 @@
+{
+  "id": "OC-02C",
+  "title": "cloudflare-docs MCP endpoint answers its transport (sse GET / streamable-http initialize)",
+  "n_iter": 3,
+  "ts": "2026-12-07T21:35:10.473238+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2",
+    "run_context": {
+      "argv": [
+        "scripts/testing/opencode_live_matrix.py"
+      ],
+      "cwd": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+      "overrides": {},
+      "unknown_overrides": [],
+      "target_redirects": [],
+      "live_evidence": true,
+      "ambient_env": {
+        "HOME": "/home/milosvasic"
+      },
+      "ambient_opencode_env_names": [
+        "OPENCODE_AGENT_SKILLS_SUPERPOWERS_MODE"
+      ],
+      "paths": {
+        "driver": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/scripts/testing/opencode_live_matrix.py",
+        "root": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+        "home": "/home/milosvasic",
+        "config": "/home/milosvasic/.config/opencode/opencode.json",
+        "plugin_cache": "/home/milosvasic/.cache/opencode/npm",
+        "skills_src": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/skills",
+        "skills_wired": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/.opencode/skills",
+        "ext_fixture": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/tests/extensions/fixtures/hello-fixture",
+        "proc_root": "/proc",
+        "opencode_bin": "/home/milosvasic/.opencode/bin/opencode"
+      },
+      "expect_version": "2.3.2"
+    },
+    "endpoint_host": "docs.mcp.cloudflare.com",
+    "endpoint_ip": "2606:4700::6812:189f",
+    "transport": "sse"
+  },
+  "live_evidence": true,
+  "verdict": "FAIL",
+  "detail": "transport chosen from the declared URL path (sse): sse = header-only GET, streamable-http = POST initialize + result check; config NOT modified; removal needs operator decision \u00a711.4.122",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "FAIL",
+      "obs_sha256": "63ca0539b5602778f323abfa376fc420c7c4ece6a02771de0300a36a62433fee",
+      "raw": "OC-02C.iter1.raw",
+      "extra": {
+        "endpoint_host": "docs.mcp.cloudflare.com",
+        "endpoint_ip": "2606:4700::6812:189f",
+        "transport": "sse"
+      }
+    },
+    {
+      "iter": 2,
+      "verdict": "FAIL",
+      "obs_sha256": "63ca0539b5602778f323abfa376fc420c7c4ece6a02771de0300a36a62433fee",
+      "raw": "OC-02C.iter2.raw",
+      "extra": {
+        "endpoint_host": "docs.mcp.cloudflare.com",
+        "endpoint_ip": "2606:4700::6812:189f",
+        "transport": "sse"
+      }
+    },
+    {
+      "iter": 3,
+      "verdict": "FAIL",
+      "obs_sha256": "63ca0539b5602778f323abfa376fc420c7c4ece6a02771de0300a36a62433fee",
+      "raw": "OC-02C.iter3.raw",
+      "extra": {
+        "endpoint_host": "docs.mcp.cloudflare.com",
+        "endpoint_ip": "2606:4700::6812:189f",
+        "transport": "sse"
+      }
+    }
+  ],
+  "control_needle": "passed"
+}
