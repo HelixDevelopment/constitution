@@ -6136,24 +6136,6 @@ Six round-1 reviewer mutants survive (pre-flight stderr, argument derivation, ne
 
 The self-check runs gitleaks without --config, but gitleaks reads the GITLEAKS_CONFIG environment variable, so an inherited value changes the rules of the self-check; whether a missing file falls back silently is UNCONFIRMED. PROVISIONAL finding. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
 
-## CON-590 — secret_canon.hits() misses credential keys with an unlisted tail word (PR #21 review finding 1)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** High
-**Created-By:** Claude Opus 5.5 (lander subagent)
-
-Keys such as SECRET_KEY_BASE are not matched because the tail word is not in TAIL_OK. Invert the rule to a deny-list of meta tails. PROVISIONAL finding, gate-logic. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
-
-## CON-591 — Secret readers miss an unquoted IDENTIFIED BY value, heredoc values and leet or rot13 key names (PR #21 review finding 2)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** High
-**Created-By:** Claude Opus 5.5 (lander subagent)
-
-Both readers miss these shapes, or the limits are not declared. Close the shapes or declare them as honest limits with tests. PROVISIONAL finding. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
-
 ## CON-592 — git-env census: add a --no-recurse symbolic-ref read needle and kill the SYMREF_READ survivors (PR #22 review item 3)
 
 **Status:** Queued

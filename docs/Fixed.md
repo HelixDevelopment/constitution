@@ -1808,3 +1808,27 @@ The 11.4.287 guard analysed a shell's stdin code only when every word was a flag
 
 What: guard-destructive-paths.py does not treat sh -s with arguments as code the guard cannot read. Scope: scripts/hooks/guard-destructive-paths.py (section 11.4.287). Reproduction: UNREPRODUCED in this filing; shown by the case-alt r4 review, allowed by every revision. Acceptance: the form treated as class U (or analysed), with a bypass-suite case. Source: session-74ce2b36 scratchpad (outside the repository)/review_casealt_r4.tXcqLv/REVIEW_r4.md sha256 5535bdb11d983c834c45b88dd32d6ee2a3bb21f537df613bc231d510c39441cb (case-alt vehicle parked for v73.5). case-alt r4 F6, pre-existing. Changing the guard needs operator consent (section 11.4.287).
 
+## CON-590 — secret_canon.hits() misses credential keys with an unlisted tail word (PR #21 review finding 1)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/mission/v74/evidence/T006_secret_canon_590_591.md
+**Severity:** High
+**Created-By:** Claude Opus 5.5 (lander subagent)
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/mission/v74/evidence/T006_secret_canon_590_591.md` — red-command `python3 -c "import secret_canon; print(secret_canon.hits(\"password_test=s3cr3tPassw0rd123\"))"` — green-command `python3 tests/workable_items/test_secret_canon.py` — env `host, python3 3.14.4, repo HEAD fcfc672f` — signature `secret_canon.hits() returns [] for a credential key with an unlisted tail qualifier (password_test=<12-char value>)` — updated 2026-12-07T17:33:12Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `key_spans cancelled a key on the ABSENCE of the tail word from the closed TAIL_OK list, so every unlisted qualifier (password_test, db_password_cluster) was dropped; direction of the closed set inverted to PROPERTY_TAIL` — evidence `docs/mission/v74/evidence/T006_secret_canon_590_591.md` — updated 2026-12-07T17:32:59Z — by `AI`
+
+Keys such as SECRET_KEY_BASE are not matched because the tail word is not in TAIL_OK. Invert the rule to a deny-list of meta tails. PROVISIONAL finding, gate-logic. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
+
+## CON-591 — Secret readers miss an unquoted IDENTIFIED BY value, heredoc values and leet or rot13 key names (PR #21 review finding 2)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/mission/v74/evidence/T006_secret_canon_590_591.md
+**Severity:** High
+**Created-By:** Claude Opus 5.5 (lander subagent)
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/mission/v74/evidence/T006_secret_canon_590_591.md` — red-command `python3 -c "import secret_canon; print(secret_canon.hits(\"CREATE USER b IDENTIFIED BY s3cr3tPassw0rd\"))"` — green-command `python3 tests/workable_items/test_secret_canon.py` — env `host, python3 3.14.4, repo HEAD fcfc672f` — signature `secret_canon.hits() returns [] for an unquoted IDENTIFIED BY value, a leet/rot13 key word, and a single-line heredoc value` — updated 2026-12-07T17:33:12Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `three readers each knew one spelling: the IDENTIFIED BY pattern required quotes, word_tier matched only the literal vocabulary so leet/rot13 key words were invisible, and _value_after had no heredoc branch; each reader widened at its own site` — evidence `docs/mission/v74/evidence/T006_secret_canon_590_591.md` — updated 2026-12-07T17:33:03Z — by `AI`
+
+Both readers miss these shapes, or the limits are not declared. Close the shapes or declare them as honest limits with tests. PROVISIONAL finding. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
+
