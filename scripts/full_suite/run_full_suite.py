@@ -3421,6 +3421,70 @@ def write_manifest(path, rows):
 
 
 # ----------------------------------------------------------------------------- plan
+rotate_heavy = 20  # default slice of heavy gate-mutation units; --rotate-heavy overrides
+
+
+def _mutation_cursor_path():
+    """Cursor path, resolved LAZILY.
+
+    `ROOT` is not in scope at module import time at this point in the file — a module-level
+    `MUTATION_CURSOR = os.path.join(ROOT, ...)` raised NameError on import while `ast.parse` was
+    perfectly happy. Parsing proves syntax; it never proves a name resolves.
+    """
+    return os.path.join(globals().get("ROOT") or os.getcwd(), "config", "full_suite_mutation_cursor.json")
+
+
+def apply_heavy_rotation(units, n, cursor_path=None):
+    """Enable the next `n` heavy gate-mutation units in a persistent rotation.
+
+    WHY (R-01, measured 2026-12-07): 358 of 360 `*_mutation_test.sh` rows are tier `heavy`, and the
+    default run skips every `heavy` row, so the 1.1 paired-mutation discipline -- the thing that stops
+    a gate from being a bluff -- was exercised for roughly ONE gate per run out of 353. A discipline
+    that runs 0.3% of the time is not a discipline.
+
+    Running all 353 by default is not affordable (about 80 s each, about 8 h). So the default run takes
+    a BOUNDED SLICE that ADVANCES every run; over ceil(353/n) runs every mutation proof is exercised.
+    That is standing detection pressure (11.4.226(G)) made mechanical, not a permanent exemption.
+
+    Returns (enabled_ids, cursor_after, pool_size).
+    """
+    import json as _json
+
+    cand = sorted(
+        (u
+         for u in units
+         if not u["run"] and u["path"].endswith("_mutation_test.sh") and u["tier"] == "heavy"),
+        key=lambda u: u["path"],
+    )
+    pool = len(cand)
+    if pool == 0 or n <= 0:
+        return [], 0, pool
+    path = cursor_path or _mutation_cursor_path()
+    start = 0
+    try:
+        with open(path) as fh:
+            start = int(_json.load(fh).get("cursor", 0)) % pool
+    except (OSError, ValueError, _json.JSONDecodeError):
+        start = 0
+    picked = [cand[(start + i) % pool] for i in range(min(n, pool))]
+    for u in picked:
+        u["run"] = True
+        u["why"] = "heavy-rotation"
+    nxt = (start + len(picked)) % pool
+    try:
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w") as fh:
+            _json.dump({"cursor": nxt, "pool": pool}, fh, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except OSError as exc:
+        out(f"NOTE: heavy-rotation cursor not persisted ({exc}); rotation restarts at 0")
+    return [u["id"] for u in picked], nxt, pool
+
+
 def plan(rows, heavy_mode, alone=()):
     """Units: list of dicts {id, path, runner, args, tier, run (bool), why}. `alone`: member paths whose cover
     discards their status (P5); each is also planned as its own unit."""
@@ -4661,6 +4725,13 @@ def main(argv):
             cap_mb = int(v)
         elif x in ("--include-heavy", "--heavy"):
             heavy = True
+        elif x == "--rotate-heavy":
+            try:
+                rotate_heavy = int(val())
+                if rotate_heavy < 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                raise Fatal(2, "bad --rotate-heavy (non-negative integer)")
         elif x == "--known":
             known = val()
         elif x == "--check-known-open":
@@ -4810,6 +4881,14 @@ def main(argv):
         return 0
     alone = discarded_members(root, rows, heavy)
     units = plan(rows, heavy, alone)
+    if not heavy and rotate_heavy:
+        _rot, _cur, _pool = apply_heavy_rotation(units, rotate_heavy)
+        if _rot:
+            out(
+                f"HEAVY-ROTATION: enabling {len(_rot)} of {_pool} heavy gate-mutation unit(s) "
+                f"(cursor -> {_cur}); full coverage over ceil({_pool}/{rotate_heavy}) runs. "
+                "The default set remains PARTIAL by construction -- this bounds the gap, it does not close it."
+            )
     if lst:
         out(cline)
         for u in units:
