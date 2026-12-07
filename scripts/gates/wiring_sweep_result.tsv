@@ -6,7 +6,7 @@
 # satisfy a later one — that is the FR-021 staleness guarantee, and it is
 # the whole reason the value is recorded here rather than assumed.
 # Schema: <kind>\t<a>\t<b>\t<c>
-sweep-verdict	REFUSE	2026-12-07T17:18:35Z	unbound=64
+sweep-verdict	REFUSE	2026-12-07T17:20:41Z	unbound=64
 tree-fingerprint	b6fb4384cd3b9e0c81be3ee1352aac3b27fe07ceac2c28182a9f0cc65d3444f6	gates=709	seams=11
 summary	seam-literal=17	data-dispatch=390	paired=236;deferred=2;retired=0
 # gate-token	gate-file	disposition	basis
