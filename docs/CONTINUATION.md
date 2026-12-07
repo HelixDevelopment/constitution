@@ -13,7 +13,7 @@
 
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
-  - [REV 18 — read these five sections first](#rev-18--read-these-five-sections-first)
+  - [Read these five sections first](#read-these-five-sections-first)
   - [The wave queue owns the loop — `wave_supervisor.py`](#the-wave-queue-owns-the-loop--wave_supervisorpy)
   - [The multi-subscription workstream and its blocker (corrected)](#the-multi-subscription-workstream-and-its-blocker-corrected)
   - [The v74 tag bar: 34 items in, 502 deferred by class](#the-v74-tag-bar-34-items-in-502-deferred-by-class)
@@ -122,7 +122,8 @@ hash quoted there is that cycle's hash and **must not** be treated as the curren
 `git rev-parse HEAD` disagree, the command wins (§11.4.6) — and this file is then stale and must be
 regenerated, not trusted.
 
-REV 18's five sections carry their own measurement timestamps (2026-12-07T18:2xZ, HEAD `59dff9c5` when
+The five sections added at Revision 19 carry their own measurement timestamps (2026-12-07T18:2x-18:32Z,
+HEAD `59dff9c5` when
 written); the 2026-12-04 stamp above applies to the REV 13/14 metric rows below them.
 
 This header was written by hand during a full rewrite of this document. `scripts/doc_revision_bump.sh`
@@ -131,9 +132,9 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 
 ## CURRENT STATE
 
-### REV 18 — read these five sections first
+### Read these five sections first
 
-> **REV 18 (2026-12-07T18:30Z) — read the five sections below before anything else.** They record the two
+> **Added 2026-12-07T18:32Z — read the five sections below before anything else.** They record the two
 > biggest things built in the 2026-12-07 session — the durable wave **QUEUE** and the multi-subscription
 > **WORKSTREAM**, neither of which appeared anywhere in REV 17 — plus the v74 tag bar, the SpecKit feature,
 > and the corrections a successor cannot afford to re-learn. Where these and the REV 13/14 rows further
@@ -155,8 +156,8 @@ delayed-state, §11.4.233 control plane). The narrative and the census are in th
 | **`state` is field 4** | `$3` is the **brief**; a census that reads `$3` prints task titles and calls them states (measured — see [Session corrections](#session-corrections-a-successor-must-carry)) | `awk -F'\t' 'NR>1{print $4}' docs/mission/v77/wave_queue.tsv \| sort \| uniq -c` |
 | Commands | `seed` · `next -n N` · `start ID` · `done ID` · `fail ID` · `status` · `reap --stale-min N` | `python3 scripts/agent_extensions/wave_supervisor.py --help` |
 | Exit codes | `0` ok · `1` queue drained **or a refused start** · `2` BLIND (queue unreadable/absent, §11.4.201(4)) | — |
-| **Measured census at REV 18** | **15 done · 2 running · 13 pending · 0 failed, of 30** | `python3 scripts/agent_extensions/wave_supervisor.py status` |
-| Running rows | `T036` (HelixQA bank run) and `T047` (§11.4.60 eight-class export sync); note says `wave-6` | queue `note` column |
+| **Measured census** | **15 done · 2 running · 13 pending · 0 failed, of 30** | `python3 scripts/agent_extensions/wave_supervisor.py status` |
+| Running rows | `T036` (HelixQA bank run) and `T047` (§11.4.60 eight-class export sync, note `wave-6`); `T036`'s note is empty — **read the `note`, it is not always there** | queue `note` column |
 
 **It enforces single-owner (§11.4.232(B)) and refuses to double-run.** Measured by probe, not read from
 the source — and with a control, because a refusal that also mutated state would be a second defect:
@@ -170,15 +171,16 @@ A=$(sha256sum docs/mission/v77/wave_queue.tsv | cut -c1-16); echo "before=$B aft
 
 **Two ways to destroy the queue, both one command away — do not run `seed` on a live queue.**
 `seed()` re-derives the whole queue from `specs/002-*/tasks.md` and writes **every** row back as
-`state=pending`, `attempts=0`, `note=""`. Because `tasks.md` carries **33 tasks and 0 `- [x]` lines**, a
+`state=pending`, `attempts=0`, `note=""`. Because `tasks.md` carries **33 task lines and 0 `- [x]` lines**, a
 re-seed would reset 15 done + 2 running rows and **wipe the `note` column, which is the only place a
 task's real outcome is recorded**. Two further measured consequences:
 
 | Defect | Measured | Consequence of a re-seed |
 | --- | --- | --- |
 | `seed` only reads `- [ ]` lines | `grep -c '\- \[x\]' specs/002-v77-efficiency-closure/tasks.md` → **0** | finished work is indistinguishable from unstarted work |
-| `seed` keys on `T<digits>` only | `T003b` exists in the queue, **0** occurrences in `tasks.md` | the `T003b` row (done, destructive-guard verification) is **deleted** |
-| Two-way drift already present | 33 ids in `tasks.md`, 29 of them queued; `T011`, `T020`, `T039`, `T044` were **never queued**; `T003b` is **queued but not in `tasks.md`** | a re-seed silently drops 4 tasks and 1 result |
+| `seed` keys on a single `T<digits>` token | of the 33 task lines only **29** are single ids; the other **4 are ID-RANGE rows** — `T011–T019`, `T020–T034`, `T039–T043`, `T044–T046`, covering **32 task slots** — which `seed`'s `p[1:].isdigit()` filter rejects | a re-seed writes **29** rows and **silently drops 32 task slots** |
+| `T003b` is queued but absent from `tasks.md` | `grep -c T003b …/tasks.md` → **0**; queue row exists and is `done` | the destructive-guard verification result is **deleted** |
+| The arithmetic confirms both | queue rows = **29** (from `tasks.md`) + **1** (`T003b`) = **30** | — |
 
 Write state only through `start` / `done` / `fail` with `--note "<the measured outcome>"`; `reap` returns
 `running` rows older than `--stale-min` (default 35) to `pending` and **preserves the attempt**, which is
@@ -250,24 +252,6 @@ A credential with no provider entry and no route is **unprovisioned**; re-loggin
 | `/msub` slot store | `~/.pi/agent/msub-slots/` holds `anthropic.json` + `kimi-coding.json` whose key sets are exactly `{type, access, refresh, expires}` — a verbatim copy of the `auth.json` entries, **missing 8 of the 10 fields** a `pi-msub/slot/2` record needs. Directory mode `0775`, not the `0700` `capture` enforces → **`capture` never ran; these look like slots and certify nothing** | keys printed, never values (§11.4.10) |
 | `msub` sees them | `BLIND unreadable slot anthropic.json: it carries no access/key, so its identity cannot be computed`, **rc=2** | `out=$(node scripts/agent_extensions/pi-msub/cli.ts slots 2>&1); rc=$?` |
 
-**THE ACTIVE BLOCKER — every Claude model 401s because ZERO slots are published.** Full record:
-`docs/findings/claude-api-failure-root-cause.md` (landed as `e61cf1d9`). Every Claude model resolves through
-a **local loopback proxy**, and that proxy serves only *published* slots; with none published, no model
-selection reaches Anthropic at all. Re-measured live at REV 18, and this control is what makes the reading
-mechanical rather than a guess — the **same** listener answers route-by-route:
-
-```bash
-ss -ltnp | grep 41977          # LISTEN 127.0.0.1:41977  users:(("pi",pid=2070867,fd=51))
-curl -s -o /dev/null -w '%{http_code} ' http://127.0.0.1:41977/                     # 404 {"error":{"message":"not a slot route"}}
-curl -s -o /dev/null -w '%{http_code} ' http://127.0.0.1:41977/health                # 404 {"error":{"message":"unknown slot"}}
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:41977/anthropic/v1/messages # 401 {"error":{"message":"this route serves published slots only"}}
-```
-
-The `/anthropic/v1/messages` route **is registered** (it answers a slot-specific refusal, not
-`not a slot route`) and refuses on **publication**, which excludes routing and excludes a generic
-authentication failure. **Not** an Anthropic outage, **not** billing, **not** model availability, **not** an
-expired token — each was measured and excluded in the finding document.
-
 **What actually unblocks the POOL (as distinct from Claude being usable).** The blocker that remains is
 **breadth**, not reachability: 5 Claude + 2 Kimi distinct identities. (1) Logins that actually *create* slots
 — **publication is the login's job**; `/msub capture` preserves a credential and **does not publish it**.
@@ -329,7 +313,7 @@ not missing. **Re-derive the operator-act set; do not quote four.**
 | The old blocker | GAP **C1** CLOSED: `check-prerequisites.sh` hard-errored with no pointer; the fix **un-ignored** `feature.json` in `.specify/.gitignore` so it survives a fresh clone instead of recurring | `docs/mission/v77/SPEC002_READY.md` |
 | Stale caveat in that doc | it says *"No `plan.md` and no `tasks.md` exist yet, deliberately"* — **both exist now** (measured above); read that sentence as history | — |
 | Branch | `002-v77-efficiency-closure` is a **SpecKit label only**; no git branch was created and none will be — work lands on `main` per §11.4.288 | `spec.md` header |
-| Task list state | **33 tasks, 0 checked**; the queue carries 29 of them (see the drift table above) | `grep -c '\- \[ \]' …/tasks.md` |
+| Task list state | **33 task lines, 0 checked** — 29 single ids (all queued) + 4 **id-range** rows the queue cannot represent | `grep -c '^\- \[ \] T' …/tasks.md` |
 
 The consequence that matters: **`tasks.md` is the queue's INPUT, never its state.** `seed` copies the text
 verbatim and resets state, so the checked/unchecked boxes and the queue's `note` column are two different
@@ -347,7 +331,7 @@ distribution is in that file's §1; the actionable reading is:
 | Bucket | Verdicts | Rows |
 | --- | --- | --- |
 | Premise unusable as written | `CLOSEABLE-CONFIRMED` 7 · `VERIFIED-REFINED` 4 · `STALE-CONFIRMED` 3 · `DUPLICATE-CONFIRMED` 2 · `RE-ANCHOR-OWED` 2 · `PATH-DRIFT` 2 · `VERIFIED-MAGNITUDE-STALE` 1 · `NOT-REPRODUCED` 1 · `SUBJECT-ABSENT` 1 · `SYMBOL-LOCATION` 1 | **24 / 57 = 42 %** |
-| Add claims that were *present* but never **executed** (a grep is not a measurement) | `PRESENT-UNMEASURED` 4 · `VERIFIED-STRUCTURAL` 5 · `VERIFIED-PRESENT` 3 · `PARTIAL` 1 · `PARTIAL-EVIDENCE` 1 · `UNMEASURED` 1 | **35 / 57 = 61 % ≈ two-thirds** |
+| Add claims that were *present* but never **executed** (a grep is not a measurement) | `VERIFIED-STRUCTURAL` 5 · `PRESENT-UNMEASURED` 4 · `VERIFIED-PRESENT` 3 · `PARTIAL` 1 · `PARTIAL-EVIDENCE` 1 · `PRESENT-PARTIAL` 1 · `UNMEASURED` 1 | **+16 → 40 / 57 = 70 % ≈ two-thirds** |
 | Genuinely confirmed | `VERIFIED-LIVE` 10 · `VERIFIED-EXACT` 6 · `VERIFIED-WORSE` 1 | 17 / 57 = 30 % |
 
 **Consequences, each measured in that file**: the backlog carries **zero** closure criteria (0 of 546 rows);
@@ -372,10 +356,11 @@ session inherits evidence instead of a claim. The same trap applies to `T006` (`
 act"* was provably false.
 
 **3. My own measurement bugs — the count was 9, and this revision contributed the tenth.** The conductor's
-session tally was **nine** ad-hoc instrument defects. Six are named here with the evidence that survives; the
-seventh (#7, below) is **mine, made while writing this document**, and it is the most instructive of the set.
-The honest statement is that **the remaining three live only in the session transcript — which is precisely
-why the count must not be trusted and the rules must be**:
+session tally was **nine** ad-hoc instrument defects. Seven are named below: **#1, #2 and #7 are mine from
+this session** (#7 made while writing this document, and the most instructive of the set), **#4–#6 are
+precedents this document already carried**, and **#3 is recorded in the source it broke**. The honest
+statement is that **the remaining three live only in the session transcript — which is precisely why the
+count must not be trusted and the rules must be**:
 
 | # | Defect | Evidence | Rule |
 | --- | --- | --- | --- |
@@ -568,12 +553,12 @@ bash scripts/run_full_suite.sh --verify-manifest          # must print RESULT: M
 bash scripts/release.sh --help                            # the supported release path and every flag
 grep '^\*\*Status:\*\*' docs/Issues.md | sed 's/.*Status:\*\* *//' | sort | uniq -c
 
-# --- REV 18: the workstream state that REV 17 did not carry ---
-python3 scripts/agent_extensions/wave_supervisor.py status            # 15 done / 2 running / 13 pending at REV 18
+# --- the workstream state REV 17 did not carry ---
+python3 scripts/agent_extensions/wave_supervisor.py status            # 15 done / 2 running / 13 pending when measured
 python3 scripts/agent_extensions/wave_supervisor.py next -n 5         # what a wave should launch NEXT; never hand-write a wave
 git log --oneline -1 -- docs/mission/v77/wave_queue.tsv               # the queue is tracked: its history IS the audit trail
 
-# --- REV 18: is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---
+# --- is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---
 # An UNAUTHENTICATED request returns 401 "this route serves published slots only" — that refusal is about the
 # missing credential and says NOTHING about the pool. Never diagnose from it (this document did, twice).
 K=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.pi/agent/models.json")))["providers"]["anthropic"]["apiKey"])')
@@ -585,8 +570,8 @@ curl -s --max-time 40 -X POST http://127.0.0.1:41977/anthropic/v1/messages -H "x
 printf 'kimi route :41977 -> %s (404 = no route; Kimi is AUTHENTICATED BUT UNPROVISIONED)\n' \
        "$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:41977/kimi/v1/messages)"
 
-# --- REV 18: pool state (metadata only; never print a secret, §11.4.10) ---
-out=$(node scripts/agent_extensions/pi-msub/cli.ts slots 2>&1); rc=$?; printf 'rc=%s\n%s\n' "$rc" "$out"   # rc=2 BLIND at REV 18
+# --- pool state (metadata only; never print a secret, §11.4.10) ---
+out=$(node scripts/agent_extensions/pi-msub/cli.ts slots 2>&1); rc=$?; printf 'rc=%s\n%s\n' "$rc" "$out"   # rc=2 BLIND when measured
 ls -la ~/.pi/agent/msub-slots/                            # 0775 + {type,access,refresh,expires} = capture never ran
 ```
 
