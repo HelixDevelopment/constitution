@@ -388,6 +388,15 @@ shift
 # by `.`/`,`/`:`/`;`/`)` in prose, e.g. "... per CM-EXAMPLE-GATE.") is
 # stripped so the SAME gate is not double-counted under two spellings.
 extract_names() {
+    # Join a gate name split across a LINE WRAP before extraction. `grep -o` is line-scoped, so a
+    # corpus line ending "...-114-50-" followed by "PROPAGATION" yielded the truncated token
+    # "CM-COVENANT-114-50" once the trailing hyphen was stripped -- a phantom gate NOBODY named.
+    # Measured on this corpus: 14 of the 18 reported UNIMPLEMENTED names were exactly such wrap
+    # artefacts (CM-COVENANT-114-50/163/177/214/216/230/239/254/257/262, CM-AF-UI-DRIVEN,
+    # CM-AF-RELIABILITY-CHECK, CM-UNIVERSAL-MARKDOWN, CM-UNIVERSAL-MARKDOWN-EXPORT), and none of
+    # those bare forms occurs anywhere in Constitution.md. Reporting them was a 11.4.201(1)
+    # false-positive REFUSAL: it would send a fixer chasing gate names that do not exist.
+    awk '/CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; next } { print }' |
     grep -ohE 'CM-[A-Z0-9][A-Z0-9-]*' | sed -E 's/[-.,:;)]+$//' | sort -u
 }
 
