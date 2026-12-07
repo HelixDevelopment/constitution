@@ -7335,3 +7335,31 @@ ACCEPTANCE: the census exits 0 on main with its control needle, and every one of
 
 NOT a duplicate of CON-653 (the parent bug: no seam runs the census, so the count can grow), nor of the census-precision follow-ups above (which fix the instrument, not the members).
 
+## CON-677 — tests/bench/test_retrieval_benchmark.sh control depends on LIVE CodeGraph/Lumen index freshness, so the default-tier benchmarking mutation row can go red when the tree moves
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** medium
+**Created-By:** AI
+
+T037 (P3) confirmation of the 2026-12-06 tier=default change for tests/bench/test_benchmarking_mutations.sh.
+
+WHAT WAS MEASURED (run 2026-12-06, host load avg ~13.7 on 16 cores, concurrent agent tracks committing into this same worktree):
+- harness run 1: exit 0, PASS=6 FAIL=0, 54.9s
+- harness run 2: exit 0, PASS=6 FAIL=0, 47.2s
+- harness run 3: exit 1, PASS=0 FAIL=1, 18.4s
+- direct baseline re-runs with the harness's OWN exact invocation (BENCH_N=1 BENCH_LUMEN_TIMEOUT=1 bash tests/bench/test_retrieval_benchmark.sh): 3/3 exit 0, PASS=6 FAIL=0, ~18s each
+
+ROOT CAUSE OF THE DIVERGENT RUN: it is the CONTROL case, not the mutation logic. Case 1 asserts that the real entry point tests/bench/test_retrieval_benchmark.sh exits 0 on the real golden set. In that run the baseline exited 1 with codegraph hit=4 miss=2 empty=1, grep error=1, lumen blocked=7 (evidence: out/bench.log) against a golden recorded 2026-12-05. So the row's greenness inherits the LIVE freshness of the CodeGraph and Lumen indexes relative to the constantly-moving tracked tree.
+
+THIS IS NOT §11.4.50 ROW FLAKINESS - DO NOT CLOSE IT AS SUCH. §11.4.50 presumes a FIXED artifact and topology. Here the topology was the variable: concurrent agents were committing into the same tree and the indexes were being rebuilt underneath the run. The row itself is not nondeterministic; its DEPENDENCY is unpinned. A reader who closes this as flakiness will demote a row that is doing its job, which is the wrong remedy.
+
+The control is behaving CORRECTLY: it refused to claim a mutation result while the baseline was genuinely not green - honest §11.4.238/§11.4.275 surfacing, never a false PASS.
+
+PINNING OPTIONS, with the one I recommend:
+(a) Snapshot the index for the control run: deterministic, but it then proves a FROZEN index works and can stay GREEN while the real index is broken - a false-green at exactly the layer §11.4.275 exists to guard. Rejected.
+(b) Record the index freshness fingerprint in the golden set and, when the live fingerprint does not match, refresh bounded once and otherwise record SKIP-with-reason naming the mismatch (§11.4.3/§11.4.69), never PASS and never FAIL. RECOMMENDED: PASS/FAIL are then only ever emitted when the index genuinely matches the golden, so the verdict is meaningful, the default run cannot go spuriously red, and the stale-index condition is still surfaced as an explicit named skip rather than hidden.
+(c) Do nothing and rely on operators re-indexing - leaves a default-tier row able to redden for reasons unrelated to the change under test.
+
+SCOPE: tests/bench/test_retrieval_benchmark.sh (the control's index dependency and golden freshness field) plus its golden manifest. The tier of tests/bench/test_benchmarking_mutations.sh stays default meanwhile (supervisor decision (c), 2026-12-06).
+

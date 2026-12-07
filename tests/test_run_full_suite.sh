@@ -529,12 +529,16 @@ has "flaky: nondeterminism reported" 'NONDETERMINISTIC=1' "$T/o_flaky.log"
 has "flaky: both verdicts named" 'NONDETERMINISTIC: (FAIL/PASS|PASS/FAIL)' "$T/o_flaky.log"
 
 # --- 11 KNOWN: exact path + signature; golden-FALSE substring path, other signature, doc-only
+# The signature column holds one of the two accepted forms, `reason:<code>` or `reason:<code>+tracked`; the
+# free-text log-substring form was REMOVED from the engine (a row recorded 'known fail because X' kept excusing
+# the unit after the failure MODE changed, as long as the old text lingered anywhere in the log). A unit that
+# merely exits 1 carries the reason `rc_1`, so an rc_1 row matches it and an rc_3 row does not.
 K="$T/known"; mkroot "$K"
 sut "$K" tests/a/test_bad.sh 'echo "boom: lock timeout"' 'exit 1'
 sut "$K" tests/b/test_other.sh 'echo "different cause"' 'exit 1'
 sut "$K" tests/c/test_docref.sh 'exit 1'
 gen "$K"
-printf '# path\tsignature\ttracked_id\tnote\ntests/a/test_bad.sh\tlock timeout\tATM-1\topen\nb/test_other.sh\tdifferent cause\tATM-2\tsubstring path\ntests/b/test_other.sh\tlock timeout\tATM-3\tother signature\n' > "$K/config/full_suite_known_failures.tsv"
+printf '# path\tsignature\ttracked_id\tnote\ntests/a/test_bad.sh\treason:rc_1\tATM-1\topen\nb/test_other.sh\treason:rc_1\tATM-2\tsubstring path\ntests/b/test_other.sh\treason:rc_3\tATM-3\tother signature\n' > "$K/config/full_suite_known_failures.tsv"
 mkdir -p "$K/docs/design"; printf 'evidence: tests/c/test_docref.sh passed=25 failed=0\n' > "$K/docs/design/known_failures_v73.md"
 run "$K" "$T/o_known" --include-heavy
 has "exact path + signature -> KNOWN with id" 'FAIL \[KNOWN ATM-1\]' "$T/o_known/summary.txt"
@@ -571,7 +575,7 @@ c=sqlite3.connect(sys.argv[1]); c.execute("CREATE TABLE items(atm_id TEXT, statu
 c.executemany("INSERT INTO items VALUES(?,?,?)",[("ATM-5","Queued","Issues"),("ATM-6","Fixed (→ Fixed.md)","Fixed"),("ATM-8","Obsolete","Fixed"),("ATM-9","Completed","Fixed"),("ATM-10","Queued","Archive")]); c.commit()
 c=sqlite3.connect(sys.argv[2]); c.execute("CREATE TABLE items(atm_id TEXT, status TEXT, current_location TEXT)"); c.commit()' "$KO/db.sqlite" "$KO/empty.sqlite"
 printf 'tests/a/x.sh\treason:rc_3+tracked\tATM-5\to\n' > "$KO/open.tsv"
-printf 'tests/a/x.sh\treason:rc_3+tracked\tATM-5\to\ntests/a/y.sh\treason:rc_3\tATM-6\to\ntests/a/z.sh\tsig\tATM-77\to\ntests/a/w.sh\treason:rc_3\tATM-8\to\ntests/a/v.sh\treason:rc_3\tATM-9\to\ntests/a/u.sh\treason:rc_3\tATM-10\to\n' > "$KO/stale.tsv"
+printf 'tests/a/x.sh\treason:rc_3+tracked\tATM-5\to\ntests/a/y.sh\treason:rc_3\tATM-6\to\ntests/a/z.sh\treason:rc_1\tATM-77\to\ntests/a/w.sh\treason:rc_3\tATM-8\to\ntests/a/v.sh\treason:rc_3\tATM-9\to\ntests/a/u.sh\treason:rc_3\tATM-10\to\n' > "$KO/stale.tsv"
 bash "$R" --root "$K3" --check-known-open --known "$KO/open.tsv" --db "$KO/db.sqlite" >"$KO/o1" 2>&1; chk "11c: every tracked item open -> rc 0" "$?" "0"
 bash "$R" --root "$K3" --check-known-open --known "$KO/stale.tsv" --db "$KO/db.sqlite" >"$KO/o2" 2>&1; chk "11c: a closed and an unknown item -> rc 1" "$?" "1"
 has "11c: closed item named STALE" '^STALE ATM-6  tests/a/y.sh' "$KO/o2"
@@ -581,7 +585,7 @@ has "11c: Completed item located in Fixed named STALE (review fixu M1)" '^STALE 
 has "11c: item in a location other than Issues named STALE (closure is not only the word Fixed; review fixu-fu Y1, CON-189)" '^STALE ATM-10  tests/a/u.sh' "$KO/o2"
 has "11c: open item still listed as open" '^open  ATM-5  tests/a/x.sh' "$KO/o2"
 # CON-189 (review fixu-fu F1, mutant Y3): a table whose ONLY stale row is an unknown id must still be KNOWN-STALE rc 1
-printf 'tests/a/z.sh\tsig\tATM-77\to\n' > "$KO/unknown_only.tsv"
+printf 'tests/a/z.sh\treason:rc_1\tATM-77\to\n' > "$KO/unknown_only.tsv"
 bash "$R" --root "$K3" --check-known-open --known "$KO/unknown_only.tsv" --db "$KO/db.sqlite" >"$KO/o6" 2>&1; chk "11c: an unknown id alone -> rc 1 (CON-189)" "$?" "1"
 has "11c: unknown id alone is named STALE" '^STALE ATM-77  tests/a/z.sh' "$KO/o6"
 has "11c: unknown id alone ends RESULT: KNOWN-STALE" '^RESULT: KNOWN-STALE' "$KO/o6"
@@ -592,7 +596,7 @@ bash "$R" --root "$K3" --known "$KO/open.tsv" --db "$KO/db.sqlite" --list >"$KO/
 K2="$T/known2"; mkroot "$K2"; KC="$T/cnt_known2"
 sut "$K2" tests/a/test_kb.sh "echo x >> $KC" 'echo "boom: lock timeout"' 'exit 1'
 gen "$K2"; gitc "$K2" add -A; gitc "$K2" commit -q -m k
-printf 'tests/a/test_kb.sh\tlock timeout\tATM-9\topen\n' > "$T/known_ext.tsv"
+printf 'tests/a/test_kb.sh\treason:rc_1\tATM-9\topen\n' > "$T/known_ext.tsv"
 run "$K2" "$T/o_k2" --include-heavy --known "$T/known_ext.tsv"
 chk "permissive table: KNOWN failure -> rc 7 (PASS-FULL-WITH-KNOWN)" "$RC" "7"
 run "$K2" "$T/o_k2" --include-heavy --known "$T/absent.tsv"
@@ -813,7 +817,7 @@ fi
 X4="$T/x4"; mkroot "$X4"; X4C="$T/cnt_x4"
 sut "$X4" tests/a/test_xk.sh "echo x >> $X4C" 'echo "different cause"' 'exit 1'
 gen "$X4"; gitc "$X4" add -A; gitc "$X4" commit -q -m x4
-printf 'tests/a/test_xk.sh\tlock timeout\tATM-7\topen\n' > "$T/known_x4.tsv"
+printf 'tests/a/test_xk.sh\treason:rc_3\tATM-7\topen\n' > "$T/known_x4.tsv"
 run "$X4" "$T/o_x4" --include-heavy --known "$T/known_x4.tsv"
 chk "X4: unmatched signature -> rc 1" "$RC" "1"
 echo "boom: lock timeout" >> "$T/o_x4/$(rec "$T/o_x4" tests/a/test_xk.sh log)"
@@ -887,7 +891,7 @@ chk "P5: discarded member ran alone once more" "$(wc -l < "$P5C.d1")" "2"
 chk "P5: consumed member ran only through run_all (golden-FALSE)" "$(wc -l < "$P5C.d2")" "1"
 
 # --- 27 P6: KNOWN failures give PASS-FULL-WITH-KNOWN, never plain PASS-FULL
-printf 'tests/a/test_kb.sh\tlock timeout\tATM-9\topen\n' > "$T/known_p6.tsv"
+printf 'tests/a/test_kb.sh\treason:rc_1\tATM-9\topen\n' > "$T/known_p6.tsv"
 run "$K2" "$T/o_p6" --include-heavy --known "$T/known_p6.tsv"
 chk "P6: KNOWN-only run -> rc 7" "$RC" "7"
 has "P6: RESULT PASS-FULL-WITH-KNOWN" '^RESULT: PASS-FULL-WITH-KNOWN' "$T/o_p6.log"
@@ -1025,7 +1029,7 @@ has "F6: verify note" '^NOTE: excluded set last accepted by .bob., who is not on
 FK2="$T/flaky_known"; mkroot "$FK2"; FC2="$T/cnt_flaky_known"
 sut "$FK2" tests/a/test_fk.sh "echo x >> $FC2" "[ \$(wc -l < $FC2) -ge 2 ] || { echo 'boom: lock timeout'; exit 1; }" 'echo "passed=1 failed=0"'
 gen "$FK2"; gitc "$FK2" add -A; gitc "$FK2" commit -q -m fk
-printf 'tests/a/test_fk.sh\tlock timeout\tATM-11\topen\n' > "$T/known_fk.tsv"
+printf 'tests/a/test_fk.sh\treason:rc_1\tATM-11\topen\n' > "$T/known_fk.tsv"
 run "$FK2" "$T/o_fk" --include-heavy --known "$T/known_fk.tsv"
 chk "O7: first run KNOWN-only -> rc 7" "$RC" "7"
 run "$FK2" "$T/o_fk" --include-heavy --known "$T/known_fk.tsv" --rerun-nonpass
@@ -1075,7 +1079,7 @@ hasnt "R5-1: no identity change reported (golden-FALSE)" 'IDENTITY CHANGED' "$T/
 # --- 35 R5-6 (M4): a dirty tree with KNOWN failures is PARTIAL-DIRTY-TREE (10), never PASS-FULL-WITH-KNOWN (7)
 DK="$T/dirtyknown"; mkroot "$DK"; sut "$DK" tests/a/test_dk.sh "echo 'boom: lock timeout'; exit 1"
 gen "$DK"; gitc "$DK" add -A; gitc "$DK" commit -q -m dk
-printf 'tests/a/test_dk.sh\tlock timeout\tATM-12\topen\n' > "$T/known_dk.tsv"
+printf 'tests/a/test_dk.sh\treason:rc_1\tATM-12\topen\n' > "$T/known_dk.tsv"
 run "$DK" "$T/o_dk0" --include-heavy --known "$T/known_dk.tsv"
 chk "M4 pin: clean tree, KNOWN-only -> rc 7 (control)" "$RC" "7"
 echo u > "$DK/untracked.txt"

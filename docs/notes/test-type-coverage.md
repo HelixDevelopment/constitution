@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T13:48:11Z |
+| Last modified | 2026-12-07T17:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -415,12 +415,13 @@ discipline, §11.4.226). Measured before this change with the runner's own plan 
 
 | type | row | why this one | measured wall |
 | --- | --- | --- | --- |
-| `performance` | `tests/toon/test_perf.py` | the fastest of the 7 perf rows (the representative this matrix names first) and the one that asserts real budgets: a 1311-row ledger encode + decode against a 5000 ms budget with a scaling ratio check. 0.71 s, so the default run stays affordable | 0.71 s |
-| `benchmarking` | `tests/bench/test_benchmarking_mutations.sh` | the registered ENTRY point measures 450 s at its declared `n=3` / 20 s Lumen budget (420 s of that is 21 Lumen calls that all report `BLOCKED`), so it stays `heavy`; the mutation row already runs that same entry point TWICE (control + mutant) in ≈44 s and adds the determinism cases, i.e. it is the cheapest row that really executes the benchmark | 43.8 s |
+| `performance` | `tests/toon/test_perf.py` | the fastest of the 7 perf rows (the representative this matrix names first) and the one that asserts real budgets: a 1311-row ledger encode + decode against a 5000 ms budget with a scaling ratio check. 0.71 s, so the default run stays affordable | 0.71 s (re-confirmed 0.81 s, 2026-12-06) |
+| `benchmarking` | `tests/bench/test_benchmarking_mutations.sh` | the registered ENTRY point measures 450 s at its declared `n=3` / 20 s Lumen budget (420 s of that is 21 Lumen calls that all report `BLOCKED`), so it stays `heavy`; the mutation row already runs that same entry point TWICE (control + mutant) in ≈44 s and adds the determinism cases, i.e. it is the cheapest row that really executes the benchmark | 43.8 s (re-confirmed 47.2–54.9 s under load ≈13.7, 2026-12-06) |
 
 Both rows carry an `override:` note with the measurement, because `HEAVY_NAME` matches `perf` / `mutation`
 and the manifest's own rule then demands `heavy` or a curated deviation (§11.4.6: the note states the
-measured runtime, never a guess). Added cost to the default plan: ≈44.5 s.
+measured runtime, never a guess). Added cost to the default plan: ≈44.5 s (≈55.7 s at the re-confirmed upper
+bound, still inside the 60 s affordability ceiling — see the T037 confirmation below).
 
 The `benchmarking` entry point itself was RED before this change — `FAIL benchmarking.determinism the 3
 repeat(s) DIVERGED` — and the cause was measured at its root rather than tolerated (§11.4.102): its
@@ -433,6 +434,44 @@ a run with no bytes at all is rejected (`volume: BLIND`). Pinning the input was 
 re-indexed. See `docs/testing/test_retrieval_benchmark.md` §Determinism scope, and
 `tests/bench/test_benchmarking_mutations.sh` for the three mutation cases that prove the narrowed
 assertion still fails when a verdict changes (and no longer fails when only bytes move).
+
+### T037 confirmation — both rows actually run (2026-12-06)
+
+The `tier=default` change above was re-confirmed by executing both rows DIRECTLY, rather than trusting the
+runner's plan. Measured on the 16-core host at load average ≈13.7 with concurrent tracks committing into
+this same worktree:
+
+| row | verdict | wall |
+| --- | --- | --- |
+| `tests/toon/test_perf.py` | `PASS=5 FAIL=0`, exit 0 | 0.81 s |
+| `tests/bench/test_benchmarking_mutations.sh` | `PASS=6 FAIL=0`, exit 0 | 47.2 s and 54.9 s |
+
+Both are under the 60 s affordability ceiling; the benchmarking row's margin is ≈5 s, so it is the row to
+watch if its cost grows.
+
+AN ENVIRONMENTAL DEPENDENCY, NOT ROW FLAKINESS. One of three harness runs exited 1 (`PASS=0 FAIL=1`,
+18.4 s), and the failing case was the CONTROL, not the mutation logic. Case 1 asserts that the real entry
+point `tests/bench/test_retrieval_benchmark.sh` exits 0 on the real golden set, and in that run the baseline
+exited 1 with `codegraph hit=4 miss=2 empty=1`, `grep error=1`, `lumen blocked=7` against a golden recorded
+2026-12-05. Re-running the baseline directly with the harness's OWN sequence
+(`BENCH_N=1 BENCH_LUMEN_TIMEOUT=1 bash tests/bench/test_retrieval_benchmark.sh`) gave 3/3 exit 0 at ≈18 s
+each.
+
+§11.4.50 presumes a FIXED artifact and topology; here the topology was the variable — the CodeGraph and
+Lumen indexes and the tracked tree were both moving underneath the run. The row is therefore not
+nondeterministic of itself; its INDEX-FRESHNESS DEPENDENCY is unpinned. The control behaved correctly: it
+refused to claim a mutation result while the baseline was genuinely not green (§11.4.238, §11.4.275), which
+is honest surfacing rather than a false failure. Reading this divergence as flakiness and demoting the row
+would be the wrong remedy — it would punish the one component doing its job.
+
+Tracked as **CON-677** (Bug / medium) with the pinning options and the recommended one: record the index
+freshness fingerprint in the golden set and record SKIP-with-reason (§11.4.3 / §11.4.69) when it does not
+match, so PASS/FAIL are emitted only when the index genuinely matches the golden. A frozen index snapshot
+was rejected because it can stay GREEN while the real index is broken — a false-green at exactly the layer
+§11.4.275 exists to guard.
+
+Tier outcome: both rows stay `tier=default`. `bash tests/test_type_coverage.sh` exits 0 with
+`rows=1423 COVERED=13 (unproven=0) PARTIAL=2 SKIPPED=0 types=15`, the figure the release gate reads.
 
 ## Cross-references
 
