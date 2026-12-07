@@ -1,0 +1,284 @@
+ok py REFUSES   import os as _o2
+ok py REFUSES   from os import unlink as _u
+ok py REFUSES   import pathlib
+ok py REFUSES   import io
+ok py REFUSES   import glob
+ok py REFUSES   import functools
+ok py REFUSES   import codecs
+ok py REFUSES   import sqlite3
+ok py REFUSES   import shutil
+ok py REFUSES   import tempfile
+ok py REFUSES   import os as _ge_os
+ok py REFUSES   import os as _o2;;_o2.unlink(p)
+ok py REFUSES   from os import unlink as _u;;_u(p)
+ok py REFUSES   getattr(os, "unlink")(p)
+ok py REFUSES   import functools;;functools.partial(os.unlink, p)()
+ok py REFUSES   import pathlib;;pathlib.Path(p).unlink()
+ok py REFUSES   import pathlib;;pathlib.Path(p).write_text("x")
+ok py REFUSES   import io;;io.open(p, "w")
+ok py REFUSES   import codecs;;codecs.open(p, "w")
+ok py REFUSES   import glob;;glob.glob(p + "/*")
+ok py REFUSES   subprocess.run(["rm", "-rf", p])
+ok py REFUSES   os.renames(p, p + "x")
+ok py REFUSES   os.removedirs(p)
+ok py REFUSES   os.unlink(p, dir_fd=None)
+ok py REFUSES   os.listdir(fd)
+ok py REFUSES   os.unlink("a", dir_fd=os.open(p, os.O_RDONLY))
+ok py REFUSES   os.chdir(p)
+ok py REFUSES   os.walk(p)
+ok py REFUSES   import sqlite3;;sqlite3.connect(p)
+ok py REFUSES   os.mkdir(f"{p}/x")
+ok py REFUSES   os.system("rm -rf " + p)
+ok py REFUSES   os.setxattr(p, "user.x", b"1")
+ok py REFUSES   os.lchmod(p, 0o777)
+ok py REFUSES   os.utime(p)
+ok py REFUSES   import shutil;;shutil.rmtree(p)
+ok py REFUSES   import tempfile;;tempfile.mkdtemp()
+ok py REFUSES   open(p, "w")
+ok py REFUSES   os.path.exists(p)
+ok py REFUSES   eval("os.unlink(p)")
+ok py REFUSES   f = os.unlink
+ok py REFUSES   x.exec_module(m)
+ok py REFUSES   subprocess.Popen(["rm", p])
+ok py REFUSES   os.unlink(p, dir_fd=fd)
+ok py REFUSES   _libc.unlink(p)
+ok py REFUSES   os.path.getmtime(p)
+ok py REFUSES   __import__("os").unlink(p)
+ok py REFUSES   os.popen("rm " + p)
+ok py REFUSES   os.truncate(p, 0)
+ok py REFUSES   !os.listdir(fd)
+ok py REFUSES   !os.unlink("x", dir_fd=fd)
+ok py REFUSES   os.unlink.__call__(p)
+ok py REFUSES   type(os).__getattribute__(os, "unlink")(p)
+ok py REFUSES   select.__builtins__["open"](p, "w")
+ok py REFUSES   argparse.FileType("w")(p)
+ok py REFUSES   signal.signal.__globals__["os"].unlink(p)
+ok py REFUSES   time.__loader__
+ok py REFUSES   sys.modules["os"].unlink(p)
+ok py REFUSES   fcntl.ioctl(fd, 0)
+ok py REFUSES   json.dump({}, m)
+ok py REFUSES   x = os
+ok py REFUSES   os.unlink.func(p)
+ok py REFUSES   os.setxattr("/proc/self/fd/%d" % fd, "user.x", b"1")  # safepath:procfs
+ok py REFUSES   open(f"/tmp/{p}/stat")  # safepath:procfs
+ok py REFUSES   open(f"{p}/stat")  # safepath:procfs
+ok py REFUSES   open(f"/proc/{p}/../etc/passwd")  # safepath:procfs
+ok py REFUSES   locals()["os"].unlink(p)
+ok py REFUSES   dir(os)
+ok py REFUSES   help(os)
+ok py REFUSES   breakpoint()
+ok py REFUSES   (lambda: 0).__code__
+ok py REFUSES   os.fspath(p)
+ok py REFUSES   os.path.join(p, "x").__len__
+ok py REFUSES   time.sleep.__self__
+ok py REFUSES   importlib.util.spec_from_file_location("x", p)
+ok py REFUSES   subprocess.run(["true"])
+ok py REFUSES   _ge_os.unlink(p)
+ok py REFUSES   _ge_os.environ.pop("GIT_DIR", None)
+ok py REFUSES   x = _ge_os
+ok py REFUSES   getattr(_ge_os, "unlink")(p)
+ok py ACCEPTS   os.listxattr("/proc/self/fd/%d" % fd)  # safepath:procfs
+ok py ACCEPTS   os.listxattr(f"/proc/self/fd/{int(fd)}")  # safepath:procfs
+ok py ACCEPTS   os.environ.get("HOME", "")
+ok py ACCEPTS   sys.stderr.write("x")
+ok py ACCEPTS   json.dumps({})
+ok py ACCEPTS   os.unlink("x", dir_fd=open_owned_dir(p))
+ok py ACCEPTS   os.path.join(p, "x")
+ok py ACCEPTS   os.close(fd)
+ok py ACCEPTS   n = os.fstat(fd).st_size
+ok py ACCEPTS   sys.stderr.buffer.raw
+ok py ACCEPTS   sys.stdout.reconfigure()
+ok py ACCEPTS   signal.signal(signal.SIGTERM, lambda *a: None)
+ok py ACCEPTS   json.loads(p, object_hook=None)
+ok py ACCEPTS   _st.S_IMODE(0)
+ok py ACCEPTS   [o for o in (1,)]
+ok py ACCEPTS   print("x", file=sys.stderr)
+ok py ACCEPTS   memoryview(b"x")
+ok py ACCEPTS   super
+ok py ACCEPTS   (yield)
+ok sh REFUSES   for _ge_v in GIT_DIR GIT_INDEX_FILE; do unset "$_ge_v"; done; unset _ge_v
+ok sh REFUSES   install -d "$u/a"
+ok sh REFUSES   dd if=/dev/zero of="$u/b" count=1
+ok sh REFUSES   rsync -a "$u/c" "$u/d"
+ok sh REFUSES   chmod 777 "$u/e"
+ok sh REFUSES   truncate -s0 "$u/f"
+ok sh REFUSES   sed -i s/a/b/ "$u/g"
+ok sh REFUSES   echo x >| "$u/h"
+ok sh REFUSES   exec 3<> "$u/i"
+ok sh REFUSES   \rm -rf "$u/j"
+ok sh REFUSES   "rm" -rf "$u/k"
+ok sh REFUSES   eval "rm -rf $u/l"
+ok sh REFUSES   ${RMCMD:-rm} -rf "$u/m"
+ok sh REFUSES   python3 -c 'import os; os.unlink("/x")'
+ok sh REFUSES   git -C "$u" worktree move a b
+ok sh REFUSES   git clone x "$u/n"
+ok sh REFUSES   rm -rf "$_FC_TMPDIR" relative_victim
+ok sh REFUSES   rm -rf "$_FC_TMPDIR" ~/victim
+ok sh REFUSES   rm -rf "$_FC_TMPDIR/../../victim"
+ok sh REFUSES   mapfile -t arr < "$u/o"
+ok sh REFUSES   find "$u" -exec rm {} +
+ok sh REFUSES   cp -r "$u/p" "$u/q"
+ok sh REFUSES   ln -s "$u/r" "$u/s"
+ok sh REFUSES   printf x >>"$u/t"
+ok sh REFUSES   : >"$u/v"
+ok sh REFUSES   echo `rm "$u/w"`
+ok sh REFUSES   cat <(rm "$u/z")
+ok sh REFUSES   mkfifo "$u/fifo"
+ok sh REFUSES   mv "$u/a1" "$u/a2"
+ok sh REFUSES   touch "$u/tt"
+ok sh REFUSES   pr="$(_fc_safe mkdir /tmp)"; printf x >"$pr/fixed"
+ok sh REFUSES   pd="$_FC_TMPDIR/../../.."; printf x >"$pd/escaped"
+ok sh REFUSES   git -C "$u" worktree remove "$u"
+ok sh REFUSES   env rm -rf "$u"
+ok sh REFUSES   command rm -rf "$u"
+ok sh REFUSES   exec 4>"$u/x"
+ok sh REFUSES   echo x &>"$u/y"
+ok sh REFUSES   trap 'rm -rf /tmp/x' EXIT
+ok sh REFUSES   "$BASH" -c 'rm -rf /tmp/x'
+ok sh REFUSES   _fc_run_child /dev/null 1 "$u" "$u" -- rm -rf "$u"
+ok sh REFUSES   x="$_FC_TMPDIR"; rm -rf "$x.sibling"
+ok sh REFUSES   git -C "$u" checkout -f
+ok sh REFUSES   source "$u/x"
+ok sh REFUSES   bash "$u/x"
+ok sh REFUSES   cc -o "$u/bin" x.c
+ok sh REFUSES   sed -n p "$u/file"
+ok sh REFUSES   printf -v _wr %s /etc; rm -rf "$_wr/x"
+ok sh REFUSES   local -n _rvref=_wr; _rvref=/etc; rm -rf "$_wr"
+ok sh REFUSES   unset _FC_TMPDIR; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   declare -n _rv2=_wr
+ok sh REFUSES   printf -v_wr %s /etc
+ok sh REFUSES   unset -v _wr
+ok sh REFUSES   rm -f "$_FC_TMPDIR/x"
+ok sh REFUSES   local _FC_TMPDIR; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   local _wr; rm -rf "$_wr/x"
+ok sh REFUSES   (( _FC_TMPDIR = 0 )); rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   let _FC_TMPDIR=0; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   : "${_wr:=/etc}"; rm -rf "$_wr/x"
+ok sh REFUSES   wait -n -p _FC_TMPDIR; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   select _FC_TMPDIR in /etc; do break; done; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   _FC_TMPDIR[0]=/etc; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   printf -v '_FC_TMPDIR' %s /etc; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   n=_FC_TMPDIR; printf -v "$n" %s /etc; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   n=_FC_TMPDIR; unset "$n"; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   n=_FC_TMPDIR; declare -g "$n=/etc"; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   n=_FC_TMPDIR; read -r "$n" <<<"/etc"; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   coproc _FC_TMPDIR { :; }; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   unset "_FC_TMPDIR"; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   unset -v -- _FC_TMPDIR; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   declare +n _x; typeset -n _y=_wr; _y=/etc; rm -rf "$_wr"
+ok sh REFUSES   local -- _FC_TMPDIR=""; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   _FC_TMPDIR=""; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   printf -v"_FC_TMPDIR" %s /etc; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   command printf -v _FC_TMPDIR %s /etc; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   builtin unset _FC_TMPDIR; rm -rf "$_FC_TMPDIR/x"
+ok sh REFUSES   declare -gn _r=_wr; _r=/etc; rm -rf "$_wr"
+ok sh REFUSES   local -rn _r2=_FC_TMPDIR
+ok sh REFUSES   (( _FC_TMPDIR = 0 ))
+ok sh REFUSES   (( _wr++ ))
+ok sh REFUSES   (( ++_wr ))
+ok sh REFUSES   x=$(( _wr += 1 ))
+ok sh REFUSES   [[ _wr=1 -eq 1 ]]
+ok sh REFUSES   a[_wr=1]=x
+ok sh REFUSES   echo "${a[_wr=2]}"
+ok sh REFUSES   echo "${HOME:_wr=1:2}"
+ok sh REFUSES   echo $[ _wr = 1 ]
+ok sh REFUSES   : "${_wr:=/etc}"
+ok sh REFUSES   : "${_wr=/etc}"
+ok sh REFUSES   : "${_FC_TMPDIR[0]:=/etc}"
+ok sh REFUSES   r=_wr; : "${!r:=/etc}"
+ok sh REFUSES   case "${_wr:=/etc}" in x) ;; esac
+ok sh REFUSES   exec {_wr}>/dev/null
+ok sh REFUSES   wait -n -p _FC_TMPDIR
+ok sh REFUSES   wait -p "$n"
+ok sh REFUSES   unset '_wr'
+ok sh REFUSES   unset \_wr
+ok sh REFUSES   unset "$n"
+ok sh REFUSES   printf -v "$n" %s x
+ok sh REFUSES   printf -v"$n" %s x
+ok sh REFUSES   read -r -a _FC_TMPDIR
+ok sh REFUSES   IFS= read -r _FC_TMPDIR
+ok sh REFUSES   IFS= read -r "$n"
+ok sh REFUSES   read -a "$n"
+ok sh REFUSES   declare -g "$n=/etc"
+ok sh REFUSES   local "$n"
+ok sh REFUSES   export "$n=/etc"
+ok sh REFUSES   readonly "$n"
+ok sh REFUSES   typeset "$n"
+ok sh REFUSES   BASH=/tmp/x
+ok sh REFUSES   unset BASH
+ok sh REFUSES   export BASH=/x
+ok sh REFUSES   read -r BASH
+ok sh REFUSES   declare BASH=x
+ok sh REFUSES   local BASH
+ok sh REFUSES   printf -v BASH %s x
+ok sh REFUSES   for BASH in a; do :; done
+ok sh REFUSES   (( BASH = 1 ))
+ok sh REFUSES   : "${BASH:=/x}"
+ok sh REFUSES   BASH+=x
+ok sh REFUSES   exec {BASH}>/dev/null
+ok sh REFUSES   declare -i _wr
+ok sh REFUSES   local -l _wr
+ok sh REFUSES   declare -u _FC_TMPDIR
+ok sh REFUSES   typeset -a _wr
+ok sh REFUSES   declare -A _wr
+ok sh REFUSES   read "-$o" x
+ok sh REFUSES   mapfile -t _wr
+ok sh REFUSES   readarray _wr
+ok sh REFUSES   getopts ab _wr
+ok sh REFUSES   let "_wr=1"
+ok sh REFUSES   rm -rf "${_wr:?}/$_wr"
+ok sh REFUSES   declare -g "_FC_TMPDIR=/etc"
+ok sh REFUSES   typeset _FC_TMPDIR=/etc
+ok sh REFUSES   unset -f _fc_s\afe
+ok sh REFUSES   unset -f '_fc_safe'
+ok sh REFUSES   unset -f _fc_safe{,}
+ok sh REFUSES   unset -f "$u"
+ok sh REFUSES   unset -f "${u}"
+ok sh REFUSES   unset -f $(printf %s _fc_safe)
+ok sh REFUSES   unset -f -- _fc_safe
+ok sh REFUSES   unset -f _needle
+ok sh REFUSES   unset _FC_TMPDIR{,}
+ok sh REFUSES   unset -f run_gate_once
+ok sh REFUSES   command _fc_safe check "$u"
+ok sh REFUSES   trap '_fc_safe() { :; }' EXIT
+ok sh ACCEPTS   printf -v _intr %s x
+ok sh ACCEPTS   echo "$BASH"
+ok sh ACCEPTS   x="${BASH:-bash}"
+ok sh ACCEPTS   echo "BASH_SOURCE=$x"
+ok sh ACCEPTS   BASH_X=1
+ok sh ACCEPTS   printf "%s" "$BASH"
+ok sh ACCEPTS   echo "${BASH_SOURCE[0]}"
+ok sh ACCEPTS   unset FC_OUT
+ok sh ACCEPTS   unset -f _rv_no_such_function
+ok sh ACCEPTS   local -r _ro=1
+ok sh ACCEPTS   rm -f "${_FC_TMPDIR:?}/x"
+ok sh ACCEPTS   printf x >"${_FC_TMPDIR:?}/y"
+ok sh ACCEPTS   _fc_safe rmtree "$u"
+ok sh ACCEPTS   echo "rm -rf $u"
+ok sh ACCEPTS   m="$(_fc_mktemp)"; rm -f "${m:?}.t"
+ok sh ACCEPTS   git -C "$u" rev-parse HEAD
+ok sh ACCEPTS   printf x >&2
+ok sh ACCEPTS   : >/dev/null
+ok sh ACCEPTS   printf -v "_intr" %s x
+ok sh ACCEPTS   unset 'FC_OUT'
+ok sh ACCEPTS   (( n = 1 ))
+ok sh ACCEPTS   x=$(( 1 + 2 ))
+ok sh ACCEPTS   : "${FC_X:=1}"
+ok sh ACCEPTS   read -r line
+ok sh ACCEPTS   read -ra parts
+ok sh ACCEPTS   wait -n
+ok sh ACCEPTS   wait -n -p _pid
+ok sh ACCEPTS   declare -r _ro2=1
+ok sh ACCEPTS   export FC_X=1
+ok sh ACCEPTS   local _wr
+ok sh ACCEPTS   _FC_TMPDIR=""
+ok sh ACCEPTS   declare -i n=1
+ok sh ACCEPTS   [[ -d "${_wr:?}" ]]
+ok sh ACCEPTS   read -r _wr
+ok sh ACCEPTS   read -ra _wr
+ok sh ACCEPTS   rm -rf "${_wr:?}/x/${_wr:?}"
+ok sh ACCEPTS   echo "${a[1]}"
+ok sh ACCEPTS   echo "${HOME:0:2}"
+ok sh ACCEPTS   case "$x" in a) ;; esac
+ok sh ACCEPTS   trap - HUP INT QUIT TERM
+SELFTEST cases=283 failed=0

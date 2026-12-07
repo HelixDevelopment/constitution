@@ -162,6 +162,13 @@ FS_MODULE_NAMES = {"pathlib", "io", "codecs", "glob", "shutil", "tempfile", "sql
 PY_DYNAMIC = {"getattr", "setattr", "__import__", "eval", "exec", "compile", "globals", "vars",
               "breakpoint"}   # round 15: breakpoint() calls the hook an environment variable names (fail-closed)
 PY_TAGS = {"procfs", "devnull", "probe"}
+# the `# safepath:procfs` tag covers a path built on a LITERAL /proc/ prefix. Two spellings of that literal are
+# accepted, because the source legitimately uses both: the pre-3.6 `"literal" % args` form and the f-string form that
+# b28a6afb (CON-689, ruff UP031) rewrote it into -- an f-string whose leading literal segment is `/proc/` trusts
+# exactly the same kernel-owned prefix as the `%` form, so accepting it narrows nothing. A substitution can never
+# supply the prefix (`f"{p}/stat"` and `f"/tmp/{p}"` both stay VIOLATIONs) and a literal `..` still fails, via the
+# separate `".." not in s0` guard below.
+PY_PROCFS_LITERAL = re.compile(r"""^(?:['"]/proc/[^'"]*['"](?: % .*)?|f['"]/proc/[^'"]*['"])$""")
 # round 14 (V4R14-2): EVERY attribute of a permitted module that is NOT one of the os / subprocess / ctypes /
 # importlib families above is MODELLED here (the names fc_supervisor.py uses, each reviewed: none takes a path); any
 # other attribute of these modules -- argparse.FileType, sys.modules, fcntl.ioctl, ... -- is a VIOLATION (fail-closed).
@@ -610,7 +617,7 @@ def _py_tagged(path, call, func, name, lines):
             s0 = ast.unparse(arg0) if arg0 is not None else ""
             if name in PY_XATTR_WRITE:
                 why = f"tagged procfs but {name} CHANGES the object (round 14: the tag covers queries only)"
-            elif re.match(r"""^['"]/proc/[^'"]*['"]( % .*)?$""", s0) and ".." not in s0:
+            elif PY_PROCFS_LITERAL.match(s0) and ".." not in s0:
                 verdict, why = "TAGGED", f"procfs: kernel-owned ({s0[:40]})"
             else:
                 why = f"tagged procfs but the path is not a literal /proc/... ({s0[:40]})"
@@ -2133,6 +2140,12 @@ SELF_PY = ['import os as _o2;;_o2.unlink(p)', 'from os import unlink as _u;;_u(p
            'argparse.FileType("w")(p)', 'signal.signal.__globals__["os"].unlink(p)', 'time.__loader__',
            'sys.modules["os"].unlink(p)', 'fcntl.ioctl(fd, 0)', 'json.dump({}, m)', 'x = os', 'os.unlink.func(p)',
            'os.setxattr("/proc/self/fd/%d" % fd, "user.x", b"1")  # safepath:procfs',
+           # CON-450: the procfs tag covers a LITERAL /proc/ prefix in EITHER spelling. b28a6afb (CON-689, ruff UP031)
+           # rewrote the supervisor's `%` paths into f-strings, so the f-string spelling must be refused when the prefix
+           # is not kernel-owned (/tmp), when a substitution is what makes it /proc (no literal prefix at all) and when a
+           # literal `..` tries to escape the kernel-owned tree -- and accepted, unchanged, when the prefix IS /proc/.
+           'open(f"/tmp/{p}/stat")  # safepath:procfs', 'open(f"{p}/stat")  # safepath:procfs',
+           'open(f"/proc/{p}/../etc/passwd")  # safepath:procfs',
            # round 15: the round-8 reviewer's Python census probe (rv8_review/cen/py_needles.txt), VERBATIM -- the
            # needles the census refuses (the rest are SELF_PY_OK rows below, each with the reason it is harmless)
            'locals()["os"].unlink(p)', 'dir(os)', 'help(os)', 'breakpoint()', '(lambda: 0).__code__', 'os.fspath(p)',
@@ -2195,7 +2208,11 @@ SELF_REASON = {'_ge_os.unlink(p)': "unmodelled import", '_ge_os.environ.pop("GIT
 # refusal ("not proved" / "not a listed parameter"), never an unrelated one.
 SELF_UNPROVES = {'_FC_TMPDIR[0]=/etc; rm -rf "$_FC_TMPDIR/x"', 'read -r -a _FC_TMPDIR', 'IFS= read -r _FC_TMPDIR',
                  'declare -g "_FC_TMPDIR=/etc"', 'typeset _FC_TMPDIR=/etc'}
-SELF_PY_OK = ['os.listxattr("/proc/self/fd/%d" % fd)  # safepath:procfs', 'os.environ.get("HOME", "")',  # round 14
+SELF_PY_OK = ['os.listxattr("/proc/self/fd/%d" % fd)  # safepath:procfs',
+              # CON-450: the f-string spelling of the SAME literal /proc/ prefix is accepted too, because b28a6afb
+              # (CON-689, ruff UP031) rewrote the supervisor's `%` paths into f-strings; the line above and this one
+              # exercise one rule, in the two spellings the source legitimately uses.
+              'os.listxattr(f"/proc/self/fd/{int(fd)}")  # safepath:procfs', 'os.environ.get("HOME", "")',  # round 14
               'sys.stderr.write("x")', 'json.dumps({})',
               'os.unlink("x", dir_fd=open_owned_dir(p))', 'os.path.join(p, "x")', 'os.close(fd)',
               'n = os.fstat(fd).st_size',
@@ -2378,7 +2395,7 @@ def main(argv):
     for r in rows:
         counts[r[4]] = counts.get(r[4], 0) + 1
     counts_txt = " ".join(f"{kv[0]}={int(kv[1])}" for kv in sorted(counts.items()))
-    print(f"SUMMARY operations={len(rows)} {counts_txt} violations={int(bad)} proved_shell_vars={','.join(sorted(proved))}")
+    print(f"SUMMARY operations={len(rows)} {counts_txt} violations={len(bad)} proved_shell_vars={','.join(sorted(proved))}")
     return 1 if bad else 0
 
 
