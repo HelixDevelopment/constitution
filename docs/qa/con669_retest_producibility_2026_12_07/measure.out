@@ -1,0 +1,59 @@
+== M1 working-tree state ==
+head=97ecfd7399c930868a4c8c1bf0f248de12ad7ba3
+dirty_paths=6
+ M docs/workable_items.db
+ M scripts/gates/wiring_sweep_result.tsv
+ M scripts/hooks/guard-destructive-paths.py
+ M scripts/hooks/test_guard_bypasses.py
+ M scripts/hooks/test_guard_destructive_paths.sh
+?? docs/qa/con669_retest_producibility_2026_12_07/
+needle_positive=scripts/run_full_suite.sh
+needle_negative_count=0
+M1: 6 path(s) differ from HEAD here, and the item's measured cause names 29 at
+    head 66aad03, which IS an ancestor of the head above, 111 commits back:
+    a superseded measurement of a superseded head, not a stable property of the code being
+    retested. The count is real (needles above); the 29 is not this tree's state.
+
+== M2 mutation-rotation cursor location ==
+3711-         then reports RESULT: PARTIAL-DIRTY-TREE (exit 10) -- so a clean run could never be a valid
+3715-    The cursor therefore lives under the user cache, keyed by the repo path so two checkouts do not
+3719-        os.path.expanduser("~"), ".cache"
+3723-    return os.path.join(base, "helix", "full_suite", f"mutation_cursor-{key}.json")
+live_cursor_files=1
+/home/milosvasic/.cache/helix/full_suite/mutation_cursor-7647df369f322a62.json
+cursor_inside_tree_count=0
+M2: the cursor lives under the user cache, and no tracked file in the tree is a cursor
+
+== M3 recorded artefacts and the tree state each one validated ==
+head          tree_state         clean? verdict  generated_at           fails/tests
+611e878e5402  e3b0c44298fc1c14   True   FAIL    2026-12-07T10:31:29Z   7/63
+f23514c05c06  e3b0c44298fc1c14   True   FAIL    2026-12-07T02:16:41Z   9/63
+549451ce962e  26f50f8dbee968ac   False  FAIL    2026-12-06T10:16:42Z   13/56
+efc5b8f74895  51b7b867a114d804   False  FAIL    2026-12-05T12:51:54Z   13/56
+artefacts_on_clean_trees=2 artefacts_on_dirty_trees=2
+control_needle: tree_state takes 3 distinct values (a constant would make the field blind)
+M3: a fresh artefact IS recorded against a clean tree at head 611e878e5402
+
+== M4 the refusal rule and the verdict it refuses on ==
+1147:    if verdict_saved not in ("PASS", "PARTIAL-SKIPS") and not args.allow_failures:
+1148-        err(
+1149-            "RECENT-WORK: FAIL -- the artefact records "
+1150-            f"{tot.get('fail', '?')} failing mapped test(s); re-validate after fixing, or pass "
+1151-            "--allow-failures to record the decision."
+1152-        )
+-- live check against this root --
+RECENT-WORK: MISSING -- no validation artefact at /home/milosvasic/.cache/helix/recent_work/constitution-97ecfd7399c9/recent_work_validated.json. Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
+RECENT-WORK: MISSING
+check_exit=1
+M4: exit 12 follows from a verdict outside {PASS, PARTIAL-SKIPS}, not from tree movement
+
+== M5 --snapshot: the certified tree is a frozen copy ==
+61:#   live checkout, so a concurrent writer can no longer invalidate the run mid-flight. The freeze is
+62-#   `git archive HEAD` extracted into
+63-#   ${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}/full_suite_snapshot.<repo>-<source head12> and
+64-#   committed into its own throwaway git work tree with a FIXED identity and the source commit's own
+202:#     tree state, which no concurrent writer can move.
+65:#   date, so the SAME source HEAD always yields the SAME snapshot commit (deterministic: measured
+66-#   twice on this repository, both 38e536b7f1d772ad9cf2640a48a7d13c45310fb2 for head f489be50f2d6).
+67-#   Everything then runs THERE: the section 11.4.46 recent-work validator and the engine are the
+M5: run_full_suite.sh --snapshot binds the artefact to a deterministic snapshot head

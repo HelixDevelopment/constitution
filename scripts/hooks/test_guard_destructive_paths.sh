@@ -58,7 +58,7 @@ EOF"
 B 2 "heredoc to bash"    "bash <<EOF
 $RM $RF $HM
 EOF"
-# CON-691: the shell's SCRIPT WORD names the stdin stream. `echo '<code>' | sh /dev/stdin` really runs
+# CON-675: the shell's SCRIPT WORD names the stdin stream. `echo '<code>' | sh /dev/stdin` really runs
 # the piped text (measured: `echo 'echo CODE_RAN' | sh /dev/stdin` prints CODE_RAN), so these are
 # class P exactly like `sh -s`. RED at HEAD before the fix: rc=0 on every line below.
 B 2 "stdin device sh"    "echo '$RM $RF $HM' | sh /dev/stdin"
@@ -110,7 +110,7 @@ rm -rf "$D/cache"'
 B 0 "guarded -n"          'D="$1"
 [ -n "$D" ] || exit 1
 rm -rf "$D/cache"'
-# CON-691 carriers, per 11.4.201(1): a false-positive refusal here would forbid exactly the live
+# CON-675 carriers, per 11.4.201(1): a false-positive refusal here would forbid exactly the live
 # stdin-device plumbing the guard must keep allowing.
 B 0 "benign stdin device" "echo hi | sh /dev/stdin"
 B 0 "benign stdin -s"     "echo hi | sh -s foo"
@@ -174,7 +174,7 @@ if [ "${SKIP_MUTATION:-0}" != 1 ]; then
   fi
   sed 's/^R7_UNKNOWN_RECURSIVE = .*/R7_UNKNOWN_RECURSIVE = False/' "$GUARD" > "$MUT/g5.py"
   mutcheck "unknown recursive target rule off" "$MUT/g5.py" "$RM $RF \"\$NEVER_SET_TARGET\""
-  # CON-691 paired mutations: the two stdin-device clauses must each be load-bearing
+  # CON-675 paired mutations: the two stdin-device clauses must each be load-bearing
   sed 's/or any(x in STDIN_DEVICE_WORDS for x in w\[1:\] if not x.startswith("-"))/or False/' "$GUARD" > "$MUT/g6.py"
   mutcheck "stdin-device script word ignored" "$MUT/g6.py" "echo '$RM $RF $HM' | sh /dev/stdin"
   sed 's/^        src_stdin = base in (".", "source") and any(/        src_stdin = False and any(/' "$GUARD" > "$MUT/g7.py"

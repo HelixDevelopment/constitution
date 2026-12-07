@@ -621,7 +621,7 @@ _LONG_C = {"--command", "--session-command"}
 STDIN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Script words that NAME the stdin stream. A shell opened on one of these reads its code from stdin exactly
 # as `-s` does — `echo 'rm -rf /home' | sh /dev/stdin` — and `.`/`source` on one reads the same text as
-# shell code (CON-691).
+# shell code (CON-675).
 STDIN_DEVICE_WORDS = {"/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 DECLARERS = {"export", "local", "declare", "readonly", "typeset"}
 MARKER_RE = re.compile(r"^#\s*guardrails:allow\s+(\S.*)$")
@@ -4419,7 +4419,7 @@ def _analyse(text, st, depth, root):
                 for s in [st.stdin_text]:
                     analyse(s, st.child(s), depth + 1)
 
-        # `.`/`source` on a stdin DEVICE reads the piped text as shell code (CON-691); sourcing a real
+        # `.`/`source` on a stdin DEVICE reads the piped text as shell code (CON-675); sourcing a real
         # script FILE stays a documented limit (the guard does not read files).
         src_stdin = base in (".", "source") and any(
             x in STDIN_DEVICE_WORDS for x in w[1:] if not x.startswith("-")
@@ -4449,7 +4449,7 @@ def _analyse(text, st, depth, root):
             # script word NAMES the stdin stream: `sh /dev/stdin` and `sh /dev/fd/0` open that path as
             # the script and read the piped text. Treating "all words are flags" as the only stdin
             # shape let `-s` plus a positional argument (CON-373) and a stdin-device script word
-            # (CON-691) walk straight past the stdin analysis.
+            # (CON-675) walk straight past the stdin analysis.
             stdin_mode = (
                 all(x.startswith("-") for x in w[1:])
                 or any(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:])
@@ -4459,7 +4459,7 @@ def _analyse(text, st, depth, root):
                 analyse_stdin_code()
         elif src_stdin:
             # `. /dev/stdin` / `source /dev/fd/0` reads the piped text as shell code exactly as `sh
-            # /dev/stdin` does (CON-691).
+            # /dev/stdin` does (CON-675).
             analyse_stdin_code()
         elif base == "eval":
             run_string(" ".join(w[1:]), env, adopt=True)

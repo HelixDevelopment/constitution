@@ -58,6 +58,7 @@ skp()  { printf 'SKIP  %s — %s\n' "$1" "$2"; skip=$((skip + 1)); }
 
 FP=fingerprint_aaaa1111
 mk_result() { printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\t%s\tgates=1\tseams=1\n' "$1" > "$2"; }
+mk_result_verdict() { printf 'sweep-verdict\t%s\t2026-01-01T00:00:00Z\tunbound=%s\ntree-fingerprint\t%s\tgates=1\tseams=1\n' "$1" "$2" "$3" > "$4"; }
 
 # ── R1 ABSENT ───────────────────────────────────────────────────────────────
 err=$(wiring_sweep_precondition "$TMP/nope.tsv" "$FP" 2>&1); rc=$?
@@ -124,6 +125,28 @@ if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'store_UNREADABLE'; then
     ok "R2d no sweep-verdict row -> REFUSE (store_UNREADABLE, not ACCEPT)"
 else
     bad "R2d no sweep-verdict row -> REFUSE" "rc=$rc out=$err"
+fi
+
+# ── R4 FRESH FINGERPRINT, REFUSE VERDICT ───────────────────────────────────
+# The sweep ran against THIS tree and refused. That is not an accept.
+mk_result_verdict REFUSE 56 "$FP" "$TMP/refused.tsv"
+err=$(wiring_sweep_precondition "$TMP/refused.tsv" "$FP" 2>&1); rc=$?
+if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'sweep_verdict_NOT_ALLOW' && printf '%s' "$err" | grep -q 'REFUSE'; then
+    ok "R4 fresh fingerprint + REFUSE verdict -> REFUSE (sweep_verdict_NOT_ALLOW, naming the verdict)"
+else
+    bad "R4 fresh fingerprint + REFUSE verdict -> REFUSE" "rc=$rc out=$err"
+fi
+
+# ── R4b NO VERDICT ROW AT ALL ──────────────────────────────────────────────
+# A result with a fingerprint but no verdict cannot be read as an accept:
+# "we cannot tell what the sweep said" is UNREADABLE, the same class as a
+# missing fingerprint (§11.4.6 — the two claims are different).
+printf 'tree-fingerprint\t%s\tgates=1\tseams=1\n' "$FP" > "$TMP/noverdict.tsv"
+err=$(wiring_sweep_precondition "$TMP/noverdict.tsv" "$FP" 2>&1); rc=$?
+if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'store_UNREADABLE'; then
+    ok "R4b fresh fingerprint, no verdict row -> REFUSE (store_UNREADABLE, not an accept)"
+else
+    bad "R4b fresh fingerprint, no verdict row -> REFUSE" "rc=$rc out=$err"
 fi
 
 # ── A1 ACCEPT ───────────────────────────────────────────────────────────────
