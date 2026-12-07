@@ -34,6 +34,7 @@ the live-writer guard. The suite builds its own tiny Lumen index (one file) insi
 | T05a | no false-positive refusal when no writer exists |
 | T05b | a live same-collection `lumen index` writer causes a refusal (exit 5) |
 | T06 | the `--dry-run` plan names the exec + the resolved project |
+| T07a / T07b | a not-executable / missing `lumen_stdio_eof_wrapper.sh` makes `--dry-run` exit 4 |
 
 ## Prerequisites
 

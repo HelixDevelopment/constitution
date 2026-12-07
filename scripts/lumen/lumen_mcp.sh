@@ -26,10 +26,17 @@
 #              LUMEN_BIN           lumen binary (default: newest plugin-cache copy, else `lumen` on PATH)
 #              XDG_DATA_HOME       honoured unchanged, so the index used is exactly the caller's
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
-#              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary missing / 5 a
+#              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary OR the sibling
+#              lumen_stdio_eof_wrapper.sh missing or not executable (checked by --dry-run too) / 5 a
 #              live `lumen index` writer is running on the same index (refused, §11.4.80(5) spirit).
-# Side effects none — `lumen stdio` only reads (its own EnsureFresh is the query path's behaviour,
-#              identical to any `lumen search`; this wrapper never runs `lumen index`).
+#              Serving is delegated by `exec` to lumen_stdio_eof_wrapper.sh, so after the exec the
+#              exit status is the wrapper's (lumen's own status; 0 for the mapped "request accepted,
+#              response dropped, then EOF" shutdown; 4 binary problem; 6 wrapper scratch failure).
+#              NOTE exit 5 here means a live-writer refusal ONLY; the wrapper never exits 5.
+# Side effects while serving, the wrapper briefly creates a 0700 scratch dir under $TMPDIR
+#              (capture file + fifo, unlinked and removed within milliseconds) and runs a `tee`
+#              helper next to lumen. `lumen stdio` only reads (its own EnsureFresh is the query
+#              path's behaviour, identical to any `lumen search`); this script never runs `lumen index`.
 # Dependencies bash, python3, sqlite3-free (python3 stdlib only), the lumen binary.
 # Cross-refs   scripts/lumen/lumen_verify.sh (golden-query verification), scripts/lumen/gen_lumenignore.py
 #              (scope generator), Constitution §11.4.275, §11.4.78(7) (one mechanism, by reference).
@@ -58,6 +65,7 @@ fi
 [ -n "${LUMEN_BIN:-}" ] || LUMEN_BIN="$(command -v lumen 2>/dev/null)"
 [ -n "${LUMEN_BIN:-}" ] || die 4 "no lumen binary (install the lumen plugin, put it on PATH, or set LUMEN_BIN)"
 [ -x "$LUMEN_BIN" ] || die 4 "lumen binary not executable: $LUMEN_BIN"
+[ -f "$HERE/lumen_stdio_eof_wrapper.sh" ] && [ -x "$HERE/lumen_stdio_eof_wrapper.sh" ] || die 4 "serve wrapper missing or not executable: $HERE/lumen_stdio_eof_wrapper.sh"
 
 # ---- which projects are actually indexed (read-only, from lumen's own registry) -------------------
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/lumen"

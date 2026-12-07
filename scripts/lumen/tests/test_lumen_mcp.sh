@@ -50,7 +50,7 @@ out="$(cd /tmp && CLAUDE_PROJECT_DIR="$PROJ" bash "$WRAP" --dry-run 2>&1)"
 printf '%s' "$out" | grep -Fq "\"project\": \"$PROJ\"" && ok 02 "resolved from CLAUDE_PROJECT_DIR" || bad 02 "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"
 
 # T03 resolution from the wrapper's own location: point a copy of the wrapper at the project tree
-COPY="$PROJ/scripts/lumen"; mkdir -p "$COPY"; cp "$WRAP" "$COPY/lumen_mcp.sh"; chmod +x "$COPY/lumen_mcp.sh"
+COPY="$PROJ/scripts/lumen"; mkdir -p "$COPY"; cp "$WRAP" "$COPY/lumen_mcp.sh"; cp "$HERE/../lumen_stdio_eof_wrapper.sh" "$COPY/"; chmod +x "$COPY/lumen_mcp.sh" "$COPY/lumen_stdio_eof_wrapper.sh"
 out="$(cd /tmp && bash "$COPY/lumen_mcp.sh" --dry-run 2>&1)"
 printf '%s' "$out" | grep -Fq "\"project\": \"$PROJ\"" && ok 03 "resolved from the wrapper's own location" || bad 03 "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"
 
@@ -73,6 +73,14 @@ kill "$(cat "$SCRATCH/writer.pid")" 2>/dev/null || true
 # T06 the dry-run plan names a real binary and the resolved project
 out="$(bash "$WRAP" --project "$PROJ" --dry-run 2>&1)"
 printf '%s' "$out" | grep -Fq "EXEC " && printf '%s' "$out" | grep -Fq "$PROJ" && ok 06 "dry-run plan names the exec + project" || bad 06
+
+# T07 the serve wrapper is probed, not assumed: --dry-run (and serving) refuse when it is missing or not executable
+chmod -x "$COPY/lumen_stdio_eof_wrapper.sh"
+bash "$COPY/lumen_mcp.sh" --dry-run >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 4 ] && ok 07a "not-executable wrapper -> dry-run exit 4" || bad 07a "rc=$rc (expected 4)"
+rm -f "$COPY/lumen_stdio_eof_wrapper.sh"
+bash "$COPY/lumen_mcp.sh" --dry-run >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 4 ] && ok 07b "missing wrapper -> dry-run exit 4" || bad 07b "rc=$rc (expected 4)"
 
 echo "cases=$CASES failed=$FAILED"
 [ "$FAILED" -eq 0 ]

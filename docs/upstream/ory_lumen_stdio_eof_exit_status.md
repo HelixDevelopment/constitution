@@ -31,7 +31,7 @@ response's `write()` then fails via `shuttingDown(ErrServerClosing)`, which form
 that write error, so `Server.Run` returns "server is closing: EOF", and lumen's cobra command
 (`cmd/stdio.go`, no `SilenceUsage`) prints it with usage and `os.Exit(1)`.
 
-## Verified fix (measured)
+## Verified fix (measured by the round-1 reviewer in a scratch build; not re-measured by the author of this draft)
 Rebuilding lumen v0.0.42 against go-sdk v1.8.0 (which wraps with `%w: %w`): 40 of 40
 immediate-close runs exit 0 with empty stderr; the answered-session control still exits 0 and
 returns its result.
@@ -42,11 +42,10 @@ returns its result.
 
 ## Remaining upstream problem (not fixed by the bump)
 The dropped response itself persists in v1.8.0 (stdout still 0 bytes): modelcontextprotocol/go-sdk
-#1061 "stdio: responses to already-received requests are dropped when stdin EOF arrives first"
-(open) and PR #1067 (open). A client that hangs up immediately gets no answer; that is the SDK's
+#1061 "stdio: responses to already-received requests are dropped when stdin EOF arrives first
+(one-shot pipes get no output)" (open) and PR #1067 "internal/jsonrpc2: allow EOF-side responses to drain" (open). A client that hangs up immediately gets no answer; that is the SDK's
 behaviour, not lumen's.
 
 ## Not claimed
 The statement that hosts report "lumen exited with status 1" for this case is UNCONFIRMED: no
-host log is cited here. The issue/PR numbers are as reported by the independent review and were
-not re-fetched by the author of this draft.
+host log is cited here. The issue/PR numbers and titles were re-fetched with `gh` by the round-2 independent reviewer (both #1061 and #1067 open on 2026-12-07); the author of this draft did not fetch them.

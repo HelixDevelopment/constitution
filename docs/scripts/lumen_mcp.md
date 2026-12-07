@@ -74,7 +74,7 @@ Exit codes: `0` ok · `2` usage · `3` project/index not found · `4` no lumen b
 1. resolve the lumen binary; 2. enumerate indexed project roots from Lumen's own index registry
    (read-only `sqlite3` over `$XDG_DATA_HOME/lumen/*/index.db`); 3. resolve the project (order
    above); 4. refuse an unindexed root; 5. refuse while a live same-collection `lumen index` writer
-   exists; 6. `cd` into the root and `exec lumen stdio` (stdout is the MCP channel — nothing else is
+   exists; 6. `cd` into the root and `exec` the sibling `lumen_stdio_eof_wrapper.sh` (which runs `lumen stdio`; `LUMEN_BIN` is exported so it uses the binary resolved here; `--dry-run` and serving both refuse with exit 4 when that sibling is missing or not executable; after the exec the exit status is the wrapper's, see `docs/scripts/lumen_stdio_eof_wrapper.md`; exit 5 here is a live-writer refusal only) (stdout is the MCP channel — nothing else is
    ever written to stdout).
 
 The wrapper never runs `lumen index`. The operator owns the write path.
