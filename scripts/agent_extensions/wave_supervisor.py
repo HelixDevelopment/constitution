@@ -56,6 +56,20 @@ def die(msg: str, code: int = 2) -> None:
     raise SystemExit(code)
 
 
+def _int(value, default: int = 0) -> int:
+    """Parse an int from TSV cell data, never raising.
+
+    The queue is a hand-editable tracked file, so `attempts` / `max_attempts` can be blank, corrupt or
+    a stray word. A bare `int(...)` here would crash the ONE component that drives every other task —
+    a supervisor brought down by a malformed cell it was supposed to supervise. Unparseable means
+    default, and the caller keeps running.
+    """
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def load() -> list[dict]:
     if not QUEUE.exists():
         die(f"queue absent at {QUEUE}; run `seed` first")
@@ -111,7 +125,7 @@ def seed() -> int:
 
 def editable(rows: list[dict]) -> list[dict]:
     return [r for r in rows if r["state"] == "pending"
-            or (r["state"] == "failed" and int(r["attempts"]) < int(r["max_attempts"]))]
+            or (r["state"] == "failed" and _int(r["attempts"]) < _int(r["max_attempts"]))]
 
 
 def main() -> int:
@@ -134,7 +148,7 @@ def main() -> int:
         print(f"  total   {len(rows)}")
         for k in ("pending", "running", "failed", "done"):
             print(f"  {k:8s}{c.get(k,0)}")
-        ex = sum(1 for r in rows if r["state"] == "failed" and int(r["attempts"]) >= int(r["max_attempts"]))
+        ex = sum(1 for r in rows if r["state"] == "failed" and _int(r["attempts"]) >= _int(r["max_attempts"]))
         if ex:
             print(f"  EXHAUSTED {ex}  (attempts >= max — needs a human decision, not another retry)")
         return 0 if editable(rows) else 1
@@ -145,7 +159,7 @@ def main() -> int:
             print("QUEUE-DRAINED: nothing pending", file=sys.stderr)
             return 1
         for r in todo:
-            att = int(r["attempts"])
+            att = _int(r["attempts"])
             tag = f" [retry {att}/{r['max_attempts']}]" if att else ""
             print(f"{r['id']}\t{r['phase']}\t{r['brief']}{tag}")
         return 0
@@ -176,7 +190,7 @@ def main() -> int:
 
     if a.cmd == "start":
         hit["state"] = "running"
-        hit["attempts"] = str(int(hit["attempts"]) + 1)
+        hit["attempts"] = str(_int(hit["attempts"]) + 1)
         hit["started_at"] = str(int(time.time()))
         hit["note"] = a.note
     elif a.cmd == "done":
