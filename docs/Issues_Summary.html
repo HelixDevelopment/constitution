@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 2 <strong>Last modified:</strong>
-2026-12-07T13:44:08Z</p>
+<p><strong>Revision:</strong> 3 <strong>Last modified:</strong>
+2026-12-07T13:59:00Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -200,7 +200,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>112</td>
+<td>113</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>535</strong></td>
+<td><strong>536</strong></td>
 </tr>
 </tbody>
 </table>
@@ -5527,6 +5527,25 @@ Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 /
 §11.4.124. Related: CON-047 and CON-035 (earlier census false positives
 handled per finding), CON-666 (the artefact-class ratchet - the same “an
 instrument reading a proxy” family).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-674</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>critical</td>
+<td>The class-H exemption is decided by the guard on the expansion AT
+the delete site, so ${HOME:?} clears a finding that the tainted
+assignment created: ${VAR:?} proves the value is non-empty, never that
+it is safe. Measured at HEAD with the pristine guard: W=“<span
+class="math inline">$2"; export HOME="$</span>W/home”; rm -rf “<span
+class="math inline">${HOME:?}" returns rc=0 ALLOW while the same payload
+with rm -rf "$</span>HOME” returns rc=2 BLOCK.
+test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61
+fail=4: incident replay bash, incident replay Write, incident via
+heredoc, taint layer H+V neutered). Evidence:
+docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

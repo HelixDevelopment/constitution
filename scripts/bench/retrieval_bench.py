@@ -75,6 +75,7 @@ Dependencies  python3, rg, the codegraph binary, the lumen binary (missing route
               BLOCKED with the reason, never silently dropped).
 Classification: universal (§11.4.17). Implements §11.4.274 (mechanical work in a script).
 """
+
 import argparse
 import contextlib
 import hashlib
@@ -112,10 +113,13 @@ def run(cmd, cwd, timeout):
     process group and reading through files instead of pipes makes the timeout a real bound.
     """
     import tempfile
+
     t0 = time.time()
     with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
         try:
-            p = subprocess.Popen(cmd, cwd=cwd, stdout=fo, stderr=fe, start_new_session=True)
+            p = subprocess.Popen(
+                cmd, cwd=cwd, stdout=fo, stderr=fe, start_new_session=True
+            )
         except FileNotFoundError:
             return -2, b"", f"missing binary: {cmd[0]}".encode(), time.time() - t0
         try:
@@ -125,7 +129,9 @@ def run(cmd, cwd, timeout):
             timed_out = True
             rc = -9
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(os.getpgid(p.pid), 9)   # reap the whole group: a surviving grandchild holds the pipes
+            os.killpg(
+                os.getpgid(p.pid), 9
+            )  # reap the whole group: a surviving grandchild holds the pipes
         if timed_out:
             p.wait()
         fo.seek(0)
@@ -168,16 +174,30 @@ def route_grep(q, project, do_read, timeout=120, read_cap=65536, out_dir=None):
     cmd += ["-e", q["grep"], "."]
     rc, out, err, secs = run(cmd, project, timeout)
     if rc not in (0, 1):
-        return {"verdict": "ERROR", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": f"rg rc={rc} {err.decode('utf-8', 'replace')[:120]}", "raw": out, "files": []}
+        return {
+            "verdict": "ERROR",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": f"rg rc={rc} {err.decode('utf-8', 'replace')[:120]}",
+            "raw": out,
+            "files": [],
+        }
     files = []
     for line in out.decode("utf-8", "replace").splitlines():
         f = line.split(":", 1)[0].removeprefix("./")
         if f and f not in files:
             files.append(f)
     if not files:
-        return {"verdict": "EMPTY", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": "no match (an empty result is 'could not look', never 'absent')", "raw": out, "files": []}
+        return {
+            "verdict": "EMPTY",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": "no match (an empty result is 'could not look', never 'absent')",
+            "raw": out,
+            "files": [],
+        }
     payload = out
     calls, extra, truncated = 1, 0.0, "no"
     if do_read:
@@ -192,16 +212,31 @@ def route_grep(q, project, do_read, timeout=120, read_cap=65536, out_dir=None):
         except OSError as exc:
             payload += f"\n<read failed: {exc}>".encode()
     verdict = "HIT" if hit(files, q["gold"]) else "MISS"
-    return {"verdict": verdict, "calls": calls, "bytes": len(payload), "secs": secs + extra,
-            "note": f"top={files[0]}(+read={'capped' if truncated == 'yes' else 'full' if do_read else 'none'})",
-            "raw": payload, "files": files}
+    return {
+        "verdict": verdict,
+        "calls": calls,
+        "bytes": len(payload),
+        "secs": secs + extra,
+        "note": f"top={files[0]}(+read={'capped' if truncated == 'yes' else 'full' if do_read else 'none'})",
+        "raw": payload,
+        "files": files,
+    }
 
 
 def route_codegraph(q, project, bin_):
-    rc, out, err, secs = run([bin_, "query", q["cg"], "--json", "--limit", "10"], project, 120)
+    rc, out, err, secs = run(
+        [bin_, "query", q["cg"], "--json", "--limit", "10"], project, 120
+    )
     if rc != 0:
-        return {"verdict": "ERROR", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": f"codegraph rc={rc} {err.decode('utf-8', 'replace')[:120]}", "raw": out, "files": []}
+        return {
+            "verdict": "ERROR",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": f"codegraph rc={rc} {err.decode('utf-8', 'replace')[:120]}",
+            "raw": out,
+            "files": [],
+        }
     files = []
     try:
         parsed = json.loads(out or b"[]")
@@ -213,40 +248,97 @@ def route_codegraph(q, project, bin_):
         if fp and fp not in files:
             files.append(fp)
     if not files:
-        return {"verdict": "EMPTY", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": "index returned no symbol", "raw": out, "files": []}
-    return {"verdict": "HIT" if hit(files, q["gold"]) else "MISS", "calls": 1, "bytes": len(out),
-            "secs": secs, "note": f"top={files[0]}", "raw": out, "files": files}
+        return {
+            "verdict": "EMPTY",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": "index returned no symbol",
+            "raw": out,
+            "files": [],
+        }
+    return {
+        "verdict": "HIT" if hit(files, q["gold"]) else "MISS",
+        "calls": 1,
+        "bytes": len(out),
+        "secs": secs,
+        "note": f"top={files[0]}",
+        "raw": out,
+        "files": files,
+    }
 
 
 def route_lumen(q, lumen_project, bin_, timeout):
     if not bin_:
-        return {"verdict": "BLOCKED", "calls": 0, "bytes": 0, "secs": 0.0,
-                "note": "no lumen binary", "raw": b"", "files": []}
-    rc, out, err, secs = run([bin_, "search", "-n", "5", "--summary", "-p", lumen_project, q["q"]], "/", timeout)
+        return {
+            "verdict": "BLOCKED",
+            "calls": 0,
+            "bytes": 0,
+            "secs": 0.0,
+            "note": "no lumen binary",
+            "raw": b"",
+            "files": [],
+        }
+    rc, out, err, secs = run(
+        [bin_, "search", "-n", "5", "--summary", "-p", lumen_project, q["q"]],
+        "/",
+        timeout,
+    )
     if rc == -9:
         # A timed-out probe produced NO answer, so it has NO byte metric: a partial read that happens
         # to arrive before the kill is not "how much context this route costs". Counting it made the
         # repeats non-deterministic (0 bytes cold, several KB once warmer) — measured, then fixed.
-        return {"verdict": "BLOCKED", "calls": 1, "bytes": 0, "secs": secs,
-                "note": f"timeout after {timeout}s (query embedding + freshness pass); "
-                        f"partial={len(out)}B discarded", "raw": b"", "files": []}
+        return {
+            "verdict": "BLOCKED",
+            "calls": 1,
+            "bytes": 0,
+            "secs": secs,
+            "note": f"timeout after {timeout}s (query embedding + freshness pass); "
+            f"partial={len(out)}B discarded",
+            "raw": b"",
+            "files": [],
+        }
     if rc != 0:
-        return {"verdict": "ERROR", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": f"lumen rc={rc} {err.decode('utf-8', 'replace')[:140]}", "raw": out, "files": []}
+        return {
+            "verdict": "ERROR",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": f"lumen rc={rc} {err.decode('utf-8', 'replace')[:140]}",
+            "raw": out,
+            "files": [],
+        }
     files = []
-    for m in re.finditer(r'<result:file filename="([^"]+)">', out.decode("utf-8", "replace")):
+    for m in re.finditer(
+        r'<result:file filename="([^"]+)">', out.decode("utf-8", "replace")
+    ):
         if m.group(1) not in files:
             files.append(m.group(1))
     if not files:
-        return {"verdict": "EMPTY", "calls": 1, "bytes": len(out), "secs": secs,
-                "note": "no results (an empty result is 'could not look', never 'absent')", "raw": out, "files": []}
-    return {"verdict": "HIT" if hit(files, q["gold"]) else "MISS", "calls": 1, "bytes": len(out),
-            "secs": secs, "note": f"top={files[0]}", "raw": out, "files": files}
+        return {
+            "verdict": "EMPTY",
+            "calls": 1,
+            "bytes": len(out),
+            "secs": secs,
+            "note": "no results (an empty result is 'could not look', never 'absent')",
+            "raw": out,
+            "files": [],
+        }
+    return {
+        "verdict": "HIT" if hit(files, q["gold"]) else "MISS",
+        "calls": 1,
+        "bytes": len(out),
+        "secs": secs,
+        "note": f"top={files[0]}",
+        "raw": out,
+        "files": files,
+    }
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Measure the three code-retrieval routes on this repository.")
+    ap = argparse.ArgumentParser(
+        description="Measure the three code-retrieval routes on this repository."
+    )
     ap.add_argument("--project", required=True)
     ap.add_argument("--golden", required=True)
     ap.add_argument("--out", required=True)
@@ -256,7 +348,12 @@ def main():
     ap.add_argument("--codegraph-bin", default=shutil.which("codegraph") or "codegraph")
     ap.add_argument("--lumen-bin", default=shutil.which("lumen") or "")
     ap.add_argument("--no-read", action="store_true")
-    ap.add_argument("--read-cap", type=int, default=65536, help="bytes the read leg may add (default 64 KiB)")
+    ap.add_argument(
+        "--read-cap",
+        type=int,
+        default=65536,
+        help="bytes the read leg may add (default 64 KiB)",
+    )
     a = ap.parse_args()
     project = os.path.abspath(a.project)
     lumen_project = os.path.abspath(a.lumen_project or project)
@@ -273,7 +370,9 @@ def main():
         rows = []
         for q in sorted(questions, key=lambda x: x["id"]):
             results = {
-                "grep": route_grep(q, project, not a.no_read, read_cap=a.read_cap, out_dir=a.out),
+                "grep": route_grep(
+                    q, project, not a.no_read, read_cap=a.read_cap, out_dir=a.out
+                ),
                 "codegraph": route_codegraph(q, project, a.codegraph_bin),
                 "lumen": route_lumen(q, lumen_project, a.lumen_bin, a.lumen_timeout),
             }
@@ -282,17 +381,40 @@ def main():
                 with open(stem + ".out", "wb") as fh:
                     fh.write(r["raw"])
                 with open(stem + ".meta", "w") as fh:
-                    fh.write(f"calls\t{r['calls']}\nbytes\t{r['bytes']}\nsecs\t{r['secs']:.3f}\n"
-                             f"verdict\t{r['verdict']}\nnote\t{r['note']}\n")
-                rows.append((q["id"], q["kind"], q.get("class", "-"), route, r["verdict"],
-                             r["calls"], r["bytes"], round(r["bytes"] / 4.0), r["note"]))
+                    fh.write(
+                        f"calls\t{r['calls']}\nbytes\t{r['bytes']}\nsecs\t{r['secs']:.3f}\n"
+                        f"verdict\t{r['verdict']}\nnote\t{r['note']}\n"
+                    )
+                rows.append(
+                    (
+                        q["id"],
+                        q["kind"],
+                        q.get("class", "-"),
+                        route,
+                        r["verdict"],
+                        r["calls"],
+                        r["bytes"],
+                        round(r["bytes"] / 4.0),
+                        r["note"],
+                    )
+                )
         canon = fingerprint(rows, STABLE)
         with open(os.path.join(a.out, f"results.rep{rep}.tsv"), "w") as fh:
-            fh.writelines(["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
-                          + ["\t".join(str(c) for c in row) + "\n" for row in rows])
+            fh.writelines(
+                ["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
+                + ["\t".join(str(c) for c in row) + "\n" for row in rows]
+            )
         canon_runs.append((rep, canon, rows))
-        volume_runs.append((rep, fingerprint(rows, VOLUME),
-                            {route: sum(row[6] for row in rows if row[3] == route) for route in ROUTES}))
+        volume_runs.append(
+            (
+                rep,
+                fingerprint(rows, VOLUME),
+                {
+                    route: sum(row[6] for row in rows if row[3] == route)
+                    for route in ROUTES
+                },
+            )
+        )
         print(f"repeat {rep}/{a.n} canonical={canon[:16]}")
 
     same = len({c for _, c, _ in canon_runs}) == 1
@@ -302,14 +424,28 @@ def main():
     volume_blind = all(t == 0 for _, _, tots in volume_runs for t in tots.values())
     rows = canon_runs[0][2]
     with open(os.path.join(a.out, "results.tsv"), "w") as fh:
-        fh.writelines(["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
-                      + ["\t".join(str(c) for c in row) + "\n" for row in rows])
+        fh.writelines(
+            ["id\tkind\tclass\troute\tverdict\tcalls\tbytes\test_tokens\tnote\n"]
+            + ["\t".join(str(c) for c in row) + "\n" for row in rows]
+        )
     with open(os.path.join(a.out, "canonical.sha256"), "w") as fh:
         fh.write(f"{canon_runs[0][1]}\n")
 
     agg = {}
     for row in rows:
-        b = agg.setdefault(row[3], {"calls": 0, "bytes": 0, "HIT": 0, "MISS": 0, "EMPTY": 0, "ERROR": 0, "BLOCKED": 0, "n": 0})
+        b = agg.setdefault(
+            row[3],
+            {
+                "calls": 0,
+                "bytes": 0,
+                "HIT": 0,
+                "MISS": 0,
+                "EMPTY": 0,
+                "ERROR": 0,
+                "BLOCKED": 0,
+                "n": 0,
+            },
+        )
         b["calls"] += row[5]
         b["bytes"] += row[6]
         b[row[4]] += 1
@@ -324,32 +460,42 @@ def main():
         b = agg.get(route)
         if not b:
             continue
-        lines.append(f"{route:<10} questions={b['n']} calls={b['calls']} bytes={b['bytes']} "
-                     f"est_tokens={b['bytes'] // 4} hit={b['HIT']} miss={b['MISS']} empty={b['EMPTY']} "
-                     f"error={b['ERROR']} blocked={b['BLOCKED']}")
+        lines.append(
+            f"{route:<10} questions={b['n']} calls={b['calls']} bytes={b['bytes']} "
+            f"est_tokens={b['bytes'] // 4} hit={b['HIT']} miss={b['MISS']} empty={b['EMPTY']} "
+            f"error={b['ERROR']} blocked={b['BLOCKED']}"
+        )
     timeline = []
     for row in rows:
         stem = os.path.join(a.out, "raw", f"{row[0]}.{row[3]}.meta")
         try:
             with open(stem) as mf:
-                secs = next(ln.split("\t")[1].strip() for ln in mf if ln.startswith("secs\t"))
+                secs = next(
+                    ln.split("\t")[1].strip() for ln in mf if ln.startswith("secs\t")
+                )
         except (OSError, IndexError, StopIteration):
             secs = "?"
         timeline.append(f"{row[0]}/{row[3]}={secs}s")
-    lines.append("wall_seconds (excluded from the canonical hash): " + " ".join(timeline))
+    lines.append(
+        "wall_seconds (excluded from the canonical hash): " + " ".join(timeline)
+    )
     # The volume columns are evidence, not an assertion: reported every repeat so a human (or a later
     # gate) can SEE the tree move, and never turned into a flake by comparing them across repeats.
     per_route = " ".join(
-        f"{route}=" + "/".join(str(tots[route]) for _, _, tots in volume_runs) for route in ROUTES
+        f"{route}=" + "/".join(str(tots[route]) for _, _, tots in volume_runs)
+        for route in ROUTES
     )
     lines.append(
-        "volume: " + ("STABLE" if volume_same else "VOLATILE")
+        "volume: "
+        + ("STABLE" if volume_same else "VOLATILE")
         + " (live tree; bytes/est_tokens are REPORTED, never asserted — see DETERMINISM) bytes-per-repeat "
         + per_route
     )
     if volume_blind:
-        lines.append("volume: BLIND — every route reported 0 B on every repeat; the reported metric "
-                     "measures nothing, so this run is not evidence")
+        lines.append(
+            "volume: BLIND — every route reported 0 B on every repeat; the reported metric "
+            "measures nothing, so this run is not evidence"
+        )
     with open(os.path.join(a.out, "summary.txt"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))

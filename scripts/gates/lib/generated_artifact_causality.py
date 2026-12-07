@@ -121,7 +121,11 @@ def load_registry(path: str) -> tuple[list[dict], list[str] | None]:
                 f"registry line {lineno} is malformed: need 3 TAB fields "
                 f"(artefact<TAB>writer<TAB>sources), got {len(fields)}"
             )
-        artefact, writer, sources = fields[0].strip(), fields[1].strip(), fields[2].strip()
+        artefact, writer, sources = (
+            fields[0].strip(),
+            fields[1].strip(),
+            fields[2].strip(),
+        )
         src = [s.strip() for s in sources.split(",") if s.strip()]
         if not artefact or not writer:
             raise Blind(f"registry line {lineno} names no artefact or no writer")
@@ -161,25 +165,41 @@ def resolve_commits(root: str, spec: str) -> tuple[list[str], str]:
             raise Blind(f"cannot resolve range {spec}: {err.strip() or 'git failed'}")
         revs = [r for r in out.split() if r]
         end = spec.split("..", 1)[1] or "HEAD"
-        rc2, out2, _ = git(root, "rev-parse", "--verify", "--quiet", f"{end}^{{commit}}")
+        rc2, out2, _ = git(
+            root, "rev-parse", "--verify", "--quiet", f"{end}^{{commit}}"
+        )
         if rc2 == 0:
             end = out2.strip()
         return revs, end
     rc, out, err = git(root, "rev-parse", "--verify", "--quiet", f"{spec}^{{commit}}")
     if rc != 0:
-        raise Blind(f"cannot resolve {spec} to a commit: {err.strip() or 'unknown rev'}")
+        raise Blind(
+            f"cannot resolve {spec} to a commit: {err.strip() or 'unknown rev'}"
+        )
     return [out.strip()], out.strip()
 
 
 def changed_paths(root: str, commit: str) -> list[str]:
     rc, out, err = git(
-        root, "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r",
-        f"{commit}^", commit,
+        root,
+        "diff-tree",
+        "--no-commit-id",
+        "--no-renames",
+        "--name-only",
+        "-r",
+        f"{commit}^",
+        commit,
     )
     if rc != 0:
         rc, out, err = git(
-            root, "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r",
-            "--root", commit,
+            root,
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--name-only",
+            "-r",
+            "--root",
+            commit,
         )
         if rc != 0:
             raise Blind(f"cannot diff {commit[:12]}: {err.strip() or 'git failed'}")
@@ -189,7 +209,9 @@ def changed_paths(root: str, commit: str) -> list[str]:
 def commit_message(root: str, commit: str) -> str:
     rc, out, err = git(root, "log", "-1", "--format=%B", commit)
     if rc != 0:
-        raise Blind(f"cannot read the message of {commit[:12]}: {err.strip() or 'git failed'}")
+        raise Blind(
+            f"cannot read the message of {commit[:12]}: {err.strip() or 'git failed'}"
+        )
     return out
 
 
@@ -201,7 +223,9 @@ def marker_paths(message: str) -> dict[str, str | None]:
         if not match:
             continue
         path, reason = match.group(1), (match.group(2) or "").strip()
-        if not path.endswith(TWIN_SUFFIXES + (".tsv", ".db", ".json", ".jsonl", ".csv", ".lock")):
+        if not path.endswith(
+            TWIN_SUFFIXES + (".tsv", ".db", ".json", ".jsonl", ".csv", ".lock")
+        ):
             continue
         if not reason:
             # A marker without a reason is an unaudited escape; it buys nothing and is reported.
@@ -231,7 +255,9 @@ def classify(
     twin_sources: list[str] | None,
     commits: list[str],
     end_rev: str,
-) -> tuple[int, list[dict], list[tuple[str, str, str]], dict[str, int], dict[str, str], int]:
+) -> tuple[
+    int, list[dict], list[tuple[str, str, str]], dict[str, int], dict[str, str], int
+]:
     tracked = set(tracked_files(root, end_rev))
 
     # Discover the structural export-twin class from the tree (§11.4.251: never a hand list).
@@ -338,7 +364,9 @@ def main(argv: list[str]) -> int:
         return 2
 
     for commit, artefact, reason in marked_seen:
-        print(f"{PREFIX} MARKED commit={commit[:12]} artefact={artefact} reason={reason!r}")
+        print(
+            f"{PREFIX} MARKED commit={commit[:12]} artefact={artefact} reason={reason!r}"
+        )
     if args.report:
         ranked = sorted(churn.items(), key=lambda kv: (-kv[1], kv[0]))
         print(

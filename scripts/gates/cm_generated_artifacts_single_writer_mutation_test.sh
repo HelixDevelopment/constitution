@@ -288,7 +288,10 @@ for i in "${!MUT_NAMES[@]}"; do
     fi
 done
 
-echo "META: fixtures=9 mutants_killed=$killed mutants_survived=$survived"
+# the fixture count is COUNTED, never typed: a hand-written total is the same class of claim this
+# whole change exists to stop (measured 2026-12-08: the first draft printed "fixtures=9" for 10 dirs)
+nfix="$(find "$FIXTURES" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+echo "META: fixtures=$nfix mutants=$((killed + survived)) mutants_killed=$killed mutants_survived=$survived"
 if [ "$bad" -eq 0 ]; then
     echo "META: PASS — every fixture classified as expected and every mutant killed"
     exit 0

@@ -71,7 +71,7 @@ scripts/gates/cm_generated_artifacts_single_writer_mutation_test.sh ; echo "rc=$
 # META: PART1 baseline: BARE-MARKER=1 CLEAN=0 DERIV-UNCAUSED=1 EMPTY-SOURCES=2 MARKED=0 ...
 # META: MUTANT M1-CAUSE-ALWAYS-TRUE killed — verdicts changed
 # ...
-# META: fixtures=9 mutants_killed=7 mutants_survived=0
+# META: fixtures=10 mutants=7 mutants_killed=7 mutants_survived=0
 # META: PASS — every fixture classified as expected and every mutant killed
 ```
 
@@ -116,4 +116,7 @@ findings document records the result of doing so.
 
 ## Last verified
 
-2026-12-08 — `fixtures=10 mutants_killed=7 mutants_survived=0`, `META: PASS`.
+2026-12-08 — `fixtures=10 mutants=7 mutants_killed=7 mutants_survived=0`, `META: PASS`.
+The fixture count in that line is COUNTED from the sandbox, never typed: the first draft printed
+`fixtures=9` for ten directories, which is the same class of hand-written claim this change exists
+to stop.

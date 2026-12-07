@@ -922,6 +922,16 @@ def segment(text):
                     cur.append(text[i:j])
                     i = j
                     continue
+                if param_span(text, i) == -1:
+                    # CON-375: the expansion does not close under the guard's model, so the guard cannot
+                    # know where THIS double-quoted string ends. bash refuses the payload (syntax
+                    # error) but dash does not: `x=1; echo "${x:-'}"; cmd` runs `cmd` under dash
+                    # (measured with a canary), while the guard would swallow `cmd` as quoted text
+                    # and report nothing. Fail closed instead of guessing.
+                    problems.append("unterminated ${")
+                    cur.append(c)
+                    i += 1
+                    continue
             if quote == '"' and c == "$" and text.startswith("$(", i):
                 # a substitution inside double quotes is its own quoting context: `"$(echo "it's")"`
                 # is valid bash. Copy the whole span verbatim (its body is analysed separately).
@@ -977,6 +987,10 @@ def segment(text):
                 cur.append(text[i:j])
                 i = j
                 continue
+            if param_span(text, i) == -1:
+                # CON-375: a `${` that never closes makes every later quote and separator ambiguous
+                # (`${x:-'}; rm -rf /home` is a syntax error in bash and a DELETE in dash).
+                problems.append("unterminated ${")
         if c == "$" and text.startswith("$'", i):
             quote = "$'"
             cur.append("$'")
