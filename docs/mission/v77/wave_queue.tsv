@@ -1,0 +1,30 @@
+id	phase	brief	state	attempts	max_attempts	started_at	note
+T001	P1	Close R2 — the gate-wiring instrument refuses and nothing consumes the refusal. Wire its verdict into a seam, or retire it and cite the removal. Evidence: the instrument's exit code changing a gate outcome.	pending	0	3		
+T002	P1	Close R3 — 235 of 350 gates outside the §11.4.32 sweep. Register the safe fast ones; add a reason column for the rest. Evidence: before/after registered counts.	pending	0	3		
+T003	P1	Fix the `rb_curl` missing `-L`: a 301 read-back reports `UNCONFIRMED` while the run exits 0. Evidence: read-back before/after for the renamed upstream.	pending	0	3		
+T004	P2	CON-498 — needs operator act. Record the exact command and block.	pending	0	3		
+T005	P2	CON-574 — needs operator act. Record and block.	pending	0	3		
+T006	P2	CON-624 — needs operator act. Record and block.	pending	0	3		
+T007	P2	CON-645 — needs operator act. Record and block.	pending	0	3		
+T008	P2	CON-450 — verify premise, fix at root, close with evidence.	pending	0	3		
+T009	P2	CON-653 — verify premise, fix at root, close with evidence.	pending	0	3		
+T010	P2	CON-654 — verify premise, fix at root, close with evidence.	pending	0	3		
+T035	P3	full-automation — three failing assertions at `tests/test_run_full_suite.sh:1558/1562/2393`; the sweep cannot conclude while its baseline is red.	pending	0	3		
+T036	P3	HelixQA — no real bank run; 6 of 8 go.mod replace targets absent. Either produce a bank run or record an honest SKIP with the blocker tracked.	pending	0	3		
+T037	P3	performance + benchmarking — now `tier=default`; confirm they execute in a default run.	pending	0	3		
+T038	P4	Reconcile the two divergent workable-items DDLs (`schema.sql` says v4, `schema_embed.sql` says 8, live DB says 8). **First — this is the only one that can corrupt data.**	pending	0	3		
+T047	P4	§11.4.60 composite export sync across all eight classes.	pending	0	3		
+T048	P5	`pi-msub` identity defect — stable claim (`user_id`) instead of secret; add `UNDETERMINED`; mutant: two slots, different secrets, same claim → verify MUST FAIL.	pending	0	3		
+T049	P5	Claude logins 2–5 with `/msub capture` after each. Operator-only.	pending	0	3		
+T050	P5	Kimi login 2 with `/msub capture`. Operator-only.	pending	0	3		
+T051	P5	Verify the pool: 5 distinct Claude + 2 distinct Kimi, all oauth.	pending	0	3		
+T052	P5	Prove failover under a real limit. **Cannot be claimed without a real limit hit.**	pending	0	3		
+T053	P6	Quiesce the tree — no agents writing.	pending	0	3		
+T054	P6	§11.4.40 full retest on the quiescent tree.	pending	0	3		
+T055	P6	Tag and push to all 9 upstreams with read-back.	pending	0	3		
+T056	P6	Post-release parity check on every upstream.	pending	0	3		
+T057	P7	Run its update script against the released code.	pending	0	3		
+T058	P7	Exhaustive LIVE testing; gather issues.	pending	0	3		
+T059	P7	Repeat until zero Constitution-related findings.	pending	0	3		
+T060	P8	Constitution merged to main through the PR path.	pending	0	3		
+T061	P8	LLM Catalog merged to main through the PR path.	pending	0	3		

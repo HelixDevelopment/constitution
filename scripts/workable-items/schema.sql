@@ -124,6 +124,49 @@
 -- dropping the declaration does not drop the requirement. Tracked per §11.4.197;
 -- NOT claimed implemented.
 --
+-- ----------------------------------------------------------------------------
+-- INDEX-OBJECT PARITY — the one measured difference, and why it must STAY
+-- (measured 2026-12-07 at this revision)
+-- ----------------------------------------------------------------------------
+--
+-- A fresh create from THIS file ALONE (or from schema_embed.sql alone) is NOT
+-- identical to the live database in INDEX OBJECTS. Tables, views, the 38
+-- `items` columns and meta.schema_version (8) all match exactly; the difference
+-- is the eleven `idx_items_*` secondary indexes:
+--
+--                                DDL alone        live DB / DDL + engine
+--   named indexes on `items`          0                    11
+--
+-- The eleven are idx_items_assigned_to, idx_items_created_by,
+-- idx_items_current_location, idx_items_destination, idx_items_investigation_state,
+-- idx_items_logic_group, idx_items_parent, idx_items_reproduction_state,
+-- idx_items_status, idx_items_status_type and idx_items_type. They are created
+-- by the ENGINE, in `cmd/workable-items/db.go` (migrateColumns /
+-- migrateStatesColumns) — which is exactly why the parity claim above is worded
+-- `schema_embed.sql` + engine == live, NEVER DDL alone == live.
+--
+-- THEY MUST NOT BE MOVED INTO THE DDL. `openDB` re-execs this DDL on EVERY
+-- open, including on a legacy database, and `CREATE INDEX IF NOT EXISTS
+-- idx_items_parent ON items(parent_atm_id)` would reference a column that a
+-- pre-v4 `items` table does not yet have — openDB would fail and the tracker
+-- would become unopenable. The engine creates each index only AFTER
+-- migrateColumns has ensured its column exists (see the NOTE that follows the
+-- `items` CREATE TABLE below). Adding these statements here would be a
+-- DATA-SAFETY REGRESSION, not a fix. Verify it holds; do not "complete" it:
+--
+--     sqlite3 /tmp/fresh.db < scripts/workable-items/schema.sql
+--     sqlite3 /tmp/fresh.db "select count(*) from sqlite_master \
+--       where type='index' and tbl_name='items' and sql is not null"   # -> 0
+--     scripts/workable-items/workable-items validate --db /tmp/fresh.db
+--     sqlite3 /tmp/fresh.db "select count(*) from sqlite_master \
+--       where type='index' and tbl_name='items' and sql is not null"   # -> 11
+--
+-- The three consumers of this path that build a scratch DB from the DDL alone
+-- therefore get a CORRECT but unindexed `items` table, which is sound for each:
+-- the presence gate reads the file, the idempotency guard asserts PRIMARY KEY /
+-- UNIQUE (declared in the DDL), and the summaries fixture needs correctness
+-- rather than speed. No consumer asserts on index objects.
+--
 -- ============================================================================
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;       -- crash-resistant + concurrent read

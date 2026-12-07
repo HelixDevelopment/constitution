@@ -619,6 +619,10 @@ SHELLS = {
 _C_ATTACHED = {"su", "runuser", "flock", "sg", "script"}
 _LONG_C = {"--command", "--session-command"}
 STDIN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+# Script words that NAME the stdin stream. A shell opened on one of these reads its code from stdin exactly
+# as `-s` does — `echo 'rm -rf /home' | sh /dev/stdin` — and `.`/`source` on one reads the same text as
+# shell code (CON-691).
+STDIN_DEVICE_WORDS = {"/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 DECLARERS = {"export", "local", "declare", "readonly", "typeset"}
 MARKER_RE = re.compile(r"^#\s*guardrails:allow\s+(\S.*)$")
 ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)(\+?)=(.*)$", re.DOTALL)
@@ -4391,6 +4395,35 @@ def _analyse(text, st, depth, root):
             finally:
                 st.active.discard(base)
             return None
+        # The code a shell reads from stdin: a here-string on the call itself, a pipe from a literal
+        # producer, or text handed in by a caller's function body (CON-374). Extracted so the two
+        # stdin-code entry points — a shell reading stdin, and `.`/`source` on a stdin DEVICE — share
+        # exactly one analysis instead of drifting apart.
+        def analyse_stdin_code():
+            for s in herestrings(seg_text):
+                run_string(s, env)
+            if sep in ("|", "|&"):
+                if prev and prev[0] == "lit":
+                    raw = [prev[2]] if len(prev) > 2 and prev[2] else []
+                    for s in (
+                        [unph(" ".join(prev[1]))] + [unph(x) for x in prev[1]] + raw
+                    ):
+                        analyse(s, st.child(s), depth + 1)
+                elif not (prev and prev[0] == "heredoc"):
+                    st.add(
+                        "U",
+                        "code is piped into a shell from a source the guard cannot read — it could contain a destructive command",
+                    )
+            elif st.stdin_text:
+                # stdin arrived from the CALLER through a function body (CON-374)
+                for s in [st.stdin_text]:
+                    analyse(s, st.child(s), depth + 1)
+
+        # `.`/`source` on a stdin DEVICE reads the piped text as shell code (CON-691); sourcing a real
+        # script FILE stays a documented limit (the guard does not read files).
+        src_stdin = base in (".", "source") and any(
+            x in STDIN_DEVICE_WORDS for x in w[1:] if not x.startswith("-")
+        )
         if base in SHELLS:
             has_c = False
             w = shnorm(w)
@@ -4411,32 +4444,23 @@ def _analyse(text, st, depth, root):
                     finally:
                         st.cwd = saved_cwd
                     break
-            # A shell reads its code from stdin when every word is a flag, OR when the `-s` flag is
-            # given — `sh -s foo` reads stdin and makes `foo` the script's $0 (CON-373). Treating
-            # "all words are flags" as the only stdin shape let `-s` plus a positional argument walk
-            # straight past the stdin analysis.
-            stdin_mode = all(x.startswith("-") for x in w[1:]) or any(
-                re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:]
+            # A shell reads its code from stdin when every word is a flag, when the `-s` flag is given
+            # — `sh -s foo` reads stdin and makes `foo` the script's $0 (CON-373) — or when a non-flag
+            # script word NAMES the stdin stream: `sh /dev/stdin` and `sh /dev/fd/0` open that path as
+            # the script and read the piped text. Treating "all words are flags" as the only stdin
+            # shape let `-s` plus a positional argument (CON-373) and a stdin-device script word
+            # (CON-691) walk straight past the stdin analysis.
+            stdin_mode = (
+                all(x.startswith("-") for x in w[1:])
+                or any(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", x) for x in w[1:])
+                or any(x in STDIN_DEVICE_WORDS for x in w[1:] if not x.startswith("-"))
             )
             if not has_c and base in STDIN_SHELLS and stdin_mode:
-                for s in herestrings(seg_text):
-                    run_string(s, env)
-                if sep in ("|", "|&"):
-                    if prev and prev[0] == "lit":
-                        raw = [prev[2]] if len(prev) > 2 and prev[2] else []
-                        for s in (
-                            [unph(" ".join(prev[1]))] + [unph(x) for x in prev[1]] + raw
-                        ):
-                            analyse(s, st.child(s), depth + 1)
-                    elif not (prev and prev[0] == "heredoc"):
-                        st.add(
-                            "U",
-                            "code is piped into a shell from a source the guard cannot read — it could contain a destructive command",
-                        )
-                elif st.stdin_text:
-                    # stdin arrived from the CALLER through a function body (CON-374)
-                    for s in [st.stdin_text]:
-                        analyse(s, st.child(s), depth + 1)
+                analyse_stdin_code()
+        elif src_stdin:
+            # `. /dev/stdin` / `source /dev/fd/0` reads the piped text as shell code exactly as `sh
+            # /dev/stdin` does (CON-691).
+            analyse_stdin_code()
         elif base == "eval":
             run_string(" ".join(w[1:]), env, adopt=True)
         elif base == "trap" and len(w) > 1 and not w[1].startswith("-"):
