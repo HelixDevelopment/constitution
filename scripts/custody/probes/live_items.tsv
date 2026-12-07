@@ -150,3 +150,4 @@ CON-035	scripts/gates/lib/gate_env_census.py	scripts/custody/guards/con035_censu
 CON-011	scripts/fastcycle/tests/check_safepath_census.py	scripts/custody/guards/con011_safepath_census_bash_identity_live.sh	d717fc6c	/tmp/constitution-custody-live/CON-011	scripts/fastcycle/cycle:scripts/fastcycle/cycle
 CON-054	scripts/multitrack/test_multitrack_sessions_argparse.sh	scripts/custody/guards/con054_head_red_builder_live.sh	2ca4d1b4	/tmp/constitution-custody-live/CON-054
 CON-411	config/full_suite_manifest.tsv	scripts/custody/guards/con411_manifest_rows_live.sh	0aaf3f95	/tmp/constitution-custody-live/CON-411
+CON-235	scripts/full_suite/run_full_suite.py	scripts/custody/guards/con235_excl_lock_symlink_live.sh	480f335c	/tmp/constitution-custody-live/CON-235

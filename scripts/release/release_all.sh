@@ -33,6 +33,11 @@
 #                               bitbucket azuredevops codecommit gitee      (default: all)
 #                               Only the platforms the project CONFIGURES are used; a configured
 #                               platform whose token is absent is reported SKIP, never an error.
+#                               A GitHub target resolves its credential from GITHUB_TOKEN_PR_WRITE, then
+#                               GITHUB_TOKEN, then GH_TOKEN — any of the three, in that order, and the
+#                               SKIP reason names all three plus the credential TYPES that satisfy it
+#                               (see GITHUB_CRED_HINT). A custom variable a config TARGET names is used
+#                               alone, never widened to those three.
 #             --publish-only    publish an EXISTING tag; no commit, no new tag, no handover
 #             --allow-dirty     permit a still-dirty tree at tag time. Rarely needed: phase 5 commits
 #                               everything first, so this only covers changes a hook or generator makes
@@ -323,6 +328,42 @@ tok_state() { # varname -> present|absent
     if [ -n "${!v:-}" ]; then echo present; else echo absent; fi
 }
 
+# ---------------------------------------------------------------- GitHub credential (§11.4.10 — names only)
+# A GitHub release needs ONE credential that can write the repository's contents. Three variable NAMES
+# satisfy it, tried in this order and NOWHERE else (so the preflight, the publisher and its SKIP reason
+# cannot drift): GITHUB_TOKEN_PR_WRITE (the documented name), GITHUB_TOKEN (the older name) and GH_TOKEN
+# (gh's own documented variable, which an operator who followed gh's docs already exports).
+#
+# WHY THE NAMES MATTER HERE (measured 2026-12-04). The credential TYPE is not interchangeable with a
+# fine-grained token: an organisation may forbid a fine-grained PAT whose lifetime exceeds 366 days,
+# which blocks CREATING one — it does not block USING a classic PAT (scope `repo`) or a gh OAuth login
+# that already exists. The release path therefore never requires a token that policy forbids, and the
+# absent-case message says so, so the operator's next action is one step rather than an investigation.
+GITHUB_CRED_HINT="set GITHUB_TOKEN_PR_WRITE (or GITHUB_TOKEN, or GH_TOKEN) to a credential that can write repository contents: a classic personal access token carrying the 'repo' scope works, a fine-grained token needs 'Contents: write', and a policy that forbids a fine-grained lifetime above 366 days only constrains CREATING such a token, never using a classic one"
+github_token_var() { # -> the NAME of the first variable that supplies a GitHub credential, or nothing
+    local n
+    for n in GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GH_TOKEN; do
+        [ -n "${!n:-}" ] && { printf '%s' "$n"; return 0; }
+    done
+    return 0
+}
+github_token() { # -> the token itself on stdout (never logged, never echoed), or nothing
+    local n
+    for n in GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GH_TOKEN; do
+        [ -n "${!n:-}" ] && { printf '%s' "${!n}"; return 0; }
+    done
+    return 0
+}
+cred_names() { # platform tokenvar -> the variable NAME(S) that can supply this target's credential
+    if [ "$1" = github ] && [ "$2" = GITHUB_TOKEN_PR_WRITE ]; then printf '%s' 'GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN'
+    else printf '%s' "$2"; fi
+}
+cred_state() { # platform tokenvar -> present|absent (a custom variable is honoured alone, never widened)
+    if [ "$1" = github ] && [ "$2" = GITHUB_TOKEN_PR_WRITE ]; then
+        if [ -n "$(github_token_var)" ]; then echo present; else echo absent; fi
+    else tok_state "$2"; fi
+}
+
 # ---------------------------------------------------------------- release evidence (§11.4.40 / §11.4.185 / §11.4.236 / §11.4.290)
 # A FULL ("release") label is a CLAIM: that the complete §11.4.40 suite passed on THIS tree, and that
 # §11.4.185 manual QA confirmed a build of THIS tree. The engine previously derived that label from a
@@ -476,25 +517,29 @@ say "release tag: $TAG ($CLASS)"
 say "distinct repository URLs: $(printf '%s\n' "${T_SLOT[@]}" | sort -u | wc -l | tr -d ' ')"
 for v in $(printf '%s\n' "${T_VAR[@]}" | sort -u); do say "token $v: $(tok_state "$v")"; done
 say "platform filter: ${PLATFORMS}"
-_usable=0; _unusable=0
+_usable=0; _unusable=0; _gh_skipped=0
 for i in "${!T_SLOT[@]}"; do
     want_platform "${T_PLAT[$i]}" || continue
     _ok=0
-    [ "$(tok_state "${T_VAR[$i]}")" = present ] && _ok=1
+    [ "$(cred_state "${T_PLAT[$i]}" "${T_VAR[$i]}")" = present ] && _ok=1
     # CodeCommit carries no HTTP token: it is usable only when the AWS CLI is present
     [ "${T_PLAT[$i]}" = codecommit ] && { command -v aws >/dev/null 2>&1 && _ok=1 || _ok=0; }
     if [ "$_ok" -eq 1 ]; then
         say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}  [will publish]"
         _usable=$((_usable+1))
     else
-        say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}  [SKIP — ${T_VAR[$i]} absent]"
+        say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}  [SKIP — $(cred_names "${T_PLAT[$i]}" "${T_VAR[$i]}") absent]"
         _unusable=$((_unusable+1))
+        [ "${T_PLAT[$i]}" = github ] && _gh_skipped=1
     fi
 done
 say "publishable targets: ${_usable} of $((_usable+_unusable)) (the rest are skipped, not failures)"
 if [ "$PUBLISH" -eq 1 ] && [ "$_usable" -eq 0 ] && [ "$_unusable" -gt 0 ]; then
     say "NOTE: no configured platform has a usable credential — this run will TAG and open the next cycle"
     say "      but will NOT publish a platform release. Add a token to ~/api_keys.sh to change that."
+fi
+if [ "$PUBLISH" -eq 1 ] && [ "$_gh_skipped" -eq 1 ]; then
+    say "NOTE: a GitHub target has no credential — $GITHUB_CRED_HINT"
 fi
 for tool in git curl python3; do command -v "$tool" >/dev/null || die 2 "required tool missing: $tool"; done
 command -v gh >/dev/null || say "note: gh absent — GitHub publishing falls back to the REST API"
@@ -963,10 +1008,11 @@ PY
 # ---------------------------------------------------------------- GitHub (gh, then REST fallback)
 publish_github() { # base slot tokenvar
     local base="${1:-https://api.github.com}" slot="$2" var="${3:-GITHUB_TOKEN_PR_WRITE}" tok used_gh=0
-    tok="${!var:-}"
-    # the documented GitHub variable may fall back to the older name, but only for the DEFAULT variable
-    if [ -z "$tok" ] && [ "$var" = "GITHUB_TOKEN_PR_WRITE" ]; then tok="${GITHUB_TOKEN:-}"; fi
-    [ -n "$tok" ] || { rec "github:$slot" SKIP "GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent"; return; }
+    # The default variable resolves through the documented name order (github_token); a CUSTOM variable a
+    # config TARGET declares is honoured exactly as declared and never widened to the default names.
+    if [ "$var" = "GITHUB_TOKEN_PR_WRITE" ]; then tok="$(github_token)"
+    else tok="${!var:-}"; fi
+    [ -n "$tok" ] || { rec "github:$slot" SKIP "$(cred_names github "$var") absent — $GITHUB_CRED_HINT"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
         RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes

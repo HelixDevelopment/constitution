@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T22:13:01Z |
+| Last modified | 2026-12-07T00:30:01Z |
 | Status | active |
 | Status summary | One page per provider for `scripts/release/release_all.sh`: the `TARGET=` line shape, the token variable, what "release" actually means on that platform, and the hostname auto-detected from a git remote. |
 | Scope | Operators who run `/release` or `scripts/release.sh` and need the platform leg to publish; contributors adding a platform the engine does not support yet. |
@@ -363,9 +363,13 @@ Most operators have only one or two of these configured. The engine is built for
   publishable targets: 1 of 2 (the rest are skipped, not failures)
   ```
 
-  The publisher itself repeats the SKIP, e.g. `github:owner/repo: SKIP GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent`
-  or `gitee:owner/repo: SKIP GITEE_TOKEN absent`. A SKIP never turns the run into a failure; only a
-  publisher returning FAIL does (`release:` exit 1).
+  The publisher itself repeats the SKIP, e.g.
+  `github:owner/repo: SKIP GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN absent — set GITHUB_TOKEN_PR_WRITE (or GITHUB_TOKEN, or GH_TOKEN) to a credential that can write repository contents …`
+  or `gitee:owner/repo: SKIP GITEE_TOKEN absent`. The GitHub reason also names the credential TYPES that
+  satisfy it (classic PAT with `repo`, fine-grained token with `Contents: write`, or a `gh auth login`),
+  which matters because an organisation may cap a **fine-grained** token's lifetime at 366 days — a cap
+  that constrains creating such a token, never using a classic one. A SKIP never turns the run into a
+  failure; only a publisher returning FAIL does (`release:` exit 1).
 - **Zero usable credentials is still a release.** With `--publish` on and nothing usable the preflight says:
   `NOTE: no configured platform has a usable credential — this run will TAG and open the next cycle` and
   `but will NOT publish a platform release. Add a token to ~/api_keys.sh to change that.`

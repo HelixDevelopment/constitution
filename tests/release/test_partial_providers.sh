@@ -47,7 +47,7 @@ export HOME="$W/home"
 mkdir -p "$HOME" || exit 1
 
 # §11.4.10 isolation, part 2 of 2. See the SAFETY note above for why both parts are required.
-TOKEN_VARS="GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GITLAB_TOKEN CODEBERG_GITEA_TOKEN M3W_GITEA_TOKEN \
+TOKEN_VARS="GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GH_TOKEN GITLAB_TOKEN CODEBERG_GITEA_TOKEN M3W_GITEA_TOKEN \
 GITFLIC_TOKEN GITVERSE_TOKEN BITBUCKET_TOKEN AZURE_DEVOPS_TOKEN GITEE_TOKEN \
 FIXTURE_TOKEN_A FIXTURE_TOKEN_B FIXTURE_TOKEN_C"
 # shellcheck disable=SC2086 # the list is intentionally word-split
@@ -202,10 +202,11 @@ case_end
 
 # ===================================================================================================
 case_start 3b "a target naming a custom (unset) token variable still SKIPs cleanly, never crashes"
-# MEASURED, and it differs from the authoring brief: the preflight DOES echo the configured variable name
-# (`[SKIP — FIXTURE_TOKEN_A absent]`), but the GitHub PUBLISHER's own detail string is hardcoded to the
-# documented names (`GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent`). Both facts are pinned below, so a future
-# change to either wording is noticed instead of silently contradicting this file.
+# MEASURED (2026-12-04). The preflight echoes the configured variable name (`[SKIP — FIXTURE_TOKEN_A absent]`)
+# and the GitHub PUBLISHER names that SAME configured variable in its own detail string, rather than the
+# hardcoded documented pair it used to print. The SKIP detail additionally states which credential TYPES
+# satisfy a GitHub release, so an operator whose organisation forbids a fine-grained PAT lifetime above
+# 366 days is told the classic-PAT route in the message itself. Every fact is pinned below.
 F="$W/c3b"; mkfix "$F"
 write_conf "$F" 'github|https://api.github.com|only/one|FIXTURE_TOKEN_A'
 run_in "$F" --yes --publish-only --tag helixconstitution-v73.5
@@ -214,11 +215,47 @@ eq "the preflight names the CONFIGURED variable as the skip reason" \
    "$(printf '%s\n' "$out" | grep -c 'SKIP .* FIXTURE_TOKEN_A absent')" "1"
 eq "exactly one SKIP result line for the single target" \
    "$(printf '%s\n' "$out" | grep -cE '^  [a-z0-9]+.*: SKIP .*absent')" "1"
-eq "the GitHub publisher's detail uses its documented variable names (known generic wording)" \
-   "$(printf '%s\n' "$out" | grep -c 'github:only/one: SKIP GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent')" "1"
+eq "the GitHub publisher names the CONFIGURED variable, not a hardcoded documented pair" \
+   "$(printf '%s\n' "$out" | grep -c 'github:only/one: SKIP FIXTURE_TOKEN_A absent')" "1"
+eq "the SKIP detail names the three variables that satisfy a GitHub release" \
+   "$(printf '%s\n' "$out" | grep -c 'github:only/one: SKIP FIXTURE_TOKEN_A absent — set GITHUB_TOKEN_PR_WRITE (or GITHUB_TOKEN, or GH_TOKEN)')" "1"
+eq "the SKIP detail states which credential TYPES satisfy a GitHub release" \
+   "$(printf '%s\n' "$out" | grep -c "github:only/one: SKIP FIXTURE_TOKEN_A absent — .*classic personal access token carrying the 'repo' scope")" "1"
+eq "no credential VALUE is printed (the hint names variables, never a token)" \
+   "$(printf '%s\n' "$out" | grep -cE 'ghp_[A-Za-z0-9]{8}|gho_[A-Za-z0-9]{8}|github_pat_[A-Za-z0-9]{8}')" "0"
 eq "the totals are 0 published, 1 skipped, 0 failures" \
    "$(printf '%s\n' "$out" | grep -cE 'published: 0 .*skipped: 1 .*failures: 0')" "1"
 eq "no crash-looking output" "$(crash_signature "$out")" "0"
+case_end
+
+# ===================================================================================================
+case_start 3c "a GitHub target resolves its credential from ANY of the three documented names, in order"
+# The measured blocker this case guards (2026-12-04): an organisation that forbids a fine-grained PAT
+# lifetime above 366 days blocks CREATING such a token, so a host whose only GitHub credential is a
+# classic PAT (or gh's own GH_TOKEN) must still publish. Before this change the engine read exactly two
+# names and reported `absent` — a false-negative that would have skipped a release the credential could
+# have published. The plan line is exercised on a DRY RUN, so no request leaves the machine.
+F="$W/c3c"; mkfix "$F"
+write_conf "$F" 'github|https://api.github.com|only/one|GITHUB_TOKEN_PR_WRITE'
+run_in "$F"
+eq "all three names unset -> the plan SKIPs and names ALL three" \
+   "$(printf '%s\n' "$out" | grep -c 'SKIP — GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN absent')" "1"
+eq "all three names unset -> the plan explains which credential TYPES work" \
+   "$(printf '%s\n' "$out" | grep -c 'NOTE: a GitHub target has no credential')" "1"
+FIXTURE_TOKEN_C="not-a-real-token"; export FIXTURE_TOKEN_C   # stands in for GH_TOKEN without touching it
+F2="$W/c3c2"; mkfix "$F2"
+write_conf "$F2" 'github|https://api.github.com|only/one|GITHUB_TOKEN_PR_WRITE'
+out="$( cd "$F2" && GH_TOKEN="$FIXTURE_TOKEN_C" bash scripts/release/release_all.sh 2>&1 )"; rc=$?
+eq "GH_TOKEN alone (GITHUB_TOKEN_PR_WRITE and GITHUB_TOKEN unset) -> exit 0" "$rc" "0"
+eq "GH_TOKEN alone -> the GitHub target is planned as publishable" \
+   "$(printf '%s\n' "$out" | grep -c '^  target: github only/one  \[will publish\]')" "1"
+eq "GH_TOKEN alone -> no target is skipped for a missing credential" \
+   "$(printf '%s\n' "$out" | grep -c 'SKIP — GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN absent')" "0"
+eq "the dry run still publishes nothing (no network leg is reached)" \
+   "$(printf '%s\n' "$out" | grep -c 'published: 0')" "1"
+eq "no credential VALUE appears in the output" \
+   "$(printf '%s\n' "$out" | grep -c 'not-a-real-token')" "0"
+unset FIXTURE_TOKEN_C
 case_end
 
 # ===================================================================================================

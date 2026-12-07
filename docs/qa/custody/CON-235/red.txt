@@ -1,0 +1,55 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 f886d458a6a49416e859dd293cdd3b413ca90343bde1bc609a97476a8bc93347)
+item_id:               CON-235
+guard_id:              CG-CON-235-1
+guard_path:            scripts/custody/guards/con235_excl_lock_symlink_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  runtime:ebeb4dc3f44f3f73c6287d846773cd29032901b79370eaad8d162be4d6f35310
+subject:               scripts/full_suite/run_full_suite.py
+pre-fix origin:        prefix_ref:480f335c
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=4060552 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-235 artifact=/tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-235 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+iterations:            1
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T00:28:24Z
+repo_head:             c58f0d9d1bc0ffd754224def86113c2f0cfd4776
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py (the command the live RED observation returned)
+target_fingerprint:    runtime:ebeb4dc3f44f3f73c6287d846773cd29032901b79370eaad8d162be4d6f35310
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-235 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   red
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: 9e96babffbdc8b6ee030aa18a82fffb51b87610e3a3f698132b0f068a26b4ca2
+## probe output (verbatim, phase red)
+target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=4060552 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-235 artifact=/tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py nproc_soft=123692
+fingerprint=ebeb4dc3f44f3f73c6287d846773cd29032901b79370eaad8d162be4d6f35310
+guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       runtime:f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+ctl_equals_green_fp:   yes
+ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=4060552 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-235 artifact=/tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py nproc_soft=123692 (the same target the GREEN stood on)
+ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py
+
+## RED output
+PASS E0: control needle -- the artifact declares class Fatal and def excl_accept, so it is the engine under test
+PASS C1: control needle -- on a regular lock file the same call is ACCEPTED and appends its '# accepted' line, so the RED leg below grades the symlink branch and not a broken harness
+FAIL L1: a symlinked excluded-set lock was not refused as CON-235 requires (outcome=ok scenario=symlink raised=none still_symlink=0 mentions_symlink=0 target_unchanged=1) -- the acceptance replaced the link instead of failing closed | 
+FAIL L2: a dangling symlinked lock was not refused as CON-235 requires (outcome=ok scenario=dangling raised=none still_symlink=0 mentions_symlink=0) | 
+ARTIFACT_SHA256: ebeb4dc3f44f3f73c6287d846773cd29032901b79370eaad8d162be4d6f35310
+VERDICT: FAIL (2 of 4 observations failed)
+
+## control output
+PASS E0: control needle -- the artifact declares class Fatal and def excl_accept, so it is the engine under test
+PASS C1: control needle -- on a regular lock file the same call is ACCEPTED and appends its '# accepted' line, so the RED leg below grades the symlink branch and not a broken harness
+PASS L1: a symlinked excluded-set lock is REFUSED (exit code 3) naming the symlink, the link survives and its target bytes are unchanged
+PASS L2: a DANGLING symlinked lock is refused (exit code 3) and the link is left in place
+ARTIFACT_SHA256: f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+VERDICT: PASS

@@ -1,0 +1,40 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 f886d458a6a49416e859dd293cdd3b413ca90343bde1bc609a97476a8bc93347)
+item_id:               CON-235
+guard_id:              CG-CON-235-1
+guard_path:            scripts/custody/guards/con235_excl_lock_symlink_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  runtime:f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+subject:               scripts/full_suite/run_full_suite.py
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=4060552 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-235 artifact=/tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-235 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+iterations:            3
+evidence_class:        runtime
+evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-07T00:28:24Z
+repo_head:             c58f0d9d1bc0ffd754224def86113c2f0cfd4776
+command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py (the command the live GREEN observation returned)
+target_fingerprint:    runtime:f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-235 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe_phase:   green
+guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/constitution-custody-live/CON-235/scripts/full_suite/run_full_suite.py
+redeployed_from:       runtime:ebeb4dc3f44f3f73c6287d846773cd29032901b79370eaad8d162be4d6f35310 (the fingerprint the live target reported for the RED)
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=a37eae7289f70ae9075a51638deac2315ccd6136d07f1b5fb3f7848da995a216
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=a37eae7289f70ae9075a51638deac2315ccd6136d07f1b5fb3f7848da995a216
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=a37eae7289f70ae9075a51638deac2315ccd6136d07f1b5fb3f7848da995a216
+
+## GREEN output (iteration 1)
+PASS E0: control needle -- the artifact declares class Fatal and def excl_accept, so it is the engine under test
+PASS C1: control needle -- on a regular lock file the same call is ACCEPTED and appends its '# accepted' line, so the RED leg below grades the symlink branch and not a broken harness
+PASS L1: a symlinked excluded-set lock is REFUSED (exit code 3) naming the symlink, the link survives and its target bytes are unchanged
+PASS L2: a DANGLING symlinked lock is refused (exit code 3) and the link is left in place
+ARTIFACT_SHA256: f1962fd987723c299c9e8db198ea07d82faa1a0ec68caad3e5a327c7b28aadde
+VERDICT: PASS

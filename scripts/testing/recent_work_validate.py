@@ -61,7 +61,9 @@ Every input that is absent makes the corresponding SOURCE state honest and expli
 Outputs
 -------
 ``--write``: the artefact (JSON, written temp-then-rename with an fsync), schema
-``recent-work-validation/1``. ``--check``/``--list``: stdout/stderr only. Every run prints a
+``recent-work-validation/1``. Every test record names its SUBJECT: ``path`` equals ``argv[1]`` for
+every runnable record, including one mapped by TRIMMING a prose-bearing declared command, so a
+verdict can always be traced back to the file it judged. ``--check``/``--list``: stdout/stderr only. Every run prints a
 one-line verdict: ``RECENT-WORK: VALIDATED|FRESH|STALE|MISSING|EXPIRED|BLIND|LIST``.
 
 Side-effects
@@ -124,7 +126,9 @@ TICK_RE = re.compile(r"`([^`]+)`")
 RUNNERS = ("bash", "sh", "python3")
 SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9._/=:@%+,-]+$")
 MAX_ARGS = 4
-MAX_FIELD_WINDOW = 8  # section 11.4.15: the field lives within 8 non-blank lines of the heading
+MAX_FIELD_WINDOW = (
+    8  # section 11.4.15: the field lives within 8 non-blank lines of the heading
+)
 
 # Heads the engine accepts as the CONTINUATION "active work" section (numbered 3 first, then the
 # names this repository and its consumers use for the same thing).
@@ -206,11 +210,15 @@ def fingerprint(root: str) -> dict:
 
 def artifact_default(root: str) -> str:
     """Out-of-tree artefact path (an in-repo marker would dirty the tree it certifies)."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".cache"
+    )
     head = fingerprint(root)["head"][:12]
     repo = os.path.basename(os.path.abspath(root)) or "repo"
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", f"{repo}-{head}")
-    return os.path.join(cache, "helix", "recent_work", safe, "recent_work_validated.json")
+    return os.path.join(
+        cache, "helix", "recent_work", safe, "recent_work_validated.json"
+    )
 
 
 def write_atomic(path: str, text: str) -> None:
@@ -268,7 +276,7 @@ def block_fields(lines: list[str], start: int, end: int) -> tuple[dict, dict]:
     wide: dict = {}
     cur: str | None = None
     nonblank = 0
-    for line in lines[start + 1:end]:
+    for line in lines[start + 1 : end]:
         if line.strip():
             nonblank += 1
         m = FIELD_RE.match(line)
@@ -291,7 +299,7 @@ def continuation_section(text: str) -> tuple[str, list[str], str]:
     for i, line in enumerate(lines):
         if ACTIVE_HEADING_RE.match(line):
             body = []
-            for nxt in lines[i + 1:]:
+            for nxt in lines[i + 1 :]:
                 if nxt.startswith(("## ", "# ")):
                     break
                 body.append(nxt)
@@ -303,7 +311,13 @@ def continuation_section(text: str) -> tuple[str, list[str], str]:
 def select_issues(root: str) -> dict:
     path = os.path.join(root, "docs", "Issues.md")
     text = read_text(path)
-    src = {"name": "issues", "path": "docs/Issues.md", "state": "ok", "items": 0, "seen": 0}
+    src = {
+        "name": "issues",
+        "path": "docs/Issues.md",
+        "state": "ok",
+        "items": 0,
+        "seen": 0,
+    }
     if text is None:
         src["state"] = "absent"
         return {"source": src, "items": []}
@@ -331,7 +345,9 @@ def select_issues(root: str) -> dict:
     src["items"] = len(items)
     src["statuses"] = dict(sorted(statuses_seen.items()))
     if h2 > 0 and not blocks:
-        src["state"] = "unparsed"  # headings present, no item heading matched: a parser defect
+        src["state"] = (
+            "unparsed"  # headings present, no item heading matched: a parser defect
+        )
     return {"source": src, "items": items}
 
 
@@ -351,14 +367,22 @@ def blame_dates(root: str, rel: str) -> dict[int, str]:
             m = re.match(r"^[0-9a-f]{40} \d+ (\d+)", line)
             if m and cur_time:
                 with contextlib.suppress(ValueError, OSError):
-                    dates[int(m.group(1))] = time.strftime("%Y-%m-%d", time.gmtime(int(cur_time)))
+                    dates[int(m.group(1))] = time.strftime(
+                        "%Y-%m-%d", time.gmtime(int(cur_time))
+                    )
     return dates
 
 
 def select_fixed(root: str, window_days: int, now: float) -> dict:
     path = os.path.join(root, "docs", "Fixed.md")
     text = read_text(path)
-    src = {"name": "fixed", "path": "docs/Fixed.md", "state": "ok", "items": 0, "seen": 0}
+    src = {
+        "name": "fixed",
+        "path": "docs/Fixed.md",
+        "state": "ok",
+        "items": 0,
+        "seen": 0,
+    }
     if text is None:
         src["state"] = "absent"
         return {"source": src, "items": []}
@@ -385,7 +409,11 @@ def select_fixed(root: str, window_days: int, now: float) -> dict:
             if found:
                 date, how = max(found)[:10], "inline-iso-token"
         if not date and blame:
-            days = [blame[n] for n in range(start + 1, min(end, start + 1 + 40)) if n in blame]
+            days = [
+                blame[n]
+                for n in range(start + 1, min(end, start + 1 + 40))
+                if n in blame
+            ]
             if days:
                 date, how = max(days), "git-blame"
         epoch = None
@@ -395,7 +423,9 @@ def select_fixed(root: str, window_days: int, now: float) -> dict:
             except (ValueError, OverflowError):
                 epoch = None
         if epoch is None:
-            undated += 1  # safe direction: an undated recent fix is VALIDATED, never skipped
+            undated += (
+                1  # safe direction: an undated recent fix is VALIDATED, never skipped
+            )
             include, reason = True, "date-unknown"
         elif epoch >= cut:
             include, reason = True, f"closed-within-{window_days}d:{date}"
@@ -580,7 +610,9 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
     wide = item.get("fields", {})
     declared = declared_commands(wide)
     scope_raw = str(
-        wide.get("Affected scope / file-scope manifest", "") or wide.get("Affected scope", "") or ""
+        wide.get("Affected scope / file-scope manifest", "")
+        or wide.get("Affected scope", "")
+        or ""
     )
     scope = path_tokens(scope_raw) if scope_raw else []
     chosen: list[dict] = []
@@ -603,7 +635,12 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
             # prefix, and say so on the record (no silent rewrite).
             alt, alt_refusal = trim_command(cmd)
             if alt:
-                full = os.path.join(root, alt[1])
+                # The trimmed prefix HAS a target: record it as the run's subject exactly as the
+                # untrimmed branch above does. Without this the record carries `runnable=true`,
+                # `trimmed=true` and `path=""` -- a verdict that names no test file (measured
+                # 2026-12-06: 8 FAIL records, and 11 on a later tree).
+                target = alt[1]
+                full = os.path.join(root, target)
                 if os.path.isfile(full) and not os.path.islink(full):
                     argv, refusal, trimmed = alt, "", True
                 else:
@@ -637,13 +674,21 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
                     take(f"bash {entry}", f"file-scope:{tok}")
                     break
                 head = "/".join(tok.split("/")[:2])
-                if head and entry.startswith(head + "/") and entry.endswith((".sh", ".py")):
+                if (
+                    head
+                    and entry.startswith(head + "/")
+                    and entry.endswith((".sh", ".py"))
+                ):
                     take(f"bash {entry}", f"module:{head}")
                     break
 
     capped = len(chosen) >= max_tests
     runnable = [c for c in chosen if c["runnable"]]
-    unmapped = "" if runnable else ("no-test-mapped" if not chosen else "all-mapped-tests-refused")
+    unmapped = (
+        ""
+        if runnable
+        else ("no-test-mapped" if not chosen else "all-mapped-tests-refused")
+    )
     return {"tests": chosen, "capped": capped, "unmapped_reason": unmapped}
 
 
@@ -688,11 +733,22 @@ def run_argv(root: str, argv: list[str], timeout: int) -> dict:
 
 
 # ── modes ─────────────────────────────────────────────────────────────────────────────────────
-def collect(root: str, window_days: int, now: float, max_items: int, max_tests: int,
-            entries: list[str], quiet: bool) -> dict:
+def collect(
+    root: str,
+    window_days: int,
+    now: float,
+    max_items: int,
+    max_tests: int,
+    entries: list[str],
+    quiet: bool,
+) -> dict:
     # Fixed.md FIRST: a today-closed fix is the most recent work there is, and putting the tracker
     # with 500+ open items first would let the --max-items cap hide every closure.
-    parts = [select_fixed(root, window_days, now), select_issues(root), select_continuation(root)]
+    parts = [
+        select_fixed(root, window_days, now),
+        select_issues(root),
+        select_continuation(root),
+    ]
     sources = [p["source"] for p in parts]
     raw_items: list[dict] = []
     for p in parts:
@@ -743,8 +799,15 @@ def totals(items: list[dict]) -> dict:
 
 
 def do_list(root, args, entries) -> int:
-    data = collect(root, args.window_days, time.time(), args.max_items, args.max_tests, entries,
-                   args.quiet)
+    data = collect(
+        root,
+        args.window_days,
+        time.time(),
+        args.max_items,
+        args.max_tests,
+        entries,
+        args.quiet,
+    )
     for src in data["sources"]:
         out(
             f"source {src['name']:<12} {src['path']:<26} state={src['state']:<22} "
@@ -765,7 +828,9 @@ def do_list(root, args, entries) -> int:
 
 def do_write(root, args, entries) -> int:
     now = time.time()
-    data = collect(root, args.window_days, now, args.max_items, args.max_tests, entries, args.quiet)
+    data = collect(
+        root, args.window_days, now, args.max_items, args.max_tests, entries, args.quiet
+    )
     sources = data["sources"]
     # CONTROL NEEDLE (11.4.201(6)-(7) / 11.4.273): a zero must be proven to be a zero SELECTION.
     # The signal is a source whose document HAS `## ` headings and matched NO item heading: that is
@@ -783,7 +848,9 @@ def do_write(root, args, entries) -> int:
         return EXIT_BLIND
     if not data["items"]:
         absent = ", ".join(s["name"] for s in sources if s["state"] == "absent")
-        err(f"RECENT-WORK: NOTE -- 0 recent items; at least one source is absent ({absent}).")
+        err(
+            f"RECENT-WORK: NOTE -- 0 recent items; at least one source is absent ({absent})."
+        )
     for item in data["items"]:
         for test in item["tests"]:
             if not test["runnable"]:
@@ -874,11 +941,15 @@ def do_check(root, args) -> int:
     if ttl > 0:
         stamp = data.get("generated_at") or ""
         try:
-            age_h = (time.time() - time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))) / 3600.0
+            age_h = (
+                time.time() - time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))
+            ) / 3600.0
         except (ValueError, OverflowError):
             age_h = None
         if age_h is None or age_h > ttl:
-            err(f"RECENT-WORK: EXPIRED -- generated_at {stamp or '?'} is older than {ttl}h.")
+            err(
+                f"RECENT-WORK: EXPIRED -- generated_at {stamp or '?'} is older than {ttl}h."
+            )
             out("RECENT-WORK: EXPIRED")
             return EXIT_NOT_FRESH
     if data.get("verdict") != "PASS" and not args.allow_failures:
@@ -900,12 +971,20 @@ def do_check(root, args) -> int:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(add_help=True, description="recent-work validation (11.4.46)")
+    ap = argparse.ArgumentParser(
+        add_help=True, description="recent-work validation (11.4.46)"
+    )
     ap.add_argument("--root", default="")
     g = ap.add_mutually_exclusive_group()
-    g.add_argument("--check", action="store_true", help="(default) is a fresh artefact present?")
-    g.add_argument("--write", action="store_true", help="run mapped tests, write the artefact")
-    g.add_argument("--list", action="store_true", help="print the inventory, write nothing")
+    g.add_argument(
+        "--check", action="store_true", help="(default) is a fresh artefact present?"
+    )
+    g.add_argument(
+        "--write", action="store_true", help="run mapped tests, write the artefact"
+    )
+    g.add_argument(
+        "--list", action="store_true", help="print the inventory, write nothing"
+    )
     ap.add_argument("--artifact", default="")
     ap.add_argument("--window-days", type=int, default=7)
     ap.add_argument("--ttl-hours", type=int, default=24)
@@ -918,7 +997,8 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
 
     root = os.path.realpath(
-        args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        args.root
+        or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     )
     if not os.path.isdir(root):
         raise Fatal(EXIT_USAGE, f"no such root: {root}")

@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 19 |
+| Revision | 20 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T22:12:26Z |
+| Last modified | 2026-12-07T00:28:34Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -88,6 +88,18 @@ stopped.
 - `~/api_keys.sh` holding the platform tokens **by variable name**. The file is sourced with
   `set -a` so the values reach the child processes (`gh`, `curl`); values are never printed — a dry
   run shows `***`. When the file is absent the run says so and every platform reports `SKIP`.
+- A GitHub target resolves its credential from **`GITHUB_TOKEN_PR_WRITE`**, then **`GITHUB_TOKEN`**,
+  then **`GH_TOKEN`** — any of the three satisfies it, tried in that order and in one place
+  (`github_token()`), so the preflight annotation, the publisher and its `SKIP` reason cannot drift.
+  The credential TYPE is what matters, not which variable carries it: a **classic** personal access
+  token with the `repo` scope works, a **fine-grained** token needs `Contents: write`, and a
+  **`gh auth login`** OAuth login works for the tag/push legs. An organisation policy that forbids a
+  fine-grained token lifetime above 366 days constrains **creating** such a token — it never blocks
+  using a classic token that already exists, so the release path never depends on one that policy
+  forbids. A `SKIP` reason therefore names all three variables **and** those credential types
+  (`GITHUB_CRED_HINT`), which makes the operator's next action one step rather than an investigation.
+  A `TARGET` row that names its OWN token variable (e.g. `FIXTURE_TOKEN_A`) is honoured exactly as
+  declared: it is never widened to the three GitHub names, and its `SKIP` reason names that variable.
 - Either `config/release.conf` with at least one `TARGET` row, or at least one git remote on a
   supported platform. With neither, the run is an environment error (exit `2`).
 - A tag to derive the next version from (see below). `--tag` still requires the prefix machinery to
@@ -296,7 +308,13 @@ not configured is simply not a target.
 - **A configured provider without a credential is `SKIP`, not `FAIL`.** The publisher returns before
   any request with `SKIP <VAR> absent`; the preflight has already annotated that target
   `[SKIP — <VAR> absent]` (against `[will publish]` for a target with a credential) and summarised it
-  as `publishable targets: N of M (the rest are skipped, not failures)`.
+  as `publishable targets: N of M (the rest are skipped, not failures)`. For a **GitHub** target the
+  annotation names all three variables that can satisfy it
+  (`[SKIP — GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN absent]`), the `SKIP` reason adds the two
+  credential types documented under Prerequisites, and the preflight prints one more line —
+  `NOTE: a GitHub target has no credential — set GITHUB_TOKEN_PR_WRITE (or GITHUB_TOKEN, or GH_TOKEN) …`
+  — only when a GitHub target really was skipped. Measured 2026-12-04: the same GitHub target is
+  annotated `[will publish]` when only `GH_TOKEN` is set, which is the false-negative this names.
 - **`SKIP` never changes the exit code.** A run whose only non-`PASS` lines are `SKIP`s still ends
   `RELEASE COMPLETE` with exit `0`. Measured 2026-12-04 in a scratch repository with two configured
   targets and no tokens: `published: 0   skipped: 2   failures: 0`, `RELEASE COMPLETE`, exit `0`, plus

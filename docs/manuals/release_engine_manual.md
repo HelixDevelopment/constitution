@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T16:53:21Z |
+| Last modified | 2026-12-07T00:30:01Z |
 | Status | active |
 | Status summary | Reference for the one-command release engine: the eight phases and what each proves, dry-run versus `--yes`, `--production` versus provisional, `--platforms` and partial-provider semantics, the generated per-release log, and — stated plainly — which providers create a real release object and which only have their tag verified. |
 | Authority | The scripts govern. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.30 (never publish an artefact), §11.4.41 (`docs/changelogs/<tag>.md`), §11.4.201 (a SKIP is never a PASS), §11.4.18 / §11.4.44 / §11.4.257. Where this document and a script disagree, the script is right and this document is wrong. |
@@ -230,9 +230,14 @@ than being presented as a full release.
 - `--platforms` filters the **configured** targets, and it filters them everywhere they are listed: preflight
   prints only the targets that pass the filter, and its `publishable targets: N of M` line counts only those.
   It cannot invent a target the project does not configure.
-- A configured platform whose token variable is empty is reported `SKIP` with the variable **name**:
-  `github:owner/repo SKIP GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent`. It is not a FAIL, it is not
-  counted in `failures`, and it does not change the exit code.
+- A configured platform whose token variable is empty is reported `SKIP` with the variable **name**.
+  A GitHub target resolves that name from `GITHUB_TOKEN_PR_WRITE`, then `GITHUB_TOKEN`, then
+  `GH_TOKEN` (any of the three, in that order), so its `SKIP` names all three and adds the credential
+  types that satisfy a GitHub release:
+  `github:owner/repo SKIP GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN/GH_TOKEN absent — set GITHUB_TOKEN_PR_WRITE
+  (or GITHUB_TOKEN, or GH_TOKEN) to a credential that can write repository contents …`. It is not a
+  FAIL, it is not counted in `failures`, and it does not change the exit code. A `TARGET` row that
+  names its own token variable is honoured as declared and its `SKIP` names that variable.
 - CodeCommit is special-cased: it carries no HTTP token, so it is usable only when the `aws` CLI is on
   `PATH`; otherwise it is `SKIP` with that reason.
 - If **every** configured target is skipped, the release still completes and the summary says

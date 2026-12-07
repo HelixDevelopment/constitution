@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T09:05:00Z |
+| Last modified | 2026-12-07T00:28:03Z |
 | Status | active |
 
 ## Table of contents
@@ -154,7 +154,11 @@ attacker-adjacent input).
 2. Order the campaign `Fixed.md` → `Issues.md` → `CONTINUATION.md`, so the cap can never hide a
    just-closed fix behind a 500-item open backlog.
 3. Map tests: declared commands (trimmed to their runnable prefix, with the declared text kept as
-   `declared_command`), then the item's file-scope tokens against the manifest.
+   `declared_command`), then the item's file-scope tokens against the manifest. A trimmed record
+   still carries its **subject**: `path` is the trimmed prefix's target, so `path == argv[1]` for
+   every runnable record and a `FAIL` can always be traced back to the file that failed. (Measured
+   2026-12-06: records with `runnable=true`, `trimmed=true` and `path=""` — a verdict naming no test
+   file; 8 were reported from one artefact and 11 reproduced on a later tree.)
 4. Run each runnable test with `subprocess.run(argv, cwd=root, timeout=…)` and record `rc`/verdict.
 5. Write the artefact temp-then-rename with an fsync of the file and its directory.
 
@@ -171,5 +175,8 @@ Every field except the measured `duration_s` is deterministic: two `--write` run
 
 ## Last verified
 
-2026-12-05 — `bash tests/testing/test_recent_work_validate.sh` → `total: PASS=51 FAIL=0`, with the
-three in-file mutations (freshness dropped, Fixed window dropped, BLIND needle dropped) each CAUGHT.
+2026-12-07 — `bash tests/testing/test_recent_work_validate.sh` → `total: PASS=56 FAIL=0`, with the
+four in-file mutations (freshness dropped, Fixed window dropped, BLIND needle dropped, trimmed
+record's target dropped) each CAUGHT. Before this run the same suite was `PASS=51 FAIL=0`; cases
+13a-13d (the record names its subject) are the addition that made 4 new assertions and mutation M4
+necessary.

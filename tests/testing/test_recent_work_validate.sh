@@ -11,7 +11,7 @@
 #           to end rather than asserted by reading the source (section 11.4.289: no mocks).
 #
 # Usage:    bash tests/testing/test_recent_work_validate.sh
-#           NO_MUTATION=1 bash tests/testing/test_recent_work_validate.sh   # skip section 13
+#           NO_MUTATION=1 bash tests/testing/test_recent_work_validate.sh   # skip section 14
 #
 # Inputs:   scripts/testing/recent_work_validate.sh, scripts/testing/recent_work_validate.py,
 #           scripts/run_full_suite.sh, git, python3.
@@ -26,7 +26,7 @@
 # Dependencies: bash >= 4, git, python3, date (GNU), mktemp, sed, sha256sum.
 #
 # Cross-references: docs/scripts/recent_work_validate.md, section 11.4.46, 11.4.43, 11.4.40,
-#           11.4.201(6)-(7), 11.4.273, 11.4.227, 1.1 (paired mutation: section 13 below).
+#           11.4.201(6)-(7), 11.4.273, 11.4.227, 1.1 (paired mutation: section 14 below).
 set -uo pipefail
 
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -293,7 +293,38 @@ OUT="$(RECENT_WORK_ARTIFACT="$(art "$F12C")" bash "$WRAPPER" --check --root "$F1
     --artifact "$(art "$F12C")" 2>&1)"; RC=$?
 check "12f a fresh artefact satisfies the precondition" "$RC" "0"
 
-# ── 13. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
+# ── 13. the record names its SUBJECT: a TRIMMED declared command still records its path ----------
+# Live evidence that motivated this case (measured 2026-12-06): an artefact whose records showed
+# `runnable=true`, `trimmed=true` and `path=""` — the run happened, and the record named no test
+# file. The `green-command` tick of a tracker item carries prose (`bash x.sh -> pass=9 fail=0`), so
+# `command_argv` refuses it and `trim_command` supplies the runnable prefix; that branch supplied the
+# argv but never the target, so `path` stayed empty. A verdict with no subject cannot be traced back
+# to the file that failed, and `path` is the field a reviewer or a downstream join keys on.
+F13="$W/trimpath"; fresh "$F13"
+cat >>"$F13/docs/Fixed.md" <<EOF
+## FIX-003 — a fix whose declared green command carries tracker prose
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T11:00:00Z — green-command \`bash tests/x/test_b.sh -> pass=1 fail=0\`
+**Guard:** bash tests/x/test_b.sh (same command on the fixed tree)
+EOF
+gitc "$F13" commit -qam "add the prose-bearing item"
+OUT="$(FIXTURE_FAIL=1 bash "$WRAPPER" --root "$F13" --write --quiet --artifact "$(art "$F13")" 2>&1)"; RC=$?
+A13="$(art "$F13")"
+check "13a a prose-bearing declared command is TRIMMED and RUN (a FAIL is a run, not a refusal)" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print([t.get("verdict") for i in d["items"] for t in i["tests"] if t.get("declared_command","").startswith("bash tests/x/test_b.sh ->")])' "$A13")" \
+    "['FAIL']"
+check "13b the trimmed FAIL record names its test file in path" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print([t.get("path") for i in d["items"] for t in i["tests"] if t.get("trimmed") and t.get("verdict")=="FAIL"])' "$A13")" \
+    "['tests/x/test_b.sh']"
+check "13c every RUNNABLE record's path is its argv[1] (the record names its own subject)" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({(t.get("path") or "")==(t["argv"][1] if len(t.get("argv") or [])>1 else None) for i in d["items"] for t in i["tests"] if t.get("runnable")}))' "$A13")" \
+    "[True]"
+check "13d no RUNNABLE record carries an empty path" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({bool((t.get("path") or "").strip()) for i in d["items"] for t in i["tests"] if t.get("runnable")}))' "$A13")" \
+    "[True]"
+
+# ── 14. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
 # Each mutation targets ONE load-bearing decision the cases above police:
 #   M1 --check always succeeds (freshness dropped)       -> cases 2/5/6/7 must notice
 #   M2 the Fixed-window date filter is dropped           -> case 1g must notice
@@ -309,6 +340,7 @@ if [ -z "${NO_MUTATION:-}" ]; then
     cp "$ENGINE" "$MUT/m1.py"
     cp "$ENGINE" "$MUT/m2.py"
     cp "$ENGINE" "$MUT/m3.py"
+    cp "$ENGINE" "$MUT/m4.py"
     python3 - "$MUT" <<'PY'
 import re, sys
 mut = sys.argv[1]
@@ -330,6 +362,10 @@ patch(mut + "/m2.py", mut + "/m2.py",
 patch(mut + "/m3.py", mut + "/m3.py",
       '    unparsed = [s["name"] for s in sources if s["state"] == "unparsed"]',
       '    unparsed = []')
+# M4: the trimmed branch stops recording its target (the pre-fix behaviour: a verdict with no subject).
+patch(mut + "/m4.py", mut + "/m4.py",
+      '                target = alt[1]\n                full = os.path.join(root, target)',
+      '                full = os.path.join(root, alt[1])')
 PY
     # M1: --check says FRESH on a tree with no artefact at all.
     FM1="$W/m1"; fresh "$FM1"
@@ -337,24 +373,33 @@ PY
     out1="$(bash "$MUT/testing/recent_work_validate.sh" --root "$FM1" --check \
         --artifact "$W/m1-nonexistent.json" 2>&1)"; rc1=$?
     if [ "$rc1" -eq 0 ] && printf '%s' "$out1" | grep -q 'FRESH'; then
-        ok "13 M1 is CAUGHT (freshness dropped: --check accepted a missing artefact, so cases 2/5/6/7 fail)"
+        ok "14 M1 is CAUGHT (freshness dropped: --check accepted a missing artefact, so cases 2/5/6/7 fail)"
     else
-        bad "13 M1 survived (a freshness-dropping mutation was not observable)"
+        bad "14 M1 survived (a freshness-dropping mutation was not observable)"
     fi
     cp "$MUT/m2.py" "$MUT/testing/recent_work_validate.py"
     out2="$(bash "$MUT/testing/recent_work_validate.sh" --root "$F1" --list --quiet 2>&1)"
     if printf '%s' "$out2" | grep -q 'FIX-002'; then
-        ok "13 M2 is CAUGHT (window dropped: the 40-day-old item appears, so case 1g fails)"
+        ok "14 M2 is CAUGHT (window dropped: the 40-day-old item appears, so case 1g fails)"
     else
-        bad "13 M2 survived (the Fixed.md window is not observable in the inventory)"
+        bad "14 M2 survived (the Fixed.md window is not observable in the inventory)"
     fi
     cp "$MUT/m3.py" "$MUT/testing/recent_work_validate.py"
     bash "$MUT/testing/recent_work_validate.sh" --root "$F9" --write \
         --artifact "$W/m3art.json" >/dev/null 2>&1; rc3=$?
     if [ "$rc3" -ne 5 ]; then
-        ok "13 M3 is CAUGHT (needle dropped: the blind run no longer exits 5, so case 9 fails)"
+        ok "14 M3 is CAUGHT (needle dropped: the blind run no longer exits 5, so case 9 fails)"
     else
-        bad "13 M3 survived (the BLIND needle is not load-bearing)"
+        bad "14 M3 survived (the BLIND needle is not load-bearing)"
+    fi
+    cp "$MUT/m4.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F13" --write --quiet \
+        --artifact "$W/m4art.json" >/dev/null 2>&1
+    if python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(any(t["runnable"] and not (t.get("path") or "").strip() for i in d["items"] for t in i["tests"]))' \
+        "$W/m4art.json" 2>/dev/null | grep -q True; then
+        ok "14 M4 is CAUGHT (target dropped: a runnable record names no path again, so case 13b/13d fail)"
+    else
+        bad "14 M4 survived (the trimmed branch's recorded subject is not load-bearing)"
     fi
 fi
 
