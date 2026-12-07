@@ -120,6 +120,18 @@ TAIL_OK = {"value", "val", "str", "string", "plain", "plaintext", "raw", "b64", 
            "prod", "production", "dev", "development", "staging", "stage", "qa", "uat", "local", "live",
            "primary", "secondary", "old", "new", "current", "previous", "next", "backup", "admin", "root",
            "default", "main", "master", "ro", "rw"}
+# A tail word that names a PROPERTY OF the key, not a qualifier of it: the value written after it is a
+# fingerprint, a digest, a length, a location or a name, never the credential itself. Cancellation is by
+# THIS closed set, never by the absence of a word from TAIL_OK (CON-590): an unlisted tail is an unlisted
+# QUALIFIER (password_test, db_password_cluster, api_token_beta), and a missed credential is the dangerous
+# direction for a scanner, while a property tail is enumerable.
+PROPERTY_TAIL = frozenset({
+    "fingerprint", "fingerprints", "hash", "hashes", "sha", "sha1", "sha256", "sha512", "md5", "digest",
+    "salt", "length", "len", "count", "size", "file", "files", "path", "dir", "directory", "url", "uri",
+    "env", "name", "names", "id", "ids", "type", "kind", "ts", "timestamp", "expiry", "expires", "age",
+    "policy", "rule", "rules", "regex", "hint", "prompt", "label", "arn", "ref", "header", "format",
+    "required", "enabled", "disabled", "rotation", "rotated", "strength", "min", "max",
+})
 _TAIL_VERSION = re.compile(r"^v?[0-9]+$")
 # record selectors and record value fields (name/value pairs in either order)
 _SELECTOR_FIELDS = {"name", "key", "id", "parameter", "parameterkey", "variable", "var", "envname", "keyname",
@@ -386,6 +398,27 @@ def _wild(w, h):
     return asc * 2 >= len(w) and all(c == d or not c.isascii() for c, d in zip(w, h, strict=True))
 
 
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b"})
+
+
+def _decoded_keys(w):
+    """The un-leeted and rot13 spellings of one ASCII key word (CON-591: p4ssw0rd, cnffjbeq). Only an
+    ASCII word is decoded, and only the credential vocabulary is consulted on the result, so no other
+    tier and no non-ASCII lookalike rule changes. An obfuscated key is still a key: a scanner that reads
+    only the plain spelling is defeated by a one-character substitution."""
+    if not w.isascii():
+        return ()
+    out = []
+    leet = w.translate(_LEET)
+    if leet != w:
+        out.append(leet)
+    if w.isalpha():
+        rot = w.translate(str.maketrans("abcdefghijklmnopqrstuvwxyz", "nopqrstuvwxyzabcdefghijklm"))
+        if rot != w:
+            out.append(rot)
+    return out
+
+
 def word_tier(joined, prev, single=True):
     """The tier of one candidate key word (already folded, lower-cased, separator-free), or None.
     single: the candidate is ONE written word; the suffix rules (dbpassword, ldappwd) read only such a
@@ -393,6 +426,9 @@ def word_tier(joined, prev, single=True):
     w = _strip_digits(joined)
     if w in STRONG or w in QUALIFIED:
         return "strong"
+    for decoded in _decoded_keys(w):
+        if decoded in STRONG or decoded in QUALIFIED:
+            return "strong"
     if not w.isascii():
         for h in STRONG_SUFFIX:
             if _wild(w, h) or (len(w) > len(h) and _wild(w[-len(h):], h)):
@@ -457,19 +493,23 @@ def key_spans(view):
                 break  # the shortest spelling: setPassword is the key Password after "set"
         if not best:
             continue
-        # the identifier continues after the key: a value suffix (TAIL_OK), a number or a version extends
-        # the key; any other attached word stops it there, and since every reader of a span needs the
-        # value (or the end of the name) right at the span's end, that word leaves the key without a value
-        # (password_fingerprint=V, token_foo=V are not read). No separate "cancel" flag: it changed nothing
-        # (round 11, mutant SM12c on every fixture, probe row and contract).
+        # the identifier continues after the key: a qualifier (TAIL_OK), a number, a version or an
+        # UNLISTED word extends the key, so the value right after the identifier is the key's value
+        # (password_test=V, db_password_cluster=V); only a word in PROPERTY_TAIL cancels it
+        # (password_fingerprint=V, secret_name=X name a property, never the credential). The old rule
+        # cancelled on the absence of a word from TAIL_OK, which silently dropped every unlisted qualifier
+        # (CON-590, PR #21 review finding 1).
         e = best[2]
         q = i + 1
+        cancelled = False
         while q < len(ws) and _IDGAP.match(view[e:ws[q][1]]):
-            nw = lows[q]
-            if not (nw in TAIL_OK or nw.isdigit() or _TAIL_VERSION.match(nw)):
+            if lows[q] in PROPERTY_TAIL:
+                cancelled = True
                 break
             e = ws[q][2]
             q += 1
+        if cancelled:
+            continue
         out.append((best[0], best[1], e))
     return out
 
@@ -568,9 +608,20 @@ _DEFAULT_EXP = re.compile(r"^\$\{\w{1,128}:?[-=](?P<v>[^}]{1,4096})\}?$")
 # the same, a quoted value read without backslash escapes (a value that ends in a backslash)
 _AFTER_RAW = re.compile(_AFTER.pattern.replace(r"(?:\\[^\n]|(?!(?P=q))[^\n\\]){0,4096}", r"[^\n]{0,4096}?"))
 _LINEBREAK_VALUE = re.compile(r"[ \t]*:[ \t]*\r?\n[ \t]+(?:(?P<q>[\"'`])(?P<qv>[^\n]{0,4096}?)(?P=q)|(?P<uv>\S+))")
+# a shell heredoc as the value (CON-591): KEY=$(cat <<'EOF' / KEY <<EOF, a single-line body, the delimiter.
+# A heredoc body is a literal the author writes the credential into, and the reader that follows the key
+# sees only "$(" or "<<" without this branch.
+_HEREDOC = re.compile(
+    r"[ \t]*=?[ \t]*(?:\$\([ \t]*)?(?:(?:cat|tee)[ \t]+)?<<-?[ \t]*(?P<d>[\"']?)(?P<n>[A-Za-z_][A-Za-z0-9_]{0,63})"
+    r"(?P=d)[ \t]*\r?\n(?P<body>[^\x00]{1,4096}?)\r?\n[ \t]*(?P=n)[ \t]*")
 
 
 def _value_after(view, end):
+    h = _HEREDOC.match(view, end)
+    if h:
+        body = h.group("body").strip()
+        if body and "\n" not in body:  # one line: a multi-line body is a document, not a value
+            return body, "", "=", h.end()
     m = _AFTER.match(view, end) or _AFTER_RAW.match(view, end)
     if not m:
         m = _LINEBREAK_VALUE.match(view, end)
@@ -632,6 +683,10 @@ _TOOL_FORMS = [re.compile(p) for p in (
     r"(?i)\blogin[ \t]+\S+[ \t]+pass(?:word|wd)?[ \t]+(?P<v>\S+)",                         # netrc
     r"(?i)\bauthorization\s*[:=]\s*(?:bearer|basic|token|digest|apikey|key|sso-key)\s+(?P<v>[A-Za-z0-9._~+/=:-]{8,4096})",
     r"(?m)^[ \t]*[^\s:#]+:(?:\d{1,5}|\*):[^\s:]+:[^\s:]+:(?P<v>\S+?)[ \t]*\r?$",            # pgpass
+    # an UNQUOTED IDENTIFIED BY value (CON-591, PR #21 review finding 2): the quoted form is the pattern
+    # above; SQL also accepts the bare word (IDENTIFIED BY s3cr3tPass), and a scanner that reads only the
+    # quoted spelling is defeated by removing two quote characters
+    r"(?i)\bidentified[ \t]+(?:with[ \t]+\w+[ \t]+)?by[ \t]+(?P<v>[^\s\"'`;,()]{1,4096})",
 )]
 # mysql -p is case-sensitive: -P is the port
 _TOOL_FORMS[1] = re.compile(r"\b(?i:mysql|mysqldump|mysqladmin|mariadb)\b[^\n]{0,256}?(?<![\w-])-p(?P<v>[^\s\"'`]{1,4096})")

@@ -6,11 +6,11 @@ T004	P2	CON-498 — needs operator act. Record the exact command and block.	done
 T005	P2	CON-574 — needs operator act. Record and block.	done	2	3	1796664093	CON-574 real 4-part audit; CON-624 FIXED (was falsely operator-blocked)
 T006	P2	CON-624 — needs operator act. Record and block.	done	1	3	1796664093	CON-669 STALE->Obsolete (head 111 commits stale); CON-642 real, stays open with measured blocking set
 T007	P2	CON-645 — needs operator act. Record and block.	done	1	3	1796664093	PREMISE STALE: schema.sql already byte-identical mirror of schema_embed.sql; both match live v8/38 cols
-T008	P2	CON-450 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
-T009	P2	CON-653 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
+T008	P2	CON-450 — verify premise, fix at root, close with evidence.	running	2	3	1796664660	wave-4
+T009	P2	CON-653 — verify premise, fix at root, close with evidence.	running	2	3	1796664660	wave-4
 T010	P2	CON-654 — verify premise, fix at root, close with evidence.	running	1	3	1796664536	wave-3
 T035	P3	full-automation — three failing assertions at `tests/test_run_full_suite.sh:1558/1562/2393`; the sweep cannot conclude while its baseline is red.	pending	0	3		
-T036	P3	HelixQA — no real bank run; 6 of 8 go.mod replace targets absent. Either produce a bank run or record an honest SKIP with the blocker tracked.	pending	0	3		
+T036	P3	HelixQA — no real bank run; 6 of 8 go.mod replace targets absent. Either produce a bank run or record an honest SKIP with the blocker tracked.	running	1	3	1796664683	
 T037	P3	performance + benchmarking — now `tier=default`; confirm they execute in a default run.	pending	0	3		
 T038	P4	Reconcile the two divergent workable-items DDLs (`schema.sql` says v4, `schema_embed.sql` says 8, live DB says 8). **First — this is the only one that can corrupt data.**	pending	0	3		
 T047	P4	§11.4.60 composite export sync across all eight classes.	pending	0	3		

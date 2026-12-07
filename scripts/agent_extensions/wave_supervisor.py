@@ -225,6 +225,17 @@ def main() -> int:
         die(f"unknown task id {a.id}")
 
     if a.cmd == "start":
+        # SINGLE-OWNER-PER-PURPOSE (§11.4.232(B)). Starting a task that is ALREADY running would
+        # launch a second agent for the same brief while the first is still working — two writers on
+        # one scope. Observed in practice: `next` skipped a running task as intended, but a manual
+        # `start` on it still succeeded and silently doubled the attempt count and the workload.
+        if hit["state"] == "running":
+            print(f"{a.id} is ALREADY running (attempts {hit['attempts']}/{hit['max_attempts']}) — "
+                  f"refusing to start a second owner. Reap it first if the owner is dead.", file=sys.stderr)
+            return 1
+        if hit["state"] == "done":
+            print(f"{a.id} is already DONE — refusing to re-run", file=sys.stderr)
+            return 1
         hit["state"] = "running"
         hit["attempts"] = str(_int(hit["attempts"]) + 1)
         hit["started_at"] = str(int(time.time()))

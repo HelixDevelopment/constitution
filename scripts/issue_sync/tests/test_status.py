@@ -47,6 +47,10 @@ from issue_sync.tests_support import (
 ROWS = [("A-1", "Bug", "Queued", "first", "High", "first description text here ok", None, None, "Issues")]
 
 class T(unittest.TestCase):
+    # oracle: SPECIFIED (the expected counts and id list are hand-written from the stated
+    # contract -- never-synced counts as pending, a moved content hash counts as pending,
+    # every leg matching stays quiet -- so no expected value is read back from
+    # offline_status itself)
     def test_pending_until_applied_then_clean(self):
         db = mkdb(ROWS)
         self.assertEqual(offline_status.status(db)["pending"], 1)
@@ -59,6 +63,10 @@ class T(unittest.TestCase):
         k.execute("update items set title='changed'")
         k.commit()
         self.assertEqual(offline_status.status(db, ids=True)["ids"], ["A-1"])
+    # oracle: INVARIANT (the status path must issue zero transport calls for any input -- a
+    # universal safety property observed on the FakeGitHub double this test owns, so the
+    # silence cannot be satisfied by the code agreeing with itself; the rc=1 half is the
+    # specified pending-exit-code contract value)
     def test_cli_status_makes_no_network_call_and_exit_codes(self):
         db = mkdb(ROWS)
         f = FakeGitHub()
