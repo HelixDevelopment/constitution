@@ -1,0 +1,12 @@
+{
+  "id": "P10",
+  "iteration": 2,
+  "observed": {
+    "why": "3x identical-prompt hash needs a model call"
+  },
+  "pi_bin": "pi",
+  "reason": "needs_operator_approval",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:26:11+00:00",
+  "verdict": "SKIP(needs_operator_approval)"
+}

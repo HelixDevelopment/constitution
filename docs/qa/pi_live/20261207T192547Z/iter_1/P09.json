@@ -1,0 +1,12 @@
+{
+  "id": "P09",
+  "iteration": 1,
+  "observed": {
+    "why": "spinner CPU sample needs a streaming model session"
+  },
+  "pi_bin": "pi",
+  "reason": "needs_operator_approval",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:25:57+00:00",
+  "verdict": "SKIP(needs_operator_approval)"
+}

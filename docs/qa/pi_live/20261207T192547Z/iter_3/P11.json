@@ -1,0 +1,21 @@
+{
+  "id": "P11",
+  "iteration": 3,
+  "observed": {
+    "pi-constitution.ts": {
+      "present": true,
+      "resolves_to_repo_plugin": true
+    },
+    "pi-jev-gate.ts": {
+      "present": true,
+      "resolves_to_repo_plugin": true
+    },
+    "pi_loads_with_extension_rc": 0,
+    "stderr_bytes": 0
+  },
+  "pi_bin": "pi",
+  "reason": "extension links resolve to repo plugins; pi starts with -e",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:26:28+00:00",
+  "verdict": "PASS"
+}

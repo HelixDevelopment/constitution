@@ -1,0 +1,31 @@
+{
+  "id": "P03",
+  "iteration": 2,
+  "observed": {
+    "providers": {
+      "anthropic": "ready",
+      "deepseek": "ready",
+      "fcm-cloudflare": "ready",
+      "fcm-groq": "ready",
+      "fcm-kilo": "ready",
+      "fcm-nvidia": "ready",
+      "fcm-openrouter": "ready",
+      "kimi-coding": "ready"
+    },
+    "ready": [
+      "anthropic",
+      "deepseek",
+      "fcm-cloudflare",
+      "fcm-groq",
+      "fcm-kilo",
+      "fcm-nvidia",
+      "fcm-openrouter",
+      "kimi-coding"
+    ]
+  },
+  "pi_bin": "pi",
+  "reason": "every provider reports a closed-set status (names and statuses only, no credentials)",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:26:06+00:00",
+  "verdict": "PASS"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "P12",
+  "iteration": 1,
+  "observed": {
+    "missing": [
+      "jev",
+      "codegraph"
+    ],
+    "registered": [
+      "ory-lumen"
+    ]
+  },
+  "pi_bin": "pi",
+  "reason": "MCP servers missing: ['jev', 'codegraph']",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:25:58+00:00",
+  "verdict": "FAIL"
+}

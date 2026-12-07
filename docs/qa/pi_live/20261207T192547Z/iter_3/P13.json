@@ -1,0 +1,19 @@
+{
+  "id": "P13",
+  "iteration": 3,
+  "observed": {
+    "group": [
+      "npm:@pi-plugins/no-spinner",
+      "npm:pi-static-working-indicator"
+    ],
+    "satisfied_by": [
+      "npm:@pi-plugins/no-spinner",
+      "npm:pi-static-working-indicator"
+    ]
+  },
+  "pi_bin": "pi",
+  "reason": "spinner remedy (\u00a711.4.304) present on both settings.json and pi list: ['npm:@pi-plugins/no-spinner', 'npm:pi-static-working-indicator']",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:26:30+00:00",
+  "verdict": "PASS"
+}

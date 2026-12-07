@@ -1,0 +1,14 @@
+{
+  "id": "P05",
+  "iteration": 1,
+  "observed": {
+    "fail": 0,
+    "inner": "11/11 passed",
+    "pass": 1
+  },
+  "pi_bin": "pi",
+  "reason": "constitution detection walk-up cases (real fs) 11/11 passed; node pass=1 fail=0",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T19:25:57+00:00",
+  "verdict": "PASS"
+}
