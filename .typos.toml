@@ -93,11 +93,9 @@ extend-ignore-words = [
 fo = "fo"
 pn = "pn"
 anc = "anc"
-
+propper = "propper"
 # ── verbatim operator-quote typos (2026-12-08) ───────────────────────────────
 # §11.4.26 requires operator mandates to be quoted EXACTLY. These appear inside
 # quoted mandate text in docs/requests/constitution_requests.md and similar; correcting
 # them would FALSIFY the quote, which is the opposite of what the constitution asks.
 # Suppressed with reason, never "fixed" in the text.
-[default.extend-words]
-propper = "propper"
