@@ -1,7 +1,7 @@
 # install_pi_required_packages.sh — assert the DECLARED Pi package set on a host
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-08T00:00:00Z |
@@ -76,7 +76,7 @@ Exit codes: `0` PASS (every required group satisfied) · `1` FAIL (only when
 `scripts/agent_extensions/pi_required_packages.tsv`, five TAB-separated columns:
 
 | # | Column | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `source` | the `packages` entry — `npm:<name>`, or a PATH to a package directory (see below) |
 | 2 | `requirement` | `required` (the group **must** be satisfied) · `optional` (declared and installed when absent, but an unsatisfied optional group is **not** counted as missing) · `alternate` (counts only as an alternative satisfier) |
 | 3 | `satisfies` | the capability GROUP. A group is satisfied when **at least one** of its rows is installed |

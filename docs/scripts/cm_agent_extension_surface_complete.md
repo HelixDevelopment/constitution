@@ -1,7 +1,7 @@
 # cm_agent_extension_surface_complete.sh — every Pi extension surface entry classified, or the gate FAILs
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:08:34Z |
