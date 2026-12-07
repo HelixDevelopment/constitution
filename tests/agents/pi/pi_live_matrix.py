@@ -9,8 +9,20 @@ Evidence: <out>/iter_<k>/<id>.json (+ sha256) and <out>/summary.json.
 Never writes under ~/.pi (read-only; sha256 of its config files is compared before/after).
 Environment: PI_MATRIX_PI_BIN (pi binary), PI_EXPECT_VERSION (default 1.8.0), PI_AGENT_DIR (also exported to pi as
 PI_CODING_AGENT_DIR), PI_MATRIX_CWD (project cwd for skill/MCP resolution; default = this repo),
-PI_MATRIX_POLICY_FILE (recorded default-model policy), PI_MATRIX_SKILLDIAG_HELPER (override, mutation tests only).
-Exit codes: 0 no FAIL/BLIND and at least one non-SKIP executed | 1 any FAIL | 2 any BLIND (wins over 1) | 4 BLOCKED_QUOTA | 3 unknown/empty selection or every verdict SKIP.
+PI_MATRIX_SKILLDIAG_HELPER (override, mutation tests only), PI_EXPECT_ADAPTER_VERSION (pi-mcp-adapter pin, default 7.0.1).
+Decision points (§11.4.276(C) enumeration; "called" = pi's / the adapter's own function is invoked, "re-implemented" = reason):
+  trust (resolveProjectTrusted, default-trusted branch, defaultProjectTrust, print-mode context): called, helpers/pi_trust.mjs on a scratch copy of trust.json
+  skills (settings.skills, ~/.agents, package skills, project .pi/skills): called, DefaultResourceLoader; extension-contributed skills: not modelled (noExtensions)
+  package/extension filter (autoload, extensions[] globs, exclusions): called, DefaultPackageManager.collectPackageResources (helpers/pkg_filter.mjs)
+  project-scope package override: re-implemented (read <cwd>/.pi/settings.json packages when pi says the project is trusted); pi merges scopes internally and exposes no read-only call
+  MCP enable flag: re-implemented (adapter's piSupportsMcp is not exported): derived from pi's extension loader containing registerMcpServer
+  MCP project-server gate / disabled: called, adapter applyProjectServerTrust + isServerDisabled
+  adapter version: pinned tripwire (PI_EXPECT_ADAPTER_VERSION)
+  provider/model existence: called, `pi --list-models --offline`
+  route (provider -> baseUrl): re-implemented (models.json providers[p].baseUrl; built-in providers have no explicit route -> unvalidatable); pi's ModelRuntime is not callable read-only
+  required packages / auth status / version: called, `pi list`, `pi auth check`, `pi --version`
+Mode: every pi/adapter decision is evaluated in PRINT mode (hasUI=false); interactive TUI behaviour (prompts) is NOT modelled.
+Exit codes (computed over ALL iterations): 0 no FAIL/BLIND and at least one non-SKIP executed | 1 any FAIL (a non-SKIP test whose iterations differ counts as FAIL) | 2 any BLIND, a changed ~/.pi config or a non-append-only failover log (wins over 1) | 4 BLOCKED_QUOTA | 3 unknown/empty selection or every verdict SKIP | 64 bad arguments (--iterations < 1).
 Write boundary: this harness never writes under ~/.pi. Every pi invocation itself appends to
 ~/.pi/agent/provider-failover-debug.log; that is checked as append-only (prefix hash), not as config.
 SKIP reasons use the §11.4.69 closed set; model-call tests use `operator_attended` (detail: needs_operator_approval).
@@ -168,33 +180,39 @@ def _write_skill(base, name, fm):
 
 
 def t_p04():
-    # Real path: pi's DefaultResourceLoader startup path (trust, ~/.agents, package skills, settings.skills).
-    # `pi --list-models` never emits skill diagnostics. Needles run on the SAME helper/path with fixtures.
+    # Real path: pi's DefaultResourceLoader startup path with pi's OWN trust decision (resolveProjectTrusted).
+    # `pi --list-models` never emits skill diagnostics. One needle per pi trust branch, all on the SAME helper/path.
     import tempfile
     with tempfile.TemporaryDirectory(prefix="pi_p04_needle_") as nd:
         nd = pathlib.Path(nd)
         bad = nd / "bad"; _write_skill(bad, "bad_name", "---\nname: bad name!\ndescription: x\n---\n"); _write_skill(bad, "nodesc", "---\nname: nodesc\n---\n")
         empty = nd / "emptyskills"; empty.mkdir()
-        ag_t, ag_u = nd / "ag_t", nd / "ag_u"; ag_t.mkdir(); ag_u.mkdir()
+        ag = {k: nd / ("ag_" + k) for k in ("t", "u", "always", "never")}
+        for d in ag.values():
+            d.mkdir()
         proj = nd / "proj"; _write_skill(proj / ".pi/skills", "projbad", "---\nname: projbad\n---\n")
-        (ag_t / "trust.json").write_text(json.dumps({str(proj.resolve()): True}))
-        (ag_u / "trust.json").write_text(json.dumps({}))
-        n1 = skill_diag(str(proj), ag_u, (str(bad),))      # extra bad skills on the loader path: >=2 diagnostics
-        n2 = skill_diag(str(proj), ag_u, (str(empty),))    # untrusted project: .pi/skills must NOT load
-        n3 = skill_diag(str(proj), ag_t, (str(empty),))    # trusted project: .pi/skills MUST load -> diagnostic
-    c1 = None if n1 is None else len(n1["diagnostics"])
-    c2 = None if n2 is None else len(n2["diagnostics"])
-    c3 = None if n3 is None else len(n3["diagnostics"])
-    needles = {"invalid_extra_skills": c1, "untrusted_project_skills": c2, "trusted_project_skills": c3}
-    if c1 is None or c1 < 2 or c2 != 0 or c3 is None or c3 < 1:
-        return res("BLIND", "needles failed on the loader path (want >=2, 0, >=1)", {"needles": needles})
+        (ag["t"] / "trust.json").write_text(json.dumps({str(proj.resolve()): True}))
+        (ag["u"] / "trust.json").write_text(json.dumps({}))
+        (ag["always"] / "settings.json").write_text(json.dumps({"defaultProjectTrust": "always"}))
+        (ag["never"] / "settings.json").write_text(json.dumps({"defaultProjectTrust": "never"}))
+        n = {"invalid_extra_skills": skill_diag(str(proj), ag["u"], (str(bad),)),   # extra bad skills on the loader path: >=2
+             "untrusted_project_skills": skill_diag(str(proj), ag["u"], (str(empty),)),  # trust.json empty: project .pi/skills must NOT load
+             "trusted_project_skills": skill_diag(str(proj), ag["t"], (str(empty),)),    # trust.json entry: MUST load
+             "defaultProjectTrust_always": skill_diag(str(proj), ag["always"], (str(empty),)),  # pi branch: settings default trusts
+             "defaultProjectTrust_never": skill_diag(str(proj), ag["never"], (str(empty),))}   # pi branch: settings default distrusts
+    c = {k: (None if v is None else len(v["diagnostics"])) for k, v in n.items()}
+    want_ok = (c["invalid_extra_skills"] is not None and c["invalid_extra_skills"] >= 2 and c["untrusted_project_skills"] == 0
+               and c["trusted_project_skills"] is not None and c["trusted_project_skills"] >= 1
+               and c["defaultProjectTrust_always"] is not None and c["defaultProjectTrust_always"] >= 1 and c["defaultProjectTrust_never"] == 0)
+    if not want_ok:
+        return res("BLIND", "needles failed on the loader path (want >=2, 0, >=1, >=1, 0)", {"needles": c})
     r = skill_diag(CWD, AGENT)
     if r is None:
-        return res("BLIND", "pi DefaultResourceLoader produced no result for cwd", {"needles": needles})
+        return res("BLIND", "pi DefaultResourceLoader produced no result for cwd", {"needles": c})
     d = r["diagnostics"]
     coll = sorted({x["collision"]["name"] for x in d if x.get("collision")})
-    obs = {"cwd": CWD, "project_trusted": r["trusted"], "skills_loaded": r["skills"], "diagnostic_count": len(d),
-           "collision_names": coll, "paths": sorted({x["path"] for x in d})[:20], "needles": needles}
+    obs = {"cwd": CWD, "project_trusted": r["trusted"], "defaultProjectTrust": r.get("defaultProjectTrust"), "mode": r.get("mode"), "limits": r.get("limits"),
+           "skills_loaded": r["skills"], "diagnostic_count": len(d), "collision_names": coll, "paths": sorted({x["path"] for x in d})[:20], "needles": c}
     if d:
         return res("FAIL", "%d skill diagnostics on pi's real startup path at this cwd (project trusted=%s, %d collisions)" % (len(d), r["trusted"], len(coll)), obs)
     return res("PASS", "0 skill diagnostics on pi's real startup path (project trusted=%s)" % r["trusted"], obs)
@@ -202,6 +220,7 @@ def t_p04():
 
 EXPECTED_CASE_NAMES = ["a/self", "b/submodule", "c/missing", "d/not-self-no-git", "d2/not-self-lone-file", "e/legacy", "e2/preference", "f/veto", "g/not-self-subdir", "h/copies-in-step", "i/self-with-broken-git-probe"]
 EXPECTED_CASES = len(EXPECTED_CASE_NAMES)
+PINNED_DETECT_TEST_SHA256 = "48b0f8cc7f33f642a2d95be8054245d851b6be650ed4273b3e0d3684ead953e0"  # update together with a reviewed change to detect.test.mjs
 
 
 def t_p05():
@@ -228,6 +247,8 @@ def t_p05d():
         return res("FAIL", "detect.test.mjs failed or crashed (rc=%s fail=%s)" % (r["rc"], fl), obs)
     if names != EXPECTED_CASE_NAMES:
         return res("FAIL", "case names differ from the pinned list (gutted or changed test)", obs)
+    if sha(src.encode()) != PINNED_DETECT_TEST_SHA256:
+        return res("FAIL", "detect.test.mjs differs from the pinned sha256 (an unreviewed or faked test)", dict(obs, sha256=sha(src.encode())))
     if asserts < 20 or "function detectConstitution" not in src:
         return res("FAIL", "test source lacks assertions (%d assert calls) or its control needle" % asserts, obs)
     return res("PASS", "UNIT-CLASS (not the doctor audit, not pi): detection walk-up predicate, %d pinned real-fs cases pass" % len(names), obs)
@@ -248,6 +269,42 @@ def model_rank(m):
     return len(RANK)
 
 
+def git(*a):
+    return run(["git", "-C", str(REPO), *a], timeout=30)
+
+
+def tracked_clean(rel):
+    """True when `rel` is committed at HEAD and the working file equals the index blob (not an untracked / modified forgery)."""
+    ls = git("ls-files", "-s", "--", rel)
+    if ls["rc"] != 0 or not ls["out"].strip():
+        return False
+    blob = ls["out"].split()[1]
+    head = git("rev-parse", "HEAD:" + rel)
+    ho = run(["git", "-C", str(REPO), "hash-object", "--", rel], timeout=30)
+    return head["rc"] == 0 and head["out"].strip() == blob and ho["rc"] == 0 and ho["out"].strip() == blob
+
+
+def origin(u):
+    m = re.match(r"^(https?://[^/]+)", u or "")
+    return m.group(1).lower() if m else None
+
+
+def pi_models():
+    r = run([PI, "--list-models", "--offline"], timeout=60)
+    rows = set()
+    lines = r["out"].splitlines()
+    if not lines or lines[0].split()[:2] != ["provider", "model"]:
+        return set()  # unrecognised output shape: instrument blind
+    for l in lines[1:]:
+        c = l.split()
+        if len(c) >= 2:
+            rows.add((c[0], c[1]))
+    return rows
+
+
+MATRIX_RECENT_K = 3
+
+
 def t_p07():
     try:
         s = json.loads((AGENT / "settings.json").read_text())
@@ -263,36 +320,60 @@ def t_p07():
         return res("FAIL", "default is the forbidden fable tier (§11.4.231)", obs)
     if ":free" in ident or "nemotron" in ident or "/free" in ident:
         return res("FAIL", "default is a free/nemotron model; plan Task 1.4 forbids it", obs)
-    # 2) validation: ONLY the in-repo, sha256-verified model-matrix evidence (no env-redirectable path)
+    # 2) pi's own model list (called): the default (provider, model) must exist in pi
+    rows = pi_models()
+    if not rows or ("__no_such_provider__", "x") in rows:
+        return res("BLIND", "needle: pi --list-models output unrecognised/empty (or showed a fabricated row)", obs)
+    if (prov, model) not in rows:
+        return res("FAIL", "pi has no model %s/%s (provider or model unknown to pi)" % (prov, model), obs)
+    # 3) route: models.json providers[prov].baseUrl (re-implemented read); a built-in provider has no explicit route
+    route = None
+    try:
+        route = origin(json.loads((AGENT / "models.json").read_text())["providers"][prov]["baseUrl"])
+    except Exception:
+        pass
+    obs["pi_route_origin"] = route
+    # 4) validation evidence: ONLY git-tracked, unmodified, sha256-verified in-repo matrices (no env-redirectable path)
     base = REPO / "docs/qa/live_model_matrix"
     dirs = sorted(d for d in base.glob("*") if (d / "matrix.json").is_file()) if base.is_dir() else []
+    dirs = [d for d in dirs if tracked_clean(str((d / "matrix.json").relative_to(REPO)))]
     if not dirs:
-        return res("BLIND", "no model-matrix evidence in the repo", obs)
-    mj = dirs[-1] / "matrix.json"
-    try:
-        want_sha = (dirs[-1] / "matrix.json.sha256").read_text().split()[0]
-    except Exception:
-        return res("BLIND", "matrix.json.sha256 missing", obs)
-    raw = mj.read_bytes()
-    if sha(raw) != want_sha:
-        return res("BLIND", "matrix.json sha256 mismatch: evidence tampered or stale", dict(obs, matrix=str(mj.relative_to(REPO))))
-    try:
-        recs = json.loads(raw)["records"]
-    except Exception:
-        return res("BLIND", "matrix.json unparseable", obs)
+        return res("BLIND", "no git-tracked, unmodified model-matrix evidence in the repo", obs)
+    recent = dirs[-MATRIX_RECENT_K:]
+    runs = []
+    for d in recent:
+        mj = d / "matrix.json"
+        try:
+            want_sha = (d / "matrix.json.sha256").read_text().split()[0]
+        except Exception:
+            return res("BLIND", "matrix.json.sha256 missing", obs)
+        raw = mj.read_bytes()
+        if sha(raw) != want_sha:
+            return res("BLIND", "matrix.json sha256 mismatch: evidence tampered or stale", dict(obs, matrix=str(mj.relative_to(REPO))))
+        try:
+            runs.append((mj, want_sha, json.loads(raw)["records"]))
+        except Exception:
+            return res("BLIND", "matrix.json unparseable", obs)
+    mj, want_sha, recs = runs[-1]
     passed = sorted({r["model"] for r in recs if r.get("verdict") == "PASS"})
     failed = {r["model"] for r in recs if r.get("verdict") != "PASS"}
     if not passed or not failed:
         return res("BLIND", "needle: matrix must contain both PASS and non-PASS records (instrument cannot discriminate)", obs)
     dm = model.lower().split("/")[-1]
-    validated = [m for m in passed if m.lower() == dm]
     best = sorted(passed, key=model_rank)[0]
     sonnet_pass = [m for m in passed if "sonnet" in m.lower()]
-    obs.update(matrix=str(mj.relative_to(REPO)), matrix_sha256=want_sha, validated_pass_models=passed, strongest_validated=best)
-    if not validated:
-        return res("FAIL", "default %s is not a PASS record in the verified model matrix (validated: %s)" % (model, passed), obs)
+    obs.update(matrix=str(mj.relative_to(REPO)), matrix_sha256=want_sha, matrix_git_tracked=True, matrices_considered=[str(m.relative_to(REPO)) for m, _, _ in runs],
+               validated_pass_models=passed, strongest_validated=best)
+    # same model validated on the route pi uses, in the newest run; no non-PASS for it in the recent K runs (§11.4.248)
+    def same(r):
+        return str(r.get("model", "")).lower() == dm and route is not None and origin(r.get("url")) == route
+    if not [r for r in recs if same(r) and r.get("verdict") == "PASS"]:
+        return res("FAIL", "no validated PASS record for %s on pi's route %s (matrix validated: %s; provider/route unvalidated)" % (model, route, sorted({(r.get("provider"), origin(r.get("url"))) for r in recs if r.get("verdict") == "PASS"})), obs)
+    flaky = [str(m.relative_to(REPO)) for m, _, rr in runs for r in rr if same(r) and r.get("verdict") != "PASS"]
+    if flaky:
+        return res("FAIL", "validated PASS is not stable: non-PASS records for the same model+route in recent runs %s" % flaky, obs)
     if "sonnet" in dm:
-        return res("PASS", "default is a Sonnet validated PASS in the verified matrix", obs)
+        return res("PASS", "default is a Sonnet validated PASS on its route in the verified matrix", obs)
     if sonnet_pass:
         return res("FAIL", "a validated Sonnet exists (%s) but the default is %s (Sonnet-default policy)" % (sonnet_pass, model), obs)
     if dm != best.lower():
@@ -301,12 +382,13 @@ def t_p07():
     try:
         pol = json.loads(pf.read_text())
         ev = REPO / pol["evidence"]
-        ev_ok = ev.resolve() == mj.resolve() and ev.is_file() and str(pol.get("reason", "")).strip() and pol.get("model", "").lower().split("/")[-1] == dm
+        ev_ok = (ev.resolve() == mj.resolve() and ev.is_file() and tracked_clean(str(pf.relative_to(REPO))) and str(pol.get("reason", "")).strip()
+                 and pol.get("model", "").lower() == ("%s/%s" % (prov, model)).lower())
     except Exception:
         ev_ok = False
     if not ev_ok:
-        return res("FAIL", "strongest validated model but no in-repo policy file with reason + evidence naming the verified matrix", dict(obs, policy_file=str(pf.relative_to(REPO))))
-    return res("PASS", "default is the strongest validated model with a recorded policy citing the verified matrix: %s" % pol["reason"][:80], obs)
+        return res("FAIL", "strongest validated model but no tracked in-repo policy file with reason + evidence naming the verified matrix and this exact provider/model", dict(obs, policy_file=str(pf.relative_to(REPO))))
+    return res("PASS", "default is the strongest validated model on its route with a recorded policy citing the verified matrix: %s" % pol["reason"][:80], obs)
 
 
 def t_p08():
@@ -364,38 +446,58 @@ def t_p11():
 
 def mcp_resolve(cwd, agent_dir=None):
     ad = os.environ.get("PI_MCP_ADAPTER_DIR") or str(pathlib.Path(os.path.expanduser("~/.pi/agent/npm/node_modules/pi-mcp-adapter")))
+    pk = pi_package_dir()
+    if not pk:
+        return None
     env = dict(os.environ, PI_CODING_AGENT_DIR=str(agent_dir or AGENT))
-    r = run(["node", str(HELPERS / "mcp_resolve.mjs"), ad, cwd], timeout=60, env=env)
+    r = run(["node", str(HELPERS / "mcp_resolve.mjs"), ad, cwd, pk], timeout=60, env=env)
     try:
         return json.loads(r["out"].strip().splitlines()[-1])
     except Exception:
         return None
 
 
+EXPECT_ADAPTER = os.environ.get("PI_EXPECT_ADAPTER_VERSION", "7.0.1")
+
+
 def t_p12():
     import tempfile
-    # needles on the SAME resolver + trust gate: trusted fixture project server enabled; untrusted one blocked
+    ad = os.environ.get("PI_MCP_ADAPTER_DIR") or os.path.expanduser("~/.pi/agent/npm/node_modules/pi-mcp-adapter")
+    try:
+        av = json.loads((pathlib.Path(ad) / "package.json").read_text())["version"]
+    except Exception:
+        return res("BLIND", "pi-mcp-adapter package.json unreadable")
+    if av != EXPECT_ADAPTER:
+        return res("FAIL", "pi-mcp-adapter %s differs from the pinned %s: re-verify the trust semantics before trusting this test" % (av, EXPECT_ADAPTER), {"adapter_version": av})
+    # One needle per pi/adapter branch on the SAME resolver: trusted+allow -> enabled; trusted+default policy -> approval-required;
+    # untrusted -> untrusted; default-trusted branch (no gated resource, no trust entry) + allow -> enabled; default-trusted + default policy -> approval-required.
     with tempfile.TemporaryDirectory(prefix="pi_p12_needle_") as nd:
         nd = pathlib.Path(nd)
         proj = nd / "proj"; (proj / ".pi").mkdir(parents=True)
         (proj / ".pi/mcp.json").write_text(json.dumps({"mcpServers": {"needle-srv": {"command": "/bin/false"}}}))
-        for n, tr in (("ag_t", {str(proj.resolve()): True}), ("ag_u", {})):
-            (nd / n).mkdir(); (nd / n / "trust.json").write_text(json.dumps(tr))
-        nt, nu = mcp_resolve(str(proj), nd / "ag_t"), mcp_resolve(str(proj), nd / "ag_u")
-    # trusted fixture: the gate is evaluated and gives a reason other than "untrusted" (approval-required, since no approval is stored);
-    # untrusted fixture: blocked "untrusted". Together they prove the trust gate is on this path.
-    gt = (nt or {"servers": {}})["servers"].get("needle-srv")
-    gu = (nu or {"servers": {}})["servers"].get("needle-srv")
-    ok_t = bool(gt) and gt["blocked"] != "untrusted"
-    ok_u = bool(gu) and gu["blocked"] == "untrusted"
-    if not (ok_t and ok_u):
-        return res("BLIND", "needles failed on the adapter trust path (trusted->%s, untrusted->%s)" % (gt, gu))
+        pj = nd / "projdot"; pj.mkdir()
+        (pj / ".mcp.json").write_text(json.dumps({"mcpServers": {"needle-srv": {"command": "/bin/false"}}}))
+        allow = {"settings": {"projectServers": "allow"}}
+        specs = {"trusted_allow": ({str(proj.resolve()): True}, allow, proj), "trusted_default": ({str(proj.resolve()): True}, None, proj),
+                 "untrusted": ({}, None, proj), "default_trusted_allow": ({}, allow, pj), "default_trusted_default": ({}, None, pj)}
+        got = {}
+        for k, (tr, pol, pr) in specs.items():
+            d = nd / ("ag_" + k); d.mkdir(); (d / "trust.json").write_text(json.dumps(tr))
+            if pol:
+                (d / "mcp-adapter.json").write_text(json.dumps(pol))
+            r_ = mcp_resolve(str(pr), d)
+            got[k] = (r_ or {"servers": {}})["servers"].get("needle-srv")
+    want = {"trusted_allow": None, "trusted_default": "approval-required", "untrusted": "untrusted", "default_trusted_allow": None, "default_trusted_default": "approval-required"}
+    needles = {k: (None if v is None else v["blocked"]) if v else "absent" for k, v in got.items()}
+    if needles != want:
+        return res("BLIND", "needles failed on the adapter trust path (got %s want %s)" % (needles, want), {"needles": needles})
     r = mcp_resolve(CWD)
     if r is None:
         return res("BLIND", "adapter resolver failed for cwd")
     s = r["servers"]
     home = mcp_resolve(os.path.expanduser("~"))
-    obs = {"cwd": CWD, "project_trusted": r["trusted"], "resolved": s, "resolved_at_home": sorted((home or {"servers": {}})["servers"])}
+    obs = {"cwd": CWD, "project_trusted": r["trusted"], "defaultProjectTrust": r.get("defaultProjectTrust"), "mode": r.get("mode"), "mcp_enabled": r.get("mcp_enabled"),
+           "adapter_version": av, "resolved": s, "resolved_at_home": sorted((home or {"servers": {}})["servers"]), "needles": needles}
     if not s:
         return res("FAIL", "resolver returned zero servers", obs)
     bad = {n_: ("absent" if n_ not in s else ("blocked:%s" % s[n_]["blocked"] if s[n_]["blocked"] else "disabled")) for n_ in ("jev", "codegraph") if n_ not in s or s[n_]["disabled"] or s[n_]["blocked"]}
@@ -414,12 +516,17 @@ def pkg_paths(listout):
     return m
 
 
-def filter_matches(entry, pkgdir):
-    import glob
-    if not isinstance(entry, dict) or "extensions" not in entry:
-        return True
-    pats = [x.lstrip("+") for x in entry["extensions"] if isinstance(x, str) and not x.startswith("-") and not x.startswith("!")]
-    return any(glob.glob(os.path.join(pkgdir, pt), recursive=True) for pt in pats)
+def pi_filter_enabled(entry, installed):
+    """pi's OWN package filter (helpers/pkg_filter.mjs). Returns the count of enabled extensions, or None when it cannot be evaluated."""
+    pk = pi_package_dir()
+    if not pk or not installed:
+        return None
+    filt = None if isinstance(entry, str) else entry
+    r = run(["node", str(HELPERS / "pkg_filter.mjs"), pk, installed, json.dumps(filt)], timeout=60)
+    try:
+        return json.loads(r["out"].strip().splitlines()[-1])["enabled_extensions"]
+    except Exception:
+        return None
 
 
 def t_p13():
@@ -435,13 +542,38 @@ def t_p13():
     grp = [x["pkg"] for x in required_rows() if x["group"] == "working-indicator"]
     if not grp:
         return res("BLIND", "working-indicator group not parsed")
-    inset, inert = [], []
+    # needle on pi's own filter with a real group member: unfiltered must enable >=1, [\"*\",\"!*\"] must enable 0
+    if not [g for g in grp if g in listed]:
+        return res("FAIL", "no spinner-remedy package (%s) is installed according to pi list" % grp, {"group": grp, "satisfied_by": []})
+    probe = next((paths.get(g) for g in grp if g in listed and paths.get(g)), None)
+    n_on, n_off = pi_filter_enabled("x", probe), pi_filter_enabled({"source": "x", "extensions": ["*", "!*"]}, probe)
+    if n_on is None or n_on < 1 or n_off != 0:
+        return res("BLIND", "needles failed on pi's package filter (unfiltered=%s, exclude-all=%s)" % (n_on, n_off), {"needle_unfiltered": n_on, "needle_exclude_all": n_off})
+    # project scope (pi: project packages override user packages) when pi's own trust decision says the project is trusted
+    entries = {}
     for e in st.get("packages", []):
-        src = e if isinstance(e, str) else e.get("source", "")
+        entries[e if isinstance(e, str) else e.get("source", "")] = ("user", e)
+    proj_set = pathlib.Path(CWD) / ".pi/settings.json"
+    scope_note = "project .pi/settings.json absent"
+    if proj_set.is_file():
+        tr = skill_diag(CWD, AGENT)  # reuses pi's trust decision through the loader helper
+        trusted = bool(tr and tr.get("trusted"))
+        scope_note = "project .pi/settings.json present, project trusted=%s" % trusted
+        if trusted:
+            try:
+                for e in json.loads(proj_set.read_text()).get("packages", []):
+                    entries[e if isinstance(e, str) else e.get("source", "")] = ("project", e)
+            except Exception:
+                return res("BLIND", "project settings.json unparseable")
+    inset, inert = [], []
+    for src, (scope, e) in entries.items():
         if src in grp and src in listed:
-            (inset if filter_matches(e, paths.get(src, "")) else inert).append(src)
-    return res("PASS" if inset else "FAIL", "spinner remedy (§11.4.304) active on settings.json and pi list: %s; inert (filter matches nothing): %s" % (inset, inert),
-               {"group": grp, "satisfied_by": inset, "inert_filter": inert})
+            n = pi_filter_enabled(e, paths.get(src))
+            if n is None:
+                return res("BLIND", "pi package filter could not evaluate %s" % src)
+            (inset if n >= 1 else inert).append(src)
+    return res("PASS" if inset else "FAIL", "spinner remedy (§11.4.304) active on settings.json and pi list: %s; inert (pi's filter enables 0 extensions): %s" % (inset, inert),
+               {"group": grp, "satisfied_by": inset, "inert_filter": inert, "needles": {"unfiltered": n_on, "exclude_all": n_off}, "scope": scope_note})
 
 
 TESTS = [("P01", t_p01), ("P02", t_p02), ("P03", t_p03), ("P04", t_p04), ("P05", t_p05), ("P05D", t_p05d), ("P06", t_p06),
@@ -474,6 +606,8 @@ def main():
     ap.add_argument("--only", action="append")
     ap.add_argument("--spacing", type=float, default=8.0, help="seconds between iterations (determinism over time)")
     a = ap.parse_args()
+    if a.iterations < 1:
+        print("--iterations must be >= 1", file=sys.stderr); return 64
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
     before = cfg_hashes(); lb = log_state()
     unknown = [x for x in (a.only or []) if x not in [i for i, _ in TESTS]]
@@ -509,21 +643,30 @@ def main():
     after = cfg_hashes(); la = log_state()
     log_ok = True if lb is None else (la is not None and sha(la['bytes'][:lb['size']]) == lb['sha'])
     last = per_iter[-1]
-    summary = {"tests": [{"id": t, "verdict": last[t]["verdict"], "reason": last[t]["reason"], "evidence_sha256": sha((out / ("iter_%d" % a.iterations) / (t + ".json")).read_bytes())} for t in ids],
+    # final verdict over ALL iterations (§11.4.50): a non-SKIP test whose iterations differ is a FAIL, never the last iteration's verdict
+    final = {}
+    for tid in ids:
+        vs = [it[tid]["verdict"] for it in per_iter]
+        if det[tid]["identical"]:
+            final[tid] = (last[tid]["verdict"], last[tid]["reason"])
+        else:
+            final[tid] = ("FAIL", "non-deterministic across %d iterations: verdicts %s" % (len(vs), vs))
+    summary = {"tests": [{"id": t, "verdict": final[t][0], "reason": final[t][1], "last_iteration_verdict": last[t]["verdict"],
+                          "evidence_sha256": sha((out / ("iter_%d" % a.iterations) / (t + ".json")).read_bytes())} for t in ids],
                "determinism": det, "iterations": a.iterations, "all_deterministic": all(v["identical"] for k, v in det.items() if not last[k]["verdict"].startswith("SKIP(")),
                "non_skip_tests_determinism_checked": sum(1 for k in det if not last[k]["verdict"].startswith("SKIP(")),
-               "failover_debug_log_append_only": log_ok,
+               "failover_debug_log_append_only": log_ok, "mode": "print (pi/adapter decisions evaluated non-interactively)",
                "home_pi_config_unchanged": before == after, "pi_config_sha256_before": before}
     body = json.dumps(summary, indent=2, sort_keys=True).encode()
     (out / "summary.json").write_bytes(body)
     (out / "summary.json.sha256").write_text(sha(body) + "  summary.json\n")
     for t in summary["tests"]:
         print("%s %s  %s" % (t["id"], t["verdict"], t["reason"][:110]))
-    print("deterministic=%s config_unchanged=%s" % (summary["all_deterministic"], summary["home_pi_config_unchanged"]))
+    print("deterministic=%s config_unchanged=%s log_append_only=%s" % (summary["all_deterministic"], summary["home_pi_config_unchanged"], log_ok))
     vs = [t["verdict"] for t in summary["tests"]]
     if not ids:
         return 3
-    if "BLIND" in vs: return 2
+    if "BLIND" in vs or not summary["home_pi_config_unchanged"] or not log_ok: return 2
     if "FAIL" in vs: return 1
     if "BLOCKED_QUOTA" in vs: return 4
     if all(v.startswith("SKIP(") for v in vs): return 3

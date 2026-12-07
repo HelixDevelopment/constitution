@@ -1,0 +1,172 @@
+{
+  "all_deterministic": true,
+  "determinism": {
+    "P01": {
+      "hash": "335c0d1c7971d1fc53a361e6885736e7d095bfee15290950e7b24308500a781b",
+      "identical": true
+    },
+    "P02": {
+      "hash": "cc1a9553a4b2374c93a35b3f1ce5c52962da2cc23fa61593f02635651d0824bb",
+      "identical": true
+    },
+    "P03": {
+      "hash": "ccbb5486cfb17226370da6f2cb48b5a71d1bef862cdd5dfaee1ce67d4d08bffa",
+      "identical": true
+    },
+    "P04": {
+      "hash": "74e621fdc2cd48f8deefeede950e3f2aa777fc173891e19efe73c34a3bdc65ae",
+      "identical": true
+    },
+    "P05": {
+      "hash": "3ed4b7f66a13fd23c485dd3634be752a63ca7d0939e5f6c20f65954b0d17010a",
+      "identical": true
+    },
+    "P05D": {
+      "hash": "b778ec16dbbabf1add3e07594a5a3ce2e1a143e908944640cea93e282f810195",
+      "identical": true
+    },
+    "P06": {
+      "hash": "080df0365b572e6398670d19381ee3722ab526f39f1ff8b05de9db20662f1eb2",
+      "identical": true
+    },
+    "P07": {
+      "hash": "17c5c1838f421f23c31ccfafe43353b40c928bd15539d6f1ecb37736eaa6f2db",
+      "identical": true
+    },
+    "P08": {
+      "hash": "4e473a15917b78b461b2fb7c9322cfd7bae6803d5309e7cbc3e49d267c2c7ce5",
+      "identical": true
+    },
+    "P09": {
+      "hash": "173cd1625712a9d1640e39037fe56ee2c3644026156a38fcf3dba0b623962fcd",
+      "identical": true
+    },
+    "P10": {
+      "hash": "0ed8286f267c7767b8a4acb7bc185a526ba3ee8c20c4411a31f033448fbc43de",
+      "identical": true
+    },
+    "P11": {
+      "hash": "645db68c93230e139581d3e0dd4bb3b6387662eee64746e267727b4b9673fe52",
+      "identical": true
+    },
+    "P12": {
+      "hash": "2dfa8fbf18ebf88d97ef6e0a611ab9fc6dd274db56928f6453b7802dc8fcc887",
+      "identical": true
+    },
+    "P13": {
+      "hash": "f63c51790f45663443b867ac83d809350b572468f4a9eb2ba29c9a96365a45a6",
+      "identical": true
+    }
+  },
+  "failover_debug_log_append_only": true,
+  "home_pi_config_unchanged": true,
+  "iterations": 3,
+  "mode": "print (pi/adapter decisions evaluated non-interactively)",
+  "non_skip_tests_determinism_checked": 9,
+  "pi_config_sha256_before": {
+    "auth.json": "69eaccd5435a03b8c034ffdaad3c3bfbe7d343f529965339bf4729a1f519022e",
+    "mcp.json": "79ab809b6737e309c4d33aad20f2da2b88ceab4fa2b32bb0f584eb8fe4497538",
+    "models.json": "2d5111737ab7ab3095fafd1462f17789b9ee01e59b407a3800928489f579f358",
+    "settings.json": "392ee4002956b5952c1cd7e0cd1f7756db6eeafa8b15d21ad9896364cb8bf17a"
+  },
+  "tests": [
+    {
+      "evidence_sha256": "c93d94a6fdb3df38a1a0cd587c421ef32b6129e8414b4914d0ca593aca7104e5",
+      "id": "P01",
+      "last_iteration_verdict": "PASS",
+      "reason": "version 1.8.0 expected 1.8.0",
+      "verdict": "PASS"
+    },
+    {
+      "evidence_sha256": "abf6fe42310856eae89a9f0117b5583368bacb95ad0763fe9d4c7ba86c958a63",
+      "id": "P02",
+      "last_iteration_verdict": "PASS",
+      "reason": "all required present",
+      "verdict": "PASS"
+    },
+    {
+      "evidence_sha256": "28c27b1fe84b2d83f0ed39be24f2aed0da794d642f25647e9d0af7b0784bf3ca",
+      "id": "P03",
+      "last_iteration_verdict": "PASS",
+      "reason": "8 ready, 0 not_ready, 0 invalid; exit codes match statuses (names/statuses only)",
+      "verdict": "PASS"
+    },
+    {
+      "evidence_sha256": "cbd140849399faffee1412c2aaabdb8aadefc9d39ecb583c38e87ed28c941019",
+      "id": "P04",
+      "last_iteration_verdict": "FAIL",
+      "reason": "7 skill diagnostics on pi's real startup path at this cwd (project trusted=False, 0 collisions)",
+      "verdict": "FAIL"
+    },
+    {
+      "evidence_sha256": "e5ce5c82e6795f3a59aab20f55b9f0bdeba3aa73d419098e31f4b13e49420ecf",
+      "id": "P05",
+      "last_iteration_verdict": "SKIP(operator_attended)",
+      "reason": "operator_attended",
+      "verdict": "SKIP(operator_attended)"
+    },
+    {
+      "evidence_sha256": "5650064fd8955ca6c70e98fcdbb83e7b2bb4b98fe10a95f144a36d8fc0e49f6b",
+      "id": "P05D",
+      "last_iteration_verdict": "PASS",
+      "reason": "UNIT-CLASS (not the doctor audit, not pi): detection walk-up predicate, 11 pinned real-fs cases pass",
+      "verdict": "PASS"
+    },
+    {
+      "evidence_sha256": "c7106e3b9361b1f963a5f39cdbba1b0830718813c4bdfee5380d0f71e9fdcf80",
+      "id": "P06",
+      "last_iteration_verdict": "SKIP(operator_attended)",
+      "reason": "operator_attended",
+      "verdict": "SKIP(operator_attended)"
+    },
+    {
+      "evidence_sha256": "777bf718df5844967e8e68d46134612deccc88b9ceee5ba97d1abd46d6997cff",
+      "id": "P07",
+      "last_iteration_verdict": "FAIL",
+      "reason": "default is a free/nemotron model; plan Task 1.4 forbids it",
+      "verdict": "FAIL"
+    },
+    {
+      "evidence_sha256": "3b5ae6bf20138bf18135d1cebdf2524c67b6efc25ca8c5409f7f0ced59f55364",
+      "id": "P08",
+      "last_iteration_verdict": "SKIP(operator_attended)",
+      "reason": "operator_attended",
+      "verdict": "SKIP(operator_attended)"
+    },
+    {
+      "evidence_sha256": "241ec06b6b5d043cbdf1017f7e292ae0881be065bddc0ab190d70dbc39dccf9c",
+      "id": "P09",
+      "last_iteration_verdict": "SKIP(operator_attended)",
+      "reason": "operator_attended",
+      "verdict": "SKIP(operator_attended)"
+    },
+    {
+      "evidence_sha256": "27ade6499e8e50f1db7f499a8a7022440ac9111bcc17d5942c91712bdd8a256f",
+      "id": "P10",
+      "last_iteration_verdict": "SKIP(operator_attended)",
+      "reason": "operator_attended",
+      "verdict": "SKIP(operator_attended)"
+    },
+    {
+      "evidence_sha256": "b821cef0eca11ea13d5d52e45df0ccc828fce9182d5a813f5b74c289717ffac4",
+      "id": "P11",
+      "last_iteration_verdict": "PASS",
+      "reason": "both extension links resolve into a checkout of this repo with identical content and each loads in pi",
+      "verdict": "PASS"
+    },
+    {
+      "evidence_sha256": "2c32a21eb910611c929b4b34843aa37acf6fe8674101ba871dfe010157435ee3",
+      "id": "P12",
+      "last_iteration_verdict": "FAIL",
+      "reason": "jev/codegraph not usable via pi-mcp-adapter (trust gate applied) at cwd: {'jev': 'absent', 'codegraph': 'blocked:untrusted'}",
+      "verdict": "FAIL"
+    },
+    {
+      "evidence_sha256": "7127e8ac94bf27f00d1b4ae2a96317b460394ac080b72420c5447a2c2a14cba0",
+      "id": "P13",
+      "last_iteration_verdict": "PASS",
+      "reason": "spinner remedy (\u00a711.4.304) active on settings.json and pi list: ['npm:@pi-plugins/no-spinner', 'npm:pi-static-working-indicator']; inert (pi's filter enables 0 extensions): []",
+      "verdict": "PASS"
+    }
+  ]
+}

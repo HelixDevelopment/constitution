@@ -1,0 +1,14 @@
+{
+  "command": "pi --version",
+  "id": "P01",
+  "iteration": 1,
+  "observed": {
+    "expected": "1.8.0",
+    "version": "1.8.0"
+  },
+  "pi_bin": "pi",
+  "reason": "version 1.8.0 expected 1.8.0",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:50:59+00:00",
+  "verdict": "PASS"
+}

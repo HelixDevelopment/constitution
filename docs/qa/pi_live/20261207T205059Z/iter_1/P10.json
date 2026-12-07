@@ -1,0 +1,13 @@
+{
+  "id": "P10",
+  "iteration": 1,
+  "observed": {
+    "detail": "needs_operator_approval (model call)",
+    "why": "3x identical-prompt hash needs a model call"
+  },
+  "pi_bin": "pi",
+  "reason": "operator_attended",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:51:13+00:00",
+  "verdict": "SKIP(operator_attended)"
+}

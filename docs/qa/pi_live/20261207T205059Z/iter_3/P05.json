@@ -1,0 +1,13 @@
+{
+  "id": "P05",
+  "iteration": 3,
+  "observed": {
+    "detail": "needs_operator_approval (model call)",
+    "why": "the pi-constitution doctor audit (tool pi-constitution-doctor) runs inside a model session; see P05D for the unit-class detection-predicate test"
+  },
+  "pi_bin": "pi",
+  "reason": "operator_attended",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:52:32+00:00",
+  "verdict": "SKIP(operator_attended)"
+}

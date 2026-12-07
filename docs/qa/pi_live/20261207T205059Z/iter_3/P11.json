@@ -1,0 +1,23 @@
+{
+  "id": "P11",
+  "iteration": 3,
+  "observed": {
+    "pi-constitution.ts": {
+      "content_equals_repo_file": true,
+      "loads": true,
+      "present": true,
+      "same_repo_checkout": true
+    },
+    "pi-jev-gate.ts": {
+      "content_equals_repo_file": true,
+      "loads": true,
+      "present": true,
+      "same_repo_checkout": true
+    }
+  },
+  "pi_bin": "pi",
+  "reason": "both extension links resolve into a checkout of this repo with identical content and each loads in pi",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:52:40+00:00",
+  "verdict": "PASS"
+}

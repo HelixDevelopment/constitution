@@ -1,0 +1,34 @@
+{
+  "id": "P03",
+  "iteration": 3,
+  "observed": {
+    "invalid": [],
+    "not_ready": [],
+    "note": "ready = credentials present (--no-refresh), NOT verified to work",
+    "providers": {
+      "anthropic": "ready",
+      "deepseek": "ready",
+      "fcm-cloudflare": "ready",
+      "fcm-groq": "ready",
+      "fcm-kilo": "ready",
+      "fcm-nvidia": "ready",
+      "fcm-openrouter": "ready",
+      "kimi-coding": "ready"
+    },
+    "ready": [
+      "anthropic",
+      "deepseek",
+      "fcm-cloudflare",
+      "fcm-groq",
+      "fcm-kilo",
+      "fcm-nvidia",
+      "fcm-openrouter",
+      "kimi-coding"
+    ]
+  },
+  "pi_bin": "pi",
+  "reason": "8 ready, 0 not_ready, 0 invalid; exit codes match statuses (names/statuses only)",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:52:25+00:00",
+  "verdict": "PASS"
+}

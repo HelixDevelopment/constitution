@@ -1,0 +1,37 @@
+{
+  "id": "P04",
+  "iteration": 2,
+  "observed": {
+    "collision_names": [],
+    "cwd": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+    "defaultProjectTrust": "ask",
+    "diagnostic_count": 7,
+    "limits": [
+      "extension-contributed skills not loaded (noExtensions)"
+    ],
+    "mode": "print",
+    "needles": {
+      "defaultProjectTrust_always": 1,
+      "defaultProjectTrust_never": 0,
+      "invalid_extra_skills": 2,
+      "trusted_project_skills": 1,
+      "untrusted_project_skills": 0
+    },
+    "paths": [
+      "/home/milosvasic/.pi/agent/skills/action-prefix-system/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/media-validator/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/multitrack/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/reporting-workable-items/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/scheduled-work-queue/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/session-sync/SKILL.md",
+      "/home/milosvasic/.pi/agent/skills/workable-item-lifecycle/SKILL.md"
+    ],
+    "project_trusted": false,
+    "skills_loaded": 1040
+  },
+  "pi_bin": "pi",
+  "reason": "7 skill diagnostics on pi's real startup path at this cwd (project trusted=False, 0 collisions)",
+  "repo": "/mnt/DATA7TB/claude-tmp/wt-pi-matrix",
+  "utc": "2026-12-07T20:51:50+00:00",
+  "verdict": "FAIL"
+}
