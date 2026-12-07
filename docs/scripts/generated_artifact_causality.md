@@ -1,5 +1,8 @@
 # generated_artifact_causality.py
 
+**Revision:** 1
+**Last modified:** 2026-12-07T14:34:44Z
+
 | Field | Value |
 |---|---|
 | Path | `scripts/gates/lib/generated_artifact_causality.py` |

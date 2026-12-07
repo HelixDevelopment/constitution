@@ -1,5 +1,8 @@
 # cm_generated_artifacts_single_writer_mutation_test.sh
 
+**Revision:** 1
+**Last modified:** 2026-12-07T14:34:44Z
+
 | Field | Value |
 |---|---|
 | Path | `scripts/gates/cm_generated_artifacts_single_writer_mutation_test.sh` |
