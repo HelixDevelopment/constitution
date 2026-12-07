@@ -4253,5 +4253,966 @@ default IS NOT a guard. Remedy: cm_gate_env_set
 HELIX_TEST_MODE or a trusted path, else FAILS CLOSED. Each migration
 must prove the gate verdict on the real tree is UNCHANGED before and
 after.</p>
+<h2
+id="con-648-no-machine-check-binds-the-four-mandated-status-documents-to-reality-an-absent-slsa-record-capability-matrix-readiness-tracker-or-request-ledger-was-invisible">CON-648
+— No machine check binds the four mandated status documents to reality:
+an absent SLSA record, capability matrix, readiness tracker or request
+ledger was invisible</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-648-stale-measurement.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> Conductor
+<strong>Obsolete-Details:</strong> Since: 2026-12-07; Reason:
+not-reproducible; Superseding-item: CON-648; Triple-check evidence:
+docs/mission/v77/evidence/CON-648-stale-measurement.txt</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>issue</code> on 2026-12-05T08:23:15Z <strong>Reported-By:</strong>
+Conductor</p>
+<p><strong>What (the report, verbatim):</strong> Measured 2026-12-05 on
+2cf6ae35. Four artefacts that the corpus mandates as the recorded state
+of this project did not exist: docs/security/SLSA_LEVEL.md (§11.4.246),
+docs/services/CAPABILITY_MATRIX.md (§11.4.254 boot invariants +
+offered/required capabilities), docs/PRODUCTION_READINESS.md (§11.4.260
+component x invariant x evidence tracker) and docs/requests/history.md
+(§11.4.208 operator-request ledger). A grep for each path across the
+whole tree found only anchor and mirror prose (Constitution.md,
+CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, groups/<em>,
+progressive/rules/</em>) and no file, and no gate asserted presence —
+the 215 gates and 1870 documents were all green while four mandated
+records of record were simply missing. That is the §11.4.205 ‘if nobody
+implemented the seam, would anything catch it?’ test failing in the
+documentation layer, and it is the same class as the measured 2026-07-22
+governance finding that prose does not bind, seams do. CON-670 created
+the four documents; this item covers the missing seams for them: a
+presence-and-freshness gate per document (file exists, §11.4.44 revision
+header present, its evidence pointers resolve, and for the request
+ledger the newest row is newer than the newest commit elsewhere in the
+tree), wired into the pre-build sweep and the §11.4.32 constitution-pull
+verifier. Acceptance: deleting any one of the four files, or removing an
+evidence pointer inside one, makes the sweep fail; a control needle
+proves the gate can see an absent file rather than reporting a silent
+zero.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> new gates;
+scripts/post_update_hook.sh; scripts/verify-all-constitution-rules.sh;
+the four documents themselves</p>
+<p><strong>Reproduction / context:</strong> UNKNOWN: not stated in the
+report — a reproduction MUST be established before any fix (§11.4.102 /
+§11.4.146 / §11.4.199 / §11.4.292)</p>
+<p><strong>Acceptance criteria:</strong> The reported behaviour is
+resolved AND proven by captured physical evidence on a clean deployment
+(§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard
+(§11.4.135).</p>
+<h2
+id="con-644-a-fresh-checkout-has-0-of-27-submodules-initialised-and-no-gate-reports-which-capabilities-that-removes">CON-644
+— A fresh checkout has 0 of 27 submodules initialised and no gate
+reports which capabilities that removes</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-644-stale-measurement.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> Conductor
+<strong>Obsolete-Details:</strong> Since: 2026-12-07; Reason:
+not-reproducible; Superseding-item: CON-644; Triple-check evidence:
+docs/mission/v77/evidence/CON-644-stale-measurement.txt</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>issue</code> on 2026-12-05T08:22:58Z <strong>Reported-By:</strong>
+Conductor</p>
+<p><strong>What (the report, verbatim):</strong> Measured 2026-12-05 on
+2cf6ae35 with git submodule status: all 27 declared submodules are
+uninitialised (every row carries the ‘-’ prefix),
+e.g. submodules/llmctl, submodules/containers,
+submodules/claude_toolkit, submodules/continuum, submodules/docs_chain,
+submodules/design-toolkit, submodules/anti_bluff,
+submodules/helix_perf_cache. The declared/linked count of 27/27 is what
+the Submodules badge checks (scripts/badges/compute_badges.sh –facts
+prints SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27), which is a
+.gitmodules-vs-gitlink consistency check and NOT an initialisation
+check; the badge therefore reads green while none of the capability
+behind those 27 repositories is present. Concrete downstream effects
+measured on this tree: scripts/jev/* requires llmctl and
+claude-providers for the decision layer (§11.4.277-§11.4.291), so the
+decision layer is unavailable; the CHANGELOG entry for 2026-12-05
+records that claude_toolkit’s jev-gate.sh ‘is not checked out in this
+worktree’ so its live failover evidence could not be re-run;
+scripts/codegraph requires the codegraph CLI, submodules/containers is
+required by the PenPot/design stack (§11.4.220). Nothing in
+scripts/gates asserts ‘capability X is registered but its submodule is
+absent, therefore record the capability as unavailable’ — the absence is
+silent until something fails. Fix: a gate that, per declared capability
+(see docs/services/CAPABILITY_MATRIX.md), resolves the required
+submodule and reports PRESENT/ABSENT with the capability’s status, so an
+uninitialised tree yields an explicit ‘capabilities unavailable’ list
+rather than a green badge. Acceptance: on this exact worktree the gate
+names llmctl, containers, claude_toolkit and every other
+required-but-absent repository and the affected capabilities, and exits
+non-zero in a mode where those capabilities are claimed.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> new gate over
+.gitmodules vs git submodule status vs required-capability map;
+docs/services/CAPABILITY_MATRIX.md; scripts/badges/compute_badges.sh
+(Submodules badge semantics)</p>
+<p><strong>Reproduction / context:</strong> UNKNOWN: not stated in the
+report — a reproduction MUST be established before any fix (§11.4.102 /
+§11.4.146 / §11.4.199 / §11.4.292)</p>
+<p><strong>Acceptance criteria:</strong> The reported behaviour is
+resolved AND proven by captured physical evidence on a clean deployment
+(§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard
+(§11.4.135).</p>
+<h2
+id="con-443-drift-seam-checks-do-not-run-on-the-pull-request-landing-path-github-pr-merges-bypass-land_vehicle.sh-publish-step-6b">CON-443
+— Drift-seam checks do not run on the pull-request landing path (GitHub
+PR merges bypass land_vehicle.sh publish step 6b)</h2>
+<p><strong>Status:</strong> Completed (→ Fixed.md)
+<strong>Type:</strong> Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-443-closeable-measurement.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> reproduced-host-fixture — REPRODUCED —
+surface host-only — evidence
+<code>docs/qa/pr_path_drift_2026_11_16/red/repro_run1.txt</code> —
+red-command
+<code>bash docs/qa/pr_path_drift_2026_11_16/tools/repro_pr_path.sh.txt &lt;clone at 1dfbb4d1&gt; &lt;out&gt; stale</code>
+— green-command
+<code>bash docs/qa/pr_path_drift_2026_11_16/tools/repro_pr_path.sh.txt &lt;clone at 695de4d9&gt; &lt;out&gt; stale</code>
+— env
+<code>host fixture: local bare forge cloned from main 1dfbb4d19bdd3b3e482d45814a9b9ad831f1c730; PR head 77c4952051b12704b199b815710e2895a083e5da</code>
+— signature
+<code>RESULT LANDED-STALE (forge_main_badge_check_rc=1 on merge 79744a48)</code>
+— updated 2026-11-16T21:15:33Z — by <code>fixer-con443</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>no PR-side entry point ran the step-6b drift checks: the check list and runner lived only inside land_vehicle.sh publish; toggling the cause (pr_landing_check.sh present, same repro) flips LANDED-STALE to REFUSED</code>
+— evidence
+<code>docs/qa/pr_path_drift_2026_11_16/green/repro_stale_run1.txt</code>
+— updated 2026-11-16T21:15:33Z — by <code>fixer-con443</code></p>
+<p>Fix in a vehicle (PROVISIONAL, not landed, not verified):
+scripts/release/pr_landing_check.sh runs the step-6b checks through the
+shared library scripts/release/lib/landing_drift_checks.sh, commit
+695de4d9; evidence docs/qa/pr_path_drift_2026_11_16/. Not enforced: a
+forge merge made without running the script is not refused by anything
+in this repository (no CI, section 11.4.156). Class inventory:
+docs/qa/pr_path_drift_2026_11_16/class_inventory.md (tag_and_release.sh
+runs the badge check only: follow-up). A second commit on the same
+vehicle adds D14/D14b (the lander fast-forward landing path, which no
+earlier D case took) and P15 (the PR binding LDC_REF=HEAD); mutant table
+docs/qa/pr_path_drift_2026_11_16/mutants/mutants.tsv.</p>
+<h2
+id="con-496-declare-pull-request-delivery-11.4.297-for-this-repository-and-its-own-submodules-operator-decision-2026-11-16">CON-496
+— Declare pull-request delivery (§11.4.297) for this repository and its
+own submodules (operator decision 2026-11-16)</h2>
+<p><strong>Status:</strong> Completed (→ Fixed.md)
+<strong>Type:</strong> Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-496-closeable-measurement.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> AI</p>
+<p>What: the operator decided on 2026-11-16 (interactive question,
+relayed) that this repository switches to pull-request delivery under
+§11.4.297, merged by the author agent, recursively for every own
+submodule. Scope: config/delivery.conf (the §11.4.297(A) declaration,
+DATA only), docs/guides/pr_delivery_landing_guide.md (landing procedure
+with exact commands), README link, evidence
+docs/qa/pr_delivery_decision_20261116/. Acceptance: declaration present
+with every §11.4.297(A) key; CM-PR-DELIVERY-ACCOUNT-NAME-FREE PASS with
+the config; guide reachable from README; open questions reported to the
+operator. Known blocker: the reviewer list holds only the author
+account, so §11.4.297(D)(2) makes every delivery end non-zero (open
+question Q1). Class: gate-logic / declaration; nothing ENFORCED;
+PROVISIONAL. Open questions for the operator (none answered by the
+agent): Q1 author-only reviewer list: does merge condition (C)(2)(c)
+hold when (D)(2) leaves no requestable reviewer, or must a second
+authoring account or a second reviewer account be configured, or
+§11.4.297(D)(2) amended by a recorded decision? Q2 where is the per-PR
+source-correctness GO record kept? Q3 confirm PR mode, reviewer list,
+branch prefix and upstream list for each of the 10 own submodule
+repositories in own_repositories. Q4 should the GitHub repository allow
+only merge commits and should the main ruleset require pull requests
+(platform changes not made; merge settings unreadable with the current
+token)? Q5 which tool-written ledger paths (tool_written_paths is
+empty)? Q6 merge window value (24 h is a placeholder)? Q7 fix for the
+account-name gate gap CON-497? Q8 keep the extra keys pr_repository,
+pr_assignees, decision_date, own_repositories in the declaration? Q9 is
+the shared_single_files list right? Q10 install a local direct-push
+guard (expected or enforced)? Landing form recommended and recorded:
+merge-commit (PRs 7, 8, 9 measured as merge commits whose second parent
+is the PR head). Round 2 (2026-11-16, operator decisions
+OPD-2026-11-16-PR-DELIVERY-R2, relayed, paraphrased): Q1 answered by
+decision (1): agent creates, self-reviews and merges, PRs assigned to
+the owner account; the author-only reviewer point is reported and the
+delivery ends non-zero, the agent still merges when every other
+condition holds; recorded as a consumer departure
+(author_only_reviewer_policy=report-and-merge), follow-up question
+CON-498. Q6 answered: merge window none. Q7 answered: CON-497 fixed in
+this vehicle. Q8 answered: the extra keys stay; the gate test pins that
+they parse. Answered conservatively by the agent and still UNCONFIRMED
+(operator may narrow or change): Q2 GO record = a pull-request comment
+naming the reviewed head, never committed into the task branch (whether
+a committed copy under docs/qa/&lt;id&gt;/ is also wanted is open); Q9
+shared_single_files widened to the tracker and its rendered docs, canon
+and four mirrors, index, rule catalogue, deferral ledger, README; Q10
+direct_push_guard stays off (no guard exists; installing one needs
+consent); Q5 tool_written_paths stays empty (candidates
+docs/workable_items.db and rendered Issues/Fixed docs listed in the
+config); Q3 every own submodule in pr mode with this file’s values, each
+submodule’s own upstream list and merge-method settings unmeasured. Q4
+(GitHub merge-method settings, ruleset requiring pull requests)
+unchanged: platform changes not made. Evidence
+docs/qa/pr_delivery_decision_20261116/r2/.</p>
+<h2
+id="con-046-auto-commit-tooling-downgraded-the-containers-submodule-pin-724d818-restored-in-84084a2">CON-046
+— auto-commit tooling downgraded the Containers submodule pin (724d818);
+restored in 84084a2</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-046-closeable-measurement.txt
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/mission/v77/evidence/CON-046-closeable-measurement.txt</code>
+— red-command
+<code>git -C submodules/containers merge-base --is-ancestor 5ea870a 22b49707f9bb3175ec51ee259032b1d4fd9d0dc6</code>
+— green-command
+<code>git -C submodules/containers merge-base --is-ancestor 5ea870a ec32935dbed61806b2d8b65c2ad31c5fddbe02da</code>
+— env <code>host git, repository tree at HEAD 7b1b6669</code> —
+signature <code>containers gitlink does not contain 5ea870a</code> —
+updated 2026-12-07T13:33:11Z — by <code>AI-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>auto-commit 724d818 moved the containers gitlink to 22b4970, an ancestor of the restored 5ea870a, so a submodule update at that revision would have downgraded the checked-out containers code</code>
+— evidence
+<code>docs/mission/v77/evidence/CON-046-closeable-measurement.txt</code>
+— updated 2026-12-07T13:33:11Z — by <code>AI-agent</code></p>
+<p>Operator auto-commit 724d818 regressed submodules/containers from
+5ea870a to 22b4970 (an ancestor); restored in 84084a2. Investigate the
+cause first (§11.4.102), then make the auto-commit tooling not downgrade
+submodule pins (§11.4.288(D)).</p>
+<p><strong>Review history (vehicle/con046, defensive hardening per
+§11.4.115(G); the item stays OPEN and UNREPRODUCED for the real tool,
+§11.4.292(D)):</strong> The vehicle ships the pre-commit gate
+scripts/gates/cm_submodule_pin_not_downgraded.sh, its paired mutation
+test and the hook scripts/hooks/pre-commit-submodule-pin-not-downgraded
+(not installed). Review round 5
+(docs/qa/con046_review/review_con046_r5.md) returned NO-GO at R_max = 5
+with one blocking finding, R5-1 (six reviewer mutants NM1-NM5 and NM9
+survived the suite). Operator decision, recorded 2026-11-05
+(AskUserQuestion, §11.4.66, §11.4.276(E)(3) and (G)): extend the review
+budget for CON-046 by ONE round, R_max = 6 for this item only. Round 6
+adopts the reviewer’s killers and mutants, adds a class inventory with
+one fixture and one mutant per guard, fixes R5-3 with plumbing
+diff-index, documents R5-4 and R5-5 as residuals, and re-mints the
+–range follow-up as CON-083. Round 6
+(docs/qa/con046_review/review_con046_r6.md) returned NO-GO: 12 real
+reviewer mutants survived (R6-1, R6-2) in a class that recurred for
+three rounds. Operator decision 2026-11-05 (AskUserQuestion): replace by
+a new structural item, CON-146, with a fresh review budget; the –range
+follow-up is re-minted as CON-147 (main had assigned CON-083 to another
+item). (Ids re-minted 2026-11-11 against main 2e8cfb90, where CON-108
+and CON-109 are other items: structural round CON-108 -&gt; CON-146,
+–range follow-up CON-109 -&gt; CON-147, §11.4.214.) Round 7, the first
+review of the structural round
+(docs/qa/con046_review/review_con046_r7.md), returned NO-GO: the gate
+honoured a commit-graph (R7-1), three claimed equivalent mutants were
+not equivalent (R7-2), five further reviewer mutants RV7-01..05 survived
+(R7-3), the dynamic lint had no control needle (R7-4), the suite was
+date-dependent across midnight (R7-7), the suite was red on its own
+subject (R7-8) and job dirs were kept (R7-9). Operator decision
+2026-11-10, verbatim: “Keep running rounds until GO is reached!” The
+same bar applies to every round. Round 8 (CON-146, commit 420551e4 on
+the vehicle): core.commitGraph=false in the gate; the four round-7
+probes and RV7-01..05 adopted verbatim; member mutants generated
+mechanically (cm_submodule_pin_not_downgraded_members.py, 118 viable),
+each killed or mapped to a differential equivalence proof; date-crossing
+jobs are INCONCLUSIVE and re-run, never killed; count and message
+changes count as ch; the dynamic lint has a control needle; job dirs are
+deleted after their result. Round 8 full runs
+(docs/qa/con046_review/r8_runs/, SHA256SUMS): run 0 on 122fc249
+(2026-11-11 02:51-04:36) gave 408 mutants, killed 375, survived 2
+(root-default-wrong, checkout-check-dropped) and 3 dynamic-lint
+findings; fixed in 5834ce3d (fixtures ROOTNEST and SUBBROKEN; need of
+I085, I085b, I144b corrected with the argument in the row). Runs 1-3 on
+5834ce3d, persistent disk, each inside 2026-11-11 (04:49-06:21,
+06:21-07:52, 07:52-09:24): 408 mutants, killed 377, survived 0,
+equivalent-with-proof 30, inconclusive 0, dynamic lint findings 0, rc 0;
+the three logs are byte-identical apart from their start/end/date lines.
+Round 9 (CON-146): round-8 review NO-GO addressed (F1-F6, see CON-146);
+full screen 421 mutants, killed 394, survived 0, equivalent-with-proof
+26, inconclusive 0, rc 0 (docs/qa/con046_review/r9_runs/). Status:
+awaiting the round-9 independent review.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> auto-commit
+tooling (UNKNOWN: location); submodules/containers;
+scripts/gates/cm_submodule_pin_not_downgraded.sh;
+scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh;
+scripts/hooks/pre-commit-submodule-pin-not-downgraded;
+scripts/gates/cm_submodule_pin_not_downgraded_inventory.tsv Id map
+2026-11-11 (against main fc57ad0c, §11.4.214): the structural-round item
+called CON-146 above is now CON-194, and the –range follow-up called
+CON-147 is now CON-195; main uses CON-146 and CON-147 for other items.
+The text above keeps the ids it was written with. Round 10 (CON-194):
+round-9 review NO-GO addressed (N1-N5, see CON-194); 14 new killer
+mutants (RV9-02, RV9-05, RV9-10, RV9-11 verbatim) killed, RED evidence
+in docs/qa/con046_review/r10_redgreen/; three full screens pending at
+handback. Status: awaiting the round-10 independent review. Id map
+2026-11-11 (against main f25acdee, §11.4.214): the structural-round item
+called CON-194 above is now CON-280, and the –range follow-up called
+CON-195 is now CON-281. The text above keeps the ids it was written
+with. Main’s copy of this description had been reduced to its title
+(history rows 420/422, 2026-11-11 14:50); this merge restores the
+vehicle’s full text, which contains the original description unchanged.
+Round 11 (CON-280): round-10 review NO-GO addressed (F1-F7 and the
+structural site table, see CON-280); three full screens in
+docs/qa/con046_review/r11_runs/. Status: awaiting the round-11
+independent review. Round 11 screen-3 follow-up (2026-11-13): screen 3
+on 7bdffcf6 failed four equivalence claims as killed; measured cause:
+the session scope hit pids.max during a foreign fork storm and a refused
+fork changed a job vector (not the date). The mutation test now treats a
+resource failure as INCONCLUSIVE (self-test selftest-resource-failure,
+RED with the fix disabled) and pins every date to one injected instant
+SUITE_NOW (needle RED before the pin); evidence in
+docs/qa/con046_review/r11_runs/screen3_diagnosis/. Three full screens on
+ONE calendar day (2026-11-14, injected clock 2026-11-14T12:00:00Z) on
+the fixed head 0aaf3f95, each 484 mutants plus 2 self-tests (the log
+line prints 486): killed 458, survived 0, equivalent-with-proof 26,
+inconclusive 0, rc 0; logs and SHA256SUMS in
+docs/qa/con046_review/r11_runs/ (the 2026-11-13 set and the runs cut by
+host reboots are kept under superseded_0aaf3f95_*). Status: awaiting the
+round-11 independent review. Round 12 (2026-11-15, review r11 NO-GO, F1
+important): two AUTHNORM fixtures give each NFC call of the authoriser
+normalisation its own killer; the reviewer mutants RVR11-01..07 are
+adopted verbatim and killed; the member generator gains a NORM kind (5
+members); a control-needled census covers every normalisation, casing
+and locale path. Gate and hook byte-identical to 0aaf3f95. The round-11
+count is 484 mutants + 2 self-tests. Targeted set (48) three times on
+892aa4ea, identical: killed 20, survived 0, equivalent-with-proof 26,
+inconclusive 0, rc 0; full screens 1 and 2 on 892aa4ea: 496 mutants + 2
+self-tests, killed 470, survived 0, equivalent 26, rc 0; screen 3
+refused by the time guard (not three on one day). New finding N1 (not
+fixed): the bash =~ ranges of the item-id and item-prefix checks accept
+non-ASCII under en_US.UTF-8 (a CON-²³¹ waiver is WAIVED there, refused
+under C.UTF-8); needs a gate change and new screens. Evidence in
+docs/qa/con046_review/r12_runs/. Status: superseded by round 13. Round
+13 (2026-11-15, review r12 NO-GO, R12-1..R12-5 and N1): the authoriser
+identity is k(s)=NFKD(casefold(NFD(s))) followed by the UTS #39
+confusable skeleton from a pinned local table (ICU 78.2 confusables,
+sha256
+e5afc46b542187fb7c2955fb172c14e56798fae316f826ac3c2ddb0e3c9ee74f),
+iterated to a fixpoint (at most 8 rounds, measured maximum 3); a missing
+or unpinned table refuses (rc 5); an empty skeleton refuses (rc 3);
+casefold-only characters (163 in 18 classes) are covered by FOLD13CLS
+and FOLD13ALL; the gate and hook run their checks under LC_ALL=C (N1);
+the norm census gains tokens for [[ &lt; &gt; ]] compares, .strip() and
+unicodedata.category (R12-3); the 486 count is corrected to 484 mutants
++ 2 self-tests (R12-4); the unborn base uses git’s empty-tree id per
+object format instead of hash-object (UNBORN256 fixture). Merged onto
+main f67d926c; the git-env census reads git merge-base as a read.
+Evidence (gate-logic class, PROVISIONAL) in
+docs/qa/con046_review/r13_runs/. The round’s own targeted run found and
+fixed: RVX-05/V12 survivors (new Cf/Co/Cn authoriser fixtures), two NORM
+members that drop a redundant NFD of the skeleton (the calls removed;
+equal on all 1112064 scalar values), and three equivalence probes
+defined inside another function (moved). Targeted set on eb3dc44d six
+times (C, C.UTF-8, en_US.UTF-8, twice each), byte-identical logs: 103 =
+killed 92, survived 0, equivalent-with-proof 9, inconclusive 0, rc 0.
+Three full screens not run (owed). Status: awaiting the round-13
+independent review. Round 14 (2026-11-16, review r13 NO-GO,
+R13-1..R13-8; PROVISIONAL, gate-logic class): AUTHPOS14 puts 12
+category-C code points at the start, middle and end of an authoriser
+(RVR13-04 killed; a 22-variant per-position survey is all killed); the
+authoriser is also compared through the case-preserving UTS #39 skeleton
+(union with the caseless one; AIex/Alex refused; 0 split skeleton
+classes, +12 refusals of 38781 distinct name pairs = 0.0309%); U+2800
+and whitespace-only skeletons are refused as malformed (268 code points;
+other visible blanks are an open operator question); a HEAD that is not
+a commit is BLIND unless it names a ref that does not exist; the git-env
+census reads one-name symbolic-ref as a read (6 needles, 4 mutants
+killed) and has the <code>git merge x-base</code> needle; norm_census
+reports BLIND on a missing table; RVR13-01/05/13/15 killed,
+RVR13-02/07/09 and outer-k-dropped equivalent with proof. Targeted run:
+173 mutants, killed 158, survived 0, equivalent-with-proof 13,
+inconclusive 0. Evidence: docs/qa/con046_review/r14_runs/ (erratum to
+round 13 in ERRATUM_r13.md). The three full screens are still owed.</p>
+<p>Relayed operator decision, 2026-11-11 (record
+docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 1:
+for this item and any vehicle that carries it, review rounds continue
+until GO; every round past R_max 5 is a STRUCTURAL round (fresh fixer
+instance, class-wide enumeration, re-derived ground truth); the GO bar
+is unchanged (section 11.4.276(E)(3) recorded decision naming this
+item).</p>
+<p>Relayed operator decision, 2026-11-11 (record
+docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 6:
+after this item has its GO and has landed, installing the pin-gate
+pre-commit hook in the live checkout is authorised (chmod +x
+scripts/hooks/pre-commit-submodule-pin-not-downgraded; ln -s
+../../scripts/hooks/pre-commit-submodule-pin-not-downgraded
+.git/hooks/pre-commit). Not done by the record.</p>
+<p>Description restored 2026-11-12 by the tracker-intake vehicle
+(umbrella CON-540) from the CON-046 round-11 vehicle text (head
+7bdffcf6), per the operator decision of 2026-11-12 about 23:30 CET:
+restore the full CON-046 description via the engine; main’s reduction to
+the title was not intended. The two relayed operator decisions of
+2026-11-11 that main carried (decision 1 and decision 6) are kept
+above.</p>
+<p>Relayed operator decision, 2026-11-12 about 23:30 CET (record
+docs/operator_decisions/2026-11-12_relayed_decisions.md, decision 2):
+let the third full screen finish, then rerun all three screens on one
+calendar day (the current run crosses midnight); restore this
+description through the engine (done by the tracker-intake vehicle, see
+above). Not executed by the record. The docs/qa/con046_review/ paths
+cited above are files of the con046 vehicle (head 7bdffcf6); they are
+not on main 02c10935 and resolve only after that vehicle lands.</p>
+<p>Foreign ids (con046 vehicle namespace, written before each re-mint;
+on this tracker these numbers are other items or do not exist): CON-083,
+CON-108, CON-109, CON-146, CON-147, CON-194, CON-195, CON-280,
+CON-281</p>
+<p>Lander follow-up (2026-11-17, link only, PR #22 review r14):
+R14-W1/T1/U1 a look-alike of the producer is waived through white space
+and combining marks; a reviewer mutant survives; the Unicode database is
+not pinned. The R14-C1 reviewer patch (quoted symbolic-ref writes) was
+applied at the landing (merge d6b1b5d7); the SYMREF_READ mutants that
+remove |–no-recurse or turn the first + into still survive (new
+item).</p>
+<h2
+id="con-638-deepwiki-ask-deepwiki-badge-auto-inserted-for-every-constitution-consumer-only-when-the-repo-is-verified-indexed">CON-638
+— DeepWiki ‘Ask DeepWiki’ badge auto-inserted for every Constitution
+consumer, only when the repo is verified indexed</h2>
+<p><strong>Status:</strong> Implemented (→ Fixed.md)
+<strong>Type:</strong> Feature <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-638-closeable-measurement.txt
+<strong>Severity:</strong> high <strong>Created-By:</strong>
+Conductor</p>
+<p>Constitution setup/pull and periodic actions insert the Ask DeepWiki
+badge into a consumer’s main README, pointing at that project’s own
+DeepWiki URL, ONLY when the main repo or one of its declared upstreams
+is verified indexed via the DeepWiki MCP endpoint (the web UI is
+bot-gated and cannot discriminate). Badge IMAGE is shields.io so it
+renders; detection ‘cannot determine’ is an honest SKIP, never a
+negative verdict.</p>
+<h2
+id="con-647-the-readiness-badge-is-a-composite-of-the-other-badges-not-the-11.4.260-invariant-set-and-no-machine-gate-reads-the-component-x-invariant-ledger">CON-647
+— The readiness badge is a composite of the other badges, not the
+11.4.260 invariant set, and no machine gate reads the component x
+invariant ledger</h2>
+<p><strong>Status:</strong> Completed (→ Fixed.md)
+<strong>Type:</strong> Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-647-closeable-measurement.txt
+<strong>Severity:</strong> Medium <strong>Created-By:</strong>
+Conductor</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>issue</code> on 2026-12-05T08:23:14Z <strong>Reported-By:</strong>
+Conductor</p>
+<p><strong>What (the report, verbatim):</strong> Measured 2026-12-05 on
+2cf6ae35 by running scripts/badges/compute_badges.sh –print: the
+Readiness badge reads ‘readiness-ready-green’ while
+docs/qa/release-evidence/ does not exist and no §11.4.40 retest record
+and no §11.4.185 manual-QA confirmation exist for this tree. The colour
+is correct per its own contract — docs/BADGES.md states ‘Readiness:
+composite per §11.4.259(D): green only when every other badge is green’
+and every OTHER badge (Version, Anchors, Groups, Gates 215/215 paired,
+Mutation 221, Progressive 312 rules, Submodules 27/27 linked, Twins 7/7
+current) is green — so the gauge measures build health, NOT the ten
+§11.4.260 production-readiness invariants whose source of truth is
+docs/PRODUCTION_READINESS.md (created by CON-670). Two distinct things
+share one word and a reader takes the stronger meaning. Fix: (1) a
+machine gate CM-PRODUCTION-READINESS-TRACKER-PRESENT that parses
+docs/PRODUCTION_READINESS.md and fails when a cell is green without an
+evidence pointer satisfying the §11.4.226 evidence-class floor for its
+defect layer; (2) either derive the Readiness badge from that tracker
+(green only when every invariant is green for every shipped component)
+or rename the current badge so it cannot be read as production
+readiness; (3) the tracker is already registered as the source of truth
+for the gauge by §11.4.260, so the gate is the missing seam, not a new
+doctrine. Acceptance: the gate fails on a seeded tracker with a green
+cell and no evidence pointer, and the README badge’s alt text or its
+derivation no longer implies the invariant set is satisfied.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+docs/PRODUCTION_READINESS.md; scripts/badges/compute_badges.sh;
+docs/BADGES.md; new gate
+scripts/gates/cm_production_readiness_tracker_present.sh + paired
+mutation test</p>
+<p><strong>Reproduction / context:</strong> UNKNOWN: not stated in the
+report — a reproduction MUST be established before any fix (§11.4.102 /
+§11.4.146 / §11.4.199 / §11.4.292)</p>
+<p><strong>Acceptance criteria:</strong> The reported behaviour is
+resolved AND proven by captured physical evidence on a clean deployment
+(§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard
+(§11.4.135).</p>
+<h2
+id="con-651-the-tracker-exporter-drops-the-11.4.44-revision-header-from-the-generated-summaries">CON-651
+— The tracker exporter drops the 11.4.44 revision header from the
+generated summaries</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-651-closeable-measurement.txt
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/mission/v77/evidence/CON-651-closeable-measurement.txt</code>
+— red-command
+<code>git show 58200c70^:docs/Issues_Summary.md | grep -c '^\*\*Revision:\*\*'</code>
+— green-command
+<code>grep -c '^\*\*Revision:\*\*' docs/Issues_Summary.md</code> — env
+<code>host git, repository tree at HEAD 7b1b6669</code> — signature
+<code>docs/Issues_Summary.md carries no **Revision:** header line</code>
+— updated 2026-12-07T13:33:47Z — by <code>AI-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>the tracker export dropped the §11.4.44 revision header from both generated summaries</code>
+— evidence
+<code>docs/mission/v77/evidence/CON-651-closeable-measurement.txt</code>
+— updated 2026-12-07T13:33:47Z — by <code>AI-agent</code></p>
+<p>Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the
+canonical document-sync engine (scripts/reporting/report_item.sh, which
+invokes the configured sync_command
+‘scripts/workable-items/bin/workable-items export –db
+docs/workable_items.db –out-dir docs –no-formats’) regenerated
+docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44
+header: the committed versions began ‘# Issues_Summary’ then
+‘<strong>Revision:</strong> 23’ and ‘<strong>Last modified:</strong>
+2026-12-04T21:39:08Z’ (and ‘# Fixed_Summary’ with Revision 17), and
+after the export those two lines were gone (git diff HEAD~1 –
+docs/Fixed_Summary.md shows exactly ‘-<strong>Revision:</strong> 17 /
+-<strong>Last modified:</strong> …’ as the only removals).
+docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is
+specific to the two SUMMARY generators, not to the exporter as a whole.
+Consequences: §11.4.44 requires every IN-scope tracked Markdown document
+to carry the header, and §11.4.53/§11.4.19 make these summaries
+mandatory companions regenerated on every change — so the canonical,
+mandated path (regenerate from the DB) produces a document that violates
+a pre-build gate, and the only way to keep the gate green is to
+hand-author a header the generator will strip again on the next run.
+scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED
+with ‘no §11.4.44 Revision header within the first 40 lines — nothing
+written (this script never creates a header)’. Fix: make the summary
+generation emit the header (revision carried forward and incremented,
+timestamp set at generation), so that regeneration is idempotent with
+respect to §11.4.44; add a paired regression test that runs the export
+twice and asserts the header survives with a rising revision; and add
+the header assertion to the summary generator’s own gate rather than
+relying on a downstream check. Acceptance: the export, run twice on the
+same tree, leaves both summaries with a §11.4.44 header and a strictly
+increasing Revision, and no human hand-edit is needed to keep the
+pre-build sweep green.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items (export/summary generator);
+docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
+the summary gate</p>
+<h2
+id="con-652-full-suite-tree_ident-the-submodule-foreach-command-became-two-argv-entries-in-a-lint-change-so-every-checkout-with-an-initialised-submodule-reports-dirtyunknown-partial-dirty-tree-rc-10-never-a-11.4.40-retest">CON-652
+— full-suite tree_ident: the submodule foreach command became TWO argv
+entries in a lint change, so every checkout with an initialised
+submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a
+11.4.40 retest)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-652-closeable-measurement.txt
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+(Claude Opus 5, worker) <strong>Assigned-To:</strong> AI
+<strong>Reproduction:</strong> reproduced-host-fixture — REPRODUCED —
+surface host-only — evidence
+<code>docs/mission/v77/evidence/CON-652-closeable-measurement.txt</code>
+— red-command
+<code>git show 1ea5e59c^:scripts/full_suite/run_full_suite.py | grep -c 'ONE argv entry (CON-652)'</code>
+— green-command
+<code>grep -c 'ONE argv entry (CON-652)' scripts/full_suite/run_full_suite.py</code>
+— env <code>host git, repository tree at HEAD 7b1b6669</code> —
+signature
+<code>run_full_suite.py submodule-foreach argv site passes more than one argv entry</code>
+— updated 2026-12-07T13:33:47Z — by <code>AI-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>the submodule-foreach invocation passed the command and its arguments as separate argv entries instead of one</code>
+— evidence
+<code>docs/mission/v77/evidence/CON-652-closeable-measurement.txt</code>
+— updated 2026-12-07T13:33:47Z — by <code>AI-agent</code></p>
+<p>Commit fce6556f (a ruff lint cleanup claiming behaviour proven
+unchanged) wrapped the two implicitly concatenated literals of
+tree_ident’s git submodule foreach command in parentheses INSIDE the
+argv list, so git received two arguments instead of one; git
+concatenates them into a broken sh -c command, foreach returns 128,
+tree_ident fail-closes to dirty=unknown and main() returns
+PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised
+submodule, so no such run can ever be a section 11.4.40 full retest.
+Reproduced in isolation on a clean two-commit fixture with one submodule
+(sub dir): two args -&gt; rc 128 ‘run_command returned non-zero status’;
+one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
+assertion reaches rc 10 for this reason.</p>
+<h2
+id="con-523-con-443-review-f2-drift-checks-run-from-the-candidate-tree-so-a-pull-request-that-rewrites-its-own-check-passes-while-stale-state-the-limit-and-consider-running-the-base-trees-copy">CON-523
+— CON-443 review F2: drift checks run from the candidate tree, so a pull
+request that rewrites its own check passes while stale; state the limit
+and consider running the base tree’s copy</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-523-duplicate-of-CON-446.txt
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+<strong>Obsolete-Details:</strong> Since: 2026-12-07; Reason:
+duplicate-of; Superseding-item: CON-446; Triple-check evidence:
+docs/mission/v77/evidence/CON-523-duplicate-of-CON-446.txt</p>
+<p>What: review F2 (minor, process-doc; the caller may grade it a
+security surface under section 11.4.276(G.2)).
+scripts/release/pr_landing_check.sh (and the lander) run each drift
+check from the candidate tree, so a pull request that changes a check
+can pass while stale: reviewer bypass B5
+(/mnt/DATA1TB/claude-work/scratch/rev443.6DcUhl/review/bypass.log)
+replaced the badge check by a symlink to a no-op script plus a stale
+marker and got RESULT: PASS. The Limits section of
+docs/qa/pr_path_drift_2026_11_16/README.md does not state it.
+Acceptance: the limit stated in the tool’s documentation; then either
+run the base tree’s copy of each DRIFT_CHECKS script as well (both must
+pass), or flag any pull request that touches a DRIFT_CHECKS script for
+explicit reviewer attention; a RED case of the B5 shape first. Related:
+CON-443. Source: independent review
+/mnt/DATA1TB/claude-work/scratch/rev443.6DcUhl/review/REVIEW.md (outside
+the repository; sha256
+cc212d7e5c4920d907f7033a82c1d0a85af31a8f94740ae50daa6346dbd57d51;
+directory SHA256SUMS sha256
+04dc8138780b45e24389c116741af9ac551eed651bb97e685d16728029d7ee78,
+verified by the lander 2026-11-17), verdict GO-with-follow-ups of the
+CON-443/CON-444 vehicle head f27f64c5, landed on main by merge 22de662c.
+Follow-up per section 11.4.276(G.2); not re-run by the lander.</p>
+<h2
+id="con-553-multiforge-r4-follow-up-u3-the-fg_scrub-multi-line-test-checks-substrings-not-the-exact-output-so-reviewer-mutants-v2-lines-joined-by-a-space-and-v3-blank-lines-dropped-survive">CON-553
+— Multiforge r4 follow-up U3: the fg_scrub multi-line test checks
+substrings, not the exact output, so reviewer mutants V2 (lines joined
+by a space) and V3 (blank lines dropped) survive</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-553-duplicate-of-CON-413.txt
+<strong>Severity:</strong> Low <strong>Created-By:</strong> Conductor
+<strong>Obsolete-Details:</strong> Since: 2026-12-07; Reason:
+duplicate-of; Superseding-item: CON-413; Triple-check evidence:
+docs/mission/v77/evidence/CON-553-duplicate-of-CON-413.txt</p>
+<p><strong>What:</strong> U3 does not pin the line structure of
+fg_scrub’s multi-line output; V2 and V3 do not leak but break the
+claimed property that every line is kept. Class test-instrumentation,
+minor (finding 1). Fix direction: compare U3 with the exact expected
+text, newlines included; add a blank line and a trailing newline to the
+input.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> scripts/forge
+credentials library fg_scrub and its credentials test (test U3)</p>
+<p><strong>Reproduction / context:</strong> Reviewer mutants V2 and V3
+ran against the credentials suite (222 passed) and SURVIVED; V1 killed
+by U3.</p>
+<p><strong>Acceptance criteria:</strong> Exact-output assertion; V2 and
+V3 killed; credentials suite green; independent review.</p>
+<p>Parent / links: multiforge vehicle round 4 (bundle
+mf_r4_bundle.6mLoJd/multiforge_r4.bundle (ephemeral: a
+session-scratchpad file, not kept) head 380ad64a, spot-check review
+docs/qa/tracker_intake_2026_11_12/sources/review_multiforge_r4.md,
+verdict GO-with-follow-ups); umbrella CON-540 Duplicate check (section
+11.4.214): DISTINCT. Method: every open item compared by title and
+description word overlap and by shared file names
+(docs/qa/tracker_intake_2026_11_12_v2/inventory/). Origin:
+tracker-intake vehicle 2026-11-12 (sections 11.4.202, 11.4.210,
+11.4.148, 11.4.197, 11.4.214); intake only, not a fix. Ids minted here
+on base 02c10935 are re-minted by the lander if they collide (section
+11.4.214).</p>
+<h2
+id="con-450-con-402-git-env-scrub-preamble-in-fc_supervisor.py239-240-breaks-the-fastcycle-path-operation-census-test_fc_safepath_v4r12..v4r15-fail-on-main-audit-f1">CON-450
+— CON-402 git-env scrub preamble in fc_supervisor.py:239-240 breaks the
+fastcycle path-operation census; test_fc_safepath_v4r12..v4r15 FAIL on
+main (audit F1)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con450_census_fstring_fix/README.md <strong>Severity:</strong>
+High <strong>Created-By:</strong> AI <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con450_census_fstring_fix/census-before-RED.txt</code> —
+red-command
+<code>FC_SUP_UNDER_TEST=scripts/fastcycle/cycle/fc_supervisor.py FC_BR_UNDER_TEST=scripts/fastcycle/cycle/baseline_replay.sh python3 &lt;HEAD census&gt;</code>
+— green-command
+<code>FC_SUP_UNDER_TEST=scripts/fastcycle/cycle/fc_supervisor.py FC_BR_UNDER_TEST=scripts/fastcycle/cycle/baseline_replay.sh python3 scripts/fastcycle/tests/check_safepath_census.py</code>
+— env
+<code>host-only: linux, python3 3.14.4, repo HEAD bf7eb1a0 + working-tree census fix</code>
+— signature
+<code>exit=1, 6 VIOLATION rows (procfs f-string), 1 TypeError int(list) on SUMMARY</code>
+— updated 2026-12-07T15:47:31Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>b28a6afb (CON-689 ruff UP031 batch) rewrote the census' accepted % -form procfs paths into f-strings and transcribed len(bad) as int(bad)</code>
+— evidence
+<code>docs/qa/con450_census_fstring_fix/census-before-RED.txt</code> —
+updated 2026-12-07T15:47:23Z — by <code>AI</code></p>
+<p>What: audit F1 (regression). Commit 3281d92e (CON-402) inserted
+’import os as _ge_os’ plus the scrub loop at
+scripts/fastcycle/cycle/fc_supervisor.py:239-240;
+check_safepath_census.py fails closed on an import outside its modelled
+set (VIOLATION fc_supervisor.py:239 … PY_IMPORTS), so
+test_fc_safepath_v4r12, v4r13, v4r14 and v4r15 FAIL. The preamble also
+sits before ’import _signal as _early_sig’ (N6 early-signal design).
+Deterministic 3/3 FAIL at main 09d3ad2f, PASS at e90d4aea, FAIL at
+3281d92e. Related: CON-402 (parent cause), CON-403..CON-410 (other
+CON-402 fallout, not this defect). Release-blocking for a –include-heavy
+section 11.4.40 retest. Scope: fc_supervisor.py scrub placement and/or
+check_safepath_census.py modelled forms; N6 signal-window tests re-run.
+Reproduction: reproduced on the host by the auditor (bash
+scripts/fastcycle/tests/test_fc_safepath_v4r12.sh in a clone named
+constitution). Acceptance: the four safepath tests GREEN on main, N6
+tests GREEN, paired mutant that restores the unmodelled import is
+killed. Source: pre-release regression audit of main 09d3ad2f,
+/mnt/DATA1TB/claude-work/scratch/audit.YfaTde/out/AUDIT_FINDINGS_2026-11-16.md
+outside the repository (sha256
+726e4a0867c5c37dec72fbf45f7e2526bcc08721c478d5d450166d49b92a9c6d),
+gate-logic/host class (section 11.4.289).</p>
+<p>Commit map (section 11.4.214, link only; 2026-11-17): 88935fd4 (round
+1, labelled CON-402) belongs to this item. Round 4 of the fallout
+vehicle also fixes review finding R3-5 under this item:
+scripts/validation/git_env_class_census.py had the same reading defect
+as R3-1 (Python universal newlines and Python whitespace instead of
+bash’s), pre-existing since CON-402. The conductor ordered it fixed
+here, together with R3-1 as the review asked, so no separate item is
+minted: the root cause, the class and the fix are this item’s. Both
+censuses now read shell files as bash does (bytes, LF only, SPACE and
+TAB only) and refuse, fail-closed, every byte or construct outside a
+closed allow-list, plus any line 1 outside a closed shebang set. Round 5
+(review of round 4, R4-1..R4-4; PROVISIONAL, gate-logic): the census
+reads a file as its interpreter does: a Python coding cookie other than
+utf-8, a NUL, a continuation-led comment line and an unquoted heredoc
+body with a command substitution are refused or kept as code; a
+differential test (tests/test_git_env_census_differential.sh) compares
+the census with bash and Python. Reviewer mutants GM1, GM3, GM4 die. See
+docs/qa/con402_fallout_r5/README.md.</p>
+<p>Lander follow-up (2026-11-17, link only): the round-5 fallout fix
+(differential test against bash and Python, R4-1..R4-4, reviewer mutants
+GM1 GM3 GM4) is merged with main PROVISIONAL; the
+git_env_class_census.py conflict with main’s R11-C shape rule was
+resolved as a union by the lander (both needle sets kept; the NUL rule
+keeps round 5’s non-code-or-native-binary condition). The union is not
+independently reviewed. Round-5 note: subclauses_red failed under
+nohup-ignored signals and passes with default dispositions (open).</p>
+<h2
+id="con-423-history_secret_scan.sh-exact-match-pass-deadlocks-on-a-repository-with-a-few-thousand-blobs">CON-423
+— history_secret_scan.sh exact-match pass deadlocks on a repository with
+a few thousand blobs</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/secret_scanner_reverts_2026_12_07/run1.txt
+<strong>Severity:</strong> High <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/secscan_deadlock_2026_11_16/red_wchan_prefix.txt</code> —
+red-command
+<code>HSS_DL_TIMEOUT=60 bash tests/security/test_history_secret_scan_deadlock.sh (script sha256 e03c80988748a0cd)</code>
+— green-command
+<code>bash tests/security/test_history_secret_scan_deadlock.sh (fixed script, same test)</code>
+— env
+<code>host, clone of origin main bbdf4ac1, hermetic 8000-blob repository, fake gitleaks</code>
+— signature
+<code>case 1 rc=124; python3 matcher and git cat-file --batch both in wchan anon_pipe_write after 25 s</code>
+— updated 2026-11-16T14:22:15Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>all blob ids written to the cat-file stdin pipe before any stdout read; both pipe buffers fill. Toggling only that (ids from a file) removes the hang: green_wchan_fixed.txt shows the run finished within 25 s, and mutant DM1 (pipe write restored) hangs again</code>
+— evidence
+<code>docs/qa/secscan_deadlock_2026_11_16/green_wchan_fixed.txt</code> —
+updated 2026-11-16T14:22:15Z — by <code>AI</code></p>
+<p>What: the –keys-file exact-match pass of
+scripts/security/history_secret_scan.sh wrote every blob id into the
+stdin pipe of git cat-file –batch before it read any reply. With a few
+thousand blobs git fills its stdout pipe and stops reading stdin, the
+matcher fills the stdin pipe, and both wait for ever (observed on a real
+repository as a 2400 s timeout with 7,408 blob ids, about 300 KB).
+Scope: the exact-match matcher only; the gitleaks stage finishes first.
+Reproduction: tests/security/test_history_secret_scan_deadlock.sh builds
+a hermetic repository with 8000 blobs and runs the real script under
+timeout; on the unfixed script (sha256 e03c8098) case 1 fails with rc
+124 after 60 s, and /proc wchan of both the python3 matcher and git
+cat-file –batch reads anon_pipe_write
+(docs/qa/secscan_deadlock_2026_11_16/red_wchan_prefix.txt). Fix: the ids
+reach git from a regular file in the work directory, and every reply is
+checked against the requested id (a missing or wrong reply is exit 7).
+Acceptance: the same test passes 17/17 within the bound, twice with
+identical output hashes; 14 paired mutants including the re-introduced
+deadlock are killed; the existing 45-case suite still passes. Evidence
+is gate-logic class (§11.4.289); a run with the real gitleaks binary
+stays owed (CON-401).</p>
+<h2
+id="con-425-history_secret_scan.sh-a-refsreplace-entry-hides-a-secret-blob-from-the-exact-match-pass-and-from-gitleaks-con-423-review-new-1">CON-425
+— history_secret_scan.sh: a refs/replace entry hides a secret blob from
+the exact-match pass and from gitleaks (CON-423 review NEW-1)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/secret_scanner_reverts_2026_12_07/run1.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> reproduced-host-fixture — REPRODUCED —
+surface host-only — evidence
+<code>docs/qa/secscan_replace_2026_11_16/red_current_main.txt</code> —
+red-command
+<code>bash docs/qa/secscan_replace_2026_11_16/red_toggle.sh.txt &lt;checkout&gt; &lt;label&gt; (script sha256 d6bd918ef33e0dbf, origin main cc51c320); HSS_SCRIPT=&lt;main copy&gt; bash tests/security/test_history_secret_scan_replace.sh (3/17)</code>
+— green-command
+<code>same probe and bash tests/security/test_history_secret_scan_replace.sh on the fixed script (17/17)</code>
+— env
+<code>host, clone of origin main cc51c320, git 2.53.0, hermetic local repositories with refs/replace entries, fake gitleaks</code>
+— signature
+<code>blob replaced by a clean blob: --exact-only rc=0 MYKEY=0, scanner pass rc=0 findings=0; forced blob-&gt;tree replace: --exact-only rc=7, scanner rc=0 findings=0; a caller's GIT_NO_REPLACE_OBJECTS=1 has no effect (cleared by the git-env scrub)</code>
+— updated 2026-11-16T15:54:50Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>git honours refs/replace/* by default and clone --mirror copies them; the script scrubbed GIT_NO_REPLACE_OBJECTS and never set it, so cat-file --batch and the scanner's git log read the replacement. Toggling only the export of GIT_NO_REPLACE_OBJECTS=1 (fixed script minus that line, toggle_minus_export.txt) brings back MYKEY=0, findings=0 and rc=7; with it every fixture is found (green_fixed.txt)</code>
+— evidence
+<code>docs/qa/secscan_replace_2026_11_16/toggle_minus_export.txt</code>
+— updated 2026-11-16T15:54:50Z — by <code>AI</code></p>
+<p>What: scripts/security/history_secret_scan.sh honours replace refs,
+so a repository that carries refs/replace/&lt;secret-blob&gt; -&gt;
+&lt;clean-blob&gt; is scanned through the replacement. Measured by the CON-423
+review round 2 (rev2_secscan_dl_ev, SHA256SUMS verified):
+replace_probe.txt, –exact-only, mode=plain rc=1 MYKEY=1, mode=replaced
+rc=0 MYKEY=0 (secret not found, clean verdict); replace_log_probe.txt:
+the mirror keeps 1 replace ref, git log -p –all -m sees the fake 0
+times, with –no-replace-objects 1 time; rv16_probe.txt: a forced
+blob-&gt;tree replace makes cat-file –batch answer type tree for a blob
+id that –batch-check reports as blob. Pre-existing (not introduced by
+CON-423), source-defect, important; not fixed in the CON-423 landing.
+Fix idea: export GIT_NO_REPLACE_OBJECTS=1 right after the git-env scrub
+so every git call (mirror, cat-file, the scanner’s git log) reads the
+stored objects, and refuse or report replace refs. Scope:
+scripts/security/history_secret_scan.sh,
+tests/security/test_history_secret_scan.sh,
+tests/security/test_history_secret_scan_deadlock.sh,
+docs/guides/security_hardening_scripts.md. Reproduction:
+reproduced-host-fixture by the reviewer probes above (host-only).
+Acceptance: RED first with the review fixtures (replaced blob;
+blob-&gt;tree replace) on the current script, then GREEN with the secret
+found (exit 1) in both the exact-match pass and the scanner pass; paired
+mutant that drops the setting is killed.</p>
+<h2
+id="con-453-gitleaks_run_scan.sh-and-history_secret_scan.sh-git-attributes--diff-binary-any-attribute-source-and-textconv-hide-secrets-from-gitleaks-detect-false-pass-found-while-fixing-con-435-con-438-class">CON-453
+— gitleaks_run_scan.sh and history_secret_scan.sh: git attributes
+(-diff, binary, any attribute source) and textconv hide secrets from
+gitleaks detect, false PASS (found while fixing CON-435; CON-438
+class)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/secret_scanner_reverts_2026_12_07/run1.txt
+<strong>Severity:</strong> High <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
+host-only — evidence
+<code>docs/qa/gitleaks_attributes_2026_11_16/red/red_real_1.txt</code> —
+red-command
+<code>GLRS_GITLEAKS=&lt;gitleaks 8.30.1&gt; GLRS_SCRIPT=&lt;55b225f1 gitleaks_run_scan.sh&gt; HSS_SCRIPT=&lt;55b225f1 history_secret_scan.sh&gt; bash tests/security/test_history_read_time_hiding.sh (8/27)</code>
+— green-command
+<code>GLRS_GITLEAKS=&lt;gitleaks 8.30.1&gt; bash tests/security/test_history_read_time_hiding.sh on the fixed scripts (27/27, three identical runs)</code>
+— env
+<code>host, clone of origin main cb7008c4 plus the CON-435 bundle head 55b225f1, real gitleaks 8.30.1 (sha256 88f91962aa2f93ac), git 2.53.0, local fixture repositories with fake tokens built in Python</code>
+— signature
+<code>S: committed .gitattributes -diff or binary, info/attributes, core.attributesFile (repo, global, GIT_CONFIG_PARAMETERS), XDG attributes, GIT_ATTR_SOURCE, an empty textconv, a caller --log-opts, a merge-only secret, info/grafts and a fake shallow file all exit 0 with 0 findings; a really shallow clone exits 0 (gitleaks' git fails, 0 commits scanned). H: caller core.attributesFile, XDG attributes, GIT_ATTR_SOURCE exit 0; a shallow remote exits 0</code>
+— updated 2026-11-17T00:10:07Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>gitleaks detect reads history through git log -p (argv captured: log -p -U0 --full-history --all --diff-filter=tuxdb, or log -p -U0 &lt;caller opts&gt;). git log -p honours every diff-attribute source and textconv, walks grafts and shallow files, prints no merge diff without -m, and gitleaks exits 0 with no leaks when its git fails. Toggling only the forced options (mutants AM1-AM3, AM18-AM19), the graft and shallow exports (AM11-AM13), the caller-opts append (AM4-AM6) and the pre-flight (AM14) brings each miss back with the real binary</code>
+— evidence
+<code>docs/qa/gitleaks_attributes_2026_11_16/mutations/mut_real_1.txt</code>
+— updated 2026-11-17T00:10:07Z — by <code>AI</code></p>
+<p>What: gitleaks detect reads history through git log -p, and git
+honours diff attributes: a path marked -diff is shown as a binary
+change, so gitleaks never sees its added lines. Measured live with the
+real gitleaks 8.30.1 and git 2.53.0 on the CON-435-fixed
+scripts/gitleaks/gitleaks_run_scan.sh
+(docs/qa/gitleaks_replace_2026_11_16/probes/attributes_probe_result.txt):
+control repository with no attributes exit 1 with 2 leaks; the same
+repository with the caller’s GIT_CONFIG_GLOBAL naming a
+core.attributesFile that sets <em>.env -diff exit 0 PASS 0 leaks; a
+repository whose own committed .gitattributes holds </em>.env -diff,
+with a secret .env committed after it, exit 0 PASS 0 leaks. The
+committed case comes from the scanned history itself, so
+GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 (the CON-438 fix
+idea) do not cover it. Related: CON-438 (same class in
+scripts/security/history_secret_scan.sh, UNCONFIRMED there for the
+committed case; its scanner runs on a bare mirror), CON-435, CON-425.
+Scope: scripts/gitleaks/gitleaks_run_scan.sh and its tests; check
+history_secret_scan.sh too. Fix idea (UNCONFIRMED): pass a log option
+that forces text diffs (for example –log-opts with –text) or neutralise
+attributes, and confirm with the real binary. Reproduction:
+reproduced-live on the host by the probe above; the probe repositories
+are outside the repository. Acceptance: RED with the real gitleaks on
+both attribute cases, GREEN with the secret found, positive and negative
+controls, paired mutant that drops the fix killed. Source: CON-435 fixer
+run 2026-11-16, evidence docs/qa/gitleaks_replace_2026_11_16/. Re-minted
+at landing from the placeholder CON-PENDINGcon435 (section 11.4.214).
+Fix (PROVISIONAL, landed by the CON-438 class work, evidence
+docs/qa/gitleaks_attributes_2026_11_16/): both scanners append -m –text
+–no-textconv last to every log-opts, export
+GIT_GRAFT_FILE=/dev/null/no-grafts and GIT_SHALLOW_FILE=/dev/null to
+gitleaks, and run a git pre-flight whose non-zero exit or any stderr
+gives INCONCLUSIVE exit 3; gitleaks_run_scan.sh runs a control-needle
+self-check (-diff, textconv and merge-only needles plus a negative) and
+exits 3 on a miss; history_secret_scan.sh adds attr and textconv needles
+(a miss is BLIND exit 3) and refuses a shallow mirror with exit 3.
+Measured with the real gitleaks 8.30.1 and git 2.53.0: RED 8 of 27 cases
+before, GREEN 27 of 27 after (three identical runs); 24 paired mutants,
+24 killed with the gate-logic fake, 15 killed with the real binary (9
+fake-only). Scope: the attribute and textconv shapes of CON-438 are
+covered; other global or system git config keys are not neutralised, so
+CON-438 stays open. The shapes of CON-454, CON-455, CON-457 and CON-459
+are covered by this fix; those items are left open for their reviewer.
+Limits: /etc/gitattributes untested; binaries are now scanned as text
+(longer runs); -m can duplicate findings on merges; a shallow clone now
+exits 3 (exit 3 is new for gitleaks_run_scan.sh).</p>
+<p>Lander follow-up (2026-11-17, link only, PR #19 review r1): F1 the
+needles live in a separate repository, so scanned-repository config
+(color.ui=always and similar) can hide a secret while the needles pass;
+F2 the default –diff-filter drops T, so a secret reached through a type
+change (symlink-to-file, gitlink-to-file) is not scanned; F7-F10 the
+fake scanner splits log-opts on any white space, the trailer cites
+CON-438 for a CON-453 fix, tracker text, and the gitleaksignore
+fingerprint change note.</p>
+<h2
+id="con-669-con-669-the-11.4.40-retest-blocker-was-mis-diagnosed-not-the-working-tree-rotation-cursor-relocated-artefacts-exist-on-clean-trees-snapshot-freezes-the-certified-tree-but-the-recent-work-verdict-fail-premise-refuted-residual-re-attributed-to-con-642">CON-669
+— CON-669 — the §11.4.40 retest blocker was mis-diagnosed: not the
+working tree (rotation cursor relocated, artefacts exist on clean trees,
+–snapshot freezes the certified tree) but the recent-work verdict FAIL;
+premise refuted, residual re-attributed to CON-642</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md
+<strong>Severity:</strong> high <strong>Created-By:</strong> Claude
+(filing subagent)</p>
+<p>Measured 2026-12-07 on head 97ecfd73 (this session opened on
+104f199b). The item’s stated mechanism is REFUTED; the refusal it
+reports is real but its cause is not the one this item names. Evidence
+and a read-only re-measurement script:
+docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md,
+measure.sh, measure.out.</p>
+<ol type="1">
+<li><p>The named cause is stale. The item measures “29 dirty paths at
+HEAD 66aad03”. That head is an ancestor 111 commits back, and the tree
+carried 0 dirty paths when this session opened; the 6 paths present at
+measurement time are other concurrent agents’ in-flight edits
+(docs/workable_items.db, scripts/gates/wiring_sweep_result.tsv, three
+scripts/hooks/ files), not the code under test.</p></li>
+<li><p>The self-dirtying writer that made “a clean run could never be a
+valid retest” true is fixed. run_full_suite.py wrote its
+mutation-rotation cursor into the tree before taking the tree snapshot,
+and its own comment at scripts/full_suite/run_full_suite.py:3711 records
+the consequence (RESULT: PARTIAL-DIRTY-TREE, exit 10). The cursor now
+lives at ~/.cache/helix/full_suite/mutation_cursor-&lt;key&gt;.json
+(run_full_suite.py:3715-3723); one such file exists there and git
+ls-files – ‘<em>mutation_cursor</em>’ returns 0 tracked
+cursors.</p></li>
+<li><p>“Any artefact written before those changes settle is stale by
+construction” is refuted by disk. Two recorded artefacts validate CLEAN
+trees (tree_state = e3b0c442…, the sha256 of an empty status): head
+611e878e at 2026-12-07T10:31:29Z (7 fails / 63 tests) and head f23514c0
+at 2026-12-07T02:16:41Z (9 / 63). The tree_state field takes 3 distinct
+values across the four artefacts, so it distinguishes clean from dirty
+rather than reporting a constant (control needle).</p></li>
+<li><p>What actually produces exit 12 is the VERDICT, not tree movement.
+recent_work_validate.py:1147 refuses a stored verdict outside {PASS,
+PARTIAL-SKIPS} unless –allow-failures is passed, and both clean-tree
+artefacts record verdict=FAIL. The live –check on this root answers
+RECENT-WORK: MISSING (exit 1) for the current head for the ordinary
+reason that no artefact has been written since HEAD advanced.</p></li>
+<li><p>The mechanism that makes a moving source tree irrelevant already
+ships. run_full_suite.sh –snapshot runs against a git archive HEAD
+freeze whose snapshot commit is deterministic (“the SAME source HEAD
+always yields the SAME snapshot commit”) and writes the section 11.4.46
+artefact INSIDE the freeze, so “the artefact binds to the snapshot’s own
+HEAD and tree state, which no concurrent writer can move”
+(scripts/run_full_suite.sh:61-67, 202).</p></li>
+</ol>
+<p>Disposition: closed as Obsolete (§11.4.90) because the premise it was
+filed on does not hold. This is NOT a claim that the section 11.4.40
+retest exists or is green – it does not and is not. The surviving
+blocker is re-attributed to CON-642, which already owns it: the
+recent-work verdict is FAIL over seven non-PASS tests, each owned by its
+own item (four 3600s TIMEOUTs on
+scripts/gates/cm_agent_type_label_mutation_test.sh – CON-015, CON-016,
+CON-044, CON-066; one 300s TIMEOUT on
+scripts/multitrack/test_install_agent_label_defs.sh – CON-614; two FAILs
+on CM-GATE-ENV-READS-ALLOWLISTED stale line 118 – CON-144, CON-631), and
+the multi-hour retest itself is owed. Closing this item without that
+re-attribution would have dropped the blocker; closing CON-642 would be
+the same bluff in the other direction.</p>
 </body>
 </html>

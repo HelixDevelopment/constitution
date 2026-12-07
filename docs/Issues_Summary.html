@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 3 <strong>Last modified:</strong>
-2026-12-07T13:59:00Z</p>
+<p><strong>Revision:</strong> 5 <strong>Last modified:</strong>
+2026-12-07T17:19:35Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +195,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>In progress</td>
-<td>15</td>
+<td>12</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -225,17 +225,17 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>In progress</td>
-<td>19</td>
+<td>18</td>
 </tr>
 <tr>
 <td>Task</td>
 <td>Operator-blocked</td>
-<td>2</td>
+<td>6</td>
 </tr>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>350</td>
+<td>346</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>536</strong></td>
+<td><strong>532</strong></td>
 </tr>
 </tbody>
 </table>
@@ -3341,16 +3341,6 @@ retest_statement untested (X11)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-423</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>High</td>
-<td>history_secret_scan.sh exact-match pass deadlocks on a repository
-with a few thousand blobs</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
 <td>CON-424</td>
 <td>Task</td>
 <td>Queued</td>
@@ -3359,16 +3349,6 @@ with a few thousand blobs</td>
 characters are not searched</td>
 <td>UNSET</td>
 <td>UNSET</td>
-</tr>
-<tr>
-<td>CON-425</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>High</td>
-<td>history_secret_scan.sh: a refs/replace entry hides a secret blob
-from the exact-match pass and from gitleaks (CON-423 review NEW-1)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-426</td>
@@ -3566,17 +3546,6 @@ when superspec/open_design are not checked out (audit F10)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-450</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>High</td>
-<td>CON-402 git-env scrub preamble in fc_supervisor.py:239-240 breaks
-the fastcycle path-operation census; test_fc_safepath_v4r12..v4r15 FAIL
-on main (audit F1)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-451</td>
 <td>Task</td>
 <td>Queued</td>
@@ -3597,18 +3566,6 @@ under the full-suite runner’s fresh HOME, PASS with the real HOME (audit
 F9)</td>
 <td>UNSET</td>
 <td>UNSET</td>
-</tr>
-<tr>
-<td>CON-453</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>High</td>
-<td>gitleaks_run_scan.sh and history_secret_scan.sh: git attributes
-(-diff, binary, any attribute source) and textconv hide secrets from
-gitleaks detect, false PASS (found while fixing CON-435; CON-438
-class)</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-454</td>
@@ -4003,10 +3960,10 @@ CON-PENDING-7) | UNSET | UNSET |
 CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot serve a repository that is its
 own consumer: own config not found by default, --changed-since flags the
 config itself and goes BLIND on the tracker DB | UNSET | UNSET |
-| CON-498 | Task | In progress | High | Author-only reviewer list under
-§11.4.297(D)(2): keep the recorded report-and-merge consumer departure,
-amend the anchor, or add a second account? (follow-up question, operator
-decision 2026-11-16) | UNSET | UNSET |
+| CON-498 | Task | Operator-blocked | High | Author-only reviewer list
+under §11.4.297(D)(2): keep the recorded report-and-merge consumer
+departure, amend the anchor, or add a second account? (follow-up
+question, operator decision 2026-11-16) | UNSET | UNSET |
 | CON-499 | Task | Queued | Low | Section 11.4.297(D)(6) calls the
 operator quote verbatim, but the conductor relayed it; mark it
 '(relayed)' (PR-delivery r3 review finding 1) | UNSET | UNSET |
@@ -4258,9 +4215,9 @@ model is accepted | UNSET | UNSET |
 | CON-573 | Task | Queued | Medium | Apply the hardened security scripts
 after independent review GO, with read-back (authorised scope only) |
 UNSET | UNSET |
-| CON-574 | Task | Queued | High | Secrets found in other own-org
-repositories: report only (repository names and key kinds, no values);
-the operator rotates | UNSET | UNSET |
+| CON-574 | Task | Operator-blocked | High | Secrets found in other
+own-org repositories: report only (repository names and key kinds, no
+values); the operator rotates | UNSET | UNSET |
 | CON-575 | Task | Queued | Medium | claude_toolkit Jev endpoint
 failover fix is owed: the operator exports CMA_JEV_PREFER=jev-typesafe
 until it lands | UNSET | UNSET |
@@ -4394,9 +4351,9 @@ without class= so the tier policy applies | UNSET | UNSET |
 | CON-623 | Task | Queued | Medium | Release and debug build trees
 split: the Constitution part of operator decision D-OP-4 | UNSET | UNSET
 |
-| CON-624 | Task | Queued | High | Open pull requests 48, 49 and 50:
-anchor 11.4.301 is claimed twice; operator acceptance owed | UNSET |
-UNSET |
+| CON-624 | Task | Operator-blocked | High | Open pull requests 48, 49
+and 50: anchor 11.4.301 is claimed twice; operator acceptance owed |
+UNSET | UNSET |
 | CON-625 | Task | Queued | Medium | Section 11.4.140 amendment: prefix
 chains keep the inner prefix (clauses H to K), ordered by the operator |
 UNSET | UNSET |
@@ -4546,37 +4503,63 @@ guard (§11.4.135).</td>
 <td>Bug</td>
 <td>Queued</td>
 <td>Medium</td>
-<td>Measured 2026-12-05 on 2cf6ae35. docs/qa/release-evidence/ does not
-exist, so neither retest-latest.json nor manual-qa-latest.confirmed
-exists. scripts/release/release_all.sh refuses a –production label
-without both (RETEST_EVIDENCE and QA_EVIDENCE at
-release_all.sh:333-334). Meanwhile CHANGELOG.md records four consecutive
-PROVISIONAL pre-releases: v73.6 (2026-12-04, PROVISIONAL), v73.5
-(2026-12-04, ‘PROVISIONAL pre-release (retest not green; see Release
-status)’), v73.4 (2026-11-18, PROVISIONAL), v73.3 (2026-11-03,
-PROVISIONAL). The v73.4 waiver record
-docs/operator_decisions/2026-11-18_waiver_v73.4.md states the recorded
-retest run’s own RESULT line as ‘FAIL (40 unexplained
-FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; SKIP=40 exit-code-only-PASS=15
-KNOWN=2 …; 68 excluded …)’ on base ebd8818cd19e, default tier, partial
-topology, with the log held OUTSIDE the repository (scratch
-full_topo_20261117100901/run.log, sha256
-24d87246439059a3f0c2798be8a9ffa2e9ab0ebd424dba62ab0482044789c3bf). That
-waiver expires 2026-12-18 end of day UTC, thirteen days after this
-measurement, and its own tracked owed-work item is CON-381. The
-consequence is concrete: the tree that a consumer pulls today was never
-retested end-to-end, no evidence file proves any retest, and the release
-engine would refuse to label it production. Remediation: run
-scripts/run_full_suite.sh on this exact tree at the default tier, record
-the verdict through –record-retest-evidence so retest-latest.json names
-this commit, drive the 40 unexplained failures to zero or to tracked
-items, and record the manual-QA confirmation through the documented
-path. Acceptance: release_all.sh –production stops refusing for a named
-commit, and the recorded JSON names that commit and that verdict.
-<strong>Affected scope / file-scope manifest:</strong>
-docs/qa/release-evidence/; scripts/release/release_all.sh;
-scripts/run_full_suite.sh;
-docs/operator_decisions/2026-11-18_waiver_v73.4.md; CON-381</td>
+<td>CON-642 remains OPEN and its substantive claim is TRUE: there is no
+§11.4.40 retest evidence for any current commit, and
+scripts/release/release_all.sh refuses a –production label without the
+two evidence files (RETEST_EVIDENCE and QA_EVIDENCE,
+release_all.sh:374-375, required at :411 and :430). Two details of the
+original body are corrected below, and the blocking set is now measured
+rather than inferred. Nothing here claims the retest has been run.
+CORRECTION 1 — docs/qa/release-evidence/ DOES now exist. It was created
+2026-12-06 and holds README.md, retest-latest.json.TEMPLATE and
+manual-qa-latest.confirmed.TEMPLATE. The two files the release engine
+reads are still ABSENT, so the refusal is unchanged:
+<code>ls docs/qa/release-evidence/*.json docs/qa/release-evidence/*.confirmed</code>
+returns “No such file or directory” for both. The original line
+“docs/qa/release-evidence/ does not exist” is superseded by this
+measurement. CORRECTION 2 — the retest’s precondition is a recent-work
+VERDICT, not a quiet tree. run_full_suite.sh exits 12
+(REFUSED-RECENT-WORK) when <code>recent_work_validate.sh --check</code>
+exits non-zero, and that check refuses a stored verdict outside {PASS,
+PARTIAL-SKIPS} unless –allow-failures is passed
+(scripts/testing/recent_work_validate.py:1147). So a clean tree with a
+fresh artefact is NOT sufficient: the verdict itself must be green.
+Measured 2026-12-07: the two most recent artefacts, both written against
+CLEAN trees (tree_state = e3b0c442…, sha256 of an empty status), record
+verdict=FAIL — head 611e878e (7 non-PASS / 63 tests,
+2026-12-07T10:31:29Z) and head f23514c0 (9 / 63, 2026-12-07T02:16:41Z).
+THE MEASURED BLOCKING SET — the seven non-PASS recent-work tests behind
+that FAIL verdict, each owned by its own open item, none of them a
+tree-state problem: - 4 x TIMEOUT after 3600s on
+scripts/gates/cm_agent_type_label_mutation_test.sh – CON-015, CON-016,
+CON-044, CON-066 - 1 x TIMEOUT after 300s on
+scripts/multitrack/test_install_agent_label_defs.sh – CON-614 - 2 x
+FAIL: “CM-GATE-ENV-READS-ALLOWLISTED: STALE allowlist line 118:
+scripts/fastcycle/tests/test_fc_common_red.sh FC_LIB_DIR (not-ambient)
+matches no census read” – CON-144, CON-631 REMEDIATION ORDER (unchanged
+in substance, now correctly sequenced): (1) drive those seven to green
+or to tracked items; (2)
+<code>bash scripts/testing/recent_work_validate.sh --write --root &lt;tree&gt;</code>
+so –check answers FRESH with a PASS/PARTIAL-SKIPS verdict; (3) run the
+full suite on the exact tree and record the verdict through
+<code>scripts/release/release_all.sh --record-retest-evidence &lt;log&gt;</code>,
+which refuses a log whose RESULT is not PASS, whose commit differs from
+HEAD, or whose tree was dirty (release_all.sh:482-496); (4) record the
+manual-QA confirmation through the documented human path. Because the
+source tree moves under concurrent worker commits (measured in this same
+session: head advanced 104f199b -&gt; 02c553b3 -&gt; 97ecfd73), step (3)
+should use <code>run_full_suite.sh --snapshot</code>, whose
+deterministic snapshot commit is what the artefact binds to. SCOPE NOTE:
+the multi-hour retest itself was NOT run while closing sibling CON-669,
+so this item is not closable by that work and stays Queued. CON-669 was
+closed as Obsolete because its own premise (the tree cannot hold a fresh
+artefact) is refuted; the blocker it was pointing at is the one recorded
+above, which lives here. Affected scope / file-scope manifest:
+docs/qa/release-evidence/retest-latest.json;
+docs/qa/release-evidence/manual-qa-latest.confirmed;
+scripts/release/release_all.sh; scripts/run_full_suite.sh;
+scripts/testing/recent_work_validate.sh; the seven test items
+above.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -4620,7 +4603,7 @@ launcher; new gate over mcp/*.json</td>
 <tr>
 <td>CON-645</td>
 <td>Task</td>
-<td>Queued</td>
+<td>Operator-blocked</td>
 <td>High</td>
 <td><strong>Reported-Via:</strong> §11.4.202 reporting directive
 <code>issue</code> on 2026-12-05T08:22:59Z <strong>Reported-By:</strong>
@@ -4833,8 +4816,8 @@ instrument’s precision), and not a duplicate of CON-086 or CON-411
 (full-suite manifest rows). Source: this session’s live census run;
 transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument’s own
 evidence.</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-unconfirmed</td>
 </tr>
 <tr>
 <td>CON-654</td>
@@ -4855,8 +4838,8 @@ either annotation work on the 221 files or a recorded operator decision
 (§11.4.66) to re-baseline; never a silent ‘it was already red’. Not
 fixed in the CON-044 change, which touches only the gate’s documented ‘#
 basis:’ decision.</td>
-<td>UNSET</td>
-<td>UNSET</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-655</td>
@@ -5284,57 +5267,6 @@ trusted.</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-669</td>
-<td>Task</td>
-<td>Queued</td>
-<td>high</td>
-<td>Measured 2026-12-06. Source:
-docs/research/root_cause_mistake_pattern.md §5 (“the §11.4.40 full
-retest (blocked on a frozen tree)”). The blocker is recorded, not
-inferred. docs/qa/v75/full_suite_retest.log holds the run’s own verdict:
-RECENT-WORK: MISSING – no validation artefact at
-/home/milosvasic/.cache/helix/recent_work/constitution-070f866a950e/recent_work_validated.json.
-Run scripts/testing/recent_work_validate.sh –write first (11.4.46).
-run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) – section 11.4.46
-requires the RECENT work to be validated before a full-suite run, and no
-fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS
-RUN. EXIT=12 Why the tree cannot hold a fresh artefact:
-scripts/testing/recent_work_validate.sh documents that its artefact is
-bound to THIS TREE’S FINGERPRINT, which is the HEAD sha plus a
-working-tree status hash. A tree whose working-tree hash keeps changing
-therefore invalidates its own artefact on every edit, so “frozen” in the
-source’s phrase is the operating condition, not a metaphor. Measured
-again at filing time: HEAD is 66aad03b9fcb and git status –porcelain
-lists 29 paths (28 modified, 1 untracked), so any artefact written
-before those changes settle is stale by construction. Control needle on
-the instrument: the same git status call returns the expected
-tracked-file names, and a fabricated path returns nothing, so the 29 is
-a real count and not a blind zero. Distinct from CON-642 and filed
-separately on purpose, not as a fragment of it. CON-642 tracks the
-ABSENT artefact (docs/qa/release-evidence/ does not exist;
-retest-latest.json and manual-qa-latest.confirmed are missing; four
-consecutive PROVISIONAL pre-releases v73.3-v73.6). This item tracks the
-measured REFUSAL that prevents producing any retest evidence at all, and
-its remedy is the §11.4.46 recent-work artefact plus a tree that stops
-moving, not the retest verdict itself. Closing CON-642 without clearing
-this one would reproduce the same refusal. Owed: settle the in-flight
-working-tree changes (commit them, or isolate them out of the tree that
-will be retested), then run bash scripts/testing/recent_work_validate.sh
-–write –root /home/milosvasic/Projects/constitution against that exact
-tree, then run scripts/run_full_suite.sh at the default tier and record
-the verdict through –record-retest-evidence so the evidence names that
-commit. Acceptance: run_full_suite.sh starts and finishes on a NAMED
-commit with no exit 12; docs/qa/release-evidence/retest-latest.json
-exists and names that commit and that verdict; the retested tree’s
-fingerprint (HEAD sha + working-tree status hash) is the same before and
-after the run. The –allow-unvalidated-recent-work override is not an
-acceptable closing path: the log itself labels it “announced, never a
-section 11.4.40 retest”. Composes §11.4.40 / §11.4.46 / §11.4.39 /
-§11.4.290 / §11.4.108. Sibling: CON-642.</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-670</td>
 <td>Task</td>
 <td>Queued</td>
@@ -5546,6 +5478,21 @@ test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61
 fail=4: incident replay bash, incident replay Write, incident via
 heredoc, taint layer H+V neutered). Evidence:
 docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-675</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>high</td>
+<td>The 11.4.287 guard analysed a shell’s stdin code only when every
+word was a flag or -s was given (CON-373), so a shell whose non-flag
+script word NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh
+/dev/fd/0, sh /proc/self/fd/0, and . /dev/stdin via dot/source) read the
+piped text as its script while the pipe source was never analysed.
+Measured rc=0 at HEAD on all six shapes; measured real execution (echo
+‘echo CODE_RAN’ | sh /dev/stdin prints CODE_RAN).</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

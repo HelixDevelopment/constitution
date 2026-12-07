@@ -178,8 +178,8 @@
 <h1 class="title">Fixed_Summary</h1>
 </header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 2 <strong>Last modified:</strong>
-2026-12-07T13:44:08Z</p>
+<p><strong>Revision:</strong> 3 <strong>Last modified:</strong>
+2026-12-07T17:19:35Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +195,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>49</td>
+<td>53</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -215,12 +215,12 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Task</td>
 <td>Obsolete (→ Fixed.md)</td>
-<td>6</td>
+<td>7</td>
 </tr>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>103</strong></td>
+<td><strong>108</strong></td>
 </tr>
 </tbody>
 </table>
@@ -1089,6 +1089,29 @@ gate CM-FULL-SUITE-MANIFEST-COMPLETE added at the pull seam</td>
 </tr>
 <tr>
 <td>74</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-423 — history_secret_scan.sh exact-match pass deadlocks on a
+repository with a few thousand blobs</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>75</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-425 — history_secret_scan.sh: a refs/replace entry hides a
+secret blob from the exact-match pass and from gitleaks (CON-423 review
+NEW-1)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>76</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1099,7 +1122,7 @@ cases) is unclear (review F4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>75</td>
+<td>77</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1111,7 +1134,7 @@ hides a commit (CON-425 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>76</td>
+<td>78</td>
 <td>medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1123,7 +1146,7 @@ F3)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>77</td>
+<td>79</td>
 <td>low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1135,7 +1158,7 @@ review F4)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>78</td>
+<td>80</td>
 <td>High</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1146,7 +1169,32 @@ path (GitHub PR merges bypass land_vehicle.sh publish step 6b)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>79</td>
+<td>81</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-450 — CON-402 git-env scrub preamble in fc_supervisor.py:239-240
+breaks the fastcycle path-operation census;
+test_fc_safepath_v4r12..v4r15 FAIL on main (audit F1)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>82</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-453 — gitleaks_run_scan.sh and history_secret_scan.sh: git
+attributes (-diff, binary, any attribute source) and textconv hide
+secrets from gitleaks detect, false PASS (found while fixing CON-435;
+CON-438 class)</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>83</td>
 <td>Low</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1159,7 +1207,7 @@ review F1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>80</td>
+<td>84</td>
 <td>Low</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1172,7 +1220,7 @@ SKIP (fc097 review F2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>81</td>
+<td>85</td>
 <td>High</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1183,7 +1231,7 @@ repository and its own submodules (operator decision 2026-11-16)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>82</td>
+<td>86</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1196,7 +1244,7 @@ word (rehearsal B-M1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>83</td>
+<td>87</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1208,7 +1256,7 @@ included) (rehearsal B-M2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>84</td>
+<td>88</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1220,7 +1268,7 @@ state the limit and consider running the base tree’s copy</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>85</td>
+<td>89</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1231,7 +1279,7 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>86</td>
+<td>90</td>
 <td>Low</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1243,7 +1291,7 @@ joined by a space) and V3 (blank lines dropped) survive</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>87</td>
+<td>91</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1256,7 +1304,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>88</td>
+<td>92</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1268,7 +1316,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>89</td>
+<td>93</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1279,7 +1327,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>90</td>
+<td>94</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1290,7 +1338,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>91</td>
+<td>95</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1302,7 +1350,7 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>92</td>
+<td>96</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1313,7 +1361,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>93</td>
+<td>97</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1324,7 +1372,7 @@ was fixed</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>94</td>
+<td>98</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1335,7 +1383,7 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>95</td>
+<td>99</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1361,7 +1409,7 @@ production tag.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>96</td>
+<td>100</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1389,7 +1437,7 @@ a clean checkout.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>97</td>
+<td>101</td>
 <td>high</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1405,7 +1453,7 @@ SKIP, never a negative verdict.</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>98</td>
+<td>102</td>
 <td>High</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1455,7 +1503,7 @@ AND proven by captured physical evidence on a clean deployment (§11.4.5
 <td>UNSET</td>
 </tr>
 <tr>
-<td>99</td>
+<td>103</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1501,7 +1549,7 @@ captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 /
 <td>UNSET</td>
 </tr>
 <tr>
-<td>100</td>
+<td>104</td>
 <td>High</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1545,7 +1593,7 @@ AND proven by captured physical evidence on a clean deployment (§11.4.5
 <td>UNSET</td>
 </tr>
 <tr>
-<td>101</td>
+<td>105</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1589,7 +1637,7 @@ the summary gate</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>102</td>
+<td>106</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1610,7 +1658,67 @@ assertion reaches rc 10 for this reason.</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>103</td>
+<td>107</td>
+<td>high</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-669 — Measured 2026-12-07 on head 97ecfd73 (this session opened
+on 104f199b). The item’s stated mechanism is REFUTED; the refusal it
+reports is real but its cause is not the one this item names. Evidence
+and a read-only re-measurement script:
+docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md,
+measure.sh, measure.out. (1) The named cause is stale. The item measures
+“29 dirty paths at HEAD 66aad03”. That head is an ancestor 111 commits
+back, and the tree carried 0 dirty paths when this session opened; the 6
+paths present at measurement time are other concurrent agents’ in-flight
+edits (docs/workable_items.db, scripts/gates/wiring_sweep_result.tsv,
+three scripts/hooks/ files), not the code under test. (2) The
+self-dirtying writer that made “a clean run could never be a valid
+retest” true is fixed. run_full_suite.py wrote its mutation-rotation
+cursor into the tree before taking the tree snapshot, and its own
+comment at scripts/full_suite/run_full_suite.py:3711 records the
+consequence (RESULT: PARTIAL-DIRTY-TREE, exit 10). The cursor now lives
+at ~/.cache/helix/full_suite/mutation_cursor-&lt;key&gt;.json
+(run_full_suite.py:3715-3723); one such file exists there and git
+ls-files – ‘<em>mutation_cursor</em>’ returns 0 tracked cursors. (3)
+“Any artefact written before those changes settle is stale by
+construction” is refuted by disk. Two recorded artefacts validate CLEAN
+trees (tree_state = e3b0c442…, the sha256 of an empty status): head
+611e878e at 2026-12-07T10:31:29Z (7 fails / 63 tests) and head f23514c0
+at 2026-12-07T02:16:41Z (9 / 63). The tree_state field takes 3 distinct
+values across the four artefacts, so it distinguishes clean from dirty
+rather than reporting a constant (control needle). (4) What actually
+produces exit 12 is the VERDICT, not tree movement.
+recent_work_validate.py:1147 refuses a stored verdict outside {PASS,
+PARTIAL-SKIPS} unless –allow-failures is passed, and both clean-tree
+artefacts record verdict=FAIL. The live –check on this root answers
+RECENT-WORK: MISSING (exit 1) for the current head for the ordinary
+reason that no artefact has been written since HEAD advanced. (5) The
+mechanism that makes a moving source tree irrelevant already ships.
+run_full_suite.sh –snapshot runs against a git archive HEAD freeze whose
+snapshot commit is deterministic (“the SAME source HEAD always yields
+the SAME snapshot commit”) and writes the section 11.4.46 artefact
+INSIDE the freeze, so “the artefact binds to the snapshot’s own HEAD and
+tree state, which no concurrent writer can move”
+(scripts/run_full_suite.sh:61-67, 202). Disposition: closed as Obsolete
+(§11.4.90) because the premise it was filed on does not hold. This is
+NOT a claim that the section 11.4.40 retest exists or is green – it does
+not and is not. The surviving blocker is re-attributed to CON-642, which
+already owns it: the recent-work verdict is FAIL over seven non-PASS
+tests, each owned by its own item (four 3600s TIMEOUTs on
+scripts/gates/cm_agent_type_label_mutation_test.sh – CON-015, CON-016,
+CON-044, CON-066; one 300s TIMEOUT on
+scripts/multitrack/test_install_agent_label_defs.sh – CON-614; two FAILs
+on CM-GATE-ENV-READS-ALLOWLISTED stale line 118 – CON-144, CON-631), and
+the multi-hour retest itself is owed. Closing this item without that
+re-attribution would have dropped the blocker; closing CON-642 would be
+the same bluff in the other direction.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>108</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>

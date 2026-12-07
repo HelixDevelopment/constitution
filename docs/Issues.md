@@ -1,7 +1,7 @@
 # Issues
 
 | Field | Value |
-| --- | --- |
+|---|---|
 | Revision | 1 |
 | Last modified | 2026-12-03T22:26:54Z |
 
@@ -4751,8 +4751,9 @@ What: measured 2026-11-16 in a scratch clone (evidence docs/qa/pr_delivery_decis
 
 ## CON-498 — Author-only reviewer list under §11.4.297(D)(2): keep the recorded report-and-merge consumer departure, amend the anchor, or add a second account? (follow-up question, operator decision 2026-11-16)
 
-**Status:** In progress
+**Status:** Operator-blocked
 **Type:** Task
+**Operator-Block-Details:** WHAT: confirm the recorded 2026-11-16 author-only reviewer answer (option (b): amend 11.4.297) so the item can close; the (D)(6) amendment and config/delivery.conf author_only_reviewer_policy=report-and-merge are already landed WHY: (a) the answer reached this repository relayed through the conductor and paraphrased (the item's own words), so no verbatim operator record of the choice exists beyond the one quoted mandate line in config/delivery.conf; (b) 11.4.66 makes this decision the operator's; (c) an agent may not promote a relayed paraphrase to a confirmed decision; (d) the remaining work (the independent 11.4.209 review of the amendment) cannot be aimed at a confirmed target until the answer is confirmed UNBLOCK: [A] operator confirms option (b) is final -> the item closes once its independent 11.4.209 review is recorded; [B] operator reverts to (a) keep the consumer departure and withdraw the (D)(6) amendment; [C] operator chooses (c) add a second reviewer account to pr_reviewers. Verbatim commands and the observable result per option: docs/mission/v74/OPERATOR_ACTIONS.md section 1 WHO: Operator (answer relayed through the conductor of the PR-delivery vehicle; recorded decision OPD-2026-11-16-PR-DELIVERY)
 **Severity:** High
 **Created-By:** AI
 
@@ -6970,10 +6971,22 @@ The reported behaviour is resolved AND proven by captured physical evidence on a
 **Type:** Bug
 **Severity:** Medium
 
-Measured 2026-12-05 on 2cf6ae35. docs/qa/release-evidence/ does not exist, so neither retest-latest.json nor manual-qa-latest.confirmed exists. scripts/release/release_all.sh refuses a --production label without both (RETEST_EVIDENCE and QA_EVIDENCE at release_all.sh:333-334). Meanwhile CHANGELOG.md records four consecutive PROVISIONAL pre-releases: v73.6 (2026-12-04, PROVISIONAL), v73.5 (2026-12-04, 'PROVISIONAL pre-release (retest not green; see Release status)'), v73.4 (2026-11-18, PROVISIONAL), v73.3 (2026-11-03, PROVISIONAL). The v73.4 waiver record docs/operator_decisions/2026-11-18_waiver_v73.4.md states the recorded retest run's own RESULT line as 'FAIL (40 unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; SKIP=40 exit-code-only-PASS=15 KNOWN=2 ...; 68 excluded ...)' on base ebd8818cd19e, default tier, partial topology, with the log held OUTSIDE the repository (scratch full_topo_20261117100901/run.log, sha256 24d87246439059a3f0c2798be8a9ffa2e9ab0ebd424dba62ab0482044789c3bf). That waiver expires 2026-12-18 end of day UTC, thirteen days after this measurement, and its own tracked owed-work item is CON-381. The consequence is concrete: the tree that a consumer pulls today was never retested end-to-end, no evidence file proves any retest, and the release engine would refuse to label it production. Remediation: run scripts/run_full_suite.sh on this exact tree at the default tier, record the verdict through --record-retest-evidence so retest-latest.json names this commit, drive the 40 unexplained failures to zero or to tracked items, and record the manual-QA confirmation through the documented path. Acceptance: release_all.sh --production stops refusing for a named commit, and the recorded JSON names that commit and that verdict.
+CON-642 remains OPEN and its substantive claim is TRUE: there is no §11.4.40 retest evidence for any current commit, and scripts/release/release_all.sh refuses a --production label without the two evidence files (RETEST_EVIDENCE and QA_EVIDENCE, release_all.sh:374-375, required at :411 and :430). Two details of the original body are corrected below, and the blocking set is now measured rather than inferred. Nothing here claims the retest has been run.
 
-**Affected scope / file-scope manifest:**
-docs/qa/release-evidence/; scripts/release/release_all.sh; scripts/run_full_suite.sh; docs/operator_decisions/2026-11-18_waiver_v73.4.md; CON-381
+CORRECTION 1 — docs/qa/release-evidence/ DOES now exist. It was created 2026-12-06 and holds README.md, retest-latest.json.TEMPLATE and manual-qa-latest.confirmed.TEMPLATE. The two files the release engine reads are still ABSENT, so the refusal is unchanged: `ls docs/qa/release-evidence/*.json docs/qa/release-evidence/*.confirmed` returns "No such file or directory" for both. The original line "docs/qa/release-evidence/ does not exist" is superseded by this measurement.
+
+CORRECTION 2 — the retest's precondition is a recent-work VERDICT, not a quiet tree. run_full_suite.sh exits 12 (REFUSED-RECENT-WORK) when `recent_work_validate.sh --check` exits non-zero, and that check refuses a stored verdict outside {PASS, PARTIAL-SKIPS} unless --allow-failures is passed (scripts/testing/recent_work_validate.py:1147). So a clean tree with a fresh artefact is NOT sufficient: the verdict itself must be green. Measured 2026-12-07: the two most recent artefacts, both written against CLEAN trees (tree_state = e3b0c442..., sha256 of an empty status), record verdict=FAIL — head 611e878e (7 non-PASS / 63 tests, 2026-12-07T10:31:29Z) and head f23514c0 (9 / 63, 2026-12-07T02:16:41Z).
+
+THE MEASURED BLOCKING SET — the seven non-PASS recent-work tests behind that FAIL verdict, each owned by its own open item, none of them a tree-state problem:
+  - 4 x TIMEOUT after 3600s on scripts/gates/cm_agent_type_label_mutation_test.sh -- CON-015, CON-016, CON-044, CON-066
+  - 1 x TIMEOUT after 300s on scripts/multitrack/test_install_agent_label_defs.sh -- CON-614
+  - 2 x FAIL: "CM-GATE-ENV-READS-ALLOWLISTED: STALE allowlist line 118: scripts/fastcycle/tests/test_fc_common_red.sh FC_LIB_DIR (not-ambient) matches no census read" -- CON-144, CON-631
+
+REMEDIATION ORDER (unchanged in substance, now correctly sequenced): (1) drive those seven to green or to tracked items; (2) `bash scripts/testing/recent_work_validate.sh --write --root <tree>` so --check answers FRESH with a PASS/PARTIAL-SKIPS verdict; (3) run the full suite on the exact tree and record the verdict through `scripts/release/release_all.sh --record-retest-evidence <log>`, which refuses a log whose RESULT is not PASS, whose commit differs from HEAD, or whose tree was dirty (release_all.sh:482-496); (4) record the manual-QA confirmation through the documented human path. Because the source tree moves under concurrent worker commits (measured in this same session: head advanced 104f199b -> 02c553b3 -> 97ecfd73), step (3) should use `run_full_suite.sh --snapshot`, whose deterministic snapshot commit is what the artefact binds to.
+
+SCOPE NOTE: the multi-hour retest itself was NOT run while closing sibling CON-669, so this item is not closable by that work and stays Queued. CON-669 was closed as Obsolete because its own premise (the tree cannot hold a fresh artefact) is refuted; the blocker it was pointing at is the one recorded above, which lives here.
+
+Affected scope / file-scope manifest: docs/qa/release-evidence/retest-latest.json; docs/qa/release-evidence/manual-qa-latest.confirmed; scripts/release/release_all.sh; scripts/run_full_suite.sh; scripts/testing/recent_work_validate.sh; the seven test items above.
 
 ## CON-643 — scheduled-work MCP registration points at a binary no launcher builds, so the server cannot start on a fresh clone
 
@@ -6988,8 +7001,9 @@ mcp/scheduled-work-mcp.json; scripts/scheduled-work-engine/; new scripts/schedul
 
 ## CON-645 — The 11.4.210 operator-request auto-capture hook is not wired: no .claude/settings.json and no UserPromptSubmit writer for docs/requests/history.md
 
-**Status:** Queued
+**Status:** Operator-blocked
 **Type:** Task
+**Operator-Block-Details:** WHAT: consent to arm the 11.4.210 operator-request capture ledger: set LABEL_SYNC_REQUEST_LEDGER=docs/requests/history.jsonl in .claude/settings.json (project scope, tracked) or in /home/milosvasic/.claude/settings.json (user scope). The hook that appends the ledger row already exists and is already registered WHY: (a) 11.4.287 requires the operator's consent before a hook is registered in a settings file, and this hook captures the operator's own prompts; (b) measured 2026-12-07 the report's premise has partly changed: .claude/settings.json now exists and already registers UserPromptSubmit -> scripts/label-sync/hooks/label-sync-prompt.sh, which does append a 11.4.208 ledger row and its md twin in docs/requests/history.md, but only when LABEL_SYNC_REQUEST_LEDGER is set -- and it is set in neither the project settings (no env block) nor the user settings (whose only UserPromptSubmit is codegraph prompt-hook); (c) the document gate scripts/gates/cm_request_history_doc_present.sh already PASSes, so the surviving defect is precisely the unarmed capture, not a missing document; (d) an agent may neither arm a capture of the operator's prompts nor choose the scope without consent UNBLOCK: [A] operator consents to project scope and the tracked .claude/settings.json is armed (recommended); [B] operator consents to user scope and /home/milosvasic/.claude/settings.json is armed; [C] operator declines with the reason recorded and the item closes as an accepted gap. Exact command and the observable result per option: docs/mission/v74/OPERATOR_ACTIONS.md section 4 WHO: Operator (consent per 11.4.287; docs/mission/v74/SCOPE_DECISION.md section 5)
 **Severity:** High
 **Created-By:** Conductor
 
@@ -7068,8 +7082,8 @@ scripts/install.sh; new sha256 pin file; scripts/setup.sh
 **Status:** Queued
 **Type:** Bug
 **Severity:** High
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/gitenv_census_drift_2026_12_06/census_run.txt` — red-command `python3 scripts/validation/git_env_class_census.py; bash tests/test_git_env_class.sh --only-census` — green-command `not yet: the census must exit 0 on main` — env `host, HEAD 549451ce, ambient git variables cleared by the census itself` — signature `UNSCRUBBED members=979 hermetic=615 exempt=193 unscrubbed=171 / C1: census of this tree exit 1` — updated 2026-12-06T10:19:26Z — by `AI`
-**Investigation:** root-cause-found-with-evidence — root-cause `no seam runs the census: only tests/test_git_env_class.sh (a full-suite manifest entry) invokes it, so 160 files added and 11 files edited after the CON-402 landing joined the class unchecked` — evidence `docs/qa/gitenv_census_drift_2026_12_06/README.md` — updated 2026-12-06T10:19:26Z — by `AI`
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con653_654_remeasured/con653-git-env-class-census.txt` — red-command `python3 scripts/validation/git_env_class_census.py` — green-command `not yet: the census must exit 0 on main` — env `host-only: repo HEAD bf7eb1a0` — signature `exit=1, unscrubbed=328 (item recorded 171), members=1159 hermetic=638 exempt=193` — updated 2026-12-07T15:49:03Z — by `AI`
+**Investigation:** root-cause-unconfirmed — root-cause `no seam runs the census: only tests/test_git_env_class.sh (a full-suite manifest entry) invokes it, so 160 files added and 11 files edited after the CON-402 landing joined the class unchecked` — evidence `docs/qa/gitenv_census_drift_2026_12_06/README.md` — updated 2026-12-07T15:49:03Z — by `AI`
 
 REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0): python3 scripts/validation/git_env_class_census.py exits 1 with members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572, tracked=accounted, unclassified=0), and tests/test_git_env_class.sh --only-census case C1 FAILs ('census of this tree exit 1'); every other case (C1b/C1c/C1d independent-instrument needles) is green, so the instrument sees. WHAT: the class CON-402 closed is open again in the whole-tree sense. SCOPE: 117 shell, 50 python, 2 js and 2 ts files; by kind 113 'mentions git, no file-level scrub and no exemption row', 46 real git writers with no scrub, 4 python scrubs in the ineffective form, 3 scrub lines whose list differs from CL_GIT_SCRUB_VARS, 2 files refused on a U+001B control character, 1 writer reached through a wrapper (pr_git) that does not scrub, 2 TypeScript files for which the census defines no canonical scrub form. ROOT CAUSE (measured): of the 171, 160 were added after the CON-402 landing e90d4aea and the remaining 11 existed at it but were each edited since (1 to 17 commits each), and nothing re-checked them, because the census is invoked only by tests/test_git_env_class.sh (a full-suite manifest entry) -- no pre-build, pull-seam or commit-seam gate runs it. The census was PASS at its landing (docs/qa/gitenv_class_r4_2026_11_15/README.md: members=551 hermetic=470 exempt=81 unscrubbed=0); the universe has since grown 1694 -> 2572. This is the section 11.4.205 failure one level up from the bug it guards: a check that runs only when someone runs the full suite. ACCEPTANCE: the census exits 0 on main with a control needle, each of the 171 either scrubbed or carrying a justified exemption row from the closed reason set, and a seam (post_update_hook step and the pre-build gate list) runs the census so the count cannot grow again; the paired mutation proves the seam FAILs on a newly unscrubbed file. NOT the same item as CON-402 (whose source fix, scrub mechanism and census instrument are landed and live-verified: a scrubbed gate leaves a sentinel repository UNCHANGED under an ambient GIT_DIR) nor CON-403 to CON-410/CON-450/CON-493/CON-592 (per-finding follow-ups of the census instrument's precision), and not a duplicate of CON-086 or CON-411 (full-suite manifest rows). Source: this session's live census run; transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument's own evidence.
 
@@ -7079,6 +7093,8 @@ REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0): python3 scr
 **Type:** Bug
 **Severity:** medium
 **Created-By:** AI
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con653_654_remeasured/con654-oracle-ratchet-gate.txt` — red-command `bash scripts/gates/cm_oracle_strategy_named_and_independent.sh` — env `host-only: repo HEAD bf7eb1a0` — signature `exit=1, files_over_baseline=10 (item recorded 221), 328 unannotated test functions across those 10 files` — updated 2026-12-07T15:49:07Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `the ratchet baseline pins 0 for 10 issue_sync/sync test files whose test functions carry no §11.4.245 oracle-strategy annotation; item's 221 figure is obsolete` — evidence `docs/qa/con653_654_remeasured/con654-files-over-baseline.txt` — updated 2026-12-07T15:49:07Z — by `AI`
 
 Spotted while closing CON-044 (mission v74, 2026-12-06). Running 'bash scripts/gates/cm_oracle_strategy_named_and_independent.sh --quiet' at HEAD d023688a prints 'ratchet total=3166 files_over_baseline=221 new_or_modified_unannotated=0 lowerable=0 stale_entries=0 excluded=3' and ORACLE-VERDICT FAIL mode=ratchet over=221. The ratchet is therefore permanently above baseline, so the gate cannot act as a guard (§11.4.135 coverage semantics: a gate that is always red is not a check). Because the base is the oldest merge-base, rule 3 reports 0 new/modified unannotated functions, so nothing here is a fresh regression; the baseline entries are stale relative to the merged tree. Resolution is either annotation work on the 221 files or a recorded operator decision (§11.4.66) to re-baseline; never a silent 'it was already red'. Not fixed in the CON-044 change, which touches only the gate's documented '# basis:' decision.
 
@@ -7242,30 +7258,6 @@ Acceptance: the §11.4.27 matrix reports 15 of 15 with a real, failing-capable e
 
 Composes §11.4.27 / §11.4.169 / §11.4.3 / §11.4.69 / §11.4.135 / §11.4.293(B) / §11.4.290. Distinct from CON-642 (which tracks the absent §11.4.40 retest evidence): that item is about the retest file, this one about two test types whose own baselines cannot be trusted.
 
-## CON-669 — The §11.4.40 full retest cannot be produced: run_full_suite.sh REFUSES with exit 12 (REFUSED-RECENT-WORK) because no fresh §11.4.46 artefact covers this tree, whose working-tree hash keeps changing (29 dirty paths at HEAD 66aad03)
-
-**Status:** Queued
-**Type:** Task
-**Severity:** high
-**Created-By:** Claude (filing subagent)
-
-Measured 2026-12-06. Source: docs/research/root_cause_mistake_pattern.md §5 ("the §11.4.40 full retest (blocked on a frozen tree)").
-
-The blocker is recorded, not inferred. docs/qa/v75/full_suite_retest.log holds the run's own verdict:
-  RECENT-WORK: MISSING -- no validation artefact at /home/milosvasic/.cache/helix/recent_work/constitution-070f866a950e/recent_work_validated.json. Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
-  run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) -- section 11.4.46 requires the RECENT work to be validated before a full-suite run, and no fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS RUN.
-  EXIT=12
-
-Why the tree cannot hold a fresh artefact: scripts/testing/recent_work_validate.sh documents that its artefact is bound to THIS TREE'S FINGERPRINT, which is the HEAD sha plus a working-tree status hash. A tree whose working-tree hash keeps changing therefore invalidates its own artefact on every edit, so "frozen" in the source's phrase is the operating condition, not a metaphor. Measured again at filing time: HEAD is 66aad03b9fcb and git status --porcelain lists 29 paths (28 modified, 1 untracked), so any artefact written before those changes settle is stale by construction. Control needle on the instrument: the same git status call returns the expected tracked-file names, and a fabricated path returns nothing, so the 29 is a real count and not a blind zero.
-
-Distinct from CON-642 and filed separately on purpose, not as a fragment of it. CON-642 tracks the ABSENT artefact (docs/qa/release-evidence/ does not exist; retest-latest.json and manual-qa-latest.confirmed are missing; four consecutive PROVISIONAL pre-releases v73.3-v73.6). This item tracks the measured REFUSAL that prevents producing any retest evidence at all, and its remedy is the §11.4.46 recent-work artefact plus a tree that stops moving, not the retest verdict itself. Closing CON-642 without clearing this one would reproduce the same refusal.
-
-Owed: settle the in-flight working-tree changes (commit them, or isolate them out of the tree that will be retested), then run bash scripts/testing/recent_work_validate.sh --write --root /home/milosvasic/Projects/constitution against that exact tree, then run scripts/run_full_suite.sh at the default tier and record the verdict through --record-retest-evidence so the evidence names that commit.
-
-Acceptance: run_full_suite.sh starts and finishes on a NAMED commit with no exit 12; docs/qa/release-evidence/retest-latest.json exists and names that commit and that verdict; the retested tree's fingerprint (HEAD sha + working-tree status hash) is the same before and after the run. The --allow-unvalidated-recent-work override is not an acceptable closing path: the log itself labels it "announced, never a section 11.4.40 retest".
-
-Composes §11.4.40 / §11.4.46 / §11.4.39 / §11.4.290 / §11.4.108. Sibling: CON-642.
-
 ## CON-670 — GitVerse answers HTTP 415 to any request without its mandatory Accept media type: reproduced live (415 without the header, 401 with it), understood and tested in code, but no tracker item records it and the root-cause doc still lists it as owed
 
 **Status:** Queued
@@ -7363,4 +7355,13 @@ Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 / §11.4.248 
 **Severity:** critical
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
+
+## CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** high
+**Created-By:** agent:worker
+
+The 11.4.287 guard analysed a shell's stdin code only when every word was a flag or -s was given (CON-373), so a shell whose non-flag script word NAMES the stdin stream (sh /dev/stdin, bash /dev/stdin, sh /dev/fd/0, sh /proc/self/fd/0, and . /dev/stdin via dot/source) read the piped text as its script while the pipe source was never analysed. Measured rc=0 at HEAD on all six shapes; measured real execution (echo 'echo CODE_RAN' | sh /dev/stdin prints CODE_RAN).
 
