@@ -167,6 +167,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     m = load(proj_suites("s_bad", 1, 7), home=td / "h0"); v3, _, _ = m.c8(); done(m)
     check("C8 golden-good suites => PASS", v1 == "PASS")
     check("M6: a failing suite => C8 FAIL", v3 == "FAIL")
+    check("m7: _counts reads lower-case pass=79 fail=0 (destructive-path suite format) and PASS=70 FAIL=0", m._counts("tests: pass=79 fail=0") == "79,0" and m._counts("PASS=70 FAIL=0") == "70,0")
     check("m7: C8 determinism hash input includes pass counts (7 vs 8 differ)", n1 != n2)
 
     # ---- M5: determinism check is real

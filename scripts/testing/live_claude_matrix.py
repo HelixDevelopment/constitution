@@ -338,7 +338,7 @@ def c7():
 
 def _counts(text: str) -> str:
     """Normalised pass/fail counts from a suite's output, so the determinism hash covers them."""
-    nums = re.findall(r"(?:passed|PASS(?:ED)?|failed|FAIL(?:ED)?)[=: ]+(\d+)|(\d+)\s+(?:passed|failed|PASS|FAIL)", text)
+    nums = re.findall(r"(?:pass(?:ed)?|fail(?:ed)?)[=: ]+(\d+)|(\d+)\s+(?:pass(?:ed)?|fail(?:ed)?)", text, re.I)
     return ",".join(a or b for a, b in nums[-6:])
 
 
