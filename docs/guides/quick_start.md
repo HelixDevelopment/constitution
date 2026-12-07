@@ -1,7 +1,7 @@
 # Quick Start - install the constitution in one page
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T11:30:00Z |

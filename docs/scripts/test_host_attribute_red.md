@@ -1,7 +1,7 @@
 # test_host_attribute_red.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T14:26:59Z |

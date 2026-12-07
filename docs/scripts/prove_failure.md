@@ -1,7 +1,7 @@
 # `prove_failure.py` — the §1.1 mutation proof of the verifier
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

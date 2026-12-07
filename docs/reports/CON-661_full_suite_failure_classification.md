@@ -1,7 +1,7 @@
 # CON-661 — full-suite failure classification (evidence report)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 7 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:57:49Z |
@@ -52,7 +52,7 @@ accepts it forges an operator decision, §11.4.240).
 `--generate-manifest --write` was run: **43 -> 11 problems**. The 11 that remain are not agent-fixable:
 
 | #   | problem                                                                      | owner             |
-|-----|------------------------------------------------------------------------------|-------------------|
+| --- | --- | --- |
 | 1   | `tests/net/stub_servers.py` excluded row needs `reason: <category>: <why>`   | next manifest run |
 | 2   | `tests/wizard_ui/lib.sh` helper reason must read `helper: sourced by <path>` | CON-651           |
 | 3   | `tests/wizard_ui/run_all.sh` — value outside the closed set                  | CON-651           |
@@ -339,7 +339,7 @@ Remaining design question (per-case tagging vs whole-unit skip) is written up wi
 
 **D16 (FIXED — three units, each measured first).**
 | unit | measurement | honest fix |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/hooks/test_guard_bypasses.py` (`perf:` cases) | 8000-chained-functions: CHILD CPU 4.59-4.74 s (3 % spread) vs WALL 6.82-8.20 s at load 25-30; the 6 s wall budget was therefore exceeded by scheduling delay only | `timed_check` now bounds the child CPU at the SAME per-case budget, plus a separate generous wall hang bound (`max(30 s, 6x budget)`); the verdict (rc) assertion is unchanged |
 | `scripts/label-sync/render/tests/test_render.sh` A4 | statusline 32 ms CPU / 55-107 ms wall per invocation against a 4 ms CPU / 11 ms wall bare spawn | split: **A4** = child-CPU work bound (always judged, same 100 ms budget), **A4b** = wall latency at the same budget judged only on a non-saturated host, else SKIP `hardware_not_present` with the measured load/average; decision isolated in `a4_precondition.sh` and proved both ways by `prove_a4_precondition.sh` (9/9) |
 | `scripts/codegraph/tests/test_unit_safe.sh` U42 | probe 0.05-0.08 s wall (0.045 s CPU), 0.06-0.21 s under the runner's `nice -n 15 ionice -c3` prefix at load 20 — the 10 s consumption this report recorded was NOT reproduced here (UNCONFIRMED) | the bound is a HANG guard, not a performance assertion, so it is now 60 s (DATA `U42_PROBE_HANG_S`); no detection power lost — python's sqlite3 caps this CTE at 1e6 rows so a COUNT costs 0.6 s and never tripped 10 s either |
@@ -350,7 +350,7 @@ from a measurement, and the load-dependent claims are now preconditioned rather 
 ## 2. Classes, counts
 
 | class                                        | units                                                                                                                                                                              |
-|----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --- | --- |
 | (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); open: D7 mutation survivor, D11 orphan docs, D12 stale README badges                                      |
 | (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format)                                             |
 | (c) non-determinism / host noise             | 2 harness artefacts disproven (fc_timer x8, measured); D6 fixed (U23, measured 1 FAIL / 1 PASS on one tree, N=3 PASS after the fix); PDF export non-determinism reported (D4 note) |

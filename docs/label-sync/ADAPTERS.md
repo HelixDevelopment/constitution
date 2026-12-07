@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/ADAPTERS.md` |
 | Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); capability level per agent below — read it before relying on an agent |
@@ -70,7 +70,7 @@ translate a native payload. Properties common to all of them:
 Detection (2026-10-12, `command -v <bin>` and `<bin> --version`):
 
 | Agent | Installed | Version | Config file the installer edits |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Claude Code | yes | 2.1.296 | not here — `scripts/label-sync/install_label_sync.sh` (HOOKS stream, [`HOOKS.md`](HOOKS.md)) |
 | Kimi Code CLI | yes | 2.1.1 | `~/.kimi-code/config.toml` |
 | OpenCode | yes | 1.18.30 | `~/.config/opencode/opencode.json` |
@@ -93,7 +93,7 @@ Capability vocabulary (closed, §11.4.228(A)(1) spirit):
   working. The generic wrapper is the guaranteed path.
 
 | Adapter / signal | Level | How determined |
-|---|---|---|
+| --- | --- | --- |
 | **kimi** — `SessionStart`, `UserPromptSubmit` hooks | **TESTED** | real `kimi -p` (2.1.1) in a sandbox HOME fired both hooks; entity `kimi-session_…` appeared with `alias=kimi`, `model` = what kimi reported; `kimi doctor config` accepts the installed `config.toml` (evidence: `test_real_agents.sh`) |
 | kimi — `Stop`, `SessionEnd`, `SubagentStart`, `SubagentStop` | **SCHEMA-ONLY** | event names + strict hook schema (`event/matcher/command/timeout`) validated by `kimi doctor config`; the four events did not fire in the sandbox run (no working model endpoint); handlers tested against hand-built payloads only |
 | **opencode** — plugin load, `session.created`, `session.deleted` | **TESTED** | real `opencode serve` in a sandbox: plugin loaded, `POST /session` fired `session.created` → entity `running`; `DELETE /session/:id` fired `session.deleted` → `done`; `opencode debug config` resolves the plugin entry (evidence: `test_real_agents.sh`, version-gated). opencode >= 2 (verified on 2.0.32): the API lives under `/api` behind basic auth (`OPENCODE_SERVER_PASSWORD`), `GET /api/plugin` lists `label-sync` as `active`, `POST /api/session` / `DELETE /api/session/:id` fire the two events. The 1.x branch of the test is UNCONFIRMED on the current tree (no 1.x binary on the bench; only a fake-1.x substitute ran) |

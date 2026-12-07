@@ -1,7 +1,7 @@
 # Tooling-Stack Verification — Operator-Supplied Third-Party AI Transcript
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-22T21:30:00Z |
 | Last modified | 2026-07-22T21:30:00Z |
@@ -38,7 +38,7 @@ All existence checks ran through two instrument paths, each certified with a con
 BEFORE any absence was reported:
 
 | Needle | Path | Result |
-|---|---|---|
+| --- | --- | --- |
 | Known-present npm package `express` | `curl https://registry.npmjs.org/express` | HTTP 200, name/latest/modified parsed (`5.2.1`, modified 2026-07-14) |
 | Known-present GitHub repo `anthropics/claude-code` | `curl https://api.github.com/repos/...` | HTTP 200, 138,685 stars, pushed 2026-07-21 |
 | Known-ABSENT GitHub repo (invented name) | same path | HTTP 404 `{"message":"Not Found"}` — the absent shape is visible and distinct |
@@ -58,7 +58,7 @@ Additional instrument facts honestly recorded:
 ## 2. Verdict summary table
 
 | # | Artifact (as named in transcript) | Exists? | Alive? | Does what is claimed? | Supply-chain risk | Verdict |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | `truthguard` (npm) + `spyrae/truthguard` (GitHub) + brew tap | **EXISTS** | **DEAD** — 1 release (0.1.0, 2026-03-09), 0 updates, 2 stars, 14 downloads/month | Core checksum/exit-code claims REAL in source; `audit` command + config file FABRICATED | Moderate: 7 shell scripts + 237-line CLI run on every Bash/Write/Edit; fully auditable but unmaintained | **ADAPT** (pattern, not package) |
 | 2 | `skills` CLI (`npx skills add`) | **EXISTS** | **ALIVE** — vercel-labs/skills, 87 versions, modified 2026-07-22, 51,903,010 dl/month | Yes — installs skills from GitHub repos | CLI itself credible (Vercel Labs); the risk is what it installs | N/A (delivery channel) |
 | 3 | `howardng97/claude-stop-hallucination` skill | **EXISTS** | **DEAD** — created AND last pushed 2026-04-29 (single day), 1 star, 0 forks | Yes — SKILL.md name `reality-check`, anti-sycophancy triggers as described | Low execution risk (prose skill) but it is arbitrary third-party INSTRUCTIONS injected into agent context | **REJECT** (redundant + prose-layer) |
@@ -77,7 +77,7 @@ Checked against the live docs (`code.claude.com/docs/en/hooks`, fetched 2026-07-
 session's runtime:
 
 | Transcript claim | Verdict | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | "The hook system has 30 hook events across session, prompt, tool, subagent, task, file, and notification phases" | **ACCURATE** (docs list ~30–31 events incl. SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, SubagentStart/Stop, TaskCreated/Completed, Stop, FileChanged, Notification, …) | docs fetch 2026-07-22 |
 | Hook input arrives as JSON via stdin (Python example) | **ACCURATE** — "For command hooks, input arrives on stdin" | docs fetch |
 | Hooks matcher-array settings schema (the "manual configuration" JSON block) | **ACCURATE** — matches the documented 3-level schema and matches this repo's live `.claude/settings.json` | docs fetch + local file |
@@ -284,7 +284,7 @@ The honest question is not "should we adopt this" but "what does it give us that
 not — and does it BIND where ours only PRESCRIBE". Mapping every transcript recommendation:
 
 | Transcript recommendation | Our existing coverage | Which is stronger? | Genuine gap? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Evidence tagging `[VERIFIED-REAL]`/`[VERIFIED-SYNTHETIC]` in CLAUDE.md | §11.4.5 + §11.4.69 (closed-set taxonomy + required artefact path per class, `ab_pass_with_evidence`), §11.4.27 (no fakes beyond unit tests), SOL-04 (evidence-class-at-closure, mechanized) | **Ours** — theirs is a self-applied free-text marker (forgeable prose); ours requires an existing non-empty artefact and SOL-04 enforces the runtime-vs-source class at the status-write seam | No new capability. Their one explicit virtue (inline synthetic-vs-real label) lands as a SOL-04 verdict-file field, not prose |
 | PreToolUse/PostToolUse hooks (TruthGuard) | §11.4.109 PreToolUse guards WIRED AND FIRING here (see §7 local evidence) — but **only Pre**; we run ZERO PostToolUse hooks | **Split.** Preventive layer: ours (broader, tested, fleet-propagated). Detective layer: **theirs — we have no PostToolUse verification at all** | **YES — PostToolUse ghost-edit checksum + exit-code verification is a real, cheap, unoccupied seam** (≈80 lines, re-implement in-house per §4.1) |
 | QA agents (Jenny / Karen / TaskCompletionValidator) | §11.4.125 review gate before build, §11.4.142 every-change review, §11.4.134 iterate-until-GO, §11.4.194 all-scenario, §11.4.209 Fable-xhigh pin | **Ours, decisively** — theirs terminate in a model-emitted 0–10 vibe score; ours terminate in captured evidence + zero-finding GO | No. (And theirs is unlicensed.) |
@@ -390,7 +390,7 @@ specifics.
 ## 9. Recommendations handed to the Phase 3 solutions agent
 
 | Item | Verdict | Action owner |
-|---|---|---|
+| --- | --- | --- |
 | PostToolUse ghost-edit + exit-code verification pair (in-house, TruthGuard-referenced) | **ADAPT — build ours** | solutions agent: new SOL entry at the tool-call seam; then a tracked work item to wire (per §11.4.205 no force until wired) |
 | Stop-seam completion gate (in-house, fablize-referenced; consumes SOL-01/04 verdict store) | **ADAPT — build ours** (sandbox trial of fablize itself = operator-gated alternative) | solutions agent + operator decision for any third-party trial |
 | fablize plugin as-is | Operator-gated trial only (read hooks first; one isolated track) | conductor → operator (§11.4.101/§11.4.122-class) |

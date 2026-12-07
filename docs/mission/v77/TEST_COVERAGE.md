@@ -82,7 +82,7 @@ HEAVY-ROTATION: enabling 20 of 358 heavy gate-mutation unit(s) (cursor -> 20); f
 ```
 
 | Plan | RUN units | SKIPPED-heavy |
-|---|---|---|
+| --- | --- | --- |
 | default (no `--include-heavy`) | 612 | 486 |
 | `--include-heavy` | 912 | 0 |
 
@@ -96,7 +96,7 @@ entry row; the gap is in the `tier` dimension, not the existence dimension.
 `tier` is the decisive column, and it is invisible to the coverage gate:
 
 | type | default RUN units | verdict |
-|---|---|---|
+| --- | --- | --- |
 | unit | 6 | runs by default |
 | integration | 4 | runs by default |
 | e2e | 3 | runs by default (members; the type's only `entry` row is heavy) |
@@ -219,7 +219,7 @@ whole live signal the type currently carries.
 ## 5. Per-type verdicts I produced (everything else is NOT-RUN-BY-ME)
 
 | type | command | result |
-|---|---|---|
+| --- | --- | --- |
 | unit | `python3 tests/toon/test_unit.py` | rc=0, `unit: PASS 185 FAIL 0` |
 | integration | `python3 tests/toon/test_integration.py` | rc=0, `integration: PASS 28 FAIL 0` |
 | e2e | `bash tests/install/test_e2e.sh` | rc=0, 77 s |
@@ -294,7 +294,7 @@ census over 20 top-level user-facing scripts (positive control `setup` = 34 test
 references, negative control fabricated name = 0):
 
 | script | test-file refs | e2e/ui refs | any integration/unit ref |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | install.sh | 13 | 0 | 0 |
 | update.sh | 17 | 0 | 1 |
 | setup.sh | 34 | 0 | 0 |

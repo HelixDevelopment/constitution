@@ -1,7 +1,7 @@
 # resolve1 (runner patch) — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 14 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-05T08:12:55Z |

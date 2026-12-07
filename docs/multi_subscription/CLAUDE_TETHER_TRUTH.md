@@ -16,7 +16,7 @@
 The capability's enablement is a **boolean with two independent sources**, and the environment variable **overrides** the settings file. Both are first-class and both are documented by the package:
 
 | Path | Set by | Persisted | Source of truth |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Settings file (`failover: true`) | `/claude-accounts failover on` typed **inside Pi** | Yes — survives restarts | `src/accounts.ts:14-16`, `src/accounts.ts:354`, `src/account-command.ts:277-291` |
 | Environment variable | `PI_CLAUDE_TETHER_FAILOVER` **exported in a shell before Pi starts** | No — per process | `src/accounts.ts:16`, `src/accounts.ts:336-357` |
 
@@ -42,7 +42,7 @@ Consequence worth stating plainly: exporting `PI_CLAUDE_TETHER_FAILOVER` makes t
 Read first-hand on this host, read-only:
 
 | Fact | Observed | Requirement / consequence |
-|---|---|---|
+| --- | --- | --- |
 | Node | `v26.8.1` | floor is `>=22` (`package.json:65-66`, `README.md:18`) — satisfied |
 | Claude Code CLI | `2.1.334` | floor `2.1.263`, `2.1.280` for Opus 5.5 (`README.md:18`) — satisfied |
 | Pi | `1.8.0` | author tested `1.5.0` (`README.md:18`); newer is not refused, but a CLI newer than the tested range is logged (`README.md:54`) |
@@ -65,7 +65,7 @@ Usage: /claude-accounts [list|ls] | add <name> [--email e] [--sso] [--console]
 ```
 
 | Command | Real syntax | What it actually does | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `/claude-login` | `[name]` — no spaces, no leading `--` | Signs in the account selected for this session; `name` targets a declared account. Rejects whitespace and `--`-prefixed arguments with its usage line. | `index.ts:364-383` (`:374` usage, `:378-380` selection) |
 | `/claude-accounts` | no argument = `list` | Lists accounts with auth state, config directory, exhaustion and last ledger observation | `src/account-command.ts:100-160`, `:193-196` |
 | `/claude-accounts list` \| `ls` | — | Same as no argument | `src/account-command.ts:193-196`, `:200-201` |
@@ -97,7 +97,7 @@ Argument-parsing rules that are easy to get wrong (`src/account-command.ts:196-2
 The authoritative list is the package's own "active suffixes" set (`src/removed-config.ts:6-18`) — 11 variables, all prefixed `PI_CLAUDE_TETHER_`:
 
 | Variable | Read at | Accepted values | Effect | Source |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `PI_CLAUDE_TETHER_ACCOUNTS` | `src/accounts.ts:230`, `:246` | Comma-separated names | Declares accounts **from the environment**, in listed order, placed **before** the settings file's accounts | `src/accounts.ts:229-251`; `docs/DETAILS.md:68,111` |
 | `PI_CLAUDE_TETHER_ACCOUNT` | `src/accounts.ts:65`, `:261`, `:270-276` | One declared name | Which profile **this process starts on**. Must be a member of the declared set or the turn fails with a configuration error. Written by the package itself to publish the effective selection to child Pi processes (`:298`). | `src/accounts.ts:255-278`, `:290-299` |
 | `PI_CLAUDE_TETHER_FAILOVER` | `src/accounts.ts:345` | `1`/`true`/`yes` on; `0`/`false`/`no` off; **anything else ignored with a notice** | Overrides the settings file for this process only | `src/accounts.ts:328-329`, `:336-357` |
@@ -127,7 +127,7 @@ The authoritative list is the package's own "active suffixes" set (`src/removed-
 ## 5. Files and paths
 
 | What | Exact path | Read when | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Account store**: declarations, `default`, `failover` | `<Pi agent dir>/pi-claude-tether.json`; agent dir is `$PI_CODING_AGENT_DIR` when set, else `~/.pi/agent` | **On every turn and every command**, so a `/claude-accounts` change applies from the next turn with no Pi restart | `src/accounts.ts:70-74`; `docs/DETAILS.md:59`; `src/accounts.ts:337-340` |
 | `default` account's Claude profile | `<data dir>/claude-config` | By the official CLI | `src/accounts.ts:202`, `:365` |
 | Named account `<N>` Claude profile | `<data dir>/accounts/<N>/claude-config` | By the official CLI | `src/accounts.ts:363-367`; `docs/DETAILS.md:113` |
@@ -180,7 +180,7 @@ And the consequence, `docs/ACCOUNT-FAILOVER.md:27-30`:
 Those three prose conditions are the grouping of **eight** conjuncts in one `if` (`src/provider.ts:1652-1657`). All eight must hold:
 
 | # | Code conjunct | Corresponds to | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `quotaError` — a `rate_limit_event` with `status === "rejected"` was recorded this attempt | doc condition 1, first half | `src/provider.ts:486-504` (recorder), `:1640-1650` (message) |
 | 2 | `resetsAt !== undefined` — a finite `resetsAt` from the CLI | doc condition 1, second half | `src/provider.ts:490-496`, `:1656` |
 | 3 | `failover` — failover enabled for this turn, resolved once per turn from env-then-file | enablement, §1 | `src/provider.ts:440-443`; `src/accounts.ts:341-357` |
@@ -218,7 +218,7 @@ Implementation detail the doc names correctly and that matters operationally: th
 Each row is a boundary an operator may otherwise assume away.
 
 | Does not | Evidence |
-|---|---|
+| --- | --- |
 | Fail over on anything except a structured `rate_limit_event` with status `rejected` **and** a finite `resetsAt` | `src/provider.ts:1652-1656`; `docs/ACCOUNT-FAILOVER.md:20-21` |
 | Fail over on a 429 diagnostic, an auth error, a network error or a protocol error | `docs/CONTEXT-POLICY.md:53` (429 included in a structured rejection is still not a throttle); such failures go to Pi's own retry policy, `docs/ARCHITECTURE.md:15` |
 | Fail over with only one declared account | `src/provider.ts:449`, `:1655` |
@@ -245,7 +245,7 @@ Each row is a boundary an operator may otherwise assume away.
 The operator's draft guide was **not available** to me, so this table cannot audit it line by line. It covers (a) the two claims relayed in my task brief and (b) the one place where the package's own documentation contradicts the package's own code. Where a guide differs from this document on a point that has a code citation here, **the code citation wins**.
 
 | Claim as relayed / as written | Actual behaviour | Source |
-|---|---|---|
+| --- | --- | --- |
 | *Guide*: failover is enabled by a `/claude-accounts` menu toggle | **CORRECT.** `/claude-accounts failover on` persists `failover: true` in the settings file and applies from the next turn | `src/account-command.ts:277-291`; `src/accounts.ts:354`; `docs/DETAILS.md:85` |
 | *Relayed falsification*: the toggle claim is false, failover is an **environment gate only** | **WRONG.** The environment variable is one of two paths and merely *overrides* the file; the file path is the documented primary route | `src/accounts.ts:14-16`, `:341-357`; `README.md:30`; `docs/DETAILS.md:63,85` |
 | *Package doc* `docs/ACCOUNT-FAILOVER.md:3`: *"automatic failover is OFF unless `PI_CLAUDE_TETHER_FAILOVER=1`"* | **STALE.** The settings file also enables it; the same package's `docs/DETAILS.md:63,69,85` and its code say so. That file also never mentions `/claude-accounts failover`. | `src/accounts.ts:341-357`; `docs/DETAILS.md:63,69,85` |
@@ -292,7 +292,7 @@ Add `--console` to an `add` only for a Claude Console (API-billing) account; the
 ### What each step writes
 
 | After | Settings file contains | State dir contains |
-|---|---|---|
+| --- | --- | --- |
 | `/claude-login` | nothing (login writes only the CLI profile) | — |
 | each `add <name>` | `accounts[]` entry; `pending: true` while unverified, cleared to `{name, email, plan, addedAt}` on verification | `<data dir>/accounts/<name>/claude-config/` |
 | `failover on` | `failover: true`, plus any env-declared names copied in | — |

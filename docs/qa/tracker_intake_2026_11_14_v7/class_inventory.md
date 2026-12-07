@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 7: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14T22:15:00Z |
@@ -34,7 +34,7 @@
 ## L. The secret-shape class (F1)
 
 | # | Member | Round-6 result | Round-7 rule | Test (`tests/workable_items/test_intake_lint.sh`) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | L1 | a strong key joined to a prefix by nothing (`PGPASSWORD=`) | missed | `_KEY_LEAD` allows a letter, digit, `.` or `-` before the key | `shapes pg-joined-prefix`, `export-joined-quoted`; mutant LR1 |
 | L2 | a short key (`MYSQL_PWD`, `DB_PASS`, `REDIS_AUTH`, Docker `"auth"`) | missed | `short-key-assign`: after a character that is not a letter or digit, a value with a letter and a digit, never a path | `shapes mysql-pwd`, `db-pass`, `redis-auth`, `docker-auth-json`; `nshapes bypass-word`, `oauth-word`, `pass-test-label`, `auth-letters`, `pwd-path`; mutants LR6, LR7, LR8 |
 | L3 | a `--flag` and a value after a space | missed | `password-flag-space`; an upper-case placeholder is not a value | `shapes cli-flag-space`, `cli-flag-token`; `nshapes flag-placeholder`; mutant LR9 |
@@ -58,7 +58,7 @@ Counts are the census's boundary members (`MISS-boundary-*`, 5916 in all); the l
 outside the enumerated class and carry no count.
 
 | # | Member | Census count | Reason it is not read |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | B1 | a letters-only value after a short key (`pass=something`) | 2160 | a short key is also a word in prose and test logs; requiring a digit is the line that keeps the false-positive rate at zero on the 307-item corpus |
 | B2 | a quoted or unquoted value with a space after a generic or short key | 3264 | prose (`token = "the one we agreed"`) is indistinguishable from a passphrase without a strong key |
 | B3 | a short key with an unquoted colon (`PASS: case_x`) | 162 | the label of every test report line |
@@ -74,7 +74,7 @@ outside the enumerated class and carry no count.
 ## C. The flaky re-mint case (F2)
 
 | # | Member | Finding | Round-7 rule | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | C1 | the CON-339 note on the item the vehicle's close rewrote (suite, base item 3) | the engine `close` writes created_at to the current second; the base `add` and the vehicle `close` ran within one second on some runs and in two seconds on others, so the note came and went | the base items get a fixed past created_at (`2026-02-03 04:05:06`) before the vehicle and target copies are made | `runs/created_at_repro.txt`: 10 of 10 closes in the same second left created_at unchanged, 0 of 10 closes in the next second did; the remint suite ran 3 times byte-identical (`runs/remint_suite_*.txt`) |
 
 ## V. Reviewer mutants RM1 to RM8 (F3)
@@ -83,7 +83,7 @@ Adopted verbatim into `tests/workable_items/test_remint_ids_mutations.sh`; resul
 `runs/remint_mutations_rm_first.txt` (RM6 survived) and the full run `runs/remint_mutations.txt` (171 mutants, all killed).
 
 | # | Mutant | Killing case |
-|---|---|---|
+| --- | --- | --- |
 | RM1 | verify's re-render branch compares the landed body with the vehicle body | the round-6 body cases |
 | RM2 | the reopen `Evidence` bullet is not a slot | `R7-F3: verify PASS: the legacy bullets, Evidence included, are engine slots` |
 | RM3 | `Obsolete-Details` is not a slot | `R7-F3: verify PASS: the Obsolete-Details line is an engine slot` |

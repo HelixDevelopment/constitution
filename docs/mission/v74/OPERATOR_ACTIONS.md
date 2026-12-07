@@ -1,13 +1,14 @@
 # v74 — Operator actions required: the four tag-bar items that no agent may complete
 
 | Field | Value |
-|---|---|
-| Revision | 1 |
+| --- | --- |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T17:08:12Z |
+| Last modified | 2026-12-07T17:11:39Z |
 | Status | active |
 | Scope | `CON-498`, `CON-574`, `CON-624`, `CON-645` — the four of the 34 v74 tag-bar items that `SCOPE_DECISION.md` §5 records as needing an operator act |
 | Anchor | §11.4.21 (Operator-blocked: what / why-exhausted / unblock-condition / who), §11.4.66 (a recorded operator decision), §11.4.197 (a started requirement never evaporates) |
+| Cross-reference | `docs/findings/queue_t005_con_574_con_624.md` — an independent queue pass over `CON-574` and `CON-624` at the same revision; its measurements corroborate and extend §2 and §3 below, and it corrected the id drift in `docs/operator_decisions/2026-11-12_relayed_decisions.md` decision 7 |
 
 ## Table of contents
 
@@ -112,7 +113,7 @@ kinds, no values); **the operator rotates**".
 unique `(repository, kind, path)` rows / 2216 matching lines across 27 repositories:
 
 | Repository | hits / rows |
-|---|---|
+| --- | --- |
 | `vasic-digital/sftp` | 1922 / 991 |
 | `vasic-digital/caf-cline` | 107 / 6 |
 | `vasic-digital/HelixAgent` | 30 / 16 |
@@ -158,6 +159,13 @@ absence and not a blind scan: the same `find` at the same roots and depth finds
 `v74_scope.tsv` (positive control) and finds nothing for a fabricated name (negative
 control). **Consequence:** the per-file list must be regenerated before any rotation can
 be targeted; the repository-kind table above is all that survives.
+
+The same conclusion was reached independently by a second queue pass over this item on the
+same day, with a second control-needled search over `/tmp`, `/var/tmp` and
+`/home/milosvasic` to depth 5 and a check that no such artefact is tracked in the
+repository — see `docs/findings/queue_t005_con_574_con_624.md` ("the per-file report is
+LOST"). Two independent measurements agree; the loss is not an artefact of one
+instrument.
 
 **The action — four parts, in this order.**
 
@@ -241,10 +249,16 @@ pull request 48 under the operator's id as an act agents may not do".
 ones are superseded by content already on `main`:**
 
 | PR | State | What it adds | Where that content is on `main` |
-|---|---|---|---|
-| 48 | **OPEN** | `§11.4.301` "every spotted issue is fixed, never left behind" | **`§11.4.302`** — byte-identical rule body (27/27 lines, 0 diff lines after normalising the anchor number) |
-| 49 | **OPEN** | `§11.4.301` "sensitive data lives only in a PRIVATE nested git submodule" | **`§11.4.303`** — identical rule body (39/39 lines; the only diff hunks are on blank lines) |
+| --- | --- | --- | --- |
+| 48 | **OPEN**, `mergeable: CONFLICTING`, `mergeStateStatus: DIRTY` | `§11.4.301` "every spotted issue is fixed, never left behind" | **`§11.4.302`** — byte-identical rule body (27/27 lines, 0 diff lines after normalising the anchor number) |
+| 49 | **OPEN**, `mergeable: CONFLICTING`, `mergeStateStatus: DIRTY` | `§11.4.301` "sensitive data lives only in a PRIVATE nested git submodule" | **`§11.4.303`** — identical rule body (39/39 lines; the only diff hunks are on blank lines) |
 | 50 | **MERGED** 2026-12-05T21:22:16Z | `§11.4.298` clause (H) | already resolved — no action |
+
+Both open branches are **`CONFLICTING`** against the current `main`, so a merge is not
+available without resolving conflicts first — and merging as-is would overwrite
+`progressive/rules/11.4.301.md` (the cost-tier default-deny anchor) with a different
+anchor. **Close-as-superseded is therefore the only action that does not re-introduce the
+defect the item was opened for.**
 
 Every non-anchor carrier file the two pull requests touch is already present at `HEAD`:
 for 48, `scripts/sync/verify_unmerged_have_prs.sh` and
@@ -268,8 +282,8 @@ duplicate-`11.4.301` collision the item describes has therefore already been res
 ```bash
 cd /home/milosvasic/Projects/constitution
 gh pr list --state open --json number,title,mergeable
-gh pr view 48 --json number,title,state,files --jq '{n:.number,s:.state,t:.title}'
-gh pr view 49 --json number,title,state,files --jq '{n:.number,s:.state,t:.title}'
+gh pr view 48 --json number,state,mergeable,mergeStateStatus
+gh pr view 49 --json number,state,mergeable,mergeStateStatus
 grep -c '^### §11.4.302' Constitution.md
 grep -c '^### §11.4.303' Constitution.md
 ```
@@ -278,8 +292,8 @@ grep -c '^### §11.4.303' Constitution.md
 
 ```
 [{"number":48,...},{"number":49,...}]
-{"n":48,"s":"OPEN","t":"§11.4.301 every spotted issue is fixed, never left behind; every change reaches main through a pull request (ATM-2354)"}
-{"n":49,"s":"OPEN","t":"SENSITIVE-DATA-PRIVATE-SUBMODULE-2026-11-30: §11.4.301 sensitive data lives only in a PRIVATE nested git submodule"}
+{"mergeStateStatus":"DIRTY","mergeable":"CONFLICTING","number":48,"state":"OPEN"}
+{"mergeStateStatus":"DIRTY","mergeable":"CONFLICTING","number":49,"state":"OPEN"}
 1
 1
 ```
@@ -343,6 +357,21 @@ there is one:
 
 So the surviving defect is precisely **the capture is unarmed**: prompts are still not
 recorded mechanically, because the hook fires into a ledger path that nothing names.
+
+**Verbatim command — see the gap yourself before you decide:**
+
+```bash
+cd /home/milosvasic/Projects/constitution
+jq -r '.env.LABEL_SYNC_REQUEST_LEDGER // "ABSENT"' .claude/settings.json
+jq -r '.env.LABEL_SYNC_REQUEST_LEDGER // "ABSENT"' /home/milosvasic/.claude/settings.json
+```
+
+**Observable result — this is the current, unarmed state (both lines print `ABSENT`):**
+
+```
+ABSENT
+ABSENT
+```
 
 **The action — consent, plus a scope choice.** One of:
 
@@ -408,10 +437,10 @@ the ledger is armed.
 ## 5. Summary: one line per item
 
 | Item | Operator act | Command that proves the end state | Agent work that follows |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CON-498` | confirm the recorded 2026-11-16 answer (option **(b)**, already landed) | `grep -c 'AUTHOR-ONLY REVIEWER LIST (amendment of 2026-11-16)' Constitution.md` → `1` | the independent §11.4.209 review of the amendment, then close |
 | `CON-574` | name a durable location, authorise a re-scan, rotate the 11 kinds in 27 repositories, record each | `workable-items diary list --id CON-574` → 27 `PASS` rows | re-scan into the chosen location; keep the report current |
-| `CON-624` | merge or close PR 48 and PR 49 (PR 50 already merged) | `gh pr list --state open --json number` → `[]` | renumber before any merge option (B) |
+| `CON-624` | merge or close PR 48 and PR 49 (PR 50 already merged; 48 and 49 are also `CONFLICTING`) | `gh pr list --state open --json number` → `[]` | renumber before any merge option (B) |
 | `CON-645` | consent to arm the §11.4.210 ledger, and pick project or user scope | `jq -r '.env.LABEL_SYNC_REQUEST_LEDGER' .claude/settings.json` → the ledger path | the §11.4.75 live-hook-path + freshness gate |
 
 ## 6. What this document does not do
@@ -433,11 +462,12 @@ Everything above was read at `HEAD` `0a4c2a2a` on 2026-12-07, and the counts are
 reproducible with the commands listed. The measurements worth naming:
 
 | Claim | How it was measured |
-|---|---|
+| --- | --- |
 | The four items are the v74 tag-bar operator-act set | `docs/mission/v74/v74_scope.tsv` rows marked `V74-TAG-BAR`; `SCOPE_DECISION.md` §5 sentence "4 of the 34 need an operator act" |
 | `CON-498`'s answer is recorded and landed | `config/delivery.conf` (`decision_id`, `author_only_reviewer_policy`) and `Constitution.md` `§11.4.297(D)(6)` |
 | PR 48 is byte-identical to `§11.4.302` | `gh pr diff 48` → the `progressive/rules/11.4.301.md` body, anchor number normalised, `diff` against `progressive/rules/11.4.302.md` → **0 diff lines** (27/27) |
 | PR 49 is identical to `§11.4.303` | same method against `progressive/rules/11.4.303.md` → 39/39 lines, diff hunks only on blank lines |
 | PR 50 is already resolved | `gh pr view 50 --json state,mergedAt` → `MERGED`, `2026-12-05T21:22:16Z` |
+| Both open PRs are unmergeable as-is | `gh pr view 48/49 --json mergeable,mergeStateStatus` → `CONFLICTING` / `DIRTY` for both |
 | The per-file secret report is lost | `find` at depth 6 over `/mnt/DATA1TB/claude-work`, `/tmp`, `/home/milosvasic/Projects` for `real_by_path.txt`, `SKIPPED.tsv`, `CONTROLS.tsv` → nothing; **control-needled** per §11.4.201(7)(b): positive control `v74_scope.tsv` found, negative control (fabricated name) absent |
 | The capture ledger is unarmed | `.claude/settings.json` and `/home/milosvasic/.claude/settings.json` both lack `LABEL_SYNC_REQUEST_LEDGER`; `label-sync-prompt.sh` guards the append with `[ -n "${LABEL_SYNC_REQUEST_LEDGER:-}" ]`; `cm_request_history_doc_present.sh` → `PASS` |

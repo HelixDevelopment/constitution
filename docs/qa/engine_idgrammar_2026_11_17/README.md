@@ -1,7 +1,7 @@
 # Evidence: workable-items whole-item round trip (CON-456, round 2), 2026-11-17
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 |
 | Round | 2 (structural fix after the round-1 NO-GO review) |
 | RED base | round-1 head `d3fa27ac` (engine sha256 `c9884871c111fc4edfd69f9eb371c6ab7ba8fd1252017a36fa00444aa2d283b7`) |

@@ -1,7 +1,7 @@
 # con100_env_gap_skip_not_fail_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:47Z |
@@ -66,7 +66,7 @@ bash scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh \
 ## Assertions
 
 | Case | What it observes |
-|---|---|
+| --- | --- |
 | A1 | The deployed bytes are the bytes under test — the station copy's sha256 equals the artifact's (§11.4.115(F) fingerprint). |
 | A2 | **Positive needle**: the test really *executed* its assertions in the station (it is not silently inert). |
 | A3 | The defect itself: **no assertion FAILs because the instrument is missing**. |
@@ -95,7 +95,7 @@ compare verdict signatures across iterations (§11.4.50).
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | The deployed test skipped the environment gap instead of failing it. |
 | 1 | It still failed the environment gap — the defect. |
 | 2 | Environment or usage error (precondition absent, artifact or support tree missing, delete helper missing). Never a PASS. |

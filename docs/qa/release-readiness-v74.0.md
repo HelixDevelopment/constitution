@@ -1,7 +1,7 @@
 # Release readiness checklist — v74.0 cycle (release candidate `helixconstitution-v73.9`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |

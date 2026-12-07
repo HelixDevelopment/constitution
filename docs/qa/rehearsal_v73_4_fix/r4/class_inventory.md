@@ -1,7 +1,7 @@
 # CON-423 r4: class definition and member inventory, revision 2
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [Golden FALSE kept (section 11.4.201(1))](#golden-false-kept-section-1142011)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (placeholder id; the lander re-mints) |
 | Answers | review round 3 of CON-423 (NO-GO: B1 single-letter runs with other separators, B2 shape-only weak-word paths, B3 invisible characters as content; F1 quadratic split, F2 absolute paths outside --root, F3 look-alikes and trailing placeholders, F4 checks accepts any prose; survivors R10, R12) |
 | Rule | section 11.4.276(C) name the class, enumerate every member, close or scope out each; (E)(3) the class recurred, so this round replaces the design |
@@ -53,7 +53,7 @@ assigns code points, so its floor is set lower). "Sampled" classes test every Ba
 every 97th (U19) or 997th (U05, U06) of the rest, plus the first and last; U04 every 31st.
 
 | Id | Class | Members | Cases built from each member | Expected |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | U01 | Default_Ignorable_Code_Point (U+00AD, U+034F, U+061C, U+115F..U+1160, U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E, U+2060..U+206F, U+3164, U+FE00..U+FE0F, U+FEFF, U+FFA0, U+FFF0..U+FFF8, U+1BCA0..U+1BCA3, U+1D173..U+1D17A, U+E0000..U+E0FFF) | 4174 | `3 pas<c>sed`, `T<c>BD later`, `artifact<c>` as layer, `<c><c><c>` | refused (the character is recorded as removed) |
 | U02 | Cf format characters, bidi controls included | 170 | as U01, and `<c> host` as target | refused |
 | U03 | Cc control characters except TAB | 64 | as U01 | refused |
@@ -81,7 +81,7 @@ every 97th (U19) or 997th (U05, U06) of the rest, plus the first and last; U04 e
 ## Lexical axes (kept from r3, every member has a case in `tests/release/pvl_grid.py`)
 
 | Axis | Members | Rule |
-|---|---|---|
+| --- | --- | --- |
 | A1 strong word, any position | TBD, TBA, TBC, TODO, FIXME, XXX, UNCONFIRMED and LOREM at the start | rules 3(a), 5 |
 | A2 weak word at the start | unknown, pending, none, n/a, na, null, nil, placeholder, dummy, later, soon, eventually, someday, asap; lead-only nobody, nothing, nope, noone, never, maybe | rule 3(b) |
 | A3 weak word plus more words | `pending scheduling`, `none assigned` | rule 3(b) |

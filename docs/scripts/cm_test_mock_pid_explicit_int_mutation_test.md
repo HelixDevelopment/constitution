@@ -1,7 +1,7 @@
 # cm_test_mock_pid_explicit_int_mutation_test.sh — the §1.1 proof that the BOB-126 mock-pid test bug fails and a never-read pid does not
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:14:00Z |

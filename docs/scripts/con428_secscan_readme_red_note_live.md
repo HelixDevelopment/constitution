@@ -1,7 +1,7 @@
 # con428_secscan_readme_red_note_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:51:00Z |

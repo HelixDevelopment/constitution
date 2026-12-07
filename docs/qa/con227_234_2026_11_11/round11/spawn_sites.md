@@ -1,7 +1,7 @@
 # Spawn-site inventory, round 11 (R10-1): every command position of the release scripts, by class
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -26,7 +26,7 @@ Totals: 128 sites; 52 through rc_net (51 network commands, the netgate's `networ
 computer); 75 local children; 1 re-execution.
 
 | Script | Class | Command | Reached via | Environment (channels.tsv) | Sites |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | derive_release_facts.sh | network, through rc_net | `git` | `rc_net` | `net-allowlist` | 12 |
 | derive_release_facts.sh | local child | `awk` | `-` | `allowlist` | 3 |
 | derive_release_facts.sh | local child | `cat` | `-` | `allowlist` | 1 |

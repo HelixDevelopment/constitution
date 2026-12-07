@@ -94,7 +94,7 @@ classes exercises its absence.
 ## The 5 scenarios
 
 | Directory | Scenario | Protecting-tests line it satisfies |
-|---|---|---|
+| --- | --- | --- |
 | `golden-good/` | **Golden-good** | a well-formed artefact: needle found, every instance has a valid disposition |
 | `golden-bad/` | **Golden-bad (required by C-005)** | "golden-bad: refused" — `search_method` is missing entirely |
 | `golden-bad-needle-not-found/` | **Golden-bad (2nd class, T-D03's own 2nd bullet)** | "golden-bad: an artefact whose search shows no control needle is rejected" |

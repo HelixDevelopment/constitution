@@ -1,7 +1,7 @@
 # preflight.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T00:00:00Z |
@@ -72,7 +72,7 @@ esac
 ## The checks
 
 | Check | What it proves | Blocking refusals |
-|---|---|---|
+| --- | --- | --- |
 | P1 declaration | `mode=pr` (a `mode=direct` project gets `SKIP mode_direct` and `READY`) | — |
 | P2 decision | a recorded decision id and date, not a placeholder | `no_recorded_decision`, `config_invalid_value:decision_date` |
 | P3 provider | `pr_remote` resolves to exactly ONE host with a row in `config/forge/hosts.tsv` | `provider_ambiguous`, `unknown_forge`, `provider_unimplemented` |

@@ -1,7 +1,7 @@
 # cm_gitignore_precommit_audit.sh — CM-GITIGNORE-PRECOMMIT-AUDIT gate user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -62,7 +62,7 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND · `3` SKIP · `64` usage.
 ## Environment variables
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_GITIGNORE_ROOT` | git top-level of `$PWD`, else the tree above the script | project root |
 | `CM_GITIGNORE_FILE` | `.gitignore` | ignore file to read |
 | `CM_GITIGNORE_CLASSES` | sensitive data (`.env`, SSH/cert keys), caches (`node_modules/`, `__pycache__/`), compiled artefacts (`*.pyc|*.class|*.so|*.exe|*.o`), temp files (`*.tmp|*.swp`), OS state (`.DS_Store`), coverage output — `;`-separated EREs | forbidden-TRACKED classes |

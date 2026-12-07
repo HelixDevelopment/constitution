@@ -1,7 +1,7 @@
 # cm_anchor_detects_tail_truncation.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:08:10Z |

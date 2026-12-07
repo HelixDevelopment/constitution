@@ -5,7 +5,7 @@ version: 1.0.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-09-13 |
 | Last modified | 2026-12-05T19:10:37Z |

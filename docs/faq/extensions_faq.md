@@ -1,7 +1,7 @@
 # Extensions FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-06T15:19:08Z |

@@ -1,7 +1,7 @@
 # cm_anchor_detects_tail_truncation_mutation_test.sh — the §1.1 proof for `CM-ANCHOR-DETECTS-TAIL-TRUNCATION`, with a REFUSE exit code
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:17:00Z |

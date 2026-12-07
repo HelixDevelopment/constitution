@@ -1,7 +1,7 @@
 # Destructive-Path Safeguard — keep an empty variable from deleting a home directory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-10-23 |
 | Last modified | 2026-12-05T16:32:03Z |
@@ -34,7 +34,7 @@ On 2026-10-23 a review subagent ran a scratch script of the shape `W="$2"; expor
 ## 2. What the guard blocks
 
 | Class | Shape | Overridable |
-|---|---|---|
+| --- | --- | --- |
 | P | A recursive delete, `chmod -R`, `chown -R`, `find -delete` or `rsync --delete` aimed at the root, a system directory, `/home`, a user home, `$HOME`, `~`, an ancestor of `$HOME` or a protected child of it | Never. The allow marker does not downgrade it. |
 | H | `HOME` reassigned from an unguarded expansion, then a recursive delete under it (the incident) | Yes, with `# guardrails:allow <reason>` |
 | V | A recursive delete of a variable derived from an unguarded positional parameter | Yes, with `# guardrails:allow <reason>` |

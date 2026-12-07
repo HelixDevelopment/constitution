@@ -1,7 +1,7 @@
 # cm_zero_findings_monotone_ratchet_mutation_test.sh — the §1.1 proof that the invariant is `<=`, not `<`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T19:15:43Z |

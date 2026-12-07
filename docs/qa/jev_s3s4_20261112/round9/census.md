@@ -1,7 +1,7 @@
 # Round 9 census: "a mark, lease or stamp held across several bounded calls, or a clock read before a wait"
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [4. Dynamic check](#4-dynamic-check)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Finding | R8-1 (review of 3bd53782), class enumeration per §11.4.276(C) |
 | Producer | scripts/jev/jev-place.sh, frozen in snapshot s3, identical in the final snapshot s4 (sha256 in `frozen_s4.sha256`) |
 | Evidence class | gate-logic only (§11.4.289(C)(2)): stub llmctl, hermetic runs, test clock |
@@ -37,7 +37,7 @@ expire because of that call's duration.
 ## 2. Static table (every site in snapshot s3)
 
 | # | Site | Writes / judges | Covers | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | S1 | `arm_stop_locked` (called by `stop_turn`) | `stopping` mark, `me_mark` with the current clock | the one `llmctl stop` that `stop_turn` runs next (no other bounded call in between) | one mark, one call |
 | S2 | `mark_start_locked` | `starting` mark + the acquire's lease | the one `llmctl start` that follows (the freshness check runs under the same lock, no bounded call in between) | one mark, one call |
 | S3 | `finish_start_locked`, released | `stopping` mark | the one `do_stop … release` that follows at once | one mark, one call |
@@ -73,7 +73,7 @@ and a checked start).
 Results (gate-logic, stub llmctl, §11.4.289(C)(2); files under `needle/` and `runs/`):
 
 | Producer | Trace | Census result | Probe result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | round 8 (`3bd53782`), instrumented copy `needle/r8t` (the round-9 `trace_ev` hook added, no other change) | the reviewer's multi-stop probe `needle/p_multistop_trace.sh` | `processes=4 checked_stops=2 violations=1`: `llmctl stop decide-b` ran under a stopping mark written before an earlier bounded call (exit 1) | `RESULT: LIVE stopper's mark CLEARED early` |
 | round 9 | the same probe | `processes=4 checked_stops=2 violations=0` (exit 0) | `RESULT: mark kept` |
 | round 9 | the whole round-9 suite, row P107 (`--needle`) | `processes=37 checked_stops=12 checked_starts=4 violations=0` (exit 0, needle satisfied) | — |

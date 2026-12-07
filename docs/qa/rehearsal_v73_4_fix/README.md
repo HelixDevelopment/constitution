@@ -1,7 +1,7 @@
 # Evidence: CON-423, v73.4 rehearsal tooling fixes
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16 |

@@ -1,7 +1,7 @@
 # cm_unchallenged_capability_blocks_release_mutation_test.sh — the §1.1 proof that a fingerprint cannot rescue an unchallenged capability from a comment or a neighbour's row
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T08:54:49Z |

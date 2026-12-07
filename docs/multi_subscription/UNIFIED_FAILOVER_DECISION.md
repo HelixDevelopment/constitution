@@ -1,7 +1,7 @@
 # Unified failover decision — one owner for the subscription pool
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T14:34:45Z |
@@ -53,7 +53,7 @@ type ProviderFamily =
 `classifyProvider()` (index.ts:2560) assigns those ids, and `discoverRotation()` builds its rotation from that classification only (index.ts:6159-6216).
 
 | Claimed | Rotation family | How the slot is represented | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Anthropic (Claude Pro/Max) | `anthropic` | `anthropic`, `anthropic-account-N` | **VERIFIED** — `index.ts:2564` |
 | OpenAI / ChatGPT (native OAuth) | `openai` | `openai-account-N` | **VERIFIED** — `index.ts:2566` |
 | Legacy Codex | `openai-codex` | `openai-codex`, `openai-codex-account-N` | **VERIFIED** — `index.ts:2565` |
@@ -111,7 +111,7 @@ Cooldown and resume are real and layered:
 **Reset detection is a four-layer funnel — and its *primary classifier is error text*.** This is the material difference from tether and it deserves to be stated exactly.
 
 | Layer | Mechanism | Citation |
-|---|---|---|
+| --- | --- | --- |
 | 1. Is this a limit at all? | **Regex match on error text.** `isLimitError()` → `patternMatch(text, config.limitErrorPatterns)`; defaults are a **26-entry** string list: `429`, `rate limit`, `rate_limit`, `too many requests`, `usage limit`, `usage_limit_reached`, `usage_not_included`, `quota`, `insufficient_quota`, `out of budget`, `available balance`, `billing hard limit`, `monthly usage limit`, `freeusagelimiterror`, `gousagelimiterror`, `payment required`, `limit_source`, `remaining balance`, `upgrade to a paid account`, `insufficient credits`, `insufficient_credits`, `out of credits`, `credit balance is too low`, `add credits`, `third-party apps now draw from your extra usage`, `resource_exhausted` | `index.ts:9247`, `index.ts:1219` (`DEFAULT_LIMIT_PATTERNS`); count verified 2026-12-07 by parsing the array |
 | 2. Reset time from transport headers | **Structured.** `cooldownFromHeaders()` reads `retry-after`, `x-codex-primary/secondary-used-percent`, `x-codex-primary/secondary-reset-after-seconds`, `x-codex-primary/secondary-reset-at` | `index.ts:3381` |
 | 3. Reset time from the error **body** | **Structured fields, but extracted by regex over the error string**: `"resets_in_seconds"`, `"resets_at"`, `"X-Codex-Primary-Reset-At"`, … | `index.ts:3443` (`cooldownFromErrorText`) |
@@ -140,7 +140,7 @@ pi.registerProvider(PROVIDER_ID, {
 ```
 
 | | provider id owned | transport | credentials from | calls `pi.setModel`? |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | multi-account | `anthropic` (+ `openai-codex`, `kimi-coding`, `ollama`, `qwen`, `cursor`, `openai`) | Pi-native `anthropic-messages` | `~/.pi/agent/auth.json` | **yes**, 6 call sites (`setModelEnsuringVisible` index.ts:3890; index.ts:8856) |
 | tether | `pi-claude-tether` (only) | official `claude` CLI subprocess | Claude Code CLI profiles (`CLAUDE_CONFIG_DIR`) | **no** — zero `setModel` call sites; zero `auth.json`/`AuthStorage` references |
 
@@ -231,7 +231,7 @@ Combining tether with multi-account therefore cannot produce one pool. It produc
 ### F6 — Reset-signal quality is genuinely better on tether's side for Claude. **VERIFIED**
 
 | | multi-account (Anthropic) | tether |
-|---|---|---|
+| --- | --- | --- |
 | "Is this a limit?" | regex over error text (`DEFAULT_LIMIT_PATTERNS`) | structured CLI event `rate_limit_event` with `status: "rejected"` (`tether src/provider.ts:1262, 1321`; `src/types.ts:72`) |
 | Reset time | headers → regex over body → prose → 6 h default, all capped at 6 h | the CLI's own finite `resetsAt` (unix seconds) |
 | No usable reset | falls back to `cooldownMs` 6 h | **refuses to fail over** — `src/accounts.ts:374-390` treats missing/non-finite `resetsAt` as "not exhausted"; `docs/ACCOUNT-FAILOVER.md`: *"a rejected window without a usable `resetsAt` fails the turn as before rather than guessing an expiry"* |
@@ -250,7 +250,7 @@ Neither is deceptive: both document the boundary. But they are **different clien
 ### F8 — Failure modes if both are installed (the concrete catalogue)
 
 | id | Trigger | Sequence | Severity |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **FM-1** | Active model `pi-claude-tether/*`; turn fails; error matches a limit pattern | tether marks sub-1 exhausted and replays on sub-2 → if that exhausts too, tether returns the CLI error → multi-account benches **`pi-claude-tether` for 6 h** (`scope:"provider"`, `cooldownMs`) and `setModel`s to Kimi → for the next 6 h **all five Claude subs are unreachable through the pool**, including four that were never touched | **high — silent, 6 h, affects healthy accounts** |
 | **FM-2** | Same, but the error classifies `transient` | tether is already replaying internally; multi-account calls `retryTemporaryFailure` on the same route → **two retry drivers on one turn**, each with its own budget, neither aware of the other | medium — wasted quota, possible double tool dispatch if tether's replay guard and Pi's retry disagree |
 | **FM-3** | Both enabled, same subs logged into `auth.json` **and** tether profiles | Two exhaustion ledgers, two reset clocks, no shared state (F2) → multi-account routes to a sub tether already burned (and vice versa) → 429 storm, ping-pong between `anthropic` and `pi-claude-tether`, each "fixing" the other's failure | **high — the worst outcome: looks like failover, behaves like thrash** |

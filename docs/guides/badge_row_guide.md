@@ -1,7 +1,7 @@
 # Badge Row Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -34,7 +34,7 @@ echo "exit=$?"
 ```
 
 | Exit | What it means | Go to |
-|---|---|---|
+| --- | --- | --- |
 | `0` | the committed row equals the computed row | you are clean; pick a task |
 | `1` | a mode ran and disagreed — the README row is stale | [Refresh the row](#task-refresh-the-committed-row) |
 | `2` | **BLIND** — a source of truth is missing, no row was computed | [Diagnose BLIND](#task-diagnose-blind-exit-2) |
@@ -82,7 +82,7 @@ bash scripts/badges/compute_badges.sh --facts
 Then match the red badge to its input:
 
 | Red badge | Look at this fact | The usual cause |
-|---|---|---|
+| --- | --- | --- |
 | `Anchors` | `CANON_SHA` vs `INDEX_SHA` | `Constitution.md` changed and `constitution_index.yaml` was not regenerated — run the generator (`scripts/anchors/constitution_generate.py`) |
 | `Groups` | `INDEX_GROUPS` | the index has no `- name:` rows — regenerate it |
 | `Gates` | `GATES_UNPAIRED`, `GATES_UNPAIRED_NAMES` | more than 10 % of `cm_*.sh` gates have no `*_mutation_test.sh` / `*_selftest.sh` sibling; `GATES_UNPAIRED_NAMES` names them |
@@ -165,7 +165,7 @@ Exit 2 means one source of truth could not be read, so **no row was printed**. T
 stderr names it. The common ones:
 
 | Message | Fix |
-|---|---|
+| --- | --- |
 | `BLIND: missing source of truth: <file>` | the named file is absent or empty in `--root` — point `--root` at the right tree, or restore the file |
 | `BLIND: missing scripts/gates` | `--root` is not a constitution tree |
 | `BLIND: index/catalog fields unreadable` | `constitution_index.yaml` exists but has no usable source SHA / anchor count |

@@ -1480,7 +1480,7 @@ them with the Type-appropriate closure-status word, drawn from this
 3-element closed map:
 
 | Item `**Type:**` | Closure `**Status:**` value |
-|---|---|
+| --- | --- |
 | `Bug` | `Fixed (→ Fixed.md)` |
 | `Feature` | `Implemented (→ Fixed.md)` |
 | `Task` | `Completed (→ Fixed.md)` |

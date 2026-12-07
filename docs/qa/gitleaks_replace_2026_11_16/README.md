@@ -25,7 +25,7 @@ outside the repository; its `SHA256SUMS` has sha256 cd49366b…. Its leg d
 repository gave 2 leaks.
 
 | File | What it shows |
-|---|---|
+| --- | --- |
 | `red/r2_red_real_{1,2,3}.txt` | RED. It is the new suite with the real gitleaks, run against the unfixed script (`GLRS_SCRIPT` = a copy of `cb7008c4:scripts/gitleaks/gitleaks_run_scan.sh`). Result 4/8. On the commit-replace repository the hidden secret is missed (exit 1, 1 finding, the control only). On the blob-replace repository the exit is 0 with 0 findings, which is a false PASS. `core.useReplaceRefs=true` in the repository config, or in `GIT_CONFIG_PARAMETERS`, misses as well. The positive control (R2, R4) and the negative control (R5) pass. |
 | `red/r2_red_fake_{1,2,3}.txt` | The same with the fake scanner: 4/9 (R1, R3, R6, R7 and R8 fail). R8 shows that the scanner process saw `GIT_NO_REPLACE_OBJECTS` UNSET. |
 | `red/red_verdict_hashes.txt` | Hash of each RED file without its `     \|` detail lines. The detail lines carry timestamped evidence paths. The verdict lines are identical over the three runs. |
@@ -42,7 +42,7 @@ repository gave 2 leaks.
 Every suite passed in both runs:
 
 | Suite | Result |
-|---|---|
+| --- | --- |
 | forge | 168/168 |
 | actions | 44/44 |
 | history scan | 45/45 |

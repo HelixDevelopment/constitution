@@ -1,7 +1,7 @@
 # Step 7 — `update_constitution.sh --check` in the consumer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:30:01Z |
@@ -41,5 +41,5 @@ to answer, and the verdict is machine-parseable.
 ## Verdict
 
 | Check | Command | Exit | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | consumer update check | `bash submodules/constitution/scripts/update_constitution.sh --check` | 0 | PASS — `UPDATE_AVAILABLE=no`, reason given |

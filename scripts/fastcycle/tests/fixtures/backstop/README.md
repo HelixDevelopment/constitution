@@ -47,7 +47,7 @@ following this project's established house precedent
 ## Scenario fixtures
 
 | Directory | Covers |
-|---|---|
+| --- | --- |
 | `bs_selection_hole/` | golden-bad: a planted fast-lane selection hole → DRIFT report naming the gate → block (exit 1) |
 | `bs_negctrl_equal/` | negative control: equal fast/full selections, including a real shared FAIL → NO_DRIFT (exit 0) |
 | `bs_freshness_queue/` | guard-freshness queue drained most-reopened-first (then stalest-first), a fresh guard excluded despite the highest reopens_count |

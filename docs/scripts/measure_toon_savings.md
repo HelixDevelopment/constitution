@@ -1,7 +1,7 @@
 # measure_toon_savings.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T23:24:20Z |

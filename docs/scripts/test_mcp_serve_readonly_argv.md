@@ -1,7 +1,7 @@
 # test_mcp_serve_readonly_argv.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:00:00Z |

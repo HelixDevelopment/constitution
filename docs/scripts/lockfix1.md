@@ -1,7 +1,7 @@
 # lockfix1 (runner patch) — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:08Z |
@@ -90,7 +90,7 @@ stock 1.6.0 `utils.js`:
 Helper semantics (lines 40-56):
 
 | Situation | Helper returns |
-|---|---|
+| --- | --- |
 | Not an integer, or `<= 1` | `false` (lock is stale) |
 | `/proc/self/cmdline` absent (no procfs) | `true` — owner cannot be disproven, never steal the lock |
 | `/proc/<pid>/cmdline` unreadable with ENOENT | `false` — owner exited |
@@ -110,7 +110,7 @@ keeps a lock alive. The check is deliberately biased towards never stealing.
 All `VERIFIED (ran: planning against a scratch copy of stock 1.6.0 utils.js)`:
 
 | Condition | Result |
-|---|---|
+| --- | --- |
 | Stock 1.6.0 | APPLIED (2 anchors) |
 | Plan again on the already-patched text | **Refuse**: `lockfix1: source is ALREADY patched — --src must be the pristine package` |
 | `STALE_TIMEOUT_MS` and the age clause gone (upstream fixed) | NOT_NEEDED: `utils.js FileLock no longer has an age-based stale override (STALE_TIMEOUT_MS gone, PID liveness still checked)` |

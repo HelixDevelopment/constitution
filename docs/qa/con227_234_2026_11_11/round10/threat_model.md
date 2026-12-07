@@ -1,7 +1,7 @@
 # CON-234 class, round 10: RELEASE_ENV_KEEP refuses what ssh sends, the locale grammar, the missing proofs added
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [4. Mutation run](#4-mutation-run)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r9` |
 | Round | 10. Operator decision 2026-11-11: review rounds run until GO; every round past 5 is structural (§11.4.276(E)(3)), fresh fixer instance, class-exhaustive (§11.4.276(C)) |
 | Review answered | `scratchpad/review_fix227_r9.md` (round-9 head `9d2171e4`, NO-GO): R9-1, R9-2, R9-3, R9-4, the nits N1 (F8), N2, N3, N4, and the reviewer mutants Q1, Q4, Q5, Q11 |
@@ -26,7 +26,7 @@
 ## 1. What the round-9 review found, and the round-10 answer
 
 | Id | Finding | Round-10 answer | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R9-1 | `RELEASE_ENV_KEEP` passed `LC_*`, `LANG*`, `COLORTERM`, `NO_COLOR`, the names the default `/etc/ssh/ssh_config` sends with `SendEnv`, so an opted-in value left the host (round-7 N1 class). `round9/threat_model.md:21` said every name "the channels git, ssh ... read" is refused; ssh sends these names, so the claim was wrong | Two layers in `rc_env_lockdown`. (1) A static class by name, upper-cased: `LANG*`, `LC_*`, `COLORTERM`, `NO_COLOR`. (2) The SendEnv patterns read at run time by `_rc_env_sendenv`: `/etc/ssh/ssh_config`, `$HOME/.ssh/config`, the `.ssh/config` of the passwd home of `$UID` (the one ssh uses) when it differs, every file named by `-F` in `GIT_SSH_COMMAND`, and their `Include` files (globs, relative names, up to 8 levels). Host and Match context is ignored, so the list is a superset. A name matching a pattern (as given, upper case or lower case) is refused. Fail closed: when a SendEnv argument is not a plain pattern of `[A-Za-z0-9_*?]`, an Include names `%` or `$`, the Include depth passes 8, `GIT_SSH_COMMAND` contains `sendenv`, or a git configuration file the run may read contains `sendenv` (core.sshCommand), every `RELEASE_ENV_KEEP` name is refused; the base list still passes. The round-9 claim is corrected by a note in `../round9/threat_model.md` | RED: `red_redact_cut.txt` (the SendEnv class, the static class, the run-time SendEnv, fail-closed and census cases fail on the round-9 library). GREEN: `green_redact_cut.txt`. LIVE: `sendenv_sshd_probe.txt`: with `RELEASE_ENV_KEEP="LC_ZZ LC_X LANGX COLORTERM NO_COLOR ZZSENDX10 KEEPME"` and fake values, the round-9 scripts send `LC_TIME=<40 hex>`, `NO_COLOR`, `COLORTERM`, `LC_X`, `LC_ZZ=user:ZZFAKEPW10@host` and `ZZSENDX10` to the sshd; the round-10 scripts send only `LANG=C.UTF-8` and `LC_ALL=C` |
 | R9-1 (census) | nothing compared the extra names with `ssh -G` | `K10 census`: every name `ssh -G` (the real client, on this host's configuration) lists as a SendEnv pattern is put in `RELEASE_ENV_KEEP` and must not reach the child; control needles first show that `ssh -G` reports patterns and that a non-matching name is kept | `green_redact_cut.txt` (`K10 census`) |
 | R9-1 (nit) | the `${RELEASE_ENV_KEEP}` loop is unquoted (N2) | the loop runs under `set -f` (restored with `local -`), so the words are never glob-expanded. The review called N2 harmless because "every result then fails the identifier check"; that is not so: with a file `ZZG10A` in the current directory, `ZZG10*` expands to `ZZG10A`, an identifier, which round 9 kept. Now it is refused (it is not an identifier) | RED: `K10 N2 RELEASE_ENV_KEEP glob-expanded passes on: ZZG10A` in `red_redact_cut.txt`. Mutant NG1 |
@@ -78,7 +78,7 @@ the census cases call `_rc_env_sendenv`, which the round-9 library does not have
 ## 3. Evidence classes (§11.4.289)
 
 | Evidence | Class | Why |
-|---|---|---|
+| --- | --- | --- |
 | `sendenv_sshd_probe.txt` | LIVE | a real sshd of this user on 127.0.0.1 (own host key, own authorized key, free port), the real system ssh client, the real `tag_and_release.sh --dry-run` of the round-10 working tree and of `9d2171e4`; the sshd log is the sink; control needle: `LANG=C.UTF-8` arrives |
 | `K10 census` (redact suite) | LIVE | the real `ssh -G` on this host's configuration |
 | `K10 R9-2`, `K10 R9-4` descriptors (redact suite) | LIVE | the real `rc_env_clean`, the real re-exec, a child reading its own `/proc/self/fd` and environment |
@@ -94,7 +94,7 @@ Own mutants of round 10 (each in `tests/release/test_release_tooling_mutations.s
 the round-4 names Q1..Q12):
 
 | Mutant | What it changes | Result (full run, `mutations.txt`) |
-|---|---|---|
+| --- | --- | --- |
 | A10 | round 10 (R9-2): NOT equivalent (the round-8 record was wrong): every caller variable became a shell variable of the re-executed script (HELP=1 printed the publ | killed by its property (FAIL K10 R9-2 a caller variable off the list is not a variable of the re-executed script (got 'rc=0 zzplain=ZZP10 help=1) |
 | B5 | re-applied (round 10: the locale grammar); N1: a locale value with a blank (a word after the locale) | killed by its property (FAIL K8 N1 not dropped: ZZLCP8) |
 | RR10 | re-applied (round 10: the locale grammar); R10: a locale value may hold : and / | killed (FAIL K8 N1 class table: rc 1 CLASSES ssh=ssh sendenv=LANG LC_* COLORTERM NO_COLOR CLASS LANG                      class=) |

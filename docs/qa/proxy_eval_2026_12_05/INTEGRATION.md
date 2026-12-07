@@ -1,7 +1,7 @@
 # INTEGRATION — llmslim, OPTIONAL and OFF by default (CON-650)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:14:24Z |
@@ -58,7 +58,7 @@ deleting the directory; nothing else was touched.
 ## Per-platform wiring (each opt-in, none default)
 
 | Platform | Mechanism | Notes |
-|---|---|---|
+| --- | --- | --- |
 | **Claude Code** | `llmslim wrap claude -- --continue` | The only platform `wrap` supports (`AGENTS = {"claude": "ANTHROPIC_BASE_URL"}`). Sets `ANTHROPIC_BASE_URL` for that process only. **Costs the ~7,100 t/request tool-definition overhead.** |
 | **Pi** | `ANTHROPIC_BASE_URL=http://127.0.0.1:<port> pi …` | Manual env wiring. `llmslim wrap` refuses any agent other than `claude`; start `python3 -m llmslim.proxy` on a fixed port and export the var in that shell only. |
 | **OpenCode / Codex** | same idea, if the agent honours `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` | **UNVERIFIED** — not tested here, and llmslim's rewrite module implements the Anthropic Messages wire only, so an OpenAI-wire agent is unlikely to be handled. Do not assume it works. |

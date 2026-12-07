@@ -1,7 +1,7 @@
 # Jev S3/S4 round 13: fixes for the review of c0455825
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-PENDINGjev1 (Jev S3/S4); the finding R12-F1 is CON-PENDINGjev6. CON-PENDINGjev2 to CON-PENDINGjev5 are unchanged (`../round12/landing/mint_ids.txt`) |
 | Ids | written CON-PENDINGjev1 to CON-PENDINGjev6 since round 14 (2026-11-17): on the vehicle these were CON-423 to CON-428, in that order; `main` holds other items under those numbers, so the lander re-mints the six through the engine (`../round14/landing/`). The files under `landing/` keep the ids they were written with |
 | Review | `review_jev_r12.md`, NO-GO, findings R12-B1 to R12-B3, R12-M1 to R12-M3, R12-N1 and R12-N2 |
@@ -13,7 +13,7 @@
 ## Findings and what changed
 
 | Finding | Change | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R12-B1 | Reproduced first (§11.4.292) with the reviewer's experiment, on the merged head: in `starCA` and `starAC` with the starter A SIGKILLed at its record lock call, C adopts the unit and after the cleanup `running=[decide-a] sets={}` (one start, one stop). Fixed by a START INTENT (below). The experiment ships as `tests/jev/test_s4_round13.sh` R13-1 (the kill orders `starCA`, `starAC`, `straCA`, `aAstrC`, each also without the kill), plus R13-2 (the intent on crafted registries). RED on the round-12 producer (20 failures, among them the leak in `starCA`, `starAC` and `straCA`), GREEN at the head | `runs/repro_r12b1_merged_head.txt`, `runs/exp_r12b1_fixed_head.txt`, `runs/r13_RED_base_r12.txt`, `runs/final*_r13.txt` |
 | R12-B2 | The shape rule's "never data if it names git" check now uses the member detector's own definition (`MENTION`: case-insensitive, letter boundary only). The `.rc` integer, the `total N` header and every listing line use ASCII digits and spaces (`re.ASCII`). Every place the two definitions differed was measured, not argued (table below). Rows C2rc16 to C2rc27; selftest shapes added. A test defect found on the way (rows C2rc21 and C2rc22 were empty fixtures) is described in `mutants.md` | `runs/enum_defs.tsv`, `runs/cmut_CR12_round12_census.txt` (the round-12 census: 8 failures), `runs/final*_census.txt`, `mutants.md` |
 | R12-B3 | R13-3 runs a failing owed retry for real: inside a release stop (the release exits 6 and keeps the set; golden-FALSE: the retry succeeding exits 0) and inside a failed start's cleanup stop (no further candidate starts; CONTROL: with the retry succeeding the next candidate starts). R08 is killed by both rows | `runs/mut_R08_owed_retry_fail_is_success_r13.txt` |
@@ -70,7 +70,7 @@ called these texts data by shape although the member detector counts them as git
 data:
 
 | Class | Probes |
-|---|---|
+| --- | --- |
 | case | `GIT` only (the reviewer's hostile `${G,,}` line), `Git=1`, `gIt` |
 | left boundary | `x_git`, `1git` (`\b` sees no boundary there; MENTION only looks for a letter) |
 | right boundary | `gitx`, `github`, `git_dir` (MENTION has no right boundary) |
@@ -83,7 +83,7 @@ That is consistent, because MENTION does not count `AGIT_X` as a mention, so the
 ## Runs
 
 | Suite | Pass 1 (pass/fail, time) | Pass 2 | Verdict hash, pass 1 = pass 2 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `tests/jev/test_s4_round13.sh` | 76/0, 202s | 76/0, 278s | `77c9bb24fc487ef9` |
 | `test_s4_round12.sh` | 62/0, 87s | 62/0, 116s | `9fad63f28421873a` |
 | `test_s4_round12_mc.sh` | 6/0, 1308s | 6/0, 1766s | `3f9a9e8f44be23a1` |

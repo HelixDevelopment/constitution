@@ -1,7 +1,7 @@
 # `doc_revision_bump.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:05Z |
@@ -53,7 +53,7 @@ documents carry a Revision header — 73 bold, 204 table; 177 table rows label t
 `Last modified`, 1 labels it `Written`).
 
 | form | revision line | last-modified line |
-|---|---|---|
+| --- | --- | --- |
 | bold | `**Revision:** 2` | `**Last modified:** 2026-12-03T19:17:41Z` |
 | table | `\| Revision \| 3 \|` | `\| Last modified \| 2026-10-05T09:59:56Z \|` |
 | table + alias | `\| Revision \| 6 \|` | `\| Written \| 2026-12-03 17:15 UTC \|` |
@@ -88,7 +88,7 @@ bash scripts/doc_revision_bump.sh --window 60 docs/Issues.md
 Exit codes — the numeric contract is the interface; the wording of the messages is not:
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | every given path was bumped, or was a no-op inside the window |
 | 1 | at least one path was **refused** (out of §11.4.44 scope) or **failed** (no header, unparseable revision, no last-modified line, unreadable, absent, unwritable). The other paths were still processed |
 | 2 | usage error: no paths, an unknown flag, or a bad `--window`. Nothing was read or written |
@@ -96,7 +96,7 @@ Exit codes — the numeric contract is the interface; the wording of the message
 ## Edge cases and the decisions behind them
 
 | situation | behaviour | why |
-|---|---|---|
+| --- | --- | --- |
 | `CLAUDE.md`, `AGENTS.md` (every layer) | **REFUSED**, the message names §11.4.44 | the canon puts them out of scope at every layer; they are version-tracked elsewhere |
 | `README.md`, `CONTRIBUTING.md`, `LICENSE`, `NOTICE`, `VERSION`, `OWNERS` **outside** a `docs/` tree | **REFUSED** as standard metadata | these are the root-level project-metadata class the canon names |
 | the same names **under** `docs/` | **bumped** like any other work document | §11.4.44's IN-scope clause is "every other tracked Markdown under `docs/`". Measured 2026-12-03: 47 documents under `docs/` are named `README.md` and already carry a real header, so a blanket basename rule would be a §11.4.201(1) false-positive refusal that leaves 47 headers permanently stale |

@@ -1,7 +1,7 @@
 # APPLY — the operator actions this change cannot perform itself
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:05:00Z |

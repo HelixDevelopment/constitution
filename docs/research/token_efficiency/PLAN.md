@@ -28,7 +28,7 @@ Method: `~/.pi/agent/sessions/**/*.jsonl` parsed for `usage`/`toolResult` record
 ### 1.1 Usage totals — 68 sessions, 4,348 turns
 
 | Field | Total | Note |
-|---|---:|---|
+| --- | --- | --- |
 | `cacheRead` | 1,836,674,528 | 99.4% of prompt tokens were served from cache |
 | `input` (uncached) | 11,182,357 | |
 | `cacheWrite` | 0 | provider bills cache implicitly (DeepSeek disk cache) |
@@ -39,7 +39,7 @@ Method: `~/.pi/agent/sessions/**/*.jsonl` parsed for `usage`/`toolResult` record
 Cost reconstruction at **deepseek-flash public prices** (cache-hit $0.006/M, miss $0.30/M, output $1.20/M, peak):
 
 | Line | Tokens | USD |
-|---|---:|---:|
+| --- | --- | --- |
 | cache read (re-sent context) | 1.8367 B | **$11.02** (62%) |
 | uncached input | 11.18 M | $3.35 (19%) |
 | output (+reasoning) | 2.94 M | $3.53 (20%) |
@@ -48,7 +48,7 @@ Cost reconstruction at **deepseek-flash public prices** (cache-hit $0.006/M, mis
 ### 1.2 Per-turn context (the dominant line item)
 
 | Statistic | Tokens re-sent per turn |
-|---|---:|
+| --- | --- |
 | median session average | **342,698** |
 | p90 session average | 381,408 |
 | max session average | 519,852 |
@@ -57,7 +57,7 @@ Cost reconstruction at **deepseek-flash public prices** (cache-hit $0.006/M, mis
 ### 1.3 Composition of the static surface (what the 342 K is made of)
 
 | Contributor | Measured size | ≈ tokens | Share of per-turn context |
-|---|---:|---:|---:|
+| --- | --- | --- | --- |
 | `AGENTS.md` (Pi project instructions; inlines every anchor block) | 748,864 B | ~187,000 | **~54%** |
 | Skill catalogue: 1,008 user skills + 62 npm-bundled | names ~70 KB, descriptions ~203 KB | ~18,000 (names) – **~52,000** (desc-eager) | ~5–15% |
 | rest of per-turn context (conversation growth, tool results, thinking) | — | ~105,000–155,000 | ~30–45% |
@@ -67,7 +67,7 @@ Cost reconstruction at **deepseek-flash public prices** (cache-hit $0.006/M, mis
 ### 1.4 Tool payload distribution (68 sessions, 4,780 calls, 6.20 MB result bytes)
 
 | Tool | Calls | Bytes | Share of result bytes | p50 | p90 | p99 | max |
-|---|---:|---:|---:|---:|---:|---:|---:|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | `read` | 345 | 2.70 MB | **43.5%** | 6.0 KB | 16.1 KB | 41.5 KB | 51.2 KB |
 | `bash` | 3,372 | 2.29 MB | **36.9%** | 409 B | 1.8 KB | 3.6 KB | 51.2 KB |
 | `ctx_execute` | 540 | 1.04 MB | 16.8% | 1.1 KB | 5.1 KB | 12.9 KB | 15.9 KB |
@@ -80,7 +80,7 @@ Fleet-wide (303 sessions, 26,212 results): `bash` 64.7% of calls, `read` 13.7%, 
 ### 1.5 The two indexes we already own
 
 | | CodeGraph (structural) | Lumen (semantic) |
-|---|---|---|
+| --- | --- | --- |
 | artefact | `.codegraph/codegraph.db`, 72 MB | `~/.local/share/lumen/f843c3ae881b96ba/index.db`, 451 MB |
 | coverage | **726 files**, 17,876 nodes, 48,244 edges | 21,237 files, 382,201 chunks |
 | unit size | symbol span p50 2 lines / p90 39 / p99 398 | chunk span p50 7 lines / p90 41 |
@@ -98,7 +98,7 @@ Coverage gap worth stating: the repo contains 4,524 code/doc files (68.5 MB) but
 ## 2. Claim verification ledger (digest items 1–8)
 
 | # | Claim as supplied | What I verified | Verdict on the claim |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `pi-cache-keeper` compacts ~19 s before provider cache expiry → 72% less compaction cost | Package exists: npm `pi-cache-keeper@0.12.4`, **MIT**, published 2026-12-04, repo `ngvoicu/pi-cache-keeper`. Mechanism in README matches (writes summary from the live cache, compacts before expiry, footer shows cache warmth, pulls cache lifetimes from providers.dev into Pi `models.json`, supports anthropic/openrouter/deepseek/…). 72% is the **author's** single-session Opus 5.5 measurement. | Existence **VERIFIED**; 72% **UNVERIFIED for us**. Also **largely moot on our corpus**: Pi compacts when `contextTokens > contextWindow − reserveTokens` (`reserveTokens` default 16 384) — with a 1 M window and a 343 K median context, compaction almost never fires (one 1,872-turn session excepted). The author's own README says Pi's own compaction is cheaper "on chats that mostly read big files". |
 | 2 | `@complexthings/pi-dynamic-context-pruning` — LLM `compress` tool, dedupe, error purge, nudges | Exists: 1.0.7, last publish **2026-04-14** (8 months stale), **`license` field is absent** in npm metadata. Features in README match the claim. | Features **VERIFIED**; **REJECT as a dependency** on licence ambiguity + staleness (§11.4.30-adjacent hygiene; an unlicensed dependency is not adoptable). Adopt the *features* only through an MIT-licensed or in-house implementation. |
 | 3 | `@adeildo/pi-compact` + `decorated-pi`: cheap-model compaction, docs block → skill, >30 K results externalised, alphabetical ordering | Both exist: `@adeildo/pi-compact@7.3.0` MIT 2026-12-04 (README: hides old tool output, keeps user/assistant words and decisions; "cut the cost by about a third" on the author's week of sessions); `decorated-pi@0.12.6` MIT 2026-12-04 (bundle: talk-normal prompt, codegraph integration, cache-friendly design). | Existence **VERIFIED**; percentages **UNVERIFIED for us**. Pi itself already provides the primitives: `compaction.modelOverrides`, a custom-compaction extension example, `session_before_compact`, `tool_result` result rewriting, `setActiveTools`, dynamic tool loading — i.e. every claimed feature is buildable in-tree with no third-party dependency. |
@@ -113,7 +113,7 @@ Coverage gap worth stating: the repo contains 4,524 code/doc files (68.5 MB) but
 ## 3. Verdict table
 
 | Technology | What it actually does | Licence / maturity | Compatible with our stack | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **Enforced tiered retrieval** (CodeGraph → Lumen → read), hook-level | Denies/redirects a structural query or a blind whole-file read before it becomes payload | ours (constitution) | Pi (`tool_call` hook), Claude Code (`PreToolUse`) | **ADOPT — first** |
 | **Static-surface slimming**: skill surface prune-to-core (§11.4.272) + `AGENTS.md` de-duplication (stop inlining every anchor block that already lives in `Constitution.md`) | Removes ~52 K (skills) + a measured fraction of ~187 K (governance restatement) from every turn | ours | all platforms (it is file layout) | **ADOPT** |
 | **Tool-result externalisation + old-output hiding** (pi-compact's mechanism, built in-tree) | >N-char result → file pointer; old tool output hidden but recoverable | build in-tree; `@adeildo/pi-compact` MIT as reference | Pi natively (`tool_result`, `session_before_compact`) | **ADOPT** (A/B required) |
@@ -134,7 +134,7 @@ Coverage gap worth stating: the repo contains 4,524 code/doc files (68.5 MB) but
 Verified mechanisms come from `scripts/agent_extensions/platforms.tsv` (which records *where each agent loads extensions from*, with evidence). "UNSUPPORTED" means no verified mechanism exists on this host — it is an honest gap per §11.4.280, not a guess.
 
 | Technology | Pi | Claude Code | OpenCode | Codex | Gemini/Qwen/Kimi/Cursor |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | **Tiered retrieval enforcement** | Project extension `.pi/extensions/<name>.ts`, `pi.on("tool_call", …)` → deny `read` with a reason that names the CodeGraph/Lumen alternative (Pi also supports **overriding built-in tools**, so a `read` wrapper can enforce offset/limit) | `.claude/settings.json` → `hooks.PreToolUse` (already configured with matcher `Bash\|Write\|Edit\|MultiEdit`; add `Read`/`Grep`) → the hook denies with `permissionDecision: deny` + reason | `.opencode/skills/` only (skills-dir). Plugin hook path **UNVERIFIED** | `~/.codex/config.toml`; no verified tool-interception mechanism → **UNSUPPORTED** | skills/extension mechanism `none` in `platforms.tsv` → **UNSUPPORTED**; reach only via `AGENTS.md` instruction (advisory, unenforced) |
 | **Static-surface slimming** (§11.4.272 prune-to-core + anchor de-duplication) | `.pi/skills` (project) + `~/.pi/agent/skills` (user, the 1,008 pool); `pi.setActiveTools` / dynamic tool loading available as a second lever | `~/.claude/settings.json`: **`claudeMdExcludes`** already exists (currently excludes `**/node_modules/**/CLAUDE.md`, `**/vendor/**/CLAUDE.md`) — the same key is the mechanism to drop redundant instruction files | `AGENTS.md` (project) + `.opencode/skills` | `AGENTS.md` | `AGENTS.md` / `GEMINI.md` |
 | **Tool-result externalisation** | `.pi/extensions/*.ts`, `pi.on("tool_result", …)` rewrites the result to `<file> (N bytes, see path)` | no hook for tool results → **UNSUPPORTED** (can only be approximated by the model's own discipline) | **UNSUPPORTED** | **UNSUPPORTED** | **UNSUPPORTED** |
@@ -166,7 +166,7 @@ Verified mechanisms come from `scripts/agent_extensions/platforms.tsv` (which re
 Benefit is expressed against the measured cost model (§1.1): cacheRead $11.02 (62%), input $3.35 (19%), output $3.53 (20%) of ≈ $17.90 per 68-session corpus. Every phase is independently revertible (a file, a settings key, or an extension directory).
 
 | Phase | Change | Expected effect (measured basis) | Blast radius | Revert |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **P1** | **Skill-surface prune-to-core** (§11.4.272): declare a core set always active, keep the rest discoverable-and-activatable | removes up to ~52 K tokens/turn (desc-eager) → ~15% of the 343 K context; ≤ $1.7 of the corpus cost, plus real rate-limit/latency relief | editor/agent UX only; content preserved (moved, not deleted) | restore the active list |
 | **P2** | **Tiered-retrieval hook** on Pi (`tool_call`) + Claude (`PreToolUse` matcher add `Read`): deny blind whole-file reads > 400 lines with a reason naming `codegraph_explore`/`lumen search --summary`; refuse re-reads | targets the 43.5% of tool-result bytes that are `read`; each prevented 8 KB read saves 2 K tokens × remaining turns | a wrong denial is visible and re-runnable; scope the deny to prompts with offset/limit absent | disable the hook |
 | **P3** | **Tool-result externalisation** in-tree (Pi `tool_result`: results > 30 K chars → file pointer) + cheap-model compaction via `compaction.modelOverrides` | conversation growth is the ~46% share of cacheRead volume; a 1:3 cut of the largest results is the honest ceiling, ≈ $1–3 per corpus | results remain on disk and readable; no rule text touched | remove extension / settings key |
@@ -195,7 +195,7 @@ Each phase's done-condition is a §11.4.141-style BEFORE/AFTER `verdict.txt` pro
 ## 8. Tracked-item implications (proposed only — NOT created)
 
 | # | Title | Type | Priority | Why |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Skill-surface prune-to-core with §11.4.272 budget gate | Task | P1 | Largest cheap win (~52 K tok/turn) |
 | 2 | Enforced tiered-retrieval hook (Pi `tool_call` + Claude `PreToolUse`) | Task | P1 | 0% measured adoption of the tools we own; `read` = 43.5% of tool bytes |
 | 3 | Tool-result externalisation extension (`tool_result` → file pointer over N chars) | Task | P2 | Conversation growth ≈ 46% of cacheRead volume |

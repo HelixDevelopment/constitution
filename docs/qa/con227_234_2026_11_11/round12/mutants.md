@@ -1,7 +1,7 @@
 # Mutants of round 12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -24,7 +24,7 @@ Result of the targeted run: `SUMMARY mutants=55 killed_by_property=55 failed=0 o
 ## Round-11 gate mutants (GN1-GN6), re-applied to the round-12 gate
 
 | Mutant | Source | Must die by (FAIL line regex) | What it breaks | Result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | GN1 | `tests/release/channel_census.py` | `git in backticks\|CI79_backtick_nested` | backticks not read as code (a command in `...` is not seen) | killed by its property (35s): `FAIL netgate misses git in backticks (rc 2): NETGATE invocations=0 network_through_rc_net=0 findings=0 BLIND: ` |
 | GN2 | `tests/release/channel_census.py` | `CTRL_POS_plain_git\|a bare git` | git not a network command | killed by its property (30s): `FAIL netgate misses a bare git (rc 1): FINDING unclassified command (default deny): ng.sh:2 git \| git fetch -` |
 | GN3 | `tests/release/channel_census.py` | `CI44_nt_twice\|CI45_nt_assign\|CI46_nt_extra\|untrusted nt` | nt and net trusted without reading their definitions | killed by its property (33s): `FAIL netgate misses git through an untrusted nt (rc 1): FINDING network command outside rc_net: ng.sh:2 timeou` |
@@ -35,7 +35,7 @@ Result of the targeted run: `SUMMARY mutants=55 killed_by_property=55 failed=0 o
 ## Own mutants of the round-12 fixer (NR1-NR33; NR31 is not used)
 
 | Mutant | Source | Must die by (FAIL line regex) | What it breaks | Result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | NR1 | `tests/release/channel_census.py` | `G16_relative_path\|G17_abs_path_git\|CI26_brace_cmdword\|CI27_glob_cmdword\|CI28_tilde_cmdword` | a literal command word with a path, glob, brace or tilde taken as a plain name | killed by its property (28s): `FAIL netgate control G16_relative_path: want a finding 'command word the gate cannot classify (a path): G16_re` |
 | NR2 | `tests/release/channel_census.py` | `G13_trap_sq\|G14_trap_dq\|CI63_trap_dashdash` | a trap string not read as code | killed by its property (29s): `FAIL netgate control G13_trap_sq: want a finding 'network command outside rc_net: G13_trap_sq.sh:3 git (via -)` |
 | NR3 | `tests/release/channel_census.py` | `G01_coproc` | coproc allowed | killed by its property (29s): `FAIL netgate control G01_coproc: want a finding 'coproc (a coprocess the gate does not follow): G01_coproc.sh:` |
@@ -72,7 +72,7 @@ Result of the targeted run: `SUMMARY mutants=55 killed_by_property=55 failed=0 o
 ## Mutants of the round-11 reviewer, adopted verbatim
 
 | Mutant | Source | Must die by (FAIL line regex) | What it breaks | Result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM2 | `scripts/release/derive_release_facts.sh` | `C53 netgate` | quoted "git" rev-parse in derive | killed by its property (44s): `FAIL C53 netgate rc=1: FINDING command word the gate cannot classify (quoted or escaped): derive_release_facts` |
 | RM9 | `scripts/release/redact_cut.sh` | `K11` | rc_net keeps allow-listed names without their shape check | killed by its property (26s): `FAIL K11 shape (a URL with a password in GH_HOST, a relative XDG_CACHE_HOME) passes on: GH_HOST` |
 | RM10 | `scripts/release/redact_cut.sh` | `K11\|C48` | TZ SHELL LANGUAGE added to _RC_NET_KEEP | killed by its property (27s): `FAIL K11 rc_net passes on: LANGUAGE` |
@@ -94,7 +94,7 @@ Result of the targeted run: `SUMMARY mutants=55 killed_by_property=55 failed=0 o
 ## Reviewer mutants not adopted
 
 | Mutant | Source | Status | Reason |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RM1 | `scripts/release/tag_and_release.sh` | not adopted | the reviewer's run hung in C41 for its 1500 s budget (the edited fetch line loses nt's timeout); the property (a git outside rc_net) is RM33's |
 | RM3 | `scripts/release/tag_and_release.sh` | not adopted | abandoned by the reviewer (same reason as RM1); replaced by RM30 and RM30b |
 | RM22 | `scripts/release/tag_and_release.sh` | not adopted | abandoned by the reviewer (same reason as RM1); replaced by RM34 |

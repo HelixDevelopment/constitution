@@ -1,7 +1,7 @@
 # forge tool FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-16T19:30:00Z |

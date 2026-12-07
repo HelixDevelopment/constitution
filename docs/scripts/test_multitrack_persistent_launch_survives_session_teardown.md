@@ -1,7 +1,7 @@
 # test_multitrack_persistent_launch_survives_session_teardown.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:00:00Z |

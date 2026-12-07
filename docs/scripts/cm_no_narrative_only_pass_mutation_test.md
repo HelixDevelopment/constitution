@@ -1,7 +1,7 @@
 # cm_no_narrative_only_pass_mutation_test.sh — the §1.1 proof that "PASSWORD" is not a PASS claim
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:46:00Z |

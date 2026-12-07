@@ -1,7 +1,7 @@
 # cm_geo_substitute_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.295's anchor wiring, over every planted marker
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:54:00Z |

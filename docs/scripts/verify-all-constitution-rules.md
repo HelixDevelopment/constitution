@@ -1,7 +1,7 @@
 # `scripts/verify-all-constitution-rules.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:52:00Z |
@@ -105,7 +105,7 @@ so nothing a check said is swallowed.
 ## Exit codes
 
 | Code | Verdict | Meaning |
-|------|---------|---------|
+| --- | --- | --- |
 | 0 | `PASS` | every declared check ran and passed |
 | 1 | `FAIL` | at least one check failed — §11.4.32(3)/(4): each FAIL is a directed entry and a Reopened/Bug tracker item |
 | 2 | `BLIND` | a check could not be decided, or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
@@ -158,21 +158,32 @@ and any unexpected status map to FAIL.
 
 The sweep proves that every *declared* check ran and returned its verdict. It does
 not prove that a declared check is a *good* check (that is §11.4.115(F) and each
-gate's own mutation test), that the declared set is *complete* with respect to the
-corpus (a rule with no row is not swept — the registry is the scope and it is
-reviewed like code), or that a PASS means the codebase satisfies the rule's
+gate's own mutation test), or that a PASS means the codebase satisfies the rule's
 intent rather than its letter. Its filters are text instruments: CONST-052 checks
 directory names only, CONST-050(A) does not see dynamically-loaded doubles, and
 CONST-053 classifies by path pattern, not by content. Those limits are printed by
 the audits themselves rather than left implicit.
 
+**Sweep coverage (measured 2026-12-05, gate_coverage).** Until 2026-12-05 the
+completeness gap was real and silent: 372 gate scripts existed under
+`scripts/gates/`, only 120 were declared, so **252 gates (68 %) had never run
+automatically** — and nothing anywhere said so. The `gate_coverage` built-in
+audit closes that: every gate is now either registered here (it runs) or declared
+in `config/constitution_rules_sweep_unregistered.tsv` with a class from a closed
+set plus a falsifiable reason, and a gate in neither file is a sweep FAIL. As of
+that date: 165 newly registered, 87 declared unregistered, **0 unclassified**.
+The remaining limit is honest and narrow — `gate_coverage` proves the sets
+*partition* the tree; it does not prove a recorded reason is a good one, and the
+87 unregistered gates still do not run by default. Those 87 are the standing
+backlog this audit makes visible: 24 fail on the current tree, 32 exceed the
+runtime bound, 13 lack their §1.1 paired test, 12 need device/network topology,
+4 write into the audited tree, and 2 are nondeterministic under load.
+
 ## Last verified
 
-2026-12-05 — `tests/constitution/test_verify_all_constitution_rules.sh` 36/36,
-`tests/constitution/test_verify_all_constitution_rules_mutation.sh` 17/17; a real
-full-tree run on this repository reported
-`SWEEP-RESULT|FAIL|checks=6|pass=3|fail=2|blind=0|skip=1` with two genuine
-pre-existing violations (`.pi-lens-probe-home/latency.log`,
-`.pi-lens-probe-home/sessionstart.log` under CONST-053;
-`progressive/evidence` under CONST-052) and CONST-051(C) SKIP because no hub
-engine is checked out in that checkout.
+2026-12-05 — `tests/constitution/test_verify_all_constitution_rules.sh` 336/336
+(was 156/155 before this change: one pre-existing RED, assertion A1, which froze
+the registry size at "six" and had been failing since the registry grew), and
+`gate_coverage` alone: PASS over 372 gate scripts in ~2.9 s. The earlier 36/36 +
+17/17 figures and the `checks=6` full-tree run describe the pre-remediation
+sweep and are kept as the historical baseline.

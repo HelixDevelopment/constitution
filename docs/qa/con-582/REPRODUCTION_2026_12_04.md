@@ -1,7 +1,7 @@
 # CON-582 fresh reproduction probe — 2026-12-04
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:02:00Z |

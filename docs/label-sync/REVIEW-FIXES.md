@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/REVIEW-FIXES.md` |
 | Created | 2026-10-14 |
 | Status | active |
@@ -36,7 +36,7 @@ re-derivable by running the named test against the pre-fix revision.
 ## Commits
 
 | Commit | Scope |
-|---|---|
+| --- | --- |
 | `edb6615` | label-busd: bind before writing `bus.addr`, hello size limit, exit 3 for a second instance |
 | `89d8f71` | core + MCP: stale sweeper, explicit alias pins, patch id / pid validation, MCP line cap |
 | `fd3f71c` | `helix-deps.yaml` refs equal their gitlinks + gate `CM-HELIX-DEPS-REF-MATCHES-GITLINK` |
@@ -66,7 +66,7 @@ re-derivable by running the named test against the pre-fix revision.
 ## Review 1 — core, renderers, hooks
 
 | # | Sev | Finding | Fix | RED on the unfixed tree | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | HIGH | `)` in a branch (`fix(ui)`) broke `--derive` (exit 2), made the session follow the active alias, SessionStart said "pinned" | `47353b6`: the labeler maps `)`, ` - `, CR/LF/TAB in branch/alias/model to `_`; SessionStart says "pinned" only when the session really is pinned | hooks suite section 19 failed (part of the 23 failures on the unfixed tree) | `labeler_keeps_paren`, `session_start_always_says_pinned` |
 | 2 | HIGH | hooks gate printed PASS with jq/go missing, turned a suite exit 2 into FAIL | `47353b6`: missing jq/git/go or suite exit 2 => gate exit 2 | gate meta cases 14-16 failed on the old gate | meta-test cases 14-16 |
 | 3 | MED | a recorded model switch was undone by the next prompt | `47353b6`: `hooks/modelswitch/<sid>` record (model, transcript offset); it wins until a NEWER assistant entry appears | section 19 F3 failed | `model_switch_not_recorded`, `prompt_ignores_model_switch`, `model_switch_never_superseded` |
@@ -86,7 +86,7 @@ re-derivable by running the named test against the pre-fix revision.
 ## Review 2 — adapters, MCP, installer, merge
 
 | # | Sev | Finding | Fix | RED on the unfixed tree | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | A | HIGH | kimi/codex edits not idempotent, backups piled up (one held an `api_key`), `--remove` did not restore the original bytes | `c2f6b3c`: recorded separator, exact restore, JSON restore from the matching backup, created configs deleted, backups `O_EXCL` 0600, identical backups deduplicated | 14 idempotency/rollback/backup assertions failed | N9a, N9b, C4, C5, C9, C10 |
 | B | HIGH | agents run through the wrapper ignored Ctrl-C | `c2f6b3c`: `( trap - INT QUIT; exec "$@" ) <&0 &`, INT forwarded once | pty Ctrl-C test failed | C1, C2; N8 (stdin) |
 | C | MED | invalid consumer `.mcp.json` aborted the post-update hook | `47353b6`: `run_step` isolation; an unparseable file is left untouched with a warning. `359db9c`: no step returns non-zero on a reachable input, so `run_step` is proven through the test-only seam `POST_UPDATE_HOOK_FAULT_STEP` | section 20 C failed; the seam test failed before the seam existed (477/1) | `mcp_dst_parse_check_off`, `run_step_propagates_failure` |
@@ -126,7 +126,7 @@ re-derivable by running the named test against the pre-fix revision.
 ## Review 3 — independent re-review of `edb6615..6dfc57a` (NO-GO, 3 MEDIUM)
 
 | # | Sev | Finding | Fix | RED on the unfixed tree | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | MED | `run_step` ran a step as `"$fn" \|\| rc=$?`, turning errexit OFF inside it: a mid-step `ln` failure printed "completed successfully", exit 0, no link | `4bf3cfc`: each step runs in a `set -e` subshell, WARNINGS/ERRORS come back through a temp dir, a failed step is an ERROR (exit 1), later steps still run; `exit`/`set -u` contained; step 5 no longer stops at the first broken script | suite §22: "R1 ln failing in the MIDDLE of install_skills makes the hook exit 1 (got '0' want '1')" and 6 more; §20 "SYNTAX ERROR in …broken.sh" missing after the second broken script | `step_errexit_disabled`, `step_failure_not_error`, `run_step_propagates_failure`, `validate_stops_at_first_error` |
 | 2 | MED | the sweeper deleted an entity alive in ANOTHER PID namespace | `e41d76d`: `pid_ns` recorded at register; sweep only when the writer's namespace equals it; a pid patch clears it | `rereview_test.go`: "register does not record the registering process's PID namespace", "an entity with no recorded namespace was swept", "ProcPids does not report its PID namespace" | `sweep_ignores_pid_namespace`, `pid_namespace_not_recorded`, `pid_patch_keeps_namespace` |
 | 3 | MED | a vendor-relative MCP command works only when Claude Code starts at the project root (measured by the reviewer, Claude Code 2.1.300) | `4bf3cfc`: the entry is `sh -c '<walk up to the vendored prefix; cd; exec>'`; MCP.md states what was measured | §20 R3: "the merged MCP entry launches through sh (got 'constitution/scripts/…' want 'sh')", the spawn from `sub/deeper` failed | `mcp_not_wrapped` |
@@ -190,7 +190,7 @@ RED was taken on `git archive` subsets of `9c75e88` (findings 2-9) or of
 `720cad8` (finding 1) with the new tests copied in.
 
 | # | Sev | Finding | Fix | RED on the unfixed tree | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | MED | upgrade path: a pre-fix writer re-marshals `fold.json`/`snapshot`/`base.json` without `pid_ns`; new verify then exits 1 and the old writer sweeps across namespaces | `9c75e88`: `model.Entity.Extra` carries unknown JSON fields; `labelctl repair` re-folds `base.json`+`events.jsonl`; no-namespace entities with a dead pid swept after `LABEL_SYNC_STALE_SWEEP_UNKNOWN_NS` (24h), foreign-namespace ones after `…_FOREIGN_NS` (7d); CONTRACT §6 states that mixed versions lose the guard | Go: "Store has no Repair route", "an unknown field was dropped by a read/write cycle", "after 25h: the dead no-namespace entity must go", `labelctl repair` "unknown command". Podman (rootless, pre-fix 6dfc57a binary + this branch): old writer swept `ct-shell` and stripped `pid_ns`; verify rc 1; repair rc 0; verify rc 0, `pid_ns` restored; unknown-ns and foreign-ns bounds observed (kept under the defaults, swept at 1s) | `entity_drops_unknown_fields`, `repair_trusts_fold`, `sweep_unknown_like_same`, `sweep_unknown_never`, `sweep_foreign_unbounded`, `sweep_ignores_pid_namespace` |
 | 2 | LOW | the binary stamp was written from uncommitted sources (HEAD's tree) | `53bdf52`: `.source-digest` = sha256 over the Go build inputs | §21 "R3.2 a binary built from uncommitted sources is stale once they are reverted (got '0' want '2')" | `bincache_digest_ignored` |
 | 3 | LOW | an archive checkout (no `.git`) with a prebuilt binary older than its files was STALE (exit 2 without Go) | `53bdf52`: same digest; mtime fallback only without a stamp | §21 "R3.3 identical sources in a checkout without .git stay fresh (got '2' want '0')", "R3.2 a committed SHELL-script edit … (got '2' want '0')" | `bincache_mtime_only`, `bincache_always_stale` (R05) |

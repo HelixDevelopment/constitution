@@ -14,7 +14,7 @@ verb phrase, the description quotes that opening instead of paraphrasing a purpo
 state.
 
 | Area | Guides |
-|---|---|
+| --- | --- |
 | Gates and pre-build checks | 11 |
 | CodeGraph — sanctioned entry points and MCP | 12 |
 | CodeGraph — scope, watch, Lumen and owed-work | 12 |
@@ -61,7 +61,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 ## Gates and pre-build checks
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [cm_anchor_seam_coverage](cm_anchor_seam_coverage.md) | The ANCHOR layer of the §11.4.227(A) custody regime: every anchor in `scripts/gates/anchor_seam_coverage.tsv` must resolve to a seam that really exists — an implemented gate site, a registered deferral token, a tracked enforcement path, or a registered+documented `OWED-GATE-NNN`. |
 | [cm_anchor_seam_coverage_mutation_test](cm_anchor_seam_coverage_mutation_test.md) | The paired §1.1 mutation test for `CM-ANCHOR-SEAM-COVERAGE` (15 cases), including the no-op-mutant and `grep -E` dialect guards. |
 | [cm_qa_evidence_present_nonempty](cm_qa_evidence_present_nonempty.md) | The §11.4.83 gate: the `docs/qa` tree exists, every run directory carries non-zero evidence, no run directory is hollow, run-ids are greppable, and a declared absence is SKIP rather than PASS. |
@@ -94,7 +94,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 ## CodeGraph — sanctioned entry points and MCP
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [codegraph_safe](codegraph_safe.md) | The ONLY sanctioned entry point for CodeGraph `init`, `index` and `sync`. |
 | [codegraph_safe_helper](codegraph_safe_helper.md) | Read-only, deterministic measurements that the launcher `codegraph_safe.sh` needs and that are awkward in POSIX shell. |
 | [codegraph_guard](codegraph_guard.md) | Mechanical gate `CM-CODEGRAPH-SAFE-INDEX-PATH`. |
@@ -112,7 +112,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 ## CodeGraph — scope, watch, Lumen and owed-work
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [disk_tripwire](disk_tripwire.md) | Companion to the bulk index's unbounded SQLite growth — the disk-safety tripwire. |
 | [fk_index_patch](fk_index_patch.md) | Builds a private, version-keyed, PATCHED copy of the CodeGraph platform package. |
 | [fk_cascade_probe](fk_cascade_probe.md) | A read-only decision tool for one installed CodeGraph build: can its bulk-index windows fall into the FK-cascade full-scan trap? |
@@ -125,7 +125,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 Each of these patches a private copy of one CodeGraph release; none edits the shared install.
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [datafrag1](datafrag1.md) | Stops stock CodeGraph handing raw number-fragment C headers to tree-sitter, where each burns three 20 s hard-kill windows plus a retry. |
 | [fkidx1](fkidx1.md) | Restores the secondary indexes that stock CodeGraph 1.6.0 drops before a bulk window. |
 | [lockfix1](lockfix1.md) | Fixes stock `FileLock.acquire` treating a lock file older than two minutes as stale whatever the recorded PID is. |
@@ -136,7 +136,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## CodeGraph — consumer-project update and sync
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [codegraph_update](codegraph_update.md) | The §11.4.80 regular-update automation: compares the locally-installed `@colbymchenry/codegraph` against npm's latest and installs the newer one, on the host, not in the project. |
 | [codegraph_sync](codegraph_sync.md) | **RETIRED 2026-12-05 (CON-654)** — the script was DELETED: it was a second writer of the CodeGraph index beside `codegraph_safe.sh`. This page only redirects to the sanctioned path and records how the class stays closed. |
 | [codegraph_update_and_resync](codegraph_update_and_resync.md) | The operator's one-shot: pull, refresh the CodeGraph index, commit, push — the whole local cycle in one command. |
@@ -144,7 +144,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Release and versioning
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [release_all](release_all.md) | The ONE command that takes a git work tree from "uncommitted work" to "released, published on every platform we can reach, next version opened". |
 | [release](release.md) | The one command that releases a project — any project that incorporates the Helix Constitution, and the Constitution itself: it commits pending work, prepares and validates the release, and publishes it. |
 | [release_changelog](release_changelog.md) | Generates the change log for one release tag from git history, so the document is verifiable and re-derivable by anyone instead of written from memory. |
@@ -157,7 +157,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Documentation sync, exports and badges
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [doc_revision_bump](doc_revision_bump.md) | The ONLY authorised way to change a document's §11.4.44 revision header. |
 | [doc_header_scaffold](doc_header_scaffold.md) | Creates the §11.4.44 header in a document that has none, and normalises an offset timestamp to the equivalent `Z` instant. |
 | [export_docs_formats](export_docs_formats.md) | The ONE exporter of the §11.4.60 documentation classes. |
@@ -176,7 +176,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## DeepWiki badge
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [deepwiki](deepwiki.md) | Thin shell front end for the DeepWiki "Ask DeepWiki" badge engine. |
 | [deepwiki_py](deepwiki_py.md) | The engine behind the badge: a verified indexing oracle plus an idempotent, byte-conservative README writer. |
 | [test_deepwiki](test_deepwiki.md) | Entry point for the badge engine's deterministic, hermetic test suite — the command a gate, a reviewer or an operator runs to prove the engine still decides correctly after a change. |
@@ -187,7 +187,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Multi-track binding, labels and guard hooks
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [track_branch_label](track_branch_label.md) | The reference §11.4.182 work-stream labeler — the single source of truth for the work-stream identity label. |
 | [guard-track-branch-label](guard-track-branch-label.md) | PreToolUse guard hook enforcing that every agent-dispatching tool call carries a §11.4.182 work-stream label. |
 | [multitrack_work_binding](multitrack_work_binding.md) | The shared, project-agnostic resolver answering whether a changed-file set or ticket belongs to a logic-group whose canonical branch differs from the current one. |
@@ -200,7 +200,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Multi-track engine — aliases, sessions, locks and configuration
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [agent_label_frontmatter_check](agent_label_frontmatter_check.md) | A strict, generator-independent validator for agent-type label definitions (T`<N>`-`<branch>`-`<model>`-`<effort>`.md). It exists so the test suite can judge the generator's output with a parser that shares no code with the generator — the §11.4.245 oracle-independence discipline applied to a config generator. |
 | [multitrack](multitrack.md) | multitrack.sh is the top-level entry point of the multi-track engine. It deliberately implements no mechanism of its own: it binds three already-built siblings into one command surface — multitrack_config.sh (host/config resolution + track enumeration), multitrack_registry.sh (the .ws_state/streams.tsv accessor) and multitrack_device_lock.sh (the device arbiter). |
 | [multitrack_alias_orchestrator](multitrack_alias_orchestrator.md) | The alias ↔ track orchestration layer. It binds each track to exactly one Claude Toolkit alias (each alias is a distinct account/subscription), records the binding durably, and falls a track over to another alias when its own hits a limit — without losing its device leases. |
@@ -227,7 +227,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Multi-track engine — RED/GREEN guards and suites
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [test_gen_agent_label_defs](test_gen_agent_label_defs.md) | Hermetic test suite for gen_agent_label_defs.sh and the independent checker agent_label_frontmatter_check.py. |
 | [test_install_agent_label_defs](test_install_agent_label_defs.md) | Hermetic test suite for install_agent_label_defs.sh and its wiring into scripts/post_update_hook.sh — the §11.4.164 seam that must regenerate the label definitions on every constitution pull. |
 | [test_multitrack_alias_priority_limits](test_multitrack_alias_priority_limits.md) | Proves three §11.4.196 behaviours of multitrack_alias_orchestrator.sh at once: 1. native-first priority rank — a native alias outranks every provider; 2. per-alias reason-CLASS limit tracking — session, weekly and subscription limits carry materially different operational-again windows, and the class is recorded, never assumed; 3. auto-rebind on recovery — promote returns a track to a recovered higher-priority native. |
@@ -258,7 +258,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Reporting and feature scheduling
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [report_item](report_item.md) | Turns a plain-language `ISSUE` / `BUG` / `TASK` report into a real, fully-populated, fully-synced workable item (§11.4.202). |
 | [schedule_feature_research](schedule_feature_research.md) | Turns a plain-language FEATURE description into a SCHEDULED — never synchronously executed — deep research and planning item (§11.4.213). |
 | [issue_sync](issue_sync.md) | The entry point of the workable-items Issues mirror (§11.4.300): mirrors items from the project's SQLite database into the Issues of the declared tracker repositories, one issue per item. |
@@ -268,7 +268,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Agent CLI plugins and prefix commands
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [install_cli_agent_plugins](install_cli_agent_plugins.md) | The one idempotent command that makes the constitution's CLI-agent action directives and Agent Skills load out of the box in a consuming project. |
 | [generate_agent_prefix_commands](generate_agent_prefix_commands.md) | Turns `actions/registry.yaml` — the single source of truth — into the LAYER-2 slash commands for every supported CLI agent. |
 | [action_prefix_lib](action_prefix_lib.md) | The shared library of the universal `ACTION_NAME ::` prompt-prefix system (§11.4.140): the pure, agent-agnostic engine three consumers reuse. |
@@ -276,7 +276,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## HelixCode integration
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [helix_code_home](helix_code_home.md) | Sourced library that resolves `HELIX_CODE_HOME` using the 3-case contract of `docs/helix_code/INTEGRATION_PLAN.md §2.1`. |
 | [helix_code_services](helix_code_services.md) | HelixCode service management wrappers: install, boot, stop, health-check and status for the HelixCode / HelixLLM / HelixAgent service fleet. |
 | [helix_work_dir](helix_work_dir.md) | Resolves where agent scratch, transcripts, logs and temp dirs live, after the host root filesystem filled to 100% (§12.9). |
@@ -284,7 +284,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Token-efficiency and host-safety libraries
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [storage_budget](storage_budget.md) | Companion to §12's four independent host-exhaustion axes — the DISK budget implementation. |
 | [token_efficiency_lib](token_efficiency_lib.md) | §11.4.141 M5+M6 implementation. |
 | [scoped_read](scoped_read.md) | §11.4.141 M4 implementation. |
@@ -298,7 +298,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Installation, update and setup
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [install](install.md) | A ~90-line forwarder, so the "pipe the download into bash" install convention keeps working; not an installer in its own right. |
 | [install_constitution](install_constitution.md) | The full installer: adds or updates the Helix Constitution in a project as a git submodule at `submodules/constitution`. |
 | [install_action_prefix](install_action_prefix.md) | Idempotent installer that wires the universal `ACTION_NAME ::` prompt-prefix system (§11.4.140) into a consuming project. |
@@ -310,7 +310,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 ## Coordination
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [mechanical_tools](mechanical_tools.md) | The task-oriented user guide: how to reach for the right tool, what a correct invocation looks like, and how to read what comes back. |
 
 ## Pull-request delivery engine (§11.4.297, §11.4.288, §11.4.299)
@@ -321,7 +321,7 @@ cover one sourced file each, and the manual carries the phase table, the exit co
 inventory and the configuration reference.
 
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [pr_deliver](pr_deliver.md) | Deliver one unit of work through a pull request and never leave one stuck: the CLI surface, the state machine, every exit code and the full refusal inventory. |
 | [steps](steps.md) | One closed state machine, S1–S12, in which every step is idempotent, resumable, and READS ITS EFFECT BACK from the provider or from git. |
 | [preflight](preflight.md) | This is the check the operator's absolute constraint depends on: the flow may be used only if a pull request can genuinely be created, reviewed AND merged. |
@@ -395,7 +395,7 @@ shares the same three-fact exit vocabulary (`0` ran and matched / `1` ran and fo
 could not run), and each refuses to let "could not look" read as "found nothing".
 
 | Guide | Summary |
-|---|---|
+| --- | --- |
 | [anchor_census](anchor_census.md) | Counts governance anchors across N carrier files, verifies each id opens exactly one block per carrier, and verifies the carriers hold the same set. |
 | [await_condition](await_condition.md) | Waits until a condition holds, with a hard ceiling, and reports WHICH outcome the wait ended on — a timeout can never read as success. |
 | [census_query](census_query.md) | Runs a counting query that proves it can see: a positive needle it MUST find and a negative needle it MUST NOT, both mandatory, or no count is emitted. |
@@ -420,7 +420,7 @@ history, never authored; roots and taxonomy are injected at runtime, so the engi
 consumer-project literal (§11.4.28).
 
 | Guide | Summary |
-|---|---|
+| --- | --- |
 | [generate_catalog](generate_catalog.md) | The universal TEST CATALOG engine entry point: scans injected test roots and emits `catalog.json` plus a hierarchical Markdown catalog and a self-contained HTML page. |
 | [scan](scan.md) | Walks the injected test roots, dispatches each file to its per-type parser, and annotates dates, version, cluster and component. |
 | [parse_gate](parse_gate.md) | Parses a pre-build gate file into one record per `CM-*` gate, recognising all three gate-registration forms structurally rather than only the literal banner. |
@@ -441,7 +441,7 @@ give bash consumers ONE structural reader instead of hand-written line parsers t
 keys and `key :` spacing all fooled.
 
 | Guide | Summary |
-|---|---|
+| --- | --- |
 | [verify_helix_deps_manifests](verify_helix_deps_manifests.md) | The canonical verifier and skeleton generator: walks the root, its submodules and the hub's, and reports one verdict per repository. |
 | [helix_deps_manifest](helix_deps_manifest.md) | The engine behind the verifier — the tree walk, the schema rules and the scaffold heuristics — so exactly one implementation exists. |
 | [helix_deps_tsv](helix_deps_tsv.md) | The ONE structural manifest reader for bash consumers, emitting one US-separated record per dep (also covers the sourced `helix_deps_tsv.sh` wrapper). |
@@ -772,7 +772,7 @@ for the one real check. The wrappers are generated by
 [covenant_propagation_wrappers_generate](covenant_propagation_wrappers_generate.md);
 edit the engine or the data pack, never a wrapper.
 | Guide | What it does |
-|---|---|
+| --- | --- |
 | [cm_covenant_114_162_propagation](cm_covenant_114_162_propagation.md) | Asserts that anchor **§11.4.162** reaches every owned governance carrier as a real BLOCK, exactly once, byte-identical everywhere. |
 | [cm_covenant_114_176_propagation](cm_covenant_114_176_propagation.md) | Asserts that anchor **§11.4.176** reaches every owned governance carrier as a real BLOCK, exactly once, byte-identical everywhere. |
 | [cm_covenant_114_187_propagation](cm_covenant_114_187_propagation.md) | Asserts that anchor **§11.4.187** reaches every owned governance carrier as a real BLOCK, exactly once, byte-identical everywhere. |
@@ -939,7 +939,7 @@ from the prevailing `0` pass / `1` fail / `2` environment-or-BLIND convention, t
 and the divergence is reported as a finding rather than documented as normal.
 
 | Guide | What it proves |
-|---|---|
+| --- | --- |
 | [cm_agent_stack_no_fail_open_mutation_test](cm_agent_stack_no_fail_open_mutation_test.md) | Restores four real agent-stack defects (blind detector, untimed hook emitter, missing `.mcp.json`, deleted analyzer) while leaving every greppable string in place. |
 | [cm_agent_type_label_mutation_test](cm_agent_type_label_mutation_test.md) | The widest mutant set in the tree: generator idempotence, installer root safety, hook enforcement and hermeticity for `CM-AGENT-TYPE-LABEL`. |
 | [cm_anchor_detects_tail_truncation_mutation_test](cm_anchor_detects_tail_truncation_mutation_test.md) | A tail-truncated chain must flip three named assertions to FAIL while the lagging-anchor negative control stays green. Exits `0`/`1`/`4`. |
@@ -1648,7 +1648,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
 
 | Document | Purpose |
-|---|---|
+| --- | --- |
 | [cm_pi_required_extensions_present_mutation_test](cm_pi_required_extensions_present_mutation_test.md) | script guide |
 | [cm_unmerged_have_prs_mutation_test](cm_unmerged_have_prs_mutation_test.md) | script guide |
 | [verify_unmerged_have_prs](verify_unmerged_have_prs.md) | script guide |
@@ -1667,7 +1667,7 @@ mutation test and its shared ratchet library. They are listed here so that
 §11.4.212 reachability holds for every one of them.
 
 | Guide | Role |
-|---|---|
+| --- | --- |
 | [cm_commit_docs_exists.md](cm_commit_docs_exists.md) | script guide |
 | [cm_commit_docs_exists_mutation_test.md](cm_commit_docs_exists_mutation_test.md) | script guide |
 | [cm_doc_color_grouping_discipline.md](cm_doc_color_grouping_discipline.md) | script guide |
@@ -1690,7 +1690,7 @@ sentence of that guide's own `## Overview`. To change a row, change its guide, o
 it to a curated section — never edit this block.
 
 | Guide | Overview — first sentence of the guide's own `## Overview` |
-|---|---|
+| --- | --- |
 | [`anchor_block_scan`](anchor_block_scan.md) | The single anchor-link-block extractor for §11.4.227(B). |
 | [`apply_pi_render_budget`](apply_pi_render_budget.md) | Pi was killed twice by its own render cost. |
 | [`cm_action_prefix_system`](cm_action_prefix_system.md) | Asserts that the §11.4.140 action-prefix system is real: `actions/registry.yaml` declares at least one action in its `actions:` section, every action block … |

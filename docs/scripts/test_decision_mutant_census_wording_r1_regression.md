@@ -1,7 +1,7 @@
 # test_decision_mutant_census_wording_r1_regression — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:34:00Z |

@@ -1,7 +1,7 @@
 # Release log — backup/wip-review-pending-20261014-remedy_const_r1-20261116
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |

@@ -1,7 +1,7 @@
 # P4 — Test-type coverage: the final 15-row table (real gate verdict + recorded exit codes)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:29:09Z |
@@ -75,7 +75,7 @@ that type; where two exist (before/after a fix or a budget raise) the newest is 
 the verdict cell so nothing is hidden. `source` = the file the number was read from.
 
 | # | Type | manifest rows | last recorded exit code | verdict | source of that number |
-|---|------|--------------:|------------------------:|---------|-----------------------|
+| --- | --- | --- | --- | --- | --- |
 | 1 | unit | 7 | **0** | **PASS** — runs, passes (`tests/toon/test_unit.py`, `tests/sync/test_unit.py`, both 0) | `/tmp/v74_p2_exec.tsv` rows 1–2 |
 | 2 | integration | 5 | **0** | **PASS** — runs, passes, 3 s | `/tmp/v74_p2_exec.tsv` |
 | 3 | e2e | 4 | **0** (was 1) | **PASS** — `PASS 31 FAIL 0`; the old `exit=1` was the false-FAIL signal, fixed in P4 | parent-verified re-run of `tests/install/test_e2e.sh`; fix recorded in `docs/mission/v74/P4_e2e_false_failure.md` (update → exit 0, PASS); P2's old `exit=1` in `/tmp/v74_p2_exec.tsv` |

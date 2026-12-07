@@ -1,7 +1,7 @@
 # Lock-timeout sweep census, jev-place.sh, round 12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -14,7 +14,7 @@
 - [Honest boundary](#honest-boundary)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Finding | R11-G (review_jev_r11.md): reviewer mutant X06 survived every suite, because no row timed out the lock on the record step of a stop |
 | Instrument | `tools/lock_census.py.txt` (a copy of the scratch instrument), run on `scripts/jev/jev-place.sh` at the round-12 head |
 | Output | `runs/lock_census.txt` |
@@ -44,7 +44,7 @@ means no row holds the lock at that site. The table then gives the code's handli
 never claims coverage that does not exist.
 
 | Line | Function | Entry | On failure | Row that times out this lock |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 447 | record_placement | with_lock | `rc` kept, returned | round6 P63 (placement record under a lock timeout) |
 | 667 | observe_read | with_lock | return 4 | through its callers: R12-5 (heartbeat, release, acquire), placement P13 |
 | 720 | cmd_verdict | observe_read, with_lock | logged ("the observation could not be recorded"), exit unchanged | not timed out by a row (read only: a verdict that cannot be recorded is logged, never reported as recorded) |

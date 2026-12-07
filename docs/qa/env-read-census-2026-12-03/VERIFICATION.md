@@ -1,7 +1,7 @@
 # Verification evidence — CON-631 (env-read census) and CON-630 (discovery-channel ledger row)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T00:50:00Z |

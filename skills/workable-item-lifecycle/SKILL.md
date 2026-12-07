@@ -5,7 +5,7 @@ version: 1.4.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-05T19:10:37Z |
@@ -59,7 +59,7 @@ when genuinely ambiguous.
 ## Closure vocabulary is TYPE-AWARE (§11.4.33)
 
 | Type | Closure Status |
-|---|---|
+| --- | --- |
 | `Bug` | `Fixed (→ Fixed.md)` |
 | `Feature` | `Implemented (→ Fixed.md)` |
 | `Task` | `Completed (→ Fixed.md)` |
@@ -90,7 +90,7 @@ on and before any fix is written. The result is recorded on a `**Reproduction:**
 line in the item body. A new `Bug` starts with `**Reproduction:** none — UNREPRODUCED`.
 
 | Result (closed set) | Item label | Fix may land | Can reach VERIFIED-DONE |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `reproduced-live` | `REPRODUCED` | yes | yes |
 | `reproduced-host-fixture` | `REPRODUCED` only on a `host-only` surface, else `UNREPRODUCED` | yes (PROVISIONAL-DONE only while `UNREPRODUCED`) | only on a `host-only` surface |
 | `not-reproducible-with-evidence` | `UNREPRODUCED` | no fix against the unobserved symptom | no (closure only via Obsolete `not-reproducible`) |
@@ -130,7 +130,7 @@ field fails the validator. Default `UNSET` = never assessed (permanent for a non
 item); `UNREPRODUCED` = assessed, no capture exists.
 
 | Field | Closed vocabulary |
-|---|---|
+| --- | --- |
 | `reproduction_state` | `UNSET` · `UNREPRODUCED` · `reproduced-live` · `reproduced-host-fixture` · `not-reproducible-with-evidence` · `blocked-no-device-with-recorded-blocker` |
 | `investigation_state` | `UNSET` · `not-started` · `in-progress` · `root-cause-found-with-evidence` · `root-cause-unconfirmed` · `closed-no-defect` |
 
@@ -144,7 +144,7 @@ transaction; if the evidence stops resolving the state is demoted (`reproduced-*
 demotion is shown, never silent. A state change is not a status change.
 
 | Transition | `reproduction_state` | `investigation_state` |
-|---|---|---|
+| --- | --- | --- |
 | fix commit; `Ready for testing` / `In testing` (PROVISIONAL-DONE) | `reproduced-live`, `reproduced-host-fixture` or `blocked-no-device-with-recorded-blocker` | `root-cause-found-with-evidence` (`root-cause-unconfirmed`, written `UNCONFIRMED:`, only with `blocked-no-device-with-recorded-blocker`) |
 | PROVISIONAL-DONE to a closure value (VERIFIED-DONE) | `reproduced-live`, or `reproduced-host-fixture` on a `host-only` surface | `root-cause-found-with-evidence` |
 | `Obsolete` with reason `not-reproducible` | `not-reproducible-with-evidence` | `closed-no-defect` |
@@ -204,7 +204,7 @@ it done". This does not contradict "closure requires captured evidence" above �
 the two govern different things:
 
 | State | What it claims | Status literal it rides on | Counts as done for planning, roadmap, release scope | May be called verified / fixed / passing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `PROVISIONAL-DONE` (alias `done-provisional`) | implemented AND wired, verification job scheduled, no verdict yet | `Ready for testing` or `In testing` **plus** a `**Verification:** provisional …` line | yes | **never** |
 | `VERIFIED-DONE` | runtime signature verified on a clean target, class floor met, proof captured | the §11.4.33 closure value (`Fixed` / `Implemented` / `Completed (→ Fixed.md)`) | yes | yes |
 | `REOPENED` | contrary evidence exists | `Reopened` + `**Reopened-Details:**` | no | no |

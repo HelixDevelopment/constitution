@@ -1,7 +1,7 @@
 # review_round.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:19:56Z |

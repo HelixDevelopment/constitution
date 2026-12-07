@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 8: evidence pack
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T15:30:00Z |
@@ -26,7 +26,7 @@
 ## Findings, one by one
 
 | Finding | RED (on the broken artifact) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | N1 backslash values not reported (round-7 regression) | `red/probe_bs_on_v6_v7.txt`: the reviewer's probe, 6 of 6 backslash values reported by the round-6 lint, 0 of 6 by the round-7 lint | `_QVAL` reads an escape sequence as part of a quoted value; the front end adds a view with escapes decoded; the census now generates backslash values | `runs/probe_bs_on_v8.txt`: 6 of 6 reported; fixture rows `rv-bs-*` (6) and `own-bs-*` (7); mutant R8-7 |
 | N2 class not exhaustive | `red/probe_r8_on_v7.txt`: 30 of the reviewer's 51 credential shapes missed, 16 of the 52 lookalikes reported; `red/shapes_on_v7.txt`: 76 failures on the round-7 lint; `red/census_on_v7.txt.gz`: gap 24733, fp 23078 | structural rebuild in `scripts/workable-items/intake_lint.py` (section 11.4.276(E), replace, do not layer): stage 1 `secret_views` (NFKC, removal of format characters, a Cyrillic and Greek lookalike fold, an escape-decoded view, a percent-decoded view of each view), stage 2 `KEYED_EXTRACTORS` (one per syntax: assignment, argument pair, setter, `--flag`, short tool flag, identifier and whitespace, netrc, XML element, XML attribute pair, YAML block scalar, pgpass, URL user-info in any scheme case), stage 3 `credential_value` (length, letter and digit where the key tier needs it, never a reference, mask, placeholder, path or code) | `runs/probe_r8_on_v8.txt`: 7 of 51 missed, 0 of 52 reported; the 7 are exactly the section-B rows B1, B4, B9 (three), B10, B12 of `class_inventory.md`; `runs/census_*.txt`: 317674 members, gap 0, fp 0 |
 | N2 leak scan used the lint's own patterns | `class_inventory.md` D3: the round-7 leak scan imported the lint patterns as its only oracle | `tools/leak_scan.py` is a second implementation (it imports nothing from the lint); `tools/leak_scan_test.py` runs the shared fixture list through it | `runs/leak_scan_test_*.txt`: 94 hit rows, 0 missed |
@@ -41,7 +41,7 @@ suite passes (464 checks) and the landing simulation passes against `763726e0`.
 ## Tests and mutants
 
 | Suite | Result |
-|---|---|
+| --- | --- |
 | `tests/workable_items/test_intake_lint.sh` | pass=372 fail=0 |
 | `tests/workable_items/test_secret_shapes.py` (195 fixture rows) | pass=213 fail=0 |
 | `tests/workable_items/test_remint_ids.sh` | pass=464 fail=0 |
@@ -126,7 +126,7 @@ Drafts for tracked items, not filed by this round:
 ## Files
 
 | Path | What |
-|---|---|
+| --- | --- |
 | `class_inventory.md` | the class (L1 to L16), the boundary with reasons (B1 to B20), the reviewer mutants (V), the delete and fragment fixes (D) |
 | `red/` | RED runs on the round-7 (and round-6) lint |
 | `runs/` | suites three times, mutation runs, census, reviewer probes on round 8, leak scans, landing simulation |

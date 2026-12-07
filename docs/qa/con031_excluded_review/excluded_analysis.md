@@ -1,7 +1,7 @@
 # CON-031 full-suite excluded list: investigation (2026-11-05)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -25,7 +25,7 @@ vehicle `vehicle/con031-excluded`, `w2` = copy of the wave-2 vehicle at 6eecc96)
 ## What was measured, and how
 
 | Instrument | Output | Control |
-|---|---|---|
+| --- | --- | --- |
 | Static census of every excluded row: exists, size, added/last commit, references from all tracked text files, the manifest class/tier of each referrer, whether the user the note names really mentions the file (`xa_static.py`) | `E/static.tsv` | positive needle `gate_mutation_harness.sh` found; fabricated name 0 hits |
 | Runnable coverage: for each row, the default-tier and heavy-tier manifest units that reach a referrer (directly or through a `run_all.sh`) (`xa_pick.py`) | `E/pick.tsv` | rows 33 and 38 read 0/0 and were checked by hand (see the table): two false nulls of the instrument (relative-dir filter; `cp` instead of `source`) |
 | Dynamic proof: each covering default unit run once under `strace -f -e openat,execve` in a fresh HOME/TMPDIR, `nice 19`, `ionice -c3`, 600 s bound, one at a time, load-gated (`xa_dyn.sh`, `xa_dyn2.sh`); `xa_hits.py` maps each excluded path to the traces that open or execute it | `E/dyn/*.paths`, `E/dyn/index.tsv`, `E/hits.tsv` | each trace must contain its own unit's path (self-needle) |
@@ -50,7 +50,7 @@ the §11.4.40 full retest, which is `--include-heavy` exit 0 only), **0** = noth
 ## Table: the 44 rows of the accepted lock, plus 2 new rows and the wave-2 row
 
 | # | Path | Class | Coverage (pick D/H) | Finding | Disposition | Evidence |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | scripts/amendment_log/tests/independent_lossless_rebuild.py | NEP oracle | D (1/0) | run by `test_status_summary_archive.sh` (traced rc 0, 43 s) | keep-excluded | static, pick, `E/dyn/index.tsv` |
 | 2 | scripts/anchors/tests/_paths.py | NEP helper | D (1/0) | imported by `test_cwd_independence.py` via `run_all.sh` | keep-excluded | static, pick |
 | 3 | scripts/catalog-engine/lib/parse_mutation.py | broken coverage | **0 (0/0)** | the note said "imported by parse_gate.py; tested by catalog-engine/tests". Measured: parse_gate.py names it only in a comment, `scan.py` imports it, and the only test covers parse_gate.py. Zero tests. While writing the first test, a real parser defect showed up (CON-072) | **make-runnable**: new default test `test_parse_mutation.sh` (10/10, 9/9 paired mutants killed, 4.7 s); note corrected | `E/test_parse_mutation_run1.txt`, vehicle 4db86ed6, 485c341d; CON-070, CON-072 |
@@ -112,7 +112,7 @@ that is not in the repository.
 ## Defects found on the way (registered through the engine, vehicle commit 35e8d53f)
 
 | Id | Type | What | State |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CON-070 | Task | parse_mutation.py untested, wrong note | fixed in the vehicle (4db86ed6, 485c341d) |
 | CON-071 | Bug | triplet tool refusal order (H15 fails standalone) | reproduced-host-fixture, root-cause-found-with-evidence; fixed in the vehicle (322c25ef) |
 | CON-072 | Bug | parse_mutation keeps the closing `"` when a banner has no closing em-dash | reproduced-host-fixture, root-cause-found-with-evidence (the toggled regex removes the signature); **not fixed** |
@@ -144,7 +144,7 @@ Results that matter beyond the excluded list (my direct runs match the real sequ
 sets nothing but a depth counter):
 
 | Unit | Traced result | Reading |
-|---|---|---|
+| --- | --- | --- |
 | test_flake_ledger_red.sh, test_backstop_red.sh | rc 1: "control needle FAILED: specs/004-fast-dev-cycles/contracts/ itself" | the test climbs `$FC/../../../specs/...` out of the constitution root into a consumer project; FAILs in every standalone clone. Instance of tracked CON-006 (default ROOT three levels up; its scope already names fastcycle), linked, not re-minted (§11.4.214). Oracles #12, 13, 16 have default coverage only through these tests |
 | test_render_keys_red.sh | rc 1: `<parent>/scripts/testing/sync_all_markdown_exports.sh does not exist` | same class, CON-006; oracle #17 |
 | test_check_deps.sh | rc 124 at the 600 s bound, twice; r6b signal cases FAIL | `strace -f` changes signal delivery to traced children, and the test header records 210 s serial without strace: this run proves nothing about the test (§11.4.199). Not re-run without strace (stopped) |

@@ -1,7 +1,7 @@
 # `scripts/label-sync/render/tests/prove_a4_precondition.sh` — proof that A4b's skip un-skips
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:31:00Z |

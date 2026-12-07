@@ -1,7 +1,7 @@
 # Feature Research Engine FAQ — real questions about §11.4.213 scheduling
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:17:37Z |

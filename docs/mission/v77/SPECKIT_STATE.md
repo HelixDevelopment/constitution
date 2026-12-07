@@ -1,7 +1,7 @@
 # v77 SPECKIT STATE — the exact SpecKit / Superspec state on which the v77 plan must be built
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T12:40:19Z |
@@ -62,7 +62,7 @@ Two CLI quirks, recorded so they are never misread as failures:
 ## 3. Verified versions and wiring
 
 | Item | Measured value | How |
-|---|---|---|
+| --- | --- | --- |
 | `specify` CLI | **1.0.7.dev0** at `~/.local/bin/specify` (uv tool `specify-cli`) | `specify --version` |
 | `.specify/init-options.json` | `speckit_version: 1.0.7.dev0`, `ai: claude`, `ai_skills: true`, `feature_numbering: sequential`, `script: sh`, `here: true` | `cat` |
 | Version agreement | CLI **==** recorded version, so scripts and CLI cannot silently disagree | comparison |
@@ -84,7 +84,7 @@ Two CLI quirks, recorded so they are never misread as failures:
 `specify preset resolve <name>` reports the **top** layer that wins. Measured for all five:
 
 | Template | Winning layer |
-|---|---|
+| --- | --- |
 | `spec-template` | `extension:superspec v1.0.2` |
 | `plan-template` | `extension:superspec v1.0.2` |
 | `tasks-template` | `extension:superspec v1.0.2` |
@@ -102,7 +102,7 @@ Consequence a v77 plan can rely on: `specs/002-*/tasks.md` generated from the st
 `specs/001-v74-production-readiness/` — the only feature directory in `specs/`.
 
 | File | Present |
-|---|---|
+| --- | --- |
 | `spec.md` (32.5K) | yes |
 | `plan.md` (15.5K) | yes |
 | `tasks.md` (31.2K) | yes |
@@ -112,7 +112,7 @@ Consequence a v77 plan can rely on: `specs/002-*/tasks.md` generated from the st
 | `progress.yml` (superspec progress record) | **absent** |
 
 | Tally | Value |
-|---|---|
+| --- | --- |
 | Task checkbox lines | **60** |
 | Unique task ids `T001`…`T060` | **60** (no gaps, no duplicates) |
 | Done `[x]` | **0** |
@@ -131,7 +131,7 @@ The **zero** `[TDD]`/`[REVIEW]`/`[SUBAGENT]` markers are diagnostic, not cosmeti
 ### The 13 phases, verbatim
 
 | # | Phase heading | Tasks |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `Phase 1: Setup (Shared Infrastructure)` | T001–T004 |
 | 2 | `Phase 2: Foundational (Blocking Prerequisites)` | T005–T009 |
 | 3 | `Phase 3: User Story 1 — A completion claim is provable, not asserted (Priority: P1) 🎯 MVP` | T010–T016 |
@@ -174,7 +174,7 @@ Phases 1–2 exist so that **every later claim is measured against a captured "b
 ### 7a. Premises re-measured TRUE (the tasks stand as written)
 
 | Task | Premise | Measured now |
-|---|---|---|
+| --- | --- | --- |
 | T001 | `scripts/extensions/validate_bridge.sh` exists | **PRESENT** |
 | T002/T010–T013 | the custody ratchet is a real 65-item brownfield set | `config/custody_ratchet.tsv` → **65** `CON-` id rows |
 | T006 | the sweep registry exists to be appended to | `config/constitution_rules_sweep.tsv` **PRESENT** |
@@ -193,7 +193,7 @@ Phases 1–2 exist so that **every later claim is measured against a captured "b
 ### 7b. Premises re-measured DRIFTED (re-baseline before executing)
 
 | Task | Text states | Measured now | Consequence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **T005** | `gate_ledger_deferrals.tsv` = **634 rows**; 137 on `OWED-GATE-191`; 266 on `OWED-GATE-192` | **451** non-comment rows; `OWED-GATE-191` **131**; `OWED-GATE-192` **198** | T005's acceptance ("enumerates 634 rows with zero unclassified") would **FAIL an honest implementation**. Re-baseline to the live counts, or make the acceptance assert *"every non-comment row classified, count printed and equal to the file's own line count"* instead of a literal. |
 | **T021** (PR half) | PRs 48 and 49 double-claim an anchor and need triage | corpus already single-headed per number; **PR state not measured** (needs a platform read) | The corpus half is done; only the PR half remains, and it must be measured live before it is planned. |
 
@@ -234,7 +234,7 @@ hooks:
 **What each hook injects (read from the extension's own command files, not remembered):**
 
 | Hook | Command file | What it actually does |
-|---|---|---|
+| --- | --- | --- |
 | `after_tasks` | `commands/tasks.md` (48 lines) | Re-derives the task breakdown from spec + plan + constitution, organises by Setup → Foundational → User Stories (by priority) → Polish, and **applies the marker vocabulary** `[P]` (parallel) / `[TDD]` (RED-GREEN-REFACTOR) / `[REVIEW]` (pause for review) / `[SUBAGENT]` (dispatchable), defines phase dependencies and checkpoint gates, and writes `specs/NNN-*/tasks.md`. Reads `writing-plans` if detected, else decomposes directly. |
 | `before_implement` | `commands/execute.md` (59 lines) | Walks phases: `[TDD]` → RED-GREEN-REFACTOR, `[SUBAGENT]` → dispatch protocol, `[P]` → parallel launch, `[REVIEW]` → review protocol; **pauses for approval at every phase checkpoint**; flips task checkboxes as it completes them; **writes/updates `specs/NNN-*/progress.yml`**. |
 | `after_implement` | `commands/review.md` (50 lines) | Reviews implementation against spec/plan/tasks/constitution: spec compliance, edge-case coverage, constitution compliance, code quality, test coverage; reports findings with confidence scores, **suppressing anything below 80**, grouped Critical > Important > Suggestion; optionally writes `specs/NNN-*/checklist-review.md`. |
@@ -248,7 +248,7 @@ hooks:
 **No — not at creation time.** Measured against both the config and the skills:
 
 | Step of the 002 lifecycle | Superspec hook fires? | Why |
-|---|---|---|
+| --- | --- | --- |
 | create the spec dir + `spec.md` (`speckit.specify`) | **NO** | the skill's pre-execution check reads `hooks.before_specify`; that key is **absent** from `.specify/extensions.yml` → "skip silently". No `after_spec` key either, so nothing fires after it. |
 | `speckit.plan` | **NO** | no `after_plan` / `before_plan` key exists |
 | `speckit.tasks` | **YES (offered)** — `after_tasks` → `speckit.superspec.tasks` | registered, enabled, optional, priority 10 |
@@ -357,7 +357,7 @@ specify workflow run speckit --spec "<description>"
 ## 12. GAPs carried into v77
 
 | # | GAP | Severity | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **C1** | `.specify/feature.json` **absent** ⇒ `setup-plan.sh` / `setup-tasks.sh` / `check-prerequisites.sh` all fail today | **BLOCKING** every phase after `specify` | §10; it is gitignored so this recurs after **every** clone |
 | **C2** | `/speckit.*` command layer is **Claude-Code-only**: `.claude/skills` 15 speckit, `.pi/skills` 0, `.opencode/skills` 0, `.agents/skills` 0 | **BLOCKING** on any non-Claude harness; **non-blocking** via Route B | §3 |
 | **C3** | The six Superpowers skills superspec detects are **absent at its detection paths**, so the bridge runs in documented **fallback mode** — but they are **present in-tree** at `submodules/skill-doctor/skills/` (`brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `test-driven-development`, `requesting-code-review` — all six verified present, 29 skills there) | **NON-BLOCKING**, cheap to close | §2; `.agents/skills` and `~/.agents/skills/<name>/SKILL.md` absent for all six |

@@ -5,7 +5,7 @@
 **Status summary:** Inventory complete, read-only. VERDICT: **"ALL extensions work out of the box through Constitution flows" is FALSE today** — 28 recorded gaps across 83 inventory rows. Nothing was installed, removed or reconfigured by this audit; the only writes are this file and its `.tsv` twin.
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Scope | Pi (`~/.pi`), plus every other coding agent the canon names (§11.4.228 matrix) |
 | Host | This build host, measured live 2026-12-07 |
 | Authority | §11.4.304 (declared Pi package set), §11.4.228 (per-platform compatibility), §11.4.280 (per-agent installation), §11.4.35 (consumer DATA), §11.4.6 (no guessing) |
@@ -22,7 +22,7 @@ The operator requirement is:
 **That is FALSE on this host right now.** The numbers that make it false:
 
 | Claim | Reality | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | "Every declared Pi package is installed" | **TRUE for the one group that is actually enforced** — `pi_required_packages.tsv` declares 1 required group (2 rows), gate `CM-PI-REQUIRED-EXTENSIONS-PRESENT` = `VERDICT:PASS`. **FALSE as a general statement** — 3 packages sit installed-but-inactive, 2 of them declared nowhere | gate run, §3 |
 | "Every installed Pi extension is declared" | **FALSE** — 2 installed packages appear in no declaration (`lumen-pi-extension`, `@juicesharp/rpiv-todo`); 1 declaration says *registered* for a package that is *not* registered (`@tintinweb/pi-subagents`) | §4 |
 | "Every declared extension is installed" | **FALSE** — `pi-context-pruner` is declared `pi:CONFIG-ONLY` in `extensions.tsv` and exists at neither Pi scope; 1 of 14 registry extensions missing | §4 |
@@ -38,7 +38,7 @@ The operator requirement is:
 All measurements are read-only and re-runnable:
 
 | What | How |
-|---|---|
+| --- | --- |
 | Installed Pi packages | `~/.pi/agent/settings.json` → `packages` (32 entries); `~/.pi/agent/npm/package.json` → `dependencies` (34); `~/.pi/agent/npm/node_modules` (268 top-level entries → 281 packages) |
 | Pi package identity | each candidate's own `package.json`: a `pi` field, or keywords `pi-package` / `pi-extension` (35 packages), plus `free-pi-cli` (a provider CLI) and the path-installed `fcm-pi` |
 | Pi extension directory | `~/.pi/agent/extensions` (4 entries) and project `.pi/extensions` (2 entries), classified against `host_pi_extensions.tsv` |
@@ -57,7 +57,7 @@ All measurements are read-only and re-runnable:
 Of those 281:
 
 | Class | Count | Note |
-|---|---|---|
+| --- | --- | --- |
 | **Pi packages** (agent-loadable: `pi` field / `pi-*` keywords / provider CLI) | **36** | + the path-installed `fcm-pi` = **37 Pi packages physically present** |
 | Ordinary npm libraries (transitive: `express`, `zod`, `undici`, …) | **245** | out of inventory scope — no Pi surface |
 
@@ -66,7 +66,7 @@ Plus `fcm-pi` 0.2.0, installed from a filesystem path (`/mnt/DATA7TB/repos/free-
 ### 3.2 The 37 Pi packages, classified
 
 | Kind | Count | Packages |
-|---|---|---|
+| --- | --- | --- |
 | **extension** (agent behaviour) | **27** | `@dumbmice/pi-todo-loop`, `@henryqw/pi-auto-compact`, `@henryqw/pi-codegraph`, `@henryqw/pi-task-models`, `@juicesharp/rpiv-ask-user-question`, `@juicesharp/rpiv-todo`, `@latent-variable/pi-auto-continue`, `@narumitw/pi-auto-thinking`, `@narumitw/pi-goal`, `@pi-plugins/no-spinner`, `@tintinweb/pi-subagents`, `@tmustier/pi-ralph-wiggum`, `@vigolium/piolium`, `lumen-pi-extension`, `pi-agent-extensions`, `pi-better-sandbox`, `pi-compaction-control`, `pi-error-retry`, `pi-lens`, `pi-long-task`, `pi-loop-mode`, `pi-mcp-adapter`, `pi-model-customize`, `pi-static-working-indicator`, `pi-subagents`, `pi-web-access`, `pi-work-all-day` |
 | **provider** (model/provider connector) | **6** | `fcm-pi`, `free-pi-cli`, `pi-free`, `pi-lmstudio`, `pi-opencode-free`, `pi-zero` |
 | **tooling** (support: config store, TUI kit, skills bootstrap, context saver) | **4** | `@henryqw/pi-config-store`, `@narumitw/pi-tui-kit`, `@tsubus/pi-superpowers`, `context-mode` |
@@ -74,7 +74,7 @@ Plus `fcm-pi` 0.2.0, installed from a filesystem path (`/mnt/DATA7TB/repos/free-
 ### 3.3 Active vs merely present
 
 | Surface | Count | Detail |
-|---|---|---|
+| --- | --- | --- |
 | **Active** — registered in `settings.json` `packages`, i.e. loaded by the pi CLI | **32** | 31 npm entries + the `fcm-pi` path entry |
 | **Installed but NOT registered** (npm dependency, removed from `packages`) | **3** | `@tintinweb/pi-subagents` 0.26.3, `lumen-pi-extension` 0.3.0, `@juicesharp/rpiv-todo` 2.16.0 |
 | **Transitive support libraries** (pulled in by other extensions) | **2** | `@henryqw/pi-config-store` 4.2.0, `@narumitw/pi-tui-kit` 0.75.0 |
@@ -84,7 +84,7 @@ Plus `fcm-pi` 0.2.0, installed from a filesystem path (`/mnt/DATA7TB/repos/free-
 `~/.pi/agent/extensions` carries **4 entries**, all four declared in `host_pi_extensions.tsv`:
 
 | Entry | Class | Resolves to |
-|---|---|---|
+| --- | --- | --- |
 | `pi-constitution.ts` | managed-symlink | `plugins/pi-constitution/pi-constitution.ts` |
 | `pi-jev-gate.ts` | managed-symlink | `plugins/pi-jev-gate/pi-jev-gate.ts` |
 | `rtk.ts` | external-file | the `rtk` CLI's own module (never ours) |
@@ -99,7 +99,7 @@ Project scope `.pi/extensions` carries **2** entries — the two managed symlink
 Read in full; nothing skipped.
 
 | Declaration file | Rows | What it mandates |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/agent_extensions/pi_required_packages.tsv` | **2** (1 requirement group) | `npm:@pi-plugins/no-spinner` = **required** (`working-indicator`, defect `pi-spinner-cpu`); `npm:pi-static-working-indicator` = **alternate**, never independently required. §11.4.304 |
 | `scripts/agent_extensions/host_pi_packages.tsv` | **34** | the whole declared Pi `packages` surface + management class + duplicate rule (authoritative vs `superseded-by`) |
 | `scripts/agent_extensions/extensions.tsv` | **14** | per-extension compatibility: **11 skills** (`action-prefix-system`, `constitution`, `jev-decision-layer`, `label-sync`, `media-validator`, `multitrack`, `reporting-workable-items`, `scheduled-work-queue`, `session-sync`, `skill-catalog`, `workable-item-lifecycle`) + **3 pi-extensions** (`pi-constitution`, `pi-jev-gate`, `pi-context-pruner`), each declared per platform from `{SUPPORTED, UNTESTED, UNSUPPORTED, CONFIG-ONLY}` |
@@ -117,7 +117,7 @@ This is the gap the operator is describing.
 ### 5.1 DECLARED but NOT installed / NOT in operation — 13 items
 
 | # | Item | Declared as | Actual state | Severity |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | D1 | `pi-context-pruner` (pi-extension) | `extensions.tsv`: `pi:CONFIG-ONLY`, source `plugins/pi-context-pruner/pi-context-pruner.ts` exists | **absent from `~/.pi/agent/extensions` AND `.pi/extensions`** | declared-but-not-installed — the one registry extension that is simply missing |
 | D2 | `forbidden-commands` guard | `guard_hooks.tsv`: `default=on` | **not registered in any platform settings** (claude carries `destructive-paths` only) | a default-on guard protects nothing |
 | D3–D6 | Constitution skills on **kilo, kimi, codex, qwen** | `platforms.tsv` declares a `skills-dir` mechanism for each; `extensions.tsv` declares `pi/claude/opencode/kilo/kimi/qwen/codex:CONFIG-ONLY` | **0 of 11 skills wired**; these platforms have no skills dir at all, and the shared `~/.agents/skills` (954 entries) holds **0 of 11** | 44 skill wirings absent (4 platforms × 11) |
@@ -127,7 +127,7 @@ This is the gap the operator is describing.
 ### 5.2 INSTALLED but NOT declared / NOT registered — 5 items
 
 | # | Item | State | Gap |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | U1 | `lumen-pi-extension` 0.3.0 | in `node_modules` **and** in `~/.pi/agent/npm/package.json` dependencies; **not** in `settings.json` `packages`; **not** in `host_pi_packages.tsv` | installed-but-neither-registered-nor-declared — an orphan that no gate can see, because `CM-AGENT-EXTENSION-SURFACE-COMPLETE` asserts *registered ⊆ declared*, never *declared ⊇ installed* |
 | U2 | `@juicesharp/rpiv-todo` 2.16.0 | same shape (npm dependency, not registered, not declared) | same |
 | U3 | `@henryqw/pi-config-store` 4.2.0 | transitive dependency of the henryqw extensions | support library, undeclared |
@@ -147,7 +147,7 @@ But `CM-AGENT-EXTENSION-SURFACE-COMPLETE` = **`VERDICT:PENDING`, exit 5**, with 
 The canon's own platform universe is **11** names, spread across three data files. An install path exists only for the **8** that appear in `platforms.tsv` (the only file `install_agent_extensions.sh` reads for detection/wiring).
 
 | # | Platform | CLI on host | `platforms.tsv` row | `hooks.tsv` row | Install path in `scripts/`? | Constitution skills wired | Gap |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **pi** | ✅ | ✅ | ✅ (UNSUPPORTED — TS extension, no settings hook) | ✅ | **11/11** (user + project) | none for skills; hooks structurally impossible |
 | 2 | **claude** | ✅ | ✅ | ✅ **SUPPORTED** (only platform) | ✅ | **11/11** (user + project) | 1 of 2 default guards registered |
 | 3 | **opencode** | ✅ | ✅ | ✅ (plugin-js) | ✅ | **11/11** (user + project) | lumen + codegraph unreachable |
@@ -171,7 +171,7 @@ Also relevant: §11.4.228's stated minimum is "Claude Code, OpenCode, Gemini CLI
 **FALSE.** Counts that prove it:
 
 | Dimension | Declared | Actually working out of the box | Missing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Constitution registry extensions (`extensions.tsv`) | 14 | **13** (11 skills + 2 pi-extensions) | **1** (`pi-context-pruner`) |
 | — of which on Pi, project scope | 14 | 13 | 1 |
 | — of which on the **other 7 platforms** (skills) | 7 platforms × 11 skills = 77 wirings | **22** (claude 11 + opencode 11) | **55** |

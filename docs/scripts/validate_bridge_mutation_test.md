@@ -1,7 +1,7 @@
 # validate_bridge_mutation_test.sh — paired §1.1 mutation for `validate_bridge.sh` check 6
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:12:09Z |

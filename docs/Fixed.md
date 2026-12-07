@@ -1,7 +1,7 @@
 # Fixed
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-12-03T22:26:54Z |
 

@@ -1,7 +1,7 @@
 # `test_adapters.py` / `test_adapters.sh` — the adapter test suites (one name, two suites)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

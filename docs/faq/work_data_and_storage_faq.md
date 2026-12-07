@@ -1,7 +1,7 @@
 # Work-data root and storage floor — FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:04:07Z |
@@ -96,7 +96,7 @@ step that writes the bulk), rather than after every step. The floor check is a s
 ## Gaps and defects, in the open
 
 | Kind | What | Where it is visible |
-|---|---|---|
+| --- | --- | --- |
 | Gap | No production caller of `storage_preflight` outside the gate and its mutation test | measured 2026-12-05; "Wire it into your entry point" in the guide |
 | Gap | No consumer declares a storage floor or scratch budget anywhere in `config/`, `.env.example`, `templates/` | same |
 | Defect | `helix_work_report` reports `source : unknown` and an empty candidate list, because the provenance variables are set inside a command substitution | revisited as question 2; the fix belongs in `scripts/lib/helix_work_dir.sh` |

@@ -1,7 +1,7 @@
 # Ambient git variables, round 3: a closed-world census over scripts/ and tests/ (2026-11-15)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 round 3 (minted at the landing on main) |
 | Base | `005bcfd1` (round 2 evidence), which sits on main `bd0036bd` |
 | Commits | `4da0fa1b` (code, rows, fixtures) and the following commit carrying this pack |
@@ -69,7 +69,7 @@ elsewhere) is fixture C2ac (UNSCRUBBED) with its positive twin C2ac2, plus a con
 clone that path is empty and the case is an honest SKIP, so the counts differ:
 
 | Run | `submodules/continuum` | passed | failed | skipped |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `--fast` (`final/fast_nocontinuum.txt`) | empty | 89 | 0 | 2 |
 | `--fast` x3 (`final/fast_continuum_{1,2,3}.txt`, byte-identical, sha256 `32ffa0934cd1fc50...`) | `213ad07b` | 97 | 0 | 1 |
 | full (`final/full_continuum.txt`) | `213ad07b` | 101 | 0 | 0 |
@@ -95,7 +95,7 @@ census or `tests/test_git_env_class.sh --only-census` exits non-zero. A `_nn` tw
 own control needles, so that only the test fixtures can kill it. `NONE` and `NONE_nn` are the controls.
 
 | Mutant | Result | Mutant | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | NONE (control) | SURVIVED | NONE_nn (control) | SURVIVED |
 | RM1 | KILLED | RM1_nn | KILLED |
 | RM2 | KILLED | RM2b | KILLED |
@@ -114,7 +114,7 @@ git call) were added, and both are KILLED now. RM1, RM2b and RM2 to RM5 are appl
 ## Required checks on the final tree
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | census (`final/census_final.txt`) | PASS, exit 0 |
 | `tests/test_full_suite_manifest_gate_git_env.sh` | passed=14 failed=0 |
 | `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh` | MUTATION PAIR VALID |

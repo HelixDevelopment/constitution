@@ -1,7 +1,7 @@
 # cm_killpg_pgid_guard_scope_selftest.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:00Z |

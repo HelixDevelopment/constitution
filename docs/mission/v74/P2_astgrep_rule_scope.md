@@ -1,7 +1,7 @@
 # P2 — Why 66 "unchecked throwing call" findings on robustness_checks.py are not defects
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T14:40:44Z |
@@ -58,7 +58,7 @@ not the code.
 ## The specific lines, inspected
 
 | Line | Code | Why it is not a defect |
-|---|---|---|
+| --- | --- | --- |
 | L47 | `GIT = shutil.which("git")` | module-level capability probe; `None` is a meaningful answer and is handled by the caller |
 | L58 | `with open(path, "w") as f:` | `with` IS the resource management |
 | L73 | `tempfile.mkdtemp(...)` | sandbox creation; a failure must abort THIS test, which is what the per-test except does |

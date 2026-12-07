@@ -1,7 +1,7 @@
 # CON-425 class census: git calls that could follow replace refs (§11.4.276(C))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -27,7 +27,7 @@ scrub clears a caller's value first). The only `env -i` in the script starts the
 bash that sources the keys file; that bash runs no git.
 
 | Call | Reads objects or history? | Replace-proof by |
-|---|---|---|
+| --- | --- | --- |
 | `git clone -q --mirror` (remote #1) | copies refs, including `refs/replace/*` | the export; the copied replace refs are listed (below) |
 | `git -C M fetch` (remotes #2..n) | refs; now also `+refs/replace/*:refs/fetched/r<n>/replace/*` | the export; fetched replace refs are listed |
 | `git -C M for-each-ref ... refs/replace/ refs/fetched/` (new) | ref names and object ids only | lists every replace ref into `$OUT.replace.tsv`; each counts as a finding (exit 1) |
@@ -46,7 +46,7 @@ stderr). Other git versions: UNCONFIRMED.
 ## Siblings and libraries
 
 | File | Local git calls | Note |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/security/forge_branch_protect.sh` | 0 | forge APIs over curl only; reads no git object |
 | `scripts/security/github_actions_inventory_disable.sh` | 0 | `gh api` only; reads no git object |
 | `scripts/lib/safe_rm.sh` | 0 | no git |

@@ -1,7 +1,7 @@
 # context_compactor.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-17 |
 | Last modified | 2026-12-04T14:04:04Z |
@@ -23,7 +23,7 @@ long sessions. NEVER touches the governance prefix.
 ## Functions
 
 | Function | Purpose | Example |
-|---|---|---|
+| --- | --- | --- |
 | `cc_should_compact` | Check if context exceeds threshold | `cc_should_compact 50` |
 | `cc_prune_stale_results` | Mark old results as prunable | `cc_prune_stale_results 20` |
 | `cc_summarize_old_thinking` | Compress old thinking blocks | `cc_summarize_old_thinking` |

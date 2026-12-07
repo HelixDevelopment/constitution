@@ -1,7 +1,7 @@
 # Helix Constitution — Universal CLAUDE.md
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 99 |
 | Created | 2026-05-14 |
 | Last modified | 2026-11-16T20:00:00Z |

@@ -21,7 +21,7 @@ clean zero).
 ## Document areas (each has its own index)
 
 | Area | What it holds |
-|---|---|
+| --- | --- |
 | [actions/](actions/README.md) | Action-directive specifications and registry documentation. |
 | [changelogs/](changelogs/README.md) | Per-release change logs, generated from git history by `release_changelog.py`. |
 | [diagrams/](diagrams/README.md) | The §11.4.258 diagram set: architecture, data flow, lifecycles and sequences. |
@@ -51,7 +51,7 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 ## Trackers and status documents
 
 | Document | What it holds |
-|---|---|
+| --- | --- |
 | [Issues.md](Issues.md) | Open workable items, generated from the SQLite single source of truth. |
 | [Issues_Summary.md](Issues_Summary.md) | The short-form summary of the open workable items. |
 | [Fixed.md](Fixed.md) | Closed workable items. |
@@ -63,7 +63,7 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 ## Governance and process notes
 
 | Document | What it holds |
-|---|---|
+| --- | --- |
 | [AGENT_GUARDRAILS.md](AGENT_GUARDRAILS.md) | Agent guardrails — the anti-forgetting enforcement of §11.4.109. |
 | [BADGES.md](BADGES.md) | README badge provenance: every badge in the top-of-file row is computed, never typed. |
 | [CLAIM_REALITY_LEDGER.md](CLAIM_REALITY_LEDGER.md) | The §11.4.266 claim-vs-reality ledger: every capability this repository advertises, with its bluff type, severity and the challenge that backs it. |
@@ -78,7 +78,7 @@ listed here; `docs/qa/README.md` indexes the files directly under `docs/qa/`, so
 that live in their own subdirectory are listed here too.
 
 | Record | What it holds |
-|---|---|
+| --- | --- |
 | [Release entry template — helixconstitution v73.4](release/helixconstitution-v73.4_entry.template.md) | Template of the CHANGELOG entry for the PROVISIONAL pre-release helixconstitution-v73.4 — not a CHANGELOG entry yet. |
 | [Multiforge P4 patch proposal](release/multiforge_p4_patch_proposal.md) | P4 proposal: wire `scripts/forge/forge.sh` into `scripts/release/tag_and_release.sh`. |
 | [CON-312 verification](qa/con-312/VERIFICATION.md) | Installer SIGPIPE behaviour under `set -o pipefail`: RED on the pre-fix artifact, GREEN at HEAD, host-only. |
@@ -94,7 +94,7 @@ The root README links these in rendered form (`AGENTS.html`, `CLAUDE.html`, `GEM
 `QWEN.html`); the Markdown sources are listed here so they are reachable as documents too.
 
 | Document | What it holds |
-|---|---|
+| --- | --- |
 | [AGENTS.md](../AGENTS.md) | The base agent rules every CLI agent reads first. |
 | [CLAUDE.md](../CLAUDE.md) | The same governance contract in its Claude-facing carrier. |
 | [GEMINI.md](../GEMINI.md) | The same governance contract in its Gemini-facing carrier. |

@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 6: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14T18:40:00Z |
@@ -37,7 +37,7 @@
 ## U. Every unit a merge can write, body_md included (R5-1)
 
 | # | Unit | Writer | Round-6 rule | Test |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | U1 | the six update columns other than description | `update --<col>`, body kept, heading replaced for `--title`, Status line canonicalised | only the changed columns are passed; `--description` only when the vehicle changed it | `R5-1: a field-only merge passes no --description`, `R5-1: the step passes no --description` |
 | U2 | description | `update --description` re-renders body_md from the template | passed only when the vehicle changed it | the round-4 landing cases |
 | U3 | body_md text outside the engine slots, changed by the target | none (not a column the planner sees) | a re-render (close, or update with `--description`) over such a body is a CONFLICT, resolvable with `--resolve` | `R5-1: a re-render of a body the target changed outside the slots is a CONFLICT`, `R5-1: --resolve vehicle of the body conflict`, `R5-1: --resolve target of the body conflict`, `R5-1: verify FAIL: a re-render replaced the target's authored body` |
@@ -55,7 +55,7 @@
 ## P. Refusals of a path that names a moved id (R5-2)
 
 | # | Member | Round-6 rule | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | P1 | an evidence path names an id that does not move (identity map, FAST-FORWARD) | not refused | `R5-2: FAST-FORWARD: a base path naming an own id that does not move is not refused`, `R5-2: --no-fast-forward with an identity map is not refused either` |
 | P2 | an evidence path names an id that moves | refused | `R5-2: the same path is refused when the id moves` |
 | P3 | a refused plan | the plan file is still written, mode REFUSED, no steps; replay refuses it | `R5-2: the refused plan is written` |
@@ -67,7 +67,7 @@ Pattern names are those of `SECRET_PATTERNS` in `scripts/workable-items/intake_l
 `tests/workable_items/test_intake_lint_mutations.sh` that removes the rule.
 
 | # | Member | Pattern | Positive | Negative | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | L1 | quoted value, any separator, plain key (`password = '...'`) | password-assign | `secrets` | `secrets` (7 characters) | LN5 class |
 | L2 | quoted value after a quoted key (JSON `"password": "..."`, Python dict) | password-assign | json-quoted-key, python-dict | mask-x | LS1 |
 | L3 | quoted value after `:` (YAML `api_key: "..."`) | password-assign | `secrets` | — | LS2 |

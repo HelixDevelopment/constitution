@@ -1,7 +1,7 @@
 # Governance Anchor Tooling Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |

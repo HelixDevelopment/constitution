@@ -1,7 +1,7 @@
 # README Badge Row Manual — `scripts/badges/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -40,7 +40,7 @@ still equals the computed one.
 ## The pieces
 
 | Piece | Role |
-|---|---|
+| --- | --- |
 | `scripts/badges/compute_badges.sh` | The engine. Computes facts, renders the row or the facts, checks `README.md`, self-tests. |
 | `config/static_badges.list` | DATA: badges that carry no computed value (a link badge). Appended verbatim after the derived row. |
 | `config/formats_export.conf` | DATA: THE single owner of the formats-export switch. Ships `formats_export=false`. |
@@ -68,7 +68,7 @@ decision was made.
 Emitted in this order, then any static lines.
 
 | Badge (alt) | Value shown | Source of the value | Colour rule |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Version` | first `## ` heading of `CHANGELOG.md`, `helixconstitution-` stripped | `CHANGELOG.md` | green when the heading is a release (`helixconstitution-vNN` or dotted patch); **amber** while it is `Unreleased`, and **amber** again when the release heading contains `PROVISIONAL` in any case |
 | `Anchors` | count of `- id:` rows in `constitution_index.yaml` | `constitution_index.yaml` | red unless the index's recorded source SHA-256 equals the SHA-256 of `Constitution.md` |
 | `Groups` | count of `- name:` rows in the index | `constitution_index.yaml` | red at zero |
@@ -119,7 +119,7 @@ produce nothing. With the switch off, `Twins` is gray `markdown only` and **no s
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the requested mode succeeded (`--check` found the row equal; `--selftest` passed) |
 | `1` | `--check` mismatch, or `--selftest` failure |
 | `2` | **BLIND** — a source of truth is missing or unreadable, and **no row is printed** |

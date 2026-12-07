@@ -1,7 +1,7 @@
 # deepwiki.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:05:45Z |

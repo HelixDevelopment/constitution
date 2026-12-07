@@ -1,7 +1,7 @@
 # CON-456 round 3: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 (workable-items engine id grammar and whole-item round trip) |
 | Round | 3 (fixer), after the round-2 independent review NO-GO (`review_con456_r2.md`) |
 | Base | `e44b74d143c006ba090e706169e1cd9b55eedb8a` (round-2 head; `main` `ebd8818c` is an ancestor) |
@@ -14,7 +14,7 @@ engine run touched a live tracker: every tracker run used a copy in scratch.
 ## 1. Findings of the round-2 review and what this round did
 
 | Finding | What changed | Proof |
-|---|---|---|
+| --- | --- | --- |
 | F-A: the engine's own Bug template did not round-trip | `report_item.sh` passes the state as flags (`--reproduction-state UNREPRODUCED --investigation-state not-started --states-updated-by --states-updated-at`) instead of writing record lines into the description; the engine adopts the two exact legacy template lines into the state columns (`adoptLegacyTemplateStates`, crud.go) | reviewer RED `TestRev456R2_RED_BugTemplateMintsAndRoundTrips` FAIL on e44b, PASS on r3; `TestCON456R3_ReportItemStateFlagsMintAndRoundTrip`, `TestCON456R3_LegacyTemplateAdoptionIsExact` (8 subcases); end-to-end run of `report_item.sh` on every path (section 3) |
 | F-B: md-to-db re-split `operator_block_details` | db.go keeps the stored block row while its Markdown source is unchanged (`takeOBDSnapshot`, `obdSnapshot.keep`; parse.go `operatorBlockSource`) | `TestCON456R3_OperatorBlockDetailsSurviveCycle` FAIL on e44b, PASS on r3; real-tracker copy: main changes CON-263 (UNBLOCK 220 to 695 bytes), r3 changes 0 rows (section 6) |
 | F-C: point to CON-396 | engine README and the round-2 QA README name CON-396 for the first-cycle effects | text |
@@ -51,7 +51,7 @@ Engine sha256 `61bbab0e…a8755`, script sha256 `70b29d9a…ccda65`, source DB s
 `1ca8399e…5f8d0`.
 
 | Path | Result |
-|---|---|
+| --- | --- |
 | Bug, intake-match unavailable (shim exits 1) | CON-527 minted UNREPRODUCED / not-started by `Operator`; the two record lines are in the body, 0 in the description; the INTAKE-MATCH UNAVAILABLE notice printed; validate 0; two md-to-db cycles byte-identical; validate 0 |
 | Bug, matcher answers DISTINCT | minted with UNSET states and no records; body hash equal to main's (pre-existing gap, not changed here) |
 | Task, issue `--autonomous` | OK, two cycles byte-identical |
@@ -78,7 +78,7 @@ reviewer's run; KILLED means a test that passes on the control fails on the
 mutant. Tables: `mut_table_run1.tsv`, `mut_table_run2.tsv`, `mut_table_run3.tsv`.
 
 | Mutant | Verdict |
-|---|---|
+| --- | --- |
 | RV01, RV02, RV04, RV09, RV16 (reviewer) | KILLED |
 | FX01 to FX10 (own) | KILLED (FX02 and FX05 after the two tests added in run 2) |
 | M15R (reviewer: add does not judge the allocated id) | SURVIVED, equivalent on r3 |
@@ -117,7 +117,7 @@ verb (add, update, move, block, reopen, close, obsolete-details). Control needle
 0 hits; 11 code hits, 35 doc hits. Live callers and the run against a copy:
 
 | Caller | Run |
-|---|---|
+| --- | --- |
 | `scripts/reporting/report_item.sh` (add, two places) | section 3; `cm_reporting_directives` PASS and its mutation test PASS; `cm_feature_directive` PASS and its mutation test PASS |
 | `scripts/reporting/schedule_feature_research.sh`, `scripts/constitution_cmd.sh` (through report_item) | `tests/constitution_cmd/test_constitution_cmd.sh` PASS=292 FAIL=0 |
 | `tests/lib/make_fixture_tracker.sh` (add, close) | fixture built and validated by the r3 engine; `tests/gates/test_fastcycle_real_db.sh`: see section 8 |
@@ -129,7 +129,7 @@ comments in `select_sample.py`, and `git add` in `tests/test_run_full_suite.sh`.
 ## 8. Gates
 
 | Gate | Result |
-|---|---|
+| --- | --- |
 | `cm_state_fields_anchor_wired` | PASS 244/244; mutation test PASS (268 RED/BLIND + 8 GREEN) |
 | `cm_repro_first_anchor_wired` | PASS 174/174; mutation test PASS |
 | `run_full_suite.sh --verify-manifest` | MANIFEST-OK |

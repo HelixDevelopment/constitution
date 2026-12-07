@@ -1,7 +1,7 @@
 # Git environment class, round 4: merge of origin/main (2026-11-15)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 round 4 (minted at the landing on main) |
 | Status | PROVISIONAL (§11.4.290), evidence class: gate logic plus host behaviour runs |
 | Vehicle head before the merge | d098a752 (bundle gitenv_r4.bundle, sha256 738ee076…) |
@@ -15,7 +15,7 @@ member is under the closed-world census.
 ## Commits
 
 | Commit | What |
-|---|---|
+| --- | --- |
 | 40b27e65 | merge of 464cd498: six conflicts resolved with both sides kept; 16 main-only members scrubbed; 51 exemption rows; netgate pin regenerated |
 | 1dd6800e | census test cases for the merge use their own labels (C2mrg1, C2mrg1b, C2mrg2, C2mrg3) |
 | 7f11c449 | merge of 584c287e: one conflict (guide census block, regenerated); tests/install/test_timeout_tty.sh scrubbed |
@@ -115,7 +115,7 @@ extra bare `timeout` sites in `scripts/gates/cm_anchor_record_complete.sh`.
 ## Runs
 
 | Run | Head | Result |
-|---|---|---|
+| --- | --- | --- |
 | fast tier ×3 (`fast/`) | 7f11c449 | 138 passed, 0 failed, 2 skipped; the three outputs are byte-identical (sha256 f3b07b48…) |
 | fast tier ×3 (`fast/`) | 2f5b904b | 138/0/2, byte-identical, the same sha256 f3b07b48… |
 | fast tier ×3 (`fast/`) | c85e1908 | 138/0/2, byte-identical, the same sha256 f3b07b48… |

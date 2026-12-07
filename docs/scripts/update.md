@@ -1,7 +1,7 @@
 # update.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T19:09:47Z |
@@ -180,7 +180,7 @@ Any failure in 4a or 4b leaves the repository exactly as it was (`CONFLICT` or `
 Step 8 is also driven by environment DATA:
 
 | Variable | Meaning |
-|---|---|
+| --- | --- |
 | `AGENT_EXTENSIONS` | `apply` (default) · `dry-run` · `off` |
 | `AGENT_EXTENSIONS_STRICT` | `1` = a wiring failure fails the update instead of warning |
 

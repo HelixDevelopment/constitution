@@ -1,7 +1,7 @@
 # Badge Row FAQ — real questions about the computed README badges
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:17:37Z |

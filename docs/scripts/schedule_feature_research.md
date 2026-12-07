@@ -1,7 +1,7 @@
 # schedule_feature_research.sh — §11.4.213 FEATURE research-scheduling engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-16 |
 | Last modified | 2026-12-04T14:04:17Z |
@@ -86,7 +86,7 @@ bash constitution/scripts/feature/schedule_feature_research.sh \
 ```
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--description` / `--description-file` / stdin | the feature description (in that precedence) |
 | `--title` | optional; derived from the description's first sentence when omitted |
 | `--severity`, `--reported-by` | optional; passed through to the delegate |
@@ -97,7 +97,7 @@ bash constitution/scripts/feature/schedule_feature_research.sh \
 ## Edge cases (all honest, none faked)
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | No config found | **Exit 2** with the template path. The engine never guesses your DB path / research-doc root (§11.4.6). |
 | The delegate (`report_item.sh`) is missing | **Exit 3** — FEATURE never falls back to reimplementing item-creation itself. |
 | Item creation fails | **Exit 4**, propagated from the delegate; the FEATURE item was NOT created and NOT queued. |
@@ -154,7 +154,7 @@ literal, or a reimplemented tracker-push path, → gate FAILs).
 ## Related
 
 | Path | Purpose |
-|---|---|
+| --- | --- |
 | `constitution/actions/registry.yaml` | the `FEATURE` row + the shared §11.4.140 grammar |
 | `constitution/scripts/action_prefix_lib.sh` | the §11.4.140 parser (all six forms) |
 | `constitution/scripts/feature/feature.example.yaml` | the consumer config template |

@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 11: evidence pack
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-17T08:50:00Z |
@@ -28,7 +28,7 @@
 The class inventory (`class_inventory.md`) was written before the fixes were closed (section 11.4.276(C)).
 
 | Finding | RED (on the broken artifact) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 secret shapes closed one at a time, in two readers | `red/r10review_probe_r10_reviewer.txt`: the reviewer's 51 positives and 25 negatives against round 10 (lint missed 25, scan missed 23, scan reported 2 negatives: `bypass=...`, `secretary=...`) | ONE shared primitive, `scripts/workable-items/secret_canon.py` (decode to a fixpoint, fold, words and joins, layout, value shape), read by the lint and by the leak scan; each keeps its own value-shape detectors | `runs/probe_r10_reviewer_on_v11.txt`: pos=51 lint_miss=0 scan_miss=0 neg=25 lint_fp=0 scan_fp=0; `runs/probe_r10_extra_on_v11.txt`: 15 of 15 read by both; `runs/census_r11.txt`: 319,279 members, gap=0 fp=0 |
 | 2 surviving reviewer mutants | `red/r10review_rev_mutants_lint.txt`, `red/r10review_rev_mutants_scan.txt`, `red/r10review_rev_mutants_remint.txt` | adopted verbatim where their target text exists; a mutant whose target the rewrite removed is STALE and its intent is ported to the shared module (inventory rows M1, M2) | reviewer mutants of `red/r10review_rev_mutants_{lint,scan,remint}.txt` (round 10: lint 12 of 18 survived, scan 10 of 16, remint 5 of 13): M1 adopted verbatim, M2 ported, all killed in the merged-tree runs `runs/merged/lint_mut.{1,2}.txt` (296 mutants, 5 recorded equivalent: `runs/equiv_{RV2,LR2,XL12,LM2,LM15}.txt`, each 0 view and 0 hit differences over 2,743,655 corpus strings, 200,000 fuzz strings and every code point), `runs/merged/scan_mut.{1,2}.txt` (41 mutants, 33 of them canon mutants, bad=0) and `runs/merged/remint_mut.{1,2}.txt` (244 mutants, 3 recorded equivalent: RW2, G1, G2) |
 | 3 the supersede backing checked by plan and verify separately | `red/r10review_rma_witness.txt` (VID=VID with SAME-DEFECT: plan accepts, verify refuses) | one check inside `dup_rule_errors()`, used by both, the same text (REFUSED / MISMATCH); guide `remint_ids_guide.md` revision 7 | `tests/workable_items/test_remint_ids.sh` case R11 (REV-SELF) plans, replays and verifies the witness; RM-e, RM-f, RM-g, RM-j each have a failing test (`runs/remint_mutations_r11_new.txt`: 18 mutants, all killed) |
@@ -38,7 +38,7 @@ Found while closing finding 1, each fixed at its cause and pinned by a contract 
 `tests/workable_items/test_secret_canon.py` and a C mutant in both harnesses:
 
 | Member | Cause | Contract | Mutant |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `gcp-api-key 24, private-key 12` (a count list on the landed tracker) read as a key | a number joined to a key across a space | K3-number-gap | C25 |
 | `https://<user>:<password>@<host>` read as a value | the URL reader skipped the placeholder rule (the scan's own URL detector too) | K6-url-placeholder | C26, C27, `r11_url_placeholder_read` |
 | `PASS: case_one_a1b2` (a lint fixture negative) read as a value | the identifier shape allowed only letters-then-digits parts; a short key with a colon and an unquoted value is a census boundary | K6-ident-label, K5-short-colon-label | C28, C32 |
@@ -49,7 +49,7 @@ Found while closing finding 1, each fixed at its cause and pinned by a contract 
 ## Tests and mutants
 
 | Suite or harness | Result |
-|---|---|
+| --- | --- |
 | `tests/workable_items/test_secret_canon.py` (shared primitive contracts) | 43 / 0 |
 | `tests/workable_items/test_secret_shapes_r11.py` (reviewer rows) | 91 / 0 |
 | `tests/workable_items/test_secret_shapes.py` | 435 / 0 |

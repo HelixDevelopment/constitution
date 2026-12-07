@@ -1,7 +1,7 @@
 # cm_reproduction_record_before_fix.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |

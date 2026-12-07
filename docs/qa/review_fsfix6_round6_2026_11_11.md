@@ -1,7 +1,7 @@
 # Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 - [Not re-verified](#not-re-verified)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Bundle | `fsfix6.bundle`, sha256 `b1d7279c99022ff839b18853f5b10514215763bafc99a6140139b69d63b9e347` (measured, matches) |
 | Head | `e4fd10b0823ef0eb9a0e5d3a9d23248b47a03ab7`; prerequisite `2e8cfb90` fetched from the GitHub remote (the local checkout did not hold it). Round-6 delta over `a7d4369e`: merge `4003395b` plus 5 commits. |
 | Reviewer | Claude Opus 5.5, dispatched as a subagent. I cannot set or read the reasoning effort from inside a subagent, so no `xhigh` claim is made (§11.4.231(F.2) gap). |
@@ -40,7 +40,7 @@ Every round-5 finding that blocked (N1, N2, N3) is closed, and I measured each c
 ## What I ran
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Merge `4003395b` | `git show --cc`: the only lines the merge itself adds are re-mint text edits and renamed `docs/qa` paths. No conflict markers anywhere in the tree (`git grep`). |
 | Re-mint CON-116..128 -> CON-146..158 | DB: 156 items = 143 on main + 13. The rows CON-1..145 are byte-identical to main's DB (type, status, title, description, body, both states). Each of the 13 new rows equals its round-5 source row (type, status, title, both states, signature). Every new row carries the "Vehicle ids before re-mint" alias line with both earlier maps. No `CON-108..128` reference is left in the changed code. |
 | `workable-items validate` (DB copy) | `OK — 156 items` (closure gate not armed, as before) |
@@ -67,7 +67,7 @@ I did not run the full census (60 meta mutants at about 90 s each), and I did no
 ## The six equivalence claims, attacked
 
 | Key | Claim | My check | Holds? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | a9660ab8f6d8 | drop `[ -e "$s" ] \|\| continue` | The DP2 guard means the glob always matches. A dangling entry linked as a dangling link looks the same to the gate as an absent one: `run_verification.sh` only tests `[[ -d ]]` and `ls -la x/ && [ -f x/... ]`, and both fail for a dangling link. The gate has no `-L`, `-h` or directory listing. | yes |
 | 847a5641fe46, cb285f234139, f879040bebc6 | `-lt 1` -> `-le 1` in the three floor lines | The values differ only at 1, where both leave 1. There is no `set -e` (checked). Each line is followed by an unconditional statement (`clamp`, `clamp`, then `printf`, `exit 0`), so its exit status is never read. | yes |
 | 4eb93adc66ab | drop `[ -n "${W:-}" ]` in cleanup | `[ -d "" ]` is false. The EXIT trap is installed only after `W=$(mktemp -d ...)` succeeded, so `W` is never unset there. | yes |
@@ -76,7 +76,7 @@ I did not run the full census (60 meta mutants at about 90 s each), and I did no
 ## Reviewer-authored mutants (§11.4.194(6)(d)): 13 run. 7 killed, 2 equivalent (Y3, Y7). 3 survive in code this round did not change (Y4 to Y6). 2 survive in the changed `stash_index_unpatched` (Y12, Y14): the verdict is unchanged, only the message differs.
 
 | # | Target | Mutation | Census generates it? | Result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Y1 | host_guard | drop `[ -n "$psout" ] \|\| thr=""` (empty `ps` output counted as one thread) | no | KILLED (host_guard_red 139/1) |
 | Y2 | host_guard awk | `print $3` -> `print $4` (hard limit instead of soft) | no (there is no awk field operator) | KILLED (135/5) |
 | Y3 | host_guard | `[ -r "$_lim_file" ]` -> `[ -e ...]` | no | survived; **equivalent**: for an unreadable file, `awk ... 2>/dev/null` yields an empty value and the same `ulimit -u` fallback |

@@ -1,7 +1,7 @@
 # con038_wiring_ledger_rollback_dir_preflight_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:33:28Z |

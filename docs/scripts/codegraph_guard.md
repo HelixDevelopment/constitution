@@ -1,7 +1,7 @@
 # codegraph_guard.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:03:58Z |
@@ -70,7 +70,7 @@ codegraph_guard.sh --help
 ### Flags (lines 36-44)
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--root DIR` | Add a scan root; repeatable. Missing value → exit 2 (line 38). A root that is not a directory → exit 2 (line 158). |
 | `--self-test` | Run the fixture self-test instead of a scan (lines 117-150). |
 | `-h`, `--help` | Print header lines 2-32 and exit 0 (line 42). |
@@ -95,7 +95,7 @@ One line per offender: `<relpath>:<line>: <rule>: <text>` (text truncated to
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Clean scan; `--help`; `--self-test` all PASS | lines 42, 114, 148 |
 | 1 | Offenders found; `--self-test` had a failure | lines 114, 149 |
 | 2 | Usage error, root not a directory, or BLIND (0 candidate files under a root) | lines 38, 43, 111, 158 |
@@ -153,7 +153,7 @@ The run directory is removed afterwards (line 147); the parent
 ## Related scripts
 
 | Guide | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_safe](codegraph_safe.md) | The only permitted writer entry this gate protects |
 | [codegraph_safe_helper](codegraph_safe_helper.md) | Helper used by the writer entry |
 | [disk_tripwire](disk_tripwire.md) | Free-space watcher started by the writer entry |

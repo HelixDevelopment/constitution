@@ -6,7 +6,7 @@ description: Load any Helix Constitution rule on demand (progressive disclosure)
 # Helix Constitution (3-level progressive disclosure)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-18T02:42:48Z |
@@ -22,7 +22,7 @@ description: Load any Helix Constitution rule on demand (progressive disclosure)
 ## Level 1 — metadata (always loaded)
 
 | Need | Tool |
-|---|---|
+| --- | --- |
 | find a rule by topic | `search_constitution(query)` |
 | read one rule verbatim | `load_rule(anchor_id)` |
 | enumerate anchors | `list_anchors(tag?)` |

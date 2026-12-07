@@ -1,7 +1,7 @@
 # Custody runtime batch — CON-436 (measured, NOT closed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T23:40:00Z |

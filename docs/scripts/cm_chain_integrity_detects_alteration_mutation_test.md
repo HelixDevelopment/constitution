@@ -1,7 +1,7 @@
 # cm_chain_integrity_detects_alteration_mutation_test.sh — the §1.1 proof that an un-walkable chain refuses instead of passing
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:25:00Z |

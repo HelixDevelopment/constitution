@@ -1,7 +1,7 @@
 # Capability matrix — boot invariants, capabilities offered, capabilities required
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
@@ -45,7 +45,7 @@ verdicts). `Require` = what must exist for it to boot; `§` marks the class from
 (env / config / deps / credentials / schema / capabilities / host).
 
 | # | Component | Entry point(s) | Offers | Requires (class) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | **workable-items engine** (Go + cgo SQLite) | `scripts/workable-items/bin/workable-items` (tracked prebuilt + `.source.sha256`), built from `cmd/workable-items` | The §11.4.93 single source of truth: `add`, `export`, `validate`, `intent`, group/logic-group management, per-item history | **schema**: `docs/workable_items.db` at schema v8 + `scripts/workable-items/schema.sql`; **config**: db path + `id_prefix` (`CON`) from `.helix/reporting.yaml` or `--db`; **env**: `HELIX_RELEASE_PREFIX` only to *derive* a default key; **deps**: cgo (`mattn/go-sqlite3 v1.14.48`, locked in `go.sum`) |
 | 2 | **doc_integrity** (Go) | `scripts/doc_integrity/wire/doc_integrity_gate.sh`, `CM-DOC-INTEGRITY-VALIDATION.gate.sh` | Document-integrity verdicts (`selfcheck`, `verify <checkset>`) | **deps**: Go toolchain **at gate time** (`GOFLAGS=-mod=mod go build/go run`); **host**: warm module cache or network (this leg is the one unfenced network reach of the build, §3.2 of `docs/security/SLSA_LEVEL.md`); **config**: a checkset + repo root |
 | 3 | **scheduled-work engine** (Go) | `cmd/scheduled-work` → `serve` \| `mcp-stdio` \| `acp-stdio` \| `version` | REST + MCP-over-HTTP (HTTP/3 QUIC with h1/h2 fallback), MCP-over-stdio, ACP-equivalent stdio, `/healthz` | **env**: `SWQ_ADDR` (default `127.0.0.1:8787`), `SWQ_DB` (JSON store), `SWQ_TLS_CERT`/`SWQ_TLS_KEY` (optional; self-signed dev cert if unset), `SWQ_AUTH_TOKEN` (optional, **SHOULD** be set for a non-loopback bind), `SWQ_MAX_BODY_BYTES` (default 1 MiB), `SWQ_BROTLI`, `SWQ_H3`; **schema**: the JSON store's directory must exist; **deps**: Go toolchain to build — see `CON-643`: the MCP registration points at `scripts/scheduled-work-engine/bin/scheduled-work`, which **does not exist on a fresh clone** and no launcher builds it |
@@ -73,7 +73,7 @@ verdicts). `Require` = what must exist for it to boot; `§` marks the class from
 Every row is a hard boot dependency of the component named, verified in the code, not assumed:
 
 | Required upstream | Required by | Present here? |
-|---|---|---|
+| --- | --- | --- |
 | `submodules/llmctl` | jev decision layer (all of it), §11.4.291 placement | **ABSENT** (uninitialised) |
 | `submodules/claude_toolkit` (`jev-gate.sh`, `claude-providers`) | jev gate hook, provider detection | **ABSENT** |
 | `submodules/containers` | PenPot/design stack (§11.4.220), rootless container paths | **ABSENT** |
@@ -94,7 +94,7 @@ Every row is a hard boot dependency of the component named, verified in the code
 Probed at `2026-12-05T09:23:34+01:00` on `2cf6ae35`:
 
 | Fact | Result | How |
-|---|---|---|
+| --- | --- | --- |
 | Submodules initialised | **0 of 27** (every `git submodule status` row carries `-`) | `git submodule status \| grep -c '^-'` → 27 |
 | Declared vs linked submodules | 27 declared, 27 linked (a `.gitmodules`↔gitlink consistency check, **not** an initialisation check) | `scripts/badges/compute_badges.sh --facts` → `SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27`, badge green |
 | Build toolchain present | `go`, `node` 26.8.1, `python3`, `perl`, `jq`, `flock`, `git`, `curl` | `command -v` |

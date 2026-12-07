@@ -1,7 +1,7 @@
 # cm_production_readiness_gauge_mutation_test.sh — §1.1 paired mutation test
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -41,7 +41,7 @@ scripts/gates/cm_production_readiness_gauge_mutation_test.sh
 ## Cases (14)
 
 | # | Kind | Condition changed | Expected |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | BLIND | no README at all | exit 2 |
 | 1 | control needle | all-green row + green `ready` gauge | PASS |
 | 2 | control needle | hexadecimal static badge present | PASS (inert, listed) |

@@ -1,7 +1,7 @@
 # cm_core_scripts_project_literal_free_mutation_test.sh — the §1.1 proof that the constitution layer carries no consumer literal
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:12:00Z |

@@ -1,7 +1,7 @@
 # report_item.sh — §11.4.202 reporting-directive engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-04T14:04:16Z |
@@ -85,7 +85,7 @@ bash constitution/scripts/reporting/report_item.sh --kind bug --report '...' --d
 ```
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--kind bug\|task\|issue` | required. `bug`⇒Type=Bug, `task`⇒Type=Task, `issue`⇒needs `--type` |
 | `--type Bug\|Feature\|Task` | required for `--kind issue` (§11.4.16 closed set) |
 | `--autonomous` | for `--kind issue` with no `--type`: use the §11.4.16 lowest-stakes default `Task` **and record the defaulted classification** in the item |
@@ -99,7 +99,7 @@ bash constitution/scripts/reporting/report_item.sh --kind bug --report '...' --d
 ## Edge cases (all honest, none faked)
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | No config found | **Exit 2** with the template path. The engine never guesses your DB path (§11.4.6). |
 | `--kind issue` without `--type` | **Refused** (exit 64). Classify it, ASK the operator (§11.4.66), or pass `--autonomous`. |
 | Tracker credentials unset | Verdict `SKIP`, reason `credentials_absent: unset env: NAME …` — **variable names only, never values** (§11.4.10). |
@@ -135,7 +135,7 @@ prefix in the engine → gate FAILs).
 ## Related
 
 | Path | Purpose |
-|---|---|
+| --- | --- |
 | `constitution/actions/registry.yaml` | the `ISSUE` / `BUG` / `TASK` rows + the grammar |
 | `constitution/scripts/action_prefix_lib.sh` | the §11.4.140 parser (all six forms) |
 | `constitution/scripts/reporting/reporting.example.yaml` | the consumer config template |

@@ -1,7 +1,7 @@
 # SOL-10 — Misunderstanding-Layer Mechanics
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:55:00Z |
 | Rank | 10 |

@@ -1,7 +1,7 @@
 # Mission v75 — Full Corpus Completion
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:00:00Z |
@@ -55,7 +55,7 @@
 Measured 2026-12-06:
 
 | Source | Count |
-|---|---|
+| --- | --- |
 | Tracker items | **621** |
 | — Queued | 474 |
 | — In progress | 38 |
@@ -132,7 +132,7 @@ a duplicate, so no new item.
 ### What I measured (not assumed)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | The append script exists | `scripts/label-sync/hooks/request_history_append.sh`, with a full §11.4.18 header and `docs/scripts/request_history_append.md` |
 | Does it work when invoked directly? | **YES** — rc=0 on a synthetic payload; wrote a newest-first md block **and** a JSONL row carrying `accepted`, `timezone`, `prompt_sha256`, `prompt_bytes`, `redactions`, `track/alias/model/effort` |
 | Does it redact secrets? | **YES** — a synthetic `ghp_AAAA…` + `AKIAIOSFODNN7EXAMPLE` payload left **no raw token** anywhere in the ledger |
@@ -172,7 +172,7 @@ mechanical source. Recorded, not hidden.
 Artifacts in `docs/mission/v75/spec001/`.
 
 | Task | Command | rc | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **T001** | `validate_bridge.sh` | **1** | `4/7 EVALUABLE CHECKS PASSED (1 check DROPPED — see check 1) — bridge NOT fully ready` |
 | **T002** | `cm_status_custody_sweep.sh` | **1** | `CUSTODY: done=102 complete=4 incomplete=98 ratchet=61 new=37` |
 | **T003** | `workable-items validate` | **0** | `OK — 621 items, all invariants satisfied` |

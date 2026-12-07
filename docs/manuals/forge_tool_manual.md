@@ -1,7 +1,7 @@
 # forge tool manual: commands, outputs, reasons, exit codes, files
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-12T17:49:00Z |
@@ -27,7 +27,7 @@ Guide: [multiforge_release_guide.md](../guides/multiforge_release_guide.md). FAQ
 ## Files
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `scripts/forge/forge.sh` | entry point: argument and remote parsing, hosts map, command flow, read-back |
 | `scripts/forge/lib/common.sh` | clean re-exec of the environment, the one output sanitiser (`fg_scrub`), output and exit helpers, validators |
 | `scripts/forge/lib/credentials.sh` | token discovery (env, keys file, project .env), placeholder and charset rules, the set of every candidate token value (`fg_secrets_load`) |
@@ -40,7 +40,7 @@ Guide: [multiforge_release_guide.md](../guides/multiforge_release_guide.md). FAQ
 ## Options
 
 | Option | Commands | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `--remote NAME` / `--url URL` | all | the remote (exactly one of them) |
 | `--tag T` | tag-get, release-get, release-ensure | `[A-Za-z0-9][A-Za-z0-9._-]*`, no `..`, at most 128 characters |
 | `--sha S` | release-ensure | full 40-character lower-case commit id the tag must point at |
@@ -82,7 +82,7 @@ was sent, so it does not show where the tag points.
 ## Exit codes and reasons
 
 | Exit | RESULT | Reasons |
-|---|---|---|
+| --- | --- | --- |
 | 0 | OK | - |
 | 1 | FAIL | `readback_mismatch`, `present_mismatch`, `tag_sha_mismatch`, `enable_releases_not_confirmed` |
 | 2 | USAGE | (none), `hosts_file_invalid`, `hosts_file_insecure`, `not_implemented`, `install_broken`, `notes_is_credentials_file`, `notes_not_regular`, `notes_too_large`, `notes_contain_token`, `title_contains_token` |

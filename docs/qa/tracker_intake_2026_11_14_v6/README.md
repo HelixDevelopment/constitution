@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 6: answer to the round-5 review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14T19:30:00Z |
@@ -46,7 +46,7 @@
 ## Finding by finding
 
 | Finding | Fix | RED (before) | GREEN (after) | Mutants |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R5-1 an update step re-renders `body_md` | `remint_ids.py`: an update step passes `--description` only when the vehicle changed it, so a field-only change edits the engine slots and keeps the body; a re-render (a close, or an update with `--description`) over a body the target changed outside the slots is a CONFLICT, resolvable with `--resolve`; verify compares `body_md` (text outside the slots kept, heading names the landed title, Status line names the landed status) instead of a KNOWN line; an authored-body fixture (a base item whose body carries text outside the template, as 54 of the 263 real base items do); the round-4 case R4-1a, which expected the old behaviour, is inverted. Unit list in `class_inventory.md` section U | the round-6 suite on the round-5 tool (`red/remint_suite_on_r5.txt`) | suite cases named `R5-1: ...` | ROVFIX (the fix inverted), ROV1..ROV10 |
 | R5-2 identity-map path refusal | a path that names an own id is refused only when the map moves that id; a refused plan is still written (mode REFUSED, no steps), and replay refuses it | `red/remint_suite_on_r5.txt` | `R5-2: ...` cases | — (covered by the cases) |
 | R5-3 lint secret-shape gaps | `intake_lint.py`: the keyed credential class enumerated (key name x key quoting x prefix x separator x value quoting x value kind, headers, URL query, URL user-info); 22 patterns; two new (`password-colon-unquoted`, `secret-colon-unquoted`); references and masks excluded; false positives measured on the vehicle's 309-item database (0 for every widened pattern; the URL user-info form hit only CON-330, rewritten). Class in `class_inventory.md` section L. The leak scan of this pack loads the lint's patterns at run time, so the two read one class | `red/lint_suite_before_con330_rewrite.txt` (the real-DB case before CON-330 was rewritten); the round-6 lint suite on the round-5 lint (`red/lint_suite_on_r5.txt`) | `shapes` (16 positives) and `nshapes` (9 negatives) in `test_intake_lint.sh` | LN4, LN5 (remapped), LS1..LS12 |
@@ -57,7 +57,7 @@
 ## Owed items
 
 | # | Item | Done |
-|---|---|---|
+| --- | --- | --- |
 | 2 | engine `update --severity` | reproduced on a scratch copy for all four field-only flags (`--severity`, `--type`, `--created-by`, `--assigned-to`: each leaves its body line STALE; the review had probed `--severity` only), `runs/engine_field_repro.txt`, script `tools/engine_field_repro.sh`; filed through the engine as CON-343 (Bug, reproduced-host-fixture, host-only) |
 | 3 | FAST-FORWARD base refusal | R5-2 |
 | 4 | corrupt-database fixture for the referential census | `tools/ref_integrity.py` builds a corrupt file (one key of a side-table index overwritten on disk, so `PRAGMA integrity_check` reports a row missing from the index while every count stays 0); the needle requires DIRTY from the integrity check alone. The round-5 KNOWN mutant `integrity_verdict` is now killed: `runs/ref_integrity.txt`, 13 mutants, 0 bad, 0 known |
@@ -71,7 +71,7 @@
 All runs used an `env -i` environment with a scratch HOME and TMPDIR. Every run file starts with the command that produced it.
 
 | Run | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | intake lint suite | 312 pass, 0 fail; run twice, the two outputs are byte-identical | `runs/lint_suite.txt` |
 | re-mint suite | 448 pass, 0 fail; run twice, the two outputs are byte-identical | `runs/remint_suite.txt` |
 | intake lint mutants (full run) | 122, all killed as declared | `runs/lint_mutations.txt` |
@@ -99,7 +99,7 @@ Not done in this round (honest gaps):
 Script `tools/simulate_landing.sh`. Each target directory under `remint/` holds the plan, the replay, the verify output, the engine validate output, the landing facts and a three-way diff.
 
 | Target | Mode | Result |
-|---|---|---|
+| --- | --- | --- |
 | `fix227` (`fed933c0`) | REPLAY | 46 own items re-minted to CON-312..CON-357 in 72 steps; verify PASS over 49 items, 0 mismatches, 48 known (created_at, plus one M-14 history entry); engine validate 321 items OK; landing facts 5 pass, 0 fail |
 | `main` (`bd0036bd`) | FAST-FORWARD | verify PASS over 309 items, 0 mismatches, 0 known; engine validate 309 items OK |
 | `main` without fast-forward | REPLAY | verify PASS over 49 items, 0 mismatches, 48 known; engine validate OK |
@@ -138,7 +138,7 @@ From the repository root, with an `env -i` environment (scratch HOME and TMPDIR)
 ## Files in this directory
 
 | Path | What |
-|---|---|
+| --- | --- |
 | `README.md` | this file |
 | `class_inventory.md` | the classes behind R5-1..R5-4, enumerated before the fix |
 | `final_lint.txt` | intake lint runs and the no-skip headline (`tools/make_final_lint.sh`) |

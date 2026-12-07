@@ -1,7 +1,7 @@
 # p_rv7_fresh.sh — a reviewer probe driving three gate members the suite never exercises with a distinguishing input
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:53:00Z |

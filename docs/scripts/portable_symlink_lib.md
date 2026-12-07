@@ -1,7 +1,7 @@
 # portable_symlink_lib.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:33:00Z |

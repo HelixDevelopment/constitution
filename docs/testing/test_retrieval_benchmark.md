@@ -1,7 +1,7 @@
 # test_retrieval_benchmark.sh — the `benchmarking` test-type entry point
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T13:48:11Z |
@@ -29,7 +29,7 @@ It is a thin, asserting wrapper around the repository's real benchmark harness,
 `scripts/bench/retrieval_bench.py`, which measures three code-retrieval routes on a fixed question set:
 
 | route | what it does | what it reports |
-|---|---|---|
+| --- | --- | --- |
 | `grep` | one `rg` call + one capped read of the top hit (what an agent really does) | calls, bytes, est. tokens, HIT/MISS |
 | `codegraph` | one `codegraph query --json` call on the real index | calls, bytes, est. tokens, HIT/MISS/EMPTY |
 | `lumen` | one `lumen search --summary` call on the semantic index | calls, bytes, HIT/MISS/BLOCKED |

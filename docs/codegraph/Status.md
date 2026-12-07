@@ -1,7 +1,7 @@
 # CodeGraph — Status
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-05-21 |
 | Last modified | 2026-12-05T08:53:42Z |

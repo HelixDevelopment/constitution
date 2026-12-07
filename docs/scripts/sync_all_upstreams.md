@@ -1,7 +1,7 @@
 # sync_all_upstreams.sh / sync_all_upstreams.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T15:35:01Z |

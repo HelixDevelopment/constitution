@@ -1,7 +1,7 @@
 # Supported git providers for the release engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T00:30:01Z |
@@ -54,7 +54,7 @@ matters and is spelled out per provider below.
 ## Summary
 
 | Provider | `TARGET=` platform name | Token variable (default) | Has release objects? | Auto-detected from this host |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | GitHub | `github` | `GITHUB_TOKEN_PR_WRITE` | yes | `github.com` |
 | GitLab | `gitlab` | `GITLAB_TOKEN` | yes | `gitlab.com` |
 | Codeberg (Forgejo) | `codeberg` | `CODEBERG_GITEA_TOKEN` | yes (Gitea-family API) | `codeberg.org` |
@@ -99,7 +99,7 @@ TARGET=<platform>|<api-base>|<owner/repo or provider-specific slot>|<TOKEN_VAR>
 - **TOKEN_VAR** — optional. If empty, the engine fills in the platform default from this table:
 
 | platform | default `TOKEN_VAR` |
-|---|---|
+| --- | --- |
 | `github` | `GITHUB_TOKEN_PR_WRITE` |
 | `gitlab` | `GITLAB_TOKEN` |
 | `codeberg` | `CODEBERG_GITEA_TOKEN` |

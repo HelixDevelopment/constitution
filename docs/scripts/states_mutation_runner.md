@@ -1,7 +1,7 @@
 # states_mutation_runner.py — paired-mutation runner for the §11.4.292 reproduction/investigation states
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:28:00Z |

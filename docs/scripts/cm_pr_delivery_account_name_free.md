@@ -1,7 +1,7 @@
 # cm_pr_delivery_account_name_free.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:00Z |

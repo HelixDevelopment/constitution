@@ -1,7 +1,7 @@
 # llm-alias-health Manual — the alias health engine (`scripts/llm-alias-health/`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:26:44Z |
@@ -85,7 +85,7 @@ llm-alias-health                     bridge (claude-alias-probe)
 `llm-alias-health` takes exactly four flags. There are no subcommands.
 
 | Flag | Default | Required | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `-config` | *(empty)* | **yes** | Path to the YAML health config |
 | `-health-out` | `health.json` | no | Path of the atomically-rewritten snapshot |
 | `-events-out` | `events.jsonl` | no | Path of the append-only JSONL event trail |
@@ -132,7 +132,7 @@ aliases:
 Per-alias keys, all read with YAML tags (unknown keys are ignored by the decoder):
 
 | Key | Type | Required when | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `alias` | string | always | Unique alias name; also the evidence file's basename |
 | `kind` | enum | always | `native` \| `provider-native` \| `provider-router` |
 | `config_dir` | string | `kind: native` | That account's Claude config directory |
@@ -155,7 +155,7 @@ one (§11.4.10). That is why the keys are `auth_token_env` and `api_key_env` rat
 messages are quoted exactly:
 
 | Condition | Error |
-|---|---|
+| --- | --- |
 | YAML cannot be parsed | `parse config yaml: <err>` |
 | `llmsverifier_bin` empty | `config: llmsverifier_bin is required` |
 | `aliases` empty | `config: aliases must be non-empty` |
@@ -175,7 +175,7 @@ entry without it simply does not get an `--api-key-env` flag forwarded.
 Closed set of five, and the fifth is the important one:
 
 | Status | Produced when |
-|---|---|
+| --- | --- |
 | `ok` | The bridge reported `verdict: "ok"` |
 | `rate_limited` | The bridge reported `verdict: "rate_limited"` |
 | `quota_exceeded` | The bridge reported `verdict: "quota_exceeded"` |
@@ -256,7 +256,7 @@ every other alias).
 **Event trail** — append-only JSONL at `-events-out`, one object per event:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `ts` | timestamp |
 | `alias` | the alias the event concerns |
 | `event` | `probe_start`, `probe_result` or `probe_error` |
@@ -272,7 +272,7 @@ to lose the health snapshot.
 Per alias, the engine execs `llmsverifier_bin` with:
 
 | Flag | Sent when |
-|---|---|
+| --- | --- |
 | `--kind <kind>` | always |
 | `--sentinel <value>` | always — `sentinel_prefix` + 8 random hex characters, generated **per alias per run** |
 | `--timeout <seconds>` | always — from `timeout_seconds` |
@@ -289,7 +289,7 @@ from an earlier probe cannot be mistaken for a fresh one. The bridge is expected
 The bridge's expected JSON output shape (mirrored as a local struct, deliberately **not** imported):
 
 | Field | Type | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `verdict` | string | one of the four accepted verdicts |
 | `retry_after_seconds` | int | optional |
 | `detail` | string | optional |
@@ -305,7 +305,7 @@ swallowed.
 ## 10. Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | The sweep completed. **A per-alias probe failure is reflected in `health.json` and is not a command failure** |
 | `2` | Config or usage error: bad flags, unparseable or invalid config, unwritable `-evidence-dir` |
 

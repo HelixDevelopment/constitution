@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:43:40Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -18,7 +18,7 @@
 ## What that means concretely
 
 | Layer | Lives in | Ships to consumers |
-|---|---|---|
+| --- | --- | --- |
 | Declaration (what must exist) | `scripts/agent_extensions/*.tsv` | by reference, in the submodule |
 | Custom extension SOURCE | `scripts/agent_extensions/pi-msub/` | by reference, never copied (§11.4.28(B)) |
 | Installer | `scripts/agent_extensions/install_pi_required_packages.sh` | by reference |
@@ -58,7 +58,7 @@ overwrite; select-before can.
 ## Declared vs installed — the gap this closes
 
 | Source | Count |
-|---|---|
+| --- | --- |
 | `pi_required_packages.tsv` data rows | 2 |
 | `host_pi_packages.tsv` data rows | 33 |
 | Pi packages physically installed | 37 |

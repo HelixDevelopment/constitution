@@ -1,7 +1,7 @@
 # CON-234 round 12 (structural): the network-spawn gate becomes default-deny by syntax
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (vehicle fix227, round 12) |
 | Base | `fed933c0` (round 11, review NO-GO) |
 | Date | 2026-11-13 |
@@ -52,7 +52,7 @@ RM34): 57 cases. Fixture directory: the `CTRL_*` and `G*` bodies of
 `tests/release/netgate_controls.jsonl` (byte-identical to the reviewer's files).
 
 | Run | Gate | PATH | Expected verdicts | Unexpected | File |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | RED | round 11 (`fed933c0`) | normal | 27 of 57 | 30 (26 fixtures and RM30, RM30b, RM31, RM32) | `red_r11_netgate.txt` |
 | RED | round 11 | empty | 9 of 57 | 48 (both control needles among them: the result depended on the host) | `red_r11_netgate_emptypath.txt` |
 | GREEN | round 12 | normal | 57 of 57 | 0 | `green_r12_netgate.txt` |
@@ -92,7 +92,7 @@ gate (no `netgate` in it). Case C53 runs the gate in the tag, derive and publish
 ## 4. The six suites, twice
 
 | Suite | Run 1 | Run 2 | Same verdict lines (digits normalised) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | redact (`test_redact_cut.sh`) | rc 0, pass=435 fail=0 | rc 0, pass=435 fail=0 | yes |
 | channel (`test_channel_census.sh`) | rc 0, pass=68 fail=0 | rc 0, pass=68 fail=0 | yes |
 | derive (`test_derive_release_facts.sh`) | rc 0, pass=109 fail=0 | rc 0, pass=109 fail=0 | yes |
@@ -120,7 +120,7 @@ the final code, 3 of 3 killed by their property (`mutants_targeted_r12_rerun_gn.
 suites, the RED/GREEN runs and the `STALE_ONLY` run used the final code.
 
 | Group | Mutants | Killed by its property | Other result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Round-11 gate mutants, re-applied to the round-12 gate | GN1-GN6 | 6 of 6 | none |
 | Own mutants of the round-12 fixer | NR1-NR30, NR32, NR33 (32) | 32 of 32 | none |
 | Mutants of the round-11 reviewer, adopted verbatim | RM2, RM9, RM10, RM12, RM19, RM20, RM21, RM25-RM28, RM30, RM30b, RM31-RM34 (17) | 17 of 17 | none |
@@ -128,7 +128,7 @@ suites, the RED/GREEN runs and the `STALE_ONLY` run used the final code.
 The four the review names as must-kill, with the layer that killed them:
 
 | Mutant | Round 11 | Round 12 |
-|---|---|---|
+| --- | --- | --- |
 | RM30b (`command -p git fetch`, then `hash -r`) | survived every suite | tag suite, C53: `network command outside rc_net: tag_and_release.sh:196 git (via -)` |
 | RM31 (`"git" fetch`) | passed the gate and the lint; only the tag suite's runtime census (C47/C48) on that host caught it | tag suite, C53: `command word the gate cannot classify (quoted or escaped)` |
 | RM32 (a redirection before `git fetch`) | passed the gate and the lint; only the tag suite's runtime census (C47/C48) on that host caught it | tag suite, C53: `network command outside rc_net: tag_and_release.sh:196 git` |
@@ -158,7 +158,7 @@ The commit message of `fed933c0` is not rewritten (§11.4.113); it is corrected 
 ## 7. Other checks
 
 | Check | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | LIVE loopback sshd probe (the round-11 probe, 18 configurations, two servers) | 36 cases CLEAN, 0 LEAK, 0 BLIND | `sshd_probe_green_round12.txt` |
 | `shellcheck -S warning` on the four release scripts and six suites/harness | no output, rc 0 | - |
 | pyright on `channel_census.py`, `env_census.py`, `make_spawn_sites.py` | 0 errors (the round-11 files had 2, both `sys.stderr.write(__doc__)`; fixed) | `pyright.txt` |

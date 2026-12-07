@@ -1,7 +1,7 @@
 # mechanical/anchor_census.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -29,7 +29,7 @@ occurrences of an id conflates "this file defines §11.4.N" with "this file ment
 census keys on the shapes that **open a block**, not on mentions:
 
 | Default opener form | Example |
-|---|---|
+| --- | --- |
 | `^### §11.4.N …` | the canonical constitution heading |
 | `^\*\*§11.4.N …` | a consumer-carrier bolded opener |
 | `^- §11.4.N …` | the bullet compact-summary form |
@@ -60,7 +60,7 @@ Flags: `--opener-re ERE` (default `^(### §|\*\*§|- §)11\.4\.[0-9]+`), `--id-r
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the census ran; every carrier holds the same set and no id opens two blocks in a carrier |
 | `1` | a **finding** — sets differ (`SET-DRIFT`) or an id opens more than one block (`DUPLICATE-OPENER`) |
 | `2` | **could not run** — missing/unreadable carrier, no carriers, zero anchors in a carrier, or a control needle that does not open a block |

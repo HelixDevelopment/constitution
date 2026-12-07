@@ -1,7 +1,7 @@
 # Start sequence of an acquire with the gated start process (diagram source)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |

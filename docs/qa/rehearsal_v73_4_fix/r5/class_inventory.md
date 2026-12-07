@@ -1,7 +1,7 @@
 # CON-423 r5: class definition, the closed grammar, and the member inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [Changes after the code](#changes-after-the-code)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 of the r4 bundle; on this vehicle CON-PENDING-rehearsal (main took CON-423 to CON-442 meanwhile; the lander re-mints) |
 | Answers | review round 4 of CON-423 (NO-GO: C1 a strong word split into pieces of several letters, C2 to C8, L1 and L4 a line model that is not CommonMark's, P4 inventory floors tied to one Unicode version, survivors N02 N04 N06 N07 N08 N10 N14 N17 N18, equivalence of N03 and N22 unproven, tracked SQLite sidecars) |
 | Rule | section 11.4.276(C) name the class and enumerate every member; (E)(3) the class recurred in four rounds, so this round replaces the PRIMITIVE, not a rule; section 11.4.250 a tower of heuristics signals a primitive defect |
@@ -94,7 +94,7 @@ NOTE is refused.
 ## 3. Members of the complement, by construction (what is refused, and why no list is needed)
 
 | Id | Member class | Refused because |
-|---|---|---|
+| --- | --- | --- |
 | G01 | every placeholder word or phrase in any spelling (TBD, TO DO, FIX_ME, T.BD, to be determined, pending, ...) | not a sentence of the field grammar: no field accepts free words |
 | G02 | every non-ASCII code point in JOB to DUE (look-alikes, enclosed and negative-squared letters, regional indicators, invisible and format characters, other scripts, full-width forms) | the field alphabets are ASCII; the only non-ASCII character outside NOTE is the em dash of SEP |
 | G03 | every non-ASCII or control code point in NOTE | NOTE is printable ASCII |
@@ -111,7 +111,7 @@ NOTE is refused.
 ## 4. Line model (CommonMark 0.31, checked against pandoc 3.x where pandoc is installed)
 
 | Id | Case | Model |
-|---|---|---|
+| --- | --- | --- |
 | M01 | line breaks | the body is split on LF only; one trailing CR of a line is removed (CRLF); U+001C, U+2028, U+0085 and every other character stay inside the line (review r4 L1, L2) |
 | M02 | fenced code | an opening fence is up to 3 spaces, then 3 or more backticks or tildes; a BACKTICK fence whose info string holds a backtick is not a fence (review r4 L4); a fence closes on up to 3 spaces, the same character at least as many times, then only spaces or tabs; an unclosed fence runs to the end |
 | M03 | HTML blocks | the seven start conditions of CommonMark 4.6 (script/pre/style/textarea, comment, processing instruction, declaration, CDATA, block tag names, any complete tag alone on its line) with their end conditions; a comment block ends on the first line, the start line included, that holds `-->` (so `<!-->` and `<!--->` end at once, review r3 L3) |

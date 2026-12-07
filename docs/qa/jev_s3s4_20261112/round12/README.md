@@ -1,7 +1,7 @@
 # Jev S3/S4 round 12: fixes for the review of a1eeb0d7
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-PENDINGjev1 (Jev S3/S4); the other four Jev items are CON-PENDINGjev2 to CON-PENDINGjev5 (`landing/mint_ids.txt`) |
 | Ids | written CON-PENDINGjev1 to CON-PENDINGjev6 since round 14 (2026-11-17): on the vehicle these were CON-423 to CON-428, in that order; `main` holds other items under those numbers, so the lander re-mints the six through the engine (`../round14/landing/`). The files under `landing/` keep the ids they were written with |
 | Review | `review_jev_r11.md`, NO-GO, findings R11-A to R11-G |
@@ -13,7 +13,7 @@
 ## Findings and what changed
 
 | Finding | Change | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R11-A | The round-11 tool copies (`hrun.sh.txt`, `jobs_final.sh.txt`, `runmut11.sh.txt`, `runsuite.sh.txt`) and the round-8 and round-9 `.txt` copies are now mode 644, so they are data by extension. Content is unchanged, so the hashes in the older SHA256SUMS still hold. The round-12 tool copies are mode 644 too | `runs/git_env_census_head.txt` |
 | R11-B | The three exemption rows whose reason was "not executable" are removed. They are not needed now that the files are 644 | `config/git_env_class_exemptions.tsv` |
 | R11-C | The blanket `rc` and `ls` data extensions are removed. A file under `docs/qa/` counts as data only by its shape: an exit-code file of one integer line from 0 to 255, or a listing whose every line has the `ls -l` shape. A file is never data by shape if it is executable or if it names `git` or `GIT_`. Rows C2rc1 to C2rc15 are in `tests/test_git_env_class.sh`. CM1 and CM3 are RED on the round-11 census and GREEN now; CM2 stays killed; CM4 to CM8 are killed | `runs/census_rows_RED_on_a1eeb0d7_census.txt`, `runs/census_rows_GREEN_head.txt`, `runs/census_mut12.tsv`, `mutants.md` |
@@ -71,7 +71,7 @@ The §11.4.291 refinement note in `Constitution.md` names the finding. It is fil
 ## Runs at the round-12 head (each 0 failures)
 
 | Suite | Passes | Note |
-|---|---|---|
+| --- | --- | --- |
 | r12 `tests/jev/test_s4_round12.sh` | 62 | R12-1 to R12-9, R12-11 to R12-13 |
 | r12mc `tests/jev/test_s4_round12_mc.sh` | 6 | R12-10, with the R12-F1 characterisation row |
 | r11 | 59 | |

@@ -1,7 +1,7 @@
 # mechanical/mutation_harness.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -75,7 +75,7 @@ mutation that applied more (or fewer) times than intended is visible.
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | ran; outcome matched `--expect` |
 | `1` | ran; outcome **violated** `--expect` (a finding) |
 | `2` | **could not run** — bad arguments, missing tree/file/suite, mutation text not found, unparseable summary, suite timed out, or the original tree changed |

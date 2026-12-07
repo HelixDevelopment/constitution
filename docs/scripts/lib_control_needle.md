@@ -1,7 +1,7 @@
 # lib_control_needle.sh — judge a RECORDED control result: does this certification actually certify the zero?
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

@@ -1,7 +1,7 @@
 # Ambient git variables write into a foreign repository: the whole class (2026-11-14)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 (minted at the landing on main) |
 | Base | main `bd0036bd`, stacked on the manifest round-2 head `42fd1288` |
 | Status | PROVISIONAL (host checks only; independent review pending) |
@@ -20,7 +20,7 @@ RED on `42fd1288` (`tools/sentinel_run.sh.txt`: a fresh sentinel repository, fin
 file hash including `.git`, mtimes excluded):
 
 | Run | Exit | Sentinel | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `red/atl_git_dir` (cm_agent_type_label.sh, GIT_DIR) | 1 | CHANGED, HEAD moved | false FAIL and a foreign commit |
 | `red/atl_git_index_file` | 1 | unchanged | false FAIL (R6 probe `'0:0:0' want 0:1:0`) |
 | `red2/atl_none` | 0 | unchanged | control |
@@ -94,7 +94,7 @@ Recorded in `docs/qa/manifest_sonarqube_2026_11_13/README.md` ("Round-2 review f
 (before) and on the fixed tree (after) with no ambient git variables (`tools/regress_list.txt`).
 
 | Test | Before | After |
-|---|---|---|
+| --- | --- | --- |
 | tests/layout/test_round8_git_env.sh | 0 (PASS=127 FAIL=0) | 124 at the 900 s limit; rerun `regress/after_round8_rerun/`: 0 (PASS=127 FAIL=0, 1029 s) |
 | scripts/badges/test_static_badges.sh | 1 | 1 (same case, `real README --check exits 0`: pre-existing on the base) |
 | scripts/codegraph/tests/test_mcp_readonly.sh | 0 | 0 |

@@ -1,7 +1,7 @@
 # Action-Prefix System — Test Plan (all supported test types)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -24,7 +24,7 @@ Driver: a bash test harness `test_action_prefix_unit.sh` (sh -n + bash -n clean
 per §11.4.67), N=3 deterministic per §11.4.50.
 
 | # | Case | Input prompt (first line) | Expect | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | U1 | registry parses | — | YAML loads; schema_version present; BACKGROUND present | `registry_parse.json` |
 | U2 | exact match | `BACKGROUND :: do X` | matched=true, action=BACKGROUND, residual=`do X`, expansion==registry verbatim | `match_background.json` |
 | U3 | lowercase no-match | `background :: do X` | matched=false (ordinary prompt) | `nomatch_lowercase.json` |
@@ -49,7 +49,7 @@ Target: `scripts/hooks/action-prefix-expand.sh` (the real hook, reading the real
 registry). No mock (§11.4.27). Driver: `test_action_prefix_hook.sh`.
 
 | # | Case | Feed on stdin (UserPromptSubmit JSON) | Expect on stdout | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | I1 | match → additionalContext | `{"prompt":"BACKGROUND :: build the parser"}` | exit 0 + JSON `hookSpecificOutput.additionalContext` containing the BACKGROUND expansion + residual | `hook_match.json` |
 | I2 | no-match → no-op | `{"prompt":"build the parser"}` | exit 0 + empty stdout (no injection) | `hook_nomatch.txt` |
 | I3 | escape → no-op | `{"prompt":"\\BACKGROUND :: x"}` | exit 0 + empty (literal) | `hook_escape.txt` |
@@ -105,7 +105,7 @@ executable + `sh -n`/`bash -n` clean.
 Paired mutations (each MUST flip the gate to FAIL, then restore to PASS):
 
 | M | Mutation | Gate must |
-|---|---|---|
+| --- | --- | --- |
 | M1 | corrupt one word of the BACKGROUND `expansion` in `registry.yaml` | FAIL (`expansion` fidelity) |
 | M2 | delete `grammar.prefix_regex` | FAIL (grammar missing) |
 | M3 | remove the §11.4.140 mirror block from `GEMINI.md` | FAIL (carrier coverage incomplete) |

@@ -1,7 +1,7 @@
 # CON-423 r5: evidence table
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -13,7 +13,7 @@ commit 8a546620 (the evidence commit adds only this directory). Evidence class: 
 test-case names over FAKE values, as in the committed r4 logs.
 
 | Claim | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | P0: fixture and oracle self-checks | fixture 12 checks, 0 wrong; oracle golden line accepted, 13 golden-bad lines refused. A mutated oracle that accepts everything reports `wrong=13`; a fixture without `tests/dir.sh` reports `wrong=1` (both run once by hand, not part of the suite) | `evidence/run1/suite_provisional_verification_lines.log` |
 | Case grid | 220 cases, 159 refused, 61 accepted, 0 mismatches between API, command line and oracle | `evidence/harness/grid.txt` |
 | Closed-world property test (seed 290423) | 3000 sentences, 18000 perturbations, checker and oracle agree on all 18000 (682 accepted) | `evidence/harness/property.txt` |

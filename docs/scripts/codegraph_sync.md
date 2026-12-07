@@ -1,7 +1,7 @@
 # codegraph_sync.sh — RETIRED (script deleted 2026-12-05, CON-654)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:45:15Z |

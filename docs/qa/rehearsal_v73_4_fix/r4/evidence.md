@@ -1,7 +1,7 @@
 # CON-423 r4: evidence table
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -15,7 +15,7 @@ RED means the r3 checker (`logs/red/` and `red/checker_r3.py` in the work direct
 662edb3e:scripts/validation/check_provisional_verification_lines.py`. GREEN means the r4 checker of this commit.
 
 | Claim | RED (r3 checker) | GREEN (r4 checker) | File |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Final grid, 733 cases | 193 mismatches | 0 mismatches | `logs/red/grid_733_on_r3.txt`, `logs/green/grid_733_on_r4.txt` |
 | Reviewer probe r3 (168 cases, `probe_r3.py`) | 39 mismatches | 2 mismatches (`git -x`, `board target`; stated limits) | `logs/red/probe_r3.txt`, `logs/reviewer_probe_r3_on_r4.txt` |
 | B1: reviewer separator-class probe (700 cases) | 575 accepted | 0 accepted | `logs/red/probe_r3b.txt`, `logs/reviewer_probe_r3b_on_r4.txt` |

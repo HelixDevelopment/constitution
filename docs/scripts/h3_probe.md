@@ -1,7 +1,7 @@
 # `scripts/net/h3_probe.py`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:34:24Z |

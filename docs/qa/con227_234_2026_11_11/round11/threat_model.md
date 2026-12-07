@@ -1,7 +1,7 @@
 # CON-234 class, round 11: one spawn wrapper for every network child, the SendEnv reader removed
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -17,7 +17,7 @@
 - [6. Evidence classes (§11.4.289)](#6-evidence-classes-114289)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r11` |
 | Round | 11, a structural round (§11.4.276(E)(3)): fresh fixer instance; the round-10 mechanism is replaced, not patched |
 | Review answered | `review_fix227_r10.md` (this directory, a byte copy of the reviewer's scratch file, sha256 50be17b2d867832281d3e96970c63bc20538e5e55d66c2ecc159476a0a1ea76f; round-10 head `3fe216bd`, NO-GO): R10-1, R10-2 (22 reviewer mutants), R10-3, R10-4, nits N-1 to N-4 |
@@ -27,7 +27,7 @@
 ## 1. What the round-10 review found, and the round-11 answer
 
 | Id | Finding | Round-11 answer | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R10-1 | the SendEnv reader `_rc_env_sendenv` fails open: 13 ssh and git configurations send an opted-in `RELEASE_ENV_KEEP` value to a real sshd | the reader is removed; every network child is started through `rc_net`, which builds the child's environment from a fixed allow-list (section 2). An ssh configuration can only send a variable the child has | `sshd_probe_red_3fe216bd.txt` (LEAK on all 13, both servers), `sshd_probe_green_round11.txt` (36/36 CLEAN) |
 | R10-1 (gate) | nothing stops a later change from starting a network child outside the wrapper | `channel_census.py netgate`: a default-deny static gate over every command position of the four release scripts; part 2b of `test_channel_census.sh` runs it with 13 control fixtures (section 3) | `green_channel_census_*.txt` |
 | R10-2 | 13 reviewer mutants survived (R01-R11, R13, R20) | R01-R11 mutate removed code and do not apply (section 4); R13 is RT13 (killed); R20 is RT20 (recorded equivalent with a bound proof); the 8 killed reviewer mutants are kept as RT12-RT21 | `mutants.md`, `mutations_*.txt` |
@@ -96,7 +96,7 @@ scripts/badges/compute_badges.sh`, a listed `ALLOW_EXEC` site, because it runs g
 `[[ ]]` / `(( ))` operands and comments blanked, backticks, `$( )` and `${ }` followed) and reports:
 
 | Finding | Meaning |
-|---|---|
+| --- | --- |
 | network command outside rc_net | a command of the closed network set `NETCMDS` not reached through `rc_net`, `nt` or `net` |
 | interpreter or exec wrapper not on the allow-list | `env`, `nice`, `bash -c`, `sudo` and the other members of `EXECWRAP`, except three listed call sites (`ALLOW_EXEC`) |
 | unclassified command (default deny) | any other command not on the closed local list `LOCAL_OK` |
@@ -177,7 +177,7 @@ local child may get).
 ## 6. Evidence classes (§11.4.289)
 
 | Evidence | Class | What it shows |
-|---|---|---|
+| --- | --- | --- |
 | `sshd_probe_red_3fe216bd.txt`, `sshd_probe_green_round11.txt` | LIVE | two throwaway sshd processes on 127.0.0.1 (one accepting `LANG LC_* ZZ*`, one with no `AcceptEnv`), the system ssh client, the real `tag_and_release.sh --dry-run` fetch; positive needle: the env line for `LANG`/`LC_ALL` in every case window |
 | the six suites (`green_*_run1.txt`, `green_*_run2.txt`) | UNIT/fixture | the real library and scripts against fake tools (recorders of the child environment and descriptors) and fixture repositories; no network child reaches a server |
 | `mutations_*.txt` | gate logic | every mutant against the suites |

@@ -1,7 +1,7 @@
 # cm_dataflow_diagram_per_service.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:58Z |
@@ -43,7 +43,7 @@ bash scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh   # §1.1 pr
 ## Edge cases
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Inventory absent / zero services | exit `2` BLIND (never a vacuous PASS) |
 | Document absent or empty | FAIL `MISSING_OR_EMPTY` |
 | No Mermaid block | FAIL `NO_MERMAID_BLOCK` |

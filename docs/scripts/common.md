@@ -1,7 +1,7 @@
 # common.sh (scripts/forge/lib)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T21:12:29Z |

@@ -1,7 +1,7 @@
 # cm_gate_env_reads_allowlisted_mutation_test.sh — the §1.1 proof that `CM-GATE-ENV-READS-ALLOWLISTED` can actually refuse
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:13:00Z |

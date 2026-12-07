@@ -1,7 +1,7 @@
 # cm_installer_truncation_safe_mutation_test.sh — the §1.1 proof that a truncated download cannot execute a partial script
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:24:00Z |

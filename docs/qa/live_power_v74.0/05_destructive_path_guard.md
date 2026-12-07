@@ -1,7 +1,7 @@
 # Step 5 — the destructive-path guard still protects (sandbox only)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:30:00Z |
@@ -73,7 +73,7 @@ protection contract.
 ## Verdict
 
 | Check | Command | Exit | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | empty variable | `. safe_rm.sh; safe_rm_rf ""` | 2 | PASS — REFUSED (empty) |
 | `$HOME` | `safe_rm_rf "$HOME"` (sandbox home) | 2 | PASS — REFUSED (home directory) |
 | ancestor of `$HOME` | `safe_rm_rf "$(dirname "$HOME")"` | 2 | PASS — REFUSED (ancestor of a home) |

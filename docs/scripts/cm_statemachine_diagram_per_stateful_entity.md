@@ -1,7 +1,7 @@
 # cm_statemachine_diagram_per_stateful_entity.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:58Z |
@@ -45,7 +45,7 @@ bash scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh
 ## Edge cases
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Inventory absent / zero states | exit `2` BLIND (never a vacuous PASS) |
 | Document absent or empty | FAIL `MISSING_OR_EMPTY` |
 | Document never names the entity | FAIL `ENTITY_NOT_NAMED` |

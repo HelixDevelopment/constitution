@@ -1,7 +1,7 @@
 # Tracker intake 2026-11-12, round 2 (fixer report)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T13:00:00Z |
@@ -52,7 +52,7 @@ Every fix was applied class-wide: the class was enumerated first (`inventory/`),
 items (40 after this round) against the 263 other items, not only at the item the reviewer named.
 
 | Finding | Class enumerated | Fix |
-|---|---|---|
+| --- | --- | --- |
 | I1 CON-308 duplicates open items | every intake item compared with every open item by title and description word overlap and shared file names (`inventory/inv_I1_dup.txt`, `inv_I1_dup_desc.txt`) | CON-308 closed duplicate-of CON-262 (the reviewer's second option); C-2 context appended to CON-262. Every intake item now carries a `Duplicate check (section 11.4.214):` line with a verdict and the method. See the open point on CON-243 below. |
 | I2 an anchor number cited as an item id | every `CON-nnn (label)` in the intake items checked against the target title (`inventory/inv_I2_xref.txt`) | CON-300 and CON-332 now cite anchor section 11.4.296. Labels of CON-321, CON-046 and CON-328 that also did not match their targets were corrected. Ids that belong to the fix227 vehicle (CON-300 to CON-311 there) are declared on `Foreign ids` lines (CON-299, CON-329, CON-330), and CON-046's old vehicle ids likewise. |
 | I3 states written in prose | every state word in prose in the intake items (`inventory/inv_I3_I5.txt`) | state columns set through the engine: CON-308 UNREPRODUCED / not-started, CON-311 UNREPRODUCED / in-progress, CON-046 UNREPRODUCED; prose in CON-301, CON-311 and CON-321 reworded so it does not restate a state |
@@ -93,7 +93,7 @@ golden-bad text must fire, or the result is BLIND. Guide: `docs/guides/intake_li
 ## Reviewer mutants (standing table)
 
 | # | Mutant | Detector now | Caught |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1 | duplicate heading in Issues.md | engine `diff` (reviewer evidence) | yes, unchanged |
 | M1b | same, then `sync md-to-db` | engine UNIQUE constraint (reviewer evidence) | yes, unchanged |
 | M2 | description diverges from body_md | lint BODY-SYNC (suite case on a DB copy) | yes |
@@ -121,7 +121,7 @@ Result in both runs: all 19 killed as declared (`runs/mut_run1.txt`, `runs/mut_r
 identical).
 
 | # | Mutant | Cases kill | Needles kill |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | O1 | XREF-DANGLING off | yes | yes |
 | O2 | XREF-LABEL off | yes | yes |
 | O3 | declared foreign ids not excluded | yes | yes |
@@ -148,7 +148,7 @@ All hermetic (`env -i`, no forge or tracker call), heavy runs in
 `systemd-run --user --scope -p TasksMax=3000` with `nice -n 10`.
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `test_intake_lint.sh`, two runs | 47 passed, 0 failed, both runs identical (`runs/suite_run1.txt`, `suite_run2.txt`) |
 | `test_intake_lint_mutations.sh`, two runs | 19 of 19 killed as declared, both runs identical |
 | `tests/gates/test_workable_items_db_sidecars_ignored.sh`, two runs | 6 passed, 0 failed |
@@ -215,7 +215,7 @@ for other items, so the lander re-mints this batch (§11.4.214) and must rewrite
 All under `docs/qa/tracker_intake_2026_11_12_v2/`; sha256 in `SHA256SUMS`.
 
 | File | What |
-|---|---|
+| --- | --- |
 | `inventory/` | class inventory scripts and outputs for I1, I2, I3 and I5, summary row widths |
 | `engine_repro.sh`, `engine_failopen_repro.txt` | reproduction of M4, M5 and I9 on a scratch copy |
 | `apply_v2.py`, `apply_v2.log` | the engine-driven fix and its run |

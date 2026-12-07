@@ -1,7 +1,7 @@
 # cm_badge_machine_derived_source_mutation_test.sh — the §1.1 proof for `CM-BADGE-MACHINE-DERIVED-SOURCE`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:20:00Z |

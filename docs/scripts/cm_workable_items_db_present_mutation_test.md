@@ -1,7 +1,7 @@
 # cm_workable_items_db_present_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T18:30:30Z |

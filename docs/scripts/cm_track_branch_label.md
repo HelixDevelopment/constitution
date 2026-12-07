@@ -1,7 +1,7 @@
 # cm_track_branch_label.sh — the §11.4.182 label guard actually validates the alias
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

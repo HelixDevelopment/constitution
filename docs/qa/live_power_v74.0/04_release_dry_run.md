@@ -1,7 +1,7 @@
 # Step 4 — the release engine refuses safely
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:29:59Z |
@@ -70,7 +70,7 @@ the flag. `--yes` was never supplied, and no commit, tag, push or publish occurr
 ## Verdict
 
 | Check | Command | Exit | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | no flags, consumer cwd | `bash release_all.sh </dev/null` | 2 | PASS (refused — no version tag) |
 | `--release` without `--yes`, no TTY | `bash release_all.sh --release </dev/null` | 2 | PASS — refuses, names `--yes`, zero mutation |
 | repository state unchanged | `git rev-parse HEAD` / `git tag \| wc -l` before & after | — | PASS — `52248269f22d`, 28 tags, both unchanged |

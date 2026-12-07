@@ -1,7 +1,7 @@
 # test_consumer_enumerate_red.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T19:28:06Z |

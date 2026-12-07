@@ -74,7 +74,7 @@ Decisions wizard CLI: `bash submodules/constitution/scripts/decisions/constituti
 Docs: [quick start](docs/guides/quick_start.md) · [updating with `update.sh` (rebase, recursive)](docs/guides/update_script.md) · [user guide](docs/guides/installer_user_guide.md) · [manual](docs/manuals/installer_manual.md) · [FAQ](docs/faq/installer_faq.md) · [troubleshooting](docs/guides/troubleshooting_guide.md) · [prompt versioning](docs/guides/setup_prompt_versioning_guide.md) · extensions: [guide](docs/guides/extensions_guide.md), [manual](docs/manuals/extensions_manual.md), [FAQ](docs/faq/extensions_faq.md), [tutorial 07](docs/tutorials/07_installing_an_extension.md) · decisions wizard: [guide](docs/guides/decisions_wizard_guide.md), [FAQ](docs/faq/decisions_wizard_faq.md), [tutorial 08](docs/tutorials/08_decisions_wizard.md) · tutorials: [01 new project](docs/tutorials/01_new_project.md), [02 legacy migration](docs/tutorials/02_existing_project_legacy_migration.md), [03 update](docs/tutorials/03_update_to_latest.md), [04 non-interactive CI](docs/tutorials/04_non_interactive_ci.md), [05 agents and aliases](docs/tutorials/05_choosing_agents_and_aliases.md), [06 recovering](docs/tutorials/06_recovering_from_a_failed_run.md) · diagrams: [architecture](docs/diagrams/architecture.md), [installer flow](docs/diagrams/installer_flow.md), [update flow](docs/diagrams/update_flow.md), [trust model](docs/diagrams/trust_model.md), [mode detection](docs/diagrams/mode_detection.md), [agent sequence](docs/diagrams/agent_selection_sequence.md), [layout before/after](docs/diagrams/layout_before_after.md), [prompt rotation](docs/diagrams/prompt_rotation_state.md), [safety and backup](docs/diagrams/safety_backup_model.md), [extension lifecycle](docs/diagrams/extension_lifecycle.md), [decision flow](docs/diagrams/decision_flow.md) · release publishing: [guide](docs/guides/release_publishing_guide.md) · provisional verification lines (§11.4.290): [guide](docs/guides/provisional_verification_line_guide.md) · design plans: [decisions wizard](docs/design/decisions_wizard_plan.md), [extensions](docs/design/constitution_extensions_plan.md), [/constitution command wiring](docs/design/constitution_command_wiring_plan.md) · [known full-suite failures carried into v73](docs/design/known_failures_v73.md) · [full-suite runner](docs/guides/full_suite_runner_guide.md) · [canon self-scan triage](docs/design/canon_self_scan_triage_2026_10_31.md).
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 25 |
 | Created | 2026-05-14 |
 | Last modified | 2026-11-25T09:00:00Z |
@@ -127,7 +127,7 @@ place: the machine-derived ones come from
 column), and the rest from the command given in that same column.
 
 | Fact | Value | Source of truth |
-|---|---|---|
+| --- | --- | --- |
 | Latest release tag | `helixconstitution-v73.8` (2026-12-04; previous: `helixconstitution-v73.7`, 2026-12-04; `helixconstitution-v73.6`, 2026-12-04; `helixconstitution-v73.5`, 2026-12-04; `helixconstitution-v73.4`, 2026-11-18; `helixconstitution-v73.3`, 2026-11-03) | `git tag --sort=-creatordate`, `VERSION` from `compute_badges.sh --facts`, `CHANGELOG.md` |
 | Canon | `Constitution.md`, revision 99, 13,543 lines, 2,387,531 bytes | `wc -l`, `wc -c`, the header `Revision` row |
 | Indexed anchors | **316**, in **12** groups | `INDEX_ANCHORS` / `INDEX_GROUPS` from `compute_badges.sh --facts`; `constitution_index.yaml` (its 12 group counts sum to 316) |
@@ -149,7 +149,7 @@ in `constitution_index.yaml` with an anchor count each. The counts below
 are the index's own.
 
 | Group | Anchors | File |
-|---|---:|---|
+| --- | --- | --- |
 | anti-bluff-and-evidence | 35 | `groups/anti-bluff-and-evidence.md` |
 | code-review-and-quality | 12 | `groups/code-review-and-quality.md` |
 | design-system-and-ui | 11 | `groups/design-system-and-ui.md` |
@@ -168,7 +168,7 @@ Foundational clauses a reader meets first (each carries its verbatim
 operator mandate in a forensic-anchor block inside `Constitution.md`):
 
 | Clause | Topic |
-|---|---|
+| --- | --- |
 | §11.4 / §11.4.1–§11.4.16 | Anti-bluff covenant: positive captured evidence, FAIL-bluffs equally forbidden, no-guessing (§11.4.6), credentials (§11.4.10), item status/type tracking |
 | §9 / §9.2 | Absolute data safety: hardlinked backup before any destructive operation, rollback never forward |
 | §11.4.73 | Main-specification versioning: primary V<N> axis plus Revision secondary axis |
@@ -199,7 +199,7 @@ and pulls individual rules on demand. `Constitution.md` itself is
 untouched: every existing reader keeps working.
 
 | Piece | Path | Measured |
-|---|---|---|
+| --- | --- | --- |
 | Lean core | `progressive/core.md` | 1,117 tokens (budget 3,000) |
 | Catalog (id, title, one-line description, tags, path) | `progressive/catalog.json` | 23,093 tokens, 3.9 % of the 596,487-token monolith |
 | Rule files, one per anchor | `progressive/rules/<id>.md` | 316 files; largest is §11.4.230 (98,554 bytes, 25,653 tokens) |
@@ -271,7 +271,7 @@ stateDiagram-v2
 ```
 
 | Concern | Anchor | Where it is implemented |
-|---|---|---|
+| --- | --- | --- |
 | Detect decision models before the first LLM call | §11.4.279 | `jev-detection.json`, gate `CM-JEV-DETECTION` |
 | Install per agent (hook, MCP, skill, aliases) | §11.4.280 | `jev-setup.sh`, `skills/jev-decision-layer/`, `mcp/templates/jev-decisions.json.tmpl`, gate `CM-JEV-WIRING` |
 | Bootstrap wizard, rerun on every constitution update | §11.4.281 | `scripts/jev/bootstrap.sh`, `scripts/post_update_hook.sh`, gate `CM-JEV-BOOTSTRAP-IDEMPOTENT` |
@@ -308,7 +308,7 @@ stateDiagram-v2
 ```
 
 | State | Counts as done for planning, roadmap, release scope | May be called verified / fixed / passing | Carried by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `PROVISIONAL-DONE` | yes | never | Status `Ready for testing` or `In testing` plus a `**Verification:** provisional` line |
 | `VERIFIED-DONE` | yes | yes | the §11.4.33 closure value |
 | `REOPENED` | no | no | Status `Reopened` plus `Reopened-Details` |
@@ -330,7 +330,7 @@ that item-level seam is each consumer's own tracked work.
 ## Token and speed machinery
 
 | Piece | Path | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | Token-efficiency library | `scripts/token_efficiency/` | context compactor, scoped reads, shared library (tests in `tests/token_efficiency/`) |
 | Action registry | `actions/registry.yaml` | the 19 registered prefix actions (`BACKGROUND`, `REMINDER`, `CRITICAL`, `IMPORTANT`, `NOTE`, `BUG`, `TASK`, `ISSUE`, `FEATURE` and ten sub-system shortcuts) |
 | Subagent tiering | `actions/subagent_tiering.yaml`, `scripts/subagent_tier.sh` | lightest-capable model tier per task (§11.4.231) |
@@ -365,7 +365,7 @@ gitlinks.
 Own-org (declared in `helix-deps.yaml`):
 
 | Submodule | Remote | Pin | Role |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `docs_chain` | `vasic-digital/docs_chain` | `8e0abe0` (tag `helixcode-v1.1.0` + 12) | §11.4.106 documentation-and-database sync/verify engine |
 | `continuum` | `vasic-digital/continuum` | `4639347` | §11.4.207 instant multi-stream resume engine |
 | `anti_bluff` | `vasic-digital/anti_bluff` | `d060d08` | shared anti-bluff verification primitives (§11.4) |
@@ -446,7 +446,7 @@ its allow-list; `post_update_hook.sh` runs a read-only check after every pull. D
 ## Tooling map
 
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `scripts/gates/` | 170 mechanism gates (measured 2026-10-28 with `compute_badges.sh --facts`), 102 of them anchor-propagation gates, each with a paired mutation test or an outside self-test; the gate ledger, deferral and ratchet data files; `lib_badge_row.sh`, `lib_doc_manifest.sh` and other shared libraries |
 | `scripts/anchors/` | anchor library, `constitution_generate.py` (regenerates `constitution_index.yaml` and the groups), link check, wiring audit |
 | `scripts/hooks/` | PreToolUse guards (forbidden commands, branch consistency, track labels, work-track binding, evidence-store writes, destructive paths — §11.4.287, shipped but not registered in any user settings) and the credential scanner |
@@ -584,7 +584,7 @@ one fetch URL (GitHub) and six push URLs, so `git push origin <branch>`
 fans out to all of them.
 
 | Remote | URL |
-|---|---|
+| --- | --- |
 | `github` (primary, `origin` fetch) | `git@github.com:HelixDevelopment/HelixConstitution.git` |
 | `vasicdigitalgithub` | `git@github.com:vasic-digital/HelixConstitution.git` |
 | `gitlab` | `git@gitlab.com:helixdevelopment1/helixconstitution.git` |
@@ -632,7 +632,7 @@ deliberately. The older `v1.0.0` (2026-07-24) and `helixcode-v1.1.0`
 tags are kept for history.
 
 | Tag | Date | Notes |
-|---|---|---|
+| --- | --- | --- |
 | (unreleased, no tag) | 2026-10-27 | §11.4.290 optimistic done with parallel background verification, merged on top of v72; see the top entry of `CHANGELOG.md` |
 | (unreleased, no tag) | 2026-10-28 | §11.4.291 capacity-aware decision-model placement; see the top entry of `CHANGELOG.md` |
 | (unreleased, no tag) | 2026-11-03 | §11.4.292 reproduce first; see the top entry of `CHANGELOG.md` |
@@ -653,7 +653,7 @@ within a primary version.
 ## Contents
 
 | File or directory | Purpose |
-|---|---|
+| --- | --- |
 | `Constitution.md` | **The canonical universal constitution.** All clauses are project-agnostic. |
 | `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md` | Per-agent views of the constitution, kept in lockstep (§11.4.157). |
 | `CLAUDE_ANCHORS_FULL.md` | Full anchor text for Claude Code. |
@@ -727,7 +727,7 @@ The HTML/PDF columns show `—` where that sibling has not been produced, rather
 implying it exists (§11.4.60 keeps the three formats in sync when export is enabled).
 
 | Document | Last modified | Revision | Markdown | HTML | PDF |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
 | Issues_Summary | 2026-12-07T13:59:00Z | 3 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
 | Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
@@ -760,7 +760,7 @@ everything between its markers and silently dropped the only link to it, orphani
 ### Start here, by audience
 
 | Audience | Start here |
-|---|---|
+| --- | --- |
 | **Governance rules** — everyone, first | [Constitution.md](Constitution.md) (the canonical universal clauses), the lockstep per-agent views [AGENTS](AGENTS.md) / [CLAUDE](CLAUDE.md) / [QWEN](QWEN.md) / [GEMINI](GEMINI.md) (§11.4.157), the [progressive-disclosure layer](progressive/) (§11.4.141), the [anchor groups](groups/) and [constitution_index.yaml](constitution_index.yaml) |
 | **End user / operator** — installing, updating, running it | [quick start](docs/guides/quick_start.md) → [installer manual](docs/manuals/installer_manual.md) · [guide](docs/guides/installer_user_guide.md) · [FAQ](docs/faq/installer_faq.md); then [setup.sh](docs/guides/setup_script.md), [update.sh](docs/guides/update_script.md), the [constitution command](docs/guides/constitution_command_guide.md), the [decisions wizard](docs/guides/decisions_wizard_guide.md) and [troubleshooting](docs/jev/troubleshooting.md) |
 | **Developer** — building on or extending it | [gate system](docs/manuals/gate_system_manual.md) · [guide](docs/guides/gate_system_guide.md) · [FAQ](docs/faq/gate_system_faq.md), [extensions](docs/manuals/extensions_manual.md), the [extensions catalogue](docs/extensions/EXTENSIONS_CATALOG.md) (§11.4.228(C)), the [agent-extensions inventory manual](docs/manuals/agent_extensions_manual.md) + [FAQ](docs/faq/agent_extensions_faq.md) (§11.4.228/§11.4.280), [workable-items engine](docs/manuals/workable_items_manual.md), [CodeGraph tooling](docs/manuals/codegraph_tooling_manual.md), [Lumen](docs/manuals/lumen_manual.md), the tooling map above, and the [shell-instrument footgun checklist](docs/guides/shell_instrument_footguns.md) (§11.4.201(12)) |
@@ -779,7 +779,7 @@ Read the **manual** to understand a component, the **guide** to perform a task w
 when it does not behave as documented.
 
 | Component | Manual | Guide | FAQ |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Gate system (pre-build gates, ledger, ratchet) | [manual](docs/manuals/gate_system_manual.md) | [guide](docs/guides/gate_system_guide.md) | [FAQ](docs/faq/gate_system_faq.md) |
 | Installer, updater, setup wizard | [manual](docs/manuals/installer_manual.md) | [guide](docs/guides/installer_user_guide.md) | [FAQ](docs/faq/installer_faq.md) |
 | CodeGraph tooling and its MCP surface | [manual](docs/manuals/codegraph_tooling_manual.md) | [guide](docs/guides/codegraph_tooling_guide.md) | [FAQ](docs/faq/codegraph_tooling_faq.md) |
@@ -836,7 +836,7 @@ none has its row in `docs/scripts/README.md` yet. Each is owed a row (§11.4.18,
 their only path from the entry point.
 
 | Area | Guides |
-|---|---|
+| --- | --- |
 | Upstream sync and parity (`scripts/sync/`) | [`sync_all_upstreams`](docs/scripts/sync_all_upstreams.md), [`push_all_upstreams`](docs/scripts/push_all_upstreams.md), [`verify_upstream_parity`](docs/scripts/verify_upstream_parity.md), [`verify_constitution_latest`](docs/scripts/verify_constitution_latest.md), [`sync_step_lib`](docs/scripts/sync_step_lib.md), [`fixture_lib`](docs/scripts/fixture_lib.md), [`inproc_driver`](docs/scripts/inproc_driver.md), [`race_git_shim`](docs/scripts/race_git_shim.md), [`robustness_checks`](docs/scripts/robustness_checks.md) |
 | Agent-stack posture (`scripts/agent_stack/`) | [`agent_stack_lib`](docs/scripts/agent_stack_lib.md), [`verify_agent_stack_policy`](docs/scripts/verify_agent_stack_policy.md), [`apply_agent_stack_policy`](docs/scripts/apply_agent_stack_policy.md), [`cm_agent_stack_no_fail_open`](docs/scripts/cm_agent_stack_no_fail_open.md), [`agent_wiring_verdict`](docs/scripts/agent_wiring_verdict.md) |
 | Git-host adapters (`scripts/forge/`) | [`forge`](docs/scripts/forge.md), [`common`](docs/scripts/common.md), [`credentials`](docs/scripts/credentials.md), [`http`](docs/scripts/http.md), [`live_probe`](docs/scripts/live_probe.md), [`github`](docs/scripts/github.md), [`gitlab`](docs/scripts/gitlab.md), [`gitea`](docs/scripts/gitea.md), [`gitflic`](docs/scripts/gitflic.md), [`gitverse`](docs/scripts/gitverse.md) |

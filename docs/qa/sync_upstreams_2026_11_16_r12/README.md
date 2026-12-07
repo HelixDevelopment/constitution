@@ -1,7 +1,7 @@
 # Sync-all-upstreams, review round 12 — evidence pack
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-11-17T01:30:00Z |
@@ -15,7 +15,7 @@
 ## Findings and fixes
 
 | Finding | Fix | RED (r11) | GREEN (r12) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV11-1 DWIM upstream lookup | The upstream is resolved by `resolve_ref_exact()` (`for-each-ref`, exact refname, peel to a commit, malformed or duplicate = no answer). Structural fix for the class (4th recurrence of the name-lookup class): every object the engine names is `obj(<id>)` = `<id>^{commit}`; `check_object_names()` in `check_git_args` admits a CLOSED set of shapes for rev-parse / rev-list / merge-base / ls-tree / for-each-ref, and merge / checkout require `<id>^{commit}`. Found in the same enumeration: `checkout --detach <hex>` takes a local BRANCH named `<hex>` (measured, git 2.53). | `red/red_r11_new_checks.txt` (the new robustness checks on the r11 engine: 36 FAIL lines); `red/red_r11_unit.txt` (6 failing unit tests) | `green/green_r12_new_checks.txt` (59 PASS, 0 FAIL) |
 | RV11-2 replace refs / grafts | `git_env()` ends with `env.update(OBJECT_VISIBILITY_PIN)`: `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE=/dev/null` (after the scrub, so the caller's value never survives). Tests: robustness `objvis` with five shapes (replace ref, replace ref + caller `GIT_NO_REPLACE_OBJECTS=1` (the r11 regression), `core.useReplaceRefs=true`, `info/grafts`, caller `GIT_GRAFT_FILE`) plus a golden-false (unrelated blob replace still fast-forwards). The scrub test (the one AC09 hit) now asserts the pinned values. | same RED files (objvis shapes FAIL on r11) | same GREEN file |
 | RV11-3 colliding CON ids | Every citation renamed mechanically: CON-423 -> `CON-PENDINGsync1`, CON-424 -> `CON-PENDINGsync2`, CON-425 -> `CON-PENDINGsync3` (18 replacements, see below). The r10 and r11 README hashes in their SHA256SUMS were regenerated (`sha256sum -c` passes). | — | `grep CON-42[345]` outside the tracker files: 0 |
@@ -49,7 +49,7 @@ subcommand `frobnicate` must not.
 ### Environment influences on object lookup and ancestry
 
 | Influence | Effect | Handling (r12) |
-|---|---|---|
+| --- | --- | --- |
 | replace refs (`refs/replace/*`, `core.useReplaceRefs`) | rewrites ancestry: can make L look like an ancestor of U | `GIT_NO_REPLACE_OBJECTS=1` pinned (the env var wins over the config; objvis `replace_config_on`) |
 | `GIT_REPLACE_REF_BASE` | moves the replace namespace | scrubbed |
 | grafts (`info/grafts`, `GIT_GRAFT_FILE`) | rewrites ancestry | `GIT_GRAFT_FILE=/dev/null` pinned (objvis `info_grafts`, `graft_file_env`) |
@@ -67,7 +67,7 @@ subcommand `frobnicate` must not.
 `sum_1.txt` = `sum_2.txt`, sha256 `ccbdbd80…7369475`. The full logs stay in the fixer's scratch (`syncfix12.zGcd/ev/suites_run1.txt` sha256 `1afd03563abfcf435a973d8bb97ab8025cec826b21e0a57b46f848a565ed5aab`, `suites_run2.txt` sha256 `61bd68def993896776665e3bbc64923925603940ca3e1f441c11b30f5b81ff87`): they are not committed because a redaction test prints its fabricated token-shaped sample, which a history secret scan would flag.
 
 | Suite | r11 | r12 |
-|---|---|---|
+| --- | --- | --- |
 | unit | 133/0 | 139/0 |
 | integration | 149/0 | 149/0 |
 | e2e | 24/0 | 24/0 |

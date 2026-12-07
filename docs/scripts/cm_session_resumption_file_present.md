@@ -1,7 +1,7 @@
 # cm_session_resumption_file_present.sh — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:31:36Z |
@@ -58,7 +58,7 @@ Every run prints a machine-readable `VERDICT:` line first, then one line per fin
 ## Configuration (consumer DATA — §11.4.35)
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_RESUMPTION_FILE` | `docs/CONTINUATION.md` | repo-relative resumption file; `-` = honestly disabled (SKIP) |
 | `CM_RESUMPTION_MAX_AGE_DAYS` | `30` | age budget in days; `0` disables the age check only |
 | `CM_RESUMPTION_MIN_BYTES` | `200` | real-document floor; below it the file is a stub |

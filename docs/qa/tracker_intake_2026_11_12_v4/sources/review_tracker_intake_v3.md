@@ -1,7 +1,7 @@
 # Independent review: tracker-intake vehicle, round 3
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -29,7 +29,7 @@
 - [7. UNCONFIRMED / UNKNOWN](#7-unconfirmed-unknown)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | fresh independent reviewer (§11.4.142 / §11.4.209 / §11.4.194(6)(d)); Opus 5.5; reasoning effort not settable or readable on this dispatch path (§11.4.231(F.2)), so no effort is claimed |
 | Reviewed | bundle `trackintake_v3.BUaH/tracker_intake_v3.bundle` (sha256 74da84a2…ea1004c), ref `tiv3`, head `53b6d9ed` on base `02c10935`; round-2 head `63f80e52` |
 | Prior review | `rev_trackintake_v2.Q8Lr/review_tracker_intake_v2.md` (R2-1 important; R2-2..R2-7 minor; R2-8..R2-11 nit) |
@@ -50,7 +50,7 @@ All three hit the same weak point. The round-3 instruments check what the vehicl
 ### What the instruments report for each defect
 
 | Defect | `validate` | `remint verify` | `diff` | lint |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R3-1 (base items lost at landing) | OK, 319 items | PASS, 44/0 | — | no R3-1 finding (49 findings, unrelated) |
 | R3-2 (title id re-pointed) | OK | PASS, 44/0 | — | one finding, by accident (§2) |
 | R3-3 (credential shape published) | OK | — | in sync | PASS |
@@ -77,7 +77,7 @@ Severity follows §11.4.276(G.2); the layer follows §11.4.235(D). `file:line` r
 **Data.** `dbdiff3.py` (base vs head) shows three base items that the vehicle changed:
 
 | Item | Change in the vehicle | Own ids it now names |
-|---|---|---|
+| --- | --- | --- |
 | CON-046 | decision-2 restore: description, `body_md`, `reproduction_state` UNREPRODUCED | CON-299 |
 | CON-262 | the acceptance carried over from CON-243 (decision 8) | CON-299, CON-308 |
 | CON-243 | moved Issues → Fixed, `Obsolete (→ Fixed.md)`, duplicate-of CON-262 (decision 8) | CON-299, CON-308 |
@@ -170,7 +170,7 @@ For the round-3 data itself, my leak scan of the round-3 added lines found 0 hit
 **Not compared:** `Type`, `Severity`, `Created-By`, and the *content* of `Obsolete-Details`. Duplicate header keys are accepted, and the first one wins (`hdr.setdefault`, `:261`).
 
 | Mutant | Change | lint | engine `validate` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | DM2 | Severity line Critical, column Low | PASS | OK |
 | DM3 | Type line Bug, column Task | PASS | OK |
 | DM7 | Obsolete item, Obsolete-Details line removed | PASS | OK |
@@ -215,7 +215,7 @@ All three: lint PASS, `validate` OK, published by `sync db-to-md`.
 #### M-5 (minor, source-defect in the tool): `rewrite_text` range edge cases
 
 | Input | Result | Code |
-|---|---|---|
+| --- | --- | --- |
 | reverse range `CON-7..CON-5` (own ids) | silently not rewritten | `:165-172`: the expansion is empty, so the range is returned unchanged |
 | short form `CON-5..7` | becomes `CON-20..7` (a reversed, wrong range) | `:150-151`: the range pattern needs the prefix on both ends, so the token pass rewrites the first id only |
 | unbounded range `CON-1..CON-90000000` | `MemoryError`, traceback, rc 1 | `:157`, `:168` |
@@ -292,7 +292,7 @@ The counter rose because of a correction, not a recurrence (§11.4.55 / §11.4.2
 ## 3. Per-finding verdict on R2-1..R2-11
 
 | R2 | Round-2 finding | Round-3 claim | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-1 (important) | CON-308 closed onto one of two open heads | decision 8 carried out through the engine; DUP-HEAD added | **Closed in the vehicle database, reopened at landing (R3-1).** At head: CON-243 closed duplicate-of CON-262, CON-308 duplicate-of CON-262, single open head; lint PASS. In the landed DB, CON-243 is open again. DUP-HEAD is a one-step, wording-dependent heuristic (M-2). |
 | R2-2 (minor) | XREF does not see the round-1 I2 instance in CON-332; the README overstates the I2 replay | stricter XREF-LABEL / XREF-UNLABELLED; data fixed | **Closed.** Lint on the v2 DB: 11 findings, including the XREF-LABEL cases; on head: 0. Author mutants O1 and N14 are killed in my re-run (§4.4). I did not re-read every v2 sub-point (§7). |
 | R2-3 (minor) | only 1 of SECRET's 9 patterns had a control needle | 18 patterns, each with a positive and a negative needle | **Patterns closed** (author mutant C3 and my LC5 and LC6 are killed by the suite and the built-in needles). **Scan surface open (R3-3).** |
@@ -312,7 +312,7 @@ All paths are relative to the review directory `rev_trackintake_v3.p9KP/`.
 ### 4.1 Commands and results
 
 | Check | Command (abridged) | Result | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Head `validate` (repo root) | `workable-items validate --db db/head.db` | `OK — 307 items` | `out/validate_head.txt` |
 | Head `diff` | `workable-items diff …` | DB and Markdown in sync, 307/307 | `out/diff_head.txt` |
 | Exports | `sync db-to-md` into a temporary location, then `cmp` | byte-identical to the committed `Issues.md` / `Fixed.md` | session transcript |
@@ -338,7 +338,7 @@ All paths are relative to the review directory `rev_trackintake_v3.p9KP/`.
 ### 4.2 Reviewer data mutants (on copies of the head database)
 
 | Id | Mutation | lint | `validate` | Bears on |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | DM0 | control: unmutated copy | PASS | OK | control |
 | DMN | needle: AWS-key shape in CON-333 description and body | FAIL (SECRET) | — | control needle |
 | DMC | author shape: CON-243 reopened, CON-262 records it as UNDECIDED candidate | FAIL (DUP-HEAD) | — | control |
@@ -374,7 +374,7 @@ Plus the remint adversarial inputs in `mut/rm/`: reverse range, short form, en-d
 - **R-mutants:** the remint suite runs against the mutated copy.
 
 | Id | Mutation | Suite | Built-in needles | Note |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | LC1 | `obsolete_details` query fails, error swallowed | KILLED | no | killed only because the query is wrong for every database (M-11) |
 | LC2 | BODY-SYNC Investigation line not compared | SURVIVED | no | engine catches it (DM14) |
 | LC3 | BODY-SYNC Obsolete-Details on an open item off | SURVIVED | no | sole oracle (DM15) |
@@ -419,7 +419,7 @@ Plus the remint adversarial inputs in `mut/rm/`: reverse range, short form, en-d
 The question is whether round 3 closed the *classes* or more *instances*.
 
 | R2 | Class named in round 2 | What round 3 did | Class-exhaustive? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-1 | single-head duplicate closure | fixed the data; added a one-step heuristic | Data yes, instrument no (M-2). The landing path reintroduces the state (R3-1). |
 | R2-3 / R2-4 | credentials and scratch paths reaching the tracker | enumerated *patterns* exhaustively | No. The *surfaces* were not enumerated (R3-3). |
 | R2-5 | `body_md` vs columns | added checks for the fields named in round 2 | No. Type, Severity, Created-By, Obsolete-Details content and duplicate keys are missing (M-1), contrary to the README claim. |

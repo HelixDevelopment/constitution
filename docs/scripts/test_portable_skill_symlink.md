@@ -1,7 +1,7 @@
 # test_portable_skill_symlink.sh — polarity guard for the skill-registration symlink portability invariant
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:54:00Z |

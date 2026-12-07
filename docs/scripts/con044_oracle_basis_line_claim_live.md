@@ -1,7 +1,7 @@
 # con044_oracle_basis_line_claim_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:47Z |
@@ -60,7 +60,7 @@ bash scripts/custody/guards/con044_oracle_basis_line_claim_live.sh \
 One `<case-id> PASS|FAIL <detail>` line per assertion, then a `VERDICT: PASS|FAIL`:
 
 | Case | What it observes |
-|---|---|
+| --- | --- |
 | A1 | The deployed gate's help states the `# basis:` line is **deliberately NOT enforced** and names CON-044 — the honest replacement statement. |
 | A2 | The self-falsifying sentence ("defined in no anchor, guide or doc") is **not** printed. |
 | A3 | **Positive control needle** (§11.4.201(7)(b)): the anchor reference §11.4.245 is present in the captured help, so the capture is genuinely reading the gate's text. |
@@ -87,7 +87,7 @@ written outside the station. Because the gate under test sources
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Every live observation passed. |
 | 1 | An observation failed — the deployed gate still carries the defect. |
 | 2 | Environment or usage error (artifact absent/unreadable, help unprintable, delete helper missing). Never a PASS. |

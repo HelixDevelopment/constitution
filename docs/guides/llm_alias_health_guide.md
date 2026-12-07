@@ -1,7 +1,7 @@
 # llm-alias-health Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:26:44Z |
@@ -173,7 +173,7 @@ overrides the priority rule.
 Two different questions, and they need different reads:
 
 | Question | Read |
-|---|---|
+| --- | --- |
 | "Which alias should this *new* dispatch use?" | The first `ok` entry, per [task 4](#task-4--read-the-ranking-as-a-dispatch-order) |
 | "Is the alias this worker already holds still usable?" | That alias's entry by name, whatever its rank |
 
@@ -192,7 +192,7 @@ before treating an alias as unusable — `unknown` is not one.
 Exit `2` plus a message naming a key. Map the message to the fix:
 
 | Message | Fix |
-|---|---|
+| --- | --- |
 | `config: llmsverifier_bin is required` | add the bridge path |
 | `config: aliases must be non-empty` | add at least one alias |
 | `config: aliases[i].alias is required` | give that entry a name |

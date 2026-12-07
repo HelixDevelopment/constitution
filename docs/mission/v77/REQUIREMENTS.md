@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T12:39:49Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status | active |
 | Authority | §11.4.197, §11.4.210 (nothing dropped at intake), §11.4.6 (nothing invented), §11.4.262 (machine evidence), §11.4.273 (control-needled measurement) |
 | Measured at | 2026-12-07, live tree (HEAD moved during the audit: `2a9eb47e` at start, `59b50c77` when the parity verifier ran) |
@@ -50,7 +50,7 @@ around 77 operator demands that were never made.
 Within the 254 operator-range turns, two further exclusions, each checked by eye:
 
 | Excluded | Count | Why |
-|---|---|---|
+| --- | --- | --- |
 | Pasted skill bodies `<skill name="systematic-debugging" …>` / `using-superpowers` / `loop` | 11 | harness-injected text, not an operator requirement |
 | Near-identical continuation nudges ("Keep it up! Do not stop!", "fan out subagents", "Check progress(es) …") | ~150 | one requirement (R-53: continuous non-idling parallel execution), not 150 |
 | Exact duplicates re-sent minutes apart | e.g. `:9`/`:12`/`:14`; the mission block at `:6502`/`:7169`/`:7335`/`:7718`/`:8156`/`:10387` | one row each |
@@ -60,7 +60,7 @@ Source legend: `01a20fee:NNN` / `01a23b90:NNN` = line NNN of that session's JSON
 ## 3. Sources searched — and what was NOT searched
 
 | Source | Result |
-|---|---|
+| --- | --- |
 | Pi transcripts, `--home-milosvasic-Projects-constitution--` | 75 files / 331 user turns → 254 operator-range → 57 distinct requirements. Fully extracted |
 | `git log --all` | used for **evidence** (fix commits), not as a requirement source — commit messages here are agent-authored |
 | `docs/requests/history.md` | present; itself a **reconstruction** written 2026-12-05 (no `UserPromptSubmit` capture existed before then) |
@@ -75,7 +75,7 @@ repository; prompts from before 2026-11-24 (no transcript on this host); session
 ## 4. How the verdict was decided
 
 | Verdict | Rule applied in this pass |
-|---|---|
+| --- | --- |
 | **DONE** | A named artifact exists **and** the requirement's own observable condition was measured (gate verdict, test result, live command output, file content) |
 | **PARTIAL** | Something real exists, but the requirement as worded is not satisfied — the evidence itself shows the gap (a FAILing gate, an open PR, a "research only" status line, 546 open items) |
 | **NOT-DONE** | The requirement's own gate/state is measurably violated right now |
@@ -89,7 +89,7 @@ Two instrument traps hit and corrected while measuring (§11.4.273): (1) `comput
 ## 5. Counts
 
 | Verdict | Rows |
-|---|---|
+| --- | --- |
 | DONE | 24 |
 | PARTIAL | 24 |
 | NOT-DONE | 4 |
@@ -108,7 +108,7 @@ ranks those four and then the highest-impact PARTIALs, labelled as such rather t
 ### 6.1 NOT-DONE (4)
 
 | Rank | ID | Requirement | Why it hurts the user | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | **R-42** | Pay-as-you-go providers must default to the cheap/Flash tier; expensive tiers only behind an explicit opt-in | Money. Every real provider call from every incorporating project is billed at the wrong tier — the failure is silent, continuous and costs the operator cash | `cm_payg_default_cheap_tier.sh` live: `VERDICT: FAIL`, `VIOLATIONS: 33`, `UNCLASSIFIED: 12` of 70 alias files; e.g. `zai-coding-plan defaults to glm-5.2 (expensive …) with no registered exception and no opt-in` |
 | 2 | **R-15** | Never use the claude1–claude5 native aliases (in heavy use by other projects) | Collides with the operator's other live work: this project's orchestration would contend for the same accounts, which is precisely what the CRITICAL prompt forbade | `scripts/multitrack/multitrack_alias_orchestrator.sh:179` `DEFAULT_ROSTER="claude1:native claude2:native claude3:native claude4:native deepseek:provider …"`, and `config/multitrack/` does not exist to override it |
 | 3 | **R-03** | Introduce no problems, gaps, shortcomings, weak spots or danger zones | The project is the governance substrate for every other project; 546 open items means downstream projects inherit an unfinished canon | `select status,count(*)` → Queued 489 / In progress 37 / Ready for testing 16 / Reopened 2 / Operator-blocked 2 = 546 open vs 92 closed |
@@ -117,7 +117,7 @@ ranks those four and then the highest-impact PARTIALs, labelled as such rather t
 ### 6.2 Highest-impact PARTIAL (top 16 of 24; the rest are in the TSV)
 
 | Rank | ID | Requirement | The specific gap | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 5 | **R-39** | Decision models must **reduce** token spend and raise throughput, test-confirmed | Measured the opposite in the strict arm: 1121 → 4426 tok (**−294.8 %**, `NOT MET`); only the policy-context arm wins (+14.7 %), and a determinism defect (`routing-04` = `expensive, expensive, cheap`) makes the run `UNMEASURED` for that item | `docs/qa/jev_token_proof_20261204/README.md` |
 | 6 | **R-01** | Pull everything to the latest upstream state, recursively | The local tree is behind on **all 9** upstreams at measurement | `verify_upstream_parity.sh --repo .` → `BEHIND … push owed` ×9, `RESULT: BEHIND-OR-DIVERGED`, exit 1 |
 | 7 | **R-34** | No red or orange badge, all green for the release | Computed facts are all green **but the README users see is stale**: it still renders `twins-2%2F7_current-red` and `readiness-blocked-red` | `compute_badges.sh --check` → `BADGES: MISMATCH`, exit 1 (computed row is `twins-7%2F7_current-green`, `readiness-ready-green`) |

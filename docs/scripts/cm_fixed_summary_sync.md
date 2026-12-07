@@ -1,7 +1,7 @@
 # cm_fixed_summary_sync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-FIXED-SUMMARY-SYNC` |
 | Anchor | §11.4.53 |
 | Script | `scripts/gates/cm_fixed_summary_sync.sh` |

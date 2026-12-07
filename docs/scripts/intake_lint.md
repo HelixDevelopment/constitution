@@ -1,7 +1,7 @@
 # intake_lint.py — read-only content lint for a set of workable items (an intake batch)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:26:00Z |

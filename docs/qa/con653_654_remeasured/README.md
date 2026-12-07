@@ -12,7 +12,7 @@ python3 scripts/validation/git_env_class_census.py
 ```
 
 | | item's claim | measured now |
-|---|---|---|
+| --- | --- | --- |
 | exit | 1 | **1** (FAIL) |
 | unscrubbed | 171 | **328** |
 | members | 979 | 1159 |
@@ -59,7 +59,7 @@ honest RED. It needs its own dedicated pass.
 ## Files
 
 | file | content |
-|---|---|
+| --- | --- |
 | `con653-git-env-class-census.txt` | full census output, FAIL, unscrubbed=328 |
 | `con654-oracle-ratchet-gate.txt` | full gate output, FAIL, files_over_baseline=10 |
 | `con654-files-over-baseline.txt` | the 10 offending files with per-file counts |

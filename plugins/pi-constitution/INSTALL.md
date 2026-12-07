@@ -1,7 +1,7 @@
 # pi-constitution — Installation Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
@@ -195,7 +195,7 @@ Expected output (all green):
 **Constitution governance is healthy.**
 
 | Check | Status |
-|---|---|
+| --- | --- |
 | Submodule | present |
 | Submodule HEAD | ecfb63395d06 |
 | Governance Constitution.md | present |

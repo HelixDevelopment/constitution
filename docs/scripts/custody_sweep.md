@@ -1,7 +1,7 @@
 # custody_sweep.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T19:31:58Z |

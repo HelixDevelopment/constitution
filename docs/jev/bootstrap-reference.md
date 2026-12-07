@@ -1,7 +1,7 @@
 # Jev Bootstrap Wizard Reference — `scripts/jev/bootstrap.sh` (§11.4.281)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-10-07 |
 | Last modified | 2026-11-12T16:54:07Z |
@@ -45,7 +45,7 @@ Interactive when attached to a terminal (prompts on stderr, answers read from `/
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Completed. Degraded states (no endpoints, wiring awaiting consent, toolkit unavailable) are reported on stderr and recorded in the pending stamp; they are not errors. |
 | 2 | Cannot determine / cannot proceed: no TTY without `--non-interactive` (never hangs), usage error, or a hard prerequisite (`jq`) is absent. A 2 is never a pass. |
 | 3 | Operator-required stop: a managed clone has local changes. Nothing is overwritten. |
@@ -58,7 +58,7 @@ Before 2026-11-12 a run that detected endpoints but wired nothing exited 0 and p
 Nothing in this table happens without an explicit yes.
 
 | Action | How consent is given |
-|---|---|
+| --- | --- |
 | Provision: `git clone` / `fetch` / `checkout` of llmctl and claude_toolkit into `$JEV_BOOTSTRAP_HOME` (network, out-of-tree write) | `--allow-clone`, `--yes`, `JEV_BOOTSTRAP_ALLOW_CLONE=1`, `JEV_BOOTSTRAP_CONSENT=1`, or interactive `y`. Without it nothing touches the network: a tool not already present is recorded `source: unavailable` with a reason, the pending stamp says `provision requires consent`, and the exit code stays 0. The post-update hook therefore stays network-free by default. |
 | Run the tools' own installers (llmctl `make install` links `bin/llmctl` into `$PREFIX/bin`; claude_toolkit `scripts/install.sh` links scripts into `~/.local/bin`, edits shell rc files, runs `npm install`, and may `git pull` a sibling checkout) | `--install-tools`, `JEV_BOOTSTRAP_INSTALL_TOOLS=1`, or interactive `y` |
 | Edit agent configuration under the home (`claude_toolkit scripts/jev-setup.sh --agents … --yes`; the claude_toolkit makes its own backups; this repository's own edits keep at most one `*.prejev.<timestamp>` copy per file, mode 0600, and none for a file holding key material) | `--yes`, `JEV_BOOTSTRAP_CONSENT=1`, or interactive `y` |
@@ -118,7 +118,7 @@ JEV_PROBE_CMD=<constitution>/scripts/jev/jev-probe.sh JEV_DETECTION_FILE=<eviden
 ## Environment variables
 
 | Variable | Default | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `JEV_BOOTSTRAP_NON_INTERACTIVE` | unset | Same as `--non-interactive`. |
 | `JEV_BOOTSTRAP_DEFER` | unset | Same as `--defer`. |
 | `JEV_BOOTSTRAP_CONSENT` | unset | Same as `--yes`. |
@@ -150,7 +150,7 @@ All of these hold names or non-secret settings. No variable in this layer carrie
 ## Files written
 
 | File | Content |
-|---|---|
+| --- | --- |
 | `$JEV_EVIDENCE_DIR/jev-detection.json` | Endpoints, absence reason, capacity, tool provenance (replaced atomically). |
 | `$JEV_STATE_DIR/bootstrap.stamp` | Per-stage digests; keeps its first `created_at`; rewritten only when a digest changes. |
 | `$JEV_STATE_DIR/bootstrap.pending` | Present while the bootstrap is deferred or incomplete; removed by a fully completed run. |

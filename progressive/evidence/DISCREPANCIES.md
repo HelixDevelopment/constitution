@@ -1,7 +1,7 @@
 # Discrepancies (measured, not guessed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -39,7 +39,7 @@ sha256 per entry") was a design choice presented as arithmetic. It has been
 tested:
 
 | Measured artifact | Tokens |
-|---|---|
+| --- | --- |
 | old `catalog.json` (per-entry sha256 + line range inline) | 46,861 |
 | new slim `catalog.json` (id, title, one-line description, tags, path) | 21,052 |
 | `rules_manifest.json` (sha256 + line range per rule; read only by verify/validate) | 26,397 |
@@ -80,7 +80,7 @@ import `generate_split.py`). It finds 291 definitions; `catalog.json` holds 289.
 Exactly two ids are only in the independent inventory, none only in the catalog:
 
 | Id | Line | Definition form | Why the catalog misses it |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `§11.4.10.A` | 753 | heading `### §11.4.10.A — Pre-store credential leak audit` | `generate_split.py` `CLAUSE_RE` accepts only digits after `§` and a space/dash next, so the `.A` suffix fails the match |
 | `§11.4.184(I)` | 10300 | bold line `**§11.4.184(I) — HawkScan (DAST) + OWASP ZAP …**` | `BOLD_RE` requires a dash right after the digits, so `(I)` fails the match |
 
@@ -101,7 +101,7 @@ indentation/bullet) and is not a heading or bold-line definition. All 8 ids
 occur only that way, and none is defined anywhere in `Constitution.md`:
 
 | Id | Line(s) | Form |
-|---|---|---|
+| --- | --- | --- |
 | `§11.4.21.2` | 1356 | wrapped-paragraph continuation |
 | `§2` | 2208 | wrapped-paragraph continuation |
 | `§1.1` | 2538, 5383, 7068, 7307 | continuation (2538, 5383, 7068) and list item (7307) |

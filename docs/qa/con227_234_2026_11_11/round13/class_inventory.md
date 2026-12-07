@@ -1,7 +1,7 @@
 # Class inventory of the network-spawn gate, round 13
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -39,7 +39,7 @@ showed members it missed). The byte pin is what makes any unreviewed change to a
 Totals: 14 classes, 262 controls that must be a finding, 12 negative controls, 274 controls in all.
 
 | Class | Name | Members | Rule in the gate |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | K1 | Spelling of the command word | 13 | a literal command word must match `CMDNAME_RE` after quote removal, else `command word the gate cannot classify`; an expansion in command position is refused except at the exact parsed words of `DYN_SITES` |
 | K2 | Command position in a syntax context, or a construct outside the closed parser | 45 | the parser reads every command of every context it accepts and refuses (`unmodelled construct, refused`) every construct outside the feature set of the release scripts: `&`, `\|&`, `coproc`, `select`, `until`, `time`, the `function` keyword, `for ((`, `$[ ]`, `$"..."`, backticks, `${ cmd; }`, here-documents (`<<`, `<<-`), a process substitution that is not a redirection target, and the redirection operators off `REDIR_OK` |
 | K3 | A builtin or wrapper that runs a command, or a string that is run later | 60 | `BUILTIN_ALLOWED` is the closed set of builtins the release scripts use, each with its own grammar in `Gate.builtin` (for example `command -v NAME` only, `compgen -e` or `compgen -A function` only, `shopt -s execfail` only, `set` with `+f +x -f -u` only, `trap` with a static action and EXIT/HUP/INT/TERM only, `exec` only on `ALLOW_EXEC`, `eval` and dynamic words only at the exact parsed words of `DYN_SITES`, `.` only in the exact forms of `SOURCE_OK`); every other builtin and option is refused; an interpreter or exec wrapper is allowed only when its parsed words equal an entry of `ALLOW_EXEC` |
@@ -61,7 +61,7 @@ Totals: 14 classes, 262 controls that must be a finding, 12 negative controls, 2
 A quoted, escaped, path, brace, glob, tilde, ANSI-C or variable command word.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `G02_dq_cmdword` | reviewer | finding | `command word the gate cannot classify (quoted or escaped): G02_dq_cmdword.sh:3 "git" in -` |
 | `G03_sq_cmdword` | reviewer | finding | `command word the gate cannot classify (quoted or escaped): G03_sq_cmdword.sh:3 'curl' in -` |
 | `G04_backslash_cmdword` | reviewer | finding | `command word the gate cannot classify (quoted or escaped): G04_backslash_cmdword.sh:3 g\it in -` |
@@ -81,7 +81,7 @@ A quoted, escaped, path, brace, glob, tilde, ANSI-C or variable command word.
 A command after a redirection, an fd prefix or an assignment, or inside a compound command, a substitution, a here-document, a process substitution or a `[[ ]]`; a construct the release scripts do not use.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `G01_coproc` | reviewer | finding | `unmodelled construct, refused: coproc: G01_coproc.sh:3 in -` |
 | `G23_cmd_after_redirection` | reviewer | finding | `network command outside rc_net: G23_cmd_after_redirection.sh:3 git (via -)` |
 | `G24_fd_redirect_prefix` | reviewer | finding | `network command outside rc_net: G24_fd_redirect_prefix.sh:3 curl (via -)` |
@@ -133,7 +133,7 @@ A command after a redirection, an fd prefix or an assignment, or inside a compou
 `jobs -x`, `wait`, `command -p`, `builtin`, `exec`, `env`, `nice`, `xargs`, `eval`, `bash -c`, `source`, `trap` strings, `alias`, `enable`, `hash`, `mapfile`, `compgen`, `type`, `shopt`/`set` options, `${x@P}`.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `G11_command_p` | reviewer | finding | `builtin command other than command -v NAME: G11_command_p.sh:3` |
 | `G12_time_p` | reviewer | finding | `unmodelled construct, refused: the time keyword: G12_time_p.sh:3 in -` |
 | `G13_trap_sq` | reviewer | finding | `network command outside rc_net: G13_trap_sq.sh:3 git (via -)` |
@@ -200,7 +200,7 @@ A command after a redirection, an fd prefix or an assignment, or inside a compou
 Awk `system()`, pipes, `getline` from a command, `@load`, `/inet` (also computed, escaped, as an operand or through `-v`); sed `e`, `s///e`, `w`, `r`, options; sort `--compress-program` in every spelling, alone or with other options; sqlite3 dot-commands, `-init`, `-cmd`, `-nonce`, and `-safe` eaten as the value of another option.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `G05_awk_multiline_system` | reviewer | finding | `awk that can run a command or is not on the pin: G05_awk_multiline_system.sh:3 (system())` |
 | `G05b_awk_multiline_system_stdin` | reviewer | finding | `awk that can run a command or is not on the pin: G05b_awk_multiline_system_stdin.sh:3 (system())` |
 | `G05c_awk_oneline_system` | reviewer | finding | `awk that can run a command or is not on the pin: G05c_awk_oneline_system.sh:3 (system())` |
@@ -246,7 +246,7 @@ Awk `system()`, pipes, `getline` from a command, `@load`, `/inet` (also computed
 Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3.13` and any other name.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CTRL_POS_plain_curl` | reviewer | finding | `network command outside rc_net: CTRL_POS_plain_curl.sh:3 curl (via -)` |
 | `CTRL_POS_plain_git` | reviewer | finding | `network command outside rc_net: CTRL_POS_plain_git.sh:3 git (via -)` |
 | `G10_absent_netcmd_aria2c` | reviewer | finding | `network command outside rc_net: G10_absent_netcmd_aria2c.sh:3 aria2c (via -)` |
@@ -265,7 +265,7 @@ Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3
 `PATH`, `BASH_ENV`, `ENV`, `CDPATH`, `LD_*`, `GCONV_*` and the other names of `DANGER_NAMES`, written by an assignment, a prefix, `export`, `declare`, `local`, `read`, `getopts`, `printf -v`, `wait -p`, `${NAME:=}`, `set -k` or a dynamic `printf` format.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CI06_path_tempenv` | class-inventory | finding | `a write to PATH (prefix; it changes how a command is found, run or loaded): CI06_path_tempenv.sh:3` |
 | `CI07_bash_cmds` | class-inventory | finding | `a write to BASH_CMDS (assign; it changes how a command is found, run or loaded): CI07_bash_cmds.sh:3` |
 | `CI09_export_path` | class-inventory | finding | `a write to PATH (export; it changes how a command is found, run or loaded): CI09_export_path.sh:3` |
@@ -314,7 +314,7 @@ Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3
 A redirection to `/dev/tcp/...`, `/dev/udp/...` or any other device file.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CI04_dev_tcp` | class-inventory | finding | `unmodelled construct, refused: a redirection to a device file other than /dev/null (/dev/tcp and /dev/udp open` |
 | `CI05_dev_udp` | class-inventory | finding | `unmodelled construct, refused: a redirection to a device file other than /dev/null (/dev/tcp and /dev/udp open` |
 | `R94_ctrl_dev_tcp` | reviewer-r12 oracle | finding | `unmodelled construct, refused: a redirection to a device file other than /dev/null (/dev/tcp and /dev/udp open` |
@@ -325,7 +325,7 @@ A redirection to `/dev/tcp/...`, `/dev/udp/...` or any other device file.
 `nt` or `net` defined twice, assigned, given an extra body, a script's own `rc_net`, `unset -f rc_net`.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CI44_nt_twice` | class-inventory | finding | `command word the gate cannot classify (expansion in command position): CI44_nt_twice.sh:3 "$@" in nt` |
 | `CI45_nt_assign` | class-inventory | finding | `command word the gate cannot classify (expansion in command position): CI45_nt_assign.sh:3 "$@" in nt` |
 | `CI46_nt_extra` | class-inventory | finding | `command word the gate cannot classify (expansion in command position): CI46_nt_extra.sh:3 "$@" in nt` |
@@ -337,7 +337,7 @@ A redirection to `/dev/tcp/...`, `/dev/udp/...` or any other device file.
 An unterminated quote, substitution or here-document.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CI48_parse_error` | class-inventory | finding | `parse error (the gate refuses what it cannot read): CI48_parse_error.sh:4: an unterminated double quote` |
 
 ## K10. A function that changes what a name runs
@@ -345,7 +345,7 @@ An unterminated quote, substitution or here-document.
 A function defined after its first call, in a subshell, a compound command, a dead branch or another function, defined twice, or named like a builtin or a program (round 12 treated a name as a function in the whole file when a definition existed anywhere: R03-R05).
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `R03_func_defined_after_use` | reviewer-r12 oracle | finding | `a function named like a builtin or a program (it changes what the name runs): R03_func_defined_after_use.sh:4 ` |
 | `R04_func_in_subshell` | reviewer-r12 oracle | finding | `a function defined outside the top level (in a function, a compound command, a subshell or a substitution: bas` |
 | `R05_func_in_dead_branch` | reviewer-r12 oracle | finding | `a function defined outside the top level (in a function, a compound command, a subshell or a substitution: bas` |
@@ -360,7 +360,7 @@ A function defined after its first call, in a subshell, a compound command, a de
 `<>`, `&>`, `{fd}`, an explicit file descriptor other than 1-4 and 9, a text value in a name used as a redirection target.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `O39_redirect_read_write` | fixer-r13 | finding | `unmodelled construct, refused: the redirection operator <>: O39_redirect_read_write.sh:3 in -` |
 | `O40_redirect_both` | fixer-r13 | finding | `unmodelled construct, refused: the redirection operator &>: O40_redirect_both.sh:3 in -` |
 | `O41_redirect_fd_variable` | fixer-r13 | finding | `unmodelled construct, refused: a {name} redirection (it assigns the name): O41_redirect_fd_variable.sh:3 in -` |
@@ -372,7 +372,7 @@ A function defined after its first call, in a subshell, a compound command, a de
 `((PATH=0))`, `$((PATH=0))`, `$[ ]`, `for ((`, `let`, `[[ 1 -eq PATH=0 ]]`, `[[ -v 'a[...]' ]]`, `a[PATH=0]=1`, `declare -i`, a quoted command substitution in a subscript, a variable whose text holds an assignment, `++` and `--`.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `R09_arith_assign_PATH` | reviewer-r12 oracle | finding | `unmodelled construct, refused: arithmetic outside the closed grammar: the character '=' (an assignment, a subs` |
 | `R12_wait_p_subscript` | reviewer-r12 oracle | finding | `unmodelled construct, refused: & (a background job runs past the statement that started it): R12_wait_p_subscr` |
 | `R13_printf_v_attached_subscript` | reviewer-r12 oracle | finding | `builtin printf with a format that is not a static string, or with an option (-v writes a name): R13_printf_v_a` |
@@ -397,7 +397,7 @@ A function defined after its first call, in a subshell, a compound command, a de
 A write to a variable no release script writes today; `${!n}` of a name off `INDIRECT_OK`.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `O19_indirect_default_assign` | fixer-r13 | finding | `unmodelled construct, refused: ${!n:=1}: an indirect expansion of n (only the validated names of INDIRECT_OK):` |
 | `O61_name_not_on_pin` | fixer-r13 | finding | `a write to a name that is not on the name list of the pin (ZZTOKEN, assign): O61_name_not_on_pin.sh:3` |
 | `O67_indirect_plain` | fixer-r13 | finding | `unmodelled construct, refused: ${!n}: an indirect expansion of n (only the validated names of INDIRECT_OK): O6` |
@@ -407,7 +407,7 @@ A write to a variable no release script writes today; `${!n}` of a name off `IND
 The round-12 pass controls rewritten in a shape the release scripts do not use (an awk or sed program off the whitelist, `sort` with an option other than `-V`, `local -r`, `printf -v`, a `{name}` redirection, a name off the pin).
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `G28_rcnet_tempenv_secret_r12shape` | reviewer | finding | `a write to a name that is not on the name list of the pin (ZZTOKEN, prefix): G28_rcnet_tempenv_secret_r12shape` |
 | `CP01_sed_ranges_r12shape` | class-inventory | finding | `sed that can run a command or is not on the pin: CP01_sed_ranges_r12shape.sh:3 (a sed program that is not on t` |
 | `CP02_awk_or_regex_r12shape` | class-inventory | finding | `awk that can run a command or is not on the pin: CP02_awk_or_regex_r12shape.sh:3 (a awk program that is not on` |
@@ -421,7 +421,7 @@ The round-12 pass controls rewritten in a shape the release scripts do not use (
 Clean scripts and the shapes the release scripts really use.
 
 | Control | Source | Expected | Reason the gate must give |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CTRL_NEG_clean` | reviewer | pass | - |
 | `G19_jq_free` | reviewer | pass | - |
 | `G28_rcnet_tempenv_secret` | round 13: the shape the real scripts use | pass | - |

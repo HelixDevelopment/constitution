@@ -1,7 +1,7 @@
 # Jev activation — WORK_LOG
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -75,7 +75,7 @@ on Pi agents with the substrate honestly labelled.
 
 ### Landed on `main` during this cycle (each pushed to all 9 upstreams, verified CURRENT)
 | Commit | What |
-|---|---|
+| --- | --- |
 | 3f70f795 | temp hygiene: subshell-safe registration, `$BASHPID` re-raise, caller-trap chaining, 3-part leak oracle, sweep guard |
 | 1d8d6088 | Jev bundle round-2: calibration-state contract, shared row selection, bounded hook, honest live test, rank precedence, OpenRouter key guard, unguarded `rm -rf` loop |
 | c862ed32 | governance self-detection (extension + resolver + runtime pointer + `pi_ran` + manifest gate roster check) |
@@ -164,7 +164,7 @@ rostered human, and CON-615's missing normative text.
 **Landed while the operator was away**
 
 | commit | what |
-|---|---|
+| --- | --- |
 | `af9bdc40` | lumen root cause corrected: TWO producers, EOF→exit-1 mechanism |
 | `0bde982a` | CON-618 model-segment switch, DEFAULT OFF |
 | `601775b1` → `fa638396` | my duplicate badge tool, then its deletion and the retraction of its premise |
@@ -203,7 +203,7 @@ ratchet PASS · gate-ledger ratchet PASS (391 unimplemented < 394 baseline) · e
 **What changed since the second entry**
 
 | commit | what |
-|---|---|
+| --- | --- |
 | `4c46a50e` | §11.4.44 headers on `Issues.md` and `Fixed.md` — parser-safe and generator-preserved (both proved on copies FIRST). `update_readme_doc_links.sh --check` is rc 0 for the first time in this repo's history |
 | `b34cab58` | CONTINUATION rev 9, revision header bumped by the newly landed `doc_revision_bump.sh` (dogfooded on a real document, not just fixtures) |
 | `b984b542` | manifest 1 125 → 1 128 rows for the cycle's new test files; `--verify-manifest` back down to the ONE operator-owned problem |

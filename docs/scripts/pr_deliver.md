@@ -1,7 +1,7 @@
 # pr_deliver.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05 |
@@ -52,7 +52,7 @@ any state → refused | blocked | failed        (terminal for that run; `recover
 ```
 
 | Step | Subcommand | Reads back |
-|---|---|---|
+| --- | --- | --- |
 | S0 preflight | `preflight` | repo reachability, credential, base branch, merge method, protection, drift, tree, mergeability |
 | S1 branch | `create` | the task branch on the remote (`git ls-remote`), a merged-but-present branch is refused |
 | S2 change | (outside the engine) | — |
@@ -133,7 +133,7 @@ of the real decision: every refusal above still fires under `--dry-run`.
 ## Exit codes (closed set)
 
 | Code | Word | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `OK` / `READY` / `NO-OP` | the step ran and its effect was read back (or a NO-OP that needed no effect) |
 | 1 | `FAIL` | the step ran and the provider or local git contradicted the requested outcome |
 | 2 | `USAGE` | bad arguments, unknown subcommand |

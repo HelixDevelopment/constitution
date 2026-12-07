@@ -1,7 +1,7 @@
 # Tasks — 002 v77 efficiency & closure
 
 | Field | Value |
-| --- | --- | |
+| --- | --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Plan** | `specs/002-v77-efficiency-closure/plan.md` |

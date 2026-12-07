@@ -1,7 +1,7 @@
 # Status summary archive -- QWEN.md
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-27 |
 | Last modified | 2026-10-27T18:54:39Z |

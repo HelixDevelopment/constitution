@@ -10,7 +10,7 @@ fixtures; the tool itself is T068, a later, separate task (Producer != Verifier,
 ## Shared content (referenced by every scenario below)
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `gate_script.sh` | the fixture gate's script; its **bytes** are DEC-07 key component 1 |
 | `evidence.txt` | the fixture evidence artefact a `put --evidence <path>` records |
 | `inputs/a.txt` | observed input #1, content `alpha-observed-input-000000000\n` |
@@ -80,7 +80,7 @@ override).
 ## Scenarios
 
 | Directory | Contract row / clause | Kind | Assertion |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `unchanged_hit/` | tasks.md T051 "golden: unchanged inputs → hit" | golden-good | identical put/get envelopes ⇒ HIT |
 | `vc_one_byte_flip/` | contract RED fixtures table row `vc_one_byte_flip`; FR-007 | golden-bad | one observed input's recorded sha256 differs between put and get ⇒ MISS; the stale PASS is absent from `get`'s output |
 | `vc_key_completeness_drop/` | tasks.md T051 "golden-bad: a key omitting one traced input is refused by the key-completeness check" | golden-bad | `get`'s `observed_inputs` list is missing one entry `put`'s list had ⇒ MISS |

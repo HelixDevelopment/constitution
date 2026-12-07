@@ -1,7 +1,7 @@
 # Pull-request delivery engine — operator guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05 |
@@ -61,7 +61,7 @@ Each arrow is one subcommand. Each arrow **reads its effect back**; no step trus
 ### Who does what
 
 | Actor | Does | Must not be |
-|---|---|---|
+| --- | --- | --- |
 | the delivering agent | `create`, and `merge` once the verdicts exist | the reviewer of its own work (§11.4.240/§11.4.249) |
 | the independent reviewer agents (≥ `review_fanout_min`) | produce the verdict file, then `review --reviewer <name>` | the author |
 | the conductor / loop | decide when to dispatch reviewers, and call `recover` | — |
@@ -197,7 +197,7 @@ bash scripts/pr/selftest_mutations.sh  # 24 mutants, each must be killed
 ## 5. Exit codes
 
 | Code | Word | What to do |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `OK` / `READY` / `NO-OP` | nothing; the effect was read back |
 | 1 | `FAIL` | read `REASON:`: the provider or git contradicted the request. Fix the cause, then `recover` |
 | 2 | `USAGE` | fix the arguments |
@@ -214,7 +214,7 @@ Every code and every `REASON:` value is listed in `docs/scripts/pr_deliver.md`.
 `recover` reads the journal and the provider state and continues from wherever the run stopped. The matrix:
 
 | What you see | State in the journal | What `recover` does |
-|---|---|---|
+| --- | --- | --- |
 | a branch on the remote, no pull request | `pushed` or earlier | reports "create resumes it"; run `create` (adopts the branch, opens **one** pull request) |
 | a pull request, no review | `pr_opened` | reports the task as parked; the reviewer fan-out must run |
 | reviews done, no GO | `reviewed` | posts the GO when the quorum is met, then merges |
@@ -232,7 +232,7 @@ request it did not open. A pull request with no live journal older than the decl
 ## 7. Provider support
 
 | Provider | Read | Write (create/merge/delete) | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GitHub | `gh api` / `gh pr` | `gh pr create`, `gh pr merge --merge --match-head-commit`, `gh api -X DELETE` | **measured on this host**: create, merge and branch-delete all proved; an author APPROVE answers 422 by platform policy |
 | GitLab | REST (`curl` + `GITLAB_TOKEN`) | REST: `POST /merge_requests`, `PUT .../merge` with `sha=` | REST only — `glab` is broken on this host before it parses an argument. The merge **write** is UNCONFIRMED-live (no MR was ever merged here) |
 | Gitea / Forgejo | REST | REST | reads proved on the host (repo, permissions, branch protection); the **write** verbs are UNCONFIRMED-live |

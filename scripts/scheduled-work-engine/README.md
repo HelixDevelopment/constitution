@@ -13,7 +13,7 @@ verify-before-report). It is the backing infrastructure for the
 ## Surfaces (one implementation, multiple transports)
 
 | Surface | Transport | Entry |
-|---|---|---|
+| --- | --- | --- |
 | REST | HTTP/3 (QUIC) + h2/h1 fallback, brotli | `serve` → `/api/v1/...` |
 | MCP | HTTP/3 + h2/h1 (JSON-RPC 2.0) | `serve` → `POST /mcp` |
 | MCP | stdio (Claude Code plugin) | `mcp-stdio` |
@@ -47,7 +47,7 @@ SWQ_ADDR=127.0.0.1:8787 ./bin/scheduled-work serve
 ### Configuration (env — §11.4.28 decoupling: no hardcoded consumer data)
 
 | Var | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SWQ_ADDR` | `127.0.0.1:8787` | listen address (TCP for h1/h2, UDP for h3) |
 | `SWQ_DB` | `./scheduled_work.json` | JSON store path |
 | `SWQ_TLS_CERT` / `SWQ_TLS_KEY` | (self-signed dev) | production TLS pair |
@@ -57,7 +57,7 @@ SWQ_ADDR=127.0.0.1:8787 ./bin/scheduled-work serve
 ## REST API
 
 | Method | Path | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET`  | `/healthz` | liveness + item count |
 | `POST` | `/api/v1/items` | create `{title, description?, status?, due_at?, tags?, source?, notes?}` |
 | `GET`  | `/api/v1/items?status=` | list (effective-status filter, incl. `overdue`) |

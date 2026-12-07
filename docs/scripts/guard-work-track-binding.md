@@ -1,7 +1,7 @@
 # guard-work-track-binding.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-11 |
 | Last modified | 2026-12-04T14:04:07Z |
@@ -88,7 +88,7 @@ echo '{"tool_name":"Agent","tool_input":{"description":"(T1/main - claude4) ATM-
 ## Behaviour matrix
 
 | Situation | Result |
-|---|---|
+| --- | --- |
 | A `group_paths`-owned file staged on a branch ≠ its group's `destination` | **BLOCK (exit 2)** |
 | A ticket dispatched onto a label `(branch, track)` ≠ its group's canonical pair | **BLOCK (exit 2)** |
 | Correctly-placed commit / dispatch | allow (exit 0) |

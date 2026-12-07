@@ -1,7 +1,7 @@
 # Constitution Command Manual — `scripts/constitution_cmd/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -62,7 +62,7 @@ constitution_cmd.sh --args-file PATH
 ## Subcommand table
 
 | Subcommand | What it does | Delegates to |
-|---|---|---|
+| --- | --- | --- |
 | `status` | layout, pinned version, latest local release tag, Jev state | own + `jev-status.sh` |
 | `update [--check\|--dry-run] [--ref REF]` | report whether an update exists. `--check` is the **default**; nothing here ever applies an update | `scripts/update_constitution.sh` |
 | `doctor` | read-only diagnosis: layout, registry row, shims, drift, skill link, hooks, collisions with user `/constitution` commands | own (writes a throw-away tree under `mktemp`) |
@@ -107,7 +107,7 @@ The file is deleted after use. Nothing else in the directory is touched.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the subcommand succeeded |
 | `1` | failure, or the requested thing was not found |
 | `2` | usage error, or an argument was rejected (control characters, bad `anchors N`, unimplemented subcommand) |
@@ -121,7 +121,7 @@ indistinguishable, and the remedies differ completely.
 ## Timeouts
 
 | Variable | Range | Default | Covers |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CONSTITUTION_CMD_GATE_TIMEOUT` | 1..600 s | 120 | one `gates run` |
 | `CONSTITUTION_CMD_EXT_TIMEOUT` | 1..600 s | 300 | every `extensions` subcommand |
 | `CONSTITUTION_CMD_USER_HOME` | — | `$HOME` | read-only; used to look for user `/constitution` commands when detecting collisions |
@@ -145,7 +145,7 @@ consent on the operator's behalf.
 ## Security posture
 
 | Property | How |
-|---|---|
+| --- | --- |
 | No `eval` | arguments are never re-parsed as code |
 | Allow-listed arguments | unknown shapes are refused before dispatch |
 | Control characters refused | exit 2, with the reason on stderr |

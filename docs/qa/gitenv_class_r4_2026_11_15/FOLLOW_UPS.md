@@ -1,13 +1,13 @@
 # Follow-ups (round 4, gitenv class)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-05T12:45:05Z |
 | Status | active |
 | # | Item | Why it is open |
-|---|---|---|
+| --- | --- | --- |
 | F1 | RESOLVED (merge_main/): origin/main merged twice (464cd498, then 584c287e) with merges only | Six plus one conflicts resolved with both sides kept; 17 main-only members scrubbed, 51 justified rows; census PASS with tracked=accounted=6113 and unclassified=0; two merge regressions found and fixed (test_timeout_tty.sh trailing-comment reachability, X15 STALE). See merge_main/README.md. |
 | F2 | Labeler under a caller GIT_DIR | `scripts/multitrack/track_branch_label.sh` is scrubbed, so its label describes the cwd while the guard fallback describes GIT_DIR. Decide whether the labeler also follows the caller, then re-run B4_guard_label against the labeler path. |
 | F3 | Reviewer mutants RV1 to RV3 survive | They hide git behind names the text census cannot see (no letters `git` on the line). Documented boundary; closing it needs a runtime instrument, not a text rule. |

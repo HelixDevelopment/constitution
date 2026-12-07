@@ -1,7 +1,7 @@
 # Alias switching — exact semantics (reference for the label-sync skill)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-12 |
 | Last modified | 2026-10-12T12:30:14Z |

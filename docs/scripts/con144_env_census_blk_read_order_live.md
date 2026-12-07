@@ -1,7 +1,7 @@
 # con144_env_census_blk_read_order_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T01:15:49Z |

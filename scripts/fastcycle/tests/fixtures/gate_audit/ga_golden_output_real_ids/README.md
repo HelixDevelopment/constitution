@@ -24,7 +24,7 @@ pipeline that would silently discard them, the exact §11.4.201(7)(c)
 footgun this project's constitution documents):
 
 | id  | classification | real exit code (at authoring time) |
-|-----|-----------------|:-----------------------------------:|
+| --- | --- | --- |
 | 162 | executing        | 1 (FAIL — anchor-block divergence)  |
 | 167 | executing        | 1 (FAIL — 55 carriers missing §11.4.167; this file is a STANDALONE near-duplicate of 162's logic, NOT a thin-wrapper via the shared engine — still genuinely `executing`, just a different code shape, itself a candidate §11.4.251 finding gate_audit's DUPLICATE-detection sub-feature should surface, though this fixture only asserts classification, not duplicate-pairing) |
 | 176 | executing        | 0 (PASS)                             |

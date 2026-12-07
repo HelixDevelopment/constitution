@@ -1,7 +1,7 @@
 # tune_pi_render_budget.sh — bound Pi's transcript render cost
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T08:48:48Z |
@@ -70,7 +70,7 @@ rather than trusting a report-only exit status.
 Exactly two keys, and nothing else:
 
 | Key | Value | Why |
-|---|---|---|
+| --- | --- | --- |
 | `hideThinkingBlock` | `true` | the single biggest measured win (95% → 38%); a pure render flag, effective immediately |
 | `compaction.enabled` | `true` | was false, which let the transcript reach 40.5 MB; it bounds every FUTURE session |
 

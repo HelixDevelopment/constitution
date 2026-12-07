@@ -1,7 +1,7 @@
 # Sync upstreams, review round 3: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T20:26:13Z |
@@ -42,7 +42,7 @@ output has the declared shape. A signal, a status outside the set (126, 127, 128
 run is `BLIND` (exit 6), or `INCONCLUSIVE` (exit 5) when every unresolved call only ran out of time.
 
 | Line | Git call (constant prefix) | ok | want | Covered by |
-|---:|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 407 | `rev-parse --verify -q HEAD^{commit}` | 0,1 | yes | faults (sigkill, rc77, garbage), unit |
 | 412 | `merge-base --is-ancestor` | 0,1 | — | faults (sigkill, rc77) |
 | 418 | `rev-list --left-right --count` | 0 | yes | faults (all three) |
@@ -83,7 +83,7 @@ for M72.
 ## Class I-2: process spawn and signal sites
 
 | Site | Function | Rule (gate `CM-SYNC-UPSTREAMS-FF-ONLY`, AST) |
-|---|---|---|
+| --- | --- | --- |
 | `subprocess.Popen(git_argv(git_bin, repo, checked), ...)` | `proc_run_git` (line 264) | the only `Popen`; argv is `git_argv(git_bin, repo, checked)`; `checked` is bound once from `check_git_args(args)` before it and `args` is never rebound |
 | `os.getpgid(p.pid)`, `os.killpg(pgid, signal.SIGKILL)` | `proc_kill_group` (lines 295, 300) | the only `killpg`, under an `if` whose test contains `pgid > 1` (§11.4.263) |
 
@@ -100,7 +100,7 @@ of which the gate must classify correctly.
 ## Class I-3: write paths
 
 | Write | Caller | Guard (`write_git`, in order) |
-|---|---|---|
+| --- | --- | --- |
 | `merge --ff-only <sha>` | fast-forward of a repository (line 847) | 0 no unresolved call for this repository; 1 status re-read must answer and be empty, no merge/rebase/cherry-pick/revert/bisect in progress; 2 `clobber_guard` (no ignored file the target tree would overwrite); 3 the write |
 | `checkout --quiet --detach <sha>` | follow-pin of a submodule (line 1020) | the same guard |
 | `checkout` then `add -- <path>` | advance-pin (line 860) | the same guard, plus: the parent index must still record the gitlink read earlier |
@@ -124,7 +124,7 @@ was written.
 ## Class I-4 and S-1: redaction and environment
 
 | Site | What is redacted / scrubbed | Covered by |
-|---|---|---|
+| --- | --- | --- |
 | `strip_userinfo` (line 182) | every `scheme://user:secret@host` token cut at the LAST `@` before the host | unit (adversarial shapes: `@` in the password, several `@`, percent-encoding, no scheme), gate RED table (8 shapes), gate meta-test case S1-REDACT, harness mutant M08 (killed by unit) |
 | `redact` (line 206) | userinfo plus token-shaped strings | unit, security |
 | remote name / URL (lines 534, 538) | token-shaped remote names (n-2) and URLs | security, unit, hardening; K05 (URL written unredacted) killed by hardening, the only suite that asserts the backstop found nothing for a credential URL |

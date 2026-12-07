@@ -25,7 +25,7 @@ scope here — see `test_gate_shard_red.sh` (T055) for that.
 ## Scenarios
 
 | Directory | Kind | Proves |
-|---|---|---|
+| --- | --- | --- |
 | `go_ordered_planted_fail_first/` | golden | `--order history-cost` executes/reports the planted-fail gate FIRST despite it being declared last (the literal task-text claim). |
 | `go_negctrl_already_first/` | negative control | When the ranked-first gate is ALREADY declared first, ordering is a correct no-op, not a vacuous behaviour. |
 | `go_determinism_identical_results/` | determinism | The final `results` verdict set (sorted by `gate_id`) is byte-identical whether `--order history-cost` is given or omitted — ordering changes only run/report SEQUENCE, never the substantive outcome. |

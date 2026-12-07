@@ -1,7 +1,7 @@
 # CON-402 audit fallout, round 3: follow-up items and honest boundaries
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -24,7 +24,7 @@ gate-logic (hermetic tests of a census and of test layers), not a live product r
 Measured 2026-11-17 on GNU bash 5.3.9 (`fu1/fu1_probe_r3.txt`, `fu1/fu1_probe_r3_combo.txt`):
 
 | inherited state (set before the file runs) | no prefix | `unset -v _ge_v;` | `unset -n _ge_v;` | `unset -n _ge_v; unset -v _ge_v;` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `declare -n _ge_v=wt_path` (nameref) | wt_path kept | **wt_path unset** | wt_path kept | wt_path kept |
 | `declare -l _ge_v` (no value) | **wt_path unset** | wt_path kept | **wt_path unset** | wt_path kept |
 | DEBUG trap (`set -T`) | **unset** | **unset** | **unset** | not measured; a trap runs before every command |

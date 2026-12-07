@@ -1,7 +1,7 @@
 # Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [Safety](#safety)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | bundle `cgs8/fullsuite_fixes_r8.bundle` (sha256 bf489eac058b9569f1a477a6efdd1e07457ee03f9bcf4d39f2a393b908328ad5, I computed it), head `4118f145` on `4fab8014` |
 | Items | CON-031, CON-152, CON-157, CON-161 (the fc_require_items line) |
 | Reviewer | independent subagent, not the author. Model: Opus 5.5, the model the harness reports for this session. Effort: UNVERIFIED, because this dispatch path does not report it (section 11.4.231(F.2)) |
@@ -33,7 +33,7 @@ Section 11.4.276 state, stated plainly: round 8 is above the hard ceiling of 7 i
 ## Suites (measured on head `4118f145`, this session)
 
 | Suite | Result |
-|---|---|
+| --- | --- |
 | `test_consumer_required_helper.sh` (bash and dash) | SUMMARY 351 pass / 0 fail, rc 0, 1m54s |
 | `test_consumer_required_mutations.sh` (hand table + cheap sweep check) | sweep check: generated=169 registered=21 stale=0 uncovered=0; baseline 338/0; **42/42 killed**, rc 0 |
 | Sweep, param class (25) + the 21 registered keys, through `sweep.py run` | baseline passes; killed 22, survived 21, invalid 0, timeout 0; **the survivors are exactly the 21 registry keys** (diff empty) |
@@ -44,7 +44,7 @@ I did not re-run the full 169-mutant sweep. The helper's code is unchanged in th
 ## Round-7 findings
 
 | Finding | State | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | CR7-1 (L26 WAL) | **closed** | I rebuilt the fixture with the author's own commands. The main file holds 0 bytes matching `ATM-5` and the `-wal` holds 1. The header bytes 18/19 are 2/2, which marks WAL mode. The main file copied alone reads `CON-1` (sqlite3 CLI and Python `mode=ro`), and the main file plus the `-wal` reads `CON-1,ATM-5`. So the fixture really is WAL-only. RV7-4 (`immutable=1`) is killed by L26 in bash and dash. RV7-11 (`nolock=1`) is killed by the side-file leg |
 | CR7-2 (L27) | **closed** | Row `from-items-sample.2` was removed from the registry. Hand row CR7-2 is killed by `l27_kcol.db` in bash and dash |
 | CR7-3 (guide) | **closed** | The guide sentence names both CON-047 rows with signature `reason:rc_3+tracked`. That matches `config/full_suite_known_failures.tsv`, and it matches `run_full_suite.py:2980-2990`: at least one `[tracked]` token is required, and every such token must name CON-047 |
@@ -66,7 +66,7 @@ The 18 older rows were attacked in round 7 with 16 fixtures each, and the helper
 ## My mutants (section 11.4.194(6)(d)), all outside the sweep catalogue
 
 | Id | Class | Edit | Helper suite | Probe against head |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | M1 | path word splitting | `[ -e "$_fcr_abs" ]` -> unquoted | killed (12) | — |
 | M2 | command substitution | `$(cd "$(dirname "$0")/...` -> inner `$(dirname "$0")` unquoted | killed (18) | — |
 | **M3** | locale / character class | the rest of the prefix `*[!A-Z0-9]*` -> `*[![:alnum:]]*` | **survives 338/0** | `AtM-5` on a foreign register: head exits 2 (usage error); M3 SKIPs 77 (bash and dash) |

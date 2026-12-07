@@ -1,7 +1,7 @@
 # pi-constitution — Usage Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
@@ -32,7 +32,7 @@ need to invoke anything.
 ### What it checks
 
 | Check | What it means |
-|---|---|
+| --- | --- |
 | Submodule present | `submodules/constitution` exists on disk |
 | Submodule HEAD | The git commit the submodule points to |
 | Governance files | `Constitution.md`, `CLAUDE.md`, `AGENTS.md` all present |
@@ -113,7 +113,7 @@ Any bash command that references Constitution governance is intercepted by the
 `tool_call` hook. Patterns that trigger interception:
 
 | Pattern | Example |
-|---|---|
+| --- | --- |
 | `submodules/constitution` | `git -C submodules/constitution pull` |
 | `Constitution.md` | `cat submodules/constitution/Constitution.md` |
 | `CLAUDE.md` | `edit submodules/constitution/CLAUDE.md` |
@@ -218,7 +218,7 @@ git -C submodules/constitution pull  # now succeeds without interception
 The `pi-constitution.audit` custom message contains:
 
 | Section | Contents |
-|---|---|
+| --- | --- |
 | Header | `## pi-constitution audit` |
 | Submodule | `present` or `MISSING` |
 | HEAD | Short SHA (first 12 chars) |
@@ -234,7 +234,7 @@ The `pi-constitution.audit` custom message contains:
 Each `pi-constitution.triage` custom message has:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `content` | Human-readable: `Constitution triage: <code> — <message>` |
 | `details.code` | Deterministic triage code |
 | `details.layer` | Always `"extension"` |

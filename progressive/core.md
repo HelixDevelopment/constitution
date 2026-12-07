@@ -1,7 +1,7 @@
 # Helix Constitution — lean core (Layer 1)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -72,7 +72,7 @@ canonical source of truth and is never replaced by this core.
 ## How to use this layer
 
 | Need | Action |
-|---|---|
+| --- | --- |
 | A specific rule | `load_rule("§11.4.141")` or read `progressive/rules/11.4.141.md` |
 | A topic | `search_constitution("host safety")` → anchor ids, then `load_rule` |
 | The full anchor list | `list_anchors()` (optionally by tag) |

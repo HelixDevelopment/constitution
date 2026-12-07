@@ -1,7 +1,7 @@
 # Verification evidence — two "Ready for testing" items verified on the current tree
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T01:00:00Z |

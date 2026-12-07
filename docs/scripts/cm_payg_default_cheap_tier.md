@@ -1,7 +1,7 @@
 # cm_payg_default_cheap_tier.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T12:02:50Z |

@@ -1,7 +1,7 @@
 # cm_continuum_resume_engine_present_mutation_test.sh — the §1.1 proof for the §11.4.207 resume engine's four structural invariants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:29:00Z |

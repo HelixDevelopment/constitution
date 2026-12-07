@@ -1,7 +1,7 @@
 # codegraph_mcp_health — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:03:59Z |
@@ -57,7 +57,7 @@ The agent platform reported `Failed to reconnect to codegraph: MCP error -32000:
 measured, neither was noticed by any gate:
 
 | Cause | Evidence (reference consumer's pack `qa-results/codegraph_fix_20261027/`) | Check that now sees it |
-|---|---|---|
+| --- | --- | --- |
 | **A. Upstream shape drift.** The npm package moved 1.6.0 to 1.6.2; the read-only runner patch ([mcpro1](mcpro1.md)) anchored on the 1.6.0 code and refused (`anchor ... occurs 0x`); the sanctioned wrapper exited 5 in 0.11 s with an empty stdout, so the client saw EOF. | `rc2_project_mcp_wrapper/`, `20_baseline_tests_RED_on_1.6.2.txt` | H3 (the refusal, named) and H8 (the client-visible EOF) |
 | **B. A stock `serve --mcp` daemon blocked on a very large tree.** `codegraph_status` took 82-85 s, the daemon log held 615 `Main thread unresponsive ... killing the wedged process` watchdog kills before this investigation (about one restart per six minutes until 2026-10-19; four more were induced by the investigation's own reproductions), and every kill lands 60.08 s after the matching `Listening` line. | `rc1_stock_serve_mcp/`, `92_stock_cmd_after_reindex.txt`, `93_stock_daemon_startup_profile.txt`, `94_stock_daemon_main_thread_profile.txt` | H6 (evidence) and H7 (the stock entry in a user-scope config) |
 
@@ -92,7 +92,7 @@ Files: `30_stock_E0_control`, `31_stock_E1_nowatch`, `33_stock_experiments_summa
 environment differs.
 
 | Measure | E0 stock default | E1 stock + `CODEGRAPH_NO_WATCH=1` |
-|---|---|---|
+| --- | --- | --- |
 | Window observed | 207.3 s | 164.1 s |
 | `initialize` answered | 0.16 s | 0.18 s |
 | Tools listed | 1 (`codegraph_explore`) | 1 (`codegraph_explore`) |
@@ -156,7 +156,7 @@ Files: `14_walk_bench_sim_exclude.json`, `14_walk_bench_candidate.json`, `35_wal
 `codegraph.json` exclude list placed in front of the matcher.
 
 | Case | Patterns placed in front | Matcher build | Walk | Directories visited | Build + walk |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | baseline (no project config) | 0 | 9.3 s | 240.0 s, did not finish | 49,110 | not finished |
 | 182 patterns (the intent recorded in the dead `.codegraph/config.json`) | 182 | 9.6 s | 63.1 s | 11,747 | 72.7 s |
 | derived candidate | 256 | 9.1 s | 51.9 s | 9,682 | 61.0 s |
@@ -220,7 +220,7 @@ codegraph_mcp_health.py [--project DIR] [--mcp-json FILE] [--expect-version V | 
 ```
 
 | Flag | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `--project DIR` | cwd | Project root; its `.mcp.json` and `.codegraph/` are inspected |
 | `--mcp-json FILE` | `<project>/.mcp.json` | Server declaration to probe |
 | `--expect-version V` / `--pin FILE` | pin file if present | Version the runner patch was proven against; a mismatch with the first `codegraph` on PATH is a FAIL (H2) |
@@ -238,7 +238,7 @@ codegraph_mcp_health.py [--project DIR] [--mcp-json FILE] [--expect-version V | 
 Each prints `HEALTH <id> PASS|FAIL|WARN|SKIP <text>`; the last line is `SUMMARY fail=N warn=M`.
 
 | Id | Asserts | FAIL / WARN condition |
-|---|---|---|
+| --- | --- | --- |
 | H1 | The project declares a `codegraph` server; prints the exact command and args that will be spawned | none declared (FAIL) |
 | H2 | Effective `codegraph` on PATH equals the pin; duplicate installs on PATH are listed | version mismatch (FAIL); a second install on PATH (WARN, e.g. the standalone 1.6.0 behind the npm 1.6.2) |
 | H3 | The wrapper's `--dry-run` resolves a receipt-valid read-only runner for the INSTALLED version | a REFUSED patch (FAIL, names the anchor); a live writer makes it BUSY (WARN, exit 4) |
@@ -259,7 +259,7 @@ Idempotent, reversible, logged to `<project>/.codegraph/index_runs/health_heal.l
 deletes the database, never writes a database that has a live holder.
 
 | Action | What it does | Refuses when |
-|---|---|---|
+| --- | --- | --- |
 | A1 | Moves provably-stale lock/pid/socket files aside into `.codegraph/index_runs/health_reaped_<timestamp>/` (holder dead, or alive but not a codegraph process) | the holder is a live codegraph process: kept, never killed |
 | A2 | `wal_checkpoint(TRUNCATE)` when the WAL is over the warn threshold, then re-reads the size to prove it shrank | any process holds the database open, or the writer flock `.codegraph/.helix_index.flock` is taken |
 | A3 | (Re)builds the read-only runner when missing or stale | the patch is REFUSED: reported `NEEDS-PATCH-UPDATE`, the stock server is never substituted |
@@ -268,7 +268,7 @@ deletes the database, never writes a database that has a live holder.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | No FAIL |
 | 1 | At least one FAIL |
 | 2 | Usage error or cannot determine (BLIND) |
@@ -286,7 +286,7 @@ FAIL (§11.4.201(1)). `CG_HEALTH_TOOL` overrides the tool path (the mutation tes
 Paired mutation test (`cm_codegraph_mcp_health_mutation_test.sh`), run in a scratch tree, never against a live index:
 
 | Part | Content | Result of the recorded run |
-|---|---|---|
+| --- | --- | --- |
 | 1 gate fixtures | HEALTHY and two controls, STALE-LOCK-DEAD, LOCK-LIVE-NON-CODEGRAPH (rc 0); ANCHOR-DRIFT, MISSING-WRAPPER, VERSION-PIN-MISMATCH, SERVER-EXITS-EARLY, SERVER-HANGS-AFTER-INIT, SERVER-EMPTY-TOOLS, SEARCH-MATCHES-ANYTHING, WRAPPER-WRITES-DAEMON-FILE (rc 1); TOOL-EXITS-0-WITHOUT-ROUNDTRIP, GATE-REFUSES-HEAL, GATE-REFUSES-NO-ROUNDTRIP (rc 2); BUSY, NOTHING-DECLARED (rc 3) | every fixture classified as stated |
 | 1b tool level | WAL oversize FAIL / small PASS; heal reaps a dead lock and a pid-reuse lock, keeps a live codegraph holder, checkpoints (WAL 3118872 to 0 bytes) and skips the checkpoint with a holder, never fakes a pass under anchor drift | all as stated |
 | 2 mutants | M1..M10 (tool: empty tools accepted, init failure downgraded, pin ignored, liveness by pid only, reap without liveness, WAL never fails, checkpoint despite holder, created files unchecked, negative control dropped, drift not reported) and G1..G3 (gate: round-trip evidence not required, BUSY read as PASS, heal allowed) | every mutant killed |
@@ -322,7 +322,7 @@ mutation test are untracked, so the ratchet does not see it. Three patch files w
 the files are owned by other work and the constitution holds a staged merge.
 
 | Patch | What it does |
-|---|---|
+| --- | --- |
 | `02_post_update_hook_step5c.patch` | adds `validate_codegraph_mcp()` as STEP 5c of `scripts/post_update_hook.sh` and `run_step validate_codegraph_mcp`. It names the token in a comment and in `tok="CM-CODEGRAPH-MCP-HEALTH"`, runs the preflight only when `$PROJECT_ROOT/.mcp.json` exists, and maps the gate verdict 0 PASS, 1 FAIL to ERROR, 3 SKIP to a warning, anything else to a BLIND warning |
 | `01_rule_seam_bindings_row.patch` | appends the row `11.4.275<TAB>commit<TAB>CM-CODEGRAPH-MCP-HEALTH` to `scripts/gates/rule_seam_bindings.tsv` (not edited: another agent holds that file) |
 | `03_constitution_names_gate_in_11.4.275.patch` | names `CM-CODEGRAPH-MCP-HEALTH` once in the §11.4.275 block of `Constitution.md` and in the four mirrors (`CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`) |

@@ -14,7 +14,7 @@ asserts both halves.
 ## Runs
 
 | file | command | result |
-|---|---|---|
+| --- | --- | --- |
 | `run1.txt` | `bash tests/security/test_secret_scanner_fix_reverts.sh` | 13/13 passed, exit 0 |
 | `run2.txt` | same | 13/13 passed, exit 0 |
 

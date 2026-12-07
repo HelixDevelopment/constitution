@@ -1,7 +1,7 @@
 # apply_pi_render_budget.sh — apply Pi's render-budget tuning automatically
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T08:48:48Z |
@@ -67,7 +67,7 @@ Every run ends with exactly one machine-readable verdict line, so a caller repor
 the outcome without parsing prose:
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `RENDER-BUDGET: VERDICT:APPLIED` | the two keys were written |
 | `RENDER-BUDGET: VERDICT:ALREADY-APPLIED` | already set; the file is untouched |
 | `RENDER-BUDGET: VERDICT:CHECKED` | dry-run/check: reported, wrote nothing |
@@ -79,7 +79,7 @@ the outcome without parsing prose:
 `PI_RENDER_BUDGET` selects the mode:
 
 | Value | Behaviour |
-|---|---|
+| --- | --- |
 | `apply` (default, also when unset) | write the tuning |
 | `dry-run`, `check` | report what *would* change; write nothing |
 | `off`, `false`, `0` | definitive no-op: the tuner is not even invoked |

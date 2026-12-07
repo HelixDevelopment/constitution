@@ -1,7 +1,7 @@
 # test_custody_sweep_r11_regression.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:40:00Z |

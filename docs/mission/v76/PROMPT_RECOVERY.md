@@ -1,7 +1,7 @@
 # v76 — Operator-prompt recovery: every requirement ever stated, and whether it was actually done
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -73,7 +73,7 @@ turn 240). Neither is an operator requirement.
 ## 3. Sources searched, and what was NOT searched
 
 | Source | Result |
-|---|---|
+| --- | --- |
 | Pi session transcripts, `--home-milosvasic-Projects-constitution--` | **75 files / 328 user turns; 249 operator-range turns; 83 substantive.** Fully extracted |
 | `docs/requests/history.md` (§11.4.208 ledger) | present; explicitly a **reconstruction written 2026-12-05**, records that no `UserPromptSubmit` writer existed before that date and that `CON-645` tracks the missing hook (§11.4.210) |
 | `docs/requests/constitution_requests.md` | present, 206 lines — consumer-side request backlog, used by v74 P1 |
@@ -93,7 +93,7 @@ real gaps in the recovery, not evidence of no requirement.
 ## 4. How status was decided
 
 | Status | Rule applied |
-|---|---|
+| --- | --- |
 | **IMPLEMENTED** | An artifact in the tree, a canon anchor, and/or a gate **whose live verdict I measured** satisfies the requirement as stated |
 | **PARTIAL** | Something exists, but the requirement as worded is not satisfied — the evidence itself shows the gap (a red gate, a "research only, no installation performed" status line, a queued backlog) |
 | **LOST** | I searched and found nothing that addresses the requirement |
@@ -106,7 +106,7 @@ gate (§11.4.273 instrument-failure class 3). I therefore cite the gate's **VERD
 ## 5. Counts
 
 | Status | Rows |
-|---|---|
+| --- | --- |
 | IMPLEMENTED | 38 |
 | PARTIAL | 14 |
 | LOST | 3 |
@@ -123,7 +123,7 @@ prompt: continue" block at `01a23b90:9`, `:12`, `:14`; the overnight-mode direct
 ## 6. Requirements IMPLEMENTED (evidence found)
 
 | # | Requirement (operator's words, verbatim where quoted) | Source | Evidence in the tree |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R-01 | "Do fetch and pull all changes from upstream(s) of the main repo and all Submodule dependencies fully recursively … merge all changes … using our … PR rules" | `01a20fee:11` | `scripts/sync/verify_upstream_parity.sh`, `scripts/sync/push_all_upstreams.sh`, `scripts/sync/verify_constitution_latest.sh`; canon §11.4.299, §11.4.288 |
 | R-02 | "NOTE: Use our GitHub CLI we have access to!" | `01a20fee:20` | Release engine drives `gh` / `glab` / provider APIs: `scripts/release/release_all.sh`, `docs/guides/releasing_a_project.md` |
 | R-03 | "No work can be commited and merged (pushed) directly. Everything MUST BE done through our PRs system! Work -> PR -> Review -> Merging -> Fetch and pull main" | `01a20fee:128` | Canon §11.4.297 (+ §11.4.288); `docs/guides/pr_delivery_engine_guide.md`, `pr_delivery_task_guide.md`, `pr_delivery_landing_guide.md`; `tests/pr/`; `scripts/release/pr_landing_check.sh` |
@@ -171,7 +171,7 @@ These are the important rows. Each has a real artifact, and each artifact's **ow
 requirement is not met.
 
 | # | Requirement (verbatim) | Source | What exists | What the evidence shows — the gap |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | P-01 | "IMPORTANT: No bagde can be red or ornage - we MUST HAVE IT all green for this release!" | `01a23b90:2420` | A machine-derived badge computer (`scripts/badges/compute_badges.sh`, §11.4.259) and a badge row at the top of `README.md` | **Measured at `HEAD` = `b855f3d3` the row still contains two RED badges**: `twins-2%2F7_current-red` and `readiness-blocked-red`. Live `compute_badges.sh --facts` run today: `CANON_SHA == INDEX_SHA == CATALOG_SHA` ✓ and `GATES_UNPAIRED=0` ✓ (three of the former causes now clear), but `TWIN_DOCS_STALE=5 (Constitution CLAUDE AGENTS QWEN GEMINI)`. The HEAD commit is literally `fix(docs): regenerate the 3 stale HTML/PDF twins — Twins badge 5/7 -> 7/7`, i.e. the work is in flight and the badge is still red at this commit. **Requirement not met; not lost either.** Note the canon forbids the shortcut: §11.4.259 says "silencing it to go green is the §11.4.259 bluff" |
 | P-02 | "Let us know when all work is done with no unfinished work left, everything fully completed, incorporated, wired … Let us know new version is released with proper verison tag" | `01a23b90:9` | Releases happen: last tag `helixconstitution-v73.8`; per-release changelog sections (R-18) | The tracker is **not** empty. `docs/workable_items.db` at this commit: **Queued 489, In progress 37, Ready for testing 16, Reopened 2, Operator-blocked 2** vs 89 closed. "No unfinished work left" is not satisfiable-as-stated at this commit; the honest reading is that 489 items are open work |
 | P-03 | "Use of decision models … MUST make impact we are expecting ---> Dramatic increase of the all work we are doing; Significant reduction of tokens spending on LLM models we use! … Make sure this ALL is confirmed by testing and the tests we create!!!" | `01a23b90:3751` | §11.4.283 + gate `CM-JEV-TOKEN-REDUCTION` (+ its mutation test) | **I ran the gate: `CM-JEV-TOKEN-REDUCTION BLIND: no real BEFORE/AFTER harness pair configured (set JEV_BEFORE and JEV_AFTER, or place before.jsonl/after.jsonl in ~/.local/state/jev/evidence); no verdict is possible (rc 2, never a pass)`.** The mechanism exists; the proof the operator demanded does not |
@@ -192,7 +192,7 @@ requirement is not met.
 ## 8. Requirements LOST (no evidence they were done)
 
 | # | Requirement (verbatim) | Source | Why LOST |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **L-01** | "**IMPORTANT: Rise the max agents cap x2 !!!**" and, later, "NOTE: Feel free to rise the max agents cap by x2 !!!", "**fan out subagents! hit the max of effciency! rise the caps now!**", "Fan out more agents, rise the max cap as much as needed" | `01a23b90:995`, `:4251`, `:8698`, `:8760` (also `:5002` "rise the agent caps to 30 if needed") | Canon still states the cap as **≤6 concurrent agents** in two live places — §11.4.58 (cited by §11.4.103(B) at `Constitution.md:8395`: "the §11.4.58 6-concurrent-agent cap … the standing band is 3–6 background streams") and §11.4.230(C)(4) at `Constitution.md:11363` ("§11.4.58 ≤6 concurrent-agent cap"). The implemented guard also hard-codes 6: `scripts/fastcycle/lib/host_guard.sh:25` ("agent cap 6 minus active agents") and `:87`, with the tests at `scripts/fastcycle/tests/test_host_guard_red.sh:75-76` asserting cap 6. A grep for any recorded raise (`cap x2`, `cap to 30`, `cap 12`) across tracked docs returns **nothing**. The operator asked three times; the ceiling was never raised and no item records why not |
 | **L-02** | "Create … 'command' that will be incorporated with all other commands Constitution provides into projects … '**\release**' … support **--yes and -y**" — *the backslash-prefixed spelling specifically* | `01a23b90:1767` | The command exists as the `RELEASE` action in `actions/registry.yaml:673` and its behaviour is fully implemented (`--yes`/`-y`, interactive confirmation, argument forwarding, dry-run default). What is **absent** is the operator's requested invocation shape: no `\release` token exists anywhere in the tree (`grep -rn '\\release'` over non-submodule shell/YAML/Markdown returns nothing), because the host action registry uses the single-slash `/NAME` form. Either the spelling is wrong or the requirement was silently re-interpreted; no decision records the substitution |
 | **L-03** | "**Ask us now any open questions which are blocking completion of release**" — *with the questions actually blocking the release being enumerated* | `01a23b90:4993`, `:6342` | Partially covered by P-14 (questions were asked in earlier rounds), but the *current* release-blocking set is not enumerated: `docs/CONTINUATION.md` carries 11 `owed` rows, and `docs/qa/release-readiness-v74.0.md` §3 states the readiness gauge is red for three named causes of which one (3.2, the progressive catalog) is **owned by "NOT this work-stream"**. No document presents the operator with a consolidated, decision-shaped list of what blocks `v73.9`. That is the requirement, and it is unowned |
@@ -206,7 +206,7 @@ call them lost either. They are listed so the *mechanism* gap is visible: §11.4
 so that a spoken instruction is never the only record of itself.
 
 | # | Requirement (verbatim) | Source | Why not verifiable |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | N-01 | "Once EVERYTHING IS FULLY COMPLETED and new version released and we ready to leave the session let us know with ALL CAPS proper message!" | `01a23b90:1140`, `:1328` | A spoken session-end announcement leaves no artifact. Independent corroboration: v74 `P1_prompt_archaeology_r2.md:105` already classified this as `missing` and noted "No anchor requires a session-end completion announcement" — so the *enforcement* half is a genuine gap (§11.4.197 would apply) |
 | N-02 | "Let us know when is safe to restart Pi and continu all work on this session! Five us the confirmation with ALL CAPS!" | `01a23b90:504` | Same class as N-01 |
 | N-03 | The 166 continuation nudges ("Keep it up! Do not stop! … Check the progress (regulalry) and keep fanning out more dedicated skilled agents") | `01a23b90:6686`, `:6819`, `:8406`, `:8604`, `:9933`+ | An instruction whose compliance lives in the session's own behaviour. The *policy* it demands is implemented (R-11); whether each nudge was honoured is not reconstructable from the tree |
@@ -222,7 +222,7 @@ Each row above that is PARTIAL or LOST gets a proposed item. Titles are written 
 **From the LOST rows (highest priority — these are instructions that simply were not carried out):**
 
 | Proposed item title | Covers | Authority |
-|---|---|---|
+| --- | --- | --- |
 | `Raise the concurrent-subagent cap as the operator directed (≤6 → 12, and 30 for the mission runs)` | L-01 | §11.4.58 (amendment), §11.4.230(C)(4), §11.4.183; update `scripts/fastcycle/lib/host_guard.sh` + its tests + the two canon citations |
 | `Record and honour the operator's release-command spelling, or record the substitution decision` | L-02 | §11.4.140 (action grammar), §11.4.66 (operator decision), §11.4.297 |
 | `Publish a consolidated, decision-shaped list of what blocks the v73.9 release and obtain the operator's answers` | L-03, P-14 | §11.4.66, §11.4.101, §11.4.290(G) |
@@ -230,7 +230,7 @@ Each row above that is PARTIAL or LOST gets a proposed item. Titles are written 
 **From the PARTIAL rows (evidence-backed gaps, each with the exact failing measurement already captured above):**
 
 | Proposed item title | Covers | Authority |
-|---|---|---|
+| --- | --- | --- |
 | `Get every README badge green: clear TWIN_DOCS_STALE=5 (Constitution/CLAUDE/AGENTS/QWEN/GEMINI) and the blocked Readiness gauge` | P-01 | §11.4.259, §11.4.60, §11.4.53 |
 | `Configure the Jev BEFORE/AFTER harness so CM-JEV-TOKEN-REDUCTION can return a verdict instead of BLIND` | P-03 | §11.4.283, §11.4.141, §11.4.262 |
 | `Reach a calibrated decision-model agreement above the declared floor and record it in jev-calibration-status.json` | P-04 | §11.4.285 |

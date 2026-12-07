@@ -1,7 +1,7 @@
 # codegraph_launch_class.py — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:03:59Z |
@@ -33,7 +33,7 @@ Decides, from the `command` and `args` of an MCP server entry (a `.mcp.json`, a 
 the entry LAUNCHES (header, lines 5-12). It returns one of three kinds:
 
 | Kind | Meaning |
-|---|---|
+| --- | --- |
 | `stock` | The stock `@colbymchenry/codegraph`: it opens the index database for writing, runs a file watcher and spawns a daemon, so it is not read-only (measured stall and watchdog kills, see [codegraph_mcp_health](codegraph_mcp_health.md)) |
 | `wrapper` | The sanctioned read-only wrapper `codegraph_mcp.sh` with its tooling (`fk_index_patch.py`) beside it |
 | `other` | Anything else, including every entry that merely MENTIONS codegraph |
@@ -63,7 +63,7 @@ kind, detail = L.classify_shell(text, base_dir)           # a shell string, e.g.
 ```
 
 | Function | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `classify(command, args, base_dir=".")` | Entry classification. `command` must be a non-empty string and `args` a list of strings (or `None`), else `("other", "no launchable command")` | lines 447-455 |
 | `classify_shell(text, base_dir=".")` | Classification of the text a shell would run; empty or non-string input gives `("other", "no launchable command")` | lines 439-444 |
 | `split_commands(text)` | Quote- and comment-aware split of shell text into simple commands (separators `; & | ( )` and newline; here-document bodies skipped; redirections dropped; no expansion) | lines 83-189 |
@@ -77,7 +77,7 @@ kind, detail = L.classify_shell(text, base_dir)           # a shell string, e.g.
 All ran on 2026-10-27 (evidence `qa-results/codegraph_followup_20261027/13_classifier_cli_examples.txt`).
 
 | # | Command line after `--` | Output | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `codegraph serve --mcp` | `stock	command word 'codegraph'` | VERIFIED (ran; exit 0) |
 | 2 | `env FOO=1 codegraph serve --mcp` | `stock	command word 'codegraph'` | VERIFIED |
 | 3 | `timeout 5 codegraph serve` | `stock	command word 'codegraph'` | VERIFIED |
@@ -96,7 +96,7 @@ All ran on 2026-10-27 (evidence `qa-results/codegraph_followup_20261027/13_class
 ## What it resolves
 
 | Shape | Handling | Source |
-|---|---|---|
+| --- | --- | --- |
 | Direct name or path whose basename is `codegraph` or `codegraph.js`, and a symlink to one | `stock` | lines 43, 294-295, 389-390 |
 | Any file inside a package whose nearest `package.json` has name `@colbymchenry/codegraph` | `stock` (looks up to 8 directories, a file of at most 1 MiB) | lines 244-259, 296-297 |
 | A launch target that is NOT on disk but is named `codegraph`/`codegraph.js` | `stock` ("names X (target file not present)"): the entry launches stock codegraph the moment the file appears, so absent is not safe | lines 283-286 |
@@ -141,7 +141,7 @@ each is still classified `stock`; the P7 run in `12_p7_shapes.txt` shows the sam
 ## Exit codes (CLI)
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | A classification line was printed |
 | 2 | Usage: no command after `--`, or `--base-dir` without a value |
 
@@ -156,7 +156,7 @@ named preflight cases must go red; all 23 mutants Y1-Y23 were killed (`SUMMARY m
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_mcp_preflight](codegraph_mcp_preflight.md) | The only caller (P2, P3, P7) |
 | [codegraph_mcp](codegraph_mcp.md) | The wrapper this classifier recognises as `wrapper` |
 | [codegraph_mcp_health](codegraph_mcp_health.md) | Has its own user-scope check `H7` that does NOT use this classifier (open, see its Honest boundaries) |

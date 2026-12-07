@@ -1,7 +1,7 @@
 # cm_guide_per_user_workflow_mutation_test.sh — the §1.1 proof that a tracked-incomplete guide still fails
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:14:00Z |

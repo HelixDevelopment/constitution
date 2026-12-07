@@ -1,7 +1,7 @@
 # Reporting directives (ISSUE / BUG / TASK) — deep research + design record
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-15 |
 | Last modified | 2026-07-15T00:00:00Z |
@@ -25,7 +25,7 @@ EXTENDS rather than reinvents (§11.4.74 extend-don't-reimplement).
 ### 1.1 The §11.4.140 action-prefix system — the whole grammar layer
 
 | Artefact | State |
-|---|---|
+| --- | --- |
 | `constitution/actions/registry.yaml` | Present. Data-driven: **adding an action = adding one row, no code change.** |
 | `constitution/scripts/action_prefix_lib.sh` | Present (895 lines). Parses the prefix, looks it up, expands it. Python path + awk fallback, deliberately byte-identical. |
 | `constitution/actions/recognition_instruction.md` | Present (rev 3). The canonical LAYER-1 block embedded verbatim in CLAUDE/AGENTS/QWEN/GEMINI — this is what makes the system work on **every** CLI agent with zero setup. |
@@ -75,7 +75,7 @@ docs_chain (§11.4.106) verify → optional ClickUp push. It never commits.
 ### 1.5 External trackers — the honest state
 
 | Tracker | Reality (verified, not assumed) |
-|---|---|
+| --- | --- |
 | **ClickUp** | A **generic** `task_bridge` engine exists (`tools/task_bridge/`, project-side) with a real `reconcile` command (dry-run + `--apply`), reading `CLICKUP_API_KEY` / `CLICKUP_LIST_ID` / `TASK_BRIDGE_DB`. Its `push`/`pull`/`resolve`/`status`/`conflicts`/`init` subcommands are **stubs**. |
 | **`constitution/submodules/clickup_sync/`** | Exists but contains **docs only** (design + research + API reference). **No code.** |
 | **HelixTrack** | **No client of any kind.** The only occurrence anywhere in the tree is an unrelated HelixQA bank filename. There is no bridge, no API base URL, no board id. |

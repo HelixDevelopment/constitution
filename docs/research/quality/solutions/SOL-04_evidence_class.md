@@ -1,7 +1,7 @@
 # SOL-04 — Evidence-Class-at-Closure Enforcement (the Discriminator as a Seam)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:05:00Z |
 | Rank | 2 (the highest *prevention* leverage — it mechanizes the one predictor that held in every corpus) |
@@ -21,7 +21,7 @@ The single strongest empirical result across all four inputs:
 Cross-corpus confirmation:
 
 | Corpus | Closure evidence class | Outcome |
-|---|---|---|
+| --- | --- | --- |
 | Corpus 1 (ATMOSphere) | historically source-green | 52% recorded reopen rate (undercount); 6/6 operator-sampled "done" items broken; 69 PENDING-BUILD claim-moves [M16]; QA entered with 1/25 validated past layer 1 [M14] |
 | Corpus 2 (claude_toolkit) | hermetic sandbox (wrong layer) | "whole suite green while EVERY router alias on the real host was bricked" (its own forensic note); median 3, max 7 attempts per defect |
 | Corpus 3 (helix_code root) | 76% of fix commits cite a test, 46% runtime evidence, closures cite RED→GREEN + mutation | **median attempts-to-stick = 1; ~0.3% git-corrected reopen rate** |

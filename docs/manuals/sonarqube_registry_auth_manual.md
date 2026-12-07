@@ -1,7 +1,7 @@
 # SonarQube registry authentication - Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-12T12:00:00Z |
@@ -24,7 +24,7 @@
 ## Variables
 
 | Name | Meaning |
-|---|---|
+| --- | --- |
 | `DOCKER_REGISTRY` | Registry host (consumer data; also `--registry`). |
 | `DOCKER_USERNAME` | User. |
 | `DOCKER_PASSWORD`, `DOCKER_TOKEN` | Secret; `DOCKER_PASSWORD` wins. |

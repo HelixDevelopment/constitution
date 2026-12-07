@@ -1,7 +1,7 @@
 # land_vehicle.sh round 5: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Created | 2026-11-14 |
 | Status | fixer evidence, awaiting independent review (no GO is claimed) |
 | Lander | `scripts/release/land_vehicle.sh` sha256 `a12f02ab2bbcc17eb8fb0f389c11b527a0662c25ec04b929c7395f6a3fa391f7` (1199 lines) |
@@ -18,7 +18,7 @@ The final files were run from a frozen snapshot (s4, byte-equal to the committed
 ## Results (final files)
 
 | Run | Result | Where |
-|---|---|---|
+| --- | --- | --- |
 | GREEN x3, final test on the final lander | rc=0, pass 292, fail 0, each run | `final/green_run{1,2,3}.log` |
 | GREEN determinism | the canonicalised PASS/FAIL/RESULT lines have sha256 `79e8e3d63a23a4a7658ce550efe0b7f5ac2a016f33fbf9a26e8728b40dff3f1b` in all 3 runs | `final/driver.txt`, `final/*.canon` |
 | RED, final test on the round-4 lander | rc=1, pass 222, fail 70: 51 are round-5 cases (R5-*); 19 are round-4 cases whose expectations the round-5 fixes changed (SH0, SH1, SH1b, SH2, SH2-R5, S3, S5g-b, X8b x3, U10 x2, V4, U12, V15 x4, V16; V16 because `core.attributesFile` is now pinned, the in-tree case is V16c). The s3 test gave 222/69 on the same lander; the one extra FAIL is R5-N3b | `final/red_round4_lander.log`, `final/s3_superseded/red_round4_lander.log` |
@@ -44,7 +44,7 @@ The first 3 scenario runs (`scen/*_before_s04_control_fix.log`) failed one check
 ## Findings: closure
 
 | Finding | Severity / class | Fix | Tests | Mutants killed |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F1 R04: the push used the name `main` | important / source-defect | main is read ONCE (`local_main`); both trailer checks run on it; the push sends `<local_main sha>:refs/heads/main`; the read-back compares with `local_main`; main is read again after the read-back, and "clone main moved during publish" exits 1 | R5-K01 (a commit made in the clone during the pushes), SH0 (exactly one push call site, plus the runtime pushed sha), SH1, SH2; scenario S07 | RM01, F1a, F1b |
 | F1 R04/K01: WARN laundering | important / source-defect | only a commit that is an ancestor of `refs/land/main_before` (published before prepare) can be a WARN row; every commit after it must carry one real trailer even when a remote already has it | U10, U10b, R5-K01 (second publish) | F1c (F1h is equivalent, see below) |
 | F1 R04b: remotes addressed by name | important / source-defect | `assert_remote` runs immediately before EVERY fetch, ls-remote and push: the fetch URLs (`get-url --all`, so `insteadOf` counts), the push URLs (`get-url --push --all`, so `pushurl` and `pushInsteadOf` count) and every `remote.<name>.*` key in any config file against an allow-list. A refusal inside the push loop names the remotes already pushed | R5-R04b, R5-RB (read-back), R5-F1g (a global `insteadOf` at prepare), R5-RM31, V14 | F1d, F1e, F1f, F1g, RM31 |
@@ -65,7 +65,7 @@ The first 3 scenario runs (`scen/*_before_s04_control_fix.log`) failed one check
 Three members the review did not report were found by the class inventory, measured, and closed:
 
 | New member | Measured | Fix | Tests | Mutants killed |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | N1: merge strategy from config | `pull.twohead=ours` and `branch.main.mergeOptions=-s ours` each made `git merge` drop the vehicle's content while the merge commit had the right parents; `-s ort` on the command line alone does NOT override `branch.main.mergeOptions` | pins `pull.twohead=ort`, `branch.main.mergeOptions=` (empty) and the other `merge.*` keys; `-s ort` on the command line; an independent oracle: the merge tree must equal `git merge-tree --write-tree` run with no global and no system config | R5-N1 (both settings), R5-N1c (a merge driver from the caller config) | N1c, N1d, N1e (N1a and N1b are equivalent: each removes one of two layers) |
 | N2: a gitlink change hidden from the mint record | `submodule.<name>.ignore=all` (config or in-tree `.gitmodules`) hid a gitlink change from both `diff-index` and `diff-tree`, so the record and the compare agreed while the commit carried an unrecorded gitlink | `--ignore-submodules=none` on every `diff-index`, `diff-tree` and `status`; `diff.ignoreSubmodules=none` pinned | R5-N2 | N2 |
 | N3: a group- or world-readable clone holding the remote URLs | with a global `core.sharedRepository=world`, `git init` gave `.git` 2775 and `config` 664; and a commit WITHOUT a per-call pin gave 13 entries under `.git` with group or other bits | `umask 077`; `core.sharedRepository=false` on `git init` and on every later git call | R5-N3 (`.git` 700, `config` 600), R5-N3b (no entry under `.git` with a group or other bit after prepare: 0 of 78) | N3a, N3b, N3c |

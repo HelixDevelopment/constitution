@@ -1,7 +1,7 @@
 # Review: manifest-triage vehicle, round 1 of 5 (§11.4.209 / §11.4.142 / §11.4.276(G))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -17,7 +17,7 @@
 - [Inventory: what is still unexplained (classified)](#inventory-what-is-still-unexplained-classified)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Range | `main..vehicle/manifest-triage`, main `ecfe4325`, head `0313ffd3dbeea09b917218045880ee882c6db1a9` (14 commits) |
 | Bundle | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/manifest_triage.bundle` |
 | Reviewer clone | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt1.TmLMNC/constitution` (sandbox HOME and TMPDIR under `rvmt1.TmLMNC`) |
@@ -53,7 +53,7 @@
 `finding_layer` follows §11.4.235(D) and `severity` follows §11.4.276(G.2). "Blocks" means the finding is not minor-class.
 
 | Id | Slice | finding_layer | Severity | Blocks | Finding | Evidence | Fix |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | F1 | S2 | source-defect | important | yes | `scripts/fastcycle/tests/lib/consumer_required.sh` finds the root with `${BASH_SOURCE[1]}`. dash has no `BASH_SOURCE`, so the six `#!/bin/sh` tests get the root `/`. They SKIP even when the consumer data IS present, which is a false SKIP (§11.4.289(E), §11.4.201(1)). The full-suite runner runs these under `sh`: `shebang_runner` returns `sh` for `#!/bin/sh` (run_full_suite.py:1676-1680), and default members of a runall-members `run_all.sh` run alone through it (2273-2274). `run_all.sh` uses `sh` as well. The helper has no test of its own (§11.4.224). | Reviewer mutant: I placed the consumer files under the test root. `consumer_audit` and `render_keys` under `sh` gave rc 77 "consumer-project files absent under /:". Under `bash`, the same tests gave rc 1 with real results: 71 ok and 5 NOT ok, and 6 ok and 4 NOT ok. All six sh tests print "Bad substitution". The six are churn_rank, consumer_audit, consumer_enumerate, io_trace, render_keys and render_keys_wiring. | Find the root from `$0`, which works in POSIX sh, or pass the root in. Add a test of the helper that runs it under both bash and dash, with the data present and with it absent. |
 | F2 | S2, S7 | source-defect | important | yes | The guard checks the default consumer path, not the path the run will actually read. Two cases: (a) documented env overrides that point a test at its input are ignored: `FC_TIMER_RED_PREBUILD`, `FC_COMMIT_STAGE_COMMIT_ALL`, `PREBUILD_SRC` and `METATEST_SRC`. (b) `monday_dryrun` SKIPs when the mock is absent, but its default `RED_MODE=1` does not use the mock. A SKIP must fire only when the dependency the run needs is absent. | `FC_TIMER_RED_PREBUILD=<stub>` still gives rc 77. `monday_dryrun` with a broken mock present gives PASS=10 FAIL=0 SKIP=1, so the default mode never needed the mock. | Resolve the effective input path first (after the env override), then check it. In `monday_dryrun`, check the mock only when `RED_MODE=0`. |
 | F3 | S2 | test-instrumentation | important | no (minor-class by layer) | The whole-test SKIP hides about 400 assertions that run on canon alone, and it hides their failures too. Examples of ok counts before the change: consumer_audit 66, catchset 67, plan_struct_causes 56, plan_struct_full 36, capture_triplet 25, escape_classify 23, limit_class 18, host_limits 17, alias_spread 15. | Pre-change runs in `rvmt1.TmLMNC` (R2 baseline): every test ran rc 1 or 2 with these counts. | Skip per assertion or per section: skip only the consumer-dependent sections, and keep the canon-runnable ones running and visible. Follow-up item. |
@@ -71,7 +71,7 @@
 ## Per-slice verdicts
 
 | Slice | Content | Findings | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | manifest rows (bb0c856e, c1ac3a10, bd7e0257, 0313ffd) | F4, F5, F6, F10 | NO-GO (F6) |
 | S2 | fastcycle consumer-data SKIP (1f65b061, helper) | F1, F2, F3, F9, F10, F13 | NO-GO (F1, F2) |
 | S3 | batch_bisect_r3 escape depth (7cab8328) | F11 | GO-with-follow-ups |

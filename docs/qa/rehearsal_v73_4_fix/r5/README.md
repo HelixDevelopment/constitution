@@ -1,7 +1,7 @@
 # CON-423 r5: structural fix of review r4 (evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (placeholder id; the lander re-mints) |
 | Answers | review round 4 of CON-423 (NO-GO: C1 to C8, L1 and L4 line model, the tracked -wal and -shm sidecars, P4 Unicode-version floors, survivors N02 N04 N06 N07 N08 N10 N14 N17 N18, N03 and N22 equivalence unproven, the database opened without a read-only URI). No review text file exists; the dispatch brief carries the summary. |
 | Base | the r4 bundle (head 0f56790a), merged with origin main cb7008c4 (merge commit 1059b57f, merge, no rebase) |

@@ -1,7 +1,7 @@
 # SOL-07 — Recurrence Intake: Dedup Verdict + Writer-Repair Classification
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:40:00Z |
 | Rank | 6 |

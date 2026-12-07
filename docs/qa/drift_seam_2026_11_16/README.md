@@ -7,7 +7,7 @@ cc51c320 (all five upstreams equal at fetch time). Evidence class: gate-logic / 
 ## Reproduction (§11.4.292)
 
 | Finding | On cc51c320 | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | F5 env-allowlist gate stale=2 uncovered=1 | NOT reproducible: `cm_gate_env_reads_allowlisted.sh` PASS 3/3 (uncovered=0 stale=0). Repaired by 1c248515 (PR-0 v3, config/gate_env_allowlist.tsv). | `red/f5_gate_on_cc51c320_{1,2,3}.txt` |
 | F6 README badge row stale | NOT reproducible: `compute_badges.sh --check` rc 0, `test_static_badges.sh` pass=64 fail=0. Repaired by 1c248515. | console only (this README) |
 | F5/F6 class cause | Reproduced: `land_vehicle.sh` neither names nor runs the two checks; drift cases D1-D8 against the unchanged lander: 13 of 16 checks FAIL. | `red/lv_drift_orig.txt` |

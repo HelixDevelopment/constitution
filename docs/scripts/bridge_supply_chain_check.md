@@ -1,7 +1,7 @@
 # bridge_supply_chain_check.sh — Bridge dependency registry and install-time refusal API
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:16:00Z |

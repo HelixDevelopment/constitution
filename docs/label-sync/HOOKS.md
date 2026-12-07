@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/HOOKS.md` |
 | Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); live delivery inside a real Claude Code session is UNCONFIRMED (see §2) |
@@ -83,7 +83,7 @@ live session (that would have required editing a real `~/.claude*` settings
 file, which this stream is forbidden to do).
 
 | Event | Status | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | `SessionStart` | CONFIRMED (docs + binary) | binary builds `{…,hook_event_name:"SessionStart",source,agent_type,model,session_title}`; matcher values `startup resume clear compact fork`. The **`model` key is CONFIRMED**; its value format is UNCONFIRMED, so only a string is used (mapped to `opus/sonnet/haiku/fable`), anything else is ignored |
 | `UserPromptSubmit` | CONFIRMED (docs + binary), field **`prompt` CONFIRMED** | binary builds `{…,hook_event_name:"UserPromptSubmit",prompt,session_title}` — the field is `prompt` (the docs' `user_prompt` is still accepted as a fallback). There is **no prompt id** in the payload (the hook's own `toolUseID` is a fresh random UUID that is not passed in) |
 | `PreToolUse` (matcher `Agent\|Task`) | CONFIRMED | binary: `{…,hook_event_name:"PreToolUse",tool_name,tool_input,tool_use_id}`; already used by `guard-track-branch-label.sh` |
@@ -120,7 +120,7 @@ inherits its session's binding. Only an alias-less ROOT entity follows the opera
 active context. **No hook reads or writes `active.json`.**
 
 | Script | Event / matcher | Payload fields read | Effect |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `label-sync-session-start.sh` | `SessionStart` `*` | `session_id`, `cwd`, `source`, `model` | `register --kind session` with `--session`, `--cwd`, the pid of the owning `claude` process, track/branch/alias/model/effort from the canonical labeler (`scripts/multitrack/track_branch_label.sh`, run with `CLAUDE_CODE_SESSION_ID` exported), `--follow-active false` when an alias was derived. A string `model` in the payload wins over the labeler's transcript lookup. Resumed under another alias ⇒ simply re-pinned; the core re-renders the subtree. Output: `additionalContext` with the label `register` printed. |
 | `label-sync-prompt.sh` | `UserPromptSubmit` | `session_id`, `cwd`, `prompt` | ledger row (§5, opt-in); ONE `update --state running` that re-asserts the derived fields **and the pinned binding** (`--alias A --follow-active false`); re-registers if the entity is missing; `additionalContext` = the effective label `update` printed. |
 | `label-sync-agent-register.sh` | `PreToolUse` `Agent\|Task` | `tool_name`, `tool_use_id`, `tool_input.description`, `tool_input.subagent_type`, `tool_input.model`, optional `agent_id` | parses the `(T<N>/<branch> - <alias>[ - <model>[ - <effort>]])` prefix; registers `subagent:<tool_use_id>` under the session (or under the PAIRED subagent when the payload's `agent_id` belongs to one — a nested dispatch); writes `pending/<sid>/<tool_use_id>` (entity id, subagent_type). Keyed by `tool_use_id`, so a double delivery is one registration; an absent id gets a deterministic hash, never a time-based one. Never blocks, prints nothing. **Composition with `guard-track-branch-label.sh`**: the guard (unchanged) blocks unlabelled and stale-alias dispatches; this hook registers only a dispatch the guard will allow. |
@@ -137,7 +137,7 @@ Hook-private correlation state lives in `$LABEL_SYNC_DIR/hooks/{pending,agentmap
 **Parallel same-type dispatches and `Stop` — what is KNOWN and what is NOT (review-2 finding 15).**
 
 | Question | Status | Basis |
-|---|---|---|
+| --- | --- | --- |
 | Does `SubagentStart` carry the dispatch's `tool_use_id`? | **KNOWN: no** | binary 2.1.296: its `toolUseID` is a fresh random UUID (§2) |
 | Can two concurrently pending dispatches of the SAME `subagent_type` be told apart at `SubagentStart`? | **KNOWN: not from the payload** | only `agent_type` correlates; ≥ 2 candidates ⇒ nothing is paired (never a guess) |
 | What an unpaired registration shows | **KNOWN (tested, §14)** | `running` with its correct label until `Stop`/`SessionEnd` marks it `done`; a wrong pairing would mark the WRONG dispatch done — an unpaired one is merely late |
@@ -295,7 +295,7 @@ install_label_sync.sh [--apply | --dry-run] [--platform claude|all]
 `scripts/label-sync/` or the labeler, it runs the installer against `$PROJECT_ROOT`:
 
 | `LABEL_SYNC_AUTOWIRE` | Behaviour |
-|---|---|
+| --- | --- |
 | unset / `dry-run` (default) | `--dry-run --brief`: records what **would** be wired, writes nothing |
 | `apply` | writes (with backup), idempotent; hooks only — the statusLine is project scope and needs `--force-statusline`, i.e. a manual installer run |
 | `off` | skipped |
@@ -344,7 +344,7 @@ one key (finding 5). **Step 4d**
 runs `scripts/label-sync/adapters/install_adapters.sh` when adapter files changed:
 
 | `LABEL_SYNC_ADAPTERS` | Behaviour |
-|---|---|
+| --- | --- |
 | unset / `dry-run` (default) | records what would be wired into the USER's agent configs; writes nothing |
 | `apply` | wires the detected agents (backup, exact rollback, see ADAPTERS.md §4) |
 | `off` | skipped |
@@ -380,7 +380,7 @@ Tests: §22 R3.6, R1, R11, R3.8.
 ## 9. Environment variables
 
 | Variable | Meaning |
-|---|---|
+| --- | --- |
 | `LABEL_SYNC_DIR` / `LABEL_SYNC_BIN` / `LABEL_SYNC_LABELER` | state dir / binary cache / labeler (as `labelctl.sh`) |
 | `LABEL_SYNC_DISABLE=1` | kill switch |
 | `LABEL_SYNC_NO_BUILD=1` | hooks never spawn the background build |
@@ -435,7 +435,7 @@ The independent review of revision 1 returned NO-GO. Each finding was reproduced
 test BEFORE the fix (suite sections named), then fixed:
 
 | # | Finding | RED evidence | Fix |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | the GLOBAL active alias overwrote each session's alias — terminal A on claude1 showed (and injected into its model) claude2 | §13: A's entity/statusline/additionalContext showed claude2, then every later switch | sessions pinned to the derived alias; prompt hook re-asserts it in its one update; hooks never touch `active.json` |
 | 2 | prompts ≥ 128 KiB silently dropped from the ledger (E2BIG) | §15: 131072 B / 1 MiB / 8 MiB ⇒ 0 rows, exit 0; 8 MiB took 3.4–7.1 s | no argv, no shell copy for large prompts; one perl process; `lost`/`withheld`/`oversize` rows + counter + stderr |
 | 3 | path traversal via `session_id` / `agent_id` (`rm -rf` of a stdin path) | §12: a SessionEnd with `../../../victim/keep` DELETED that directory; a SubagentStop deleted a file | ids validated in jq (`\A…\z`); no recursive removal of stdin-derived paths |
@@ -455,7 +455,7 @@ before step 4c; that step belongs to another stream.
 ## 12. Second-review fixes (revision 3)
 
 | # | Finding | Fix | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | a branch named `fix(ui)` (legal) made every parser drop the alias: the session followed the ACTIVE alias, `--derive` exited 2, SessionStart still said "pinned" | the canonical labeler maps `)` and ` - ` (and line controls) in a field to `_`, exactly like `label.Compose`; SessionStart says "pinned" only when an alias was derived, else "follows the operator's active alias" | §19: `fix(ui)`, `q"uote`, unicode, 200-char branch; alias-less session wording |
 | 2 | gate exit PASS when jq/go/python3 absent; suite exit 2 reported as FAIL | `CM-LABEL-SYNC-HOOKS` exits 2 (CANNOT DETERMINE) for both | meta-test cases 14-16 |
 | 3 | `PostModelSwitch` undone by the next prompt | switch record + transcript offset (§3) | §19 F3 |

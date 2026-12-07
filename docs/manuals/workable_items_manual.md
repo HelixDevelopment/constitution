@@ -1,7 +1,7 @@
 # Workable-Item Tracker — User Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T19:31:57Z |

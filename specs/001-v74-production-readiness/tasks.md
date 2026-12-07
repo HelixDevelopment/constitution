@@ -6,7 +6,7 @@ description: "Task list for v74 Production-Readiness — unfinished operator req
 # Tasks: v74 Production-Readiness — unfinished operator requirements
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T01:39:26Z |

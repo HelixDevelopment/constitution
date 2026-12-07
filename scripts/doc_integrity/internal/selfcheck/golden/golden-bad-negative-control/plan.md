@@ -1,13 +1,13 @@
 # Negative control — distinct NanoKVM tasks (MUST verify PASS)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-08 |
 | Last modified | 2026-07-08T10:16:41Z |
 | Status | active |
 | № | Ticket | Task | Scope | Start | Deadline |
-|---|--------|------|-------|-------|----------|
+| --- | --- | --- | --- | --- | --- |
 | 2.5.1 | ATM-710 | NanoKVM host integration | integration | 2026-10-01 | 2026-10-05 |
 | 2.5.2 | ATM-711 | NanoKVM protocol config | protocol-config | 2026-10-06 | 2026-10-09 |
 | 5.1.2 | ATM-712 | NanoKVM connect | connect | 2026-10-12 | 2026-10-14 |

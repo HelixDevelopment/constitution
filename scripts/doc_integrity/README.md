@@ -16,7 +16,7 @@ drift.
 ## Check families
 
 | Family | Rules | What it asserts |
-|---|---|---|
+| --- | --- | --- |
 | **DEDUP** | `DEDUP-01/02` | No two rows describe the same functionality — keyed on `ticket` OR normalised `(subject, scope)` (NOT bare subject substring — that false-positives on distinct NanoKVM tasks, §11.4.6). |
 | **TIMELINE** | `TIME-01/01b/02/03/04` | `start ≤ deadline`; no deadline-before-dependency; no dependency cycle; section span; `GATED` exempt-but-marked. |
 | **CROSS-DOC** | `XDOC-01` | The same item across plan/MVP/summary/DB (joined by ticket, fuzzy-subject fallback) carries identical timeline/status/type; authoritative source named. |

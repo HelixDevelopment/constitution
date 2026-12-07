@@ -1,7 +1,7 @@
 # Relayed operator decisions, 2026-11-12 (night)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-07T17:09:02Z |
@@ -30,7 +30,7 @@ base 02c10935 and may be re-minted by the lander (section 11.4.214); the embedde
 ## Decisions
 
 | # | Decision (relayed) | Disposition |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Identity guard, round 4: accept the strict stated-identity model (58% more refusals, documented); agents state their identity in every commit command. | **CON-572** (the lander's resolved id; its title cites this decision). Forecast here as `CON-331`, a number taken by an unrelated item on 2026-11-15; the identity-guard vehicle's own item id remains UNKNOWN. |
 | 2 | CON-046: let the third full screen finish, then rerun all three screens on one calendar day (the run crosses midnight); restore the full CON-046 description through the engine (main's cut to the title was not intended). | CON-046: description restored by the tracker-intake vehicle (round 1); the rerun decision is appended to its description (round 2). The rerun itself is not done by this record. |
 | 3 | Security scripts: apply after independent review GO, with read-back, authorised scope only; the Codeberg force-block stays UNCONFIRMED; no force test leg. | **CON-573** (the lander's resolved id). Forecast here as `CON-332`, taken by an unrelated item on 2026-11-15. |
@@ -53,5 +53,5 @@ These are questions for the operator, not decisions. Each stays open until the o
 in a section 11.4.66 record; an answered question keeps its row, marked ANSWERED with the decision.
 
 | # | Question | Why it is open | Where it is tracked |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | O-1 | ANSWERED by decision 8 (2026-11-13). CON-308 (run_all.sh counts rc 77 as FAIL): is it the same defect as CON-243, as CON-262, or neither? Are CON-243 and CON-262 themselves one item? | The round-2 review (R2-1) found that CON-262, the head CON-308 had been closed onto, records CON-243 as an open UNDECIDED candidate; with two open heads, section 11.4.214(0) makes the verdict UNDECIDED. Round 3 reopened CON-308 with the verdict UNDECIDED and both candidates named (mint-with-link). | CON-308, CON-243, CON-262 (closed and linked under decision 8). |

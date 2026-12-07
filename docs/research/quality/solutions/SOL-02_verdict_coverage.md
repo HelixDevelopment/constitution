@@ -1,7 +1,7 @@
 # SOL-02 — Coverage-Aware Verdict Semantics at the Release Seam
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T20:50:00Z |
 | Rank | 3 |

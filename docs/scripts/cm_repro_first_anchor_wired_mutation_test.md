@@ -1,7 +1,7 @@
 # cm_repro_first_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.292's wiring, across four composed anchors and two skills
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:01:00Z |

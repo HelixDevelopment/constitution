@@ -1,7 +1,7 @@
 # cm_subsystem_shortcuts.sh — the action-prefix SUB-SYSTEM tier is present, wired and functionally real
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

@@ -1,7 +1,7 @@
 # CON-423 r3: erratum to r2 (review r2 nit N4)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |

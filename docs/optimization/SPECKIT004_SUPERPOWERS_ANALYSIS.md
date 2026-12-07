@@ -1,7 +1,7 @@
 # SpecKit-004 + Superpowers Development Cycle: An Exhaustive Analysis
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-09-27T17:33:54Z |
 | Last modified | 2026-12-05T01:15:49Z |
@@ -181,7 +181,7 @@ earlier ones rather than re-deriving scope independently.
 ### 2.1 The artefact chain, as actually produced for 004-fast-dev-cycles
 
 | Artefact | Lines | Purpose |
-|---|---:|---|
+| --- | --- | --- |
 | `spec.md` | 269 | User scenarios, functional requirements (`FR-001`..`FR-025`), success criteria (`SC-001`..`SC-010`), out-of-scope declarations, assumptions. Carries a **Clarifications** section recording 4 operator answers to scope-narrowing questions asked during `/speckit.clarify` (review-step depth, consumer-project reach, baseline stratification, and how binding the "10x" target is). |
 | `plan.md` | 1,850 | The **Phased Implementation Plan** (68 tasks `T-A01`..`T-H08` across Phases A–H) plus a **Phase 2 hand-off** section. This is where root causes are turned into concrete engineering tasks. |
 | `research.md` | verified: contains root-cause candidates through **`RC-46`** and recorded decisions through **`DEC-39`** (both counts independently re-derived from the file's own text, not merely cited from another document) | The multi-pass deep-web-research log `FR-003` mandates, plus the root-cause classification (`CONFIRMED`/`REFUTED`/`UNDETERMINED`) `FR-002` mandates. |
@@ -198,7 +198,7 @@ earlier ones rather than re-deriving scope independently.
 ids, not merely copied from a summary line):
 
 | Phase | Task range | Story | Goal |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | T001–T006 | Setup | Skeleton, consumer-owned data, tool preflight, child workable items |
 | 2 | T007–T014 | Foundational (blocking) | Shared library every contract relies on: `C-001` exit codes, `C-002` canonical JSON, `C-003` determinism, `C-004` control needles, `C-005` self-validation triple, `C-007` host safety |
 | 3 | T015–T049 | US1 🎯 MVP | Know exactly where cycle time goes — instrumentation + frozen baseline |
@@ -397,7 +397,7 @@ Python `__pycache__` directory, neither of which is part of the batch's
 reviewed source surface):
 
 | File | Lines |
-|---|---:|
+| --- | --- |
 | `lib/fc_common.py` | 390 |
 | `lib/fc_common.sh` | 9 |
 | `lib/host_guard.sh` | 220 |
@@ -560,7 +560,7 @@ Three parallel fix agents were then dispatched against these findings, scoped
 to disjoint file sets so none could contend with another:
 
 | Fix agent | Scope | Status at authoring time |
-|---|---|---|
+| --- | --- | --- |
 | Fix host_guard exhausted-vs-unreadable bug | `lib/host_guard.sh` + `tests/test_host_guard_red.sh` | **Confirmed complete**, independently re-verified by the conductor (not merely trusting the agent's own report): all three original repro commands now correctly return `N=0` with the right exhausted reason preserved; the full local suite grew from 125/125 to **131/131** passing (6 new paired tests added, mutation-verified against the pre-fix file: exactly the 5 fix-discriminating tests fail on the unpatched file and 1 insurance test still passes on it); the 3 live-host-memory-dependent test blocks were pinned against a `$MEMOK` override rather than left dependent on the actual live host's memory state. |
 | Fix fc_common pgid-reuse + orphan-check control | `lib/fc_common.py` + `tests/test_fc_common_red.sh` | **In flight** — dispatched; no independently-confirmed real-completion event recorded in the agent registry as of the moment this document was authored. |
 | Fix R8b-D6 kill-log gate + shellcheck cleanup | `tests/test_run_all.sh` + shellcheck items across `check_deps.sh`/`triple_harness.sh`/`test_check_deps.sh`/`test_triple_harness_red.sh` | **In flight** — dispatched; no independently-confirmed real-completion event recorded as of the moment this document was authored. |
@@ -599,7 +599,7 @@ confirm, that is stated explicitly rather than silently repeated.
 ### 5.1 Test-suite pass counts (verified via the agent registry's own captured runs, not re-run by this document's author to avoid resource contention with the live fix agents — see Section 9)
 
 | Suite | Count at round-10 review | Count after the host_guard round-10 fix | Independently re-verified? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `test_host_guard_red.sh` | 125/125 | **131/131** (+6 new paired tests) | Yes — by the conductor, re-running the 3 original repro commands directly and the full suite, per the registry's own `complete` event for key `23b531299eda6d38` |
 | `test_fc_common_red.sh` | 229/229 | unchanged as of writing (its own round-10 fix is still in flight) | Yes, at the 229/229 figure — cited identically in both the round-10 review's own report and its persisted verbatim hand-back in `docs/requests/history.md` |
 | Full `run_all.sh` sweep (all `test_*.sh` files) | `run_all: 8 run, 0 failed`, 9m38s wall-clock | not yet re-run since the host_guard fix, as of writing | Yes — cited in the round-10 review's registry completion note and again verbatim in its persisted `docs/requests/history.md` report |
@@ -661,7 +661,7 @@ self-referential proof that the tooling works as intended.
 ### 5.5 Review-round effectiveness
 
 | Round | Verdict | Findings | Notable |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 9 | NO-GO | 3 BLOCKING + 1 IMPORTANT + 4 MINOR (8 total) | Found on the batch's state at that time; two of the three BLOCKING findings (B1, B2) concerned a fix that had *itself* just landed, and the third (B3) was a wholly separate pre-existing defect the review discovered independently |
 | 10 | NO-GO | 1 BLOCKING + 3 IMPORTANT + 5 MINOR (9 total) | Found on a **smaller diff** than round 9 reviewed (only the round-9 remediation, not the whole batch afresh) — every one of these 9 findings is a *different* defect class than any of round 9's 8, confirming the fixes did not merely relocate the same bug |
 
@@ -1160,7 +1160,7 @@ submodule per this project's own §11.4.28 decoupling discipline; the plan,
 tasks, and device-tree wiring live in the parent).
 
 | # | Time | Repo | Commit | What landed |
-|---:|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | 01:26 | constitution | `b72361b` | Foundational batch (`T007`–`T014`) landed to the real tracked tree — T014 GO after rounds 9–12 (see 10.3) |
 | 2 | — | parent | `ada22d27782` | Bump submodule pointer for the Foundational batch |
 | 3 | — | parent | `4f8c0fddee6` | Phase 3 US1 RED tests `T016`–`T022`, `T024`, `T026` (`T015`/`T023`/`T025` still in flight at that point) |
@@ -1423,7 +1423,7 @@ direct reading and `grep`, not assumption — a genuinely more precise figure
 than Revision 1's own approximate citation elsewhere in this document):
 
 | Metric | Value | How measured |
-|---|---:|---|
+| --- | --- | --- |
 | Total file length | **28,813 lines** | Direct line count, read at authoring time |
 | Distinct mutation-testing idioms in the file | **3** | Structural read: 4 shared driver functions, one fully-inlined bespoke banner-delimited pattern (the dominant one), and one case explicitly noted dead-code-with-zero-call-sites |
 | Call sites of `mutate_gate_selftest_or_red()` | **65** | `grep -c '^mutate_gate_selftest_or_red \\$'` |
@@ -1437,7 +1437,7 @@ than Revision 1's own approximate citation elsewhere in this document):
 directly by this document's author):
 
 | Type | Available (90-day window, `2026-05-25`..`2026-08-23`) | Selected | Below required minimum? |
-|---|---:|---:|---|
+| --- | --- | --- | --- |
 | Bug | **81** | 5 | No |
 | Task | **34** | 5 | No |
 | Feature | **2** | 2 | **Yes** (below `min_per_type=5`) |
@@ -1801,7 +1801,7 @@ Every commit below is independently re-confirmed by this revision's own author v
 direct `git show`/`git log`, not repeated from a prior commit message alone.
 
 | # | Time (+05:00) | Repo | Commit | What landed |
-|---:|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | 13:18 | constitution | `c33c1d4` | `T043`'s race-recovery fix (already covered by Revision 2 §10.4(a); carried here as the timeline's own starting point) |
 | 2 | 13:27 | parent | `3e1ea0fa484` | **ATM-1014** recovery (already covered by Revision 2 §10.4(c)) |
 | 3 | 13:29 | parent | `72d918172e0` | `T003` Setup files + §11.4.65 scope-gap fix (already covered by Revision 2 §10.4(b)); this revision independently re-confirms this is the **earliest** commit touching `specs/004-fast-dev-cycles/tasks.md` in the parent repository's own history (`git log --reverse`), consistent with `tasks.md` having only just entered this repository's own tracked history at that point |
@@ -1973,7 +1973,7 @@ duplication.
 own natural grouping), each independently researched its own disjoint slice:
 
 | Group | Scope | Count | Evidence file |
-|---|---|---:|---|
+| --- | --- | --- | --- |
 | A | Audio (`AU-*`) | 15 | `qa-results/qa_pm_20260928/group_a_audio.json` |
 | B | Security + Authorization (`SEC-*`/`AUTH-*`) | 14 | `qa-results/qa_pm_20260928/group_b_security_auth.json` |
 | C | Build/Platform/Bootloader/Kernel/DeviceTree/BoardBinding/OTA/Repo (`BLD-*`/`OTA-*`/`REP-*`) | 11 | `qa-results/qa_pm_20260928/group_c_build_platform.json` |
@@ -2099,7 +2099,7 @@ never estimated — per this document's own Section 9 discipline, continued thro
 Revision 2 (Section 10.8) and into this revision.
 
 | Metric | Value | How measured |
-|---|---:|---|
+| --- | --- | --- |
 | `tasks.md` checkboxes checked (`[x]`) | **30 / 195** (15.4%) | `grep -c '^\s*- \[x\]' specs/004-fast-dev-cycles/tasks.md`, at `2026-09-28T16:20Z` |
 | `tasks.md` checkboxes unchecked (`[ ]`) | **165 / 195** (84.6%) | `grep -c '^\s*- \[ \]' specs/004-fast-dev-cycles/tasks.md`, same moment |
 | `T031` diffstat (`db.go` timing instrumentation) | **1 file, +197/-1** | `git show --stat 5cada1d`, constitution submodule |

@@ -1,7 +1,7 @@
 # test_fk_cascade_probe_mutations — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T11:42:00Z |

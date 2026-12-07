@@ -1,7 +1,7 @@
 # cm_action_prefix_system — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T22:40:00Z |

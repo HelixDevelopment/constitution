@@ -100,7 +100,7 @@ task", "a tracker adapter". **Everything project-specific is injected** via
 a consumer config file + env, NEVER compiled in:
 
 | Project specific | Injection point |
-|---|---|
+| --- | --- |
 | ClickUp team / space / list IDs | `CLICKUP_TEAM_ID`, config `target.list_id` |
 | Doc paths (`docs/Issues.md`, …) | config `tracker.docs[]` |
 | ATM-NNN heading regex | config `tracker.id_regex` (default supplied by consumer, e.g. `\[ATM-(\d+)\]`) |
@@ -207,7 +207,7 @@ docs_chain PR).
 ### 2.2 Mappings
 
 | Canonical | ClickUp side | Rule |
-|---|---|---|
+| --- | --- | --- |
 | `type` (Bug/Feature/Task) | ClickUp **custom item type** | 1:1 name map in config `mapping.type`. `init-sync` creates the 3 custom item types if absent (dry-run first). |
 | `status` (closed set + Deleted) | ClickUp **custom statuses** | SAME names + SAME ORDER (column order) per config `mapping.status[]` (an ORDERED list). `init-sync` mirrors the status set AND its order onto the ClickUp list. |
 | `version_labels[]` (git tags) | ClickUp **tags / labels** (multi-value) | A task may carry SEVERAL. `mapping.version_labels.source: git-tags` + `pattern`. New tag in our tracker → ensure ClickUp tag exists → attach. |
@@ -325,7 +325,7 @@ writes, touches nothing) so ClickUp is NEVER polluted with trash. A real run
 requires explicit `--apply` (or `--no-dry-run`).
 
 | Command | Purpose | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `init-sync` | Mirror our status-set / item-types / version-labels / **column ORDER** onto the ClickUp list. | Dry-run first → prints the diff → `--apply` creates/reorders. **Result-validation step:** after apply, re-reads the ClickUp list and asserts statuses+order+types match OUR System (anti-bluff: a faked "init done" with the wrong column order FAILs the validation). |
 | `pull` | ClickUp → our DB/docs (read-only on ClickUp). | Safe; respects echo-guard. |
 | `push` | our DB/docs → ClickUp. | `--dry-run` default. |
@@ -413,7 +413,7 @@ fixture; NEVER the production list. Captured evidence per §11.4.69/§11.4.107
 under `qa-results/clickup_sync/<run-id>/`.
 
 | Type | Coverage |
-|---|---|
+| --- | --- |
 | **unit** | mappers (type/status/label/member), the §3.2 resolve() truth-table, echo-guard, idempotency, ATM-NNN regex, version-tag parse. (Mocks allowed ONLY here, §11.4.27.) |
 | **integration** | real binary ↔ sandbox-ClickUp (or recorded fixture) round-trip: push→pull→assert canonical equality; `init-sync` dry-run→apply→result-validation. |
 | **e2e** | full `bidirectional` over a seeded item set: create in DB → push → edit in ClickUp sandbox → pull → assert; the `Deleted` lifecycle DB→docs→ClickUp→`Deleted.md`. Fully automated, re-runnable `-count=3` (§11.4.98). |

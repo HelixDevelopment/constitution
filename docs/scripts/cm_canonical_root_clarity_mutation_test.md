@@ -1,7 +1,7 @@
 # cm_canonical_root_clarity_mutation_test.sh — the §1.1 proof that a structure change, not a deleted string, fails the inheritance-direction gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:11:00Z |

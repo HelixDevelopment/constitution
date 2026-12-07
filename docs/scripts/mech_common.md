@@ -1,7 +1,7 @@
 # mechanical/lib/mech_common.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -45,7 +45,7 @@ result means a fix is correct is the reading agent's judgment.
 
 ### Exit-code vocabulary (§11.4.201) — readonly integers
 | Constant | Value | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `MECH_EXIT_OK` | `0` | the operation ran and the outcome matched expectation |
 | `MECH_EXIT_FINDING` | `1` | the operation ran and found something (residue, drift, violated expectation) |
 | `MECH_EXIT_CANNOT_RUN` | `2` | the operation **could not run** (bad args, missing target/dependency, unparseable output) |
@@ -56,7 +56,7 @@ not interchangeable, and a tool that collapses them turns a broken instrument in
 
 ### Functions
 | Function | Contract |
-|---|---|
+| --- | --- |
 | `mech_die MESSAGE…` | print `ERROR: <message>` to **stderr** and `exit 2`. Never returns. |
 | `mech_need CMD…` | every named command must be on `PATH`, else `mech_die`. Use it before any work. |
 | `mech_strip_ansi` | stdin → stdout with CSI and OSC escape sequences removed. |

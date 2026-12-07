@@ -1,7 +1,7 @@
 # Installer Manual - flags, exit codes, environment, files
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 7 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-05T01:33:01Z |
@@ -50,7 +50,7 @@ Requires bash 4.4 or newer and git (exit 3 otherwise). Version of the script doc
 ## Flags
 
 | Flag | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `--project-root DIR` | current directory | project to install into |
 | `--upstream KEY` | `github` (unreachable upstreams fall back to the next one in the table) | clone source: `github`, `gitlab`, `gitlab-vasic`, `gitflic`, `gitverse`, `github-vasic` |
 | `--upstream-url URL` | none | explicit clone URL (repeatable, tried in order, replaces the table); https/ssh/file URLs, `user@host:path` or an absolute path; `http://` and `git://` are refused (exit 2) unless `--allow-insecure-url`; a URL carrying a password or a token query is never used |
@@ -84,7 +84,7 @@ Requires bash 4.4 or newer and git (exit 3 otherwise). Version of the script doc
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | success (including "already up to date, nothing to do", a dry run and a declined plan) |
 | 1 | failure (git, setup.sh or commit failed) |
 | 2 | usage error, no terminal without `--non-interactive`, an insecure URL, a limit the chosen agent cannot enforce, `--agent <number>`, or the project root does not exist |
@@ -136,7 +136,7 @@ Written to `<backup>/report.json` on a real run and to `--report-json FILE` (a d
 Names only; values are never printed.
 
 | Name | Used by | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `ANTHROPIC_API_KEY` | installer | removed from the agent subprocess (`env -u`) so a subscription alias is not silently billed per token |
 | `CLAUDE_CONFIG_DIR` | installer | set to `~/.claude-<id>` for a native `claudeN` account |
 | `CLAUDE_MULTI_ACCOUNT_ALIASES` | installer | alias file for provider aliases (default `~/.local/share/claude-multi-account/aliases.sh`) |
@@ -153,7 +153,7 @@ Decision-layer key variables such as `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` 
 ## Files touched
 
 | Path | When |
-|---|---|
+| --- | --- |
 | `.gitmodules`, gitlink `submodules/constitution` | ADD |
 | `submodules/constitution/` | ADD, UPDATE |
 | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md` (inheritance block, prepended) | ADD and UPDATE with `--edit-agent-docs on`; `GEMINI.md` / `QWEN.md` only if present; later by the agent too |

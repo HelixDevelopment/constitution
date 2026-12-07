@@ -1,7 +1,7 @@
 # CON-030 independent review, round 2 (section 11.4.209 / 11.4.142)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -24,7 +24,7 @@
 - [Evidence (this session, under rv030r2.cNaLMS/)](#evidence-this-session-under-rv030r2cnalms)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner: submodule paths cut out of `git submodule status` text) |
 | Vehicle | vehicle/con030, head fc7e114f7f3441f9728c7daa2d25083623b3638f, 7 commits over main ecfe432 (da9d425, 364f1c0, 8dde551, 805952e, 993fffb, 11c3c3d, fc7e114) |
 | Bundle | con030_r2.bundle, sha256 2f4f0c2b8b5abc24864652b37d4958442db8498b37db8b4f98b3aacda9e16d71 (matched before cloning; `git bundle verify` okay) |
@@ -61,7 +61,7 @@ repository has none), which is why the fix is small, not why it can wait. Round 
 ## Per-slice verdicts (section 11.4.235(D))
 
 | Slice | Files | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Engine | scripts/full_suite/run_full_suite.py | **NO-GO** | G3 (important, regression of the F8 fix, false PASS-FULL); G1 (minor, pre-existing); G2 (nit part) |
 | Self-test | tests/test_run_full_suite.sh | GO-with-follow-ups | G4 (minor), G12 (nit); the test for G3 belongs to the round-3 engine fix |
 | Mutation file | tests/test_run_full_suite_mutations.sh | GO | none; the 8 mutants of the mutation file I re-ran (M30a, M30c, M30n, R2, I1, RA, RB, RF) are all killed; round 3 should add a mutant that restores the `dict` check of G3 |
@@ -96,7 +96,7 @@ repository has none), which is why the fix is small, not why it can wait. Round 
 Severity from the closed set critical / important / minor / nit; layer per section 11.4.235(D).
 
 | Id | Severity | Layer | Where | Finding | New in this round? |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | G1 | minor | source-defect | run_full_suite.py, every `decode(errors="replace")` of a path | A submodule path that is not valid UTF-8 (`bad\xffname`) is decoded to U+FFFD, the decoded name does not exist on disk, `git -C` fails, and the run is REFUSED-TOPOLOGY with "recorded commit ... is not in its object store" (rc 9). False refusal, fail-closed direction (section 11.4.201(1)). Main does the same: pre-existing. Same root class as CON-030 (a path is not the bytes git gave). Fix: decode with `surrogateescape` (os.fsdecode) and pass the str back to the OS unchanged. Not in CON-070's list; register it there or as its own item. | pre-existing, not tracked |
 | G2 | minor | process-doc | guide rev 7, runner header, docstrings of parse_sub_status and the author report | The texts say a path with a newline "is a gap (fail closed)". Measured counterexample (nlD): submodules `a`, `b` and `a\n <40-hex> b` all at one commit; each fragment of the newline path's status line equals a known path, so it parses as `a` and as `b`: 0 gaps, sub_paths `['a','a','b','b']`, topology counts 4 submodules for 3. The newline submodule is missing from quick_ident: when it is already drifted at the start (which topology reports as a `+` gap, mislabelled `a`, so a run needs `--allow-topology-gaps`), a further HEAD move is not seen by quick_ident (measured), but tree_ident still changes (measured), so I found no wrong PASS. The guide's sentence "Known cases that end this way (fail closed, never a wrong PASS): a path that contains a newline" is therefore not true as written. The other three newline fixtures (nlA/B/C) do give gaps. Fix (cheap): treat any known path containing `\n` as a gap directly, and/or gap on a duplicate path in the parsed set; then the doc claim becomes true. | new |
 | G3 | **important** | source-defect (regression of the round-1 F8 fix; evidence surface) | run_full_suite.py:2283-2298, ident_fields / ident_unknown / ident_diff | The root's status field is keyed `status`, the same key as a top-level submodule named `status`. `dict()` keeps the last value, so `ident_unknown()` cannot see a `?` in that submodule's field. Unit level (stk.py, stkq.py): `ident_unknown` False while `"?" in q` (the old check) is True. End to end (drv/e2e_g3.sh): submodules `plain` and `status`, HEAD of `status` made unborn so `rev-parse HEAD` fails there (precondition checked); topology 0 gaps. Main runner: `IDENTITY CHANGED ... RESULT: FAIL`, rc 1. Head runner: `RESULT: PASS-FULL`, rc 0. Control (drv/e2e_g3_ctl.sh), the same break on a submodule named `other`: head `RESULT: FAIL`, rc 1. ident_diff also reports a moved `status` submodule with the root status hash values (detected, but mislabelled). Fix: decide `?` over the list of `<path>=<value>` lines (for example `any(x.rpartition("=")[2] == "?" for x in q.split("\n"))`), and stop keying the root status field with a string a path can be (or compare the two identities line by line, since both use the same `subs` list); add the end-to-end case and its control as tests, and a mutant that restores the dict check. | new |
@@ -130,7 +130,7 @@ is cheap and would make the guide true.
 ## Round-1 findings: status
 
 | Round 1 | Status in round 2 | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | F1 (important, regression: describe with `(`/`)` swallowed into the path) | fixed, structurally | class fixture: all 40 path shapes whole on head (cls_head.json); main 24 gaps, round 1 17 gaps on the same fixture; describes `heads/feat(x)`, `v1(beta)`, `v2)`, `(v3`, `heads/a)b(c`, `v9~1` all parsed |
 | F2 (`splitlines()` splits on CR, FF, VT, NEL, LS ...) | fixed | `cr\rx`, `ff\x0cx`, `vt\x0bx`, `nel\x85x`, `ls\u2028x` whole on head; round 1 lost all five |
 | F3 (false claim "git cannot record a newline") | fixed, but the replacement claim is too broad | see G2 |
@@ -150,7 +150,7 @@ fixtures, all built with real git (drv/mkfix.sh, drv/mknl.py). git itself refuse
 and `?` alone as paths, so those two are not reachable. Result per engine (sub_paths contains the path whole):
 
 | Path shapes | main ecfe432 | round 1 da9d425 | round 2 fc7e114 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `(`, `()`, `(x)`, `)`, `=`, `=b`, `a=`, `k=v`, `par(1)`, `q?`, `status`, `plainf` | whole | whole | whole |
 | `  two`, ` (a)`, ` lead`, `a\tb`, `a  b`, `a (b c)`, `a (b) (c)`, `a b c`, `b (c`, `sub dir`, `trail `, `tt\t`, `x (`, `x ()`, `x (xyz)`, `x )`, `ünï cødé` | not whole | whole | whole |
 | `cr\rx`, `ff\x0cx`, `vt\x0bx`, `nel\x85x`, `ls\u2028x` | not whole | lost (splitlines) | whole |
@@ -176,7 +176,7 @@ whole.
 ## RED before, GREEN after
 
 | Run | Result | Log sha256 |
-|---|---|---|
+| --- | --- | --- |
 | head tests on the head engine | passed=263 failed=0, rc 0 | 27ede160...79b4 |
 | head tests on the round-1 engine (da9d425) | passed=253 failed=10, rc 1; all 10 failures are CON-030 r2 checks; the precondition checks and R2b pass | 2d437b99...3030 |
 | head tests on the main engine (ecfe432) | passed=248 failed=15, rc 1; all 15 failures are CON-030 checks | 2b196017...7097 |
@@ -195,7 +195,7 @@ author's mutants (shard 3 was stopped by me after M30a and M30c to free CPU; its
 Mutants of the mutation file re-run here (the author's, plus R2, RA, RB, RF from round 1):
 
 | Id | Change | Result |
-|---|---|---|
+| --- | --- | --- |
 | M30a | sub_paths back to `split()` | killed (7 FAIL) |
 | M30c | topology back to `split()` | killed (8 FAIL) |
 | M30n | `ident_unknown` back to `"?" in q` | killed (2 FAIL) |
@@ -208,7 +208,7 @@ Mutants of the mutation file re-run here (the author's, plus R2, RA, RB, RF from
 Reviewer mutants written for this round (the author did not write them):
 
 | Id | Change | Result | Reading |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV1 | drop `and rest.endswith(")")` | SURVIVED | not equivalent: false gap on a describe-less ` ` line `x (yz` with `x` known (drv/rv12_disc.py); G4 |
 | RV2 | drop `d and` (empty describe) | SURVIVED | not equivalent: false gap on a describe-less ` ` line `x ()` with `x` known; G4 |
 | RV3 | `ident_unknown` returns False | SURVIVED | the suite never runs a start identity that already holds `?` (qid equal to qid0); the same gap exists on main (RV3mU and RV3mE below). This gap is why G3 was not caught. The G3 control case kills it (measured: with RV3 applied, the control run ends PASS-FULL rc 0 instead of FAIL, logs/e2e_g3_ctl_rv3.txt) |
@@ -238,7 +238,7 @@ CON-070 were not re-measured beyond what the author reported.
 ## Evidence (this session, under rv030r2.cNaLMS/)
 
 | File (under rv030r2.cNaLMS/) | What | sha256 |
-|---|---|---|
+| --- | --- | --- |
 | logs/green_head.log | head suite on head engine, passed=263 failed=0 rc 0 | 27ede160be0ef0b9af7f590a86ffcbb7377533098d6098811554000e3b0979b4 |
 | logs/red_head_on_r1.log | head suite on round-1 engine, passed=253 failed=10 rc 1 | 2d437b99d9f6e5bfeb0e3bb8e4e6ef45721ac150694afe5cf14ef8a1c7e23030 |
 | logs/red_head_on_main.log | head suite on main engine, passed=248 failed=15 rc 1 | 2b1960171b05e94dc21a4b1554dd4c9f6dc707788a0e7664e245f8c210097887 |

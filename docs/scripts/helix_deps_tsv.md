@@ -1,7 +1,7 @@
 # deps_manifest/helix_deps_tsv.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -32,7 +32,7 @@ fooled by any of them.
 There are **two files under one guide**, because `docs/scripts/` guides are keyed by basename:
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `scripts/deps_manifest/helix_deps_tsv.py` | the Python reader (the real work) |
 | `scripts/deps_manifest/helix_deps_tsv.sh` | a **sourced** bash wrapper exposing `cm_hdeps_tsv` |
 
@@ -83,7 +83,7 @@ anti_bluff||git@github.com:vasic-digital/anti_bluff.git|d060d08|0
 
 ## Exit codes — Python reader
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | ok (possibly **zero** deps) |
 | `3` | PyYAML unavailable (or `HELIX_DEPS_TSV_FORCE_NO_YAML=1`, a test switch honoured **only** with `HELIX_TEST_MODE=1`) |
 | `4` | unreadable / unparseable / duplicate key / multi-document |
@@ -93,7 +93,7 @@ anti_bluff||git@github.com:vasic-digital/anti_bluff.git|d060d08|0
 Same as above, plus:
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `5` | **CROSS-CHECK FAILED** — the parsed dep count differs from an independent line count of the top-level `deps:` list items (this also catches flow-style non-empty lists the cheap count cannot see) |
 | `7` | `python3` missing |
 

@@ -1,7 +1,7 @@
 # test_benchmarking_mutations.sh — the paired §1.1 mutation proof for the `benchmarking` type
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -60,7 +60,7 @@ BENCH_MUTATIONS_LUMEN_TIMEOUT=1          # per-query Lumen budget for the two go
 ## What it proves
 
 | case | injection | required outcome |
-|---|---|---|
+| --- | --- | --- |
 | `benchmarking.control` | none — the real golden, real settings | exit 0 (a mutation result means nothing without a green baseline, §11.4.201(1)) |
 | `benchmarking.mutation_applied` | the first question's `gold` replaced by a path that does not exist | the mutated file differs **and** the needle is absent from the repository (negative control) |
 | `benchmarking.mutation_killed` | the mutated golden | non-zero exit **and** a `FAIL benchmarking.grep_ground_truth` line |

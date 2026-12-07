@@ -16,7 +16,7 @@ Per §11.4.6 and §11.4.123, the token-efficiency claim is itself subject to the
 **Only the Anthropic `usage` object and `count_tokens` endpoint are authoritative.** `tiktoken` is forbidden (undercounts Claude 15–20%+ — `shared/token-counting.md`). The per-request `usage` object gives the exact split:
 
 | Field | Meaning | Price multiplier |
-|---|---|---|
+| --- | --- | --- |
 | `input_tokens` | uncached input | 1.0× |
 | `cache_creation_input_tokens` | written to cache this request | 1.25× (5m) / 2× (1h) |
 | `cache_read_input_tokens` | served from cache | 0.1× |

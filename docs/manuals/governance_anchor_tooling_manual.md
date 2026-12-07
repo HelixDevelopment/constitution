@@ -1,7 +1,7 @@
 # Governance Anchor Tooling Manual — `scripts/anchors/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -47,7 +47,7 @@ anchor is.
 ## The pieces
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `anchor_lib.py` | The **single** parser: anchor extraction, group classification, metadata derivation. Every other tool imports it. |
 | `constitution_generate.py` | `generate` writes `groups/*.md` + `constitution_index.yaml`; `check` proves the committed outputs match a fresh generate. |
 | `constitution_link_check.py` | Verifies every `§11.4.M`-family citation in a corpus of files resolves against the index. |
@@ -81,7 +81,7 @@ committed.
 ### Exit codes — `generate` / `check`
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | clean (for `check`: the committed outputs match a fresh generate) |
 | `1` | `check` only: the outputs diverge **because the source changed** (ordinary staleness), or `--index-out` does not exist yet — run `generate` first |
 | `2` | a **malformed anchor heading** — the parser found a heading it cannot attribute |
@@ -120,7 +120,7 @@ constitution_link_check.py --index INDEX.yaml --corpus PATH [PATH ...] [--selfte
 files.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every citation resolved (`all citations resolved`) |
 | `1` | one or more citations did **not** resolve. Each is printed as `UNRESOLVED: §<id> in <path>:<line>`, followed by the count |
 | `2` | `--selftest` failed |
@@ -164,7 +164,7 @@ combined index of every anchor's propagation gate, and writes a Markdown report 
 into implemented and expected-but-absent.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the report was written |
 | `1` | `--selftest` failed |
 

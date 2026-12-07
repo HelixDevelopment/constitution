@@ -1,7 +1,7 @@
 # nested_fence_detector.py — the promoted, merged CommonMark nested-fence audit, with its two-instrument provenance
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:50:00Z |

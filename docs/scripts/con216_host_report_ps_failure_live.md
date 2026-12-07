@@ -1,7 +1,7 @@
 # con216_host_report_ps_failure_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-08T00:00:00Z |

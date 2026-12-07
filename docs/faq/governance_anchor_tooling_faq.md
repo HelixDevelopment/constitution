@@ -1,7 +1,7 @@
 # Governance Anchor Tooling FAQ — real questions about `scripts/anchors/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:17:37Z |

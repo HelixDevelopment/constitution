@@ -1,7 +1,7 @@
 # Jev S3/S4 round 4 (CON-299): fixes for the independent review of `1c9277b9` (NO-GO, R3-1 to R3-4, surviving mutants Y2, Y7, Y11)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -17,7 +17,7 @@ round are FAKE (`fake-typesafe-1111111111111111` and similar); no real key was r
 ## RED then GREEN
 
 | Suite | Round-3 code (RED) | Round-4 code (GREEN) | Log |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | test_s4_placement.sh (P33 to P37) | 168 pass / 31 fail | 199 / 0 | `red_s4.txt`, `green_s4.txt` |
 | test_gate_bootstrap_hermetic.sh (new) | 6 pass / 3 fail (the round-3 gate called the caller's `llmctl` and `claude-providers`, and exited 1 with fake keys) | 9 / 0 | `red_hermetic.txt`, `green_hermetic.txt` |
 | cm_jev_bootstrap_idempotent_mutation_test.sh | round-3 gate: SETUP FAILURE, the gate itself was RED on genuine state in this environment (bootstrap exited 5/5: not hermetic) | PASS (mutations A to I) | `red_bootstrap_gate_head.txt`, `gate_bootstrap_idempotent_mutation.txt` |
@@ -33,7 +33,7 @@ hermetic RED run used `JEV_HERMETIC_GATE_UNDER_TEST`.
 ## Findings
 
 | id | status | what changed | test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R3-1 | FIXED | `acquire` evaluates EVERY existing set, not only the first. A lease-less set this producer started, whose unit is not `running`/`active` or whose verdict is not a fit, is stopped (bounded `llmctl stop`), dropped with its cache entry and not restarted by the same acquire (§11.4.291(D) hold); a failed disposal stop keeps `{stop_owed, stop_failed}`, is never joined and is retried by every later acquire and release. A set with a live lease is never stopped by this path; a reap alone never stops a model (§11.4.291(J)); an operator-started set is never stopped (three layers, see Z16 / Z16c). | P33 to P37 |
 | R3-2 | FIXED | `CM-JEV-BOOTSTRAP-IDEMPOTENT` runs every bootstrap with `env -i` and a whitelist, a PATH of the stub dir plus a dir of recording refusal guards (`curl wget llmctl claude-providers claude kimi opencode pi gemini qwen codex`) before the system dirs, `JEV_HOSTED_PROBE=0`, and `JEV_LLMCTL_BIN` / `JEV_TOOLKIT_BIN` naming absent files. Clause 5 fails on any guard call; its control needle runs `curl` on the SAME PATH as the runs, so a PATH that lets a real tool through is reported blind (rc 2). `bootstrap.sh` honours `JEV_LLMCTL_BIN` / `JEV_TOOLKIT_BIN` as the only candidate (non-executable = absent, logged, no PATH fallback); `cm_jev_detection.sh` honours `JEV_LLMCTL_BIN` through the guarded override (test mode, temp root). | `test_gate_bootstrap_hermetic.sh` (fake keys and no keys), H13, mutations H and I |
 | R3-3 | FIXED | `jev_settings_wired` tokenises each PreToolUse hook command into shell words and simple commands; it counts only when a simple command runs a file named exactly `jev-gate.sh`: directly, through `env` / `exec`, through `sh`/`bash`/`zsh`/`dash`, or through such an interpreter's `-c` script (3 levels). An assignment value, a comment, an argument of another command, a renamed file or an unterminated quote is not wiring. Honest limits (in the source): no expansion, a quoted assignment-looking word is treated as an assignment, `env -S` is not split. | S9 (31 cases) |
@@ -57,7 +57,7 @@ Result: **18 KILLED, 2 EQUIVALENT, 0 SURVIVED.** Run 1 (`mutants_run1.tsv`) left
 run 2 (`mutants_run2.tsv`) after the S9 unterminated-quote cases were added. Z16c was added to show what Z16 hides. Run 3 (`mutants_run3.tsv`) re-ran Z1 after the control-needle fix.
 
 | id | mutation | suite | final | killed by |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Y2 | health probe in the signature drops the CA | test_s3_bootstrap_honesty.sh | KILLED | H12 (2 healthz calls instead of 1) |
 | Y7 | cleanup-stop failure only for rc 1 | test_s4_placement.sh | KILLED | P36 |
 | Y11 | every word is an interpreter | test_jev_status_health.sh | KILLED | S4 |
@@ -91,7 +91,7 @@ P35 CONTROL, so the observable rule (a model this producer did not start is neve
 ## Other checks (final tree)
 
 | check | result | log |
-|---|---|---|
+| --- | --- | --- |
 | `tests/jev/run_all.sh` | ran 34, failed 0, rc 0 (code of 7c7ec0c) | `run_all.txt` |
 | `tests/jev/test_gate_pairs.sh`, no keys | PASS (4 pairs GREEN+RED) | `gate_pairs_nokeys.txt` |
 | `tests/jev/test_gate_pairs.sh`, FAKE keys and a fake keys file exported, `JEV_HOSTED_PROBE=1` | PASS (4 pairs GREEN+RED); 0 fake key values in the output | `gate_pairs_fakekeys.txt` |

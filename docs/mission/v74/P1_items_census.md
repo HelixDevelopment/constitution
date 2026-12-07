@@ -1,7 +1,7 @@
 # P1 INTAKE — Workable-Items Census (v74)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:02:36Z |
@@ -45,7 +45,7 @@ and read-only `sqlite3` queries over that same DB. No item was classified by
 reading Markdown by hand.
 
 | Step | Command | Result |
-|---|---|---|
+| --- | --- | --- |
 | Engine integrity gate | `workable-items validate --db docs/workable_items.db` | exit 0 — `validate: OK — 616 items, all invariants satisfied` |
 | Engine DB↔MD cross-check | `workable-items diff --db docs/workable_items.db --issues docs/Issues.md --fixed docs/Fixed.md` | exit 0 — `DB and Markdown are in sync (compared 616 Markdown item(s) against 616 DB item(s))` |
 | Engine status roll-up | `workable-items report --db docs/workable_items.db --by-status` | TOTAL 616 (see §3) |
@@ -65,7 +65,7 @@ registry holds.
 No count in this document is asserted without the following needle results.
 
 | Needle | Kind | Expectation | Observed | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `CON-001` present in the DB dump | positive control | found | found (row 1 of the 616-row dump, title `speckit F-A: assert the REDUCED label in the PASS verdict line`) | **instrument sees items** |
 | `CON-001` present in the rendered tracker | positive control | found | found in `docs/Issues.md` as `## CON-001 — speckit F-A: …` | tracker agrees |
 | `CON-616` (highest id) present in the dump | positive control (range end) | found | found | dump is not truncated at the head |
@@ -83,7 +83,7 @@ present from absent before any zero is reported.
 ### 3.1 By Status (engine `report --by-status`; identical to the raw dump)
 
 | Status | Count | Location |
-|---|---|---|
+| --- | --- | --- |
 | Queued | 503 | Issues |
 | In progress | 41 | Issues |
 | Completed (→ Fixed.md) | 24 | Fixed |
@@ -98,7 +98,7 @@ present from absent before any zero is reported.
 ### 3.2 By Type
 
 | Type | Count |
-|---|---|
+| --- | --- |
 | Task | 421 |
 | Bug | 175 |
 | Feature | 20 |
@@ -106,7 +106,7 @@ present from absent before any zero is reported.
 ### 3.3 By Type × Status (full matrix, raw dump)
 
 | Status | Type | Count |
-|---|---|---|
+| --- | --- | --- |
 | Completed (→ Fixed.md) | Task | 24 |
 | Fixed (→ Fixed.md) | Bug | 22 |
 | Implemented (→ Fixed.md) | Feature | 3 |
@@ -126,7 +126,7 @@ present from absent before any zero is reported.
 ### 3.4 By Severity (normalised — two spellings `High`/`high` are both in the DB; a §11.4.15 vocabulary drift finding, reported in §8)
 
 | Severity (lowercased) | Count |
-|---|---|
+| --- | --- |
 | low | 387 |
 | medium | 177 |
 | high | 43 |
@@ -135,7 +135,7 @@ present from absent before any zero is reported.
 ### 3.5 Owner / actor (created_by, and assigned_to)
 
 | created_by | Count |
-|---|---|
+| --- | --- |
 | Conductor | 145 |
 | AI | 134 |
 | Claude Opus 5.5 (filing subagent) | 86 |
@@ -178,14 +178,14 @@ registry is effectively un-assigned; there is no per-item owner split to report.
 ### 3.6 Reproduction / investigation state (§11.4.294 vocabulary, present in this DB)
 
 | reproduction_state | Count |
-|---|---|
+| --- | --- |
 | UNSET | 490 |
 | reproduced-host-fixture | 64 |
 | UNREPRODUCED | 48 |
 | reproduced-live | 14 |
 
 | investigation_state | Count |
-|---|---|
+| --- | --- |
 | UNSET | 491 |
 | root-cause-found-with-evidence | 68 |
 | not-started | 50 |
@@ -195,7 +195,7 @@ registry is effectively un-assigned; there is no per-item owner split to report.
 ## 4. Cross-check against the Markdown trackers
 
 | Surface | Count | Agreement |
-|---|---|---|
+| --- | --- | --- |
 | `docs/Issues.md` item headings (`^## CON-NNN`) | 564 | equals DB items with `current_location=Issues` (564) — **MATCH** |
 | `docs/Fixed.md` item headings (`^## CON-NNN`) | 52 | equals DB items with `current_location=Fixed` (52) — **MATCH** |
 | sum of both trackers | 616 | equals DB total (616) — **MATCH** |
@@ -208,7 +208,7 @@ it was corrected before any count was written here.
 ## 5. Classification results (headline numbers)
 
 | # | Class | Count | Where |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | (a) | Not-terminal (all items whose `current_location=Issues`) | 564 | §7 full list |
 | — | of which `Queued` | 503 | |
 | — | of which `In progress` | 41 | |
@@ -239,7 +239,7 @@ Definitions used, stated so the numbers are auditable:
 ### 6.1 (b) PROVISIONAL-DONE — 16 items (§11.4.290)
 
 | ID | Type | Status | Owner (created_by) | Title |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CON-015 | Task | Ready for testing | Conductor | env census F-EC1: jq detection false negatives (variable, ${X:-jq}, array, function, trailing pipe) (implement |
 | CON-016 | Task | Ready for testing | Conductor | env census F-EC2: surviving mutants E1 (yq\|gojq) and E5 ($'...' owner) (implemented, PROVISIONAL-DONE) |
 | CON-043 | Task | Ready for testing | Conductor | frozen-evidence exclusion gate for the 64 oracle-baseline entries (implemented, PROVISIONAL-DONE) |
@@ -260,7 +260,7 @@ Definitions used, stated so the numbers are auditable:
 ### 6.2 (c) + (d) + (e) — Reopened, Operator-blocked, and reopens_count > 0
 
 | ID | Type | Status | Reopens | Owner | Title |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CON-091 | Task | Operator-blocked | 0 | AI (Claude Opus 5.5, CON-031 landing) | CON-031 excluded X2: two orphan reference copies under scripts/fastcycle/lib/ diverge from the copie |
 | CON-255 | Bug | Reopened | 1 | Claude | fc_timer_run keeps a caller's ignored INT/QUIT only for the 'SIGINT' trap -p spelling; posix mode pr |
 | CON-257 | Bug | Reopened | 1 | Claude | review_record suites that skip proof legs print NOTE SKIPPED and exit 0, read as PASS (review R2-F3) |
@@ -271,7 +271,7 @@ Definitions used, stated so the numbers are auditable:
 distribution is:
 
 | Rank | ID | reopens_count |
-|---|---|---|
+| --- | --- | --- |
 | 1 | CON-255 | 1 |
 | 1 | CON-257 | 1 |
 | 3–616 | all 614 others | 0 |
@@ -293,7 +293,7 @@ executable registered guard → §11.4.115(F) RED+GREEN verdict pair →
 class-matched evidence. In this project **no such registry exists**:
 
 | Probe | Result |
-|---|---|
+| --- | --- |
 | `sqlite3 docs/workable_items.db .tables` | `items, item_history, obsolete_details, operator_block_details, firebase_metadata, logic_groups, doc_segments, test_diary, test_diary_summary, repro_gate_exemptions, meta` — **no `guard_registry`, no `verdicts`** |
 | `grep -rn "guard_registry"` repo-wide | only the anti_bluff POC schema (`submodules/anti_bluff/seams/status_custody/custody_schema.sql`) and fastcycle test fixtures/config references to a *consumer* path `device/rockchip/rk3588/tests/regression_guard/registry.tsv` that does not exist in this repository |
 | a fastcycle/catchset config declaring `guard_registry:` | **none** in this project |
@@ -310,7 +310,7 @@ distinct `CON-NNN` ids. Of the 65 done-claiming items, **43 are cited somewhere
 and 22 are cited nowhere**:
 
 | ID | Status |
-|---|---|
+| --- | --- |
 | CON-116 | Fixed (→ Fixed.md) |
 | CON-119 | Fixed (→ Fixed.md) |
 | CON-127 | Fixed (→ Fixed.md) |
@@ -349,7 +349,7 @@ Columns: ID | Type | Status | Severity | Reopens | Owner | Title.
 Generated directly from the dump; no row omitted, none reordered.
 
 | ID | Type | Status | Severity | Reopens | Owner | Title |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | CON-001 | Task | Queued | Low | 0 | Conductor | speckit F-A: assert the REDUCED label in the PASS verdict line |
 | CON-002 | Task | Queued | Low | 0 | Conductor | speckit F-B: net_probe_state must have an undetermined state, plus an up golden-TRUE |
 | CON-003 | Task | Queued | Low | 0 | Conductor | speckit F-C: NET-LIVE reduced child must record and assert net_probe_state=down |
@@ -921,7 +921,7 @@ The full row dump this census was computed from, in id order: every item, termin
 Columns: ID | Type | Status | Severity | Reopens | Location | Owner (created_by) | Title.
 
 | ID | Type | Status | Severity | Reopens | Location | Owner | Title |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | CON-001 | Task | Queued | Low | 0 | Issues | Conductor | speckit F-A: assert the REDUCED label in the PASS verdict line |
 | CON-002 | Task | Queued | Low | 0 | Issues | Conductor | speckit F-B: net_probe_state must have an undetermined state, plus an up golden-TRUE |
 | CON-003 | Task | Queued | Low | 0 | Issues | Conductor | speckit F-C: NET-LIVE reduced child must record and assert net_probe_state=down |
@@ -1575,7 +1575,7 @@ Each is a real observation made by the instrument, recorded so P2 can decide.
 ## 9. Evidence ledger
 
 | Artefact | Value |
-|---|---|
+| --- | --- |
 | DB | `docs/workable_items.db` — sha256 `007921a16bc6f6aa5cf04fb9adac161a5ada355ef43d6020272f5497e423e28c` |
 | Repo HEAD | `3be2181c` |
 | Item count (engine `validate`) | 616 |

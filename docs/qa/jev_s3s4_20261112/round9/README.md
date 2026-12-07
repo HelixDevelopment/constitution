@@ -1,7 +1,7 @@
 # Jev S3/S4 round 9 (CON-PENDING-JEV): structural fixes for the independent review of `3bd53782` (NO-GO: R8-1 to R8-8)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15 |
@@ -36,7 +36,7 @@ The class census, static and dynamic, with its control needle, is `census.md`.
 ## RED then GREEN
 
 | Producer | Suite `tests/jev/test_s4_round9.sh` | File |
-|---|---|---|
+| --- | --- | --- |
 | round 8 (`3bd53782`) | rc 1, 39 fail, 28 pass | `red_r9_on_r8.txt` |
 | round 9, snapshot s3 | rc 0, 67 pass, 0 fail (×3, identical verdict sets) | `runs/final{1,2,3}_r9.txt` |
 | round 9, final snapshot s4 (P112 strengthened, producer byte-equal to s3) | rc 0, 70 pass, 0 fail (×3, identical verdict sets) | `runs/s4_r9_x{1,2,3}.txt` |
@@ -47,7 +47,7 @@ are unchanged in s4 (the s4 change is in `test_s4_round9.sh` only; `frozen_s4.sh
 ## Findings, one by one
 
 | Finding | Status |
-|---|---|
+| --- | --- |
 | R8-1 one mark per stop, at its own turn | fixed structurally (above); census + control needle in `census.md` |
 | R8-2 never delete a leased set | fixed; rows P102a, P102b |
 | R8-3 kill RV08, RV09 with an advancing clock | killed (P103, P104) |

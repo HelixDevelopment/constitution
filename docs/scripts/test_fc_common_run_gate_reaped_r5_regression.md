@@ -1,7 +1,7 @@
 # test_fc_common_run_gate_reaped_r5_regression.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:40:00Z |

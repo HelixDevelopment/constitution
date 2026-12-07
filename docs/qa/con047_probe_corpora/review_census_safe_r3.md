@@ -1,7 +1,7 @@
 # Independent re-review, round 3: vehicle/census-safe (head 2e5f352)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -23,7 +23,7 @@
 - [12. Landing notes](#12-landing-notes)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | review subagent, Claude Opus 5.5 (claude-opus-5-5); effort cannot be set or read on this dispatch path (11.4.231(F.2)), so no effort is claimed |
 | Date | 2026-11-05 |
 | Round | 3 of R_max 5 (11.4.276(G)); answers review_census_safe_r2.md (NO-GO, N1 blocking) and census_safe_r3_report.md |
@@ -36,7 +36,7 @@
 ## 1. What was run (this session, captured output)
 
 | Check | Variant | Result | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | jq-region test, census variants swapped in a copy of the test tree | head | rc 3, `== 52 passed, 0 failed, 5 known-failure ==`, non-pass only KNOWN-FAIL K1..K5 | rv3.pGSK/n1_runs.out |
 | same | oldorder (= dbe1b65 census) | rc 1, `40 passed, 17 failed`: FAIL G1..G9, S1..S3, XPASS K1..K5 | n1_runs.out |
 | same | RN1 (round-2 reviewer mutant) | rc 1, FAIL G6 G7 G8 (plus XPASS K1 K3 K4) | n1_runs.out |
@@ -69,7 +69,7 @@ A first attempt at two of these runs was wrong and was redone, not counted: `git
 ## 2. Status of the round-2 findings
 
 | Id | Round-2 rating | Status at 2e5f352 |
-|---|---|---|
+| --- | --- | --- |
 | N1 | important, source-defect, blocking | **Fixed.** G6..G9 are in the test verbatim; the old order fails G1..G9, RN1 fails G6..G8, RN7 fails G9, the head passes. The meta-test kills RN1 and RN7 as R1 and R2 (section 7). |
 | N2 | minor, source-defect, latent, fail-closed | **Recorded, not fixed** (accepted). K1..K5 are KNOWN-FAIL cases with a signature check both ways; no owner rule was added. See N2-K5 below and R3-3. |
 | N3 / F7 | minor, source-defect, pre-existing | **Fixed** by the one-line separator at the closing quote. S1..S3 RED before, GREEN after; real tree byte-identical; monotone against main (section 4). Two sub-properties of the separator are unpinned: R3-1, R3-2. |
@@ -104,7 +104,7 @@ Under the declared fail-closed policy (CON-015, 11.4.201(4)) and with zero affec
 ## 5. Reviewer mutants (none is in the author's set)
 
 | Mutant | Change | Suite at head | Behaviour change | Rating |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | mD_plainonly | separator only for plain `'..'`, not `$'..'` | **survives** 52/0/5 | F27..F29 go quiet (back to main); 71 of 3000 fuzz lines differ | R3-1 |
 | mM_pipe | separator `"|"` instead of `"\n"` | **survives** 52/0/5 | adds 424 of 3000 fuzz reports; Q02, Q03, Q06 fire | R3-2 |
 | mL_semicolon | separator `";"` | killed (FAIL S2, XPASS K5) | — | — |
@@ -163,7 +163,7 @@ What must stay recorded on CON-047 for the rewrite:
 Every finding carries a `finding_layer` (11.4.235(D)) and a severity (11.4.276(G.2)). None touches a 11.4.239 critical-invariant surface, a security finding, data safety (§9) or host safety (§12).
 
 | Id | Severity, layer | Finding | Follow-up |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R3-1 | minor, test-instrumentation | The separator's `$'..'` member is unpinned: mutant mD survives the whole suite and turns F27..F29 quiet. The behaviour at the head is proven by my probes this session and the mutant is no worse than main, so no batch claim (S1..S3, monotonicity, real-tree identity) is invalidated. A strict reading of 11.4.235(D) ("a proving guard whose reviewer-authored mutation survives") would make this a source-defect; I rate it test-instrumentation because the batch never claimed the `$'..'` member and the protected behaviour is proven by captured probes. | Add F27..F29 as fire cases (test-only). |
 | R3-2 | minor, test-instrumentation | The separator's neutrality is unpinned: mutant mM (`"|"`) survives and adds 424 of 3000 fuzz reports. | Add Q02 as a quiet case (test-only). |
 | R3-3 | minor, source-defect, latent, fail-closed | The separator widens a false-positive class that CON-047 describes too narrowly: not only "a data argument of jq" (K5) but any quoted `env` word of any command on a jq line (Q04, Q08, Q10, Q11, Q14, Q19, Q21, Q22, Q28). Zero real instances (real tree and 1224 tracked shell files). The census comment does not name the class either. | Record on CON-047 with at least one more kcase; name it in the comment. |

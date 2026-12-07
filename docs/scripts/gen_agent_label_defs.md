@@ -1,7 +1,7 @@
 # gen_agent_label_defs.sh — agent-type label definition generator
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-10-15 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -47,7 +47,7 @@ what a long type name costs on every line of the agents list, so the generator
 gained ONE switch that decides whether the **type NAME** carries it:
 
 | `AGENT_LABEL_MODEL_NAMES` | type name of a non-opus type | type name of an opus type |
-|---|---|---|
+| --- | --- | --- |
 | `false` — **THE DEFAULT** (`config/agent_label.conf`) | `T1-main-sonnet-medium.md` | `T1-main-opus-xhigh.md` |
 | `true` | `T1-main-medium.md` | `T1-main-opus-xhigh.md` |
 
@@ -92,7 +92,7 @@ bash ... --classify some.md          # absent | handmade | edited | genuine
 ```
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--track N` | decimal track number (required) |
 | `--branch NAME` | git branch; sanitised for the name: lowercase, `/` -> `-`, only `[a-z0-9-]` |
 | `--out-dir DIR` | target directory (created on write) |

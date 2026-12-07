@@ -1,7 +1,7 @@
 # cm_guard_class_p_not_overridable_mutation_test.sh — the §1.1 proof that class P cannot be waived
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:13:00Z |

@@ -1,7 +1,7 @@
 # covenant_propagation_suite_accounting_mutation_test.sh — the §1.1 proof that a failing self-test reaches the suite's exit code AND its tally
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:26:00Z |

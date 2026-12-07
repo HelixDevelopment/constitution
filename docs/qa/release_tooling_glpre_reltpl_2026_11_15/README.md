@@ -1,7 +1,7 @@
 # Release tooling: GitLab pre-release marking (glpre) and retest statement key (reltpl), 2026-11-15
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Items | CON-416, CON-417 |
@@ -44,7 +44,7 @@ Two small vehicles, re-applied by hand onto the landed fix227 release tooling. T
 ## Results (all on this branch, scratch clone)
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | glpre RED: `test_tag_and_release.sh` with the new cases on the unchanged script | pass=352 fail=35 (`runs/glpre_red.log`). Some GL6 usage cases pass before the change; they are regression guards. |
 | Baseline: `test_tag_and_release.sh` on `main` | pass=313 fail=0 (`runs/tar_main_baseline.log`) |
 | glpre GREEN | tag_and_release pass=388 fail=0; channel_census pass=99 fail=0 |

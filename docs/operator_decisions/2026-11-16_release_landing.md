@@ -1,7 +1,7 @@
 # Relayed operator decision, 2026-11-16 night: landing mode of the release queue
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-11-17 |

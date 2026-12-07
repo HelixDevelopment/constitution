@@ -28,7 +28,7 @@ built from the shared content above, plus an `expected` file whose first
 line is `HIT` or `MISS` and whose remaining lines explain why:
 
 | Scenario | Covers |
-|---|---|
+| --- | --- |
 | `mr_good_killed_reuse` | golden-good: unchanged key, KILLED verdict → HIT |
 | `mr_bad_survived_never_reused` | golden-bad: unchanged key, SURVIVED verdict → MISS always |
 | `mr_one_input_changed` | primary case: one observed input byte flipped → MISS |

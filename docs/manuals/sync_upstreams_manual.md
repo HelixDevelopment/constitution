@@ -1,7 +1,7 @@
 # Sync-all-upstreams manual — `scripts/sync/sync_all_upstreams.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 13 |
 | Created | 2026-11-12 |
 | Last modified | 2026-12-06T15:35:01Z |
@@ -34,7 +34,7 @@ Related: [user guide](../guides/sync_upstreams_user_guide.md) · [FAQ](../faq/sy
 ## Files
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `scripts/sync/sync_all_upstreams.sh` | Wrapper: `exec python3 -I -B sync_all_upstreams.py "$@"`. |
 | `scripts/sync/sync_all_upstreams.py` | The engine (standard library only). |
 | `scripts/sync/sync_step_lib.sh` | `sync_step MODE ROOT ENGINE` — the shared step used by `setup.sh` and `post_update_hook.sh`; sets `SYNC_STEP_RC` and `SYNC_STEP_VERDICT`. |
@@ -47,7 +47,7 @@ Related: [user guide](../guides/sync_upstreams_user_guide.md) · [FAQ](../faq/sy
 ## Options
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--check` | Fetch (which only writes `refs/remotes/<remote>/*`, and with `--tags` new tags), report, change nothing else. Exit 3 when something is behind. |
 | `--dry-run` | No fetch, no change: a plan from the refs already present. |
 | `--apply` | Fetch, then fast-forward what is allowed (see [Run order](#run-order)). |
@@ -197,7 +197,7 @@ hold back the rest of the repository), `head-changed-during-run`, `write-blocked
 ## Exit codes and verdicts
 
 | Exit | Verdict | When |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `CURRENT` / `APPLIED` | Nothing behind, nothing needs attention. |
 | 1 | `FAILED` | An integration step failed, a write was ended by its `--write-timeout` (`write-killed:<op>`), or a run lock could not be opened or taken for a reason that is NOT another run (a read-only git directory: `cannot open the run lock`; a refused flock, for example ENOLCK: `cannot take the run lock`); nothing is fetched or changed in that last case. |
 | 2 | usage | Bad arguments; `--out` (or the default evidence directory) inside the work tree, not writable when the run starts, or holding a report file this engine did not write; a relative cache directory; no terminal for `--interactive`. Nothing was done. Evidence that cannot be written at the END of a run (after a write) is exit 1, never 2; every move is then printed. |
@@ -231,7 +231,7 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
 ## Integration points
 
 | Where | How |
-|---|---|
+| --- | --- |
 | `scripts/setup.sh` | `--sync-upstreams=off|check|apply|ask` or `CONSTITUTION_SYNC_UPSTREAMS`; default `off` (hint only). `ask` → `--interactive`; `check` / `apply` → `--non-interactive`. Only an `apply` failure (or an `apply` run that was interrupted) fails setup. `--check-only` exits before this step. |
 | `scripts/post_update_hook.sh` STEP 5c | `CONSTITUTION_SYNC_CHECK=offline` (default, `--check --no-fetch`; the 2026-11-14 decision to default to online is owed, CON-PENDINGsync2), `fetch` (`--check`), `off`. Read-only; never fails the hook; `BLIND`, `INCONCLUSIVE` and `INTERRUPTED` are warnings. |
 | Scheduling | `scripts/sync/examples/` (not installed). |

@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T14:34:44Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Path | `scripts/gates/cm_generated_artifacts_single_writer_mutation_test.sh` |
 | Pairs with | `scripts/gates/cm_generated_artifacts_single_writer.sh` |
 | Created | 2026-12-08 |
@@ -22,7 +22,7 @@ Two halves:
 against every fixture and its verdict must be the expected one.
 
 | Fixture | Shape | Expected |
-|---|---|---|
+| --- | --- | --- |
 | `CLEAN` | source and derivative change in the same commit | PASS (0) |
 | `MARKED` | uncaused change carrying `Regenerate: <path> — <reason>` | PASS (0) |
 | `TWIN-UNCAUSED` | the export twin moves, its `.md` does not | FAIL (1) |
@@ -45,7 +45,7 @@ i.e. be **killed**. A surviving mutant means the gate cannot see that defect cla
 §11.4.115(F) unvalidated instrumentation.
 
 | Mutant | Injected defect | Killed by |
-|---|---|---|
+| --- | --- | --- |
 | `M1-CAUSE-ALWAYS-TRUE` | every derivative change counts as caused | every FAIL fixture becomes PASS |
 | `M2-NO-TWIN-CLASS` | export twins are never suspects | `TWIN-UNCAUSED` becomes PASS |
 | `M3-BARE-MARKER-ACCEPTED` | a `Regenerate:` line with no reason counts | `BARE-MARKER` becomes PASS |

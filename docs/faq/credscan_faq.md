@@ -1,7 +1,7 @@
 # credscan FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-28 |
 | Last modified | 2026-10-28T12:00:00Z |

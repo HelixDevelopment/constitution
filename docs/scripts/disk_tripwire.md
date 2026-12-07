@@ -1,7 +1,7 @@
 # disk_tripwire.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:05Z |
@@ -64,7 +64,7 @@ kill -CONT 12345
 ### Arguments (lines 38-46)
 
 | Flag | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `--pid <n>` | yes | Indexer PID. Must be an integer > 1 (lines 51-52) and pass the identity check (lines 69-74). |
 | `--dir <path>` | yes | Any path on the DB volume; used as the `df` target. Must exist as a directory (line 59). |
 | `--min-gib <n>` | yes | Threshold in GiB, integer, bounded to `[5,500]` (lines 53-57). |
@@ -82,7 +82,7 @@ space. A non-numeric value is ignored (line 86).
 ## Exit codes (header lines 22-27, verified against code)
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Indexer ended (PID gone, zombie `Z`, or dead `X`) with no trip | lines 79-82 |
 | 2 | Usage error or refused to arm: missing `--log`, bad/≤1 PID, non-integer or out-of-range threshold, bad interval, missing dir, unknown argument, target is not a codegraph indexer | lines 44, 47, 51-59, 70-73 |
 | 3 | PID changed identity while watched (PID reuse) — no signal sent; **also** returned when `kill -STOP` itself fails | lines 90-94, 102-103 |
@@ -127,7 +127,7 @@ Log line format: `HH:MM:SS <message>` (`date +%T`, line 48).
 ## Related scripts
 
 | Guide | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_safe](codegraph_safe.md) | Starts this watcher for index/sync runs |
 | [codegraph_safe_helper](codegraph_safe_helper.md) | Provides the `identity` subcommand used here |
 | [codegraph_guard](codegraph_guard.md) | Refuses a second writer against a live lock holder |

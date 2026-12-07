@@ -1,7 +1,7 @@
 # doc_integrity_gate.sh — pre-export / pre-commit hard gate hook for the doc-integrity validator
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:44:00Z |

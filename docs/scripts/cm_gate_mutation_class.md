@@ -1,7 +1,7 @@
 # cm_gate_mutation_class.sh — does a paired mutation test mutate the CONDITION or only the ARTEFACT?
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |
@@ -180,7 +180,7 @@ Silence cannot raise it.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every gate is `condition`/`none` or its debt is within ceiling; no stale declaration, contradiction or table defect |
 | 1 | at least one finding: `RATCHET_EXCEEDED`, `STALE-DECLARATION`, `CONTRADICTION`, `HINT-DEGRADED`, or a coverage/ratchet table defect |
 | 2 | BLIND — project root, gates directory or hint engine absent, or the coverage/ratchet file missing |

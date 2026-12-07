@@ -1,7 +1,7 @@
 # CON-234 class, round 5 (structural): threat model, design and census
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [7. Mutation run](#7-mutation-run)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output), with CON-227..233 touched; vehicle `vehicle/fix227` |
 | Round | 5. Operator decision 2026-11-11: run until GO, every round past 5 is structural (§11.4.276(E)(3)); fresh fixer instance |
 | Review answered | `scratchpad/review_fix227_r4.md` (round-4 head `1089054b`, NO-GO): J1..J7 and the surviving mutants V3, V4, V5, V8, V11, V12, V13 |
@@ -46,7 +46,7 @@ defect is that the scripts print a message whose content they do not control. Ro
 ## 2. Threat model (what can carry a secret)
 
 | Source | Example | Can hold a credential because | Round-5 control |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | git fetch / push / ls-remote stderr | `fatal: unable to access 'https://u:PW@h/r'` | git 2.53 prints the configured URL verbatim, including a raw `/` or `@` in the password | never printed; `xcls` (class word); C21, C21c, C21e, C25, C25b, C28, C30, C31 |
 | curl stderr (publisher) | `curl: (7) Failed to connect to 'https://u:PW@h'`, `> Authorization: token T` | curl echoes URLs and, verbosely, headers | never printed; class word; publisher cases 11, 16, 21 |
 | gitea publisher stderr seen by the tag script | any line curl, git or jq wrote | the publisher runs curl and git | only lines starting `release_publish_gitea: ` (own text), redacted and cut (`own1`); C32, C32b, C32c |
@@ -77,7 +77,7 @@ failures); `census_green.txt` is the round-5 tree (195 sites, 0 control failures
 every expansion that occurs on a print site of the round-5 tree:
 
 | Class | Expansions | Why it is safe to print |
-|---|---|---|
+| --- | --- | --- |
 | this script's own constants and counters | `$FAILS $GAPS $DRY $n $_n $LOCAL_TAG_EXISTS $HAVE_TIMEOUT $SEG $RE_G* $NET_TIMEOUT` (validated digits) `$crc $frc $prc $mrc $trc $rc` (exit statuses) | no external text |
 | validated caller values | `$TAG $SHA $r $rr $REMOTES $spec $target $BASE $PREV $REPO $BASE_URL $TOKEN_VAR` | each is checked against a strict charset before the first print (TAG, remotes, PREV: `[A-Za-z0-9][A-Za-z0-9._-]*`; SHA: hex; spec: the three spec regexes; BASE: no `:`; BASE_URL: scheme://host[:port] only) |
 | git object ids and local git output | `$SHA $TAGOBJ $t $B $P $s` (via `oid`) `$TARGET $PREV_DATE` (validated date) | object ids are hex; `remote_state` passes every server id through `oid` |
@@ -108,7 +108,7 @@ every expansion that occurs on a print site of the round-5 tree:
 ## 6. Review items J1..J7 (where each is answered)
 
 | Item | Answer |
-|---|---|
+| --- | --- |
 | J1 rule order | `rc_redact_cut` runs R3 and R4 before R1; unit cases J1a-d; end to end C31 (real git 2.53, password `SECab/cdtoken:LEAKPARTRET`); mutant U12 puts R1 first again |
 | J2 window shrink | no scan window, every rule scans the whole line, lines over 16384 bytes are not shown; unit cases J2a-d; mutants S15, V4 |
 | J3 surviving mutants | V3, V4, V5, V8, V11, V12, V13 adopted with killing tests; the fixer adds U1..U17 (section 7) |

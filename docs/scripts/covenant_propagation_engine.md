@@ -1,7 +1,7 @@
 # covenant_propagation_engine.sh — the one engine behind all 111 `CM-COVENANT-114-N-PROPAGATION` gates
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:34:00Z |

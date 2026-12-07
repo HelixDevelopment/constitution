@@ -1,7 +1,7 @@
 # Extensions Catalog - governed extensions of the constitution repository
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-11-02 |
 | Last modified | 2026-12-05 |
@@ -114,7 +114,7 @@ The three axes exist because a platform supports any subset of them, and one
 column could not express that:
 
 | Axis | What it is | How it is wired |
-|---|---|---|
+| --- | --- | --- |
 | **skills** | a directory of `SKILL.md` subdirectories | symlink per skill, by reference (§11.4.228(B)(2)) |
 | **mcp** | the platform's own MCP server config file | `agent_ext_mcp_config.py` merges ONE entry, preserving every other server and comment; `json` / `jsonc` / `toml` per platform |
 | **instructions** | the Markdown file the agent reads as standing instructions | one marked block (`<!-- helix-agent-extensions:begin/end -->`), replaced on a re-run, identical for every platform because several agents share `AGENTS.md` |
@@ -235,14 +235,14 @@ registers it."*
 Two DATA files, like the other axes:
 
 | File | Declares |
-|---|---|
+| --- | --- |
 | `scripts/agent_extensions/hooks.tsv` | per platform: the hook MECHANISM and a verification verdict — `SUPPORTED` (verified here, invocation path exercised by tests), `UNVERIFIED` (vendor-documented, never exercised here → **not wired**), `UNSUPPORTED` (no settings-hook mechanism; the row says what the platform has instead) |
 | `scripts/agent_extensions/guard_hooks.tsv` | per guard: script, interpreter, matcher, default on/off, and the **probe the registered command must refuse** |
 
 Measured per-platform verdicts (2026-12-05):
 
 | Platform | Mechanism | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `hooks.PreToolUse` in `.claude/settings.json` | SUPPORTED |
 | Pi | TypeScript extension (`pi.on("tool_call")`) | UNSUPPORTED — no settings key exists |
 | OpenCode / Kilo | JS plugin (`tool.execute.before`) | UNSUPPORTED — a module, not a hook entry |
@@ -320,7 +320,7 @@ standing instruction that points agents at the two indexes. Every cell is what t
 wiring seam actually wrote and re-read, or the reason it could not.
 
 | Platform | CodeGraph MCP entry | MCP config (its own syntax) | Instruction block | Plugin seam | Lumen reach | SpecKit/bridge |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | pi | WIRED (user `~/.pi/agent/mcp.json`, project `.pi/mcp.json`) | `json` `mcpServers` | `AGENTS.md` | `pi install` (delegated) | `lumen` CLI + own MCP | via `specify` CLI; bridge installer |
 | claude | WIRED (project `.mcp.json`) | `json` `mcpServers` | `CLAUDE.md` | `claude plugin` (delegated) | CLI + own MCP | via `specify` CLI; bridge installer |
 | opencode | WIRED (project `opencode.json`, user `~/.config/opencode/opencode.json`) | `jsonc` `mcp` | `AGENTS.md` | `opencode plugin` (delegated) | CLI | via `specify` CLI |
@@ -333,7 +333,7 @@ wiring seam actually wrote and re-read, or the reason it could not.
 How each mechanism was VERIFIED (the tool's own output, never a sibling's layout):
 
 | Platform | Evidence for the MCP + instruction axes |
-|---|---|
+| --- | --- |
 | pi | `docs/mcp.md`: "Pi reads user-level servers from `~/.pi/agent/mcp.json` and project servers from `.pi/mcp.json`" |
 | claude | `claude mcp` + `claude plugin` subcommands; project `.mcp.json` is the documented project file. **User scope is DELIBERATELY DELEGATED**: `~/.claude.json` is Claude's whole state file, so re-serialising it through a JSON merge would reformat 100 KB+ of operator state → use `claude mcp add --scope user` |
 | opencode | `opencode mcp` + `opencode plugin`; a live `opencode.json` carrying an `mcp` object and a `plugin` array |

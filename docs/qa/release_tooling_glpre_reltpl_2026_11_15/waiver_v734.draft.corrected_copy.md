@@ -1,7 +1,7 @@
 # DRAFT COPY (evidence only, CON-417, 2026-11-15) — operator override in the §11.4.271 waiver shape for helixconstitution-v73.4
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -37,7 +37,7 @@ Open points that must be resolved BEFORE it is recorded (each is listed in CHECK
 ## §11.4.271 waiver W-v73.4-01 — helixconstitution-v73.4 PROVISIONAL pre-release
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Waiver id | W-v73.4-01 |
 | Recorded (date the 30-day expiry runs from) | `<YYYY-MM-DD>` — the day this file is committed on `main` |
 | Expiry | `<recorded date + 30 days, YYYY-MM-DD>`, end of day UTC; no renewal without a new recorded operator decision (§11.4.271(C), §11.4.261) |

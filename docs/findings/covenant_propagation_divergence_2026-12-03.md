@@ -1,7 +1,7 @@
 # CM-COVENANT-114-N-PROPAGATION — the ONE root cause
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T00:00:00Z |
@@ -26,7 +26,7 @@ Re-confirmed at `c1b82eac`: 167 still `4 PRESENT, 43 POINTER-INHERITANCE-SKIP, *
 data-pack rows. The root cause is stable across both HEs.
 
 | Measurement | Value |
-|---|---|
+| --- | --- |
 | Gate wrapper scripts matching `cm_covenant_*_propagation.sh` | **116** |
 | — of which `cm_covenant_114_*_propagation.sh` | 115 |
 | — of which `cm_covenant_12_9_propagation.sh` (§12.9 family) | 1 |
@@ -74,7 +74,7 @@ reads the TSV.
 Consequence — the two runs audit **materially different fleets**:
 
 | | Carriers audited | MISSING |
-|---|---|---|
+| --- | --- | --- |
 | `cm_covenant_114_231_propagation.sh` (engine) | **47** + 17 `⊘ EXCLUDED` rows | **0** |
 | `cm_covenant_114_167_propagation.sh` (fork) | **99** | **51** |
 
@@ -119,7 +119,7 @@ proving a mid-body citation must not match.
 Measured per-file for anchor 167 in the four root mirror carriers:
 
 | Carrier | literal `11.4.167` occurrences | **block-starts** | Fork's verdict | Engine's verdict would be |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `AGENTS.md` | 19 | **0** | ✅ PRESENT | ❌ MISSING |
 | `CLAUDE.md` | 19 | **0** | ✅ PRESENT | ❌ MISSING |
 | `GEMINI.md` | 19 | **0** | ✅ PRESENT | ❌ MISSING |
@@ -155,7 +155,7 @@ simultaneously. Measured:
 Anchor 231 — full-block sha256 per carrier (the engine's lockstep key):
 
 | Carrier | block lines | sha256 |
-|---|---|---|
+| --- | --- | --- |
 | `AGENTS.md` | 26 | `1403e52db295519e6c721dd7b7660722904337d945d3728d3e6c3085c8200019` |
 | `CLAUDE.md` | 26 | `1403e52db295519e6c721dd7b7660722904337d945d3728d3e6c3085c8200019` |
 | `GEMINI.md` | 26 | `1403e52db295519e6c721dd7b7660722904337d945d3728d3e6c3085c8200019` |
@@ -164,7 +164,7 @@ Anchor 231 — full-block sha256 per carrier (the engine's lockstep key):
 Anchor 287 — full-block sha256 per carrier:
 
 | Carrier | block lines | sha256 |
-|---|---|---|
+| --- | --- | --- |
 | `AGENTS.md` | 22 | `34db0953c999cb444cb6e5b1bc4d42a118f69b9a0d3463b520e08e48662e26fa` |
 | `CLAUDE.md` | 22 | `34db0953c999cb444cb6e5b1bc4d42a118f69b9a0d3463b520e08e48662e26fa` |
 | `GEMINI.md` | 22 | `34db0953c999cb444cb6e5b1bc4d42a118f69b9a0d3463b520e08e48662e26fa` |
@@ -173,7 +173,7 @@ Anchor 287 — full-block sha256 per carrier:
 Anchor 167 — the divergence-free but genuinely absent block:
 
 | Carrier | block lines | sha256 |
-|---|---|---|
+| --- | --- | --- |
 | `AGENTS.md` | **0** | *(EMPTY — no block)* |
 | `CLAUDE.md` | **0** | *(EMPTY — no block)* |
 | `GEMINI.md` | **0** | *(EMPTY — no block)* |
@@ -243,7 +243,7 @@ trees (replacing today's 51 false misses). Only after Step 3 does 167 PASS. That
 schedule: adopt the correct instrument first, then satisfy it.
 
 | State | 167 verdict | MISSING |
-|---|---|---|
+| --- | --- | --- |
 | Today (fork) | FAIL | 51 — all vendored/third-party false positives; 4 real mirror gaps **masked as PASS** |
 | Steps 1+2 (engine) | FAIL | 4 — the genuine §11.4.227(B) mirror gaps |
 | Steps 1–3 | **PASS** | 0 |

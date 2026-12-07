@@ -1,7 +1,7 @@
 # cm_pr_delivery_account_name_free_mutation_test.sh — the §1.1 proof that no reviewer or assignee account name is stored in the corpus, past every disguise the normaliser undoes
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:52:00Z |

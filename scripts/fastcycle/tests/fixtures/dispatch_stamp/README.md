@@ -6,7 +6,7 @@ Fixture convention for `constitution/scripts/fastcycle/tokens/dispatch_stamp.sh`
 Each case directory holds:
 
 | File               | Content                                                                                                   |
-|---------------------|-------------------------------------------------------------------------------------------------------------------|
+| --- | --- |
 | `input`             | The raw stdin JSON payload (the Claude Code PreToolUse hook invocation shape), byte-for-byte as it would arrive on stdin. Matches the `input`/`expected` naming already used by the sibling `fixtures/build_deploy_qa/` set. |
 | `expected`          | The expected **GUARD mode** (default invocation, no CLI flag) exit code — `0` or `2` — on its own line.           |
 | `expected_extract`  | The expected **EXTRACTION mode** (`--extract-item-id`) stdout — the bare `ATM-nnnn` token, the literal `?`, or **empty** (0 bytes, no trailing newline) when `item=` is genuinely absent. This file is deliberately a *separate* file from `expected` because this tool has two independent behaviours (a blocking guard decision and a non-blocking extraction) driven by the SAME input — one `expected` file could not hold both without an ad-hoc multi-field format. |

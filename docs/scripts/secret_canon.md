@@ -1,7 +1,7 @@
 # secret_canon.py — the one shared credential rule set behind the intake lint and the leak scan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:22:00Z |

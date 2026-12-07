@@ -1,7 +1,7 @@
 # cm_install_upstreams_on_clone.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:21:10Z |

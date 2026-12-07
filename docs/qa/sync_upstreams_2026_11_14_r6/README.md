@@ -1,7 +1,7 @@
 # Sync-all-upstreams — round-6 evidence (CON-PENDING-SYNC-UPSTREAMS)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -13,7 +13,7 @@
 ## Contents
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `class_inventory.md` | The two classes enumerated in full: (1) a write unit is interrupted, killed or limited (W1 to W15); (2) a mutation of this batch's guards survives. Each member names the test or mutant that holds it. |
 | `ground_truth/` | `git_signal_lock_experiment.py`, run twice (`run1.txt`, `run2.txt`, identical lock fields): with git 2.53.0 a checkout ended by SIGTERM exits -15 and leaves no `index.lock`; ended by SIGKILL it exits -9 and leaves `index.lock`. Both leave untracked leftovers. This is why a write's own limit sends SIGTERM first. |
 | `red/robustness_r6_checks_on_r5_engine.txt` | RED: the round-6 robustness suite against the ROUND-5 engine: PASS 39 FAIL 35. |
@@ -30,7 +30,7 @@
 ## Results on the final tree (runs 1 to 3, identical verdicts)
 
 | Suite | Result |
-|---|---|
+| --- | --- |
 | unit | PASS 101 FAIL 0 |
 | integration | PASS 149 FAIL 0 |
 | e2e | PASS 24 FAIL 0 |
@@ -50,7 +50,7 @@
 ## Findings of review round 5 and their status
 
 | Finding | Status | Where |
-|---|---|---|
+| --- | --- | --- |
 | RV5-1 a write is killed half-way | Fixed. A write (level 0) is never ended by `--timeout`, `--deadline` or a stop signal. It has its own limit, `--write-timeout` (default 3600 s). When that limit is reached the write's process group gets SIGTERM, then SIGKILL only after `WRITE_KILL_GRACE` (30 s); reads keep `KILL_GRACE` (5 s). Such a write is `write-killed:<op>` (FAILED, exit 1), with the lock files left recorded and recovery steps printed (never run automatically). A write-in-progress marker is written before each write and cleared after; if the engine itself dies the next run says `write-interrupted-earlier` and never blames the user. If the marker cannot be written, the write does not start. The docs that said "a write is never killed" are corrected. | class 1 W1 to W15; unit `RoundSix` and `Integrate`; robustness `write_deadline`, `write_timeout`, `write_kill` (live smudge-filter fixtures), `marker_*`, `stale_marker`; mutants Q01 to Q19 |
 | RV5-2 lock open failure reported as "another run holds" | Fixed: an open error is FAILED (exit 1) with the OS error, not exit 7. | robustness `lock_open`; mutant Q11 |
 | RV5-3 staged gitlink on the root fast-forward gives FAILED | Fixed: checked before the merge; attention (exit 4), the stage is kept. | robustness `staged_root`; mutant Q10 |

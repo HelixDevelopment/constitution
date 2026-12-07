@@ -1,7 +1,7 @@
 # p_decide_oneway.sh — a reviewer probe that makes the `decide` line fail one-way, using a self-killing git wrapper
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:51:00Z |

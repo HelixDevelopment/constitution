@@ -1667,7 +1667,7 @@ Helix LLM is written in Go utilizing the high-performance Gin Gonic web framewor
 ### Hardware Resource Allocation Profile
 The engine is highly optimized for a professional workstation featuring an AMD Threadripper CPU (64 physical cores), 256 GB of DDR5 RAM, and an NVIDIA Graphics Processing Unit with 32 GB of VRAM.
 | Hardware Resource | Raw Specifications | Target Software Optimization Configuration |
-|---|---|---|
+| --- | --- | --- |
 | **CPU** | AMD Threadripper (64 Physical Cores, 128 Threads) | Parallel token generation maxed via -t 64 flag; dedicated batch processing of RAG embeddings utilizing 32 parallel worker threads. |
 | **System RAM** | 256 GB DDR5 | Allocation of complete high-parameter models (GGUF formats up to 120B parameters) directly to memory; KV Cache maximization utilizing --cache-size-k 8192. |
 | **GPU VRAM** | NVIDIA modern architecture (32 GB VRAM) | Complete GPU offloading via CUDA with -ngl 999. Tensor cores utilized for native fp16 or int8 matrix multiplication kernels. |
@@ -1756,7 +1756,7 @@ To provide any Model Context Protocol-compliant LLM with direct access to these 
 ### Protocol Interfacing and Skill Mapping
 The server converts local Superpowers skills into standard MCP tool schemas. This allows the local LLM or subagents to interact directly with the workstation's development tools.
 | MCP Tool Name | Target Superpowers Skill  | Execution Payload (JSON Schema Requirements) |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | execute_tdd_cycle | test-driven-development | Path to test file, test runner execution command, path to implementation file. |
 | debug_failure | systematic-debugging | Console error trace logs, active code paths, dependency manifests. |
 | brainstorm_spec | brainstorming | Raw markdown content of spec.md, user goals, and structural constraints. |

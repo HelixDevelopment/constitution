@@ -13,7 +13,7 @@ nothing** — see [Pruning](#pruning-the-default) below for why that is not a
 Measured 2026-09-07, Claude Code 2.1.263, on a 955-skill pool:
 
 | render mode | bytes | ~tokens **per turn** |
-|---|---|---|
+| --- | --- | --- |
 | name-only (observed) | 29,153 | ~7,288 |
 | name + `description:` (observed for hot-loaded entries) | 101,279 | ~25,319 |
 
@@ -23,7 +23,7 @@ tokenizer on the measuring host, and they are labelled as estimates per §11.4.6
 ## Platform behaviour this is built on (PROVEN, not assumed)
 
 | behaviour | result | how it was established |
-|---|---|---|
+| --- | --- | --- |
 | activation hot-loads mid-session | **YES** | created a skill dir; it appeared in the running session with no restart |
 | deactivation hot-unloads | **NO** | deleted the dir; the same session still invoked it from cache |
 | `permissions.deny: ["Skill(x)"]` removes x from the rendered list | **NO** | a fresh headless session with the rule active still listed `x` — it blocks invocation, saves zero tokens |
@@ -53,7 +53,7 @@ deactivated skill is never unfindable (§11.4.102(B) keeps binding).
 2026-09-07:
 
 | | active skills | name-only render | name+description render |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | before | 19 | 422 B (~105 tok/turn) | 3,622 B (~905 tok/turn) |
 | after | 3 | 65 B (~16 tok/turn) | 1,336 B (~334 tok/turn) |
 
@@ -94,7 +94,7 @@ in no pool source and cannot be made re-activatable.
 ### Opt-out
 
 | mechanism | scope | effect |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_SKILL_PRUNE=0` | one session | pruning off (env wins over manifest) |
 | `HELIX_SKILL_PRUNE=1` | one session | pruning on, overriding the manifest |
 | `prune: false` in the manifest | one project | pruning off |

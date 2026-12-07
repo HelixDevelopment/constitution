@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:24:12Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -17,7 +17,7 @@
 ## The policy, made mechanical
 
 | Family | Default model | Escalation | Never default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Claude Code (`anthropic`) | **Sonnet** | **Opus** — complex problems and ALL reviews | Opus |
 | Kimi Code (`kimi-coding`) | **2.7+ flashing/fast** | (none declared) | any non-fast tier |
 
@@ -29,7 +29,7 @@ This is the concrete instantiation of two existing anchors, not a new principle:
 ## MEASURED VIOLATIONS on this host (2026-12-08)
 
 | Provider | Default today | Required | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `anthropic` | `claude-opus-5` (first in list) | `sonnet` | **VIOLATION** |
 | `kimi-coding` | **not provisioned in `models.json` at all** | `2.7+` fast | **MISSING** |
 

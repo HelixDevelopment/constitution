@@ -1,7 +1,7 @@
 # CON-636 — codegraph suite entries SKIP-with-closed-reason when topology is absent
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T15:36:34Z |
@@ -28,7 +28,7 @@ SKIPping, the full suite could never be green on a clean tree, which blocked eve
 The three entries named in the item body:
 
 | #   | Suite                                                     | Symptom at `97e7edad`                                                                                                                                                                                                                    |
-| --- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --- | --- | --- |
 | 1   | `scripts/codegraph/tests/test_codegraph_mcp.sh`           | FAIL on W1 (`wrapper serves a real read-only MCP session`) with `json.JSONDecodeError: Expecting value: line 1 column 1` — the wrapper returns nothing when the copied tree holds no prepared codegraph DB. W3 and W4 cascade behind W1. |
 | 2   | `scripts/codegraph/tests/test_codegraph_mcp_mutations.sh` | FAIL on the same subject (its mutants diff against the W-series).                                                                                                                                                                        |
 | 3   | `scripts/codegraph/tests/run_scope_tests.sh`              | FAIL on T17 only — `scan mode is reported: git on the pristine runner, walk_fallback:ENOBUFS`. git's listing overflowed the buffer under a loaded host, the fallback was taken, and the assertion rejected it.                           |
@@ -104,7 +104,7 @@ SUMMARY cases=6 failed=0
 ## Commits that landed the fix
 
 | Commit     | Subject (verbatim, first line)                                                                         | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --- | --- | --- |
 | `d7ccdd60` | `merge(codegraph): re-derive mcpro1 for 1.6.4 and fix the blind topology probe (CON-636, CON-637)`     | Carries the CON-636 fix itself. Its body records the root cause verbatim: "the topology probe was BLIND: upstream added -t, so argv became 'ls-files -z -s -t --recurse-submodules' and scope_enumerate.js matched the exact old string, making the reported scan_mode a constant 'git' (a 16-byte buffer still reported git). T17 also hard-demanded the git path, which a loaded host legitimately turns into walk_fallback:ENOBUFS. Now SKIP carries a closed §11.4.69 reason and a genuine product failure STILL fails (new W10 asserts both directions)." |
 | `26624f73` | `fix(codegraph): resolve1 re-derived for upstream 1.6.4 — the WRITER runner could not be built at all` | Co-landed in the same series, discovered *while* verifying these fixes. It repairs the `resolve1` patch anchor in the DEFAULT writer patch set — a separate, larger production defect (no writer runner could be produced, so indexing/sync was broken), not the fix for this item's own symptom. Recorded here because it is the prerequisite that makes the writer-side runner buildable.                                                                                                                                                                    |
 

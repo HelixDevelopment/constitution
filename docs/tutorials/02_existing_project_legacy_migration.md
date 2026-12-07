@@ -1,7 +1,7 @@
 # Tutorial 02 - Migrate a project that uses ./constitution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T11:30:00Z |

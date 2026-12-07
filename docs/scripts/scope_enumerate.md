@@ -1,7 +1,7 @@
 # scope_enumerate.js
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-05T04:45:00Z |

@@ -1,7 +1,7 @@
 # fkidx1 (runner patch) — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -94,7 +94,7 @@ files' text).
 All `VERIFIED (ran: planning against copies of the stock 1.6.0 files in a scratch directory)`:
 
 | Condition | Result |
-|---|---|
+| --- | --- |
 | Stock 1.6.0 | APPLIED, keep = `idx_edges_target_kind`, `idx_unresolved_from_node` |
 | Plan again on the already-patched text | NOT_NEEDED: `every FK child column is already served by a never-dropped index` (not an error, unlike the other patches) |
 | `INSERT OR REPLACE INTO nodes` replaced by `INSERT INTO nodes` in `queries.js` | NOT_NEEDED: `queries.js no longer uses INSERT OR REPLACE INTO nodes` |

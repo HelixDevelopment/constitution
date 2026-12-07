@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:23:40Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-CODEGRAPH-BULK-BY-BACKLOG` (constitution §11.4.275(G), §11.4.80(5)) |
 | Script | `scripts/gates/cm_codegraph_bulk_by_backlog.sh` |
 | Paired §1.1 mutation test | `scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh` |
@@ -55,7 +55,7 @@ driven end-to-end without a real CodeGraph distribution and a multi-hour index r
 composes both and states which is which.
 
 | Check | Condition | Class |
-|---|---|---|
+| --- | --- | --- |
 | `B1` stored-volume-independence | 5,000 stored rows + **zero** pending ⇒ `BELOW` | runtime |
 | `B2` threshold-inclusive | pending == N ⇒ `AT_OR_ABOVE`; pending == N−1 ⇒ `BELOW` | runtime |
 | `B3` unknown-not-small | without `idx_unresolved_status` ⇒ `UNKNOWN` (3), never a small verdict | runtime |

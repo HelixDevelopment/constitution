@@ -1,7 +1,7 @@
 # cm_zero_findings_audit_sweep_mutation_test.sh — the §1.1 proof that a comment naming a class counts as covering it, and that rule T10 says so
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:23:00Z |

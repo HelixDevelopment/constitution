@@ -1,7 +1,7 @@
 # cm_instrument_trap_scan.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:13:20Z |

@@ -1,7 +1,7 @@
 # validate_bridge.sh — HXC-159 Bridge self-validation (7 evaluable checks, honest score)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:09:59Z |

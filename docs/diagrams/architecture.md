@@ -1,7 +1,7 @@
 # Architecture overview
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-07T15:30:00Z |
@@ -29,7 +29,7 @@
 ## How this document is derived
 
 | Half | Class | What decides it | Re-derivable? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | The subsystem inventory table | **DERIVED** | `scripts/` directory tree + inbound wiring references, counted by the command in [Derived inventory](#derived-inventory-measured-2026-12-07) | Yes — one command, compared field by field |
 | The drawing, its boxes and its arrows | **HAND-MAINTAINED** | Human judgement about which subsystems belong at which layer and how they relate | No — this is why it carries a cadence check instead |
 | The required-element list | **DERIVED** | `docs/diagrams/ARCHITECTURE_MANIFEST.tsv`, asserted by `CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE` | Yes — the gate runs it |
@@ -134,7 +134,7 @@ done | sort -t$'\t' -k3,3nr
 Measured output, top of the list (the tail is long and adds nothing to an architecture view):
 
 | Subsystem | Executables | Inbound wiring files | Gate/hook wiring files |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/validation/` | 10 | 355 | 94 |
 | `scripts/gates/` | 759 | 87 | 2 |
 | `scripts/testing/` | 23 | 84 | 32 |
@@ -189,7 +189,7 @@ removes or renames a `scripts/` subsystem:
 ## How this document goes stale
 
 | Staleness class | Detected by | Not detected by |
-|---|---|---|
+| --- | --- | --- |
 | A named path disappears | Step 2 above; the required-element gate | Nothing else — a stale path is inert text |
 | A subsystem's wiring collapses | Step 1 above (the ±10 rule) | The gates: they assert element presence, not counts |
 | A new subsystem is architecturally central and is missing from the drawing | Step 1 above (the derivation surfaces it as a new high-inbound row) | The gates — this is exactly the class a human read catches |

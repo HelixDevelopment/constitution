@@ -1,7 +1,7 @@
 # PHASE4_REVIEW_R2 — Independent §11.4.134 re-review of the `anti_bluff` remediation
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-23 |
 | Last modified | 2026-07-23T05:10:00Z |
@@ -53,7 +53,7 @@ raw-SQL probes (§1.3) confirm the same on a DB I built myself.
 ### 1.3 Adversarial §11.4.194 every-factor battery (all independently executed, real DB)
 
 | Probe | Path | Result |
-|---|---|---|
+| --- | --- | --- |
 | P1 | plain `INSERT` at terminal, no chain | **REFUSED** (`— INSERT path` message), 0 rows |
 | P2 | ordinary open-item `INSERT` | **ACCEPTED untouched**, 0 history rows (§11.4.201(1) guard holds) |
 | P3 | full-custody-chain `INSERT`-at-terminal | **ACCEPTED** + exactly 1 auto-audit row |

@@ -1,7 +1,7 @@
 # CON-234 class, round 6 (structural): channel census, threat model and design
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [7. Mutation run](#7-mutation-run)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output), with CON-227..233 touched; vehicle `vehicle/fix227` |
 | Round | 6. Operator decision 2026-11-11: run review rounds until GO; every round past 5 is structural (§11.4.276(E)(3)); fresh fixer instance; class-exhaustive (§11.4.276(C)) |
 | Review answered | `scratchpad/review_fix227_r5.md` (round-5 head `9cd1539a`, NO-GO): K1..K4, N1 and the surviving mutants X6, X7, X9, X10, X12, X13, X14, X15, X17 |
@@ -46,7 +46,7 @@ which channels does data reach each external command, and which of them can carr
 round 6 lists every external command invocation once, with each channel:
 
 | Channel | What reaches the child | Closed vocabulary (`tests/release/channels.tsv`) |
-|---|---|---|
+| --- | --- | --- |
 | argv | the command line, visible in `/proc/PID/cmdline` | `fixed`, `validated-data`, `url-validated`, `caller-path` |
 | environment | the exported variables, visible in `/proc/PID/environ` (owner and root) | `lockdown` (allow-list only), `lockdown+token` (the publisher's bash only) |
 | stdin | piped or redirected input | `none`, `pipe-local`, `pipe-network-text`, `token-config` (curl only), `file-local` |
@@ -116,7 +116,7 @@ class killable by the mutation harness, which runs these suites against mutated 
 ## 4. Threat model, round 6 (replaces round-5 section 2)
 
 | Source or channel | Can carry a credential because | Round-6 control | Tests |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | network stderr (git, curl) | git and curl echo URLs and headers | never printed; class word (round 5) | C21..C31, publisher 11, 16, 21 |
 | argv of git and its helpers (K1) | a remote URL with userinfo, or an `insteadOf` rewrite that adds it | the tag script reads every fetch and push URL (`git remote get-url --all`, `--push --all`, which apply `insteadOf`) and aborts before any network command when one has a password, or a user name on http(s) (`rc_url_has_userinfo`); the URL is not shown; `user@` on ssh / scp-style is accepted (no secret) | C42 (11 cases, 34 checks), redact `K1 *` (16 checks), mutants Y5, Y6, Y16, Y17 |
 | environment of every child (K3, K5) | an exported caller variable | `rc_env_lockdown` un-exports every variable not on the allow-list (PATH, HOME, locale, terminal, TMPDIR, the git variables `rc_git_env` sets, and names in `RELEASE_ENV_KEEP` that do not look like a credential, `TOK` included) and every exported function; the publisher drops the variable `--token-var` names before its first external command (K6); the shell keeps the values; the token is exported only to the publisher's bash (`pub`) | C43, C44, publisher 25, 28, derive K3, redact K3, census part 3, L1 in three suites, mutants Y2..Y4, Y7..Y9, Y15, Y19..Y25, X11, X12b |
@@ -152,7 +152,7 @@ class killable by the mutation harness, which runs these suites against mutated 
 ## 6. Review items (where each is answered)
 
 | Item | Answer |
-|---|---|
+| --- | --- |
 | K1 | `rc_url_has_userinfo`, tag-script URL check before any network command (section 4); C42 |
 | K2 | `--foreground` dropped; C41 (real git against a hanging listener, http and https: exit 1, timeout class word, no git process left) |
 | K3 | `rc_env_lockdown` and `pub`; C43, C44, publisher 25, derive K3 |

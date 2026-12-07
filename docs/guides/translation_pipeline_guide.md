@@ -1,7 +1,7 @@
 # Translation Pipeline Guide — translate a file with the HelixTranslate engine, then prove it
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -187,7 +187,7 @@ either.
 A translation task is complete when you can answer all four with a file path:
 
 | Question | Evidence |
-|---|---|
+| --- | --- |
 | Was it translated by the mandated engine? | the `PROVIDER_USED=` line and the per-file run log |
 | Was the article's identity preserved? | a `diff` of the two frontmatters showing no change |
 | Was it reviewed independently? | the reviewer's JSON with a `_provider` that differs from the translator's |

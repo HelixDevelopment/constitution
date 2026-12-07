@@ -15,7 +15,7 @@ RB-006 clauses, against the 4 cases named verbatim in `tasks.md` T061:
 ## Tools under test (mostly not yet implemented — T-C11/T078, a later task)
 
 | Tool | State today | CLI (contract `review-batch-and-precheck.md` "Invocations", verbatim) |
-|---|---|---|
+| --- | --- | --- |
 | `$FC/review/slicer.py` | **absent** (confirmed by this RED test's Section A) | `slicer.py --config <cfg> --changes <sha-range\|list> --slice-limit <lines> --out <batch.json>` |
 | `$FC/review/precheck_pack.sh` | **absent** | `precheck_pack.sh --config <cfg> --batch <batch.json> --clean-checkout <dir> --out <precheck.json>` |
 | `$FC/review/review_record.py gate` | **absent** (the `record`/`backfill` subcommands ARE landed, T018/T034; `gate` is not registered — confirmed empirically, `python3 review_record.py gate ...` → real argparse "invalid choice: 'gate'", exit 2) | `review_record.py gate --change <sha> --records <dir>` |

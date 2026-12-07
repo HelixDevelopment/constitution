@@ -1,7 +1,7 @@
 # gate_mutation_harness.sh — the shared §1.1 driver: named-assertion flip, surgical guard, restore, untouched-file proof
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:39:00Z |

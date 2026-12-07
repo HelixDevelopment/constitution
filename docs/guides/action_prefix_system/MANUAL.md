@@ -1,7 +1,7 @@
 # Action-Prefix System — Developer / Maintainer Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-06-09 |
 | Last modified | 2026-07-02T00:00:00Z |
@@ -104,7 +104,7 @@ registry remains the extensible source of truth for every other action.
 All paths are relative to the constitution submodule root.
 
 | Path | Role | Layer |
-|---|---|---|
+| --- | --- | --- |
 | `actions/registry.yaml` | single source of truth: action → expansion + grammar + rules | shared |
 | `actions/recognition_instruction.md` | canonical LAYER-1 recognition block (markered for embedding into the 4 carriers) | 1 |
 | `scripts/action_prefix_lib.sh` | shared pure expander library (`apx_*` API) | 2 + tests |
@@ -218,7 +218,7 @@ actions:
 ### 4.2 Field semantics
 
 | Field | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | yes | integer; bumps on an incompatible schema change |
 | `grammar.prefix_regex` | yes | the anchored match; the SAME string both layers honour |
 | `grammar.case_sensitive` | yes | `true` — action names are UPPERCASE only |
@@ -361,7 +361,7 @@ collision-proof escape hatch.
 ## 8. Troubleshooting
 
 | Symptom | Cause / check | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `BACKGROUND :: …` not expanded on Claude Code | Hook not wired | Run `bash scripts/install_action_prefix.sh`; confirm a `UserPromptSubmit` entry pointing at `constitution/scripts/hooks/action_prefix_expand.sh` exists in `.claude/settings.json` |
 | Prefix not recognised on a non-Claude agent | LAYER-1 block not in that agent's carrier | Ensure the `<!-- action-prefix-recognition:begin/end -->` block is present in the agent's carrier (`CLAUDE.md`/`AGENTS.md`/`QWEN.md`/`GEMINI.md`); the conductor lands it via §11.4.26 |
 | `/background` missing on Gemini/Qwen/Codex | Generator not run, or commands not installed | Run `bash scripts/generate_agent_prefix_commands.sh`; the installer wires the generated files to `.gemini/commands/` / `.qwen/commands/` / `prompts/` by reference |

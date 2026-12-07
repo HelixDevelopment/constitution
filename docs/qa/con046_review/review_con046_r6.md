@@ -1,7 +1,7 @@
 # CON-046 review, round 6 of 6 (operator-extended budget; R_max reached): vehicle/con046 at 349f9a12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -19,7 +19,7 @@
 - [8. Evidence (all under R = `S/scratchpad/rv046r6.8sUslJ`)](#8-evidence-all-under-r-sscratchpadrv046r68suslj)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | independent (not the author); Opus; §11.4.142 / §11.4.209 / §11.4.194(6)(d) |
 | Date | 2026-11-05T22:16+01:00 |
 | Subject | bundle `S/con046_r6.bundle`, head 349f9a124bce64dbe294a4129772ed68740d8ad4, sha256 227f9c1d…cfa (both verified), on top of main b939266a |
@@ -45,7 +45,7 @@
 ## 3. The round-5 findings, closed or not (my own RED/GREEN)
 
 | Round-5 finding | Status in round 6 | Evidence (mine) |
-|---|---|---|
+| --- | --- | --- |
 | R5-1 (important): NM1–NM5, NM9 survived; no class inventory | **The instances are closed. The class is NOT closed (see R6-1, R6-2).** | My harness ran NM1–NM9 (verbatim from my round-5 seds, NM6 adapted to `diff-index --quiet`) against the author's suite: all 9 killed (`R/out/rv_mutants.out`). NM1 is killed by KNM1GM, NM2 by KNM2, NM3 by KNM3, NM4 by KNM4, NM5 by KNM5, NM6 by AMEND/N4INDEX/KNM6, NM7 by TREEMISS, NM8 by STASH/A2STASHANC, NM9 by KNM9 (`R/out/vecs/NM*.vec`). The author's report now has a 117-row guard inventory. |
 | R5-3 (minor): textconv hid an index difference from N-4 | **Closed.** | RED on the r5 gate: A3TEXTCONV `0/0` (waives). GREEN on the r6 gate: `0/1` (refuses). The porcelain diff still returns 0 in the same fixture, so the condition was really present (section 2). |
 | R5-4 (minor, doc): ancestors of refs/stash are hidden | **Closed.** | Gate header lines 89–91 name it; the CON-083 text names it (needle "ancestor of refs/stash" = 1, fabricated needle = 0); fixture A2STASHANC pins the waive (`0,0/A/vis0`). |
@@ -64,7 +64,7 @@ I wrote 30 mutants the author did not write: V01–V29 without V04 and V23 (27 o
 **Survived (13).** For each survivor I ran a behaviour probe on the real gate AND on the mutant gate (`R/probes/probes_r6.sh`, `R/probes/probe_kv29b.sh`, `R/probes/probe_v28.sh`; matrix `R/out/probes_matrix.out`, `R/out/probe_kv29b.out`, `R/out/probe_v28.out`). In the matrix every probe flips ONLY for its own mutant. This proves 12 survivors are not equivalent:
 
 | Mutant | Guard (gate line) | Real gate | Mutant | Restored defect | Header / inventory claim |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | V22 sub-shallow-unknown-is-complete | 288 `[ "$shallow" = false ]` | KV22 `2/1` (BLIND, "cannot be decided") | `0/0` (WARN, exit 0) | a diverged-looking move in a submodule whose shallow state is unknown passes instead of BLIND: **fail-open** on the core verdict | header 41–44 ("WARN … in a complete history", BLIND for "shallow or incomplete"); inventory G111. Submodule-side twin of NM2 |
 | V17 spent-fileless-kid-ends-scan | 221 `[ "$rc" = 0 ] \|\| continue` -> `return 1` | KV17 `1/B` (redo refused) | `0/A` (redo WAIVED) | a child of the base WITHOUT a waiver file, listed before the spender (newer commit first in rev-list order), ends the scan: the same transition lands a second time (the incident class). **fail-open** | header 56–61 (spent by ANY other commit on a ref); inventory G62 marks this line `eq`, but only DELETING the line is equivalent; `return 1` is not |
 | V16 spent-hides-notes | 211 `--exclude=refs/notes/*` added | KVREFS notes `1/B` | `0/A` | a spender reachable from a refs/notes ref is not counted; fail-open, contrived (a note ref does not normally hold a line of work) | header 57 ("notes refs") |
@@ -82,7 +82,7 @@ I wrote 30 mutants the author did not write: V01–V29 without V04 and V23 (27 o
 ## 5. Findings
 
 | Id | Severity | finding_layer | Minor-class? | Text |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R6-1 | **important** | source-defect (proof-of-batch, §11.4.235(D) / §11.4.194(6)(d)) | **no, blocks GO** | Two reviewer mutants that fail OPEN on guarantees the header states survive the author's full suite: **V22** (unknown submodule shallow state turns BLIND into WARN, exit 0) and **V17** (a waiver-less sibling commit ends the spent scan, so a reviewed rollback re-lands on the same parent; inventory row G62 wrongly marked `eq`). The runtime behaviour of the real gate is right in both cases (KV22, KV17), which is why this is important and not critical. **Reappearing finding (§11.4.276(E)(1))**: V22 is the submodule member of NM2's class (shallow state unknown), and round 5 named that class. |
 | R6-2 | minor by impact | source-defect (proof-of-batch) | **no** (§11.4.276(G.2) excludes the proof-of-batch surface) | Nine more non-equivalent reviewer mutants survive: V07, V08, V18, V19, V20 (false refusals against stated bounds or rules), V16 (contrived fail-open), V12, V13, V29 (authoriser self-waive hardening; outside the header's declared ACCIDENT threat model, header lines 19–20 and 107–110). Each has a ready killing probe (section 4). Listed apart from R6-1 so that an operator re-scope can treat it differently. |
 | R6-3 | nit | test-instrumentation | yes | V02: the `-h` exit status is not asserted (no header claim). |
@@ -95,7 +95,7 @@ I wrote 30 mutants the author did not write: V01–V29 without V04 and V23 (27 o
 The round-6 inventory works at ROW granularity: one guard line, one mutant. The survivors sit at MEMBER level inside rows the inventory marks covered:
 
 | Inventory row | Uncovered member | Mutant |
-|---|---|---|
+| --- | --- | --- |
 | G30 | the 100..365 range and the inclusive 365 | V07, V08 |
 | G40 | non-Cc C* categories | V12 |
 | G41 | casefold vs lower | V13 |
@@ -111,7 +111,7 @@ So the round-5 instruction (§11.4.276(C): enumerate the class on its first inst
 ## 6. Per-slice verdicts
 
 | Slice | Verdict | Why |
-|---|---|---|
+| --- | --- | --- |
 | Gate `cm_submodule_pin_not_downgraded.sh` | **NO-GO (unproven, behaviour correct)** | Every behaviour probe this round gives the right answer on the real gate: 13 probes plus KV29B, V28 shapes, my round-5 killer set and A3TEXTCONV. I found no behaviour defect. It is not proven-correct per §11.4.235(D) while R6-1/R6-2 stand. |
 | Mutation test `…_mutation_test.sh` | **NO-GO** | R6-1, R6-2 (and R6-3). The fix is mechanical: each non-equivalent survivor has a killing probe in `R/probes/probes_r6.sh` / `probe_kv29b.sh`, proven by the matrix (it flips only for its own mutant). |
 | Hook `pre-commit-submodule-pin-not-downgraded` | **GO in isolation** | Unchanged since round 5. Reviewer mutants HK30–HK32 are killed, and Part 3 end to end is right (downgrade rc 1, forward rc 0, real-submodule worktree, persist/snapshot, layout SKIP). It only runs the gate, so its use follows the gate decision. |

@@ -1,7 +1,7 @@
 # v74 P4 — Documentation obligations that measurably failed, and what was repaired
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:41:51Z |

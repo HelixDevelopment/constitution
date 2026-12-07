@@ -1,7 +1,7 @@
 # Task guide — deliver a change as a pull request
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T15:31:49Z |
@@ -34,7 +34,7 @@ how do I know it worked?"** It does not re-explain the contract; it points at th
 ## Before you start
 
 | You need | Why | Check |
-|---|---|---|
+| --- | --- | --- |
 | the project is in `mode=pr` | in `mode=direct` every subcommand answers `NO-OP` and no pull request is part of the flow | `bash scripts/pr/pr_deliver.sh config` → `mode=pr` |
 | a task id | one task id is one branch, one pull request | your tracker (for example `CON-641`) |
 | a roadmap item id | the commit trailer is read back; ids only, no annotation | the tracked item the work belongs to |
@@ -165,7 +165,7 @@ $ bash scripts/pr/pr_deliver.sh recover --task CON-641
 branch or pull request that already exists. The decision table per state is in the operator guide, §6.
 
 | What you saw | What it means | What to do |
-|---|---|---|
+| --- | --- | --- |
 | `BLOCKED review_quorum_unmet:1/2` | not enough independent PASS verdicts yet | dispatch the remaining reviewer(s), then `review` again |
 | `BLOCKED approval_identity_absent` | the reviewer list contains only the author, under `report-and-stop` | configure a distinct reviewer, or record `author_only_reviewer_policy=report-and-merge` |
 | `BLOCKED head_moved` | the reviewed head is gone (the base was merged in, or someone pushed) | review the new head, then `merge` |

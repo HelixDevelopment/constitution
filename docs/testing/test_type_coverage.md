@@ -1,7 +1,7 @@
 # tests/test_type_coverage.sh — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T19:31:58Z |

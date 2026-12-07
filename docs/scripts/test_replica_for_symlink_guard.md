@@ -1,7 +1,7 @@
 # test_replica_for_symlink_guard.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:48:16Z |

@@ -1,7 +1,7 @@
 # gen_lumenignore.py — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T17:17:48Z |
@@ -56,7 +56,7 @@ gen_lumenignore.py --repo <root> --scope <scope.json> [--out <file>]
 ```
 
 | Argument | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--repo DIR` | Repository root whose real directory listing is read. Required | line 72 |
 | `--scope FILE` | Scope file (JSON). Required | line 73 |
 | `--out FILE` | Write the result to FILE (plain write, not atomic). Without it the result goes to stdout | lines 74, 85-89 |
@@ -71,7 +71,7 @@ Scope file format (docstring lines 11-12):
 ```
 
 | Key | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `allow` | Directories (relative to `--repo`, leading and trailing `/` stripped) that stay visible. Required non-empty | lines 27-29 |
 | `deny` | Extra gitignore patterns; a pattern not starting with `/` or `**` gets a leading `/` prepended | lines 62-66 |
 | `root_files` | Documented as "keep files directly at repo root". See Findings: it has no effect on the output | line 56 |
@@ -82,7 +82,7 @@ Run against a throwaway repository in a scratch directory (`src_first/`, `third/
 `README.md`, `dev/note.txt` and a symlink `lnk -> third`), never against the real tree.
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `gen_lumenignore.py --help` | VERIFIED (ran; saw usage plus the one-line description, exit 0) |
 | 2 | `gen_lumenignore.py --repo <r> --scope <s>` (scope: allow `src_first`, `dev/keep`, `docs`; deny `dev/keep/big/`, `**/*.min.js`, `x/y`) | VERIFIED (ran; stdout: 3 header lines `# GENERATED ...`, `# scope-sha256: <64 hex>`, `# allow: dev/keep, docs, src_first`, then `**/*.min.js`, `/dev/drop/`, `/dev/keep/big/`, `/dev/note.txt`, `/third/`, `/x/y`; exit 0) |
 | 3 | Same with `--out <file>` | VERIFIED (ran; exit 0; the file was byte-identical to the stdout of example 2; nothing written in the repository) |
@@ -107,7 +107,7 @@ Run against a throwaway repository in a scratch directory (`src_first/`, `third/
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Text written or printed | line 92 |
 | 1 | Empty or missing `allow`; a catch-all deny pattern; an unreadable or invalid scope file (uncaught Python exception) | lines 29, 65, 76-77 |
 | 2 | Argument error (argparse) | line 75 |
@@ -154,7 +154,7 @@ Run against a throwaway repository in a scratch directory (`src_first/`, `third/
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [lumen_verify](lumen_verify.md) | Verifies a Lumen index end to end; a `.lumenignore` produced here controls what it can index |
 | `tests/test_gen_lumenignore.sh`, `tests/fake_ollama.py` | The test and the stub embedder it uses |
 | [scope_render](scope_render.md) | The CodeGraph counterpart: renders the CodeGraph scope from a scope file |

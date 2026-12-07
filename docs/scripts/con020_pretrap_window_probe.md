@@ -1,7 +1,7 @@
 # con020_pretrap_window_probe.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:41:34Z |

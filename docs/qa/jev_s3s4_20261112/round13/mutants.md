@@ -1,7 +1,7 @@
 # Round 13 mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -25,7 +25,7 @@ All results: `runs/mut_summary.txt` (the line `== census final` marks the census
 ## Producer (`scripts/jev/jev-place.sh`)
 
 | Mutant | Origin | What it breaks | Result | Killed by |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `R08_owed_retry_fail_is_success` | reviewer | an owed-stop retry failure counts as success | KILLED (2) | r13 |
 | `R01_arm_no_retry` | reviewer | the arm path never retries the owed stop | KILLED (2) | r13 |
 | `R06_stopowed_for_rc75` | reviewer | a refused start (rc 75) records an owed stop | KILLED (1), full chain | r13 (R13-5c) |
@@ -87,7 +87,7 @@ does not show that the test file's own rows kill the mutant. Each such mutant wa
 rows can kill it.
 
 | Mutant | Origin | With the census self-check | Self-check off (`_noST`) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CR12_round12_census` | the round-12 census (RED baseline): the whole round-12 file | KILLED by C2rc16 C2rc17 C2rc18 C2rc21 C2rc22 C2rc24 C2rc25 C2rc26 | not needed (the self-check does not fire on it) |
 | `CMR1_shape_rule_r12_case_sensitive` | reviewer: shape-rule exclusion back to case-sensitive `\bgit\b` | KILLED, BLIND on every row (120 failures) | KILLED by C2rc16 C2rc17 C2rc18 |
 | `CMR1b_shape_rule_r12_exact` | reviewer: the exact round-12 exclusion `\bgit\b\|GIT_` | KILLED, BLIND on every row (120 failures) | KILLED by C2rc16 C2rc17 C2rc18 |

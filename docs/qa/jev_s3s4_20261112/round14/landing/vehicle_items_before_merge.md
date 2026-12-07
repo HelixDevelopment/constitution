@@ -1,7 +1,7 @@
 # The six Jev vehicle items as rendered by the engine at the vehicle head 9442791d, before the merge with main
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -23,7 +23,7 @@ through the engine (`workable-items add`, then `update` for the reproduction and
 hand-edited database. Until then the vehicle's text cites them by the placeholders below:
 
 | Old id (vehicle) | Placeholder | Item |
-|---|---|---|
+| --- | --- | --- |
 | CON-423 | CON-PENDINGjev1 | Jev S3/S4 (the vehicle's umbrella item) |
 | CON-424 | CON-PENDINGjev2 | O6-1, intermittent failure of tests/jev/test_review_fixes_r2.sh P2 |
 | CON-425 | CON-PENDINGjev3 | CLOCK-BOOTSTRAP, process-start clock after long work |

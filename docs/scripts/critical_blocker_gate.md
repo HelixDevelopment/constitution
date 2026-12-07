@@ -1,7 +1,7 @@
 # critical_blocker_gate.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:19:54Z |

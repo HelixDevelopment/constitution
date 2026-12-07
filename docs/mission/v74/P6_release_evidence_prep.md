@@ -1,7 +1,7 @@
 # P6 — Release evidence records: the exact schema the FULL gate reads, what is populated, what is UNCONFIRMED
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:58:00Z |
@@ -100,7 +100,7 @@ it):"*.
 ## 2. What was created
 
 | Path | Purpose | Read by the gate? |
-|---|---|---|
+| --- | --- | --- |
 | [docs/qa/release-evidence/README.md](../../qa/release-evidence/README.md) | The schema, quoted from `release_all.sh`, for whoever fills the records | no |
 | `docs/qa/release-evidence/retest-latest.json.TEMPLATE` | Every field of half 1, with the measured-fact block | **no** — `.TEMPLATE` suffix |
 | `docs/qa/release-evidence/manual-qa-latest.confirmed.TEMPLATE` | Every field of half 2, plus the gate's post-conditions and instructions | **no** — `.TEMPLATE` suffix |
@@ -120,7 +120,7 @@ Gate-decisive fields populated: **0 of 9** (5 in half 1, 4 in half 2). Every one
 about work that has not happened.
 
 | Record | Field | State | Why | Owes it |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | retest | `rc` | `UNCONFIRMED` | no complete-suite run exists for this HEAD | conductor / operator (`--with-retest --yes`) |
 | retest | `commit` | `UNCONFIRMED` | must be the HEAD the retest actually ran on | same |
 | retest | `at` | `UNCONFIRMED` | timestamp of that run | same |
@@ -135,7 +135,7 @@ Measured facts that *were* available and are recorded in the templates' `_facts_
 block (8 of them, all first-hand at 2026-12-06T09:45:24Z):
 
 | Fact | Measured value |
-|---|---|
+| --- | --- |
 | HEAD | `8a34f1e38a9b1e47d08c6daa08e49dbcfbe1a800` |
 | branch | `main` |
 | worktree | clean (0 modified) |

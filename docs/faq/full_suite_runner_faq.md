@@ -1,7 +1,7 @@
 # Full-Suite Runner FAQ — what exit 8/9/10/11 mean, why a test is not in the census, and why a SKIP is not a failure
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |

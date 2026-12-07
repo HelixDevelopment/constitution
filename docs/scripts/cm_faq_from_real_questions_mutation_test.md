@@ -1,7 +1,7 @@
 # cm_faq_from_real_questions_mutation_test.sh — the §1.1 proof that a FAQ cannot cite questions nobody asked
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:46:00Z |

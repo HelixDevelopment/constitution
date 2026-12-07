@@ -1,7 +1,7 @@
 # cm_mandatory_helixtranslate_pipeline_mutation_test.sh — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:31:44Z |

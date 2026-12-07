@@ -1,7 +1,7 @@
 # scoped_read.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-18 |
 | Last modified | 2026-12-04T14:04:17Z |
@@ -21,7 +21,7 @@
 ## Functions
 
 | Function | Purpose | Example |
-|---|---|---|
+| --- | --- | --- |
 | `sr_grep_then_read` | Grep pattern → read matching lines with context | `sr_grep_then_read "func" "main.go" 5` |
 | `sr_section_read` | Read section by heading match | `sr_section_read "## Usage" "README.md"` |
 | `sr_cached_result` | Cache command results (5min TTL) | `sr_cached_result "key" "command"` |

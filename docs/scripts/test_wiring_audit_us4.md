@@ -1,7 +1,7 @@
 # `test_wiring_audit_us4.py` — the wiring-gap report tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

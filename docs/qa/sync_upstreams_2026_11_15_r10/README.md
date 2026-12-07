@@ -1,7 +1,7 @@
 # Sync-all-upstreams, review round 10 fixes (RV9-1 to RV9-6) — evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15 |

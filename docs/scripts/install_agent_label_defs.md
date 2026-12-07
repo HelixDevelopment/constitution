@@ -1,7 +1,7 @@
 # install_agent_label_defs.sh — install label agent types into a project
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 12 |
 | Created | 2026-10-15 |
 | Last modified | 2026-12-04T14:04:08Z |

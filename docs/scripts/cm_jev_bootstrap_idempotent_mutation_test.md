@@ -1,7 +1,7 @@
 # cm_jev_bootstrap_idempotent_mutation_test.sh — the §1.1 proof that the Jev bootstrap is wired, idempotent, and cannot recurse
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:30:00Z |

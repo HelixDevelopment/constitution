@@ -1,7 +1,7 @@
 # cm_release_tag_carry_mutation_test.sh — the §1.1 proof of the decimal-carry tag rule, including SKIP `4` and the operator's own wrong tag
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:58:00Z |

@@ -1,7 +1,7 @@
 # cm_decisions_wizard_safety_mutation_test.sh — the §1.1 proof that the decisions wizard cannot be made unsafe
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:38:00Z |

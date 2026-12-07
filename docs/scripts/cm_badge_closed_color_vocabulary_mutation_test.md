@@ -1,7 +1,7 @@
 # cm_badge_closed_color_vocabulary_mutation_test.sh — the §1.1 proof for `CM-BADGE-CLOSED-COLOR-VOCABULARY`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:19:00Z |

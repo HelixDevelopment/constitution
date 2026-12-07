@@ -1,7 +1,7 @@
 # cm_user_manual_per_component_mutation_test.sh — the §1.1 proof that a tracked-incomplete manual still fails
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:19:00Z |

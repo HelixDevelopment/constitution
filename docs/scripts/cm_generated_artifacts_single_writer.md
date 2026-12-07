@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T14:34:44Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Path | `scripts/gates/cm_generated_artifacts_single_writer.sh` |
 | Gate id | `CM-GENERATED-ARTIFACTS-SINGLE-WRITER` |
 | Created | 2026-12-08 |
@@ -37,7 +37,7 @@ distinct commits within a window without a corresponding source change". That va
 invented parameters** and an unstable verdict:
 
 | Problem | Consequence |
-|---|---|
+| --- | --- |
 | Any `N` is arbitrary | The audit's own numbers (9, 10, 13, 14) do not separate churn from a legitimately busy week. A gate whose threshold nobody can derive is a gate that gets tuned to pass. |
 | A wall-clock window | The same commit is clean on Monday and dirty on Wednesday. A verdict that depends on **when the gate ran** violates §11.4.50 (N iterations, identical inputs, identical verdict). |
 
@@ -62,7 +62,7 @@ Two false refusals were found and closed while building this gate, and both are 
 registry as permanent regression cases:
 
 | Measured case | Why it would have been a false refusal | Closure |
-|---|---|---|
+| --- | --- | --- |
 | `272d119c` committed `docs/custody.db` beside `docs/qa/custody/CON-487/{red,green}.txt` and no gate at all | recording a custody pair is a legitimate cause that does not touch the gate corpus | `docs/qa/custody/` and `config/custody.conf` added to the custody store's source set |
 | `0d4a2834` removed a `config/full_suite_manifest.tsv` row because `tests/test_run_full_suite.sh` and `tests/testing/test_compute_badges.sh` changed | the §11.4.40 census spans the whole tree, not just `scripts/` | `tests/` and `docs/qa/` added to the manifest's source set |
 
@@ -102,7 +102,7 @@ GENERATED-ARTIFACTS: VERDICT: FAIL
 ## Verdicts
 
 | Exit | Verdict | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | PASS | every judged derivative change was caused in its own commit (or Marked) |
 | 1 | FAIL | at least one UNCAUSED derivative change; each is printed with its expected causes, the sanctioned writer and the fix |
 | 2 | BLIND | the instrument cannot be trusted: the classifier's own control needle did not reproduce its four expected verdicts, the registry is missing/malformed/declares an untracked artefact, export twins exist but no `twins` row is declared, or the range does not resolve |

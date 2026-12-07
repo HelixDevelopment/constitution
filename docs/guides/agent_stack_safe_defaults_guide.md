@@ -1,7 +1,7 @@
 # Agent-stack safe defaults — the guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:00:00Z |
@@ -34,7 +34,7 @@ None of that is a bug in a tool. It is a set of defaults, and defaults are fixab
 ## The safe defaults, in one table
 
 | platform | key | safe value | what breaks if you leave it permissive |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Claude Code | `enableAllProjectMcpServers` | `false` | a cloned repo's `.mcp.json` runs its commands unprompted |
 | Claude Code | `permissions.defaultMode` | `default` | `bypassPermissions` never asks again |
 | Qwen | `mcp.enableAllProjectMcpServers` | `false` | same as Claude Code |

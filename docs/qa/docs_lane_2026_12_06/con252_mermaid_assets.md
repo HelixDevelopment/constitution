@@ -1,7 +1,7 @@
 # SPECKIT004 mermaid assets: how `mmd-08` and `mmd-09` were produced (CON-252, 2026-12-06)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T15:32:00Z |
@@ -46,7 +46,7 @@ The `--no-sandbox` puppeteer config is required on a host whose unprivileged use
 ## Verification (§11.4.38: the artefact is opened, not assumed)
 
 | File | Size (bytes) | Pixels | Distinct colours |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `…mmd-07.png` (pre-existing) | 95995 | 1568×718 | 3203 |
 | `…mmd-08.png` (new) | 109507 | 1584×767 | 5145 |
 | `…mmd-09.png` (new) | 75053 | 379×1286 | 4532 |

@@ -1,7 +1,7 @@
 # Pull-request delivery engine FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:07:51Z |
@@ -61,7 +61,7 @@ merged". A hanging pull request is worse than no pull request, so preflight prov
 API, before anything is created — that a merge is reachable. Every refusal maps to one closed code:
 
 | What you see | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `credentials_refused` | every candidate credential was tried and refused, including the CLI keyring | fix the credential; the engine records WHICH variable was refused, never a value |
 | `credentials_absent` | none of the provider's token variables is set | export one of the variables `config/forge/hosts.tsv` names for this host |
 | `credentials_no_merge_right` | the credential works but lacks push/admin on this repository | get the right; reads succeeding is not enough |
@@ -288,7 +288,7 @@ prevent.
 ## Where these answers come from
 
 | Answer area | File and symbol |
-|---|---|
+| --- | --- |
 | preflight refusals, SKIP/NOTE/CANNOT-DETERMINE | `scripts/pr/lib/preflight.sh` — `pr_preflight_run`, `pr_pf_fail` |
 | credential probe, provider resolution | `scripts/pr/lib/provider.sh` — `pr_cred_probe`, `pr_provider_resolve` |
 | the 422 approval, the ruleset-404 fallback, the merge pin | `scripts/pr/lib/provider_github.sh` — `prv_github_merge`, `prv_github_rules` |

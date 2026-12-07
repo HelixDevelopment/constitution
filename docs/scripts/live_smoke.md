@@ -1,7 +1,7 @@
 # live_smoke.sh — live captured-evidence smoke run for scheduled-work-engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:10:00Z |

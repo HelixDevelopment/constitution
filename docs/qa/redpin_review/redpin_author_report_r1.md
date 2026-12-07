@@ -1,7 +1,7 @@
 # redpin vehicle report (class: default-tier test builds its RED artifact from `git show HEAD:`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:17:32Z |

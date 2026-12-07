@@ -1,7 +1,7 @@
 # workable-items UPSTREAM EXTENSION — §11.4.74 LVA-3 OWED-subcommands + export pipeline
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-05-31 |
 | Last modified | 2026-05-31T00:00:00Z |
@@ -33,7 +33,7 @@ CONST-051 (no Lava-specific context; generic reusable subcommands only).
 ## Files changed (inside the constitution submodule)
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `scripts/workable-items/cmd/workable-items/mutate.go` | NEW — `update` / `reopen` / `block` subcommands + helpers. |
 | `scripts/workable-items/cmd/workable-items/export.go` | NEW — `export` subcommand + summary generators + pandoc-gated HTML/PDF/DOCX. |
 | `scripts/workable-items/cmd/workable-items/mutate_test.go` | NEW — 8 table-driven tests for update/reopen/block. |
@@ -186,14 +186,14 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 ## Counts by Type × Status
 
 | Type | Status | Count |
-|---|---|---|
+| --- | --- | --- |
 | Bug | Operator-blocked | 1 |
 | **TOTAL** | | **1** |
 
 ## Items
 
 | ATM ID | Type | Status | Severity | Description |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | WIT-001 | Bug | Operator-blocked | High | A smoke test bug with enough words to clear the floor here |
 ```
 

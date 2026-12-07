@@ -1,7 +1,7 @@
 # Independent review: vehicle/con033 (CON-033), round 2 of at most 5
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-10 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -19,7 +19,7 @@
 - [Required before landing (process, not findings)](#required-before-landing-process-not-findings)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed range | `origin/main..vehicle/con033`, head `dd8bd9ca4af5ce558fb8d05fb835095ef6c3c7be` (contains main `ecfe432`) |
 | Bundle | `con033_r2.bundle`, sha256 `9c66492085cfb677164c4b2a477fde322385055efaff8cb2ba3f27f8809959b0` (re-hashed by the reviewer, matches) |
 | Inputs | author report `scratchpad/con033_fix_r2_report.md`; round-1 review `scratchpad/review_con033.md` |
@@ -35,7 +35,7 @@ The round-1 blocker (C1) and every round-1 important finding (I1 to I5, I8) are 
 ## Per-slice verdicts (§11.4.235(D))
 
 | Slice | Files | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 dispatch stamp | `scripts/fastcycle/tokens/dispatch_stamp.sh`, `test_dispatch_stamp*.sh`, `test_dispatch_stamp_r7_matrix.sh` | GO-with-follow-ups | R2-F6 |
 | S2 project literals | `scripts/fastcycle/tokens/transcript_ingest.py` | GO | none |
 | S3 review record | `review_record.py`, its suites, the mutation runner, the kill ledger, the sweep and its red test, the analyzer | GO-with-follow-ups | R2-F2, R2-F3, R2-F5, R2-F8 |
@@ -47,7 +47,7 @@ The round-1 blocker (C1) and every round-1 important finding (I1 to I5, I8) are 
 ## Findings
 
 | Id | Layer | Severity | Slice | Finding | Follow-up |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | R2-F1 | source-defect | minor | S4 | `fc_timer_run` compares `trap -p` output with the non-posix string `trap -- '' SIGINT`. In posix mode bash prints `trap -- '' INT`, so the caller's ignore is not seen and the reset is applied. On bash 5.2.15 and 5.2.37 with `POSIXLY_CORRECT=1`, a caller that ignores INT gets a child with SigIgn `0x0` instead of `0x2` (the caller's ignore is lost). bash 5.3.9 keeps `0x2` either way. | Accept both spellings (for example `case "$(trap -p INT)" in "trap -- '' SIGINT"\|"trap -- '' INT") ;; *) _fcr_reset+=(INT);; esac`), and add a posix-mode leg to the selftest. |
 | R2-F2 | test-instrumentation | important | S3 | Reviewer mutant RVM-B (`paths = [records_dir, ledger_path]` changed to `paths = [records_dir]`, the dispatch ledger dropped from the store tier) SURVIVES all 10 runner suites and `test_review_record_subclause_cases.sh` on this host. Its only killer is R4-CAP5 ("a ledger owned by the producer uid makes the store instance"), which is skipped here (no all-root-owned chain above TMPDIR). The new in-process store-tier suite covers records-dir entries only and never makes the ledger foreign-owned. This is a second member of the round-1 I4 class (a tier property proven only by environment-dependent R4-CAP cases); round 2 closed the reported member (R4-C) but not the class (§11.4.276(C)). Why test-instrumentation and not a source-defect: the `_store_tier` code is new in this batch (brought over in `8c0b137`; main computes the same thing in `_independence_tier(... + [ctx["ledger_path"]])`), and by reading it includes the ledger. The behaviour is proven by committed machine evidence: R4-CAP5 is the killer in 11 rows of the committed kill ledger, whose `tool_sha256` matches the vehicle's `review_record.py`, so in the sweep's environment R4-CAP5 ran and passed on the unmutated code (control GREEN). What fails here is detection on hosts where the leg skips, which is detection completeness. That RVM-B is killed by R4-CAP5 where it runs is by reading lines 470-480 of the r4 suite; I could not run that leg (it needs an all-root-owned chain above TMPDIR, so `/tmp`, which this review does not use): UNCONFIRMED by execution. If the coordinator reads this as proof-of-batch on a security-relevant surface (the independence tier, §11.4.240), it is not minor-class and blocks until the in-process case lands. | Add an in-process ledger case to `test_review_record_store_tier_all_entries_regression.sh` (injected runner uid, ledger owned by the producer uid, expect `instance` naming the ledger), add RVM-B to the runner, and enumerate every R4-CAP-only property the same way. |
 | R2-F3 | test-instrumentation | important | S3 | `test_review_record_gate_authority_r4_regression.sh` (new in the batch) and `test_review_record_subclause_cases.sh` (new) print a `NOTE: ... SKIPPED` line and exit 0 when their capability or ACL legs cannot run. On this host r4 reports `ok 18 / NOT ok 0`, rc 0, with R4-CAP1..7 not run. A runner that reads the exit status counts a suite with skipped proof legs as PASS (§11.4.3, §11.4.289(E)). This is what hid R2-F2. | Count skipped legs and exit with the project's SKIP status (77) or print a machine-readable skip count that the runner and the sweep treat as not-PASS. |
@@ -64,7 +64,7 @@ Observation O1 (no finding, hypothesis refuted). I suspected the mutation runner
 ## Verification of the round-1 findings
 
 | Round-1 finding | Status | Evidence (this session, fresh HOME/TMPDIR, bash 5.3.9 unless stated) |
-|---|---|---|
+| --- | --- | --- |
 | C1 (critical) tier check fails open | Fixed | allowlist now carries `FC_DISPATCH_TIER_POLICY` and `CLAUDE_PROJECT_DIR`; model read is `json_field tool_input model`. `test_dispatch_stamp_class.sh` 33/0 rc 0. Reviewer mutant DSM-D (drop `FC_DISPATCH_TIER_POLICY` from the allowlist) is KILLED by the class suite and the r7 matrix. Census of environment reads in `dispatch_stamp.sh` and `release_prefix.sh`: none outside the allowlist; the old dotted `json_field` call was the only one. |
 | I1 r7 matrix red | Fixed | rows T01..T07 reach the five tier-check branches with required stderr text; `test_dispatch_stamp_r7_matrix.sh` 229/229 rc 0. |
 | I2 1 of 295 on bash 5.3 | Fixed | probe `{ [[ "" =~ $ITEM_RE ]]; } 2>/dev/null` then `_fc_re_rc=$?`; `test_dispatch_stamp.sh` 295/0 rc 0. Reviewer mutant DSM-E (`_fc_re_rc=0`, an invalid item regex never detected): KILLED by `test_dispatch_stamp.sh`. |
@@ -90,7 +90,7 @@ Official runner on the vehicle (`test_review_record_gate_authority_mutations.sh`
 Removed rows. Main's table has 114 rows, the vehicle's 31; 20 ids are shared and 11 are new, so **94** rows were removed:
 
 | Group | Removed | Still apply verbatim to the vehicle's code | Do not apply |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | O* | 24 | 21 | O12, O13, O16 |
 | R2-* | 20 | 14 | R2-B3, R2-C1, R2-C4, R2-T1, R2-T2, R2-T3 |
 | G-*-off | 45 | 36 | 9 G-T rows (below) |
@@ -111,7 +111,7 @@ Ledger: 343 rows, 316 KILLED and 27 SURVIVED, every survivor listed in `review_r
 Reviewer-authored mutants (§11.4.194(6)(d)), all on the vehicle, fresh HOME:
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | RVM-A | gate round budget `>` to `> budget + 1` | KILLED (r1) |
 | RVM-B | `_store_tier`: ledger dropped from `paths` | **SURVIVED** all 11 suites (R2-F2) |
 | RVM-C | subordinate-uid range end `start + count` to `start + count - 1` | KILLED (r4) |
@@ -128,7 +128,7 @@ Reviewer-authored mutants (§11.4.194(6)(d)), all on the vehicle, fresh HOME:
 main = worktree of `ecfe432`, vehicle = `dd8bd9c`, fresh HOME and TMPDIR per run.
 
 | Test | main | vehicle |
-|---|---|---|
+| --- | --- | --- |
 | test_anchor_citations_red | 4 | 4 |
 | test_cycle_report_red | 1 | 1 |
 | test_fc_commit_stage_timer_red | 1 | 1 |

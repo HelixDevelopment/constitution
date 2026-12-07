@@ -1,7 +1,7 @@
 # cm_af_integration_status_docs.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-AF-INTEGRATION-STATUS-DOCS` |
 | Anchor | §11.4.45 |
 | Script | `scripts/gates/cm_af_integration_status_docs.sh` |

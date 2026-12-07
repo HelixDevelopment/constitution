@@ -1,7 +1,7 @@
 # P4 — Close the HelixQA gap (§11.4.27(B))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:05:17Z |

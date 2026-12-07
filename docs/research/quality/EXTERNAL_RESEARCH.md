@@ -1,7 +1,7 @@
 # External Research — Why Quality Systems Fail Despite Green Signals
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22 |
 | Last modified | 2026-07-22T15:03:22Z |
@@ -783,7 +783,7 @@ The sibling internal analysis derives nine physical causes (PC-1..PC-9) from the
 measured record. External correspondence, for navigation (no duplication either way):
 
 | Internal cause | External evidence base |
-|---|---|
+| --- | --- |
 | PC-1 status-without-custody | R3.2 (evidence-sufficiency standards), R4.2 (tracked obligation), M1 |
 | PC-2 absence ≡ verification | R3.1 (GitHub skipped=Success), R3.3 (defeaters), M2 |
 | PC-3 source-green read as done | R7.2 (untested-change 5×), R3.2 (evidence layers), M1/M2 |

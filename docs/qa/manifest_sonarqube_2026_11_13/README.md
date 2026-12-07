@@ -1,7 +1,7 @@
 # Full-suite manifest: missing SonarQube test rows (2026-11-13)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-411 (minted at the landing on main inside the CON-402 squash; recurrence of CON-086, same class; §11.4.214 link, CON-086 still open) |
 | Item note (round 2, F7) | The `Roadmap-Item:` trailer stays the placeholder `CON-PENDING-MANIFEST-SONARQUBE`; no tracker id is minted in this vehicle. At the landing on main the item was minted as CON-411. The relation to CON-086 is a link only: CON-086 is open, so it is neither reopened nor closed here, and `docs/Issues.md` is not edited by this vehicle. |
 | Base | main `bd0036bd` |
@@ -52,7 +52,7 @@ the gate's behaviour, the round-1 statement is marked and the current behaviour 
 ## RED then GREEN
 
 | Check | RED | GREEN |
-|---|---|---|
+| --- | --- | --- |
 | gate on `bd0036bd` / on fixed tree | exit 1, 3 files named (`red_gate_on_bd0036bd.txt`) | exit 0, 905 census files, 17 s (`green_gate_on_fixed_tree.txt`) |
 | gate at commit A (gate added, rows not yet) | exit 1, 4 files named (`red_gate_at_commit_A.txt`) | commit B: see `final_checks_worktree.txt` |
 | paired mutation test | gate missing: exit 2; always-PASS gate: 11 of 12 cases fail (`red_mutation_*.txt`) | 13/13, `MUTATION PAIR VALID` (`green_mutation_2.txt`) |
@@ -96,7 +96,7 @@ the gate fix, `752e822b` a definition move for `cm_gate_env_reads_allowlisted.sh
 ### Findings and what was done
 
 | Id | Class | Round-2 change | RED (before) | GREEN (after) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F8 | important, source-defect, data safety | Gate and mutation test clear the same 31 repository-locating git variables (12 from the `git help git` section "The Git Repository", `git_help_git_env_names.txt`; the config, pathspec and internal variables that `git help git` does not list are named with their source in `tests/test_full_suite_manifest_gate_git_env.sh`); the gate reads the inspected repository only through `rev-parse`, `cat-file` and one `git status`; header corrected | sentinel test on the round-1 head: 5 passed, 8 failed (`red_git_env_test_on_r1.txt`) | 13/13 (`green_git_env_final.txt`) |
 | F9 | found in this round's own draft, never shipped | `git --no-optional-locks diff --quiet` rewrote the inspected index of a stat-dirty repository (git 2.53.0, `f9_index_write_probe.txt`); replaced by `git status` | case RO2 on the draft: index rewritten (`red_f9_index_rewrite_on_draft.txt`) | RO2 ok in the mutation test |
 | F1 | important, source-defect | A runner refusal of the committed manifest (duplicated row, wrong column count, unreadable line or lock) is FAIL with the runner's `RESULT` line relayed; an unknown refusal or a mismatch with no readable reason stays BLIND | D1 to D5 fail on the round-1 gate (`red_mutation_test_on_r1_gate.txt`) | D1 to D5 ok |
@@ -137,7 +137,7 @@ Hook mutants (the reviewer's hm1 to hm3, rebuilt): all 3 killed by `tests/test_p
 ### Checks on the final code
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `--verify-manifest`, twice | exit 0, `RESULT: MANIFEST-OK`, total=906 (`verify_manifest_1.txt`, `verify_manifest_2.txt`; once more with this documentation and `round2/` in the tree, `verify_manifest_docs_tree.txt`) |
 | gate on a fresh clone of `bd0036bd`, twice | exit 1, the 3 SonarQube files named (`gate_red_bd0036bd_1.txt`, `_2.txt`) |
 | gate on the fixed tree, twice | exit 0, 906 census files, 17 to 18 s (`gate_green_1.txt`, `_2.txt`; the NOTE in them is the then-uncommitted documentation edit) |

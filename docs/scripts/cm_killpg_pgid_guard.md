@@ -1,7 +1,7 @@
 # cm_killpg_pgid_guard.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T15:31:50Z |

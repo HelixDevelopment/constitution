@@ -1,7 +1,7 @@
 # Action-Prefix System — Universal Architecture Design
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -44,7 +44,7 @@ action = adding one registry row; both layers pick it up with no code change.
 ## 2. Component inventory (all in the constitution submodule)
 
 | Path | Role | Layer |
-|---|---|---|
+| --- | --- | --- |
 | `actions/registry.yaml` | single source of truth: action → expansion + rules | shared |
 | `actions/SCHEMA.md` | registry schema + grammar spec (human + machine ref) | shared |
 | `CLAUDE.md` §11.4.140 mirror | LAYER-1 recognition instruction (Claude Code) | 1 |
@@ -99,7 +99,7 @@ actions:
 **Field semantics:**
 
 | Field | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | yes | integer; bumps on incompatible schema change |
 | `grammar.prefix_regex` | yes | the anchored match (see §4); SAME string used by both layers |
 | `grammar.case_sensitive` | yes | `true` — action names are UPPERCASE only |
@@ -213,7 +213,7 @@ per-agent slash-command generator — one tested implementation, three consumers
 ## 7. Per-agent integration matrix (which layer each agent uses)
 
 | Agent | LAYER 1 (always) | LAYER 2 (mechanical) | Net result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Claude Code** | CLAUDE.md mirror | `UserPromptSubmit` hook (`action-prefix-expand.sh`) | transparent free-form `^PREFIX ::` interception |
 | **Gemini CLI** | GEMINI.md mirror | generated `.gemini/commands/background.toml` (`/background {{args}}`) | free-form via Layer 1; slash `/background` via Layer 2 |
 | **Qwen Code** | QWEN.md mirror | generated `.qwen/commands/background.toml` | free-form via Layer 1; slash via Layer 2 |

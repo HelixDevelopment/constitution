@@ -1,7 +1,7 @@
 # test_backstop_compare_exit_codes_r2_regression.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:40:00Z |

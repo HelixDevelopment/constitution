@@ -1,7 +1,7 @@
 # cm_regression_guard_registered.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:01:38Z |
@@ -33,7 +33,7 @@ scripts/gates/cm_regression_guard_registered.sh --db path/to/store.db --root .
 
 ## What it checks
 | Check | Obligation |
-|---|---|
+| --- | --- |
 | `C1` | the registry is non-empty (an empty registry is BLIND debt, not "nothing to guard") |
 | `C2` | `guard_id` unique and non-empty; `item_id` non-empty |
 | `C3` | every `guard_path` resolves **and is executable** |

@@ -1,7 +1,7 @@
 # Known full-suite failures carried into v73
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Status | investigation record; linked from README (design plans list) |
@@ -23,7 +23,7 @@ Ranking: impact first (false refusal of a correct tree, then real defect), then 
 ## Fixed (committed in bd4d09c and 6412589; hardened in 210505f and 380e692)
 
 | Item | Root cause | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | CM-CANONICAL-ROOT-CLARITY | PROVEN. In a standalone canon checkout named `.../constitution`, `cl_project_root_of` matched the legacy-layout rule and took the parent directory as the consumer, so invariant (a) audited a `CLAUDE.md` nobody owes (false refusal, §11.4.201(1)). | Before: `(a) ... consumer CLAUDE.md missing ... at /home/milosvasic/Projects/CLAUDE.md`, rc=1. Current behaviour (run 2026-10-31 on this tree): without `--standalone-canon` the gate fails closed, rc=1; with `--standalone-canon` (a) is an honest SKIP, rc=3, (b)/(c) still enforced. The earlier env-var opt-in no longer exists. Layout mutation status: M01-M59 killed, M60+ slices pending. Paired mutation test adds G6, M11–M14. |
 
 ## Fixed upstream by another session (not by this pass)
@@ -34,7 +34,7 @@ Ranking: impact first (false refusal of a correct tree, then real defect), then 
 ## Remaining
 
 | Rank | Item | Root cause | Status | Effort |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `scripts/anchors/tests` (24 of 61 fail) | Tests opened the cwd-relative path `constitution/Constitution.md` (only valid from a consumer root). | FIXED (PROVEN, 2026-10-31): new `scripts/anchors/tests/_paths.py` resolves the canon file from `__file__`; 8 test files import it. RED before: `bash scripts/anchors/tests/run_all.sh` from the canon root listed 8 `FAIL:` files (test_anchor_lib, generate_minors, generate_us1_full, generate_us1, generate_us3, link_check, query_us2, wiring_audit_us4). After: rc=0, `ran 10 test file(s)`, no FAIL lines. New `test_cwd_independence.py` (6/6: canon root, unrelated cwd, `/`, consumer-shaped root, hostile cwd names, deleted cwd, 3 identical runs, repo untouched, paired mutation that reverts SRC to the cwd-relative literal and is killed). | done |
 | 2 | `test_wiring_audit_us4.py::test_control_needles_pass_selftest` | Same cwd cause as rank 1 from the canon root; in the consumer-shaped scratch root it failed for a second reason: the test passed `--consumer-root .`, the scratch root only held a `constitution` SYMLINK, and the audit's `grep -r` does not follow symlinks, so the positive control `11.4.230` found no gate evidence (`FATAL: positive control 11.4.230 classified as a gap`). | FIXED (PROVEN): the test now passes the canon root (`CANON`) as the consumer root, where the gate scripts really live. `python3 scripts/anchors/tests/test_wiring_audit_us4.py` passes from the canon root and from other cwds (covered by `test_cwd_independence.py`). The audit tool itself is unchanged (not a defect: not following symlinks is correct). | done |
 | 3 | CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT, CM-DANGEROUS-COMBINATION-FAIL-CLOSED, CM-KILLPG-PGID-GUARD, CM-TEST-MOCK-PID-EXPLICIT-INT, CM-OPENDESIGN-UI-SYSTEM, CM-COVENANT-114-167-PROPAGATION | The default scan root was the literal `..` relative to the CALLER's cwd. | FIXED (PROVEN). New `scripts/lib/default_scan_root.sh`: the default is derived from the gate's own location: superproject working tree when the canon is a git submodule (the old consumer behaviour), else the canon repo itself. `--root` and the env overrides still win. The six gates source it. Evidence: `bash tests/gates/test_default_scan_root.sh` -> `passed=25 failed=0` (standalone canon with a foreign sibling: sibling not scanned; real git submodule consumer: consumer scanned; hostile cwd names; precedence; missing root rc=2; 3 identical hashes; paired mutation restoring `:-..` is detected). RED: with the six gates reverted the same test printed FAIL for the standalone e2e cases (oracle, dangerous-combination, cwd-independence). Existing mutation tests still pass (META PASS): oracle, dangerous-combination, killpg, mock-pid, opendesign, 114-167. Real findings from `--root .` (canon only): oracle gate rc=1 in 6 s, `6759 test function(s) with no valid closed-set oracle-strategy annotation` (a genuine, large canon gap; the CHANGELOG naming only `test_query_us2.py` understated it); dangerous-combination rc=1 with findings (swallowed-exception and credential-default sites) mostly under `submodules/` (third-party trees such as open_design, skill-doctor, verfix are scanned: a scan-scope question, UNCONFIRMED for the operator) and a run longer than 15 minutes on the whole canon tree. The default-root rule for a consumer is a gate-design choice (§11.4.66): ratification UNCONFIRMED. | done (default-root); findings tracked separately |

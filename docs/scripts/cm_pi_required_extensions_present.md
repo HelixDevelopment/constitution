@@ -1,7 +1,7 @@
 # cm_pi_required_extensions_present.sh — the declared Pi extension set must be on the host
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:09:48Z |
@@ -55,7 +55,7 @@ bash scripts/gates/cm_pi_required_extensions_present.sh --quiet
 Exit codes — a SKIP is never a pass:
 
 | Code | Verdict | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | PASS | every declared required group is satisfied on this host |
 | 1 | FAIL | a declared required group is unsatisfied while pi **is** present (the engine runs in `--check` mode, so its "deferred" result means *violated* here) |
 | 2 | BLIND | the settings surface could not be read while pi is present, or the declaration itself is missing/empty — an uninspected surface is never clean (§11.4.201) |

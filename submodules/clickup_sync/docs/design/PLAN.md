@@ -18,7 +18,7 @@ after operator authorization. The §11.4.28-vs-operator-convention placement
 (`DESIGN.md` §1.4) is a **P1 BLOCKING operator decision** (§11.4.66).
 
 | Effort key | meaning |
-|---|---|
+| --- | --- |
 | S | ≤ half a day | M | ~1 day | L | 2–3 days | XL | 3+ days |
 
 ---

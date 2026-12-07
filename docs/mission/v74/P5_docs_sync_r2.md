@@ -1,7 +1,7 @@
 # P5 — Documentation and Materials Sync, round 2 (machine evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:53:18Z |
@@ -33,7 +33,7 @@ Anchors in scope: §11.4.44 / §11.4.45 / §11.4.53 / §11.4.56 / §11.4.57 / §
 ## 0. Verdict vocabulary (unchanged from round 1)
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | the producer/gate RAN in this window and succeeded on a non-empty, control-proven scope |
 | `FAIL` | it RAN and failed; the artefacts are named |
 | `PASS-VACUOUS` | it exited 0 **asserting nothing** (declared scope = 0). An empty corpus is not a clean corpus |
@@ -57,7 +57,7 @@ central finding of this record.
 ## 1. Sync producers — measured before and after
 
 | Producer | Before (this window) | After | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `bash scripts/testing/sync_governance_twins.sh --check` | `governance twins current (6 document(s))`, rc 0 | same | `PASS` |
 | `bash scripts/testing/sync_readme_export.sh --check` | `README.html is older than README.md` / `README.pdf is older…`, **rc 1** | `README exports current`, rc 0 | **STALE → FIXED** |
 | `bash scripts/testing/update_readme_doc_links.sh --check` | `DRIFT: README.md would change (7 documents)`, **rc 1** | rc 0, 7 rows written | **STALE → FIXED** |
@@ -160,7 +160,7 @@ and a control needle (§11.4.273: a fabricated `custody_schema_FABRICATED_NEEDLE
 returned nothing, so the instrument can report absence):
 
 | File | `*.md` references | Substantive? |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/workable-items/schema.sql` | 24 | yes — `docs/manuals/workable_items_manual.md`, `docs/faq/…`, `docs/services/CAPABILITY_MATRIX.md`, `docs/diagrams/lifecycles.md`, `docs/diagrams/data_flow.md` |
 | `scripts/workable-items/cmd/workable-items/schema_embed.sql` | 6 | yes — `workable_items_manual.md`, `workable_items_faq.md` |
 | `scripts/custody/custody_schema.sql` | 9 | yes — `docs/scripts/custody_schema.md`, `apply_custody_schema.md`, `custody_sweep.md` |
@@ -175,7 +175,7 @@ locations hold **11 templates, all 11 referenced** from at least one source or d
 **no template is unreferenced**:
 
 | Template | References | Reference kind |
-|---|---|---|
+| --- | --- | --- |
 | `.specify/templates/tasks-template.md` | 4 | speckit skill + lifecycle material |
 | `.specify/templates/plan-template.md` | 3 | speckit skill + lifecycle material |
 | `.specify/templates/spec-template.md` | 2 | speckit skill |
@@ -232,7 +232,7 @@ missing_insource=19 <= 19  missing_guide=0 <= 0  missing_both=0
 ## 8. Round 1's open ledger, re-measured
 
 | # | Round-1 item | Status now | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `programme.sql` cited only by audit prose | **OPEN** | its 2 `.md` references are `P5_doc_materials_audit.md` + `P5_docs_sync_final.md` |
 | 2 | no `templates/README.md` index | **OPEN** | `ls templates/README.md` → No such file |
 | 3 | 3 `templates/*.project.md.template` not cited substantively | **OPEN** | `CLAUDE`/`Constitution` have a real consumer (`install_constitution.sh`); `AGENTS` only `tests/layout/test_templates_layout.sh` |
@@ -256,7 +256,7 @@ CM-FAQ-FROM-REAL-QUESTIONS:   SUMMARY … docs/faq/MANIFEST.tsv     declared=0 f
 ## 9. OUT-OF-SYNC ledger at close — 6 open
 
 | # | Artefact | What is out of sync | Exact fix |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `docs/Issues.md`, `docs/Fixed.md` §11.4.44 header | table-form header never bumped, and a manual bump is **regressed** by the next `sync db-to-md` (§3) | extend `revisionLineRe` / `lastModifiedLineRe` in `export_revision.go` to the table form + a Go regression test (§11.4.224) |
 | 2 | `docs/{manuals,guides,faq}/MANIFEST.tsv` | all three ABSENT → 3 gates `PASS-VACUOUS` over 35/51/38 documents | author the three manifests as DATA (`id<TAB>path`, no `--write` mode). **Warning an operator should weigh:** generating them turns three vacuous green gates into real assertions and will likely go RED on real content gaps — a gate-semantics change, so it is left as an explicit decision rather than done silently here |
 | 3 | `templates/` | no `README.md` index for 11 templates | create `templates/README.md`: one row per template, purpose, placeholder list, consumer |

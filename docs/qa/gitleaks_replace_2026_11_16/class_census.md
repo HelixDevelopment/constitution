@@ -1,7 +1,7 @@
 # CON-435 class census (§11.4.276(C)): scripts that run a secret scanner or scan git history
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -22,7 +22,7 @@ Controls:
 - Negative: a fabricated token gives 0 files.
 
 | Hit | Runs a secret scan over git history? | Neutralises replace refs? |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/gitleaks/gitleaks_run_scan.sh` | yes. It runs `gitleaks detect`, and gitleaks runs `git log -p` | Before this change: NO. The scrub unsets `GIT_NO_REPLACE_OBJECTS` and nothing set it again (the defect). After: YES. It exports `GIT_NO_REPLACE_OBJECTS=1` after the scrub. |
 | `scripts/security/history_secret_scan.sh` | yes (`gitleaks git`, `cat-file --batch`) | YES. It exports the variable after the scrub (CON-425). |
 | `scripts/gitleaks/gitleaks_install_check.sh` | no. It runs `gitleaks version` only | not applicable |

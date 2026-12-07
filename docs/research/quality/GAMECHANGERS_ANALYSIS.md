@@ -1,7 +1,7 @@
 # Game-Changers Analysis — Operator Material #2 ("5 game changers"), verified + adapted to bash/Go
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-22T21:40:00Z |
 | Last modified | 2026-07-22T22:55:00Z |
@@ -18,7 +18,7 @@
 ## 0. Executive verdict table
 
 | # | Game-changer | Named-artifact accuracy | Mechanism accuracy | Verdict | Binds at a seam? |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | GC-1 | Mutation testing gate, 100% kill | Tools real (stryker-js, mutmut, `break` threshold) | **Broken**: hook wiring uses the proven-dead `$CLAUDE_TOOL_INPUT` pattern; 100% whole-corpus kill contradicted by the strongest industrial evidence + formally unachievable (equivalent mutants) | **ADAPT** — diff-scoped Go mutation via `gremlins` + triage-verdict policy, NOT a 100% floor | YES (pre-build/review gate, D1) — but only in our re-wiring; the material's own wiring silently never blocks |
 | GC-2 | Adversarial "Saboteur" agent | `.claude/agents/` real; "CodeHacker" exists but is a competitive-programming arXiv agent, not an installable red-team framework | "Saboteur FAILED if it finds 0 failures" is a §11.4.201(1) FAIL-bluff engine by construction | **ADAPT** — Go native fuzzing (`testing.F`) as the mechanical adversary + saboteur-as-review-role with an evidence-budget verdict, not a must-find-bugs verdict | YES — Go fuzz **corpus replay runs inside plain `go test` forever** (the strongest binding in the whole material, and the material never mentions it) |
 | GC-3 | Cosine-similarity architecture gate | chromadb / sentence-transformers / langchain real; `archgate` REAL but mischaracterized — it is a **deterministic** ADR-rules CLI, not a vector gate | Embedding-similarity as a *blocking* gate is a false-positive generator with uncalibrated, mutually-inconsistent thresholds; non-deterministic across model versions (§11.4.50 violation) | **REJECT mechanism / ADAPT goal** — deterministic import-graph conformance via `go-arch-lint` + a structure-matched bash scanner | YES in the deterministic replacement form (exit-code gate at pre-build); NO in the embedding form (a gate nobody can trust binds nothing) |
@@ -46,7 +46,7 @@
 ### 2.1 Claim-by-claim verification
 
 | Claim | Verdict | Evidence (access 2026-07-22) |
-|---|---|---|
+| --- | --- | --- |
 | `stryker-js` exists, JS/TS mutation testing | **REAL** | stryker-mutator.io docs fetched |
 | `thresholds { break: 100 }` config exists and fails the build below the score | **REAL** — `break` default is `null`; `mutation score < break → exit 1` | StrykerJS configuration docs fetched: "mutation score < break: Error! Stryker will exit with exit code 1" |
 | `mutmut` exists, Python mutation testing | **REAL, ACTIVE** — v3.3.1 (Nov 2025), boxed/mutmut | web search + readthedocs |
@@ -75,7 +75,7 @@
 ### 2.4 Go tooling verification (the operator-mandated ecosystem check)
 
 | Tool | Status (2026-07-22) | Fit |
-|---|---|---|
+| --- | --- | --- |
 | **`go-gremlins/gremlins`** | **REAL, ACTIVE** — v0.6.0 (2025-12-06), 374 stars, issues active into Jan 2026; `gremlins unleash`; reports RUNNABLE/NOT COVERED/KILLED/LIVED/TIMED OUT/NOT VIABLE; documented limitation: "doesn't work very well on very big Go modules — a run can take hours"; 0.x — config may change between minors | **SELECTED** — our Go modules are exactly its documented sweet spot; run per-package on changed packages only, with timeout |
 | `avito-tech/go-mutesting` (fork of zimmski/) | REAL but **dormant** (inactive since late 2025; upstream zimmski has an "is go-mutesting dead?" issue #100) | Rejected — maintenance risk |
 | `zimmski/go-mutesting` | Effectively unmaintained | Rejected |
@@ -91,7 +91,7 @@ Diff-scoped, triage-verdict, Go-only, wired as a real gate (`CM-*` class) — ne
 ### 3.1 Claim-by-claim verification
 
 | Claim | Verdict | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | `.claude/agents/<Name>.md` custom-agent files | **REAL** (established Claude Code feature; already referenced with source evidence in `TOOLING_STACK_VERIFICATION.md` §4) | prior captured evidence |
 | "CodeHacker framework" | **NAME REAL, CHARACTERIZATION STRETCHED** — arXiv 2602.20213: an LLM-agent generating adversarial test cases for **competitive-programming submissions** (WA/RE/TLE/MLE verdicts). It is a paper, not an installable general red-team framework for production services. Citing it as the pedigree for a production saboteur is the carrier-vs-thing pattern (§11.4.201(7)(a)). | arXiv + HF paper page, 2026-07-22 |
 | `adversarial_runner.py` fuzz harness | No published artifact located (control-needled); reference sketch only | search round |
@@ -114,7 +114,7 @@ This is the decisive finding of the whole analysis. §11.4.85 prescribes stress+
 ### 4.1 Claim-by-claim verification
 
 | Claim | Verdict | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | `chromadb`, `sentence-transformers` (`all-MiniLM-L6-v2`), `langchain` | **REAL** — chromadb defaults to all-MiniLM-L6-v2 (384-dim) via sentence-transformers | web search 2026-07-22 |
 | "block if cosine similarity > 0.85 (elsewhere: distance < 0.3)" | **INTERNALLY INCONSISTENT** — for cosine metrics, similarity 0.85 ≡ distance 0.15, not 0.3; the two statements of the same threshold disagree by 2×. No calibration procedure, no corpus, no FP/FN characterization given anywhere. Magic numbers presented as law. | arithmetic; input doc lines 32 |
 | `archgate` "(dotnet tool)" | **REAL TOOL, DOUBLY MISCHARACTERIZED** — archgate.dev / github.com/archgate/cli exists (v0.50.0, 2026-07-17, 55 stars, Apache-2.0, OpenSSF badge): it enforces ADRs as **deterministic executable rules** (`.rules.ts` companion files reporting file+line+violated-ADR), implemented in TypeScript, installable via npm/pip/dotnet/go/gem among others. So: (a) "dotnet tool" is at best one of eight install channels, not what it is; (b) far more damning, **the material cites a deterministic-rules tool as support for an embedding-similarity mechanism the tool does not use** — the material's own best citation refutes its own mechanism. | GitHub fetch 2026-07-22 |
@@ -133,7 +133,7 @@ This is the decisive finding of the whole analysis. §11.4.85 prescribes stress+
 ### 4.3 The honest replacement — deterministic architectural conformance (verified)
 
 | Tool | Status (2026-07-22) | Notes |
-|---|---|---|
+| --- | --- | --- |
 | **`fe3dback/go-arch-lint`** | **REAL, ACTIVE** — YAML component/dependency rules over the Go import graph; exit 0 clean / 1 on violation; Docker image; CI-ready; hexagonal/onion/DDD patterns | **SELECTED** for Go |
 | ArchUnit / ArchUnitNET | REAL (Java/.NET lineage — prior art for the pattern) | Not our stack; cited as pedigree |
 | dependency-cruiser | REAL (JS import rules — same pattern) | Not our stack |
@@ -176,7 +176,7 @@ The evidenced discipline (keep *review units* in the 100–400 LOC band; flag ov
 ### 6.1 Claim verification
 
 | Claim | Verdict | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Istio `mirror` / `mirrorPercent` traffic mirroring | **REAL** — VirtualService `mirror:` + `mirrorPercentage.value` (the `mirrorPercent` spelling is the older field generation); fire-and-forget shadow copies, `-shadow` Host suffix | istio.io mirroring task, 2026-07-22 |
 | k8s shadow deployment, 10k requests / 24 h / <0.1% deviation gate | Mechanism real for HTTP services; the specific numbers are unsourced policy choices | — |
 | MCP server exposing `get_shadow_report` / `get_shadow_failures` | Buildable, no published artifact located; moot without a shadow environment | — |
@@ -190,7 +190,7 @@ The evidenced discipline (keep *review units* in the 100–400 LOC band; flag ov
 **Mapping to our topology, honestly, piece by piece:**
 
 | Embedded practice | Transfer verdict for this project |
-|---|---|
+| --- | --- |
 | Canary cohort → staged rings | **TRANSFERS, mostly exists already** — a 2-device fleet's canary structure is "flash D1, burn-in, then D2", which §11.4.130/§11.4.132 already order in prose. What is missing is the SEAM: nothing mechanically refuses the second flash while the first device's burn-in verdict is absent or red. Design D5 closes that. |
 | Health-metric gates during burn-in | **TRANSFERS** — §11.4.128 always-on recording + Arvus sink probes ARE the telemetry source; D5 consumes a burn-in verdict computed from them (crash/ANR census, boot loops, audio XRUN census — signals we already capture). |
 | A/B slots + bootloader auto-rollback | **REJECTED FOR THIS TARGET** — requires bootloader participation; this project's U-Boot is a frozen A13 binary whose rebuild is a **proven brick** (project CLAUDE.md: patched A15 U-Boot MD5 `1ca759…` = bricks device; MD5-pinned loader), and §11.4.133 blocks unverifiable bootloader surgery outright. **§11.4.112(5)-bounded scope statement:** infeasible-without-accepted-brick-risk *on Orange Pi 5 Max with the frozen A13 U-Boot*; NOT claimed impossible in general — adjacent goals not covered by this verdict: (a) the Forlinx production board (T4 domain) may ship proper A/B bootctrl and MUST be evaluated on its own evidence; (b) AOSP seamless A/B (`update_engine`) is standard on targets whose bootloaders support slots. Neither neighbour inherits this rejection. |
@@ -274,7 +274,7 @@ Load-bearing mechanism tally (7 claims an adopter would build on): **SOUND: ~2�
 ## 9. Seam-binding scorecard (the programme's convergent question)
 
 | Mechanism | Binds where §11.4.85/§1.1 currently prescribe? | How |
-|---|---|---|
+| --- | --- | --- |
 | D1 diff-scoped mutation | **YES** | CM-class gate verdict + Stop-seam consumption; complements (never replaces) hand-authored §1.1 mutations |
 | D2 Go fuzzing | **YES — strongest** | corpus replay executes in every plain `go test` with zero orchestration; crashers become permanent guards mechanically |
 | D2b saboteur role | **Only via its verdict file** | consumed by the Stop-seam completion gate (the fablize-referenced design, TOOLING_STACK_VERIFICATION §6) — as a bare agent role it is prose |

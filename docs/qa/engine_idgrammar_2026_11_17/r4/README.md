@@ -1,7 +1,7 @@
 # CON-456 round 4: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 (workable-items engine id grammar and whole-item round trip) |
 | Round | 4 (fixer), after the round-3 independent review NO-GO |
 | Base | `c27b123db0543e23fa4b7b3d0c3918657f0338e7` (round-3 head) |
@@ -14,7 +14,7 @@ engine run touched a live tracker: every tracker run used a copy in scratch.
 ## 1. Findings of the round-3 review and what this round did
 
 | Finding | What changed | Proof |
-|---|---|---|
+| --- | --- | --- |
 | 1 (important): `update --description` dropped the engine-written detail lines; on a blocked item the next `md-to-db` deleted the block record | New `detailcarry.go`. Every body writer names the detail kinds it replaces (`block`: Operator-Block-Details and Unblock-Choices; `close`: Evidence, Operator-Block-Details and Unblock-Choices; `update`: none). `carryDetailBlocks` carries every other engine-written detail block of the old body, and `detailLossProblems` refuses a write that still loses one, or that changes the block-record source without replacing it. Fenced lines and lines that are part of the description are never carried. | reviewer RED tests adopted verbatim (`idgrammar_r4_rev456r3_red_test.go`): FAIL on c27b, PASS now (`red/red_rev456r3_on_c27b.txt`, `gotest/`); `idgrammar_r4_cli_test.go`; class sweep (section 5) |
 | Class closure (same class, found by the sweep) | `close` of a formerly blocked item left its `operator_block_details` row, which the next `md-to-db` deleted (pre-existing on main and r3). `close` now removes the row in the same transaction when the closed body has no block record. | `TestCON456R4_CloseOfBlockedItemRemovesBlockRow`: FAIL before the fix (`red/red_close_block_row.txt`), PASS after; sweep RT_SIDE 6 to 0 |
 | 2: RR6 survived every gate (the gates read the dry-run preview string) | `cm_state_fields_anchor_wired` and `cm_repro_first_anchor_wired` check the operative `set -- --reproduction-state …` line and the `"$@"` forwarding; each mutation test has an RR6 mutant (the line deleted). New behavioural test `tests/reporting/test_report_item_bug_states.sh` runs `report_item.sh` through its fallback path and reads the minted states. | gate mutation tests (section 8); `report_item_bug_states.txt` (3 passed, 0 failed) |
@@ -64,7 +64,7 @@ proven by its own RED to GREEN test, whose revert is the pre-fix state.
 Reviewer mutants (RR*, rebuilt on this tree):
 
 | Mutant | Verdict | Killing test |
-|---|---|---|
+| --- | --- | --- |
 | RR1 line-break set reduced | KILLED | ObsoleteDetailsInputsJudged/superseding_U+2028, ObsoleteDetailsEvidenceLineBreakRefused |
 | RR2 `--evidence` out of the line-break loop | KILLED | TestCON456R4_ObsoleteDetailsEvidenceLineBreakRefused |
 | RR3b choices ignored by `operatorBlockSource` | KILLED | TestCON456R4_UnblockChoicesOnlyEditRederived |
@@ -83,7 +83,7 @@ removed) is KILLED with 6 failures, RR0+RR5 with 8 (the extra two include
 Own mutants:
 
 | Mutant | Verdict | Killing test |
-|---|---|---|
+| --- | --- | --- |
 | M1 update: carry removed | KILLED | UpdateDescriptionKeepsEveryDetailKind, KeepsObsoleteDetails, both reviewer RED tests |
 | M2 update: loss gate removed | SURVIVED (recorded equivalent: the carry restores what the gate checks; the gate is defence in depth, covered by M3 and the DetailLossGate unit test) | — |
 | M3 update: carry and gate removed | KILLED | 4 tests |
@@ -109,7 +109,7 @@ each on its own copy of the real tracker; new oracles `OP_DETAIL_LOSS` and
 `RT_SIDE` read the detail lines and the side tables; controls OK):
 
 | Engine | REFUSED | RT_OK | OP_DETAIL_LOSS | RT_SIDE |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | r3 (c27b) | 191 | 352 | 33 | 3 |
 | r4 before the close fix | 194 | 379 | 0 | 6 |
 | r4 final (`a792788d…`) | 194 | 385 | 0 | 0 |
@@ -138,7 +138,7 @@ Full outputs in `gates/` (`gates.tsv`: name, exit code, time, last line), run on
 the final working tree before the commit:
 
 | Gate | Result |
-|---|---|
+| --- | --- |
 | `run_full_suite.sh --verify-manifest` | MANIFEST-OK (census 966 with the new test) |
 | `cm_full_suite_manifest_complete` | PASS before the commit (it reads HEAD: 965); after the commit `ec1d0bf5`: PASS, 966 census files (`gates/cm_full_suite_manifest_complete_postcommit.out`) |
 | `cm_gate_ledger_ratchet` | PASS (baseline 394) |

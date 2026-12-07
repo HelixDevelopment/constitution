@@ -1,7 +1,7 @@
 # `cm_commit_push_always_unblocked.sh` — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:22:38Z |
@@ -35,7 +35,7 @@ forward path away.
 This gate asserts the decidable half of that rule on a tree:
 
 | Check | Condition it asserts | Anchor |
-|---|---|---|
+| --- | --- | --- |
 | C0 | control needle — a planted executable `pre-push` wired via `core.hooksPath` is DETECTED | §11.4.201(7)(b) |
 | C1 | no routine script runs `git commit`/`git push` with `--no-verify` | §11.4.234(B) |
 | C2 | no automatic BLOCKING hook is wired (`core.hooksPath` unset, or its hook files are non-executable) | §11.4.234(B) |

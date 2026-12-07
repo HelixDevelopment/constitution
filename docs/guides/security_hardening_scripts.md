@@ -1,7 +1,7 @@
 # Security hardening scripts - branch protection, Actions inventory, history secret scan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 8 |
 | Created | 2026-11-12 |
 | Last modified | 2026-12-06T15:31:49Z |
@@ -34,7 +34,7 @@ in the `scripts/security/` sense — they are the defaults every agent on this h
 under — but their blast radius is the same, so they are tracked here.
 
 | class | measured instance | safe state now declared |
-|---|---|---|
+| --- | --- | --- |
 | fail-open default | `enableAllProjectMcpServers: true` (Claude Code **and** Qwen) auto-approves any cloned repository's `.mcp.json` server commands | `false`, with an explicit `enabledMcpjsonServers` allow-list |
 | fail-open default | Qwen `general.defaultPermissionMode: dont_ask` + `permissions.trustDirectories: ["$HOME"]` | `ask`, and an explicit list of the roots actually worked in |
 | duplicate authority | opencode `opencode.json` **and** `opencode.jsonc` declaring `mcp` with incompatible schemas; two Jev plugin dirs | one config file; the twin folded in and MOVED aside |
@@ -69,7 +69,7 @@ equivalent to `scripts/hooks/guard-destructive-paths.py` — a recorded §11.4.2
 ## The three tools
 
 | Script | What it does | Default mode | Writes? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/security/forge_branch_protect.sh` | Blocks force-push and deletion of one branch (default `main`) on the forges that host the constitution. Nothing else. | `plan` | only `apply`, guarded |
 | `scripts/security/github_actions_inventory_disable.sh` | Inventories GitHub Actions in the own orgs; disables Actions for a pinned list of repositories. | `list` | only `apply`, guarded |
 | `scripts/security/history_secret_scan.sh` | Read-only full-history secret scan of one repository across all its remotes, with control needles planted inside the scanned mirror. | scan | never to a remote |
@@ -182,7 +182,7 @@ SCRATCH=/abs/scratch/dir bash scripts/security/history_secret_scan.sh --keys-fil
 ## Tests
 
 | Test | Cases | Tier |
-|---|---|---|
+| --- | --- | --- |
 | `tests/security/test_forge_branch_protect.sh` | 168 | normal (loopback fixtures `tests/security/fixtures/forge_fixture.py`, two instances) |
 | `tests/security/test_github_actions_inventory_disable.sh` | 44 | normal (fake `gh`) |
 | `tests/security/test_history_secret_scan.sh` | 45 | normal (fake gitleaks, real git) |

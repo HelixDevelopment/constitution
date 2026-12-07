@@ -1,7 +1,7 @@
 # probe_bridge_layers.sh — HXC-159 Bridge layer-presence probe (7 layers, four-value verdicts)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:09:59Z |

@@ -1,7 +1,7 @@
 # cm_multitrack_engine_in_constitution_mutation_test.sh — the §1.1 proof across presence, decoupling and parseability, including the python-vs-shell trap
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:48:00Z |

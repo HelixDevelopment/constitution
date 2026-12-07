@@ -1,7 +1,7 @@
 # Independent review: vehicle/con033 (CON-033), round 3 of at most 5 (delta review)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-10 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -20,7 +20,7 @@
 - [Required before landing (process, not findings)](#required-before-landing-process-not-findings)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | bundle `con033_r3.bundle` (`git bundle verify`: "is okay"), head `2ba4fed38edde0ff7816e957b7d536562a910069` (`refs/heads/vehicle/con033`); delta `b3cecf7c..2ba4fed3` (3 commits, 23 files, +1169 / -389); full range `main..vehicle/con033` is 16 commits on base `9eea893` |
 | Reviewer | independent subagent, not the author; Opus 5.5; reasoning effort not readable on this dispatch path (§11.4.231(F.2)) |
 | Host | bash 5.3.9; Python 3 (system); load 2 at start, 21 to 35 during the run (other agents); 16 CPUs |
@@ -34,7 +34,7 @@ Every round-2 finding R2-F1 to R2-F6 is closed. I reproduced each one RED on the
 ## Per-slice verdicts (§11.4.235(D))
 
 | Slice | Round-3 files | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 dispatch stamp | `test_dispatch_stamp_class.sh` (+22) | GO-with-follow-ups | R3-F3 (minor), R3-F7 (minor), O3 (minor, pre-existing) |
 | S3 review record | `review_record.py` (one `# guard:` tag), store-tier, skip-status, r2/r3/r4, subclause-cases and backfill suites; mutation runner; sweep and its red test; analyzer docstring; guard table; kill ledger | **NO-GO** | R3-F1 (important), R3-F2 (important), R3-F4 (minor), R3-F5 (minor) |
 | S4 timer | `fc_timer.sh`, `fc_timer_selftest.sh`, `fc_timer_selftest_mutations.sh` | GO (timer mutation runner in the consumer layout: control ok, 45 mutants killed, `ALL KILLED`, rc 0, 2561 s) | none (O4 is a note) |
@@ -45,7 +45,7 @@ Every round-2 finding R2-F1 to R2-F6 is closed. I reproduced each one RED on the
 ## Findings
 
 | Id | Layer | Severity | Slice | Finding | Follow-up |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | R3-F1 | source-defect: the batch's own proof is invalid (§11.4.235(D)) | important | S3 | The equivalence claim for **G-T-DOT#1** (`comp == '.'` in `_resolution_chain`) is false. The listed reason says "treating '.' as a lookup re-stats the current directory … a trailing '.' leaves the same directory leaf". It misses one effect: the mutant sets `cur` to the string `…/X/.`, and the `..` that follows takes `os.path.dirname("…/X/.")`, which is `…/X`, not the parent. Probe `probe/eqdot2.py`: a symlink `link -> X/./../tgt`, with `X/tgt` at 0644 and `tgt` (the file the kernel opens, `realpath` confirms it) at 0666. The original answers `('instance', '…/tgt is group- or other-writable')`. The mutant answers **`('capability', None)`**, an unsound capability verdict. Probe `probe/eqdot.py`: 6 of 21 links differ at the tier level (`X/./../tgt` and `X/././../tgt` for X in 755, 777 and 1777). The other direction is a false refusal: the original says `capability` and the mutant says `instance`, "does not resolve". All 11 runner/sweep suites give the control's statuses on the mutant (`s11_veh_DOT.log`: ten suites rc 0 and r4 rc 77, the same as the control). The ledger row says `SURVIVED 0`, and the guard table accepts it only because the equivalents file holds a reason. The row came in with `8c0b137e` and is in the batch range (it is not on main). | Add a `_path_tier` case next to the G-T-DOTDOT#1 case (`test_review_record_subclause_cases.sh` line 624) that covers both directions: the unsafe one (`X/./../tgt`, with `X/tgt` owner-only and the real target foreign-writable, must be `instance`) and the false-refusal one. Delete the G-T-DOT#1 row from the equivalents file, regenerate the ledger, and add a reviewer differential like this one to the runner. |
 | R3-F2 | source-defect: a reviewer-authored mutation survives (§11.4.194(6)(d), §11.4.235(D)) | important | S3 | My reviewer mutant **RVR3b**, `paths = [records_dir, os.path.realpath(ledger_path) if ledger_path else ledger_path]`, resolves the ledger before the tier. That skips the edge from the directory that holds a ledger symlink. It survives all 11 suites (`s11_veh_RVR3b.log`, the same statuses as the control). Differential `probe/rvr3_diff.py`: a ledger symlink inside a 0775 directory gives `instance` ("directory … writable by others …") in the real code and **`capability`** in the mutant. The R2-F2 fix (cases L1/L2/L3/D1) covers ledger OWNERSHIP, not the directory that holds a ledger LINK. My first variant, RVR1 (`os.path.dirname(ledger_path)`), is killed by the store-tier suite. | Add an L4 case: a ledger symlink in a group-writable directory must be `instance`. Also cover a symlink in a group-writable directory for a records-tree entry, if no case does that yet. |
 | R3-F3 | test-instrumentation | minor | S1 | Reviewer mutant **DSM-H**: `${FC_DISPATCH_TIER_POLICY:-}` changed to `${FC_DISPATCH_TIER_POLICY+x}`. With `FC_DISPATCH_TIER_POLICY` set but empty, the project policy file is skipped and the built-in table applies. Differential: 'sonnet medium' with the project file capping `simple` at sonnet/low gives rc 2 from the real hook (refused, project file applied) and rc 0 from the mutant (allowed). `test_dispatch_stamp_class.sh` reports 34/1 on the mutant, but the one failure is the M8 meta-mutant reporting "SURVIVED" because its anchor text no longer matches the mutated hook. That is a wrong-reason kill, and every behavioural assertion passes. The other dispatch suites on full mirrors (control vs DSM-H, mutant applied at line 890, confirmed by `diff`): `test_dispatch_stamp.sh` 295/0 on both; `test_dispatch_stamp_r4_regression.sh` 13 ok on both; `test_dispatch_stamp_r5_regression.sh` 63/0 on both; `test_dispatch_stamp_r6_mutations.sh` prints SKIP (no consuming superproject in a mirror) on both. So DSM-H survives every dispatch suite on behaviour. This is the same class as R2-F6 (policy-precedence coverage), so the class recurs, but every member is minor. | One case: `FC_DISPATCH_TIER_POLICY=` (set, empty) plus a project file must apply the project file. |
@@ -59,7 +59,7 @@ Class recurrence (§11.4.276(C)/(E)): R2-F2 (RVM-B survives, important), then R3
 ## Verification of the round-2 findings (my own RED/GREEN)
 
 | Round-2 id | RED (round-2 tree `b3cecf7c` or `dd8bd9ca`) | GREEN (this tree) | Closed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-F1 posix `trap -p` spelling | bash 5.2.15 / 5.2.37 with `POSIXLY_CORRECT=1` (rootless podman): the round-2 code gives the child SigIgn `0x0` when the caller ignores INT/QUIT (the ignore is lost) | the same probes give `0x2` / `0x6` / `0x4` (the ignore is kept); host 5.3.9 shows no difference by design | yes |
 | R2-F2 RVM-B survives | pre tree: RVM-B passes the store-tier suite 7/0 | veh tree: the L1/L2/L3 cases FAIL on RVM-B. Official runner (`mutrunner_veh.log`): `ok RVM-B-store-tier-ledger-dropped KILLED by test_review_record_store_tier_all_entries_regression.sh (rc 1, control 0)`, likewise RVM-B2 | yes (class recurs, see R3-F1/F2) |
 | R2-F3 skipped legs read as PASS | pre r4: rc 0, "NOTE: no writable directory with an all-root-owned chain…", `ok 18 / NOT ok 0` | veh r4: 8 `SKIP: R4-CAP-needle … R4-CAP7` lines, `== Skipped proof legs: 8 ==`, `SKIP reason=proof_legs_skipped`, rc 77. `test_review_record_skip_status_red.sh` 8/0 (K1-K4, M1-M4); my runner mutants RNR-1 (`if false` for the skip exit) killed by M1 (rc 0, want 77) and RNR-2 (`want` compared to 0) killed by M2 (rc 77, want 1) | yes |
@@ -93,7 +93,7 @@ Positive controls (ledger KILLED) all differ on the same harness:
 - G-T-DOTDOT#1: 4 of 21 targeted links differ.
 
 | Claim | Inputs | Differing | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | G-CF-LOCATED#1, #2, #3; G-CF-MARKER-MATCH#1, #2, #3 | 75 500 each (finding × marker grid, markers dicts only as `already_fixed_markers` filters them) | 0 | holds |
 | G-NL-NONE-BOOL#1 | 18 | 0 | holds |
 | G-FL-ABSENT#2, G-FL-CLOSED-SET#1 | 32 each | 0 | holds |
@@ -112,7 +112,7 @@ Not checked behaviourally: G-A-BINDING-EQUAL#4, G-D-LIVE-REVIEWED#1, G-V-LISTS#1
 ## Reviewer-authored mutants per touched component (§11.4.194(6)(d))
 
 | Component | Mutant (mine) | Result |
-|---|---|---|
+| --- | --- | --- |
 | store tier (`review_record.py`) | RVR1 `os.path.dirname(ledger_path)` | killed (store-tier suite) |
 | store tier | RVR3b `realpath(ledger_path)` | **survives** (R3-F2) |
 | path tier (equivalence claim) | G-T-DOT#1 differential | **survives, claim refuted** (R3-F1) |

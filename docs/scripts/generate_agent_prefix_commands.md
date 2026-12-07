@@ -1,7 +1,7 @@
 # generate_agent_prefix_commands.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -33,7 +33,7 @@ For each registered action it emits **two** command files per agent — the bare
 form and a `default-` alias:
 
 | Agent | Files emitted | Argument token |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `plugins/helix/commands/<name>.md`, `default-<name>.md` | `$ARGUMENTS` |
 | Gemini CLI | `actions/generated/gemini/<name>.toml`, `default-<name>.toml` | `{{args}}` |
 | Qwen Code | `actions/generated/qwen/<name>.toml`, `default-<name>.toml` | `{{args}}` |
@@ -95,7 +95,7 @@ generate_agent_prefix_commands: generated 5 action(s) under .../actions/generate
 ## Edge cases
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | Registry fails validation | `generate_agent_prefix_commands: registry failed validation; aborting`, **exit 1**. Nothing is written. |
 | An action has no `expansion` | `WARN: no expansion for <NAME>` on stderr; that action is **skipped**; the rest are generated. (Validation normally catches this first.) |
 | `summary:` absent | Falls back to `Action-prefix <NAME>: run the task with the registered expansion applied.` |
@@ -158,7 +158,7 @@ No network, no state, no side effects outside `plugins/helix/` and
 ## Related scripts
 
 | Script | Relationship |
-|---|---|
+| --- | --- |
 | `scripts/action_prefix_lib.sh` | The engine: registry validation, action listing, expansion lookup. Sourced by this generator. |
 | [`install_cli_agent_plugins.md`](install_cli_agent_plugins.md) | Calls this generator in its step 1, then wires the plugin + skills. |
 | `scripts/install_action_prefix.sh` | Also calls this generator, and registers the `UserPromptSubmit` hook. |

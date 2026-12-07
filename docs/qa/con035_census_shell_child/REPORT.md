@@ -1,7 +1,7 @@
 # CON-035 — env-census BASH misses: reproduction, fix, and evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:22:00Z |

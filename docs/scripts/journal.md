@@ -1,7 +1,7 @@
 # journal.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T00:00:00Z |
@@ -30,7 +30,7 @@ request already exists.
 Two files per task, both under the journal directory:
 
 | File | Shape | Read cost |
-|---|---|---|
+| --- | --- | --- |
 | `<task>.jsonl` | append-only event stream, one JSON object per line | O(history) — used for history and `pr_journal_get` |
 | `<task>.state` | atomic snapshot of the LAST event (temp → `sync` → `rename`) | O(1) — what `pr_journal_state` reads |
 

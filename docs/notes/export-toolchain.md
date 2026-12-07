@@ -1,7 +1,7 @@
 # Export toolchain — measured state, and how §11.4.60 became enforceable
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:40Z |
@@ -141,7 +141,7 @@ external validator's classes, and **714 → 0** by the in-tree walk, with
 ## 4. What enforces it now
 
 | Artefact | Role |
-|---|---|
+| --- | --- |
 | `docs/context/doc_export.policy` (`enabled=1`) | this repository's explicit switch opt-in |
 | `scripts/lib/doc_class_set.sh` | the ONE §11.4.60 class enumeration |
 | `scripts/testing/export_docs_formats.sh` | the ONE exporter for all eight classes |

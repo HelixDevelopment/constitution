@@ -1,7 +1,7 @@
 # CON-211 evidence: writer default patch set follows the registry default
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Last modified | 2026-11-06T12:30:00Z |
 | Item | CON-211 (parent CON-031) |
@@ -12,7 +12,7 @@ All runs on 2026-11-06, host codegraph 1.6.2, scratch directories only (no live 
 scratch directory.
 
 | File | What it shows |
-|---|---|
+| --- | --- |
 | `red_u38.txt` | U38 with the new expectations on the old writer: FAIL, `d1=[patch_tool --patches fkidx1,resolve1 --print-bin]`, `d5=[patch_tool --patches default --print-bin]` |
 | `green_u38.txt` | U38 after the change: PASS (`d1` and `d5` are `patch_tool --print-bin`) |
 | `mut_mb.txt` | mutants MB4, MB5 (writer gets its own list back), MB5b (`default` forwarded as an id) all killed by U38 |

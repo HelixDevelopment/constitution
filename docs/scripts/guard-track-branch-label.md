@@ -1,7 +1,7 @@
 # guard-track-branch-label.sh — §11.4.182 track+branch+alias label guard hook
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 12 |
 | Created | 2026-07-11 |
 | Last modified | 2026-12-04T14:04:07Z |
@@ -159,7 +159,7 @@ counts only files carrying the generator marker (a hand-made `T<N>-*.md` never
 counts). For `Agent`/`Task` dispatches:
 
 | `subagent_type` | generated types exist for the label's track | result |
-|---|---|---|
+| --- | --- | --- |
 | empty or `general-purpose` | yes | **WARN** (exit 0 + `additionalContext` JSON naming up to 10 types); **BLOCK** (exit 2) with `AGENT_TYPE_LABEL_ENFORCE=1` |
 | `T<M>-...-<model>-<effort>` with `M` != label track | n/a | same WARN / BLOCK |
 | `T<N>-...-<model>-<effort>` of the label's track, with a call `model` (family) or `effort` parameter that differs from the type name (Rev 4) | n/a | same WARN / BLOCK |
@@ -220,7 +220,7 @@ prune logic, and `CM-AGENT-TYPE-LABEL`. CON-618 asked for the model segment to b
 declaration point:
 
 | value | generated type name | when to use |
-|---|---|---|
+| --- | --- | --- |
 | `AGENT_LABEL_MODEL_NAMES=false` (**shipped default**) | the model segment is present for **every** type — `T<N>-<branch>-<model>-<effort>` | today, and for anyone whose review/merge substrate depends on reading the model off the type name |
 | `AGENT_LABEL_MODEL_NAMES=true` | the model segment is **omitted for non-opus types** and **kept for opus** | only after a canon amendment lands; §11.4.209/§11.4.211 make the opus substrate a hard pin, so opus never loses its segment |
 

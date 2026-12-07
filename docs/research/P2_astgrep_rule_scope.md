@@ -1,7 +1,7 @@
 # P2 — why the ast-grep rule cannot scope function-body try/except
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-12-06T17:30:00Z |
 | Status | active |
@@ -18,7 +18,7 @@ one was checked against the source, and the rule is misfiring. The named lines a
 calls at all:
 
 | Reported | Actual line | Why it is not a blocker |
-|---|---|---|
+| --- | --- | --- |
 | L66 | `with open(path, "w") as f:` | A `with` block **is** the check. It closes the file even when the body raises. Wrapping it in another `try/except` adds nothing. |
 | L58 | `"  {} {}{}".format(` | `str.format` raises only on a malformed *template literal*, which is a static authoring error, not runtime input. |
 | L75 | `return f.read()` | Reading a file handle already opened inside a `with` — the open was the risky call and it is closed. |

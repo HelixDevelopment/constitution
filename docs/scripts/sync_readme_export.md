@@ -1,7 +1,7 @@
 # scripts/testing/sync_readme_export.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:04:20Z |

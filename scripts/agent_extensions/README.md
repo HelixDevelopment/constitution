@@ -1,7 +1,7 @@
 # Cross-agent extension installer (`scripts/agent_extensions/`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:00:00Z |
@@ -21,7 +21,7 @@ Claude Code through one project-scoped seam.
 ## Contents
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `install_agent_extensions.sh` | the installer (detect → plan → apply/verify, idempotent, `--dry-run`, `--off`-able, exit 4 = BLIND) |
 | `platforms.tsv` | **DATA**: which directories each agent loads extensions from, and the evidence for it (§11.4.35) |
 | `extensions.tsv` | **DATA**: the per-extension per-platform compatibility declaration (§11.4.228(A)(1), closed vocabulary) |
@@ -32,7 +32,7 @@ Override the data with `HELIX_AGENT_PLATFORMS_FILE` / `HELIX_AGENT_EXTENSIONS_FI
 ## The mechanism per platform (verified, with its evidence)
 
 | Platform | Mechanism actually used | Evidence the mechanism exists |
-|---|---|---|
+| --- | --- | --- |
 | Pi | symlink `skills/<name>` into `.pi/skills/` and `pi-constitution.ts` into `.pi/extensions/` (project) or `~/.pi/agent/{skills,extensions}` (user) | pi 1.7.0 `docs/extensions.md` "Extension Locations" (`*.ts`/`*.js`, or a dir with `index.ts`/`package.json`) and `docs/skills.md` "Add it to Pi"; both dirs exist on the build host |
 | Claude Code | symlink `skills/<name>` into `.claude/skills/` (project) or `~/.claude/skills/` (user). The `helix` **plugin** stays with `scripts/install_cli_agent_plugins.sh` (`claude plugin marketplace add` + `install`) — delegated, never duplicated | `~/.claude/skills` is populated on the host; `claude` 2.1.334 exposes `claude plugin` subcommands (marketplace, install, list, validate); the project seam is the pre-existing, tested one |
 | OpenCode | symlink `skills/<name>` into `.opencode/skills/` (project) or `~/.opencode/skills` (user) | `~/.opencode/skills` exists on the host; opencode 2.3.2; project path per §11.4.228(D)(2). Runtime load **not** probed |
@@ -72,7 +72,7 @@ The installer can only own what it can symlink. The rest of
 rather than assumed:
 
 | File | Declares |
-|---|---|
+| --- | --- |
 | `extensions.tsv` | the registry: which extensions this repository ships, their canonical source and per-platform status |
 | `host_pi_extensions.tsv` | every entry of the Pi extension directory: `managed-symlink` (ours) / `external-file` / `external-config-data`, each external row naming its owner and a reason |
 | `host_pi_packages.tsv` | every registered Pi package, with an EVIDENCED capability (or `-` for not assessed) and an implementation role (`authoritative` / `superseded-by:<source>`) |
@@ -100,7 +100,7 @@ re-measured because async runner stderr carried
 which reads like an absent dependency. The measurement says otherwise:
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `pi list` | package registered, resolving to `~/.pi/agent/npm/node_modules/@henryqw/pi-codegraph` (v0.10.0) |
 | `codegraph --version` via Pi's own `execCommand` | `code=0 killed=false`, 164 ms, stdout `1.6.4` |
 | `codegraph` resolution on Pi's PATH | `/home/milosvasic/.local/bin/codegraph` -> `@colbymchenry/codegraph/npm-shim.js` |

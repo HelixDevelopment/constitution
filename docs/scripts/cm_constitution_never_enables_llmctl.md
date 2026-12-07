@@ -1,7 +1,7 @@
 # cm_constitution_never_enables_llmctl.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -29,7 +29,7 @@ a convenience call into standing host policy the operator never agreed to.
 The gate scans the repository's **tracked** shell scripts and service units for three forbidden classes:
 
 | Class | Pattern |
-|---|---|
+| --- | --- |
 | `enable-class` | `llmctl enable …`, `llmctl disable …` |
 | `boot-unit-class` | `systemctl [--user] enable …` on a line that also names `llmctl` |
 | `eviction-class` | `llmctl switch …` |
@@ -51,7 +51,7 @@ scripts/gates/cm_constitution_never_enables_llmctl.sh --root /path/to/project --
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — no tracked script or unit contains a forbidden invocation |
 | 1 | FAIL — at least one forbidden invocation, each cited with `file:line` and class |
 | 2 | BLIND — unusable root, not a git work-tree, or a control needle failed |

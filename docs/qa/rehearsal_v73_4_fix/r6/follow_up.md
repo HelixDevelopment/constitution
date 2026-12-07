@@ -1,13 +1,13 @@
 # CON-423 round 6: follow-up items (proposed, not filed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
 | Status | active |
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 |
 | Round | 6 |
 | Status | proposals for the conductor; no tracker write was made |

@@ -1,7 +1,7 @@
 # Helix Constitution — Universal QWEN.md
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 93 |
 | Created | 2026-05-20 |
 | Last modified | 2026-11-16T20:00:00Z |

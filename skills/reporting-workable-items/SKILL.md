@@ -5,7 +5,7 @@ version: 1.2.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-05T19:10:37Z |
@@ -41,7 +41,7 @@ workable item**, or it is explicitly and honestly refused.
 ## The three report directives
 
 | Directive | Use when | Resulting Type |
-|---|---|---|
+| --- | --- | --- |
 | `/helix:bug` (`/default-bug`) | A product **defect** — regression, user-visible broken behaviour | `Bug` |
 | `/task` | An internal **workstream** — refactor, doc, infra, gate, audit | `Task` |
 | `/issue` | **Anything trackable**, type not yet decided | classified into `{Bug｜Feature｜Task}` |

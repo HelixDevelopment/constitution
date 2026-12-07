@@ -1,7 +1,7 @@
 # REPORT — progressive-disclosure delivery (pack 02)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-19T10:41:45Z |
@@ -22,7 +22,7 @@ mutation-proven.
 ## Definition of Done (§9) — status per item
 
 | # | Item | Status | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | baseline tag pushed | **MISSING** — not tagged (a tag implies a verified release; not claimed) | — |
 | 2 | preflight manifest hash-verified | TRUE — every file in the submodule tree hashed; `validate_evidence.py` fails on a stale manifest | `EVIDENCE/PREFLIGHT_MANIFEST.json` |
 | 3 | core ≤3000 tokens | TRUE — 999 tokens | `EVIDENCE/TOKENS.json` |

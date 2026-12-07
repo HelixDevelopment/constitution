@@ -1,7 +1,7 @@
 # cm_scope_and_image_noworse_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.293's wiring, including both closed vocabularies
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:03:00Z |

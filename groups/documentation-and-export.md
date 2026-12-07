@@ -312,7 +312,7 @@ HTML + PDF exports MUST be enriched in a post-processing stage:
 **Type cell base colors:**
 
 | Type | Background |
-|------|-----------|
+| --- | --- |
 | Bug | pale red (`#FFE5E5` or equivalent — ~5% red saturation) |
 | Task | pale blue (`#E5F0FF`) |
 | Feature | pale yellow (`#FFF8DC`) |
@@ -320,7 +320,7 @@ HTML + PDF exports MUST be enriched in a post-processing stage:
 **Status cell colors (override the Status column; Fixed also overrides Type cell):**
 
 | Status | Status cell | Effect on Type cell |
-|--------|-------------|---------------------|
+| --- | --- | --- |
 | Queued | no color (transparent) | keeps base type color |
 | In progress | pale green (`#D4F1D4`) | keeps base type color |
 | Ready for testing | pale green-blue (`#C6EAEF`) | keeps base type color |
@@ -1140,7 +1140,7 @@ historically valid but MUST migrate to the canonical table at the
 next substantive edit. The canonical table has these MANDATORY rows:
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | positive integer; starts at 1, monotonic, never reset |
 | Created | ISO 8601 date — first commit touching the file |
 | Last modified | ISO 8601 date — most recent commit touching the file |
@@ -1150,7 +1150,7 @@ ENCOURAGED rows (REQUIRED when the document tracks workable items or
 has a known continuation; render with `—` / `none` when N/A):
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status summary | one-line current-state hook |
 | Issues | comma-separated workable-item IDs |
 | Issues summary | one-line summary of open issues |
@@ -1263,7 +1263,7 @@ procedure docs are MANDATORY references; no agent or operator may
 invent ad-hoc procedures. The closed-set:
 
 | Procedure doc | Covers |
-|---|---|
+| --- | --- |
 | `Creation.md` | Opening a new workable item (Bug / Feature / Task) |
 | `Updating.md` | Non-closure, non-reopen edits — status transitions, evidence append, type re-classification |
 | `Resolution.md` | Atomic Issues.md → Fixed.md close (Bug→Fixed, Feature→Implemented, Task→Completed per §11.4.33) |
@@ -1568,7 +1568,7 @@ Some Status docs (§11.4.45) are backed not by hand-written narrative alone but 
 **(D) Service-specific risk-classifications.** Documentation for the following service families MUST include explicit safety warnings cross-referenced against the latest published policies, with a §11.4.99 "Sources verified" date NEVER older than 90 days:
 
 | Family | Specific risks the documentation MUST address |
-|---|---|
+| --- | --- |
 | **Telegram / WhatsApp / messenger APIs (unofficial clients)** | Anti-abuse-system observation; one-phone-one-app-id limits; ban-on-VoIP policies; rate-limit floods; user-impersonation risks; pre-login declaration emails. |
 | **Cloud provider APIs (AWS, GCP, Azure, Cloudflare)** | Billing blast-radius; account-lock policies; service-quota limits; least-privilege IAM; data-residency obligations. |
 | **Payment systems (Stripe, PayPal, banks, Mercado Pago)** | KYC/AML compliance; PCI-DSS data-handling rules; webhook signature verification; idempotency keys; refund/chargeback flows. |

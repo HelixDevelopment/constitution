@@ -1,7 +1,7 @@
 # P4 — Submodule checkout state: 27 of 29 are orphaned copies
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:32:49Z |

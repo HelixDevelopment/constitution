@@ -1,7 +1,7 @@
 # CON-030 independent review, round 4 (section 11.4.209 / 11.4.142)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-10 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -20,7 +20,7 @@
 - [Evidence (this session, under rv030r4.enJNzd/)](#evidence-this-session-under-rv030r4enjnzd)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner: submodule paths cut out of `git submodule status` text, widened in round 3 to the class of in-band keys, sentinels, delimiters, line splitting and framing in the engine); round 4 = structural round (section 11.4.276(E)(3)) |
 | Vehicle | vehicle/con030, head 6a64583129da6c9ac97c6079db8cd1131d05725a; round-4 commits adfd96fa (merge main bdc3ac43), 87cd467e (engine, tests, guide rev 9, wrapper header), 6a645831 (tracker) |
 | Bundle | the fixer's hand-back was lost in the host reboot, so I made the bundle from the author clone myself: `rv030r4.enJNzd/con030_r4_reviewed.bundle`, sha256 f1e4bca26656f9cf8ba849a1d4e3b54f350f454024b3e8e31afca5d9c272782c, range bdc3ac43..vehicle/con030, head 6a645831 |
@@ -60,7 +60,7 @@ different `--env-extra` value or a smaller `--timeout` (false PASS-FULL rc 0; fr
 ## Per-slice verdicts (section 11.4.235(D))
 
 | Slice | Files | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Engine | scripts/full_suite/run_full_suite.py | **NO-GO** | K1 (minor, data-safety surface: not minor-class); K2 (minor); K12 (minor); K3 (nit); K9 (nit); K4 is outside the class (own item) |
 | Self-test | tests/test_run_full_suite.sh | **NO-GO** | M1, M2, M5, M6: four of my eight reviewer mutants survive the whole self-test, each on a mechanism this round added, so this batch's fixes are not yet proven (section 11.4.235(D) proof-of-batch); K10 (nit: lint scope wording); tests for K1/K2/K3/K12 belong to the engine fix |
 | Mutation table | tests/test_run_full_suite_mutations.sh | **NO-GO** until the four surviving reviewer rows are added verbatim and killed (section 11.4.276(D)); the author's 150 rows: GO (both runs killed all 150) | M1, M2, M5, M6 (adopt RX1, RX2, RX5, RX6) |
@@ -72,7 +72,7 @@ different `--env-extra` value or a smaller `--timeout` (false PASS-FULL rc 0; fr
 ## Findings
 
 | Id | Severity | Layer | Where | What, measured |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | K1 | minor (data-safety surface, so **not** minor-class, section 11.4.276(G.2)) | source-defect; class member: in-band sentinel found by substring in a governance file | run_full_suite.py:1919-1922 `guide_check`: `a = text.index(GUIDE_BEGIN)`, `b = text.find(GUIDE_END, a)` | Guide with a prose line ``The block starts at a line `<!-- census:begin -->` ...``, then a prose line, then the real stale block: `--verify-manifest` rc 3 "stale"; `--sync-guide` rc 0 rewrites from the quoted marker to the real end marker: 6 lines deleted, the prose line "IMPORTANT PROSE THAT MUST SURVIVE" gone, then `--verify-manifest` rc 0 MANIFEST-OK. Same on main (pre-existing). Uncommitted prose in the guide is lost without a warning. Fix: a marker is a whole line (`line == GUIDE_BEGIN` from `gov_lines()`); exactly one begin line and one end line after it, else refuse naming the line numbers. Driver drv/guide_marker_quoted.sh |
 | K2 | minor (minor-class) | source-defect (a maintenance command reports success it did not perform, section 11.4.201) | run_full_suite.py:3268 `guide_check(root, rows, fix=True)` result ignored | New in round 4: a guide holding a NEL in prose and a stale block: `--sync-guide` rc 0 prints the census line and writes nothing; `--verify-manifest` then rc 3 (fail closed). On round 3 the same command rewrote the block (r3 read the guide in text mode, where NEL is not a newline). The missing-end-marker case was already ignored on round 3. Fix: return the problem and exit 3. Driver drv/sync_guide_nel.sh |
 | K3 | nit | source-defect; class member: output framing | run_full_suite.py `esc_out`: `LINE_BREAKERS.sub(...)` runs before the `surrogateescape` / `backslashreplace` round trip | Unit probe: `esc_out("\udcc2\udc85")` returns a raw `\x85` (NEL), `esc_out("x\udce2\udc80\udca8y")` a raw U+2028. No reachable path found: a name decoded with one `os.fsdecode()` call never holds the surrogates of a valid UTF-8 sequence, and the engine joins decoded parts with `/`, a space or a TAB. Guide line 28 ("written as `\r`, `\n`, `\xNN` ...") is then not strictly true. Fix: do the round trip first, then substitute. logs/esc_out_probe.txt |
@@ -103,7 +103,7 @@ substring inside a governance text (shape D). I searched the engine for `in text
 `startswith(`, `endswith(` and `" in "` over governance or child text:
 
 | # | Site | State | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | D1 | guide `census:begin` / `census:end` found by `text.index` / `text.find` | **open: K1** | drv/guide_marker_quoted.sh |
 | D2 | `"/fixtures/" in "/" + f` (four sites) | benign: a containment test on a path | author table, re-read |
 | D3 | `"160000 " in git ls-files -s` | a false hit only reads submodules when there are none (round-3 #19) | re-read |
@@ -121,7 +121,7 @@ right.
 ## Round-3 findings: status
 
 | Id | Round-3 severity | Status at round 4 | How checked |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | H1 | important | **fixed** | drv/uid_collision.sh, drv/uid_crossmode.sh (round-3 drivers, unchanged): r3 and main PASS-FULL rc 0 (default and heavy reusing D); head default rc 3 "two different units are both shown as 'x/run_all.sh --quick'", heavy reusing D rc 1 FAIL; control module dir `gomod` FAIL rc 1 on all three |
 | H2 | important | **fixed** | drv/roster_split.sh: NEL, LS, CR on r3 and main: ids `['alice', 'eve']`, accept by eve rc 0, run PASS-FULL "accepted_by: eve"; head: ids `[]`, accept refused rc 3 naming the character, run rc 3; plain-space control: `['alice']`, eve refused rc 3 on all three |
 | H3 | minor (not minor-class) | **fixed** (refusal of CR names, plus escaping) | drv/cr_forge.sh: r3 forged two PASS-FULL lines on the terminal and one in summary.txt; head rc 3, one real RESULT line |
@@ -134,7 +134,7 @@ right.
 ## RED before, GREEN after
 
 | Engine | Self-test (head's tests, FSR_RUNNER) | Round-3 reviewer drivers |
-|---|---|---|
+| --- | --- | --- |
 | head 6a645831 | rc 0, passed=343 failed=0, 0 SKIP | GREEN (table above) |
 | round 3 34f62dbf | rc 1, passed=315 failed=28, 0 SKIP | RED: H1, H1 cross-mode, H2 x3, H3 |
 | main bdc3ac43 | rc 1, passed=282 failed=61, 0 SKIP | RED: the same |
@@ -144,7 +144,7 @@ The counts equal the author's (`selftest_r4tests_on_{head,r3,main}.log`: 343/0, 
 Real trees, `python3 -I <engine> --root <tree>`, output sha256 (16):
 
 | Mode | tree head: engines head / r3 / live main | tree live main 90efceb8: engines head / r3 / live main |
-|---|---|---|
+| --- | --- | --- |
 | `--verify-manifest` | rc 0, 3a7b96df10716f29 for all three | rc 0, b35efaf84354182f for all three |
 | `--list` | 634c735ae384f7dc for all three (602 lines; the author's hash) | f78fa3d8021133a6 for all three (612 lines) |
 | `--list --include-heavy` | 5dacdad68a4d0188 for all three (the author's hash) | 63f7ac3091c1318d for all three |
@@ -160,7 +160,7 @@ Mine (`drv/rx_mutants.tsv`, run through the head's own mutation harness on a det
 the self-test"):
 
 | Row | Mutation | Result | Reachable effect (measured on a mutant copy of the head engine) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RX1 | `err()` writes `msg` instead of `esc_out(msg)` | **SURVIVED** | CR-named uninitialised submodule: stderr 1 raw CR byte (head 0), the TOPOLOGY line ends `s^MRESULT: PASS-FULL (forged)`; rc 9 both (logs/rx1_stderr_cr.txt) |
 | RX2 | `guide_check` returns `None` on GovLineError | **SURVIVED** | NEL in guide prose + stale block: `--verify-manifest` rc 0 MANIFEST-OK; head rc 3 (logs/rx2_guide_nel.txt) |
 | RX3 | `read_roster` returns `(set(), None)` on error | killed (4 failing checks) | |
@@ -207,7 +207,7 @@ until GO"; whether it is recorded as such a decision is UNCONFIRMED from here, s
 sha256 (first 16 hex) of each file:
 
 | File | sha256-16 | What |
-|---|---|---|
+| --- | --- | --- |
 | con030_r4_reviewed.bundle | f1e4bca26656f9cf | the reviewed bundle (full: f1e4bca26656f9cf8ba849a1d4e3b54f350f454024b3e8e31afca5d9c272782c), head 6a645831 |
 | logs/engine_r4.diff | 3c735b1cce6c9f98 | engine diff bdc3ac43..6a645831 |
 | logs/tests_r4.diff | 45184611af01ddf5 | test diff bdc3ac43..6a645831 |

@@ -1,7 +1,7 @@
 # README seal — deterministic visual verification
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T23:32:17Z |

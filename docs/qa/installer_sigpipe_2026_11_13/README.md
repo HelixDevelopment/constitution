@@ -1,7 +1,7 @@
 # Installer SIGPIPE under pipefail (CON-PENDING-INSTALLER-SIGPIPE)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -30,7 +30,7 @@ Run under `systemd-run --user --scope -p TasksMax=3000 nice -n 10 env -i PATH=/u
 `git show b5a1815a:scripts/install_constitution.sh`, `new` is this change. Raw outputs: `harness/`.
 
 | Leg | old run 1 | old run 2 | old run 3 | new run 1 | new run 2 | new run 3 |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | control needle `yes \| grep -q y` gives 141 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 | raw 3-line `printf \| grep -qxF` gives 141 (not the installer; shows the race) | 0/3000 | 0/3000 | 1/3000 | 0/3000 | 1/3000 | 0/3000 |
 | raw 60-line `printf \| grep -qxF` gives 141 (not the installer) | 8/3000 | 6/3000 | 14/3000 | 5/3000 | 5/3000 | 0/3000 |
@@ -56,7 +56,7 @@ included, then each hit read by hand for whether the pipeline status reaches a d
 `scripts/install_cli_agent_plugins.sh`, `scripts/install_action_prefix.sh`.
 
 | File:line (base) | Pipeline | Status used | Exposure | Closure |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | install 1683 | `printf b a \| grep -q '^Z '` | if | exposed (multi-line printf), fail-OPEN | here-string |
 | install 1692 | `printf b \| grep -qxF R…` | `&& continue` | exposed, false push | here-string |
 | install 1697 | `printf a \| grep -qxF L…` | `&& continue` | exposed, false push | here-string |
@@ -118,7 +118,7 @@ check ("another installer run (pid LIVE) holds …", rc=3) instead of pausing. T
 Probe `tools/lock_race_probe.sh` (the suite's `reclaim_race`, an updater race before each mutant race):
 
 | Variant | Mutant case failures |
-|---|---|
+| --- | --- |
 | base, natural | 12/150 and 3/80; the timed run shows loop iterations 0, an empty file copied at the break, and A naming the LIVE pid |
 | base, constructed (child sleeps 1 s before its redirection) | 3/3 |
 | fix (`: >"$SB/ra"` in the parent before A starts), natural | 0/150 |
@@ -135,7 +135,7 @@ installer gates with their mutation tests), with `env -i`, a stub `HOME`, `PATH=
 average was about 35 from other work.
 
 | Run | old (`b5a1815a`) | new (this change) |
-|---|---|---|
+| --- | --- | --- |
 | 1 | PASS, 18 suites, 1713 checks, 0 failed (4493 s) | PASS, 19 suites, 1729 checks, 0 failed (4548 s) |
 | 2 | PASS, 1713 / 0 (4136 s) | PASS, 1729 / 0 (4181 s) |
 | 3 | PASS, 1713 / 0 (4486 s) | FAIL, 1728 / 1: `test_round8` (4568 s), see below |
@@ -158,7 +158,7 @@ that are still alive, the processes whose working directory is in the project, a
 outputs: `r8/`.
 
 | Run | old (`b5a1815a`) | new |
-|---|---|---|
+| --- | --- | --- |
 | the four suite runs above (10 SIGINT/SIGTERM cases each) | 0/40 | 1/40 |
 | v1, 100 cases, old and new run one after the other while the suites ran | 0/100 | 2/100 |
 | v2, 100 cases, old and new at the same time after the suites | 0/100 | 0/100 |
@@ -195,7 +195,7 @@ tracking.
 Shellcheck finding counts (`shellcheck -f gcc`, base `b5a1815a` vs this change, same host version):
 
 | File | base | new |
-|---|---|---|
+| --- | --- | --- |
 | scripts/install_constitution.sh | 37 | 37 |
 | scripts/update_constitution.sh | 4 | 4 |
 | scripts/install_cli_agent_plugins.sh | 4 | 4 |

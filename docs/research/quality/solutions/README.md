@@ -1,7 +1,7 @@
 # Solutions — Mechanical Seams, Instruments, and Closable Gaps
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22T20:25:00Z |
 | Last modified | 2026-07-22T22:10:00Z |
@@ -84,7 +84,7 @@ would have refused or exposed, weighted by the positive control (the discriminat
 both directions across corpora with zero counter-cases). Full rationale per solution in its doc.
 
 | # | Solution | Seam | Closes (causes) | Measured leverage (from the inputs) | POC | Status |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | [SOL-01 — Status custody at the database layer](SOL-01_status_custody.md) | status-write + build | PC-1, PC-9, M6 operator-channel | 52/108 terminal items zero-history (48%) [M2]; 13/26 Reopened without event [M4]; R1 4 reopens/0 terminals [M5]; 25/25 reopen events "AI" while 6 operator reopens left NO events [M6]; raw-SQL bypass proven by 3 fingerprints [PC-1] | trigger pack + sweep + fixtures | LANDED |
 | 2 | [SOL-04 — Evidence-class-at-closure enforcement](SOL-04_evidence_class.md) | status-write | PC-3, PC-8 (+ the discriminator itself) | 69 PENDING-BUILD claim-moves [M16]; 1/25 items user-layer-validated at QA entry [M14]; corpus-3's ONLY bouncing family = wrong-layer echo-assertion (n=1, sign right, no counter-case); pixel defect "verified" by 5 greps [PC-8] | class-matcher + fixtures | LANDED |
 | 3 | [SOL-02 — Coverage-aware verdict semantics at release](SOL-02_verdict_coverage.md) | release-tag | PC-2, PC-7 | 61 guards → 0 PASS/5 FAIL/56 PENDING → exit 0 [M9]; release tooling consulted suite 0 times [M10]; 79 guards never write evidence [M18]; GitHub skipped=Success is the industry-scale same bug (R3.1) | coverage verdict + fixtures | LANDED |
@@ -106,7 +106,7 @@ every other solution's own measurements. Detailed subset analysis: §5 below.
 ## 4. Cause → solution coverage matrix
 
 | Cause | Primary solution | Secondary |
-|---|---|---|
+| --- | --- | --- |
 | PC-1 status-without-custody | SOL-01 | SOL-04 |
 | PC-2 absence ≡ verification | SOL-02 | SOL-01 (sweep) |
 | PC-3 source-green read as done | SOL-04 | SOL-02 |
@@ -128,7 +128,7 @@ every other solution's own measurements. Detailed subset analysis: §5 below.
 ### 5.1 POC results (all under `poc/`; every suite RED before its implementation existed)
 
 | POC | Cases | RED transcript | GREEN | Live runs on real data |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | sol01_status_custody | 10/10 | `evidence/RED.txt` (exit 1, 3 missing artifacts) | 10/10 | — (DB-layer; integration is a tracked follow-up) |
 | sol02_verdict_coverage | 5/5 | exit 1 | 5/5 | fixture B **replays the exact M9 incident** (61 guards, 5 FAIL, 56 no-verdict): historical exit 0 → POC exit 1 + `uncovered=56` |
 | sol03_needled_measurement | 8/8 | exit 1 | 8/8 | pipefail SIGPIPE hazard measured live: **400/400 false-absent at 2 MB** (0/400 without pipefail); exposure census: **60 files / 414 piped `grep -q` sites** in the consuming tree |
@@ -144,7 +144,7 @@ every other solution's own measurements. Detailed subset analysis: §5 below.
 ### 5.2 Live instrument-trap ledger of THIS session (recorded per §11.4.6 — the base rate applies to us too)
 
 | # | Trap | Where | Caught by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `test \| tee RED.txt; echo exit=$?` recorded **tee's** exit (0) as the test's — the pipeline-exit class, while capturing anti-bluff evidence | SOL-01 RED capture | immediate re-check of the recorded value against the visible RED output |
 | 2 | `grep -rlE -- "$g" dir --include='*.sh'` — the `--` terminator turned `--include` into a **filename**; a prose `.md` carrier counted as a gate implementation | SOL-05 first GREEN attempt | the test's own carrier-control case F (transcript preserved: `evidence/GREEN_attempt1_option_terminator_trap.txt`) |
 | 3 | anchor-id prefix match: `§11.4.10.A` false-flagged as a duplicate of `§11.4.10` — a §11.4.201(1) false positive in the very tool built against false verdicts | SOL-06 live mirror scan | new failing test case FIRST (`evidence/RED_case_E.txt`), then the extractor fix |

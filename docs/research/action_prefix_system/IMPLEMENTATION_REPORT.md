@@ -1,7 +1,7 @@
 # Action-Prefix System — Implementation Report (§11.4.140)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -25,7 +25,7 @@
 ## 1. Files created (absolute paths)
 
 | Path | Role | Layer |
-|---|---|---|
+| --- | --- | --- |
 | `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/actions/registry.yaml` | single source of truth: action → expansion + grammar + rules | shared |
 | `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/actions/recognition_instruction.md` | the verbatim LAYER-1 recognition-instruction block (markered for embedding into the 4 carriers) | 1 |
 | `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/scripts/action_prefix_lib.sh` | shared pure expander library (`apx_*` API) | 2 + tests |

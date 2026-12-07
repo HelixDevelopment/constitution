@@ -1,7 +1,7 @@
 # Agent-extension installer — operator guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05 |

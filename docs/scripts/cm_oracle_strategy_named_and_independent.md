@@ -1,7 +1,7 @@
 # cm_oracle_strategy_named_and_independent.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T14:59:56Z |

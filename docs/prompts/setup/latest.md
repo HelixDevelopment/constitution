@@ -1,7 +1,7 @@
 # Helix Constitution — Setup and Re-incorporation Prompt (latest)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-30T02:00:00Z |

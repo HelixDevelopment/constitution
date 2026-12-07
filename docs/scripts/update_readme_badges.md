@@ -1,7 +1,7 @@
 # update_readme_badges.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:36:44Z |
@@ -48,7 +48,7 @@ bash scripts/testing/update_readme_badges.sh --root /path/to/repo --quiet
 ## Exit codes
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | row written (default mode), or row already matched (`--check`) |
 | 1 | `--check` found drift: README does not match the computed row |
 | 2 | usage error, or `compute_badges.sh` could not compute (BLIND) |

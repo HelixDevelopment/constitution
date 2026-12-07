@@ -35,7 +35,7 @@
 The SpecKit-Superpowers bridge system spans multiple trust domains:
 
 | Asset | Sensitivity | Impact if Compromised |
-|---|---|---|
+| --- | --- | --- |
 | Nano-task source code | Moderate | Malicious code injection into the build pipeline |
 | Task decomposition DAG | High | Reordering/dropping tasks → incorrect system behaviour |
 | LLM prompt streams | High | Credential leakage through task descriptions (§11.4.10) |
@@ -48,7 +48,7 @@ The SpecKit-Superpowers bridge system spans multiple trust domains:
 ### 1.2 Threat Actors
 
 | Actor | Capability | Motivation |
-|---|---|---|
+| --- | --- | --- |
 | **Malicious nano-task** | Code execution in sandboxed container | Inject backdoor, exhaust resources, corrupt evidence |
 | **Compromised LLM endpoint** | Intercepted inference requests | Model poisoning, credential exfiltration |
 | **Network adversary (MITM)** | Packet capture on plain TCP RPC | Intercept llama.cpp inference, inject responses |
@@ -287,7 +287,7 @@ func verifyModelIntegrity(modelPath, expectedHash string) error {
 ### 3.2 TLS / mTLS for Inter-Service Communication
 
 | Service Pair | Protocol | Auth |
-|---|---|---|
+| --- | --- | --- |
 | SuperBridge MCP ↔ Helix LLM Gateway | mTLS (TLS 1.3) | Client cert |
 | Implementation Gate ↔ Verdict Store | Local Unix socket | Filesystem permissions |
 | DAG Engine ↔ Task Granulator | mTLS (TLS 1.3) | Client cert |
@@ -338,7 +338,7 @@ Key invariants:
 ### 3.4 Input Validation at Every Layer
 
 | Layer | Validation |
-|---|---|
+| --- | --- |
 | Task Granulator (granulator.ts) | Schema-validate task spec against JSON Schema |
 | DAG Engine (dag.go) | Validate graph is acyclic, all dependencies resolve |
 | Implementation Gate | Validate test is not a tautology, verify RED/GREEN chain |
@@ -482,7 +482,7 @@ Every security change MUST be safe for BOTH the target system (MUST NOT brick, b
 ### 5.3 Security Zones
 
 | Zone | Network Access | Services |
-|---|---|---|
+| --- | --- | --- |
 | **Green (Internal)** | None | Nano-task sandboxes |
 | **Yellow (Service Mesh)** | mTLS-only, localhost | SuperBridge MCP, Gateway, Verdict Store |
 | **Orange (GPU Compute)** | Isolated VLAN | llama.cpp RPC nodes |

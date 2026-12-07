@@ -1,7 +1,7 @@
 # v74 P3 SPEC TOOLING — Speckit ↔ Superpowers bridge repair
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:09:35Z |
@@ -32,7 +32,7 @@ absent and are classified below, each with the exact operator action and the com
 prove it.
 
 | # | Check | Before | After | Class | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | SuperBridge MCP health-check | DROPPED | DROPPED | not evaluable | L5 does not exist as software (T-B1.01/T-B3.01); a check that can never pass on any host is dropped, not failed |
 | 2 | `speckit-specify` loads | FAIL | **PASS** | (A) wired now | `.claude/skills` carries a well-formed `SKILL.md` |
 | 3 | `speckit-plan` loads | FAIL | **PASS** | (A) wired now | same |
@@ -341,7 +341,7 @@ build it, and I am not claiming otherwise.
 ## Evidence index
 
 | What | Path | sha256 (16) |
-|---|---|---|
+| --- | --- | --- |
 | BEFORE report (0/7, phantom root) | `/home/milosvasic/Projects/qa-results/hxc159/bridge_validate/20261205T215913Z/validate_report.json` | `82e69c4dda6c7400` |
 | AFTER report (4/7, canon root) | `qa-results/hxc159/bridge_validate/20261205T220913Z/validate_report.json` | `594de1f37279154e` |
 | AFTER report (4/7, consumer root) | `/mnt/DATA1TB/projects/llm_catalog/qa-results/hxc159/bridge_validate/20261205T220913Z/validate_report.json` | `594de1f37279154e` |

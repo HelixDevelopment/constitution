@@ -1,7 +1,7 @@
 # Constitution Submodule Integration & Amendment Specification
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-24 |
 | Last modified | 2026-09-22 |
@@ -205,7 +205,7 @@ assumed/improvised (§11.4.6).
 **(C) TDD at every layer.** The TDD cycle binds every task:
 
 | TDD Phase | Constitutional Binding |
-|---|---|
+| --- | --- |
 | **RED** — test FIRST, observed to FAIL | §11.4.43 step 1 + §11.4.115 `RED_MODE=1` + §11.4.224(A) |
 | **GREEN** — implementation makes it pass | §11.4.43 step 3 + §11.4.115 `RED_MODE=0` polarity switch |
 | **VERIFY** — re-run, deterministic consistency | §11.4.50 N=3 iters, same frozen artifact fingerprint |
@@ -251,7 +251,7 @@ DATA as described in §6.
 The anchor composes with (does NOT weaken, does NOT re-define):
 
 | §-letter | What the bridge adds |
-|---|---|
+| --- | --- |
 | §11.4.17 | Universal-vs-project — the bridge is Layer 1 (universal), per-project config is Layer 2 data |
 | §11.4.20 | Subagent-driven-by-default — every IMPLEMENT task dispatches as a subagent |
 | §11.4.28 | Decoupling — bridge ENGINE is project-agnostic; consumer supplies DATA |
@@ -291,7 +291,7 @@ the 5-carrier lockstep set (Constitution.md + CLAUDE.md + AGENTS.md + QWEN.md
 ### Recommended mechanism gates
 
 | Gate | What it enforces |
-|---|---|
+| --- | --- |
 | `CM-SPECKIT-BRIDGE-SKILLS-PRESENT` | All 8 bridge skills (speckit-specify, speckit-plan, speckit-tasks, speckit-implement, speckit-analyze, speckit-clarify, speckit-checklist, speckit-converge) exist + parse-clean in the constitution skills directory |
 | `CM-SPECKIT-BRIDGE-AUTO-DISCOVERY` | `post_update_hook.sh` detects bridge-skill changes and registers them in consuming projects |
 | `CM-SPECKIT-BRIDGE-TDD-WIRED` | Every IMPLEMENT task carries a RED-first verdict pair (§11.4.115(F)) + observed precondition-provenance field |
@@ -518,7 +518,7 @@ The `scripts/install_cli_agent_plugins.sh` helper (invoked by
 these commands:
 
 | Command | Plugin source | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `/speckit.specify` | `plugins/helix/commands/speckit-specify.md` | Start the SPECIFY stage |
 | `/speckit.clarify` | `plugins/helix/commands/speckit-clarify.md` | Run the CLARIFY stage |
 | `/speckit.plan` | `plugins/helix/commands/speckit-plan.md` | Run the PLAN stage |
@@ -542,7 +542,7 @@ The SpecKit-Superpowers Bridge follows this discipline strictly:
 ### What the ENGINE provides (constitution submodule, inherited by reference)
 
 | Component | Path in constitution | Description |
-|---|---|---|
+| --- | --- | --- |
 | Bridge skills (8) | `skills/speckit-*/SKILL.md` | Skill definitions + workflows |
 | Plugin commands | `plugins/helix/commands/speckit-*.md` | Slash-command templates |
 | Lifecycle orchestrator | `scripts/speckit/bridge_lifecycle.sh` | Pipeline conductor (orchestrates 6 stages) |
@@ -558,7 +558,7 @@ serials, package names, LLM provider API keys, or region assumptions.
 ### What the CONSUMER supplies (project-owned DATA)
 
 | Configuration | Example | Constitutional reference |
-|---|---|---|
+| --- | --- | --- |
 | DB path | `docs/workable_items.db` | §11.4.95 (tracked workable-items DB) |
 | ID prefix | `ATM` → item `ATM-001` | §11.4.54 (ticket identifier) |
 | Sync commands | `bash scripts/sync_issues_docs.sh` | §11.4.106 (docs_chain) |
@@ -638,7 +638,7 @@ through the docs_chain engine (§11.4.106):
 ### Documents produced by the bridge
 
 | Document | Stage | Export formats |
-|---|---|---|
+| --- | --- | --- |
 | `spec.md` | SPECIFY | `.md` + `.html` + `.pdf` + `.docx` |
 | `plan.md` | PLAN | `.md` + `.html` + `.pdf` + `.docx` |
 | `tasks.md` | TASKS | `.md` + `.html` + `.pdf` + `.docx` |
@@ -692,7 +692,7 @@ SpecKit-Superpowers Bridge, the hook's internal classification maps these
 constitution paths to registration actions:
 
 | Changed path in constitution | Registration action |
-|---|---|
+| --- | --- |
 | `skills/speckit-*` | Symlink into `<project>/.claude/skills/` |
 | `plugins/helix/commands/speckit-*` | Regenerate per-agent slash commands |
 | `scripts/speckit/*` | Validate `bash -n` + `sh -n` per §11.4.67 |
@@ -741,7 +741,7 @@ that binds the SpecKit-Superpowers Bridge, and what compliance means for the
 bridge implementation.
 
 | §-letter | Short name | What it means for the bridge |
-|---|---|---|
+| --- | --- | --- |
 | §1.1 | Mutation-paired gates | Every bridge gate (`CM-SPECKIT-*`) ships a paired mutation that makes it FAIL |
 | §11.4.5 | Captured-evidence quality | Every bridge stage produces audio/video/sysfs/ffprobe/sink-side proof, never metadata-only |
 | §11.4.6 | No-guessing | Bridge generates fact-based decisions; `LIKELY`/`probably` forbidden in any bridge output |

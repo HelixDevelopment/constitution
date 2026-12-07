@@ -1,7 +1,7 @@
 # Sync-all-upstreams — review round 11 evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16 |
@@ -26,7 +26,7 @@
 ## Findings and fixes
 
 | Finding | Fix (class-wide, §11.4.276(C)) |
-|---|---|
+| --- | --- |
 | RV10-1 | `read_branch` reads the full ref (`git symbolic-ref -q HEAD`) and strips `refs/heads/` by string (`branch_of_ref`); `--short` is refused by the allow-list. `valid_branch_name` applies git's ref-name rules to a name read from git and to `--branch` (invalid `--branch` = usage error, exit 2, before any fetch). Census of every branch, ref or remote name used in a path, lock, marker or comparison: `class_inventory_names.py` (closed-world AST inventory, 58 sites, control needles, semantic checks; PASS on r11; on the r10 engine FAIL with 2 semantic failures and 2 unclassified sites). |
 | RV10-2 | Case kept everywhere (`Dev` is not `dev`); mixed-case branches in the unit lock-path test and in the live `branch_lock` / `branch_shape` checks (kills AA01). |
 | RV10-3 | Canonical git-env scrub in 21 vehicle files; engine `_SCRUB` holds all of `CL_GIT_SCRUB_VARS` (`GIT_GRAFT_FILE`, `GIT_NO_REPLACE_OBJECTS` were missing). 9 exemption rows (8 `pinned-fixture` evidence scripts whose sha256 is in their pack's `SHA256SUMS`; `scripts/sync/sync_step_lib.sh` `sourced-library`), each checked by `verify_exemption_rows.py`, which does not reuse the census. The ff-only gate accepts the scrub only in its exact two-statement form (4 paired meta-test cases). Go: the census covers Go members; the vehicle changes no `.go` file. |
@@ -44,7 +44,7 @@ A same-named remote does not make `--short` ambiguous (measured; the `remote` sh
 ## RED before, GREEN after
 
 | Check | r10 engine (red/) | r11 (green/) |
-|---|---|---|
+| --- | --- | --- |
 | live `branch_shape,branch_param,marker_foreign,branch_lock,wt_param` | PASS 338 FAIL 49 | PASS 387 FAIL 0 |
 | unit suite (`SYNC_ENGINE_PY`) | PASS 126 FAIL 7 | PASS 133 FAIL 0 |
 | name inventory | FAIL (2 SEMANTIC-FAIL, 2 unclassified) | PASS sites=58 unclassified=0 |
@@ -75,7 +75,7 @@ removes the `refs/` test that carries the RV4-1 guard. On eda97c9e, P32 and AB08
 All runs are on the final source tree eda97c9e, with this pack staged so the census covers its three tools.
 
 | Run | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | full `tests/sync/run_all.sh` (2026-11-16T13:10:33Z to 19:36:37Z) | RUN_ALL PASS rc 0. unit 133/0, integration 149/0, e2e 24/0, full-automation 34/0, security 83/0, determinism 15/0, ui 26/0, hardening 119/0, chaos 58/0, perf 13/0, faults 21/0, robustness 1217/0. ff-only gate PASS, its meta-test PASS (97 cases). Mutants: 343 total, 339 killed, 4 EQUIVALENT with recorded proofs (M37, Z12, AA07, AA11), 0 survived, 0 harness errors. | `runs/r11_run_all_full.txt` |
 | quick suite, 3 runs | RUN_ALL PASS each time. Verdict hash identical all 3 times: `713e95b3de0415eaeca080c3d25a9543b2d8a9b4548478eb0b8ad2db5ab93d82` (20 lines, durations stripped, `verdict_hash.py`). | `runs/r11_quick_{1,2,3}.txt` |
 | git-env census | PASS. members=676, hermetic=517, exempt=159, unscrubbed=0. | `runs/final_git_env_census.txt` |

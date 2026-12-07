@@ -1,7 +1,7 @@
 # Phantom clause citations — 6 measured, not 17, not 0
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:18:44Z |
@@ -18,7 +18,7 @@
 Six clause-letters are cited across the corpus that the cited anchor does not define:
 
 | citation | files | anchor defines | verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `§11.4.167(I)` | 13 | A–H | PHANTOM |
 | `§11.4.167(K)` | 7 | A–H | PHANTOM |
 | `§11.4.231(G)` | 7 | A–F | PHANTOM |

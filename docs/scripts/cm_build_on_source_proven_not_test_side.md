@@ -1,7 +1,7 @@
 # cm_build_on_source_proven_not_test_side.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:31:00Z |

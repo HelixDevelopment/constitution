@@ -1,7 +1,7 @@
 # Setup Prompt Versioning Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-30T09:00:00Z |

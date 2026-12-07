@@ -1,7 +1,7 @@
 # §11.4.140 — Draft anchor text + consumer mirror
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |

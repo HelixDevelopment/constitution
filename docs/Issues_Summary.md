@@ -1,14 +1,14 @@
 # Issues_Summary
 
-**Revision:** 3
-**Last modified:** 2026-12-07T13:59:00Z
+**Revision:** 4
+**Last modified:** 2026-12-07T17:09:02Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
 ## Counts by Type × Status
 
 | Type | Status | Count |
-|---|---|---|
+| --- | --- | --- |
 | Bug | In progress | 15 |
 | Bug | Queued | 113 |
 | Bug | Ready for testing | 1 |
@@ -16,15 +16,15 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | In progress | 1 |
 | Feature | Queued | 18 |
 | Task | In progress | 19 |
-| Task | Operator-blocked | 2 |
-| Task | Queued | 350 |
+| Task | Operator-blocked | 4 |
+| Task | Queued | 348 |
 | Task | Ready for testing | 15 |
 | **TOTAL** | | **536** |
 
 ## Items
 
 | ATM ID | Type | Status | Severity | Description | Reproduction | Investigation |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | CON-001 | Task | Queued | Low | speckit F-A: assert the REDUCED label in the PASS verdict line | UNSET | UNSET |
 | CON-002 | Task | Queued | Low | speckit F-B: net_probe_state must have an undetermined state, plus an up golden-TRUE | UNSET | UNSET |
 | CON-003 | Task | Queued | Low | speckit F-C: NET-LIVE reduced child must record and assert net_probe_state=down | UNSET | UNSET |
@@ -477,7 +477,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-571 | Task | Queued | Low | fix227 CON-310 amendment (vehicle id): add the leading-blanks URL shape to the rc_url_has_userinfo scope and an acceptance criterion | UNSET | UNSET |
 | CON-572 | Task | Queued | Medium | Git identity guard: record the operator decision of 2026-11-12 (night) that the strict stated-identity model is accepted | UNSET | UNSET |
 | CON-573 | Task | Queued | Medium | Apply the hardened security scripts after independent review GO, with read-back (authorised scope only) | UNSET | UNSET |
-| CON-574 | Task | Queued | High | Secrets found in other own-org repositories: report only (repository names and key kinds, no values); the operator rotates | UNSET | UNSET |
+| CON-574 | Task | Operator-blocked | High | Secrets found in other own-org repositories: report only (repository names and key kinds, no values); the operator rotates | UNSET | UNSET |
 | CON-575 | Task | Queued | Medium | claude_toolkit Jev endpoint failover fix is owed: the operator exports CMA_JEV_PREFER=jev-typesafe until it lands | UNSET | UNSET |
 | CON-576 | Task | Queued | Low | Issues_Summary.md and Fixed_Summary.md print the whole description in the Summary column (export.go summaryDescription), so a row reaches 6450 characters | UNSET | UNSET |
 | CON-577 | Bug | Queued | Low | workable-items add records the Opened history row as by=User whatever --created-by says (crud.go recordHistory call) | reproduced-host-fixture — REPRODUCED | in-progress |
@@ -522,7 +522,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-621 | Task | Queued | Medium | Lane agent definitions exclude tools no lane uses (Artifact and Claude Docs tools) to shrink every lane request | UNSET | UNSET |
 | CON-622 | Task | Queued | High | dispatch_stamp.sh refuses a dispatch without class= so the tier policy applies | UNSET | UNSET |
 | CON-623 | Task | Queued | Medium | Release and debug build trees split: the Constitution part of operator decision D-OP-4 | UNSET | UNSET |
-| CON-624 | Task | Queued | High | Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed | UNSET | UNSET |
+| CON-624 | Task | Operator-blocked | High | Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed | UNSET | UNSET |
 | CON-625 | Task | Queued | Medium | Section 11.4.140 amendment: prefix chains keep the inner prefix (clauses H to K), ordered by the operator | UNSET | UNSET |
 | CON-626 | Task | Queued | Medium | Reconcile root sections 11.4.290, 11.4.292, 11.4.288 and 11.4.156 with a consumer's recorded decisions (amendment or narrower reading, per anchor) | UNSET | UNSET |
 | CON-627 | Task | Queued | Low | Measure mechanical enforcement of the curriculum-derived anchors 11.4.239 to 11.4.262 | UNSET | UNSET |

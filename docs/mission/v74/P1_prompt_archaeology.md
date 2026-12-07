@@ -1,7 +1,7 @@
 # v74 P1 INTAKE — Prompt archaeology: every requirement the operator gave, and what is unfinished
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:53:56Z |
@@ -24,7 +24,7 @@
 - [7. Anti-bluff notes on this document](#7-anti-bluff-notes-on-this-document)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Mission phase | v74 P1 INTAKE (`docs/mission/v74/MISSION.md` P1) |
 | Authority | §11.4.197 (no requirement lost), §11.4.210 (zero-loss intake), §11.4.6 (nothing invented), §11.4.262 (machine evidence), §11.4.273 (control-needled census) |
 | Measured at | 2026-12-05T22:02Z, `main` = `3be2181c` (`git rev-parse --short HEAD`, 2026-12-05 22:57:51 +0100) |
@@ -40,7 +40,7 @@ operator's own prompt stream, each with the source I actually opened (`path:line
 **Status vocabulary is deliberately narrow, and the default is `unknown`:**
 
 | Status | Test I applied |
-|---|---|
+| --- | --- |
 | `done` | An artefact **in this tree** delivers the requirement and I opened it: an anchor heading, a script, a test, a document, a tag. The artefact is named in the evidence column. |
 | `partial` | Artefacts exist and deliver part of the requirement, and the remainder is tracked open (item id or explicit in-tree "owed"/"OPEN" statement). |
 | `unfinished` | No delivering artefact exists and the requirement is either tracked open or recorded as owed by an in-tree source. |
@@ -60,7 +60,7 @@ Two mechanical notes on the citation form:
 ## 2. Sources that are NOT readable from this host (stated, not silently skipped)
 
 | Source | Status | Consequence |
-|---|---|---|
+| --- | --- | --- |
 | The ATMOSphere consumer's request ledger (`docs/requests/history.md` **there**, 12,751 lines per `docs/requests/constitution_requests.md:172`) | **NOT READABLE** — `find / -maxdepth 4 -name '*ATMOSphere*' -type d` returns nothing; the project is not on this host | The 168 consumer-side operator rows summarised in `constitution_requests.md` are the only surviving trace here; the raw rows were not re-read. Rows drawn from it are marked "via consumer backlog". |
 | The consumer's kits and dossiers under `/mnt/track4/` | **NOT READABLE** — `ls -d /mnt/track4` → "No such file or directory" | Kit contents named in `constitution_requests.md` §3 (e.g. `t1_oneshot_20261113/SOLO_KIT_V2`) cannot be inspected; they are treated as claims, never as evidence (as that file itself says at :66). |
 | `~/.claude/projects/*` transcripts | **READ, 3 files, and they are NOT operator sessions** — they are Jev decision-model calls (`"Is the command a read-only inspection?"`), 99 lines total, all 2026-12-02T07:23–07:24Z | They are evidence that the decision layer was called on that day (row 021); they contain no requirements. |
@@ -69,7 +69,7 @@ Two mechanical notes on the citation form:
 ## 3. Counts
 
 | Status | Count |
-|---|---|
+| --- | --- |
 | `done` | 24 |
 | `partial` | 17 |
 | `unfinished` | 40 |
@@ -79,7 +79,7 @@ Two mechanical notes on the citation form:
 By source family (counted from the table itself with an `awk` pass over the status cells, not by hand):
 
 | Source family | Rows | done | partial | unfinished | unknown |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `docs/requests/history.md` (operator request ledger) | 14 | 10 | 2 | 1 | 1 |
 | Pi session `01a20fee` (2026-11-24/25) | 1 | 0 | 1 | 0 | 0 |
 | `docs/requests/constitution_requests.md` open backlog (CON-600…CON-628) | 29 | 0 | 0 | 29 | 0 |
@@ -101,7 +101,7 @@ requirement traffic lives in the session stream, which is why rows 001–057 con
 ### 4.1 Operator session 2026-11-24/25 and the request ledger
 
 | ID | Requirement | Kind | Source | Date | Status | Evidence / remainder |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 001 | "We MUST NOT break or corrupt anything … no gaps or shortcomings, weak spots or danger zones … Everything done MUST BE tested, validated and verified FULLY DETERMINISTICALLY against MACHINE-PRODUCED rock-solid evidence" (verbatim) | standing invariant | `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-11-24T23-40-17-926Z_01a20fee-7e85-755f-9794-15eb638bdcf6.jsonl:35` | 2026-11-24 | `partial` | The covenant + gates exist (`Constitution.md` §11.4 block; `scripts/gates/`), but the backlog is 564 items / 503 `Queued` (`grep -c '^## ' docs/Issues.md` = 564; status census in `docs/CONTINUATION.md:82-92` pattern) — the invariant is not met today. |
 | 002 | "Before PR creation exhaustive code review is mandatory! Any issues we spot MUST BE systematically investigated and root causes … tackled" (verbatim) | process | same session `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-11-24T23-40-17-926Z_01a20fee-7e85-755f-9794-15eb638bdcf6.jsonl:40` | 2026-11-24 | `partial` | `§11.4.125`/`§11.4.142` landed; **12 `REVIEW-OWED` landings still carry an owed review** (`docs/CONTINUATION.md:114`). |
 | 003 | "the Database, it MUST BE Git versioned and regulalry merged whenever we bring new data from upstreams" (verbatim) | data | session `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-11-24T23-40-17-926Z_01a20fee-7e85-755f-9794-15eb638bdcf6.jsonl:122` | 2026-11-25 | `done` | `docs/workable_items.db` is tracked and validates (CONTINUATION rev 7 note: "resolved to the upstream copy (593 items, integrity ok)", `docs/CONTINUATION.md:196`). |
@@ -127,7 +127,7 @@ that nothing landed. They are listed compactly because the intent text and the t
 cited line; the citation is the requirement's own source.
 
 | ID | Requirement (excerpt, verbatim from the backlog row) | Source | Date | Status | Evidence / remainder |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 016 | CON-600 "get written in propper form … and via propper PR merged to main of Constitution Submodule" | `docs/requests/constitution_requests.md:70` | 2026-12-03 | `unfinished` | `CON-600` = `Queued` in the tracker; the file is delivered, the item stays open pending operator check. |
 | 017 | CON-601 "ALWAYS fully up to date and in sync with all Git services Issues services we have" | `docs/requests/constitution_requests.md:71` | 2026-11-25 | `unfinished` | `CON-601` `Queued`; §11.4.300 mechanism landed default-OFF, not declared here. |
 | 018 | CON-602 agent concurrency cap "3 sets … max == 40, default == 25, min = 12" | `docs/requests/constitution_requests.md:72` | 2026-11-16 | `unfinished` | `CON-602` `Queued`; no cap engine on `main`. |
@@ -161,7 +161,7 @@ cited line; the citation is the requirement's own source.
 ### 4.3 The Jev activation plan (`docs/jev/MASTER_TODO.md`)
 
 | ID | Requirement | Source | Date | Status | Evidence / remainder |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 045 | J-02 gate classifies 402/429/5xx/auth and cascades with per-endpoint cooldown | `docs/jev/MASTER_TODO.md:28` | 2026-12-01 | `unfinished` | Row state = `queued`. |
 | 046 | J-04 calibrator + systemd timers (daily, weekly, sample-size trigger) | `docs/jev/MASTER_TODO.md:30` | 2026-12-01 | `partial` | Row state = `PARTIAL`: "timers never installed/fired on real systemd (--apply needed after review)". |
 | 047 | J-07 live test harness, 10+ test types, machine evidence | `docs/jev/MASTER_TODO.md:33` | 2026-12-01 | `partial` | Row = `DONE-pending-rerun` with named OPENs (`BEFORE arm of token benchmark UNCONFIRMED`). |
@@ -173,7 +173,7 @@ cited line; the citation is the requirement's own source.
 ### 4.4 Operator-sourced decisions (`docs/jev/DECISIONS.md`) and the owed list (`docs/CONTINUATION.md`)
 
 | ID | Requirement | Source | Date | Status | Evidence / remainder |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 052 | D13 "ALL agents and all active development MUST fully use Lumen semantic search AND CodeGraph (before grep/find/read)" | `docs/jev/DECISIONS.md:22` | 2026-12-02 | `done` | CodeGraph/Lumen wired: `§11.4.78` mechanism + `scripts/codegraph/`, `scripts/lumen/`; recorded in the same decision block. |
 | 053 | D20 "Do not trigger or use any of Claude Toolkit claude native aliases" (verbatim) | `docs/jev/DECISIONS.md:53` | 2026-12-03 | `done` | Ban recorded; workers renamed `*.DISABLED-claude-aliases-forbidden` (`docs/CONTINUATION.md:193` region, rev-7 restart note). |
 | 054 | D28 reviews run on "any other Providers and Models we have at our current disposal", not only Claude | `docs/jev/DECISIONS.md:194` | 2026-12-04 | `partial` | Authorised and practised, but the addendum at `docs/jev/DECISIONS.md:231` records only nvidia reachable; groq/openrouter/kilo/kimi providers failed → diversity not met. |
@@ -183,7 +183,7 @@ cited line; the citation is the requirement's own source.
 ### 4.5 The operator's own prompt stream, 2026-12-03 → 2026-12-05 (session `01a23b90`)
 
 | ID | Requirement | Kind | Source | Date | Status | Evidence / remainder |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 057 | PR-only delivery: "All work we do MUST BE fully done through PRs, approval and merging of them done by the agents you fanout" (verbatim) | process | `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl:518` | 2026-12-03 | `partial` | `§11.4.297` (`Constitution.md:13195`), `config/delivery.conf`, `docs/guides/pr_delivery_landing_guide.md`; blocked by the org token policy (`docs/jev/WORK_LOG.md:56`), and CON-639 (`Queued`) carries the mandatory flow. |
 | 058 | Logo in README under the badges, transparent-background PNG plus a resized version, "Do full VISUAL full LIVE testing … FULLY DETERMINISTICALLY", as the last step before release (verbatim) | UI | `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl:1427` | 2026-12-03 | `done` | `README.md:6` `<img src="assets/helix-seal-512.png" …>`; `assets/helix-seal-512.png`, `assets/logo.png`, `assets/b_variants/`, `assets/process_logo.sh` all present. |
 | 059 | Release script must survive "User does not have all supported Git providers and upstreams configured … release only to a platforms user has configured without crashing" (verbatim) | release | `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl:2199` | 2026-12-04 | `done` | `scripts/release/release_all.sh` EXISTS; `tests/release/test_partial_providers.sh` EXISTS. |
@@ -213,7 +213,7 @@ cited line; the citation is the requirement's own source.
 ### 4.6 Aggregate
 
 | ID | Requirement | Source | Date | Status | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 058b | Historical operator mandates recorded as anchor landings (§11.4.17 … §11.4.231, 2026-05-14 … 2026-06-03) | `git log --all --grep='MUST' -i` (344 commits) | 2026-05-14 → 2026-06-03 | `partial` | Each sampled commit names the anchor it added (e.g. `9b52046b` §11.4.40, `6b999bf7` §11.4.41); the anchors exist in `Constitution.md`. Marked `partial` at the family level only because §11.4.227(A)'s own ledger records unimplemented gate debt (391 unimplemented `<` 394 baseline, `docs/CONTINUATION.md` rev-9 gate state). |
 
 *(Row ids 058 and 058b both exist deliberately: 058 is the session requirement about the logo, 058b is the aggregate git-log

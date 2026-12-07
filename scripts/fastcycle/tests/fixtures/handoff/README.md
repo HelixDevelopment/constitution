@@ -21,7 +21,7 @@ partial artefact legitimately re-written with its recorded hash updated
 validates PASS".
 
 | Directory | Kind | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | `ho_killed_no_handoff/` | red-baseline | today, a killed fixture agent leaves NO `handoff.json` at all — `orchestration/handoff.py` does not exist, so HO-001's "on crashed detection a final [handoff] one is written" obligation is wholly unmet |
 | `ho_golden_roundtrip/` | golden-good | `handoff.json` is self-consistent (`handoff_id`/`body_hash` recompute correctly from its own body) AND both `partial_artefacts` entries' on-disk bytes hash-match their recorded `content_address` — the record round-trips |
 | `ho_golden_bad_tampered_artefact/` | golden-bad | `notes.md`'s CURRENT bytes were altered AFTER `handoff.json` was written, without the record being updated — its `content_address` no longer matches; HO-002: "verify re-hashes [partial artefacts] and exits 1 on any difference" |

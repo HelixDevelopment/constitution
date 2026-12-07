@@ -1,7 +1,7 @@
 # CON-314 verification — RED then GREEN captured in-session
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:57:43Z |

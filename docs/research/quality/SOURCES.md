@@ -1,7 +1,7 @@
 # Sources Ledger — External Quality Research
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22 |
 | Last modified | 2026-07-22T15:03:22Z |

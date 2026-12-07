@@ -1,7 +1,7 @@
 # con437_shallow_history_blind_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T18:49:00Z |

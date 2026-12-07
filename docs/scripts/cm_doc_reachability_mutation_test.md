@@ -1,7 +1,7 @@
 # cm_doc_reachability_mutation_test.sh — paired §1.1 mutation test guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T15:42:31Z |
@@ -46,7 +46,7 @@ because that is what a consumer of this constitution looks like and it is the sh
 defect below.
 
 | Case | Mutation | Required verdict |
-|---|---|---|
+| --- | --- | --- |
 | G0 | the real repository, unmodified | PASS — proves the gate is not always-fail |
 | M1 | an unreferenced document is planted | FAIL |
 | M2 | that document is removed | PASS |

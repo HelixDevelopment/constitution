@@ -52,7 +52,7 @@ fewer input tokens. That is the only claim made anywhere in this record.
 before scoring. Best of the three spec delimiters is shown per row.
 
 | payload | shape | rows | JSON compact | JSON pretty | TOON (best) | best delim | vs JSON compact | vs JSON pretty |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `findings_ledger_full` | array of uniform objects | 1311 | 100,575 | 141,215 | 71,011 | comma | **+29.4%** | +49.7% |
 | `findings_ledger_100` | array of uniform objects | 100 | 9,734 | 12,833 | 7,459 | comma | **+23.4%** | +41.9% |
 | `findings_ledger_10` | array of uniform objects | 10 | 854 | 1,163 | 649 | comma | **+24.0%** | +44.2% |

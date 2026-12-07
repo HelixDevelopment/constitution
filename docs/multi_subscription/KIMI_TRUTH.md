@@ -14,7 +14,7 @@ guide disagree, the code governs and the disagreement is recorded.
 was performed and no host configuration was modified.
 
 | Package | Version | Tarball sha256 |
-|---|---|---|
+| --- | --- | --- |
 | `pi-multi-account` | 1.29.0 | `af71e08fe54ced20bed288e7cd5347efb32646d7b09670a70f9f8748c24611b3` |
 | `@zgltyq/pi-provider-kimi-code` | 0.4.1 | `eab6ce05bcf9de4d26578cee074172c38abd77d05f4c1187d939392872a44c58` |
 | `pi-provider-kimi-code` | 0.6.14 | `b1e4acd6bf9d156b06dca1389f5369ac6cc9e3d97e017c891b703ee7637f80f0` |
@@ -29,7 +29,7 @@ only** — no secret value is reproduced in this document.
 ## 1. Verdict summary
 
 | # | Draft-guide claim | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `@zgltyq/pi-provider-kimi-code` fixes a bearer-auth bug (sends `Authorization: Bearer` instead of `x-api-key`) | **VERIFIED** — but the bug is *latent* on this host and the package is what makes it reachable |
 | 2 | `/login kimi-coding` stores numbered slots `kimi-coding-account-1/2` in `auth.json` | **FALSE** as stated — no `-account-1` exists; slots are created by `pi-multi-account`, not by `/login kimi-coding`. The *storage model* (separate provider keys) is correct |
 | 3 | `pi-multi-account` supports Kimi failover **with 5-hour bucket parsing** | **HALF** — Kimi failover **VERIFIED**; 5-hour bucket parsing for Kimi **FALSE** (no Kimi quota endpoint exists) |
@@ -259,7 +259,7 @@ credential at all, or an `auth.json` whose `kimi-coding` entry is of type `api_k
 `pi-ai/dist/providers/data/kimi-coding.json` (key `chat`):
 
 | Model id | Display name | Source |
-|---|---|---|
+| --- | --- | --- |
 | `k3` | Kimi K3 | `data/kimi-coding.json` `chat:k3` |
 | `k3-256k` | Kimi K3-256K | `data/kimi-coding.json` `chat:k3-256k` |
 | `k3.1-pro` | Kimi K3.1 Pro | `data/kimi-coding.json` `chat:k3.1-pro` |
@@ -335,7 +335,7 @@ So the composition rule, applied to `@zgltyq`, is not "the provider switches pro
 protocol while two do not":
 
 | Package | Provider id affected | Effect on the built-in `kimi-coding` |
-|---|---|---|
+| --- | --- | --- |
 | `@zgltyq/pi-provider-kimi-code` | `kimi-coding` (`index.ts:1004`) | Overrides `baseUrl` to `https://api.kimi.com/coding` and `api` to `anthropic-messages` (`index.ts:42-47,1005-1007`); replaces 4 of the 6 models; `k3.1-pro` / `k3.1-pro-highspeed` survive but are **not** re-declared, so they keep `api: openai-completions` while inheriting the new `/coding` baseUrl (`provider-composer.js:168-171` overrides `baseUrl`/`compat` only, never `api`, for base models). **This is the only package that changes the transport of the already-authenticated provider** — and it leaves the provider split across two protocols |
 | `pi-provider-kimi-code` | `kimi-coding` (`src/constants.ts:152`) | Also collides on the id. Defaults to `openai` (`src/constants.ts:95-100`), so it keeps the built-in transport; it replaces the model catalogue with API-discovered ids |
 | `pi-kimi-coder` | `kimi-coder` (`extensions/index.ts:35`) | **No id collision.** A third, parallel Kimi provider alongside the built-in |

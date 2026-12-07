@@ -1,7 +1,7 @@
 # Multi-forge release guide (scripts/forge/forge.sh)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-16T19:30:00Z |
@@ -30,7 +30,7 @@ It talks REST over `curl` to all six; it never runs `gh` or `glab` (the existing
 deletes a tag (tags arrive by `git push`), never deletes a release, never pushes, never forces.
 
 | Command | Network | What it answers |
-|---|---|---|
+| --- | --- | --- |
 | `detect` | none | which provider, host, repository and API base the hosts map gives for a remote |
 | `probe` | GET only | HTTP status and JSON key NAMES of the repository, release list and tag list |
 | `repo-exists` | GET | `REPO_STATE: exists`, or a GAP / API reason |
@@ -83,7 +83,7 @@ its place. Missing for a write: `GAP credentials_absent:<NAMES>`. The output sho
 came from (`AUTH: env:GITHUB_TOKEN`), never a value.
 
 | Host | Provider | Token variable names (in order) |
-|---|---|---|
+| --- | --- | --- |
 | github.com | github | `GITHUB_TOKEN`, `GH_TOKEN` |
 | gitlab.com | gitlab | `GITLAB_TOKEN` |
 | codeberg.org | gitea (Forgejo) | `CODEBERG_GITEA_TOKEN`, `CODEBERG_TOKEN` |
@@ -184,7 +184,7 @@ There is no flag to turn it into OK: check the commit by hand.
 Every path of release-ensure that can end OK, with the source of its verified commit:
 
 | Path | Lines printed | Verified commit from |
-|---|---|---|
+| --- | --- | --- |
 | present and matching | `ACTION: kept` | (a), or (b) on GitLab |
 | present, differing, `--update` | `ACTION: updated`, `READBACK: ok` | (a), or (b) on GitLab (decided before the PATCH/PUT) |
 | absent, created | `ACTION: created`, `READBACK: ok` | (a) only |
@@ -205,7 +205,7 @@ complete. A 422 on create counts as "exists" only when the answer says `already_
 ## Forge notes (measured 2026-11-12, read-only)
 
 | Forge | Note |
-|---|---|
+| --- | --- |
 | GitHub | `HelixDevelopment/HelixConstitution` answers 301 to `HelixDevelopment/constitution`; the tool follows that ONE same-origin hop itself and prints `NOTE: repo_moved canonical=...`. |
 | GitLab | A release is addressed by its tag (dots included); no pre-release flag. |
 | Codeberg | The repository's Releases unit is OFF (`has_releases: false`), so every release URL answers 404: `GAP releases_disabled`. `--enable-releases` makes the one reversible settings change `PATCH /repos/{o}/{r} {"has_releases":true}`, logs `NOTICE: enabling the Releases unit`, reads it back (`FAIL enable_releases_not_confirmed` if it did not take), then continues. Undo: repository Settings, Units, Releases. |

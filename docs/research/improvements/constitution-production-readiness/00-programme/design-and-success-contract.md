@@ -1,7 +1,7 @@
 # Helix Constitution Production-Readiness Design and Success Contract
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:42:31Z |
@@ -63,7 +63,7 @@ The programme fails even if every scanner is green when:
 Targets are release gates, not current-state claims. `N/A` requires a documented applicability decision and an independent reviewer; it never means silent omission.
 
 | Area | Target | Evidence and anti-gaming control |
-|---|---|---|
+| --- | --- | --- |
 | GitHub community profile | 100% on the canonical GitHub repository | API read-back plus a fixture showing the checker detects a removed required file. |
 | OpenSSF Scorecard | 10/10 for every applicable check; each exception documented | Pinned scanner version, raw JSON per check, configuration, and an explicit check-by-check applicability review. |
 | OpenSSF Best Practices | Passing first, then Silver, then Gold when its multi-party requirements are genuinely met | Public project record and independent audit of justifications; no premature Gold claim. |

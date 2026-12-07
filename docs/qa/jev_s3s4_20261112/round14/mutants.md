@@ -1,7 +1,7 @@
 # Round 14 mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -23,7 +23,7 @@ before the fix, `runs/test_mutrun_GREEN.txt` after, `runs/test_mutrun_mutant.txt
 control was re-run as RCTRL2 on the three heavy sweep parts, which together run every cell of the sweep.
 
 | Mutant | What it changes | Result |
-|---|---|---|
+| --- | --- | --- |
 | M1_intent_resolved_regardless | fixer: a dead starter's intent judged whatever its start process does (the round-13 rule) | KILLED-by test_s4_round14 fails=19 |
 | M2_group_ignored | fixer: child_running ignores the start process group (a zombie leader with live members reads gone) | KILLED-by test_s4_round14 fails=1 |
 | M3_child_reuse_ignored | fixer: child_running ignores a changed start time (a reused pid reads running) | KILLED-by test_s4_round14 fails=1 |

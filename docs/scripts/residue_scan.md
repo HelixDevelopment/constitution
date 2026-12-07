@@ -1,7 +1,7 @@
 # mechanical/residue_scan.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -65,7 +65,7 @@ its sources instead of on every command line.
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the scan **ran** and found no residue outside the allowlist |
 | `1` | residue found (or, with `--strict-allow`, a stale allow pattern) |
 | `2` | the scan **could not run** — missing tree, unreadable list file, no markers, or a `--control-needle` the scan failed to find |

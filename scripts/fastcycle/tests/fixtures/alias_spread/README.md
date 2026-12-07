@@ -102,7 +102,7 @@ T136 lands, would genuinely catch that regression.
 ## Fixtures
 
 | Fixture | Kind | live_agents | eligible aliases | Expectation |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `as_golden_spread.json` | golden (task's own named scenario) | 8 | 4 (2 native, 2 provider, mixed raw order) | round-robin native-first, max_assigned_count <= cap_per_alias (3); never refused |
 | `as_negctrl_single_alias.json` | negative control (task's own named scenario) | 8 | 1 (only alias operational) | all 8 land on the one alias, refused=false (the safety net is a real PASS, never a disguised refusal -- mirrors T109's negative-control framing exactly) |
 | `as_golden_near_cap_excluded.json` | golden (bonus, beyond this task's minimum-named scenario per section 11.4.194 all-angle review -- mirrors T109's own `tr_golden_double_escalation.json` precedent for exercising a second explicit clause of the same decision) | 6 | 2 of 3 (1 native alias excluded for `near_cap: true` despite `operational: true`) | the near-cap alias receives ZERO new placements even though it is operational; DEC-22's second clause exercised for real |

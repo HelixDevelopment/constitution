@@ -1,7 +1,7 @@
 # Jev Decision-Layer Governance Guide — operating under §11.4.279–§11.4.286
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-10-07 |
 | Last modified | 2026-11-17T03:25:18Z |
@@ -52,7 +52,7 @@ This guide tells the operator of an incorporating project what the Jev-class dec
 The constitution encodes policy; your project supplies these values as DATA (record them in your project's own governance file; absent declarations resolve to the defaults shown):
 
 | Declaration | Default when absent | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | Evidence directory | `<state>/evidence`, i.e. `~/.local/state/jev/evidence` (env `JEV_EVIDENCE_DIR` selects another; `JEV_DETECTION_FILE` selects the detection record alone) | Where `jev-detection.json`, thresholds, and harness artifacts live. Absolute and independent of the working directory: bootstrap, register, status, calibrate and the gates all resolve it through `scripts/jev/lib_decide.sh`. |
 | Reduction floor | `AFTER ≤ BEFORE` (never an increase) | The §11.4.283 pass bar for the decision-layer harness arm. The §11.4.141 aggregate bar (AFTER ≤ 40% of BEFORE) is separate and remains in force. |
 | Agreement floor | `0.90` (env `JEV_CALIBRATE_FLOOR`) | Per-question-type calibrated LLM-vs-Jev agreement required to enter enforce mode (§11.4.285(C)). |
@@ -66,7 +66,7 @@ The constitution encodes policy; your project supplies these values as DATA (rec
 Source of truth for the table: claude_toolkit `scripts/providers/jev.json` (commit `bfa667f` of the standalone checkout) and llmctl `docs/decide-gateway.md` / `docs/decision-models.md` (commit `f42bad6`).
 
 | Endpoint | Base URL | Key variable NAME | Models | Priority |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Local llmctl decide gateway | `https://127.0.0.1:8095` (HTTPS only, local CA) | `LLMCTL_API_KEY` | served profile ids and aliases `jev-latest`, `jev-1.13.0`, `jev-preview`, `llmctl-<profile>` | 10 (preferred) |
 | LAN pins | user-declared in the `lan` list of `jev.json` (empty by default) | per pin | per pin | 20 |
 | OpenRouter hosted | `https://openrouter.ai/api` | `OPENROUTER_API_KEY` | `typesafe/jev-1.13`, `jev-latest` | 30 |
@@ -86,7 +86,7 @@ Source of truth for the table: claude_toolkit `scripts/providers/jev.json` (comm
 ## Gate reference
 
 | Gate | Asserts | Paired §1.1 mutation |
-|---|---|---|
+| --- | --- | --- |
 | `CM-JEV-DETECTION` | `jev-detection.json` exists in the evidence window, parses, schema-valid; absence is reasoned; llmctl/claude_toolkit provenance record (path, ref, source: submodule\|clone\|explicit\|unavailable); capacity section present (§11.4.282). | `cm_jev_detection_mutation_test.sh` fabricates a detection record with llmctl/endpoints absent → MUST FAIL. Fails an empty record that contradicts llmctl's registry (clause 7) and a hosted endpoint with a real key that is not proven reachable (clause 8). `--root <dir>` judges `<dir>/.jev/jev-detection.json`; `JEV_DETECTION_FILE` wins. |
 | `CM-JEV-WIRING` | Per detected agent: hook entry, MCP registration, env exports in the launch path, coverage-gap notes; no decision endpoint in any chat-model config (§11.4.284(D)); `jev-thresholds.json` schema-valid when `JEV_MODE=enforce` (§11.4.285(E)). | `cm_jev_wiring_mutation_test.sh` removes one agent's hook block → MUST FAIL naming that agent. |
 | `CM-JEV-TOKEN-REDUCTION` | BEFORE/AFTER artifacts exist, parse, differ only in the decision-layer arm, meet the declared floor; ≥1 decision per gated tool-call class; estimates labeled ESTIMATES. | `cm_jev_token_reduction_mutation_test.sh` swaps AFTER for an inflated copy of BEFORE → MUST FAIL. BLIND (rc 2) when no real BEFORE/AFTER pair is configured (`JEV_BEFORE`/`JEV_AFTER` or `<evidence dir>/before.jsonl`+`after.jsonl`); a decision row's class is `.class` else `.question`. |

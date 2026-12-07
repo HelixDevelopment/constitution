@@ -1,7 +1,7 @@
 # skill_budget_gate.sh — CM-SKILL-SURFACE-BUDGET
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:00:00Z |

@@ -1,7 +1,7 @@
 # v74 P4 — "Lumen indexes zero files": root cause, supported-language set, and the real coverage gap
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:31:13Z |
@@ -23,7 +23,7 @@
 - [8. Honest boundary](#8-honest-boundary)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Mission phase | v74 P4 (`docs/mission/v74/MISSION.md`) |
 | Authority | §11.4.6 (nothing invented), §11.4.262 (machine evidence), §11.4.292 (reproduce first), §11.4.273 (control-needled instruments), §11.4.201 (false-null vs false-match), §11.4.289 (live evidence) |
 | Subject | `lumen index .` in this repository reporting `Done. Indexed 0 files, 0 chunks` |
@@ -41,7 +41,7 @@ The index for this project is **healthy and fully populated**: it holds **1512 f
 The `Done. Indexed 0 files, 0 chunks ...` line came from **two separate reporting paths inside `lumen` that both render a healthy, populated index as an empty one**. Both are reporting defects — *false nulls* in the §11.4.201 sense: an instrument returning a confident, plausible, *empty* answer that is indistinguishable from a genuine "there is nothing to index".
 
 | Claim | Truth (measured) |
-|---|---|
+| --- | --- |
 | "Lumen indexed 0 files" | **False.** The index holds 1512 files / 21,199 chunks. |
 | "Lumen skips `.sh`" | **True** — and `.sh` is the largest single class. But this does **not** explain 0 files. |
 | "0 files is mathematically expected because Lumen supports few languages" | **False.** **1525** in-scope tracked files carry a supported extension. 0 is not expected. |
@@ -94,7 +94,7 @@ Note the list includes non-code languages (`.md`, `.yaml/.yml`, `.json`), which 
 Scope as declared by the project: `config/lumen/scope.json` allow-list (`scripts tests skills actions config templates plugins progressive .pi`, `root_files: true`), compiled into the generated `.lumenignore` (32 lines, `sha256` header, produced by `scripts/lumen/gen_lumenignore.py`). The `deny` patterns were applied as well.
 
 | Measure | Count |
-|---|---|
+| --- | --- |
 | In-scope tracked files (allow-list + deny applied), any extension | **3905** |
 | **In-scope with a SUPPORTED extension** | **1525** |
 | In-scope with an UNSUPPORTED extension | 2380 (60.9 %) |
@@ -103,7 +103,7 @@ Scope as declared by the project: `config/lumen/scope.json` allow-list (`scripts
 Per-extension breakdown of the **supported** in-scope files:
 
 | Ext | Files | | Ext | Files |
-|---|---:|---|---|---:|
+| --- | --- | --- | --- | --- |
 | `.md` | 566 | | `.yaml` | 38 |
 | `.json` | 380 | | `.js` | 11 |
 | `.py` | 314 | | `.mjs` | 6 |
@@ -183,7 +183,7 @@ A run **terminated by SIGTERM/SIGINT** therefore prints a success-shaped line wi
 `~/.local/share/lumen/debug.log` (JSON lines, 19 172 lines) for `project=/home/milosvasic/Projects/constitution`:
 
 | When | Outcome | elapsed | indexed | chunks |
-|---|---|---:|---:|---:|
+| --- | --- | --- | --- | --- |
 | 01:08:21 | cancelled by signal | 1m58.712s | 0 | 0 |
 | 01:14:47 | cancelled by signal | 4m59.61s | 0 | 0 |
 | **01:21:14** | **cancelled by signal** | **5m58.9s** | **0** | **0** |
@@ -208,7 +208,7 @@ Note `scripts/setup.sh:1701` (`hs_run_index "lumen index" "$IDX_TO" lumen index 
 ## 5. The index is healthy — positive evidence
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Index directory | `~/.local/share/lumen/6275552ab2a13425/index.db` (644 112 384 bytes) |
 | Project row | `projects.id=1` → `/home/milosvasic/Projects/constitution`, `last_indexed_at 2026-12-06T09:26` |
 | `project_files` for this project | **1512** |

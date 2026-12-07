@@ -1,7 +1,7 @@
 # Installer SIGPIPE, review round 2 (CON-PENDING-INSTALLER-SIGPIPE)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -46,7 +46,7 @@ measurement in sections 5, 7, 8 and 10 was taken again on 1914a91b.
 The five classes:
 
 | Class | What can silently change a decision |
-|---|---|
+| --- | --- |
 | (a) | no writable temporary file: here-strings and here-documents are skipped, status 1 |
 | (b) | the caller's shell state: `BASH_COMPAT`, `POSIXLY_CORRECT`, `SHELLOPTS`, `BASHOPTS`, `CDPATH`, `GLOBIGNORE`, `TMOUT`, old bash versions |
 | (c) | `pipefail` with a reader that exits before its input ends: the writer dies of SIGPIPE (141) and a match reads as no match |
@@ -56,7 +56,7 @@ The five classes:
 ## 2. The round-1 findings and where each is closed
 
 | ID | Severity, layer | Finding | Closure in round 2 | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F1 | critical, source-defect, introduced | Z check `grep -q '^Z ' <<<"$b"$'\n'"$a"` fails open when the here-string cannot be stored | Rule (a): no here-string anywhere. The Z check is `hi_has_line_prefix "$b$nl$a" 'Z '`, a test inside the shell over both marks. | `test_sigpipe.sh` section 3: Z in the before-marks only, the after-marks only and both, in three temporary-file conditions and three sizes; mutants N01, RM08, RM16 and the in-test mutants Z-here-string, Z-reads-before-only |
 | F2 | critical by the caller's rule, source-defect, pre-existing | the R/L/N/V loops of `hi_push_changed` end in `done <<<"$x"` and skip their body when the here-string cannot be stored: a push reads as no push | Rule (a). The marks are split once with `hi_split_lines` (no temporary file) and every loop runs over the array. | section 3 (moved ref, changed L line, removed remote, re-pointed url, in every condition); mutants N02, N14, N15 and the in-test mutant loop-here-string |
 | F3 | important, source-defect, introduced | the other new here-string sites, `hi_verify` failing open | Rule (a) at every site, including sites the review did not list (section 5: 12 here-strings and 4 here-documents in the base installer, 2 here-strings in the base updater, 1 here-document in the action-prefix installer, all removed) | `inventory/sigscan_new.txt` (0 findings). Section 4 of `test_sigpipe.sh` runs the replacements at the `hi_verify`, `hi_layout`, `hi_upstream_ok` and `hi_resolve_ref_in` sites (`hi_legacy_path_in`, `hi_has_line_prefix`, `hi_line_in`, `hi_upstream_ok`, `hi_resolve_ref_in`, `hi_on_remote`) and the updater's hook probe (`up_hook_declares_project_root`) under the three conditions; the other rewritten sites are covered by the scan and the existing suites only (section 15) |
@@ -77,7 +77,7 @@ whether it failed in these runs).
 The six files whose behaviour this item governs:
 
 | File | Why it is in scope |
-|---|---|
+| --- | --- |
 | `scripts/install_constitution.sh` | the installer (sources no other file) |
 | `scripts/update_constitution.sh` | the updater (shares the `hi_shell_state` block with the installer) |
 | `scripts/install_cli_agent_plugins.sh` | the CLI plugin installer, runs under `set -euo pipefail` |
@@ -93,7 +93,7 @@ here-string in a pipe, `file` means it needed a temporary file (`compare/herestr
 `tools/bash_facts.sh`):
 
 | bash | 4095 | 4096 | 8190 | 8191 | 8192 | 16384 | 65536 | 131072 | BASH_COMPAT=50, 100 | BASH_COMPAT=50, 102400 |
-|---|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5.0.17 | file | file | file | file | file | file | file | file | file | file |
 | 5.1.4 | pipe | pipe | pipe | pipe | file | file | file | file | pipe | file |
 | 5.1.16 | pipe | pipe | pipe | pipe | file | file | file | file | pipe | file |
@@ -158,7 +158,7 @@ at that line.
 Counts, base → head (`inventory/inventory_counts.md`; one value means unchanged):
 
 | file | HERESTR | HEREDOC | PIPE | EARLY | READER | PROCSUB | SETOPT | VERS | PATMATCH | FUNCCOND | DECLSUB | PARSEERR |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `scripts/install_constitution.sh` | 12 -> 0 | 4 -> 0 | 75 -> 56 | 20 -> 0 | 15 | 14 -> 15 | 2 -> 10 | 3 -> 4 | 122 -> 137 | 229 -> 238 | 0 | 0 |
 | `scripts/update_constitution.sh` | 2 -> 0 | 0 | 17 -> 12 | 8 -> 0 | 3 | 2 -> 3 | 1 -> 9 | 3 | 41 -> 46 | 49 -> 52 | 0 | 0 |
 | `scripts/install_cli_agent_plugins.sh` | 0 | 0 | 6 -> 4 | 2 -> 0 | 0 | 0 | 1 -> 5 | 0 | 6 -> 8 | 13 | 0 | 0 |
@@ -190,7 +190,7 @@ Hand triage of what is left:
 ## 6. One rule per class
 
 | Class | Rule | Where it is enforced |
-|---|---|---|
+| --- | --- | --- |
 | (a) | No here-string and no here-document in the six files. Membership, prefix and field tests run inside the shell (`hi_split_lines`, `hi_read_fields`, `hi_has_line_prefix`, `hi_line_in`, `hi_strip_lead`); fixed text (help, upstream table, agent table) is a single-quoted literal; the installer's stream parser is the inline literal `python3 -I -c '...'` (the no-push gate accepts only a literal program, section 9) and the action-prefix merge program runs as `python3 -c "$prog"`; both have stdin closed. | scanner, section 1 of `test_sigpipe.sh` |
 | (b) | `hi_reset_shell_state`, one text in all four scripts, runs when the script is RUN (a sourced copy keeps the caller's shell) and before the first function with `<(...)` is parsed; it returns every option a caller can hand down to bash's defaults (one deliberate exception, `patsub_replacement`, section 15). `hi_plumbing_ok` refuses (exit 3) where process substitution cannot work. | section 2 (block identical in four files, reset position, nine hostile settings give the clean output) |
 | (c) | No pipe into a reader that can exit before its input ends: command output is captured, then tested in the shell. The scanner is deny-by-default: an unknown reader is a finding. | section 1 |
@@ -258,7 +258,7 @@ must pass first). Host bash 5.3.9 unless the bash column says otherwise. Section
 scan, 2 shell state, 3 `hi_push_changed`, 4 other helpers, 6 data-only ref names, 7 CLI link failures.
 
 | ID | Mutation | bash | Verdict | Section | First failing check |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | RM01 | hi_layout gitlink check back to `\| grep -q` | host | KILLED | 1 | static scan of `scripts/install_constitution.sh` (scan exit 1) |
 | RM02 | hi_verify legacy-path check back to the double pipe | host | KILLED | 1 | static scan of `scripts/install_constitution.sh` (scan exit 1) |
 | RM03 | hi_resolve_ref_in tag lookup back to `\| awk ... exit` | host | KILLED | 1 | static scan of `scripts/install_constitution.sh` (scan exit 1) |
@@ -317,7 +317,7 @@ block, so the identity check passes and only behaviour can kill it; the twins ru
 the section column lists every section with a failure.
 
 | ID | Mutation | bash | Verdict | Sections with a FAIL (FAIL lines) | First failing check |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | N04t | reset call removed (installer and updater) | host | KILLED | 2,8 (4 FAIL) | scripts/install_constitution.sh: HI_SOURCED line [45], reset call [], first <( [76] |
 | N05t | reset call moved after the first <( (installer and updater) | host | KILLED | 2 (2 FAIL) | scripts/install_constitution.sh: HI_SOURCED line [45], reset call [78], first <( [75] |
 | N16t | hi_read_fields keeps trailing blanks (both copies) | host | KILLED | 5 (1 FAIL) | 2500 comparisons, no mismatch |
@@ -355,7 +355,7 @@ installer and updater of that commit (`gate/gate_by_commit.txt`, `tools/gate_by_
 the control needle):
 
 | Commit | Subject | Gate result | Exit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | bd0036bd | fix(sonarqube): validate user and password separately, no IFS splitting of secrets (round-5 review I-1) | PASS | 0 |
 | 6f28765c | fix(install): no pipe into an early-exit reader under pipefail (SIGPIPE 141 read as no match); test_lock stale-poll race | PASS | 0 |
 | 58815d75 | fix(install): review round 2: one rule per class, no temporary-file or caller-shell dependency at any decision, deny-by-default scanner | FAIL (18 finding(s)) | 1 |
@@ -364,7 +364,7 @@ the control needle):
 The 18 findings on 58815d75, their cause and the repair in 1914a91b:
 
 | Findings | Check | Lines (installer, updater) | Cause | Repair |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 4 | (a) command not on the allow-list: `shopt -u "$o"`, `shopt -s "$o"` | 67, 69; 75, 77 | `hi_reset_shell_state` changed bash options in a loop over a variable; (a) allows a command only when it can read its words | one `shopt -u` call and one `shopt -s` call with the option names written out, in all four copies (section 4, fact 9 shows this behaves like the loop on every version). The gate now treats `shopt` like the commands that change files: allowed only as these two exact calls, option lists included |
 | 2 | (a) `python -c` with a non-literal program; the program is not a literal | 571 | the stream parser's program was in a variable | the program is an inline single-quoted literal; same output on 23 fixtures (section 7) |
 | 4 | (a) awk program not on the allow-list | 598, 618; 633, 634 | four awk programs that round 2 added (`NR == 1`, the upstream-table reader, `NR <= 10`, `NR <= 20`) | added to the program allow-list; five entries that no longer occur in either file removed |
@@ -391,7 +391,7 @@ Mutants of the mask and of the `shopt` rule (`tools/gate_mask_mutants.py.txt`, r
 gate run on the head's installer and updater; KILLED means the gate did not PASS):
 
 | ID | Mutation | First run | Second run (two needles added) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | control | unmutated copy | PASS | PASS |
 | GM1 | mask any command's multi-line literal (no printf/echo condition) | SURVIVED | KILLED (BLIND) |
 | GM2 | mask to the end of the literal's last line | KILLED (BLIND) | KILLED (BLIND) |
@@ -442,7 +442,7 @@ upstream (a dry run, every fifth time a real install), keeping the whole output 
 `tests/install/test_sigpipe.sh`, three runs per bash:
 
 | bash | run 1 | run 2 | run 3 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 5.0.17 | PASS 67 FAIL 0, rc 0, 149 s | PASS 67 FAIL 0, rc 0, 141 s | PASS 67 FAIL 0, rc 0, 152 s |
 | 5.1.4 | PASS 67 FAIL 0, rc 0, 114 s | PASS 67 FAIL 0, rc 0, 104 s | PASS 67 FAIL 0, rc 0, 113 s |
 | 5.1.16 | PASS 67 FAIL 0, rc 0, 96 s | PASS 67 FAIL 0, rc 0, 94 s | PASS 67 FAIL 0, rc 0, 99 s |
@@ -457,7 +457,7 @@ Every run reports the same counts: yes, PASS 67 FAIL 0.
 `HOME=/nonexistent-home`:
 
 | bash | run | result | seconds | no-push gate, its meta-test | `test_agent` "timeout honoured (< 20 s)" |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 5.3.9 (host) | 1 | RUN_ALL: PASS | 2521 | PASS, META PASS | ok |
 | 5.2.37 | 1 | RUN_ALL: PASS | 2560 | PASS, META PASS | ok |
 | 5.3.9 (host) | 2 | RUN_ALL: PASS | 2387 | PASS, META PASS | ok |
@@ -471,7 +471,7 @@ The per-suite counts are the same in every run.
 Short suites that cover the other changed files, three runs per bash:
 
 | suite | bash | run 1 | run 2 | run 3 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `test_cli_agent_plugins` | host | rc 0, 40 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == | rc 0, 37 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == | rc 0, 38 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == |
 | `test_cli_agent_plugins` | 5.2.37 | rc 0, 37 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == | rc 0, 40 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == | rc 0, 41 s; == cli-agent-plugins summary: 16 passed, 0 failed, 0 finding(s) == |
 | `test_install_cli_agent_plugins_ownership` | host | rc 0, 548 s; PASS H3 installer ignores ambient HELIX_ACTION_OUT_ROOT (prefix) | rc 0, 479 s; PASS H3 installer ignores ambient HELIX_ACTION_OUT_ROOT (prefix) | rc 0, 486 s; PASS H3 installer ignores ambient HELIX_ACTION_OUT_ROOT (prefix) |
@@ -491,7 +491,7 @@ One run per size, host load about 80, informative only, never a verdict (`perf/p
 n R lines per mark:
 
 | n | bytes per mark | base, reflog fetch count 1 (skip path) | head, skip path | base, fetch count 0 (membership path) | head, membership path |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 200 | 14 362 | 324 ms | 140 ms | 7 156 ms | 129 ms |
 | 2 000 | 144 962 | 835 ms | 1 663 ms | 56 672 ms | 1 879 ms |
 | 20 000 | 1 468 962 | 11 451 ms | 14 526 ms | not measured (stopped after about 3 minutes) | 15 662 ms |
@@ -527,7 +527,7 @@ agent proposed a change to the loop (`tr8/other_agent/proposed_test_round8.diff`
 three defects found in it and fixed before landing:
 
 | # | Defect in the proposal | RED on the proposal | Change in a5ee2ab4 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | its lock probe `find /proc/[0-9]*/fd ... \| grep -q .` read find's exit status; find exits non-zero when one `/proc/<pid>/fd` cannot be read (another user's process), so under the file's `pipefail` every lock read as stale, a lock held open included | 3 of 3 (`tr8/red_proposed_probe_pipe_form.txt`) | find's output is captured, then tested (rule (c) of section 6, applied to the test) |
 | 2 | it waited on the process GROUP (`kill -0 -- -PGID`); a member in a group of its own inside the killed session (uutils `timeout` makes one) is invisible to that probe | the group drain reported "drained" (rc 0) with a live `timeout` and `sleep` in their own group (`tr8/red_group_drain_misses_own_group_member.txt`) | `drain_session`: waits, bounded to 30 s, until `ps -s SID` lists no process of the installer's session |
 | 3 | it signalled `-PGID` whatever the group was; a pgid read before `setsid` ran would be the test's own group | not seen: 0 of 200 probes at 0.05 s, host load about 27 (`tr8/pgid_before_setsid_probe.txt`) | the signal goes only to the installer's own group (pgid == pid) |
@@ -546,7 +546,7 @@ reported, the same lock closed is; a session whose leader is gone is not drained
 that member has a group of its own; it is drained once the members are gone):
 
 | bash | run 1 | run 2 | run 3 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | host | PASS 5 FAIL 0 | PASS 5 FAIL 0 | PASS 5 FAIL 0 |
 | 5.0.17 | PASS 5 FAIL 0 | PASS 5 FAIL 0 | PASS 5 FAIL 0 |
 | 5.2.37 | PASS 5 FAIL 0 | PASS 5 FAIL 0 | PASS 5 FAIL 0 |
@@ -555,7 +555,7 @@ Own mutants of the lock probe and of `drain_session` (`tools/tr8_mutants.py.txt`
 must pass first, every anchor occurs exactly once):
 
 | ID | Mutation | host | 5.0.17 | 5.2.37 | First failing needle (host) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | TM1 | probe back to the proposed pipe form (status of find \| grep -q . under pipefail) | KILLED | KILLED | KILLED | stale-lock probe: a lock held open by a live process is not reported (expected [] got [.git/index.lock]) |
 | TM2 | probe never reports a lock | KILLED | KILLED | KILLED | stale-lock probe: the same lock, closed, is reported (expected [.git/index.lock] got []) |
 | TM3 | -lname replaced by -name (fd links never match) | KILLED | KILLED | KILLED | stale-lock probe: a lock held open by a live process is not reported (expected [] got [.git/index.lock]) |
@@ -579,7 +579,7 @@ Runs on frozen clones of a5ee2ab4, under the same scope, `nice` and `env -i` as 
 between 11 and 34 (`tr8/runs/load.log`). `tests/install/test_round8.sh` alone (the chaos loop included):
 
 | bash | run | exit status | result | seconds |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 5.3.9 (host) | 1 | 0 | round8: PASS 91 FAIL 0 | 263 |
 | 5.3.9 (host) | 2 | 0 | round8: PASS 91 FAIL 0 | 261 |
 | 5.3.9 (host) | 3 | 0 | round8: PASS 91 FAIL 0 | 254 |
@@ -590,7 +590,7 @@ between 11 and 34 (`tr8/runs/load.log`). `tests/install/test_round8.sh` alone (t
 `tests/install/run_all.sh --quick` (it runs `test_round8` with its chaos loop):
 
 | bash | run | result | seconds | `test_round8` in this run | `test_agent` "timeout honoured (< 20 s)" |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 5.3.9 (host) | 1 | RUN_ALL: PASS | 2579 | PASS 91 FAIL 0 | ok |
 | 5.3.9 (host) | 2 | RUN_ALL: PASS | 2305 | PASS 91 FAIL 0 | ok |
 | 5.2.37 | 1 | RUN_ALL: PASS | 3010 | PASS 91 FAIL 0 | ok |
@@ -639,7 +639,7 @@ Measured with the review's own probes on both:
   (`tools/notemp_run.sh`, `altpatch/notemp_r1_head_alt.txt`):
 
 | bash | installer | condition | here-string readable (needle) | Z refused, 4 sizes | moved ref seen | changed L seen | unchanged marks proceed |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | host | round 1 (6f28765c) | temporary file writable | yes | 4 of 4 | 4 of 4 | 4 of 4 | 3 of 3 |
 | host | round 1 (6f28765c) | no temporary file | no | 0 of 4 | 0 of 4 | 0 of 4 | 3 of 3 |
 | host | head (1914a91b) | temporary file writable | yes | 4 of 4 | 4 of 4 | 4 of 4 | 3 of 3 |
@@ -746,7 +746,7 @@ and its note) and is replaced by the run above, whose output went to a pipe.
 ## 16. Files in this directory
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `README.md` | this document |
 | `SHA256SUMS` | sha256 of every other file |
 | `altpatch/*` (10 files) | section 14: the review's alternative patch against the head |

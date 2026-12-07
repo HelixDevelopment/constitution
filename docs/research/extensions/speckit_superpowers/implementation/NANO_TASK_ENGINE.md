@@ -221,7 +221,7 @@ file_scope:                          # §11.4.58 PWU file-scope
 ### 2.2 Field Reference
 
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
+| --- | --- | --- | --- |
 | `id` | string | yes | Unique nano-task id within the workspace |
 | `parent` | string | yes | Parent binder task id |
 | `title` | string | yes | One-sentence human-readable summary |
@@ -1612,7 +1612,7 @@ func main() {
 The Superpowers skills map onto nano-task execution as follows:
 
 | Superpowers Skill | Nano-Task Phase | Description |
-|-------------------|-----------------|-------------|
+| --- | --- | --- |
 | `test-driven-development` | RED + GREEN + VERIFY | Drives the per-nano-task TDD cycle |
 | `systematic-debugging` | On FAIL | Activates when any nano-task GREEN fails |
 | `subagent-driven-development` | Parallel groups | Each subagent claims nano-tasks from a group |
@@ -2109,7 +2109,7 @@ func computeKVBudget(modelMaxContext int) (systemPrompt, nanoTask, headroom int)
 ### 12.1 Derivation of the 512-Token Ceiling
 
 | Factor | Tokens | Notes |
-|--------|--------|-------|
+| --- | --- | --- |
 | Model max context (7B class, 4-bit) | 8192 | Qwen2.5-7B-Instruct, Llama-3-8B |
 | System prompt (governance, skills) | 1500 | §11.4 preamble + TDD skill + nano-task spec |
 | Safety headroom | 512 | For unexpected prompt expansion |

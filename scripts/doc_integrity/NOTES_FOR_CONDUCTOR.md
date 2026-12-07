@@ -1,7 +1,7 @@
 # doc-integrity — Notes for the conductor (anchor landing + wiring)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-08 |
 | Last modified | 2026-07-08T08:30:00Z |

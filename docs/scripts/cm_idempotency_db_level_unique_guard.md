@@ -1,7 +1,7 @@
 # cm_idempotency_db_level_unique_guard.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |

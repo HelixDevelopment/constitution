@@ -1,7 +1,7 @@
 # CON-046 round 14: fixer evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-046, PROVISIONAL, gate-logic class (§11.4.289(C)(2)); no live or verified claim |
 | Review fixed | round-13 independent review (NO-GO on head `22c07d7b`), findings R13-1 to R13-8 |
 | Base | `457ff31e` (merge of the round-13 vehicle `22c07d7b` onto main `65ebc179`) |
@@ -12,7 +12,7 @@
 ## Findings and what was done
 
 | Finding | Done | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R13-1 (RVR13-04 survives: the category-C check skipping the first character) | AUTHPOS14: 12 code points (Cf U+200B U+FEFF U+00AD U+202E, Co U+E000 U+F0000 U+10FFFD, Cn U+0378 U+FFFF U+E0FFF, Cc U+0001 U+007F), each at the start, middle and end of `release-mgr` (36 fixtures), all refused. A survey of 22 per-position, slice and predicate variants of the gate's own expression: every one killed by the 12-string AUTHPOS14 shape alone (`a.strip()` is equivalent because the same line refuses `a!=a.strip()`; measured over every C-category whitespace) | `tools/catpos14.py`, `catpos/catpos_new.txt`, `catpos/catpos_r13.txt` |
 | R13-2 (`AIex` waived for `Alex`: casefold before the table) | The gate keeps the caseless skeleton f and also compares the case-preserving UTS #39 skeleton e = f(map(NFD(s))) fixpoint; the two are a union. The claim is not narrowed. Measured with the gate's own functions (`tools/gatefns14.py` loads them verbatim): single-code-point skeleton classes split by the relation 165 (round 13, review form) and 100 (round 13, NFKD form), 0 with the union; false refusals +12 of 38781 distinct name pairs (0.0309%; round 13 refused 4, round 14 refuses 16, e.g. ELIA/ELLA). Usable; header and this file state it | `tools/caseconf14.py`, `tools/falseref14.py`, `measure/caseconf14.txt`, `measure/falseref14.txt`; fixtures CASE14, QNFD14, FTWIN14 |
 | R13-3 (U+2800 and blank-only authorisers waived) | U+2800 maps to nothing; a skeleton that is empty or only whitespace is refused (rc 3). 268 single code points (Lo 4, Mn 263, So 1). OPEN operator question in the gate header: other visible-blank glyphs with a non-empty skeleton (no mechanical rule identifies them; UNCONFIRMED) | `tools/blank14.py`, `catpos/blank_census.txt`; fixture BRAILLE14 |
@@ -26,7 +26,7 @@
 ## RED before, GREEN after
 
 | Check | RED (before) | GREEN (after) |
-|---|---|---|
+| --- | --- | --- |
 | Round-14 suite against the round-13 gate (`runs/red_r13gate.log`, sha256 `eeb61f59…5906`) | the classification vector differs on exactly four fixture keys: BRAILLE14 want `1,1,1,1,0` got `0,0,0,0,0` (R13-3); CASE14 want `1,1,1,1,1,1,1,1,0` got all 0 (R13-2); QNFD14 want `1` got `0` (R13-2); UNBORNBAD14 want `2/1` ×4 got `0/0` ×4 (R13-4); plus 15 lint findings (anchors and code lines the round-13 gate does not have) | the round-14 gate: vector equals want, lints clean (targeted runs below) |
 | AUTHPOS14, FTWIN14, ROUNDS14, CONFDIR14 | not RED on the round-13 gate by design: they kill mutants (RVR13-04, RVR13-01/05/13/15), not a gate defect | the named reviewer mutants are killed in every targeted run |
 | category-C position survey (`tools/catpos14.py`) | `catpos/catpos_r13.txt` | `catpos/catpos_new.txt`: all 22 variants killed by AUTHPOS14 |
@@ -45,7 +45,7 @@ Only the TARGETED set was run (the regex in `tools/targeted14.sh`). The three fu
 - The count line is the suite's own: `mutants: 173` = 158 killed + 13 equivalent with proof + 2 self-tests.
 
 | Log | Head | Locale | Result | raw sha256 | normalised sha256 |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `runs/pre_merge_tg_C.log` | round-14 tree on `457ff31e` (commit `ee2470e3`) | C | killed 158, survived 0, equivalent 13, inconclusive 0, rc 0 | `10012e3c…4bb5` | `0c19e8a1…a5695` |
 | `runs/pre_merge_tg_CU.log` | same | C.UTF-8 | killed 158, survived 0, equivalent 13, inconclusive 0, rc 0 | `f52507e9…3290` | `0c19e8a1…a5695` |
 | `runs/pre_merge_tg_EN.log` | same | en_US.UTF-8 | killed 158, survived 0, equivalent 6, inconclusive 6, rc 1 | `c84d2c1d…ace6` | `bc08bce8…ac68d` |

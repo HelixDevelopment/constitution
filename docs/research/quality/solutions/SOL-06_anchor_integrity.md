@@ -1,7 +1,7 @@
 # SOL-06 — Anchor-Block Integrity Gate (the Propagation-Gate Shape Fix)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:35:00Z |
 | Rank | 7 |
@@ -50,7 +50,7 @@ capture full dotted ids, then GREEN.
 governance files:
 
 | File | Blocks | Findings |
-|---|---|---|
+| --- | --- | --- |
 | CLAUDE.md | 139 | 0 |
 | AGENTS.md | 152 | 0 |
 | QWEN.md | 146 | 0 |

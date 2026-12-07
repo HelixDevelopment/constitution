@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T13:28:58Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Scope** | throughput, rework, waste classes, and the fixes applied |
@@ -13,7 +13,7 @@
 ## 1. The measured result, stated plainly
 
 | Metric | Measured (20 h window) |
-|---|---|
+| --- | --- |
 | Commits | **85** |
 | Of which `fix(...)` | **39 (46 %)** |
 | Reverts | 1 |
@@ -28,7 +28,7 @@
 Files touched in three or more separate commits within 20 h:
 
 | Commits | File | Class |
-|---|---|---|
+| --- | --- | --- |
 | 14 | `scripts/custody/record_custody_pairs.sh` | hand-edited repeatedly |
 | 14 | `docs/custody.db` | generated |
 | 13 | `config/constitution_rules_sweep.tsv` | generated |
@@ -43,7 +43,7 @@ Six of the eight are **build derivatives**. Each agent run regenerates them and 
 ## 3. Root causes and the fix applied to each
 
 | # | Root cause (mechanism, not symptom) | Fix |
-|---|---|---|
+| --- | --- | --- |
 | 1 | No closure discipline: a task can be "done" without moving its item, so the ledger never shrinks and 85 commits look like no progress | Every completed task must close or advance its item in the SAME commit |
 | 2 | Generated artefacts committed per-agent instead of per-sync | Regeneration belongs to the doc-sync wrapper only; agents must not commit derivatives |
 | 3 | Diagnosis written as prose/comments instead of code, so the same defect is re-found each session (the gate-ledger phantoms survived four months as a comment) | A diagnosis must land as a gate or test, never as a comment |

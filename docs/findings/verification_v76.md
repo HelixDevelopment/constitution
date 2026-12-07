@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T12:31:41Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Verified at | 2026-12-07 (session-local) |
 | Repo | `/home/milosvasic/Projects/constitution` |
 | HEAD | `42b06fa4` |
@@ -14,7 +14,7 @@
 ## Result table
 
 | # | Claim | Verdict | Exact command run | Key output line |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | §11.4.294(I) unimplemented; baseline records neither state header nor tag; X2–X5 accepted-unmet | **VERIFIED** (with a minor citation imprecision, below) | `bash scripts/gates/cm_state_tracker_mirror.sh` | `CM-STATE-TRACKER-MIRROR: PASS — 4 violation(s), at the accepted baseline 4 (§11.4.294; ratchet is monotone-decreasing)` |
 | 2 | `context_compactor.sh` is stubs and no compaction; zero tests; zero callers; doc claims §11.4.141 M7 implementation | **VERIFIED** (count is 5 functions, not 4 — see note) | `grep -rn "cc_should_compact\|cc_prune_stale\|cc_summarize\|cc_preserve_governance\|cc_get_context_stats\|context_compactor" tests/ scripts/ --include='*.sh' --include='*.py' \| grep -v 'scripts/token_efficiency/'` | `(no output)` — zero test/caller references outside the defining file |
 | 3 | Benchmarking is RED: `FAIL benchmarking.determinism`, `PASS=5 FAIL=1`, exit 1 | **VERIFIED** (exactly, including the 5/1 split and exit code) | `timeout 900 bash tests/bench/test_retrieval_benchmark.sh` | `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED (or never ran) — a non-deterministic measurement is not evidence` … `benchmarking: PASS=5 FAIL=1`, `EXIT=1` |
@@ -107,7 +107,7 @@ line number `10`, and line 10 of the baseline file is the bare count `4` — the
 `scripts/token_efficiency/context_compactor.sh` declares **five** functions (the claim says four):
 
 | Line | Function | Actual body | Does the work? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 29 | `cc_should_compact` | `local threshold="${1:-50}"; local current_turn="${CC_CURRENT_TURN:-0}"` then `if [ "$current_turn" -gt "$threshold" ]; then return 0; fi; return 1` | **No** — compares an env var to a number; measures no context |
 | 42 | `cc_prune_stale_results` | `echo "Prune results before turn $prune_before"` | **No** — prints an intention, prunes nothing |
 | 55 | `cc_summarize_old_thinking` | `echo "Old thinking blocks summarized to key decisions only"` | **No** — a hardcoded sentence asserting the work instead of doing it |

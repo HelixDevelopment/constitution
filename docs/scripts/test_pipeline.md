@@ -1,7 +1,7 @@
 # `test_pipeline.py` — facade, inbound and reconcile tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

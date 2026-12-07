@@ -1,7 +1,7 @@
 # README badge provenance
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-19 |
 | Last modified | 2026-12-04T16:17:32Z |

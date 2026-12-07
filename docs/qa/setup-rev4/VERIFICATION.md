@@ -1,7 +1,7 @@
 # Verification evidence — `scripts/setup.sh` + `scripts/install.sh` (CON-614)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T20:10:00Z |
@@ -30,7 +30,7 @@ clones nothing), setup set `ADDED=1`, and the rollback then ran `submodule deini
 `rm -rf .git/modules/<rel>` — destroying committed AND uncommitted files while claiming "nothing was installed".
 
 | | BEFORE (`17f2f9a0`) | AFTER (`c5323181`) |
-|---|---|---|
+| --- | --- | --- |
 | message | `✓ added submodules/constitution` then `✗ ref 'does-not-exist' does not exist … nothing was installed` | `✗ submodules/constitution already exists in the project and is not the Helix Constitution: setup will not add a submodule over it and did not touch it; nothing was changed` |
 | exit | 1 | 3 (refused before any add) |
 | directory | **GONE** | EXISTS |

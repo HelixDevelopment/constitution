@@ -1,7 +1,7 @@
 # cm_shell_exec_redirection_scoped_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |

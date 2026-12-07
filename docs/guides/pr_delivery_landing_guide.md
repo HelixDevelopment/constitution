@@ -1,7 +1,7 @@
 # Pull-Request Delivery Landing Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16T20:00:00Z |
@@ -68,7 +68,7 @@ FORM="$(conf landing_form)"         # merge-commit
 The keys `config/delivery.conf` may hold. The account-name gate reads only the two account keys as accounts; it names any other key in a `NOTE` line and never refuses it.
 
 | Key | Source | Values |
-|---|---|---|
+| --- | --- | --- |
 | `mode`, `base`, `pr_remote`, `branch_prefix`, `pr_reviewers`, `landing_form`, `merger`, `protected_branches`, `direct_push_guard`, `shared_single_files`, `tool_written_paths`, `evidence_dir`, `merge_window_hours` | §11.4.297(A) | as the comments in the file state |
 | `author_only_reviewer_policy` | §11.4.297(D)(6) | `report-and-merge` or `report-and-stop` (absent = `report-and-stop`) |
 | `decision_id`, `decision_date`, `decision_id_round2`, `pr_repository`, `pr_assignees`, `own_repositories`, `go_record_location` | extension keys of this repository (operator answer, third round) | free text as documented in the file; `pr_assignees` is an account list |
@@ -239,7 +239,7 @@ git push "$REMOTE" --delete "$B" && git branch -d "$B" && git fetch --all --prun
 
 ```text
 | Upstream | main tip | State |
-|---|---|---|
+| --- | --- | --- |
 | <remote> | <sha> | PRESENT / MIRROR-LAG <tip> / UNREACHABLE |
 ```
 

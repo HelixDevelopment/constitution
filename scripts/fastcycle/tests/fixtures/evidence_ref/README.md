@@ -19,7 +19,7 @@ create and consume — only the BYTES at those paths change, which is exactly
 what ER-002 ("recomputes every component from current bytes") exists to catch.
 
 | Directory | Kind | What changed between create and consume |
-|---|---|---|
+| --- | --- | --- |
 | `er_unchanged/` | golden-good | nothing — `input_a.txt`, `verifier.sh`, `evidence.txt` are byte-identical to what `ref.json` records |
 | `er_changed_input/` | golden-bad | `input_a.txt`'s CURRENT bytes differ from `input_a_as_recorded.txt` (what `ref.json`'s `inputs.root` was computed from) |
 | `er_changed_verifier/` | golden-bad | `verifier.sh`'s CURRENT bytes differ from `verifier_as_recorded.sh` (what `ref.json`'s `verifier_version` was computed from); the declared input is unaffected |

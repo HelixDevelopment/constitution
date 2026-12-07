@@ -1,7 +1,7 @@
 # Skill Activation Manual — `scripts/skill_activation/` (commands, manifest, claims, budget gate, exit codes)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -48,7 +48,7 @@ source, so it stays listed and re-activatable.
 ## 2. Pieces
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `skill_activate.sh` | The CLI. Seven commands: `list`, `status`, `activate`, `deactivate`, `prune`, `session-init`, `gc`. |
 | `skill_activation_lib.sh` | The library every other piece sources: paths, session identity, manifest parsing, claims, pool discovery, prune policy. |
 | `resolve_engine.sh` | Locates the engine on hosts **with** or **without** the constitution submodule; exits 3 when it cannot. |
@@ -63,7 +63,7 @@ source, so it stays listed and re-activatable.
 All of it is host-local and gitignored, because it describes *this* checkout on *this* host:
 
 | Path (relative to the project root) | Content |
-|---|---|
+| --- | --- |
 | `.claude/skills/` | **The active set.** Membership of this directory *is* the live surface. |
 | `.claude/.skill-activation/claims/<skill>/<session-id>` | One claim file per (skill, session). Line 1 is the session's config dir (the liveness key), line 2 the UTC claim time. |
 | `.claude/.skill-activation/pool/` | The **attic**: demoted real directories, plus symlinks planted for demoted links whose name resolves in no other source. Also a pool source (lowest precedence). |
@@ -133,7 +133,7 @@ effect at the next session start.** Deactivation does not hot-unload.
 The default policy (see §6). Every non-core entry in the active directory is considered:
 
 | Situation | Action | Message |
-|---|---|---|
+| --- | --- | --- |
 | declared core | skipped silently (stays active) | — |
 | another live session holds a claim | claim restored, **kept active** | `KEPT: NAME — claimed by another live session: …` |
 | symlink, name resolvable in a pool source | link removed | `PRUNED: NAME (link removed; target untouched, still activatable)` |
@@ -253,7 +253,7 @@ Budgets **both** render modes, so an upstream switch to description-eager render
 instead of costing ~14× silently. Limits are consumer DATA:
 
 | Variable | Default |
-|---|---|
+| --- | --- |
 | `HELIX_SKILL_BUDGET_NAME_BYTES` | `4096` |
 | `HELIX_SKILL_BUDGET_DESC_BYTES` | `24576` |
 
@@ -266,7 +266,7 @@ which mode blew the budget and what to do about it. Byte accounting per skill is
 ## 10. Exit codes (all pieces)
 
 | Piece | 0 | 1 | 3 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `skill_activate.sh` | success (including "nothing to do" and every prune outcome) | failure with an explicit reason on stderr | — |
 | `skill_budget_gate.sh` | PASS | budget exceeded | — |
 | `resolve_engine.sh` | engine directory printed on stdout | — | engine absent |
@@ -289,7 +289,7 @@ for refusals that keep the previous state, `skill-activation: ` for informationa
 ## 12. Related documents
 
 | Document | Why |
-|---|---|
+| --- | --- |
 | [Skill Activation Guide](../guides/skill_activation_guide.md) | shrink a session's surface, and prove it |
 | [Skill Activation FAQ](../faq/skill_activation_faq.md) | refused deactivate, kept-active prune, mode C, why `list` is not empty |
 | `scripts/skill_activation/README.md` | the measured byte/token figures behind the design |

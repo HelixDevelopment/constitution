@@ -1,7 +1,7 @@
 # Jev Decision Layer — FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 8 |
 | Created | 2026-10-23 |
 | Last modified | 2026-11-17T03:25:18Z |

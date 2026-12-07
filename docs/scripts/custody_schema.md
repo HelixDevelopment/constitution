@@ -1,7 +1,7 @@
 # custody_schema.sql
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T18:44:24Z |

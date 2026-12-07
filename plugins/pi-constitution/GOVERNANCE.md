@@ -1,7 +1,7 @@
 # pi-constitution — Constitution Compliance Traceability
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
@@ -45,7 +45,7 @@ project's local tree.
 all upstreams, merge to main, bump consumer pointer, post-merge validation.
 
 | Requirement | Plugin compliance | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Fetch + pull all remotes before edit | Plugin commits follow this workflow; documented in GOVERNANCE + INSTALL | `git log` on `plugins/pi-constitution/` shows task-branch commits pushed to all remotes before main merge |
 | Commit inside submodule first | All plugin changes committed inside `submodules/constitution` | `plugins/pi-constitution/*` files are under `submodules/constitution/` |
 | Push to ALL upstreams | Verified: all 10 Constitution remotes received `ecfb6339` on `main` | Remote tracking confirmed at `ecfb6339` for codeberg, gitflic, github_helixdevelopment, github_vasic_digital, gitlab_helixdevelopment1, gitlab_vasic_digital, gitverse, m3w, origin, upstream |
@@ -61,7 +61,7 @@ all upstreams, merge to main, bump consumer pointer, post-merge validation.
 submodule commits first.
 
 | Requirement | Plugin compliance | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Submodule is an equal codebase | `plugins/pi-constitution/` is a full Pi extension with manifest, implementation, docs, tests | Complete extension tree under `submodules/constitution/plugins/pi-constitution/` |
 | Changes propagate through submodule commits | Plugin committed on task branch inside submodule, pushed, merged, then consumer pointer bumped | `6e48cb7c` → `b8650530` (merge) → `ecfb6339` (main on all remotes) → player `cf960b7` |
 | No nesting of own-org repos | Plugin has no submodules of its own | `plugins/pi-constitution/.gitmodules` does not exist |
@@ -73,7 +73,7 @@ submodule commits first.
 **Anchor:** Every owned submodule ships a `helix-deps.yaml` declaring its deps.
 
 | Requirement | Plugin compliance | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Ship `helix-deps.yaml` | pi-constitution has no own-org submodule dependencies (`deps: []`) | The Constitution submodule root ships `helix-deps.yaml`; pi-constitution is a plugin directory within it, not a separate submodule |
 | Manifest is the bridge | No nested dependencies to bridge | N/A — no deps |
 
@@ -84,7 +84,7 @@ submodule commits first.
 **Anchor:** After any constitution pull, run full-project + recursive validation.
 
 | Requirement | Plugin compliance | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Validation sweep available | `pi-constitution-doctor` provides the Constitution-specific portion of the sweep | Doctor checks submodule presence, governance files, mandate sections |
 | Failures are directed | Each triage error names the code, message, and next command | Triage messages include `details.code`, `details.message`, `details.nextCommand` |
 | Failures block canonical treatment | `session_start` status reflects unhealthy state; peer gate blocks operations | `ctx.ui.setStatus("constitution", "Constitution: N issue(s)")`; `tool_call` returns `block: true` |
@@ -96,7 +96,7 @@ submodule commits first.
 **Anchor:** Only universal additions belong in the constitution submodule.
 
 | Classification | Reasoning |
-|---|---|
+| --- | --- |
 | Universal | The Pi binding for Constitution governance is a universal concern: every project that consumes the Constitution via Pi benefits from the same audit + guard behavior |
 | Not project-specific | No FUSE-player-specific logic; no music-player domain knowledge; purely governance plumbing |
 
@@ -107,7 +107,7 @@ submodule commits first.
 **Anchor:** Every claim of working/passing/verified must cite machine-created, machine-verifiable evidence.
 
 | Claim | Evidence |
-|---|---|
+| --- | --- |
 | "Constitution governance is healthy" | `pi-constitution-doctor` structured result: `errorCount: 0`, `verifiedCount: 8`, all governance files present, all mandate sections present |
 | "Submodule present at HEAD ecfb6339" | `git rev-parse HEAD` output captured in `structuredContent.submoduleHead` |
 | "All 10 remotes have ecfb6339" | `git fetch --all` + `git rev-parse <remote>/main` confirmed `ecfb6339` for every remote |
@@ -119,7 +119,7 @@ submodule commits first.
 **Anchor:** Document what is NOT proven, with no escape hatches.
 
 | What is proven | What is NOT proven | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Submodule is present on disk | Submodule content matches upstream tip exactly | Drift between `gitlink` and submodule HEAD is covered by `CM-DEPENDENCY-POINTER-PREFLIGHT-FAIL-CLOSED` (§11.4.233(G)), not by this plugin |
 | Governance files exist | Governance file content is correct | Content correctness is the Constitution maintainer's responsibility; this plugin only checks presence + mandate-section references |
 | Mandate sections are referenced | Mandate sections are correctly implemented | Reference ≠ implementation quality |
@@ -133,7 +133,7 @@ No `--skip-*` flags exist. No escape hatch.
 ## Traceability matrix
 
 | Constitution anchor | Anchor title | Plugin file(s) | Compliance evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | §11.4.2 | Recorded-evidence requirement | `pi-constitution.ts` (audit + sendMessage) | `pi-constitution.audit` / `pi-constitution.triage` custom messages |
 | §11.4.6 | Honest limits | `GOVERNANCE.md` (this file, §Honest Limits) | Limits table above |
 | §11.4.17 | Universal-vs-project classification | `GOVERNANCE.md` (Classification) | Universal classification justified |

@@ -9,7 +9,7 @@
 **Source-side fix (Phase 39.EN, REQUIRES_REBUILD per §11.4.51 file-class matrix — vendor XML is /vendor partition read-only post-flash):**
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `vendor/rockchip/common/vpu/etc/media_codecs_c2_rk3588.xml` | Add `enabled="false"` to `<MediaCodec name="c2.rk.avc.encoder" type="video/avc">` block at line 145 + insert ATMOSphere Fix #135 §BJ Phase 39.EN comment block above (mirror Fix #94 decoder pattern at lines 22-32) |
 | `vendor/rockchip/common/vpu/etc/media_codecs_performance_rk3588.xml` | Comment out `<MediaCodec name="c2.rk.avc.encoder" ... update="true">` block at line 51 — perf measurements meaningless for disabled codec |
 

@@ -1,7 +1,7 @@
 # git-env census drift — CON-653 (2026-12-06)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-653 (`Bug`, `Queued`) — the census drift, NOT CON-402 |
 | Measured on | head `549451ce962ef8ceb549de2330d68f487d58cc96` (and again on `481f95f0`) |
 | Verdict | REPRODUCED LIVE — the census of this tree FAILs: 171 unscrubbed members |
@@ -25,7 +25,7 @@ tracked writers are members), so the instrument is not blind — the tree is gen
 ## Composition of the 171
 
 | Kind | Count |
-|---|---|
+| --- | --- |
 | mentions git, no file-level scrub and no exemption row | 113 |
 | real git writer, no file-level scrub | 46 |
 | python scrub in the ineffective (not top-level `_ge_os.environ.pop`) form | 4 |

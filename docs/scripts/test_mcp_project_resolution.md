@@ -1,7 +1,7 @@
 # test_mcp_project_resolution.sh — CodeGraph MCP project resolution tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:20:00Z |
@@ -27,7 +27,7 @@ without a diagnostic.
 ## Cases
 
 | Case | Asserts |
-|---|---|
+| --- | --- |
 | T01 | launched from `/tmp` with no hints → resolves via the **wrapper's own location** |
 | T02 | `$CODEGRAPH_MCP_PROJECT` wins |
 | T03 | `$CLAUDE_PROJECT_DIR` wins over the wrapper's own location |

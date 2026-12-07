@@ -1,7 +1,7 @@
 # suite_verdict_set_check_mutation_test.sh — the §1.1 proof of the rule table: no rule without a fixture, no fixture without a mutant
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:29:00Z |

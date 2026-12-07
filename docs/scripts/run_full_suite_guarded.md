@@ -1,7 +1,7 @@
 # run_full_suite_guarded.sh — full suite behind the heavy-suite limiter
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:40:00Z |
@@ -53,7 +53,7 @@ drop-in replacement for the direct call.
 Configuration:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `HEAVY_SUITE_SLOTS` | `2` | max concurrent heavy suites |
 | `HEAVY_SUITE_WAIT_S` | `900` | how long to wait for a slot before refusing |
 | `HEAVY_SUITE_LOCK_DIR` | `$XDG_RUNTIME_DIR` / `/tmp` | slot directory root |
@@ -61,7 +61,7 @@ Configuration:
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0..124` | the suite's own status, passed through unchanged |
 | `75` | **NOT RUN** — no slot freed in time (host pressure) |
 | `2` | limiter configuration error |

@@ -1,7 +1,7 @@
 # cm_dataflow_diagram_per_service_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -39,7 +39,7 @@ bash scripts/gates/cm_dataflow_diagram_per_service_mutation_test.sh --root /path
 ## Cases
 
 | Case | Mutation (the condition changed) | Expected |
-|---|---|---|
+| --- | --- | --- |
 | C1 | none — unmodified ground truth | PASS (0), positive control |
 | C2 | a declared service renamed out of the flow block (`scripts/badges` → `scripts/renamed-away`) | FAIL (1) |
 | C3 | every edge operator removed | FAIL (1) |

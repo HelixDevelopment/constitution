@@ -1,7 +1,7 @@
 # enable_prompt_caching.md — §11.4.141 Measure M1 (prompt-cache the governance prefix)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -132,7 +132,7 @@ not claim a warm cache you cannot observe.
 ## 4. Verification + reversal summary
 
 | Agent | Enable | Confirm warm | Reverse |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Claude Code | native (keep prefix stable) | `cache_read_input_tokens>0` on 2nd governance turn | run cold / inject pre-breakpoint volatile (=§1.1 mutation) |
 | SDK driver | `cache_control:{type:ephemeral}` on the system governance block | 2nd identical-prefix request `cache_read>0` | drop `cache_control` / vary the prefix |
 | Gemini / Qwen | API-key auth + stable systemInstruction | `cachedContentTokenCount>0` (or honest SKIP) | non-API-key mode / vary system prompt |

@@ -429,7 +429,7 @@ gate (§11.4.50), and captured evidence (§11.4.69). The engine stays project-ag
 Extend the Docs Chain node-kind enum (CONFIG_SCHEMA §3.1) with:
 
 | New node kind        | Role | Direction | "content hash" is… |
-|----------------------|------|-----------|--------------------|
+| --- | --- | --- | --- |
 | `git_submodule`      | one physical checkout of a submodule at a path | input + derived | canonical of `(remote-URL, current-branch, HEAD-SHA, tracking-branch, dirty?, init-state)` |
 | `git_superproject`   | a hosting repo (main repo, or a parent submodule) | input + derived | canonical of `(recorded gitlink SHAs of its children + its own branch/HEAD)` |
 | `git_remote_ref`     | a mirror's branch tip (sink-side, read via `git ls-remote`) | sink | the remote SHA reported by `ls-remote` |
@@ -438,7 +438,7 @@ Extend the transform builtins (CONFIG_SCHEMA §5.1) with a **git-adapter family*
 builtins in a new `internal/gitsync` package, so the engine stays self-contained and testable):
 
 | New builtin | Maps | Effect |
-|-------------|------|--------|
+| --- | --- | --- |
 | `git-fetch-all`        | `git_submodule → git_submodule` | `git submodule sync --recursive` + `git fetch --all --prune --tags`; recompute node hash |
 | `git-merge-onto-main`  | `git_remote_ref → git_submodule` | §11.4.113 6-step: base=latest main tip, merge local, ff-only (never force) |
 | `git-commit-branch`    | `git_submodule → git_submodule` | ensure on tracking branch (R1), stage ONLY declared paths (never `-A`, R6), commit |

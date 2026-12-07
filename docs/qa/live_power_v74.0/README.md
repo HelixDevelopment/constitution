@@ -36,7 +36,7 @@ verified byte-identical to its pre-test baseline after every mutating step.
 ## Verdicts
 
 | Feature | Exact command (cwd) | Exit | Verdict | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Git hooks installed | `ls -l .git/hooks` (consumer) | 0 | PASS — `post-merge` only, sha256 identical to source; submodule `post-checkout` | `raw/01_hooks_inventory.log` |
 | Commit-time hook fires | `git commit --only docs/README.md -m …` | 0 | NONE INSTALLED — no `pre-commit`/`commit-msg`; fires nothing by design | `raw/01a_commit_hooks.log` |
 | `post-merge` fires under git | `git merge --no-ff` moving the constitution gitlink (linked worktree, shared hooks) | 0 | PASS — hook's own `[post-merge] WARNING:` captured | `raw/01c_postmerge_control.log` |

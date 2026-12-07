@@ -1,7 +1,7 @@
 # D15 decision note — TOON suites vs the absent `toon_format` prerequisite
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:35:00Z |
@@ -32,7 +32,7 @@ Not done here — a blanket `|| skip` is exactly what CON-661 forbids."
 ## What was measured (2026-12-05, this host)
 
 | measurement | result |
-|---|---|
+| --- | --- |
 | `import toon_format` under the real `$HOME` | present — `/home/milosvasic/.local/lib/python3.14/site-packages/toon_format` (v1.2.0) |
 | all six suites, real `$HOME` | **all green**: unit 185, property 1601, security 366, determinism 33, integration 28, perf 5 — no skips |
 | all six suites, runner-style isolated `$HOME` (+ `PYTHONUSERBASE`) | `test_unit` 39/54, `test_property` 1/400, and **four suites crash** with an uncaught `ToonUnsupportedError` (`toon_unavailable`) instead of reporting any verdict |

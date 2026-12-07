@@ -1,7 +1,7 @@
 # Destructive-Path Safeguard Manual — the PreToolUse guard and `safe_rm_rf`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-10-24 |
 | Last modified | 2026-10-27T09:00:00Z |
@@ -32,7 +32,7 @@ Related: [guide](../guides/destructive_path_safeguard.md) · [FAQ](../faq/destru
 ## 1. What the two layers are
 
 | Layer | File | Runs when | Protects |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Hook (static scan) | `scripts/hooks/guard-destructive-paths.py` | Before a Claude Code tool call, if the operator registered it | Bash commands, and shell-like files written with Write, Edit or MultiEdit |
 | Runtime helper | `scripts/lib/safe_rm.sh` | When a script calls `safe_rm_rf` | Only the calls routed through it |
 
@@ -126,7 +126,7 @@ flowchart TD
 Source: the module docstring and `run()` in the guard. `hard = ("P", "X")` in `run()`: those two classes block even when a marker is present.
 
 | Class | Meaning | Overridable | Example (reproduced 2026-10-24) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | P | Protected target. The target, resolved from literals and the real `$HOME` only, is `/`, a system directory, `/home`, a user home, the home directory, a protected child of it, or a glob that can match one. Applies to a recursive delete, recursive permission change, `find -delete`/`-exec`, `rsync --delete` and `mv`. | No | recursive delete of `/home`: rc 2, "targets a system directory (/home)" |
 | X | Unparsable, too deep, or not inspectable. The text cannot be parsed reliably (unterminated quote, `$(`, backtick or heredoc) and it contains a destructive command; or the degraded check (section 9, item 11) found a recursive or forced delete it cannot judge, or a hidden command word used with a recursive or force flag or a protected path; or the guard itself failed, or the command or content is not a string. Fails closed. | No | a recursive delete with an unterminated `"`: rc 2, "cannot be parsed reliably (unterminated quote)" |
 | H | HOME reassigned from an expansion that can be empty or tainted, then a destructive command runs under it. This is the incident. | Yes | the incident script: rc 2, class H |
@@ -180,7 +180,7 @@ Behaviour (source header and code, plus the sandbox run of 2026-10-24):
 Environment variables:
 
 | Variable | Format | Default | Effect |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `SAFE_RM_EXTRA_HOMES` | colon-separated absolute directories | none | Treated exactly like `$HOME` (equal, ancestor and protected-child checks). Lets a test use a fake home without reassigning `HOME`. No glob expansion; a relative entry or a glob character is a config error. |
 | `SAFE_RM_EXTRA_HOME_ROOTS` | colon-separated absolute directories | none | Directories whose direct children are user homes, like `/home` and `/Users` (always included, with their resolved forms). |
 | `SAFE_RM_MIN_DEPTH` | non-negative integer, no leading zeros, at most 3 digits | 3 | Shallowest accepted path, counted in components. A path strictly below the temp root gets a depth bonus when the temp root is `/tmp`, `/var/tmp` or at least two components deep and not itself a listed path; the bonus is withheld when the temp root is, or is an ancestor of, a home or a home root. Empty value falls back to 3. |
@@ -208,7 +208,7 @@ bash scripts/gates/cm_guard_class_p_not_overridable_mutation_test.sh
 ## 8. Troubleshooting
 
 | Symptom | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | A command is blocked with class P | The target is, or can glob to, a protected path | Fix the path. No marker helps. |
 | Blocked with class V and the variable looks set | The guard did not see a guard it accepts (`${VAR:?}` or a leave-on-fail test) before use, or the variable came from `$1`, `$@`, `read` or `mapfile` input, a `for` loop over unknown words, indirect expansion or `$(...)` | Write `"${VAR:?message}"` at the use. |
 | Blocked with class H | `HOME` assigned from an expansion that can be empty, then a delete under it | Build the fake home with `mktemp -d`, check it, or use `SAFE_RM_EXTRA_HOMES` in tests. |

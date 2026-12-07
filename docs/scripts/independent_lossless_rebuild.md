@@ -1,7 +1,7 @@
 # independent_lossless_rebuild.py — prove a Status-summary move lossless without importing the tool that did it
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:26:00Z |

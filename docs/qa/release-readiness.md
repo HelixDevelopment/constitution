@@ -1,7 +1,7 @@
 # Release readiness — helixconstitution-v73.5 (next tag)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-03T20:58:38Z |
 | Last modified | 2026-12-03T22:43:53Z |
@@ -74,7 +74,7 @@ still owed and rides into `v73.5` (row 4 below).
 Run on the snapshot above. "Observed" quotes the line the command printed.
 
 | # | Gate | Exact command | Status | Observed |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Upstream parity (`§11.4.299`) | `bash scripts/sync/verify_upstream_parity.sh --repo . --timeout 8` | **FAIL** (exit 1) | `RESULT: BEHIND-OR-DIVERGED (9 finding(s), 0 undetermined) -- exit 1` — all nine upstreams `BEHIND ... tip 369d8f129bcd511d12cdb41baae370760fcd05f6, push owed (fast-forward)` while local `main` was `22fd0ef0` |
 | 2 | Constitution submodule latest (`§11.4.299(H)`) | `bash scripts/sync/verify_constitution_latest.sh --root .` | **CANNOT-DETERMINE** (exit 2) | `RESULT: CANNOT-DETERMINE (submodules/constitution not initialised) -- exit 2` — this repository *is* the constitution, so the check has no subject here; it is a consumer-side gate, not a pass |
 | 3 | Full-suite manifest | `bash scripts/run_full_suite.sh --verify-manifest` | **FAIL** (exit 3) | `RESULT: MANIFEST-MISMATCH (2 problem(s); nothing was run)` — `tests/update/reads_keys.sh: excluded row needs a 'reason: <category>: <why>' note`; excluded set differs from `config/full_suite_excluded.lock` (added `tests/jev_live/lib.sh`, `tests/jev_live/run_matrix.sh`, `tests/update/reads_keys.sh`); `census: ... sh/entry=428 ... total=1125` |
@@ -146,7 +146,7 @@ this section records the CURRENT verdicts; where the two disagree, THIS section 
 above are kept as the history of what was found.
 
 | gate | then | now | why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | badge computer `--check` | FAIL MISMATCH | **PASS** (`README badge row matches the computed row`) | the duplicate tool was deleted and the row regenerated with the canonical computer |
 | §11.4.299 upstream parity | exit 1, 9 × `BEHIND` | **PASS** (`RESULT: every upstream carries the sha -- exit 0`) | pushed after every landing; re-verified each time |
 | zero-findings ratchet | `RATCHET_SNAPSHOT_MISSING` | **PASS** (live 1311 = ceiling 1311) | the sweep and its brownfield snapshot landed |
@@ -160,7 +160,7 @@ above are kept as the history of what was found.
 Unchanged and honestly NOT green:
 
 | gate | state | why it cannot be closed by an agent |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.40 full-suite retest | **NOT RUN** | the suite refuses to start on the excluded-set mismatch, and the retest is hours long — `docs/qa/release-runbook.md` step 2 |
 | §11.4.209 independent reviews | **OWED** | decision D20 forbids the claude-native aliases the pin requires |
 | `tests/update` full scenario sweep | **UNCONFIRMED** | does not finish inside a 1 500 s bound on this loaded host |
@@ -192,7 +192,7 @@ time was 600 and is 601 after filing CON-636. The count moves; the invariant `va
 ### The full-suite retest: two runs, neither green, both diagnosed
 
 | run | tree | outcome |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `bedef1f8` | FAILED — *"identity changed during the run"*: **I committed while it ran** (my own D28 commit). Self-inflicted; the runner was right to refuse. |
 | 2 | `97e7edad` | FAILED — *"identity changed during the run after test_codegraph_mcp_preflight.sh"*: something **staged `.claude/settings.local.json`** into the index. `.claude/` had zero tracked files, so it is personal agent state; it is now gitignored (§11.4.30). |
 

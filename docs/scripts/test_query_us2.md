@@ -1,7 +1,7 @@
 # `test_query_us2.py` — the queryable-metadata tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

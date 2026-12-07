@@ -1,7 +1,7 @@
 # Agent / extension / tooling stack conflict audit — 2026-12-05 (CON-653)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:21:32Z |

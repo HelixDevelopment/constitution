@@ -1,7 +1,7 @@
 # live_artifact_target.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:47Z |
@@ -75,7 +75,7 @@ The target answers exactly the three `key=value` lines the custody harness reads
 (`scripts/custody/record_custody_pairs.sh --runtime-probe`):
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `target=` | This process's identity, **read at answer time**: pid, its own executable path and content hash, host and boot id from `/proc`, and the deployment root it owns. |
 | `fingerprint=` | sha256 of the artifact currently installed in the deployment root. |
 | `guard_cmd=` | The command that runs the guard against that installed artifact. |
@@ -117,7 +117,7 @@ unguarded recursive delete lives here (§11.4.287).
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Clean stop. |
 | 2 | Usage or environment error (bad arguments, root not writable, socket unusable, deploy refused). |
 

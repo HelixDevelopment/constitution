@@ -1,7 +1,7 @@
 # pr_landing_check — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:04:00Z |

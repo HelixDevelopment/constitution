@@ -1,7 +1,7 @@
 # con041_backup_refusal_leaves_no_state_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:09:04Z |

@@ -1,7 +1,7 @@
 # cm_installer_snippets_consistent_mutation_test.sh — the §1.1 proof that every published install snippet is the same canonical one
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:23:00Z |

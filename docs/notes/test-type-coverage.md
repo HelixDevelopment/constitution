@@ -1,7 +1,7 @@
 # Test-type coverage matrix (§11.4.27)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T13:48:11Z |
@@ -414,7 +414,7 @@ discipline, §11.4.226). Measured before this change with the runner's own plan 
 **614 RUN / 484 SKIPPED-heavy**, with one cheap representative of each type in the default set:
 
 | type | row | why this one | measured wall |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `performance` | `tests/toon/test_perf.py` | the fastest of the 7 perf rows (the representative this matrix names first) and the one that asserts real budgets: a 1311-row ledger encode + decode against a 5000 ms budget with a scaling ratio check. 0.71 s, so the default run stays affordable | 0.71 s |
 | `benchmarking` | `tests/bench/test_benchmarking_mutations.sh` | the registered ENTRY point measures 450 s at its declared `n=3` / 20 s Lumen budget (420 s of that is 21 Lumen calls that all report `BLOCKED`), so it stays `heavy`; the mutation row already runs that same entry point TWICE (control + mutant) in ≈44 s and adds the determinism cases, i.e. it is the cheapest row that really executes the benchmark | 43.8 s |
 

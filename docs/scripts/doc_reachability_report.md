@@ -1,7 +1,7 @@
 # `doc_reachability_report.py` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:17:23Z |
@@ -68,7 +68,7 @@ python3 scripts/testing/doc_reachability_report.py --root /path/to/project --rep
 Exit codes:
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | every in-scope document is reachable (or `--check` is within `--max-orphans`) |
 | 1 | orphans found (in `--check`: more than `--max-orphans`) |
 | 2 | configuration error — no root, entry document missing or escaping the root, no in-scope document matched, unknown argument, or a **BLIND** walk |

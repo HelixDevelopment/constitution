@@ -1,7 +1,7 @@
 # install_agent_extensions.sh — wire this repository's extensions into every agent on the host
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:09:55Z |

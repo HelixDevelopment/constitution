@@ -1,7 +1,7 @@
 # `test_transport_chaos.py` — the transport error-identity chaos suite
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:10:40Z |

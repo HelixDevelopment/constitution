@@ -1,7 +1,7 @@
 # token_efficiency_lib.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-17 |
 | Last modified | 2026-12-04T14:04:22Z |
@@ -22,7 +22,7 @@ for token-efficient operations.
 ## Functions
 
 | Function | Purpose | Example |
-|---|---|---|
+| --- | --- | --- |
 | `te_status_line` | Terse one-line status | `te_status_line "Build started"` |
 | `te_batch_read` | Read multiple files, return summary | `te_batch_read file1.md file2.md` |
 | `te_cached_grep` | Grep with result caching | `te_cached_grep "pattern" "file.sh"` |

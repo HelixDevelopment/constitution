@@ -1,7 +1,7 @@
 # Round 9 mutants of `scripts/jev/jev-place.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -26,7 +26,7 @@ Snapshots: every mutant ran on s3 except O9-13, CTRL and the two composites, whi
 producer is unchanged, so the mutants are the same files).
 
 | Mutant | Change | Verdict | Suites run | Killing row (first FAIL line, truncated) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CTRL | CONTROL: the T_START-frozen base, no change (must survive every suite) | survived | r9 r8 r7 r6 pl | - |
 | RV01 | lease_json: heartbeat_at / heartbeat_mono stamped with the process-start clocks | survived | r9 r8 r7 r6 pl | - |
 | RV02 | obs_locked: health.at stamped with the process-start clock | killed | r9 r8 | FAIL - P93a health.at and the record's evaluated_at are the time of the post-start observation (expected [ok 1700000538 1700000538] got [ok 1700000000 |

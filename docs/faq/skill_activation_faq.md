@@ -1,7 +1,7 @@
 # Skill Activation FAQ — why a deactivate was refused, why a prune said KEPT ACTIVE, and what exit 3 means
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -92,7 +92,7 @@ No — it is a refusal that keeps the previous state, which is the safe directio
 leaves the skill **active**) in four situations, each with its own message:
 
 | Message contains | Reason |
-|---|---|
+| --- | --- |
 | `claimed by another live session` | reference counting (§11.4.119/§11.4.176): one session never strips a skill another is using |
 | `attic already holds an entry of that name` | never clobber preserved content (§9.2) |
 | `demotion to attic failed` | the move failed or landed unreadable — it was reverted |

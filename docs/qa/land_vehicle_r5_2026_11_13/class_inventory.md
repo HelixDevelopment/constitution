@@ -1,7 +1,7 @@
 # land_vehicle.sh round 5: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -34,7 +34,7 @@ Three members were not in the review. The inventory found them, they were measur
 ## Instruments (with control needles, §11.4.273)
 
 | Instrument | Result | Positive control | Negative control |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `git help --config` (git 2.53.0): every config variable git documents | 979 variables in 94 sections | `log.showSignature` found 1 time; `pull.twohead` found 1 time | `fake.zzNeedle` found 0 times |
 | `strings $(command -v git)` matched against `^GIT_[A-Z0-9_]+$`: environment names | 167 names | `GIT_TEMPLATE_DIR` found 1 time; **`GIT_DIR` found 0 times** | `GIT_ZZ_NEEDLE` found 0 times |
 | `grep -nE '\bg [a-z-]+'` over the lander: every git call against the clone | each call site listed in class C below | `g push` occurs exactly once (SH0 asserts this) | not applicable |
@@ -44,7 +44,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ## Class A: check, then use (the clone or an input can change in between)
 
 | # | Member | Check | Use | How round 5 binds check and use | Test |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | A1 | the bundle file | sha256 of `--bundle` | bundle verify, list-heads, fetch | the bundle is copied into the clone's `.git`, the COPY is hashed again, and only the copy is used from then on | T6, T7, R5-BUNDLE-COPY |
 | A2 | a remote's URL and config (F1/R04b) | `--remotes-file` at start-up | fetch, ls-remote, push | `assert_remote` runs immediately before EVERY fetch, ls-remote and push. It checks the fetch URLs (`get-url --all`, so `insteadOf` counts), the push URLs (`get-url --push --all`, so `pushurl` and `pushInsteadOf` count) and every `remote.<name>.*` key in any config file against an allow-list. A refusal in the middle of the push loop names the remotes this run already pushed the checked main to (`ar_note`) and pushes no further remote. Residual window: see the boundaries below | R5-R04b, R5-RB, R5-F1g (a global `insteadOf` at prepare: refused before the first fetch), V14, R5-RM31 |
 | A3 | clone main at publish (F1/R04, K01) | trailer checks on the commits after the base | push, read-back | main is read ONCE (`local_main`). Both trailer checks run on `local_main`. The push sends `<local_main sha>:refs/heads/main`, never the name `main`. The read-back compares with `local_main`. Main is read again after the read-back; if it moved, publish exits 1 | R5-K01, SH0 |
@@ -61,7 +61,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ## Class B: minting an id, and showing it is new
 
 | # | Member | Rule in round 5 | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | B1 | canonical form (F10) | `^<KEY>-(00[1-9]\|0[1-9][0-9]\|[1-9][0-9]{2,})$`, the engine's `%s-%03d` form (measured in round 4). `CON-0100`, `CON-07` and `CON-77` are refused wherever an id is read | R5-F10, S5g, S5g-b |
 | B2 | a placeholder used as a real id (F3) | a value matching `--placeholder-re` is refused as the mint's id, as `--item-id`, and in every trailer check (prepare's post-checks, prepare's final range, both publish checks) | R5-F3b, R5-F3c, R5-F3d, V3b |
 | B3 | newness against tracker files (F2a, F2c) | EVERY blob at main before the mint whose path matches `LANDER_TRACKER_PATHS` is searched (added, modified and untouched files alike) | R5-F2a, R5-F2c |
@@ -78,7 +78,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ### Environment
 
 | Variable | Disposition | Reason |
-|---|---|---|
+| --- | --- | --- |
 | every `GIT_*` name not listed below | removed at start-up | none of them may select another repository, index, work tree, object store, namespace, template, config injection (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`), trace, attribute source or replace-ref base |
 | `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM` | kept | the caller's choice of config FILES (their contents are class C config, below) |
 | `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_SSH_VARIANT`, `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT` | kept | transport authentication (boundary) |
@@ -92,7 +92,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ### Config, by section (all 94 sections of `git help --config`)
 
 | Sections | Read by a command the lander runs? | Disposition |
-|---|---|---|
+| --- | --- | --- |
 | `core` | yes | pinned: `hooksPath=/dev/null`, `fsmonitor=false`, `attributesFile=/dev/null`, `excludesFile=/dev/null`, `autocrlf=false`, `eol=lf`, `sparseCheckout=false`, `useReplaceRefs=false`, `commentChar=#`, `sharedRepository=false` (N3), `untrackedCache=false`, `checkStat=default`. Plus `--no-replace-objects` and `--literal-pathspecs`. `core.worktree` and `core.bare` are overridden by explicit `--git-dir`/`--work-tree`. `fileMode`, `symlinks`, `ignoreCase` are written by `git init` into the clone's local config and win over the global file. `sshCommand`, `askPass`: transport (boundary) |
 | `init` | yes | `--template=`, `-b main`, `--object-format`, `--ref-format=files` (F6) |
 | `merge`, `pull`, `branch` | yes (merge) | **N1, new, measured**: `pull.twohead=ours` and `branch.main.mergeOptions=-s ours` each made `git merge` drop the vehicle's content while the merge commit had the right parents. An explicit `-s ort` alone does NOT override `branch.main.mergeOptions=-s ours` (measured). Closed three ways: pins `pull.twohead=ort`, `pull.octopus=octopus`, `branch.main.mergeOptions=` (empty), `merge.renormalize=false`, `merge.log=false`, `merge.autoStash=false`, `rerere.enabled=false`; `-s ort`, `--no-verify-signatures`, `--no-log`, `--cleanup=strip` on the command line; and an independent oracle: the merge tree must equal `git merge-tree --write-tree` run with no global and no system config. The oracle covers every other `merge.*`/`diff.renames*` setting and any merge driver from config at once |
@@ -115,7 +115,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ## Class D: input parsing
 
 | Input | Rule in round 5 | Test |
-|---|---|---|
+| --- | --- | --- |
 | subcommand | first argument; `-h`/`--help` there prints the usage | U1, U2 |
 | options (F7) | `-h`/`--help` means help only where an option NAME is expected. Every option needs a non-empty value that does not start with `-`, and may be given once. Unknown options, and options the subcommand does not use, are refused (exit 2) | R5-F7, U12 |
 | path values | no control characters | U13 |
@@ -134,7 +134,7 @@ The environment list fails its positive control: `GIT_DIR` is missing, so the li
 ## Class E: commit identity
 
 | # | Member | Rule in round 5 | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | E1 | re-committed commits (F4) | written as raw objects with `hash-object -t commit`. Every header line is copied byte for byte (tree, author, committer, encoding, mergetag, any other) except parent lines (mapped) and a signature (dropped, recorded per commit). Post-checked against the stored object. Read from `cat-file`, so no log, pretty, signature-display or re-encoding setting can change author, date or message | T2, S3, R5-F4 |
 | E2 | a commit that already carries one real trailer | kept byte for byte; same sha when its parents are unchanged | R5-KEEP |
 | E3 | the mint commit | `commit-tree` with the caller's identity; signed with `-S` when `commit.gpgSign` is true | T1 |

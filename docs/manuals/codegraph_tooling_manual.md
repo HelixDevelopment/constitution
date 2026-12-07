@@ -1,7 +1,7 @@
 # CodeGraph Tooling Manual — `scripts/codegraph/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:53:36Z |
@@ -65,7 +65,7 @@ layer** built in reaction to named failures, each of which the code makes struct
 rather than merely discouraged. The header of `codegraph_safe.sh` enumerates them; summarised:
 
 | # | Failure | What the layer does instead |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Stock `init`/`index` on a fresh DB drops the FK child-key indexes during the bulk window, so `INSERT OR REPLACE` cascades into full scans of very large tables | bulk ops run **only** through the patched runner derived by `fk_index_patch.py`, or through stock **after** `fk_cascade_probe.py` proves stock safe; a REFUSED runner is **never** silently replaced by stock |
 | 2 | `codegraph … \|\| true` masking | every failure is a non-zero exit here |
 | 3 | A stall that looks alive | `index_watch.py` proves **progress**; a stall is exit 7 |
@@ -90,7 +90,7 @@ revert the fix.
 ### 2.2 Two runner *kinds*, and one of them is exclusive
 
 | Kind | Built from | Used by |
-|---|---|---|
+| --- | --- | --- |
 | writer runner | `fkidx1` + `resolve1` + `resolve2` by default | `codegraph_safe.sh` (init/index/sync) |
 | read-only runner | `mcpro1`, **alone** | `codegraph_mcp.sh` (the MCP server) |
 
@@ -132,7 +132,7 @@ alive" is not progress (§11.4.232(C), §11.4.201(6)).
 ## 3. File map
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `codegraph_safe.sh` | **the only writer entry**: `init` / `index` / `sync`, plus readers `status` / `verify` and utilities `preflight` / `unlock` |
 | `codegraph_safe_helper.py` | the helper behind it: `identity`, `scan`, `pending`, `dbinfo`, `verify`, `scope`, `receipt` |
 | `codegraph_mcp.sh` | **the only read-only MCP entry**: starts the mcpro1 runner as an MCP server, refuses while a live writer exists |
@@ -174,7 +174,7 @@ codegraph_safe.sh [options] <op>
 ### 4.1 Options
 
 | Option | Meaning |
-|---|---|
+| --- | --- |
 | `--project DIR` | project root (default: git toplevel of `$PWD`, else `$PWD`) |
 | `--bulk` | force the supervised bulk path for `sync`. Writers only — **exit 2** with a read op |
 | `--pending-threshold N` | `sync` is BULK when pending unresolved refs ≥ N, N ≥ 1 (default `$CG_SAFE_PENDING_BULK_MIN`, else 150000 — the resolver-pool default) |
@@ -195,7 +195,7 @@ codegraph_safe.sh [options] <op>
 ### 4.2 Environment
 
 | Variable | Effect |
-|---|---|
+| --- | --- |
 | `CODEGRAPH_BIN` | the stock CLI (default `codegraph` on `PATH`) |
 | `CG_SAFE_PENDING_BULK_MIN` | default `sync` BULK threshold |
 | `CG_SAFE_PATCHES` | default `--patches` value |
@@ -224,7 +224,7 @@ never a `COUNT(*)` on a tens-of-millions-row table. `UNKNOWN` is never read as "
 ### 4.4 Read ops and utilities
 
 | Op | Behaviour |
-|---|---|
+| --- | --- |
 | `preflight` | host budget check (disk / memory / thread headroom). Prints `free_bytes=`, `db_bytes=`, `min_free_bytes=`, `mem_avail_kb=`, `min_mem_avail_kb=`, `thread_limit=`, `threads_used=`, `min_thread_headroom=`, `heap_mb=`, `heap_cap_mb=`, then `PREFLIGHT PASS` (exit 0) or `PREFLIGHT FAIL …` (exit 6) |
 | `status` | takes the reader lock, refuses on a live writer, then runs stock `codegraph status <project>`; **exit 1 if stock fails**, else 0 |
 | `verify` | reader lock, then the helper's `verify` (index_state complete, pending refs zero, plus optional `files_vs_expected`) **and** the scope guard. Prints `VERDICT PASS` (exit 0) or `VERDICT FAIL` (exit 1) |
@@ -311,7 +311,7 @@ fk_index_patch.py [--src SRC] [--dst DST] [--patches PATCHES] [--force] [--print
 ```
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--src` | pristine package (default: the globally installed one, via `npm root -g`) |
 | `--patches IDS` | comma-separated subset; the help text lists `fkidx1,lockfix1,datafrag1,resolve1,resolve2,mcpro1` |
 | `--dst` | where to write the runner (default `$HELIX_CODEGRAPH_RUNNER_DIR`/`<runner key>`, else `$HOME/.cache/helix/codegraph_runner/<runner key>`) |
@@ -352,7 +352,7 @@ legacy `fkidx1` fields (`patch_id`, `kept_indexes`, `lists_before`, `lists_after
 ## 7. Supporting tools
 
 | Tool | Interface | Exit |
-|---|---|---|
+| --- | --- | --- |
 | `codegraph_mcp_preflight.sh` | `[--project DIR] [--mcp-json FILE] [--settings FILE]…` | `0` no FAIL · `1` any FAIL · `2` usage |
 | `codegraph_guard.sh` | `[--root DIR]… [--self-test]` | `0` clean · `1` offenders · `2` usage / BLIND (0 files scanned) |
 | `codegraph_scope_guard.py` | `[--scope SCOPE] [--root ROOT] [--dist DIST] [--work WORK] [--print-count] [--contract-only] [--resolve-dist] [--dry-run-dir DIR] [--explain] [--report-out FILE]` | `3` FAIL-CLOSED on missing `--scope`/`--root`; emits one `SCOPE_GUARD_REPORT {…}` JSON line |
@@ -365,7 +365,7 @@ legacy `fkidx1` fields (`patch_id`, `kept_indexes`, `lists_before`, `lists_after
 The preflight's check ids, which you will see in its output:
 
 | Id | Asserts |
-|---|---|
+| --- | --- |
 | `P1` | `.mcp.json` declares a `codegraph` server whose command is the sanctioned wrapper, with only `serve --mcp [--project DIR]` args — the **stock** `codegraph` is not read-only and is refused |
 | `P2` | no OTHER server entry launches the stock codegraph — judged by what the entry **launches** (`node codegraph.js`, `bash -c`, `npx @colbymchenry/codegraph`, env/exec wrappers, shim scripts), never by command basename or substring |
 | `P3` | optional settings files carry no stock-codegraph hook or server (hook commands and `mcpServers` classified by launch target, as P2) |
@@ -394,7 +394,7 @@ SUMMARY fail=3 warn=0
 ### `codegraph_safe.sh`
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | success / verified |
 | `1` | indexer failed or verification FAILED (verification includes `pending_zero` — no `status='pending'` refs may remain — and `index_state` complete) |
 | `2` | usage error / unknown op |
@@ -408,7 +408,7 @@ SUMMARY fail=3 warn=0
 ### `codegraph_mcp.sh`
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | serving (or `--dry-run` plan printed) |
 | `2` | usage / refused argument |
 | `3` | no index at `<project>/.codegraph/codegraph.db` — the read-only server never creates one |
@@ -426,7 +426,7 @@ SUMMARY fail=3 warn=0
 ## 9. Data and state files
 
 | Path | Written by | Holds |
-|---|---|---|
+| --- | --- | --- |
 | `<project>/.codegraph/codegraph.db` | the runner | the index (plus `-wal` / `-shm`) |
 | `<project>/.codegraph/codegraph.lock` | stock codegraph | the lock file whose **holder identity**, not age, is decisive |
 | `<project>/.codegraph/.helix_index.flock` | `codegraph_safe.sh` | the wrapper's own flock |
@@ -480,7 +480,7 @@ SUMMARY fail=3 warn=0
 ### 11.1 Every entry point in one place
 
 | Command | Purpose | Exit codes |
-|---|---|---|
+| --- | --- | --- |
 | `codegraph_safe.sh <op> [opts]` | writers `init`/`index`/`sync`, readers `status`/`verify`, utils `preflight`/`unlock` | `0`–`8` (§8) |
 | `codegraph_mcp.sh [--project DIR] [--dry-run] [serve] [--mcp]` | the read-only MCP server | `0` · `2` · `3` · `4` · `5` |
 | `codegraph_mcp_preflight.sh [--project DIR] [--mcp-json F] [--settings F]…` | prove the MCP path is wired and working | `0` · `1` · `2` |
@@ -499,7 +499,7 @@ SUMMARY fail=3 warn=0
 ### 11.2 The two runner kinds at a glance
 
 | | writer runner | read-only runner |
-|---|---|---|
+| --- | --- | --- |
 | patch set | `fkidx1,resolve1,resolve2` (registry default) | `mcpro1` alone (EXCLUSIVE) |
 | runner key | `<ver>-fkidx1-resolve1-resolve2` | `<ver>-mcpro1` |
 | built by | `fk_index_patch.py --print-bin` | `fk_index_patch.py --patches mcpro1 --print-bin` |

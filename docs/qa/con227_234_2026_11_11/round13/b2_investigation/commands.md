@@ -1,7 +1,7 @@
 # B2 investigation (2026-11-14): commands
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -20,7 +20,7 @@ PATH in every run: `<D>/sqlbin:/usr/local/bin:/usr/bin:/bin`. Nothing here touch
 ## Files
 
 | File | What it is |
-|---|---|
+| --- | --- |
 | `mutant_diff.txt` | the B2 mutant: `redact_cut.sh` with the loop-guard line removed (written by a Python replacement, the same text the harness line `mp B2` replaces) |
 | `mk_probe.sh` | writes `p5.sh`; its `mkprobe` is line 245 of `tests/release/test_redact_cut.sh`, byte for byte, called as on line 293 |
 | `run_probe.sh` | runs `p5.sh` as line 294 does and samples the scope's `pids.current` |

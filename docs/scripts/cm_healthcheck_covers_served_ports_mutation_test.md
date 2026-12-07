@@ -1,7 +1,7 @@
 # cm_healthcheck_covers_served_ports_mutation_test.sh — the §1.1 proof that a health check must cover every served port, with the false-null closed
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:15:00Z |

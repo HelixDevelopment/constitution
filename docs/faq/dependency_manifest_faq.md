@@ -1,7 +1,7 @@
 # Dependency Manifest FAQ — `helix-deps.yaml`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-10-21 |
 | Last modified | 2026-10-23T00:00:00Z |

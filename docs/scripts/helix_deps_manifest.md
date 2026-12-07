@@ -1,7 +1,7 @@
 # deps_manifest/helix_deps_manifest.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -61,7 +61,7 @@ bash scripts/deps_manifest/verify_helix_deps_manifests.sh --selftest
 
 ## Verdicts
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | own-org repository with a tracked, well-formed manifest |
 | `FAIL` | manifest missing, untracked, malformed, incomplete, or an own-org nesting violation |
 | `SKIP(third_party)` | third-party repository: not required, **never** reported as `PASS` |
@@ -70,7 +70,7 @@ bash scripts/deps_manifest/verify_helix_deps_manifests.sh --selftest
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | PASS — no FAIL, no BLIND |
 | `1` | FAIL |
 | `2` | BLIND — no FAIL but at least one BLIND, **or** the instrument failed its own control needles |

@@ -1,7 +1,7 @@
 # Action Directives — User Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-14 |
 | Last modified | 2026-07-14T21:50:00Z |
@@ -48,7 +48,7 @@ actual text.
 ## 2. The five directives
 
 | Directive | Reach for it when | What the agent then does |
-|---|---|---|
+| --- | --- | --- |
 | **`BUG`** | Something is **broken** — a regression, a defect, user-visible wrong behaviour. | Creates a fully-populated **Type=Bug** workable item (Status `Queued`, stable ticket id, structured description), regenerates every derived document from the DB, pushes to every configured external tracker, reports the ticket id back — then, if actionable now, investigates it under systematic-debugging (root cause **before** any fix). |
 | **`TASK`** | Internal **workstream** — a refactor, a doc, infra, a gate, an audit, a chore. | Same pipeline, **Type=Task** (fixed). |
 | **`ISSUE`** | **Anything trackable** and you have not decided what it is. | Classifies it into the closed set `{Bug｜Feature｜Task}` from the report's own content. If the content does not determine the type it **asks you** before creating anything. Then the same create + sync + push pipeline. |
@@ -116,7 +116,7 @@ registry declares that collision as data (`slash_conflicts: [bug]`), and the
 system respects it — **the plugin never silently shadows a host command.**
 
 | You type | What runs |
-|---|---|
+| --- | --- |
 | `/bug audio is silent` | **Claude Code's built-in.** Not the directive. |
 | `/helix:bug audio is silent` | **The directive.** Plugin namespacing is always unambiguous. |
 | `/default-bug audio is silent` | **The directive.** The collision-free alias — works on every agent. |
@@ -137,7 +137,7 @@ colliding command.
 The system **never invents an expansion** and **never silently drops your prompt**.
 
 | You type | What happens |
-|---|---|
+| --- | --- |
 | `BUGG :: audio is silent` (typo, `::` form) | You are **asked** which registered directive you meant — with the closest name suggested. |
 | `/deploy the new image` (unregistered slash) | Same: asked, never guessed. |
 | `NOTE: remember to re-flash D4` (unregistered **single-colon**) | **Nothing happens** — it is treated as an ordinary sentence. This is deliberate: `NOTE:` / `TODO:` / `WARNING:` / `FIXME:` are normal English, and questioning every one of them would be intolerable. |

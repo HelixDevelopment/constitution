@@ -1,7 +1,7 @@
 # cm_binding_doc_in_repo.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -32,7 +32,7 @@ that repository read the binding text at its declared path?"*
 that the path resolves **inside** the repository root.
 
 | Reason code | Condition |
-|---|---|
+| --- | --- |
 | `ABSENT` | the registered path does not exist here (the out-of-tree / sibling-checkout case) |
 | `UNREADABLE` | present but not readable |
 | `EMPTY` | zero-length: the text binds nothing |
@@ -63,7 +63,7 @@ Constitution.md	the canonical universal rule corpus every governed project is bo
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — every registered document is in-repo, tracked and non-empty |
 | 1 | FAIL — at least one registered document is absent, untracked, empty or resolves outside the root |
 | 2 | BLIND — unusable root, not a git work-tree, unreadable registry, or a failed control needle |

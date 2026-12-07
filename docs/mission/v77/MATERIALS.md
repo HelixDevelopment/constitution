@@ -1,7 +1,7 @@
 # v77 Phase 1 — Documentation and materials completeness
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T12:40:49Z |
@@ -18,7 +18,7 @@ Every figure below was measured on this checkout. Gates were RUN, not cited; whe
 ## How to read `in_sync`
 
 | Value | Meaning |
-|---|---|
+| --- | --- |
 | `yes` | Present and current. |
 | `partial` | Present for some subjects, absent for others; the absent ones are named. |
 | `no` | Missing, or present but demonstrably not current. |
@@ -40,7 +40,7 @@ Every figure below was measured on this checkout. Gates were RUN, not cited; whe
 `CM-USER-MANUAL-PER-COMPONENT`, `CM-GUIDE-PER-USER-WORKFLOW` and `CM-FAQ-FROM-REAL-QUESTIONS` each read a manifest that does not exist:
 
 | Gate | Manifest | Gate result | Real files it asserts |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `cm_user_manual_per_component.sh` | `docs/manuals/MANIFEST.tsv` — **ABSENT** | rc=0, "PASS — 0 declared component(s)" | 33 manuals |
 | `cm_guide_per_user_workflow.sh` | `docs/guides/MANIFEST.tsv` — **ABSENT** | rc=0, "PASS — 0 declared workflow(s)" | 51 guides |
 | `cm_faq_from_real_questions.sh` | `docs/faq/MANIFEST.tsv` — **ABSENT** | rc=3, "SKIP — 0 declared component FAQ(s)" | 36 FAQs |
@@ -92,7 +92,7 @@ All four §11.4.258 classes exist, and all 15 documents declare themselves unver
 `scripts/gates/cm_readme_badges_match_computed.sh` returns 1:
 
 | Badge | README says | Computation says |
-|---|---|---|
+| --- | --- | --- |
 | Twins | `2/7 current` — red | `7/7 current` — green (`TWIN_DOCS=7`, `TWIN_DOCS_STALE=0`) |
 | Readiness | `blocked` — red | `ready` — green |
 

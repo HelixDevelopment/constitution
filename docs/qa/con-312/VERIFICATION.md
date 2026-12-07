@@ -1,7 +1,7 @@
 # CON-312 verification — RED on the pre-fix artifact, GREEN at HEAD, host-only
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:12:00Z |
@@ -115,7 +115,7 @@ RC=0
 **The RED.** Every leg that runs the installer's own function fails:
 
 | Leg | Pre-fix | Required |
-|---|---|---|
+| --- | --- | --- |
 | `real_small_false_push` (b == a) | **92/3000** read as a push | 0 |
 | `real_medium_false_push` (b == a) | **107/3000** read as a push | 0 |
 | `real_large_false_push` (b == a, 1 468 997 B) | **3/3** read as a push — deterministic | 0 |
@@ -150,7 +150,7 @@ RC=0
 Paired, side by side:
 
 | Leg | Pre-fix 763726e0 | Fixed 05344682 |
-|---|---|---|
+| --- | --- | --- |
 | `real_small_false_push` | 92/3000 | **0/3000** |
 | `real_medium_false_push` | 107/3000 | **0/3000** |
 | `real_large_false_push` | 3/3 | **0/3** |

@@ -1,7 +1,7 @@
 # PROJECT GAP AUDIT — ATMOSphere, measured 2026-07-23 (Phase 5a of BG-QUALITY-ROOTCAUSE)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-23 |
 | Last modified | 2026-07-23T04:59:28Z |
@@ -34,7 +34,7 @@ All figures measured 2026-07-23 in this checkout (commands in Appendix A). Where
 reproduces a ROOT_CAUSE baseline it is flagged `[=M#]`; deltas are stated.
 
 | # | Gap category | Measured magnitude (today) | Closes with | First-touch-QA risk |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | G1 | Status-without-custody (PC-1) | 52/108 terminal items zero-history (48%) `[=M2]`; 13/26 Reopened without a Reopened event `[=M4]`; **14 items** with impossible sequences (reopens>0, terminal events=0); **173/187 (92.5%) done-claimers unguarded** `[=M7]`; 25/25 reopen events "AI" `[=M6]` | SOL-01 + SOL-04 | HIGH — this is the population the operator's 6/6-broken sample came from |
 | G2 | Unimplemented named gates (PC-4) | **239/413** CM-* name-literals with no implementation in the two canonical gate sites (upper bound — see the measured join-gap in §2.2); 85 explicit "gate-code = separate work item" deferrals `[=M12]`; custody seams (sweep, ratchet, `CM-STATUS-CUSTODY`) still absent `[=M11]` | SOL-05 (ledger + ratchet) | MEDIUM directly; HIGH indirectly (it is why G1/G6 persist) |
 | G3 | Tracker scope-coverage (SOL-08 axis) | **289/1173 (24.6%)** main-repo commits in the last 60 days carry a tracked id; 75.4% of commit volume runs beside the tracker | SOL-08 | MEDIUM — untracked work is invisible to every custody/coverage seam |
@@ -145,7 +145,7 @@ individual commits.
 Cross-referencing `OPERATOR_COMPLAINT_MINING.md` §4/§6 against today's DB:
 
 | Recurrence the operator hit | Tracker state today | Custody state |
-|---|---|---|
+| --- | --- | --- |
 | Brightness sliders ineffective (07-16 ATM-788 → 07-21 **ATM-812, same defect, new id**) | Both open (`Queued`); ATM-812's body/description references ATM-788 **zero times** (query returned 0) | **Zero guards** for either id (registry hits = 0/0) — the only complaint family with NO guard coverage at all |
 | Subtitles on primary display (05-29 → ATM-352 → ATM-239 → 07-16 **ATM-793 new id**) | ATM-352 `Reopened`, ATM-239 `In testing`, ATM-793 `Queued`; ATM-793 references ATM-352 **zero times** | Family guarded (11 registry hits on ATM-793) but no candidate verdict |
 | 4K local glitch (05-28 → ATM-351 → 07-16 **ATM-800 new id**, "mechanism unconfirmed") | ATM-351 `Reopened`, ATM-800 `Queued`; no link | 1-2 registry hits; no candidate verdict |
@@ -222,7 +222,7 @@ Each row: what QA will hit → the mechanism that makes it impossible-or-caught 
 "NOW" = autonomously doable in this checkout today; gate legend in §4.
 
 | # | Punch item | Why it is the risk (measured) | Mechanism (SOL) | Gating |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | P1 | **Run the full regression-guard suite on the 0.0.9 candidate and mint the verdict file; triage the 26 standing FAILs from the 07-19 snapshot first** | Zero verdicts exist for any shipped artifact; 26 guards FAILING at last run; the release seam has never been fed a candidate; both prior releases failed ≤12 min in guarded families | SOL-02 (seam already wired — this is its first real execution) + §11.4.130/132 ordering | BUILD + DEVICE (D1 `998fd36615e99484`; D2 unavailable per the durable record) |
 | P2 | **Wrong-display video routing family under the ATM-816 refactor: RED-baseline the refactor against `smoke_first_touch.sh` + the FIND-1/ATM-277/ATM-819 guards BEFORE it merges; smoke runs FIRST post-flash** | ≥9 ids; first-touch failure in BOTH prior releases; the refactor is the largest in-flight blast radius; the family's own automation is the recorded bluff (ATM-819) | SOL-04 (class-matched evidence: pixels/liveness, never greps) + existing smoke guard + §11.4.132 | Source-side NOW; verification BUILD + DEVICE |
 | P3 | **Wire SOL-01 custody (DB triggers + full-table sweep) so no new terminal status can land without an event + class-matched evidence; honesty-sweep the existing 52 zero-history terminal items and the ATM-799 class** (re-classify or attach evidence via the sanctioned tool — never raw SQL) | 48% zero-history; 14 impossible sequences; ATM-799 terminal with "(PENDING-DEVICE)" evidence; the 6/6-broken sample came from exactly this population | SOL-01 + SOL-04 | NOW (DB writes via sanctioned tool; the pre-build sweep wiring coordinates with Phase 4 — contention path `pre_build_verification.sh`) |
@@ -245,7 +245,7 @@ into ONE §11.4.66 interactive round rather than four blocking stops.
 ## 4. Doability matrix (what gates what)
 
 | Gate | Items | Notes |
-|---|---|---|
+| --- | --- | --- |
 | **NOW (autonomous, this checkout, no build/device)** | P3 (DB custody wiring + honesty sweep), P4 (dedup + links + User-reopen backfill), P6/P8 authoring halves, P7 library + non-contended files, P9 ledger+ratchet, P10 scheduler half; drafting the P2 RED baselines | DB writes go through the sanctioned mutation tool only (raw SQL is the PC-1 bypass being closed); constitution-submodule edits follow §11.4.26 |
 | **Phase-4 (`anti_bluff` submodule) gated** | The helper layer P3/P7 call into (`ab_*` evidence/needle helpers), and any edit to `pre_build_verification.sh` / `meta_test_false_positive_proof.sh` (Phase 4's declared contention paths) | Submodule not present yet (probe: `constitution/submodules/` = clickup_sync, continuum, session_orchestrator, token_optimizer). Everything in the NOW column is structured to not block on it |
 | **BUILD gated** | P1, P5, P8-validation, P2-verification (need the 0.0.9 candidate artifact) | One containerized build at a time (§12.9) |
@@ -289,7 +289,7 @@ from the input corpus are cited `[=M#]`; live deltas from the baselines (413-vs-
 ## Appendix A — measurement commands (all run 2026-07-23, repo root `/mnt/track1/atmosphere-t1`)
 
 | Ref | Command | Needle |
-|---|---|---|
+| --- | --- | --- |
 | A1 | `sqlite3 -readonly docs/workable_items.db "SELECT COUNT(DISTINCT atm_id) FROM items"` → 619 | non-zero corpus |
 | A2 | terminal: `...WHERE status IN ('Fixed (→ Fixed.md)','Implemented (→ Fixed.md)','Completed (→ Fixed.md)')` → 108; minus `atm_id IN (SELECT atm_id FROM item_history)` → **52** | `SELECT COUNT(*) FROM item_history` → 676 |
 | A3 | `SELECT event_type, COUNT(*) FROM item_history GROUP BY event_type` → Updated 288 / Opened 287 / Completed 25 / Obsolete 25 / Reopened 25 / Fixed 24 / Implemented 2 | — |

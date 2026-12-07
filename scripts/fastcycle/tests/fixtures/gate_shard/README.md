@@ -28,7 +28,7 @@ Section A of `test_gate_shard_red.sh`, never assumed.
 ## Fixture directories
 
 | Directory | Role | Proves |
-|---|---|---|
+| --- | --- | --- |
 | `gs_good_independent_determinism/` | golden / determinism | 3 independent (disjoint-write-set) toy gates, once real, must produce the IDENTICAL verdict set + canonical evidence sha256 across 3 serial runs and 3 sharded runs (6 total) |
 | `gs_bad_shared_temp_split/` | golden-bad | `gate_shared_writer_x.sh` + `gate_shared_writer_y.sh` both append to the SAME resolved shared temp path — MUST be co-scheduled into one shard by any correct sharder |
 | `gs_negctrl_disjoint_temp/` | negative control | `gate_writer_p.sh` + `gate_writer_q.sh` write to two DIFFERENT resolved temp paths — MUST NOT be forced into the same shard (the §11.4.201(1) false-positive guard: an over-eager "always merge" sharder would incorrectly pass the golden-bad case above while defeating the parallelism T-C05 exists to deliver, and this fixture catches exactly that) |

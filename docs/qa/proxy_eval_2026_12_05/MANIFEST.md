@@ -1,7 +1,7 @@
 # Input provenance — CON-650
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T09:52:46Z |
@@ -17,7 +17,7 @@ Every payload is a **real artefact from this repository**, not synthetic filler.
 Each was chosen to represent one class of content an agent actually pays for.
 
 | # | File | Tokens (cl100k) | Bytes | Where it came from / how to regenerate |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | P1 | `P1_gate_run.log` | 2,483 | 8,585 | Real output of eight pre-build gates run from the repo root: `cm_badge_self_validated`, `cm_control_needle_required`, `cm_codegraph_mcp_health`, `cm_constitution_index_fresh`, `cm_core_scripts_project_literal_free`, `cm_anchor_block_integrity`, `cm_helix_deps_manifest_present`, `cm_chain_integrity_detects_alteration`. Reproduce: `commands.sh` step 1. |
 | P2 | `P2_red_test_log.txt` | 2,065 | 7,358 | A **captured RED run** already committed at `docs/qa/sync_upstreams_2026_11_13_r4/red_r3_integration.txt`. Verbatim copy. |
 | P3 | `P3_gotest_verdicts.txt` | 31,244 | 142,459 | A real `go test` verdict log at `docs/qa/engine_idgrammar_2026_11_17/gotest_r2_run1_verdicts.txt` (961 per-test verdict lines). Verbatim copy. |
@@ -39,7 +39,7 @@ e3ca90d45b336bdc697ab172d52a31e66cc46b5ba08698eba25143eba76d92eb  inputs/P4_find
 ## Why these six
 
 | Class | Payload | Why it is in the set |
-|---|---|---|
+| --- | --- | --- |
 | noise the tool should compress | P1, P2, P3 | build/test/gate output: high redundancy, low information density per token |
 | dense retrieval that must not be mangled | P5 | CodeGraph is already a signal-dense, pre-digested result |
 | dense structured data | P4 | a ledger whose value is the complete record set, not its shape |

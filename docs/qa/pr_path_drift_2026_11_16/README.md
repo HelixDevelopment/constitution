@@ -1,7 +1,7 @@
 # Pull-request landing path runs the derived-file drift checks (CON-443, CON-444) — 2026-11-16
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Items | CON-443 (PR merge path skipped step 6b), CON-444 (D9-D12 missing, reviewer mutants R01/R02/R03/R07 surviving) |
 | Base | main `1dfbb4d19bdd3b3e482d45814a9b9ad831f1c730` |
 | Evidence class | gate-logic, host-only (§11.4.289); the check scripts in the D and P cases are unit-class stand-ins, L1 runs the real checks on a clone of this repository |
@@ -34,7 +34,7 @@ pushes a PR branch whose README badge row is stale, and lands it the way a §11.
 directory is touched.
 
 | Run | Clone at | Control needle (badge check base / PR head) | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `red/repro_run1.txt`, `red/repro_run2.txt` | 1dfbb4d1 | 0 / 1 | `RESULT LANDED-STALE` (forge main 79744a48 fails the badge check, rc 1) |
 | `green/repro_stale_run1.txt`, `_run2.txt` | 695de4d9 | 0 / 1 | `RESULT REFUSED` (pr_landing_check rc 1, badges FAIL, env PASS) |
 | `green/repro_fresh_run1.txt`, `_run2.txt` | 695de4d9 | 0 / 0 | `RESULT LANDED-CLEAN` (golden-FALSE: a fresh row is not refused) |
@@ -72,7 +72,7 @@ inside `land_vehicle.sh publish`.
 substring must occur once) and runs the suites named in the row. CONTROL (no change) passed first.
 
 | Mutant | Suites | rc | Verdict | Run | Note |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `CONTROL` | lv,pr | lv:0(145s) pr:0(19s) | CONTROL-PASS | run1 |  |
 | `L01-no-timeout(R01)` | lv | lv:1(150s) | KILLED | run1 |  |
 | `L02-rc2-pass(R02)` | lv,pr | lv:1(141s) pr:1(11s) | KILLED | run1 |  |
@@ -104,7 +104,7 @@ Reviewer mutants on the BASE (CON-444 RED): `mutants/base_mutants.tsv` (runner
 `tools/base_mutants.py.txt`, run on a checkout at 1dfbb4d1 with that checkout's own drift-only suite).
 
 | Mutant (base 1dfbb4d1) | rc | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | `CONTROL` | 0 | CONTROL-PASS |
 | `R01-no-timeout` | 0 | SURVIVED |
 | `R02-rc2-blind-pass` | 0 | SURVIVED |
@@ -116,7 +116,7 @@ All four reviewer mutants survive on the base (RED for CON-444). On the fix they
 ## Gates (`gates/`)
 
 | Gate | Result |
-|---|---|
+| --- | --- |
 | `scripts/validation/git_env_class_census.py` | PASS, members=656 unscrubbed=0, control needles seen |
 | `scripts/gates/cm_gate_ledger_ratchet.sh` | PASS, unimplemented=394 baseline=394 |
 | `run_full_suite.py --verify-manifest` | MANIFEST-OK (after `--sync-guide`, see below) |
@@ -142,7 +142,7 @@ states recorded), `export --no-formats --out-dir docs`, `validate` OK (443 items
 ## Determinism (`suites/det_summary.tsv`, runner `tools/det_runs.sh.txt`)
 
 | Suite | Run 1 | Run 2 | sha256 of the PASS/FAIL/SKIP/RESULT lines |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `tests/release/test_land_vehicle.sh` (full) | pass=360 fail=0, 1331 s | pass=360 fail=0, 1750 s | `7e4f6c9b...efad3ee8` in both runs |
 | `tests/release/test_pr_landing_check.sh` (with L1) | pass=31 fail=0 skip=0, 59 s | same, 53 s | `c7b78448...361f8177` in both runs |
 

@@ -1,7 +1,7 @@
 # Git environment class, round 4 (2026-11-15)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 round 4 |
 | Status | PROVISIONAL (§11.4.290), evidence class: gate logic plus host behaviour runs |
 | Base | bd0036bd (round-3 head 104bc231 was the reviewed artifact) |

@@ -1,7 +1,7 @@
 # cm_covenant_114_260_propagation.sh — §11.4.260 anchor-block integrity (CM-COVENANT-114-260-PROPAGATION)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

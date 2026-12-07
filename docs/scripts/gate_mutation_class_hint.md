@@ -1,7 +1,7 @@
 # gate_mutation_class_hint.py — mechanical hint engine for CM-GATE-MUTATION-CLASS
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |
@@ -32,14 +32,14 @@ names**. It prints exactly three TAB-separated fields:
 ```
 
 | `hint` | meaning |
-|---|---|
+| --- | --- |
 | `no-mutation-test` | the mutation file is absent or empty |
 | `artefact-only` | the ENTIRE write set is proxy records, and at least one is named by the gate |
 | `tree` | the write set includes a non-record file the gate names |
 | `unresolved` | not determinable — and it says so rather than guessing |
 
 | `vocab-state` | meaning |
-|---|---|
+| --- | --- |
 | `ok` | the artefact vocabulary loaded and parsed |
 | `degraded` | the vocabulary is unusable, so `artefact`-ness cannot be decided |
 

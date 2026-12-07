@@ -1,7 +1,7 @@
 # cm_anchor_seam_coverage.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:46:02Z |
@@ -64,7 +64,7 @@ map parsed to zero rows, or a needle did not certify — never a pass), `64` usa
 ## Invariants
 
 | id | assert |
-|---|---|
+| --- | --- |
 | ASC-A1 | the row's anchor is present as **exactly one** block-start heading in the canonical file (§11.4.227(B)(i)); 0 = absent, >1 = duplicated, both FAIL |
 | ASC-A2 | the verdict is in the closed set `{a,b,c}` and no anchor appears twice |
 | ASC-A3 | class (a): the cited seam RESOLVES — an implemented, tracked, non-mutation gate site carrying the token, OR a token already in the deferral registry, OR a tracked path |

@@ -1,7 +1,7 @@
 # cm_zero_findings_sweep_selftest.sh — the seam that stops a broken sweep being believed
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:05:00Z |
@@ -65,7 +65,7 @@ post-constitution-pull sweep runs it automatically.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | **PASS** — the sweep distinguishes clean from dirty |
 | `1` | **FAIL** — the sweep is broken; do NOT trust any number it prints |
 | `2` | **BLIND** — sweep absent, unparsable, timed out, or printed no recognisable verdict |
@@ -76,7 +76,7 @@ than a failing one, and silence is never success (§11.4.201(6)).
 ## Proof it can fail (a gate that cannot fail is decoration)
 
 | Case | Result |
-|---|---|
+| --- | --- |
 | real sweep | `EXIT=0` `VERDICT: PASS` — "the sweep distinguishes clean from dirty (golden-good, golden-bad, negative control all behaved)" |
 | sweep with `selftest() { return 1;` | `EXIT=1` `VERDICT: FAIL` |
 | sweep absent (`--root` on an empty dir) | `EXIT=2` `VERDICT: BLIND` |

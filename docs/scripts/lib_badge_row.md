@@ -1,7 +1,7 @@
 # lib_badge_row.sh — locate the README badge row and parse its entries, once
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

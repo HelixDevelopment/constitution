@@ -1,7 +1,7 @@
 # Partial §11.4.40 retest — stopped deliberately, and why
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T23:30:00Z |

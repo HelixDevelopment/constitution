@@ -1,7 +1,7 @@
 # cm_helix_deps_ref_matches_gitlink_mutation_test.sh — the §1.1 proof that manifest refs and gitlinks agree, including nested entries
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:18:00Z |

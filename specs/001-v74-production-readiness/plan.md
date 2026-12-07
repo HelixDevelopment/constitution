@@ -1,7 +1,7 @@
 # Implementation Plan: v74 Production-Readiness — unfinished operator requirements
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T01:39:26Z |
@@ -68,7 +68,7 @@ The technical approach is **sequential where evidence is missing, parallel where
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 | Anchor | Applies to this feature as | Status at plan time |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.44 | every in-scope doc in this feature carries `Revision` + `Last modified` | spec/plan/tasks/research carry them; the P3 summary carries them |
 | §11.4.197 | no requirement left un-wired; every one terminal or tracked | 45 FRs, 4+2 explicit deferrals, 0 drops |
 | §11.4.226 | evidence class ≥ defect layer at every closure | encoded in SC-012 and in every task's acceptance line |
@@ -216,7 +216,7 @@ traceability re-check that closes the spec.
 > alternative was rejected.
 
 | Decision | Why needed | Simpler alternative rejected because |
-|---|---|---|
+| --- | --- | --- |
 | One FR per P1 row (45 FRs, not ~12 themes) | the operator's requirement is that **nothing is silently dropped**; a themed FR would absorb 3–5 rows and make an individual drop invisible | themed FRs read better but cannot prove 40/40 coverage; the traceability table is the proof |
 | Phases C/D/E run in parallel while F waits | C touches `scripts/custody/` and `scripts/audit/`; D touches governance text + corpus gates; E touches `scripts/hooks/` and `docs/requests/` — disjoint; F's PR merges must be custody-backed | strictly sequential delivery would roughly triple wall-clock for no evidential gain (§11.4.230(A)) |
 

@@ -1,7 +1,7 @@
 # Engine created_at vehicle, round 4 (CON-339)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Status | PROVISIONAL (independent round-4 review not yet done); evidence class gate-logic / unit (§11.4.289(C)(2)) |
@@ -16,7 +16,7 @@ directory.
 ## What changed
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `scripts/workable-items/cmd/workable-items/created_at_r4_test.go` | new: the comparison census, two boundary tables, R3G10, R3G06, R3G09 |
 | `docs/qa/engine_created_at_2026_11_13/apply_restore_plan.sh` | production: two new BLIND checks (see "Defects found") |
 | `docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh` | cases B5 to B7 added; 69 cases became 100 |
@@ -31,7 +31,7 @@ sha256 is unchanged (see "Build"). The production change is the applier, `apply_
 ## Findings of the round-3 review and what this round did
 
 | Finding | Disposition | Where |
-|---|---|---|
+| --- | --- | --- |
 | F1 (R3G03): `s == *value` widened to `s <= *value` survived | Killed by the reviewer's own probe shape (evidence Opened 09:59:10, items 09:59:45, `--value 09:59:30`: EVIDENCE-DOES-NOT-ATTEST in a real run and a dry run, database unchanged) and by the rest of the attestation table below. The sibling `r.created == *value` loop has the same cells. The class is every comparison in the command: see "The comparison class". | `TestRestoreCreatedAtR4_AttestationBoundaries` |
 | F2 (R3S01): `continue` -> `break` on an empty path component survived | Killed by B5: one case per path shape (empty components, `.` components, triple slashes, a link at each depth, loops, dangling links, a destination that is a directory or a FIFO, and the shapes that do not end in a file name). Every blind case must exit 3, never run the engine, leave the tracker unchanged and leave the trees of the root and of the outside directory exactly as they were. | `sh_suite_r4.txt` |
 | F3 (R3G06): sidecar threshold `> 0` -> `> 8` | Killed: `-wal` and `-journal` of 0, 1, 8 and 9 bytes; 0 is accepted, the rest give EVIDENCE-WAL. | `TestRestoreCreatedAtR4_SidecarSizeBoundary` |
@@ -101,7 +101,7 @@ every Go mutant, and the whole applier suite for every applier mutant. Both cont
 shell suite) passed first in each shard. Worktree clean after each shard: True.
 
 | Set | Mutants | KILLED | not killed (all declared EQUIVALENT) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | reviewer, round 1 (RM01 to RM07, RR01 to RR15) | 22 | 20 | RR09 (CENSUS-ONLY), RR13 (SURVIVED) |
 | reviewer, round 2 (VM01 to VM07, VE01 to VE03, VS01 to VS03) | 13 | 13 | 0 |
 | reviewer, round 3 (R3G01 to R3G11, R3S01 to R3S06, the 13 of the review) | 13 | 13 | 0 |

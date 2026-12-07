@@ -1,7 +1,7 @@
 # CON-402 audit fallout, round 4: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Items | CON-450 (F1 safepath census and, review R3-5, the git-env census: structural round 4), CON-451 (r15 layer check, R3-4), CON-251 (history note, R3-6) |
 | Base | pull request #14 head e48ca38f (contains main 33b33d26; no merge needed) |
 | Review answered | REVIEW.md of round 3 (R3-1 to R3-7) |

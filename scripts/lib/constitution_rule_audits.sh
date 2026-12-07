@@ -116,6 +116,7 @@ const053_gitignore
 const052_case
 const050a_mock_from_production
 const035_antibluff_pairing
+gate_coverage
 EOF
 }
 
@@ -513,6 +514,141 @@ _c35_bad_row() {
     return 1
 }
 
+# ── gate_coverage — §11.4.32 / §11.4.227(A): every gate script is BOUND.
+# The sweep runs exactly the checks declared in its registry and does not glob
+# scripts/gates/. Measured 2026-12-05: 372 gate scripts existed, 120 were
+# declared — 252 gates had never run automatically, and nothing said so. A gate
+# that never runs is decoration (§11.4.227(A) "worse than nothing"); an omission
+# nobody can see is that plus a lie. This audit makes the partition MANDATORY:
+# every gate is either registered (it runs) or declared in
+# config/constitution_rules_sweep_unregistered.tsv with a closed-class reason.
+# A gate in neither file is a FAIL, so the omission has to be earned.
+#
+# What it does NOT prove (§11.4.6): that a registered gate is correct, or that a
+# recorded reason is a good one — it proves the two sets partition the tree and
+# that every recorded class is a member of the closed set with a non-empty
+# justification. The QUALITY of each reason is a review obligation (§11.4.142).
+CRA_COVERAGE_CLASSES="needs-runtime-topology fails-on-current-tree too-slow-for-sweep side-effect-writes-tree nondeterministic-under-load unpaired-mutation-test superseded"
+
+cra_gate_coverage() {
+    local root="$1" max="$2" quiet="$3"
+    local registry="${CRA_REGISTRY:-$root/config/constitution_rules_sweep.tsv}"
+    local unreg="$root/config/constitution_rules_sweep_unregistered.tsv"
+    [ -r "$registry" ] || { printf 'BLIND gate_coverage — registry unreadable: %s\n' "$registry"; printf 'AUDIT|gate_coverage|BLIND|0|0\n'; return 2; }
+
+    # The gate population: depth-1 scripts/gates/*.sh minus the §1.1 paired tests.
+    # DEPTH-1 IS LOAD-BEARING: scripts/gates/lib/ holds sourced helpers and
+    # scripts/gates/fixtures/ holds test fixtures — neither is a gate, and a
+    # recursive glob reported 44 of them as unbound (measured 2026-12-05, which
+    # is also the proof that this audit can FAIL rather than always pass).
+    # git ls-files keeps untracked scratch out of the census; the find fallback
+    # exists for a tree git cannot read.
+    local pop
+    pop="$(git -C "$root" ls-files 'scripts/gates/*.sh' 2>/dev/null \
+            | grep -v '_mutation_test\.sh$' | grep -E '^scripts/gates/[^/]+\.sh$' | sort -u)"
+    if [ -z "$pop" ]; then
+        pop="$(cd "$root" 2>/dev/null && find scripts/gates -maxdepth 1 -name '*.sh' 2>/dev/null | grep -v '_mutation_test\.sh$' | sort -u)"
+    fi
+    if [ -z "$pop" ]; then
+        printf 'BLIND gate_coverage — found zero gate scripts under scripts/gates (an empty population is not full coverage)\n'
+        printf 'AUDIT|gate_coverage|BLIND|0|0\n'
+        return 2
+    fi
+
+    local registered classified
+    registered="$(awk -F'\t' '/^[[:space:]]*#/ || NF<4 {next} $3!="gate" {next} {print $4}' "$registry" | sort -u)"
+    classified=""
+    if [ -f "$unreg" ]; then
+        # Validate the file itself: 3 columns, a closed-set class, a real reason.
+        local bad
+        bad="$(awk -F'\t' -v cls="$CRA_COVERAGE_CLASSES" '
+            /^[[:space:]]*#/ || NF==0 {next}
+            { if (NF<3 || $2=="" || $3=="") { print NR": missing class or reason"; next }
+              n=split(cls, a, " "); hit=0; for (i=1;i<=n;i++) if (a[i]==$2) hit=1
+              if (!hit) print NR": unknown class "$2 }' "$unreg")"
+        if [ -n "$bad" ]; then
+            printf 'AUDIT-CONFIG-ERROR: gate_coverage — %s declares malformed rows: %s\n' "$unreg" "$(printf '%s' "$bad" | head -3 | tr '\n' ';')"
+            return 4
+        fi
+        classified="$(awk -F'\t' '/^[[:space:]]*#/ || NF<3 {next} {print $1}' "$unreg" | sort -u)"
+    fi
+
+    # NEEDLE PAIR (this is the point of the audit — prove the instrument sees).
+    # A synthetic present member must count as present, a synthetic absent one
+    # must not: otherwise "zero offenders" means the matcher is blind, not clean.
+    local probe_present probe_absent np na
+    probe_present="$(printf '%s\n' "$pop" | head -1)"
+    probe_absent="scripts/gates/zz_fabricated_coverage_probe.sh"
+    np="$(printf '%s\n' "$pop" | _cvg_has "$probe_present")"
+    na="$(printf '%s\n' "$pop" | _cvg_has "$probe_absent")"
+    if [ "$np" != "1" ] || [ "$na" != "0" ]; then
+        printf 'BLIND gate_coverage — needle pair failed (present=%s absent=%s): the census cannot tell a real gate from a fabricated one\n' "$np" "$na"
+        printf 'AUDIT|gate_coverage|BLIND|0|0\n'
+        return 2
+    fi
+
+    local n_pop n_reg n_cls offenders=0
+    n_pop="$(printf '%s\n' "$pop" | grep -c .)"
+    n_reg="$(printf '%s\n' "$registered" | grep -c .)"
+    n_cls="$(printf '%s\n' "$classified" | grep -c .)"
+
+    # (1) a gate in NEITHER file: the invisible omission this audit exists for.
+    local g
+    while IFS= read -r g; do
+        [ -n "$g" ] || continue
+        if ! printf '%s\n' "$registered" | _cvg_has "$g" >/dev/null; then
+            if ! printf '%s\n' "$classified" | _cvg_has "$g" >/dev/null; then
+                offenders=$((offenders + 1))
+                cra__report_offender "$offenders" "$max" "FAIL: gate_coverage — $g is neither registered in the §11.4.32 sweep nor declared in config/constitution_rules_sweep_unregistered.tsv with a reason (§11.4.227(A): a gate that never runs is decoration, and an unrecorded omission is invisible)"
+            fi
+        fi
+    done <<< "$pop"
+
+    # (2) a declared non-registration for a file that does not exist: a stale
+    # claim that narrows the census while looking like diligence.
+    while IFS= read -r g; do
+        [ -n "$g" ] || continue
+        if ! printf '%s\n' "$pop" | _cvg_has "$g" >/dev/null; then
+            offenders=$((offenders + 1))
+            cra__report_offender "$offenders" "$max" "FAIL: gate_coverage — config/constitution_rules_sweep_unregistered.tsv declares '$g', which is not a gate script in this tree; the row is a stale claim and must be removed with the file it describes"
+        fi
+    done <<< "$classified"
+
+    # (3) registered AND declared unregistered: a contradiction, one of the two
+    # files is wrong and neither may win silently.
+    local both
+    both="$(comm -12 <(printf '%s\n' "$registered") <(printf '%s\n' "$classified") 2>/dev/null)"
+    if [ -n "$both" ]; then
+        while IFS= read -r g; do
+            [ -n "$g" ] || continue
+            offenders=$((offenders + 1))
+            cra__report_offender "$offenders" "$max" "FAIL: gate_coverage — $g is BOTH registered and declared unregistered; one of the two files is lying"
+        done <<< "$both"
+    fi
+
+    if [ "$offenders" -ne 0 ]; then
+        printf 'FAIL gate_coverage — %d coverage defect(s) over %d gate scripts (%d registered, %d declared-unregistered)\n' "$offenders" "$n_pop" "$n_reg" "$n_cls"
+        printf 'AUDIT|gate_coverage|FAIL|%d|%d\n' "$offenders" "$n_pop"
+        return 1
+    fi
+    [ "$quiet" -eq 1 ] || printf 'PASS gate_coverage — all %d gate scripts are bound: %d registered in the sweep, %d declared with a closed-class reason\n' "$n_pop" "$n_reg" "$n_cls"
+    printf 'AUDIT|gate_coverage|PASS|0|%d\n' "$n_pop"
+    return 0
+}
+
+# _cvg_has <needle> — stdin list membership. Prints 1/0 AND exits 0 when found,
+# 1 when absent, so `if ! … | _cvg_has` tests the ANSWER, not awk's exit status.
+# (An earlier draft printed the answer but always exited 0, which made every
+# `if !` false and the audit unable to report any offender at all — the exact
+# "instrument that cannot fail" class §11.4.115(F)/§11.4.201 forbid.)
+# Exact line match, so a prefix never counts as a hit (§11.4.201(7)(a)).
+_cvg_has() {
+    local needle="$1" found
+    found="$(awk -v n="$needle" '$0==n {found=1} END{print (found?1:0)}')"
+    printf '%s' "$found"
+    [ "$found" = "1" ]
+}
+
 # ── dispatcher ──────────────────────────────────────────────────────────────
 cra_run() {
     local id="${1:-}"
@@ -539,6 +675,7 @@ cra_run() {
         const052_case)                   cra_const052 "$root" "$exc" "$max" "$quiet" ;;
         const050a_mock_from_production)  cra_const050a "$root" "$exc" "$max" "$quiet" ;;
         const035_antibluff_pairing)      cra_const035 "$root" "$exc" "$max" "$quiet" ;;
+        gate_coverage)                   cra_gate_coverage "$root" "$max" "$quiet" ;;
         *) cra__config_error "unknown audit id: $id (one of: $(cra_list | tr '\n' ' '))"; return 4 ;;
     esac
 }

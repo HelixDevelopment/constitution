@@ -1,7 +1,7 @@
 # test_wiring_sweep_precondition.sh — the §11.4.231(F) wiring-sweep precondition behaves as specified
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

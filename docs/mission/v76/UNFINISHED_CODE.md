@@ -1,7 +1,7 @@
 # v76 — Unfinished-code inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T11:23:03Z |
@@ -66,7 +66,7 @@ The machine-readable companion is [`unfinished_code.tsv`](unfinished_code.tsv)
 hex ids, hashes and `xxxx` padding. Word-bounded, it is 41 lines of real hits.
 
 | Pattern | Lines | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `TODO` (word-bounded) | 170 | 43 of them in one frozen Constitution snapshot fixture |
 | `FIXME` | 45 | |
 | `XXX` | 41 | 1 is a redacted ticket id (`BOB-XXX`), not a marker |
@@ -84,7 +84,7 @@ hex ids, hashes and `xxxx` padding. Word-bounded, it is 41 lines of real hits.
 ### 2.2 Hits per class
 
 | Class | Meaning | Rows in TSV |
-|---|---|---|
+| --- | --- | --- |
 | (a) | Genuine unfinished code — blocks a feature | **19** |
 | (b) | Legitimate test fixture / intentional stub in a TEST ONLY | **16** |
 | (c) | Documentation mention only | **5** |
@@ -134,7 +134,7 @@ tracked, but the capability is absent.
 results and old thinking. Measured:
 
 | Line | Function | What it actually does |
-|---|---|---|
+| --- | --- | --- |
 | 29 | `cc_should_compact` | reads `CC_CURRENT_TURN` (default `0`) and compares to a threshold; nothing measures context |
 | 42 | `cc_prune_stale_results` | `echo "Prune results before turn $prune_before"` — prunes nothing |
 | 55 | `cc_summarize_old_thinking` | `echo "Old thinking blocks summarized to key decisions only"` — a hardcoded claim of work instead of the work |
@@ -163,7 +163,7 @@ TODO. A gate that is never invoked is the §11.4.205 "worse than nothing" state.
 **A10–A14 — Speckit/fastcycle checkers with disclosed-unimplemented invariants.**
 
 | Item | Location | Missing |
-|---|---|---|
+| --- | --- | --- |
 | A10 | `scripts/fastcycle/verify/plan_struct_check.py:46, :128-131, :146, :316, :465, :476, :2654` | six separate invariants honestly disclosed as NOT implemented: the `research_passes` criterion, the CT-5 golden-good/bad/negative-control triple (self-described as "wholly unimplemented across all three review rounds"), heading-reformat and line-move detection, and the `EvidencePath ≥1 that exists` requirement for every cause |
 | A11 | `scripts/fastcycle/gates/verdict_cache.py:87` | VC-003's admission rule ("only after ≥2 consecutive identical verdicts with identical canonical evidence hash") is a documented contract stub — the cache can admit on one verdict |
 | A12 | `scripts/fastcycle/gates/flake_ledger.py:158` | the fast-lane-vs-blocking consumption of the flake verdict is not implemented and has no consumer in the tree: a verdict is produced that nothing reads at a seam |
@@ -220,7 +220,7 @@ the shape the deferral ledger cannot express, which is why they are class (a) ro
 16 rows. Grouped:
 
 | Group | Rows | Why it is (b) |
-|---|---|---|
+| --- | --- | --- |
 | `log_message(self, *a): pass` sinks | `scripts/lumen/tests/fake_ollama.py:29`, `scripts/label-sync/adapters/tests/fake_openai.py:18`, `scripts/issue_sync/tests/test_transport_chaos.py:96`, `scripts/deepwiki/test_deepwiki.py:102`, `scripts/sync/robustness_checks.py:851` | deliberate silent logging in a loopback HTTP double. §11.4.27 legal: they are test doubles, and §11.4.289(C) legal for gate-logic/unit scope |
 | fake response objects | `scripts/issue_sync/tests/test_adapters.py:226,228`, `test_review_fixes.py:341`, `tests_pipeline/test_pipeline.py:289` | constants returned by a double standing in for an HTTP reply in a unit test |
 | stub gate sites and stub binaries | `scripts/gates/cm_rule_binds_to_seam.sh:363` (CM-STUB-ALPHA/BETA), `scripts/fastcycle/lib/fc_common.py:215` (sandbox honest-refusal binaries), 94 executable lines across `scripts/gates/*_mutation_test.sh` | mutation harnesses and sandbox PATH builders; they must contain stubs to prove a gate FAILs |

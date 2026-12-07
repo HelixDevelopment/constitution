@@ -1,7 +1,7 @@
 # The "Ask DeepWiki" badge — consumer guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:18:40Z |

@@ -1,7 +1,7 @@
 # Jev S3/S4 round 8 — mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -17,7 +17,7 @@ Totals: 110 mutants: 4 equivalent, 106 killed.
 REAL (unmodified producer, no FAIL line, exit 0): r8: pass (fails=0, 197s); r7: pass (fails=0, 406s); r6: pass (fails=0, 492s); pl: pass (fails=0, 415s).
 
 | Key | Edit | Runs | Verdict | First failing check / argument |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM01 | holder_alive: a dead --pid holder counts as alive | r7: survived (321s); r6: killed (51s) | killed | FAIL - P52 reap: lease dropped, cache entry removed, no stop (expected [0 0 0 0] got [0 1 1 0]) |
 | RM02 | pid_alive: a reused pid counts as alive | r7: survived (420s); r6: survived (477s); pl: killed (132s) | killed | FAIL - P24 a reused pid (start time differs) is reaped (expected [0] got [1]) |
 | RM03 | plan_locked (C): an acquire on a starting/stopping set is not refused | r7: survived (350s); r6: killed (405s) | killed | FAIL - P58 a stopping set: reason_code endpoint_stopping (expected [5 refused_stopping endpoint_stopping] got [5 no_fit null]) |

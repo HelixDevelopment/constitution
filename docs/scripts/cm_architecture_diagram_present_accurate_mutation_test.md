@@ -1,7 +1,7 @@
 # cm_architecture_diagram_present_accurate_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -43,7 +43,7 @@ bash scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh --r
 ## Cases
 
 | Case | Mutation (the condition changed) | Expected |
-|---|---|---|
+| --- | --- | --- |
 | C1 | none — unmodified ground truth | PASS (0), the positive control |
 | C2 | the `scripts/post_update_hook.sh` node removed from the diagram | FAIL (1) |
 | C3 | every edge operator removed (isolated nodes only) | FAIL (1) |

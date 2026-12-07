@@ -1,7 +1,7 @@
 # cm_build_on_source_proven_not_test_side_mutation_test.sh — the §1.1 proof of a genuine DUAL-assertion guard
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:10:00Z |

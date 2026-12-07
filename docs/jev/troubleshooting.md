@@ -1,7 +1,7 @@
 # Jev Decision Layer — Troubleshooting
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-10-23 |
 | Last modified | 2026-11-17T03:25:18Z |
@@ -31,7 +31,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Bootstrap
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | Exits 2 at once, "refusing to hang" | No TTY and no `--non-interactive` | Re-run with `--non-interactive` or from a terminal. |
 | Exits 2, "jq is a hard prerequisite" | `jq` not on PATH | Install `jq`, re-run. A pending stamp `missing-prerequisite:jq` was written. |
 | Exits 3, "operator-required stop" | A managed clone under `$JEV_BOOTSTRAP_HOME` has local changes | Resolve it by hand (commit, stash or move it), re-run. Nothing was overwritten. |
@@ -52,7 +52,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Detection
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | `endpoints: []` with a reason | No decide profile running and no cache entries | Lawful (§11.4.279(B)). Start a profile (`llmctl start decide-tiny`, `llmctl decide serve`) or add a hosted key, then `claude-providers sync-jev` and re-run. |
 | `reachable=null` on a cache entry | The cache records resolution, not a probe | Probe with `CMA_JEV_LIVE=1 claude-providers sync-jev` (this contacts the provider), or call `jev_models`. |
 | `reachable=false` on `llmctl-<profile>` | The profile runs but the gateway does not | `llmctl decide serve --status`, then `llmctl decide serve`. |
@@ -62,7 +62,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Gate and MCP
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | Rows show `fallback":"timeout"` | `JEV_GATE_TIMEOUT` (2 s) shorter than the engine's latency | Raise it, or use a faster profile. On CPU the gateway budget can be 120 s. |
 | Rows show `endpoint_error` | Endpoint unset or unreachable; TLS or CA problem on `https://` | Check `JEV_BASE_URL`, `JEV_CA_FILE`, and that the key variable NAME in `JEV_KEY_VAR` is set; `curl --cacert` the `/healthz` path by hand. |
 | HTTP 401 / 429 from the gateway | Missing or wrong bearer key; repeated failures are throttled | Check `JEV_KEY_VAR` names a set variable. Do not print its value. |
@@ -75,7 +75,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Calibration
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | "nothing calibratable" (rc 1) | Rows lack question, criteria and state text | Needs a logging schema that records them (governance guide, limitations). |
 | rc 2 "no label command" | No `JEV_CALIBRATE_ALIAS_CMD` and no toolkit alias file | Set the command, or install the toolkit aliases. |
 | Many `label_errors` | The labeling reply was not JSON `{"label": …}` | Counted, never guessed; use a command that emits bare JSON. UNCONFIRMED how a given alias formats replies. |
@@ -87,7 +87,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Hosted credit and failover
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | OpenRouter shows `reachable=false usable=false class=no_credit` | The key is valid but the account has no credit (HTTP 402) | Add credit, then re-run the bootstrap: it re-probes every endpoint of the previous record before it decides whether the detection stage changed, so the record is rewritten to `2xx` (and to `no_credit` again if credit runs out). `bash scripts/jev/jev-probe.sh` only checks the endpoint (exit 0 on 2xx); it does not rewrite the record, and `jev-status.sh` makes no probe at all. Until the credit is there, gate calls sent to that endpoint are NOT moved to another one: measured 2026-11-12 (T4, `docs/qa/jev_s3s4_20261112/README.md`), a gate pinned to `jev-openrouter` logged `fallback: endpoint_error` and allowed the call (fail-open) without trying `jev-typesafe`. Point the session at a working endpoint (`CMA_JEV_ENDPOINT_ID`, `JEV_BASE_URL`) until then. |
 | Decisions keep going to a hosted endpoint although a local model fits | The local gateway entry is absent from the endpoint cache | `bash scripts/jev/jev-place.sh status`. Since round 6 (2026-11-13) the `llmctl-local` entry (priority 10) is DERIVED from the lease registry at every registry write: it is present only while a set holds a lease, carries no `starting`/`stopping` mark, no failed start and no owed stop, and its own unit was read `ok` by an observation newer than its start (`status` shows `health`). Right after a start the entry appears at the observation that follows it. The toolkit's `claude-providers sync-jev` rewrites the cache and may drop that entry (integration point, owned by claude_toolkit). |
 | Failover order looks wrong | The cache order (priority, lower first: TypeSafe 5, OpenRouter 8, local 10, LAN 20) is written by the claude_toolkit and read by its gate and MCP server. Since the 2026-12-01 hotfix (toolkit working tree, review pending) the gate classifies each hop (`out_of_credits`, `rate_limited`, `auth_rejected`, `server_error`, `timeout`, `unreachable`, `tls_untrusted`, `endpoint_error`), cascades to the next hop and cools down an endpoint after 402/429/401/403; an older toolkit pin does not, and the T4 run (2026-11-12) showed a pinned session that did not move on | Inspect `~/.local/share/claude-multi-account/providers/jev-endpoints.json`, `endpoint-health.json` in the state directory (ids, reasons, epoch seconds; never key material) and the gate rows (`jev-status.sh` "Endpoint health" counts each attempt; a cooled-down endpoint shows `COOLDOWN(<reason>, <n>s left)` in the banner). This repository writes the local entry only. No live failover run is claimed (GATE-LOGIC tests only, UNCONFIRMED live). |
@@ -95,7 +95,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Placement
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | `jev-place.sh acquire` exits 5, verdict `undetermined` | `llmctl capacity --json` answered outside the contract (wrong schema, a required field of the §11.4.291(C) table absent or of the wrong type, `measurement.critical_inputs_unreadable` non-empty, timeout, unmeasured RLIMIT_NPROC headroom; round 7 checks every row of the table and the reason names the field) | The reason is in `placement.json` and on stderr. Undetermined never starts a model. |
 | Exits 5, `does_not_fit` | Not enough RAM/CPU with the host reserve kept, pressure high, or the unit is degraded | Wait or free resources; the route is `cloud` with a hosted key, else `none`. |
 | Exits 4, `lease_lock_timeout` | Another session holds the placement lock | Retry; no lease was taken. |
@@ -128,7 +128,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 ## Status
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | `--json` prints `null` for a section and names a file on stderr | The file exists but is not valid JSON | Fix or remove it; re-run bootstrap to regenerate. |
 | "requires jq or python3" (rc 2) | Neither tool is on PATH | Install one. |
 | `mode_reason` is `base-url-unresolved`, `hosted-or-non-loopback-base-url(<source>)`, `detection-record-stale-or-undated`, `no-qualifying-local-llmctl-endpoint(...)`, `validation-skipped`, `invalid-profile-name` or `...;override-ignored(JEV_TEST!=1)` | respectively: no base URL anywhere (set a loopback `JEV_BASE_URL`); a hosted base in `<source>` = process env, env file, MCP entry or cache `endpoints[0]`; the record is older than `JEV_DETECTION_MAX_AGE` or has no numeric `generated_at` (re-run detection); no `local-llmctl` endpoint with id `llmctl-<profile>` and a loopback url; `--no-validate` was used; a dash-leading profile name; a test override set without `JEV_TEST=1` | Fix the named condition and re-run `bootstrap.sh --enforce` or `register.sh`. |
@@ -139,7 +139,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 Measured on the live host on 2026-12-01. Full detail and the operator decisions: `submodules/claude_toolkit/docs/jev/Jev_User_Guide.md` section 12; tracker: [MASTER_TODO](MASTER_TODO.md); items: [WORKABLE_ITEMS_2026_12_01](WORKABLE_ITEMS_2026_12_01.md).
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | Nearly every gate row is `endpoint_error` (171,750 of 173,368) | RC1: OpenRouter credits exhausted (HTTP 402, total usage 20.20 of 20 USD) hidden behind a generic error | Top up the OpenRouter account or rely on TypeSafe. The toolkit gate now classifies 402 as `out_of_credits` and cools the endpoint down (5m, 15m, 1h, 6h) with automatic recovery (J-02; toolkit working tree, review pending, GATE-LOGIC evidence) |
 | The dead endpoint was always chosen first | RC2: static ranking put TypeSafe last (40) and OpenRouter at 30; no liveness failover | Ranking is now TypeSafe 5 > OpenRouter 8 > local 10 > LAN 20 (J-01) and the gate cascades by rank (J-02); both are toolkit working-tree code awaiting review, so an older toolkit pin behaves as before |
 | Calibration never produced a threshold (203041 of 203041 rows skipped) | RC3: gate rows carry no `state_text` or criteria; no timer | The gate now writes a separate sampled (1 in `JEV_CALIBRATION_SAMPLE_N`, default 10), 0600 calibration-sample log (`calibration-samples.jsonl`; `state_text` is a structural skeleton, never a copy of the tool input; J-03). `jev-calibrate-schedule.sh` can install three systemd user timers (daily, weekly full, 15-minute sample-size trigger; J-04). The timers are NOT installed on this host: `systemctl --user list-timers` shows none, and `--apply` waits for review. Dry-run first: `bash scripts/jev/jev-calibrate-schedule.sh` |
@@ -197,7 +197,7 @@ so a failing `lumen` server/hook surfaces as "lumen exited with status 1".
 
 **Measured behaviour (2026-12-03, this host):**
 | probe | result |
-|---|---|
+| --- | --- |
 | `scripts/run hook session-start …` in an INDEXED project | exit 0, "Lumen index ready: 31818 files, 547930 chunks" |
 | same hook in an UNINDEXED temp project | exit 0, "No index yet — indexing in background" |
 | `scripts/run hook pre-tool-use …` (Bash, Bash-empty, Grep payloads) | exit 0 for all three |

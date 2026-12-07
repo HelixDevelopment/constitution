@@ -1,7 +1,7 @@
 # Round-11 mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -19,7 +19,7 @@ suite by suite (r11, r10, r9, r8, r7, r6, pl) against a frozen snapshot of the r
 suite that kills it (`tools/runmut11.sh`). The control RCTRL must survive every suite.
 
 | Mutant | What it changes | sha256 (first 12) | Result | First failing row |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RCTRL | control, no change | 165f84a7b63b | survived 8 suite(s) |  |
 | V01 | finish_start placed: a FOREIGN starting mark is cleared too | 4f58a2d1c6a0 | killed at r11 | FAIL - R11-4 A is placed and the other process's starting mark is kept (only A's own mark is ever cleared) (expected [0 83778 sA] got [0 nul |
 | V02 | set_view: own holder counted among the others | 77c6f4256073 | killed at r10 | FAIL - P115a the result is recorded (start_kept, claim gone) and the kept set is not routed until an observation newer than it (expected [go |

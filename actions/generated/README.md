@@ -16,7 +16,7 @@ Two slash forms per action (GRAMMAR_ADDENDUM §11.4.140):
 Per-agent install targets (the install script wires these by reference):
 
 | Agent | Source here | Install location (consuming project) |
-|---|---|---|
+| --- | --- | --- |
 | Gemini CLI | `gemini/<name>.toml`, `gemini/default-<name>.toml` | `.gemini/commands/` |
 | Qwen Code  | `qwen/<name>.toml`, `qwen/default-<name>.toml`     | `.qwen/commands/` |
 | Codex CLI  | `codex/<name>.md`, `codex/default-<name>.md`       | `prompts/` |

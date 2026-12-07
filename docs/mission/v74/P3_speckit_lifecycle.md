@@ -1,7 +1,7 @@
 # v74 P3 SPEC — the SpecKit implementation lifecycle, run on the mission's own findings
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T01:39:26Z |
@@ -22,7 +22,7 @@
 - [11. How to re-verify this document](#11-how-to-re-verify-this-document)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Mission phase | v74 P3 SPEC (`docs/mission/v74/MISSION.md` P3) |
 | Authority | §11.4.197 (no requirement lost), §11.4.227 (extend, don't restate), §11.4.262 (machine evidence), §11.4.6 (nothing invented), §11.4.288 (work lands on `main`) |
 | Measured at | `main` = `44d49e65`, 2026-12-06T01:20:11Z |
@@ -48,7 +48,7 @@ not claim the bridge drove them.
 report at `qa-results/hxc159/bridge_layers/20261206T011737Z/report.json`:
 
 | Check | Verdict | Cause |
-|---|---|---|
+| --- | --- | --- |
 | 1 SuperBridge MCP health | DROPPED | L5 does not exist as software (T-B1.01/T-B3.01); a check that can never pass is dropped, not failed |
 | 2 `speckit-specify` | PASS | `SKILL.md` well-formed in `.claude/skills` |
 | 3 `speckit-plan` | PASS | idem |
@@ -75,7 +75,7 @@ templates carry was dropped, since these artefacts are not placeholders.
 ## 3. Artefacts produced
 
 | Artefact | Path | Contents |
-|---|---|---|
+| --- | --- | --- |
 | Phase-0 research | `specs/001-v74-production-readiness/research.md` | source corpus index with the headline measurement of each; the bridge table; **three facts re-measured that moved since the archaeology** |
 | Specification | `specs/001-v74-production-readiness/spec.md` | 10 user stories (P1/P2/P3) with acceptance scenarios; **45 functional requirements**, each with `Source:`; explicit deferrals table; 12 success criteria |
 | Plan | `specs/001-v74-production-readiness/plan.md` | technical context, Constitution Check (11 anchors), project structure, **10 phases (A–J)**, 5 parallel lanes, delivery rules, complexity tracking |
@@ -89,7 +89,7 @@ spec requirement → task(s) → state. `State`: **EXEC** = executable now;
 **DEFER** = execution blocked, carrier task still exists and the blocker is named.
 
 | P1 | Requirement (compressed) | FR | Task(s) | State |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 007 | merge every open PR as PROVISIONAL with findings filed, then cut | FR-014 | T027 | EXEC |
 | 016 | CON-600 "proper form … via proper PR merged to main" | FR-005 | T017 | EXEC |
 | 017 | CON-601 "ALWAYS fully up to date and in sync with all Git/Issues services" | FR-012 | T025 | EXEC |
@@ -136,7 +136,7 @@ spec requirement → task(s) → state. `State`: **EXEC** = executable now;
 ## 5. The five requirements the P1 rows did not carry
 
 | FR | Requirement | Source | Task |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | FR-004 | the 403 deferral rows bucketed on `OWED-GATE-191`/`OWED-GATE-192` acquire per-gate custody | `P2_anchor_enforcement_gap.md` §"The two numbers that matter" #2 (counts re-measured: 137 + 266 of 634) | T005, T006 |
 | FR-041 | every declared test type runs with a verdict or carries a §11.4.3 SKIP reason | `P2_test_type_coverage.md` §1/§3 | T053 |
 | FR-042 | the three P4 residual lists reach a terminal row each | `P4_jev_calibration.md`, `P4_codegraph_lumen_efficiency.md`, `P4_helixqa_gap.md` §7 | T054 |
@@ -154,7 +154,7 @@ by not re-listing it.
 ## 6. Deferrals — explicit, with unblock conditions
 
 | FR | P1 row | Blocked because | Unblock condition | Carrier |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | FR-010 | 042 | operator-owned ruling; an agent cannot decide it (§11.4.21) | operator answers the four-anchor packet | T019 builds the packet |
 | FR-017 | 048 | decision **D8** pending (`docs/jev/DECISIONS.md:16`); review stopped at `R_max` 5 | D8 decided | T029 builds the packet |
 | FR-018 | 049 | chained on FR-017 | FR-017 unblocked | T030 records the sequence |
@@ -173,7 +173,7 @@ re-listed as new FRs because each remainder is already carried. This table is th
 proof that nothing vanished.
 
 | P1 | Remainder carried by |
-|---|---|
+| --- | --- |
 | 001 (no gaps / weak spots / danger zones) | US1 as a whole (FR-001…FR-004) + `P4_danger_zones_remediation.md` (40 sites fixed, 170 allowlisted) |
 | 002 (exhaustive pre-PR review) | FR-003 (review debt) + FR-014/015/016 (PR delivery) |
 | 004 (no direct commit/merge; PRs only) | FR-014…FR-016 + `config/delivery.conf` |
@@ -196,7 +196,7 @@ proof that nothing vanished.
 ## 8. Counts (the numbers this phase is judged on)
 
 | Measure | Value |
-|---|---|
+| --- | --- |
 | Bridge evaluable checks passed | **4/7** (re-measured; 1 dropped, 3 FAIL-external) |
 | Spec functional requirements | **45** (40 from P1 `unfinished`, 5 from P2/P5) |
 | User stories | 10 (P1 ×3, P2 ×4, P3 ×3) |

@@ -1,7 +1,7 @@
 # CON-339 evidence: the engine keeps `items.created_at`, and `restore-created-at` repairs rows it rewrote
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-11-13T21:44:03Z |
 | Item | CON-339 (workable-items engine defect); commit trailer `Roadmap-Item: CON-PENDING-ENGINE-CREATEDAT` |
@@ -38,7 +38,7 @@ Decisive experiment (`toggle_experiment.sh`, output `toggle_experiment_run.txt`)
 tree, each run through the same repro script on fresh copies of the same database:
 
 | Build | close (C1) | sync md-to-db (S1) |
-|---|---|---|
+| --- | --- | --- |
 | base (`bd0036bd` source) | REWRITTEN | REWRITTEN |
 | close fix only | preserved | REWRITTEN |
 | full fix | preserved | preserved |
@@ -48,7 +48,7 @@ Each fix site toggles exactly its own leg, so the two sites are the cause and th
 ## Files
 
 | File | What it is |
-|---|---|
+| --- | --- |
 | `repro_con339.sh` | the reproduction (C0 in-place control, C1 close, S1 sync round trip; exit 1 when created_at was rewritten) |
 | `toggle_experiment.sh` | the decisive experiment (three builds through `repro_con339.sh`) |
 | `restore_plan.tsv` | the restore plan for CON-243 and CON-308, as data (value, evidence commit, path, sha256, attesting row, reason, id per landing) |
@@ -80,14 +80,14 @@ Each fix site toggles exactly its own leg, so the two sites are the cause and th
 The plan restores two rows:
 
 | Item (vehicle id) | Value | Attested by |
-|---|---|---|
+| --- | --- | --- |
 | CON-243 | `2026-11-11 15:34:35` | `item_history` id 455 (`Opened`) in `git show bd0036bd:docs/workable_items.db` (sha256 `117126b0…`). The items row there holds `2026-11-11 15:38:57`, a stamp of an earlier `sync md-to-db` (the second site of this defect), 4 min 22 s after the item was opened; the engine refuses that value because it is later than the item's first history row |
 | CON-308 | `2026-11-12 22:48:51` | the items row (Issues, section) in `git show 1a307322:docs/workable_items.db` (sha256 `6854c6a1…`); its `Opened` history row holds the same time. The vehicle `b48091ea` holds `2026-11-13 13:56:42`, the time its close rewrote the value |
 
 `landing_demo.sh` runs three legs on copies (output `landing_demo_run.txt`):
 
 | Leg | `verify` before the plan | after the plan | `validate` after |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | FF: fast-forward landing (the landed database is the vehicle's) | PASS, known 0 | FAIL by design: 3 mismatches (rows CON-243 and CON-308, and table `item_history`, which gained the two audit rows) | OK, 307 items |
 | R-OLD: replay onto `bd0036bd` with the old engine | PASS, known 46 | PASS, known 46 | OK, 307 items |
 | R-NEW: replay onto `bd0036bd` with the new engine | PASS, known 45 | PASS, known 46 | OK, 307 items |

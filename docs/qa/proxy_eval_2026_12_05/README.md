@@ -1,7 +1,7 @@
 # CON-650 — compression-proxy evaluation (Tokan / Tailspin / llmslim)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Roadmap item | CON-650 |
 | Evaluated | 2026-12-05 |
 | Status | Complete — **no tool adopted by default**; one narrow opt-in candidate |
@@ -19,7 +19,7 @@ saves on the payload classes that dominate our sessions.
 ## 1. Existence and nature — read from the packages, not the marketing
 
 | Claimed tool | Real artifact | Licence | Maturity | What it ACTUALLY is |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **Tokan** — "CDM → Edge Cache → JeV, 24–59% compaction, 100% on repeated turns" | PyPI `tokan` 0.3.1 ([pypi.org/pypi/tokan](https://pypi.org/pypi/tokan/json)), repo `deepusingh2530/Tokan` | MIT | **0 stars, 0 forks, 5 open issues, created 2026-10-22** | A stdlib-HTTP **gateway proxy** for `/v1/chat/completions`, `/v1/messages`, `/v1beta`. "CDM" = ANSI strip + diff compaction + **head-40/tail-20 truncation of every tool output**. "Edge Cache" = sha256 answer replay. "JeV" = regex router that can answer **locally** without a model. |
 | **Tailspin** — "compresses 70–95% of boilerplate; `--mode cache`" | **Not found as described.** PyPI `tailspin` = a **2009 tail-recursion library** (Xavid Pretzer, v0.1.2, 2009-03-03). No npm package. GitHub's highest-star `tailspin` (8.1k) is [`bensadeh/tailspin`](https://github.com/bensadeh/tailspin) — a **Rust log-file highlighter** for humans, which *adds* ANSI colour (i.e. more bytes, not fewer). No repo, package or binary implements LLM boilerplate compression or a `--mode cache`. | n/a | n/a | **Nothing to evaluate.** The claim is unsupported; treat as a phantom. |
 | **llmslim** — "`wrap claude`; byte-identical resend so prompt cache keeps hitting" | PyPI `llmslim` 0.12.0 ([pypi.org/pypi/llmslim/json](https://pypi.org/pypi/llmslim/json)), repo `Thanatos9404/llmslim` | MIT | **27 stars, 3 forks, active (pushed 2026-12-02)** | A real Anthropic-wire proxy (`proxy/rewrite.py`). The claim is **materially accurate**: it compresses tool output **once, at first sight**, keys it on `(tool_use_id, text)`, and replays the identical bytes on later turns. Compression itself is deterministic, **no model, no network**. |
@@ -52,7 +52,7 @@ extractor finds nothing is **INVALID**, never a pass (§11.4.201(6)).
 > saving does not fire at all. Measured both ways below.
 
 | # | Payload (real, from this repo) | Produced by | orig tok | Tokan tok | save | lossless | llmslim tok | save | lossless |
-|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | P1 | gate run log, 8 real gates | `Bash` | 2,483 | 1,911 | 23.0% | 4/4 | 1,034 | 58.4% | 3/4 |
 | P2 | captured RED test log | `Bash` | 2,065 | 831 | 59.8% | 1/2 | 1,027 | 50.3% | **2/2** |
 | P3 | go-test verdict log (961 lines) | `Bash` | 31,244 | 1,839 | 94.1% | 2/2 | 10,994 | 64.8% | 2/2 |
@@ -96,7 +96,7 @@ making cost rise while token counts fall. Measured with a stub upstream that
 records the **exact forwarded bytes** (`tools/cache_probe.py`):
 
 | Configuration | Prefix stable across turns? | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Control: no proxy | PREFIX-STABLE | `evidence/cache/cache_verdicts.json` |
 | **Tokan** | **PREFIX-STABLE** | byte-identical prefix over 3 messages |
 | **llmslim** | **PREFIX-STABLE** | byte-identical prefix over 3 messages |
@@ -117,7 +117,7 @@ rather than a measured requirement.
 What the probe did establish, with the control needle firing correctly:
 
 | Configuration | Forwarded `tool_result` tokens | Prefix stable |
-|---|---|---|
+| --- | --- | --- |
 | no proxy (control) | 31,244 (raw) | yes |
 | **Tokan, Anthropic wire** | **31,244 (untouched)** | yes |
 | **llmslim, persistent store** | **10,968** | yes |
@@ -152,7 +152,7 @@ Every measurement in this pack was taken **in-process** with
 ## 4. Interaction with CodeGraph and Lumen (the whitelisting answer)
 
 | Question | Answer |
-|---|---|
+| --- | --- |
 | Can Tokan be configured to skip specific MCP tool results? | **No.** It has no tool-name awareness at all: `normalize_messages` truncates every `role == "tool"` message regardless of which tool produced it. Grep for allow/bypass/whitelist knobs returns nothing. |
 | Can llmslim? | **Yes, by construction.** `Policy.tools` defaults to `{Bash, PowerShell, Grep, Glob, WebFetch, WebSearch, Monitor}`; `mcp=False` (every MCP result untouched); `compress_json=False` (JSON untouched); `--never` excludes specific tools; `--tool` opts one in. |
 

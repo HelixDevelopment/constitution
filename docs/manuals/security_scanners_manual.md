@@ -1,7 +1,7 @@
 # Security Scanners Manual — `scripts/gitleaks/`, `scripts/trivy/`, `scripts/zap/`, `scripts/hawkscan/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:26:44Z |
@@ -60,7 +60,7 @@ pass or fail.
 Three of the four tools are fully open-source and run entirely locally:
 
 | Tool | Kind | Account needed | Network needed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `gitleaks` | secrets scanner | no | no |
 | `trivy` | dependency / container / IaC vulnerability scanner | no | only for its vulnerability-DB pull (cacheable) |
 | `zap` | OWASP ZAP baseline DAST | no | pulls the container image once; then scans a local target |
@@ -78,7 +78,7 @@ SaaS-backed with no source repository to pin). Presence and configuration are go
 four directories follows it:
 
 | File | Role | Executed or sourced |
-|---|---|---|
+| --- | --- | --- |
 | `<tool>_lib.sh` | Project-agnostic helpers in the `<prefix>_*` function namespace | **sourced only**, never executed |
 | `<tool>_install_check.sh` | Three-tier presence/version verifier, run before any scan | executed |
 | `<tool>_run_scan.sh` | Drives the scan, derives the verdict, writes the report | executed |
@@ -98,7 +98,7 @@ rather than missing:
 Function prefixes, so a reader can tell which library a call came from:
 
 | Directory | Library prefix | Project-root helper | Evidence helper |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/gitleaks/` | `gl_` | `gl_project_root` | `gl_evidence_dir` |
 | `scripts/trivy/` | `tv_` | `tv_project_root` | `tv_evidence_dir` |
 | `scripts/zap/` | `zap_` | `zap_project_root` | `zap_evidence_dir` |
@@ -123,7 +123,7 @@ That layout is the §11.4.69 "sink-side evidence" requirement made mechanical: t
 prints must be checkable against a file that the tool itself produced.
 
 | Tool | Files written into the evidence directory |
-|---|---|
+| --- | --- |
 | `gitleaks` | `findings.json` (gitleaks JSON report), `GITLEAKS_SCAN_REPORT.md`, `gitleaks.log`, `git_preflight.err` |
 | `trivy` | `findings.json` (Trivy JSON), `TRIVY_SCAN_REPORT.md`, `trivy.log` |
 | `zap` | `zap-report.json`, `zap-report.html`, `ZAP_SCAN_REPORT.md`, `zap.log` |
@@ -228,7 +228,7 @@ bash scripts/trivy/trivy_run_scan.sh [project-root] [-- <extra trivy args>]
 **Environment:**
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `TRIVY_SEVERITY` | `CRITICAL,HIGH` | passed as `--severity` |
 | `TRIVY_SCAN_TYPE` | `fs` | the trivy subcommand: `fs`, `image` or `repo` |
 | `TRIVY_CACHE_DIR` | Trivy's own default (`~/.cache/trivy`) | read by the library; the wrapper does not pass it explicitly |
@@ -261,7 +261,7 @@ ZAP_TARGET=http://127.0.0.1:8080 bash scripts/zap/zap_run_scan.sh [project-root]
 **Environment:**
 
 | Variable | Required | Default |
-|---|---|---|
+| --- | --- | --- |
 | `ZAP_TARGET` | **yes** | none — unset is exit 2 with a usage hint |
 | `ZAP_IMAGE` | no | `docker.io/zaproxy/zap-stable` |
 
@@ -295,7 +295,7 @@ bash scripts/hawkscan/hawkscan_run_scan.sh [project-root] [-- <extra hawk args>]
 **Environment:**
 
 | Variable | Required | Default |
-|---|---|---|
+| --- | --- | --- |
 | `HAWK_API_KEY` | yes for a real scan | none — never committed (§11.4.10) |
 | `HAWKSCAN_CONFIG` | no | `<project-root>/stackhawk.yml` |
 | `HAWKSCAN_TARGET_OVERRIDE` | no | none — becomes `-e app.host=<value>` |
@@ -329,7 +329,7 @@ Findings are **not** mirrored locally: they live in the StackHawk dashboard for 
 ## 9. Exit-code matrix
 
 | Outcome | gitleaks | trivy | zap | hawkscan |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | scan ran, clean | `0` | `0` (0 findings ≥ severity) | `0` | `0` |
 | scan ran, findings | `1` | `1` (any finding ≥ severity) | `1` (WARN or FAIL) | `1` (above policy) |
 | tool missing / config problem | `2` | `2` | `2` (podman, target, root) | `2` (scan error only) |
@@ -382,7 +382,7 @@ coverage:
 ### Files per directory (measured 2026-12-04)
 
 | Directory | `*_lib.sh` | `*_install_check.sh` | `*_run_scan.sh` | Other |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `scripts/gitleaks/` | `gitleaks_lib.sh` (40 lines) | `gitleaks_install_check.sh` (42) | `gitleaks_run_scan.sh` (278) | — |
 | `scripts/trivy/` | `trivy_lib.sh` (39) | `trivy_install_check.sh` (42) | `trivy_run_scan.sh` (111) | — |
 | `scripts/zap/` | `zap_lib.sh` (42) | `zap_install_check.sh` (47) | `zap_run_scan.sh` (113) | — |
@@ -391,7 +391,7 @@ coverage:
 ### Library functions
 
 | Library | Functions |
-|---|---|
+| --- | --- |
 | `gitleaks_lib.sh` | `gl_project_root`, `gl_log`, `gl_err`, `gl_have_gitleaks`, `gl_evidence_dir` |
 | `trivy_lib.sh` | `tv_project_root`, `tv_log`, `tv_err`, `tv_have_trivy`, `tv_severity`, `tv_evidence_dir` |
 | `zap_lib.sh` | `zap_project_root`, `zap_log`, `zap_err`, `zap_have_podman`, `zap_image`, `zap_evidence_dir` |
@@ -405,7 +405,7 @@ its own specific remedy. Both paths exist; they are kept in step by hand.
 ### Where the mandate lives
 
 | Question | Answer |
-|---|---|
+| --- | --- |
 | Which anchor mandates these four? | §11.4.184(I) |
 | Is there a new anchor number? | No — §11.4.184(I) is an extension of §11.4.184 |
 | Why are they absent from `helix-deps.yaml`? | None is a git-clonable source dependency (stated in the anchor) |

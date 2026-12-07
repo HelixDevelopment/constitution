@@ -1,7 +1,7 @@
 # v74 P1 INTAKE round 2 — Prompt archaeology: requirements the first pass did not record
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T11:31:06Z |
@@ -18,7 +18,7 @@
 - [7. Anti-bluff notes (§11.4.6 / §11.4.273)](#7-anti-bluff-notes-1146-114273)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Mission phase | v74 P1 INTAKE round 2 (`docs/mission/v74/MISSION.md` P1), continuation of `docs/mission/v74/P1_prompt_archaeology.md` |
 | Authority | §11.4.197 (no requirement lost), §11.4.210 (zero-loss intake), §11.4.6 (nothing invented), §11.4.273 (control-needled census), §11.4.44 (revision header) |
 | Measured at | 2026-12-06T10:41Z, `main` = `e1791408` (`git rev-parse --short HEAD`) |
@@ -35,7 +35,7 @@ never opened. Round 2 opened all of them.
 Measured scope of the crawl (one pass, `os.walk` over both harness roots):
 
 | Metric | Value |
-|---|---|
+| --- | --- |
 | Transcript files found under `~/.pi/agent/sessions` (543) + `~/.claude/projects` (344) | **887** (measured twice: 883 then 887 — the count drifts while sessions are being written, so the candidate counts below are the authoritative figures, not this one) |
 | Files skipped: agent scratch cwds (`claude-tmp` / `/tmp/`) | 122 |
 | Non-scratch files parsed | 761 — of which **96** are nested sub-agent `run-*/session.jsonl` transcripts, leaving ~665 operator-facing session files |
@@ -50,7 +50,7 @@ never opened, and they are where every row in §4 originates.
 ## 2. The sessions that carried the new requirements
 
 | Session (basename fragment) | cwd | Date | Candidate turns | Round 1 read it? |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `2026-11-27T20-13-07-357Z_01a21ea3` | `/home/milosvasic/Projects/vasic` | 2026-11-27 | 27 | **no** |
 | `2026-12-02T16-24-20-313Z_01a23792` | `/mnt/DATA1TB/projects/llm_catalog` | 2026-12-02 | 91 | **no** |
 | `2026-09-13T19-19-01-541Z_01a09c35` | `/home/milosvasic/Projects/ytdlp` | 2026-09-13 | 7 | **no** |
@@ -67,7 +67,7 @@ classification was never performed on them). This is the structural finding of r
 ## 3. Cross-check against round 1's 82 rows
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Round-1 cited source files still present (checked one by one: `docs/requests/history.md`, `docs/requests/constitution_requests.md`, `docs/jev/MASTER_TODO.md`, `docs/jev/DECISIONS.md`, `docs/CONTINUATION.md`, `docs/workable_items.db`) | **6 / 6 EXISTS** (control: a fabricated path in the same loop returns MISSING) |
 | Round-1's two sessions still readable in this crawl | 2 / 2 (`01a20fee`, `01a23b90`) |
 | Candidate turns in those two sessions, re-read one by one against round-1's 82 rows | **114** — 25 became round-1 rows; the rest are repeats (the "keep it up / fan out" cadence, overnight-mode boilerplate, PR-merge reminders) or deliberate round-1 exclusions |
@@ -88,7 +88,7 @@ Status vocabulary is round 1's, applied with the same evidence rule: a tracker o
 artefact I opened in this tree is.
 
 | ID | Requirement (verbatim where the operator's words are load-bearing) | Source | Date | Status | Evidence / what is missing |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | N01 | "CRITICAL: No UI shall be used for PRs! Everything MUST BE fully automatic using APIs, SDKs, CLIs --- ALWAYS! Make sure this is clear from our root Constitution (Submodule) !!!" | `~/.pi/agent/sessions/…/2026-11-27T20-13-07-357Z_01a21ea3…jsonl:2135` | 2026-11-27 | `missing` | `grep -icE 'no UI' Constitution.md` = **1** hit and it is unrelated (`Constitution.md:4780`, a tool "with no UI surface"). `§11.4.297` (PR delivery) never states the prohibition; it prescribes CLI/API *use* without forbidding the web UI. No gate. The operator asked explicitly for this in the root Constitution and it is not there. |
 | N02 | "IMPORTANT: Monitor for rate limiting and other limits we are approaching for chosen models. As soon as we get to 95% of used tokens we MUST atuo-switch, all this MUST be part of the Constitution!" | same session `:540` | 2026-11-27 | `missing` | `grep -icE 'auto-switch\|auto_switch\|autoswitch' Constitution.md` = **0** (control needle `11.4.297` = 23, so the instrument sees). `§11.4.196(B)` rebinds *after* a captured 429; `§11.4.282` distributes across instances. Neither mandates a **pre-limit** threshold switch at 95 % of the quota, and the operator asked for it by name in the Constitution. |
 | N03 | "Always try to reuse last up to 10 eorking models we have obtained from 'fcm' … so we can start working quickly. If any fails (permanently) we shall reprobe models and choose new ones"; and "Please do self choosing of working '/fcm' models sow we do not do this manually whenever some model goes red!!!" | same session `:176`, `:1636`; also `:6` | 2026-11-27 | `partial` | The health engine exists read-only in this tree — `scripts/llm-alias-health/` (README: "permanent, project-agnostic auto-select **health engine** … replacing the previous reactive cooldown-only rotation with a proactive out-of-band health probe"). What is missing: no anchor names the roster policy (reuse the last N working models, N=10 as consumer DATA), no reprobe-on-permanent-failure path, and `grep -icE 'reprobe\|model roster' Constitution.md` = **0**. The capability is half-built; the rule is unwritten. |
@@ -108,7 +108,7 @@ artefact I opened in this tree is.
 ## 5. Counts
 
 | Status | Count | IDs |
-|---|---|---|
+| --- | --- | --- |
 | `missing` | **13** | N01, N02, N04, N05, N06, N07, N08, N09, N10, N11, N12, N14, N15 |
 | `partial` | **1** | N03 |
 | `implemented` | **1** | N13 |

@@ -1,7 +1,7 @@
 # Relayed operator decisions, 2026-11-11
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-11-11T14:49:17Z |
@@ -113,7 +113,7 @@ Delivery stays direct, fast-forward only (§11.4.288). No `config/delivery.conf`
 ### 9. New Queued items (Task, Low)
 
 | Id | Subject |
-|---|---|
+| --- | --- |
 | CON-237 | `tests/test_consumer_required_helper.sh` fails when run directly under dash (bash shebang; sources the bash library `scripts/lib/safe_rm.sh`: "Bad substitution"); decide fix or document |
 | CON-238 | consumer-required helper L16: a NULL-only id register pinned as SKIP (review_cgs6 N6-2) |
 | CON-239 | consumer-required helper L17: a leading-space id (` ATM-953`) pinned as SKIP, the non-conservative direction (review_cgs6 N6-2, CR6-2) |

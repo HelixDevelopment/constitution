@@ -1,7 +1,7 @@
 # Mandated-artefact audit — 2026-12-05 (CON-671)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:24:07Z |
@@ -36,7 +36,7 @@ Every anchor in `Constitution.md` that names a concrete artefact — a document,
 ## Summary
 
 | Measure                                                    | Count |
-|------------------------------------------------------------|-------|
+| --- | --- |
 | Mandates audited                                           | 35    |
 | Artefact exists at the mandated path                       | 11    |
 | Exists only in part, or under another path                 | 5     |
@@ -53,7 +53,7 @@ The distinction that carries this audit is **silent gap vs registered debt**. `�
 ## F1 — silent gaps (a rule claimed in force, nothing enforcing or recording it)
 
 | Anchor    | What is mandated                                                                          | Exists | Wired | Fresh | Status     |
-|-----------|-------------------------------------------------------------------------------------------|--------|-------|-------|------------|
+| --- | --- | --- | --- | --- | --- |
 | §11.4.22  | Docs-only commit wrapper `scripts/commit_docs.sh` (staged doc-set list, own flock)        | no     | no    | n/a   | silent-gap |
 | §11.4.32  | `scripts/verify-all-constitution-rules.sh` invoked after every constitution pull          | no     | no    | n/a   | silent-gap |
 | §11.4.46  | `scripts/testing/recent_work_validate.sh` (writes /data/local/tmp/.recent_work_validated) | no     | no    | n/a   | silent-gap |
@@ -80,7 +80,7 @@ The distinction that carries this audit is **silent gap vs registered debt**. `�
 ## F2 — present but unwired (the file exists; nothing invokes it)
 
 | Anchor       | What is mandated                                                                  | Exists  | Wired | Fresh | Status          |
-|--------------|-----------------------------------------------------------------------------------|---------|-------|-------|-----------------|
+| --- | --- | --- | --- | --- | --- |
 | §11.4.227(B) | Anchor-block-integrity instrument (exactly-one block per anchor, lockstep hashes) | partial | no    | n/a   | present-unwired |
 | §11.4.255    | Canonical translation pipeline `scripts/translation/translate-pipeline.sh`        | yes     | no    | n/a   | present-unwired |
 | §11.4.256    | `scripts/translation/review-translations.sh` + verdict store                      | yes     | no    | n/a   | present-unwired |
@@ -103,7 +103,7 @@ The distinction that carries this audit is **silent gap vs registered debt**. `�
 ## F3 — full ledger (all 35 rows)
 
 | Anchor        | What is mandated                                                                                                                   | Exists  | Wired | Fresh | Status            |
-|---------------|------------------------------------------------------------------------------------------------------------------------------------|---------|-------|-------|-------------------|
+| --- | --- | --- | --- | --- | --- |
 | §11.4.18      | Per-script guide `docs/scripts/<name>.md` for every shell script                                                                   | yes     | yes   | yes   | ok                |
 | §11.4.22      | Docs-only commit wrapper `scripts/commit_docs.sh` (staged doc-set list, own flock)                                                 | no      | no    | n/a   | silent-gap        |
 | §11.4.25      | Project coverage ledger (feature x platform x invariant x status)                                                                  | no      | no    | n/a   | registered-debt   |
@@ -252,7 +252,7 @@ The distinction that carries this audit is **silent gap vs registered debt**. `�
 Every "does not exist" conclusion was control-needled (`§11.4.201(7)`, `§11.4.273`) — a blind instrument and a genuinely absent file both return nothing, so an un-needled zero is not evidence.
 
 | Instrument                               | Positive needle                                 | Negative needle (fabricated)               | Result                                                     |
-|------------------------------------------|-------------------------------------------------|--------------------------------------------|------------------------------------------------------------|
+| --- | --- | --- | --- |
 | `os.path.exists` on a repo path          | `docs/qa/README.md` found                       | `docs/zz_fab_9x/NOPE_QQQ_ZZZ.md` not found | sees present vs absent                                     |
 | `find . -name <basename>`                | `Constitution.md` 1 hit                         | `NOPE_QQQ_ZZZ_FABRICATED.md` 0 hits        | whole-repo basename search not silently empty              |
 | `git ls-files \| grep -iE`                | `capabilit` 9, `zero_findings` 12, `diagram` 12 | `zzz9_fab_needle` 0 hits                   | absent means absent under every near-name                  |
@@ -266,7 +266,7 @@ Two needle-driven corrections were made to this audit's own first draft, recorde
 ## What would close each gap
 
 | Anchor                    | Closing action                                                                                                                    |
-|---------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| --- | --- |
 | §11.4.32                  | Land `scripts/verify-all-constitution-rules.sh`, or a deferral row plus an edit to the 12 files citing it as the pull-time engine |
 | §2 / §11.4.22 / §11.4.234 | Land the commit wrapper family (`commit_docs.sh`, `commit-push-all.sh`) or register the debt                                      |
 | §11.4.46                  | Land `scripts/testing/recent_work_validate.sh` + the artifact-file gate it writes                                                 |

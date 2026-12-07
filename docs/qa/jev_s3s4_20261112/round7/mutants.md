@@ -1,7 +1,7 @@
 # CON-299 S3/S4 round 7 — mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -35,7 +35,7 @@ ran `r7p72f` twice, before and after that needle.
 Totals: control survived all 1, equivalent 3, killed 90.
 
 | Mutant | Mutation | Runs (suite: result (seconds)) | Result | Decisive row (first FAIL) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM01 | holder_alive: a dead --pid holder counts as alive | test_s4_round7.sh: survived (393s); test_s4_round6.sh: killed (52s) | killed | P52 reap: lease dropped, cache entry removed, no stop (expected [0 0 0 0] got [0 1 1 0]) |
 | RM02 | pid_alive: a reused pid counts as alive | test_s4_round7.sh: survived (391s); test_s4_round6.sh: survived (524s); test_s4_placement.sh: killed (140s) | killed | P24 a reused pid (start time differs) is reaped (expected [0] got [1]) |
 | RM03 | plan_locked (C): an acquire on a starting/stopping set is not refused | test_s4_round7.sh: survived (388s); test_s4_round6.sh: killed (395s) | killed | P58 a stopping set: reason_code endpoint_stopping (expected [5 refused_stopping endpoint_stopping] got [5 no_fit null]) |

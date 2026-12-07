@@ -1,7 +1,7 @@
 # heavy_suite_slot.sh — bound concurrent heavy-suite execution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:10:00Z |
@@ -68,7 +68,7 @@ heavy_suite_status     # HEAVY_SUITES used=1 limit=2
 Configuration (all optional, consumer DATA per §11.4.35):
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `HEAVY_SUITE_SLOTS` | `2` | max concurrent heavy suites; must be a positive integer |
 | `HEAVY_SUITE_WAIT_S` | `900` | seconds to wait for a slot before refusing |
 | `HEAVY_SUITE_LOCK_DIR` | `$XDG_RUNTIME_DIR` or `/tmp` | where slot directories live |
@@ -76,7 +76,7 @@ Configuration (all optional, consumer DATA per §11.4.35):
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | slot acquired — the caller MAY run the heavy work |
 | `2` | configuration error (non-integer or `< 1` `HEAVY_SUITE_SLOTS`) |
 | `75` | **REFUSED** — all slots stayed busy for `HEAVY_SUITE_WAIT_S` |

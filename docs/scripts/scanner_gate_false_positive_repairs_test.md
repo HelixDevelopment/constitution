@@ -1,7 +1,7 @@
 # scanner_gate_false_positive_repairs_test.sh — the scanner gates still refuse defects and still accept clean trees
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

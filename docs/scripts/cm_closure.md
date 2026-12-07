@@ -1,7 +1,7 @@
 # cm_closure.sh — CM-CLOSURE gate user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -69,7 +69,7 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND · `3` SKIP · `64` usage.
 ## Environment variables
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_CLOSURE_ROOT` | git top-level of `$PWD`, else the tree above the script | project root |
 | `CM_CLOSURE_ISSUES` | `docs/Issues.md` | open tracker |
 | `CM_CLOSURE_FIXED` | `docs/Fixed.md` | closed tracker |

@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T12:37:14Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T12:37:14Z |
@@ -61,7 +61,7 @@ The brief is explicit that a prior attempt wrongly merged siblings by title **pr
 therefore deduplicates on **subject + scope**, never on a title substring, and applies these rules:
 
 | # | Rule | Effect |
-|---|---|---|
+| --- | --- | --- |
 | R1 | Identity is `(subject, scope)`, compared exactly | 0 duplicate `(subject, scope)` pairs survive; a repeated subject with a different scope is kept as a distinct row |
 | R2 | A sweep finding whose `file` is `scripts/gates/gate_ledger_deferrals.tsv` is the **same issue** as that gate's deferral row | the `GATE` row wins; 615 sweep rows collapse to 219 + the deferral set |
 | R3 | A `docs/qa/**/VERIFICATION.md` that verifies a closed item contributes **no new row**: the issue *is* the item | 13 of the 16 QA docs are absorbed into their `ATG` row |
@@ -78,7 +78,7 @@ The one place two rows deliberately describe the same *number* is `C-01`: that i
 ### 3.1 By §11.4.261 class
 
 | Class | Rows |
-|---|---|
+| --- | --- |
 | unresolved_197 | 460 |
 | weak_spot | 252 |
 | shortcoming | 113 |
@@ -104,7 +104,7 @@ likewise the R7 `CARRIER` row: the class itself sits at a ceiling of 0, with no 
 ### 3.2 By severity
 
 | Severity | Rows | Where it comes from |
-|---|---|---|
+| --- | --- | --- |
 | critical | 12 | measured: `risk.tsv`, `P2_danger_zones.md` D1, the v75/v76 audits, the claim ledger |
 | high | 48 | measured by the source |
 | medium | 150 | measured by the source |
@@ -121,7 +121,7 @@ per-class default severity would have been a guess dressed as a measurement (§1
 ### 3.3 By status
 
 | Status | Rows |
-|---|---|
+| --- | --- |
 | open | 936 |
 | fixed | 48 |
 | stale | 5 |
@@ -134,7 +134,7 @@ closed Bug items, plus one narrative row whose repair is evidenced (`gate_triage
 ### 3.4 By source document
 
 | Source | Rows |
-|---|---|
+| --- | --- |
 | `scripts/gates/gate_ledger_deferrals.tsv` | 451 |
 | `docs/findings/zero_findings_ledger.jsonl` | 219 |
 | `docs/workable_items.db` (Bug items) | 180 |
@@ -175,7 +175,7 @@ Each is a finding in its own right: at least one of the two sides is wrong, and 
 changes what the remaining work is.
 
 | Id | Severity | The disagreement |
-|---|---|---|
+| --- | --- | --- |
 | **C-01** | critical | **Zero-findings: 615 open, or four classes at zero?** `docs/findings/zero_findings_ledger.jsonl` still records 615 findings OPEN, including 138 `todo_fixme_placeholder`, 231 `uncatalogued_antipattern`, 22 `divergent_stale_orphan` and 5 `shortcoming`. `docs/findings/zero_findings_ratchet.tsv` records those four classes narrowed to a CEILING OF 0 at the root cause on 2026-12-06..08 (`CODE_TOTAL` 1003→863→841), each with a paired mutation. The JSONL was never regenerated after the detector fixes, so the two files disagree about the same number — and any consumer of the ledger over-counts the tree by 396 findings. |
 | **C-02** | high | **README: computed, or hand-typed?** `README.md`'s "Facts at a glance" states every number is computed from the repository; `v75/PHASE2_FINDINGS.md` §2 measured 9 of 11 rows wrong. `docs/CLAIM_REALITY_LEDGER.md` then scopes the advertised surface to the **badge row only**, so the wrong facts table falls outside the claim set and no gate covers it. |
 | **C-03** | medium | **HelixQA: 6 missing replace targets or 7?** `v76/TEST_TYPE_AUDIT.md` §9 row 5 says "gap doc says 7 — correct it"; the gap doc states 6 of 8 and explicitly rules out a seventh ("are not a seventh gap", line 79), and `verification_v76.md` claim 4 plus the test's own SKIP line both say 6. The audit is on the wrong side here. |
@@ -194,7 +194,7 @@ Five rows are marked `stale` because phase 1 checked the tree and the claim no l
 source contradicts a later measurement:
 
 | Row | Why it is `stale` |
-|---|---|
+| --- | --- |
 | `R-02` (+ `C-07`) | the bare-substring known-failure match is gone at HEAD; the code now raises on a non-`reason:` signature |
 | `CARRIER/todo_fixme_placeholder` (138 open in the JSONL) | the ratchet measured 140 → 0 at the root cause on the same tree, with the detector change pinned by tests T28–T30 |
 | `CARRIER/uncatalogued_antipattern` (231 open in the JSONL) | measured 69 → 0 at the root cause (structural-condition detector, T34–T38) |
@@ -212,7 +212,7 @@ reproduced it". That distinction is the honest boundary of a discovery pass (§1
 ## 6. The twelve critical rows
 
 | Ledger id | Class | Subject |
-|---|---|---|
+| --- | --- | --- |
 | ISS-0181 | bluff | `R-01` — 352 of 353 gate mutation proofs (508 units overall) are `tier=heavy`, so the DEFAULT `run_full_suite.sh` executes the mutation proof for **1 gate of 353**; no gate references `--include-heavy` |
 | ISS-0182 | bluff | `R-02` — known-failure rows match on a bare log substring (**stale at HEAD**, see `C-07`) |
 | ISS-0199 | unresolved_197 | 19 class-(a) genuine unfinished implementations, **2 release-blocking** (the doc-integrity validator fails its own selfcheck; §11.4.294(I) is unimplemented) |
@@ -278,7 +278,7 @@ The v77 phase-1 brief was split across workers; these files landed beside this o
 axes, deliberately without overlap:
 
 | File | What it holds | Relation to this ledger |
-|---|---|---|
+| --- | --- | --- |
 | [`WORK_INVENTORY.md`](WORK_INVENTORY.md) / `.tsv` | every NON-TERMINAL row of the DB (546 rows), with a verdict per row | breadth of *work*; this ledger is breadth of *defects* and keeps only the 180 `Bug` rows plus the non-DB sources |
 | [`ANCHOR_GAPS.tsv`](ANCHOR_GAPS.tsv) | per-anchor enforcement inventory from the single anchor parser + the §11.4.227(A) gate ledger | granularity of §11.4.227; this ledger carries only the v74 five-state aggregate (rows `ISS-0190`–`ISS-0193`) |
 | [`UNBUILT_PROMISES.tsv`](UNBUILT_PROMISES.tsv) | documentation claims pointing at deliverables that do not exist | a distinct discovery class; where such a claim is already a tracked defect it appears here too (`CON-643`) |

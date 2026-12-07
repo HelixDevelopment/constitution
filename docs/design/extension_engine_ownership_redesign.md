@@ -1,7 +1,7 @@
 # Extension engine and agent wiring: ownership redesign
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-11-02 |
 | Last modified | 2026-11-05 |
@@ -35,7 +35,7 @@ Everything below was read from source or measured on this host on 2026-11-02. No
 Host tools measured (`command -v`, negative control `zz_no_such_cli_qq` returned ABSENT):
 
 | CLI | Present | Version |
-|---|---|---|
+| --- | --- | --- |
 | claude | yes | 2.1.316 |
 | opencode | yes | v2.2.0 |
 | kimi (kimi-code) | yes | 2.3.1 |
@@ -58,7 +58,7 @@ Today A proves ownership by "where a link points" and B by "lock entry + signed 
 ### 3.1 Installer (A)
 
 | Behaviour | Evidence |
-|---|---|
+| --- | --- |
 | A link is "ours" when its fully resolved target lies under THIS checkout's `skills/` or `actions/generated/` | `scripts/install_cli_agent_plugins.sh:136-141` (`ic_link_owned`) |
 | Skills are linked into `<project>/.claude/skills/<name>` with relative targets | `:168-235`, `hc_ln_relative` at `:217`, `:224` |
 | Gemini, Qwen and Codex commands are linked into `.gemini/commands`, `.qwen/commands` and `<project>/prompts` | `:246` |
@@ -75,7 +75,7 @@ Today A proves ownership by "where a link points" and B by "lock entry + signed 
 ### 3.2 Engine (B)
 
 | Behaviour | Evidence |
-|---|---|
+| --- | --- |
 | Wire targets: claude, opencode, gemini, qwen, pi; kimi is a known platform but not a wire target | `scripts/constitution_ext/ext_engine.py:123`, `:129` |
 | Shim paths: `.claude/skills/<n>` (symlink to a snapshot), `.opencode/commands/<n>.md`, `.gemini/commands/<n>.toml`, `.qwen/commands/<n>.toml`, `.pi/prompts/<n>.md` | `:1805-1811` |
 | opencode and pi shims are Markdown with YAML front matter carrying `# managed-by: constitution_ext id=... command=...` | `:3186-3190`, marker `:138` |
@@ -90,7 +90,7 @@ Consequence of the last two rows (already listed as F-1 in the plan): in a secon
 Severity: H high, M medium, L low. "New" means not recorded in the plan, CHANGELOG or known-failures file.
 
 | ID | Sev | Problem | Evidence | New |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | P1 | H | Ownership by link target only. A link a user made on purpose into the constitution's `skills/` is treated as ours and can be reaped or replaced; a link left by an OLD layout (`constitution/` before `submodules/constitution/`) points at a different checkout, is "not ours", and is stranded forever | CODE `:136-141` | yes |
 | P2 | H | Hook entry identity is the exact command string. When the constitution path changes (layout migration, moved checkout, a path that needs quoting after `:77-79`), the old entry stays and a new one is appended: two `UserPromptSubmit` entries, one dead or both expanding | CODE `install_action_prefix.sh:169-171`, `:77-79` | yes |
 | P3 | H | `post_update_hook.sh` replaces any symlink at `<project>/skills/<name>` (`rm -f` then `ln -s`), including a user's own link, and writes an absolute target (breaks §11.4.111). It also uses a second seam (`<project>/skills`) that no agent verified here reads | CODE `post_update_hook.sh:404-406` | partly (the two seams are in the plan; the user-link clobber and absolute target are new) |
@@ -119,7 +119,7 @@ Everything else is consumer-owned and is never modified, replaced or deleted. A 
 ### 5.2 Ledger
 
 | Item | Proposal |
-|---|---|
+| --- | --- |
 | Path | `<project>/.constitution/wiring.json` (one file for installer and engine) |
 | Tracked in git | yes, so a clone knows what the constitution placed. Ownership by a CLONE is then proved by the second key below |
 | Local key | the engine's existing per-checkout state key (`.constitution/extensions.state/key`, 0600, never committed) signs a local `wiring.local.json` that records which rows THIS checkout created. Delete and replace need both the tracked row and a valid local signature. This closes the "copied lock" class (P10) for the installer as well |
@@ -167,7 +167,7 @@ Scratch projects under the session scratchpad; needles named `zzneedle-*`; each 
 ### 6.2 opencode v2.2.0
 
 | Item | Path | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Config directories | project `.opencode/` (and parents up to the repo), `~/.config/opencode`, `~/.opencode` | LIVE `opencode debug config` listed the scratch `.opencode` directory |
 | Commands | `<configdir>/{command,commands}/**/*.md`, symlinks followed (`symlink:!0`); placeholders `$ARGUMENTS`, `$1`..; inline shell `` !`cmd` `` | SOURCE (binary string `scan("{command,commands}/**/*.md",{...symlink:!0})` and the `\$(?:ARGUMENTS|([1-9]\d*))`, ``!`([^`]+)` `` patterns) |
 | Skills | `<configdir>/{skill,skills}/` scanned for `SKILL.md`, plus a compatibility source that reads `.claude/skills` and `.agents/skills` in the project, its ancestors and home, unless config `claude: false` | SOURCE (`ConfigCompatibilityPlugin`), LIVE: debug log `watcher started path=<scratch>/.claude/skills` |
@@ -178,7 +178,7 @@ Wiring: commands as files in `.opencode/commands/<name>.md` (the engine's curren
 ### 6.3 kimi-code 2.3.1
 
 | Item | Path | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Skills, project | `.kimi-code/skills/` and `.agents/skills/` | SOURCE: `PROJECT_BRAND_DIRS = [".kimi-code/skills"]`, `PROJECT_GENERIC_DIRS = [".agents/skills"]` |
 | Skills, user | `$KIMI_CODE_HOME/skills` (default `~/.kimi-code/skills`), `~/.agents/skills` | SOURCE |
 | `.claude/skills` | read only by the opt-in importer skill `/import-from-cc-codex`, not discovered automatically | SOURCE (importer text) |
@@ -191,7 +191,7 @@ Wiring: link skills into `.agents/skills/<name>` (or `.kimi-code/skills/<name>`)
 ### 6.4 pi 1.3.0
 
 | Item | Path | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Prompt templates (slash commands) | `.pi/prompts/*.md`, direct children only; symlinked files followed; `$ARGUMENTS`, `$@`, `$1`, `${1:-d}` | LIVE: `get_commands` over `--mode rpc --approve` listed `zzneedle-plain` and the symlinked `zzneedle-linked`; DOCS `prompt-templates.md` |
 | Skills | `.pi/skills/`, `.agents/skills/` (cwd up to repo root), `~/.pi/agent/skills`, `~/.agents/skills`; invoked `/skill:<name>` | LIVE: `zzneedle-agents` listed; DOCS `skills.md` |
 | `.claude/skills` | NOT read | LIVE: `zzneedle-claudepi` absent in the same run that listed the controls |
@@ -215,7 +215,7 @@ Wiring: commands as files in `.pi/prompts/<name>.md` (engine path correct); skil
 Status vocabulary from §11.4.228: SUPPORTED requires LIVE evidence; UNTESTED = mechanism known, not run; UNSUPPORTED; CONFIG-ONLY.
 
 | Platform (version) | Constitution skills | Generated `/name` commands | Extension shims (engine) | MCP | Hook (prompt prefix) | Status now | Evidence |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code 2.1.316 | `.claude/skills` | plugin `helix` | `.claude/skills` snapshot link | `.mcp.json` | `UserPromptSubmit` | UNTESTED (no live run of the wired result in this pass) | CODE, LIVE `--help` |
 | opencode 2.2.0 | via `.claude/skills` or `.agents/skills` compatibility | not wired (proposed `.opencode/commands`) | `.opencode/commands/*.md` | not wired | none | UNTESTED | SOURCE, LIVE config/log |
 | kimi 2.3.1 | via `.agents/skills` (proposed) | none (skills act as commands) | not a wire target (proposed `.agents/skills`) | `.mcp.json`, `.kimi-code/mcp.json` | none found | UNSUPPORTED today | SOURCE, LIVE `--help` |
@@ -227,7 +227,7 @@ Status vocabulary from §11.4.228: SUPPORTED requires LIVE evidence; UNTESTED = 
 ## 8. Risks and controls
 
 | Risk | Control |
-|---|---|
+| --- | --- |
 | §11.4.287 destructive paths: removing shims or trees | Deletes only of paths with a matching ledger row and fingerprint; directories only through `safe_rm_rf`; links only by `unlink` after `lstat` shows a link; every path built from a validated project-relative row and checked to resolve inside the project; never a glob delete; destructive tests run in `mktemp -d` sandboxes without reassigning `HOME` |
 | §11.4.10 secrets | The ledger holds paths and digests only; MCP rows record env var NAMES; JSON entries are fingerprinted, not copied into logs; tests grep the ledger and logs for secret-shaped values (control: a seeded fake token must be found by the scanner) |
 | Idempotency | A second run with no change writes nothing (byte-identical ledger and tree checksums); fingerprints make "already ours and current" decidable |
@@ -251,7 +251,7 @@ Status vocabulary from §11.4.228: SUPPORTED requires LIVE evidence; UNTESTED = 
 All tests run in `mktemp -d` sandboxes; `HELIX_ACTION_OUT_ROOT` set for anything that runs the generator; a meta-test asserts the constitution tree checksum is unchanged after every suite (closes the P8 candidate cause).
 
 | Type | What it proves |
-|---|---|
+| --- | --- |
 | Unit | Ledger read/write, fingerprint functions, canonical JSON digest, row validation, root binding, signature check |
 | Integration | Real git repos, real `submodules/constitution` and legacy layouts, layout migration rewrites the old hook entry and re-points old links instead of duplicating |
 | End-to-end | `install_constitution.sh` then `constitution_cmd.sh wiring` in a throwaway project; second run is a no-op |
@@ -266,7 +266,7 @@ All tests run in `mktemp -d` sandboxes; `HELIX_ACTION_OUT_ROOT` set for anything
 ## 11. Decisions that need the operator
 
 | ID | Question | Recommendation |
-|---|---|---|
+| --- | --- | --- |
 | D1 | Track the ownership ledger in git (`.constitution/wiring.json`) plus an untracked signed local file, or keep both untracked? | Tracked plus local signature |
 | D2 | Default the Claude plugin and marketplace to project scope? This changes shipped behaviour for existing users (§11.4.122) | Yes, with a one-time notice and an `--scope user` option |
 | D3 | Retire the post-update hook's `<project>/skills/` seam and the Codex `<project>/prompts` wiring (both shipped components, §11.4.122) in favour of `.agents/skills` + `.claude/skills` | Retire both after the migration step reports what it found |
@@ -278,7 +278,7 @@ All tests run in `mktemp -d` sandboxes; `HELIX_ACTION_OUT_ROOT` set for anything
 ## 12. Phased work items
 
 | Phase | Item | Acceptance criteria |
-|---|---|---|
+| --- | --- | --- |
 | 0 | P8 root cause and hermetic tests | The cause of the incomplete generated tree is shown with a reproduction; every test that runs the installer sets `HELIX_ACTION_OUT_ROOT`; meta-test proves the constitution tree is unchanged after each suite |
 | 1 | Atomic generator | Kill at any point leaves a complete old or new set; mutant "prune first" is killed |
 | 2 | Ledger library (in the Python engine, called from shell) | Unit, security and determinism suites green; mutation set killed |

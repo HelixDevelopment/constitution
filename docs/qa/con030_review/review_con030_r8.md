@@ -1,7 +1,7 @@
 # CON-030 independent review, round 8 (sections 11.4.142 / 11.4.209 / 11.4.194(6))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [Landing condition (GO-pending-table) - how the lander must verify](#landing-condition-go-pending-table---how-the-lander-must-verify)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner), round 8 |
 | Bundle | `74ce2b36-.../scratchpad/con030_r8/con030_r8.bundle`, sha256 cd255d039125a8d23690f9e2eba3f22118ccd9a3bd9941faa9c8a2f5ee5f35e2 (checked, matches); `git bundle verify`: "is okay" (prerequisites taken from the round-7 reviewer clone); head e5b1a74e, 1 commit on 3b919187 |
 | Reviewer | fresh independent subagent on Opus 5.5 (claude-opus-5-5), not the author. Effort is not reported on this dispatch path, so none is claimed (section 11.4.231(F.2)) |
@@ -28,7 +28,7 @@
 ## Per-finding verdicts on review r7
 
 | r7 | Verdict | Evidence (measured here) |
-|---|---|---|
+| --- | --- | --- |
 | H1 (RV7c) | **closed** | RED: RV7c against the r7 suite (worktree at 3b919187): `rc=0 failing_checks=0 passed=1172 failed=0` (log `mut/r7/RV7c_drop_last_DI_range_in_fn.log`, sha256 prefix 109a6b4d). GREEN: against the r8 suite: `rc=1 failing_checks=1 passed=1177 failed=1`, failing line `FAIL CON-030 r8 H1: marker_ignorable equals the oracle on every code point ... got '3999 U+E0000(fn=False) ...'` (`mut/r8/RV7c...log`, be0212ef). 3999 = 4096 - 97 Cf members of E0000-E0FFF, correct. RV7c is row 195 of the table, verbatim |
 | H2 (table) | **open, pending** (not a code finding) | see "Landing condition" |
 | H3 | **closed as tracked** | CON-198 (Bug, Queued, Low, parent CON-030) in Issues.md + Issues_Summary (Bug Queued 57->58, total 195) and in the DB; text matches the r7 measurement, cites the probe sha256, states the impact honestly (no worse than deleting the block; guide line 34 does say a guide with no marker passes) |
@@ -70,7 +70,7 @@ M8b and M8c survive round 7 and die only on section 2e, so the new check is load
 ## New findings (all nit, minor-class under section 11.4.276(G.2); not critical-invariant / security / data-safety / host-safety)
 
 | Id | Severity | finding_layer | What |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | N1 | nit | process-doc | Guide and test comment: "a function that drops one range fails even when the table constant is right". Not true for the 7 ranges that are entirely Cf (00AD, 061C, 200B-200F, 202A-202E, FEFF, 1BCA0-1BCA3, 1D173-1D17A; measured: 0 non-Cf members each): dropping one is behaviourally equivalent and not detected by 2e (the perl check still pins the constant). Say "a range with members outside Cf / white space" |
 | N2 | nit | test-instrumentation | The in-suite oracle shares the engine's formula and `unicodedata`; only the DI table is independently anchored. Optional: when perl is installed, compare `marker_ignorable` with the perl-derived set (as above; expected delta U+001C-001F) |
 | N3 | nit | test-instrumentation | The NEG control compares oracle with oracle-minus-range, so it shows the oracle can see a range but not that the BAD comparison path can; RV7c (row 195) covers that path, so low value |

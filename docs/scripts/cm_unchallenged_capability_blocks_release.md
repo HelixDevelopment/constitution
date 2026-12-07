@@ -1,7 +1,7 @@
 # cm_unchallenged_capability_blocks_release.sh — an unchallenged claim blocks the release
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T08:50:04Z |

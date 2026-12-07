@@ -1,7 +1,7 @@
 # CON-030 independent review, round 7 (sections 11.4.142 / 11.4.209 / 11.4.194(6))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [Needed for GO](#needed-for-go)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner), round 7; vehicle items CON-070, CON-194..CON-197 |
 | Bundle | `con030_r7/con030_r7.bundle`, sha256 7135b9cd2b372c8cc08475d623123b648d3fbca1a684c3c72c2cbae6caf7269a (checked, matches); `git bundle verify`: "is okay" (prerequisites 64ac151d, fc57ad0c fetched from the github_helixdevelopment remote); head 3b919187, 29 commits over main fc57ad0c (ancestor checked) |
 | Reviewer | fresh independent subagent on Opus 5.5 (claude-opus-5-5), not the author. Effort is not reported on this dispatch path, so none is claimed (section 11.4.231(F.2)) |
@@ -32,7 +32,7 @@ The round-7 class rule is real progress: the DEFAULT_IGNORABLE table equals perl
 ## Findings
 
 | Id | Severity | finding_layer | Where | What, measured |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | H1 (RV7c) | important (reviewer mutant surviving on this batch's proving guard, sections 11.4.194(6)(d), 11.4.235(D); same class as r6 G1/G2) | source-defect (test gap) | `marker_ignorable`; self-test section 2d | Mutant: `for lo, hi in DEFAULT_IGNORABLE))` -> `for lo, hi in DEFAULT_IGNORABLE[:-1]))` (drops E0000-E0FFF only inside the function). Survives: `passed=1172 failed=0`. Cause: (a) the 30 generated code points sample no member of E0100-E01EF (Mn, only reachable through the DI clause; the sampled U+E0001 is Cf and is removed by the Cf clause anyway), nor of 17B4-17B5, 1BCA0-1BCA3, 1D173-1D17A; (b) the perl check compares the constant `DEFAULT_IGNORABLE`, not what `marker_ignorable` returns. Effect, measured on the mutant (probe7_RV7c.txt, sha256 fb621e9c...): `lead_VS17_UE0100 verify rc=0 ok=True`, `lead_VS256_UE01EF verify rc=0 ok=True` (head: rc 3). Fix proposal: assert `marker_ignorable(chr(c))` over ALL code points against the oracle set (perl's DI set union Cf union isspace union U+FFFD; cheap, about 1.1M calls), or at minimum generate cells from lo and hi of every table range; adopt RV7c verbatim as a mutation row |
 | H2 (= r6 G5, carried) | important (evidence for landing) | test-instrumentation | mutation table | Author states the 194-row run is in progress (3 shards, ~7.5 h). Not complete, so not evidence; must finish with all killed, plus RV7c, before GO |
 | H3 | minor (minor-class: guide census-sync check; not critical-invariant / security / data-safety / host-safety; a further member at the edge of r6 G3) | source-defect | `marker_ignorable` scope; guide_parse docstring | Characters that render blank or look identical but are NOT Default_Ignorable still hide a stale block (head, probe7_head.txt sha256 73ca19c8...): `lead_braille_blank_U2800 verify rc=0 ok=True`, `homoglyph_cyr_es` (Cyrillic U+0441 for "c" in both markers) `rc=0 ok=True`, `lead_U1D159_Mn rc=0 ok=True`. The docstring scopes its claim to "invisible or ignorable", and deleting the block passes by design (guide line 34), so the practical bypass is no worse than deletion. Proposed tracked follow-up: either add U+2800 / non-DI blank glyphs and a confusable skeleton (UTS #39) to the near test, or record an operator decision (section 11.4.66) that the guide must carry a block (which closes deletion, homoglyph and blank-glyph routes at once) |
@@ -42,7 +42,7 @@ The round-7 class rule is real progress: the DEFAULT_IGNORABLE table equals perl
 ## Prior findings (review r6), checked on the head
 
 | r6 | Status | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | G1 RV6f (end near-marker) | closed | `end_in` / `end_after` cells; author RED/GREEN files (survive on 10ad4e05, killed 14); my own end-side mutant RV7f (end near only when exactly equal) killed (2 checks); CLI probe `end_near_after_prose` rc 3, unchanged, prose kept |
 | G2 RV6a (narrow Cf) | closed | U+2060/U+00AD lead cells plus generated Cf cells; RV6a killed (8) per author file |
 | G3 (class) | closed for the Default_Ignorable / Cf / white space / U+FFFD class, except the H1 guard gap; residual non-DI members are H3 | probe: U+E0100, U+E01EF, U+E0041, NUL, DEL, ESC, U+0080, `\xff`, truncated `\xc3`, surrogate bytes, literal U+FFFD, trailing `\xff`, BOM at file start, CRLF + ZWSP all rc 3 and byte-identical after `--sync-guide` |

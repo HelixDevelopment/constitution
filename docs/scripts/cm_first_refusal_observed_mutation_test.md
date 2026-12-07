@@ -1,7 +1,7 @@
 # cm_first_refusal_observed_mutation_test.sh — the §1.1 proof that FR-022's first-refusal mechanism can refuse, by meaning and not by accident
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:50:00Z |

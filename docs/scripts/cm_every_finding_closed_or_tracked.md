@@ -1,7 +1,7 @@
 # cm_every_finding_closed_or_tracked.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:18:50Z |

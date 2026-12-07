@@ -1,7 +1,7 @@
 # TOON vs JSON token measurement (o200k_base)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:14:24Z |
@@ -9,7 +9,7 @@
 Captured by `scripts/toon/measure_toon_savings.py`; one row per payload, best-of-three TOON delimiter, every encoding round-trip-verified before it is scored.
 
 | payload | shape | rows | JSON compact | JSON pretty | TOON (best) | best delim | vs JSON compact | vs JSON pretty |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `findings_ledger_full` | array of 1311 objects | 1311 | 101,505 | 141,194 | 71,558 | comma | +29.5% | +49.3% |
 | `findings_ledger_100` | array of 100 objects | 100 | 9,813 | 12,817 | 7,448 | comma | +24.1% | +41.9% |
 | `findings_ledger_10` | array of 10 objects | 10 | 852 | 1,156 | 647 | comma | +24.1% | +44.0% |

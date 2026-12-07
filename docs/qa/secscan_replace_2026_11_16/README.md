@@ -7,7 +7,7 @@ Base: clone of origin main cc51c320 (all four fetched remotes at the same tip).
 Script sha256: before d6bd918ef33e0dbf, after a992798f2fe66d00.
 
 | File | What it shows |
-|---|---|
+| --- | --- |
 | `review_replace_probe.txt`, `review_replace_log_probe.txt`, `review_rv1_probe.txt`, `review_rv16_probe.txt`, `review_rmut_out.txt` | the CON-423 review round 2 fixtures adopted as RED input, copied from `rev2_secscan_dl_ev/` (its `SHA256SUMS` verified OK for these five files before copying; the probe scripts stay outside the repository because they carry fixed fake literals) |
 | `red_current_main.txt` | RED (§11.4.292 reproduce first) on the unfixed script: a secret blob replaced by a clean blob gives `--exact-only` rc=0 MYKEY=0 and scanner rc=0 findings=0; a forced blob->tree replace gives `--exact-only` rc=7 and scanner rc=0 findings=0; a caller's `GIT_NO_REPLACE_OBJECTS=1` changes nothing (the git-env scrub clears it). The `No such file` lines are noise of the first probe version (it read output files that a mode does not write); the stored `red_toggle.sh.txt` silences them, nothing else changed |
 | `red_replace_suite_on_main.txt` | the new suite `tests/security/test_history_secret_scan_replace.sh` against the unfixed script: 3/17 |

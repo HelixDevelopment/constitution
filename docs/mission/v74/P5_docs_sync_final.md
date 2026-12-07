@@ -1,7 +1,7 @@
 # P5 — Documentation and Materials Sync (final, machine evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:50:00Z |
@@ -35,7 +35,7 @@ Anchors in scope: §11.4.44 / §11.4.45 / §11.4.53 / §11.4.56 / §11.4.57 / §
 ## 0. Verdict vocabulary (§11.4.201, unchanged from the opening audit)
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | the producer/gate RAN in this window and succeeded on a non-empty, control-proven scope |
 | `FAIL` | it RAN and failed; the artefacts are named |
 | `PASS-VACUOUS` | it exited 0 **asserting nothing** (declared scope = 0). An empty corpus is not a clean corpus |
@@ -56,7 +56,7 @@ and cause, never smoothed over.
 governance documents' twins in this window:
 
 | Document | `.html` | `.pdf` |
-|---|---|---|
+| --- | --- | --- |
 | `Constitution` | 2 660 389 B | 2 893 307 B |
 | `CLAUDE` | 772 619 B | 872 988 B |
 | `AGENTS` | 846 110 B | 955 932 B |
@@ -89,7 +89,7 @@ governance documents' twins in this window:
 doc-link write of §3 — the order matters, see the finding below):
 
 | File | mtime (epoch) |
-|---|---|
+| --- | --- |
 | `README.md` | `1796550541` |
 | `README.html` | `1796550574` |
 | `README.pdf` | `1796550574` |
@@ -106,7 +106,7 @@ first leaves the pair stale by exactly that edit.
 `bash scripts/badges/compute_badges.sh --check`, first reading (`09:39Z`): **`BADGES: MISMATCH`**
 
 | Badge | computed | README (stale) |
-|---|---|---|
+| --- | --- | --- |
 | Gates | `231/231_paired` | `228/228_paired` |
 | Mutation | `240` | `236` |
 | Submodules | `27/27_linked` … then `29/29_linked` | `27/27_linked` |
@@ -124,7 +124,7 @@ closing agent was not this run.
 ## 4. Diagram materials (§11.4.258) — `PASS`
 
 | Measure | Value |
-|---|---|
+| --- | --- |
 | Diagram index directory | `docs/diagrams/` (17 files: `MANIFEST.tsv`, `README.md` index, 15 diagram docs) |
 | Declared in `MANIFEST.tsv` | **15** |
 | Diagram docs carrying ≥1 ` ```mermaid ` block | **15 of 15** |
@@ -142,7 +142,7 @@ Method: extract every `(scripts|docs|specs|tests|.specify|config|groups)/….(sh
 token from the diagram body, `sort -u`, then `[ -e "$path" ]` per token.
 
 | Diagram | refs | unresolved | verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `architecture.md` | 5 | 0 | clean |
 | `data_flow.md` | 51 | 2 | clean — both are **documented negative claims** |
 | `lifecycles.md` | 26 | 1 | clean — **documented negative claim** |
@@ -175,7 +175,7 @@ The five unresolved tokens, each verified as intentional rather than stale:
 (`helixqa` 8, `repo-qa` 2, `anti_bluff` 2).
 
 | Own-tree SQL | docs referencing it (excluding `docs/mission/`, so the audit cannot cite itself) | verdict |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/workable-items/schema.sql` | **29** | covered |
 | `scripts/workable-items/cmd/workable-items/schema_embed.sql` | **6** | covered |
 | `scripts/custody/custody_schema.sql` | **6** | covered |
@@ -192,7 +192,7 @@ carried unchanged from the opening audit (item §3.5 there, still open).
 ### 6.1 `.specify/templates/` — 5 files
 
 | Template | doc references |
-|---|---|
+| --- | --- |
 | `spec-template.md` | 1 |
 | `plan-template.md` | 1 |
 | `tasks-template.md` | 1 |
@@ -202,7 +202,7 @@ carried unchanged from the opening audit (item §3.5 there, still open).
 ### 6.2 `templates/` — 5 templates + `docs_chain/`, **no index**
 
 | Template | doc references | note |
-|---|---|---|
+| --- | --- | --- |
 | `helix-deps.yaml.template` | 3 | documented |
 | `workable-items-sync.yaml.template` | 9 | documented |
 | `AGENTS.project.md.template` | 1 | **self-reference only** (this audit family) → substantively 0 |
@@ -215,7 +215,7 @@ carried unchanged from the opening audit (item §3.5 there, still open).
 ## 7. Carried-forward material debt re-measured in this window
 
 | Obligation | State at close | Basis |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.44 revision headers | **PASS** — `total=1869 compliant=1837 missing=0` | `doc_header_scaffold.py --check` (the opening audit's 5 unheaded documents are **fixed**) |
 | §11.4.257 manuals/guides/FAQ manifests | **PASS-VACUOUS ×3** — `docs/manuals/MANIFEST.tsv`, `docs/guides/MANIFEST.tsv`, `docs/faq/MANIFEST.tsv` all **ABSENT**; only the diagram manifest exists | their gates exit 0 with `declared=0` while 35 manuals / 51 guides / 38 FAQs exist |
 | §11.4.18 script-docs ratchet | **FAIL** — `current=21 baseline=19 delta=2 failures=4`; `missing_guide=2>0`, `dir:custody=1>0`, `dir:gates=6>5`, `missing_insource=19` at ceiling (headroom 0) | `cm_script_docs_ratchet.sh` |
@@ -234,7 +234,7 @@ fence family (`[ -e docs/scripts/<name>.md ]`):
 ## 8. OUT-OF-SYNC ledger — 7 found in this window, 6 open at close
 
 | # | Artefact | What is out of sync | Exact fix |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `docs/research/improvements/constitution-production-readiness/schemas/programme.sql` | 0 substantive doc references (audit prose only) | add a schema section to that programme's `README.md` (or a `docs/guides/` schema doc) describing its tables, and link it from `README.md`'s doc index |
 | 2 | `templates/` | no `README.md` index for the 5 templates + `docs_chain/` | create `templates/README.md`: one row per template, purpose, placeholder list, who consumes it |
 | 3 | `templates/AGENTS.project.md.template`, `CLAUDE.project.md.template`, `Constitution.project.md.template` | 0 substantive references (only self-references from this audit family) | cite all three from `templates/README.md` and from `docs/guides/` install/onboarding guide; if `AGENTS.project.md.template` has no consumer beyond `tests/layout/test_templates_layout.sh`, settle it by §11.4.124 investigate-before-remove |

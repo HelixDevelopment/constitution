@@ -1,7 +1,7 @@
 # Feature Research Engine Manual — `scripts/feature/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -62,7 +62,7 @@ caller for days; a queue that only wrote a line would forget it.
 ## The pieces
 
 | Piece | Role |
-|---|---|
+| --- | --- |
 | `scripts/feature/schedule_feature_research.sh` | The engine. |
 | `scripts/feature/feature.example.yaml` | The consumer config template. Copy it; never edit the engine. |
 | `scripts/reporting/report_item.sh` | The **delegated** item-creation + sync + tracker engine (§11.4.202). Not reimplemented. |
@@ -80,7 +80,7 @@ schedule_feature_research.sh (--description <TEXT> | --description-file <PATH> |
 ```
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--description TEXT` | the feature description |
 | `--description-file PATH` | read it from a file instead (safer for long or quote-heavy text) |
 | *(stdin)* | with neither flag, the description is read from stdin; supplying none at all is exit 64 |
@@ -112,7 +112,7 @@ The file is a **schema-compatible superset** of `reporting.example.yaml` (§11.4
 is passed through `--config`. Only `research_doc_root` is read by this engine itself.
 
 | Key | Meaning | Default if omitted |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | config schema version | `1` |
 | `db` | workable-items SQLite path, relative to the project root or absolute. **Must already exist.** | — (required by the delegate) |
 | `id_prefix` | ticket-id prefix (§11.4.54); ids are `<PREFIX>-NNN`, monotonic, never reused | the workable-items binary's own default |
@@ -127,7 +127,7 @@ is passed through `--config`. Only `research_doc_root` is read by this engine it
 ### `trackers[]` entries
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `name` | label used in the verdict and the evidence filename |
 | `command` | push command run from the project root; `{db}` and `{id}` substituted. **Empty command ⇒ honest SKIP (`tracker_client_absent`)** — the correct state for a tracker whose client is not built yet |
 | `required_env` | env vars that must be **non-empty** for the push to run. The engine tests presence only — it never reads, prints or logs a value (§11.4.10). Any missing var ⇒ honest SKIP `credentials_absent: unset env: NAME …` |
@@ -139,7 +139,7 @@ recorded outcomes, and none of them is a PASS.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | OK — item created and queued; sync and trackers reported honestly |
 | `2` | config not found or invalid (this engine's **or** the delegated engine's) |
 | `3` | the §11.4.202 `report_item.sh` engine is not resolvable |

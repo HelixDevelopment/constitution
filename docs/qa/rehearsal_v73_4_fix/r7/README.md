@@ -1,7 +1,7 @@
 # CON-423 round 7: the verification-line checker reads a real CommonMark parse
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Item | CON-423 (rehearsal of the v73.4 cut, D2) |
@@ -42,7 +42,7 @@ patched the model for the shapes found, which is the heuristic-tower pattern (se
 ## Findings of review r6 and where each is closed
 
 | Finding | RED (on the r6 checker) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I-1 container and paragraph state | `red/blockstate_r6.txt`: `danger=3498` of 39009 bodies; `red/lineend_r6.txt`: `danger=9` (all on the reviewer's three shapes R01-R03) and `pandoc_danger=6`; `red/probe_r6_on_r6.txt`: 10 DANGER lines; `red/probe_hide_on_r6.txt`: 4 of 4 hiding bodies accepted | the parser is the decision source; raw HTML other than complete comments refused; the label anywhere else refused | `green/blockstate.txt`: `danger=0`; `green/lineend.txt`: `danger=0 pandoc_danger=0`; `green/probe_r6.txt`: 0 DANGER; P11 `probes_r6 ... danger=0 hide=4 hide_accepted=0` |
 | I-2 reviewer mutant RW04 survives | `RW04` survived the r6 suite | the mutated code (the near rule in the quote and list branch) no longer exists | `RW04` is NOT-APPLICABLE with a map row (old text occurs 0 times); the property is covered by pvl_blockstate and own O46 O47 |
 | I-3 a symlinked path gives a false PASS | `red/api_r7_cases_on_r6.txt`: direct path `fail=1`, symlinked path `items=1 provisional_status=0` (PASS) | `realpath` before the copy | P4c and `api_r7`: the row only in the target's `-wal` is read through the link |

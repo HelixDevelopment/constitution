@@ -1,7 +1,7 @@
 # CON-030 independent review, round 5 (section 11.4.142 / 11.4.209)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -18,7 +18,7 @@
 - [Evidence (my sandbox `74ce2b36-.../scratchpad/rev/`)](#evidence-my-sandbox-74ce2b36-scratchpadrev)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner), round 5; follow-up items CON-070, CON-146, CON-147, CON-148 |
 | Bundle | `con030_r5/con030_r5.bundle`, sha256 4af01eaaa976b317da8d9e30f0acc33a3b9da0b236172de9cac8faefb2180164 (checked), head dc12760730c3cd59eef9f2520d6748e0549425bc, range 2e8cfb90..dc127607 (21 commits) |
 | Round | 5. It runs past R_max because of the relayed operator decision recorded in the CON-030 description ("Keep running rounds until GO is reached!") |
@@ -35,7 +35,7 @@ Two of my seven own mutants survive, and they sit in the K1 code this batch adde
 ## Findings
 
 | Id | Severity | finding_layer | Where | What, measured |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F1 (MX7) | important (proof-of-batch, not minor-class) | source-defect | `guide_parse`: `if not begins and not ends: return lines, None, None, None` | My mutant `if not begins:` survives the whole self-test (461/0). Effect: a guide with an end marker and no begin marker (the begin line was deleted) gives MANIFEST-OK rc 0 on the mutant and rc 3 on the head. The author report says a missing end marker is refused, and that case is tested. A missing begin with an end present has no test. Fix: add a fixture with an end marker only, expect rc 3 with the reason text, and adopt MX7 verbatim |
 | F2 (MX10) | important (proof-of-batch, not minor-class) | source-defect | `guide_check`: `if [l for n, l in lines if a < n < b] == want` | My mutant `[...][:1] == want` survives (461/0). Effect: a block that holds the correct census line plus one extra stale line `census: stale total=99` gives MANIFEST-OK rc 0 on the mutant and "census block is stale" rc 3 on the head. No test has more than one line inside the block. Fix: add that fixture and adopt MX10 |
 | F3 (R1) | minor (minor-class) | source-defect: a new member of the declared marker class, introduced by the K1 fix (a fail-open, section 11.4.201(6)) | `guide_parse` whole-line match plus "no block means nothing to check" | Fixture: `<!-- census:begin --> (generated)` / a stale line / `<!-- census:end --> (generated)`. The head gives `--verify-manifest` MANIFEST-OK rc 0 and `--sync-guide` "has no census block; nothing was written" rc 0. Round-4 engine 6a645831: "census block is stale" rc 3. Main 2e8cfb90: the same rc 3. A ZWSP (U+200B) in front of both markers also gives MANIFEST-OK on the head. The near-marker rule covers only white space. Fix options: refuse a line that starts (after white space) with a marker but is not exactly a marker, or treat the block as required when the guide exists. Either needs a decision that keeps quoted markers in prose legal (the point of K1) |
@@ -51,7 +51,7 @@ Two of my seven own mutants survive, and they sit in the K1 code this batch adde
 ## Claimed fixes checked
 
 | Claim | Result | How |
-|---|---|---|
+| --- | --- | --- |
 | K1 whole-line markers | holds for the cases tested; F1, F2 and F3 are gaps | probes e, c, t, z, z2, e7, e10 (`r1_probe.txt` sha256 a42092b4..., `survivor_probe.txt` ed3870c7...) |
 | K1 byte-preserving rewrite | holds for content (CRLF, 0xff, 0xfe kept, measured with `od -c`); mode and symlink not kept (F9) | probe c |
 | K2 / K12 exit 3 | holds; MX3 (`if cprobs and write:`) killed with 2 failing checks | own mutant |
@@ -69,7 +69,7 @@ Two of my seven own mutants survive, and they sit in the K1 code this batch adde
 I ran each mutant against the head's own self-test on a copy of the engine. The baseline unmutated copy passed 461/0.
 
 | Row | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | MX1 | near check `l.strip()` → `l.lstrip()` | killed (1) |
 | MX2 | verify plan loop `(False, True)` → `(False,)` | SURVIVED, reasoned equivalent (F7) |
 | MX3 | `if cprobs:` → `if cprobs and write:` | killed (2) |

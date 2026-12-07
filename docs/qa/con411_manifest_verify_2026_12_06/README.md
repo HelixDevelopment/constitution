@@ -1,7 +1,7 @@
 # CON-411 — full-suite manifest carries every sonarqube registry-login test (closure evidence, 2026-12-06)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-411 (`Bug`, `Fixed (→ Fixed.md)`) |
 | Verification head | `549451ce962ef8ceb549de2330d68f487d58cc96` (2026-12-06T10:10Z) |
 | Verdict | ALREADY FIXED — re-verified LIVE with the item's own command and the gate it added |

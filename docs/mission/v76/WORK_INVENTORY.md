@@ -1,7 +1,7 @@
 # WORK INVENTORY — every open workable item, classified (v76)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -43,7 +43,7 @@ Measured (§11.4.273 control-needled: `select status,count(*) from items group b
 all nine values, so the vocabulary is fully visible):
 
 | Status | Count | Terminal? |
-|---|---|---|
+| --- | --- | --- |
 | Queued | 489 | no |
 | In progress | 37 | no |
 | Ready for testing | 16 | no |
@@ -69,7 +69,7 @@ verdict for 16 items from "obsolete" to "verified open with unmerged work at ris
 ### 1.3 Evidence tiers actually used
 
 | Tier | What was read | Coverage | Weight |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A | Item body `body_md` read in full **and** the claimed gap probed live, or the landing artefact opened | 27 probed + 6 artefact-checked = 33 items | decisive |
 | B | Item body read in full, verdict from its own recorded text | 37 In progress + 16 Ready-for-testing + 19 Queued/Feature + 12 Queued/Task high-severity + 18 Queued/Bug = 102 items | strong |
 | C | Structured extraction over **all** 546 `body_md` (Reproduction/Investigation state, landing-claim patterns, cited-evidence resolution) + the body's forward-looking `What`/`Acceptance` structure | 546 items | weakest; stated as such |
@@ -82,7 +82,7 @@ its verdict. No verdict in this report rests on a title alone.
 Three instruments were proved able to see a positive before any zero was believed:
 
 | Instrument | Positive control | Result |
-|---|---|---|
+| --- | --- | --- |
 | Guard probe (used for CON-373/374) | `rm -rf /home` | **rc=2 BLOCKED** — instrument works |
 | Landing-claim extractor | `CON-226` body says "landed on main 2026-11-11 by a merge commit" | found; commit verified on `main` |
 | Cited-path resolver | `docs/qa/con227_234_2026_11_11/red_all.txt` | **PRESENT** — resolver is not blind |
@@ -126,7 +126,7 @@ artefact that lives nowhere is a rumour — these items can no longer be verifie
 ## 3. (a) Status × Type matrix
 
 | Status | Bug | Feature | Task | Total |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Queued | 115 | 19 | 355 | 489 |
 | In progress | 15 | 1 | 21 | 37 |
 | Ready for testing | 1 | 0 | 15 | 16 |
@@ -144,7 +144,7 @@ Severity across the 461 genuinely-open items (`open-actionable` + `open-verified
 ### 4.1 Verdict vocabulary (closed set)
 
 | Verdict | Meaning | Bar it must clear |
-|---|---|---|
+| --- | --- | --- |
 | `open-actionable` | Body states outstanding work; no landing claim | body `What`/`Acceptance`, no "landed" claim |
 | `open-verified-live` | **Probed 2026-12-07 and the claimed gap still exists**, or the named ref still holds unmerged work | live probe with a control needle |
 | `open-evidence-lost` | Open, but every cited evidence path is gone | resolver returned absent on all cited paths |
@@ -157,7 +157,7 @@ Severity across the 461 genuinely-open items (`open-actionable` + `open-verified
 ### 4.2 Bucket: Queued — 489 items
 
 | Verdict | Count |
-|---|---|
+| --- | --- |
 | `open-actionable` | 402 |
 | `open-verified-live` | 27 |
 | `open-evidence-lost` | 54 |
@@ -192,7 +192,7 @@ backlog, not noise.** Evidence from the text I read:
 **Stale (6), each with the premise measured false:**
 
 | Item | Verdict basis |
-|---|---|
+| --- | --- |
 | `CON-381` | "the section 11.4.40 --include-heavy retest … of the v73.4 candidate are owed". v73.4 shipped 2026-11-18; the release template records the retest as waived by operator decision; the live obligation is `CON-642` |
 | `CON-383` | premise names vehicle `fix227`; no such ref exists any more, and v73.4 was already cut |
 | `CON-384` | acceptance is "re-checked at tag time"; the v73.4 tag time passed 2026-11-18 |
@@ -207,7 +207,7 @@ would have absorbed days of work chasing a gap that has closed.
 ### 4.3 Bucket: In progress — 37 items
 
 | Verdict | Count |
-|---|---|
+| --- | --- |
 | `open-actionable` | 30 |
 | `already-done` | 6 |
 | `open-evidence-lost` | 1 |
@@ -217,7 +217,7 @@ would have absorbed days of work chasing a gap that has closed.
 closed, still consuming "In progress" attention:
 
 | Item | Proof the described change is present |
-|---|---|
+| --- | --- |
 | `CON-234` | "CON-226 follow-up: review nits n-1 to n-5 …" — commit `763726e0` **on main**: "fix(release): CON-234 release-tooling hardening, rounds 1-14 squashed" |
 | `CON-380` | "v73.4 wrap-up: CHANGELOG first heading and release record for the cut" — `CHANGELOG.md:1206` carries the v73.4 heading **and** `docs/changelogs/helixconstitution-v73.4.md` exists |
 | `CON-382` | "v73.4 waiver: record the section 11.4.271 waiver" — `docs/operator_decisions/2026-11-18_waiver_v73.4.md` present; commit `7ab49ca9` records `W-v73.4-01` |
@@ -245,7 +245,7 @@ twice"). This inventory therefore did **not** use commit-subject matching as a d
 ### 4.4 Bucket: Ready for testing — 16 items
 
 | Verdict | Count |
-|---|---|
+| --- | --- |
 | `pending-verification` | 15 |
 | `duplicate` | 1 (`CON-211`) |
 | **Total** | **16** |
@@ -266,7 +266,7 @@ not be reported as verified.
 ### 4.5 Bucket: Operator-blocked — 2 items
 
 | Item | Verdict | Evidence read |
-|---|---|---|
+| --- | --- | --- |
 | `CON-091` | `blocked-operator` | "CON-031 excluded X2: two orphan reference copies under scripts/fastcycle/lib/ diverge from the copies the test uses (**awaiting operator decision O2**)" |
 | `CON-263` | `blocked-operator` | "CON-033 round 4: **accept** two excluded-lock rows (review_record_guard_analyzer.py, sweep_review_record_subclauses.sh)" |
 
@@ -276,7 +276,7 @@ classified under §11.4.21 and need no work until the decision lands.
 ### 4.6 Bucket: Reopened — 2 items
 
 | Item | Verdict | Evidence read |
-|---|---|---|
+| --- | --- | --- |
 | `CON-255` | `open-actionable` | "fc_timer_run keeps a caller's ignored INT/QUIT only for the 'SIGINT' trap -p spelling; posix mode prints 'INT' (review R2-F1)" — a real, narrow behaviour defect |
 | `CON-257` | `open-actionable` | "review_record suites that skip proof legs print NOTE SKIPPED and exit 0, **read as PASS**" — a §11.4 PASS-bluff surface |
 
@@ -287,7 +287,7 @@ meaning a closure was demoted. §11.4.189 ranks most-reopened-first; both also b
 ### 4.7 Totals
 
 | Verdict | Count | Share |
-|---|---|---|
+| --- | --- | --- |
 | `open-actionable` | 434 | 79.5% |
 | `open-evidence-lost` | 55 | 10.1% |
 | `open-verified-live` | 27 | 4.9% |
@@ -311,7 +311,7 @@ Ranked by consequence-if-ignored, safety and requirement-integrity first. "Verif
 probed on 2026-12-07.
 
 | # | ID | Type/Sev | Title | Why it matters |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `CON-373` | Bug/Low | Destructive-path guard allows `sh -s foo` | **Verified**: `echo 'rm -rf /home' \| sh -s foo` → guard rc=0 while the control `rm -rf /home` → rc=2. The §11.4.287 guard that exists because an empty variable wiped `/home` can still be walked past |
 | 2 | `CON-374` | Bug/Low | Destructive-path guard allows a shell fed from a function body | **Verified**: `f() ( sh ); echo 'rm -rf /home' \| f` → rc=0. Same class as #1, different syntax — a second open door in the same guard |
 | 3 | `CON-257` | Bug/Med | `review_record` suites that skip proof legs print NOTE SKIPPED and exit 0, read as PASS | A **reopened** PASS-bluff: a skipped proof reads as green, which is the exact failure §11.4 forbids |
@@ -363,13 +363,13 @@ The tracker is **far cleaner on duplication than expected**. Measured:
 ### 6.1 Real duplicate (1)
 
 | Duplicate | Duplicates | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | `CON-211` | `CON-164` | Both are the same decision — "one source of truth: `fkidx1,resolve1,resolve2`". `CON-164` states it on the registry side ("default runner patch set of `fk_index_patch.py` is the tested set"); `CON-211` on the writer side ("Writer default patch set of `codegraph_safe.sh` follows the `fk_index_patch.py` registry default"). Both are already satisfied in code: `scripts/codegraph/fk_index_patch.py:44-50` says "default: the TESTED set fkidx1,resolve1,resolve2" and `codegraph_safe.sh` says "one source of truth … today fkidx1,resolve1,resolve2". `CON-164` should carry the pair; `CON-211` is its duplicate |
 
 ### 6.2 Duplicate already resolved to a terminal item (recorded, not counted)
 
 | Closed item | Superseded by | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | `CON-172` (`Obsolete (→ Fixed.md)`) | `CON-211` / `CON-164` | `CON-172` asked "should the `codegraph_safe.sh` writer default (`fkidx1,resolve1`) follow the CON-147 Option A runner default?" — the same question, answered and carried by `CON-164`/`CON-211` |
 
 ### 6.3 Duplicate family handled correctly — worth naming as the model
@@ -384,7 +384,7 @@ exists at the root (superseded by `run_full_suite.sh`, which documents rc 77 at 
 ### 6.4 Near-duplicates that are NOT duplicates (do not merge)
 
 | Pair | Why distinct |
-|---|---|
+| --- | --- |
 | `CON-460`…`CON-475` (16 items) | Identical phrasing, **different refs**. Each names a different parked ref; each ref holds its own unique commits (§7.1). Merging them would lose per-ref accounting |
 | `CON-373` / `CON-374` | Same class (code the guard cannot read), different syntactic form (`sh -s` vs function-body `sh`). Both independently **verified still broken** |
 | `CON-238` / `CON-239` | L16 (NULL-only id register) vs L17 (leading-space id) — different fixtures |
@@ -401,7 +401,7 @@ Every ref still resolves as a remote-tracking ref and still holds commits that a
 `main` — measured with `git rev-list --count main..<ref>`:
 
 | Ref named by | Unique commits vs `main` |
-|---|---|
+| --- | --- |
 | `CON-460` `wip/continue-20261105/atm1217-replace` | 15 |
 | `CON-474` `…/atm1041-v4-r7-20261013` | 9 |
 | `CON-469` `wip/evidence-con017-94a1d28` | 7 |

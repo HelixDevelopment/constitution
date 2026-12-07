@@ -1,7 +1,7 @@
 # test_resolve1_fixture — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:04:00Z |

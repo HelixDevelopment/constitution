@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:43:26Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 

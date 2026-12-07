@@ -1,7 +1,7 @@
 # label-sync
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/README.md` |
 | Revision | 5 (2026-10-15) |
 | Last modified | 2026-12-04T18:17:23Z |
@@ -74,7 +74,7 @@ Index of every Markdown document under `docs/label-sync/` (§11.4.212 — no doc
 unreachable). Each description is the document's own H1.
 
 | Document | What it holds |
-|---|---|
+| --- | --- |
 | [ADAPTERS.md](ADAPTERS.md) | label-sync CLI-agent adapters |
 | [CONTRACT.md](CONTRACT.md) | label-sync data contract |
 | [HOOKS.md](HOOKS.md) | label-sync hooks and wiring |

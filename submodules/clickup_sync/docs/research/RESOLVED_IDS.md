@@ -1,7 +1,7 @@
 # Resolved ClickUp IDs — clickup_sync target
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Secret? | NO — these IDs are not credentials and may be committed (§ task brief). The `pk_…` API key is the only secret and is NOT recorded here. |
@@ -21,7 +21,7 @@ URL grammar: `app.clickup.com/<workspaceId>/v/<viewType>/<id1>/<id2>`
 ## Confirmed IDs (read-only GET probes, 2026-06-09)
 
 | Entity | ID | Name | Proof (HTTP) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Workspace / Team** | `90182716341` | **FinTech Labs** | `GET /api/v2/team` → 200, team present |
 | **Space** | `901811154372` | **ATMOSphere OS** | embedded in `GET /folder/901814301358` → `space.id`; `GET /space/901811154372` → 200 |
 | **Folder** | `901814301358` | **ATMOSphere System** | `GET /api/v2/folder/901814301358` → **200** |
@@ -43,7 +43,7 @@ URL grammar: `app.clickup.com/<workspaceId>/v/<viewType>/<id1>/<id2>`
 `GET /api/v2/team` → team `90182716341` "FinTech Labs", `multiple_assignees=True`.
 
 | user id | username | email | role |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 113552839 | IVAN BIYAK | ivan.biyak@fmd-mir.com | 3 |
 | 113552821 | *(null)* | vadim.safronov@fmd-mir.com | 3 |
 | 113548797 | Владимир Радостовец | 7555694@gmail.com | 3 |

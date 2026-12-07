@@ -28,7 +28,7 @@ outright, so neither the opt-in flag nor the allowlist can excuse it (§5.1).
 ## 2. Where the evidence comes from
 
 | Source | Rule |
-|---|---|
+| --- | --- |
 | Tier vocabulary (`scripts/lib/model_cost_policy.sh`) | the id says its tier (`-flash`, `-pro`, `-mini`, …, `turbo`, `haiku`, `nano`) or carries a GGUF quantisation marker / absolute path and is therefore an on-host model with no metered cost |
 | Documented price table (in the gate) | the id names only a family and generation (`glm-5.2`, `kimi-k2.7-code`); tiered from its **published** per-token price |
 | **The alias's own `CMA_PROVIDER_BASE_URL`** (added this revision) | a **plan-only** endpoint (`…/coding/v1`, `…/coding/paas/v4`) or a **loopback** endpoint decides *how the alias is billed* — flat-fee plan, or a model served on this host — which is a different question from the model's retail list price |
@@ -77,7 +77,7 @@ so **only the operator can clear them**. Registering them here would be the exac
 and §6 of this document exist to prevent.
 
 | Class | Rev 2 | Rev 3 | Disposition |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Proven expensive or forbidden | 33 | 32 | 1 registered (§4.4), 32 operator (§5.1–§5.3) |
 | Untierable (`UNCLASSIFIED`) | 12 | 6 | 6 registered (§4.1–§4.3), 6 operator (§5.5) |
 | Registered exception | 3 | 10 | — |
@@ -100,7 +100,7 @@ kc-k3, kc-k2p7, kc-for-coding-highspeed)"** and states *"No API key is required;
 holds a session file, and every alias in the family targets the **plan-only** `/coding/v1` endpoint:
 
 | Alias | `CMA_PROVIDER_BASE_URL` | Default model | Prior state |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `kc-for-coding` | `https://api.kimi.com/coding/v1` | `kimi-for-coding` | UNCLASSIFIED |
 | `kc-for-coding2` | `https://api.kimi.com/coding/v1` | `k3-256k` | UNCLASSIFIED |
 | `kimi-code-plan-cn3` | `https://api.kimi.com/coding/v1` | `kimi-for-coding` | UNCLASSIFIED |
@@ -121,7 +121,7 @@ revision makes the family consistent rather than extending the logic.
 ### 4.2 Z.AI Coding Plan (1 row)
 
 | Alias | `CMA_PROVIDER_BASE_URL` | Default model | Prior state |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `zai-coding-plan` | `https://api.z.ai/api/coding/paas/v4` | `glm-5.2` | **expensive** ($0.0070/$5.8000 per M) |
 
 `docs/Provider_Aliases_User_Guide.md` §12 documents the Coding Max-Yearly plan as a dedicated
@@ -136,7 +136,7 @@ the pay-as-you-go endpoint — i.e. the key *is* a plan credential.
 ### 4.3 An on-host model (1 row)
 
 | Alias | `CMA_PROVIDER_BASE_URL` | Default model | Prior state |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `helixagent` | `http://127.0.0.1:7061/v1` | `helixagent-llm` | UNCLASSIFIED |
 
 `docs/Provider_Aliases_User_Guide.md` §12 ("HelixAgent — local single-GPU model") documents this as a
@@ -177,7 +177,7 @@ group, then re-run the gate (§9). Nothing here is applied by an agent.
 ### 5.1 `fable` defaults — unconditional, no allowlist route (2)
 
 | Alias | Current | Finding |
-|---|---|---|
+| --- | --- | --- |
 | `llmctl-vision` | `claude-fable-5-2` | Local llmctl profile carrying an **Anthropic model name** where a local GGUF path belongs — its three sibling profiles all name absolute `.gguf` paths. This is also an §11.4.182 model-identity defect: a local profile advertising a forbidden hosted dispatch tier. |
 | `opencode-zen1` | `claude-fable-5` | Zen **paid** model (metered). Its own fast slot already names a cheap id. |
 
@@ -222,7 +222,7 @@ sed -i "s|^CMA_PROVIDER_MODEL=.*|CMA_PROVIDER_MODEL='google/gemini-3.5-flash'|" 
 ```
 
 | Alias | Current default | Replacement | Replacement price (prompt/completion per M) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `hyper` | `deepseek-v4-pro` | `deepseek-v4-flash` | $0.0900 / $0.1800 ✔ at the reference |
 | `hyper1` | `deepseek-v4-pro` | `deepseek-v4-flash` | $0.0900 / $0.1800 ✔ at the reference |
 | `opencode-go1` | `deepseek-v4-pro` | `deepseek-v4-flash` | $0.0900 / $0.1800 ✔ at the reference |
@@ -266,7 +266,7 @@ done
 ```
 
 | Alias | Current default | Replacement | Why that id |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `chutes`, `chutes1`, `chutes4`, `chutes5` | GLM-5.2-TEE / DeepSeek-V3.2-TEE / Kimi-K2.6-TEE | `google/gemma-4-31B-turbo-TEE` | documented in the Chutes model table (131K context); `turbo` → cheap |
 | `chutes2` | `Qwen/Qwen3.5-397B-A17B-TEE` | `google/gemma-4-31B-turbo-TEE` | identical to its own recorded fast model |
 | `hyper3` | `kimi-k2.7-code` ($0.63/$3.50) | `deepseek-v4-flash` | `hyper.charm.land` serves it (hyper/hyper1 fast) |
@@ -314,7 +314,7 @@ model, so the gate's own suggestion ("set it to the fast tier") is a **no-op**. 
 prescribed once it is known to be both *served* and *tierable*:
 
 | Alias | Current default | Recorded fast | Why no command is given |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `poe` | `google/gemma-4-31b` ($0.20/$0.40) | **`google/gemma-4-31b` — identical** | strong == fast, so the gate's suggested fix changes nothing; Poe's 382-model catalog is not enumerated in-tree |
 | `tencent-tokenhub` | `hy3` ($0.132/$0.528) | **`hy3` — identical** | same no-op; no tierable Tencent id is documented in-tree |
 | `siliconflow` | `zai-org/GLM-5.2` ($0.0070/$5.80) | `openai/gpt-oss-20b` — untierable | the fast id carries no tier word, so copying it leaves the alias UNCLASSIFIED |
@@ -346,7 +346,7 @@ The fast slot reads cheap to the **vocabulary** but is not necessarily cheap by 
 moves the finding rather than clearing it in substance:
 
 | Recorded fast id | Published price (per M) | vs reference ($0.09/$0.18) |
-|---|---|---|
+| --- | --- | --- |
 | `qwen3.6-flash` | $0.1875 / $1.1250 | above |
 | `gpt-4.1-nano` | $0.1000 / $0.4000 | above |
 | `claude-haiku-4-5` | $1.0000 / $5.0000 | above |
@@ -384,7 +384,7 @@ Six were resolved to a registration (§4) or a concrete command (§5.3/§5.5); t
 verdict for all twelve, which is what §11.4.6 requires instead of a bare "undetermined".
 
 | Alias | Model id | Verdict | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `kc-for-coding` | `kimi-for-coding` | **CHEAP in billing terms** (flat-fee plan) | plan-only `/coding/v1` endpoint, documented as the Kimi Code OAuth subscription → registered (§4.1) |
 | `kc-for-coding2` | `k3-256k` | **CHEAP in billing terms** (flat-fee plan) | same endpoint; `256k` is a context window, not a cost tier → registered (§4.1) |
 | `kimi-code-plan-cn3` | `kimi-for-coding` | **CHEAP in billing terms** (flat-fee plan) | same CN endpoint → registered (§4.1) |

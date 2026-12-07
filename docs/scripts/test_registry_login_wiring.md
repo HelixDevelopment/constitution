@@ -1,7 +1,7 @@
 # test_registry_login_wiring.md — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T21:39:40Z |

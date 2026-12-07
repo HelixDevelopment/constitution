@@ -1,7 +1,7 @@
 # cm_installer_no_push_no_force_mutation_test.sh — the §1.1 proof that no push, no force and no destructive write can hide in the installer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:21:00Z |

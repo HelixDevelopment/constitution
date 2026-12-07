@@ -1,7 +1,7 @@
 # test_multitrack_supervisor_watch_orphan.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:48:16Z |

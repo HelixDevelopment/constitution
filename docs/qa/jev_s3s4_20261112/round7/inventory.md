@@ -1,7 +1,7 @@
 # CON-299 S3/S4 round 7 — class inventory (§11.4.276(C))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -37,7 +37,7 @@ the producer: one case per field, absent, and (where a type is defined) of a wro
 starts once, both raw and through the computed stub.
 
 | Canon row | Fields checked (`CONTRACT_TABLE` row / `inst_state`) | Absent | Wrong type | Mutant |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | schema | `schema == "llmctl.capacity/1"` | P72 | P72 (other value) | CT01 |
 | time | `time` number | P72 | P72 | CT02 |
 | profiles | `profiles` object | P72 | P72 | CT03 |
@@ -81,7 +81,7 @@ because it makes the ABA argument independent of where `gen` is stored.
 Every path from a capacity read to `llmctl start` (`cmd_acquire`, lines 851–1005):
 
 | # | Path | What guarantees a fresh answer before the start | Test rows | Mutants |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | First plan → start of the first candidate | ticket + read → seam 1 (plan) → seam 2 (mark) | P73, P74, P75, P75b, P77 | NM01, NM02, NM03, NM05, NM26, VM10 |
 | 2 | The plan's own reap changed the registry | seam 1 after the reap (line 673): rc 99, read again | P77, P78 | NM02 |
 | 3 | This acquire stopped a model (owed stop, disposal) | the stop is a registry write; `replan=1`, full re-plan on a fresh answer (line 891) | P81a, P86 | NM06 |
@@ -110,7 +110,7 @@ changed at the mark), so it plans again.
 ## Class 3 — NF-3: every place a mark is cleared
 
 | Site | Clears | Floor set | Test rows | Mutants |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `reap_locked` (lines 466–479) | `starting` / `stopping` mark of a dead process (pid + start time), or older than `MARK_TTL` | `health = {state: pending, seq: obs_counter}` | P78 (dead starter), P79 (live starter kept until `MARK_TTL`, cleared one second later) | NM08, NM09, VM06 |
 | `finish_start_locked` (line 820) | `starting` after `llmctl start` | `health = pending` at `obs_counter` (round 6) | P51, P64, P69 (round 6) | OM-series (round 6) |
 | `finish_stop_locked` | `stopping` (set removed, or kept with `stop_failed`) | set removed or `stop_failed` kept (no routing) | P21, P22, P33, P40 | RM05 |
@@ -122,7 +122,7 @@ was the stop timeout + 30 s, which could clear the mark of a live starter still 
 ## Other findings
 
 | Finding | Change | Test rows |
-|---|---|---|
+| --- | --- | --- |
 | T6-1 (VM01, VM06, VM07, VM13; VM10 to decide) | rows written for each; VM10 is now the plan's freshness check and is killed | P72 (VM01 row), P79 (VM06), P80 (VM07), P76 (VM13), P77 (VM10) |
 | T6-2 (P5 timing) | P5 waits for the stub's `cap.done` marker instead of a timing window | `test_s4_placement.sh` P5 |
 | O6-1 | instrument: on a P1/P2 failure the bootstrap's rc and stderr tail are printed and the run's files are kept | `test_review_fixes_r2.sh` P1/P2; control run with a forced failing bootstrap |

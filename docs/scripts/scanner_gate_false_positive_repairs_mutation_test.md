@@ -1,7 +1,7 @@
 # scanner_gate_false_positive_repairs_mutation_test.sh — the §1.1 proof that the false-positive repair suite is not decoration
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:27:00Z |

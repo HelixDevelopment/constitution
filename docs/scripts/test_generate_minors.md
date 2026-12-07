@@ -1,7 +1,7 @@
 # `test_generate_minors.py` — regression pins for N-1, N-2, N-5
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

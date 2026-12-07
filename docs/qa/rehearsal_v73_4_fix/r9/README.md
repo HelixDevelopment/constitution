@@ -1,7 +1,7 @@
 # CON-PENDINGpvl8 round 9: an allowlist of shapes no reader can hide, confirmed by five readings
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Item | CON-PENDINGpvl8 (placeholder id; tracker item CON-521 on main) |
@@ -26,7 +26,7 @@ item of the exported document (F2) were not refused. Round 10 adds those checks;
 [../r10/README.md](../r10/README.md).
 
 | Layer | Rule | Depends on a reader |
-|---|---|---|
+| --- | --- | --- |
 | THE BODY | at most 64 KiB; no run of more than 512 characters without ASCII white space; no lone CR; no bidi control (also as a reference); no `:::` line; `<` + letter, `!`, `?` or `/` only inside a simple ```` ``` ```` fence at column 0, and then no `]:` | no |
 | THE LINE | one line starts with the prefix at column 0; blank line above and below; at most 4096 characters; after the label only `[A-Za-z0-9 .,;:/@()+=_-]`, the em dash only as ` — `, `_` only between letters or digits, no trailing white space; the label in a line not at column 0 refuses the body | no |
 | THE NEAR RULE | the label (also split by a link, image, autolink, emphasis or code span, and through look-alike and invisible characters via `fold()`) anywhere else refuses the body | no |
@@ -38,7 +38,7 @@ the per-token rendered-text comparison (r8 code; their mutants are retired, belo
 ## Findings of review r8 and where each is closed
 
 | Finding | Where |
-|---|---|
+| --- | --- |
 | A (class not closed; O59 "equivalent by redundancy" false) | the allowlist above; every layer tested alone in `tests/release/pvl_mutate.py` `api_r9`; O59 retired with its code and its hole tested by R9A59 (label split by a link) |
 | B reviewer bodies | `probe_cases_*.txt` (final run with five readings): cases_a 1/24, cases_eq 1/24, cases_c 5/13, cases_rva 0/8, cases_p6 0/6 (accepted/refused). The reviewer tool flags 7 accepted bodies under its `pandoc-md-export` reader; that reader compares without the smart mapping and treats any non-paragraph output elsewhere as raw HTML. Re-judged with the mapping (`adjudicate_probes.txt`, tool `tools/adjudicate.py`, needles `adjudicate_needles.txt`): 7 of 7 show the line exactly and the label nowhere else. Other readers: 0 |
 | C fuzz | `fuzz_b.txt` (final): 1377 bodies, 391 accepted, 986 refused (3 more refused than before the fifth reading); every flag (391) is the reviewer's `pandoc-md-export` reader alone; re-judged with the mapping (`adjudicate_fuzz.txt`): 391 of 391 shown exactly; 0 under the other readers (r8: 59) |

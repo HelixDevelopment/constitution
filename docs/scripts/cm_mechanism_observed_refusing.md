@@ -1,7 +1,7 @@
 # cm_mechanism_observed_refusing.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:01:20Z |

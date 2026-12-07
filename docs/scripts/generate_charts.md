@@ -1,7 +1,7 @@
 # generate_charts.py — universal workable-items charts engine (P1 generators)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:34:00Z |

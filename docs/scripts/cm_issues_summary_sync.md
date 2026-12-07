@@ -1,7 +1,7 @@
 # cm_issues_summary_sync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-ISSUES-SUMMARY-SYNC` |
 | Anchor | §11.4.12 |
 | Script | `scripts/gates/cm_issues_summary_sync.sh` |

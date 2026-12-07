@@ -1,7 +1,7 @@
 # cm_gitlink_on_remote_mutation_test.sh — the §1.1 proof that an unpublished gitlink is caught, and that "cannot prove" is BLIND
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:53:00Z |

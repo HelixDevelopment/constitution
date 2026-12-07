@@ -1,7 +1,7 @@
 # Quick Start — How do I report a bug, an issue, or a task?
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-14 |
 | Last modified | 2026-07-14T21:50:00Z |
@@ -33,7 +33,7 @@ ISSUE: playback stutters on 4K HDR after ~40 minutes — not sure if bug or feat
 ```
 
 | Use | When |
-|---|---|
+| --- | --- |
 | `BUG:` | Something is **broken** — a regression, a defect, wrong behaviour a user can see. |
 | `TASK:` | Internal **workstream** — refactor, doc, infra, gate, audit, chore. |
 | `ISSUE:` | **Anything trackable** when you have not decided which of the two it is. |

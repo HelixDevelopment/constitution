@@ -1,7 +1,7 @@
 # testing / export_docs_formats.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:04:05Z |
@@ -33,7 +33,7 @@ nothing demanded exports), and even with the switch ON the engine's own exporter
 The export step is composed of four pieces:
 
 | Piece | Role |
-|---|---|
+| --- | --- |
 | `scripts/lib/doc_class_set.sh` | the ONE enumeration of the eight classes (fixed six + discovered Status fleet) |
 | `scripts/testing/escape_unknown_html_tags.py` | converter fix: escapes source placeholders (`<pid>`, `<N>`, `<hash of ignored non-pycache files>`) that pandoc would emit as raw markup, and preserves real HTML |
 | `scripts/testing/export_docs_formats.sh` | this exporter: switch resolution, pandoc → sanitize → weasyprint, verification, atomic install |

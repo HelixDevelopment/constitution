@@ -1,7 +1,7 @@
 # gate_helix_code_home_resolves.sh — Gate Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-17 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -24,7 +24,7 @@ the HelixCode integration (INTEGRATION_PLAN.md §3).
 ## Invariants
 
 | # | Name | Check |
-|---|---|---|
+| --- | --- | --- |
 | S1 | script-exists | `helix_code_home.sh` exists AND is executable |
 | S2 | script-parseable | `bash -n` exits 0 |
 | S3 | companion-doc | `helix_code_home.md` exists AND is non-empty |

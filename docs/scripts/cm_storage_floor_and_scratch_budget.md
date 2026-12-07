@@ -1,7 +1,7 @@
 # cm_storage_floor_and_scratch_budget.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T15:17:11Z |

@@ -1,7 +1,7 @@
 # `scripts/net/lib_encoding.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:34:24Z |
@@ -61,7 +61,7 @@ helix_fetch_report "$URL"  # one-line negotiation report (debug/measurement)
 ## Environment
 
 | variable | default | meaning |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_CURL` | `curl` | curl binary to interrogate and use |
 | `HELIX_ENC_DISABLE` | unset | space-separated codings to suppress, e.g. `"br zstd"` |
 | `HELIX_H3_MODE` | `auto` | `auto` = h3 only when supported; `off` = never; `force` = always (measurement only) |

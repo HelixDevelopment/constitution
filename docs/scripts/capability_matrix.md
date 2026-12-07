@@ -1,7 +1,7 @@
 # `scripts/net/capability_matrix.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:34:24Z |
@@ -71,7 +71,7 @@ scripts/net/capability_matrix.sh | grep '^MATRIX|'
 ## Environment
 
 | variable | default | meaning |
-|---|---|---|
+| --- | --- | --- |
 | `ENDPOINTS_FILE` | built-in list | newline-separated endpoints |
 | `EVIDENCE_DIR` | unset (no files) | where raw transcripts are written |
 | `RUNS` | `5` | latency repetitions per protocol; median + spread reported |

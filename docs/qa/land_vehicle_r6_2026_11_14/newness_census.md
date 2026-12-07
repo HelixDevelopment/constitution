@@ -1,7 +1,7 @@
 # land_vehicle.sh round 6: tracker-id newness (class B, R5-B, R5-A2, R5-A1)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -30,7 +30,7 @@ Where can an id that is "already used" live, so that the merge or the history wo
 contain it twice? The members:
 
 | # | Member | Round 5 | Round 6 | Tests (RED on r5 / GREEN on r6) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | B1 | tracker file at main, same case | refused | refused | round 3-5 tests (green in both) |
 | B2 | tracker file at main, other case (`con-777`) | passed | refused | R6-B case at main (FAIL / PASS) |
 | B3 | tracker file in the vehicle tip | passed | refused | R6-B tip (FAIL / PASS) |

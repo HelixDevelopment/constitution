@@ -1,7 +1,7 @@
 # cm_machine_evidence_at_every_gate.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:00Z |

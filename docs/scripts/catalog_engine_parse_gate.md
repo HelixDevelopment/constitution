@@ -1,7 +1,7 @@
 # catalog-engine / parse_gate.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T14:03:56Z |
@@ -27,7 +27,7 @@ which gates exist**. It is project-agnostic: it contains no helper name, only st
 ## The three registration forms
 
 | Form | What it looks like | Record `wiring_form` | Description comes from |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 echo banner | `echo -n "  CM-X: what it checks... "` | `echo-banner` | the banner text |
 | F2 wrapper call | `<helper> "CM-X" "desc" ...` where `<helper>` is a shell function whose body prints the verdict from its first positional argument (`echo -n "  ${lbl}: ${desc}... "`, `log_pass "${tok}: ..."`) | `wrapper-call:<helper>` | the argument the banner prints after the label (when there is one); otherwise empty with the honest gap `no-gate-description` |
 | F3 verdict line | `log_pass "CM-X: text"` / `log_fail "CM-X: text"` with no F1 banner | `log-verdict` | the verdict text |

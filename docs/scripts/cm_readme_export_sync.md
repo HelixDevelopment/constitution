@@ -1,7 +1,7 @@
 # cm_readme_export_sync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-README-EXPORT-SYNC` |
 | Anchor | §11.4.59 |
 | Script | `scripts/gates/cm_readme_export_sync.sh` |

@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 7: answer to the round-6 review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-15T00:40:00Z |
@@ -28,7 +28,7 @@
 ## Finding by finding
 
 | Finding | Fix | RED (before) | GREEN (after) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 secret-shape class not exhaustive | Class enumerated first by `tools/secret_class_census.py` (labels only). `intake_lint.py`: keys joined to a prefix by nothing, short keys (pwd, pass, auth), backtick and escaped quotes, quoted values with a space, `--flag` values, `set -x KEY V`, netrc, XML elements, URL user-info with `/` or an empty user (digits before `/` read as a port), `api.key`, `oauth_token`, `credentials`, the NFKC form of every surface; `=>` followed by a short value no longer reported. 28 patterns, one built-in needle each. `secret_hits()` is the one read path; `tools/leak_scan.py` reads NFKC too. Members and boundary: `class_inventory.md` sections L and B | census on the round-6 lint: gap=67230 fp=2040 (`red/census_on_r6.txt`); lint suite on the round-6 lint: 329 pass, 30 fail (`red/lint_suite_on_r6.txt`) | census gap=0 fp=0 (`runs/census.txt`); 23 new `shapes`, 12 new `nshapes` and 6 new needle cases; lint suite 359 pass, 0 fail |
 | F2 flaky re-mint case | Root cause (reproduced first, `tools/created_at_repro.sh`): an engine `close` writes created_at to the current second (CON-339), so the CON-339 note on base item 3 appeared only when the vehicle's close fell in a later second than the base `add`. The suite now gives the base items a fixed past created_at before the vehicle and target copies are made | `runs/created_at_repro.txt`: same-second closes 10 of 10 unchanged, next-second closes 0 of 10 unchanged | `runs/remint_suite.txt`: 458 pass, 0 fail; three runs byte-identical (sha256 83c61726...8382) |
 | F3 RM2, RM3, RM8 survive | Cases in section (11) of `test_remint_ids.sh`: an altered template meta line under no re-render (RM8); an Obsolete-Details rewrite on an item the target renamed (RM3); a reopen over a legacy bulleted Reopened-Details block, Evidence bullet included (RM2); also a re-render over a target edit of a template meta line, a CONFLICT (RM6, which survived the first RM run) | the reviewer's run; `runs/remint_mutations_rm_first.txt` (RM6 survived) | `runs/remint_mutations.txt`: 171 mutants, all killed |
@@ -44,7 +44,7 @@ The F3 cases change only the suite, so the round-7 suite also passes on the roun
 All runs used an `env -i` environment with a scratch HOME and TMPDIR, under `systemd-run --user --scope -p TasksMax=2000` at `nice -n 10`. Every run file starts with the command that produced it.
 
 | Run | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | intake lint suite | 359 pass, 0 fail; 3 runs byte-identical (sha256 d0ac73ec...5156) | `runs/lint_suite.txt` |
 | re-mint suite | 458 pass, 0 fail; 3 runs byte-identical (sha256 83c61726...8382) | `runs/remint_suite.txt` |
 | intake lint mutants (full run) | 141, all killed as declared; O17, LV5, LN5, LS1, LS2, LS4, LS6, LS7, LS9, LS11, LS12 remapped onto the round-7 text; LR1 to LR19 new, one per round-7 rule | `runs/lint_mutations.txt` |
@@ -80,7 +80,7 @@ kinds, a plain line not reported).
 ## Landing simulations and final lint
 
 | Target | Mode | Result |
-|---|---|---|
+| --- | --- | --- |
 | `fix227` (`fed933c0`) | REPLAY | 46 own items to CON-312..CON-357, 72 steps; verify PASS over 49 items, 0 mismatches, 48 known; engine validate 321 items OK; landing facts 5 pass |
 | `main` (`bd0036bd`) | FAST-FORWARD | verify PASS over 309 items, 0 mismatches, 0 known; validate 309 items OK |
 | `main` without fast-forward | REPLAY | verify PASS over 49 items, 0 mismatches, 48 known; validate OK |
@@ -127,7 +127,7 @@ From the repository root, with an `env -i` environment (scratch HOME and TMPDIR)
 ## Files in this directory
 
 | Path | What |
-|---|---|
+| --- | --- |
 | `README.md` | this file |
 | `class_inventory.md` | the classes behind F1 to F3, the boundary with reasons |
 | `final_lint.txt` | intake lint runs and the like-for-like difference (`tools/make_final_lint.sh`) |

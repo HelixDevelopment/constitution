@@ -1,7 +1,7 @@
 # con071_sessions_dash_noargs_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:20:00Z |

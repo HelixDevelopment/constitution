@@ -70,7 +70,7 @@ A HelixQA Challenge that drives the BEFORE/AFTER harness end-to-end and scores P
 
 ## F. Four-layer coverage summary (§11.4.4(b))
 | Layer | Coverage |
-|---|---|
+| --- | --- |
 | Pre-build gate | `CM-TOKEN-EFFICIENCY` (harness exists + verdict ≥ bar-or-floor + non-regression green + cache-warm proof) + `CM-COVENANT-114-141-PROPAGATION` (literal anchor across fleet) |
 | Post-build / artifact | the harness's `cycle_report.*.json` are the artefact-layer evidence (the measured tokens actually dropped) |
 | On-device / runtime | A3/A5 + B5 run against the live agent (LIVE per §11.4.51) producing real `usage` evidence under the project's `qa-results/` |

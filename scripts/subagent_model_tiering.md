@@ -1,7 +1,7 @@
 # subagent_model_tiering.md — §11.4.141 Measure M2 (route mechanical subagents to a cheaper model)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -32,7 +32,7 @@
 ## 0. The bright line — what may and may NOT be tiered down
 
 | TIER-DOWN (mechanical, safe → Haiku-class) | STRONG-MODEL-ONLY (judgment → NEVER tier down) |
-|---|---|
+| --- | --- |
 | code/log search, grep, glob | any PASS / FAIL / WARN / SKIP **verdict** |
 | status probes (`dumpsys`, `getprop`, `/proc`, `/sys` reads) | **fix design / root-cause** (§11.4.102) |
 | doc export / regen (pandoc / weasyprint) | **code review** (§11.4.125) |
@@ -76,7 +76,7 @@ the mechanical model (the mechanical enforcement that makes the bright line real
 ## 2. Per-agent mechanism
 
 | Agent | Mechanical (tier-down) | Judgment (strong) |
-|---|---|---|
+| --- | --- | --- |
 | **Claude Code** | subagent `model: haiku` (alias) on the mechanical allowlist | `model: inherit` / `opus` for everything that decides |
 | **Gemini / Qwen** | Gemini (cheap discovery) for the mechanical pass | Qwen / the strong model for synthesis + verdicts |
 | **Cursor / Aider** | per-request small-model selection for mechanical legwork | strong model for review + decisions |

@@ -1,7 +1,7 @@
 # cm_user_manual_per_component.sh — every declared component ships a non-empty manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

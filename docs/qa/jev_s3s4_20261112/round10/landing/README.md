@@ -1,7 +1,7 @@
 # Round 10 landing merge: checks on the merged tree
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15 |

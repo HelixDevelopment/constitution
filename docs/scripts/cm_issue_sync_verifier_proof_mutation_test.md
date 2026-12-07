@@ -1,7 +1,7 @@
 # cm_issue_sync_verifier_proof_mutation_test.sh — the §1.1 proof that an "always in sync" verifier cannot pass
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:28:00Z |

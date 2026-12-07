@@ -1,7 +1,7 @@
 # `scripts/gates/cm_wizard_ui_block_consistent.sh` — CM-WIZARD-UI-BLOCK-CONSISTENT
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |

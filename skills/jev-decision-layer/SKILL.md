@@ -18,7 +18,7 @@ compatibility:
 # Jev decision layer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-23 |
 | Last modified | 2026-10-24T16:16:02Z |

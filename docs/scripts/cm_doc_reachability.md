@@ -1,7 +1,7 @@
 # cm_doc_reachability.sh — CM-DOC-REACHABILITY gate guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T15:42:31Z |
@@ -60,7 +60,7 @@ exact command to measure the parent instead.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | **PASS** — the measured tree has no unreachable in-scope document. |
 | `1` | **FAIL** — orphans exceed `--max-orphans` in the measured tree. |
 | `2` | **BLIND** — the instrument could not see (0 documents in scope, or 0 reached). NOT compliance. |

@@ -1,7 +1,7 @@
 # Follow-up drafts (not filed; for the conductor to file through the workable-items engine)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:17:32Z |

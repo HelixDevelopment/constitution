@@ -1,7 +1,7 @@
 # Issues
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-04 |
 | Last modified | 2026-11-04T21:17:13Z |

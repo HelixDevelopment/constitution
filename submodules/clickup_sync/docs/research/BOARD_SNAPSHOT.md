@@ -1,7 +1,7 @@
 # Live Board Snapshot — clickup_sync mirror target
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Captured | 2026-06-09, read-only GET probes (HTTP 200) |
@@ -16,7 +16,7 @@
 - Identical on List and Space this run:
 
 | orderindex (column L→R) | status name | type | color |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `to do` | open | `#87909e` |
 | 1 | `in progress` | custom | `#5f55ee` |
 | 2 | `complete` | closed | `#008844` |

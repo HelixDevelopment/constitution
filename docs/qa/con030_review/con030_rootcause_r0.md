@@ -1,7 +1,7 @@
 # CON-030 root cause (read-only investigation, 11.4.102 / 11.4.292)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:17:32Z |

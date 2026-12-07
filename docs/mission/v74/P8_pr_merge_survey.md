@@ -1,7 +1,7 @@
 # P8 — PR merge path survey: every branch holding unique commits in Constitution and llm_catalog
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 7 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:54:51Z |
@@ -43,7 +43,7 @@ branch.**
 `config/delivery.conf` exists and is a full §11.4.297(A) declaration. Keys read:
 
 | Key | Value | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `mode` | `pr` | pull-request delivery, not direct-to-main |
 | `decision_id` / `decision_date` | `OPD-2026-11-16-PR-DELIVERY` / `2026-11-16` | recorded operator decision (§11.4.66) |
 | `base` | `main` | integration base |
@@ -95,7 +95,7 @@ counts*, and the two junk-only verdicts and the set-D overlap re-verified unchan
 "behind" column below is the `564aeb5d` reading and is informational only.
 
 | # | Branch | Unique | Behind | Paths differing | `.pi` junk only? | Class | Recommended action |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `task/RELEASE-GATE-HOSTED-STATIC-2026-12-01` | 4 | 65 | 22 | no | **(b) genuinely unmerged work** | **PR** (§11.4.298 clause (H)) — remote sibling `…-rebased` also holds 4 |
 | 2 | `pr49` | 3 | 616 | 25 | no | **(a) duplicate of an open PR** — tip `1cebbe16` **is identical** to open PR **#49**'s head | **delete after #49 lands** — no new PR |
 | 3 | `fix/con-706-fastcycle-ruff` | 2 | 110 | 71 | no | **(b) genuinely unmerged work** | **PR** (CON-706 ruff fastcycle, 2 commits) |
@@ -130,7 +130,7 @@ rather than seven only because set D holds **two competing, non-identical varian
 for the same three files:
 
 | Set | Commit(s) | Branches | Needs a real PR? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **A** §11.4.298 clause (H) hosted-static release gating | `02d3d73e`, `149f4115`, `0c879120`, `0c3d4901` | #1 | **yes — new PR** |
 | **B** §11.4.301 private nested submodule | `95ca95f8`, `a55d7f45`, `1cebbe16` | #2 (`pr49`) | **no — open PR #49 already covers it** |
 | **C** CON-706 fastcycle ruff | `304c0d17`, `f0203682` | #3 | **yes — new PR** |
@@ -166,7 +166,7 @@ operator's, recorded, not the survey's.
 `gh pr list -R HelixDevelopment/constitution --state open` → **2 open**:
 
 | PR | Head branch (remote-only, not a local branch) | Unique commits vs `main` | Set |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **#49** | `task/SENSITIVE-DATA-PRIVATE-SUBMODULE-2026-11-30-private-nested-submodule` | 3 | B |
 | **#48** | `task/R20-669-11-4-301-fix-every-spotted-issue` | 2 | §11.4.301 fix-every-spotted-issue (no local branch of that name) |
 
@@ -178,7 +178,7 @@ Local branch `task/R20-669-11-4-302-spotted-issue` (`ffafe66e`) is **not** PR #4
 ## 4. llm_catalog census
 
 | Branch (local) | Unique vs `main` | Class | Action |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `main` | — | — | — |
 
 **1 local branch, 0 with unique commits, 0 needing a PR.** Delivery mode is `direct` (§1.2).
@@ -209,7 +209,7 @@ it is recorded. Across the 9 readable remotes there are **114 remote-tracking re
 which deduplicate to 23 distinct branch names** (each `wip/*` ref is mirrored on 6–7 remotes):
 
 | Distinct name | Unique | Class | Recommended action |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `wip/continue-20261105/atm1217-replace` | 15 | (c) stale vehicle | retire, or record an `EXEMPT` row with a reason |
 | `wip/review-pending-20261014/atm1041-v4-r7-20261013` | 9 | (c) stale vehicle | retire / `EXEMPT` |
 | `wip/evidence-con017-94a1d28` | 7 | (c) stale vehicle | retire / `EXEMPT` |
@@ -299,7 +299,7 @@ Every count in this document was produced by an instrument proven able to see a 
 negative before its result was believed:
 
 | Control | Command | Observed | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | positive | `git rev-list --count main..pr49` | `3` | the counter finds a known-ahead branch |
 | negative | `git rev-list --count main..main` | `0` | the counter is not always-nonzero |
 | negative | `git rev-list --count main..refs/heads/__no_such_branch__` | `fatal: … unknown revision` | a missing ref fails loudly, never silently `0` |
@@ -325,7 +325,7 @@ rename (`122074e1`), so every count was **re-run at the new tip**. Result — **
 document changed**:
 
 | Check | At `564aeb5d` | At `122074e1` | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | non-`main` local branches | 93 | 93 | unchanged |
 | branches with unique commits | 15 | **15** | unchanged |
 | per-branch unique counts | see §2 | identical set and identical counts | unchanged |
@@ -379,6 +379,6 @@ records as never a pass.
 ### Per-repo totals
 
 | Repository | Delivery mode | Local branches | With unique commits | Distinct work-sets | Need a real PR |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | **Constitution** | `pr` (declared) | 94 (93 non-`main`) | **15** | **8** | **4 new PRs** (+2 already open = 6 work-sets covered) |
 | **llm_catalog** | `direct` (no declaration) | 1 | **0** | 0 | **0** (gap is 2 unpushed commits + 29 uncommitted paths) |

@@ -1,7 +1,7 @@
 # CON-270 verification — the named gate is now a REGISTERED DEFERRAL
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:57:06Z |

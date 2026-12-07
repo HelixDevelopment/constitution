@@ -1,7 +1,7 @@
 # constitution_ext — extension engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-10-29T00:00:00Z |
 | Last modified | 2026-10-30T00:00:00Z |
@@ -14,7 +14,7 @@
 ## Files
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `constitution_ext.sh` | Bash entry point and the user documentation (`--help` prints its Usage block). Checks for python3 >= 3.8 and execs the engine with `python3 -I`. |
 | `ext_engine.py` | All commands, the manifest schema, security rules R1-R22, lock/wiring/catalog state, the local state record, journal + recovery. |
 | `ext_yaml.py` | Strict parser and deterministic emitter for a restricted YAML subset (no PyYAML/yq dependency). |
@@ -75,7 +75,7 @@ project's interrupted remove.
 ## Security rules added by the 2026-10-29 review (R11-R19)
 
 | Rule | What it enforces |
-|---|---|
+| --- | --- |
 | R11 | Every wiring-file entry is validated before any shim is touched: `root` and `path` must be normalised project-relative paths (an absolute path is the old, non-portable format and is refused with a message to delete the entry and wire again), `path` must equal the shim path for its agent, `root` and command (command matching the id rule), `root` and the shim directory must resolve inside the project, a Claude link text must be the relative path from the shim's directory to the consented snapshot `.constitution/extensions.snapshots/<id>/<command>/<sha256>` recorded in the entry (I2; the old format, a link to the bundled or installed `<tree>/commands/<command>` with no sha256, is still accepted so it can be unwired, and `verify` flags it), a file entry needs a sha256. An invalid entry makes `unwire`, `remove`, `disable`, `wire` and `verify` refuse (exit 5) and touch nothing. `wire --target` must resolve inside the project, no parent of a shim may resolve outside it, and a recorded shim edited after wiring is never overwritten (exit 3). |
 | R12 | Journal validation (see Recovery). Round-1 review of E1: the rename that rolls back an interrupted remove is itself bounded (both ends directly inside `_installed`, the trash a real directory of this user, never a link); a tree copy stops reading at the per-file and tree caps even when a file grows during the copy. |
 | R13 | One exclusive lock for the whole command (see Locking). |

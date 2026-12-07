@@ -1,7 +1,7 @@
 # Token harness
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-19T10:41:45Z |
@@ -16,7 +16,7 @@
 ## What is measured deterministically (no model call)
 
 | Metric | Tool | Measured |
-|---|---|---|
+| --- | --- | --- |
 | lean core size | `tiktoken` (`cl100k_base`) | **999 tokens** (limit 3000) |
 | catalog size (slim: id, title, one-line description, tags, path) | `tiktoken` | **21,052 tokens** = 4.1% of the 516,424-token monolith (was 46,861 before digests moved to `rules_manifest.json`) |
 | `rules_manifest.json` (sha256 + line range; verify/validate only) | `tiktoken` | 26,397 tokens, never loaded by an agent to find a rule |

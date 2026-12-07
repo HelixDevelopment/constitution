@@ -1,7 +1,7 @@
 # cm_machine_evidence_at_every_gate_mutation_test.sh — the §1.1 proof that all four §11.4.108 layers are accepted and a tampered evidence file is caught
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:43:00Z |

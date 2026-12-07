@@ -1,7 +1,7 @@
 # cm_provisional_done_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.290's wiring across five refined anchors
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:55:00Z |

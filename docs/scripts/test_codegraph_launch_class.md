@@ -1,7 +1,7 @@
 # test_codegraph_launch_class — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T11:08:00Z |

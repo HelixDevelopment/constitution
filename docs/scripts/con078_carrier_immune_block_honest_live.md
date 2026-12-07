@@ -1,7 +1,7 @@
 # con078_carrier_immune_block_honest_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:51:00Z |

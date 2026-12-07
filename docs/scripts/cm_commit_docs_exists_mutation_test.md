@@ -1,7 +1,7 @@
 # cm_commit_docs_exists_mutation_test — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |

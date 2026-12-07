@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/MCP.md` |
 | Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed) |
@@ -87,7 +87,7 @@ State dir: `LABEL_SYNC_DIR` (default `$HOME/.local/state/constitution-label-sync
 ## Tools
 
 | Tool | Arguments | Result |
-|---|---|---|
+| --- | --- | --- |
 | `label_get` | `id` **or** `session_id` | the entity JSON incl. `label`; `session_id` returns the session entity (else first match); neither / unknown → `isError` |
 | `label_list` | `kind?`, `alias?` (EFFECTIVE alias) | `{seq, entities[]}`; invalid `kind` → `isError` |
 | `label_switch_alias` | `alias` (required), `model?`, `effort?` | `{alias,model,effort,seq}`; appends an `alias_switch` event, followers relabel in the same write; empty alias → `isError`, nothing logged |
@@ -104,7 +104,7 @@ working (2 is never a pass, §11.4.6).
 ## Protocol behaviour (all covered by tests)
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | `initialize` | `protocolVersion:"2024-11-05"` whatever the client asked, `capabilities.tools`, `serverInfo{name:"label-mcp",version}` |
 | notification (no `id`) | never answered (`notifications/initialized`, unknown ones too) |
 | unknown method (request) | `-32601` |

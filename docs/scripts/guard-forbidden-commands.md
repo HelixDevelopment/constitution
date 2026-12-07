@@ -1,7 +1,7 @@
 # guard-forbidden-commands.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-11 |
 | Last modified | 2026-12-04T14:04:07Z |
@@ -153,7 +153,7 @@ because destroying an in-progress build/session has no in-band justification.
 ## Behaviour matrix
 
 | Situation | Result |
-|---|---|
+| --- | --- |
 | `tool_name` ≠ `"Bash"` | allow (exit 0) — command body never inspected |
 | `.tool_input.command` empty/absent | allow (exit 0) |
 | Command matches one of the 4 forbidden classes above, no `# guardrails:allow` marker anywhere in the command | **BLOCK (exit 2)**, refusal text on stderr |

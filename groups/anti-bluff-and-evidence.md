@@ -605,7 +605,7 @@ class. Tests annotate themselves with `# §11.4.69 FEATURE: <class>`
 so the pre-build gate can match expected evidence shape.
 
 | Feature class | Required probe | Required evidence shape |
-|---|---|---|
+| --- | --- | --- |
 | `audio_output` | sink-side codec/channel REST probe (Arvus / Sonos / Yamaha / Denon / Marantz / WiSA) + on-device `tinycap` capture + ffprobe channel assertion | non-empty `codec_in_use` matching expected codec AND captured WAV with RMS > -60 dBFS AND ffprobe `channels` matches claim |
 | `audio_input` | tinycap capture from intended device + ffprobe RMS | captured WAV with RMS > -60 dBFS AND `audio_devices_for_attr` shows the claimed source device |
 | `video_display` | `screenrecord` on intended display + `ffprobe -count_frames` + analyzer event-match | non-zero mp4 size AND `nb_read_frames > 0` AND analyzer reports a matched event for the claimed display |

@@ -1,7 +1,7 @@
 # install_speckit_superpowers_bridge_test.sh — unit / integration / gate-logic / chaos coverage of the Bridge installer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:18:00Z |

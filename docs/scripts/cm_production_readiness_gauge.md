@@ -1,7 +1,7 @@
 # cm_production_readiness_gauge.sh — top-of-README readiness gauge (§11.4.259)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -70,7 +70,7 @@ CM_BADGE_CLOSED_COLORS='green amber red gray purple' \
 ## Consumer DATA (§11.4.35) and the defaults that make it work out of the box
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_README_PATH` | `README.md` | repo-relative README |
 | `CM_READINESS_BADGE_LABEL` | `Readiness` | badge label carrying the gauge (case-insensitive) |
 | `CM_BADGE_CLOSED_COLORS` | `green amber red gray` | closed colour vocabulary |

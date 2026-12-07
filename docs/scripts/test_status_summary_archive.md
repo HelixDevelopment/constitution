@@ -1,7 +1,7 @@
 # test_status_summary_archive.sh — behaviour + paired-mutation test of `status_summary_archive.py`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:28:00Z |

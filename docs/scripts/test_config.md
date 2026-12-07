@@ -1,7 +1,7 @@
 # `test_config.py` — unit tests of the `.workable-items-sync.yaml` loader
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

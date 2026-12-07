@@ -1,7 +1,7 @@
 # v74 Production-Readiness Mission
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:40:22Z |

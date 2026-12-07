@@ -1,7 +1,7 @@
 # record_custody_pairs_evidence_class_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:20:31Z |

@@ -1,7 +1,7 @@
 # Tutorial 01 - Add the constitution to a new project
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-29T18:00:00Z |

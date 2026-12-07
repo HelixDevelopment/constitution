@@ -1,7 +1,7 @@
 # baseline_replay.sh and the trusted-parent rule (operator guide)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-10-13 |
 | Last modified | 2026-11-04 |
@@ -62,7 +62,7 @@ directory of this user's alone under a trusted chain (the trusted-parent rule; t
 ```
 
 | Refusal says | Meaning | Remedy |
-|---|---|---|
+| --- | --- | --- |
 | `owned by uid N (neither root nor this user ...)` | another user owns a directory on the path: they may rename what is in it | use a directory outside it |
 | `writable by every user without the sticky bit` | mode `xx7` without `t` | `chmod o-w DIR` (or `chmod +t DIR`) |
 | `writable by group G, which has a member other than this user ...` | a shared group may write it | `chmod g-w DIR`, or use a directory outside it |

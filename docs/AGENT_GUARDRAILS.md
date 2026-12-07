@@ -1,7 +1,7 @@
 # Agent Guardrails — Anti-Forgetting Enforcement (§11.4.109)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-06-03 |
 | Last modified | 2026-10-05T09:59:56Z |

@@ -1,7 +1,7 @@
 # cm_doc_revision_header_present.sh — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:04:14Z |
@@ -51,7 +51,7 @@ bash scripts/gates/cm_doc_revision_header_present.sh --exemptions <file>
 ## Edge cases
 
 | Situation | Behaviour | Exit |
-|---|---|---|
+| --- | --- | --- |
 | Every in-scope document is compliant | `PASS` | 0 |
 | Any document is missing/misplaced its header | `FAIL`, naming the debt count | 1 |
 | `--root` does not exist | `BLIND` | 2 |

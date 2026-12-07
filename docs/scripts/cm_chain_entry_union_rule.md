@@ -1,7 +1,7 @@
 # cm_chain_entry_union_rule.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:11:00Z |

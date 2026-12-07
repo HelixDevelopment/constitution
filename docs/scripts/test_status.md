@@ -1,7 +1,7 @@
 # `test_status.py` — unit tests of the offline pending-change report
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

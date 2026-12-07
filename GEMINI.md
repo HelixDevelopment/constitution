@@ -1,7 +1,7 @@
 # Helix Constitution — Universal GEMINI.md
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 67 |
 | Created | 2026-06-09 |
 | Last modified | 2026-11-16T20:00:00Z |

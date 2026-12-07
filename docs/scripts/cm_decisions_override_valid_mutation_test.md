@@ -1,7 +1,7 @@
 # cm_decisions_override_valid_mutation_test.sh — the §1.1 proof that a hand-weakened decision override is refused
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:37:00Z |

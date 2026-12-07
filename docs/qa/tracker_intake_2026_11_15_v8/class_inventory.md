@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 8: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T14:00:00Z |
@@ -54,7 +54,7 @@
 ## L. The secret-shape class (N1, N2)
 
 | # | Member | Round-7 result | Round-8 rule | Tests |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | L1 | a quoted value that holds a backslash (`"ab\x…"`, JSON `\\`, `é`, `\t`, `\/`; review N1, a round-7 regression) | missed | `_QVAL` reads an escape sequence as part of the value; the escape view decodes it | `rv-bs-*` (6), `own-bs-*` (7); mutant R8-7 |
 | L2 | `define('DB_PASSWORD','…')`, `getenv`/`.get(key, default)`, a JSON array pair | missed | `argument-pair` (`_x_argument_pair`) | `rv-pos-php-define`, `rv-pos-getenv-default-*`, `rv-pos-env-json-array`, `own-argpair-*`; mutants R8-8, R8-9 |
 | L3 | `setPassword("…")`, `set_api_key('…')` | missed | `setter-call` (`_x_setter`) | `rv-pos-setter-java`, `own-setter-*`; mutants R8-10, R8-11 |
@@ -78,7 +78,7 @@ Counts are the census's boundary members of the round-8 lint (`MISS-boundary-*`)
 are outside the enumerated product and carry a fixture row instead.
 
 | # | Member | Census count | Fixture | Reason it is not read |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | B1 | a letters-only value after a short key (`pass=something`), and after a generic or short key in an argument pair, XML attribute pair or YAML block (`boundary-letters`) | 2160 + 240 | `rv-pos-pwd-letters-only` | a short or generic key is also a word in prose and test logs; requiring a digit keeps the false-positive rate at zero on the 309-item corpus |
 | B2 | a quoted value with a space after a generic or short key | 3264 | | prose (`token = "the one we agreed"`) is indistinguishable from a passphrase without a strong key |
 | B3 | a short key with an unquoted colon (`PASS: case_x`), also percent-encoded | 333 | | the label of every test report line |
@@ -105,7 +105,7 @@ are outside the enumerated product and carry a fixture row instead.
 See the README section "Tests and mutants" for the verdict of each mutant in this run.
 
 | Mutant | What it removes | Case that kills it |
-|---|---|---|
+| --- | --- | --- |
 | RL1 | the views (the raw text searched) | every front-end row (`own-zwnj-key`, `rv-pos-fullwidth-equals`, …) |
 | RL2 | the short key `auth` (verbatim) | `own-auth-ld`, the `short-key-assign` needles |
 | RL3 | the space requirement of `password-assign-spaced` (negative case) | `own-rl3-no-space`: exact rule list without the spaced rule |
@@ -133,7 +133,7 @@ surface the fixtures did not hold. Six rows were added (`own-lr3-redirect`, `own
 ## D. Guarded deletes and printed fragments (N6)
 
 | # | Member | Fix |
-|---|---|---|
+| --- | --- | --- |
 | D1 | bare `rm -rf` in `tracker_intake_2026_11_12_v4/make_evidence.sh` (2), `_v5/make_evidence.sh` (2), `_v5/engine_repro_check.sh` (1), `_14_v6/tools/make_final_lint.sh` (1), `_14_v6/tools/simulate_landing.sh` (2) | `safe_rm_rf` from `scripts/lib/safe_rm.sh`; the packs' `SHA256SUMS` lines for these files are refreshed |
 | D2 | the leak scans of v5, v6 and v7 printed the first 6 characters of a match (`prefix=…`) | the tools print kind and length only; the 127 `prefix=` fields in their committed run files are replaced by `prefix=<redacted by round 8, review N6>`; the packs' sums are refreshed |
 | D3 | the v7 leak scan loaded the lint's own patterns | it can no longer load them from the round-8 lint (it reports BLIND, exit 3): it is a record of round 7, run against the round-7 lint; round 8 uses the independent `tools/leak_scan.py` |

@@ -1,7 +1,7 @@
 # Follow-up draft: K8 N2 accepts the loop-guard mutant B2 under a soft descriptor limit of 1024
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |

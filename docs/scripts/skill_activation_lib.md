@@ -1,7 +1,7 @@
 # skill_activation_lib.sh — dynamic, on-demand skill/extension activation (the library)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:56:00Z |

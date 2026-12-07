@@ -1,7 +1,7 @@
 # Evidence index
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -11,7 +11,7 @@ this table is its human companion. `validate_evidence.py` fails if an artifact i
 missing, unindexed, stale, or differs from its recorded sha256.
 
 | Artifact | Producer | Content |
-|---|---|---|
+| --- | --- | --- |
 | `EVIDENCE/INDEX.json` | `gen_evidence.py` | every artifact below with sha256, bytes, producer |
 | `EVIDENCE/PREFLIGHT_MANIFEST.json` | `gen_evidence.py` | sha256 of every file in the constitution submodule tree (excl. `.git`, `__pycache__`, `EVIDENCE/`) |
 | `EVIDENCE/ANCHORS.json` | `gen_evidence.py` | independent anchor inventory of `Constitution.md` + twins, cross-checked against `catalog.json` |

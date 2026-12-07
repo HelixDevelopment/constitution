@@ -1,7 +1,7 @@
 # selftest_mutations.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:11:01Z |
@@ -50,7 +50,7 @@ $ bash scripts/pr/selftest_mutations.sh --help
 ## The cases
 
 | Case | Assertion removed from the mutant | Proves |
-|---|---|---|
+| --- | --- | --- |
 | M1 | `create` no longer runs preflight | preflight gates the flow **before anything is created** |
 | M2 | the GO record **and** the review quorum are dropped from `merge` | a merge requires a verified independent review |
 | M3 | the read-back of the posted review is dropped | a review's exit status is not proof that it landed |

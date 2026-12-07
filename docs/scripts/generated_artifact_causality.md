@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T14:34:44Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Path | `scripts/gates/lib/generated_artifact_causality.py` |
 | Used by | `scripts/gates/cm_generated_artifacts_single_writer.sh` (the judgement and its control needle) |
 | Created | 2026-12-08 |

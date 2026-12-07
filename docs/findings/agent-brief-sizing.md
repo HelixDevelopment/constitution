@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:27:14Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -17,7 +17,7 @@ HelixQA, sweep coverage, Kimi login prep, badges, ambient-verdict and self-autho
 **Every one of them timed out at 1800 s. Four artifacts confirmed lost:**
 
 | Expected artifact | Outcome |
-|---|---|
+| --- | --- |
 | `docs/mission/v77/WORK_AREAS.tsv` | lost to timeout |
 | `docs/multi_subscription/claude_pool/Status.md` | lost to timeout |
 | `docs/manuals/msub_manual.md` | lost to timeout |
@@ -40,7 +40,7 @@ and contributing to the starvation that made every wall arrive sooner.
 **Size every brief to fit inside the wall with margin.** Concretely:
 
 | Bound | Value |
-|---|---|
+| --- | --- |
 | Max deliverable files per agent | 2 (one primary, one companion) |
 | Max items per agent | 3, not "as many as you can" |
 | Explicit time budget stated in the brief | yes — "~20 minutes; report partial honestly" |

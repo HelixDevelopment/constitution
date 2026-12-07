@@ -1,7 +1,7 @@
 # cm_status_summary_exists_for_every_status_mutation_test — paired mutation test for `cm_status_summary_exists_for_every_status`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |

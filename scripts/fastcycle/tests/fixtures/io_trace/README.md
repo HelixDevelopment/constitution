@@ -48,7 +48,7 @@ etc).
 ## The 3 scenarios
 
 | Directory | Scenario | Protecting-tests line it satisfies |
-|---|---|---|
+| --- | --- | --- |
 | `needle_gate.sh` (no subdir — single-file fixture) | **Control needle** | "a gate known to read `CLAUDE.md` must list it" |
 | `dynamic_path_gate/` | **Golden-bad** | "a gate that reads through a dynamically built path must still record the resolved path" |
 | `own_dir_only_gate/` | **Negative control (CT-5)** | "a gate reading only its own script directory yields exactly that read set and PASSes" |

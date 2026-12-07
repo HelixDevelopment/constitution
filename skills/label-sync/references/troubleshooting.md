@@ -1,13 +1,13 @@
 # label-sync troubleshooting
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-12 |
 | Last modified | 2026-10-12T12:30:14Z |
 | Status | active |
 | Symptom | Check | Meaning / fix |
-|---|---|---|
+| --- | --- | --- |
 | `labelctl.sh` exit 2 "go toolchain not found" | `command -v go`; `ls ~/.cache/constitution-label-sync/bin` | no binary and no Go: install Go once or copy a prebuilt `labelctl`. 2 is never a pass. |
 | label shows `T?` | cwd is not a `/mnt/track<N>` checkout | honest unknown; do not type a track number |
 | label shows `/?` branch | cwd not a git work tree | same |

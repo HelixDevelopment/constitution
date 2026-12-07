@@ -1,7 +1,7 @@
 # cm_statemachine_diagram_per_stateful_entity_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -40,7 +40,7 @@ bash scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh 
 ## Cases
 
 | Case | Mutation (the condition changed) | Expected |
-|---|---|---|
+| --- | --- | --- |
 | C1 | none — unmodified ground truth | PASS (0), positive control |
 | C2 | every `ClosedOut` occurrence removed (a declared state lost) | FAIL (1) |
 | C3 | `Fixed` renamed to `FixedByOtherName` (state survives only as a substring) | FAIL (1) |

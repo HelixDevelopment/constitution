@@ -1,7 +1,7 @@
 # cm_state_fields_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.294's wiring, including all nine transition rows and both six-value vocabularies
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:05:00Z |

@@ -18,7 +18,7 @@ starts from the DB.
 ## Layout
 
 | Path | Purpose |
-|---|---|
+| --- | --- |
 | `schema.sql` | DDL — 6 tables: items + item_history + obsolete_details + operator_block_details + firebase_metadata + meta |
 | `cmd/workable-items/main.go` | Go binary entrypoint (Phase 2 scaffold) |
 | `pkg/itemsdb/` | SQLite access layer (Phase 2 scaffold) |
@@ -132,7 +132,7 @@ renderer, the parser, `add` (and `intake-match`, which mints through `add`),
 forms the parser reads:
 
 | Shape | Pattern | Heading | Examples |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | canonical | `[A-Z]{3}-[0-9A-Za-z]+` | `## <id> — <title>` | `CON-123`, `CON-14b`, `CON-PENDINGengine` |
 | legacy code | `[A-Z][A-Za-z0-9]*` with at most one `-[A-Za-z0-9]+` part | `## <id>. <title>` | `G01`, `GS-2`, `BJ-SOURCE`, `AB-001`, `CATS-001` |
 
@@ -311,7 +311,7 @@ it (the columns and the `repro_gate_exemptions` table are added, nothing is
 backfilled, so every existing item is `UNSET`).
 
 | Column | Closed vocabulary (exactly these six values) |
-|---|---|
+| --- | --- |
 | `reproduction_state` | `UNSET` · `UNREPRODUCED` · `reproduced-live` · `reproduced-host-fixture` · `not-reproducible-with-evidence` · `blocked-no-device-with-recorded-blocker` |
 | `investigation_state` | `UNSET` · `not-started` · `in-progress` · `root-cause-found-with-evidence` · `root-cause-unconfirmed` · `closed-no-defect` |
 
@@ -403,7 +403,7 @@ to the stored record is a no-op, so a re-run changes nothing and re-stamps nothi
 ### Closure gate (§11.4.294(D)), armed once by `states freeze`
 
 | Check | Armed | Rule |
-|---|---|---|
+| --- | --- | --- |
 | C1 | always | an item closed `Fixed` / `Implemented` / `Completed` that carries a reproduction record must be labelled `REPRODUCED`; an `UNREPRODUCED` item (including `blocked-no-device-with-recorded-blocker` and `not-reproducible-with-evidence`) stays PROVISIONAL-DONE (`Ready for testing` / `In testing`) and is refused a VERIFIED closure by `close`, `move` and `update --status` |
 | C2 | after `states freeze` | a `Bug` closed `Fixed` / `Implemented` / `Completed` must carry a reproduction record (`UNSET` is the never-reproduced case); refused up front by `close`, `move` and `update --status`, reported by `validate` |
 | C3 | after `states freeze` | a defect item closed `Obsolete` must carry one of the four results, unless its §11.4.90 reason is a non-defect one (`duplicate-of`, `superseded-by-design-change`, `superseded-by-later-mandate`, `feature-removed`, `unsupported-topology`); reason `not-reproducible` requires `not-reproducible-with-evidence`; reported by `validate` (a close to `obsolete` is not refused up front: its §11.4.90 reason is recorded after the close) |
@@ -467,7 +467,7 @@ previous behaviour, never worse.
 ## Anti-bluff coverage (mandatory per §11.4.93 + §11.4.85)
 
 | Layer | Test |
-|---|---|
+| --- | --- |
 | Unit | every CRUD operation + every schema invariant + closed-set validators |
 | Integration | full MD→DB→MD round-trip byte-identical (modulo whitespace tolerance) |
 | Stress per §11.4.85 | 1000-row insert; 10 concurrent writers; sustained read throughput |

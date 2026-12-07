@@ -1,7 +1,7 @@
 # test_enumerate_decision_mutants — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:29:00Z |

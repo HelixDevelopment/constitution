@@ -1,7 +1,7 @@
 # cm_work_division_exclusive_claim_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |

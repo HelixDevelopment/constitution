@@ -1,7 +1,7 @@
 # cm_qa_evidence_present_nonempty_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:46:02Z |
@@ -42,7 +42,7 @@ Exit `0` when every case matched, `1` otherwise.
 ## Cases
 
 | id | fixture | expected exit |
-|---|---|---|
+| --- | --- | --- |
 | Q1 | golden-good: two run directories with non-zero evidence | 0 |
 | Q2 | a run directory with **no file** | 1 |
 | Q3 | a run directory whose **every** file is zero bytes | 1 |

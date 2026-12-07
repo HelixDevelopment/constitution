@@ -1,7 +1,7 @@
 # cm_status_custody_sweep.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T18:03:11Z |

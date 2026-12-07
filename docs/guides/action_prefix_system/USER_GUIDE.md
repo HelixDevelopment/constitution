@@ -1,7 +1,7 @@
 # Action-Prefix System — User Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-06-09 |
 | Last modified | 2026-07-02T00:00:00Z |
@@ -73,7 +73,7 @@ Every registered action is **designed** to be invocable in five equivalent forms
 prompt is what is matched.
 
 | # | Form | Example | Notes | Status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `ACTION_NAME :: <rest>` | `BACKGROUND :: Do X` | bare `::` form (no namespace) | **Implemented** |
 | 2 | `PREFIX::ACTION_NAME :: <rest>` | `DEFAULT::BACKGROUND :: Do X` | namespaced `::` form | **Implemented** (grammar 166/0; see §8) |
 | 3 | `/ACTION_NAME <rest>` | `/BACKGROUND Do X` | bare slash form — ONLY if `/ACTION_NAME` does NOT collide with an existing/built-in slash command of the host agent | **Implemented** (generated slash command; see §6) |
@@ -225,7 +225,7 @@ The system is built in two layers (full architecture in the
   **slash command** (`/background`) is the mechanical convenience.
 
 | Agent | Free-form `BACKGROUND :: …` (form 1) | Mechanical interception | Slash command (form 3) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Claude Code** | LAYER 1 + LAYER 2 hook (transparent) | **YES** — `UserPromptSubmit` hook rewrites before the model sees it | (hook covers it) |
 | **Gemini CLI** | LAYER 1 (agent self-applies) | NO transparent rewrite | `/background` (generated `.gemini/commands/background.toml`) |
 | **Qwen Code** | LAYER 1 (agent self-applies) | NO transparent rewrite | `/background` (generated `.qwen/commands/background.toml`) |

@@ -1,7 +1,7 @@
 # con015_census_jq_indirection_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -41,7 +41,7 @@ The census is driven exactly as
 output contains a `jq-env<TAB>indirect<TAB>` row, and every run must exit 0.
 
 | Case | Fixture | Want |
-|---|---|---|
+| --- | --- | --- |
 | `N0` | `jq -n 'env \| keys'` — control needle | fire |
 | `A1` | `"${JQ_BIN:-jq}" -n 'env \| keys'` | fire |
 | `A1b` | `cmd=jq` + `"$cmd" -n '…'` | fire |
@@ -77,7 +77,7 @@ golden-FALSE carriers of `tests/gates/test_gate_env_census_jq_regions.sh`.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every live observation passed |
 | 1 | at least one observation failed |
 | 2 | the artifact, python3 or the delete helper is unusable |

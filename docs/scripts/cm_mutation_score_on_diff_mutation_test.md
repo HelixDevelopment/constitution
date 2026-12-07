@@ -1,7 +1,7 @@
 # cm_mutation_score_on_diff_mutation_test.sh — the §1.1 proof that the threshold check and the blind-kill control needle both bite
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:45:00Z |

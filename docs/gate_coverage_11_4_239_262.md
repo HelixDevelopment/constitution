@@ -1,7 +1,7 @@
 # Gate coverage — §11.4.239 to §11.4.262 (54 mechanism gates)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-06T20:06:58Z |
@@ -35,7 +35,7 @@ why the declarations are consumer DATA and an absent/empty inventory is BLIND ra
 ## Mechanism gates
 
 | # | Anchor | Gate | Status | Seam / deferral id |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | §11.4.239 | `CM-CRITICAL-INVARIANT-FAILURE-PATH-DOD` | DEFERRED | `OWED-GATE-015` |
 | 2 | §11.4.240 | `CM-INDEPENDENCE-TIER-HONESTLY-RECORDED` | DEFERRED | `OWED-GATE-094` |
 | 3 | §11.4.240 | `CM-LEAST-PRIVILEGE-CAPABILITY-NOT-INSTRUCTION` | DEFERRED | `OWED-GATE-034` |
@@ -94,7 +94,7 @@ why the declarations are consumer DATA and an absent/empty inventory is BLIND ra
 ## Propagation gates in the same range
 
 | # | Anchor | Gate | Status | Seam |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | §11.4.239 | `CM-COVENANT-114-239-PROPAGATION` | IMPLEMENTED | `scripts/gates/cm_covenant_114_239_propagation.sh` |
 | 2 | §11.4.240 | `CM-COVENANT-114-240-PROPAGATION` | IMPLEMENTED | `scripts/gates/cm_covenant_114_240_propagation.sh` |
 | 3 | §11.4.241 | `CM-COVENANT-114-241-PROPAGATION` | IMPLEMENTED | `scripts/gates/cm_covenant_114_241_propagation.sh` |

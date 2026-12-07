@@ -1,7 +1,7 @@
 # cm_waiver_rostered_expiry_tracked.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:19:55Z |

@@ -1,7 +1,7 @@
 # Class census: read-time hiding of git history from secret scanners (2026-11-16)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -28,7 +28,7 @@ installers) were read and use `cat-file` / `ls-files` for other purposes.
 ## Scripts that scan for secrets
 
 | Script | How it reads content | Exposed before | After this change |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/gitleaks/gitleaks_run_scan.sh` (S) | gitleaks `detect` on the checkout, which runs `git log -p -U0 ...` | Yes: every attribute shape, textconv, grafts, fake shallow, evil merge, a git error read as clean | Fixed (see below) |
 | `scripts/security/history_secret_scan.sh` (H) | gitleaks on a fresh bare mirror, `--log-opts="--all -m"` | Partly: caller attribute files (`core.attributesFile`, XDG, `GIT_ATTR_SOURCE`), caller textconv, a shallow remote. Committed `.gitattributes` and the source's `info/attributes` / `info/grafts` do not reach the bare mirror (measured, git 2.53.0) | Fixed |
 | `scripts/hooks/credential_scan_lib.sh` | A consumer pre-commit hook reads the staged blob with `git show :FILE` | No: `git show` of a blob prints raw content and applies no textconv unless `--textconv` is given (measured). Attributes do not filter it | Unchanged |
@@ -37,7 +37,7 @@ installers) were read and use `cat-file` / `ls-files` for other purposes.
 ## Shapes, and the primitive that closes each one
 
 | Shape | S before | H before | Primitive |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Committed `.gitattributes` `-diff` / `binary` | false PASS | not reachable (bare mirror) | `--text` (overrides every attribute source) |
 | `.git/info/attributes` | false PASS | not copied by `clone --mirror` | `--text` |
 | `core.attributesFile` (repo, global, system through `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_PARAMETERS`) | false PASS | false PASS | `--text` |

@@ -1,7 +1,7 @@
 # Issue Sync Guide — turning the mirror on, checking drift, and fixing it
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:59:48Z |
@@ -56,7 +56,7 @@ Related: [issue_sync manual](../manuals/issue_sync_manual.md) · [issue_sync FAQ
 Three things must be true, and the guide does not work if any is missing:
 
 | Need | Where it comes from |
-|---|---|
+| --- | --- |
 | a workable-items SQLite database | `docs/workable_items.db` (default) — the single source of truth (§11.4.93) |
 | the repository that **owns** the items | `--owner-repo HOST/OWNER/REPO`; items go only to that repository's trackers |
 | tokens, if you intend to write | variable **names** in the environment or `~/api_keys.sh`; the engine never prints a value |
@@ -76,7 +76,7 @@ usage: issue_sync [-h] [--config CONFIG] [--db DB] [--target TARGET]
 Three entry points, one engine — use the narrowest one that does your job:
 
 | Script | Use it for |
-|---|---|
+| --- | --- |
 | `scripts/issue_sync.sh <cmd>` | the engine itself: `plan`, `apply`, `verify`, `status`, `reconcile`, `pull` |
 | `scripts/verify_issues_sync.sh` | the verifier alone (`= issue_sync verify`), plus `--prove-failure` |
 | `scripts/issues_sync_pipeline.sh <cmd>` | the facade: same commands plus `run` (the whole Docs Chain) and `init-context` |
@@ -109,7 +109,7 @@ cp templates/workable-items-sync.yaml.template .workable-items-sync.yaml
 Keys, as validated by `scripts/issue_sync/config.py`:
 
 | Key | Allowed values | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `enabled` | `true` / `false` only | `enabled: yes` is a **validation error**, deliberately: the strict loader reads only `true`/`false` as booleans, so YAML 1.1 `yes/on/off` stay strings and can never silently switch it on |
 | `scope.recursive` | bool | `true` walks own-org submodules derived from `.gitmodules` + `helix-deps.yaml`; third-party is never synced |
 | `mode` | `dry-run` / `apply` | `apply` additionally requires `apply_decision` |
@@ -196,7 +196,7 @@ bash scripts/verify_issues_sync.sh --owner-repo github.com/OWNER/REPO --target g
 ```
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every enabled leg matches the database (also: the mechanism is disabled — the default) |
 | `1` | drift, with the item ids and trackers named |
 | `2` | cannot determine: no token, host unreachable, capability unverified, visibility undetermined, a redaction hard stop, quota — **never a pass** |
@@ -219,7 +219,7 @@ bash scripts/issue_sync.sh reconcile --owner-repo github.com/OWNER/REPO --target
 `reconcile` classes each difference and writes nothing:
 
 | Class | Meaning | Who wins |
-|---|---|---|
+| --- | --- | --- |
 | `missing-in-tracker` | the item has no issue | next `apply` creates it |
 | `db-ahead` | the database moved since the last sync | next `apply` updates the tracker — not a conflict |
 | `tracker-edited` | the issue's title or body is not what the engine last wrote (`rendered_sha`), or the footer hash matches the database but the fields differ | **the database** — and the human's version is preserved first (§8.2) |
@@ -329,7 +329,7 @@ stage is a PLAN — a stage **refuses** `--apply` / `--write` with exit 2. `docs
 ## 11. Step 10 — wire the hooks and the schedule
 
 | Piece | Behaviour |
-|---|---|
+| --- | --- |
 | `scripts/hooks/issue_sync_pre_commit.sh` | offline; refuses a commit when database changes are not reflected in the mirror map unless `ISSUE_SYNC_ACK=1` |
 | `scripts/hooks/issue_sync_post_merge.sh` | when enabled and `mode: apply`, starts `apply` **detached under a lock** (needs `ISSUE_SYNC_TARGETS` and `ISSUE_SYNC_OWNER_REPO`) |
 | schedule | a systemd `--user` timer or a cron entry running `scripts/verify_issues_sync.sh` at most every 24 hours (`interval_hours`) |
@@ -363,7 +363,7 @@ contract the schedule must not exceed.
 ## 13. Troubleshooting
 
 | Symptom | Cause and next step |
-|---|---|
+| --- | --- |
 | `disabled (default OFF): nothing to do`, exit 0 | no config, or `enabled: false`. This is the shipped default, not a defect. |
 | `CONFIG-INVALID: …`, exit 2 | the config failed validation; the message names the key. Common: `enabled: yes` (write `true`), an absolute `apply_decision`, `interval_hours: 48`. |
 | `apply refused: needs --apply AND mode: apply with a recorded apply_decision`, exit 2 | one of the three gates is unmet; the message says which. |

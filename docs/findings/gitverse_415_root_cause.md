@@ -1,7 +1,7 @@
 # GitVerse HTTP 415 — root cause, measured 13 ways
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:46:00Z |
@@ -37,7 +37,7 @@ defined for an unsupported **request body** media type, so the instinctive remed
 `Content-Type`. Measured here, `Content-Type` **cannot** cause the 415:
 
 | changed header | effect on 415 |
-|---|---|
+| --- | --- |
 | `Accept` (absent / generic / versionless / v2) | **415 — the sole discriminator** |
 | `Content-Type` (absent, or `text/plain`) | never 415 — a *different* 422 instead |
 
@@ -70,7 +70,7 @@ paths; this matrix saw `415` on every `Accept` failure and did not reproduce a `
 `VND` = `application/vnd.gitverse.object+json` (versionless).
 
 | # | method + endpoint | request headers (beyond `A`) | status | response excerpt |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | A1 | GET `/repos/{o}/{r}` | `Accept: ACC` | **200** | repo object (`id:258154`, …) |
 | A2 | GET `/repos/{o}/{r}` | *(no Accept)* | **415** | `{"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported Media Type",…,"status":415}}` |
 | A3 | GET `/repos/{o}/{r}` | `Accept: application/json` | **415** | same `UNSUPPORTED_MEDIA_TYPE` |
@@ -94,7 +94,7 @@ answer). `Content-Type` is irrelevant to the 415 (B3 has none, B4 has a wrong on
 Six further `GET`s, same endpoint, varying only `Accept`:
 
 | `Accept` value | status |
-|---|---|
+| --- | --- |
 | `application/vnd.gitverse.object+json; version=1` (space after `;`) | **200** |
 | `application/vnd.gitverse.object+json;version=1` (exact) | **200** |
 | `application/vnd.gitverse.object+json;version=1 ` (trailing space) | **200** |
@@ -137,7 +137,7 @@ realistic payload size (241 vs 242 bytes) and **deterministically, N=3** — byt
 signatures per arm:
 
 | body | status | code | message |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `{…}` no trailing newline | 422 | `UNPROCESSABLE_ENTITY` | `TagName: Required` |
 | `{…}\n` trailing newline | 422 | `VALIDATION_ERROR` | `Request body must not be empty` |
 

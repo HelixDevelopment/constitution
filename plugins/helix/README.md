@@ -6,7 +6,7 @@ DO NOT EDIT BY HAND — add a registry row and re-run the generator.
 Every registered §11.4.140 action is exposed as a Claude Code slash command.
 
 | Invoke | Always-unambiguous form | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `/background` | `/helix:background` · `/default-background` | Run the remainder of the prompt as a DURABLE (never-lost), background, subagent-driven work stream in parallel with all main work, producing rock-solid physical proof. |
 | `/reminder` | `/helix:reminder` · `/default-reminder` | Re-surface previously-scheduled, critical, status-UNCERTAIN work; verify actual status from captured evidence before acting (never assume done). |
 | `/critical` | `/helix:critical` · `/default-critical` | Tag the remainder of the prompt HIGHEST-PRIORITY / potentially release-blocking — address with maximum urgency + rigor, track it, and do not defer it behind lower-priority work. |

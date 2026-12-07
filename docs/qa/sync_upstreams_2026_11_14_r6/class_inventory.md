@@ -1,7 +1,7 @@
 # Class inventory, round 6 (CON-PENDING-SYNC-UPSTREAMS)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -22,7 +22,7 @@ spawn point (`proc_run_git`) and one signal point (`proc_kill_group`), so the me
 end other than by finishing.
 
 | Id  | Member | Behaviour now | Held by |
-|-----|--------|---------------|---------|
+| --- | --- | --- | --- |
 | W1  | per-call limit `--timeout` reaches a write | not applied to writes; a write has its own `--write-timeout` | unit `test_write_has_its_own_limit_not_the_deadline`; mutant Q01 |
 | W2  | run deadline `--deadline` passes while a write runs | the write finishes; the deadline is not its limit | robustness `write_deadline` (8 s smudge fixture); unit `test_second_half_of_a_write_and_final_reads_run_after_the_deadline` |
 | W3  | first stop signal (SIGTERM/SIGINT) during a write | write finishes, exit 8 | robustness `sigterm_write`, `sigterm_pin`; unit `test_a_stop_signal_never_ends_a_write`, `test_stop_interrupts_a_read_never_a_write` |

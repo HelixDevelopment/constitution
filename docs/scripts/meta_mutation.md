@@ -1,7 +1,7 @@
 # meta_mutation.sh — §1.1 paired meta-test mutation for scheduled-work-engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:08:00Z |

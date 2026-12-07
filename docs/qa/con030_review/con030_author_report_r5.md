@@ -1,7 +1,7 @@
 # CON-030 round 5: author report (review r4 K1 to K12, M1 to M6)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -17,7 +17,7 @@
 - [Honest limits](#honest-limits)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (parent of CON-070, CON-146, CON-147, CON-148) |
 | Round | 5, past R_max by the operator decision of 2026-11-10, relayed verbatim: "Keep running rounds until GO is reached!" (section 11.4.276(E)(3); recorded in the CON-030 description) |
 | Base | review r4 bundle head 6a645831, then live main 90efceb8 merged in (merge 0c0de3b3), then live main 2e8cfb90 merged in (merge fed5c780) |
@@ -72,7 +72,7 @@
 ## RED and GREEN
 
 | Run | Engine | Tests | Result | Log sha256 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | merge | merged engine before the round-5 fixes | merge-state tests | passed=364 failed=0 | 6d25beab... |
 | RED | merged engine before the round-5 fixes | round-5 tests | passed=405 failed=34 | c27a19a3... |
 | GREEN | c74e3554 (before the 2e8cfb90 merge) | round-5 tests | passed=440 failed=0 | (log st_r5green2.log) |
@@ -122,7 +122,7 @@ code these rows mutate was not changed by the merge; they were not re-run after 
 ## Mechanisms added in round 4, each with its fixture and paired mutant
 
 | Mechanism (round 4) | Fixture | Paired mutant(s) |
-|---|---|---|
+| --- | --- | --- |
 | `gov_lines()` reads every governance file, LF only, refuses line breakers | H2 tests (manifest, table, lock, roster) | Q5 Q5k Q5x H2a H2b |
 | CRLF tolerance in `gov_lines()` | Q5c fixture | Q5c |
 | the guide read through `gov_lines()` (refused character reported) | r5 M2 (NEL in the guide) | RX2 |
@@ -153,7 +153,7 @@ whose needle is a literal or an UPPER_CASE name). Controls pass on both engines 
 negative needle absent). Pre-fix engine D=101, this head D=100. Every site was read by hand:
 
 | Sites | Class |
-|---|---|
+| --- | --- |
 | the round-4 `text.index(GUIDE_BEGIN)` / `find(GUIDE_END)` | **the K1 defect**, fixed (whole-line match) |
 | shell model (lines 61-367, 777-1250) | the shell tokenizer's own scanning of script text; not a governance marker |
 | `gov_lines`, `sub_paths`, `ls-files -s -z` parsing, `split("\0")`, `partition("\t")` | structural: a field split on a NUL or TAB record, never a substring search |

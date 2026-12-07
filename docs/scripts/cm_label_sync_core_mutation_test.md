@@ -1,7 +1,7 @@
 # cm_label_sync_core_mutation_test.sh — the §1.1 proof that a missing tool is `2` (cannot determine), never `0`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:36:00Z |

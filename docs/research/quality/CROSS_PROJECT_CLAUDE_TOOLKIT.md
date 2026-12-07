@@ -1,7 +1,7 @@
 # Cross-project quality forensics — second corpus (claude_toolkit)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22T15:30:00Z |
 | Last modified | 2026-07-22T16:20:00Z |
@@ -52,7 +52,7 @@ So: **no work-item tracker, no reopen counter, no commit-seam hook, no CI.** Wha
 ### 2.1 Aggregate numbers
 
 | Metric | Value | Command |
-|---|---|---|
+| --- | --- | --- |
 | Total commits | 289 | `git log --format='%h' \| wc -l` |
 | Fix-typed commits | **77 (26.6%)** | `grep -cE '\|(fix\|hotfix)[(:]' <log>` |
 | Release-marked commits | 32 | `grep -icE '\|(release\|v[0-9]+\.[0-9]+\.[0-9]+)' <log>` |
@@ -82,7 +82,7 @@ Zero reverts + 77 fixes is itself a signature: failed fixes here are never rolle
 ### 2.2 Named multi-attempt defect chains (manual clustering, evidence = commit subjects + dates)
 
 | # | Defect | Attempts | Window | Chain |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Poe proxy request/response compatibility | **7** | 06-21 21:49 → 06-22 10:28 (~13 h) | tool-format → auto-start → all aliases → gzip → `$ref` schemas → "**complete fix**" (v1.7.0) → port-ready check (v1.7.1). **Six releases in ~3.5 h (06-21 21:50 → 06-22 01:21) each titled a Poe-proxy fix.** |
 | 2 | ccr binary identity + launch ("is the thing I'm launching the right binary, and did it launch") | **5** | 07-18 → 07-22 (4 days) | launch grammar → identity guard (v1.18.1) → migration marker for identity check → stale-bundled-ccr self-heal (v1.25.1) → PATH-shadowing doppelgänger resolve-by-stable-path (v1.25.2) |
 | 3 | Session CWD-hook / cross-project hijack | **5** | 07-10 19:14 → 07-11 14:05 (<20 h) | v1.13.0 fix + **four same-day follow-ups** (hook in 2nd wrapper; gate when not in worktree; migration marker; migration guard) |
@@ -100,7 +100,7 @@ Zero reverts + 77 fixes is itself a signature: failed fixes here are never rolle
 ### 2.3 Release-to-recurrence latency
 
 | Release claim | Recurrence evidence | Latency |
-|---|---|---|
+| --- | --- | --- |
 | v1.25.0 (07-22 01:55) "…HelixAgent **fully working**…" | v1.25.1 (07-22 12:42): "router aliases refused to launch"; the gate's in-source forensic note: "v1.25.1 shipped with the whole sandbox suite green while **EVERY router alias on the real host was bricked**" | **~11 h** |
 | v1.25.4 (07-22 19:50) "un-fossilise… (kill 502 class)" | a8fbbee (07-22 19:52) hardens the fix's own marker r-m-w against lost updates | **2 min** |
 | v1.6.4 (06-21 21:50) "Poe proxy fix" | v1.6.5 (06-21 22:43) "Poe proxy fix" | **53 min** |
@@ -119,7 +119,7 @@ This is the single most instructive object in the corpus: a defect **fixed, rele
 ### 3.1 Chronology (all timestamps +0500; commands: `git log -1 --format='%h %ad %s' <hash>`, plus the first-corpus DIAGNOSIS measurements of 2026-07-22 ~16:33–16:55)
 
 | When | Event |
-|---|---|
+| --- | --- |
 | 07-21 14:31 | `f72a756` **fix #1 (value-fix):** the provider pin pointed at the gateway it was supposed to route *through* (self-defeating config). Fix: repoint the stored `base_url` at the real backing server. The commit message itself documents the pre-gate era bluff: *"Before those gates existed it was badged `verified` on turns actually served by whichever provider ran last."* |
 | 07-21 ~16:36Z | The launch path re-stamps the route; the durable config again names an **ephemeral proxy port** owned by an already-exited launch (first-corpus DIAGNOSIS §3.4, watchdog log census: 103 ticks on the dead route). |
 | 07-22 01:55 | `5ac6a49` release v1.25.0: "…**HelixAgent fully working**…" |
@@ -157,7 +157,7 @@ The task framing "fixed, released, and still broken on first touch" compresses t
 ### 4.1 Causes present without any tracker/guard machinery (occurrence is independent of tracker hygiene)
 
 | First-corpus failure mode | This corpus, without tracker machinery | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Green suite, broken product | "v1.25.1 shipped with the whole sandbox suite green while EVERY router alias on the real host was bricked. The sandbox proves wrapper LOGIC; it is structurally blind to real-host state." | The project's own forensic comment, `scripts/claude-release-gate.sh` header |
 | PASS attributed to the wrong thing (evidence non-attribution) | A provider "was badged `verified` on turns actually served by whichever provider ran last" | `f72a756` commit message; CLAUDE.md route-attribution doctrine |
 | Fixed-but-broken-on-first-touch | §3 in full | measured |

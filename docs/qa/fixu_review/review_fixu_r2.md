@@ -1,7 +1,7 @@
 # Independent review of fixu fix round 2 (§11.4.209 / §11.4.142)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -32,7 +32,7 @@
 - [8. Summary for the conductor](#8-summary-for-the-conductor)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed | bundle `scratchpad/fixu2/fixu2.bundle`, head `351fe27726db57f1f27652a0d99de46a051049cd`, 12 commits on `270e4867` (base `bdc3ac43`) |
 | Prior review | `scratchpad/review_fixu.md` (round 1) |
 | Reviewer | independent subagent, Opus; effort requested xhigh, not readable from inside the dispatch (§11.4.231(F.2)), so not claimed |
@@ -47,7 +47,7 @@ All paths below that start with `ev/` are under
 ## 1. Verdict per item
 
 | # | Commit | Item / prior finding | Verdict | Open findings |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | faf05f06 | CON-117, CON-110 F110-1..3 | GO-with-follow-ups | F117-1 |
 | 2 | 95ba8919 | CON-109 F109-1..3 | GO-with-follow-ups | F109-4, N109-1 |
 | 3 | 9dc91300 | CON-120 (F-PRE-1) | GO-with-follow-ups | F120-1, N120-1..3 |
@@ -80,7 +80,7 @@ The repair is small (section 3, F099-2 and F099-3).
 ## 2. Closure of the round-1 findings
 
 | Prior finding | Closed? | Evidence (same command, base then head) |
-|---|---|---|
+| --- | --- | --- |
 | F110-1 empty `XDG_RUNTIME_DIR` | yes | persistent-launch test: base SKIP 77, head PASS (`ev/pl_base_emptyxdg.out`, `ev/pl_head_emptyxdg.out`) |
 | F110-2 foreign bus only | yes | base FAIL rc 1, head SKIP 77 naming the socket (`ev/pl_base_foreign.out`, `ev/pl_head_foreign.out`); foreign XDG with a live standard bus: head PASS (`ev/pl_head_foreign_stdlive.out`) |
 | F110-3 inline derivation | yes | derivation moved into `scripts/lib/user_bus_env.sh`; unset case PASS on both (`ev/pl_*_unset.out`) |
@@ -104,7 +104,7 @@ The repair is small (section 3, F099-2 and F099-3).
 Severity is from {critical, important, minor, nit}; layer from §11.4.235(D).
 
 | Id | Severity | Layer | Item | Finding |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F099-2 | important | source-defect (of the test this item ships) | 6 | C2a's shellcheck leg is a carrier match |
 | F099-3 | minor | source-defect (regression of the same test) | 6 | false FAIL when shellcheck is not on PATH |
 | F117-1 | minor | test-instrumentation | 1 | two helper mutants survive the unit test |
@@ -267,7 +267,7 @@ The author's F47a, F47b and F47c are killed (`docs/qa/fixu2_round2/f047/f047_run
 ## 4. Class recurrences (§11.4.276(C), (E))
 
 | Class | Members this round | Earlier members | Note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `immutable=1` SQLite reader blind to the WAL | F121-1 (`test_reopen_rate_red.sh:137`), F047-3 (`run_full_suite.py:2913`) | the repo already recorded this lesson: `scripts/codegraph/tests/test_mcp_readonly.sh:28` ("the earlier immutable=1 reader was WAL-blind"); two pre-existing readers remain in `scripts/codegraph/tests/test_resolve1_equiv_real.js:21` and `test_resolve2_probe.js:15` | Both new members were introduced in this round. The fixer should enumerate all four (`git grep -n 'immutable=1'`) and fix or scope out each, per §11.4.276(C). |
 | a signal matched through a carrier that mentions it | F099-2 (SC2086 in config text) | F047 / F099 class of round 1 | Same shape as round 1: a match on text that names the thing. |
 | a tool on PATH decides the verdict | F099-3 | F-PRE-2 (sqlite3 CLI), CON-123 | The fix for F-PRE-2 removed one member; F099-1 added another. |
@@ -281,7 +281,7 @@ not fire either. I still recommend the fixer handles each class as a class.
 ## 5. Mutants run by the reviewer
 
 | Mutant | Target | Result | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | ub_rv1, ub_rv2 | `user_bus_env.sh` | both survive the unit test; rv1 killed by the integration test | `ev/ub_rv*.out`, `ev/pl_mut_rv1_unset.out` |
 | rs_rv1 | ruler aggregator `unstated` branch | survives 12/0 | `ev/rsd_rs_rv1.out` |
 | rs_rv2 | ruler toplevel check | killed 11/1 | `ev/rsd_rs_rv2.out` |

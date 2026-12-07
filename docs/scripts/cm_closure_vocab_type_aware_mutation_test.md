@@ -1,7 +1,7 @@
 # cm_closure_vocab_type_aware_mutation_test — paired mutation test for `cm_closure_vocab_type_aware`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |

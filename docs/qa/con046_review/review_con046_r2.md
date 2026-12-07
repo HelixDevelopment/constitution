@@ -1,7 +1,7 @@
 # Independent re-review, round 2: vehicle/con046 (CM-SUBMODULE-PIN-NOT-DOWNGRADED)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 - [Evidence files (scratchpad)](#evidence-files-scratchpad)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed | bundle con046_r2.bundle, head 2fbbf3d397b4f3da36c257fe3cbfe221e3644990, parent 8afca2f, base feacc507 |
 | Files | scripts/gates/cm_submodule_pin_not_downgraded.sh, ..._mutation_test.sh, scripts/hooks/pre-commit-submodule-pin-not-downgraded |
 | Round | 2 of at most 5 (11.4.276(G)); prior round NO-GO (review_con046.md) |
@@ -39,7 +39,7 @@ main moved feacc50 -> ef18fea; that commit touches only `tests/gates/test_gate_e
 
 ## Prior findings: re-verified with my own probes
 | Prior | Status | Evidence (this session) |
-|---|---|---|
+| --- | --- | --- |
 | I-1 worktree false refusal | FIXED | N1, a linked worktree with a REAL submodule (`git submodule update --init` in the worktree, gitdir `.git/worktrees/wt/modules/sub`), through the real hook. New gate: forward `commit -a` rc=0, downgrade rc=1. OLD gate, same hook: forward refused BLIND rc=1 (RED). probe2 E7 now gives FAIL, not BLIND. Hook env captured: GIT_DIR + GIT_INDEX_FILE (N13), which matches the author's WT fixture. |
 | I-2 ancestry rc / shallow fail-open | FIXED | P4 missing intermediate object: BLIND rc=2 (was PASS). P5 shallow beyond the boundary: BLIND rc=2 (was PASS). E6 incident replay with a shallow fetch: the pin bump is now refused (BLIND), so the later snapshot commit has nothing to downgrade. Residual in R2-m1. |
 | I-3 expiry not validated | FIXED | Refused: never, 9999, 2999, N/A, permanent, x, 2026-12, 2026-11-9, ' 2999-01-01', 2026-13-45, 2026-2-1, 2027-02-29, 2100-02-29, 0000-00-00, 2026-11-31, yesterday. Accepted: 2028-02-29 and today (inclusive). Residual: no upper bound on the expiry date (R2-I1). |
@@ -94,7 +94,7 @@ The hook explicitly supports the consumer `constitution/` layout, and the gate s
 Run in the author's own harness with only the mutant list replaced (rv046r2_reviewer_mutants.out). Killer fixtures are in rv046r2_killers.sh / .out:
 
 | Mutant | What it changes | Killer fixture | real gate | mutant |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM1 | drop the "committer identity unresolvable" guard | `user.useConfigOnly` with no name | FAIL | WAIVED |
 | RM2 | drop `--ignore-submodules=none` | `diff.ignoreSubmodules=all`, and `.gitmodules ignore=all` | FAIL | PASS (0 inspected) |
 | RM3 | drop `--no-renames` | a file renamed to a 4-word name in the same commit as the downgrade (fewer words make it crash with `$2: unbound variable`, rc 1) | FAIL | PASS, misparse |

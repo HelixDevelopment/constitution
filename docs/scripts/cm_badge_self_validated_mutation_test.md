@@ -1,7 +1,7 @@
 # cm_badge_self_validated_mutation_test.sh — the §1.1 proof for `CM-BADGE-SELF-VALIDATED`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:21:00Z |

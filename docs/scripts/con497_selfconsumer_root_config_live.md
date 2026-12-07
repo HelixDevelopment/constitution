@@ -1,7 +1,7 @@
 # con497_selfconsumer_root_config_live.sh — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -60,7 +60,7 @@ bash scripts/custody/guards/con497_selfconsumer_root_config_live.sh \
 ## Assertions
 
 | id | kind | what it observes |
-|---|---|---|
+| --- | --- | --- |
 | N0 | control needle | told the configuration explicitly, the gate **does** flag the account name in the corpus |
 | N4 | negative control | a clean corpus with the same declaration **passes** (not blanket-FAIL) |
 | N1 | **the defect** | the gate reads `<root>/config/delivery.conf` **by default** and flags the account name (pre-fix: exit 3 SKIP) |

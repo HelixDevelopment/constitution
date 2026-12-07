@@ -1,7 +1,7 @@
 # CON-030 fix round 2: author report
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [Real repository](#real-repository)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Vehicle | vehicle/con030 head fc7e114f7f3441f9728c7daa2d25083623b3638f (clone /home/milosvasic/.cache/claude-tmp/con030v.xJXMAR/c) |
 | Base | origin/main ecfe432 (census-safe landed), merged into the vehicle (11c3c3d); main is an ancestor, so the landing can be fast-forward |
 | Bundle | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con030_r2.bundle, range origin/main..vehicle/con030 (7 commits), `git bundle verify` okay, sha256 2f4f0c2b8b5abc24864652b37d4958442db8498b37db8b4f98b3aacda9e16d71 |
@@ -28,7 +28,7 @@
 ## Commits (origin/main..vehicle)
 
 | commit | what |
-|---|---|
+| --- | --- |
 | 364f1c0 | merge of main 7f72395 (from round 1 setup) |
 | 8dde551 | the fix: engine, tests, mutation file, runner header, guide (Roadmap-Item CON-030) |
 | 805952e | registration of the F5 class item as CON-064 |
@@ -64,7 +64,7 @@ Trailer note: 8dde551 carries `Co-Authored-By: Claude Sonnet 5.5` as the brief a
 ## Measured results (this session)
 
 | check | result | log (under c30r2.eVpCZG/logs) | sha256 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RED: new tests on the round-1 engine (da9d425 + main merge) | passed=253 failed=10, rc 1. All 10 failures are CON-030 r2 checks; the 5 precondition checks (git really printed `heads/feat(x)`, `v1(beta)`, `v2)`, `x (xyz) (heads/`, `nest ed/in ner (heads/`) passed; R2b passed (it tests existing logic and is RED only against mutant R2) | red_r2_on_head.log | 0b68f67dfeedc0461b781a01d44da022249baaabd868b5ff7d8ccefea40c5486 |
 | GREEN after the fix (before the header comment edit) | passed=263 failed=0, rc 0 | green_r2.log | f506edc17056e9d97081d81de866748345138c3521226061dde319b22c3dbca7 |
 | GREEN on final head fc7e114 | passed=263 failed=0, rc 0 | green_final_fc7e114.log | 915dc367e0289cf342d59c827962cc420faf867a37d1175c2b121b83c4197eaf |

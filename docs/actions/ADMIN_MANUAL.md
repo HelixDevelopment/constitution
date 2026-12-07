@@ -1,7 +1,7 @@
 # Action Directives — Administrator Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-15 |
 | Last modified | 2026-09-13T20:27:33Z |
@@ -87,7 +87,7 @@ it. (It remains the single *owner* of that hook; see §3.)
 ### 1.1 Flags
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--check` | Report state (constitution side **and** project side), change nothing. Exit 0 = fully wired. |
 | `--skills-only` | Link skills only; skip generation, the other agents' commands, the prompt hook, and the plugin install. |
 | `--skill NAME` | Link exactly one skill (implies `--skills-only`). This is what each skill's own `register.sh` calls. |
@@ -118,7 +118,7 @@ Real output on a fully-wired tree:
 `--check` verifies **both sides** and exits non-zero on any gap:
 
 | Side | Checked |
-|---|---|
+| --- | --- |
 | constitution | `marketplace.json`, `plugin.json`, ≥1 generated command, ≥1 `SKILL.md` |
 | project | skill symlink count in `.claude/skills/`, the `UserPromptSubmit` hook entry in `.claude/settings.json`, the plugin installed + enabled |
 
@@ -134,7 +134,7 @@ You only ever run **one** command (§1). But the split underneath is real and
 load-bearing — keep it.
 
 | Installer | Owns | Why it matters |
-|---|---|---|
+| --- | --- | --- |
 | `install_cli_agent_plugins.sh` | The **entry point**. The **commands** (the `helix` plugin + the per-agent files), the **skills**, and it **chains** the hook installer below. | The one command you run; the one the post-update hook calls automatically. |
 | `install_action_prefix.sh` | The **`UserPromptSubmit` prompt-expansion hook** entry in `<project>/.claude/settings.json` (pointing at `constitution/scripts/hooks/action_prefix_expand.sh` — by reference, never copied). A backup is written to `settings.json.bak` first. It is genuinely idempotent (it refuses to append a hook command it already finds). | It stays the **single owner** of that hook. The `helix` plugin deliberately ships **no** hook: if both the plugin and this installer registered one, every prompt would be **double-expanded**. Commands and prompt-expansion are owned by different installers on purpose — **do not add a hook to the plugin.** |
 
@@ -148,7 +148,7 @@ hook); it is safe and idempotent. It is simply no longer a required second step.
 All four are wired **automatically** by the one install command (§1).
 
 | Agent | Discovery path | Source it is linked from |
-|---|---|---|
+| --- | --- | --- |
 | **Claude Code** | The plugin `helix` from the local marketplace `helix-constitution`. Exposed as `/<name>`, `/helix:<name>`, `/default-<name>`. | `plugins/helix/commands/*.md` — the generator writes them straight into the plugin tree (single source of truth, no copy). |
 | **Gemini CLI** | `.gemini/commands/*.toml` | `actions/generated/gemini/` |
 | **Qwen Code** | `.qwen/commands/*.toml` | `actions/generated/qwen/` |

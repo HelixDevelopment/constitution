@@ -6,7 +6,7 @@ description: Lists every skill available to this project — including ones not 
 # Skill catalogue — see and activate what is not loaded
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-09-07 |
 | Last modified | 2026-09-07T12:34:49Z |

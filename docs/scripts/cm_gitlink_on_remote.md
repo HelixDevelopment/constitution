@@ -1,7 +1,7 @@
 # cm_gitlink_on_remote — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-10-28 |
 | Last modified | 2026-12-04 |

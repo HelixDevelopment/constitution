@@ -1,7 +1,7 @@
 # Multiforge round 4: independent spot-check review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [Verdict](#verdict)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Scope | Spot-check of the round-4 commit only (1243455c..380ad64a), under the operator's §11.4.276(E)(3) decision (spot-check, then land) |
 | Reviewer | Independent subagent on Opus. The dispatch path did not report the effort level, so none is claimed. |
 | Artifact | `mf_r4_bundle.6mLoJd/multiforge_r4.bundle`, sha256 7e966d6273d953774ea5969cd9d4e5230fcce7a58ab361ab26ccb3b928289c83 (checked). HEAD is 380ad64a. |
@@ -26,7 +26,7 @@
 ## Runs (sequential, under nice 10, this session)
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | credentials | 222 passed, 0 failed (41 s) |
 | detect | 48 passed, 0 failed |
 | gitea | 95 passed, 0 failed |
@@ -40,7 +40,7 @@
 Which test killed each mutant:
 
 | Mutant | Killed by |
-|---|---|
+| --- | --- |
 | W03 | Z5 (8-character token) |
 | W04 | Z6 (8-character token, long notes) |
 | W11 | Z6 (8-character token, long notes) |
@@ -59,7 +59,7 @@ U3 was RED before the fix, as the commit says: on 1243455c, `fg_scrub` of the th
 The text is split with `mapfile` and each line is scrubbed recursively. I ran these probes by hand:
 
 | Probe | Result |
-|---|---|
+| --- | --- |
 | Trailing newline | Kept |
 | Leading and middle blank lines | Kept |
 | A secret next to a tab or a dash | The whole word is replaced |
@@ -72,7 +72,7 @@ I found no leak. A window cannot span a line break, because a token does not con
 I wrote three reviewer mutants of `fg_scrub` and ran the credentials suite against each:
 
 | Mutant | Change | Result |
-|---|---|---|
+| --- | --- | --- |
 | V1 | Each line is printed without being scrubbed | KILLED by U3 |
 | V2 | Lines are joined with a space instead of a newline | **SURVIVED** |
 | V3 | Blank lines are dropped | **SURVIVED** |

@@ -10,7 +10,7 @@ metadata:
 # speckit.superspec.tasks
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:13:37Z |
@@ -56,7 +56,7 @@ Generate a phased task breakdown using writing-plans skills.
 ## Execution Markers
 
 | Marker | Meaning | Behavior |
-|--------|---------|----------|
+| --- | --- | --- |
 | `[P]` | Parallel | Can run concurrently with other `[P]` tasks |
 | `[TDD]` | Test-Driven | Must follow RED-GREEN-REFACTOR: write test → fail → implement → pass |
 | `[REVIEW]` | Review Gate | Pause for human code review before proceeding |

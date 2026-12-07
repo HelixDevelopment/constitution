@@ -1,7 +1,7 @@
 # run_all_toon_tests.sh (`tests/toon/run_all.sh`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:11:41Z |

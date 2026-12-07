@@ -1,7 +1,7 @@
 # lib_invariant_ratchet — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |

@@ -1,7 +1,7 @@
 # Round 10 of the provisional verification line checker (CON-521, review r9)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-11-17 |
@@ -17,7 +17,7 @@ top of the r8 classes. The checker had patched these shapes one rule at a time f
 §11.4.276(E)). Round 10 replaces that with two class-wide rules and one document-level reading:
 
 | Rule | What it does |
-|---|---|
+| --- | --- |
 | THE BODY ALPHABET | An allowlist: tab, LF, CR, printable ASCII and four extra characters (U+2014, U+00A7, U+2192, U+00B7). Every other character is refused, written directly or as a numeric character reference. Look-alikes and invisible characters are refused as a class, not one by one. |
 | THE STRUCTURE BOUND | At most 8 container markers on a line, at most 6 open `[` in a paragraph, and per-character count bounds, checked before any reader runs. |
 | THE END OF THE BODY | Each body followed by a blank line and a probe paragraph must show the probe to every reader. |
@@ -26,7 +26,7 @@ top of the r8 classes. The checker had patched these shapes one rule at a time f
 ## Findings
 
 | Finding | Round 10 answer | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | F1 look-alike and invisible labels | THE BODY ALPHABET. Enumerated over all 1112064 code points: 100 accepted, 0 outside ASCII and the four extras, 0 accepted through a numeric reference; 1329 confusables of an ASCII letter, digit or colon, 0 accepted. Needles: `e` accepted, U+00E9 and U+039D refused. The enumeration found that `html.unescape` drops noncharacters and maps `&#x80;` to `&#x9F;` through windows-1252, so numeric references are now decoded the CommonMark way. | `enum_alphabet.txt`, `tools/enum_alphabet.py`, P14 |
 | F2 document level | THE END OF THE BODY and THE DOCUMENT. Repros D1 (unclosed fence) and D3 (unclosed comment) and the open `<details>` are refused or reported as `DOC-FAIL`; a verification line that a lazy quote or a setext join absorbs is refused by the paragraph count. cmark-gfm is not run by the checker; it was run as evidence and lists the same open segments on the fixture, and none on `main`. | `cmark_gfm_fixture.txt`, `cmark_gfm_main.txt`, `tools/cmark_gfm_doc.py`, P14 |
 | F3 reviewer mutants | RV9M01 to RV9M10 are vendored verbatim in `tests/release/pvl_mutants.tsv` and all are killed; RV9M06, 07 and 10 by new cases in `pvl_r10.py` (RV9M07 also by a quote copy that has no heading id, so only the text check sees it). | `mutate_run*.txt`, `suite_run*.txt` |
@@ -42,7 +42,7 @@ top of the r8 classes. The checker had patched these shapes one rule at a time f
 All runs are gate logic on this host (§11.4.289(C)(2)); the readers are markdown-it-py 3.0.0 and pandoc 3.11.
 
 | Run | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | `tests/release/pvl_r10.py` on the round 10 checker (GREEN, before the mutation tells were added) | `R10 cases=84 pass=84 fail=0` | `r10_green.txt` |
 | `tests/release/pvl_r10.py` on the round 9 checker (RED) | `R10 cases=58 pass=17 fail=41`; three parts crash because the round 9 checker has no `BODY_EXTRA`, `MAX_DEPTH` or `check_document` | `r10_red_r9checker.txt` |
 | Real tracker, `main` ebd8818c (491 items) | `CHECKED items=491 provisional_status=29 ok=0 fail=29`, `DOCUMENT documents=2 segments=491 real=2 other_fail=2` (DOC-FAIL CON-112, CON-113), `VERDICT: FAIL`, 40 s | `main_run_final.txt` |

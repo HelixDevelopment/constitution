@@ -1,7 +1,7 @@
 # Round 12 mutants, jev-place.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [Census mutants (git_env_class_census.py, R11-C)](#census-mutants-git_env_class_censuspy-r11-c)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Builder | `tools/mkmut12.py.txt`: the reviewer's `mkmut_rev.py` (X mutants, unchanged) plus my own Y mutants. Each mutant is a full copy of the tree with one exact substitution, and every substitution matched exactly once |
 | Runner | `tools/runmut12.sh.txt` / `tools/runsuite.sh.txt` / `tools/hrun.sh.txt`, with `S4_PLACE_UNDER_TEST` pointing at the mutant; hermetic bwrap; at most 2 suites at a time |
 | Results | `runs/results.tsv` (one line per run: name, suite, rc, fails, passes, seconds, normalised verdict hash) |
@@ -27,7 +27,7 @@ on the head, because the head runs the same suite at 0 failures (`runs/results.t
 ## Reviewer mutants (review_jev_r11.md section 5)
 
 | Mutant | Change | Round-12 result | Killing rows |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | XCTRL | control | survives r12 58/0 | (control: the runner applies no change) |
 | X01 | pid-only match in the no-armed-mark after-check | survives; **equivalent** (proof below) | — |
 | X02 | finish_start does not record ARMED_MARK | survives; **equivalent with a stated limit** (proof below) | — |
@@ -45,7 +45,7 @@ on the head, because the head runs the same suite at 0 failures (`runs/results.t
 ## Own mutants (13)
 
 | Mutant | Change | Result | Killing rows |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Y01 | release: a stop result that was not recorded (4) counts as success | KILLED r12 | R12-1, R12-3 |
 | Y02 | acquire: the cleanup stop's result is ignored | KILLED r12 | R12-2 |
 | Y03 | stop_turn: a stopping mark that cannot be written reads as stopped | KILLED r12 | R12-3 |
@@ -108,7 +108,7 @@ follow-up, together with finding R12-F1.
 ## Census mutants (git_env_class_census.py, R11-C)
 
 | Mutant | Result |
-|---|---|
+| --- | --- |
 | CM1 (reviewer): non-executable `.rc` with git writes | RED on the round-11 census, GREEN at the head (row C2rc1) |
 | CM2 (reviewer): the same file, executable | killed (row C2rc2) |
 | CM3 (reviewer): non-executable `.ls` with git writes | RED on the round-11 census, GREEN at the head (row C2rc3) |

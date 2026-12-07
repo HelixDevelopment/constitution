@@ -1,7 +1,7 @@
 # Installer User Guide - one-command install and update
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-10-29 |
 | Last modified | 2026-11-14T12:00:00Z |
@@ -87,7 +87,7 @@ Full diagram: [installer_flow](../diagrams/installer_flow.md). Mode logic: [mode
 ## Modes
 
 | Mode | When | What happens |
-|---|---|---|
+| --- | --- | --- |
 | ADD | no constitution in the project (or an interrupted earlier ADD, whose leftovers are moved into the backup) | `git submodule add <url> submodules/constitution`, checkout the ref detached, flat init (nested engines stay uninitialised), write the inheritance blocks, run `setup.sh` |
 | UPDATE | `submodules/constitution` exists (also when both layouts exist; only the standard one is updated) | delegates to `submodules/constitution/scripts/update_constitution.sh`, or a built-in fast-forward updater when the installed version lacks it |
 | LEGACY | `./constitution` exists | detected and explained; not moved automatically; the exact manual steps are printed, or with `--agent` the setup prompt can migrate with backups; no inheritance block is written and verification is skipped without an agent |

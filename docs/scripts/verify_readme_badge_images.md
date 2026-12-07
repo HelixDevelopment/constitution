@@ -1,7 +1,7 @@
 # verify_readme_badge_images.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:20:00Z |
@@ -48,7 +48,7 @@ proved the probe itself was sound: the `img.shields.io` badges in the **same row
 ## Two layers
 
 | Layer | Runs | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | 1. Declared host / existing asset | always, **no network** | the badge points somewhere that can serve an image at all |
 | 2. Live image bytes | unless `--offline` | the URL really returns an image, not a 200 that is an HTML page |
 

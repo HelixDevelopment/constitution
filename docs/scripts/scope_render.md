@@ -1,7 +1,7 @@
 # scope_render.py — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:19Z |
@@ -62,7 +62,7 @@ scope_render.py --scope <scope.yaml> --root <project root> [--write | --check]
 ```
 
 | Argument | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--scope FILE` | Scope file. Required | line 404 |
 | `--root DIR` | Project root. Required; must be a directory (else exit 3) | lines 405, 415-418 |
 | `--write` | Write `<root>/<config filename>` and splice the block into `<root>/.gitignore` | lines 407, 430-434 |
@@ -81,7 +81,7 @@ with a nested third-party submodule, one top-level third-party submodule) in a s
 tree and index were never used.
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `scope_render.py --help` | VERIFIED (ran; saw argparse usage, exit 0) |
 | 2 | `scope_render.py` (no arguments) | VERIFIED (ran; saw `error: the following arguments are required: --scope, --root`, exit 3) |
 | 3 | `scope_render.py --scope <fx>/codegraph.scope.yaml --root <fx>` | VERIFIED (ran; stdout was the JSON config with `_generated`, `exclude` = `/own_sub/vendored_tp/`, `/tp_top/`, `/out/`, `**/__pycache__/`, `.env`, `*.env`, `*secret*`, `!*secret*/`, `**/secrets/`, `**/qa-results/`, `/rubbish/`, and `include` = `/app/vend/gen/`; stderr one `SCOPE_RENDER {...}` line; the fixture's `git status` was unchanged) |
@@ -126,7 +126,7 @@ tree and index were never used.
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Rendered / written / `--check` found no drift / `--help` | lines 414, 442 |
 | 1 | `--check` found drift | line 438 |
 | 3 | Fail-closed: unparsable or invalid scope, missing baseline class, order-lint violation, unclassifiable gitlink, unreadable `.gitmodules`, root not a directory, usage error (including argparse errors) | lines 413-414, 417-418, 421-423 |
@@ -174,7 +174,7 @@ their own URL (line 197).
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_scope_guard](codegraph_scope_guard.md) | Imports this module (`gitignore_to_regex`, `check_on_disk`, `render`, `splice_gitignore`, `atomic_write`, `load_scope`) and judges the resulting scope against the engine's real enumeration |
 | [scope_enumerate](scope_enumerate.md) | The bridge into the runner's own file discovery |
 | `scope.example.yaml` | Schema and template for the scope file |

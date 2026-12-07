@@ -1,7 +1,7 @@
 # resolve1 excluded-set change: corrected proposal (fixu round 2, review P-1 and P-2)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:17:32Z |

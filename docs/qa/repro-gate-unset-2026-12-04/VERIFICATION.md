@@ -1,7 +1,7 @@
 # Verification evidence — the six Bug items closed with reproduction_state UNSET
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T21:41:25Z |

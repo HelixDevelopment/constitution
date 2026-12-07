@@ -1,7 +1,7 @@
 # provider_rest.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:12:43Z |

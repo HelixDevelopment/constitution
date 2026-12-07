@@ -1,7 +1,7 @@
 # Independent review: follow-up bundle fu_b (CON-184, CON-185, CON-183, CON-102 M6 partial)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -27,7 +27,7 @@ Date: 2026-11-11. Scratch clone: `.../74ce2b36-.../scratchpad/rev_fu_b/constitut
 is byte-unchanged by the bundle). Follow-ups proposed below.
 
 | Item | Verdict |
-|---|---|
+| --- | --- |
 | CON-184 (AtM-5, A_B-1 in S7b; CON184-M3) | GO |
 | CON-185 (L29 SKIP-with-reason) | GO-with-follow-ups (F1, F2) |
 | CON-183 (Part 3b symlinked canon; CON183-M4; bound) | GO (bound statement accurate; F3 nit outside scope) |
@@ -87,7 +87,7 @@ NOT re-checked by me: "MANIFEST-OK" (tool not named in the brief) — UNCONFIRME
 ## My own mutants (§11.4.194(6)(d))
 
 | Id | Edit | Base | Head |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV-A | helper `\|*[!A-Z0-9]*)` -> `\|*[!A-Z0-9_]*)` (underscore allowed in prefix) | survived | killed (A_B-1 leg) |
 | RV-B | helper `\|*[!A-Z0-9]*)` -> `\|*[!A-Za-z0-9]*)` (lowercase allowed) | survived | killed (AtM-5 leg) |
 | RV-C | helper `&& pwd)` -> `&& pwd -P)` in root resolution | survived | SURVIVED (also survives the real-helper full suite incl. Part 4: 365/0 rc 0) -> F3 |

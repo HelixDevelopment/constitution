@@ -1,7 +1,7 @@
 # Independent review: GitLab pre-release leg of scripts/release/tag_and_release.sh (bundle head ed50c71e)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -72,7 +72,7 @@ Prerelease detection from the tag name is not a feature: prerelease comes only f
 ## 4. Findings
 
 | Id | Severity | finding_layer | Finding |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | minor | source-defect | The read-back host is not pinned. `glab api` defaults to gitlab.com or to the authenticated host of the current git directory, and gets no `--hostname`. The create uses `-R OWNER/REPO`. These normally agree, but a self-hosted target would be read from the wrong host. The tag in the API path is not URL-encoded, which only matters for tags containing `/` or `+`. |
 | F2 | minor | source-defect | If mktemp fails for GL_NOTES, `abort` runs after the pushes and prints "aborted before any write", which is false. Exit 1 is correct; the text is not. |
 | F3 | minor | source-defect | The released_at value read back from the server is printed raw (unvalidated, and could contain a newline) and is never compared with the requested time. A kept upcoming release with a different date still passes. |

@@ -1,7 +1,7 @@
 # Release publishing guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-31 |
 | Last modified | 2026-11-16T20:00:00Z |
@@ -47,7 +47,7 @@ Options: `--notes-file FILE` or `--generic-notes`, `--title TITLE` (default: the
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | published or updated |
 | 2 | usage |
 | 3 | precondition missing or refused: token variable unset (reported as `SKIPPED-NO-TOKEN`), bad token charset, tag not in local git, `jq` or `curl` missing, no matching changelog section |

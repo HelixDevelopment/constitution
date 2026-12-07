@@ -1,7 +1,7 @@
 # Queue T005 — CON-574 and CON-624: both verdicts, and whether the §11.4.301 collision is real
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T17:09:02Z |
@@ -16,7 +16,7 @@ an operator act (credential rotation) plus one unrecoverable artefact.
 ## Verdicts
 
 | Item | Premise | Verdict | Why | Remaining owner |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CON-624 | "anchor 11.4.301 is claimed twice" | **STALE** — premise false on `main` | §11.4.301 heads exactly one mandate; the two tied rules landed as §11.4.302 and §11.4.303 | operator: close pull requests 48 and 49 |
 | CON-574 | secrets in 27 other own-org repositories, report only | **REAL, operator-only** | rotation is the operator's act (§11.4.10); the per-file report is lost | operator: rotate per repository; decide whether to order a re-scan |
 
@@ -27,7 +27,7 @@ second must be renumbered."
 
 That was true of the two open branches. It is false of the canonical corpus. Measured:
 
-```
+```text
 $ grep -n "11\.4\.301" Constitution.md
 13409:### §11.4.301 — Cost-tier default-deny: a pay-as-you-go provider alias defaults to its CHEAP model tier …
 13435:**Canonical authority:** … §11.4.301.
@@ -44,7 +44,7 @@ the renumbering.
 The block-start count is the measurement that decides a collision, not the occurrence count.
 Measured across every declared governance carrier by the corpus's own instrument:
 
-```
+```text
 $ bash scripts/gates/cm_anchor_block_integrity.sh
 ✅ PASS  C2/C3 Constitution.md present with 272 block-start(s)
 ✅ PASS  C4 Constitution.md: every anchor id is a block-start at most once (no DUPLICATION / number collision)
@@ -58,7 +58,7 @@ mid-body citations, so the PASS is a measurement and not a blind instrument.
 **Where the two tied rules actually are.** Each heads exactly one mandate, in every carrier:
 
 | anchor | mandate | carriers |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.301 | cost-tier default-deny (2026-12-05) | `Constitution.md`, `AGENTS.md`, `CLAUDE.md`, `QWEN.md`, `GEMINI.md`, `progressive/rules/11.4.301.md` |
 | §11.4.302 | every spotted issue is fixed (2026-12-01) — pull request 48's rule | idem, `progressive/rules/11.4.302.md` |
 | §11.4.303 | sensitive data in a private nested submodule (2026-11-30) — pull request 49's rule | idem, `progressive/rules/11.4.303.md` |
@@ -72,7 +72,7 @@ anchor number is never reused, so the rule lands at the next free number §11.4.
 **What is still true, and what is not.** Pull requests 48 and 49 remain OPEN on the GitHub remote,
 and their branch contents still claim §11.4.301:
 
-```
+```text
 $ gh pr view 48 --json state,mergeable,headRefName   → OPEN, CONFLICTING, task/R20-669-11-4-301-fix-every-spotted-issue
 $ gh pr view 49 --json state,mergeable,headRefName   → OPEN, CONFLICTING, task/SENSITIVE-DATA-PRIVATE-SUBMODULE-2026-11-30-private-nested-submodule
 $ gh pr view 50 --json state,mergeable,headRefName   → MERGED, UNKNOWN,  task/RELEASE-GATE-HOSTED-STATIC-2026-12-01
@@ -94,7 +94,7 @@ were run on the parts an agent can measure.
 
 **(1) No secret value reached the tracker or the database.** Control-needled:
 
-```
+```text
 $ printf 'ghp_<40 chars>\n-----BEGIN RSA PRIVATE KEY-----\n' > /tmp/needle.txt
 $ grep -cE "ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----" /tmp/needle.txt
 2                                    ← positive control: the instrument sees
@@ -110,7 +110,7 @@ commits") holds.
 
 **(2) No scan artefact is tracked in the repository.**
 
-```
+```text
 $ git ls-files | grep -iE "real_by_path|SKIPPED\.tsv|CONTROLS\.tsv"
 docs/qa/engine_idgrammar_2026_11_17/class_red_d3fa_controls.tsv
 ```
@@ -122,7 +122,7 @@ different investigation), not this scan's `CONTROLS.tsv`.
 met by an agent.** The item requires "a copy of the per-file report … before the scan files are
 lost", and warned that they live in a session scratchpad. Control-needled search:
 
-```
+```text
 $ find /tmp/ctrlnest -name "real_by_path.txt" | wc -l                          → 1   (positive control)
 $ find /tmp /var/tmp -maxdepth 6 \( -name real_by_path.txt -o -name SKIPPED.tsv -o -name CONTROLS.tsv \) \
     -not -path "/tmp/ctrlnest/*" | wc -l                                       → 0
@@ -165,7 +165,7 @@ longer the items holding those decisions. It was written 2026-11-12 and forecast
 on 2026-11-17.
 
 | decision | record says | actual item | status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 3 — apply the security scripts after GO | CON-332 | CON-573 | **reported, not fixed here** — belongs to CON-573 |
 | 4 — export `CMA_JEV_PREFER` until the failover fix lands | CON-334 | CON-575 | **reported, not fixed here** — belongs to CON-575 |
 | 7 — secrets: report only, operator rotates | CON-333 | CON-574 | **corrected in this session** — CON-574 names this row |
@@ -173,6 +173,27 @@ on 2026-11-17.
 Only decision 7's row was corrected, because CON-574 is the item in scope and its own body cites
 decision 7. The other two are left for their own items rather than widened into this one. The
 correction adds the resolved ids beside the forecast ones; it does not rewrite the decision text.
+
+## Not done here, and why (§11.4.6)
+
+The tracker documents were updated for these two items only: `docs/Issues.md` (two bodies: the status
+line and the `**Operator-Block-Details:**` line each) and `docs/Issues_Summary.md` (two rows, the two
+count cells they move, and the revision bump — re-counted afterwards, 536 rows and the counts table
+agree). The HTML/PDF siblings of both were **not** regenerated:
+
+```text
+$ ls -la --time-style=+%Y-%m-%dT%H:%M docs/Issues.md docs/Issues.html docs/Issues.pdf
+… 2026-12-07T18:11 docs/Issues.md
+… 2026-12-07T16:15 docs/Issues.html
+… 2026-12-07T16:15 docs/Issues.pdf
+```
+
+The sibling staleness predates this session and is whole-corpus, not this item's: the shared
+`docs/workable_items.db` carried other sessions' in-flight item state when this session read it
+(`workable-items diff` reported 9 differences on items this session never touched — CON-645,
+CON-653, CON-654 among them), so regenerating the siblings here would have landed another owner's
+uncommitted work under this change (§11.4.293 scope discipline). The regeneration belongs to whoever
+owns that state: `scripts/testing/sync_issues_docs.sh --skip-formats` then stage 3.
 
 ## Honest boundary (§11.4.6)
 

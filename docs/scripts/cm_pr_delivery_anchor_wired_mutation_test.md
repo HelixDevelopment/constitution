@@ -1,7 +1,7 @@
 # cm_pr_delivery_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.297's wiring, including the pinned-digest refinement notes
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:53:00Z |

@@ -1,7 +1,7 @@
 # test_289_clause_d_not_overbroad.sh — §11.4.289(D) is applied to the carriers, and the allow-list has not swallowed everything
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

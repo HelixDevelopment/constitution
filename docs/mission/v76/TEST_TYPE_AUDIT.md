@@ -55,7 +55,7 @@ benchmarking, ui, ux, Challenges, HelixQA). Every number below was produced by a
 ## 2. Method and commands
 
 | # | Command | What it establishes |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `bash tests/test_type_coverage.sh` | the recorded disposition (§11.4.27 matrix) against the manifest census; exit 0 = agreement |
 | 2 | `bash tests/test_type_coverage.sh --matrix` | the same measurement without the assertion — used to prove determinism |
 | 3 | `grep -v '^#' config/full_suite_manifest.tsv` → 1419 data rows | the census body the gate measures |
@@ -77,7 +77,7 @@ matching an unanchored substring of the same concept, the upper bound. `entry d/
 of tier `default` / `heavy`; only `entry` rows are executed directly by the runner.
 
 | # | Type | gate rows | loose rows | entry d/h | recorded disposition | gap the census shows |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | unit | 7 | 11 | 3 / 0 | COVERED | gate token `test_unit` misses `*_unit.sh` (4 rows), e.g. `tests/jev/test_token_proof_unit.sh` |
 | 2 | integration | 5 | 9 | 3 / 1 | COVERED | gate token `test_integration` misses `test_setup_integration.sh`-shaped names |
 | 3 | e2e | 5 | 11 | 1 / 1 | COVERED | 9 of 11 loose rows are not `test_e2e*`; several are live/stub-server e2e legs |
@@ -101,7 +101,7 @@ measurement, cited with its source file. The audit verdict is deliberately **str
 `COVERED`/`PARTIAL`, because it separates "registered" from "executes and passes".
 
 | # | Type | Executed evidence | Audit verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | unit | **fresh** `tests/toon/test_unit.py` → `unit: PASS 185 FAIL 0`, exit 0 | **COVERED** |
 | 2 | integration | **fresh** `tests/toon/test_integration.py` → `integration: PASS 28 FAIL 0`, exit 0 | **COVERED** |
 | 3 | e2e | **fresh** `tests/install/test_e2e.sh` → `e2e: PASS 31 FAIL 0`, exit 0 | **COVERED** |
@@ -248,7 +248,7 @@ no provider key). So the type is registered and proven, but only 1 of its 3 asse
 ### 6.1 Declarations (both are real submodules, pinned)
 
 | Submodule | `.gitmodules` path | `helix-deps.yaml` entry | pinned ref | checked out |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Challenges | `submodules/challenges` → `git@github.com:vasic-digital/Challenges.git` | `name: challenges` (§11.4.27(B) rationale in the `why:`) | `2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7` | yes |
 | HelixQA | `submodules/helixqa` → `git@github.com:HelixDevelopment/HelixQA.git` | `name: helixqa` (layout `grouped`) | `618b8b4dc1f4f3cc1198d649c72364ef848caeb6` | yes |
 
@@ -303,7 +303,7 @@ Census: 1445 candidate test files from `git ls-files` (fallback: 1419 manifest p
 **127** files with no manifest row:
 
 | Count | Kind | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | 123 | `_test.go` under `scripts/{workable-items:85, label-sync:18, llm-alias-health:8, doc_integrity:7, scheduled-work-engine:5}` | **run** — each module is covered by a `runner=go-test` manifest row, which runs `go test ./...` over the package tree (`scripts/workable-items` row 945, `scripts/label-sync` 868, `scripts/llm-alias-health` 884, `scripts/scheduled-work-engine` 928, `scripts/doc_integrity` 141). Not orphans. |
 | 2 | `scripts/codegraph/tests/fixtures/stub_cg/lib/dist/{bin/codegraph.js, db/index.js}` | fixtures of the stub CodeGraph CLI — not tests |
 | 1 | `tests/challenges/harness/main.go` | the harness compiled **by** `tests/challenges/test_challenges.sh` — not a standalone test |
@@ -349,7 +349,7 @@ the runner naming the quarantine directory beside an exclusion idiom, which flip
 the same workable item **CON-047** (still open in `docs/Issues.md`):
 
 | Row | Signature | Tracked id | What is tolerated |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `tests/gates/test_gate_env_census_jq_regions.sh` | `reason:rc_3+tracked` | CON-047 | exit 3 (BLIND — no FAIL) while its five KNOWN-FAIL cases K1–K5 are pinned to CON-047 |
 | `tests/gates/test_gate_env_census_closure.sh` | `reason:rc_3+tracked` | CON-047 | exit 3 while KNOWN-FAIL case N3 is pinned to CON-047 |
 
@@ -359,7 +359,7 @@ a *BLIND* (no-FAIL) exit that the guard itself documents, and it disappears with
 
 ### 8.3 Permanently skipped legs (closed, enumerated)
 | Skip | Where | Permanent? |
-|---|---|---|
+| --- | --- | --- |
 | `helixqa.go_build` → `topology_unsupported` | `tests/helixqa/test_helixqa.sh` | until 6 replace targets are incorporated (§6.3) |
 | ux live legs (2 of 3) → withheld by `--skip-live` | `tests/ux/test_ux.sh` | until a live-mode entry exists (§5.13) |
 | 508 heavy rows | `run_full_suite.py` | not permanent — `--include-heavy` runs them (§7.3) |
@@ -373,7 +373,7 @@ tests that otherwise assert.
 ## 9. Actionable work this audit raises
 
 | # | Finding | Smallest honest fix |
-|---|---|---|
+| --- | --- | --- |
 | 0 | **benchmarking is RED today**: `FAIL benchmarking.determinism the 3 repeat(s) DIVERGED` (fresh, exit 1; reproduced from 2026-12-06) — and its Lumen route reports 7/7 BLOCKED, so that comparison carries no data | make the 3 repeats produce identical verdict signatures (§11.4.50), and either make Lumen answer or declare the Lumen leg out of scope honestly |
 | 1 | `performance` and `benchmarking` execute in no default run (all rows heavy) | add one `entry/default` test per type, or re-tier the existing real test if its runtime permits |
 | 2 | `full-automation` cannot reach COVERED even when green (`runall`+`mutation` attribution) | rename/register the driver as e.g. `tests/runall_mutations.sh`, or name a `red-record` in the matrix evidence cell |

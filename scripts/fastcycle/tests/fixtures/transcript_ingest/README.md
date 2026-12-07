@@ -65,7 +65,7 @@ never assumed:
 ## Fixture map
 
 | Path | Property under test | Shape |
-|---|---|---|
+| --- | --- | --- |
 | `cache_hits/session.jsonl` | cache-hit tokens are counted, not dropped | one `user` turn + two `assistant` turns: turn 1 is cache-cold (`cache_creation_input_tokens=1200`, `cache_read_input_tokens=0`), turn 2 is a genuine cache HIT reading the same 1200 tokens back (`cache_read_input_tokens=1200`) |
 | `missing_usage_block/usage_absent.jsonl` | a turn with NO `usage` key MUST be reported missing/`UNMEASURED` (common-conventions.md term), never coerced to 0 | `assistant` `message` object has no `"usage"` key at all |
 | `missing_usage_block/usage_present_zero.jsonl` | negative control (§11.4.201(6) false-null guard, C-004 control needle) — a genuinely-zero, fully-instrumented turn MUST NOT be reported missing | `assistant` `message.usage` present, all four counts explicitly `0` (modelled on the real rate-limited-turn shape above) |

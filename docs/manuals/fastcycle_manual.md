@@ -1,7 +1,7 @@
 # Fastcycle Manual — `scripts/fastcycle/` (review records, token telemetry, gate reuse, cycle supervision)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T15:50:00Z |
@@ -47,7 +47,7 @@ covered in depth below.
 ## Prerequisites
 
 | Requirement | Why | Check |
-|---|---|---|
+| --- | --- | --- |
 | `python3` ≥ 3.8 | most tools are Python | `python3 --version` |
 | `sqlite3` CLI | telemetry DB is SQLite | `sqlite3 --version` |
 | `bash` / `sh`, `coreutils`, `grep` | shell tools and the runner | present on any Linux host |
@@ -72,7 +72,7 @@ done
 Measured 2026-12-07:
 
 | Area | `.sh` | `.py` | What lives there |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `closure/` | 1 | 3 | reopen rate, churn rank, escape classification |
 | `consumers/` | 2 | 3 | enumerate / audit / migrate the consumers of a rule |
 | `context/` | 0 | 5 | governance subset, evidence refs, tier routing, dispatch prefix |
@@ -140,7 +140,7 @@ sqlite3 "$TMPD/telemetry.db" "select name from sqlite_master where type='table'"
 **Flags that matter:**
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `ingest <path>` | a transcript file **or** a directory walked recursively; subagent transcripts under `subagents/` are picked up |
 | `--db PATH` | target SQLite file; created if absent |
 | `report --group-by {agent,item,model,session}` | the four grouping axes; default grouping differs per axis |
@@ -208,7 +208,7 @@ Verified behaviour: pointing `--records` at a **file** exits `4` with
 **Flags that matter:**
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--batch PATH` | a **file** identifying the change; a bare name is exit 2 (`cannot read/parse`) |
 | `--round N` | must equal the verdict file's own `round` |
 | `--verdict-file PATH` | JSON object; REQUIRED `verdict` (`GO`/`NO-GO`) and `round` |
@@ -230,7 +230,7 @@ sh scripts/fastcycle/tests/run_all.sh
 per-test timeout. Its exit contract is deliberately non-binary:
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every test passed |
 | 1 | any failure — **or zero tests found** (an empty glob is a false-null, §11.4.201(6)) |
 | 77 | no failure, but at least one test exited 77 (an honest SKIP, counted separately) |
@@ -244,7 +244,7 @@ signals to a test's own process group and never signals a group id ≤ 1 (§11.4
 There is no single subsystem-wide code set; each tool documents its own. The ones verified here:
 
 | Tool | Code | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `transcript_ingest.py ingest` | 0 | ingested; per-file rejections are counters, not failures |
 | `transcript_ingest.py report` | 0 | report printed |
 | `review_record.py record` | 0 | record written |
@@ -255,7 +255,7 @@ There is no single subsystem-wide code set; each tool documents its own. The one
 ## Failure modes
 
 | Symptom | Cause | What to do |
-|---|---|---|
+| --- | --- | --- |
 | `cannot read/parse <name>: No such file or directory` from `record --batch` | `--batch` was given a bare name, not a path | pass a file path |
 | `--verdict-file must carry a 'verdict' field of 'GO' or 'NO-GO'` | the verdict JSON lacks `verdict` | fix the file; the tool will not default it |
 | `--records is not a readable directory` (exit 4) | `gate --records` pointed at a file | point it at the containing directory |
@@ -269,7 +269,7 @@ There is no single subsystem-wide code set; each tool documents its own. The one
 The honest boundary, with the measured size of each gap (§11.4.258 discipline applied to a manual):
 
 | Area | Size | Status |
-|---|---|---|
+| --- | --- | --- |
 | `gates/` affected-set + verdict cache + batch bisect | 3 sh / 7 py | Not documented here. `docs/scripts/churn_rank.md` and the `tests/` suite are the current reading path. |
 | `cycle/` supervisor + baseline replay | 1 sh / 5 py | Partially documented in-tree at `scripts/fastcycle/docs/baseline_replay_trusted_parent.md` (16.1K). |
 | `orchestration/` custody sweep + handoff | 4 sh / 3 py | Not documented here; the custody store's own manual covers the sweep that gates on it. |

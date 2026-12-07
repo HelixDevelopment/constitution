@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-08T00:00:00Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Scope** | efficiency audit v77 acceptance condition 3 — "no generated artefact is committed outside the sync wrapper" |
@@ -17,7 +17,7 @@
 The audit built its table from **commit counts**:
 
 | Claimed class | Commits in 20 h (audit) |
-|---|---|
+| --- | --- |
 | `docs/custody.db` | 14 |
 | `config/constitution_rules_sweep.tsv` | 13 |
 | `config/full_suite_manifest.tsv` | 10 |
@@ -110,7 +110,7 @@ That is the textbook shape: a derivative riding a commit that is not its cause.
 ## 4. The fix: one writer path per generated artefact
 
 | Artefact | Sole writer path | Change made |
-|---|---|---|
+| --- | --- | --- |
 | `README.md` badge row | `scripts/testing/sync_issues_docs.sh` stage 1 | already a stage; unchanged |
 | `README.md` doc-link table | `scripts/testing/sync_issues_docs.sh` **stage 4** | **ADDED** — §11.4.57's generator was never invoked from the wrapper |
 | `docs/Issues.md` / `docs/Fixed.md` | wrapper stage 2 (`workable-items sync db-to-md`) | unchanged |
@@ -149,7 +149,7 @@ The audit offered the alternative *"FAIL if a generated artefact appears in more
 commits within a window without a corresponding source change"*. Rejected, with the reason:
 
 | Variant | Parameter count | Determinism | Can it separate churn from a busy week? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | more-than-N-in-a-window | 2 invented (`N`, window) | **no** — the same commit is clean on Monday, dirty on Wednesday | no |
 | same-commit cause | **0** | yes — a pure function of the git object graph plus the commit message | yes, and it names the commit and the fix |
 

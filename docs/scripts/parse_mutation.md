@@ -1,7 +1,7 @@
 # catalog-engine/lib/parse_mutation.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T14:55:29Z |

@@ -1,7 +1,7 @@
 # cm_zero_findings_audit_sweep.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:16:40Z |

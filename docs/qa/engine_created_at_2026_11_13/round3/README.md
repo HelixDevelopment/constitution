@@ -1,7 +1,7 @@
 # Engine created_at vehicle, round 3 (CON-339)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 (round 4: status line records the round-3 review verdict) |
 | Created | 2026-11-14 |
 | Status | PROVISIONAL. Independent round-3 review: NO-GO (F1 R3G03 and F2 R3S01 important, F3 nit, F4 minor); remediation in `../round4/README.md`; evidence class gate-logic / unit (§11.4.289(C)(2)) |
@@ -20,7 +20,7 @@ No production source changed. The tracked binaries are unchanged (`e048a077…` 
 suite and documentation.
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `scripts/workable-items/cmd/workable-items/created_at_r3_test.go` | new: items (a), (b), (c) of R2-F1, and VE03 |
 | `docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh` | cases B1 to B4 added (item (d)); 20 cases became 69 |
 | `scripts/workable-items/mutation/created_at_r2_mutation_runner.py` | the reviewer's 13 round-2 mutants copied verbatim; 16 new own mutants (MT01 to MT11, MU01 to MU05); MS03 taken out of the EQUIVALENT table; the RR09 wording corrected |
@@ -30,7 +30,7 @@ suite and documentation.
 ## Findings of the round-2 review and what this round did
 
 | Finding | Disposition | Where |
-|---|---|---|
+| --- | --- | --- |
 | R2-F1 (a): every refusal code with and without `--dry-run` | `TestRestoreCreatedAtR3_EveryRefusalSameInDryRun`: 38 cases covering 21 refusal codes, each run as a real run and as a dry run. Both must give the same code, print no `would set` line, and leave the database and the evidence unchanged. `TestRestoreCreatedAtR3_RefusalTableNamesEveryCode` scans the source and finds 23 codes. 21 are in the table and 2 are write-only (`WRITE`, `CONCURRENT-CHANGE`), so the table covers every code. `TestRestoreCreatedAtR3_WriteCodesOnlyInARealRun` shows that those two appear only in a real run and that a dry run never reaches the test seam. | `r3_new_tests_v.txt` |
 | R2-F1 (b): the tracker bound under both attestations | `TestRestoreCreatedAtR3_TrackerBoundBothAttestations`: `items-row` and `opened-event`, each at 2000-01-01, at 1 s before the bound, and at the bound, each in a real run and a dry run (kills VM01, VM06) | same |
 | R2-F1 (c): identity near-misses | `TestRestoreCreatedAtR3_IdentityNearMiss`: type `bug`, `BUG`, ` Bug`, `Bug `, `Bug<TAB>`; title with one letter's case changed, all upper case, leading space, trailing space, trailing LF. Each runs as a real run and a dry run, plus an exact-copy control that is accepted (kills VM02). Near-miss ids for both the live and the evidence database (lower case, leading and trailing space) are cases of (a). | same |
@@ -52,7 +52,7 @@ runs `-run '^(TestCON339|TestRestoreCreatedAt)'`, which includes every round-3 t
 and the shell suite) passed first in each shard.
 
 | Set | Mutants | KILLED | SURVIVED | STALE / BUILD-BROKEN |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | reviewer, round 1 (RM01 to RM07, RR01 to RR15) | 22 | 20 | 2 equivalent: RR09, RR13 | 0 |
 | reviewer, round 2 (VM01 to VM07, VE01 to VE03, VS01 to VS03) | 13 | 13 | 0 | 0 |
 | own (MR01 to MR33, MS01 to MS11, MT01 to MT11, MU01 to MU05) | 60 | 59 | 1 equivalent: MS11 | 0 |

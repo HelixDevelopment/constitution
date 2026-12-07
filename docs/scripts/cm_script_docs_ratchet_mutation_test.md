@@ -1,7 +1,7 @@
 # gates / cm_script_docs_ratchet_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:37:58Z |

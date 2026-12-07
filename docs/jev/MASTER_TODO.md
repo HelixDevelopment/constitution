@@ -1,7 +1,7 @@
 # Jev activation — MASTER_TODO
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -44,7 +44,7 @@ calibration: daily timer + weekly + sample-size trigger + manual · hotfix PR fi
 
 ## Backlog
 | ID | Item | Owner | State |
-|----|------|-------|-------|
+| --- | --- | --- | --- |
 | J-01 | Ranking: TypeSafe 5 / OpenRouter 8 / local 10 / LAN 20 (code + tests + docs comment) | conductor | DONE (RED observed; GREEN: jev_detect 25/0, jev_endpoints_cache 17/0; pins/wrappers/gate/gate_hosted_shadow/tier_routing/stats suites green) — uncommitted, awaiting review |
 | J-02 | Gate: classify 402/429/5xx/auth; cascade to next healthy endpoint; per-endpoint cooldown + auto-recover (gate + jev_mcp.py) | A1 | queued |
 | J-03 | Gate: sampled, redacted, 0600 calibration-sample log (state_text + criteria) separate from hashed decisions.jsonl | A1 | queued |
@@ -72,7 +72,7 @@ calibration: daily timer + weekly + sample-size trigger + manual · hotfix PR fi
 
 ## Operator order 2026-12-01 22:56 (BACKGROUND :: IMPORTANT) - update/setup scripts
 | ID | Item | Owner | State |
-|----|------|-------|-------|
+| --- | --- | --- | --- |
 | U-01 | scripts/update.sh: recursive fetch + REBASE of constitution and all submodules, local changes preserved, conflicts reported, no push; tests; docs linked from README | builder (worktree feat/update-sh) | U-01b built d8858230, round 1 NO-GO (fail-open reads), fixer U-01c running |
 | S-01 | scripts/setup.sh curl-installable (+ scripts/install.sh forwarder): install/update constitution under submodules/constitution, init submodules, create/extend AGENTS/CLAUDE/QWEN/GEMINI carrier files, then codegraph init+index and lumen index only after verified success; tests; README curl one-liner | builder (worktree feat/setup-sh) | built 093f2925, review round 2 NO-GO, structural fixer S-01c running |
 | U-02 | Exhaustive independent review of U-01 and S-01, PRs, merge (conductor), then final Constitution release incl. all queued work | conductor | blocked on U-01/S-01 |
@@ -126,7 +126,7 @@ Root `/` reached 100% (893M-1.4G free) while `/mnt/DATA7TB` has 6.4T free. Decis
 
 ### D18 (2026-12-03) — this cycle's fan-out (all briefs in ~/.cache/jev-safety/briefs, logs in ~/.cache/jev-safety/logs)
 | Worker | Alias/model/effort | Scope (disjoint files) | Purpose |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | W1 | claude1 / sonnet / high | `scripts/jev/**`, `docs/jev/**`, `tests/jev/test_jev_*.sh` | bundle round-2 fixes: F1 calibration-state contract, F2 scheduler `fromjson?` + shared selection, F3 hook cost, F8 live-calibrate can-fail, F22 rank precedence + oracles, M4 OpenRouter base guard, survivors M3/M8/M9/M10 |
 | W2 | claude4 / sonnet / high | `scripts/lib/tmp_run_dir.sh`, `tests/lib/**`, `tests/prompts/lib.sh`, `tests/jev/test_s4_round*.sh` | tmp-leak round-2 fixes: F1 signal re-raise (Ctrl-C), F5 3-part oracle, F6 standing guard + mutation |
 | W3 | claude1 / sonnet / high | toolkit `scripts/**` | J-09b baseline verification + MCP raw-state-to-hosted parity gap (D10) + T3/T4 confirmations |
@@ -141,7 +141,7 @@ Conductor owns: manifest regeneration, DB writes, CHANGELOG/CONTINUATION, commit
 
 ### Wave results (2026-12-03, evidence in /mnt/DATA7TB/helix-work/reports/)
 | Item | Round | Verdict | Outcome / next |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | tmp-leak fix | 2 (W7 review) | **NO-GO** | N1 (`kill -s $$` hits the parent when init ran in a subshell), N2 (handler `trap - EXIT` discards the caller's trap), N5 (sweep guard leaks an endless `place_stub.sh` on its FAIL path); T1/T3 cheap. Fixer W11 dispatched (round 3). |
 | update.sh U-01 | 2 (W6 review) | **NO-GO** | R2-1 IMPORTANT data loss: an uncommitted edit to an `assume-unchanged` file is destroyed by `git read-tree --reset -u` and reported as kept; R2-2 round-1 class I recurs (a `.gitmodules` git exits 1 on EACCES so submodules are silently skipped and RESULT is OK); R2-3..R2-8. Fixer W12 dispatched (round 3). |
 | setup.sh S-01 | 3 (W5 review) | **NO-GO** | **C1 critical**: `--ref` rollback DELETES a pre-existing repository at `submodules/constitution` (committed + uncommitted files) while claiming "nothing was installed"; I1 identity never checked on content setup brings in (foreign repo's `setup.sh` EXECUTED twice, verdict OK); I2 stale marker blocks count as inheriting; I3 orphan gitlink staged with no `.gitmodules`; I4 codegraph "finished" while the writer only launched a detached run and `lumen index` then runs concurrently. Fixer W10 dispatched (round 4 of 5). |
@@ -162,7 +162,7 @@ Verbatim: "All work we do MUST BE fully done through PRs, approval and merging o
 Consequences recorded: from now on every change goes branch -> PR -> independent agent approval -> merge commit (never squash/rebase, §11.4.297). The 8 commits landed on `main` earlier today were landed directly (pre-directive) and are NOT retro-fitted — history rewrites are forbidden (§11.4.113); they are covered by docs/CONTINUATION.md rev 6/7 and this log.
 
 | Item | State |
-|---|---|
+| --- | --- |
 | `feat/setup-sh` (setup.sh round-4, C1/I1/I2/I3 PASS, I4 PASS^residual, suite 570/2 both runs with 2 pre-existing gate failures) | pushed to `github_helixdevelopment` + `codeberg`; independent reviewer/merger agent dispatched (verify + land as merge commit) |
 | `feat/update-sh` (update.sh round-3, R2-1 data loss + R2-2 fail-open) | pushed to `github_helixdevelopment` + `codeberg`; independent VERIFICATION agent running; reviewer/merger follows the verification |
 | `task/j09b-resolver-parity` (claude_toolkit, 48 files, a49fba1) | committed in the submodule only; parent gitlink NOT bumped (not on the toolkit's main); PR + review owed |

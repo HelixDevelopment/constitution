@@ -1,7 +1,7 @@
 # cm_sync_upstreams_ff_only_mutation_test.sh — the §1.1 proof that the git choke-point cannot be bypassed, with REFUSE-ALL as its own control needle
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:11:00Z |

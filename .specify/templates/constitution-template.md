@@ -1,7 +1,7 @@
 # [PROJECT_NAME] Constitution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:13:37Z |

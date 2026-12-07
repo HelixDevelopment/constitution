@@ -1,7 +1,7 @@
 # cm_code_index_agent_accessible.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -29,7 +29,7 @@ file a fresh clone does not have.
 The gate checks the two shapes that are decidable in a hermetic pre-build, without launching any model session:
 
 | Reason code | Condition |
-|---|---|
+| --- | --- |
 | `DANGLING_DEFINITION` | a declared server's `args` name a script path that does not exist under the project root |
 | `EMPTY_TARGET` | the named script exists but is zero-length |
 | `UNTRACKED_TARGET` | the named script is not tracked — a fresh clone has no such file, so the server is unresolvable there |
@@ -54,7 +54,7 @@ scripts/gates/cm_code_index_agent_accessible.sh --verbose
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — every declared server resolves to a tracked, non-empty, in-repo target, and no config enables an undeclared name |
 | 1 | FAIL — at least one dangling/untracked/empty target, or an enabled-but-undeclared name |
 | 2 | BLIND — unusable root, missing `python3`, unparseable JSON, or a failed control needle |

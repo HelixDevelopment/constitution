@@ -1,7 +1,7 @@
 # storage_budget.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T15:40:17Z |

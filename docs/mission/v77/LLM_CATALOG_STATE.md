@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T12:46:06Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status | active |
 | Phase | v77 Phase 1 — discovery (read-only) |
 | Subject repository | `/mnt/DATA1TB/projects/llm_catalog` (Go 1.26, module `llm-catalog`) |
@@ -22,7 +22,7 @@ exit was `2`; the corrected reading is what appears here).
 ## 0. Headline
 
 | Question | Answer |
-|---|---|
+| --- | --- |
 | Does `llm_catalog` exist on this host? | **Yes** — `/mnt/DATA1TB/projects/llm_catalog`, not under `~/Projects` |
 | Does it consume the constitution as a submodule? | **Yes** — `submodules/constitution`, wired, hooks installed, gates runnable |
 | Is it usable as the live validation consumer right now? | **Yes, with one blocking staleness defect (I1)** — its own CI is green |
@@ -78,7 +78,7 @@ $ ls .git/hooks/                                                               p
 ### 1.3 The pin, and three different values of it
 
 | Slot | Commit | `git describe` |
-|---|---|---|
+| --- | --- | --- |
 | committed gitlink (`git ls-tree HEAD`) | `d24ed403e6d42e489ac6c8bfa8f0afcfb1793823` | `helixconstitution-v73.8-417-gd24ed403` |
 | index + worktree (`git ls-files -s`, `git -C submodules/constitution rev-parse HEAD`) | `6880453a6b19398bf87fa25dd3ba67c89e2f2307` | `helixconstitution-v73.8-440-g6880453a` |
 | recorded by `setup.sh` (`.git/constitution-applied-ref`) | `52248269f22dced252c1168f282201f6fec7ce93` | `…-v73.8-278-g52248269f` |
@@ -94,7 +94,7 @@ Measured here against the codeberg/github tip published at the time of writing
 (`git ls-remote`, both remotes → `a459d92550d9a6ee6bd00d491d12a48bc6218769`):
 
 | Comparison | Count | Relation |
-|---|---|---|
+| --- | --- | --- |
 | `rev-list 6880453a..a459d925` (behind the published tip) | **22** | pin is an **ancestor** of upstream `main` → fetchable, never unfetchable |
 | `rev-list d24ed403..a459d925` (committed gitlink behind published tip) | **45** | ancestor |
 | `rev-list 6880453a..HEAD` (behind this checkout's HEAD `59b50c77`) | **125** | ancestor — a clean fast-forward |
@@ -182,7 +182,7 @@ gates by hand, or when the installed `post-merge` hook fires after a merge that 
 gitlink. Three seams exist:
 
 | Seam | Mechanism | Enforcement |
-|---|---|---|
+| --- | --- | --- |
 | Agent rules | `AGENTS.md`, `CLAUDE.md`, `QWEN.md`, `GEMINI.md` carry the `helix-constitution-inheritance` block (`@submodules/constitution/…` imports) | advisory (prompt-level) |
 | Tool hooks | `.claude/settings.json` → `guard-destructive-paths.py` (Bash/Write/Edit/MultiEdit) and `guard-forbidden-commands.sh` (Bash) | **hard** — a PreToolUse block |
 | Git hook | `.git/hooks/post-merge` → `post_update_hook.sh` of the checked-out gitlink | **hard** — runs on merge |
@@ -204,7 +204,7 @@ Agent-facing additions still **untracked** in the consumer (so invisible to a fr
 486 gate scripts exist at the pin (`ls submodules/constitution/scripts/gates/*.sh | wc -l`).
 
 | Gate / check | Command | Result | Change since v74 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Hook integrity | `setup.sh --check-only` | **PASS** exit 0, both hooks sha256-in-sync | unchanged |
 | §11.4.31 manifest cascade | `deps_manifest/verify_helix_deps_manifests.sh --root .` | **BLIND** exit 2 — `VERDICT: BLIND (pass=12 fail=0 blind=2 skip_third_party=19 known=0)` | **worse** (v74 round 2: blind=1) |
 | `CM-HELIX-DEPS-MANIFEST-PRESENT` | `gates/cm_helix_deps_manifest_present.sh` | same BLIND | worse |
@@ -366,7 +366,7 @@ bash submodules/constitution/scripts/sync/verify_constitution_latest.sh --root .
 ### 6.2 Preconditions that are NOT met, so a fully exhaustive cycle cannot run as-is
 
 | Step | Status | Why |
-|---|---|---|
+| --- | --- | --- |
 | The constitution's own full suite (`run_full_suite.sh`, 1269 entries) **from inside the consumer** | **BLOCKED** | its topology gate refuses (exit 9 `REFUSED-TOPOLOGY`) because 23 of the hub's 33 nested submodules are uninitialised in the consumer's checkout (`git submodule status --recursive` → 23 `-` rows, 10 ` `). `--verify-manifest` passes; a **run** does not. Needs `git submodule update --init --recursive` in the consumer (network + disk), or `--allow-topology-gaps` for a `PARTIAL-TOPOLOGY` (exit 8) run that is explicitly not a full pass |
 | A green constitution to test against | **NOT AVAILABLE** | the §11.4.32 sweep fails 2 of 8 checks at the pin (and at `a459d925`, per the same command family); this checkout's own HEAD is unpublished |
 | Persisted evidence from the consumer's suite | **MISSING** | no stage writes a machine-readable verdict artifact; `qa-results/` is untracked and holds a stale FAIL |

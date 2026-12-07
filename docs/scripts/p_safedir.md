@@ -1,7 +1,7 @@
 # p_safedir.sh — a reviewer probe for the `safe.directory` keep-list members, using git's own foreign-owner switch
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:54:00Z |

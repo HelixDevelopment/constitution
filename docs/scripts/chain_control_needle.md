@@ -1,7 +1,7 @@
 # chain_control_needle.sh — the shared control-needle helper that makes an absence evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:32:00Z |

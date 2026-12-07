@@ -1,7 +1,7 @@
 # Jev calibration loop — does the auto-tuning work, and can it damage our work?
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:14:24Z |
@@ -52,7 +52,7 @@ agreement per 0.1 confidence bin → `recommended_threshold` = lowest bin ≥ fl
 Deterministic reference labeler (`03-thresholds.json`, gate-logic class per §11.4.289(C)(2)):
 
 | type | n | agreement | threshold | mode |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | gate | 40 | 0.9500 | 0.9 | **enforce** |
 | risky | 40 | 0.5000 | null | **shadow** |
 
@@ -60,7 +60,7 @@ Live labeler — a REAL chat model, keyless over loopback (`10-live-thresholds.j
 **qwen2.5:3b-instruct-q4_K_M**, `label_errors=0` on all 80 rows.
 
 | type | n | agreement | threshold | mode |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | gate | 40 | 0.0000 | null | **shadow** |
 | risky | 40 | 0.2500 | null | **shadow** |
 

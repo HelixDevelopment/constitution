@@ -1,7 +1,7 @@
 # cm_closure_vocab_type_aware.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:23:12Z |

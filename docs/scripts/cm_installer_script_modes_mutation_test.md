@@ -1,7 +1,7 @@
 # cm_installer_script_modes_mutation_test.sh — the §1.1 proof that the INDEX mode decides, not the working tree
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:22:00Z |

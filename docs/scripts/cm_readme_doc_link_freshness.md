@@ -1,7 +1,7 @@
 # cm_readme_doc_link_freshness.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-README-DOC-LINK-FRESHNESS` |
 | Anchor | §11.4.57 |
 | Script | `scripts/gates/cm_readme_doc_link_freshness.sh` |

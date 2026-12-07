@@ -1,7 +1,7 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 29 |
 | Created | 2026-08-20 |
 | Last modified | 2026-12-06T21:02:29Z |

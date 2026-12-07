@@ -1,7 +1,7 @@
 # cm_anchor_seam_coverage_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:46:02Z |
@@ -48,7 +48,7 @@ Exit `0` when every case matched its expected code, `1` otherwise.
 ## Cases
 
 | id | mutation | expected exit |
-|---|---|---|
+| --- | --- | --- |
 | A0 | golden-good: the real map | 0 |
 | A1 | verdict outside `{a,b,c}` | 1 |
 | A2 | class (a) citing a FABRICATED token | 1 |

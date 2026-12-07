@@ -1,7 +1,7 @@
 # constitution_cmd.sh — the one engine behind the `/constitution` command family
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:18:00Z |

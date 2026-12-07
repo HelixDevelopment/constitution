@@ -1,7 +1,7 @@
 # con425_replace_ref_hides_secret_live.sh — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -58,7 +58,7 @@ bash scripts/custody/guards/con425_replace_ref_hides_secret_live.sh \
 ## Assertions
 
 | id | kind | what it observes |
-|---|---|---|
+| --- | --- | --- |
 | L0 | control needle | the deployed script completes a scan of the plain fixture at all |
 | L3 | positive control | the same secret in a repository **without** a replace ref **is** counted 1 time |
 | L4 | negative control | a random value planted nowhere is counted 0 times (not blanket-true) |

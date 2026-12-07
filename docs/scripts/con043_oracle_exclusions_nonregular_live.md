@@ -1,7 +1,7 @@
 # con043_oracle_exclusions_nonregular_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -38,7 +38,7 @@ The gate is invoked as `bash <gate> --root <fixture> --exclusions <path>
 observation.
 
 | Case | Input | Assertion | Polarity |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `E0` | — | control needle: the artifact prints `ORACLE-VERDICT` and knows `reason=exclusions_malformed` | both |
 | `N0` | a genuinely malformed list (two columns) | STILL `BLIND`, exit 2 | both (control needle) |
 | `L1` | `--exclusions /dev/null` | NOT `BLIND` (a non-regular path means *no list*; the scan proceeds) | pre-fix FAIL / post-fix PASS |
@@ -68,7 +68,7 @@ means (verdict `BLIND` **and** exit 2), so the two polarities cannot drift.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every live observation passed |
 | 1 | at least one observation failed |
 | 2 | the artifact, git or the delete helper is unusable |

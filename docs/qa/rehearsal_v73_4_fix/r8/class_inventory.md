@@ -1,7 +1,7 @@
 # CON-PENDINGpvl8 round 8: class inventory of "what the checker reads differs from what a reader shows"
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -54,7 +54,7 @@ body in at least one of these places:
 ## Members
 
 | # | Member | Where a reader differs | r7 (RED) | r8 rule | r8 (GREEN) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | M1 | HTML comment (`html_block`, `html_inline` starting `<!--`) | an HTML5 reader ends the comment at `--!>`, `<!-->` or `<!--->`; the text after it is live markup (`<div hidden>`, `<style>`) | accepted: reviewer `probe_bang` 4 bodies (`bang-block-div-hidden`, `bang-block-style`, `bang-block-oneline`, `bang-after`); blockstate contexts `c-bang-div`, `c-bang-inline` | RAW HTML: every comment refuses the body (the r7 exemption for a complete comment is removed) | refused; reviewer entries `rv7-bang-*` danger 0 |
 | M2 | other raw HTML, at any depth (block, inline, inside image alt text or link text) | `hidden`, `display:none`, `<details>`, `<style>` hide or wrap a line | refused at top level; inside image alt text accepted (`probe_class` "F5 raw HTML in image alt"). Review r7 F5 found no reader that shows a different line for it, and neither does the blockstate oracle: so for alt text this row is a narrowing, not a closed bypass | RAW HTML: `_raw_html` walks every token's children | refused; context `img-alt-html`, entry `rv7-img-alt-html` |
 | M3 | GFM footnote definition (`[^x]: ...`, the `reference` rule) | a GFM reader moves the text, and lines indented under it, into a footnote; CommonMark reads a link reference definition | "F3 GFM footnote def before line" accepted | FOOTNOTE: a `^` label in the parser's references refuses the body | refused; context `fn-def`, entries `rv7-footnote`, `rv7-footnote-indent` |
@@ -75,14 +75,14 @@ The final r8 harness (`tests/release/pvl_blockstate.py`, sha256 `c956b3a8...66fb
 both checkers:
 
 | Checker | Bodies | Accepted | Danger | False refusals | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | r7 (RED) | 65004 | 8097 | 5669 | 4146 | `red/blockstate_on_r7.txt` |
 | r8 (GREEN) | 65004 | 2286 | 0 | 4296 | `green/blockstate_on_r8_run1.txt` |
 
 Where the 5669 r7 danger rows come from:
 
 | Source in the grid | Danger rows on r7 | Member |
-|---|---|---|
+| --- | --- | --- |
 | suffix `bang-after` (every context, join and line ending) | 894 | M1 |
 | suffix `table-delim` | 894 | M4 |
 | suffixes `text`, `comment-end` and `cont-fake` (the next line joins the counted paragraph) | 2682 | M6 |
@@ -102,7 +102,7 @@ These shapes are outside both readings. For each one, it is stated why no reader
 different line from what the checker reads.
 
 | # | Shape | Why it is scoped out | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | GFM task list (`- [ ] x`) after the line | not a rule in either reading; pandoc gfm renders a checkbox (`input`, `label`) in the list item; the counted line is a top-level paragraph, so it is never inside the list item; nothing is hidden | `pvl_reviewer/changes_r7.tsv` row `task-like` (accepted-dirty, listed); `green/probe_shapes_on_r8.txt` |
 | S2 | GFM extended autolink (`www.example.com`) | not a rule in either reading (`linkify` is inactive, negative control above); pandoc gfm makes it a link with the same text | `changes_r7.tsv` row `autolink-www-gfm` (an oracle artifact, listed) |
 | S3 | pandoc dialects (fenced divs, attributes, YAML front matter) | read as CommonMark text; when such a block carries the label, ELSEWHERE refuses the body | `green/probe_shapes_on_r8.txt` rows `fenced-div-pandoc`, `frontmatter-yaml` (REFUSE) |

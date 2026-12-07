@@ -1,7 +1,7 @@
 # Independent review, round 2: tracker-intake vehicle (head 63f80e52 on 1a307322, base 02c10935)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -46,7 +46,7 @@ I class it as an important source-defect in tracker data, the vehicle's product.
 ## Checks run (output captured this session)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | bundle | sha256 `0a9b4e3d…2f5b`, matches; `git bundle verify` OK; ref `tiv2` = `63f80e5216751f4f2a6d61081306c54e99af1f21`; commits on 02c10935: 1a307322, 63f80e52; diff: 70 files, +5622/-10 |
 | `validate`, head DB (cwd = repo root) | `OK — 303 items, all invariants satisfied` |
 | `diff --issues --fixed` | `in sync (303 vs 303)`; the exports regenerated from the DB are byte-identical to the committed ones |
@@ -67,7 +67,7 @@ I class it as an important source-defect in tracker data, the vehicle's product.
 ## Round-1 findings: status
 
 | # | Round-1 finding | Status at 63f80e52 |
-|---|---|---|
+| --- | --- | --- |
 | I1 | CON-308 duplicates CON-243 and CON-262 | **Not correctly closed. See R2-1** |
 | I2 | "CON-296 (GitHub issues sync)" in CON-300 and CON-332 | Closed in the data: both now cite §11.4.296 as an anchor. The detector only covers part of it (R2-2) |
 | I3 | states written in prose | Closed. Columns: CON-308 UNREPRODUCED / not-started; CON-311 UNREPRODUCED / in-progress. Prose reworded; lint STATE-PROSE 0 |
@@ -82,7 +82,7 @@ I class it as an important source-defect in tracker data, the vehicle's product.
 ## Findings
 
 | # | Severity | finding_layer | Finding |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-1 | **important** | source-defect (tracker data, §11.4.214(0)) | **CON-308 is closed as `duplicate-of` CON-262 although the match has two distinct open heads.** See below. |
 | R2-2 | minor | test-instrumentation | XREF does not see the round-1 I2 instance in CON-332, and the README overstates the I2 replay. See below. |
 | R2-3 | minor | test-instrumentation | Only one of SECRET's 9 patterns has a control needle. See below. |
@@ -236,7 +236,7 @@ The `reproduced-host-fixture` lines of CON-336 and CON-337 name the evidence pat
 Run by `tools/datamut.py` on copies of the head DB, with the lint run as a gate. Secret-shaped strings are assembled from fragments.
 
 | # | Mutant | Lint | validate | diff | Outcome |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | D1 | `/tmp/tmp.` + 10-character mktemp suffix in CON-315 | rc 0 | 0 | 1* | **survives** (R2-4) |
 | D1b | all-lowercase 4-character suffix | rc 0 | 0 | 1* | **survives** |
 | D2 | GitLab PAT-shaped string | rc 0 | 0 | 1* | **survives** (R2-3) |
@@ -258,7 +258,7 @@ Run by `tools/datamut.py` on copies of the head DB, with the lint run as a gate.
 Run by `tools/codemut.py`: one exact replacement in a copy of `intake_lint.py`, then the suite run once with `--no-selfcheck` and once as shipped.
 
 | # | Mutant | Cases | Needles | Outcome |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | C1 | default `exists()` always true | rc 1 | no | killed (golden-bad PATH-MISSING) |
 | C2 | mktemp suffix 4..6 → 5..6 | rc 0 | no | **survives** |
 | C3 | github-pat 36 → 40 | rc 0 | no | **survives** |

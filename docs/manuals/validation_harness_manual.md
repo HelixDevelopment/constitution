@@ -1,7 +1,7 @@
 # Validation Harness Manual — `scripts/validation/` (verification run, paired mutation, PVL checker)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:51:21Z |
@@ -34,7 +34,7 @@ truth**.
 ## 2. Pieces
 
 | File | Kind | Role |
-|---|---|---|
+| --- | --- | --- |
 | `run_verification.sh` | harness | runs every required V&V submodule + framework check; global PASS/FAIL |
 | `meta_test_verification.sh` | paired mutation | proves `run_verification.sh` fails when it should and passes when it should |
 | `check_provisional_verification_lines.py` | checker | every PROVISIONAL-DONE item names a real, scheduled verification job in a closed grammar (§11.4.290) |
@@ -77,7 +77,7 @@ required; **1** otherwise. The **last line** is the summary line (`=== meta-test
 (`mktemp -d`) holding a **copy** of `run_verification.sh` plus one symlink per real submodule.
 
 | Step | Expectation | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | Mutation 1 | the real gate on a root **lacking** the `verification` submodule must **FAIL** | the gate catches the missing prerequisite |
 | Mutation 2 | a copy with the `verification` requirement and check **removed** (a weakened gate that still parses) must **PASS** on the same root | the failure in mutation 1 came from that check and nothing else |
 | Control | the real gate on the real tree (read-only) must **PASS** | the gate is not simply always-red |

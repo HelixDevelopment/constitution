@@ -1,7 +1,7 @@
 # Quick Start — How do I install this in a new project?
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-14 |
 | Last modified | 2026-07-14T22:05:00Z |

@@ -1,7 +1,7 @@
 # test_heavy_suite_slot.sh — behaviour tests for the heavy-suite limiter
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:12:00Z |
@@ -50,7 +50,7 @@ and `HEAVY_SUITE_SLOT: PASS|FAIL`.
 ## What is asserted
 
 | Group | Assertion |
-|---|---|
+| --- | --- |
 | structural | library exists, is `bash -n` clean, exports `acquire` and `release` |
 | configuration | `HEAVY_SUITE_SLOTS` of `0`, `abc`, `-1` each refused with exit 2 |
 | the bound is real | with 1 slot held, a second contender is REFUSED with exit 75 |

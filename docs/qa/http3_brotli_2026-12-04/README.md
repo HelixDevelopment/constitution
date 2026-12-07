@@ -15,7 +15,7 @@ that decides, per endpoint, whether it does — and the answer is mostly *no*.
 ## The matrix (measured, not assumed)
 
 | endpoint (probed path) | alt-svc `h3` | **h3 usable** | **br** | zstd | gzip | identity B | br B | gzip B | h2 median | h3 median |
-|---|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `api.typesafe.ai/v1/models` | **yes** | **yes** | no | no | yes | 118 | 118 | 123 | 172.7 ms | **407.1 ms** |
 | `openrouter.ai/api/v1/models` | **yes** | **yes** | no | no | yes | 929,255 | 929,255 | **85,159** | 173.4 ms | **350.5 ms** |
 | `127.0.0.1:8095/` (llmctl) | no | no (not adv.) | no | no | no | 0 | 0 | 0 | 0.0 ms | — |
@@ -79,7 +79,7 @@ one of 5 runs.
 It is **not faster here** — it is 2.0–2.4× slower:
 
 | endpoint | h2 median (N=5) | h3 median (N=5) | h3 spread |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `api.typesafe.ai` | 172.7 ms | 407.1 ms | see `.latency.tsv` |
 | `openrouter.ai` | 173.4 ms | 350.5 ms | see `.latency.tsv` |
 
@@ -158,7 +158,7 @@ able to tell an advertisement from a capability.
 ## Tests
 
 | suite | result |
-|---|---|
+| --- | --- |
 | `tests/net/test_lib_encoding.sh` | **17/17 pass**, 3 consecutive runs identical |
 | `tests/net/test_py_encoding.py` | **14/14 pass**, 3 consecutive runs identical |
 | `tests/net/test_capability_matrix.sh` | **PARTIAL — FLAKY, not claimed green** (see below) |

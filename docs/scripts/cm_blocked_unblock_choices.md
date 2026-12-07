@@ -1,7 +1,7 @@
 # cm blocked unblock choices — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T23:30:00Z |

@@ -1,7 +1,7 @@
 # fk_index_patch — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 14 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -121,7 +121,7 @@ fk_index_patch.py [--src <platform package dir>] [--dst <runner dir>]
 ```
 
 | Flag | Default | Meaning | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `--src DIR` | the installed platform package | Platform package to patch (read-only). Default: first child of `<npm root -g>/@colbymchenry/codegraph/node_modules/@colbymchenry/` (sorted) that contains `lib/dist/db/index.js` | lines 182, 104-116, 199 |
 | `--dst DIR` | `${HELIX_CODEGRAPH_RUNNER_DIR:-$HOME/.cache/helix/codegraph_runner}/<runner key>` | Where to build the runner. An empty `HELIX_CODEGRAPH_RUNNER_DIR` counts as unset (`or`, line 207) | lines 183, 207-209 |
 | `--patches a,b,c` | the tested set `fkidx1,resolve1,resolve2` (every registered patch except `OPT_IN` and `UNTESTED`, see below) | Comma list; whitespace trimmed, empty items dropped; if nothing is left: `--patches given but empty`, exit 2 | lines 184, 194-198 |
@@ -202,7 +202,7 @@ treating stdout as a path. **stderr** on exit 2: one JSON line
 `<dst>/RUNNER_RECEIPT.json` (lines 229-239):
 
 | Receipt field | Meaning |
-|---|---|
+| --- | --- |
 | `receipt_schema` | `2` (`RECEIPT_SCHEMA`, line 88) |
 | `runner_key` | `<version>-<applied ids>` (line 206) |
 | `patch_set` | list of applied patch ids in registry order |
@@ -216,7 +216,7 @@ treating stdout as a path. **stderr** on exit 2: one JSON line
 ## Exit codes
 
 | Exit | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Runner ready: CREATED now, REUSED, or `--list-patches` printed | lines 190-193, 215, 245-246 |
 | 2 | Fail-closed: an anchor did not occur exactly once, unknown/empty/exclusive-conflicting `--patches`, a planned edit that would be a no-op, unreadable source, a runner directory in use by a live process, a launcher that is not executable, an `OSError`, a failed `cp`, or a corrupt receipt (`JSONDecodeError`) | lines 138-140, 198, 217-220, 243-244, 250-255; `common.py:52-59`; `runner_patches/__init__.py:26-34` |
 | 3 | Every selected patch reported NOT_NEEDED (the hazard is provably absent upstream) | lines 202-205 |
@@ -282,7 +282,7 @@ Guard: U38 in `tests/test_unit_safe.sh`, mutants MB4, MB5, MB5b.
 ### The six patches and how they relate
 
 | Id | Kind | Files edited (real 1.6.0) | Purpose | Default? |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `fkidx1` | writer / bulk index | `lib/dist/db/index.js` | Keep the FK child-key indexes through the bulk-index windows so `INSERT OR REPLACE INTO nodes` under `foreign_keys=ON` never degrades into cascade full scans | yes |
 | `lockfix1` | writer / safety | `lib/dist/utils.js` | A `codegraph.lock` is stale only when its PID is not a live codegraph process; removes the 2-minute age override | yes |
 | `datafrag1` | writer / bulk index | `lib/dist/extraction/index.js` | Store raw number-fragment C headers and NUL-containing files as skip rows instead of timing out the parse pool | yes |
@@ -426,7 +426,7 @@ relies on the tool doing more than it does.
 ## Internal behaviour (function map)
 
 | Function | Lines | Role |
-|---|---|---|
+| --- | --- | --- |
 | `sha256`, `sha256_text` | 92-101 | File / text digests for receipts and reuse |
 | `default_src` | 104-116 | Locate the installed platform package via `npm root -g` |
 | `package_version` | 119-123 | Read `package.json` `version` |
@@ -443,7 +443,7 @@ derive_keep_set, parse_lists, patch_text` are re-exported from `fkidx1`
 ## Tests and mutation evidence
 
 | Test | Covers |
-|---|---|
+| --- | --- |
 | `tests/test_patch_machinery.py` | The tool's own machinery (anchor uniqueness, reuse validation, default set incl. P3b bare run on the real package and P3c opt-in by name, `.partial`/receipt handling); all pass since revision 3 |
 | `tests/test_resolve1.sh`, `test_resolve2.sh` | Build a single-patch runner through this tool (`--patches resolve1` / `resolve2`) and check behaviour |
 | `tests/test_mcp_readonly.sh` | Builds `--patches mcpro1`; R1 receipt >= 3 anchors, R8 shape mismatch => exit 2 and no runner directory, R13 registry/opt-in/exclusive |
@@ -457,7 +457,7 @@ their mutation harnesses.
 ## Related scripts
 
 | Script / guide | Relation |
-|---|---|
+| --- | --- |
 | [fkidx1](fkidx1.md), [lockfix1](lockfix1.md), [datafrag1](datafrag1.md), [resolve1](resolve1.md), [resolve2](resolve2.md), [mcpro1](mcpro1.md) | The six registered patches |
 | [codegraph_safe](codegraph_safe.md) | Sanctioned bulk-index entry; derives its runner from this tool (no `--patches` by default, so this tool's default set; CON-211) |
 | `codegraph_mcp.sh` | Builds/verifies the `mcpro1` runner through this tool (`codegraph_mcp.sh:58`) |

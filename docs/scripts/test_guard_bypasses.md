@@ -1,7 +1,7 @@
 # test_guard_bypasses — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:21:21Z |

@@ -1,7 +1,7 @@
 # created_at_r2_mutation_runner.py — round-2 worktree mutation runner for CON-339
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:32:00Z |

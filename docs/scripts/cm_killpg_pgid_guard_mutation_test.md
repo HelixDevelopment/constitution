@@ -1,7 +1,7 @@
 # cm_killpg_pgid_guard_mutation_test.sh — the §1.1 proof that the BOB-126 process-group shape fails and the legitimate `kill -9 $pid` does not
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:34:00Z |

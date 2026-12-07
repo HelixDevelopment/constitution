@@ -1,7 +1,7 @@
 # cm_jev_wiring_mutation_test.sh — the §1.1 proof that a missing per-agent hook and a decision endpoint in a chat config are both caught
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:32:00Z |

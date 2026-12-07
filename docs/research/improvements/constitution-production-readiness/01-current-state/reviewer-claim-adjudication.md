@@ -1,7 +1,7 @@
 # Reviewer Claim Adjudication
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:42:31Z |
@@ -26,7 +26,7 @@ This document prevents two failure modes: rejecting a useful project because a r
 ## Claim matrix
 
 | Claim | Verdict | Current evidence | Required treatment |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GitHub has 1 star, 0 forks, 0 watchers | CONFIRMED | `gh repo view` returned exactly those values. | Treat as adoption evidence, not code-quality evidence. Build pilots and contributor pathways; never buy or manufacture engagement. |
 | Only one contributor exists | REFUTED as literally written; maintainer-concentration risk remains | `gh api .../contributors` returned three identities; `git shortlog` returned 24 identities including bots and aliases. Recent work is concentrated in one human maintainer. | Measure independent human reviewers and organizations, not raw identity count. Add succession, CODEOWNERS, review, and maintainer-onboarding controls. |
 | Overall health is 8/100 | UNCONFIRMED | No tool, raw report, version, or formula was supplied. Web search did not identify the source. | Do not optimize for this number. Establish named baselines: OpenSSF Scorecard, OpenSSF Best Practices, GitHub community profile, SLSA, test and performance evidence. |

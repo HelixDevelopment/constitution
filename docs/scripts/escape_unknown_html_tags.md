@@ -1,7 +1,7 @@
 # escape_unknown_html_tags.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:36:44Z |
@@ -46,7 +46,7 @@ The exporter invokes it internally during `export_docs_formats.sh`; you rarely r
 ## Exit codes
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | success (and `--self-test` passed) |
 | 1 | the `--self-test` failed |
 | 2 | usage error |

@@ -1,7 +1,7 @@
 # test_static_badges.sh — behavioural tests + paired mutations for the static badge passthrough and dotted-patch tags
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:12:00Z |

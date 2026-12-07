@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 4: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T19:30:00Z |
@@ -44,7 +44,7 @@ landed silently: it needs a rule first.
 "T", "R" = the vehicle, base, target and landed (result) databases.
 
 | # | Class | Round-3 behaviour | Round-4 rule |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A1 | A base item's text or field changed in V (title, description, type, severity, created_by, assigned_to) | lost (R3-1) | replayed with `update`; every update that touches a field also passes `--description`, so the engine re-renders body_md and no header line goes stale (the engine keeps body_md verbatim on a field-only update, `mutate.go` updateCmd) |
 | A2 | A base item's status or location changed in V (close, reopen, move) | lost (R3-1: CON-243) | replayed from T's state to V's state: `close` with V's closure evidence, `obsolete-details`, `reopen` with V's Reopened row, or `update --status` for a non-terminal change; any other transition is refused |
 | A3 | A base item's `obsolete_details` row changed in V | lost | treated as a column of the item; replayed with `obsolete-details`, the superseding id mapped |
@@ -74,7 +74,7 @@ landed silently: it needs a rule first.
 ## B. Cross-references: every way an id can end up naming the wrong item
 
 | # | Class | Round-3 behaviour | Round-4 rule |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | B1 | The foreign set was built per column (R3-2) | a declared foreign id in the title was re-minted | one foreign set per item: the union of the `Foreign ids` lines of every text column of V's version, plus B's version for a base item, plus `--foreign` |
 | B2 | An own id already written in B's text of a base item (it meant something else before the vehicle minted it) | rewritten | refused as ambiguous |
 | B3 | A file without a `Foreign ids` line names an id that the map moves and that T also holds | rewritten (reviewer t2.txt) | `rewrite --write` needs `--target-db`; such a token is refused unless `--own` or `--foreign` declares it |
@@ -94,7 +94,7 @@ Every surface below is read by the lint for the selected items, and each has its
 in `selfcheck()` (section 11.4.273(f)).
 
 | # | Surface | Published where | Round-3 scan | Round-4 scan |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | C1 | `items.title`, `items.description` | Issues.md / Fixed.md, both summaries | yes | yes |
 | C2 | Every other TEXT column of `items` (enumerated by `pragma table_info`, so a new column is scanned without a code change): the 11 state detail and stamp columns, `created_by`, `assigned_to`, `forensic_anchor`, `closure_criteria`, `composes_with`, `destination`, `logic_group`, `parent_atm_id`, `session_ref`, `closure_date`, `round`, `commit_ref`, `type`, `status`, `severity`, `current_location`, `representation` | the state lines and header lines of body_md, the summaries' Reproduction / Investigation cells | no (R3-3) | yes |
 | C3 | `items.body_md`, every line (headers included) | Issues.md / Fixed.md verbatim | no (R3-3, DM5) | yes |
@@ -122,7 +122,7 @@ The engine writes these keys into the header block. BODY-SYNC now checks every k
 source, exactly (M-1). A key outside the set, or a key written twice, is a finding.
 
 | Key | Source | Rule |
-|---|---|---|
+| --- | --- | --- |
 | Status | `items.status` | exactly the column |
 | Type | `items.type` | exactly the column |
 | Severity | `items.severity` | present if and only if the column is not blank; exactly the column |
@@ -139,7 +139,7 @@ source, exactly (M-1). A key outside the set, or a key written twice, is a findi
 ## E. Minor findings of the round-3 review, mapped to their class
 
 | Finding | Class closed | Where |
-|---|---|---|
+| --- | --- | --- |
 | M-1 | D (every header key) | `intake_lint.py` body_problems |
 | M-2 | DUP-HEAD in both directions, any case, any wording: an open item that names an open SAME-DEFECT head's id on its own Duplicate check line with a verdict other than DISTINCT, or a head whose text names an open item as a candidate | `intake_lint.py` dup_heads |
 | M-3 | every instrument exception is BLIND: the selection now runs inside the guarded block, and a non-text value in any read column is BLIND | `intake_lint.py` main |
@@ -160,7 +160,7 @@ source, exactly (M-1). A key outside the set, or a key written twice, is a findi
 Each was reproduced first (RED captured), then fixed, then covered by a mutant that reverts it.
 
 | # | Defect | Where it lived | RED | Fix | Mutant |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | F1 | `clause_at` bounded its sentence scan at the id (`finditer(text, 0, start)`), so `$` matched at the bound and the dot of a range `FX-001..FX-003` read as a sentence end: the range end lost its clause and was reported XREF-UNLABELLED | `intake_lint.py`; the round-3 lint has the same code (`intake_lint_r3.py`) | `red/clause_endpos_probe.txt` (bounded scan finds a split at 32, the full-text scan none, control 3); the golden-good "range whose interior exists" case failed | scan the whole text and stop at the first split past the id; a self-check needle `golden-good-range-end-clause` | lint M27 |
 | F2 | A vehicle item that was closed Obsolete and reopened lost its `obsolete_details` row on replay (the row was replayed only on a close) | `remint_ids.py` lifecycle_steps (round-4 draft) | `red/od_reopen_red.txt`: verify FAIL, mismatches=2, `obsolete_details: present in the vehicle only` | the row is replayed on every lifecycle path (A25) | remint X18..X22 |
 | F3 | The script scan of `plan --repo-root` ignored every foreign declaration, so a red command whose script names another tracker's id could not be landed at all | `remint_ids.py` scripts_naming_moved (round-4 draft) | `red/remint_suite_on_pre_scriptforeign.txt`: the three foreign cases FAIL (132 pass, 3 fail) | B12 | remint X23, X24 |

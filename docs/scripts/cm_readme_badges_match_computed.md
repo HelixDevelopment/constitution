@@ -1,7 +1,7 @@
 # cm_readme_badges_match_computed.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:30:35Z |

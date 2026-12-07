@@ -1,7 +1,7 @@
 # DRAFT — Universal anchor §11.4.176: Conflict-free multi-track work-division + exactly-once claim registry + capability-aware deadlock-proof device-lock (REM-17 + REM-02 + REM-03)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-03 |
 | Last modified | 2026-07-03T14:28:46Z |

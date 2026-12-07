@@ -1,7 +1,7 @@
 # Conflict-Resolution + Danger-Zone Analysis — clickup_sync
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Anti-bluff | §11.4.6 — the "which side is newer" rule is stated precisely; assumptions flagged `UNCONFIRMED:`. |
@@ -16,7 +16,7 @@
 **Last-Write-Wins keyed on authoritative edit timestamps, with echo-suppression and a reconciling full-sweep backstop.** Per synced item we persist in SQLite:
 
 | column | meaning |
-|---|---|
+| --- | --- |
 | `clickup_task_id` | the C-side id (NULL until first push) |
 | `local_updated` | our last local mutation time (ms, our clock) |
 | `clickup_date_updated` | the **C-side `date_updated`** we last saw (ms, ClickUp clock) — the authoritative C timestamp (API_REFERENCE.md §h) |
@@ -39,7 +39,7 @@
 ## Danger zones → mitigations (each rock-solid)
 
 | # | Danger zone | Mitigation |
-|---|---|---|
+| --- | --- | --- |
 | 1 | **Internet down mid-sync** | All outbound mutations staged in `pending_outbound` with an **idempotency key**; on reconnect, replay staged mutations (idempotent → no dup). Inbound: webhooks missed during outage are recovered by the full-sweep backstop (#3). Nothing committed to SQLite until the C-side ack returns (transactional staging + atomic commit). |
 | 2 | **429 rate-limit storm** | Token bucket sized to the **100 req/min** floor (API_REFERENCE.md §b). On 429: sleep until `X-RateLimit-Reset` epoch (NOT `Retry-After` — `UNCONFIRMED:` it exists), then exponential backoff with jitter on repeated 429. Coalesce bursts; batch reads via `Get Filtered Team Tasks` (100/page) instead of N single-task GETs. |
 | 3 | **Webhook missed / not delivered** | Webhooks are at-least-once & possibly-missed (API_REFERENCE.md §j). **Reconciling full-sweep cron** (`GET /team/{team}/task?list_ids[]=901818394542&date_updated_gt=<lastSeenMs>&order_by=updated&include_closed=true&subtasks=true&page=N`) is the authoritative backstop — webhooks are an optimization, the sweep is the guarantee. |

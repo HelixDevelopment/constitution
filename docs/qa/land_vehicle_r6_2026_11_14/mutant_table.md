@@ -1,7 +1,7 @@
 # land_vehicle.sh round 6: own mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -36,7 +36,7 @@ test that kills it (R5-RM08) is an older test. Logs: `runs/mut_<id>.log`; table:
 ## Results
 
 | Id | Mutation | Label | How |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M01 | drop `set +x +v` (first statement) | SURVIVED, equivalent | the clean re-run never passes options on, and the few lines traced before the re-exec name no URL; 0 FAIL |
 | M02 | never re-exec (condition inverted) | KILLED | inherited `SHELLOPTS`, `BASH_ENV` and exported functions stay; R6-C-shellopts, R6-C-bashenv, R6-C4 and R6-C4b exit 2 (the leftover check) where the lander must land, and both R6-C5 tests fail (6 FAIL) |
 | M03 | `BASH_ENV` not removed | KILLED | R6-C-bashenv: 9 output lines hold the token; R6-C4b: a `BASH_ENV` function named `git` ran |
@@ -67,6 +67,6 @@ Round 5's `mutant_table.md` (committed in a13919e3, left unchanged) labels two m
 KILLED although only the message differed:
 
 | Round-5 id | Round-5 label | Correct label |
-|---|---|---|
+| --- | --- | --- |
 | F1i (the mint record no longer compared with the write-tree result) | KILLED | EQUIVALENT-OUTCOME: V15 is refused either way; only the message differs |
 | X5 (the bundle copy in the clone not hashed again) | KILLED | EQUIVALENT-OUTCOME: R5-BUNDLE-COPY is refused either way; only the message differs |

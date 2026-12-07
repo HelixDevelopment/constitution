@@ -12,7 +12,7 @@ Full per-item data: [`WORK_INVENTORY.tsv`](WORK_INVENTORY.tsv) (metadata lines a
 ## 1. Counts
 
 | Measure | Count |
-|---|---|
+| --- | --- |
 | Non-terminal items in the DB | **546** |
 | ... Type=Bug | 133 |
 | ... Type=Task | 393 |
@@ -28,7 +28,7 @@ Full per-item data: [`WORK_INVENTORY.tsv`](WORK_INVENTORY.tsv) (metadata lines a
 ### Verdict distribution (measured)
 
 | verified_premise | Count | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `NOT-RE-VERIFIED` | 489 | outside this pass's priority subset |
 | `VERIFIED-LIVE` | 10 | premise reproduced live, with a control needle where applicable |
 | `CLOSEABLE-CONFIRMED` | 7 | already fixed; independently re-measured - safe to move to Fixed.md |
@@ -92,7 +92,7 @@ Full per-item data: [`WORK_INVENTORY.tsv`](WORK_INVENTORY.tsv) (metadata lines a
 ## 3. Duplicates
 
 | id | type | canonical id | evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CON-523 | Task | **CON-446** | both are 'the drift check reads the candidate/vehicle tree instead of the base tree'; CON-446 confirmed present in the DB |
 | CON-553 | Task | **CON-413** | both are 'U3 fg_scrub multi-line compares substrings so reviewer mutants V2/V3 survive'; CON-413 confirmed present |
 
@@ -101,7 +101,7 @@ Both were re-confirmed independently in this pass. Per §11.4.214 a same-defect 
 ## 4. Items referencing a path that does not exist at the cited location
 
 | id | cited path | reality |
-|---|---|---|
+| --- | --- | --- |
 | CON-237 | `tests/test_consumer_required_helper.sh` | exists at `scripts/fastcycle/tests/test_consumer_required_helper.sh` |
 | CON-493 | `lib/consumer_required.sh` | exists at `scripts/fastcycle/tests/lib/consumer_required.sh` |
 | CON-590 | symbol `secret_canon.hits()` | the symbol lives in `scripts/workable-items/secret_canon.py:721`, not under `scripts/credscan/` |
@@ -116,7 +116,7 @@ A repo-wide sweep of every path-like token in all 546 descriptions found **9 mis
 Ranked by: release-blocking effect x whether the premise was verified live in this pass. Every row carries a concrete closure criterion that can be checked mechanically.
 
 | # | id | Type | Status | Premise (measured) | Closure criterion |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | **CON-642** | Bug | Queued | VERIFIED-REFINED - docs/qa/release-evidence/ DOES exist but holds only retest-latest.json.TEMPLATE, manual-qa-latest.confirmed.TEMPLATE and README - zero real evidence files | docs/qa/release-evidence/retest-latest.json AND manual-qa-latest.confirmed exist (real files, not .TEMPLATE), each naming a commit sha and a verdict, and scripts/run_full_suite.sh --record-retest-evidence reproduces them on that same commit. |
 | 2 | **CON-669** | Task | Queued | VERIFIED-REFINED - tree is no longer the claimed 29-dirty-path state (1 dirty path at 59b50c778961); no recent_work artefact exists for the current fingerprint, but 29 artefacts exist for other fingerprints - the named cause (tre | scripts/run_full_suite.sh reaches a finished verdict (not exit 12) on a NAMED commit, and docs/qa/release-evidence/retest-latest.json exists naming that commit and that verdict, with the tree fingerprint identical before and after the run. |
 | 3 | **CON-653** | Bug | Queued | VERIFIED-WORSE - git_env_class_census.py -> FAIL, members=1150 hermetic=636 exempt=193 unscrubbed=321 (the item's 171 has grown to 321) | bash scripts/validation/git_env_class_census.py exits 0 with unscrubbed=0, or every remaining unscrubbed file carries a justified row in config/git_env_class_exemptions.tsv and the census prints PASS. |

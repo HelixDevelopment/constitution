@@ -1,7 +1,7 @@
 # Step 1 — the post-install git hooks actually run
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:29:58Z |
@@ -25,7 +25,7 @@ The constitution installs **exactly two** hooks into a consumer, and the set is 
 `scripts/hooks/*`. Measured live in the consumer:
 
 | Location | Live hook | Matches tracked source (sha256) |
-|---|---|---|
+| --- | --- | --- |
 | parent `.git/hooks/` | `post-merge` | identical — `589ec102…584e18` both sides |
 | `.git/modules/submodules/constitution/hooks/` | `post-checkout` | (pending-update consumer) |
 
@@ -81,7 +81,7 @@ list` shows only the main worktree.
 ## Verdict
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Hooks installed and content-identical to source | PASS |
 | A commit fires a constitution hook | **NONE EXISTS** (by design — no commit-event hook installed) |
 | `post-merge` invocable by git and reaching the constitution | PASS (control-needled, hook output captured) |

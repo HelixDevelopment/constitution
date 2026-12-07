@@ -1,7 +1,7 @@
 # Jev Decision Layer — User Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-10-23 |
 | Last modified | 2026-12-02T00:00:00Z |
@@ -38,7 +38,7 @@ A decision stage that answers typed questions (allow/ask/deny choice, yes/no pro
 ## 2. Prerequisites
 
 | Need | Why | Check |
-|---|---|---|
+| --- | --- | --- |
 | `jq` | the wizard and status script parse JSON | `command -v jq` |
 | `git` | managed-clone fallback | `command -v git` |
 | claude_toolkit checkout that contains `scripts/jev-setup.sh` | per-agent wiring, gate, MCP server | `ls <checkout>/scripts/jev-setup.sh` |
@@ -164,7 +164,7 @@ Copy the toolkit's `scripts/providers/jev-routes.json.template` to a path you ow
 ## 10. Turning it off, and removing it
 
 | Goal | Command |
-|---|---|
+| --- | --- |
 | Pause enforcement for this session | `JEV_GATE=off` (logged) |
 | Stay in shadow | `JEV_MODE=shadow` |
 | Stop the post-update hook from running the wizard | create `.jev/bootstrap.disabled` (logged), or set `CONSTITUTION_JEV_HOOK=off` |

@@ -1,7 +1,7 @@
 # P4 custody — round 2: what closed, and the MEASURED blockers on the rest
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -23,7 +23,7 @@ against a live deployment target. The RED leg deploys `git show <prefix_ref>^:<s
 the CTL leg deploys the working tree; GREEN runs the same guard three times.
 
 | Item | Subject | `prefix_ref` | Guard | RED | GREEN |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | **CON-235** | `scripts/full_suite/run_full_suite.py` | `480f335c` | `con235_excl_lock_symlink_live.sh` | `red_rc=1`, fp `runtime:ebeb4dc3` | `green_rc=0x3`, fp `runtime:f1962fd9` |
 | **CON-015** | `scripts/gates/lib/gate_env_census.py` | `e37aa4bd` | `con015_census_jq_indirection_live.sh` | `red_rc=1`, fp `runtime:16524bb0` | `green_rc=0x3`, fp `runtime:7bf3734c` |
 | **CON-043** | `scripts/gates/cm_oracle_strategy_named_and_independent.sh` | `f8a45dba` | `con043_oracle_exclusions_nonregular_live.sh` | `red_rc=1`, fp `runtime:200a7929` | `green_rc=0x3`, fp `runtime:f94dc704` |
@@ -143,7 +143,7 @@ would also pass on a pure doc change: decoration.
 ## 4. Per-item blocker ledger
 
 | Item | Type | Class (§3) | Measured evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CON-016 | Task | 3.1 | Y1/Y2/Y3/Y4/D1 FIRE and D2 quiet on BOTH `e37aa4bd^` and HEAD; the fix is test-only (mutant rows E1/E5) |
 | CON-218 | Task | 3.1 | pre-fix test on the current census: `pass=2 fail=2`, `M3_stale_any_verdict: edit did not apply (blind)` |
 | CON-219, CON-222, CON-223, CON-224, CON-183, CON-184 | Task | 3.1 | fix commits touch only `test_consumer_required_*` / wording tests (`git show --name-only`) |

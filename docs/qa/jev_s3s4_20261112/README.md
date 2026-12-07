@@ -1,7 +1,7 @@
 # Jev S3/S4 live runs, 2026-11-12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-17T04:40:00Z |
@@ -31,7 +31,7 @@ Rounds 4 to 14 (gate-logic evidence, PROVISIONAL): [round 4](round4/README.md), 
 `CLAUDE_TOOLKIT_DIR` pointing at shared clones of the pinned submodules.
 
 | Run | rc | jev-typesafe | jev-openrouter | Local llmctl endpoint |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | t3 1-3 | 5 | 2xx, reachable, usable | HTTP 402 `no_credit`, reachable=false, usable=false | none (llmctl and claude_toolkit recorded unavailable: no consent to clone) |
 | t3b 1-3 | 5 | same | same | none: no decide profile was running (`llmctl decide status`: gateway running, `running: []`) |
 
@@ -50,7 +50,7 @@ agents=all`, consent recorded in `consent.json`), then ONE PreToolUse Bash paylo
 bootstrap wired (`settings.hooks.json`), twice per run:
 
 | Variant | Environment of the gate | Row written (each run) |
-|---|---|---|
+| --- | --- | --- |
 | A | the operator session's own `CMA_JEV_ENDPOINT_ID` / `JEV_BASE_URL` (pinned to `jev-openrouter`) | `endpoint: jev-openrouter`, `fallback: endpoint_error`, answer `allow` (fail-open), latency 110-122 ms |
 | B | routing from the toolkit's TypeSafe provider pin (`https://api.typesafe.ai`, `TYPESAFE_API_KEY`) | `endpoint: jev-typesafe`, no fallback, answer `allow`, confidence 0.98, `risky_p` 0.05 / 0.05 / 0.06, latency 213-237 ms |
 
@@ -78,7 +78,7 @@ systemone-native decide profiles `fits` (threads 3).
 script, then `release`.
 
 | Run | acquire rc | What happened | After release |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1-3 | 5 | `llmctl start decide-kev-08b` failed rc 1: the unit stayed `Starting` (llmctl: "still starting after 20s"; systemd also reported that the unit file had changed on disk and asked for `daemon-reload`). The producer sent one bounded `llmctl stop` (the cleanup added after the first live attempt) and routed to `cloud` | no lease, no running unit, no cache entry |
 
 Instrument defect (review 2026-11-12 F6): the `placement:` line of every `t5_run*/t5.txt` shows only nulls, because

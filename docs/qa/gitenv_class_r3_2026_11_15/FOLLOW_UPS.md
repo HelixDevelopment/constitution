@@ -1,7 +1,7 @@
 # gitenv-class round 3: follow-up drafts
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:22:02Z |

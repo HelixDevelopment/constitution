@@ -1,7 +1,7 @@
 # Sync upstreams, review round 4: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T20:26:13Z |
@@ -44,7 +44,7 @@
 ## Files in this directory
 
 | File | Contents |
-|---|---|
+| --- | --- |
 | [README.md](README.md) | this file |
 | [SHA256SUMS](SHA256SUMS) | sha256 of every other file here (`sha256sum -c SHA256SUMS`) |
 | [class_inventory.md](class_inventory.md) | the class inventory, written before the fixes (classes A to F) |
@@ -112,7 +112,7 @@
 RED = the check run against the round-3 engine; GREEN = the same check against the round-4 engine.
 
 | Finding | Fix (class) | RED on r3 | GREEN on r4 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1: an unreadable submodule read as "not initialised" | `probe_child` replaces `is_repo_root`; `path_kind` (one `os.lstat`) for every filesystem read; exit 128 with a `.git` present at the start directory is BLIND; `--quiet` prints every non-current row (classes A, B) | `red_r3_unknown_ext.txt`: `libs/a not-initialised`, `libs/a/inner present in report: False`, `RESULT: CURRENT`; `red_r3_broken_gitfile.txt`: `pin-uninitialised`; `red_r3_foreign_toplevel.txt` (an empty `.git` directory, so git walks up to the parent): `vendor/t not-initialised`, `RESULT: CURRENT` | `green_r4_unknown_ext.txt`, `green_r4_broken_gitfile.txt`: `blind  pin-unreadable,unresolved:rev-parse:rc:128`; `green_r4_foreign_toplevel.txt`: `blind  pin-unreadable,unresolved:rev-parse:not-own-toplevel`, `RESULT: BLIND exit=6` |
 | F2: `head_after` stale after a write | `head_after` read for every initialised repository after the whole pass; unread in `--apply` is a no-answer; moved-then-blocked is attention (class C) | `red_r3_stale_head_after.txt`: `head_after=097a9f38…` = `head_before` while the real head is `433c4926…` | `green_r4_stale_head_after.txt`: `head_after` = the real head |
 | F3: `--advance-pins` detached a submodule on a branch | `advance-skipped:submodule-on-branch`, reason `kept-on-branch:advance-pin` | `red_r3_advance_on_branch.txt`: `branch before=feature after=DETACHED` | `green_r4_advance_on_branch.txt`: `after=feature`, attention |
@@ -191,7 +191,7 @@ made the run `BLIND` and moved nothing it should not; the report's `moved` set e
 changed on disk in the control run.
 
 | Suite | Pass B result | Pass B time | Pass C result | Pass C time | Check lines (B / C) | Same |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | unit | rc 0, `sync-unit: PASS 69 FAIL 0 SKIP 0` | 10 s | rc 0, `sync-unit: PASS 69 FAIL 0 SKIP 0` | 10 s | 0 / 0 | yes |
 | integration | rc 0, `sync-integration: PASS 147 FAIL 0` | 78 s | rc 0, `sync-integration: PASS 147 FAIL 0` | 94 s | 147 / 147 | yes |
 | e2e | rc 0, `sync-e2e: PASS 24 FAIL 0` | 7 s | rc 0, `sync-e2e: PASS 24 FAIL 0` | 8 s | 24 / 24 | yes |
@@ -252,7 +252,7 @@ X06 (killed by faults, which comes after hardening); the final hardening suite p
 tree. The gate-only run does not read the hardening suite.
 
 | Mode | Mutants | Killed | Equivalent | Survived | Harness errors |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | default, composed (each mutant's own suites, gate first where listed; M67 and M70 from the re-run on the final tree) | 131 | 130 | 1 | 0 | 0 |
 | `--gate-only`, X and N mutants | 33 | 18 | 0 | 15 | 0 |
 | `--no-gate`, X and N mutants | 33 | 33 | 0 | 0 | 0 |
@@ -263,7 +263,7 @@ Equivalent (proofs in `tests/sync/test_mutations.py`): M37. Survived: none.
 Reviewer mutants (round 3, verbatim):
 
 | Id | Mutation | Default | Gate only | Without the gate |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | X01 | writer status re-read accepts rc 128 as a clean answer (ok-set widened at a write guard) | killed by gate | killed by gate | killed by hardening |
 | X02 | fast-forward bypasses the one guarded writer (direct merge call site in integrate) | killed by gate | killed by gate | killed by e2e |
 | X02b | fast-forward bypasses write_git but still records the action (guards skipped, record intact) | killed by gate | killed by gate | killed by security |
@@ -276,7 +276,7 @@ Reviewer mutants (round 3, verbatim):
 Own mutants (round 4):
 
 | Id | Mutation | Default | Gate only | Without the gate |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | N01 | F1/B: a path lstat cannot read is "absent" | killed by unit | survived | killed by unit |
 | N02 | F1/A: a submodule whose rev-parse exits 128 is "uninitialised" | killed by unit | survived | killed by unit |
 | N03 | F1/A: a foreign top level (git walked up to the parent) is accepted as the submodule | killed by unit | survived | killed by unit |
@@ -306,7 +306,7 @@ Own mutants (round 4):
 ## Static checks, manifest, ratchet
 
 | Check | Round-3 tree | Round-4 tree | File |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `shellcheck -S warning` (the changed and the sync shell files) | 18 warnings at 16 locations (14 SC2034, 2 SC2155, 1 SC2154, 1 SC2194) | the same 18 at the same 16 locations: no new warning | `static_shellcheck_r3.txt`, `static_shellcheck_r4.txt` |
 | pyright, `scripts/sync/sync_all_upstreams.py` | 26 errors | 20 errors | `static_pyright.txt` |
 | pyright, `tests/sync/test_unit.py` | 10 errors | 10 errors, the same classes and counts | `static_pyright.txt` |

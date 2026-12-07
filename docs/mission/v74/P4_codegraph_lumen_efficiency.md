@@ -1,7 +1,7 @@
 # CodeGraph + Lumen: efficiency state and the measured blockers
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T01:30:00Z |
@@ -24,7 +24,7 @@ benchmarked both indexes against the live repository.
 ## Summary
 
 | Index | State | Action taken |
-|---|---|---|
+| --- | --- | --- |
 | **CodeGraph** | Was **stale**: 92 commits behind, 220 of 752 indexed files (29.3%) held stale content, engine drift v1.6.2 → v1.6.4 | Re-index running |
 | **Lumen** | **4.6% coverage**: `Files: 31829 / Indexed: 1475`, plus a hung index writer | Hung writer killed; embedder blocker remains |
 
@@ -73,7 +73,7 @@ answers as savings.
 Correctness, which is the half that matters:
 
 | Route | Correct |
-|---|---|
+| --- | --- |
 | grep + read | **9 / 9** |
 | CodeGraph | **6 / 9** |
 

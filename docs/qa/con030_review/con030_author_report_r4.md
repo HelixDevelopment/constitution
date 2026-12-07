@@ -1,7 +1,7 @@
 # CON-030 round 4: author report (structural round, review r3 H1 to H6)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-10 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [Honest limits](#honest-limits)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (parent of CON-070, CON-108, CON-109) |
 | Round | 4, structural (section 11.4.276(E)(3)), fresh fixer instance |
 | Base | origin main bdc3ac43, merged with the round-3 bundle head 34f62dbf (merge adfd96fa) |
@@ -50,7 +50,7 @@
 The round-4 `tests/test_run_full_suite.sh` was run unchanged against three engines (FSR_RUNNER):
 
 | Engine | Result | Log (sha256) |
-|---|---|---|
+| --- | --- | --- |
 | this head (87cd467e) | passed=343 failed=0, 0 SKIP | logs/selftest_r4tests_on_head.log (0c6a0215...) |
 | round 3 (34f62dbf) | passed=315 failed=28 (every failure is a round-4 H1/H2/H3/lint check) | logs/selftest_r4tests_on_r3.log (c3f871e9...) |
 | main (bdc3ac43) | passed=282 failed=61 | logs/selftest_r4tests_on_main.log (7c0fb57c...) |
@@ -64,7 +64,7 @@ Two full runs of `tests/test_run_full_suite_mutations.sh` on 87cd467e, each in f
 harness's unmutated baseline first (`ok   baseline: unmutated copy passes the self-test` in every shard):
 
 | Run | Shards (mutants) | Killed | Survivors | Not applicable |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | 38 + 38 + 37 + 37 = 150 | 150 | 0 | 0 |
 | 2 | 38 + 38 + 37 + 37 = 150 | 150 | 0 | 0 |
 
@@ -83,7 +83,7 @@ a positive and a negative control needle per shape. Result on 87cd467e: `SITES A
 B sites; all twelve B sites are classified:
 
 | Line | Site | Class |
-|---|---|---|
+| --- | --- | --- |
 | 1668, 1802, 1822, 1966 | `"/fixtures/" in "/" + f` | benign: a containment test on a path, not an identity |
 | 2048 | `excl_set_hash`: `"%s\t%s\n"` over (path, note hash) | benign: a path has no TAB or LF (TAB is the field separator, `gov_lines()` refuses LF-class), the note hash is hex, so the framing is injective |
 | 2052 | `acc_chain`: `prev|ts|who|seth|rows` | benign: on lines the engine writes, no field holds `|` (hex, strftime, WHO_RE, digits), so the join is injective; the chain is unkeyed (tamper evidence against edits, not forgery), so a hand-made line gains nothing from the delimiter |

@@ -1,7 +1,7 @@
 # doc_header_scaffold.py — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:21:04Z |
@@ -113,7 +113,7 @@ The canon's own scope, not an invented one (§11.4.44): every tracked `*.md` und
 OUT-scope set.
 
 | Class | Handling |
-|---|---|
+| --- | --- |
 | `CLAUDE.md`, `AGENTS.md` (every layer) | excluded |
 | `README.md`, `CONTRIBUTING.md`, `LICENSE`, `NOTICE`, `VERSION`, `OWNERS` | excluded |
 | rendered `.html` / `.pdf` | not Markdown, never visited |
@@ -178,7 +178,7 @@ fields:
 Blank lines and lines starting with `#` are ignored. The reason comes from a **closed set**:
 
 | Reason | For |
-|---|---|
+| --- | --- |
 | `machine-consumed-prompt` | a tool feeds the file to an agent as an instruction body |
 | `machine-consumed-template` | a generator reads it as a template whose leading bytes are structural |
 | `generated-fragment` | an in-tree generator emits it verbatim, with no H1 by construction |
@@ -212,7 +212,7 @@ For each document the header is read from the first 40 lines only — the same w
 mistaken for the header. The document is classified into exactly one state:
 
 | State | Meaning | `--apply` action |
-|---|---|---|
+| --- | --- | --- |
 | `ok` | both fields, canonical ISO-Z | none |
 | `ok-annotated` | ISO-Z plus trailing history | none |
 | `ok-date-only` | both fields, date precision | none |

@@ -1,7 +1,7 @@
 # test_guard_track_branch_label — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:43:00Z |

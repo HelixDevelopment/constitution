@@ -1,7 +1,7 @@
 # Feature Specification: Mission v77 — decidable delivery efficiency and open-backlog closure
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T13:45:00Z |
@@ -35,7 +35,7 @@
 Mission v77's efficiency audit (`docs/findings/efficiency_audit_v77.md`, §1–§2, measured over a 20-hour window) found that work was happening and delivery was not:
 
 | Metric | Measured |
-|---|---|
+| --- | --- |
 | Commits | 85 |
 | Of which `fix(...)` | 39 (46 %) |
 | Workable items closed | **0** |
@@ -58,7 +58,7 @@ The audit's §6 fixes the reporting unit: **efficiency is the count of commits v
 Every number below was measured on this checkout, not carried from a document. Stall boundary stated so it can be trusted: **measured 2026-12-07T13:35–13:47Z at HEAD `94518e84`** (previous HEAD `7b1b6669` is the audit commit). Counts move while agents work — the authoritative figure is the generated baseline of FR-015, not this table.
 
 | Measure | Value | How |
-|---|---|---|
+| --- | --- | --- |
 | Non-terminal workable items (`current_location='Issues'`) | **535** | `select count(*) from items` (read-only) |
 | … by type | Task 386 · Bug 130 · Feature 19 | same query |
 | … by status | Queued 480 · In progress 35 · Ready for testing 16 · Reopened 2 · Operator-blocked 2 | same query |
@@ -174,7 +174,7 @@ A named gate that has no executable seam is either implemented (gate site plus p
 ## Open Questions
 
 | # | Question | Status | Resolution |
-|---|----------|--------|------------|
+| --- | --- | --- | --- |
 | Q1 | **What predicate selects the 36 RELEASE-BLOCKING items?** The framing `535 = 499 + 36` is exact, but no artefact pins the predicate. Candidate predicates: `severity in {High, high}` (measured 40 — does not reproduce 36); the §11.4.298 release-gate blockers; the 12 critical rows of `ISSUES_LEDGER.md` §6 plus their dependants; an operator-named list. | Open | — (this is FR-016's deliverable, must be answered with a recorded §11.4.66 decision or a mechanical rule that reproduces the subtotal) |
 | Q2 | **Refuse, or warn first?** Conditions 1–4 bind hundreds of existing commits if applied retroactively. Does the commit seam refuse from day one, or adopt a one-time monotone-decrease baseline (§11.4.135 / §11.4.224(E) adoption fence) and bind only new commits? | Open | — (recommendation: adoption fence with a checked-in baseline; needs operator decision) |
 | Q3 | **What is authoritative for the deferral registry — the header or the rows?** `gate_ledger_deferrals.tsv` opens with *"RETIRED 2026-12-07"* blocks while 451 data rows remain. The ledger gate reads the rows and reports `unimplemented=2`. | Open | — (FR-013 must declare one authority and make the other inert) |

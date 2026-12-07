@@ -1,7 +1,7 @@
 # testing / recent_work_validate.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T00:28:03Z |
@@ -36,7 +36,7 @@ no file existed, and no `scripts/gates/gate_ledger_deferrals.tsv` row registered
 records it.
 
 | Stage | Owner | Note |
-|---|---|---|
+| --- | --- | --- |
 | decide what "recent" means | engine | the anchor's own three sources, never a taste-based window |
 | map an item to a test | engine | declared evidence command first, then the item's file-scope manifest against `config/full_suite_manifest.tsv` |
 | run the test | engine | argv list, never a shell; only a repository file run by `bash`/`sh`/`python3` |
@@ -94,7 +94,7 @@ Every mode prints one `RECENT-WORK: <VERDICT> …` line, so a caller never parse
 ### Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | `--check`: a fresh artefact covers this tree. `--write`: validation ran and PASSed |
 | 1 | `--check`: missing / stale / expired / unreadable / verdict FAIL. `--write`: verdict FAIL or `--strict` |
 | 2 | usage or environment error |

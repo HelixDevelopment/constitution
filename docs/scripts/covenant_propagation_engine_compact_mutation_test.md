@@ -1,7 +1,7 @@
 # covenant_propagation_engine_compact_mutation_test.sh — the §1.1 proof that the compact-index PASS path cannot be widened
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:25:00Z |

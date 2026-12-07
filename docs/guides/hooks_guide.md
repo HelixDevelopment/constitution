@@ -1,7 +1,7 @@
 # Hooks Guide — getting a guard to allow your work, and knowing which one blocked you
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:51:21Z |

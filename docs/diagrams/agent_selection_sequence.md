@@ -1,7 +1,7 @@
 # Agent selection and headless run
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-29T18:00:00Z |

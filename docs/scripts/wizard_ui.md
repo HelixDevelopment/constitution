@@ -1,7 +1,7 @@
 # `scripts/lib/wizard_ui.sh` — the one output convention for the wizards
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |
@@ -31,7 +31,7 @@ summary of what it changed.
 ## The prefix table
 
 | level | prefix | stream | meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | step | `==> ` | stdout | a step of the plan (numbered when a total is set) |
 | info | `  -> ` | stdout | progress / what is happening now |
 | ok | `  ok ` | stdout | something was **changed** and verified |
@@ -47,7 +47,7 @@ starts in column 6 and the level is greppable with an anchored regex. `==>` is
 ## Banner degradation matrix
 
 | condition | banner |
-|---|---|
+| --- | --- |
 | `WU_BANNER=never` / `--no-banner` | nothing |
 | `WU_BANNER=always` | full art, one static frame, no animation |
 | `auto` + TTY + `TERM!=dumb` + no `$CI` | full art with an animated reveal |

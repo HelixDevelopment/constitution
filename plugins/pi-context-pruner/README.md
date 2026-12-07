@@ -27,7 +27,7 @@ transcript** — it narrows what is *sent* on one request, through Pi's document
 ## Configuration (environment is DATA, §11.4.35)
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PI_CONTEXT_PRUNER` | *(armed)* | `off` / `0` / `false` / `no` / `disabled` disables the extension |
 | `PI_CONTEXT_PRUNER_THRESHOLD` | `150000` | token count at which pruning arms |
 | `PI_CONTEXT_PRUNER_KEEP_TURNS` | `10` | most-recent user turns kept pristine |

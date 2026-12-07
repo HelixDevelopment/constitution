@@ -1,7 +1,7 @@
 # cm_qa_evidence_present_nonempty.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:46:02Z |
@@ -56,7 +56,7 @@ pass and never silently green), `64` usage.
 ## Invariants
 
 | id | assert |
-|---|---|
+| --- | --- |
 | QE-1 | the declared tree exists and is a directory (§11.4.83(1) "no exception, no escape hatch"); absent → FAIL unless the absence is DECLARED, which is reported SKIP |
 | QE-2 | at least one run directory exists; zero is BLIND, not clean (§11.4.201(6)) |
 | QE-3 | every run directory holds at least one evidence file |

@@ -63,7 +63,7 @@ Four self-contained fixtures, one JSON file each, `schema:
 "tier-route-fixture/v1"`:
 
 | Fixture | Kind | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | `tr_golden_escalation.json` | golden | T109's own named golden scenario: a single verifier failure at the lightest fitting tier escalates exactly one rung, then passes |
 | `tr_golden_double_escalation.json` | golden (bonus, defence-in-depth) | escalation walks ONE RUNG PER FAILURE even across two consecutive failures — never a "give up and jump to the top" shortcut |
 | `tr_bad_review_routed_cheap.json` | golden-bad | T109's own named golden-bad scenario: a review-class task is refused outright, never assigned any tier |

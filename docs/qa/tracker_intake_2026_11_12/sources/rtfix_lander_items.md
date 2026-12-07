@@ -1,7 +1,7 @@
 # Candidate tracker items found while fixing NEW-1..NEW-5 (PREPARED, NOT REGISTERED)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:17:32Z |

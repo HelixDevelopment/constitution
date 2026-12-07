@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:17:32Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22 |
 | Status | COMPLETE — all phases landed (classification / tracker / root git / fleet / synthesis / UNKNOWN ledger) |
@@ -64,7 +64,7 @@ tu    = git -C <p> log --format='%ae' | grep -ci '^test@example.com$'
 Class rules: our-org remote + (ours>0 or testuser>0) → **OURS_DEVELOPED**; our-org remote + zero of our commits → **OURS_FORK_MIRROR** (a fork of upstream vendored under our org, carrying only upstream history); third-party remote → **THIRD_PARTY_VENDORED**.
 
 | Class | Count | Meaning for this analysis |
-|---|---|---|
+| --- | --- | --- |
 | OURS_DEVELOPED | **77** | Our development happened here → deep pass |
 | OURS_FORK_MIRROR | **48** | Fork under our org, **0 our-identity + 0 local-only commits** — only upstream history; CANNOT exhibit our reopen pattern (fact, per-repo verifiable in the TSV) |
 | THIRD_PARTY_VENDORED | **99** | Third-party remote, 0 local-only + 0 our-identity commits — other people's development cycles; CANNOT exhibit our reopen pattern |
@@ -156,7 +156,7 @@ helix_agent monthly fix ratio: `2025-12: 1% → 2026-01: 7% → 02: 23% → 03: 
 ## 5. Cross-corpus synthesis — the machinery question answered on three corpora
 
 | Measure | Corpus 1: ATMOSphere (machinery + hardware + daily manual QA) | Corpus 2: claude_toolkit (NO machinery; from sibling report `CROSS_PROJECT_CLAUDE_TOOLKIT.md`) | Corpus 3a: helix_code ROOT (machinery, governance-era) | Corpus 3b: helix_agent (same operator, NO tracker, pre-governance) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Fix-commit ratio | — | 26.6% (77/289) | 12.6% (328/2,611) | 19.3% (538/2,790), peak 29%/mo |
 | Recorded reopen rate | 52% per recorded fix (known undercount) | no counter exists | **0 recorded / ~0.3% git-corrected (1/341)** | no counter exists |
 | Multi-attempt defects | pervasive (95% of done-claims unguarded; 6/6 operator sample broken) | ≥11 chains; median 3, max 7 attempts | 11/68 ticketed defects ≥2 fix commits; **median attempts-to-stick = 1 (84% single-fix)** | subsystem chains (debate 34 attempts / 7 weeks) |

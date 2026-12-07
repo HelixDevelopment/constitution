@@ -1,7 +1,7 @@
 # Canon self-scan triage: dangerous-combination and oracle-strategy gates
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Status | triage record; no gate edited, no defect fixed; linked from README (design plans list) |
@@ -59,7 +59,7 @@ Exception type: 135 narrow (OSError 63, ValueError 8, `(OSError, ValueError)` 8,
 Bucket counts (heuristic bucketing by try-body keywords; the five bucket counts sum to 152):
 
 | Bucket | Count | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | A. test code (`except X: pass` after `assert False`, test cleanup) | 5 | false positive (see below) |
 | B. best-effort reporting of an error that was already surfaced (`write_doc`/`write_report_atomic` of an internal-error report, `flush`, stderr emit) | 10 | acceptable with reason |
 | C. idempotent cleanup / liveness (`unlink`, `rmdir`, `close`, `killpg` ProcessLookupError, `waitid` ChildProcessError) | 34 | acceptable with reason |
@@ -94,7 +94,7 @@ Fixed in this pass: nothing. No finding was both a confirmed defect and small en
 Result with default scope (cwd = canon, scanning the canon plus every submodule): exit 1, 6759 unannotated test functions. With third-party removed: 414.
 
 | Tree | Unannotated | Class |
-|---|---|---|
+| --- | --- | --- |
 | `submodules/llmctl` | 3122 | third-party hub engine |
 | `submodules/watch-skill` | 1603 | third-party |
 | `submodules/repo-qa` | 922 | third-party |

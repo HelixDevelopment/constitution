@@ -1,7 +1,7 @@
 # test_guard_work_track_binding — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:51:00Z |

@@ -1,7 +1,7 @@
 # test_multitrack_sessions_dash_empty_args
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:25:00Z |

@@ -1,7 +1,7 @@
 # Calibration status file — the one shared schema
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -27,7 +27,7 @@ Path: `$JEV_STATE_DIR/jev-calibration-status.json` (default `~/.local/state/jev/
 non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema version 1:
 
 | Key | Type | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `version` | int | always 1 |
 | `last_run_ts` | number (epoch s) | clock of the last calibrator run |
 | `result` | string | `calibrated`, `nothing-calibratable` or `no-decisions` |
@@ -44,7 +44,7 @@ non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema ve
 the report use; nothing else parses the raw file.
 
 | Key | Derivation |
-|---|---|
+| --- | --- |
 | `schema_ok` | `true` only when `last_run_ts` is a number and `per_type` is an object. `false` means producer/consumer drift: the banner and report print `UNREADABLE SCHEMA` instead of a silent `n/a` |
 | `last_run_ts`, `last_run` | the producer's `last_run_ts`; `last_run` is the same instant as a UTC ISO string |
 | `promoted` | sorted types whose `per_type.<t>.promoted` is `true` |

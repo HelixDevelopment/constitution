@@ -1,7 +1,7 @@
 # cm_tracker_sync_idempotent_mutation_test
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:02:24Z |

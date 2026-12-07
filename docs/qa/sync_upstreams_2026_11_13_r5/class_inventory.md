@@ -1,7 +1,7 @@
 # Round 5 class inventory — sync-all-upstreams engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -37,7 +37,7 @@ Every write runs in `write_git`. The table lists every precondition of a write a
 started.
 
 | # | Precondition | Inspection | Re-read at write | Proof (RED on round 4 → GREEN on round 5) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | a1 | Every git call of the repository answered | whole run | step 0 (`unresolved_for`) | existing (round 3 F-series; `test_faults.sh`) |
 | a2 | Work tree clean (`status --porcelain`) | inspect_local | step 1 | existing; live `autostash` (V02) |
 | a3 | No operation in progress (MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD, BISECT_LOG, rebase-*, index.lock) | inspect_local | step 1 (`in_progress`) | existing (V05–V07) |
@@ -58,7 +58,7 @@ started.
 ## (b) Streams and resources a remote (or a hostile repository) can supply
 
 | # | Resource | Bound | Proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | b1 | stdout of one git call | `OUT_CAP` 128 MiB read in 64 KiB pieces; beyond it the call is killed (own group) and gives NO ANSWER (`output-too-large`) — never a truncated value read as an answer | unit `test_stdout_cap_is_no_answer`; mutant P15 |
 | b2 | stderr of one git call | only the last `ERR_TAIL` (64 KiB) is kept; the partial first line of the tail is dropped behind `[earlier stderr dropped]` (no half URL, so no userinfo can lose its scheme) | live `huge_stderr` (r4: whole stream in memory, RED); unit `test_stderr_tail_drops_partial_first_line`; mutants P16, P17 |
 | b3 | Redaction time | linear: one `rfind("@")` per line, each `://` found once, the backward scheme run cannot pass the previous `://` | live `long_line` (r4: 127 s for one 256 KiB line, RED); unit `test_strip_userinfo_is_linear`, equivalence fuzz against the round-4 algorithm (4 000 random texts); gate: two long texts must redact in < 2 s; mutant P18 |
@@ -73,7 +73,7 @@ started.
 ## (c) Process lifecycle under signals
 
 | # | Event | Behaviour | Proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | c1 | SIGTERM / SIGINT / SIGHUP at any point | handlers installed first in `main` (`proc_on_stop_signals`); the handler only sets `STOP_REQUESTED` | live `sigterm_fetch`, `sigint_fetch` (r4: traceback / no report / orphaned fetch, RED); mutants P09, P11 |
 | c2 | A read in flight | its own process group is killed (one guarded place, pgid > 1 and == the child's pid, §11.4.263); it returns `interrupted` | same |
 | c3 | A write in flight (`merge`, `checkout`, `add`) | never killed half-way (`level 0`); it finishes, and its result is recorded | live `sigterm_write` (signal sent from inside the write's own git call; the write still completed and is reported moved); mutant P10 |
@@ -89,7 +89,7 @@ started.
 Each row cites the ground-truth row that shows git's real precedence, and the test.
 
 | Variable / key | What it can do | Engine | Ground truth | Test |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `GIT_TERMINAL_PROMPT` | terminal prompt | set `0` | — | existing (gate SET) |
 | `GIT_ASKPASS` | askpass program; beats `core.askPass` (D10) | **set empty** (no program, beats config: D9) | D7–D10 | live `askpass` (r4: askpass ran, RED); unit; mutant P19 |
 | `core.askPass` | askpass program | **pinned empty** | D8 | mutant P34: behaviourally EQUIVALENT while `GIT_ASKPASS=""` is set (row D9), so the live `askpass` check stays green; killed by the gate (every safe `-c` pair exactly once), survives `--no-gate` |
@@ -127,7 +127,7 @@ write, and three of its mutants (P24, P29, and P27 for the per-repository lock) 
 mutation run until the checks below were added.
 
 | # | Member | Closure | Proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | e1 | `--out` (or the default) missing and cannot be created | `makedirs` fails: exit 2, nothing done | live `out_unwritable` (RED on r4) |
 | e2 | `--out` exists but cannot be written | a real probe file (`mkstemp` + unlink) before anything else: exit 2, nothing done | live `out_unwritable` existing-directory case with a writable control (RED on P24 3/2, `red/red_p24_out_unwritable.txt`); mutant P24 |
 | e3 | Evidence lost after a write | exit 1 (FAILED) and stderr names what moved, never exit 2 | live `out_lost`; mutant P25 |

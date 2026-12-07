@@ -1,7 +1,7 @@
 # v74 Scope Decision — the bar for the tag
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T15:06:10Z |
@@ -44,7 +44,7 @@ Measured read-only from `docs/workable_items.db` (sha256 `d3a233e8b4d49e39…`,
 3,051,520 bytes, mtime 2026-12-07T14:57:34+01:00) at commit `4c3113a3`:
 
 | Measure | Value |
-|---|---|
+| --- | --- |
 | Open items (`current_location='Issues'`) | **536** |
 | Closed items (`current_location='Fixed'`) | 103 |
 | Open by status | Queued 481 · In progress 35 · Ready for testing 16 · Reopened 2 · Operator-blocked 2 |
@@ -128,7 +128,7 @@ does not owe it; that exclusion is recorded in §6.
 ## 4. The result: three numbers, one bar
 
 | Set | Definition | N | Deferred |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **N_FLOOR** | R1 ∪ R2 ∪ R3 ∪ R4 — the faithful application of all four rules | **159** | 377 |
 | **N_BAR** | R1 ∪ R3 ∪ R4 — every defect, every failed fix, every high-impact Task; drops R2's 61 instrumentation/surface nits | **98** | 438 |
 | **N_TAG** | severity ∈ {high, critical} (non-Feature, excluding one recorded re-scope) ∪ Reopened ∪ three named medium-severity tag-falsifiers | **34** | **502** |
@@ -158,7 +158,7 @@ R1's severity floor is medium, but three medium items falsify the tag directly a
 promoted into the bar by name, with their quoted reason:
 
 | id | Why it is in the bar at medium severity |
-|---|---|
+| --- | --- |
 | `CON-642` | "No 11.4.40 retest evidence exists for the current tree while v73.4-v73.6 shipped PROVISIONAL on a non-green retest" — the tag's own precondition. |
 | `CON-654` | "cm_oracle_strategy_named_and_independent.sh is permanently RED: 221 files are above the committed ratchet baseline at HEAD" — main is not green. |
 | `CON-517` | "tag_and_release.sh --dry-run skips the gh/glab auth check, the GitHub repository-id de-dup and the gitea token check" — the release tool can report success without credentials. |
@@ -179,7 +179,7 @@ Full id list (sorted). Rule column: R1 defect · R3 failed fix · R4 recorded hi
 truncated; the TSV carries the full text.
 
 | id | Type | Sev | Rule | Reason (item's own title) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CON-158 | Bug | high | R1 | `meta_test_verification.sh` renamed a submodule and `sed -i` edited the tracked gate in place; its mutation 2 was a syntax error |
 | CON-255 | Bug | medium | R1+R3 | `fc_timer_run` keeps a caller's ignored INT/QUIT only for the `SIGINT` trap spelling |
 | CON-257 | Bug | medium | R1+R3 | `review_record` suites that skip proof legs print `NOTE SKIPPED` and exit 0, read as PASS |
@@ -230,7 +230,7 @@ tracked) are satisfied by the item remaining open and tracked. Deferral means on
 only: **it is not a precondition of the v74 tag.**
 
 | Class | N | What it is | Recorded decision and why it is not a v74 blocker |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `DEFER-V75-BACKLOG` | 63 | In N_BAR (98), below the tag bar: medium/low severity, does not assert main's gates, the retest or the release machinery is RED/unproducible | **Committed as the first work of v75, in this priority order.** Deferred from the tag because a medium-severity census or read-back nit does not falsify the tag's claim, and §11.4.276(G) makes it a tracked follow-up rather than a gate. This is the largest single class and is where v75 starts. |
 | `DEFER-V75-SURFACE-NIT` | 60 | In N_FLOOR only (R2): names a failing gate/test/build surface but is an instrumentation or process-doc nit | **Deferred as minor-class under §11.4.235(D)/§11.4.276(G).** Measured examples that justify the class: `CON-561` "BSD and macOS `date` refuse every value (**fails safe**)"; the GitLab pre-release `F1/F2/F3/F5/F6` print-and-read-back nits over already-working code. Each is a real improvement, none makes the tag false. |
 | `DEFER-V75-TASK` | 198 | `Task` at low or medium severity naming no failing gate/test/build/release/install/setup surface | **Deferred as ordinary roadmap work.** These are the day-to-day Tasks of a governance repo. A release gate that waited on 198 of them would never be cut; §11.4.260's cutting-edge posture is a standing obligation, not a tag precondition for every Task. |

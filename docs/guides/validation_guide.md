@@ -1,7 +1,7 @@
 # Validation Guide — running the verification harness and proving it is not a bluff
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:51:21Z |

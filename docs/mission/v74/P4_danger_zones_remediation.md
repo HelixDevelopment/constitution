@@ -1,7 +1,7 @@
 # v74 P4 #3 — Danger-Zone Sites: Triage and Remediation
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:53:14Z |
@@ -51,7 +51,7 @@ together with its own work, so the corpus *totals* are not comparable across the
 210-row input set is fixed by file path and line:
 
 | run | command | danger_zone |
-|---|---|---|
+| --- | --- | --- |
 | baseline (at `ee17deea`) | `bash scripts/audit/zero_findings_sweep.sh` | **210** (corpus total 1952) |
 | after remediation | `bash scripts/audit/zero_findings_sweep.sh` | **170** (of the 210-site baseline set; a 171st live row was added afterwards by a concurrent track — see §4.1) |
 | instrument self-check | `bash scripts/audit/zero_findings_sweep.sh --selftest` | `golden-good=OK golden-bad=OK negative-control=OK (bad_findings=10, classes_detected=10/10)` |
@@ -102,7 +102,7 @@ detector-visible and clearer. `scripts/codegraph/tests/test_codegraph_mcp_mutati
 still reports `mutants=7 killed=7 survivors=0` after that change.
 
 | # | site | guarded variable(s) | new delete target |
-|---:|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `docs/qa/engine_idgrammar_2026_11_17/r6/mutants/mutrun.sh:12` | `W` | `cp -r "$REPO/scripts/workable-items/." "$W/" && rm -rf "${W:?}/bin"` |
 | 2 | `scripts/codegraph/tests/test_codegraph_mcp_mutations.sh:18` | `1`, `1` | `copy_tree() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a codegraph_mcp.sh fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$1"/ ); rm -rf "$` |
 | 3 | `scripts/codegraph/tests/test_codegraph_mcp_preflight_mutations.sh:18` | `1`, `1`, `1` | `copy_tree() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a codegraph_mcp_preflight.sh codegraph_launch_class.py codegraph_mcp.sh fk_index_patch.py runner_pa` |
@@ -152,7 +152,7 @@ every row below has a **single-variable, suffix-free delete target**, so an empt
 yields a refused `rm -rf ""`.
 
 | class | count | meaning |
-|---|---:|---|
+| --- | --- | --- |
 | `MKTEMP` | 115 | scratch variable assigned from `mktemp -d` in the same file |
 | `ASSIGNED` | 31 | scratch variable assigned in-file to a path under an existing scratch root |
 | `GUARDED-INLINE` | 13 | the delete is already gated on non-emptiness on the same line (`[ -n ] &&`, `[ -z ] \|\|`, `case … in /*pattern*)`) |
@@ -182,7 +182,7 @@ the 210-row baseline set; it is recorded here so the 171st live sweep row is not
 mystery. Final live sweep: `danger_zone` **171** = 170 baseline remainders + this row.
 
 | # | site | target expression | triage class | why it is not dangerous |
-|---:|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `scripts/badges/compute_badges.sh:257` | `DOCS_EXPORT=1 compute_facts "$tmp/good" >"$tmp/good.facts" 2>/dev/nu` | MKTEMP | scratch var from `mktemp -d`; **bare** target ⇒ empty ⇒ `rm -rf ""` (rm refuses, nothing deleted) |
 | 2 | `scripts/badges/test_static_badges.sh:17` | `trap 'case "$TMP" in /*/static_badges.*) rm -rf "$TMP" ;; esac' EXIT` | GUARDED-INLINE | delete already gated on non-emptiness on the same line; empty ⇒ the `rm` never runs |
 | 3 | `scripts/codegraph/codegraph_guard.sh:149` | `rm -rf "$T"` | MKTEMP | scratch var from `mktemp -d`; **bare** target ⇒ empty ⇒ `rm -rf ""` (rm refuses, nothing deleted) |
@@ -357,7 +357,7 @@ mystery. Final live sweep: `danger_zone` **171** = 170 baseline remainders + thi
 ## 5. Validation
 
 | check | command | result |
-|---|---|---|
+| --- | --- | --- |
 | instrument still discriminates | `bash scripts/audit/zero_findings_sweep.sh --selftest` | `golden-good=OK golden-bad=OK negative-control=OK (bad_findings=10, classes_detected=10/10)` |
 | finding count falls by exactly the fixed set | `bash scripts/audit/zero_findings_sweep.sh` | `danger_zone` 210 → **170**; set-diff shows 40 GONE, **0 NEW** |
 | no site fixed twice / none missed | per-site re-grep of the 40 lines for `${VAR:?}` | 40/40 guarded |

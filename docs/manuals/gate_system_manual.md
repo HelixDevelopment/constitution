@@ -1,7 +1,7 @@
 # Gate System Manual — `scripts/gates/` (gates, registries, ledger, mutation pairs)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T20:56:39Z |
@@ -154,7 +154,7 @@ Important: **gate implementations are not confined to this directory.** The ledg
 ## 4. The exit-code contract
 
 | Code | Meaning | Who decides |
-|---|---|---|
+| --- | --- | --- |
 | `0` | PASS — the asserted condition holds | the gate |
 | `1` | FAIL — the asserted condition is false | the gate |
 | `2` | SKIP / unverified / BLIND, OR a usage error in most gates | the gate |
@@ -199,7 +199,7 @@ gate_ledger.sh nongate-entries
 ```
 
 | Mode | Args | stdout | Exit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `generate` | impl tree, deferral registry, ≥1 corpus file | ledger TSV: `<gate>\t<STATUS>\t<evidence>`, STATUS ∈ `IMPLEMENTED`/`DEFERRED`/`UNIMPLEMENTED` | `0` produced · `2` BLIND (unreadable corpus, absent impl-dir, absent deferrals, or **zero** `CM-` tokens extracted — `BLIND-OR-EMPTY`) |
 | `check` | ledger, baseline, prev-names, optional removals | `LEDGER: unimplemented=<n> baseline=<b> fails=<f>` plus one `LEDGER-FAIL:` line per breach | `0` within ratchet · `1` any breach · `2` unreadable input |
 | `selfcheck` | scratch dir (may be omitted) | control-needle / golden-good / golden-bad / deferred self-test of this tool | `0` · `2` self-test could not run |
@@ -342,7 +342,7 @@ Two real caveats on `--help`:
 ## 6. Registries, in full
 
 | File | Schema | Rows at this revision | Consumed by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `covenant_propagation_anchors.tsv` | anchor number + role fields for the propagation family | 114 | the wrapper generator, `covenant_propagation_suite.sh` |
 | `gate_ledger_baseline.txt` | a bare non-negative integer | contents: `0` | `cm_gate_ledger_ratchet.sh` → `gate_ledger.sh check` |
 | `gate_ledger_deferrals.tsv` | `<gate>\t<tracked-item-id>[\t<note>]` | 569 | `gate_ledger.sh generate` (DEFERRED classification) |
@@ -412,7 +412,7 @@ A gate whose asserted condition can be broken without the gate failing is decora
 test must demonstrate five things, and `lib/gate_mutation_harness.sh` enforces the shape:
 
 | # | Requirement |
-|---|---|
+| --- | --- |
 | 0 | **BASELINE** — the named assertion PASSes before the mutation, or there is nothing to flip |
 | 1 | **MUTATED** — that *same named* assertion flips to FAIL, read by id, never "some assertion changed" |
 | 1b | **SURGICAL** — the named *stable* assertions do not move, so the flip is attributable to the mutation rather than to general breakage |
@@ -482,7 +482,7 @@ needle, or zero census rows over the real gates, is BLIND, never PASS.
 ### 11.1 Every command in one place
 
 | Command | Purpose | Exit codes |
-|---|---|---|
+| --- | --- | --- |
 | `bash scripts/gates/cm_<name>.sh [--root DIR] [--quiet]` | run one gate | `0` PASS · `1` FAIL · `2` SKIP/BLIND or usage · `64` usage in a minority |
 | `bash scripts/gates/cm_<name>_mutation_test.sh` | prove that gate is load-bearing | `0` pair valid · non-zero on any missed step |
 | `bash scripts/gates/gate_ledger.sh` | no mode: print usage | `2` |

@@ -1,7 +1,7 @@
 # Action-Prefix Recognition Instruction (§11.4.140) — LAYER-1 carrier block
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-06-09 |
 | Last modified | 2026-07-16T11:00:00Z |

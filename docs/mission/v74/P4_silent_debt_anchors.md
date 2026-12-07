@@ -1,7 +1,7 @@
 # v74 / P4 — the 19 silent-debt anchors
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:54:34Z |
@@ -33,7 +33,7 @@
 ## Verdicts in one line
 
 | verdict | count | anchors |
-|---|---|---|
+| --- | --- | --- |
 | **a — already covered under another name (mapped, nothing minted)** | **8** | §11.4.1, §11.4.7, §11.4.9, §11.4.15, §11.4.29, §11.4.32, §11.4.79, §11.4.80 |
 | **b — implemented by this change** | **1** | §11.4.83 |
 | **c — genuine deferral (new, specific reason, own tracked id)** | **10** | §11.4.2, §11.4.4, §11.4.8, §11.4.11, §11.4.13, §11.4.14, §11.4.25, §11.4.38, §11.4.39, §11.4.72 |
@@ -74,7 +74,7 @@ registered in `gate_ledger_deferrals.tsv` **and** documented in
 ### (a) Already covered under another name — 8
 
 | anchor | cited seam | why it is the same rule |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.1 | `CM-CONTROL-NEEDLE-REQUIRED` (implemented, `scripts/gates/cm_control_needle_required.sh`) | the anchor forbids a failure produced by the *instrument* rather than the product; the gate refuses a zero read by an instrument that cannot see. The guard-shaped half is `CM-GUARD-ASSERTS-REAL-CONDITION` (§11.4.201(1) forbids a false-positive refusal), already registered as `OWED-GATE-192` |
 | §11.4.7 | `CM-GUARD-VERDICT-MACHINE-WRITTEN` (§11.4.115(F), registered `OWED-GATE-192`) | GREEN requires a prior RED on the **pre-fix** artifact with a **different** fingerprint, on the same target read at run time, with the same iterations — exactly this anchor's four same-conditions (target / build / cycle position / load) |
 | §11.4.9 | `CM-AF-LIVE-ADB-FIRST-COMMIT-MARKER` (§11.4.51, registered `OWED-GATE-192`) | the footer that gate enforces (`REQUIRES_REBUILD:` / `LIVE_ADB_VALIDATED:`) is precisely the record this anchor requires be written when a fix cannot wait for the batch |
@@ -95,7 +95,7 @@ deferral that would hide it.
 ### (b) Implemented by this change — 1
 
 | anchor | what landed |
-|---|---|
+| --- | --- |
 | §11.4.83 | `scripts/gates/cm_qa_evidence_present_nonempty.sh` (+ `_mutation_test.sh`, 10 cases): the tree exists; every run directory is non-empty; no run directory is **hollow** (all files zero bytes); run-ids are whitespace-free; enumerator control-needled; BLIND on a zero scan; `--allow-absent` is SKIP (exit 3), never PASS. Live verdict: `run_dirs=102 files=7085 bytes=52531374 zero_byte_companions=38 fail=0 verdict=PASS` |
 
 The naive form of QE-4 ("every evidence file non-zero") was **rejected after
@@ -113,7 +113,7 @@ own new tracked id (deliberately **not** piled onto `OWED-GATE-191`/`OWED-GATE-1
 which already carry 402 of the 584 registry rows).
 
 | anchor | instrument owed | tracked id | why it cannot land today (measured 2026-12-05) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | §11.4.2 | `CM-RECORDED-EVIDENCE-INFRA-PRESENT` | `OWED-GATE-199` | no timeline emitter and no recording wrapper exist in this tree; the analyzer-trust half **is** implemented (`CM-EVIDENCE-ANALYZER-SELF-VALIDATED`) but cannot assert that a recording exists |
 | §11.4.4 | `CM-TEST-CYCLE-INTERRUPT-DISCIPLINE` | `OWED-GATE-200` | no device test-cycle runner: `scripts/fastcycle` is a replay/efficiency bench with no cycle-abort record, so there is no cycle artefact to assert an interruption against |
 | §11.4.8 | `CM-FIX-CITES-RESEARCH-SOURCE` | `OWED-GATE-201` | the check is meaningful only at a commit-range/PR seam; the tracked corpus contains **zero** occurrences of the mandated literal, so a history-wide gate lands RED; the seam is owed with the §11.4.293 trailer family (`OWED-GATE-175`) |
@@ -196,7 +196,7 @@ Counts in this document were derived from those commands, not recalled.
 ## Verification (captured 2026-12-05)
 
 | command | result |
-|---|---|
+| --- | --- |
 | `cm_anchor_seam_coverage.sh` | `rows=19 a=8 b=1 c=10 fail=0 blind=0 tracking=enforced pairing_waived=0 verdict=PASS` |
 | `cm_anchor_seam_coverage_mutation_test.sh` | `cases=15 mismatched=0 verdict=PASS` |
 | `cm_qa_evidence_present_nonempty.sh` | `run_dirs=102 files=7085 bytes=52531374 zero_byte_companions=38 fail=0 blind=0 verdict=PASS` |

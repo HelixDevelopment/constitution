@@ -1,7 +1,7 @@
 # cm_mermaid_renders_mutation_test.sh — the §1.1 proof that a Mermaid block which does not parse is caught
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:48:00Z |

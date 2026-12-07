@@ -1,7 +1,7 @@
 # `scripts/lib/constitution_rule_audits.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:55:00Z |
@@ -76,7 +76,7 @@ is closed and validated (an unknown class or an empty justification is a
 configuration error, never a silent skip):
 
 | Class | Meaning |
-|-------|---------|
+| --- | --- |
 | `captured-evidence` | a run transcript / screenshot / log the corpus mandates be kept (§11.4.5, §11.4.69, §11.4.108) — not a build derivative |
 | `fixture` | a test fixture that must reproduce an upstream shape verbatim |
 | `tooling-state` | tracked state that code READS at run time |
@@ -129,17 +129,38 @@ existence, not the mutation test's quality.
   command substitution (12 660 forks ≈ 57 s) and a per-segment `grep` fork
   (≈ 73 s) were both measured and removed; the audits now complete in seconds.
 
+**`gate_coverage`** — the §11.4.32 sweep-coverage audit (added 2026-12-05). It
+enumerates the gate population (`scripts/gates/*.sh` at DEPTH 1, minus the §1.1
+`*_mutation_test.sh` pairs) and asserts every gate is BOUND — either registered in
+`config/constitution_rules_sweep.tsv` (so it runs) or declared in
+`config/constitution_rules_sweep_unregistered.tsv` with a class from a closed set
+and a non-empty reason. It reports three defect classes: a gate in NEITHER file;an unregistered declaration naming a file that does not exist (a stale claim that
+narrows the census while looking like diligence); and a gate that is BOTH
+registered and declared unregistered (a contradiction — neither file may win
+silently). Boundary: it proves the two sets PARTITION the tree and that every
+recorded class is in the closed set with a stated reason. It does NOT prove a
+registered gate is correct, nor that a recorded reason is a *good* one — that is
+a review obligation (§11.4.142). Depth-1 is load-bearing: `scripts/gates/lib/`
+holds sourced helpers and `scripts/gates/fixtures/` holds test fixtures; a
+recursive glob reported 44 of them as unbound, which is also the measured proof
+that this audit can FAIL rather than always pass.
+
 ## Related scripts
 
 - `scripts/verify-all-constitution-rules.sh` — the caller (the §11.4.32 sweep).
 - `config/constitution_rules_sweep.tsv`, `config/constitution_rules_sweep_exceptions.tsv`.
 - `tests/constitution/test_verify_all_constitution_rules_mutation.sh` — plants a
-  violation for each of these four audits and asserts the sweep FAILs.
+  violation for each of these five audits and asserts the sweep FAILs.
+  `gate_coverage`'s plant lives in `test_verify_all_constitution_rules.sh`
+  (A16-A20), because a builtin row carries `-` in the registry's paired column.
 
 ## Last verified
 
-2026-12-05 — all four audits run against this repository in ~12 s total:
-CONST-053 `FAIL (2 offenders / 12 660 paths)`, CONST-052 `FAIL (1 offender /
-1 632 dirs)`, CONST-050(A) `PASS (1 130 non-test sources)`, CONST-035 `PASS (2
-gate-backed checks)`. Needle pairs verified by the meta-test's clean controls
-(each clean fixture reports PASS, each planted violation reports FAIL).
+2026-12-05 — `gate_coverage` added and verified: `PASS` over 372 gate scripts
+(285 registered, 87 declared with a closed-class reason), ~2.9 s; and it FAILs on
+a planted orphan gate, a stale unregistered row, and a class outside the closed
+set (the configuration-error path). The pre-existing four audits were last
+measured on the 2026-12-05 tree: CONST-053 `FAIL (2 offenders / 12 660 paths)`,
+CONST-052 `FAIL (1 offender / 1 632 dirs)`, CONST-050(A) `PASS (1 130 non-test
+sources)`, CONST-035 `PASS`. Needle pairs verified by the meta-test's clean
+controls (each clean fixture reports PASS, each planted violation reports FAIL).

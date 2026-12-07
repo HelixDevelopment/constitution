@@ -1,7 +1,7 @@
 # cm_issue_sync_verifier_proof.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:50:30Z |

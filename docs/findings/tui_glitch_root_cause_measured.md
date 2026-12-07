@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:42:01Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -16,7 +16,7 @@ Operator: "Whole TUI in front of us is extremely glitchy! Especially when we are
 ## Measured cause
 
 | Measurement | Value |
-|---|---|
+| --- | --- |
 | Active session transcript | **49,186,665 bytes (49 MB) / 11,028 lines** |
 | `hideThinkingBlock` | `true` (already applied) |
 | `@pi-plugins/no-spinner` | **installed and registered** (already applied) |
@@ -42,7 +42,7 @@ This has now been measured and reported three times across sessions. It is not a
 ## What we should change so this stops recurring
 
 | Change | Why |
-|---|---|
+| --- | --- |
 | Record transcript size at session start | so the threshold is visible before the operator feels it |
 | Warn when the active transcript exceeds a declared size (e.g. 8 MB) | turns a felt symptom into a printed notice |
 | Prefer shorter sessions with CONTINUATION.md handoff | CONTINUATION exists precisely to make restarting cheap |
@@ -61,7 +61,7 @@ including when typing.
 Measured at that moment:
 
 | Measurement | Value | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | Active transcript | **47.3 MB / 11,187 lines** | the cause |
 | Load | 7.23 / 16 | fine |
 | Memory PSI `full avg10` | 0.00% | fine |

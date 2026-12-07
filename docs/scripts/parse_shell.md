@@ -1,7 +1,7 @@
 # catalog-engine/lib/parse_shell.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -46,7 +46,7 @@ rec = parse_shell_file("/abs/path/tests/test_stream_playback.sh", "shell-test")
 
 ## Derived fields
 | Field | Source |
-|---|---|
+| --- | --- |
 | `name` | the script identity as declared in its header |
 | `description` | the header's description line |
 | `step_by_step` | the section banners in the body, in order |

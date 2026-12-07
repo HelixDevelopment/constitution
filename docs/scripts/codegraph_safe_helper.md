@@ -1,7 +1,7 @@
 # codegraph_safe_helper — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:03Z |
@@ -36,7 +36,7 @@ needs and that are awkward in POSIX shell (header lines 4-12; the launcher
 binds it as `HELPER` at `codegraph_safe.sh:112`). Seven sub-commands:
 
 | Sub-command | Purpose |
-|---|---|
+| --- | --- |
 | `identity` | Decide from `/proc/<pid>/cmdline` whether a PID really is a CodeGraph node process (argv identity, never a substring match) |
 | `scan` | List live CodeGraph processes that conflict with a project |
 | `dbinfo` | JSON facts about the project's database |
@@ -200,7 +200,7 @@ skipped; any other shape is an error. Matchers (lines 332-348), applied to
 project-relative paths only (an absolute path never matches):
 
 | Matcher | Matches |
-|---|---|
+| --- | --- |
 | `exact:P` | the whole path equals P |
 | `seg:N` | some path component equals N |
 | `segglob:G` | some component matches glob G (`fnmatchcase`) |
@@ -237,7 +237,7 @@ directory; environment variable `CG_SAFE_PENDING_PROBE_BUDGET_S` (line 210).
 ## Outputs and exit codes
 
 | Sub-command | 0 | 1 | 2 | 3 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `identity` | codegraph process | alive but not codegraph | no such process, or usage | - |
 | `scan` | no conflicting process | conflict | usage | - |
 | `dbinfo` | always (given one argument) | - | usage | - |
@@ -281,7 +281,7 @@ the file writes to disk or to a database.
 ## Related
 
 | Guide / file | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_safe](codegraph_safe.md) | The launcher that calls every sub-command |
 | [codegraph_guard](codegraph_guard.md) | Static gate protecting the launcher as the only writer entry |
 | [owed_report](owed_report.md) | Reports whether this tool has tests and a guide |

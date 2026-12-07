@@ -1,7 +1,7 @@
 # cm_sequence_diagram_per_critical_workflow_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -41,7 +41,7 @@ bash scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh --
 ## Cases
 
 | Case | Mutation (the condition changed) | Expected |
-|---|---|---|
+| --- | --- | --- |
 | C1 | none — unmodified ground truth (both declared workflows seeded) | PASS (0), positive control |
 | C2 | `participant U as User` renamed to `participant U as Operator` | FAIL (1) |
 | C3 | every message arrow removed | FAIL (1) |

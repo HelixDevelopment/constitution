@@ -1,7 +1,7 @@
 # SOL-05 — Gate Ledger + Implementation Ratchet
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:10:00Z |
 | Rank | 5 |

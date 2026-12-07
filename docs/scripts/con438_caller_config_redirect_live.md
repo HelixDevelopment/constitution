@@ -1,7 +1,7 @@
 # con438_caller_config_redirect_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:47Z |
@@ -66,7 +66,7 @@ bash scripts/custody/guards/con438_caller_config_redirect_live.sh \
 ## Assertions
 
 | Case | What it observes |
-|---|---|
+| --- | --- |
 | **P1** | **The load-bearing observation.** With `GIT_CONFIG_GLOBAL` carrying the `insteadOf` redirect and the scan asked about the **real** repository (which holds the value), the deployed scan must **find** the value (exit 1). Pre-fix it read the decoy and exited 0 while counting the value 0 times. |
 | **C1** | **Accept-direction needle**: the *same* bytes, the *same* URLs and the *same* keys file, **without** the caller config, must also exit 1 — so P1 is caused by the redirect, not by a fixture that could never find the value. |
 | **C2** | **Negative needle**: the *same* redirect, with the scan asked about a repository that genuinely holds no such value, must exit 0 — so "exit 1" is not blanket-true. |
@@ -96,7 +96,7 @@ real finding look identical, and without C2 a blanket non-zero exit would pass.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Every live observation passed. |
 | 1 | An observation failed — the deployed scan can still be redirected by the caller's config. |
 | 2 | Environment or usage error (artifact or helper absent, prerequisite binary missing). Never a PASS. |

@@ -1,7 +1,7 @@
 # Production readiness — component × invariant × evidence source
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:32:07Z |
@@ -38,7 +38,7 @@ different things; `CON-647` tracks the gap between them. `[VERIFIED]`
 ## 2. Legend, and the evidence rule
 
 | Symbol | Meaning |
-|---|---|
+| --- | --- |
 | **G** | Green — the invariant is met and the cell names evidence in this tree **and** that evidence was produced for a defect layer at or above the invariant's floor |
 | **A** | Amber — partially met, or met but with a named, tracked hole |
 | **R** | Red — not met |
@@ -62,7 +62,7 @@ whose gate is paired is **amber**, not green, until a retest record names this t
 ## 4. The matrix
 
 | Component | F | O | R | S | P | M | D | Doc | T | U |
-|---|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | workable-items engine | G | N/A | A | G | A | G | A | G | A | G |
 | doc_integrity | A | N/A | UNK | A | UNK | A | A | G | A | G |
 | scheduled-work engine | A | A | A | A | A | A | R | G | A | A |
@@ -96,7 +96,7 @@ claimed; (b) `CON-644` — 0 of 27 submodules are initialised, so every test tha
 cannot run here. Where a row is amber *only* for these two, it is stated once here.
 
 | Cell(s) | State | Why | What would make it green |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | workable-items **O** | N/A | It is a CLI acting on a local SQLite file; it serves no port and emits no metrics by design. The *observable* surface is the DB plus the exported documents, which the export path covers | nothing — genuinely not applicable |
 | workable-items **A**(resilience), **P**, **D**, **T** | Amber | Mutation suites exist (`scripts/workable-items/mutation/`, `tests/workable_items/*`), the binary is prebuilt with a `.source.sha256` source digest, and reporting drives it. But no measured throughput/latency budget exists, and the deploy path is "the tracked binary is replaced on build" with no gate asserting the digest matches the current source in a fresh clone | a paired gate on the `.source.sha256`↔source identity, and a recorded benchmark |
 | doc_integrity **O** | N/A | Produces verdicts, serves nothing | nothing |

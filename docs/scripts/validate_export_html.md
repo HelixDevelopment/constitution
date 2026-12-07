@@ -1,7 +1,7 @@
 # validate_export_html.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:36:44Z |
@@ -43,7 +43,7 @@ python3 scripts/testing/validate_export_html.py --self-test             # golden
 ## Exit codes
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | every input is well-formed |
 | 1 | at least one input is malformed (the offending construct is named) |
 | 2 | usage error or unreadable input |

@@ -1,7 +1,7 @@
 # CON-234 class, round 9: every inheritable descriptor closed, RELEASE_ENV_KEEP bounded, the missing tests added
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [4. Mutation run](#4-mutation-run)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r9` |
 | Round | 9. Operator decision 2026-11-11: review rounds run until GO; every round past 5 is structural (§11.4.276(E)(3)), fresh fixer instance, class-exhaustive (§11.4.276(C)) |
 | Review answered | `scratchpad/review_fix227_r8.md` (round-8 head `4c80482c`, NO-GO): F1..F10 and the surviving mutants R1, R4, R5, R6, R8, R9, R10, D1, E1 |
@@ -26,7 +26,7 @@
 ## 1. What the round-8 review found, and the round-9 answer
 
 | Id | Finding | Round-9 answer | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | `_rc_env_closefds` skipped every descriptor number of five or more digits (`^[0-9]{1,4}$`), so an inherited fd 10000 or above reached every child | the function now lists `DIR/fd` (`/proc/$$/fd`) and closes every entry whose name is all digits, whatever its length, other than 0, 1, 2 and 9, unless `DIR/fdinfo/N` shows the close-on-exec flag; a descriptor whose flags cannot be read is closed (fail closed); when `DIR/fd` lists nothing (cannot be read) the function returns 1 and `rc_env_clean` refuses with status 3 | RED: `red_redact_cut.txt` (`childfds=12345 100000`), `red_derive_release_facts.txt`, `red_publish_gitea.txt`, `red_tag_and_release.txt` (fds 12345 and 100000 reach the children of the real scripts; fd 300 is already closed). GREEN: the same cases pass |
 | F2 | the census never tested a descriptor of 100 or above, nor a 5-digit one | each of the four suites opens fds 7, 300, 12345 and 100000 in the caller (soft `ulimit -n` raised to the hard limit first; when the limit stays at or below 100000 the case is SKIPPED, exit 77, never passed) and checks that no child of the library driver (K9) or of the real derive, publisher and tag scripts (their recorders) holds one; a census control first shows that the recorder does see those four descriptors when they are inherited | `green_*.txt`: `K9`, `F1` (derive), `29b` (publish), `C50` (tag) |
 | F3, F4 | the token shapes `gho_ ghu_ ghs_ ghr_ github_pat_ glpat-`, control characters other than newline, the 4096-byte cap, an `SSH_AUTH_SOCK` naming a regular file or a directory, and a locale value with user information but no scheme were not tested | K9 shape table (`sh9`): every token shape in LC_TIME, PATH and USER, upper case too; bytes 01 07 09 0d 1b 7f in PATH and GIT_SSH_COMMAND; a 4096-byte PATH kept, 4097 dropped; SSH_AUTH_SOCK as a socket (kept), a regular file and a directory (dropped); `u:ZZPW9@host`, `C:UTF-8` and `en_US/x` dropped and `sr_RS.UTF-8@latin` kept for LANG, LC_ALL, LC_TIME and LC_MESSAGES. The `classes` instrument (`tests/release/env_census.py classes`) now runs the 14 common bad values and a per-class list of shape-bad values on every allow-listed name | `green_redact_cut.txt`, `green_classes.txt`; RR4, RR5, RR6, RR8, RR9, RR10 killed (`mutations.txt`) |

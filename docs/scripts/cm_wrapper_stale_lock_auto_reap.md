@@ -1,7 +1,7 @@
 # cm_wrapper_stale_lock_auto_reap.sh — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-08T00:00:00Z |

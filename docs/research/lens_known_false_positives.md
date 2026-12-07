@@ -1,7 +1,7 @@
 # pi-lens — verified false positives (do not "fix" these in code)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-12-06T18:05:00Z |
 | Status | active |
@@ -142,7 +142,7 @@ Four unrelated-looking bugs, one shape: **the instrument was sound; the aim was
 wrong.** Each measured a proxy and treated the proxy as the subject.
 
 | # | What was measured | What should have been measured | Why it mattered |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | the TEXT `set -u` in a file | the file's ROLE (sourced lib / fixture / entrypoint) | 185 `weak_spot` findings, 180 of them where the advice was inverted or meaningless |
 | 2 | the WORD `placeholder` in a line | a real marker at a comment head | 140 findings, **0 real** — the repo's subject matter is detecting that word |
 | 3 | CPU ticks of the parent SHELL | the leaf process owning the work | I nearly intervened on two healthy test runs; a parent in `do_wait` is 0 CPU *by definition* |

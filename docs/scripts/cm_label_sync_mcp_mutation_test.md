@@ -1,7 +1,7 @@
 # cm_label_sync_mcp_mutation_test.sh — the §1.1 proof that no MUTATING tool is auto-approved and the protocol version stays pinned
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:38:00Z |

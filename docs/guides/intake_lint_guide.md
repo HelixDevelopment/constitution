@@ -1,7 +1,7 @@
 # Intake lint guide — `intake_lint.py` for a batch of workable items
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-16T20:40:00Z |
@@ -86,7 +86,7 @@ follow it: it is reported as XREF-DANGLING with `(non-ASCII digits)`.
 ## Finding codes and how to fix each
 
 | Code | Meaning | Fix |
-|---|---|---|
+| --- | --- | --- |
 | XREF-DANGLING | an id of this tracker in the title or description does not exist | correct the id, or, if it belongs to another tracker or a vehicle, declare it on a `Foreign ids (<where>): A, B` line |
 | XREF-LABEL | `<id> (<label>)`: no significant word of the label is in the target's title, or more than a third of the label's significant words occur nowhere in the target's title or description | the label names a different item or an anchor; fix the id or the label |
 | XREF-UNLABELLED | an id of another existing item, written without a label, in a clause that shares no significant word with the target's title (the Duplicate check line and a `Stale obsolete_details row` note are judged by the DUP and OBSOLETE checks instead; a Foreign ids line is never read for references) | add a label `<id> (<what it is>)`, or fix the id |
@@ -110,7 +110,7 @@ follow it: it is reported as XREF-DANGLING with `(non-ASCII digits)`.
 ### BODY-SYNC header keys
 
 | Key | Must equal |
-|---|---|
+| --- | --- |
 | Status, Type | `**Status:** <status>`, `**Type:** <type>` (always present) |
 | Severity, Created-By, Assigned-To | `**<Key>:** <column>` when the column is set; absent when it is empty |
 | Reproduction | the engine's line built from the reproduction columns; absent when the state is UNSET |
@@ -124,7 +124,7 @@ follow it: it is reported as XREF-DANGLING with `(non-ASCII digits)`.
 ## Exit codes
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | no finding (or `--embeddings` printed) |
 | 1 | findings |
 | 2 | usage error: no selection, an unknown `--skip-check` code, `--repo-root` not a directory |

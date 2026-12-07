@@ -1,7 +1,7 @@
 # bootstrap.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:10:00Z |

@@ -1,7 +1,7 @@
 # Release pipeline — eight phases, the evidence gate, and the publish read-back
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:24:33Z |
@@ -39,7 +39,7 @@ within a day: three commits landed in `release_all.sh` and the file grew from 10
 re-run it:
 
 | What was stale | Previous revision | Now |
-|---|---|---|
+| --- | --- | --- |
 | Every `release_all.sh` line citation | `:197` for the reused-tag refusal, `:909` for the validation refusal, `:964-988` for the publishers | the code moved; the reused-tag refusal is `:220`, the validation refusal `:1465`, the publishers `:964-1330` |
 | **A whole mechanism: the FULL-versus-PROVISIONAL evidence gate** | absent from the document entirely | `require_full_release_evidence` (`:367`), called at `:1469`; drawn as §2 below |
 | **A whole mechanism: the publish read-back** | "`200/201` → PASS" | a create's status is no longer the verdict; every release-object platform is read back and judged (`:650`), drawn as §4 below |
@@ -141,7 +141,7 @@ pattern — a consuming project without the tooling skips those steps instead of
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | Phase banners, in execution order | `:469, :1348, :1371, :1445, :1475, :1499, :1534, :1609` |
 | Version derivation refuses rather than guesses | `:178` (no tag matches the prefix), `:190` (`-dev-` group not dotted digits), `:216` (`--publish-only` names no existing tag) |
 | `bump_version` — the decimal carry | `:194-201` |
@@ -236,7 +236,7 @@ flowchart TD
 ### The two halves, and who may write them
 
 | Half | File | Written by | Anchors |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | §11.4.40 heavy retest | `docs/qa/release-evidence/retest-latest.json` | `record_retest_pass`, called **only** after `run_full_suite.sh --include-heavy` exited 0 (`:359-364`, call site `:1459`); or imported from a finished log by `--record-retest-evidence` (`:440-466`) | §11.4.40, §11.4.236 |
 | §11.4.185 manual QA | `docs/qa/release-evidence/manual-qa-latest.confirmed` | **a human only.** The engine prints the exact command and never writes the file (`:1419-1422`, `:403`) | §11.4.185 |
 
@@ -331,7 +331,7 @@ verdict branches on (`:1639-1662`).
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | `rec` — one verdict line per target, kept in two arrays | `:545-549` |
 | Targets come from config rows or the git remotes; an unmappable remote is reported, not dropped | `add_target` `:238-244`, `url_host_slot` `:245-272`, `derive_from_remotes` `:273-313` |
 | A target is "usable" only with its token variable set; codecommit needs `aws` | `want_platform` `:136-141`, `tok_state` `:321-325` |
@@ -413,7 +413,7 @@ sequenceDiagram
 ### The five checks, and the verdict each can produce
 
 | Check | Contradicted ⇒ | Not checkable ⇒ |
-|---|---|---|
+| --- | --- | --- |
 | Tag matches exactly (a different tag is a different release) | `FAIL` | `UNCONFIRMED` if the field is absent |
 | Not a draft (a draft is not released, whatever the status said) | `FAIL` | `UNCONFIRMED` where the provider has no draft field |
 | Body non-empty, and within `len < sent*0.5` or `len > sent*2+4096` | `FAIL` (empty or off-band) | `UNCONFIRMED` if what was sent cannot be measured |
@@ -428,7 +428,7 @@ a check `UNCONFIRMED` rather than invented.
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | The rule, and the three ways a status code lies | `:606-621` |
 | Verdict vocabulary and its defaults — `RB_VERDICT` starts `UNCONFIRMED`, never `PASS` | `:626-629`, `:651-653` |
 | Bounded, opt-in retries so propagation lag is not a false FAIL (§11.4.201(1)) | `RB_TRIES`/`RB_DELAY` `:623-625`, loop `:639-648` |

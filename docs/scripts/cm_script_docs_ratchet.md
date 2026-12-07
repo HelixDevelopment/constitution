@@ -1,7 +1,7 @@
 # gates / cm_script_docs_ratchet.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T20:56:39Z |

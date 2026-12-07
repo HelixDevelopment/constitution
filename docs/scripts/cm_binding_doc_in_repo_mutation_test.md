@@ -1,7 +1,7 @@
 # cm_binding_doc_in_repo_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -46,7 +46,7 @@ scripts/gates/cm_binding_doc_in_repo_mutation_test.sh.sh
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every sub-case behaved as required |
 | 1 | at least one sub-case did not — the gate is not proven load-bearing |
 

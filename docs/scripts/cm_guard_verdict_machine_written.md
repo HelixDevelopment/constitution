@@ -1,7 +1,7 @@
 # cm_guard_verdict_machine_written.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:01:38Z |
@@ -34,7 +34,7 @@ scripts/gates/cm_guard_verdict_machine_written.sh --db path/to/store.db --root .
 
 ## What it checks
 | Check | Obligation |
-|---|---|
+| --- | --- |
 | `C1` | the `verdicts` DDL carries a CHECK pinning `written_by` to the literal `'harness'` |
 | `C2` | no stored row is anything but `written_by='harness'` |
 | `C3` | on a private **copy** of the store, an INSERT with `written_by='hand'` is REFUSED by the database |

@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:44:40Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-07T15:44:40Z |
 | **Status** | active |
@@ -31,7 +31,7 @@ Two independent findings, both measured (not read off a doc):
    Filling the five logins therefore does **not** turn this gate green.
 
 | # | Question | Answer |
-|---|---|---|
+| --- | --- | --- |
 | 1 | How many Claude slots exist? | **1** — `anthropic`, OAuth, 7.0 h of access life left |
 | 2 | How many Kimi slots exist? | **1 slot name**, credential **dead** 49.9 d (refresh dead 19.9 d) → effectively **0** |
 | 3 | Is `pi-multi-account` live? | **Yes** — 1.29.0, writing `provider-failover-debug.log`, rotation = 8 members |
@@ -46,7 +46,7 @@ Two independent findings, both measured (not read off a doc):
 (§11.4.10):
 
 | Entry | Type | Expiry (measured 2026-12-07T15:40Z) |
-|---|---|---|
+| --- | --- | --- |
 | `anthropic` | oauth | 2026-12-07T22:41:54Z — **valid, 7.0 h left** |
 | `kimi-coding` | oauth | 2026-10-18T17:56:51Z — **EXPIRED 49.9 d** |
 | `fcm-kilo`, `fcm-openrouter`, `fcm-nvidia`, `fcm-groq`, `fcm-cloudflare`, `deepseek` | api_key | n/a (pay-per-token) |
@@ -183,7 +183,7 @@ fall back to the volatile token (`index.ts:2435-2454`).
 So the two installed tools are complementary failures for Claude:
 
 | Tool | Claude identity basis | Outcome |
-|---|---|---|
+| --- | --- | --- |
 | `pi-multi-account` | `tok:<access>` (per-token) | duplicate **re-logins accepted** — a false *negative* (unsafe) |
 | `pi-msub` | none available → `UNDETERMINED` | pool **never certifiable** — a false *BLIND* (honest, but not a PASS) |
 
@@ -196,7 +196,7 @@ Read against `normalizeConfig` in `index.ts` — the parser the extension actual
 schema. **All 9 fields are read. None is ignored. No change was made to the file.**
 
 | Field | Read at | Effective value (measured) |
-|---|---|---|
+| --- | --- | --- |
 | `enabled` | `index.ts:1862` | `true` |
 | `autoContinue` | `index.ts:1863` | `true` |
 | `resumeAfterAllAccountsRecover` | `index.ts:1864` | `true` |
@@ -239,7 +239,7 @@ OAuth slots by name (`classifyProvider` `index.ts:2564-2565`; `slotId`/`slotInde
 `index.ts:2592-2610`), so only these names participate in rotation:
 
 | Provider | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Claude | `anthropic` ✅ present | `anthropic-account-2` | `anthropic-account-3` | `anthropic-account-4` | `anthropic-account-5` |
 | Kimi | `kimi-coding` ⚠️ present but **dead** | `kimi-coding-account-2` | — | — | — |
 
@@ -252,7 +252,7 @@ per OAuth family** (`index.ts:6388-6401`) and only re-registers the *next* spare
 successive logins:
 
 | # | Action | Slot name it fills | Verify after |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `/multi-account status` — record the baseline (`Registered login slots`, `Rotation`) | — | itself |
 | 1 | `/login` → choose **`kimi-coding`** (re-login; the current token is dead both halves) | `kimi-coding` | `/msub capture kimi-1 --provider kimi-coding` then `/msub verify` |
 | 2 | `/multi-account rediscover` → registers `kimi-coding-account-2` | — | `/multi-account status` — confirm the new slot is listed |

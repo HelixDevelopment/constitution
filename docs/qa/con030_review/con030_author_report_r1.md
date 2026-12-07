@@ -1,7 +1,7 @@
 # CON-030 vehicle report
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:17:32Z |

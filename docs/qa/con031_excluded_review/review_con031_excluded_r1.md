@@ -1,7 +1,7 @@
 # CON-031 excluded-list vehicle: independent review, round 1 of at most 5
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 > Archived 2026-11-05 at the landing of vehicle/con031-excluded on main, copied unchanged from the session scratchpad except for bracketed corrections marked "corrected at landing". Local scratch paths in the text are not part of the repository. Item ids in this file are the vehicle ids; on main they are: CON-064/CON-070 -> CON-083, CON-065/CON-071 -> CON-084, CON-066/CON-072 -> CON-085, CON-067/CON-073 -> CON-086; follow-ups FU-1 -> CON-087, FU-2 -> CON-088, FU-3 -> CON-089, FU-4 -> CON-090, X2 -> CON-091.
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Date | 2026-11-05 |
 | Reviewer | Claude Opus 5.5 (subagent). Reasoning effort could not be set or read on this dispatch path (§11.4.231(F.2)); no effort level is claimed |
 | Anchors | §11.4.209 substrate, §11.4.142 universal review, §11.4.276(G) round budget, §11.4.235(D) finding layers |
@@ -38,7 +38,7 @@
 ## 1. Verdict per slice
 
 | Slice | Commits | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 new test `test_parse_mutation.sh` | 4db86ed6 | GO-with-follow-ups | F5 (7 of my 10 mutants survive), F6 |
 | S2 manifest rows and notes | 485c341d, cd1e55ee | GO-with-follow-ups. Fix F1 before the operator accepts the lock (O1) | F1, F7, F12 |
 | S3 triplet refusal order | 322c25ef | GO | none |
@@ -51,7 +51,7 @@
 Severity uses the §11.4.276(G.2) set {critical, important, minor, nit}. "Layer" is the §11.4.235(D) `finding_layer`.
 
 | Id | Slice | Layer | Severity | Finding and evidence | Action |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | F1 | S2 | process-doc | important | The changed note of row 17 says `render_keys_ref.py` is "used as an oracle by test_render_keys_red.sh". Nothing executes it. The test assigns `REFKEY="$HERE/lib/render_keys_ref.py"` (line 75) and only runs `[ ! -f "$REFKEY" ]` (lines 323 to 326). `"$REFKEY"` appears once in the file. Control: the eight other oracle rows are each run by their tests (`python3 ... "$VAR"` appears 2 to 10 times per test). The oracle was run once, by hand, to make the `fixtures/render_keys/*/key_*.json` files (fixtures README line 115). This is the same class cd1e55ee fixed for three notes (a weak reference counted as use); the author's sweep did not catch this member | Before O1, change the note to say what is true, for example: "oracle: generated the key fixtures under fixtures/render_keys/; test_render_keys_red.sh only checks that it exists; no unit runs it". Register a follow-up: have a test run the oracle against the fixtures, so the fixture keys stay grounded in a live computation (FU-2) |
 | F2 | S4, S6 | process-doc | important (landing step) | The vehicle ids CON-070 to CON-073 collide. On main `efe2cc6c`, CON-071 and CON-072 are the landed redpin items (dash `shift`, vendored RB-05 mock), CON-073 to CON-082 are landed, and CON-070 is reserved by the CON-030 vehicle (it is absent on main). The engine's `nextID` (crud.go:444) returns max+1 and never fills gaps, so on main today the next free ids are CON-083 to CON-086 | Re-mint at landing through the engine on the merged database (L1). Do not take either side of the binary database |
 | F3 | S6 | process-doc | important (landing step) | add/add conflict on `docs/qa/con071_reproduction_2026_11_05.txt`. Main's file is the redpin CON-071 evidence (`multitrack_sessions.sh`, dash). The vehicle's file is the triplet evidence. Taking one side deletes the other's reproduction evidence (§9.2, §11.4.292) | Keep main's file unchanged. Rename the vehicle's three files to the re-minted ids (L2) |
@@ -69,7 +69,7 @@ Severity uses the §11.4.276(G.2) set {critical, important, minor, nit}. "Layer"
 Findings outside the vehicle's diff (not counted against it; recommended as tracked items):
 
 | Id | Layer | Severity | Finding | Action |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | X1 | test-instrumentation | important | `scripts/lumen/tests/test_gen_lumenignore.sh` FAILs in every full-suite run on every host. Its fallback looks for the binary under `$HOME/.claude-shared/...`, and the runner gives each unit a sandbox `HOME`; `LUMEN_BIN` is not in the runner's environment base. It then prints "SKIP: lumen binary not found" but exits 2, which `judge()` records as FAIL `rc_2`. Measured: sandbox `HOME` without `LUMEN_BIN`: rc 2 in 0 s; with `LUMEN_BIN` set: rc 0, 4 checks PASS. So the default coverage that row 31 (`fake_ollama.py`) claims exists only with `--env-extra LUMEN_BIN`. No tracker item covers this today | Register an item: the test must print what it does (FAIL naming the prerequisite, per O3), and the runner must pass `LUMEN_BIN` or resolve it in a preflight (FU-3) |
 | X2 | process-doc | minor | The two orphan copies under `scripts/fastcycle/lib/` (see O2) are not only reworded: `dec23_key_ref.py` there computes a different key. For `mr_good_killed_reuse/put_envelope.json` the used copy (`tests/lib`) prints `dc6819b0...`, the orphan prints `4b6e4fc0...` (canonical JSON instead of U+001F-joined fields). The product `gates/mutation_reuse.py` uses U+001F-joined fields, like the used copy. The commit that added the orphans (a925a8da) says the libraries "were genuinely absent from disk despite an earlier evidence log claiming them shipped -- authored from scratch"; they were present in `tests/lib/` since e41f3b27, and the test reads only `$HERE/lib` | Operator decision O2 |
 | X3 | process-doc | minor | The author's note on the engine: `workable-items update` records an evidence path but no sha256, while §11.4.294(C) asks for both. I found no tracker item for it on main | Register an item (FU-4) |
@@ -115,7 +115,7 @@ The fix moves the existence check after the mode decision. The mode decision onl
 Content: the reproduction records are complete and honest. CON-071 has a RED and a GREEN on the same command, target and signature (§11.4.292(E)). CON-072 records a toggle experiment and says it is evidence, not a fix. CON-073 says `root-cause-unconfirmed`. The ids must be re-minted (F2, F3). Re-mint plan:
 
 | Vehicle id | Type | Proposed id on main (if nothing else lands first) | Evidence file after rename |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CON-070 | Task | CON-083 | none |
 | CON-071 | Bug | CON-084 | `docs/qa/con084_reproduction_2026_11_05.txt` |
 | CON-072 | Bug | CON-085 | `docs/qa/con085_reproduction_2026_11_05.txt` |
@@ -139,7 +139,7 @@ In each item, record "first minted in the vehicle as CON-064..067, then CON-070.
 - **Codegraph and lumen exit codes**, measured in this review with the operator's PATH and a sandbox `HOME`:
 
 | Unit | rc | Time | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/codegraph/tests/test_codegraph_mcp.sh` | 0 | 79 s | 9 of 9 cases pass |
 | `scripts/codegraph/tests/test_mcp_readonly.sh` | 0 | 119 s | 14 of 14 pass |
 | `scripts/codegraph/tests/run_scope_tests.sh` | 0 | 361 s | cases and 18 mutations pass, determinism PASS; `CODEGRAPH_RUNNER_DIST` was not set, it was resolved through `--resolve-dist` |
@@ -154,7 +154,7 @@ In each item, record "first minted in the vehicle as CON-064..067, then CON-070.
 `git merge-tree` of `cd1e55ee` and `efe2cc6c` (merge base `ecfe4325`) gives 5 conflicts. The manifest merges cleanly.
 
 | File | Kind | Resolution without loss |
-|---|---|---|
+| --- | --- | --- |
 | `docs/workable_items.db` | binary | take main's database and re-register the four items with the engine (L1) |
 | `docs/Issues.md`, `docs/Issues_Summary.md` | content | regenerate from the database after L1 |
 | `docs/qa/con071_reproduction_2026_11_05.txt` | add/add | keep main's file unchanged; the vehicle's three files are renamed (L2) |

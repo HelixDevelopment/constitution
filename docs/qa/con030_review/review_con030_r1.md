@@ -1,7 +1,7 @@
 # Independent review: CON-030 vehicle (round 1 of max 5)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -29,7 +29,7 @@
 - [Evidence (this session)](#evidence-this-session)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed | vehicle/con030 head da9d4253c40a75ea1c4d2d2b8176933221616150 (parent ef18fea), from con030.bundle |
 | Integration check | merged onto real main 8e496db in a throwaway clone (merge 8a75800): clean; main did not touch the three files |
 | Reviewer | independent subagent, Opus 5.5 (effort not settable or readable on this dispatch path, so not claimed, section 11.4.231(F.2)) |
@@ -64,7 +64,7 @@
 Reproduced (fixture `exp/root2`, two plain-named submodules: `plainb` on branch `feat(x)`, `plaint` at tag `v1(beta)`; status lines ` <sha> plainb (heads/feat(x))` and ` <sha> plaint (v1(beta))`):
 
 | engine | sub_paths | topology gaps | full run `--include-heavy` | run `--allow-topology-gaps` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | parent ef18fea | `['plainb','plaint']` | 0 | rc 0, `RESULT: PASS-FULL` | rc 0, PASS-FULL |
 | head da9d425 | `['plainb (heads/feat(x))','plaint (v1(beta))']` | 2 bogus "recorded commit ... is not in its object store" | rc 9, `REFUSED-TOPOLOGY` | rc 1, `RESULT: FAIL (identity changed during the run ...)` |
 
@@ -89,7 +89,7 @@ Measured false: a hand-written `.gitmodules` with `path = "nl\nx"` plus a gitlin
 Control-needled census (positive needle: `"submodule", "status"` in the engine = 3 hits, and `--get-regexp` hits in run_full_suite.py and repo_verify.py found; negative needle = 0 files). Members of the same class (whitespace tokenising of git output whose field may be a submodule name or path):
 
 | location | shape | measured effect |
-|---|---|---|
+| --- | --- | --- |
 | progressive/validate_submodule.py:60 | `l.split()[1]` on `-` status lines | crafted `--status-file` with orphan `x y` and declared `x`: PASS (false); control `zz`: FAIL (instrument sees). With real git output: false FAIL for a spaced uninitialised path. |
 | scripts/gates/cm_hub_engine_no_ownorg_nesting.sh:68 | `--get-regexp` + `awk '$2 ~ /^submodules\//'` | extraction drops `submodules/my engine` silently (only `submodules/plain` emitted), so that submodule would not be inspected: potential false PASS; gate end to end UNCONFIRMED |
 | scripts/gates/cm_gitlink_on_remote.sh:55, :57 | `ls-tree` / `ls-files -s` + awk `$4` as path | path truncated at the first space (UNCONFIRMED end to end) |
@@ -129,7 +129,7 @@ The full mutation file on the head: 97 of 98 killed, `R2` SURVIVED (shard 2). R2
 R2 is not equivalent. `tree_state()` also hashes ignored files and file contents, which the quick identity does not. Direct probe (`rv030.glpGPU/r2probe.EO8p`, head engine, a suite writes `out.dat`):
 
 | engine | `out.dat` untracked | `out.dat` listed in `.gitignore` |
-|---|---|---|
+| --- | --- | --- |
 | head, unmutated | rc 1, FAIL (tree changed; identity changed) | rc 1, FAIL (repository tree changed) |
 | head + R2 | rc 1, FAIL (tree changed; identity changed) | **rc 0, `RESULT: PASS-FULL`** |
 
@@ -151,7 +151,7 @@ The evidence logs cited by the author report carry no sha256, and the tracker en
 **Whole mutation file** (head, 98 mutants, 7 parallel shards, each shard its own `HOME`/`TMPDIR` from mktemp and its own baseline):
 
 | shard | mutants | killed | survived | rc | log sha256 |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 0 (M30a-M30d) | 4 | 4 | 0 | 0 | fdc80d8028ab01b19bffaaf634f254f7c6cd6c52ffde2ed912e8ba9505dc18e3 |
 | 1 | 16 | 16 | 0 | 0 | ff3c891b8a79904e04f6c225cefd8f6739e108321a2b5f7047be99fe3d467bd1 |
 | 2 | 16 | 15 | 1 (R2) | 1 | 3f8aded8449bc9b8c24777a548785e041c9a2bf5a8d38bc4dc301081e977dcf0 |
@@ -166,7 +166,7 @@ R2 re-run alone: head 2/2 SURVIVED, parent 1/1 SURVIVED (logs `r2_head1.log`, `r
 **Reviewer mutants of my own** (section 11.4.194(6)(d); applied one at a time to a copy of the head engine, then the head self-test run against it):
 
 | id | change | result |
-|---|---|---|
+| --- | --- | --- |
 | RA | `[0-9a-f]{40,64}` -> `[0-9a-f]{40}` | SURVIVED 247/0 (F6) |
 | RB | `sub_paths`: drop the `parsed[0] != "-"` filter | SURVIVED 247/0 (F6, near-equivalent) |
 | RC | describe group made greedy | killed (1 FAIL, `parse_sub_status` table) |
@@ -185,7 +185,7 @@ The head's `tests/test_run_full_suite.sh` run against the PARENT engine (`FSR_RU
 Root of all scratch work: `/home/milosvasic/.cache/claude-tmp/rv030.glpGPU` (throwaway clones `parent`, `head`, `merged`; fixtures under `exp/`; driver scripts under `drv/`; logs under `logs/`). Input bundle `con030.bundle` sha256 `a33c05ca4464a9b6019cabece0f3ed47bbd3b403f93ebb1a9b0d1488958d95fe`.
 
 | file (under rv030.glpGPU/logs) | result | sha256 |
-|---|---|---|
+| --- | --- | --- |
 | selftest_parent.log | passed=239 failed=0, rc=0 | fb2b2b0bd4e9bc184ed11371ee7c37fb2b5c572b15801ccd57fa9e8e0c89e277 |
 | selftest_head.log | passed=247 failed=0, rc=0 | e7032e8179dd9010ddfe5a0d375105992f6b2946881628d0c489107c3986fdb0 |
 | selftest_merged.log | passed=247 failed=0, rc=0 | 1b95c4a91e71917750bee5174dda0246c6b1990c70fae676547cde206cadffcd |

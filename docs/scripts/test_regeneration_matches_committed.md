@@ -1,7 +1,7 @@
 # `test_regeneration_matches_committed.py` — committed outputs vs a fresh regeneration
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

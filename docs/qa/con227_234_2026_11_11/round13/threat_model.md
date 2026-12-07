@@ -1,7 +1,7 @@
 # CON-234 class, round 13: the network-spawn gate as a byte pin plus a positive-shape analyser
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Round | 13, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO; each round past 5 structural, with a fresh fixer and a fresh reviewer) |
 | Review answered | the round-12 review (NO-GO; F1 critical source-defect, F2 important test-instrumentation, F3 important process-doc; observations O1 to O3), reviewer scratch file `review_fix227_r12.md`, sha256 `18876cf4e1b27c29af188aaf8083e1cc66f604863332650e025367db9e12c2ac` |
 | Base | `dd095a3f` (round 12) |
@@ -46,7 +46,7 @@ failed review on the same class: a deny-list over an open language misses member
 changes what the gate decides:
 
 | Layer | What it decides | What it proves | What it does not prove |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1. Byte pin (`tests/release/netgate_pin.tsv`, `netgate --pin`) | the bytes of every release file equal the reviewed bytes: file sha256 and line count (F), every line's normalised key and exact-byte sha16 (L), every invocation site with its class (S), every awk and sed program text (P), every name a script writes (N) | an unreviewed change to a release file is a finding, whatever it is (a trailing space included); this is the only layer that is default-deny in the literal sense | that the reviewed bytes are safe; that the reviewer read the pin-diff |
 | 2. Positive-shape analyser (`Parser`, `Gate`) | every construct is inside the closed feature set the release files use, and every command is one of a closed set of shapes (section 3) | the pin cannot be regenerated over a file the analyser refuses (`pin-regen` refuses on any finding, on a name of `DANGER_NAMES` other than `IFS`, and on no invocation); a fixture outside the shapes is a finding with an empty PATH and with a normal PATH alike | that bash reads every accepted construct the way the parser reads it (the controls are a finite set, §11.4.118); anything that arrives as run-time data (section 5) |
 | 3. Runtime recorders (`test_channel_census.sh` part 3, the C48/L2/29 cases of the suites) | every program a test run starts is recorded with its arguments and environment | on the paths the tests execute, no child outside the allow-list gets a credential or an unlisted name | anything on a path no test executes |

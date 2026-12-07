@@ -8,7 +8,7 @@ flaky."
 ## Scenarios
 
 | Dir | verdicts (oldest-first) | minority | expected |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `fl_good_flagged_within_10/` | P F P F P F P F P F | 5 | FLAKY, quarantined, cache-excluded |
 | `fl_negctrl_deterministic_never_flagged/` | P P P P P P P P P P | 0 | STABLE, cache-eligible |
 | `fl_boundary_one_dissent_stable/` | P P P P P P P P P F | 1 | STABLE (below the >= 2 threshold) |

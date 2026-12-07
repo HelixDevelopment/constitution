@@ -1,7 +1,7 @@
 # Follow-ups proposed by the drift-seam fix (2026-11-16)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -11,7 +11,7 @@ Placeholders only (`CON-PENDING-*`); the lander re-mints them through the engine
 tripwire, third_party, superspec, badge, allowlist, drift).
 
 | Placeholder | Type | Proposal | Dedupe result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | (none, link) | - | Audit F5 (stale env-allowlist rows HI_I/HI_U, uncovered XDG0) is a recurrence of CON-144 (Ready for testing, not terminal): LINK only, no reopen (§11.4.214 open-original). The symptom itself was already repaired on main by 1c248515 (PR-0 v3); this change adds the missing landing seam. | CON-144 (link), CON-188 (same symptom class, Queued: link) |
 | (none, link) | - | Audit F6 (stale README badge row) duplicates the badge part of CON-379 (Queued): LINK. Symptom repaired by 1c248515; the seam is this change. | CON-379 (link) |
 | CON-PENDING-pr-path-drift-seam | Task | The pull-request landing path (§11.4.297, GitHub merges such as PR #7 to #11) does not pass through `land_vehicle.sh publish`, so the new step-6b drift checks do not run there. Commit 1c248515 says the consumer kit's `pr_ci_green.sh` runs both checks; that tool is not in this repository (UNCONFIRMED here). Decide whether the repository needs its own PR-side check entry point. | no hit |

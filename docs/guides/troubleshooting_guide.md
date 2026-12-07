@@ -1,7 +1,7 @@
 # Troubleshooting Guide - installer, updater, hooks, extensions
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T10:30:00Z |
@@ -26,7 +26,7 @@ Start with the exit code, then the last message printed. Backups are in `.consti
 ## Installer (`install_constitution.sh`)
 
 | Symptom | Exit | Cause | Fix |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | "needs bash 4.4" | 3 | older bash (macOS ships 3.2) | install a newer bash, run `bash install_constitution.sh` with it |
 | "not a git repository" | 3 | no repo | `git init` yourself or pass `--git-init` |
 | refuses the target | 3 | the directory is the constitution repository itself | run it in your own project; if your project only uses the constitution and has its own `Constitution.md`, add `--not-constitution-repo` |
@@ -45,7 +45,7 @@ Start with the exit code, then the last message printed. Backups are in `.consti
 ## Updater (`update_constitution.sh`)
 
 | Symptom | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | exit 3 "local changes" | submodule dirty | commit or stash inside `submodules/constitution` |
 | exit 3 unpushed | HEAD on no remote branch or remote tag | push or go back to a published commit |
 | exit 3 diverged | target is not a fast-forward | never forced; choose a descendant tag/ref |
@@ -66,7 +66,7 @@ Start with the exit code, then the last message printed. Backups are in `.consti
 Exit codes: 0 ok, 1 failure, 2 usage, 3 refused by policy, 5 verification failed. Run `doctor` first.
 
 | Symptom | Fix |
-|---|---|
+| --- | --- |
 | `verify` exit 5 after a fresh clone | expected: local state records are git-ignored; re-consent each entry with `enable <id> --yes` |
 | installed tree missing in a clone | `_installed/` is git-ignored; reinstall with the pins in the lock |
 | journal present, `add`/`remove` refuse | an interrupted run left a journal that does not validate; a person must inspect and delete it |

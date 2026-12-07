@@ -1,7 +1,7 @@
 # covenant_propagation_mutation_engine.sh — the §1.1 harness shared by all 111 propagation mutation tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:35:00Z |

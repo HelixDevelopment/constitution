@@ -1,7 +1,7 @@
 # Independent re-review, round 2: vehicle/census-safe (head bc788b7)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 - [9. Verdict](#9-verdict)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | independent subagent, Claude Opus 5.5 (claude-opus-5-5); effort not settable or readable on this dispatch path, so no effort is claimed (11.4.231(F.2)) |
 | Date | 2026-11-05 |
 | Round | 2 of R_max 5 (11.4.276(G)) |
@@ -36,7 +36,7 @@
 ## 1. What was run (this session)
 
 | Run | Tree | Result |
-|---|---|---|
+| --- | --- | --- |
 | tests/gates/test_gate_env_census_jq_regions.sh | head | rc 0, `== 45 passed, 0 failed ==` (G1..G5, W1, W2 all PASS) |
 | same test file, census of dbe1b65 (= 2f04959, cmp: no diff) | old order | rc 1, `== 40 passed, 5 failed ==`, FAIL exactly G1 G2 G3 G4 G5 (RED on the old order, as the author states) |
 | same test file, census of main (cb31e32 = feacc50 = 8e496db, md5 identical) | main | 30/15: A1..A6b, M9, W1, W2 fail (the intended widening); G1..G5 PASS on main (main fires them, so the round-1 regression was real and is now gone) |
@@ -61,7 +61,7 @@ Instrument errors of mine, found and discarded: (1) a first F7 measurement used 
 ## 2. Status of the round-1 findings
 
 | Id | Round-1 class | Status in round 2 | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | important, source-defect | **Fixed** for the shapes tested. The RE_OWNER_ASSIGN / RE_OWNER_READ checks now run before the whole-line nonjq / file checks. G1..G5 RED on the old order, GREEN now; G5 end to end FAILs on the head and on main, PASSes on dbe1b65. But the proving guard pins only `NAME=` at line start and `read`: see N1. | section 1 |
 | F2 | important, source-defect | **Fixed.** W1 kills RM8, W2 kills RM14. | section 1 |
 | F3 | important, test-instrumentation | **Fixed.** KNOWN-FAIL requires rc 1, exactly one UNCOVERED row, that row a jq-env row of cm_killpg_pgid_guard.sh, and no UNRESOLVED-SOURCE; anything else is a FAIL. RM3 (rc 2) and RM2 (rc 2) now FAIL on the case itself. Residual, accepted: the census keeps one jq-env row per file, so a second jq-env false positive in that same file would hide inside the known one. | section 1 |
@@ -82,7 +82,7 @@ Severity per 11.4.276(G.2); layer per 11.4.235(D).
 Reviewer mutant RN1: in RE_OWNER_ASSIGN, `(?:^|[\s;&|(])` -> `(?:^|[;&|(])` (a name preceded by whitespace is no longer an assignment owner). The jq-region suite stays at `45 passed, 0 failed`. The mutant changes behaviour in exactly the F1 direction: with RN1 the probes
 
 | Probe | main | head | RN1 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | FN1 `local P='env \| keys'; awk 1 f` then `jq -n "$P"` | fire | fire | **quiet** |
 | FN2 `export P='$ENV'; sed -n 1p f` then `jq -n "$P"` | fire | fire | **quiet** |
 | FN3 `declare -r P='env \| keys'; grep -q x f` then `jq -n "$P"` | fire | fire | **quiet** |
@@ -109,7 +109,7 @@ A stronger guard for the whole F1 class (suggestion, not required): a differenti
 Because the assignment check now runs before the interpreter check, any `NAME=` before a quoted region is a variable owner, including an awk `-v` option and an env prefix of an interpreter. Such a NAME is never `$NAME`-expanded, so the region is armed (by design for never-expanded variables, A5b). Probes, each in a file that also runs `jq --version`:
 
 | Probe | main | r1 | head |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | FP1 `awk -v re='^(sudo\|env\|time)$' '$1 ~ re' f` | quiet | quiet | **fire** |
 | FP2 `PAT='env\|x' awk 'BEGIN{print ENVIRON["PAT"]}'` | quiet | quiet | **fire** |
 | FP3 `env PAT='^(env\|nice)$' sed -n p f` | quiet | quiet | **fire** |
@@ -123,7 +123,7 @@ These are FAIL-bluff shapes (11.4.201(1)): the gate would refuse a correct file.
 Round 1 rated F7 on two shapes. Probing more widely, the glue hides the environment dump on ordinary jq lines that carry any earlier quoted text:
 
 | Probe | main | r1 | head | head + separator |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | J1 `jq --arg k 'v' -n 'env \| keys'` | quiet | quiet | quiet | fire |
 | FN5 `jq -n --arg a 'b' --arg c 'd' 'env \| keys'` | quiet | quiet | quiet | fire |
 | FN9 `jq -n "$(printf '%s' 'env \| keys')"` | quiet | quiet | quiet | fire |
@@ -143,7 +143,7 @@ F5, F6, F7, N2 and the two author-admitted shapes (R2 `"${JQ:-jq}" -n '$ENV' | s
 ## 4. Reviewer mutants (round 2; none is in the author's set)
 
 | Id | Change (head census) | Run | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RN1 | RE_OWNER_ASSIGN `(?:^\|[\s;&\|(])` -> `(?:^\|[;&\|(])` | jq-region | **survives** 45/0; behaviour: FN1..FN3 quiet (N1). Killed by drafted G6/G7/G8 |
 | RN2 | RE_OWNER_READ check moved back after the nonjq check | jq-region | killed by G2 |
 | RN3 | `_armed` var: also require the name to be expanded somewhere | jq-region | killed by A5b |

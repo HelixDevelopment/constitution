@@ -1,7 +1,7 @@
 # cm_unreferenced_gate_bound_or_retired_mutation_test.sh — the §1.1 proof that a retirement CITATION is what stops delete-names-to-lower-the-count
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:17:00Z |

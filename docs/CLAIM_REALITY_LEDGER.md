@@ -1,7 +1,7 @@
 # Claim-vs-reality ledger — every capability this repository advertises
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:00:00Z |
@@ -39,7 +39,7 @@ claim's challenge and its risk class and claims nothing about a live verdict.
 ## 2. The ledger
 
 | Claim (README badge) | Advertised on | Bluff type | Severity | Challenge (repository path) | Tracker item |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Version | README badge row | doc-vs-code-drift | major | scripts/badges/compute_badges.sh | - |
 | Anchors | README badge row | doc-vs-code-drift | major | scripts/badges/compute_badges.sh | - |
 | Groups | README badge row | doc-vs-code-drift | minor | scripts/badges/compute_badges.sh | - |

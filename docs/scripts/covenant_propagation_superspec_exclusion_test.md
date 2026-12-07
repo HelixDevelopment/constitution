@@ -1,7 +1,7 @@
 # covenant_propagation_superspec_exclusion_test.sh — the third-party fixture must be excluded, and the gate must still see real carriers
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

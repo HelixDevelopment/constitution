@@ -1,7 +1,7 @@
 # seam_tier_table.sh — exact-match lookup, and the deliberate fail-open/fail-closed asymmetry
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:44:00Z |

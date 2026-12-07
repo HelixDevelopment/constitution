@@ -1,7 +1,7 @@
 # The /constitution command family
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -42,7 +42,7 @@ It never reimplements them.
 ## How each agent reaches it
 
 | Agent | Entry | Source |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code, bare | `/constitution` | project-scope skill `skills/constitution/SKILL.md`, linked into `.claude/skills/constitution` |
 | Claude Code, namespaced | `/helix:constitution` (also `/helix:default-constitution`) | generated `plugins/helix/commands/constitution.md` |
 | Gemini CLI, Qwen Code | `/constitution` | generated `actions/generated/{gemini,qwen}/constitution.toml` |
@@ -55,7 +55,7 @@ of the shims is owned by `scripts/install_cli_agent_plugins.sh` (not changed her
 ## Subcommands
 
 | Command | What it does |
-|---|---|
+| --- | --- |
 | `status` | layout, constitution dir, project root, pinned commit, latest LOCAL release tag, Jev state |
 | `update [--check\|--dry-run] [--ref REF]` | delegates to `update_constitution.sh`; `--check` is the default; never applies |
 | `doctor` | read-only: layout, registry row, shims, regeneration drift, skill link, hooks, name collisions |

@@ -1,7 +1,7 @@
 # cm_control_needle_required.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:13:20Z |

@@ -1,7 +1,7 @@
 # CON-423 r4: proposed follow-ups (not filed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -10,7 +10,7 @@ Nothing below was filed (brief: no follow-up without a section 11.4.214 dedupe).
 that was run against `docs/workable_items.db` of this checkout and the proposal. The lander decides.
 
 | # | Proposal | Dedupe (section 11.4.214) | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | P1 | The release-entry renderer `scripts/release/render_release_entry.py` has its own fold and its own marker regexes. It accepts `T/B/D later`, `T.B.D later`, `T·B·D`, `T<U+3164>BD`, `D<U+3164>RAFT`, `DR<U+2800>AFT`, small capitals `ᴛʙᴅ` and `T0D0` as marker-free text (it refuses `ⓉⒷⒹ`, `TBD`, `TODO`). The checker's one-scan design (this round) is not applied to the renderer. | Open items whose title or description names the renderer: CON-088, CON-226, CON-231, CON-232, CON-417, CON-420, CON-421, CON-423. None covers marker words split by separators or hidden by fillers. The renderer's DRAFT refusal is finding D5 of CON-423 itself, so this is the SAME defect class as CON-423: per section 11.4.214 it is linked to CON-423 (widen its scope, or record it there as a limit), not minted as a new id. | `green/render_class_probe.txt` in the work directory, copied to `logs/render_class_probe.txt` |
 | P2 | A command with an option that does nothing (`git -x`, `make -`) counts as a job anchor; a target value that is only a target word (`board target`) counts as a target. | No open item on the checker's job or target shape besides CON-423. Same class as CON-423 (the checker accepts a value that names no real job): record as a stated limit of CON-423 (class_inventory.md, Scoped out), not a new id. | reviewer probe `probe_r3.py` on r4: 168 cases, 2 mismatches, exactly these two (`logs/reviewer_probe_r3_on_r4.txt`) |
 | P3 | Without `--root` a path-shaped job counts by shape (`scripts/nonexistent.sh`, `ask/operator`). Every caller that has a checkout should pass `--root`. The job text of CON-423 now does (tracker edit of this round); other callers were not surveyed. | No item on checker callers. Linked to CON-423 (the same rule). | `logs/reviewer_probe_r3b_on_r4.txt` (shape-only block) |

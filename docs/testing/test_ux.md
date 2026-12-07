@@ -1,7 +1,7 @@
 # test_ux.sh — the hermetic `ux` test-type entry point
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T23:35:00Z |
@@ -28,7 +28,7 @@ It does not implement UX assertions of its own. The repository's real UX harness
 `tests/jev_live/run_matrix.sh`, which owns three ux-tagged legs:
 
 | leg | evidence class | what it asserts |
-|---|---|---|
+| --- | --- | --- |
 | `ux.status_snapshot` | GATE-LOGIC | the user-visible status surface (`scripts/jev/jev-status.sh`) prints its title, `Mode:` and `Endpoints:` sections |
 | `ux.credits_line` | LIVE | the status surface reports REAL OpenRouter remaining credits, numeric and NOT negative |
 | `ux.session_banner` | GATE-LOGIC | `scripts/jev/jev-banner.sh` names the active endpoint + rank and they equal the validated ranking's best listed endpoint |

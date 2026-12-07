@@ -1,7 +1,7 @@
 # Incident J7: an unscoped `pkill` in the round-4 fixer's session
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [What round 5 did differently](#what-round-5-did-differently)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Found by | the conductor; recorded as finding J7 of the round-4 review (`scratchpad/review_fix227_r4.md`, section J7) |
 | Round | 4 of the CON-227..234 release-tooling work, vehicle `vehicle/fix227` |
 | Recorded by | the round-5 fixer (Claude Opus 5.5 subagent), 2026-11-11; this fixer did not run the command and did not observe its effect |

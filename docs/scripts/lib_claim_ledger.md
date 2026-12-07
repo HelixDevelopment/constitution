@@ -1,7 +1,7 @@
 # lib_claim_ledger.sh — the one structural parser behind the §11.4.266 claim-vs-reality gates
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

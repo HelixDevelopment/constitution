@@ -1,7 +1,7 @@
 # test_io_trace_build_map_device_safety_r2_regression.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:40:00Z |

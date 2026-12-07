@@ -1,7 +1,7 @@
 # CON-234 round 13 (structural): the network-spawn gate becomes a byte pin plus a positive-shape analyser
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (vehicle fix227, round 13) |
 | Base | `dd095a3f` (round 12, review NO-GO) |
 | Date | 2026-11-13 |
@@ -59,7 +59,7 @@ commit, with `--pin tests/release/netgate_pin.tsv --analyser-only` (fixtures are
 would refuse every one of them).
 
 | Fixtures | Rows | Round-12 gate `dd095a3f` (RED) | Round-13 gate (GREEN) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | the round-12 reviewer, batch 1 (`cases_r1.json`) | 26 | 22 BYPASS, 2 CAUGHT, 2 NO-LEAK | 25 CAUGHT, 1 NO-LEAK |
 | the round-12 reviewer, batch 2 (`cases_r2.json`, `cases_r2b.json`) | 22 | 12 BYPASS, 9 CAUGHT, 1 NO-LEAK | 22 CAUGHT |
 | the fixer, round 13 (`cases_r13_all.json`; RED from the five part files) | 85 | 8 BYPASS, 41 CAUGHT, 36 NO-LEAK | 85 CAUGHT |
@@ -101,7 +101,7 @@ count, rc_net count, loopback, first finding) and the fixture bodies in `tools/c
 ## 4. The six suites, twice
 
 | Suite | Run 1 | Run 2 | Same verdict lines (digits normalised) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | redact (`test_redact_cut.sh`) | rc 0, pass=435 fail=0, 35s | rc 0, pass=435 fail=0, 58s | yes |
 | channel (`test_channel_census.sh`) | rc 0, pass=89 fail=0, 94s | rc 0, pass=89 fail=0, 107s | yes |
 | derive (`test_derive_release_facts.sh`) | rc 0, pass=109 fail=0, 80s | rc 0, pass=109 fail=0, 71s | yes |
@@ -123,7 +123,7 @@ The harness `tests/release/test_release_tooling_mutations.sh` carries the round-
 line matches the property it targets.
 
 | Group | Mutants | What they do |
-|---|---|---|
+| --- | --- | --- |
 | Round-12 gate mutants whose text is unchanged | GN1-GN4, NR1, NR6, NR7, NR10, NR11, NR14, NR17, NR28, NR30 | kept with their round-12 text |
 | Round-12 gate mutants re-applied to the round-13 rule that does the same job | GN5, GN6, NR2-NR5, NR8, NR9, NR12, NR13, NR15, NR16, NR18-NR27, NR23b, NR29, NR32, NR33 | the rule changed shape; the property is the same |
 | The round-12 reviewer's MR5-MR10, re-applied | MR5x, MR6x, MR7x, MR8x, MR10x, MR10y | each re-applied to the round-13 rule; MR1, MR2, MR3 and MR9 are NR27, NR26, NR23 and NR8 (compgen, mapfile, declare -n, sort long options); MR4 is NR22 |
@@ -257,7 +257,7 @@ call the analyser complete: the class inventory says it lists "the members found
 ## 8. Other checks
 
 | Check | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | golden-FALSE, both PATHs | NETGATE layer=pin+analyser invocations=128 network_through_rc_net=51 findings=0 sites=128 findings_lines=0 both_paths=identical | `golden_netgate_*.txt` |
 | census lint, both PATHs | CENSUS invocations=128 rows=124 secret_lines=13 findings=0 both_paths=identical | `lint_*.txt` |
 | shellcheck -S warning | rc 0; version: 0.11.0 files=12 output_lines=0 | `shellcheck.txt` |

@@ -1,7 +1,7 @@
 # scheduled-work-engine — DESIGN
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-02 |
 | Last modified | 2026-09-13T20:27:33Z |

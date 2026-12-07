@@ -1,7 +1,7 @@
 # scripts/gates/cm_extension_declaration_complete_mutation_test.sh — §1.1 paired mutation suite for CM-EXTENSION-DECLARATION-COMPLETE
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T14:58:09Z |
@@ -48,7 +48,7 @@ Every case runs in a disposable `mktemp -d`; the scratch tree is removed on exit
 ## Exit-code contract
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every case behaved as required — every mutant killed, no false refusal |
 | 1 | at least one case did NOT behave as required: a mutant survived, or the gate refused a clean host |
 | 2 | the gate under test is missing, or `python3` is unavailable — a paired suite with no gate proves nothing |
@@ -56,7 +56,7 @@ Every case runs in a disposable `mktemp -d`; the scratch tree is removed on exit
 ## The mutations it plants
 
 | Case | Mutation | Required verdict |
-|---|---|---|
+| --- | --- | --- |
 | T1 | none — golden good | **PASS** (0) |
 | T2 | a required package is physically uninstalled | FAIL citing `DECLARED-NOT-INSTALLED` |
 | T3 | an installed package's declaration row is removed | FAIL citing `INSTALLED-NOT-DECLARED` |

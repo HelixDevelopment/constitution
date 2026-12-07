@@ -1,7 +1,7 @@
 # v74 P2 — Danger Zones and Weak Spots
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:40:22Z |
@@ -56,7 +56,7 @@ instrument discipline notes, because both shaped the result:
 ## Findings, severity-ranked
 
 | # | Severity | Location | Class |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | D1 | **CRITICAL** | `scripts/audit/zero_findings_sweep.sh:362` | Guard false-negative: file-level exemption makes the `danger_zone` detector blind |
 | D2 | MEDIUM | `scripts/label-sync/prove_adapter_mutations.sh:37,40,45` | Unguarded `mktemp` base feeds recursive deletes at absolute root paths |
 | D3 | MEDIUM | `scripts/label-sync/mcp/prove_mcp_mutations.sh:40,41` | Same defect as D2 |

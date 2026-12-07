@@ -1,7 +1,7 @@
 # index_watch.py — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:08Z |
@@ -44,7 +44,7 @@ python3 scripts/codegraph/index_watch.py --project <dir> [--once] [--interval N]
 ```
 
 | exit | meaning |
-|---|---|
+| --- | --- |
 | 0 | last verdict was `PROGRESSING`/`STARTING` (loop still running unless `--once`) |
 | 3 | last verdict was a `STALL_*` |
 | 4 | `NOT_RUNNING` and the indexer never completed |

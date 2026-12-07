@@ -1,7 +1,7 @@
 # Independent re-review, CON-046 round 4 (structural), vehicle/con046
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 - [7. Evidence (all under R = /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)](#7-evidence-all-under-r-homemilosvasiccacheclaude-tmpclaude-1000-home-milosvasic-projects-constitution013b6b97-2330-9750-4ee5-95de77324e46scratchpadrv046r4cjtuj5)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed head | 93de0fef4f0563402dd12b00a156e85cbdbcaf44 (parent 0b79d0c); file sha256 equal to the author's `final_sha256.txt` (gate 2e4239a1…, test a619655a…, hook ff0433bf…) |
 | Bundle | con046_r4.bundle (origin/main..vehicle/con046) |
 | Current main | origin/main = 7f72395 (fetched 2026-11-05); `git merge vehicle/con046` onto it in a throwaway clone is clean, and the diff against main is the same 3 files (+645 lines) |
@@ -48,7 +48,7 @@ Every leak I could still produce (M-1 to M-3) re-lands the reviewed transition o
 
 ### Class members: my own fixtures through `git commit`, with the real hook and a real submodule (`R/probes/p9.out`, `p1.out`, `p4.out`, `p5.out`, `p6.out`)
 | Member | Result at head |
-|---|---|
+| --- | --- |
 | Legitimate reviewed rollback | WAIVED, pin A |
 | R2-I1 snapshot after a rollback and an index-only forward | refused, pin B |
 | Conflicted merge, main moved | refused, pin B |
@@ -73,7 +73,7 @@ These results agree with the author's inventory. The RED claim also reproduces: 
 I wrote seven mutants of the code this round added (RM8 to RM14). I ran them as Part 2 of the author's own test, with Part 1 and Part 3 unchanged (`R/mutsuite/scripts/gates/rv_mutants_test.sh`, output `R/rv_mutants.out`, 394 s). Part 1's vector matched `want` and Part 3 passed. Six of the seven mutants **SURVIVED**:
 
 | Mutant | Change | Author's suite | My killer fixture (real gate → mutant) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RM8 | `rev-list --branches` instead of `--all` | **SURVIVED** | spender only on a tag: 1/B → 0/A; spender on a detached worktree HEAD: 1/B → 0/A |
 | RM9 | superproject replace refs honoured (`pg()` without `GIT_NO_REPLACE_OBJECTS`) | **SURVIVED** | `git replace --graft R` (R made parentless): 1/B → 0/A |
 | RM10 | superproject lazy fetch on (`pg()` without `GIT_NO_LAZY_FETCH`) | **SURVIVED** | blob:none partial superproject: real = refused "unreadable", blob still absent; mutant = blob fetched, refused for "spent" instead |
@@ -98,7 +98,7 @@ If the operator reads M-4 as test-instrumentation, the verdict becomes GO-with-f
 Measured (`R/probes/p3.out`):
 
 | Spender R | Result |
-|---|---|
+| --- | --- |
 | present | refused |
 | tree object removed | **WAIVED, pin A** |
 | waiver blob removed | refused, "unreadable" |
@@ -117,7 +117,7 @@ The harm is bounded as in section 1 (same transition, same parent). I recommend 
 `refs/stash` is in `rev-list --all`. Both the stash commit and its index commit have HEAD as a parent and carry the staged row.
 
 | Sequence | Result |
-|---|---|
+| --- | --- |
 | staged rollback, `git stash push`, `git stash apply --index`, `commit -a` | **refused**, "waiver row already spent by commit eaccc692b7cc on the same parent" (that SHA is the stash) |
 | the same with `stash pop` (refs/stash dropped) | WAIVED |
 
@@ -151,7 +151,7 @@ State these in the header and in the hook comment, in particular the `reset --so
 
 ### Classification
 | ID | Severity | finding_layer | Blocks GO |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M-4 | important | source-defect (proof-of-batch, 11.4.235(D)) | yes |
 | M-1 | minor | source-defect | no (fix recommended in round 5) |
 | M-2 | minor | source-defect | no |
@@ -202,7 +202,7 @@ The header already lists `--range` as a follow-up that is not built. I recommend
 
 ## 7. Evidence (all under R = /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `full_suite.out` | the author's suite, my run (61/61, exit 0, 1882 s) |
 | `rv_mutants.out`, `mutsuite/` | RM8 to RM14 in the author's harness (6 survived) |
 | `probes/p7_killers.sh`, `p7_killers.out`, `p7_killers_determinism.out` | killers on the real gate and on each mutant; determinism re-runs |

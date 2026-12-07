@@ -1,7 +1,7 @@
 # Helix Constitution — Universal AGENTS.md
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 96 |
 | Created | 2026-05-14 |
 | Last modified | 2026-11-16T20:00:00Z |

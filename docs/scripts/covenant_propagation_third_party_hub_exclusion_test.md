@@ -1,7 +1,7 @@
 # covenant_propagation_third_party_hub_exclusion_test.sh — third-party reference checkouts are not governance carriers
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

@@ -1,7 +1,7 @@
 # cm_evidence_analyzer_self_validated_mutation_test.sh — the §1.1 proof that an evidence analyzer must be able to fail
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:45:00Z |

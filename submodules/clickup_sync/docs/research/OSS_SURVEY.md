@@ -1,7 +1,7 @@
 # Open-Source Survey — ClickUp client libs + sync patterns
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-06-09T00:00:00Z |
 | §11.4.74 | Catalogue-first: prefer reuse/extend over reimplement. |
@@ -9,7 +9,7 @@
 ## Candidate ClickUp client libraries
 
 | Library | Lang | License | Maturity | Coverage | Verdict |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | **raksul/go-clickup** | Go | **MIT** | 46★/25 forks, 113 commits, **no tagged releases** (pin a commit SHA) | Tasks CRUD, Lists, Folders, Spaces, **Custom Fields set/remove**, **Tags add/remove**, **Webhooks create/get/update/delete**, Members/Teams, **Custom Task Types**, Views, Comments, Checklists, Dependencies, **Get Filtered Team Tasks** | **RECOMMENDED base** |
 | incident-io/go-clickup | Go | (fork of raksul) MIT `UNCONFIRMED:` | fork | similar | fallback if raksul stalls |
 | Guitarbum722/clickup-client-go | Go | `UNCONFIRMED:` | small | partial | not preferred |

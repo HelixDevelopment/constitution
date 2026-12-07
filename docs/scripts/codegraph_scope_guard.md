@@ -1,7 +1,7 @@
 # codegraph_scope_guard.py — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:04Z |
@@ -38,7 +38,7 @@ never runs `codegraph init/index/sync` (lines 32-34).
 The checks (violation ids, header lines 39-41):
 
 | Check id | Fires when | Source |
-|---|---|---|
+| --- | --- | --- |
 | `third_party_files` | any enumerated file lies under a third-party submodule root | lines 128-139, 233-238 |
 | `forbidden_class` | any enumerated path matches a `forbidden_classes` regex from the scope file | lines 246-250 |
 | `negation_target_empty` | a `reinclude_negations` pattern matches no enumerated file | lines 252-260 |
@@ -72,7 +72,7 @@ codegraph_scope_guard.py --resolve-dist [--dist D] [--scope S]
 ```
 
 | Flag | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--scope FILE` | Scope file. Required except with `--resolve-dist` | lines 322, 361-362 |
 | `--root DIR` | Project root. Must be a directory | lines 323, 363-365 |
 | `--dist DIR` | Runner `lib/dist` (see below) | lines 324, 355 |
@@ -95,7 +95,7 @@ that is unusable is an error (exit 3): it never falls through to the next source
 ### Examples
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `codegraph_scope_guard.py --help` | VERIFIED (ran; saw the usage text listing all 10 options, exit 0) |
 | 2 | `codegraph_scope_guard.py --resolve-dist` | VERIFIED (ran; saw `.../node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64/lib/dist`, exit 0) |
 | 3 | `codegraph_scope_guard.py` (no arguments) | VERIFIED (ran; saw `scope_guard: FAIL-CLOSED: --scope and --root are required` and a `SCOPE_GUARD_REPORT` line with `"exit_code": 3`, exit 3) |
@@ -141,7 +141,7 @@ that is unusable is an error (exit 3): it never falls through to the next source
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Scope proven (no violations); also `--help`, `--resolve-dist`, `--contract-only` success | lines 335, 358, 390, 426 |
 | 1 | One or more violations, none of them a `control_needle` | lines 423-424 |
 | 2 | Runner contract drift: the engine no longer behaves as assumed | lines 384-388 |
@@ -193,7 +193,7 @@ that is unusable is an error (exit 3): it never falls through to the next source
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [scope_render](scope_render.md) | Renders `codegraph.json` and the `.gitignore` block; the guard imports it |
 | [scope_enumerate](scope_enumerate.md) | The node bridge into the runner's own discovery |
 | `scope.example.yaml` | Scope schema example |

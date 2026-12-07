@@ -1,7 +1,7 @@
 # Hooks FAQ — real questions about the PreToolUse guards
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:51:21Z |

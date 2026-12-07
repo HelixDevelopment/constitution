@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 3: fixes for the round-2 review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T16:30:00Z |
@@ -46,7 +46,7 @@
 ## Finding by finding
 
 | Finding | Class named | Members found and how | Closure |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-1 (important) | a SAME-DEFECT closure onto one of several heads (section 11.4.214(0)) | DUP-HEAD reads the chain one step: the head is the first id after `of`; a head that is closed, or that records an open UNDECIDED candidate, is not a single head. Run on the round-2 data it reports exactly CON-308 (`runs/red_v3_lint_on_v2_db.txt`). | Round 3 reopened CON-308 as UNDECIDED with both candidates (mint-with-link). Then operator decision 8 made CON-262 the single head: CON-243 and CON-308 closed duplicate-of CON-262 (`apply_v3b.log`). Lint on the final data: PASS (`final_lint.txt`). |
 | R2-2 | an id cross-reference whose words do not match its target | XREF-UNLABELLED (no label, no shared word in the clause) and the stricter XREF-LABEL (more than a third of the label words not in the target) over every id in the batch. 11 findings on the round-2 data (`runs/red_v3_lint_on_v2_db.txt`), among them the CON-332 form of round 1. | Texts labelled or corrected in `apply_v3.py`; replay I2 and D3/D3b in the suite. |
 | R2-3 | every SECRET pattern | 18 patterns, each with a positive and a negative needle in the suite. | Mutants C3, C4, C11 (the reviewer's) killed. |
@@ -79,7 +79,7 @@ one defect. Recorded as decision 8 in `docs/operator_decisions/2026-11-12_relaye
 ## RED and GREEN
 
 | What | RED (before) | GREEN (after) |
-|---|---|---|
+| --- | --- | --- |
 | round-3 lint on the tracker data | round-2 data: FAIL, 11 findings, DUP-HEAD on CON-308 among them (`runs/red_v3_lint_on_v2_db.txt`) | round-3 data: PASS, 44 items, 0 findings (`final_lint.txt`) |
 | round-3 suite on the round-2 lint | `runs/suite_v3_on_v2lint.txt` (the new cases fail) | 143/143 twice, identical (`runs/lint_suite_final_run1.txt`, `run2`) |
 | Pyright crash sites | `runs/pyright/*.red.txt` (traceback, rc 1) | `runs/pyright/*.green.txt` (finding or BLIND) |
@@ -121,7 +121,7 @@ errors, 0 warnings (`runs/pyright/pyright_v3_final.txt`).
 ## Checks run
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `workable-items validate` | OK, 307 items |
 | `workable-items diff --issues docs/Issues.md --fixed docs/Fixed.md` | in sync, 307 items |
 | intake lint on the batch | PASS, 44 items, 0 findings |

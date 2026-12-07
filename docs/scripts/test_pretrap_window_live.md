@@ -1,7 +1,7 @@
 # test_pretrap_window_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:41:34Z |
@@ -55,7 +55,7 @@ bash scripts/label-sync/adapters/tests/test_pretrap_window_live.sh \
 Measured on this repository:
 
 | artifact | sha256 (16) | exit | verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `c2f6b3cb^` (pre-fix) | `e4a6832f92275c4b` | 1 | `FAIL … killed the wrapper | rc 138` |
 | working tree (fixed) | `64ad126a522a38cb` | 0 | `PASS 3 live observation(s) held` |
 

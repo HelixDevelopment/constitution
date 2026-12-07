@@ -1,7 +1,7 @@
 # Hooks Manual — `scripts/hooks/` (PreToolUse guards, git-native hooks, exit contracts)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:51:21Z |
@@ -40,7 +40,7 @@ gate that inspects real repository state is the actual enforcement boundary.
 ## 2. Two families
 
 | Family | How it is invoked | Where registration lives |
-|---|---|---|
+| --- | --- | --- |
 | **PreToolUse guards** (`.sh`, `.py`) | Claude Code calls the script with the tool invocation as **JSON on stdin** | project/user `settings.json` hooks block (operator consent) |
 | **git-native hooks** | git calls them at the named lifecycle point | `.git/hooks/` or `core.hooksPath`, or a wrapper that calls them |
 
@@ -60,7 +60,7 @@ This means a hook refusal is never silent: the reason the call was refused is de
 Blocks categories that are mechanical rather than judgement calls:
 
 | Class | Constitutional clause |
-|---|---|
+| --- | --- |
 | raw host-direct `emulator` / `adb install` / `am instrument` | §6.X / §6.V / §6.AG |
 | `git push --force` / `-f` / `--force-with-lease` / `--no-verify` / `--no-gpg-sign` | §6.T.3, §11.4.113 |
 | `sudo` / `su` | §6.U |
@@ -80,7 +80,7 @@ Makefiles, justfiles, CI YAML and Containerfiles.
 Five finding classes:
 
 | Class | Meaning | Overridable by `# guardrails:allow`? |
-|---|---|---|
+| --- | --- | --- |
 | **P** protected | recursive delete / re-permission aimed at a PROTECTED TARGET (root, system dirs, `/home`, `$HOME`, an ancestor of `$HOME`, a protected child of `$HOME`) or a glob that can match one | **no** |
 | **X** parse/desync/degraded | text that cannot be parsed reliably and contains a destructive command; a destructive command the DEGRADED CHECK could not judge; an internal guard failure or non-string input | **no** (fails closed) |
 | **H** home reassignment | `HOME` reassigned from an unguarded expansion, then a destructive command under it | yes |
@@ -123,7 +123,7 @@ Enforces §11.4.182 work-stream labelling for `Agent` / `Task` / `TaskCreate` on
 (or, as fallback, a `subagent` label) must **begin** with one accepted label shape:
 
 | Form | Shape | Example |
-|---|---|---|
+| --- | --- | --- |
 | 3-field (legacy) | `(T<N>/<branch> - <alias>)` | `(T1/main - claude1) ATM-312 …` |
 | 4-field | `(T<N>/<branch> - <alias> - <model>)` | `(T1/main - claude1 - opus) ATM-312 …` |
 | 5-field | `(T<N>/<branch> - <alias> - <model> - <effort>)` | `(T1/main - claude1 - opus - high) ATM-312 …` |
@@ -150,7 +150,7 @@ succeeds**, making the coverage claim a measured fact.
 ### 4.7 git-native hooks
 
 | File | Point | Role |
-|---|---|---|
+| --- | --- | --- |
 | `pre-commit-submodule-pin-not-downgraded` | `pre-commit` | refuses a commit that moves a submodule pointer **backwards** |
 | `constitution-submodule-post-checkout` | submodule checkout | post-checkout wiring for a constitution submodule |
 | `post-merge` | `post-merge` | post-merge follow-up |
@@ -180,7 +180,7 @@ execute (§11.4.287(D)).
 ## 6. Contracts and exit codes
 
 | Behaviour | Exit | Meaning for the caller |
-|---|---|---|
+| --- | --- | --- |
 | allow | 0 | proceed |
 | block | 2 | stop; stderr carries the reason and the fix |
 | other | non-zero | non-blocking error (not used by these guards) |

@@ -1,7 +1,7 @@
 # cm_jev_token_reduction_mutation_test.sh — the §1.1 proof that an inflated AFTER cannot pass the token-reduction gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:31:00Z |

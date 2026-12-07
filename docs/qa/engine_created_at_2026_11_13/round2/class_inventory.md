@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Created | 2026-11-14 |
 | Status | PROVISIONAL. Independent round-3 review: NO-GO (F1, F2 important); round 4 remediation in `../round4/README.md`, its independent review not yet done |
 | Roadmap-Item | CON-PENDING-ENGINE-CREATEDAT |
@@ -24,7 +24,7 @@ listed, with how it is covered. Measured on the vehicle head with `git grep` ove
 ## Class 1: every writer of `items` rows
 
 | Site | Kind | created_at | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `crud.go:164` `add` | INSERT, new item | column default `datetime('now')` (correct for a new item) | `TestCON339_CreatedAtPreservedByEveryMutatingCommand` |
 | `subtask.go:174` | INSERT, new subtask | column default (correct) | same; `subtask add` is not dispatched by `main()` (pre-existing, register item D-04) |
 | `crud.go:393` + `:420` `close` | DELETE then INSERT | value read before the DELETE and carried | `TestCON339_*`, `TestCON339R2_CloseDualRepCarriesTheClosedRowsValue` (RM05) |
@@ -54,7 +54,7 @@ Every code is reached by a test that asserts the code and that nothing was writt
 `Refusals` table). Counted with `grep` over the two test files (number of mentions in parentheses).
 
 | Code | Test file(s) |
-|---|---|
+| --- | --- |
 | USAGE (9) | `restore_created_at_test.go` |
 | VALUE-FORMAT (5) | both |
 | EVIDENCE-SHA256 (4) | both |

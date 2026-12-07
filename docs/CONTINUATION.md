@@ -1,7 +1,7 @@
 # CONTINUATION — resume point for a fresh session (type just: `continue`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 17 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-07T01:42:31Z |
@@ -131,7 +131,7 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 > started from four false premises.
 
 | Fact | Value | Command |
-|---|---|---|
+| --- | --- | --- |
 | HEAD at this revision | `5a134534` | `git rev-parse --short HEAD` |
 | Mission plan | `docs/mission/v75/MISSION.md` | — |
 | Phase 2 findings | `docs/mission/v75/PHASE2_FINDINGS.md` | — |
@@ -190,7 +190,7 @@ Measured: `done` went 88 -> 102 while `complete` stayed at 4. Waves must close+g
 ---
 
 | Fact | Value | Command that produced it |
-|---|---|---|
+| --- | --- | --- |
 | Branch | `main` | `git branch --show-current` |
 | HEAD | `1f59f176412aa81a1e15916e0dcb38406bb60cd7` | `git rev-parse HEAD` |
 | HEAD (short) | `1f59f176` | `git rev-parse --short HEAD` |
@@ -205,7 +205,7 @@ recorded when it published, and what the platform answers **now** to a read-only
 The second is stronger; it is also subject to authentication, which is stated where it applies.
 
 | Target | Recorded at release | Re-checked 2026-12-04T12:33Z (read-only) |
-|---|---|---|
+| --- | --- | --- |
 | `github:HelixDevelopment/constitution` | PASS (`gh`), `22c7aed0` | **200** — `curl -sL https://api.github.com/repos/HelixDevelopment/constitution/releases/tags/helixconstitution-v73.6` |
 | `github:HelixDevelopment/HelixConstitution` (old name) | PASS (`gh`), `22c7aed0` | **200** via the API's own redirect to repository id `1238419173` |
 | `github:vasic-digital/HelixConstitution` | PASS (`gh`), `22c7aed0` | **404** unauthenticated **and** 404 with the org token → `UNCONFIRMED:` whether the release exists there or the repository moved/was renamed |
@@ -249,7 +249,7 @@ read from each commit's own copy of that file).
 ### Outstanding work — counted, not remembered
 
 | Source | Count | Command |
-|---|---|---|
+| --- | --- | --- |
 | `docs/Issues.md` items | **553** | `grep -c '^## ' docs/Issues.md` |
 | — `Queued` | **492** | `grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c` |
 | — `In progress` | **41** | same |
@@ -332,7 +332,7 @@ mechanism that made this defect invisible.
 Two dispositions, decided from evidence that exists, never by inventing it:
 
 | Item | Disposition | Why |
-|---|---|---|
+| --- | --- | --- |
 | CON-023 | kept closed, state recorded | RED `116 passed / 1 failed` in the item; GREEN `117 passed, 0 failed` re-run on this tree |
 | CON-631 | kept closed, state recorded | RED `uncovered=2` FAIL and GREEN `uncovered=0` PASS both captured; re-run now, `needle=ok` |
 | CON-636 | kept closed, state recorded | T17 GREEN re-run and the suite's `result_sha256` is byte-identical to the recorded value; M15 still kills the blind probe |

@@ -1,7 +1,7 @@
 # cm_oracle_strategy_named_and_independent_mutation_test.sh — the §1.1 proof, with a regression fixture for a real cross-function contamination bug
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:51:00Z |

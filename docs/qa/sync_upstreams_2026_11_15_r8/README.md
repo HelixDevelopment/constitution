@@ -1,7 +1,7 @@
 # Sync-all-upstreams, review round 8 fixes (RV7-1 to RV7-6) — evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15 |
@@ -67,7 +67,7 @@ R1 every `r.run(..., write=True)` passes a token assigned from `begin_write` in 
 `proc_run_git`. Control needles: `def write_git` must be found once, the fake `write_markerX` zero times.
 
 | Engine | Write paths | Violations | Verdict | File |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | r8 (this branch) | 3 | 0 | SEES, rc 0 | `inventory/r8_engine.txt` |
 | r7 (`baa88df8`) | 3 | 10 | SEES, rc 1 | `inventory/r7_engine.txt` |
 | r6 (`29f9c7b9`) | 3 | 8 | SEES, rc 1 | `inventory/r6_engine.txt` |
@@ -113,7 +113,7 @@ is `failed`, the lock is kept and no marker is left).
 - Own mutants T01 to T17 (17), each a member of the RV7-1 class or of RV7-6.
 
 | Run | Mutants | Killed | Survived | File |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 (every mutant touched this round) | 56 | 52 | 4 (S08, RV7G, T15, T17) | `mutants/mutants_r8_run1.txt` |
 | 2 (the four survivors, after the fixes below) | 4 | 4 | 0 | `mutants/mutants_r8_run2_survivors.txt` |
 
@@ -136,7 +136,7 @@ All runs were made under `systemd-run --user --scope -p TasksMax=2000 nice -n 10
 under 30.
 
 | Run | When | Result | File |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `tests/sync/run_all.sh --quick`, run 1 | after the merge | `RUN_ALL: PASS`, rc 0 | `runs/run_all_quick_1.txt` |
 | same, run 2 | after the merge | `RUN_ALL: PASS`, rc 0 | `runs/run_all_quick_2.txt` |
 | same, run 3 | after the merge | `RUN_ALL: PASS`, rc 0 | `runs/run_all_quick_3.txt` |

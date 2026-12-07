@@ -1,7 +1,7 @@
 # Independent review: vehicle/redpin, round 1 of 5
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -38,7 +38,7 @@
 - [Not claimed](#not-claimed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | vehicle/redpin head `2ca4d1b47f0391888b02ff052e4c47d237a95672`, one commit on main `8e496db76bf4b8570b0b14db55fd94468260884b` |
 | Bundle | `redpin.bundle`, sha256 `cc4d30561be7ceb3b4d40358f0ea06f71a0100690819e6874fa40e901c714f59` (checked), range `8e496db..` |
 | Anchors | §11.4.142 / §11.4.209 review, §11.4.276(G) round budget (round 1 of 5) |
@@ -76,7 +76,7 @@ Two things block the landing:
 At head, with the RB-05 mock and the default `RED_MODE=both`, under both `sh` (dash) and `bash`:
 
 | Test | PASS / FAIL |
-|---|---|
+| --- | --- |
 | orchestrator_reconcile | 16 / 0 |
 | orchestrator_reconcile_rc | 34 / 0 |
 | sessions_argparse | 46 / 0 |
@@ -88,7 +88,7 @@ All five exit with rc 0.
 Same command with the e60 product artifacts swapped into the checkout (the pre-fix state): every test exits rc 1, and every failure is a behavioural failure of a GREEN leg. With `RED_MODE=0`:
 
 | Test | FAIL count | Example failure |
-|---|---|---|
+| --- | --- | --- |
 | reconcile | 7 | snapshot DIVERGED, plus a gawk syntax error |
 | reconcile_rc | 13 | e1/e2/e3/f |
 | argparse | 31 | rc 124 hang under bash, rc 2 under sh |
@@ -112,7 +112,7 @@ Both refusals were confirmed through the author's heavy mutation suite.
 Each mutant was applied to a fresh copy at head. The control needles stayed intact, and a GREEN leg killed every mutant (`tasks/bl8twmtfi`):
 
 | Mutant | What it changes | Killed by |
-|---|---|---|
+| --- | --- | --- |
 | RM1 | argparse guard returns 0 | 30 GREEN fails |
 | RM2 | `_term_status="running"` | C3a |
 | RM3 | `MTS_SUPERVISOR` points at a missing file | GREEN(b) |
@@ -122,7 +122,7 @@ Each mutant was applied to a fresh copy at head. The control needles stayed inta
 ### V5. The author's mutation suite
 
 | Run | Result | Time |
-|---|---|---|
+| --- | --- | --- |
 | With the mock | rc 0, PASS 20 / FAIL 0 | 94 s |
 | Without the mock | rc 0, PASS 12 / SKIP 2 | 56 s |
 

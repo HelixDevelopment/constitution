@@ -1,7 +1,7 @@
 # helix_code_home.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-07-17 |
 | Last modified | 2026-12-04T14:04:07Z |
@@ -49,7 +49,7 @@ hc_health localhost 8080 /health
 ## Environment Variables
 
 | Variable | Source | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_CODE_HOME` | `~/.bashrc` or project `.env` | Override meta-repo path |
 | `HELIX_CODE_MODE` | `~/.bashrc` or project `.env` | `local` (default) or `remote` |
 | `HELIX_CODE_REMOTE_BASE_URL` | `~/api_keys.sh` or project `.env` | Remote deployment base URL |

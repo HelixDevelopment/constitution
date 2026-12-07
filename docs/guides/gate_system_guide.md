@@ -1,7 +1,7 @@
 # Gate System Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T20:56:39Z |
@@ -90,7 +90,7 @@ they disagree, the gate is defective — report it; do not trust either half.
 Gate names you will reach for most often:
 
 | Need | Gate |
-|---|---|
+| --- | --- |
 | Is every named `CM-*` gate implemented or deferred? | `cm_gate_ledger_ratchet.sh` |
 | Are the tracked documents' exports in step? | `cm_docs_composite_sync.sh` |
 | Does any gate read an unlisted env var? | `cm_gate_env_reads_allowlisted.sh` |
@@ -237,7 +237,7 @@ intended direction) but never more.
 A mutation test must show five things, and a one-directional flip is not a pair:
 
 | # | Show |
-|---|---|
+| --- | --- |
 | 0 | the named assertion PASSes before the mutation |
 | 1 | that **same named** assertion flips to FAIL |
 | 1b | the named **stable** assertions do not move (the mutation is surgical) |
@@ -305,7 +305,7 @@ bash scripts/gates/gate_ledger.sh generate scripts scripts/gates/gate_ledger_def
 The third field is the evidence — the file the tool found, or `-`.
 
 | Row | Meaning | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `IMPLEMENTED <path>` | found | nothing to do |
 | `DEFERRED <item>` | registered | nothing to do |
 | `UNIMPLEMENTED -` | neither | land the gate, or register a deferral (Task 6) |
@@ -524,7 +524,7 @@ instrument itself is blind (exit 2), and its report proves nothing either way (�
 Exit `2` means one of three different things. Read the message.
 
 | The message says | It means | Is that fine? |
-|---|---|---|
+| --- | --- | --- |
 | `SKIPPED (exit 2, UNVERIFIED — NOT a PASS) — the formats-export switch is OFF` | a policy switch is off; the check would be meaningless | yes, if the switch is intentionally off — but do not report it as PASS |
 | `SKIPPED (exit 2, UNVERIFIED) — zero class instances found` | the fleet is empty; an empty fleet and a clean fleet must not look alike | yes, on a genuinely empty tree; a defect on a populated one |
 | `BLIND: …` | the instrument could not see | **no** — fix the instrument before trusting any result |

@@ -1,7 +1,7 @@
 # Translations — Mandatory HelixTranslate Standard (§11.4.133)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-25 |
 | Last modified | 2026-12-04T16:17:32Z |

@@ -1,7 +1,7 @@
 # pyrightconfig.json — why it is configured this way
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:20:00Z |
@@ -39,7 +39,7 @@ a real warning gets scrolled past.
 ## Declared settings
 
 | Key | Value |
-|---|---|
+| --- | --- |
 | `typeCheckingMode` | "basic" |
 | `extraPaths` | ["scripts/fastcycle/lib", "scripts/lib", "scripts/gates/lib", "scri… |
 | `exclude` | ["**/node_modules", "**/.git", "**/__pycache__", "docs/qa", "submod… |

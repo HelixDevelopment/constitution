@@ -33,7 +33,7 @@ rebuilt from the slot files.
 ## 1. What a Kimi login actually writes
 
 | Fact | Source |
-|---|---|
+| --- | --- |
 | `auth.json` is a flat map `provider id → ONE credential blob` (`type Auth = Record<string, AuthBlob>`) | `KIMI_TRUTH.md` §3.1 — `pi-multi-account-1.29.0/auth-file-transaction.ts:11` |
 | Pi resolves exactly one credential per provider id, so a second account **cannot** live inside one key | `KIMI_TRUTH.md` §3.1 — `pi-ai/dist/auth/resolve.js:24` |
 | The base Kimi provider id is `kimi-coding`, display name `Kimi For Coding`, with an api-key method (`Kimi API key`, env `KIMI_API_KEY`) **and** a subscription method (`Kimi Code (subscription)`, login label `Sign in with Kimi Code`) | first-hand: `~/.pi/agent/install/releases/1.8.0/node_modules/@earendil-works/pi-ai/dist/providers/kimi-coding.js:7-19` |
@@ -54,7 +54,7 @@ identifier — §5 gives both.
 **`kimi-coding-account-2`.** Derived, not guessed:
 
 | Step | Evidence |
-|---|---|
+| --- | --- |
 | Slot ids are minted as `index <= 1 ? base : \`${base}-account-${index}\`` | first-hand: `~/.pi/agent/npm/node_modules/pi-multi-account/index.ts:2597-2617` (`slotId`, decisive line **2616**) |
 | `base` for the Kimi family is the literal `"kimi-coding"` | first-hand: same file `:2609-2610` (`family === "kimi-coding" ? "kimi-coding"`) and `:3098` (`const KIMI_BASE = "kimi-coding";`) |
 | Slot **1 is the bare base id** — the base provider is native and is never aliased | first-hand: `index.ts:2616`; `:6412` (`if (index <= 1) continue; // base provider is native`); `:3160` (`if (id === KIMI_BASE) return;`) |
@@ -185,7 +185,7 @@ remaining step assumes a restorable pre-state.
 ### 3.5 Decide the incumbent's fate (operator decision, recorded)
 
 | Situation | Slot 1 action |
-|---|---|
+| --- | --- |
 | The incumbent **is** Allegretto subscription #1 | Keep it. Skip step 4's login, and re-run the §3.3 capture with the label `kimi-1` so every later label is uniform for §6.3. |
 | The incumbent is **a different** subscription you want to keep in the pool | It cannot be slot 1 *and* stay if slot 1 is re-pointed. Either keep it as slot 1 and put both Allegrettos in slots 2 and 3 (`kimi-coding-account-2`, `kimi-coding-account-3` — the same `slotId` rule, `index.ts:2616`), or accept its replacement (it stays recoverable in `incumbent.slot.json` and can be restored later by the same materialise step as §5.3). |
 | The incumbent is dead / unknown / unwanted | Replace it. Nothing is lost — `incumbent.slot.json` holds it. |
@@ -431,7 +431,7 @@ specific append logic anywhere in either package; the honest label is DERIVED.
 ### 6.2 The damage, in order of how it bites
 
 | # | Consequence |
-|---|---|
+| --- | --- |
 | 1 | **The replaced subscription is unrecoverable from the host.** The only copy of its refresh token was the blob that got overwritten. Recovering it needs a fresh device-code login, which needs the operator, a browser and that account's credentials — and if that account needs an SMS/OTP step, it needs the operator *present* (§4.2's 15-minute window). Nothing on the machine can restore it. |
 | 2 | **Kimi capacity halves, silently.** Rotation keeps one Kimi member. A single `429` on that account benches Kimi for the cooldown (default 6 h, `UNIFIED_FAILOVER_DECISION.md` §4.4) and the pool falls through to the API-token providers — the `fcm-*` / `deepseek` `api_key` entries that exist in this store — i.e. it spends money instead of rotating a subscription. |
 | 3 | **Every downstream display lies in the operator's favour.** `status` shows a healthy rotation, `accounts` shows one Kimi row, and both are *true statements about a store that no longer contains two subscriptions*. `EXTENSION_OWNERSHIP.md` records the exact failure this produces: an operator who believes N subscriptions are pooled when 1 is. |
@@ -555,7 +555,7 @@ Each row is a mistake that has either been measured on this host or is forced by
 **B** = recoverable, follow the recovery.
 
 | id | Do NOT | Why (evidence) | If it happened |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **A1** | Do not log in at all while `/multi-account status` is not answering (§3.1). | Measured: extension installed mid-session was never loaded, so `/login` was Pi's built-in and login 2 replaced login 1 (commit `a6a44529`). | **A** — quit, relaunch, redo §3.1. Two failures ⇒ stop and report; do not "try one login to see". |
 | **A2** | Do not log in when the §3.3 capture aborts (`not an oauth blob`, `not a JWT`, `no user_id claim`). | The capture is the only thing that makes the next overwrite reversible; if the store is not the expected shape, the recovery path does not exist. | **A** — investigate the store shape; do not proceed on the assumption that the old shape is "close enough". |
 | **A3** | Do not proceed without the §3.4 backup listing. | `§9.2` pre-operation backup. | **A** — create the backup. |

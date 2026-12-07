@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:11:22Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-LUMEN-SCOPED-FRESH` (constitution §11.4.275(B)) |
 | Script | `scripts/gates/cm_lumen_scoped_fresh.sh` |
 | Paired §1.1 mutation test | `scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh` |
@@ -58,7 +58,7 @@ explicitly **not** a pass, §11.4.96 latent binding).
 ## What it asserts
 
 | Check | Condition | Failure means |
-|---|---|---|
+| --- | --- | --- |
 | `present` | scope DATA exists | scope declared but no generated artifact → FAIL |
 | `regenerates` | generator output for the scope DATA is byte-identical to the tracked artifact | the artifact is hand-edited, stale, or generated from other DATA |
 | `stamp` | `# scope-sha256:` equals `sha256(scope DATA)` | artifact and provenance line describe different DATA |

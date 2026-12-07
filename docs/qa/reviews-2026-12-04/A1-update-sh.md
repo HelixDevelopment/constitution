@@ -1,7 +1,7 @@
 # Independent review: `scripts/update.sh` (2026-12-04)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:19:30Z |
@@ -20,7 +20,7 @@ Scope reviewed: `scripts/update.sh` (1842 lines) — the rebase-based, recursive
 ## Findings
 
 | id | severity | finding_layer | file:line | finding | reproduction |
-|----|----------|---------------|-----------|---------|--------------|
+| --- | --- | --- | --- | --- | --- |
 | F1 | minor | source-defect | scripts/update.sh:1210 | `ap_drop` is a check-then-drop TOCTOU: `rev-parse --verify refs/stash` and `stash drop` are two separate git processes. A concurrent `git stash` (the user, or a second update.sh on a different root that shares this submodule — the flock is per-root only) that pushes an entry between them makes `stash drop` remove *that* entry, and `ap_drop` still returns 0 as if ours was dropped (ours silently stays in the list). The source documents this as "G2, not closed"; it is a real cross-process stash-entry loss, recoverable only via `git fsck --unreachable` until `git gc`. | In a scratch repo: `s=$(git stash create)`, then from a second shell `git stash push -m other` in the same milliseconds, then `git stash drop` — the other entry vanishes; compare with the two-step shape at :1210. |
 | F2 | nit | source-defect | scripts/update.sh:345,358,920 | The `rm -rf -- "${t:?}"` guards sit inside `case "$t" in "${TMPDIR:-/tmp}"/update-sh-*.*)` patterns. A TMPDIR whose *resolved* name contains a glob metacharacter (`*`, `?`, `[`) breaks the prefix match, so a run/worktree dir is never reaped (leak). `${t:?}` + the literal-prefix shape mean it can never delete the wrong directory — this is a cleanup miss, not a wrongful delete. | `mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>` then observe `update-sh-run.*`/`update-sh-wt.*` survive after exit. |
 | F3 | nit | source-defect | scripts/update.sh:1040,1078 | `expect=$(g "$d" merge-tree --write-tree "$TARGET" "$pre")` falls back to `expect=""` on *any* non-zero exit, and the later refusal at :1078 says "would drop manual changes made inside a local merge commit". If `merge-tree` failed for a non-conflict reason (e.g. unreadable object) while `rebase --rebase-merges` succeeded, the message attributes the wrong cause. Conservative (the update is refused, no data loss) — a wording-honesty nit, not a correctness defect. | Corrupt/missing object in a repo holding a local merge commit; or instrument `merge-tree` to exit 2. |

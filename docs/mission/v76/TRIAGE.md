@@ -97,7 +97,7 @@ REAL-WORK should be re-cut on that rule.
 Measured in this session (command in the TSV evidence column):
 
 | id | basis |
-|---|---|
+| --- | --- |
 | CON-654 | `bash scripts/gates/cm_oracle_strategy_named_and_independent.sh` → **FAIL**, 10 files above the ratchet baseline |
 | CON-669 | `grep -n REFUSED-RECENT-WORK scripts/run_full_suite.sh` → line 410, and no `.recent_work_validated` artefact: the §11.4.40 retest refuses with exit 12 |
 | CON-641 | `grep -n 'CURRENT LEVEL' docs/security/SLSA_LEVEL.md` → "SLSA Build L0 — below L1, and therefore below the L2 minimum" |

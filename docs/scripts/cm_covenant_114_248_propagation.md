@@ -1,7 +1,7 @@
 # cm_covenant_114_248_propagation.sh — §11.4.248 anchor-block integrity (CM-COVENANT-114-248-PROPAGATION)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

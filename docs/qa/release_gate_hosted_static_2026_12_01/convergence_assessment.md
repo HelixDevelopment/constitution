@@ -1,7 +1,7 @@
 # Convergence assessment and structural round: §11.4.298(H), hosted static files
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-05T22:40:22Z |
@@ -32,7 +32,7 @@ mutation test. The item-level gate (`OWED-GATE-193`) is not part of it.
 Round 1, NO-GO:
 
 | Id | Finding |
-|---|---|
+| --- | --- |
 | B1 | Excluded content hidden inside allowed files |
 | B2 | Provider-dashboard logic, a hosted back end, and data feeds for installed apps passed the class |
 | B3 | Uploaded but unserved files escaped the manifest |
@@ -46,7 +46,7 @@ Round 1, NO-GO:
 Round 2, NO-GO, all accepted:
 
 | Id | Finding |
-|---|---|
+| --- | --- |
 | R1 | The B1 fix excluded every client-side script: a browser is an installed program |
 | R2 | B9 open: "that run only" although two runs use the exception |
 | R3 | The not-served class made a false claim about §11.4.289 and let tree-reading tests leave the live run |
@@ -59,7 +59,7 @@ Round 2, NO-GO, all accepted:
 ## 2. Classification (§11.4.276(E)(1))
 
 | Finding | Kind | Defect class |
-|---|---|---|
+| --- | --- | --- |
 | B1, B2, B3 | new class, then same class | (i) something excluded gets in |
 | B4, B5 | new class | (ii) a test or verdict leaves silently |
 | B6, B7, B8 | new class | (iii) state with no single bounded outcome |
@@ -101,7 +101,7 @@ system (UNCONFIRMED); the wording does not depend on the answer.
 ### (i) Routes by which excluded things enter
 
 | Route | What stops it |
-|---|---|
+| --- | --- |
 | Server code, functions, templates, jobs, project interfaces | (H3)(2) |
 | Machines the project runs, including mirrors and origins | (H3)(1), PRODUCTION TARGET |
 | An undeclared mirror or old hostname | PRODUCTION TARGET: each declared, all rules apply |
@@ -123,7 +123,7 @@ system (UNCONFIRMED); the wording does not depend on the answer.
 ### (ii) Routes by which a test or verdict leaves
 
 | Route | What stops it |
-|---|---|
+| --- | --- |
 | Delete or rename, so both fresh runs omit it | ledger (i) and (ii) (R4) |
 | Quarantine, topology exemption, waiver, deferral, provisional label | (H10) |
 | Skip, blind, error, inconclusive | (H7)(c); ledger (ii) |
@@ -146,7 +146,7 @@ Product states: no baseline; baseline; admitted; open upload (candidate, first-b
 withdrawing). Closes: released, unchanged, restored, withdrawn.
 
 | State | Event | Outcome |
-|---|---|---|
+| --- | --- | --- |
 | no baseline | candidate checked | no admission, `BLOCKED-NO-BASELINE` |
 | no baseline | first-baseline record, tree already served | accepted after a complete (H5) run |
 | no baseline | first-baseline record that orders an upload | open first-baseline upload (N2) |
@@ -175,7 +175,7 @@ withdrawing). Closes: released, unchanged, restored, withdrawn.
 ### (iv) Statements about other text
 
 | Statement | Check | Result |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.289 amended once | candidate run, baseline run and first-baseline run all use the file server | one term, qualification runs (R2) |
 | NOT-SERVED tests "are not LIVE under §11.4.289" | that anchor defines unit class by a double | removed (R3) |
 | §11.4.271, §11.4.248 "keep full text" | (H10) stops their allowances at these seams | stated as a changed reading, with §11.4.236(4), §11.4.234(D), §11.4.135(4), §11.4.290 |
@@ -201,7 +201,7 @@ summary: (H) governs where they are shorter.
 ## 5. New defects found in this round
 
 | Id | Defect |
-|---|---|
+| --- | --- |
 | N1 | The gate's marker array held a comment line. The paired mutation test splits the array with `shlex.split`, which keeps comments, so the comment's words became "markers" (reproduced by parsing the array at head `ccbbb590`). Those cases cannot name the expected failed check. The comment now sits above the array. |
 | N2 | A product with nothing admitted in production could never publish: no baseline, so no admission, and (H8) allowed no other upload, although clause (D) leaves the way to a first baseline to an operator record. Now one bounded upload, only if that record orders it. |
 | N3 | Without a limit, such a record could upload without comparison while a baseline existed. It now applies only without a baseline. |

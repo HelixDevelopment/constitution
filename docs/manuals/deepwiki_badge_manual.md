@@ -1,7 +1,7 @@
 # DeepWiki Badge Engine Manual — `scripts/deepwiki/` (verdicts, contract, wiring, evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T17:59:48Z |
@@ -109,7 +109,7 @@ options:
 ### 2.1 Options per subcommand
 
 | Subcommand | Options |
-|---|---|
+| --- | --- |
 | `detect <owner/repo>` | `--mcp-url URL`, `--timeout S`, `--control OWNER/REPO`, `--no-control`, `--json` |
 | `sync` | `--root DIR`, `--readme PATH`, `--repo OWNER/REPO`, `--offline`, `--dry-run`, `--timeout S`, `--mcp-url URL`, `--control OWNER/REPO`, `--no-control`, `--max-probes N`, `--lock-wait S`, `--strict`, `--quiet` |
 | `candidates` | `--root DIR` |
@@ -121,7 +121,7 @@ malformed identifier).
 ## 3. The detect verdict — four values, not two
 
 | State | Exit | Meaning | What a caller may do |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `INDEXED` | 0 | the oracle returned a positive frame for **this** identifier | render the badge |
 | `NOT_INDEXED` | 1 | the oracle returned its "Repository not found" prose for this identifier | withhold the badge |
 | `CANNOT_DETERMINE` | 2 | transport, protocol, unknown response shape, a blind control needle, or a refused endpoint | withhold the badge **and flag it** |
@@ -159,7 +159,7 @@ challenge-script randomisation, not repository state). The web UI is **blind**. 
 through `https://mcp.deepwiki.com/mcp`.
 
 | Element | Measured value (serverInfo `DeepWiki 4.0.2`, 2026-12-04) |
-|---|---|
+| --- | --- |
 | Transport | HTTPS `POST`, unauthenticated, stateless |
 | Body | JSON-RPC 2.0 `tools/call` of `read_wiki_structure` with `{"repoName": "<owner>/<repo>"}` |
 | `Accept` | **must list both** `application/json` and `text/event-stream`; anything else answers **406** |
@@ -183,7 +183,7 @@ ever opened; `file:` or a custom scheme is refused as `CANNOT_DETERMINE` before 
 `--strict` when the verdict is not `PASS`. The shipped hook does not pass `--strict`.
 
 | Verdict | Emitted when |
-|---|---|
+| --- | --- |
 | `PASS` | a candidate was verified indexed; the README either already held the correct badge (`action=noop`) or was updated |
 | `SKIP` | a precondition or an honest negative: `feature_disabled_by_config` (`--offline`, no README, unwritable README, no H1, mixed line endings, symlink escaping the root, atomic write failed, unparseable plan) or `topology_unsupported` (no GitHub identity among the resolved candidates, or no candidate indexed) |
 | `CANNOT_DETERMINE` | not a git worktree, an invalid declared identity, a blind instrument or control needle, or an unresolvable identity |
@@ -213,7 +213,7 @@ never has its README touched.
 ## 6. The badge line, the markers and the six actions
 
 | Constant | Value |
-|---|---|
+| --- | --- |
 | image | `https://img.shields.io/badge/Ask-DeepWiki-6E4AFF` |
 | alt text | `Ask DeepWiki` |
 | link | `https://deepwiki.com/<owner>/<repo>` |
@@ -228,7 +228,7 @@ deliberately absent from `config/badge_image_hosts.list`.
 `plan_readme()` is pure — same input, same output, no I/O — and returns one of six actions:
 
 | Action | Meaning |
-|---|---|
+| --- | --- |
 | `noop` | already correct; the file is **not** touched (byte-identical) |
 | `slot-updated` | a badge inside the marked slot was corrected; duplicates outside the slot were dropped |
 | `corrected` | an existing DeepWiki badge was corrected in place, duplicates removed |
@@ -248,7 +248,7 @@ norm-sorted, so neither git's remote enumeration order nor the filesystem's reci
 winner. Duplicate `(host, owner, repo)` triples are probed once.
 
 | Tier | Source |
-|---|---|
+| --- | --- |
 | 1 | `repo =` in `config/deepwiki_badge.conf` (or `--repo`) — highest precedence |
 | 2 | the `origin` remote's fetch URL |
 | 3 | every other remote's fetch URLs (norm-sorted) |
@@ -272,7 +272,7 @@ is the annotated template). Format: `key = value`, `#` starts a comment, keys ca
 normalised to `_`, a blank value ignored.
 
 | Key | Default | Environment |
-|---|---|---|
+| --- | --- | --- |
 | `repo` | — (tier 1) | — |
 | `extra_repos` | — | — |
 | `control_repo` | `facebook/react` | `DEEPWIKI_CONTROL_REPO` |
@@ -298,7 +298,7 @@ checkout and is invoked **by reference** (§11.4.28 / §11.4.177); the consumer 
 `DEEPWIKI_BADGE_SYNC` selects the mode:
 
 | Mode | Effect |
-|---|---|
+| --- | --- |
 | `offline` (**default**) | runs the engine with `--offline`: no network, no write. A constitution pull must never make an unsolicited request to a third-party service. |
 | `dry-run` | probes the oracle, writes nothing |
 | `apply` | writes the badge after a **verified** positive |
@@ -413,7 +413,7 @@ remote (tier 2), not the first alphabetically.
 ### 13.1 Exit codes
 
 | Command | Code | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `detect` | 0 / 1 / 2 / 3 | INDEXED / NOT_INDEXED / CANNOT_DETERMINE / INVALID_IDENTIFIER |
 | `sync` | 0 | the verdict was reached and emitted (PASS, SKIP, CANNOT-DETERMINE, DEFERRED, DRY-RUN) |
 | `sync --strict` | 1 | the verdict was not PASS (opt-in; never used by hook wiring) |
@@ -424,7 +424,7 @@ remote (tier 2), not the first alphabetically.
 ### 13.2 Files and locations
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `scripts/deepwiki/deepwiki.sh` | shell front end (invoke with `bash`) |
 | `scripts/deepwiki/deepwiki.py` | the engine and its measured contract |
 | `scripts/deepwiki/deepwiki_badge.conf.example` | annotated consumer template |

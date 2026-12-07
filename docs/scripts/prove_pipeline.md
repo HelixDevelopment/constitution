@@ -1,7 +1,7 @@
 # `prove_pipeline.py` — the §1.1 mutation proof of the facade and inbound code
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

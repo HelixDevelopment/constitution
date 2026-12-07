@@ -1,7 +1,7 @@
 # Auto-commit pin review, 2026-10-31
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -14,7 +14,7 @@
 - [Limits (UNCONFIRMED)](#limits-unconfirmed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Scope | constitution `dcb3307`, llmctl `a1bf949`, claude_toolkit `25c4803` (all titled "Auto-commit <epoch>") |
 | Method | read-only: `git show`, grep scans over the full patch text |
 | Verdict | ACCEPT (pin bumps only; no secrets, no destructive content found by the stated scans) |

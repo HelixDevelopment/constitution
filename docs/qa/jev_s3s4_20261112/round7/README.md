@@ -1,7 +1,7 @@
 # Jev S3/S4 round 7 (CON-299): structural round for the independent review of `eb29803b` (NO-GO: NF-1 to NF-3, T6-1, T6-2, observation O6-1, nits N6-a to N6-e)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -32,7 +32,7 @@ RED on the round-6 producer (`eb29803b`, `scripts/jev/jev-place.sh` sha256 `efb9
 GREEN on the final tree of this round (`0685ab31`; the producer is unchanged since commit 1):
 
 | File | Round-6 producer (RED) | Round-7 producer (GREEN) |
-|---|---|---|
+| --- | --- | --- |
 | `tests/jev/test_s4_round7.sh` (157 rows) | pass 75 / fail 82 (rc 1) (`red_final_round7_on_r6.txt`) | pass 157 / fail 0 in pass A and in pass B |
 
 Failing rows on the round-6 producer (FAIL lines per row): P72 46, P73 4, P74 2, P75 3, P75b 3, P76 1, P78 5, P79 1, P81a 1, P81c 1, P82 4, P82b 2, P84 2, P85 1, P87 1, P88 2, P89 1, P90 2. P73 and P74 show the review's NF-2 repro (two starts from one stale answer); the P72 rows show a contract field absent or of the wrong type that the round-6 producer accepted or did not name. P89 and P90 fail there only on their log-line assertions (round 6 had no reap floor and no re-plan to report); what they guard is shown by the mutant rows NM02 and NM07.
@@ -44,7 +44,7 @@ below; `s2_vs_final_test_s4_round7.diff`).
 ## Commits of this round
 
 | Commit | What |
-|---|---|
+| --- | --- |
 | `8855e8b1` | the round-7 fixes, tests, inventory, docs and the two canon notes |
 | `f8d36417` | a comment in the stub `llmctl` cited §11.4.277(E) without naming the llmctl validation anchor; `test_anchor_renumber_integrity.sh` failed in `run_all` of the first pass A (below); comment-only fix |
 | `26893670` | FAQ question 23: a dated correction (the capacity source IS vendored now; revision 5) |
@@ -57,7 +57,7 @@ below; `s2_vs_final_test_s4_round7.diff`).
 ## Findings
 
 | Finding | What changed | Closing tests | Mutants |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | NF-1 the (C) contract table | `capacity_read` checks every row of the canon table, held as data (`CONTRACT_TABLE`, 22 rows; the canon `host` row split into its named fields), plus llmctl's `measurement.critical_inputs_unreadable`; `inst_state` checks the per-profile fields; every check is wrapped in `try`. An absent field, a `null` where a value is required or a value of the wrong type makes the WHOLE answer `undetermined`, the reason names the field, nothing is started. The test field list is written from the canon table, not from the producer. | P72 (one absent and one wrong-type case per field, plus controls served raw and computed) | CT01 to CT22, NM10 to NM14, VM01 |
 | NF-2 stale answer between plan and mark | ONE freshness rule: every registry write raises `gen`; the token is `"<gen>:<sha256 of leases.json>"`; the answer is read after an observation ticket that records it; seam 1 (`plan_locked`) and seam 2 (`mark_start_locked`) compare it; a stale answer is read again (at most 3 times, then joins and stops only), a stale mark re-plans (at most 3 times, then no start, `stale_answer`). A further start also needs the lease this acquire took. Every path from a capacity read to `llmctl start` is in `inventory.md`, class 2. | P73, P74, P75, P75b, P77, P81 (inventory property over the stub's call log), P82, P82b, P83, P86, P87, P88 | NM01 to NM07, NM15 to NM22, NM26, VM04, VM10, VM11, VM13, OM03 |
 | NF-3 floor when reap clears a mark | `reap_locked` sets `health = {state: pending, seq: obs_counter}` when it clears a `starting` / `stopping` mark; `MARK_TTL` = start/stop timeout + 2 s + `JEV_RECORD_RETRIES` × `JEV_LOCK_TIMEOUT` + 30 s, so a live starter still waiting for its record lock keeps its mark. An acquire whose own reap changes the registry after its capacity read reads again, so its old ticket never judges the floored set. | P78, P79, P89 | NM02, NM08, NM09, VM06 |
@@ -129,7 +129,7 @@ Notes on the runs:
 ## Final checks
 
 | Step | Pass A | Pass B |
-|---|---|---|
+| --- | --- | --- |
 | `run_all` | rc=0, 2763s, guard lines guard=101: `ran 37, failed 0` | rc=0, 2358s, guard lines guard=101: `ran 37, failed 0` |
 | `gate_pairs_nokeys` | rc=0, 170s, guard lines guard=1: `[test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent)` | rc=0, 146s, guard lines guard=1: `[test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent)` |
 | `gate_pairs_fakekeys` | rc=0, 183s, guard lines guard=1: `[test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent)` | rc=0, 133s, guard lines guard=1: `[test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent)` |

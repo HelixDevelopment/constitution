@@ -1,7 +1,7 @@
 # Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T21:39:16Z |

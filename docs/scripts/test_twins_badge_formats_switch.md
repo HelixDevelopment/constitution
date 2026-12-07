@@ -1,7 +1,7 @@
 # test_twins_badge_formats_switch.sh — tests + paired mutations for the Twins badge and the formats-export switch
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:14:00Z |

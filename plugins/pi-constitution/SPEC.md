@@ -1,7 +1,7 @@
 # pi-constitution — Technical Specification
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
@@ -40,7 +40,7 @@ from it alone.
 ## 1. Extension identity
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Name | `pi-constitution` |
 | Version | `1.0.0` |
 | Schema | `pi.extension.v1` |
@@ -57,7 +57,7 @@ Only the documented Pi `ExtensionAPI` (release 1.6.1) is used. No private or
 removed APIs.
 
 | API member | Kind | Use |
-|---|---|---|
+| --- | --- | --- |
 | `pi.on("session_start", handler)` | event | Audit Constitution binding at session start |
 | `pi.on("tool_call", handler)` | event | Peer-gate Constitution-relevant bash commands |
 | `pi.registerTool(def)` | registration | Register `pi-constitution-doctor` |
@@ -277,7 +277,7 @@ END
 ## 6. Error handling & triage codes
 
 | Code | When raised | Message template | Next command |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `constitution_submodule_missing` | `test -d submodules/constitution` fails | "Constitution submodule not found at {path}. Run: git submodule update --init submodules/constitution" | `pi-constitution-doctor` |
 | `constitution_governance_file_missing` | `cat <file>` fails in submodule | "Governance file missing: {path}" | `pi-constitution-doctor` |
 | `constitution_mandate_section_missing` | Section not found in any governance file | "Mandate section {section} not found in any governance file" | `pi-constitution-doctor` |
@@ -300,7 +300,7 @@ All errors are reported as `pi-constitution.triage` custom messages with `detail
 ## 8. Performance characteristics
 
 | Operation | Cost | Frequency |
-|---|---|---|
+| --- | --- | --- |
 | `test -d submodules/constitution` | ~1ms | Every session start |
 | `git rev-parse HEAD` | ~5ms | Every session start |
 | `cat` ×3 governance files | ~10ms | Every session start |
@@ -312,7 +312,7 @@ All errors are reported as `pi-constitution.triage` custom messages with `detail
 ## 9. Compliance with best-practices-pi-extension
 
 | Rule | Status | How satisfied |
-|---|---|---|
+| --- | --- | --- |
 | Typed boundary first | ✅ | TypeBox schemas for doctor params; typed collab question/answer interfaces |
 | Shame-compatible status | ✅ | `ctx.ui.setStatus` from validated `AuditResult`; `verified[]` list; local proof in transcript |
 | Peer-gated bidirectional | ✅ | `collab_question.v1` / `collab_answer.v1` with `question_id` + `allowed_answers` validation |

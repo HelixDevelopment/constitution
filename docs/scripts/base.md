@@ -1,7 +1,7 @@
 # `base.py` — the adapter contract and the real HTTPS transport
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:10:41Z |

@@ -1,7 +1,7 @@
 # CON-234 round 14 (structural): C43 made deterministic, the manifest made true, a landing gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (vehicle fix227, round 14) |
 | Base | `4adcc6b0` (round 13, review NO-GO); bundle requires `fed933c0` |
 | Date | 2026-11-14 |
@@ -99,7 +99,7 @@ checks 10 counter sets. Probe: RT12's NEW text forced to kill (`checks/meqprobe_
 ## 2. Checks (this round, this host)
 
 | Check | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | landing gate on `4adcc6b0` | FAIL rc 3 (RED, expected) | `checks/gate_red_4adcc6b0/` |
 | landing gate on `da33ac84` | PASS | `checks/gate_green_da33ac84/` |
 | tag suite under load, N=10 | 10/10 pass=313 fail=0 | `c43/runs/n10_loaded_summary.txt` |

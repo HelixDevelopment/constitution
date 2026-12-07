@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 10: evidence pack
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16T15:00:00Z |
@@ -26,7 +26,7 @@
 ## Findings, one by one
 
 | Finding | RED (on the broken artifact) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 secret lookalikes (lint and scan) | `red/probe_v9_reviewer_on_v9.txt`: the reviewer's 40 positives against the round-9 lint and scan (18 and 12 missed) | the normalising front end of the lint (marks, fillers, confusables, escapes, base64, entities, a decoding fixpoint) and the line rules in `class_inventory.md` rows L36 to L52; the scan reads the same classes with its own code | `runs/probe_v9_reviewer_*.txt`: pos=40, lint_miss=0, scan_miss=0; `runs/census_*.txt`: 319,279 members, gap=0 fp=0 in all 17 classes |
 | 2 surviving lint mutants XL2 to XL6, XL9, XL13 | the round-9 review's mutant run | fixture rows and the function contracts C1 to C9 of `tests/workable_items/test_secret_frontend.py` | `runs/lint_mutations_1.txt` to `_3.txt`: 247 mutants, all killed as declared; XL12 equivalent with evidence (`runs/equiv_XL12.txt`) |
 | 3 rebound cross-references (CON-313/387/388 to CON-308), XR9 | `runs/remint_red_8f688bf1.txt` | cross-references classed by vehicle-id identity (SUPERSEDED, AMBIGUOUS, REBOUND), `--target-own` | `runs/remint_green_r10.txt`; XR9 killed (`runs/remint_mutations_r10.txt`) |
@@ -41,7 +41,7 @@ CON-409 (CON-326/407, CON-328/409, CON-330/407) and a verdict for every SHARED-P
 ## Tests and mutants
 
 | Suite or harness | Result |
-|---|---|
+| --- | --- |
 | `tests/workable_items/test_intake_lint.sh` | pass=373 fail=0 |
 | `tests/workable_items/test_secret_shapes.py` | pass=435 fail=0, 413 rows |
 | `tests/workable_items/test_secret_frontend.py` (new) | pass=39 fail=0 |
@@ -74,7 +74,7 @@ not three times on the final tree.
 `runs/merge_sim.txt`: the round-10 tree merges onto `f67d926c` with six conflicts:
 
 | File | Resolution for the lander |
-|---|---|
+| --- | --- |
 | `docs/workable_items.db`, `docs/Issues.md`, `docs/Issues_Summary.md` | the re-mint replay (`remint/main_f67d926c/`: vehicle CON-299..CON-344 land as CON-412..CON-456, CON-339 on CON-313; verify 0 mismatches, validate OK for 421 items), then regenerate the documents |
 | `config/full_suite_manifest.tsv` | the union of both sides (two adjacent pure insertions); `runs/manifest_on_merge.txt` |
 | `docs/guides/full_suite_runner_guide.md` | `bash scripts/run_full_suite.sh --sync-guide` |

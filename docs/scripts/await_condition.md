@@ -1,7 +1,7 @@
 # mechanical/await_condition.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -63,7 +63,7 @@ AWAIT <label>: TIMEOUT after <n>s (polls=<k>) — condition never held
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | `SATISFIED` — the condition held |
 | `3` | `TIMEOUT` — the ceiling expired with the condition still false |
 | `2` | **could not run** — no condition given, conflicting conditions, non-integer/timeout values, or a `--log-contains` file that does not exist and therefore cannot be waited on |

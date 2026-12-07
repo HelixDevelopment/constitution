@@ -1,7 +1,7 @@
 # Verification evidence — nine long-lived Bug items audited in the 2026-12-03 overnight cycle
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T23:55:00Z |
@@ -27,7 +27,7 @@ is the subagent's measurement it is attributed; where the conductor re-ran it, t
 ## Verdicts
 
 | Item | Verdict | Proof | Attributed to |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CON-116 | ALREADY FIXED | `dash -n lib/review_record_genuine.sh` → rc 0; a dash driver sourcing it and calling both functions → `sourced ok / rr_ledger_row defined / rr_genuine defined / RR_RC=0`; the three `/bin/sh` suites → 21/0, 11/0, 7/0 | subagent audit; `dash -n` re-run by the conductor (rc 0) |
 | CON-117 | ALREADY FIXED | ruler-suite discovery no longer returns zero on a standalone checkout; a mutant that restores the empty discovery is killed | subagent audit |
 | CON-118 | ALREADY FIXED | the persistent-launch test no longer reports a present systemd user bus as dead | subagent audit |

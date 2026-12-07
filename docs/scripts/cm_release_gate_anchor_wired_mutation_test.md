@@ -1,7 +1,7 @@
 # cm_release_gate_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.298's wiring, including its closed gate-state table
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:57:00Z |

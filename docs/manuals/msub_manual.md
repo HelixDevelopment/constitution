@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:30:11Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 
@@ -31,7 +31,7 @@ A Pi RESTART after install: a mid-session install is invisible to the running se
 ## Failure modes
 
 | Symptom | Meaning |
-|---|---|
+| --- | --- |
 | `verify` FAILS with duplicate identity | the same subscription was logged twice — one quota, not two |
 | no slot appears after capture | the login did not write a credential; re-run `/login` |
 | `verify` BLIND | slot directory unreadable (permissions) |

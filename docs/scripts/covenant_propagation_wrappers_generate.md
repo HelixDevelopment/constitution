@@ -1,7 +1,7 @@
 # covenant_propagation_wrappers_generate.sh — generate / drift-check the propagation wrapper family
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

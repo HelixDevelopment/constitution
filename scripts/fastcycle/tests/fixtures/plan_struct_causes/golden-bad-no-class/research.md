@@ -11,7 +11,7 @@ check. Expected `causes` verdict: exit 1, naming RC-02.
 ### 2.1 Register table
 
 | RC | Cause | Origin | Class | Measured magnitude (named denominator) | Share of total cycle | Evidence | Settling evidence / what remains | Removed / measured by |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | RC-01 | Fixture cause one | O1 | **CONFIRMED** | 1 of 1 fixture measurement | UNMEASURED | fixture evidence line one | settling note (T-X01) | T-X01 |
 | RC-02 | Fixture cause two | O2 |  | 1 of 1 fixture measurement | UNMEASURED | fixture evidence line two | settling note (T-X02) | T-X02 |
 | RC-03 | Fixture cause three | O3 | **REFUTED** | fixture refutation note | n/a | fixture evidence line three | n/a | T-X03 (verification only, no removal task needed) |
@@ -20,7 +20,7 @@ check. Expected `causes` verdict: exit 1, naming RC-02.
 ### 2.2 Register counts (machine count over the Class column of §2.1)
 
 | Class | Rows | Row ids |
-|---|---|---|
+| --- | --- | --- |
 | CONFIRMED | 2 | RC-01, RC-02 |
 | REFUTED | 1 | RC-03 |
 | UNDETERMINED | 1 | RC-04 |

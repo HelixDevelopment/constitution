@@ -11,7 +11,7 @@ The Pi session froze often enough that the operator had to kill it. It presented
 ## What it is NOT (each measured, each ruled out)
 
 | Suspect | Measurement | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | Memory exhaustion | `MemAvailable` 13–16 GiB of 30; memory PSI `full avg10=0.00` | **Ruled out** |
 | CPU saturation | CPU PSI `full avg10=0.00` (`some` 10–22%) | **Ruled out** |
 | I/O pressure | io PSI `full avg10=0.00` | **Ruled out** |
@@ -116,7 +116,7 @@ gain. Both were wrong. Pi's own code contains **no `setInterval` and no animatio
 loop** — so there was never an animation to disable. Measured facts:
 
 | fact | value |
-|---|---|
+| --- | --- |
 | this session's transcript | **40.4 MB / 9,952 lines** |
 | `compaction.enabled` | **false** — unbounded growth |
 | `hideThinkingBlock` | **false** — thinking blocks rendered |

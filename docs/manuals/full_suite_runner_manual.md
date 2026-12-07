@@ -1,7 +1,7 @@
 # Full-Suite Runner Manual — `scripts/run_full_suite.sh` + `scripts/full_suite/` (classes, verdicts, exit codes, resume)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -56,7 +56,7 @@ that phrase itself.
 ## 2. Pieces
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `scripts/run_full_suite.sh` | The entry point. A thin wrapper: clears caller git env vars, then `exec python3 -I -B scripts/full_suite/run_full_suite.py "$@"`. |
 | `scripts/full_suite/run_full_suite.py` | The engine, one file. Contains the shell model, the census, the manifest checks, the plan, execution, the verdict parser, and the results chain. |
 | `config/full_suite_manifest.tsv` | Every census file, one row: class + `covered_by` + optional `override:` note. |
@@ -103,7 +103,7 @@ Every census file needs **exactly one** row. A file without a row, a stale row, 
 rule ⇒ exit 3 with `RESULT: MANIFEST-MISMATCH` and nothing runs.
 
 | Class | Meaning |
-|---|---|
+| --- | --- |
 | `entry` | run as its own unit (runner `bash`, `sh`, `python3`, `node`, `bats`, `go-test`, or one of the `run_all` modes) |
 | `member` | run through its `covered_by` entry; **also** run alone when that entry throws its exit status away |
 | `fixture` | a file under `fixtures/` that matches a rule but is not a test; never run |
@@ -144,7 +144,7 @@ reason and the run cannot be PASS-FULL.
 ### 3.6 `run_all.sh` modes
 
 | Mode | Default | Full (`--include-heavy`) |
-|---|---|---|
+| --- | --- | --- |
 | `runall-whole` | run once | run once |
 | `runall-quick` | `run_all.sh --quick` | `run_all.sh` |
 | `runall-members` | `run_all` not run; its default members run alone | `run_all` once |
@@ -199,7 +199,7 @@ identity is re-checked **before every unit** and at the end; any change stops th
 ## 7. Verdicts
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | the unit's own output agrees it passed |
 | `FAIL` | a real failure |
 | `SKIP(reason)` | the unit printed `SKIP reason=<code>` as its last non-empty line and exited 77 |
@@ -271,7 +271,7 @@ recomputed chain is not detected (§11.4.268(C)).
 ## 10. Exit codes and RESULT lines
 
 | Exit | RESULT | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `PASS-FULL` | every unit run, none skipped, nothing unexplained, no known failure |
 | 1 | `FAIL` | unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC, or tree/identity changed |
 | 2 | — | usage, configuration, results-integrity or lock error |
@@ -330,7 +330,7 @@ census file out.
 ## 14. Related documents
 
 | Document | Why |
-|---|---|
+| --- | --- |
 | [Full-suite guide](../guides/full_suite_runner_guide.md) | the operational document: census block, exclusion notes, topology preparation |
 | [Full-suite FAQ](../faq/full_suite_runner_faq.md) | exit 8/9/10/11 meaning, "why is my test not in the census", SKIP vs FAIL |
 | [`docs/scripts/run_full_suite.md`](../scripts/run_full_suite.md) | per-script companion guide (§11.4.18) |

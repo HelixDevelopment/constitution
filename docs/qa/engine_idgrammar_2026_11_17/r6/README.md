@@ -1,7 +1,7 @@
 # CON-456 round 6: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 (workable-items engine id grammar and whole-item round trip) |
 | Round | 6 (fixer, resumed after an API limit), after the round-5 independent review (sha256 `f3985077…7482`) |
 | Engine head | `e69de2d5` (Go source) plus binary commit `35e7f0d5` |

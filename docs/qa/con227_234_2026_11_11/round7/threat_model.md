@@ -1,7 +1,7 @@
 # CON-234 class, round 7 (structural): child environments built positively
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [5. Known limits (not claimed closed)](#5-known-limits-not-claimed-closed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227` |
 | Round | 7. Operator decision 2026-11-11: run review rounds until GO; every round past 5 is structural (§11.4.276(E)(3)), fresh fixer instance, class-exhaustive (§11.4.276(C)) |
 | Review answered | `scratchpad/review_fix227_r6.md` (round-6 head `2765038f`, NO-GO): L1..L7 and the surviving mutants Z8, Z9 |

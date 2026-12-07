@@ -1,7 +1,7 @@
 # Independent review: fixu vehicle (bdc3ac43..270e4867, 12 commits)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -28,7 +28,7 @@
 - [Appendix: CON-112 downstream runs](#appendix-con-112-downstream-runs)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | independent subagent, not the author (§11.4.142, §11.4.240) |
 | Substrate | Opus (claude-opus-5-5) as dispatched; effort xhigh requested by the conductor; the effort actually applied is not readable from inside the run (§11.4.231(F.2)), so it is not claimed |
 | Date | 2026-11-06 |
@@ -41,7 +41,7 @@
 ## Verdicts
 
 | Item | Verdict | Blocking finding |
-|---|---|---|
+| --- | --- | --- |
 | CON-108 review_record_genuine.sh POSIX | GO | none |
 | CON-109 ruler suite discovery + redpin RED_MODE | **NO-GO** | F109-1 (important, source-defect): a vendored consumer reached through a symlinked path silently loses its device-tree ruler tests and still passes. This is a regression against the base. |
 | CON-110 persistent-launch XDG_RUNTIME_DIR | GO-with-follow-ups | none |
@@ -78,7 +78,7 @@ The vehicle as a whole is **not ready to land as one unit while F109-1 is open**
 **Discovery fixture** (`S/scratchpad/rvscripts/ruler_fixture.sh`; output `con109_fixture_rvb.txt` and `con109_fixture_rvx.txt`; evidence directories `con109_{base,head}_C5_evidence/`). Every run used `env -i` with members that are stub tests:
 
 | Case | Base | Head |
-|---|---|---|
+| --- | --- | --- |
 | C1 standalone canon, pass plus skip | rc 2, TOTAL=0 | rc 0, both members found |
 | C2 standalone, all skip | rc 2 | rc 77 with a reason |
 | C3 standalone with a fail | rc 2 | rc 1 |
@@ -167,7 +167,7 @@ When the canon is reached through a symlinked directory, `git rev-parse --show-t
 **Decisive experiment** (own; `S/scratchpad/rvscripts/prim_probe.sh` and `alive_probe.sh`):
 
 | Probe | Base reader (`tr \| grep -qx`) | Head reader (`grep -qzxF`) |
-|---|---|---|
+| --- | --- | --- |
 | Primitive, one live pid, 120 KB environment (`con114_primitive_big.txt`) | 0/500 matches; PIPESTATUS `141 0`, i.e. grep matched, tr died of SIGPIPE, pipefail turned it false | 500/500 |
 | Full `sa_session_alive`, live peer with 120 KB environment (`con114_full_*_big.txt`) | 0/20 alive | 20/20 |
 | Full `sa_session_alive`, live peer with 2 KB environment (`con114_full_*_small.txt`) | 20/20 | 20/20 |
@@ -232,7 +232,7 @@ When the canon is reached through a symlinked directory, `git rev-parse --show-t
 ## Findings by severity
 
 | Id | Severity | Layer | Item |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F109-1 | important | source-defect | CON-109 (blocks) |
 | F109-2, F109-3 | minor | test-instrumentation | CON-109 |
 | F110-1, F110-2 | minor | test-instrumentation | CON-110 |
@@ -275,7 +275,7 @@ When the canon is reached through a symlinked directory, `git rev-parse --show-t
 Each of the three downstream users of `select_sample.py` was run once at base (rvb, bdc3ac43) and once at head (rvx, 270e4867), in parallel per test, with `env -i HOME=<fresh mktemp> PATH=/usr/bin:/bin TMPDIR=<same> timeout 600`. `sqlite3` is not on that PATH; on this host it exists only at `~/Android/Sdk/platform-tools/sqlite3`. Comparison: normalised `diff` (clone paths, mktemp suffixes and ISO timestamps replaced) of the base and head outputs.
 
 | Test | Base | Head | Normalised diff | Reading |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `test_collect_baseline_red.sh` | rc 0, pass=18 fail=0 | rc 0, pass=18 fail=0 | one line, a timing value (`545ms` vs `532ms` in C-F9) | equivalent |
 | `test_reopen_rate_red.sh` | rc 1, 17 ok, 1 NOT ok | rc 1, 17 ok, 1 NOT ok | none (rc 0 from diff) | identical; the one NOT ok is the sqlite3-absent "SKIPPED" control needle (F-PRE-2) |
 | `test_cycle_report_red.sh` | rc 124 (timeout at 600 s), 55 ok, 16 NOT ok | rc 124 (timeout at 600 s), 55 ok, 16 NOT ok | none (rc 0 from diff) | identical as far as it ran; did NOT complete |

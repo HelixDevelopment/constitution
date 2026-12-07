@@ -1,7 +1,7 @@
 # Tiered code-retrieval policy (CodeGraph → Lumen → native read)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:30:00Z |
@@ -29,7 +29,7 @@ and Pi from `skills/`).
 ## 1. The order
 
 | Tier | Question shape | Mechanism | MCP tools |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **TIER 1 — structural** | "where is X defined", "who calls Y", "what breaks if I change Z", "what is in this file / this package", "does symbol S exist" | **CodeGraph** (structural index over `.codegraph/codegraph.db`) | `codegraph_search`, `codegraph_node`, `codegraph_callers`, `codegraph_callees`, `codegraph_impact`, `codegraph_files`, `codegraph_explore`, `codegraph_status` |
 | **TIER 2 — semantic / intent** | "how does X work", "where is the logic that does Y", "which code enforces Z", "find the implementation of this concept" | **Lumen** (embedding index; natural-language search) | `semantic_search`, `index_status`, `health_check` |
 | **TIER 3 — native read** | only after 1 and 2 returned nothing usable, OR when you already know the exact file+line range | `read` / `grep` / `find` | — |
@@ -60,7 +60,7 @@ and Pi from `skills/`).
 ## 3. Reachability (what "reachable" means, per platform)
 
 | Platform | Registration file | Verification command |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `.mcp.json` (committed) | `claude mcp list` → `codegraph` + `lumen` **project** entries connected, and **no user-scope shadow** |
 | Pi | `.pi/mcp.json` (committed) | `pi mcp list` in a trusted project → both connected. `pi mcp list` prints an explicit warning when the project is not trusted and the file is therefore ignored |
 | OpenCode | `opencode.json` (committed, `mcp` block) | `opencode mcp list` → `✓ codegraph` + `✓ lumen` |

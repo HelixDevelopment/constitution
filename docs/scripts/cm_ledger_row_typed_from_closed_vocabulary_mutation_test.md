@@ -1,7 +1,7 @@
 # cm_ledger_row_typed_from_closed_vocabulary_mutation_test.sh — the §1.1 proof that a NOTES-column mention cannot rescue or condemn a row
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:41:00Z |

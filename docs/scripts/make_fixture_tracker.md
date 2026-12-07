@@ -1,7 +1,7 @@
 # make_fixture_tracker.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:58:46Z |
@@ -84,7 +84,7 @@ Steps 4 and 5 exist for the S13 real-data control needle (CON-583). S13 asserts 
 sample-selection alternatives each change at least one outcome on this corpus:
 
 | Alternative | Needs the corpus to carry | Seeded by |
-|---|---|---|
+| --- | --- | --- |
 | `retroactive before bulk (precedence)` | an item that is **both** bulk and retroactive | step 4 (`ATM-819`) |
 | `reopened window keyed on created_at` | a `Reopened` row whose `created_at` day differs from its `on_date` day, positioned so window membership flips | step 5 (`ATM-956`) |
 

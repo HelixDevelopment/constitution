@@ -97,7 +97,7 @@ choice that weights `churn_commits` heavily, per the note on Scenario 3.
 ## The 4 scenarios
 
 | Fixture | Scenario | Protecting-tests line it satisfies |
-|---|---|---|
+| --- | --- | --- |
 | `build_frozen_repo.sh` (built at test-run time into a tmpdir, **not** committed as a `.git` tree) | **Golden-good / determinism** | "ranking deterministic on a frozen history" |
 | A synthetic throwaway repo built inline by the RED test | **Rename-tracking negative control** | §11.4.273 "the path is part of the instrument" — a naive `git log -- path` (no `--follow`) undercounts a renamed file |
 | `golden_bad_missing_path.json` | **Golden-bad** | a component naming a path absent from the named repo's history must be flagged, never silently `churn_commits: 0` |

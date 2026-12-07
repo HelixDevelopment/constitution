@@ -1,7 +1,7 @@
 # v76 — Exhaustive Risk Audit: weak spots, danger zones, and gaps no gate catches
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-08 |
 | Last modified | 2026-12-08T12:00:00Z |
@@ -48,7 +48,7 @@ itself weak, and are labelled as such.
 ## 1. Method and instruments (with their honest limits)
 
 | Axis | Instrument used | Honest limit |
-|---|---|---|
+| --- | --- | --- |
 | Shell anti-patterns | `shellcheck --norc -e SC1090,SC1091 -f gcc -S warning` over every `scripts/**/*.sh` (1502 files) + `-S info` over `scripts/lib` + `scripts/gates` | shellcheck is a linter, not a flow analyser; it cannot see a command assembled at run time |
 | Destructive deletes | `grep` census of `rm -rf`/`rm -fr`, then a scripted intersection with unguarded `mktemp -d` assignments | a text census; it cannot see a path built by a helper function |
 | Verdict surrender | `grep` census of `\|\| true`, `set +e`, `$?`-in-condition (SC2319), plus reading the runner's verdict table | density is not defect: every hit was read before being reported, and hits that proved benign were dropped |
@@ -98,7 +98,7 @@ PARTIAL-DEFAULT-SET verdict); the growth evidence is commit `741277cb`.
 **only** with `--include-heavy`. Measured at HEAD:
 
 | Row class | Count |
-|---|---|
+| --- | --- |
 | `entry` + `heavy` | 433 |
 | `member` + `heavy` | 75 |
 | `entry` + `default` | 293 |
@@ -112,7 +112,7 @@ For every `scripts/gates/*` row the manifest holds (377 rows, of which 353 are t
 files that are the §1.1 paired evidence for a gate and 24 are non-mutation gate rows):
 
 | Class + tier | Rows |
-|---|---|
+| --- | --- |
 | `entry` + `heavy` | 344 |
 | `entry` + `default` | 11 |
 | `member` + `heavy` | 8 |
@@ -235,7 +235,7 @@ LEDGER-FAIL: ratchet violated — unimplemented=18 exceeds checked-in baseline=0
 and the disposition census: **322 IMPLEMENTED, 420 DEFERRED**, of which
 
 | Deferral id | Gates deferred to it |
-|---|---|
+| --- | --- |
 | `OWED-GATE-192` ("named gates with no executable seam") | 175 |
 | `OWED-GATE-191` ("§11.4.* propagation gates with no generated wrapper") | 127 |
 | every other id | 1 each (118 rows) |
@@ -382,7 +382,7 @@ directive-smuggling, residual list R1-R8). What no gate measures is the **untouc
 sweep at HEAD produced **643 findings at `-S warning`** across `scripts/**/*.sh`:
 
 | Code | Count | Nature |
-|---|---|---|
+| --- | --- | --- |
 | SC2034 | 193 | unused variable |
 | SC1007 | 112 | empty assignment (`VAR= cmd`) |
 | SC2319 | 110 | `$?` referenced inside a condition (see R-11) |
@@ -408,7 +408,7 @@ closing note lists the lint as **owed**.
 **Measured at HEAD:**
 
 | Quantity | Count |
-|---|---|
+| --- | --- |
 | `rm -rf`/`rm -fr` occurrences under `scripts/` | 1147 |
 | files containing a recursive delete | 686 |
 | files that reference `safe_rm_rf` | 80 |
@@ -506,7 +506,7 @@ Reported because a "clean" axis is evidence too, and because a future reader sho
 blind.
 
 | Axis | Result | Instrument |
-|---|---|---|
+| --- | --- | --- |
 | Unquoted variables in destructive positions | **0** `rm -rf $X` sites; **0** `rm -rf $(…)` sites | the same census that found 1147 `rm -rf` occurrences — it demonstrably sees the shape before its zero is believed |
 | Unquoted-variable lint density | **22** SC2086 across `scripts/lib` + `scripts/gates` at `-S info` | `shellcheck -S info` over 786 files |
 | `mktemp -d` failure turning into a root path | **0** intersections of an unguarded `mktemp -d` with `rm -rf "$VAR/sub"` | scripted cross-file intersection (Python, 1502 files scanned) |

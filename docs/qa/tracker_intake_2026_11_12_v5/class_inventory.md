@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 5: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-14T05:38:21Z |
@@ -49,7 +49,7 @@ block (its columns together with its `_updated_at` and `_updated_by` stamps), or
 landed databases.
 
 | # | Member | Round-4 behaviour | Round-5 rule | Test |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | M1 | A column only V changed | V's value, text through the map | unchanged | `R4-1a: the vehicle's title (rewritten) and severity are passed` |
 | M2 | A text column only T changed | re-pointed through the vehicle's map (R4-1a, p02) | T's text, never through the map; when an update step is needed, `--description` carries T's text verbatim | `R4-1a: the target's description is passed verbatim`, `R4-1a: landed values`, `R4-1a: verify FAIL when the target's text is re-pointed through the map` (the p02 shape) |
 | M3 | A column both changed to the same landed value | conflict | converged, T's value kept, no write | `a title both sides changed the same way (after the map) converges`, `the converged title is not written, the severity is` |
@@ -71,7 +71,7 @@ reports them as KNOWN (section "NOT CARRIED" of the tool's docstring).
 ## R. Ranges: every way two ids can be written as a range (R4-4)
 
 | # | Form | Round-4 behaviour | Round-5 rule |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | `P-a..P-b`, tight en dash `P-a–P-b` | one token, rules checked | unchanged |
 | R2 | spaced en dash, em dash, the other dashes U+2010..U+2015, U+2212, U+2E3A, U+2E3B, U+FE58, U+FE63, U+FF0D, tight or spaced | the second id rewritten alone (spaced en dash: `replaced=1`, p04) | the range rules are checked; the ids are rewritten one by one only when the range is wholly moved |
 | R3 | `...`, `…`, `~`, wave dash U+301C | not seen | as R2 |
@@ -106,7 +106,7 @@ reading, UNCONFIRMED by an independent reader.
 ## D. Digits: every place an id is read (R4-5)
 
 | # | Reader | Round-4 | Round-5 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | D1 | planner own-id set | `\d` (fullwidth own id mapped) | `[0-9]`; a non-ASCII own id is refused by name |
 | D2 | map file, `--resolve`, `--foreign-ids`, Foreign ids lines | `\d` | `[0-9]` |
 | D3 | Rewriter tokens and ranges | `\d` | `[0-9]`; a moved id written in non-ASCII digits is refused |
@@ -118,7 +118,7 @@ reading, UNCONFIRMED by an independent reader.
 ## L. Lint coverage (R4-3, R4-6)
 
 | # | Member | Round-4 | Round-5 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | L1 | quoted password assignment | SECRET | unchanged |
 | L2 | unquoted `PASSWORD=`, `secret=`, `api_key=`, `token=` (any case, any name ending so) | missed | SECRET |
 | L3 | `Authorization: Basic <base64>` | missed | SECRET |
@@ -132,7 +132,7 @@ reading, UNCONFIRMED by an independent reader.
 ## S. Database openers (R4-9)
 
 | # | Opener | Round-5 |
-|---|---|---|
+| --- | --- | --- |
 | S1 | `remint_ids.py` `ro()` (plan, verify, rewrite, refs) | quoted absolute path; a non-empty `-wal` is refused |
 | S2 | `remint_ids.py` replay's target copy | refuses a non-empty `-wal` (unchanged) |
 | S3 | `intake_lint.py` | quoted absolute path; a non-empty `-wal` is BLIND |
@@ -143,7 +143,7 @@ reading, UNCONFIRMED by an independent reader.
 ## E. Recorded commands (R4-7, R4-8)
 
 | # | Member | Round-5 |
-|---|---|---|
+| --- | --- | --- |
 | E1 | `final_lint.txt` header | each command is printed with `printf %q` from the argv that runs (`show_run` in `make_evidence.sh`) |
 | E2 | red command preconditions | `engine_repro.sh` checks `HELIX_RELEASE_PREFIX` against the id prefix, the Type Task of `<open>` and `<probe>`, and the Obsolete state of `<obsolete>`, and exits 3 when one fails; `engine_repro_check.sh` tests each refusal and the full run (RED on the round-4 script: 6 of 10 cases fail) |
 | E3 | the six items' records | red command, evidence and env name the round-5 script, the prefix and the Types (`apply_v5.py`, log `apply_v5.log`) |
@@ -151,7 +151,7 @@ reading, UNCONFIRMED by an independent reader.
 ## T. Test coverage of the planner, replay and oracle (R4-2)
 
 | # | Member | Round-5 |
-|---|---|---|
+| --- | --- | --- |
 | T1 | the reviewer's mutants RV1..RV7b | adopted in `test_remint_ids_mutations.sh` |
 | T2 | the author's round-4 mutants | kept, re-run |
 | T3 | every branch point of the planner, replay and oracle | `remint_branch_sweep.py`: each condition forced True and False; a survivor is accepted only with a written reason in `remint_branch_equivalents.tsv`. Run on the final inputs (`runs/branch_sweep.tsv`): 426 mutants after the control passed, 418 killed, 8 registered equivalent, 0 survived, 2 `while True` loops skipped by design; the six earlier runs and what their survivors became are in the README's "Branch sweep". |
@@ -169,7 +169,7 @@ finds the rewritten `--title`, `--description` and block text columns, which go 
 `Rewriter.text` instead).
 
 | # | Member | Before round 5 | Round 5 | Test |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | K1 | a block's non-text columns (state, surface, evidence paths, env) | passed as written; a moved id in an evidence path passed the plan and only verify failed | `keep` | `an evidence path naming a moved id`, `an evidence value that is a moved id` |
 | K2 | a block's author and time stamp | passed as written; an empty time stamp was dropped (`if at:`), so the landed block carried the replay's time | `keep`; the time stamp is always passed, an empty one stays empty (the engine stores it as NULL) | `a block author naming a moved id`, `plan of a block with an empty stamp`, `landed: the empty stamp`, `verify of the empty-stamp block` |
 | K3 | a closure's evidence | passed as written | `keep` | `a closure evidence path naming a moved id` |
@@ -188,7 +188,7 @@ case reads (a case was written), a branch whose two values give the same result 
 `remint_branch_equivalents.tsv` with the reason), or a defect. The defects:
 
 | # | Defect | Fix | RED | GREEN |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | B1 | a tight chain `P-1..P-2..P-3` was rewritten while its second pair was partly moved (`rng.finditer` does not overlap, so the pair `P-2..P-3` was never checked) | `_checks` reads the tight `..` and en dash forms too, pair by pair with overlap | `red/remint_suite_on_pre_chainfix.txt` (the suite on `red/remint_ids_pre_chainfix.py.txt`) | `runs/remint_suite.txt` |
 | B2 | a value passed as written (section K) that names a moved id passed the plan; only verify failed | `Rewriter.keep` at every site of section K | `red/remint_suite_on_pre_keep.txt` (the suite on the source before `keep`) | `runs/remint_suite.txt` |
 | B3 | a block whose time stamp the vehicle left empty landed with the replay's time | the stamp is always passed | `red/remint_suite_on_pre_keep.txt` | `runs/remint_suite.txt` |

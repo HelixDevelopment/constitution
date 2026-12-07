@@ -1,7 +1,7 @@
 # cm_guard_class_p_not_overridable.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:03:40Z |

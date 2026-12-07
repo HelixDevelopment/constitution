@@ -1,7 +1,7 @@
 # con514_render_verdict_vocab_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:00:00Z |

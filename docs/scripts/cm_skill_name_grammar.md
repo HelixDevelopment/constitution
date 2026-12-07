@@ -1,7 +1,7 @@
 # cm_skill_name_grammar.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |
@@ -65,7 +65,7 @@ CM-SKILL-NAME-GRAMMAR: scanned=12 invalid=1 missing_name=0 trees='.pi/skills ski
 ### Exit codes
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every skill name is valid |
 | 1 | at least one invalid name — the violation lines name the file and value |
 | 2 | **BLIND** — no skill tree found, no `SKILL.md` at all, or a `SKILL.md` with no `name:` field. Never a pass (§11.4.201(6)) |

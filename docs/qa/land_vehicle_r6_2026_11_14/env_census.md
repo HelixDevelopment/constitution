@@ -1,7 +1,7 @@
 # land_vehicle.sh round 6: shell startup and option channels (class C, R5-C)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -32,7 +32,7 @@ lander behaves, before or while the first line runs. Members, enumerated from th
 manual (census below) plus the bash command line:
 
 | Member | How it enters | Effect if kept | Round 6 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `bash -x`, `bash -v` | command line | traces every command, URLs included | `set +x +v` is the first statement; the clean re-run does not pass any option |
 | `bash -O <shopt>`, `bash -o <opt>` | command line | for example `nocasematch` makes the tracker-path match case-insensitive | clean re-run (options are not passed on) |
 | `SHELLOPTS` | environment | sets `set -o` options at startup (xtrace) | removed before the re-run |

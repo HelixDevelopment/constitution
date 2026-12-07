@@ -1,7 +1,7 @@
 # cm_python_lint_ratchet — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:40:00Z |

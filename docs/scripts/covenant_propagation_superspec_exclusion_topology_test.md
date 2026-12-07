@@ -1,7 +1,7 @@
 # covenant_propagation_superspec_exclusion_topology_test.sh — the missing-submodule path must SKIP with 77, never PASS on a vacuous zero
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

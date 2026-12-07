@@ -1,7 +1,7 @@
 # Destructive-Path Safeguard FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-10-24 |
 | Last modified | 2026-10-27T09:00:00Z |

@@ -1,7 +1,7 @@
 # track_branch_label.sh — §11.4.182 track+branch+alias+model+effort work-stream label
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-26 |
 | Last modified | 2026-12-04T14:04:24Z |
@@ -50,7 +50,7 @@ by the guard during migration; this labeler emits the full 5-field form.
 ## Fields (all deterministic; every `?` fallback is honest, never guessed — §11.4.6)
 
 | Field | Source | `?` when |
-|---|---|---|
+| --- | --- | --- |
 | `<N>` | cwd path `/mnt/track<N>/...` | cwd not under `/mnt/trackN`, or the token is non-numeric |
 | `<branch>` | `git rev-parse --abbrev-ref HEAD` | not a git repo (`HEAD` on detached HEAD) |
 | `<alias>` | `CLAUDE_CONFIG_DIR` basename `.claude-<alias>` → `<alias>` | `CLAUDE_CONFIG_DIR` unset / non-`.claude-*` |
@@ -132,7 +132,7 @@ Run from within the checkout whose label you want. Read-only; §11.4.128-safe
 ## Edge cases
 
 | Situation | `<model>` / `<effort>` |
-|---|---|
+| --- | --- |
 | native alias, transcript readable, last assistant model `claude-opus-4-8` | `<model>=opus` |
 | native alias, missing `CLAUDE_CODE_SESSION_ID` / unreadable transcript | `<model>=?` |
 | provider alias `deepseek` with a resolvable `deepseek.env` | `<model>=<CMA_PROVIDER_MODEL>` |

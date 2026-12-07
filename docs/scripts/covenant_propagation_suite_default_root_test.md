@@ -1,7 +1,7 @@
 # covenant_propagation_suite_default_root_test.sh — the SUITE also defaults to the repo root
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

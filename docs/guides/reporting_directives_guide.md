@@ -1,7 +1,7 @@
 # Reporting Guide — file one report and end up with a tracked, synced, evidenced item
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -101,7 +101,7 @@ tracker whose client is not built must read `SKIP tracker_client_absent`.
 ## Task 3 — choose the right `--kind`
 
 | The report is… | Use | Why |
-|---|---|---|
+| --- | --- | --- |
 | a defect in shipped behaviour | `--kind bug` | Type=Bug, and the closure vocabulary is `Fixed` |
 | internal work — refactor, doc, gate, audit | `--kind task` | Type=Task; the lowest-stakes default when ambiguous |
 | a new capability the product never offered | `--kind issue --type Feature` | Feature is the only type with the `Implemented` closure |
@@ -190,7 +190,7 @@ Notes for automation:
 ## What "done" looks like
 
 | Question | Evidence |
-|---|---|
+| --- | --- |
 | Is there exactly one item for this report? | the DB row and its id — not two, after a retry |
 | Is the type right? | `type` column ∈ {Bug, Feature, Task}, and a defaulted classification says so in the description |
 | Are the documents in sync? | the id appears in `docs/Issues.md` (and the other generated docs) |

@@ -228,6 +228,21 @@ dr_adopt() {  # <register> <name> <gaps.tsv> <sweep_result>
         return 1
     fi                                                                           # ADOPT-SWEEP-PRECOND
 
+    # ---- FR-021, second half: the sweep's VERDICT, not only its existence ---
+    # "The sweep produced a file" and "the sweep passed" are different claims.
+    # A machine-produced sweep artefact always carries a `sweep-verdict` row;
+    # reading the row and accepting only ALLOW is what makes FR-021 an ordering
+    # constraint on the sweep's OUTCOME rather than on its side effect. When the
+    # artefact declares no verdict (a consumer's own prose summary format), the
+    # existence check above is all that can be decided and that is stated here
+    # rather than silently widened into an accept.
+    _sv=$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' "$SWEEP" 2>/dev/null)
+    if [ -n "$_sv" ] && [ "$_sv" != "ALLOW" ]; then                            # ADOPT-SWEEP-VERDICT
+        printf 'REFUSE %s — the wiring sweep ran and its verdict is %s, not ALLOW (result: %s). A fingerprint or a present file proves the sweep RAN; only an ALLOW proves it PASSED, and adoption is not accepted on a sweep that found unreferenced gates (FR-021, §11.4.201(6)).\n' \
+            "$NAME" "$_sv" "$SWEEP" >&2
+        return 1
+    fi                                                                           # ADOPT-SWEEP-VERDICT
+
     row=$(grep -F "\"name\":\"${NAME}\"" -- "$REG" 2>/dev/null | head -n 1)
     if [ -z "$row" ]; then
         printf 'REFUSE %s — no register entry; an unregistered dependency has no verdict at all, which is not the same as a positive one\n' "$NAME" >&2

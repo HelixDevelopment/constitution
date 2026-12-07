@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:46:35Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-07T15:05:00Z |
 | **Status** | active |
@@ -25,7 +25,7 @@ work and publish a tag over it.
 Both blockers named in the task brief are **stale** — neither blocks a release today (evidence below).
 
 | # | Question | Answer |
-|---|---|---|
+| --- | --- | --- |
 | Can every upstream receive the push? | **Yes** — 9/9 accept a fast-forward `git push --dry-run` |
 | Is every platform credential valid? | **Yes** — 6/6 APIs answer `200` |
 | Has each publisher worked before? | **Yes** — v73.8 exists/PASSes on all 8 targets |
@@ -62,7 +62,7 @@ script's own word for *"the upstream tip is an ancestor of your sha — push owe
 (`scripts/sync/verify_upstream_parity.sh:25,135`). So:
 
 | Fact | Value |
-|---|---|
+| --- | --- |
 | Local `main` | `4c3113a3acd6` |
 | Every one of the 9 upstreams | `457b2372523b` — **identical to each other** |
 | Commits upstreams lack | **12** |
@@ -87,7 +87,7 @@ names while `PUSH_REMOTES` lists only 8.
 `GET`s, token values referenced by name only and never printed (§11.4.10).
 
 | # | Platform | Target | Credential | Auth probe | Prior release v73.8 | Verdict |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | github | `HelixDevelopment/constitution` | `GITHUB_TOKEN_PR_WRITE` | `200` | `PASS (gh)` | **GO** |
 | 2 | github | `vasic-digital/HelixConstitution` | `GITHUB_TOKEN_PR_WRITE` | `200` (repo) / **`301`** (by-tag) | `PASS (gh)` | **AMBER — read-back blind** |
 | 3 | gitlab | `helixdevelopment1/helixconstitution` | `GITLAB_TOKEN` | `200` | `PASS (HTTP 201)` | **GO** |
@@ -107,7 +107,7 @@ publisher has actually produced a release through this engine.
 (repo id `1250168567`; deterministic `301` on both the repo GET and the by-tag read-back, N=3).
 
 | Path | Behaviour when this audit was written |
-|---|---|
+| --- | --- |
 | **Create** (`gh release create --repo vasic-digital/HelixConstitution`) | **Works** — `gh` follows the redirect (`gh repo view` → `nameWithOwner: vasic-digital/helix_constitution`, rc 0) |
 | **Read-back** (`rb_fetch_github` → `rb_curl`) | `301` → falls into the `*)` catch-all → **`UNCONFIRMED`**, detail *"the read-back GET answered HTTP 301"* (`rb_curl` passed no `-L`) |
 
@@ -134,7 +134,7 @@ false-negative announcement — the instrument, not the provider, was blind. It 
 Measured before/after through the real read-back functions against the real API (read-only GETs):
 
 | Code | Slot | Result |
-|---|---|---|
+| --- | --- | --- |
 | pre-fix (`git HEAD`, no `-L`) | `vasic-digital/HelixConstitution` | `UNCONFIRMED` — *the read-back GET answered HTTP 301* |
 | fixed | `vasic-digital/HelixConstitution` | **`PASS`** — *read back: tag, not-a-draft, body 3368/3378 bytes, pre-release flag* (1 redirect followed) |
 | fixed | `vasic-digital/helix_constitution` | **`PASS`** — same detail (0 redirects) |
@@ -152,7 +152,7 @@ instrument the code talks to.
 `command -v` on this host:
 
 | Tool | Needed for | Present | Path / note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `git` | every phase | **yes** | `/usr/bin/git` 2.53.0 |
 | `curl` | all REST publishers + every read-back | **yes** | `/usr/bin/curl` 8.18.0 |
 | `python3` | payload building, notes, census, read-back parsing | **yes** | `/usr/bin/python3` 3.14.4 |
@@ -170,7 +170,7 @@ cannot fail for a missing dependency.
 ## Steps in firing order, and what would fail today
 
 | Phase | Action | Today |
-|---|---|---|
+| --- | --- | --- |
 | 1 | **PREFLIGHT** — derive targets, probe tokens, require git/curl/python3 | **PASS** — 8 of 8 `[will publish]`, 6 token vars `present` |
 | 2 | **COMMIT pending work** | **WOULD FAIL THE INTENT** — the tree has 37 dirty entries written by a concurrent agent moments earlier. The step itself would succeed; committing another agent's in-flight work is the defect. |
 | 3 | **PREPARE** — changelog, 1563 revision-header bumps, trackers, twins, exports, badges | would run (long, minutes); self-heals the two stale artefacts below |
@@ -262,7 +262,7 @@ not a workaround. **Today's release must be a pre-release unless both records ar
 ## What is needed to complete a release
 
 | # | Requirement | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | **Tree quiescence** — the concurrent agent finishes and the tree is clean | **MISSING — the only true blocker** |
 | 2 | Optionally: repoint `github vasic-digital` at the canonical repo name (§ above) | recommended, not required |
 | 3 | Accept class `prerelease` (default) | decision, not a blocker |

@@ -1,7 +1,7 @@
 # mechanical-work tools — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-10 |
 | Last modified | 2026-12-04T14:04:13Z |
@@ -39,7 +39,7 @@ README when you need the exact semantics of a flag.
 ## The six tools, and the question each answers
 
 | Tool | The question | Reach for it when |
-|---|---|---|
+| --- | --- | --- |
 | `mutation_harness.sh` | "Does this gate actually fail when its subject breaks?" | You are pairing a §1.1 mutation to a gate, or auditing an existing suite |
 | `census_query.sh` | "How many, and can this query even see?" | Any count, grep or inventory whose answer will drive a decision |
 | `suite_fanout.sh` | "What moved since the last round?" | Running N suites and comparing against a baseline |
@@ -57,7 +57,7 @@ Every tool uses the same three-value vocabulary, and the whole point is that
 they are **three different facts**:
 
 | Code | Meaning | The mistake it prevents |
-|---|---|---|
+| --- | --- | --- |
 | `0` | ran; outcome matched expectation | — |
 | `1` | ran; **found something** (a finding) | reading a real finding as an error and dismissing it |
 | `2` | **could not run** — bad args, missing target, a failed control | reading "could not look" as "found nothing" |

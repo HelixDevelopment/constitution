@@ -1,7 +1,7 @@
 # cm_architecture_diagram_present_accurate.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:58Z |
@@ -62,7 +62,7 @@ bash scripts/gates/cm_architecture_diagram_present_accurate_mutation_test.sh
 ## Edge cases
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Inventory absent, or declared zero elements | exit `2` BLIND — never a vacuous PASS (§11.4.201) |
 | Diagram file absent or empty | FAIL `MISSING_OR_EMPTY` |
 | Document has no ```mermaid block | FAIL `NO_MERMAID_BLOCK` |

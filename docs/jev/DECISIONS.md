@@ -1,7 +1,7 @@
 # Jev activation — DECISIONS (autonomous, 2026-12-01 overnight)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -26,7 +26,7 @@
 
 Targets are the MASTER_TODO.md backlog (J-01..J-14, U-01, S-01, U-02).
 | # | Decision | Reason |
-|---|----------|--------|
+| --- | --- | --- |
 | D1 | Early hosted clamp removed in jev-gate.sh; per-answer hosted clamp kept | Operator rule is "hosted answers shadow-only"; early clamp disabled enforce for the risk floor and local answers under cloud-first ranking |
 | D2 | One key value is never sent to a second origin within a cascade (gate + MCP) | 75 registrations bake the OpenRouter key into TYPESAFE_API_KEY/JEV_API_KEY |
 | D3 | update.sh honours helix-deps.yaml recursive_init:false/third_party; --init-third-party opt-in | Canon §11.4.28(C) |
@@ -60,7 +60,7 @@ Decision: do NOT add them as submodules (prebuilt pinned release assets + sha256
 
 ## D19 (2026-12-03, W1 autonomous, headless; unconfirmed by operator) — round-2 fixes of the independent Opus-xhigh review
 | # | Decision | Reason |
-|---|---|---|
+| --- | --- | --- |
 | D19.1 | ONE calibration-state schema: the producer's file is passed through unchanged as `calibration_status`; `jev-status.sh` derives `calibration_summary` (schema_ok, last_run, promoted[], demoted[], agreement = n-weighted mean); banner and report read ONLY that; `schema_ok=false` prints `UNREADABLE SCHEMA` (never a silent n/a). Documented in `calibration-state-schema.md`; contract test runs the REAL producer (labeler seam) | The consumers read `.last_run/.promoted/.agreement` while the producer writes `last_run_ts/per_type`; a consumer-schema fixture hid it |
 | D19.2 | ONE row selection (`lib_calibrate_rows.sh`) sourced by calibrator and scheduler; the scheduler counts exactly the rows the calibrator would label and reads line by line (`fromjson?`) | D11; one truncated line made the trigger undercount |
 | D19.3 | Hook cost: `jev-status.sh --light` (used only by `jev-banner.sh --periodic`) never opens decisions.jsonl, scans no per-alias MCP/settings files, caches the llmctl probe 120 s (`JEV_STATUS_LOCAL_TTL`) with 3 s / 5 s probe timeouts; skipped fields are `null`, never invented. An UNKNOWN probe carries the last known local-model set forward (no false "local model stopped") | Measured on the real 55 MB log under load ~70: hook 64 s real / 12.8 s user -> warm 3.7 s real / 0.15 s user (numbers in the W1 report) |
@@ -189,7 +189,7 @@ than quietly forgotten. `WORK_LOG.md` records the incident so the next session d
 **Evidence.** Two independent measurements, same host, same shell:
 
 | probe | `/tmp` (root fs) | `/mnt/DATA7TB/helix-work/tmp` (D17) |
-|---|---|---|
+| --- | --- | --- |
 | `sqlite3 p.db "pragma journal_mode=wal; create table x(a); insert into x values(1);"` | **17 ms** | **277 ms** (≈16×) |
 | `go test -run TestRestoreCreatedAt`, from the engine audit | **9.5 s** | **blocked >300 s** inside `openDB` → `db.Exec(schema)` (goroutine dump captured) |
 
@@ -232,7 +232,7 @@ that anchor. Every review verdict produced under D28 is labelled with the substr
 names only, no secrets read):**
 
 | provider | model id | note |
-|---|---|---|
+| --- | --- | --- |
 | `fcm-groq` | `openai/gpt-oss-120b` | strong general model, remote inference |
 | `fcm-nvidia` | `nvidia/nemotron-3-ultra-550b-a55b` | strongest available; remote |
 | `fcm-openrouter` | `nvidia/nemotron-3-ultra-550b-a55b:free` | second path to the same class of model |
@@ -255,7 +255,7 @@ Dispatching the D28 review wave exhausted several providers in sequence. The mea
 final review substrate is narrower than the table above:
 
 | provider | model tried | result |
-|---|---|---|
+| --- | --- | --- |
 | `fcm-nvidia` | `nvidia/nemotron-3-ultra-550b-a55b` | **WORKS** — two reviewers running on it |
 | `deepseek` | `deepseek-v4-pro` | dispatched; earlier `deepseek` models were authenticated (`auth.json` names only, no secrets read) |
 | `fcm-groq` | `openai/gpt-oss-120b` | **FAILED** — reviewer died at 231 % context; the model's window cannot hold a 100 KB+ script plus the brief |

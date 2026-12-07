@@ -19,7 +19,7 @@ capabilities:
 # Helix Constitution LSP frontmatter
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-18T02:42:48Z |

@@ -1,7 +1,7 @@
 # Tutorial 08 - Using the decisions wizard
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T11:30:00Z |

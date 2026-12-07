@@ -50,7 +50,7 @@ The `SELFTEST` line's `int(bad)` is **not** a defect: `bad` there is a counter i
 ## Files
 
 | file | content |
-|---|---|
+| --- | --- |
 | `census-after.txt` | the census' own verdict on this tree: `violations=0`, exit 0 |
 | `census-before-RED.txt` | the SAME command on the PRE-fix census: exit 1, 6 `VIOLATION` rows, 1 `TypeError` |
 | `census-selftest.txt` | `--self-test`: `cases=283 failed=0` (was 279 before the 4 new fixtures) |
@@ -71,7 +71,7 @@ python3 <the census under test>
 ```
 
 | | census artifact | exit | violations | TypeError |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RED | `git show HEAD:...check_safepath_census.py` | 1 | 6 | 1 |
 | GREEN | the fixed working-tree census | 0 | 0 | 0 |
 

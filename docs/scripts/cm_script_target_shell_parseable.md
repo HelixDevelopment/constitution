@@ -1,7 +1,7 @@
 # cm_script_target_shell_parseable.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:21:10Z |

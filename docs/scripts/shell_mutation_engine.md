@@ -1,7 +1,7 @@
 # shell_mutation_engine.sh — original-work POSIX-shell mutation engine where "zero killed" must be earned
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:45:00Z |

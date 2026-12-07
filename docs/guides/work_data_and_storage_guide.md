@@ -1,7 +1,7 @@
 # Work-data root and storage floor — task guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:04:07Z |
@@ -40,7 +40,7 @@ reached 100% because agent scratch, logs, evidence and temp directories defaulte
 libraries and one watcher exist for that axis:
 
 | Piece | What it decides | When it runs |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/lib/helix_work_dir.sh` | WHERE large disposable work data goes | when a script asks for a work root |
 | `scripts/lib/storage_budget.sh` | WHETHER a write may start (free-space floor, scratch byte budget, no clone in scratch) | **before** the write, by whoever calls it |
 | `scripts/codegraph/disk_tripwire.sh` | pauses a writer that is already running and eating the volume | continuously, while that writer runs |
@@ -73,7 +73,7 @@ $ helix_work_subdir evidence_smoke
 Resolution order (first usable candidate wins; every step is recorded in `HELIX_WORK_TRIED`):
 
 | # | Candidate | Notes |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `$HELIX_WORK_DIR` | explicit operator/project override; must be absolute and writable |
 | 2 | `$HELIX_WORK_DIR_FILE` | first non-empty line of that file |
 | 3 | `<project>/.helix/work` | project-local, git-ignored by convention |
@@ -154,7 +154,7 @@ VIOLATED-CLONE`. Keep it in the build log; a PASS without that block is a claim,
 The exit-code contract is stable — callers may rely on the numbers:
 
 | Code | Name | Meaning | May a caller treat it as satisfied? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `STORAGE_OK` | the requirement is satisfied | yes |
 | 1 | `STORAGE_FAIL` | the requirement is VIOLATED (floor short, budget over, clone found) | no |
 | 2 | `STORAGE_USAGE` | usage or configuration error (missing argument, no floor declared, bad integer, `PCT` out of 1..99) | no — fix the declaration |

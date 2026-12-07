@@ -1,7 +1,7 @@
 # cm_gate_reconciled_not_fake_passed.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-GATE-RECONCILED-NOT-FAKE-PASSED` |
 | Anchor | §11.4.227(A) (composes §11.4.32, §11.4.201, §11.4.273) |
 | Script | `scripts/gates/cm_gate_reconciled_not_fake_passed.sh` |

@@ -1,7 +1,7 @@
 # Ambient git variables, round 2: keep the caller's discovery limit; census sees heredocs, wrappers and no-op scrubs (2026-11-14)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 round 2 (minted at the landing on main) |
 | Base | `e0373341` (round 1 evidence), which sits on main `bd0036bd` |
 | Commits | `aee1ef04` (fix), `4a2a915f` (census needles and fixtures), this evidence commit |
@@ -63,7 +63,7 @@ the wrapper `g` in the custody r15 test (`insert_run.txt`, tool `tools/insert_sc
 ## Required checks on the final tree (`final/`)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `tests/test_git_env_class.sh --fast`, three runs | passed=51 failed=0 skipped=1, each run |
 | `tests/test_git_env_class.sh` (full) | passed=55 failed=0 skipped=0 |
 | `tests/test_full_suite_manifest_gate_git_env.sh` | passed=14 failed=0 |

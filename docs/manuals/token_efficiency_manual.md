@@ -1,7 +1,7 @@
 # Token Efficiency Manual — `sr_*`, `te_*` and `cc_*` (`scripts/token_efficiency/`)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:26:44Z |
@@ -52,7 +52,7 @@ Three **sourced** libraries, no entry point, no CLI, no `--help`. They exist so 
 script) has a cheaper move than "read the whole file" and a cheaper move than "say it again".
 
 | File | §11.4.141 measure | Namespace | What it is for |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scoped_read.sh` | M4 | `sr_` | Retrieval-first: grep a file, then read only the matching lines |
 | `token_efficiency_lib.sh` | M5 + M6 | `te_` | Terse status lines, one-call batch summaries, cached grep |
 | `context_compactor.sh` | M7 | `cc_` | Compaction signals — **advisory**, see [§5](#5-context_compactorsh--compaction-advisory-114141-m7) |
@@ -183,7 +183,7 @@ Measured function by function, only the reporting functions compute anything, an
 modifies a context**. Here is the honest inventory:
 
 | Function | What it actually does |
-|---|---|
+| --- | --- |
 | `cc_should_compact [threshold_turns]` | Compares the environment variable `CC_CURRENT_TURN` (default `0`) against `threshold_turns` (default `50`). Returns `0` when `current_turn > threshold`, else `1`. It reads no context and measures no tokens |
 | `cc_prune_stale_results [max_age_turns]` | Computes `current_turn - max_age` from the same environment variables and **prints** `Prune results before turn <n>` when that is positive. It prunes nothing |
 | `cc_summarize_old_thinking` | Prints the fixed sentence `Old thinking blocks summarized to key decisions only`. It summarises nothing |
@@ -201,7 +201,7 @@ can grep for the rule.
 ## 6. Caches and their lifetimes
 
 | Library | Variable | Directory | TTL | Key |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `scoped_read.sh` | `_SR_CACHE_DIR` | `${TMPDIR:-/tmp}/scoped_read_cache` | 300 s, fixed | caller-supplied `<key>` |
 | `token_efficiency_lib.sh` | `_TE_CACHE_DIR` | `${TMPDIR:-/tmp}/token_efficiency_cache` | per call, default 300 s | `md5("<pattern>_<file>")` |
 | `context_compactor.sh` | — | — | — | no cache |

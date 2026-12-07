@@ -1,7 +1,7 @@
 # Submodules Catalogue — `vasic-digital` + `HelixDevelopment`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-05-20 |
 | Last modified | 2026-05-20 |

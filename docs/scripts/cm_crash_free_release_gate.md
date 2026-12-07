@@ -1,7 +1,7 @@
 # cm_crash_free_release_gate.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-08T00:00:00Z |

@@ -1,7 +1,7 @@
 # Release runbook
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T21:38:39Z |
@@ -61,7 +61,7 @@ bash scripts/release.sh --release --with-retest
 ```
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--release` | real release; interactive confirmation listing every platform and repository |
 | `--yes`, `-y` | real release without asking (automation; implies `--release`) |
 | `--dry-run` | print every action, change nothing — **the default when no `--yes` is given** |
@@ -155,7 +155,7 @@ comparison cannot detect a GitHub rename.
 ## 4. What is honestly NOT proven at the time of writing
 
 | claim | state | where it is recorded |
-|---|---|---|
+| --- | --- | --- |
 | full §11.4.40 heavy retest on a clean baseline | **NOT RUN by this revision** | `docs/qa/release-readiness.md` |
 | independent review of the current cycle's landings | **OWED** — `git log -80 --format='%B' \| grep -c REVIEW-OWED` = 12. The recorded cause is decision D20 forbidding the claude-native aliases §11.4.209 requires; **`UNCONFIRMED:` whether D20 is still in force** | commit trailers `PROVISIONAL: … REVIEW-OWED` |
 | GitVerse publishing | **REFUSED at the gateway, HTTP 415**, re-measured 2026-12-04T12:33Z with and without credentials — not a token problem | `d00e1eab`, `docs/qa/releases/helixconstitution-v73.6.md` |

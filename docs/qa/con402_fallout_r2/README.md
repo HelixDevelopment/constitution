@@ -1,7 +1,7 @@
 # CON-402 audit fallout, round 2: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Items | CON-450 (F1 safepath census), CON-451 (F2/F3 layer tests), CON-251 (F4 kill ledger) |
 | Base | round-1 bundle head 1f0dea79, merged with origin/main ebd8818c |
 | Review answered | REVIEW_con402_fallout_f1_f4.md (F1-A, F1-B, F1-C, F1-E, F23-A, F23-B, F23-C, F4-A) |

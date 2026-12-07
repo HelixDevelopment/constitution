@@ -1,7 +1,7 @@
 # CON-379 verification — superseded by work that landed
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:18:05Z |

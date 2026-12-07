@@ -1,7 +1,7 @@
 # catalog-engine/tests/test_parse_gate_wrappers.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -51,7 +51,7 @@ GATE_FILE=pre_build_verification.sh bash scripts/catalog-engine/tests/test_parse
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every check passed **and** every mutant was killed |
 | `1` | a check failed, **or a mutant survived** |
 | `2` | environment error |

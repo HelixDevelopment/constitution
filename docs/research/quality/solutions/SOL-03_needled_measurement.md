@@ -1,7 +1,7 @@
 # SOL-03 — The Needled Measurement Primitive
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T20:55:00Z |
 | Rank | 4 (and meta — it protects every other solution's own measurements) |
@@ -27,7 +27,7 @@
 - **Live measurement, this host, this session** (commands in the POC test):
 
 | Measurement | Result |
-|---|---|
+| --- | --- |
 | `cat 2MB-payload \| grep -q NEEDLE` under `set -o pipefail`, needle on line 1, 400 iterations | **400/400 read the PRESENT literal as ABSENT** |
 | Same, without `pipefail` | 0/400 |
 | Files in the consuming tree carrying BOTH `pipefail` and `\| grep -q` | **60 files, 414 piped `grep -q` sites** (scripts/, tests/, constitution/scripts/; control-needled) |

@@ -23,7 +23,7 @@ two of my measurement passes, moving the very lines this file cites (e.g. the
 snapshot, stated here so it can be reproduced or refuted:
 
 | field | value |
-|---|---|
+| --- | --- |
 | `git rev-parse --short HEAD` | `c1b82eac` |
 | `Constitution.md` sha256 (first 16) | `5c28789fbdfdeb3a` |
 | measured at | `2026-12-07T00:08Z` (Europe/Belgrade, `+01:00`) |
@@ -114,7 +114,7 @@ said it had not measured (`279(G)`: 7 of its 12 sites).
 The role a site plays decides whether it is a defect. Classes:
 
 | class | meaning | action |
-|---|---|---|
+| --- | --- | --- |
 | **A** live | a claim that rests on the non-existent clause | **repair** |
 | **B** stale carrier | `CLAUDE_ANCHORS_FULL.md` still carries pre-correction text | **repair** |
 | **C** correction note | quotes the phantom in order to state it is wrong | leave (rewriting makes it self-contradictory) |
@@ -124,7 +124,7 @@ The role a site plays decides whether it is a defect. Classes:
 | **G** mirror | regenerated `.html` / `groups/` / `progressive/rules/` / `.md` twin of A–D | fix only by regeneration/lockstep |
 
 | citation | A | B | C | D | E | F | G | total |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `167(I)` | 0 | 4 | 11 | 5 | 3 | 3 | 5 | 31 |
 | `167(K)` | 3 | 0 | 0 | 0 | 5 | 1 | 0 | 9 |
 | `231(G)` | 1 | 0 | 0 | 0 | 0 | 1 | 11 | 13 |
@@ -383,7 +383,7 @@ not live behaviour", so `(H)` is the wrong letter for a real statement.
 ### Step 1 — the 16 lines in 8 files (locate by the search string, not the number)
 
 | # | file : line (snapshot) | locate by this unique text | replacement |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `Constitution.md:12767` | `§11.4.231(G)/(C) exclusions` | §3.3 option 1 or 2 |
 | 2 | `Constitution.md:13011` | `§11.4.279(H)` | `§11.4.279(E)(6)` |
 | 3 | `docs/scripts/multitrack_registry.md:20` | `constitution §11.4.167(K)` | `constitution §11.4.167(H)` |
@@ -430,7 +430,7 @@ the new string present exactly once each.
 ### Step 4 — do NOT touch (65 sites)
 
 | class | sites | why |
-|---|---|---|
+| --- | --- | --- |
 | C — correction notes | 11 | they quote the phantom to explain it; rewriting makes them self-contradictory |
 | D — `[sic]` quotes | 5 | §11.4.6 — a verbatim operator quote is not repaired |
 | E — historical (CHANGELOG, amendment log) | 14 | add a NEW entry instead of editing the record |

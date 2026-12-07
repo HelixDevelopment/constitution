@@ -1,7 +1,7 @@
 # gate_ledger.sh — §11.4.227(A) named-gate custody ledger (generate / check / selfcheck)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

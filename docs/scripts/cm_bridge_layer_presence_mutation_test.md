@@ -1,7 +1,7 @@
 # cm_bridge_layer_presence_mutation_test.sh — the §1.1 proof that `CM-BRIDGE-LAYER-PRESENCE` decides correctly, case by case
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T08:47:04Z |

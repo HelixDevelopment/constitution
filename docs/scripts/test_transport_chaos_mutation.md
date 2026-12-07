@@ -1,7 +1,7 @@
 # `test_transport_chaos_mutation.py` — paired §1.1 mutation proof for the transport chaos suite
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:10:40Z |

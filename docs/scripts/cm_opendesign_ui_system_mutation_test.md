@@ -1,7 +1,7 @@
 # cm_opendesign_ui_system_mutation_test.sh — the §1.1 proof for BOTH §11.4.162 gates at once
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:50:00Z |

@@ -1,7 +1,7 @@
 # Extensions Guide - installing and managing constitution extensions
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-29T20:00:00Z |

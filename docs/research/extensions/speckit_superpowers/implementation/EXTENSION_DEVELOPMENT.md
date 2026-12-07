@@ -213,7 +213,7 @@ surface, and decomposes it into a dependency-ordered list of atomic nano-tasks.
 
 ## Input
 | Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
+| --- | --- | --- | --- | --- |
 | tasks_path | string | no | tasks.md | Path to tasks file |
 | granularity | string | no | function | Decomposition depth |
 | max_tasks | integer | no | 512 | Upper bound on nano-tasks |
@@ -283,7 +283,7 @@ surface, and decomposes it into a dependency-ordered list of atomic nano-tasks.
 
 ## Exit Codes
 | Code | Meaning |
-|------|---------|
+| --- | --- |
 | 0 | Decomposition successful |
 | 1 | tasks.md not found or unparseable |
 | 2 | Dependency cycle detected |
@@ -337,7 +337,7 @@ Every nano-task execution produces:
 
 ## Exit Codes
 | Code | Meaning |
-|------|---------|
+| --- | --- |
 | 0 | All executed tasks GREEN |
 | 1 | One or more tasks FAIL |
 | 2 | Pre-execution gate FAIL |
@@ -523,7 +523,7 @@ the root, then propagates forward.
 
 ## Retry Decision Matrix
 | Failure Class | Action | Max Attempts |
-|---------------|--------|--------------|
+| --- | --- | --- |
 | TEST_FAIL | Re-run RED, then GREEN | 3 |
 | TIMEOUT | Increase timeout 2x, retry | 2 |
 | OOM | Reduce parallelism, retry | 2 |
@@ -533,7 +533,7 @@ the root, then propagates forward.
 
 ## Exit Codes
 | Code | Meaning |
-|------|---------|
+| --- | --- |
 | 0 | All retried tasks now GREEN |
 | 1 | Some tasks still FAIL after max attempts |
 | 2 | Dependency chain unresolvable |
@@ -1460,7 +1460,7 @@ evidence_dir: "{{ FEATURE_DIR }}/qa-results/nano-tasks"
 ### Errors
 
 | Code | Meaning | Recovery |
-|------|---------|----------|
+| --- | --- | --- |
 | NTX001 | RED test passed (should fail) | Check test correctness |
 | NTX002 | GREEN test failed | Fix implementation |
 | NTX003 | Evidence dir unwritable | Check permissions |
@@ -1529,7 +1529,7 @@ nano-tasks suitable for TDD-driven execution.
 ### Quality Gates
 
 | Gate | Check |
-|------|-------|
+| --- | --- |
 | G1 | Every nano-task maps to exactly one file |
 | G2 | Dependency graph is acyclic |
 | G3 | Every task has a RED test ID |
@@ -2375,7 +2375,7 @@ The `helix-nano-bridge` extension integrates with the `superb` extension's
 7-command workflow as follows:
 
 | SuperB Command | Nano-Bridge Integration |
-|----------------|------------------------|
+| --- | --- |
 | `superb:init` | Sets up nano-task directories and config |
 | `superb:plan` | Feeds plan.md into nano-task decomposition |
 | `superb:spec` | Maps acceptance criteria to nano-task assertions |

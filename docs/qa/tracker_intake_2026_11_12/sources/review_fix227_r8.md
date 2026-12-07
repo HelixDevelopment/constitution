@@ -1,7 +1,7 @@
 # Independent review: fix227 round 8 (CON-234), head 4c80482c
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -28,7 +28,7 @@
 - [7. What it takes to reach GO](#7-what-it-takes-to-reach-go)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | Independent subagent, model Claude Opus 5.5 (`claude-opus-5-5`). The reasoning effort cannot be read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed. |
 | Input | bundle `fix227_r8.bundle`, sha256 `8db66bd6740243f15cc2e65e597343dca285eec919cb03f12211b3b3205b51d1` (verified), head `4c80482c0eb29aa01e7dde251375b6b0d2a0b7c1`, parent `4dd5235e`; range `02c10935..HEAD` has 21 commits |
 | Workspace | a scratch repo made with `mktemp -d` under the scratchpad, with objects borrowed from the earlier scratch clone `rv7.sN1Y/constitution` through alternates (the bundle needs prerequisite commits). The live checkout was not touched. No fetch, push or forge call was made. |
@@ -37,7 +37,7 @@
 ## 1. Runs (this session, at `nice -n 10`, one after another)
 
 | Suite | Result | rc |
-|---|---|---|
+| --- | --- | --- |
 | test_redact_cut.sh | pass=187 fail=0 | 0 |
 | test_channel_census.sh | pass=33 fail=0 | 0 |
 | test_derive_release_facts.sh | pass=92 fail=0 | 0 |
@@ -119,7 +119,7 @@ E1 (`= 1` changed to `-n`) **survived**. With it, `RELEASE_TESTS_ALLOW_SKIP=0` w
 ## 4. Mutants written by me (20; none of them is an author mutant)
 
 | Id | Change | Result |
-|---|---|---|
+| --- | --- | --- |
 | R1 | closefds fd regex `{1,4}` to `{1,2}` | **survived** (F2) |
 | R2 | keep fd 7 instead of fd 9 | killed (7 FAIL) |
 | R3 | wrong close-on-exec bit (`0200000`) | survived. Benign: it closes more descriptors, bash's own included, and the suites still pass. |

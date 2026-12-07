@@ -1,7 +1,7 @@
 # Dependency Manifest Manual — `helix-deps.yaml` reference
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 5 |
 | Created | 2026-10-21 |
 | Last modified | 2026-10-23T00:00:00Z |
@@ -59,7 +59,7 @@ flowchart TB
 The engine inspects, in this order:
 
 | # | Repository | Role | Manifest required |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | The project root | `root` | Always |
 | 2 | Every path the root's `.gitmodules` declares | `hub` for `constitution`, else `leaf` | If own-org |
 | 3 | Every path the hub's `.gitmodules` declares | `leaf` | If own-org |
@@ -77,7 +77,7 @@ octal/float conversions never apply) and duplicate keys are refused.
 ### 3.1 Top level
 
 | Key | Required | Value |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | yes | `1` |
 | `deps` | yes | list of dependency entries; `deps: []` when there are none |
 | `transitive_handling` | yes | mapping, see §5 |
@@ -91,7 +91,7 @@ Any other top-level key is a defect (`unknown key`).
 ### 3.2 Dependency entry
 
 | Key | Required | Value |
-|---|---|---|
+| --- | --- | --- |
 | `name` | yes | plain identifier, unique in the file (case-insensitive) |
 | `ssh_url` | yes | `git@host:org/repo.git` — SSH only, `.git` suffix, unique in the file |
 | `ref` | yes | tag, branch or commit, no whitespace, not a placeholder |
@@ -137,7 +137,7 @@ language_specific_subtree: false
 ## 4. Layouts and hub engines
 
 | Layout | Location the dependency occupies at the consuming root |
-|---|---|
+| --- | --- |
 | `grouped` | `<root>/submodules/<name>/` |
 | `flat` | `<root>/<name>/` |
 | `hub` | `<root>/constitution/submodules/<name>/` — a constitution hub engine, resolved through the hub |
@@ -172,7 +172,7 @@ Location: `constitution/scripts/deps_manifest/verify_helix_deps_manifests.sh` (e
 ### 6.1 Modes
 
 | Mode | Purpose |
-|---|---|
+| --- | --- |
 | `--root <dir>` | verify the whole tree (§2) |
 | `--validate-file <file>` | validate one manifest in isolation |
 | `--scaffold <dir> [--write]` | generate a skeleton from `.gitmodules`, `go.mod`, `package.json` |
@@ -270,7 +270,7 @@ its own `ok   mutant … killed` lines on 2026-10-21; re-count rather than trust
 ## 8. Exit codes
 
 | Mode | 0 | 1 | 2 | 64 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `--root` | PASS | at least one FAIL | no FAIL, at least one BLIND, or failed needles | usage |
 | `--validate-file` | well-formed | defects | unreadable file / failed needles | usage |
 | `--scaffold` | printed / written | refused (file exists) | directory unreadable | usage |
@@ -281,7 +281,7 @@ Parse the `VERDICT:` line for the summary counts.
 ## 9. Troubleshooting
 
 | Symptom | Cause | Action |
-|---|---|---|
+| --- | --- | --- |
 | `BLIND … PyYAML is not importable` | python3 lacks PyYAML | install it (`python3 -m pip install --user pyyaml`, or the distro package) |
 | `BLIND … parser blind` | `.gitmodules` has a section git could not parse | fix the `.gitmodules` syntax |
 | `BLIND … not checked out` | own-org submodule declared, directory empty | `git submodule update --init -- <path>` |

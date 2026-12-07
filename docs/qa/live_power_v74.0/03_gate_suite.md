@@ -1,7 +1,7 @@
 # Step 3 — the gate suite runs in the consumer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:29:59Z |
@@ -21,7 +21,7 @@ Raw captures: `raw/03*.log`. Every gate was invoked from the consumer's own cons
 ## 3a — default invocation (no `--root`): the gates measure the CONSTITUTION, not the consumer
 
 | Gate | Exit | What it actually measured |
-|---|---|---|
+| --- | --- | --- |
 | `cm_doc_reachability.sh` | 0 PASS | `root=/mnt/DATA1TB/projects/llm_catalog/submodules/constitution` — 1937 docs, 0 orphans, **constitution's docs** |
 | `cm_script_docs_ratchet.sh` | 0 PASS | `TOTAL live=19 <= ceiling=19` — **constitution's** `scripts/` |
 | `cm_docs_composite_sync.sh` | 2 SKIPPED (UNVERIFIED) | formats-export switch OFF (`constitution-default`); names the consumer's policy path |
@@ -36,7 +36,7 @@ about the consumer. `cm_gate_ledger_ratchet` is the only one whose `--root` is d
 ## 3b — pointed at the consumer with `--root`: two work, two fail, one is BROKEN
 
 | Gate | Exit | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | `cm_script_docs_ratchet.sh --root <consumer>` | 1 | **FAIL** `RATCHET_BASELINE_MISSING` — no `docs/findings/script_docs_ratchet.tsv` in the consumer |
 | `cm_python_lint_ratchet.sh --root <consumer>` | 1 | **FAIL** `RATCHET_BASELINE_MISSING` — no `docs/findings/python_lint_ratchet.tsv`; correctly fenced `submodules/` as third-party (§11.4.79(6)) |
 | `cm_docs_composite_sync.sh --root <consumer>` | 2 | SKIPPED (UNVERIFIED) — export switch OFF |
@@ -68,7 +68,7 @@ There is no invocation in which this gate validates a consumer's document reacha
 ## Verdict
 
 | Check | Command | Exit | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | doc reachability, constitution scope | `bash cm_doc_reachability.sh` | 0 | PASS (not consumer-relevant) |
 | doc reachability, consumer scope | `bash cm_doc_reachability.sh --root <consumer>` | 3 | **BROKEN** — instrument resolved under `--root` |
 | script-docs ratchet, constitution | `bash cm_script_docs_ratchet.sh` | 0 | PASS (not consumer-relevant) |

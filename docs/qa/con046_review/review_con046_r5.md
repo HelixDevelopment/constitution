@@ -1,7 +1,7 @@
 # CON-046 review, round 5 of 5 (final round of the 11.4.276(G) budget): vehicle/con046
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -22,7 +22,7 @@
 - [11. Evidence](#11-evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | bundle `con046_r5.bundle`, range ecfe432..vehicle/con046, head 870ddf24b5c3efdfde49d84654ef6872db0e0e7a |
 | Reviewer | independent review agent (11.4.142 / 11.4.209), model claude-opus-5-5. The reasoning effort was not reported to me, so I do not claim xhigh (11.4.231(F.2)) |
 | Verdict | **NO-GO.** There is one blocking finding, R5-1 (important, source-defect, proof-of-batch). Every other finding is minor-class |
@@ -81,7 +81,7 @@ This run duplicates m31–m32 from the author's run. The author's own full run a
 Columns: **m** is the mutant number, **killed by** is the token that changed (want → got).
 
 | m | Mutant | Killed by |
-|---|---|---|
+| --- | --- | --- |
 | 31 | RM8-scope-branches-only | K8TAG 1/B→0/A, K14WT 1/B→0/A, K10LAZY …/1→…/0 |
 | 32 | RM9-super-replace-honoured | K9REPL 1/B→0/A |
 | 33 | RM10-super-lazy-fetch | K10LAZY 1/absent/absent/1→1/absent/present/0 |
@@ -163,7 +163,7 @@ Each mutant changes exactly one line and passes `bash -n`.
 The real gate gives KNM1=1,1 KNM2=1/1,0 KNM3=1/B,1/B KNM4=0/A,1/B KNM5=1/B,1/B KNM6=0,1 KNM9=0/A. Each of these matches the header's claimed behaviour.
 
 | Mutant | One-line change (gate line) | Defect it restores | Author's suite | My fixtures |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | NM1 | line 195: drop `--ignore-submodules=none` from the N-4 diff | `diff.ignoreSubmodules=all` (user config) or `submodule.<name>.ignore=all` (a committed `.gitmodules` setting) makes an index that differs from HEAD only in a gitlink read as "index is HEAD's tree". The reviewed rollback R is then dropped as a spender, and the same row waives a second time. In a gate about gitlinks, this is the most likely index shape | **SURVIVED** | killed: KNM1 1,1→0,1 |
 | NM2 | line 196: `!= false` → `= true` | an unknown shallow state (old git, a rev-parse error, empty output) is read as deep, so hidden same-parent commits are not looked for | **SURVIVED** | killed: KNM2 1/1→0/0 |
 | NM3 | line 199: `for(i=2;i<=NF;i++)` → `i<=2` | only first parents count, so a merge with base as its **second** parent no longer spends the row. The header claims "(first or second, so a merge with base_sha as second parent counts)" | **SURVIVED** | killed: KNM3 1/B→0/A |
@@ -218,7 +218,7 @@ All three probes run with rows of the form path, old, new, authoriser, expiry, i
 Every load-bearing conjunct and flag, with the fixture that falsifies it. "author" means a mutant in the 72 is killed. "reviewer" means only my fixture kills it. "none run" means not mutated in this round; there the expected killer is UNCONFIRMED.
 
 | Conjunct / flag | Falsified by |
-|---|---|
+| --- | --- |
 | `GIT_NO_LAZY_FETCH` / `GIT_NO_REPLACE_OBJECTS` / `GIT_GRAFT_FILE` on pg | author: RM10/K10LAZY, RM9/K9REPL, m30/GRAFT |
 | blob `^{tree}` check | author: m38/TREEMISS (control NM7 also killed by TREEMISS) |
 | blob rc 1 vs rc 2 | author: CHILDTREE, UNREAD (m28) |
@@ -244,7 +244,7 @@ There are six "reviewer only" rows. This shows that round 5 adopted the instance
 ## 8. Findings
 
 | ID | Severity | finding_layer | Minor-class (11.4.276(G.2)) | Summary |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R5-1 | important | source-defect (proof-of-batch, 11.4.235(D) / 11.4.194(6)(d)) | no, blocks GO | Six reviewer mutants survive the author's full suite: NM1–NM5 and NM9 (`R/out/nm_author_suite.out`: exit 1, six `SURVIVED` lines, 837 s). The three controls NM6–NM8 are killed. Each restores a defect the header says is prevented: the N-4 ignore flag, the unknown shallow state, the second-parent spender, the new-sha match (a false refusal), the tab field split (two-word authorisers), and `NF==7` (an 8-field row, a false refusal). The class inventory (section 7) was not done. The runtime behaviour is right, which is why this is important and not critical. It is a reappearing finding of the round-4 M-4 class (11.4.276(E)(1)) |
 | R5-3 | minor | source-defect | yes | A3: a textconv driver makes `diff --cached --quiet` read a different index as HEAD's tree, so in `--base` mode HEAD is excluded and the row waives again. Fix: plumbing `diff-index --cached --quiet --ignore-submodules=none`, or a tree-id compare. Not a regression from round 4 |
 | R5-4 | minor | process-doc (optional source refinement) | yes | A2: `--exclude=refs/stash` also hides ancestors of the stash. Round 5 waives a redo that round 4 refused. The header's reason is inaccurate, and the residual is not listed |

@@ -1,7 +1,7 @@
 # cm_antimess_control_data_plane_split.sh — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |

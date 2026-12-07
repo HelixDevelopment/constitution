@@ -1,7 +1,7 @@
 # CON-423 r3: class definition and member inventory (written before the code change)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [Golden FALSE kept (section 11.4.201(1))](#golden-false-kept-section-1142011)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (placeholder id; the Jev r12 bundle mints the same ids, the lander re-mints) |
 | Answers | REVIEW_CON-423_r2.md, sha256 37fc72c50daa423818817a73c5caf473843ccb47772c49066b369d6a6cdd4950 (NO-GO, B2 blocking) |
 | Rule | section 11.4.276(C) name the class, enumerate every member, close or scope out each; (E)(3) round 3 is structural |
@@ -43,7 +43,7 @@ extra word after a weak word and every look-alike letter is a new member. Round 
 ## Member inventory (axes; every member has at least one grid case in tests/release/pvl_grid.py)
 
 | # | Axis | Members (examples) | Closed by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A1 | strong placeholder word, any position | TBD, TBA, TBC, TODO, FIXME, XXX (capitals inside, any case at the start), UNCONFIRMED and LOREM at the start | rule 3 tokens, strong set |
 | A2 | weak word at the start | unknown, pending, none, n/a, na, null, nil, placeholder, dummy, later, soon, eventually, someday, asap | rule 2, per field |
 | A3 | weak word plus more words | `pending scheduling`, `none assigned`, `unknown host thing`, `later today` | rule 2 (whole first token) |

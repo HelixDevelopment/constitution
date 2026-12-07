@@ -5,7 +5,7 @@ version: 1.0.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-09-13 |
 | Last modified | 2026-09-23T12:52:10Z |
@@ -83,7 +83,7 @@ bash constitution/skills/session-sync/session-sync.sh --dry-run user@host /path/
 ## What it syncs
 
 | Data | Description |
-|------|------------|
+| --- | --- |
 | **Memories** | Project-specific memory files (`.md` with frontmatter) |
 | **Session JSONL** | Full Claude Code session transcripts |
 | **Session dirs** | Per-session working directories |
@@ -96,7 +96,7 @@ bash constitution/skills/session-sync/session-sync.sh --dry-run user@host /path/
 ## Options
 
 | Option | Effect |
-|--------|--------|
+| --- | --- |
 | `--pull` | Pull from remote to local (DEFAULT) |
 | `--push` | Push from local to remote |
 | `--bidirectional` | Pull first, then push (full two-way) |

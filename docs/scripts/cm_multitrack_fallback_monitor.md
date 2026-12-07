@@ -1,7 +1,7 @@
 # cm_multitrack_fallback_monitor.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:31:49Z |

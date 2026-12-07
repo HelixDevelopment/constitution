@@ -1,7 +1,7 @@
 # cm_mutation_score_on_diff.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:03:40Z |

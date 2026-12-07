@@ -1,7 +1,7 @@
 # cm_full_suite_manifest_complete_mutation_test.sh — the §1.1 proof for the manifest gate, over a real throwaway git repository
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:51:00Z |

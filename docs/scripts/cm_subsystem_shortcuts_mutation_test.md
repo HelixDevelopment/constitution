@@ -1,7 +1,7 @@
 # cm_subsystem_shortcuts_mutation_test.sh — the §1.1 proof that the shortcut lookup is not a grep-only bluff
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:10:00Z |

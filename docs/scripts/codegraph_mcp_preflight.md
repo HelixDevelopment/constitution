@@ -1,7 +1,7 @@
 # codegraph_mcp_preflight.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:00Z |
@@ -35,7 +35,7 @@ A pre-flight check that answers, with evidence and without touching the project'
 the CodeGraph MCP server here?" (header, lines 5-20). It runs seven numbered checks and prints one line per check:
 
 | Id | What it checks | Source |
-|---|---|---|
+| --- | --- | --- |
 | P1 | `.mcp.json` declares a `codegraph` server whose command is the sanctioned `codegraph_mcp.sh` (executable, with `fk_index_patch.py` beside it) and whose arguments are only `serve --mcp [--project DIR]` | lines 68-101 |
 | P2 | No OTHER `.mcp.json` server entry launches the stock `codegraph` — judged by what the entry LAUNCHES (see the classifier guide), not by the basename of `command` | lines 102-112 |
 | P3 | Optional settings files carry no stock-codegraph hook or `mcpServers` entry, both classified by launch target. Runs only when `--settings` is given | lines 115-149 |
@@ -70,7 +70,7 @@ codegraph_mcp_preflight.sh -h | --help
 ```
 
 | Argument | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--project DIR` | Project to check. Default `$PWD`. Must exist, otherwise exit 2 (`project directory not found`) | lines 35, 38, 45 |
 | `--mcp-json FILE` | `.mcp.json` to inspect. Default `<project>/.mcp.json`. The path is opened as given (relative to the current directory, not to the project) | lines 39, 46 |
 | `--settings FILE` | A settings file for P3. Repeatable. Without it P3 does not run and no `P3` line is printed | lines 40, 115 |
@@ -83,7 +83,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 `qa-results/codegraph_followup_20261027/`.
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `codegraph_mcp_preflight.sh --help` | VERIFIED (ran; printed 31 lines, the last being the closing `# ====` rule of the header; exit 0) |
 | 2 | `--bogus`, `--settings` with no value, `--project /nonexistent_dir_x` | VERIFIED (ran; stderr `unknown argument: --bogus`, `usage: --settings FILE`, `project directory not found`; exit 2 each) |
 | 3 | `codegraph_mcp_preflight.sh --project /mnt/track1/atmosphere-t1 --settings .claude/settings.local.json` (the real project; evidence file `11_preflight_real_project.txt`) | VERIFIED (ran; `P1 PASS` -> `.../constitution/scripts/codegraph/codegraph_mcp.sh`, `P2 PASS` (0 other entries), `P3 PASS`, `P7 FAIL /home/milos/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')`, `P4 PASS ... (1.6.2-mcpro1)`, `P5 PASS`, `P6 PASS index present, no live writer, runner valid`, `SUMMARY fail=1 warn=0`, exit 1) |
@@ -93,7 +93,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 ## Inputs
 
 | Input | Effect | Source |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_CODEGRAPH_SRC` | Pristine package used for the fixture. Default: `python3 -c 'import fk_index_patch as m; print(m.default_src())'` run from the script directory | line 213 |
 | `HELIX_CODEGRAPH_FIXTURE_BIN` | Binary used to `init` the fixture. Default `$SRC/bin/codegraph`. Header: "tests: the fixture writer" | lines 22, 214, 218 |
 | `HELIX_CODEGRAPH_RUNNER_DIR` | Runner cache used by the wrapper (see the wrapper's guide) | header line 22 |
@@ -110,7 +110,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | No check failed (`FAILS == 0`); WARN lines do not affect the code | lines 49, 255 |
 | 1 | At least one `FAIL` line | line 255 |
 | 2 | Usage: unknown argument, missing flag value, or project directory not found | lines 38-42, 45 |
@@ -236,7 +236,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_launch_class](codegraph_launch_class.md) | The classifier P2, P3 and P7 call; defines what "launches the stock codegraph" means and what it cannot see |
 | [codegraph_mcp](codegraph_mcp.md) | The wrapper this script exercises (P4, P5, P6) |
 | [codegraph_mcp_probe](codegraph_mcp_probe.md) | MCP client that produces the JSON P5 asserts on |

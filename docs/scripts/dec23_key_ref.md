@@ -1,7 +1,7 @@
 # dec23_key_ref.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -45,7 +45,7 @@ hash( patch || target gate script || observed inputs || tool versions )
 There are **two divergent copies** of this file in the tree:
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `scripts/fastcycle/lib/dec23_key_ref.py` | **this file** — never loaded by anything |
 | `scripts/fastcycle/tests/lib/dec23_key_ref.py` | the copy `test_mutation_reuse_red.sh` actually runs |
 
@@ -94,7 +94,7 @@ key = build_key(envelope_dict)   # -> 64-char hex string
 Required, and **inside** the key:
 
 | Field | Type | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `patch_sha256` | hex64 string | The paired mutation's patch digest. |
 | `gate_script_sha256` | hex64 string | The **target** gate script's digest. |
 | `observed_inputs` | array of objects | Each `{"path": str, "sha256": hex64}`. `recorded_mtime` is **optional and ignored** — an mtime inside the key would make a cache miss on every touch. |
@@ -106,7 +106,7 @@ cache entry): `verdict`, `mutation_id`.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | Key printed on stdout. |
 | `1` | Unreadable file, malformed JSON, or a missing/wrong-typed envelope field (`OSError`, `KeyError`, `TypeError`, `json.JSONDecodeError`). The message is prefixed `dec23_key_ref.py:` on stderr. |
 | `2` | Wrong argument count. Usage: `dec23_key_ref.py <envelope.json>`. |

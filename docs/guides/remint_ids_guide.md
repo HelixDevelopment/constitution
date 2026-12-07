@@ -1,7 +1,7 @@
 # Re-mint guide — `remint_ids.py`: land a vehicle's tracker changes, three-way
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 8 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-17T02:10:00Z |
@@ -75,7 +75,7 @@ the commit whose database was the target; a plan is bound to that database by it
 ## Commands
 
 | Command | Writes | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `plan --vehicle-db V --base-db B --target-db T --out PLAN.json [--map-out MAP.tsv] [--prefix CON] [--resolve ID=target\|vehicle ...] [--foreign IDS ...] [--repo-root DIR] [--no-fast-forward]` | the plan and the map only | the three-way plan: the sha256 of the three databases, the id map, every base-item change, every conflict, every refusal, the engine steps |
 | `replay --plan PLAN.json` | nothing | prints the steps, one JSON argv per line, `{DB}` for the database |
 | `replay --plan PLAN.json --apply --engine BIN --db COPY` | COPY, through the engine | refuses a plan with a conflict or a refusal, a plan of another schema (a round-4 plan carried re-pointed target text), and a COPY whose sha256 is not the plan's target sha256; stops at the first failing step and says the copy must be discarded |
@@ -315,7 +315,7 @@ file is the key to its old ids. The item text is rewritten by the replay, not by
 ## Exit codes
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | done |
 | 1 | a refusal, a conflict, a second replay, or a verify mismatch |
 | 2 | usage error |

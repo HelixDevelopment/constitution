@@ -34,7 +34,7 @@ code. Exit-code vocabulary for these gates: `0` PASS, `1` FAIL, `2` BLIND, `3` S
 Two full runs were taken because the tree moved under the audit (see *Live catches*):
 
 | run | HEAD | worktree | result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `f489be50` | clean | 18/18 gates `rc=0`, 18/18 mutation tests `rc=0` |
 | 2 | `c1b82eac` | dirty (concurrent edits) | 16/18 gates `rc=0`; 2 `rc=1` for real reasons; 18/18 mutation tests `rc=0` |
 
@@ -48,7 +48,7 @@ fact**. A gate that flips without naming the planted fact is not proven to be de
 violation myself. `obs rc=1` is the count of `rc=1` outcomes visible in the mutation test's own log.
 
 | # | gate | gate exit run1 | gate exit run2 | mutation exit | mutation class | obs rc=1 | I planted it myself | verdict |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | cm_closure | 0 | 0 | 0 | condition | 3 | yes — terminal Status on open tracker → `rc=1` | **REAL** |
 | 2 | cm_fixed_column_alignment | 0 | 0 | 0 | condition | 5 | yes — Fixed_Summary header without `Status` → `rc=1` | **REAL** |
 | 3 | cm_gitignore_precommit_audit | 0 | 0 | 0 | condition | 4 | yes — tracked `build/out.o` → `rc=1` | **REAL** |

@@ -1,7 +1,7 @@
 # lumen_verify.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:10Z |
@@ -59,7 +59,7 @@ lumen_verify.sh --golden <file.json> --project <root> [--k 5] [--n 20]
 ```
 
 | Argument | Default | Meaning | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `--golden FILE` | required | Golden queries (format below) | lines 12-14, 37 |
 | `--project DIR` | required | Project root passed to `lumen search -p` and used as the working directory of each search | lines 37, 61-62 |
 | `--k N` | 5 | A query passes if a gold file is at rank <= N among distinct files | lines 33, 38, 77 |
@@ -84,7 +84,7 @@ scratch project directory, never against a real Lumen index. The golden file hel
 `b` (conceptual, gold at rank 6), `u` (unsupported, gold absent), `s` (conceptual, `in_tierA: false`).
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `lumen_verify.sh --help` | VERIFIED (ran; saw 31 lines, the last being `set -u`, exit 0) |
 | 2 | `lumen_verify.sh` (no arguments) | VERIFIED (ran; saw `usage: need --golden FILE --project DIR and an executable lumen (got '<default binary path>')`, exit 2) |
 | 3 | `lumen_verify.sh --bogus` | VERIFIED (ran; saw `unknown arg: --bogus`, exit 2) |
@@ -113,7 +113,7 @@ non-zero or returned no files) (lines 59-79).
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | No ERROR, and (recall is `n/a` or recall >= `--min-recall`) and no NEW_MISS | line 108 |
 | 1 | Recall below the threshold, or at least one NEW_MISS | line 108 |
 | 2 | Usage error (missing golden/project/binary, unknown argument, baseline not found), OR any query ended in ERROR | lines 43, 46, 49, 106-107 |
@@ -165,7 +165,7 @@ directory and, on TIGHTEN, the baseline file.
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | [gen_lumenignore](gen_lumenignore.md) | Generates the `.lumenignore` that scopes what this verification can find |
 | `tests/test_lumen_verify.sh` | The hermetic tests (stub binary) |
 | [owed_report](owed_report.md) | Reports whether this tool has tests and a guide |

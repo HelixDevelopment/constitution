@@ -1,7 +1,7 @@
 # cm_mermaid_renders.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:10:00Z |
@@ -72,7 +72,7 @@ VERDICT: SKIP     # nothing to check (no Markdown files, or no mermaid blocks)
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every block rendered, **or** there was nothing to check (SKIP — the VERDICT line distinguishes them) |
 | 1 | at least one block failed to render |
 | 2 | BLIND — no renderer on this host, or the control needle itself did not render |

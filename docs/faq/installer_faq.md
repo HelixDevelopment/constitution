@@ -1,7 +1,7 @@
 # Installer FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-05T01:33:01Z |

@@ -1,7 +1,7 @@
 # test_guard_evidence_store_write — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:49:00Z |

@@ -1,7 +1,7 @@
 # SOL-09 — Detection-Pressure Scheduler
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:50:00Z |
 | Rank | 9 |

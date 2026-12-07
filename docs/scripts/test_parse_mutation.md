@@ -1,7 +1,7 @@
 # catalog-engine/tests/test_parse_mutation.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -45,7 +45,7 @@ bash scripts/catalog-engine/tests/test_parse_mutation.sh
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every check passed **and** every mutant was killed |
 | `1` | a check failed, **or a mutant survived** |
 | `2` | environment error |
@@ -62,7 +62,7 @@ Golden fixtures:
 Paired mutants — measured dead 2026-12-05:
 
 | Mutant | Killed by |
-|---|---|
+| --- | --- |
 | `no_count_form` | `FAILED:edge-in-window-count-form` |
 | `gap_flip` | `FAILED:one-proves-fail,far-window-12` |
 | `crash_missing` | `LOAD-FAILED` |

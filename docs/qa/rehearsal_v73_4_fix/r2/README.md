@@ -1,7 +1,7 @@
 # CON-423 review r1 remediation (r2) — evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (follow-ups CON-424 to CON-427 keep their ids) |
 | Review answered | REVIEW_CON-423.md, sha256 fe550511c6a6eb86b262c9ebef3b372f1d8aea85bd3e61a3e768df20d4e9fb12 (NO-GO, B1 blocking, M1 to M9) |
 | Code commit | ed6a21e0 (fix(release): CON-423 review r1 remediation) |

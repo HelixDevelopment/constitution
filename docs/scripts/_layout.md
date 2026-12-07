@@ -1,7 +1,7 @@
 # _layout.py (fastcycle consumers)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T06:24:00Z |

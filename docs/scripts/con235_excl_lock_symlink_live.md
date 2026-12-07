@@ -1,7 +1,7 @@
 # con235_excl_lock_symlink_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -38,7 +38,7 @@ bash scripts/custody/guards/con235_excl_lock_symlink_live.sh --artifact /tmp/tar
 ## Assertions
 
 | Case | Assertion | Polarity |
-|---|---|---|
+| --- | --- | --- |
 | `E0` | control needle: the artifact declares `class Fatal` and `def excl_accept` | both |
 | `C1` | control needle: a REGULAR lock file is ACCEPTED and gains its `# accepted` line | both |
 | `L1` | a symlinked lock is REFUSED with exit code 3 naming the symlink; the link survives and the target bytes are unchanged | pre-fix FAIL / post-fix PASS |
@@ -65,7 +65,7 @@ program is invoked once per scenario and prints a single stable
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every live observation passed |
 | 1 | at least one observation failed |
 | 2 | the artifact, a dependency or the delete helper is unusable — a PASS would be a bluff |

@@ -1,7 +1,7 @@
 # TUI glitching / sticking — systematic root-cause investigation (§11.4.102)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-12-06T20:20:00Z |
 | Status | active |
@@ -65,7 +65,7 @@ in the render path being made to do kernel memory work.
 ## 4. Why the host is in that state
 
 | Consumer | RSS |
-|---|---|
+| --- | --- |
 | 16 live agent processes (`node --import`) | ~390 MB each ≈ **6.2 GiB** |
 | agent + tooling total (37 processes) | **9.2 GiB** |
 | `pi` itself | 0.7 GiB |
@@ -108,7 +108,7 @@ Between the measurement in §3 and this one, agents completed and the fleet fell
 lens servers. Only the fleet size varied.
 
 | Metric | 16 agents | 10 agents |
-|---|---|---|
+| --- | --- | --- |
 | memory PSI `full avg10` | **12.52** | **0.00** |
 | memory PSI `full avg300` | 19.81 | 5.05 |
 | MemAvailable | 12.9 GiB | **16.9 GiB** |

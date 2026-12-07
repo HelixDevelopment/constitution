@@ -1,7 +1,7 @@
 # record_custody_pairs.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T18:04:36Z |

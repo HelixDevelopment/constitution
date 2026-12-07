@@ -1,7 +1,7 @@
 # HANDOFF
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -32,7 +32,7 @@ used and the generated layer is ignored. No file needs to be reverted.
 ## Where things live
 
 | Artifact | Path |
-|---|---|
+| --- | --- |
 | lean core | `constitution/progressive/core.md` |
 | catalog | `constitution/progressive/catalog.json` |
 | per-anchor rules | `constitution/progressive/rules/<id>.md` |

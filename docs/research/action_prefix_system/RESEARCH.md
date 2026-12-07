@@ -1,7 +1,7 @@
 # Action-Prefix System — Deep Web Research
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -301,7 +301,7 @@ Claude Code UserPromptSubmit hook").
 ## 4. Per-agent integration-mechanism summary table
 
 | Agent | LAYER 1 carrier (always-on, self-applied) | LAYER 2 mechanical pre-submit seam | Transparent `^PREFIX ::` interception? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Claude Code** | `CLAUDE.md` + `.claude/rules/*.md` | `UserPromptSubmit` / `UserPromptExpansion` hook (stdin JSON, `additionalContext`) | **YES (hook)** |
 | **Gemini CLI** | `GEMINI.md` (concat + sent every prompt) | TOML custom command (`{{args}}`), slash-triggered | NO (slash equivalent only) |
 | **Qwen Code** | `QWEN.md` (Gemini fork) | TOML custom command (`{{args}}`), slash-triggered | NO (slash equivalent only) |

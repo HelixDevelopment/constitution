@@ -1,7 +1,7 @@
 # mechanical/census_query.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -64,7 +64,7 @@ with the matching file list printed first when `--list-files` is given.
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | ran; controls held; count emitted (and matched `--expect-count`, if given) |
 | `1` | ran; controls held; count emitted but **violated** `--expect-count` (a finding) |
 | `2` | **could not run** — missing arguments, missing tree, a failed control, or a grep error. **No count is emitted.** |

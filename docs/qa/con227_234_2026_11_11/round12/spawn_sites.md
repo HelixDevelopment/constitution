@@ -1,7 +1,7 @@
 # Spawn-site inventory, round 12: every program the release scripts run, by gate class
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -15,7 +15,7 @@ derive and publish suites); the table is a record, the gate is the check.
 Totals: 128 sites, 0 findings, 51 network calls through rc_net, nt or net (the gate's `network_through_rc_net`).
 
 | Gate class | Sites |
-|---|---|
+| --- | --- |
 | `interpreter-allow-listed` | 3 |
 | `local` | 47 |
 | `local-checked-awk` | 13 |
@@ -27,7 +27,7 @@ Totals: 128 sites, 0 findings, 51 network calls through rc_net, nt or net (the g
 | `network-through-rc_net` | 35 |
 
 | Script | Gate class | Program | Reached via | Environment (channels.tsv) | Sites |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | derive_release_facts.sh | `network-through-rc_net` | `git` | `rc_net` | `net-allowlist` | 12 |
 | derive_release_facts.sh | `local` | `cat` | `-` | `allowlist` | 1 |
 | derive_release_facts.sh | `local` | `chmod` | `-` | `allowlist` | 1 |

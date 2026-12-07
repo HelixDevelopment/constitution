@@ -1,7 +1,7 @@
 # P2 — Gate crash scan: 5 dead gates found, 8 suspects cleared, 1 real ratchet failure
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:39:20Z |
@@ -33,7 +33,7 @@ gate that ran. Nothing reports it.
 All five had `#!/bin/sh` and actually exercised the bash-only line:
 
 | Gate | Now |
-|---|---|
+| --- | --- |
 | `cm_control_needle_required` | `CN-SUMMARY PASS=5 FAIL=0` |
 | `cm_dependency_register_verdicts` | `CN-SUMMARY PASS=0 FAIL=n` |
 | `cm_escape_ratchet` | `ESC-VERDICT BASELINE SKIP operator_decision_pending` |

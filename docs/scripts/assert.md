@@ -1,7 +1,7 @@
 # mechanical/tests/lib/assert.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -39,7 +39,7 @@ has the useful side effect that these suites are their own smoke test for `mech_
 
 ## Exported surface
 | Symbol | Contract |
-|---|---|
+| --- | --- |
 | `TESTS_PASSED`, `TESTS_FAILED`, `TESTS_FAILURES[]`, `CURRENT_TEST` | counters and the current test name; initialised to `0`, `0`, empty, `(none)` |
 | `LAST_OUT` | the combined stdout+stderr of the last `assert_rc` command, so a test can assert on both the exit code and what was printed |
 | `it "NAME"` | open a test case: sets `CURRENT_TEST` and prints a bulleted heading |

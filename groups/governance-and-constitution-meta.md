@@ -55,7 +55,7 @@ Constitution / CLAUDE.md / AGENTS.md or to a child submodule's
 equivalents, the author MUST first classify it along this axis:
 
 | Classification | Definition | Destination |
-|---|---|---|
+| --- | --- | --- |
 | **Universal** (reusable) | The rule applies to ANY project — independent of language, framework, target platform, or domain. Examples: anti-bluff covenant, no-guessing mandate, credentials-handling, host-session safety, item-status tracking, multi-upstream push, file-layout discipline, deep-web-research-before-implementation. | This constitution submodule's `Constitution.md` + `CLAUDE.md` + `AGENTS.md`. Propagates to every consuming project via inheritance. |
 | **Project-specific** | The rule references a specific hardware target, vendor, model, SoC, vendor-fork, project-internal package name, deployment topology, or company-internal asset. Examples (illustrative — these are intentionally NOT in this universal file): the SoC's specific power-management quirks; a particular Android/iOS/Linux SDK behaviour; a specific app or service bundled with the project. | The project's own `Constitution.md` / `CLAUDE.md` / `AGENTS.md` (top-level), OR the affected submodule's equivalents (when the rule scopes to that submodule). |
 
@@ -1300,7 +1300,7 @@ Non-compliance is a process violation; a project worked on by AI agents without 
 **The mandate.** This extends §11.4.78 step 2's exclude-list refinement with a per-submodule-ownership split. Every consuming project's `.codegraph/config.json` MUST distinguish:
 
 | Submodule class | Treatment in CodeGraph index |
-|---|---|
+| --- | --- |
 | **Own-org** — full write access via the project's CLIs (canonical orgs: `vasic-digital` on GitHub/GitLab/GitFlic/GitVerse + `HelixDevelopment` on GitHub) | **MUST be INCLUDED.** Per-submodule sources MUST be indexed so AI coding agents resolve symbols, callers, and impact across the whole repo graph — not just the consuming project's domain code. |
 | **Third-party** — no write access, vendored only (the §11.4.74 `no-match → vendor` path, e.g. an external SDK like `gopkg.in/telebot.v3`) | **MUST be EXCLUDED.** Indexing third-party code wastes the local index budget and creates symbol-noise the project's contributors cannot fix. |
 

@@ -1,7 +1,7 @@
 # P4 — e2e FALSE-FAILURE SIGNAL: `curl|bash update exit 0` (v74)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |
@@ -99,7 +99,7 @@ still expects 0; the installer was fixed so it is genuinely 0.
 ## Verification (LIVE re-run, not claimed)
 
 | run | shape | exit | expectation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | fresh install | `add` mode | 0 | 0 — unchanged |
 | update (before fix) | `update`, `--run-setup off` | **5** | reproduced the e2e failure |
 | update (after fix) | `update`, `--run-setup off` | **0**, log ends `done. The installer never pushes; ...` | PASS |

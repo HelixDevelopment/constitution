@@ -1,7 +1,7 @@
 # Census: a time or age field stamped from a stale clock (round 8, 2026-11-14)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -22,7 +22,7 @@ Scope: every tracked shell or Python file under `scripts/jev/`, `scripts/lib/`, 
 `scripts/**/*.sh|*.py` for the capture pattern.
 
 | Check | Command (ERE) | Result |
-|---|---|---|
+| --- | --- | --- |
 | Capture pattern | `grep -nE '^(readonly \|export )?[A-Z_]+="?\$\(date \+%s\)'` | 3 hits (below) |
 | Python capture | `grep -nE '^[A-Z_]+ *= *(int\()?time\.time\(\)\|^[A-Z_]+ *= *datetime'` | 0 hits |
 | Positive needle (known site, bootstrap.sh:134) | same ERE on `scripts/jev/bootstrap.sh` | 1 (instrument sees) |
@@ -35,7 +35,7 @@ jev-calibrate.sh 1, jev-status.sh 1.
 ## Classification
 
 | Site | What the value is used for | Direction of the error | Disposition |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/jev/jev-place.sh` (was line 167) | every mark / lease / health / failure / record time, every age judgement | a mark looked OLDER than it was: a live starter's mark cleared early (unsafe: a second start, a stop during a start) | FIXED in round 8: `with_lock` reads the clock after it takes the lock (P91 to P93) |
 | `scripts/jev/bootstrap.sh:134` | `generated_at`, `probed_at` (endpoints, hosted), `pending_at`, `first_created` | records look older than they are after long probes; a freshness check expires them sooner (fail-closed) | not fixed (outside this item, §11.4.293); draft item `CON-PENDING-CLOCK-BOOTSTRAP` |
 | `scripts/jev/jev-calibrate.sh:56` | `calibrated_at`, backup file name | the calibration looks older by the run time (fail-closed for a staleness check) | not fixed; same draft item |

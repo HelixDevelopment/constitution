@@ -1,7 +1,7 @@
 # `ensure_release_shim.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:04:05Z |
@@ -96,7 +96,7 @@ directory, an unknown option, a missing engine).
 ## Edge cases
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Shim already correct | `already correct`, exit 0, nothing written (idempotent re-run is a no-op) |
 | Shim points somewhere else, or is dangling | repointed to the correct relative target, exit 0 |
 | A **real file** exists at `scripts/release.sh` | left untouched, `… already exists and is NOT a symlink — left untouched (use --force if it should be replaced)`, exit **1**. A project may legitimately have its own release script there; clobbering it would destroy work. |

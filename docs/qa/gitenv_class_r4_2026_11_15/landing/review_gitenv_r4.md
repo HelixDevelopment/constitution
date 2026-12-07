@@ -1,7 +1,7 @@
 # Independent review: gitenv-class vehicle, round 4 merged onto main (whole vehicle)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -23,7 +23,7 @@
 - [10. Verdict](#10-verdict)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | fresh independent subagent, model Opus; effort could not be set or read on the Agent dispatch path (§11.4.231(F.2)), UNKNOWN, not claimed as xhigh |
 | Date | 2026-11-15 |
 | Bundle | `<scratch>/handback/gitenv_r4_merge.bundle`, sha256 `1e6c41c36735a84e4d4ae5b5573aaca9eef4f910bdd82e5b7078c82048ddbb61` (re-checked, matches), `git bundle verify` OK |
@@ -35,7 +35,7 @@
 ## 1. Runs (this session, on fd799642 unless stated)
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | Census `--tsv` (out/census_head.tsv) | PASS, rc 0: tracked=accounted=6158 (6155 + the 3 files of the final evidence commit), universe=1820, members=619, hermetic=487 (473 canonical, 9 own scrub, 5 cl_scrub_git_env), exempt=132, unscrubbed=0, unclassified=0, 94 control needles |
 | `tests/test_git_env_class.sh --fast` ×3 (out/fast_run1..3.txt) | each rc 0, **138 passed / 0 failed / 2 skipped**; the three outputs are byte-identical, sha256 prefix `f3b07b487a1b72a4`, the same hash as the author's runs |
 | `run_full_suite.sh --verify-manifest` | `RESULT: MANIFEST-OK`, census total=926 |
@@ -50,7 +50,7 @@
 Positive control (unscrubbed writer `ctl_unscrubbed.sh`): none UNCHANGED 0 hits; gitdir CHANGED 3 hits; both CHANGED 6 hits. The harness sees.
 
 | r3 finding | r3 probe | Now |
-|---|---|---|
+| --- | --- | --- |
 | R4-1 (writes outside the universe) | `install_upstreams.sh` in a throwaway clone; `progressive/mutation_matrix.py` via `mm_sandbox.py` | install_upstreams: none/gitdir/both all rc 0, UNCHANGED, hits 0 (remotes landed in the clone itself). mm_sandbox: none/gitdir/both UNCHANGED, hits 0. Universe is now the whole tracked tree. **FIXED** |
 | R4-2 (readers of sourced libraries) | `multitrack_device_lock.sh --help`, gitdir | gitdir and both: UNCHANGED, hits 0 (r3: 2 hits); `multitrack_fallback_monitor.sh --help` also 0. My mutant R507 (device_lock scrub moved below its `. multitrack_config.sh`) is KILLED. **FIXED** |
 | R4-3 (preamble prefix match) | RV4, RV4b | both KILLED. **FIXED** |
@@ -90,7 +90,7 @@ Positive control (unscrubbed writer `ctl_unscrubbed.sh`): none UNCHANGED 0 hits;
 ### My own (none written by the author), census + `--only-census` (out/r5_mut.tsv)
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | NONE | control | SURVIVED (expected) |
 | R501 | one canonical line drops GIT_INDEX_FILE | KILLED |
 | R502 | GIT_INDEX_FILE dropped consistently from CL_GIT_SCRUB_VARS and every scrub | KILLED (BLIND, plus C1c/C1d) |
@@ -135,7 +135,7 @@ My judgement is that F10 can ride as a follow-up. Plan:
 ## 7. Findings
 
 | Id | Finding | finding_layer | severity | Blocking |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F-R5-1 | `pinned-fixture` (and the 49 rows it now carries) is not validated against the file: a live gate or a new writer under scripts/ can be exempted by a row alone (R503, R514 survive). The real rows are true (sha256 recorded, no uncleared runner). Fix: require the path to be listed with a matching hash in a SHA256SUMS or the excluded lock and not referenced by a manifest entry or non-docs code; or a dedicated `closed-evidence-tool` reason restricted to `docs/qa/**` (F12) | test-instrumentation | important | no (§11.4.235(D); current instances verified) |
 | F-R5-2 | F13 confirmed: own-scrub (LEGACY) placement not checked (R505 survives). Real 9 instances correct | test-instrumentation | minor | no |
 | F-R5-3 | F9: 4 of 33 displaced directives change shellcheck: 3 disable directives became file-wide (56 findings hidden), 1 source= directive lost (SC1091). README "unchanged" claim wrong for those. Fix: move each scrub above its directive (or the directive below the scrub) | test-instrumentation (lint scope; no behaviour change) + process-doc | minor | no |

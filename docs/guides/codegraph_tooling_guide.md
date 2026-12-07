@@ -1,7 +1,7 @@
 # CodeGraph Tooling Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:53:36Z |
@@ -133,7 +133,7 @@ python3 <constitution>/scripts/codegraph/fk_index_patch.py --print-bin ; echo $?
 Which side of the failure you are on:
 
 | Observation | Meaning | Next |
-|---|---|---|
+| --- | --- | --- |
 | `REFUSED: … patch '<id>' could not be planned …` | the stock package's layout differs from what a patch module expects | re-derive the patch against this stock version (`runner_patches/<id>.py`, read `common.py` for the contract). Do **not** drop the patch from the set to make the build pass |
 | `NOT_NEEDED` / exit `3` | the source needs none of the requested patches | expected on some versions; the receipt is not created |
 | `RECEIPT-MISMATCH` / version mismatch | a cached runner does not match the current stock version | rebuild with `--force` |
@@ -268,7 +268,7 @@ python3 <constitution>/scripts/codegraph/codegraph_scope_guard.py \
 `verify` asserts three things, and its output says which failed:
 
 | Line | Assertion |
-|---|---|
+| --- | --- |
 | `index_state=complete` | the indexer finished; an interrupted-then-synced index has a known gap (the helper's `VERIFY_NOTE version_stamp`) |
 | `pending_unresolved_refs=…` / `pending_zero` | no `status='pending'` unresolved refs may remain. A pending probe that **cannot** be evaluated fails this assertion — `cannot prove pending==0` |
 | `files_vs_expected` | only when you pass `--expected-count N --tolerance-pct P` |
@@ -384,7 +384,7 @@ refused with exit 2** — `index`, `sync`, `init`, `uninit` belong to the writer
 ### Understand the refusals
 
 | Exit | Meaning | Next |
-|---|---|---|
+| --- | --- | --- |
 | `3` | no index at `<project>/.codegraph/codegraph.db` | run `codegraph_safe.sh index` first; the read-only server never creates one |
 | `4` | a live writer holds the DB | wait for it; by design the server will not start beside a writer |
 | `5` | no valid `mcpro1` runner | see [Task 2](#task-2--the-runner-refuses-to-build) |

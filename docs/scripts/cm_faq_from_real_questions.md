@@ -1,7 +1,7 @@
 # cm_faq_from_real_questions.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T23:48:26Z |

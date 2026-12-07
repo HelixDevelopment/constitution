@@ -1,7 +1,7 @@
 # cm_feature_directive_mutation_test.sh — the §1.1 proof for the FEATURE directive, including its decoupling and delegation invariants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:47:00Z |

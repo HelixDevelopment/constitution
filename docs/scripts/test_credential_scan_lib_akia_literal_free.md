@@ -1,7 +1,7 @@
 # test_credential_scan_lib_akia_literal_free — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:55:00Z |

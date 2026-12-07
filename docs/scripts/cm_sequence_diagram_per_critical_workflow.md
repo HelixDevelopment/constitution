@@ -1,7 +1,7 @@
 # cm_sequence_diagram_per_critical_workflow.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:58Z |
@@ -43,7 +43,7 @@ bash scripts/gates/cm_sequence_diagram_per_critical_workflow_mutation_test.sh
 ## Edge cases
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Inventory absent / zero participants | exit `2` BLIND (never a vacuous PASS) |
 | Document absent or empty | FAIL `MISSING_OR_EMPTY` |
 | No sequence block | FAIL `WRONG_DIAGRAM_CLASS` |

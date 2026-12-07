@@ -1,7 +1,7 @@
 # cm_code_retrieval_policy_mutation_test.sh — paired §1.1 mutation
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:15:00Z |
@@ -24,7 +24,7 @@ stays green while a platform registration, the sanctioned-wrapper pointer, a pol
 server is broken is a §11.4 PASS-bluff.
 
 | Case | Planted defect | Expected |
-|---|---|---|
+| --- | --- | --- |
 | `M0` | none (control) | gate **PASSes** — a gate that fails everything proves nothing |
 | `M1` | `lumen` removed from `.pi/mcp.json` | FAIL (C1-C3-C8) |
 | `M2` | Claude's `codegraph` pointed at the stock `codegraph serve --mcp` | FAIL (C1-C3-C8) — the stock server is not read-only |

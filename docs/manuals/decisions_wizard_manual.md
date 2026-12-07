@@ -1,7 +1,7 @@
 # Decisions Wizard Manual — `scripts/decisions/` (decision-key catalogue, layers, files, locks, exit codes)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -44,7 +44,7 @@ and never runs `scripts/jev/bootstrap.sh` — it prints the bootstrap command in
 ## 2. Pieces
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `constitution_decisions.sh` | Entry point. Checks `python3` and PyYAML (exit 3 if either is missing), then `exec`s the engine with its own arguments. `--help` prints the header contract without needing python. |
 | `decisions_engine.py` | The engine (v1.4.0): catalogue, layering, validation, atomic writes, backups, locking, exports. |
 | `registry_rows_proposal.yaml` | A **proposal** for agent-facing registry rows (e.g. a `/jev_decisions` command). |
@@ -71,7 +71,7 @@ With **no action flag on a TTY**, it asks every decision interactively, reading 
 Twenty keys plus two dynamic families. Type, default, bounds and the anchor that governs each:
 
 | Key | Type | Default | Bounds / choices | Anchor |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `layer.mode` | enum | `shadow` | `off` \| `shadow` \| `enforce` | §11.4.285 |
 | `exclusions.never_enforce` | list | `[]` | — | §11.4.285 |
 | `calibration.floor` | float | `0.90` | 0.90–1.0 (may only **rise**) | §11.4.285 |
@@ -107,7 +107,7 @@ Anything else is `unknown decision key` and refuses with exit 4.
 ## 5. Layers and inheritance
 
 | Layer | File |
-|---|---|
+| --- | --- |
 | project (default) | `<project>/.constitution/decisions.yml` |
 | user (`--scope user`) | `$CONSTITUTION_DECISIONS_USER_FILE`, else under `$XDG_CONFIG_HOME` |
 
@@ -127,7 +127,7 @@ A project root must hold or name an inherited constitution: `submodules/constitu
 ## 6. Files written
 
 | Path | Content |
-|---|---|
+| --- | --- |
 | `.constitution/decisions.yml` | The project override file (`schema_version`, `inherits`, and only the overridden keys). |
 | `.constitution/decisions.sha256` | **Provenance sidecar**: distinguishes a wizard write from a hand edit. Not a security control — anyone who can edit the file can edit the sidecar. |
 | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / `QWEN.md` | A marker-delimited block, **only in files that already exist**. Markers are whole lines outside fenced code: `<!-- BEGIN constitution-decisions (…) -->` … `<!-- END constitution-decisions -->`. |
@@ -173,7 +173,7 @@ deliberate, so an unrelated bootstrap environment cannot silently change recorde
 ## 9. Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | done, including "no change" |
 | 1 | internal failure |
 | 2 | usage, or no TTY without `--non-interactive` |
@@ -188,7 +188,7 @@ same command.
 ## 10. Environment variables
 
 | Variable | Meaning |
-|---|---|
+| --- | --- |
 | `CONSTITUTION_DECISIONS_NON_INTERACTIVE` | Same effect as `--non-interactive`. |
 | `CONSTITUTION_DECISIONS_USER_FILE` | Absolute path for the user-layer file (a relative path is refused). |
 | `CONSTITUTION_DECISIONS_BACKUP_KEEP` | Backups kept per location (default 20). |
@@ -199,7 +199,7 @@ Variable **names** only are relevant; the wizard never prints a credential **val
 ## 11. Related documents
 
 | Document | Why |
-|---|---|
+| --- | --- |
 | [Decisions Wizard Guide](../guides/decisions_wizard_guide.md) | the operational walkthrough with a recorded sandbox transcript |
 | [Decisions Wizard FAQ](../faq/decisions_wizard_faq.md) | exit 3 vs 4, locked keys, why a contradiction is reported not refused |
 | `docs/design/decisions_wizard_plan.md` | the plan and the decision catalogue rationale |

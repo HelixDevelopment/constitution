@@ -1,7 +1,7 @@
 # cm_track_branch_label_mutation_test.sh — the §1.1 proof that a format-only label hook fails, because alias validation is the load-bearing half
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:15:00Z |

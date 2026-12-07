@@ -1,7 +1,7 @@
 # test_guard_agent_type_label — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:46:00Z |

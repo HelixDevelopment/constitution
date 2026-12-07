@@ -21,7 +21,7 @@ compatibility:
 # /constitution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Last modified | 2026-10-31T14:40:54Z |

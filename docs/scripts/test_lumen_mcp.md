@@ -1,7 +1,7 @@
 # test_lumen_mcp.sh — Lumen MCP entry-point tests
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:20:00Z |
@@ -26,7 +26,7 @@ the live-writer guard. The suite builds its own tiny Lumen index (one file) insi
 ## Cases
 
 | Case | Asserts |
-|---|---|
+| --- | --- |
 | T01 / T01b | `--project` without a value, and any non-serve argument, exit 2 |
 | T02 | `$CLAUDE_PROJECT_DIR` resolves the project (launched from an unrelated cwd) |
 | T03 | the wrapper's **own location** resolves the project |

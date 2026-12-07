@@ -1,7 +1,7 @@
 # helix_code_services.md — Services Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-17 |
 | Last modified | 2026-12-04T14:04:08Z |
@@ -51,7 +51,7 @@ hc_verify_binaries
 ## Functions
 
 | Function | Purpose |
-|---|---|
+| --- | --- |
 | `hc_install [--flags]` | Install HelixCode binaries via `install_helix_path.sh` |
 | `hc_boot_service <name>` | Boot a service via the Containers submodule compose |
 | `hc_boot_coder` | Boot the HelixLLM coder on `:18434` (with health wait) |
@@ -69,7 +69,7 @@ it. Verified against the consuming project's `scripts/systemd/*.service` units
 and a live `ss -ltnp` on 2026-09-03.
 
 | Service | Scheme | Port | Health Endpoint |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | HelixCode server | `http` | `:8080` | `/health` |
 | HelixLLM coder | `http` | `:18434` | `/health` |
 | HelixLLM gateway | `https` | `:8443` | `/internal/health` |

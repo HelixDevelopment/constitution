@@ -1,7 +1,7 @@
 # covenant_propagation_default_root_test.sh — the engine's default root is the repo, not the caller's cwd
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

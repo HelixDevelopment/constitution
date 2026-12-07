@@ -1,7 +1,7 @@
 # Step 2 — the tracker works in the consumer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T15:29:59Z |
@@ -45,7 +45,7 @@ top-level `list` subcommands: 0                  (report --db is the read verb; 
 The same DB, the same binary, two working directories — opposite verdicts:
 
 | cwd | verdict | exit |
-|---|---|---|
+| --- | --- | --- |
 | `/home/milosvasic/Projects/constitution` (the DB's own tree) | `validate: OK — 616 items, all invariants satisfied` | 0 |
 | `/mnt/DATA1TB/projects/llm_catalog` (the consumer) | `validate: 173 violation(s):` | 1 |
 
@@ -85,7 +85,7 @@ EXTENSION) — relevant, and *unproven here* because the consumer has no DB to a
 ## Verdict
 
 | Check | Command (from the consumer) | Exit | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Tracker DB exists in the consumer | `ls docs/workable_items.db` | n/a | **ABSENT** — tracker not initialised |
 | `validate` of the only DB present | `bin/workable-items validate --db submodules/constitution/docs/workable_items.db` | 1 | **FAIL (instrument defect)** — 173 fabricated violations; the same DB is OK from its own root |
 | Same validate, control cwd | (same command, cwd = constitution root) | 0 | PASS — 616 items |

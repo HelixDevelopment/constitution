@@ -1,7 +1,7 @@
 # con146_stash_patch_canonical_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-08T00:00:00Z |

@@ -1,7 +1,7 @@
 # CON-402 audit fallout, round 3: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Items | CON-450 (F1 safepath census, structural round), CON-451 (F2/F3 r15 layer test, R2-6), CON-251 (F4 evidence files, R2-3 / R2-8) |
 | Base | round-2 vehicle head 7d0fb360 rebuilt on origin/main ebd8818c (merge commit with a Roadmap-Item trailer, R2-7) |
 | Review answered | REVIEW_con402_fallout_r2.md (R2-1 to R2-8) |

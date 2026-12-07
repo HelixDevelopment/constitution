@@ -1,7 +1,7 @@
 # dependency_register.sh — the three-axis dependency register: verdict, capability status, gap mapping
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:36:00Z |

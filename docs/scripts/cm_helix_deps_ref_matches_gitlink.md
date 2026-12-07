@@ -1,7 +1,7 @@
 # cm_helix_deps_ref_matches_gitlink.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:24:30Z |

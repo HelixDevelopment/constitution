@@ -1,7 +1,7 @@
 # `scripts/lib/helix_work_dir.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:08Z |
@@ -59,7 +59,7 @@ helix_work_report      # resolved root, which rule won, every candidate tried
 ## Resolution order (first usable match wins)
 
 | # | Rule | Notes |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `$HELIX_WORK_DIR` | must be absolute and writable; a relative value is refused |
 | 2 | `$HELIX_WORK_DIR_FILE` | first non-empty line of that file is the root |
 | 3 | `<project>/.helix/work` | project-local, git-ignored by convention |
@@ -75,7 +75,7 @@ from a subdirectory or from a hook does not change the answer.
 ## API
 
 | Function | Returns | Failure mode |
-|---|---|---|
+| --- | --- | --- |
 | `helix_work_dir` | absolute path on stdout | exit 1 + diagnostics on stderr when nothing is usable |
 | `helix_work_subdir NAME` | `<root>/NAME`, created 0700 | exit 2 for `..`, `.` or a name containing `/` |
 | `helix_tmp_dir [PREFIX]` | fresh `<root>/tmp/PREFIX.XXXXXXXX` | exit 1 if the root is unusable |

@@ -1,7 +1,7 @@
 # Jev activation — workable items (J-01..J-08)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -11,7 +11,7 @@ Revision 2 · 2026-12-02 · status: active · source: [MASTER_TODO](MASTER_TODO.
 These items were created in the SQLite database `docs/workable_items.db` by `scripts/reporting/report_item.sh` (section 11.4.202) with `--no-sync --no-tracker`. The derived Issues/Fixed documents and the external trackers were NOT regenerated (no trackers are configured in `.helix/reporting.yaml`); run the project's workable-items export to refresh the derived documents. Related: [troubleshooting](troubleshooting.md), [user manual](user-manual.md).
 
 | MASTER_TODO row | Item id | Type | Title | State |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | J-01 | CON-600 | Bug | Jev ranking placed TypeSafe last | Queued in DB; toolkit code in working tree, review pending (MASTER_TODO: DONE, awaiting review) |
 | J-02 | CON-601 | Bug | Gate lacks error classification, cascade and cooldown | Queued in DB; code in toolkit working tree (hotfix J-09 STOPPED at review round 5 NO-GO, operator decision owed) |
 | J-03 | CON-602 | Feature | Calibration-sample log with state_text and criteria | Queued in DB; gate sample log written, calibrator consumer verified (MASTER_TODO: see J-04) |

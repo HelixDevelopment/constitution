@@ -1,7 +1,7 @@
 # pi-constitution — Troubleshooting
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
@@ -43,7 +43,7 @@ Failed to load extension "/home/milosvasic/.pi/agent/extensions/pi-constitution.
 ### Causes & fixes
 
 | Cause | Fix |
-|---|---|
+| --- | --- |
 | Syntax or import error in `pi-constitution.ts` | Run `pi --help` to see the full error; fix the TypeScript; the file must import only from `@earendil-works/pi-coding-agent` |
 | File not in extensions directory | Ensure `~/.pi/agent/extensions/pi-constitution.ts` exists |
 | Not listed in settings `extensions` | Add `"pi-constitution"` to `~/.pi/agent/settings.json` extensions array, or use `pi config` |
@@ -68,7 +68,7 @@ No Constitution audit appears when starting a Pi session.
 ### Causes & fixes
 
 | Cause | Fix |
-|---|---|
+| --- | --- |
 | Extension not loaded | See "Extension fails to load" above |
 | session_start handler threw silently | Check Pi logs/errors; the handler wraps `pi.exec` in try/catch but `ctx.ui.setStatus` may throw in non-TUI modes |
 | Running in print/JSON mode | `ctx.ui` methods may be limited in `print`/`json` modes; audit still runs but status line may not render |
@@ -91,7 +91,7 @@ pi-constitution-doctor
 ### Causes & fixes
 
 | Cause | Fix |
-|---|---|
+| --- | --- |
 | Extension not loaded | Tool is registered only when the extension loads; see "Extension fails to load" |
 | Tool name typo | Correct name is `pi-constitution-doctor` (dashes only, no colon) |
 | Pi not restarted after install | RegisterTool takes effect on extension load; restart Pi |
@@ -113,7 +113,7 @@ A bash command touching `submodules/constitution` runs without the peer-gate con
 ### Causes & fixes
 
 | Cause | Fix |
-|---|---|
+| --- | --- |
 | Command string doesn't match any pattern | The guard intercepts commands containing `submodules/constitution`, `Constitution.md`, `CLAUDE.md`, `AGENTS.md`, or `pi-constitution`. If your command uses a different path or variable, it won't be intercepted |
 | Submodule is present | The guard only activates when `test -d submodules/constitution` fails; if the submodule exists, no gate is needed |
 | Non-bash tool | The guard only handles `bash` tool calls; `read`, `edit`, `write` are not intercepted |
@@ -242,7 +242,7 @@ The mandate section is not referenced in `Constitution.md`, `CLAUDE.md`, or `AGE
 ### Causes & fixes
 
 | Cause | Fix |
-|---|---|
+| --- | --- |
 | Running from wrong directory | `ctx.cwd` is the Pi session's cwd; ensure you're in the project root that contains `submodules/constitution` |
 | Submodule not initialized | `git submodule update --init submodules/constitution` |
 | File permissions | Ensure the governance files are readable: `ls -la submodules/constitution/Constitution.md` |

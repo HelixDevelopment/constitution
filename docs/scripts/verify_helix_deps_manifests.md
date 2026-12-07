@@ -1,7 +1,7 @@
 # deps_manifest/verify_helix_deps_manifests.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -33,7 +33,7 @@ constitution tree (`Constitution.md` + `scripts/`).
 Verdict vocabulary — five values, and the two "not a problem here" ones are deliberately **not** `PASS`:
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | own-org repository with a tracked, well-formed manifest |
 | `FAIL` | manifest missing, untracked, malformed, incomplete, or an own-org nesting violation |
 | `SKIP(third_party)` | third-party repository: not required, and **never reported as PASS** |
@@ -77,7 +77,7 @@ Parse the `VERDICT:` line; the per-repository lines are the evidence behind it.
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | PASS — no `FAIL` and no `BLIND` |
 | `1` | FAIL |
 | `2` | BLIND — nothing failed but something could not be verified, **or** the instrument failed its own control needles |

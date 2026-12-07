@@ -1,7 +1,7 @@
 # cm_extracted_tool_documented_and_tested — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:00:00Z |

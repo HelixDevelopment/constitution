@@ -1,7 +1,7 @@
 # cm_evidence_record_field_set_complete.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:01:38Z |
@@ -35,7 +35,7 @@ scripts/gates/cm_evidence_record_field_set_complete.sh --help
 
 ## What it checks
 | Check | Obligation |
-|---|---|
+| --- | --- |
 | `C1` | the required columns exist in `verdicts` |
 | `C2` | no required field is NULL or blank |
 | `C3` | `polarity`, `evidence_class`, `precondition_provenance` are in their closed sets |

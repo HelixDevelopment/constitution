@@ -1,7 +1,7 @@
 # `__init__.py` — the package initialisers the ratchet credits to this guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:40:00Z |

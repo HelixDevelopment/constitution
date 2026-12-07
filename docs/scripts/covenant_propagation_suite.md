@@ -1,7 +1,7 @@
 # covenant_propagation_suite.sh — run the whole `CM-COVENANT-114-<N>-PROPAGATION` family
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

@@ -1,7 +1,7 @@
 # `compute_badges.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:04Z |
@@ -69,7 +69,7 @@ DOCS_EXPORT=1 bash scripts/badges/compute_badges.sh --print
 Exit codes:
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | `--print` / `--facts` rendered; `--check` found the README row current; `--selftest` passed |
 | 1 | `--check` found drift (row ≠ computed row); or `--selftest` failed a case |
 | 2 | BLIND — a required source of truth is missing or unreadable, an invalid static-badge list, or unknown argument. **No badge row is printed.** |
@@ -85,7 +85,7 @@ Shared digests: `CANON_SHA` = `sha256sum Constitution.md`; `INDEX_SHA` = the `so
 `constitution_index.yaml`; `CATALOG_SHA` = the `.source_sha256` value in `progressive/catalog.json`.
 
 | # | Badge | Value | Source of truth (recompute with) | Colour rule |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `Version` | version id without the `helixconstitution-` prefix | first `^## ` heading of `CHANGELOG.md` (`grep -m1 '^## ' CHANGELOG.md`) | **green** when that heading matches `helixconstitution-v<digits[.digits]>`; **amber** when it does not match (unreleased: the value is then the heading's first word) or when the heading contains `PROVISIONAL` in any case (§11.4.290) |
 | 2 | `Anchors` | `INDEX_ANCHORS` | `grep -c "^- id: " constitution_index.yaml` | **green** iff `CANON_SHA = INDEX_SHA`; otherwise **red** (the index no longer describes this canon) |
 | 3 | `Groups` | `INDEX_GROUPS` | `grep -c "^- name: " constitution_index.yaml` | **green** iff `INDEX_GROUPS > 0`; `0` is **red** |

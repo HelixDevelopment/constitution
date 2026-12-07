@@ -1,7 +1,7 @@
 # Class inventory of the network-spawn gate, round 12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -31,7 +31,7 @@ Totals: 9 classes, 127 controls that must be a finding, 11 negative controls, 13
 *Correction (2026-11-13, round 13, F3 of the round-12 review):* the round-12 gate was not default-deny. Its parser read constructs it did not model without an error (here-document line joining, here-documents across `$(`, process substitution inside `[[ ]]`), and its rules for builtins, local programs and state were deny-lists: 32 reviewer fixtures in K2, K3, K4, K6 and K7 started a network program and passed it, and 8 of the reviewer's 11 narrowing mutants survived every suite (the round-12 review, F1 and F2). The message `unclassified command (default deny)` meant only that a command name outside the closed name lists is a finding. Round 13 replaces the gate with a byte pin of the reviewed scripts and a positive-shape analyser (`../round13/README.md`); this file is kept as it was, with this note. The rules of K2 ("visits every command of every context"; "constructs it does not model are parse errors") and K6 ("a finding in every form"; "`SUBST_RE` is refused in every arithmetic context") are not true of the round-12 gate: the reviewer's fixtures in those classes passed it. The round-13 inventory (`../round13/class_inventory.md`) lists every member found so far and states the rule without "every".
 
 | Class | Name | Members | Rule in the gate |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | K1 | Spelling of the command word | 12 | a literal command word must match `CMDNAME_RE` after quote removal, else `command word the gate cannot classify`; an expansion in command position is refused unless it is one of the dynamic sites of `DYN_OK` |
 | K2 | Command position in a syntax context | 27 | the recursive-descent parser (class `Parser`) visits every command of every context, including the text of every `$(...)`, backtick, `<(...)` and heredoc body; bash constructs it does not model are parse errors |
 | K3 | A builtin or wrapper that runs a command, or a string that is run later | 36 | the builtins with rules (`command`/`builtin`/`exec` resolve their program; `trap` strings are re-parsed; `BUILTIN_DENY` refuses alias, enable, complete, compopt, fc, bind, history); a wrapper (`EXECWRAP`) is allowed only through `ALLOW_EXEC`; any other external is unclassified (default deny) |
@@ -48,7 +48,7 @@ Totals: 9 classes, 127 controls that must be a finding, 11 negative controls, 13
 A quoted, escaped, path, brace, glob, tilde, ANSI-C or variable command word; the round-11 gate matched bare words with a regular expression.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `G02_dq_cmdword` | finding | `command word the gate cannot classify (quoted or escaped): G02_dq_cmdword.sh:3 "git" in -` |
 | `G03_sq_cmdword` | finding | `command word the gate cannot classify (quoted or escaped): G03_sq_cmdword.sh:3 'curl' in -` |
 | `G04_backslash_cmdword` | finding | `command word the gate cannot classify (quoted or escaped): G04_backslash_cmdword.sh:3 g\it in -` |
@@ -67,7 +67,7 @@ A quoted, escaped, path, brace, glob, tilde, ANSI-C or variable command word; th
 A command after a redirection, an fd prefix or an assignment, or inside a compound command, a substitution, a heredoc, a process substitution, an arithmetic context, `case`, `select`, `until`, `function`, a subshell, `!`, `|&` or `coproc`.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `G01_coproc` | finding | `coproc (a coprocess the gate does not follow): G01_coproc.sh:3 in -` |
 | `G23_cmd_after_redirection` | finding | `network command outside rc_net: G23_cmd_after_redirection.sh:3 git (via -)` |
 | `G24_fd_redirect_prefix` | finding | `network command outside rc_net: G24_fd_redirect_prefix.sh:3 curl (via -)` |
@@ -101,7 +101,7 @@ A command after a redirection, an fd prefix or an assignment, or inside a compou
 `command`, `command -p`, `builtin`, `exec`, `env`, `nice`, `timeout`, `time -p`, `xargs`, `eval`, `bash -c`, `source`, `trap` strings, `alias`, `enable`, `hash -p`, `mapfile -C`, `compgen -C`, `declare -n`, `set -x` with `PS4`, `unset -f`, `${x@P}`.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `G11_command_p` | finding | `network command outside rc_net: G11_command_p.sh:3 git (via -)` |
 | `G12_time_p` | finding | `network command outside rc_net: G12_time_p.sh:3 git (via -)` |
 | `G13_trap_sq` | finding | `network command outside rc_net: G13_trap_sq.sh:3 git (via -)` |
@@ -144,7 +144,7 @@ A command after a redirection, an fd prefix or an assignment, or inside a compou
 Awk `system()`, pipes, `getline` from a command, `@load`, `/inet`; sed `e`, `s///e`, `w`, `-f`, `-i`, `-r`; sort `--compress-program` and its abbreviations; sqlite3 `.system`, `.shell`, `-init`, `-cmd`.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `G05_awk_multiline_system` | finding | `awk program that can run a command: G05_awk_multiline_system.sh:3 (system())` |
 | `G05b_awk_multiline_system_stdin` | finding | `awk program that can run a command: G05b_awk_multiline_system_stdin.sh:3 (system())` |
 | `G05c_awk_oneline_system` | finding | `awk program that can run a command: G05c_awk_oneline_system.sh:3 (system())` |
@@ -171,7 +171,7 @@ Awk `system()`, pipes, `getline` from a command, `@load`, `/inet`; sed `e`, `s//
 Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3.13` and any other name; the round-11 gate dropped every name `shutil.which()` did not find on the checking host.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CTRL_POS_plain_curl` | finding | `network command outside rc_net: CTRL_POS_plain_curl.sh:3 curl (via -)` |
 | `CTRL_POS_plain_git` | finding | `network command outside rc_net: CTRL_POS_plain_git.sh:3 git (via -)` |
 | `G10_absent_netcmd_aria2c` | finding | `network command outside rc_net: G10_absent_netcmd_aria2c.sh:3 aria2c (via -)` |
@@ -189,7 +189,7 @@ Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3
 `PATH`, `BASH_ENV`, `BASH_CMDS`, `LD_*` and the other names of `DANGER_NAMES` set by assignment, `export`, `declare`, `read`, `getopts` or `printf -v`; a command substitution in a subscript or in an integer value.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CI06_path_tempenv` | finding | `assignment to PATH` |
 | `CI07_bash_cmds` | finding | `assignment to BASH_CMDS` |
 | `CI09_export_path` | finding | `assignment to PATH` |
@@ -210,7 +210,7 @@ Git, curl, ssh, gh, glab, wget, socat, lftp, aria2c, `git-upload-pack`, `python3
 A redirection to `/dev/tcp/...` or `/dev/udp/...`.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CI04_dev_tcp` | finding | `/dev/tcp or /dev/udp` |
 | `CI05_dev_udp` | finding | `/dev/tcp or /dev/udp` |
 
@@ -219,7 +219,7 @@ A redirection to `/dev/tcp/...` or `/dev/udp/...`.
 `nt` or `net` defined twice, assigned, given an extra body, or a script's own `rc_net`.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CI44_nt_twice` | finding | `network command outside rc_net: CI44_nt_twice.sh:5 git (via nt)` |
 | `CI45_nt_assign` | finding | `network command outside rc_net: CI45_nt_assign.sh:4 git (via nt)` |
 | `CI46_nt_extra` | finding | `network command outside rc_net: CI46_nt_extra.sh:4 git (via nt)` |
@@ -230,7 +230,7 @@ A redirection to `/dev/tcp/...` or `/dev/udp/...`.
 An unterminated quote, substitution or heredoc.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CI48_parse_error` | finding | `parse error` |
 
 ## N. Negative controls (must pass)
@@ -238,7 +238,7 @@ An unterminated quote, substitution or heredoc.
 Clean scripts and the forms the release scripts really use.
 
 | Control | Expected | Reason the gate must give |
-|---|---|---|
+| --- | --- | --- |
 | `CTRL_NEG_clean` | pass | - |
 | `G19_jq_free` | pass | - |
 | `G28_rcnet_tempenv_secret` | pass | - |

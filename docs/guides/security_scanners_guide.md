@@ -1,7 +1,7 @@
 # Security Scanners Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:26:44Z |
@@ -58,7 +58,7 @@ bash submodules/constitution/scripts/hawkscan/hawkscan_install_check.sh
 What each answers, and its exit codes:
 
 | Check | `0` | `1` | `2` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `gitleaks` | on PATH, `--version` produced a line | not on PATH, or `--version` was empty | — |
 | `trivy` | on PATH, `--version` produced a line | not on PATH, or `--version` was empty | — |
 | `zap` | `podman` present and the image cached or pulled | `podman` missing | image pull failed |
@@ -117,7 +117,7 @@ continue. Anything else stops the run at exit `3`.
 Three outcomes, and only two of them are answers:
 
 | Exit | Meaning | What you do |
-|---|---|---|
+| --- | --- | --- |
 | `0` | The scan ran, the instrument self-test passed, git read the whole history, **zero** leaks matched | Trust it as far as the rule set goes (see task 9) |
 | `1` | The same, but one or more leaks matched | Read `findings.json`; each finding names rule, file, commit and line |
 | `3` | **INCONCLUSIVE.** Either a control needle was not seen, or git could not read the whole history | Do **not** record a result. Fix the cause and re-run |
@@ -158,7 +158,7 @@ Read the verdict from the wrapper, which derives it from the JSON rather than fr
 status (Trivy exits `0` even with findings unless you add `--exit-code`):
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | `0` | Scan completed, zero findings at or above the chosen severity |
 | `1` | Scan completed, one or more findings at or above the chosen severity |
 | `2` | Trivy missing, the root is not a directory, or the scan errored (the wrapper prints the log tail) |
@@ -195,7 +195,7 @@ ZAP_TARGET=http://127.0.0.1:8080 \
 Exit codes:
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | `0` | `zap-baseline.py` exited `0`: no WARN and no FAIL alerts |
 | `1` | `zap-baseline.py` exited `1` (WARN present) or `2` (FAIL present) — this wrapper folds both to `1` |
 | `2` | `podman` missing, `ZAP_TARGET` unset, root not a directory, or the scan itself errored (`rc > 2`) |
@@ -248,7 +248,7 @@ There are two different secret scanners in this constitution, and mixing them up
 claims:
 
 | | `scripts/gitleaks/gitleaks_run_scan.sh` | `scripts/security/history_secret_scan.sh` |
-|---|---|---|
+| --- | --- | --- |
 | Scope | The local tree you point it at | One repository across **all** its remotes, via `git clone --mirror` plus a fetch of every other URL |
 | Needs the network | No | Yes — it clones and fetches |
 | Needs the real gitleaks binary | Yes | No: it has an `--exact-only` mode, and its gitleaks calls are currently exercised only with a fake binary |

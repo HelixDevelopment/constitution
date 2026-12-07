@@ -1,7 +1,7 @@
 # Independent review: `scripts/setup.sh` (2026-12-04)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:19:30Z |
@@ -18,7 +18,7 @@ VERDICT: GO
 ## Findings
 
 | id | severity | finding_layer | file:line | finding | reproduction |
-|----|----------|---------------|-----------|---------|--------------|
+| --- | --- | --- | --- | --- | --- |
 | F1 | nit | source-defect | scripts/setup.sh:727 | `--repo-url=` (empty value) is not rejected at parse time, unlike `--dir=`/`--project-root=` (line 723) and `--ref=` (line 725) which both `[ -n "$VALUE" ] || return 2`. The empty string is pushed into `URLS`, then into `cand`, then probed, producing a confusing "not reachable: " (blank) and "no upstream answered (tried 1)". No data is touched and the exit is correctly non-zero (1), so it is a message-quality gap, not a safety gap. | `git init t; cd t; bash setup.sh --bootstrap --repo-url= --yes` → "! not reachable: " then "✗ no upstream answered (tried 1). Nothing was changed." |
 | F2 | nit | source-defect | scripts/setup.sh:411 | `hs_probe()` runs `git ls-remote` on the candidate URL WITHOUT `-c protocol.file.allow=always`, while the actual `git submodule add` later passes exactly that override for local `file://` URLs (`fo=(-c protocol.file.allow=always)`). A `--repo-url file://...` could be reported unreachable at the probe stage even though the subsequent add would allow it, on any host whose git config restricts the file protocol. Not reproduced as a live failure on this host (its `git config --get protocol.file.allow` returns `always`), so this is an observed code inconsistency, not a demonstrated break. | Observed by reading both call sites; on a host with `protocol.file.allow=user`/`never`, `git ls-remote file:///other-user-owned-repo` fails at the probe while `git -c protocol.file.allow=always submodule add file://…` succeeds. UNCONFIRMED as an end-to-end failure. |
 

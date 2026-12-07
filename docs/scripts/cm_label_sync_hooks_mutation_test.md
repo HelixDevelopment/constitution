@@ -1,7 +1,7 @@
 # cm_label_sync_hooks_mutation_test.sh — the §1.1 proof that a fail-soft hook, a dry-run default and a CANNOT-DETERMINE path are all enforced
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:37:00Z |

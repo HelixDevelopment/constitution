@@ -1,7 +1,7 @@
 # gates / cm_docs_composite_sync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:40Z |

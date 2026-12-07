@@ -1,7 +1,7 @@
 # test_mcp_readonly — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T11:24:00Z |

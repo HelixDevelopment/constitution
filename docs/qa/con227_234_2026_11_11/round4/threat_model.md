@@ -1,7 +1,7 @@
 # CON-234 class, round 4 (structural): threat model, design and census
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -16,7 +16,7 @@
 - [5. Mutation run](#5-mutation-run)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (n-4 class), with CON-228 and CON-233 touched; vehicle `vehicle/fix227` |
 | Round | 4 (§11.4.276(E)(3) structural round: fresh fixer instance; the same class recurred in rounds 1, 2 and 3 as F1, G2, H1) |
 | Class name | credential text in the output of an external command, and the temp files that hold it |
@@ -95,7 +95,7 @@ Temp creation is `mktemp -d` only (three run directories; case C24b checks no pl
 Dynamic census, each a case with a positive control (proof the instrument sees the text or the files):
 
 | path | case(s) | control needle |
-|---|---|---|
+| --- | --- | --- |
 | stdout + stderr, real git, raw `/` password | C25 | `<redacted>@host.invalid` printed |
 | stdout + stderr, real git, query token | C25b | `access_token=<redacted>` printed |
 | fetch / push / fallback / gitea stderr | C21, C21b, C21c, C28, C19-C23 | redacted line printed |

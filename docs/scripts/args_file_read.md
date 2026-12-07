@@ -1,7 +1,7 @@
 # args_file_read.py — safe one-shot reader for `constitution_cmd.sh --args-file`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:20:00Z |

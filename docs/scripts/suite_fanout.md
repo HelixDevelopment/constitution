@@ -1,7 +1,7 @@
 # mechanical/suite_fanout.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -69,7 +69,7 @@ suites=2 failing=0
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every suite ran and — with a baseline — nothing moved; without one, every suite reported zero failures |
 | `1` | a finding: a suite failed, a count moved against the baseline, or a baselined suite was **not run** |
 | `2` | **could not run** — no suites given, tree missing, a suite file missing, a suite timed out, or a suite's output could not be parsed |

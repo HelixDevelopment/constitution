@@ -1,7 +1,7 @@
 # cm_doc_integrity_validation.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -57,7 +57,7 @@ bash scripts/gates/cm_doc_integrity_validation.sh --exclude vendor/
 
 ## Edge cases
 | Case | Result |
-|---|---|
+| --- | --- |
 | committed marker trio in a tracked doc | FAIL `reason=CONFLICT-MARKER-OURS` (and `-SEPARATOR`, `-THEIRS`, `-BASE`) |
 | CRLF in a tracked `*.sh` / `*.py` | FAIL `reason=CRLF-LINE-ENDING` |
 | marker inside a declared excluded prefix | not measured (the exclusion is data, not a hole — the mutation test lifts it and the marker is found) |

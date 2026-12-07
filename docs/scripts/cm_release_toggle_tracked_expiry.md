@@ -1,7 +1,7 @@
 # cm_release_toggle_tracked_expiry.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |

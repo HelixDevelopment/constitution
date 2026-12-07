@@ -1,7 +1,7 @@
 # cm_code_retrieval_policy.sh — CM-CODE-RETRIEVAL-POLICY gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:40:00Z |
@@ -25,7 +25,7 @@ Asserts that the mandated tiered code-retrieval policy (§11.4.78 CodeGraph, §1
 wrappers**, and **actually serving** — proved by a real MCP round trip, not by reading config files.
 
 | Tier | Question shape | Mechanism | Wrapper |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | TIER 1 | structural | CodeGraph | `scripts/codegraph/codegraph_mcp.sh` |
 | TIER 2 | semantic / intent | Lumen | `scripts/lumen/lumen_mcp.sh` |
 | TIER 3 | native read | `read`/`grep` | last resort only |

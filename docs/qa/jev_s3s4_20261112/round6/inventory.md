@@ -1,7 +1,7 @@
 # CON-299 S3/S4 round 6 — class inventory (§11.4.276(C))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -32,7 +32,7 @@ no `stop_owed`, and `health.state == "ok"` recorded by an observation (ticket) n
 Every writer of `leases.json` (all go through `leases_save`, so every one re-derives the cache):
 
 | Site (function) | What it writes | Covered by |
-|---|---|---|
+| --- | --- | --- |
 | `reap_locked` | dead holders dropped; `stopping`/`starting` marks cleared (`mark_cleared`) | P52, P55 (reap column), P11, P30, P31, P42 |
 | `obs_locked` | `health` per unmarked set; gone set: leases released, `gone {at, detail}`; lease-less non-constitution sets forgotten; records only when its ticket is newer than the recorded one | P53, P55, P58, P28 (gone), P34 (gone), P68 (an older, slower answer never overwrites a newer observation; own mutant OM07) |
 | `finish_stop_locked` (ok / failed) | set removed, or kept with `stop_failed` / `stop_owed` | P21, P22, P33, P40, P55 |
@@ -54,7 +54,7 @@ covered by the rows listed in the table above (P21, P22, P33, P40), not by P55.
 ## Class 2 — R5-1: no start after a start; the record step has one explicit rule
 
 | Path in `cmd_acquire` start loop | Rule | Covered by |
-|---|---|---|
+| --- | --- | --- |
 | second candidate (`n > 0`) | a FRESH `llmctl capacity` answer is read first; only `absent:fits*` is started; undetermined fresh answer ends the loop (a failed read leaves the pre-start answer in `cap.json`, so the break is load-bearing) | P64, P71, mutant OM16 |
 | mark lock timeout | `n = 0` → rc 4, else no further start | P13, P63 |
 | `mark_start_locked` refuses while ANY set (own marks included) is starting / stopping, also a mark taken after this acquire planned | no second start | P41, P70, mutant OM03 |
@@ -66,7 +66,7 @@ covered by the rows listed in the table above (P21, P22, P33, P40), not by P55.
 ## Class 3 — R5-14 / R5-6 / R5-3 / R5-4 / R5-5 / R5-7 / R5-8 / R5-13: single-site defects
 
 | Finding | Site | Covered by | Mutant |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R5-14 https only; default applied is logged | `gateway_url` (`GW_DEFAULT`, `case "$GW_URL"`); `derive_cache` requires an `https://` gateway object | P54 (failure-path: status rc ≠ 0, no gateway listed, http registry URL, http `LLMCTL_GATEWAY_URL`) | RM13, OM04 |
 | R5-6 canon reasons | `write_placement` code map (`endpoint_stopping`, `endpoint_starting`, `endpoint_gone`, `lease_lock_timeout`, `gateway_refused`); `obs_locked` gone path releases leases and fills the detail | P58, P28 (gone rows), P34 (gone) | OM09, OM13 (equivalent: the one event site that yields `refused_stopping` / `refused_starting` sets `F_CODE` itself; control OM13x, both sites removed, is killed by P58), OM15 |
 | R5-3 record on lock timeout | `record_placement` (retries, then logs NOT written; never unlocked) | P63 | OM11, OM14 |
@@ -81,7 +81,7 @@ covered by the rows listed in the table above (P21, P22, P33, P40), not by P55.
 ## Class 4 — llmctl call sites (all bounded, all outside the lock: P43, P48, P67)
 
 | Call | Site | Bound |
-|---|---|---|
+| --- | --- | --- |
 | `llmctl capacity --json` | `capacity_read` | `JEV_LLMCTL_TIMEOUT` (20 s) |
 | `llmctl decide capacity --json` | `candidates` | `JEV_LLMCTL_TIMEOUT` |
 | `llmctl decide status --json` | `gateway_url` | `JEV_LLMCTL_TIMEOUT` |
@@ -93,7 +93,7 @@ covered by the rows listed in the table above (P21, P22, P33, P40), not by P55.
 ## Class 5 — defaults and knobs
 
 | Knob | Default | Check | Row |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `JEV_LEASE_TTL` / `--ttl` | 900 | integer; `> JEV_REEVAL_CADENCE + JEV_LLMCTL_TIMEOUT` else exit 2 | P56 |
 | `JEV_REEVAL_CADENCE` | 300 | integer at startup | P56 |
 | `JEV_RECORD_RETRIES` | 3 | integer ≥ 1 at startup | P51, P63 |

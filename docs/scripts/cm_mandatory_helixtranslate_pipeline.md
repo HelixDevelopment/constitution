@@ -1,7 +1,7 @@
 # cm_mandatory_helixtranslate_pipeline.sh — user guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:31:36Z |
@@ -57,7 +57,7 @@ Every run prints a machine-readable `VERDICT:` line first, then one line per fin
 ## Configuration (consumer DATA — §11.4.35)
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_TRANSLATION_DIR` | `scripts/translation` | pipeline directory; `-` = honestly disabled (SKIP) |
 | `CM_TRANSLATE_PIPELINE` | `translate-pipeline.sh` | pipeline script name inside that directory |
 | `CM_FOREIGN_ENGINE_RE` | the foreign translation APIs §11.4.255(b) names | ERE of engines that must not appear |

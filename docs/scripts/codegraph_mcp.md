@@ -1,7 +1,7 @@
 # codegraph_mcp.sh — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-05T02:19:55Z |
@@ -72,7 +72,7 @@ codegraph_mcp.sh -h | --help
 ```
 
 | Argument | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--project DIR` | Project root that holds `.codegraph/codegraph.db`. When omitted the wrapper resolves it CLIENT-AGNOSTICALLY (2026-12-05): first of `$CODEGRAPH_MCP_PROJECT`, `$CLAUDE_PROJECT_DIR`, the **superproject root**, the wrapper's own git toplevel, its two-levels-up parent, `$PWD` that OWNS a `.codegraph/codegraph.db` wins; when none does, the refusal lists every candidate tried. A bare `--project` with no value exits 2 | lines 37-70 |
 | `--project=DIR` | Same, single-word form. Accepted by the code, but not listed in the header's usage line | line 41 |
 | `--dry-run` | Do every check, print one JSON verdict line plus the `ENV`/`EXEC` plan, and do NOT start the server | lines 42, 132-137 |
@@ -86,7 +86,7 @@ project, runner or database is touched (lines 38-47).
 ### Examples
 
 | # | Command | Status |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `codegraph_mcp.sh --help` | VERIFIED (ran: `bash codegraph_mcp.sh --help`; saw: 31 header lines from `# ====` on, exit 0) |
 | 2 | `codegraph_mcp.sh index` | VERIFIED (ran: `bash codegraph_mcp.sh index`; saw: `codegraph_mcp: refusing 'index': this entry point only serves MCP read-only ...`, exit 2) |
 | 3 | `codegraph_mcp.sh --project` (no value) | VERIFIED (ran; saw: `--project needs a directory`, exit 2) |
@@ -102,7 +102,7 @@ project, runner or database is touched (lines 38-47).
 Environment variables read by the script:
 
 | Variable | Effect | Source |
-|---|---|---|
+| --- | --- | --- |
 | `CODEGRAPH_MCP_PROJECT` | Default project directory when `--project` is not given | line 37 |
 | `HELIX_CODEGRAPH_MCP_RUNNER` | Pin an explicit runner binary. Its receipt is STILL verified and must say exactly `mcpro1` | lines 24, 55-56, 63-75 |
 | `HELIX_CODEGRAPH_SRC` | Pristine package the runner is built from (passed as `--src` to the builder). Ignored when `HELIX_CODEGRAPH_MCP_RUNNER` is set | lines 23, 58 |
@@ -138,7 +138,7 @@ runner is exec'd: `exec "$RUNNER" serve --mcp` (lines 138-140).
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `--dry-run` completed; `--help` printed. A normal server start never returns: the process becomes the runner and the exit status is the runner's | lines 44, 136, 140 |
 | 2 | Usage: `--project` without a value, or any unsupported argument | lines 40, 45 |
 | 3 | The project directory does not exist, there is no `.codegraph/codegraph.db`, or `cd` into the project failed | lines 49, 51, 139 |
@@ -222,7 +222,7 @@ guarantees that this runner, and no other, is what starts.
 ## Related
 
 | File | Relation |
-|---|---|
+| --- | --- |
 | `fk_index_patch.py` | Builds/reuses the `mcpro1` runner (`--patches mcpro1 --print-bin`) |
 | `runner_patches/mcpro1.py` | The read-only patch the runner carries |
 | `codegraph_mcp_preflight.sh` | Pre-flight check that uses this wrapper (see its guide) |

@@ -51,7 +51,7 @@ Five self-contained fixtures, one JSON file each, `schema:
 "limit-class-fixture/v1"`:
 
 | Fixture | Kind | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | `lc_golden_cap_weekly.json` | golden | T127's own named golden scenario: the 2026-09-26 weekly-cap incident — a REAL row from `docs/requests/agent_registry.jsonl` — classifies as `cap`, never `rate-limited` |
 | `lc_golden_context_overflow.json` | golden | T127's own named golden scenario: the haiku prompt-too-long incident — a REAL row from `docs/requests/agent_registry.jsonl`, corroborated by a second, independently-real occurrence captured 2026-09-30 by this project's own T114 dispatch — classifies as `context-overflow` |
 | `lc_bad_cap_via_429_no_retry_after.json` | golden-bad | T127's own named golden-bad scenario ("a cap classified as rate-limited FAILs"): a second REAL row from the SAME 2026-09-26 weekly-cap incident, proving that a plausible mutation (ignore the retry-after/reset disambiguator, call every 429 `rate-limited`) mis-derives it |

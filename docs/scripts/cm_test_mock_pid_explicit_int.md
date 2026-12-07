@@ -1,7 +1,7 @@
 # cm_test_mock_pid_explicit_int.sh — no mock `.pid` may be read without being set to an int
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

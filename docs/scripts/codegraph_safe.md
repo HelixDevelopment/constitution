@@ -1,7 +1,7 @@
 # codegraph_safe.sh — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 14 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:04Z |
@@ -155,7 +155,7 @@ Exactly one op is allowed (line 275); missing or unknown op → exit 2
 (lines 278-279).
 
 | Op | Kind | Behaviour |
-|---|---|---|
+| --- | --- | --- |
 | `init` | writer | Always bulk. Runner args `init -y -v <P>` (line 649). |
 | `index` | writer | Always bulk. Runner args `index -v <P>` (line 650). |
 | `sync` | writer | BULK or INCREMENTAL, see classification. Bulk runner args `sync <P>` (line 651). |
@@ -170,7 +170,7 @@ Writers first take the wrapper flock, then `lock_check writer`, then the
 ## Options (lines 37-62, 250-295)
 
 | Option | Default | Validation / notes |
-|---|---|---|
+| --- | --- | --- |
 | `--project DIR` | git toplevel of `$PWD`, else `$PWD` (lines 297-299) | must exist (line 300); path containing whitespace → exit 2 for bulk ops (line 653) |
 | `--bulk` | off | writer ops only, else exit 2 (lines 290-292); only changes behaviour for `sync` |
 | `--pending-threshold N` | `$CG_SAFE_PENDING_BULK_MIN`, else `150000` (line 252) | integer ≥ 1 (lines 284-285) |
@@ -208,7 +208,7 @@ header only.
 ### Environment (lines 69-88)
 
 | Variable | Default | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `CODEGRAPH_BIN` | `codegraph` | stock CLI (line 129) |
 | `CG_SAFE_PENDING_BULK_MIN` | 150000 | default sync BULK threshold |
 | `CG_SAFE_PATCHES` | `default` (registry default) | default `--patches` |
@@ -287,7 +287,7 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
 ## Preflight thresholds (lines 380-460)
 
 | Check | Pass condition |
-|---|---|
+| --- | --- |
 | Disk | free on `.codegraph` (else project) ≥ max(60 GiB, 2 × (db + wal bytes)) |
 | Memory | `MemAvailable` ≥ floor; floor = 32 GiB by default, lowered ONLY via `min_mem_avail_gib` in the limits file, raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; lower bound of any floor 16 GiB (= 2 × the 8192 MiB heap floor, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
 | Threads | `ulimit -u` − threads used by this uid ≥ 1024 (skipped when unlimited) |
@@ -315,7 +315,7 @@ Unreadable `df` or `MemAvailable` → FAIL (lines 384, 396).
 ## Exit codes (header lines 94-107)
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Success / verified / detached launch without `--wait` / `--help` | 260, 443, 448, 454, 458, 499, 545 |
 | 1 | Indexer failed, verification FAILED, stock status failed, supervisor ended without result, unreadable result | 453, 459, 496, 502, 554, 560; result 1 at 186-188 |
 | 2 | Usage error / unknown op / bad option / flock file unopenable / whitespace path | 242-287, 394, 519 |
@@ -332,7 +332,7 @@ which exits with the recorded `EXIT=` value (line 700).
 ## Files written under `<P>/.codegraph/index_runs/`
 
 | File | Written by |
-|---|---|
+| --- | --- |
 | `index_<UTC>.log` | bulk runner output (line 656) |
 | `sync_<UTC>.log` | incremental sync output (line 623) — not listed in the header |
 | `run_<id>.pids` | `supervisor=`, `indexer_launch=`, `indexer=`, `watcher=`, `tripwire=` (lines 151-175, 658) |
@@ -358,7 +358,7 @@ bulk launch (line 657). Also created: `<P>/.codegraph/.helix_index.flock`
 ## Related scripts
 
 | Guide | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_safe_helper](codegraph_safe_helper.md) | `identity`, `scan`, `dbinfo`, `pending`, `verify`, `scope`, `receipt` subcommands |
 | [disk_tripwire](disk_tripwire.md) | Free-space watcher armed by the supervisor |
 | [index_watch](index_watch.md) | Progress-proven stall detector |

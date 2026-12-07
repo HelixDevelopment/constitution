@@ -1,7 +1,7 @@
 # catalog-engine/lib/parse_gate.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -23,7 +23,7 @@ Parses a pre-build verification gate file into **one catalog record per `CM-*` g
 "which gates exist", and it recognises **three** registration forms, each **structurally**:
 
 | Form | Shape | What it means |
-|---|---|---|
+| --- | --- | --- |
 | **F1** echo-banner | `echo -n "  CM-<ID>: <what-it-checks>... "` | the literal banner; it both **defines** the gate and carries its human-readable description |
 | **F2** wrapper-call | `<wrapper> "CM-<ID>" "<desc>" …` | the gate name is the **first argument** of a shell helper whose body prints the verdict banner from that argument (`echo -n "  ${label}: …"` / `log_pass "${label}: …"`). A literal `CM-<ID>:` never appears in such a banner, so **F1 cannot see it** |
 | **F3** log-verdict | `log_pass\|log_fail "CM-<ID>: <text>"` | a gate with **no** F1 banner — a verdict-line-only gate |
@@ -60,7 +60,7 @@ python3 lib/parse_gate.py --report       FILE                          # wrapper
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | ok — the mode ran and produced its output (and, for `--unrecognised`, found nothing unaccounted for) |
 | `1` | a **finding** — `--unrecognised` found a call form it cannot classify, or `--selftest` failed an assertion |
 | `2` | usage or IO error — bad arguments, unreadable input |

@@ -23,7 +23,7 @@ This is a **cost** target, not a context-size target. The two are different: pro
 Measured 2026-06-09 on this working tree (`wc -c` / `wc -l`; token estimate = bytes ÷ 4, the standard English-text heuristic — exact counts come from the §MEASUREMENT harness's `count_tokens` calls, never `tiktoken`, per the token-counting source below):
 
 | Always-loaded file (re-sent every turn) | Bytes | Lines | ~Tokens (B÷4) |
-|---|---:|---:|---:|
+| --- | --- | --- | --- |
 | `CLAUDE.md` (consumer) | 361,977 | 3,078 | ~90,500 |
 | `constitution/CLAUDE.md` (imported via `@constitution/CLAUDE.md`) | 318,509 | 3,119 | ~79,600 |
 | **Subtotal — static governance, EVERY turn** | **680,486** | **6,197** | **~170,000** |
@@ -55,7 +55,7 @@ The consumer `CLAUDE.md` Applied-Fixes table alone has **112 numbered rows** (`g
 
 **Per-agent applicability:**
 | Agent | Supports the lever? | How |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | YES (native, on by default for the system/instruction prefix) | The harness already caches the system prompt + CLAUDE.md prefix. The project's job is to **not invalidate it** (no per-turn volatile bytes ahead of the breakpoint) and to keep governance byte-stable within a session. |
 | Cursor / Aider / any Anthropic-SDK caller | YES | `cache_control` on the last governance block; reuse the exact prefix on every call. |
 | Gemini CLI | YES (different API) | Gemini *context caching* — auto when using API-key auth, reuses prior system instructions + context (Gemini CLI "Token Caching and Cost Optimization", `https://google-gemini.github.io/gemini-cli/docs/cli/token-caching.html`). |
@@ -148,7 +148,7 @@ The consumer `CLAUDE.md` Applied-Fixes table alone has **112 numbered rows** (`g
 ## 4. Ranked levers with estimated %-reductions
 
 | Rank | Lever | Cost component hit | Est. cycle-cost reduction (standalone) | Risk | Per-agent reach |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | **A — Prompt-cache the static governance** | Input (the 170K driver) | **50–65%** | NONE (transparent) | Claude Code (native) + all SDK/Gemini/Qwen |
 | 2 | **D — Subagent model-tiering + output-to-file** | Subagent input+output | 20–40% | LOW (mechanical-only) | Claude Code + Gemini/Qwen hybrid |
 | 3 | **B — Thin INDEX + on-demand detail** | Static-context *size* (cold-start, latency, window) | 80% size cut; ~5–15% *cost* on warm cache, more on cold | LOW (keep anchors literal + canonical text by reference) | UNIVERSAL |

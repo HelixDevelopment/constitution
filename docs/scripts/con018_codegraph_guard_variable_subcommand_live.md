@@ -1,7 +1,7 @@
 # con018_codegraph_guard_variable_subcommand_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:06:47Z |
@@ -59,7 +59,7 @@ bash scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh \
 One `<case-id> PASS|FAIL <detail>` line per assertion, then a `VERDICT: PASS|FAIL`:
 
 | Case | What it observes |
-|---|---|
+| --- | --- |
 | A1 | The item's fix: the **variable**-subcommand form is reported at its real line (`scripts/maskvar.sh:3`). |
 | A2 | **Positive control needle**: the *same* scanner still reports a bare-word masked failure (`scripts/maskbare.sh:2`). A zero on A1 alone could not be distinguished from a blind scan; this needle proves the instrument sees. |
 | A3 | **Negative control**: a file whose text merely *mentions* the launcher inside a quoted message stays a carrier, never an offender — no false positive. |
@@ -84,7 +84,7 @@ compare verdict signatures across iterations (§11.4.50).
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Every live observation passed. |
 | 1 | An observation failed — the deployed scanner still misses the variable form, or over-reports a carrier. |
 | 2 | Environment or usage error. Never a PASS. |

@@ -1,7 +1,7 @@
 # catalog-engine/validators/validate_catalog.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -23,7 +23,7 @@ Self-validation of the catalog **DERIVER** (§11.4.107(10) / §11.4.138). It run
 fixtures and asserts the two opposite outcomes:
 
 | fixture | asserted result |
-|---|---|
+| --- | --- |
 | `golden_good` | `bluff_proofed=True` **and** `physical_evidence=True` |
 | `golden_bad` | `bluff_proofed=False` **and** `physical_evidence=False` |
 
@@ -47,7 +47,7 @@ python3 scripts/catalog-engine/validators/validate_catalog.py
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | every assertion passed — the deriver is not bluffing |
 | non-zero | at least one assertion FAILed (either direction), or the fixtures/parser could not be loaded |
 

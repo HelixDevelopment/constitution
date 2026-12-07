@@ -1,7 +1,7 @@
 # CON-234 round 11: mutant table
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -45,7 +45,7 @@ The source is `review_fix227_r10.md` (this directory), the round-10 independent 
 - The table's last column is the verdict on the round-11 tree.
 
 | Reviewer | What it changed (round 10) | Round 10 verdict | Round 11 | LIVE case of the same class |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R01 | `-F?*` attached form not read | survived | N/A (reader removed) | C3 (`-qF /abs`) |
 | R02 | Include depth > 8 not BLIND | survived | N/A | C5 (an Include in a `-F` file) |
 | R03 | Include holding `%`/`$` skipped | survived | N/A | C5 |
@@ -82,7 +82,7 @@ the longest accepted value, so the bound is checked from both sides. This is why
 They mutated the removed reader. Each is mapped to the round-11 mutant that kills the same property.
 
 | Retired | What it guarded | Round 11 |
-|---|---|---|
+| --- | --- | --- |
 | K7 | run-time SendEnv patterns applied | NN2, NN3 (the allow-list itself; no pattern matching is needed) |
 | K8 | an unreadable configuration refused | NN1, NN4 (nothing outside the list reaches the child, so nothing must be read) |
 | K9 | Include lines followed | NN1 + LIVE C5 |
@@ -110,7 +110,7 @@ that test.
 There are 24 own mutants: NN1-NN16, GN1-GN6, EC1 and EC2.
 
 | Name | Mutation | Must be killed by |
-|---|---|---|
+| --- | --- | --- |
 | NN1 | `rc_net` runs the command with the caller's environment | K11 |
 | NN2 | the network allow-list widened (LANG USER TERM KEEPME) | K11 |
 | NN3 | no value check on the network list | K11 shape |

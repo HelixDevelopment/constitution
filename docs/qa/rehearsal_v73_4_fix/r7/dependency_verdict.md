@@ -1,7 +1,7 @@
 # Dependency-existence verdict: markdown-it-py (CON-423 r7, section 11.4.270)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -28,7 +28,7 @@ quotes and lazy continuation itself.
 Evidence, captured on 2026-11-16 on the host that ran round 7:
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `dpkg -s python3-markdown-it` | `Status: install ok installed`, `Version: 3.0.0-3build1`, `Source: markdown-it-py`, homepage `https://github.com/executablebooks/markdown-it-py` |
 | `python3 -I -c 'import markdown_it; print(markdown_it.__version__)'` | `3.0.0` from `/usr/lib/python3/dist-packages/markdown_it/__init__.py` (Python 3.14.4, isolated mode) |
 | `mdurl` (its one runtime dependency) | `0.1.2`, importable under `-I` |

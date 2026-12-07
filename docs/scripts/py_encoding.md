@@ -1,7 +1,7 @@
 # `scripts/net/py_encoding.py`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:34:24Z |
@@ -79,7 +79,7 @@ except CodingError as exc:
 ## Environment
 
 | variable | default | meaning |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_ENC_DISABLE` | unset | space-separated codings to suppress, read at call time |
 
 ## Edge cases

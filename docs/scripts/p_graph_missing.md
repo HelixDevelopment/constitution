@@ -1,7 +1,7 @@
 # p_graph_missing.sh — a reviewer probe that builds an incomplete object store behind a commit-graph, with real git only
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:52:00Z |

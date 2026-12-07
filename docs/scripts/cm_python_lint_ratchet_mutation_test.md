@@ -1,7 +1,7 @@
 # cm_python_lint_ratchet_mutation_test — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:58:00Z |

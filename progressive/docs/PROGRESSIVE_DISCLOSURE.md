@@ -1,7 +1,7 @@
 # Progressive disclosure — architecture and migration
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-19T10:41:45Z |
@@ -34,7 +34,7 @@
 ## Modes
 
 | `HELIX_CONSTITUTION_MODE` | Behaviour |
-|---|---|
+| --- | --- |
 | `progressive` (default) | core + on-demand rules |
 | `dual` | core + full text available |
 | `monolith` | exact pre-optimization behaviour (`Constitution.md` only) |

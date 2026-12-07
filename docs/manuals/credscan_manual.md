@@ -1,7 +1,7 @@
 # credscan Manual - classes, exit codes, files, limits
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-28 |
 | Last modified | 2026-10-28T12:00:00Z |
@@ -27,7 +27,7 @@
 ## Files
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `scripts/credscan/credscan.py` | engine: `scan`, `baseline`, `check`, `selftest` |
 | `scripts/credscan/credscan_hook.py` | optional Claude Code hook (warn/block); not installed by default |
 | `scripts/credscan/credscan_check_timer.sh` | the timer's ExecStart: lock, priority, timeout, `check`, status file |

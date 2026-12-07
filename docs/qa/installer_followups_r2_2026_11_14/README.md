@@ -1,7 +1,7 @@
 # Installer follow-ups, round 2 (2026-11-14): evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status | PROVISIONAL (independent review pending; no review claim is made here) |
 | Roadmap item | CON-PENDING-installer-followups-r2 |
 | Base | `e1bf1bad` (bundle of round 1, sha256 `78f516a4…` checked before work) |
@@ -37,7 +37,7 @@ file name and through a `for` list, and ignored / bare / --foreground / ignore-a
 Result on `b60cda35` (`census/timeout_site_census_r2.tsv`): 19 sites, 15 `yes`, 4 `no`, 0 `fg`.
 
 | Site | Fix |
-|---|---|
+| --- | --- |
 | `post_update_hook.sh` `install_jev_bootstrap`, the run and the `--defer` retry | subshell: `cd`, `trap '' TTIN TTOU`, `exec timeout` (one runner, no array) |
 | `jev/bootstrap.sh` `run_bounded`, `run_gate` | `(trap '' TTIN TTOU; exec timeout --kill-after=2 ...)` |
 | `jev/lib_decide.sh` `jev_effective_mode` (`require-validated`) | `(trap '' TTIN TTOU; LLMCTL_VALIDATE_STRICT=1 timeout 60 ...)`, no `exec` so the jev r3/r4 test anchors still match (`b60cda35`) |
@@ -87,7 +87,7 @@ the mutant HK-M3 applies the same shape to the hook.
 ## 5. Results (this session)
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | `tests/install/test_timeout_tty.sh` on `b60cda35`, 3 runs | `timeout_tty: PASS 25 FAIL 0`, `rc=0` in each (`runs/timeout_tty_GREEN_run{1,2,3}.txt`); T8 ok for GNU and uutils in each |
 | `test_python_isolation` | 12 / 0 |
 | `test_shell_state_patsub` | 14 / 0 |
@@ -104,7 +104,7 @@ the mutant HK-M3 applies the same shape to the hook.
 tests again on `b60cda35`). Non-zero results and their causes:
 
 | Test | Head | Base `e1bf1bad` | Cause |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `multitrack/test_multitrack_sessions_balance_autoselect.sh`, `test_multitrack_supervisor_wiring.sh` | 77 | not run | honest SKIP, `topology_unsupported` |
 | `gates/cm_gate_env_reads_allowlisted_mutation_test.sh` | 124 (cut at 3600 s after 32 ok and the same two FAILs) | 1, the same two FAILs (`golden real tree`, `baseline closure test unmutated`) | pre-existing: the gate itself gives an identical output on base and head (`regress/envreads_gate_red.txt`, `regress/envreads_gate_repo.txt`: 2 stale allowlist lines for `cm_installer_no_push_no_force.sh`, `uncovered=0`) |
 | `hooks/test_label_sync_hooks.sh` | 1 | 0 once, then 1 and 1 in paired runs | load-dependent: `latency prompt` CPU median 153 to 155 ms against a 150 ms bound, the same on base and head (`regress/ls_pair{1,2}_{base,head}.log`); the changed `ls_ctl` branch is opt-in and is not run by the test |
@@ -116,7 +116,7 @@ named test run there, KILLED when it exits non-zero; a control run of the unmuta
 `mutants/mutants_r2.tsv`, one log per mutant in `mutants/`. Control: PASS rc=0 (137 s). 26 of 26 mutants KILLED.
 
 | Mutant | Change | Killed by |
-|---|---|---|
+| --- | --- | --- |
 | TT-M1 | `hi_gx` ignore removed (both files) | census + T1, T2, T7 [uutils] CAPPED |
 | TT-M2b | `hi_version_of` ignore removed (group form) | census + T3 [uutils] CAPPED |
 | TT-M3, TT-M4 | `hi_detect_agents` ignore removed (each probe) | census + T4 / T5 [uutils] CAPPED |

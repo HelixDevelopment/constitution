@@ -1,7 +1,7 @@
 # Why we made so many mistakes — root-cause analysis (§11.4.102)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Last modified | 2026-12-06T19:55:32Z |
 | Status | active |
@@ -20,7 +20,7 @@ the individual bugs.
 and each had been believed for weeks:
 
 | Instrument | What it claimed | What it read |
-|---|---|---|
+| --- | --- | --- |
 | `cm_zero_findings_monotone_ratchet` | the tree's finding count | the checked-in ledger |
 | `tests/test_type_coverage.sh` | each type is COVERED | the manifest's *text* |
 | sweep class `gap` | 594 findings in the codebase | a registry **line count** |
@@ -322,7 +322,7 @@ is real, distinct, anchored gates — not placeholders.
 This is the fifth instance of one pattern in this session:
 
 | # | Measured | Should have measured |
-|---|---|---|
+| --- | --- | --- |
 | 1 | the text `set -u` | the file's role |
 | 2 | the word `placeholder` | a real marker |
 | 3 | the parent shell's CPU | the leaf PID |

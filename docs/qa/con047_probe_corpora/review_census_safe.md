@@ -1,7 +1,7 @@
 # Independent review: vehicle/census-safe (cb31e32..dbe1b65)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -24,7 +24,7 @@
 - [5. Verdict](#5-verdict)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | independent subagent, Claude Opus 5.5 (claude-opus-5-5); effort not settable or readable on this dispatch path, so no effort is claimed (11.4.231(F.2)) |
 | Date | 2026-11-05 |
 | Vehicle | /home/milosvasic/.cache/claude-tmp/censafe.3dfZ/c, branch vehicle/census-safe = remote wip/continue-20261105b/census-safe = dbe1b6540479a9e824c0c79d746c20412e80af6d (checked with git ls-remote) |
@@ -35,7 +35,7 @@
 ## 1. What was run (this session, throwaway copy)
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | tests/gates/test_gate_env_census_jq_regions.sh | rc 0, `== 38 passed, 0 failed ==` |
 | tests/gates/test_gate_env_census_closure.sh | rc 3, `== 30 passed, 0 failed, 1 known-failure ==`, `KNOWN-FAIL N3 negative ... (rc=1) [tracked CON-047]` |
 | scripts/gates/cm_gate_env_reads_allowlisted.sh | rc 0, `VERDICT: PASS ... gates=187 reads=170 guarded=54 allowlisted=116 uncovered=0 stale=0 needle=ok` |
@@ -56,7 +56,7 @@ Severity per 11.4.276(G.2); layer per 11.4.235(D).
 `_region_owner()` now classifies the WHOLE logical line as `nonjq` (any interpreter at any command position on the line) or `file` (any cat/printf/echo/tee redirection on the line) BEFORE it checks whether the region is assigned to a variable. A region assigned to a variable that jq later expands is therefore disowned as soon as the assignment line also runs awk/sed/grep or writes some file. Probes through the real census CLI (same invocation as the jq-region test), base = census of cb31e32:
 
 | Probe | base | new |
-|---|---|---|
+| --- | --- | --- |
 | G1 `P='env \| keys'; awk 1 f` then `jq -n "$P"` | fire | **quiet** |
 | G2 `read -r -d '' Q <<'X' \|\| grep -q y f` (body `env \| keys`) then `jq -n "$Q"` | fire | **quiet** |
 | G3 `P='env \| keys'; echo done > "$log"` then `jq -n "$P"` | fire | **quiet** |
@@ -112,7 +112,7 @@ item_history records CON-047 as `Opened | User` although an agent created it (th
 ## 4. Reviewer-authored mutants (none of them is in the author's set)
 
 | Id | Change (census) | Run against | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RM2 | RE_SRC_CMD: `(?:^\|[;&\|({`!]\|` -> `(?:^\|\s\|[;&\|({`!]\|` (source no longer needs command position) | closure test | killed (rc 1, 21 FAIL), but the N3-negative case itself prints `KNOWN-FAIL ... (rc=2)` |
 | RM3 | resolve_sources: `if len(cl) == len(line):` -> `if True:` and `finditer(r"\beval\b", cl)` -> `line` (comments trigger eval-of-source) | closure test | **survives as KNOWN-FAIL**: rc 3, 30/0/1, identical to the unmutated tree (F3) |
 | RM4 | `_armed` file branch: `or (o[1] != "" and o[1] in jq_text)` -> `or False` | jq-region test | killed by A6 |

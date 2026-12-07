@@ -1,7 +1,7 @@
 # Jev S3/S4 round 14: fixes for the review of 9442791d
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Items | the Jev S3/S4 item and the R12-F1 finding; their vehicle ids CON-423 to CON-428 collide with other items on `main`, so this round cites them as CON-PENDINGjev1 to CON-PENDINGjev6 (mapping: `landing/vehicle_items_before_merge.md`); the lander re-mints them through the engine |
 | Review | `rev_r13` (independent review of `9442791d`), NO-GO: B1 (blocking, host-safety, source-defect), F1 to F7, N1 to N3 |
 | Base | the round-13 vehicle `9442791d`, merged (merge, not rebase) onto `main` at `ebd8818c` |
@@ -12,7 +12,7 @@
 ## Findings and what changed
 
 | Finding | Change | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R13-B1 | Reproduced first (§11.4.292) with the reviewer's sweep on the round-13 head (`runs/RED_sweep_r13head.txt`: 137 passes, 2 failures, both in order X with A killed while its start is in flight). Fixed structurally: the start runs in a GATED start process named by the intent, and a dead starter's intent is judged only with an observation taken after that start process was provably gone (below). The same command is GREEN on the fixed producer (`runs/GREEN_sweep_r14_try1.txt`). The class is then swept exhaustively by `tests/jev/fixtures/sweep_s4_round14.sh` (below), and rows R14-1 to R14-5 and R14-7 of `tests/jev/test_s4_round14.sh` pin each rule | `runs/RED_sweep_r13head.txt`, `runs/GREEN_sweep_r14_try1.txt`, `runs/sweep14_*.txt`, `runs/final*_r14.txt` |
 | R13-F1 | Row R14-2f (the reviewer's witness WV01: the intent names a pid that a different process now uses) | `mutants.md` (V01) |
 | R13-F2 | Row R14-2g (WV02: a degraded unit under a dead starter's intent gets a constitution-started set with an owed stop) | `mutants.md` (V02) |
@@ -92,7 +92,7 @@ The first run of the sweep (`runs/sweep14_p1.txt`, kept as found: 694 passes, 9 
 `tools/sweep_states.sh.txt`, 118 passes, 0 failures) shows what the unit ran in:
 
 | Cell | Registry when the start had ended |
-|---|---|
+| --- | --- |
 | `ord=X killA=8` | a lease-less set marked constitution-started, with A's own stopping mark (A is dead) and no start intent: A was killed at the unlock after its no-set record write, before its own stop |
 | `ord=X killA=S killB=4` to `9` | a lease-less set marked constitution-started, no marks, and A's start intent STILL KEPT (its start process ran at B's observation ticket, so B kept it) |
 | `ord=X killA=S killB=10`, `11` | the same, plus B's dead stopping mark |
@@ -181,7 +181,7 @@ The normalized hash (`tools/norm.sh.txt`) covers each run's verdict lines with t
 masked; SAME means the two runs gave the same verdicts row by row.
 
 | Suite | Run 1 | Run 2 | Normalized hashes | Same |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | r14 (`runs/final1_r14.txt`, `runs/final2_r14.txt`) | rc=0, fails=0, passes=55, 47s | rc=0, fails=0, passes=55, 51s | dbc1dde6d1b7384e / dbc1dde6d1b7384e | SAME |
 | s4_round14_sweep_x_chaos_test (`runs/final1_s4_round14_sweep_x_chaos_test.txt`, `runs/final2_s4_round14_sweep_x_chaos_test.txt`) | rc=0, fails=0, passes=263, 404s | rc=0, fails=0, passes=263, 420s | 1489f62b7305bfe7 / 1489f62b7305bfe7 | SAME |
 | s4_round14_sweep_y_chaos_test (`runs/final1_s4_round14_sweep_y_chaos_test.txt`, `runs/final2_s4_round14_sweep_y_chaos_test.txt`) | rc=0, fails=0, passes=263, 388s | rc=0, fails=0, passes=263, 383s | 59bddc0839833429 / 59bddc0839833429 | SAME |
@@ -202,7 +202,7 @@ masked; SAME means the two runs gave the same verdicts row by row.
 Earlier runs kept as found (all in `runs/`):
 
 | Run | Suite | Result |
-|---|---|---|
+| --- | --- | --- |
 | `RED_sweep_r13head.txt` | `tests/jev/exp_r14_sweep_draft.sh` | rc=1, fails=2, passes=137, 386s |
 | `GREEN_sweep_r14_try1.txt` | `tests/jev/exp_r14_sweep_draft.sh` | rc=0, fails=0, passes=139, 483s |
 | `r14_try1.txt` | `tests/jev/test_s4_round14.sh` | rc=1, fails=1, passes=41, 47s |

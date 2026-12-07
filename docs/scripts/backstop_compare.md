@@ -1,7 +1,7 @@
 # backstop_compare.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T06:55:00Z |

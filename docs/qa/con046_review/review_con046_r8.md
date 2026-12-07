@@ -1,7 +1,7 @@
 # Independent review: CON-046 round 8 (CON-146), CM-SUBMODULE-PIN-NOT-DOWNGRADED
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -19,7 +19,7 @@
 - [8. Evidence (sha256)](#8-evidence-sha256)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | `scripts/gates/cm_submodule_pin_not_downgraded.sh`, its hook `scripts/hooks/pre-commit-submodule-pin-not-downgraded`, the mutation test, member generator, inventory and `members_eq.tsv` |
 | Bundle | `con046_r8.bundle`, sha256 244ebdea...ae51, head eca2f4f1 (`vehicle/con046r7`), prerequisite main 2e8cfb90 |
 | Reviewer | independent subagent. Did not author the change. |
@@ -38,7 +38,7 @@
 ## 2. Round-7 items
 
 | Item | Status | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R7-1 (`core.commitGraph=false`) | CLOSED | p_graph_missing, N=3: DOWNGRADE=2 (BLIND), CTL=1, NOGRAPH=2. A mutant without `-c core.commitGraph=false` gives a WARN. My two extra shapes: PROMISOR gives BLIND on both the real gate and the no-graph mutant. ALTGRAPH (commit-graph in an alternate, commit M deleted): the real gate gives BLIND, the no-graph mutant gives FAIL (N=3, `rv8/out/p_r8_store.out`). |
 | R7-2 (probes adopted) | CLOSED | The four probes are byte-identical (sha256) to the round-7 reviewer originals. |
 | R7-3 (RV7-01..05) | CLOSED | All five are killed in runs 1-3. |
@@ -52,7 +52,7 @@
 Each mutant was run against the suite with `GATE_UNDER_TEST=<mutant>` (Part 1 classify vector plus Part 3 hook), once per mutant, under uutils date. Logs are in `rv8/runs/`.
 
 | Mutant | Change | Suite result | My probe |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV8-01 | line 200 `f(i.strip())==f(a)` -> `f(i)==f(a)` | **SURVIVED** (rc 0) | NBSPTRAIL=0, NBSPLEAD=0: the self-waive is accepted, which is fail-open |
 | RV8-02 | line 198 `a!=a.strip()` -> `a!=a.strip(" \t\n")` | **SURVIVED** (rc 0) | AUTHUSPACE=0: an authoriser "me"+U+3000 is accepted, where the real gate gives 1 |
 | RV8-03 | line 151 `-gt 0` -> `-ge 0` (a member the generator never emits, see F5) | killed (LEV=0/0 vs 2/1) | - |
@@ -67,7 +67,7 @@ So 2 of my 4 mutants survive the suite, and both are fail-open on the authorisat
 The probe is `rv8/probes/p_r8_eq.sh`. It uses real git and real date tools, with fixture "true downgrade + one waiver row". Run N=3 with identical results. A mutant that exits 0 (WAIVED) where the real gate exits 1 is fail-open.
 
 | Claim | Result |
-|---|---|
+| --- | --- |
 | gen-strip-38f694f31b (identity: lstrip only) | **FALSE.** With NBSPTRAIL the real gate gives 1, the mutant 0. The claim "git var strips whitespace from both ident fields" holds only for ASCII. Git keeps a trailing or leading U+00A0 in ident names (checked with od). |
 | gen-strip-a8ce0752e7 (identity: rstrip only) | **FALSE.** With NBSPLEAD the mutant gives 0. |
 | gen-rxq-9efb96babf (year `{4}` -> `{4,}`) | **FALSE under GNU date**, which is the date the gate header names as its dependency. YEAR5GNU (`max_waiver_days=365`, expiry `<this year>9-01-01`): the mutant gives 0. GNU date 9.7 round-trips five-digit years (10000-01-01, 20265-01-01, 99999-12-31). A string like `20269-01-01` passes both the lexicographic expiry compare (`> today`) and the horizon compare (`< 2027-...`). With the default 30 days the same thing happens whenever the horizon crosses into the next year (December). Under uutils date (YEAR5UU) the mutant gives 1, which is why the suite's proof passes on this host. |
@@ -84,7 +84,7 @@ Totals: 3 of the 13 generated claims are false, plus 1 hand-written proof. All f
 ## 5. Findings
 
 | # | Severity | finding_layer | Finding |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | important | source-defect (it invalidates proof-of-batch evidence) | Three `members_eq.tsv` claims are false (gen-strip-38f694f31b, gen-strip-a8ce0752e7, gen-rxq-9efb96babf), and all three are fail-open. The suite's "equivalent-with-proof 30" count includes them, so the "survived 0" headline overstates what is killed. |
 | F2 | important | source-defect | The hand-written proof `eq-expiry-regex-dropped` (mutation test around line 1531) is false under GNU date. The round-7 claim that GNU date was measured is wrong: the measurement was uutils. |
 | F3 | important | source-defect | The suite does not pin or require a date implementation. Every date-dependent verdict and proof on this host runs under uutils, while the gate header says the gate depends on GNU date. A suite run cannot show which date it ran under. |
@@ -98,7 +98,7 @@ Counts: 0 critical, 4 important, 1 minor, 1 nit (plus 1 process note).
 ## 6. Per-slice verdict
 
 | Slice | Verdict |
-|---|---|
+| --- | --- |
 | Gate source (`cm_submodule_pin_not_downgraded.sh`, `sg()` change) | GO on behaviour. All my probes classify correctly under both date implementations, and REAL plus REALGNU match `want`. |
 | Hook | GO (Part 3 passes for REAL and REALGNU) |
 | Mutation test, equivalence ledger, generator (proof-of-batch stack) | **NO-GO** (F1-F4 are important) |
@@ -119,7 +119,7 @@ The overall verdict is **NO-GO**, because important source-defect findings sit o
 All paths are under `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rv8/`.
 
 | File | sha256 |
-|---|---|
+| --- | --- |
 | probes/p_r8_eq.sh | 0f33ac3eeb3f76f56ff63b3da09607734e44875d280f85b035767007ad23b0cb |
 | probes/p_r8_store.sh | d4c77e949655388d56445ceaac7a6a1f7f76813811f019fa948f0daf9d4f8d56 |
 | probes/nograph_gate.sh | 53c86003db9a499f3a7bd6a2475d811d6e4532795ba077ef941e40c3b65a48b8 |

@@ -1,7 +1,7 @@
 # P6 — Release readiness for v74.0: dry-run verdict, every blocker, the tag it would create
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:38:03Z |

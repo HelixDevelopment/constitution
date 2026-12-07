@@ -1,7 +1,7 @@
 # cm_label_sync_adapters_mutation_test.sh — the §1.1 proof that a TESTED adapter row cannot exist without evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:35:00Z |

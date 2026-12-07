@@ -1,7 +1,7 @@
 # render-governance-twins.sh — deterministically regenerate the governance Markdown twins
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:16:00Z |

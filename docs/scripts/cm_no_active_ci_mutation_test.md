@@ -1,7 +1,7 @@
 # cm_no_active_ci_mutation_test — paired mutation test for `cm_no_active_ci`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |

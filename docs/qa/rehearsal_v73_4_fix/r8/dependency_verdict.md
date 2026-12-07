@@ -1,7 +1,7 @@
 # Dependency-existence verdicts: markdown-it-py and ICU (CON-PENDINGpvl8 r8, section 11.4.270)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -50,7 +50,7 @@ not load ICU at run time.
 **Verdict on this host: VERIFIED.** Captured on 2026-11-17:
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `dpkg -s libicu78` | `Status: install ok installed`, `Version: 78.2-2ubuntu1`, `Source: icu` |
 | `ctypes.util.find_library` | `libicuuc.so.78`, `libicui18n.so.78` |
 | sha256 of `libicuuc.so.78.2` | `1eb54ce8839e953fbaa755522f3488039d879be3a61b272df3cabd6c00f08d2d` |
@@ -75,7 +75,7 @@ changes one reading in its copy of the table (U+13D9) and requires exactly that 
 ## What happens elsewhere
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | ICU absent on another host | The checker does not need it. Only `--check` and `--write` of the generator, and the test harnesses that call the reference `fold()`, need it. Without ICU they exit 2 (BLIND), never a pass. `tests/release/pvl_blockstate.py` then prints `BLOCKSTATE-BLIND`. |
 | Another ICU version | It gives another table, so `--check` fails (exit 1). To move to it: rebuild with `--write`, review the difference, and update `READING_TABLE_SHA256` in the checker. |
 | The embedded table edited by hand, truncated or removed | The sha256 differs or the table is missing, so the checker is BLIND: "the reading table is not intact" or "no table". `pvl_mutate.py` `api_r8` tests both, and own mutants O68 and O69 guard them. |

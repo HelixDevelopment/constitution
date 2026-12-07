@@ -1,7 +1,7 @@
 # Jev decision-layer wiring audit — every agent platform on this host
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:48:05Z |

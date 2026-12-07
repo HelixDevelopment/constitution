@@ -1,7 +1,7 @@
 # Independent review: vehicle/redpin, round 2 of 5
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -44,7 +44,7 @@
 - [Not claimed](#not-claimed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | vehicle/redpin head `ce775c90779b11776df1f22c104481a477954e90`: `2ca4d1b` (round 1), `d0b4527` (merge of main `7f72395`), `e2bc751` (round-2 fix), `74ec842`, `ce775c9` (tracker CON-064/065) |
 | Bundle | `redpin_r2.bundle`, sha256 `9fc4c30af1fca8243e6b11ea562dcc8c6c57afe2ae335537c76bdaf15a8a8f4f` (checked), `git bundle verify` OK, prerequisite `7f72395` |
 | Main used | `7f72395` (the vehicle's merge base) and, after the coordinator's message, `ecfe4325dc449a0e0593d0d1afa177bfb7f63987` (census-safe landed), fetched read-only from the local canonical checkout |
@@ -58,7 +58,7 @@
 This review covers two slices, so the verdict is recorded per slice (§11.4.235(D)).
 
 | Slice | Commits | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | A. Code and tests | `e2bc751`, `74ec842`, the merge `d0b4527` | **GO-with-follow-ups** |
 | B. Tracker | `ce775c9` | **NO-GO** |
 | Landing on main `ecfe432` | the whole vehicle | **NO-GO until R1 is done** |
@@ -114,7 +114,7 @@ Evidence: `census.out`, `census_mut.out`, `merge_census.out`, `merge_census_mut.
 I started a carrier process whose command line reads `claude -p redpin-carrier ... --output-format stream-json` and contains the build token. With it running, both pid_status and supervisor_wiring pass every leg, with and without the RED phase.
 
 | Carrier set-up | pid_status (RED / all) | supervisor_wiring (RED / all) |
-|---|---|---|
+| --- | --- | --- |
 | One carrier | 12/0, 14/0 | 9/0, 23/0 |
 | Four carriers (worker cap) | 12/0, 14/0 | 9/0, 23/0 |
 
@@ -130,7 +130,7 @@ Evidence: `carrier1.summary`, `carrier4w.summary`, `car1b_*`, `car4w_*`.
 **GREEN after.** The five tests at head pass:
 
 | Test | Count |
-|---|---|
+| --- | --- |
 | orchestrator_reconcile | 16/0 |
 | orchestrator_reconcile_rc | 34/0 |
 | sessions_argparse | 46/0 |
@@ -146,7 +146,7 @@ On the merge with `ecfe432`, with the mock, all five are rc 0 with the same coun
 **RED before.** With the pre-fix artifacts in place, every test exits rc 1. Each count includes the one control leg that reports the pre-fix artifact; every other failure is a behavioural GREEN failure, not a setup error:
 
 | Test | FAIL count (m0 and both, control leg included) |
-|---|---|
+| --- | --- |
 | orchestrator_reconcile | 7 |
 | orchestrator_reconcile_rc | 13 |
 | sessions_argparse | 31 |
@@ -198,7 +198,7 @@ pid_status and supervisor_wiring now state in their headers that verdicts produc
 ### V9. Manifest problems
 
 | Tree | Problems |
-|---|---|
+| --- | --- |
 | Vehicle at `7f72395` base | 26 problems, identical to main `7f72395` |
 | Main `ecfe432` | 25 problems |
 | Throwaway merge of the vehicle with `ecfe432` | 25 problems, identical to `ecfe432` |
@@ -242,7 +242,7 @@ The commit carries the `Out-of-scope:` trailer with the reason `fix-gate-or-test
 ## Findings
 
 | Id | Severity | Layer | Slice | Summary |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R2-1 | important | process-doc | B | CON-064/065 collide with main `ecfe432` |
 | R2-2 | minor | test-instrumentation | A | third self-carrier: TMPDIR inside `tests/` |
 | R2-3 | minor | test-instrumentation | A | surviving reviewer mutant RM-1 (census file filter) |
@@ -435,7 +435,7 @@ The cause is UNCONFIRMED. CPU contention is a hypothesis only: CPU pressure was 
 Results of the comparison runs:
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | Vehicle, first run | `PASS=55 FAIL=2`, rc 1, 11 m 56 s |
 | Main `7f72395`, concurrent | `PASS=57 FAIL=0`, rc 0, 11 m 09 s |
 | Vehicle, re-run of the same committed file | `PASS=57 FAIL=0`, rc 0, 9 m 16 s; both SIGTERM legs passed |
@@ -464,7 +464,7 @@ Register these as tracked items:
 ## Reviewer mutants written in this round (not written by the author)
 
 | Mutant | Change | Result |
-|---|---|---|
+| --- | --- | --- |
 | `m_block` | delete the `CARRIER_IMMUNE` block | killed (pid_status FAIL 6, supervisor FAIL 3) |
 | RM-1 | drop `\|_mutation_test\.sh$` from the census filter | survived 13/0; misses a gate mutation-test builder (R2-3) |
 | RM-2 (`m_worker`) | restore only the worker pattern | equivalent (R2-8) |

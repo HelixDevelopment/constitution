@@ -1,10 +1,10 @@
 # cm_unreferenced_gate_bound_or_retired.sh
 
 | Field | Value |
-|---|---|
-| Revision | 1 |
+| --- | --- |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:58:10Z |
+| Last modified | 2026-12-07T17:12:32Z |
 | Status | active |
 
 ## Table of contents
@@ -34,7 +34,7 @@ false accusation is as serious as a false pass).
 | Disposition | Meaning |
 | --- | --- |
 | `BOUND-SEAM-LITERAL` | The gate's basename appears on a **non-comment** line of a declared seam file (`wiring_seam_files.tsv`). |
-| `BOUND-DATA-DISPATCH` | The gate's filename is reproduced by applying a declared dispatcher rule (`wiring_data_dispatch.tsv`) to a **real row** of that rule's data pack, and the dispatcher is itself seam-bound. |
+| `BOUND-DATA-DISPATCH` | The gate's filename is reproduced by applying a declared dispatcher rule (`wiring_data_dispatch.tsv`) to a **real row** of that rule's data pack, and the dispatcher is itself reachable — named on a non-comment line of a declared seam file, or itself derived by another declared rule. |
 | `BOUND-PAIRED-MUTATION` | A `*_mutation_test.sh` whose paired gate exists. |
 | `DEFERRED-REGISTERED` | The token has a row in the deferrals registry — owed debt against a tracked item. |
 | `RETIRED-CITED` | The token has a removals-registry row carrying a valid §11.4.124 git-history citation. |
@@ -42,15 +42,30 @@ false accusation is as serious as a false pass).
 
 Two mechanisms exist because a naive one manufactures dozens of false findings: a gate name inside a **comment**
 is a carrier, not an invocation (comment lines are stripped before the literal scan), and the propagation suite
-never contains the names of the ~51 gates it runs — it **constructs** them from a data pack, which is why
+never contains the names of the gates it runs — it **constructs** them from a data pack, which is why
 `BOUND-DATA-DISPATCH` mirrors the dispatcher's own derivation instead of inventing a parallel one.
+
+### Measured verdict on this repository (2026-12-05)
+The sweep now runs against the canon's **own** seams and produces a real verdict instead of
+`store_UNREADABLE`:
+```text
+OK   inputs: 709 gate file(s); seam code 4947 non-comment line(s) from 11 file(s); needle "__wiring_sweep_control_needle_v1.sh" SEEN; negative control clean
+OK   dispositions: seam-literal=17 data-dispatch=344 paired-mutation=236 deferred=4 retired-cited=0 UNBOUND=108
+CM-UNREFERENCED-GATE-BOUND-OR-RETIRED: REFUSE — 108 of 709 gate(s) UNBOUND
+```
+**108 gates are reached by no seam in this repository.** That is a true statement about the canon, not a stale
+artifact: those gates may be run by a consuming project's pre-build seam, but that reach is invisible from here,
+so the sweep must not claim it. The gate is therefore **not** registered in the §11.4.32 sweep registry
+(`config/constitution_rules_sweep.tsv`): an exit `2` maps to `BLIND` there, which would make every constitution
+pull BLIND. Closing the 108 (a seam each, or a registered deferral with the reason written down) is tracked work,
+not something this doc can assert is done.
 
 ## Prerequisites
 - POSIX `sh`, `awk`, `grep`, `sed`, `sort`, `cut`, `find`, and `sha256sum` (or a `cksum` fallback).
-- A **consumer project root** that contains the declared seam files. The seam list
-  (`scripts/gates/wiring_seam_files.tsv`) names files belonging to a consuming project (for example
-  `scripts/commit_all.sh`, `scripts/git_hooks/pre-commit`, `scripts/testing/release_tag.sh`). In a bare
-  constitution checkout most of them do not exist, and the gate is BLIND by design — see Edge cases.
+- A root whose declared seam files exist. The shipped seam list (`scripts/gates/wiring_seam_files.tsv`) names
+  **this repository's own** seams (`scripts/verify-all-constitution-rules.sh`, `scripts/post_update_hook.sh`, the
+  guard hooks, `scripts/release.sh`, …). A **consumer** supplies its own lists with `--seams` / `--dispatch`,
+  because a seam list describes one tree.
 - `scripts/gates/wiring_seam_files.tsv`, `wiring_data_dispatch.tsv`, `gate_ledger_deferrals.tsv`,
   `gate_ledger_removals.tsv` (the last may be empty).
 - Optional output path via `--result`; `--no-write` keeps the sweep side-effect-free.

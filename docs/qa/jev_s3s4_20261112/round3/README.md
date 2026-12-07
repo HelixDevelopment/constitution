@@ -1,7 +1,7 @@
 # Jev S3/S4 round 3 (CON-299): fixes for the independent review of `c2489197`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-12 |
@@ -16,7 +16,7 @@ Only stub binaries ran. No real `llmctl`, `systemctl`, network or forge call was
 ## RED then GREEN
 
 | Suite | Round-2 code (RED) | Round-3 code (GREEN) | Log |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | test_s3_bootstrap_honesty.sh (H10, H11) | 106 pass / 6 fail | 112 / 0 | `red_s3.txt`, `green_s3.txt` |
 | test_s4_placement.sh (P27 to P32) | 122 pass / 23 fail | 145 / 0 (149 / 0 after the X10/N11/N13 assertions) | `red_s4.txt`, `green_s4.txt` |
 | test_jev_status_health.sh (S8) | 36 pass / 6 fail | 42 / 0 | `red_health.txt`, `green_health.txt` |
@@ -29,7 +29,7 @@ The S4 RED run used the round-2 `jev-place.sh` (from `git show c2489197:scripts/
 ## Findings
 
 | id | status | what changed | test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R2-1 | FIXED | The probe signature is a function of a detection record; after stage 3 writes its record the signature is recomputed from THAT record (memoised probes, no extra call) and the stored stage key is re-stamped, so the next run computes the same key whether or not this run started with a record. Root cause of X1 (found while fixing): the signature rows were split with TAB, and `read` collapses empty TAB fields, so every local health row was silently dropped. Rows now use the unit separator `\x1f`. | H10 (fresh state, hosted 200: run 2 and run 3 no-change with record and stamp byte-identical; 200 to 402 and 402 to 200 re-run), H11 (local gateway healthz 200 to 000 re-runs) |
 | R2-2 | FIXED | Failed start + failed cleanup stop keeps `{constitution_started:true, leases:[], start_failed, stop_failed}`. Such a set is never joined, never adopted as operator-started (a candidate that already has a set is skipped), its stop is retried on the next acquire, and release stops it. | P27 |
 | R2-3 | FIXED | Join re-check is an allow-list: capacity readable, unit `running`/`active`, verdict `fits`/`fits_with_reduced_threads`. Anything else (failed, starting, absent, does_not_fit, undetermined) is refused with event `refused_join` (degraded keeps `refused_degraded`), rc 5, no lease, no cache entry. | P28 |
@@ -69,7 +69,7 @@ re-run them). The 20 mutants of the round-1 author are not recorded in detail an
 (UNCONFIRMED); they are not claimed.
 
 | id | mutation | suite | run 1 | run 2 (after the new asserts) | final |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | X1 | PROBE_SIG ignores local health endpoints | test_s3_bootstrap_honesty.sh | KILLED |  | KILLED |
 | X2 | auth probe memo never hits | test_s3_bootstrap_honesty.sh | KILLED |  | KILLED |
 | X3 | PROBE_SIG selects no endpoint | test_s3_bootstrap_honesty.sh | KILLED |  | KILLED |

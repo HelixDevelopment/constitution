@@ -1,7 +1,7 @@
 # cm_evidence_recorder_reconciled.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:01:38Z |
@@ -33,7 +33,7 @@ scripts/gates/cm_evidence_recorder_reconciled.sh --db path/to/store.db --root .
 
 ## What it checks
 | Check | Obligation |
-|---|---|
+| --- | --- |
 | `C1` | no verdict cites a `guard_id` absent from `guard_registry` (orphan verdict) |
 | `C2` | the verdict's denormalised `item_id` equals its registry row's `item_id` (drift after a re-key) |
 | `C3` | every guard carrying a GREEN also carries a RED |

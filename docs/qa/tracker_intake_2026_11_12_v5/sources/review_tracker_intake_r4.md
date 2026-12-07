@@ -1,7 +1,7 @@
 # Independent review: tracker-intake vehicle, round 4
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -31,7 +31,7 @@
 - [9. UNCONFIRMED / UNKNOWN](#9-unconfirmed-unknown)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | fresh independent reviewer (§11.4.142 / §11.4.209 / §11.4.194(6)(d)); Opus 5.5; reasoning effort is not settable or readable on this dispatch path (§11.4.231(F.2)), so no effort is claimed |
 | Reviewed | bundle `trackintake_v4.tSh8/tracker_intake_v4.bundle`, sha256 `12c20c9969c3a98442f1e1aff768219ade167f74f18891dbb53a2881083f5149` (re-computed, matches); ref `tiv4`, head `b48091ea375fcc9dfd61f062f97e51d3966cd49a`; requires `02c10935`; round-3 head `53b6d9ed` |
 | Prior review | `rev_trackintake_v3.p9KP/review_tracker_intake_v3.md` (NO-GO: R3-1, R3-2, R3-3 important; M-1..M-14 minor; N-1..N-3 nits) |
@@ -92,7 +92,7 @@ The NO-GO is about the landing *tool* as a reusable instrument. Its MERGE path i
 So a MERGE writes values the vehicle never changed. There are two members of the class.
 
 | Member | Probe | Target change (engine `update` on a T copy) | Vehicle change | Plan | Replay | Landed | `verify` |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | (a) target text re-pointed through the vehicle map | `probes/p02_target_desc_rewrite/` | CON-100 description gains "see CON-305 for the related target item" (CON-305 is a fix227 item) | CON-100 severity | `MERGE CON-100 … (disjoint columns)`, rc 0 | APPLIED 69 | description now says "see **CON-318**": T's reference re-pointed at the vehicle's re-minted CON-305 | FAIL, 1 mismatch (`:964`) |
 | (b) whole state block overwrites T's block column | `probes/p03_block_disjoint_columns/` | CON-085 `reproduction_signature` | CON-085 `reproduction_env` | `MERGE CON-085 … (disjoint columns)`, rc 0 | APPLIED 69 | `reproduction_signature` is V's (= base) value; T's change is lost | FAIL, 1 mismatch (`:964`) |
 
@@ -119,7 +119,7 @@ Tracker data integrity is a data-safety surface, so this is not minor-class.
 Each mutant is one exact replacement in a copy. The author's suite was run against the copy with FAILFAST (`tools/rvmut.py`, results in `out/rvmut.tsv`, per-mutant output in `mut/<id>/suite.txt`). Unmutated controls pass.
 
 | Id | Mutation | Suite | Non-equivalence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV1 | `verify`: the target-compare for columns V did not change disabled (`:963-964`) | SURVIVED 138/0 | shown: p02 and p03 corruption reads PASS 48/0 |
 | RV2 | plan: merged base item always takes V's description (`:610`) | SURVIVED | shown: `p09/RV2_p02/` lands a different description (T's added line lost) |
 | RV3 | rewrite: tight en dash no longer a range (`:211`) | SURVIVED | shown: `p09/RV3_rewrite_d.txt` rewrites a partly-moved `CON-290–CON-305` (`replaced=1`) where the original REFUSES (`p04/out_d.txt`) |
@@ -140,7 +140,7 @@ The planner members (RV2, RV3, RV7a) are the M-13 class "untested branches", clo
 `probes/p06_lint_coverage_gaps/run.py` adds each fake string to CON-300's description through the engine on a copy, re-renders, and lints the 44 own ids. Two positive controls are FAIL as expected: a quoted password, and BEL (`\x07`).
 
 | Case | Lint |
-|---|---|
+| --- | --- |
 | unquoted assignment `DB_PASSWORD=fake…` | PASS, 0 findings |
 | `Authorization: Basic <base64>` | PASS, 0 findings |
 | bidi overrides (U+202E, U+2066..U+2069) | PASS, 0 findings |
@@ -161,7 +161,7 @@ Bidi overrides make published Markdown display text other than what it contains 
 The guide and README (M-5) say partly-moved ranges and en-dash ranges are refused. In `probes/p04_worded_ranges/`:
 
 | Form | Result |
-|---|---|
+| --- | --- |
 | `CON-290..CON-305` | REFUSED |
 | `CON-290–CON-305` (tight en dash) | REFUSED |
 | `CON-290 – CON-305` (spaced en dash) | rewritten, `replaced=1`: the end id only, so the range now spans unrelated items |
@@ -215,7 +215,7 @@ So the evidence reproduces exactly, but only with preconditions that are not rec
 ## 3. Closure of the round-3 findings
 
 | Round 3 | Round 4 claim | My check | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R3-1 base-item changes lost | three-way plan, replay of every base change | fix227 landing carries CON-046, CON-243 (closed duplicate-of CON-262) and CON-262; `verify` PASS 47/0; my oracle PASS `bad=0 own=44 basechg=3` | closed for the reported shape; the MERGE path is open as R4-1 |
 | R3-2 title id re-pointed | one foreign set per item; separate `verify` | CON-343 (was CON-330) keeps "fix227 CON-310 amendment" | closed |
 | R3-3 two fields scanned | every surface, needled | every items column, `obsolete_details`, `operator_block_details`, history, body and rendered lines are scanned; LV1, LV2, LV3, LV5 killed | closed for surfaces; pattern gaps R4-3 |
@@ -240,7 +240,7 @@ So the evidence reproduces exactly, but only with preconditions that are not rec
 Run on fresh copies with `tools/landx.sh`: plan, then replay through the engine, then `verify`, then `validate`, then an input sha256 re-check. My independent oracle `tools/myoracle.py` ran on each landed database.
 
 | Target | Plan | Replay | `verify` | `validate` | My oracle | Inputs |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | fix227 `fed933c0` | REPLAY own=44 base_changes=3 steps=68, conflicts 0, CON-312..CON-355 | APPLIED 68 / 44 | PASS 47/0, known 46 | OK 319 (in a merged tree; from the vehicle tree rc 1 on unresolvable fix227 evidence paths, an artifact of the tree) | PASS | unchanged |
 | main `bd0036bd` | FAST-FORWARD own=44 base_changes=3, CON-299..CON-342 | copy | PASS 307/0 | OK 307 | PASS | unchanged |
 | main, forced REPLAY | REPLAY steps=68 | APPLIED | PASS 47/0 | OK 307 | PASS | unchanged |
@@ -263,7 +263,7 @@ The author's committed `remint/fix227/map.tsv` is byte-identical to mine.
 ## 6. Suites, static checks, secrets
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `tests/workable_items/test_intake_lint.sh`, twice | 256/0 both; outputs identical (sha256 `f42c486a…`) |
 | `tests/workable_items/test_remint_ids.sh`, twice | 138/0 both; outputs identical (`d9a7d162…`) |
 | shellcheck | rc 0 |
@@ -286,7 +286,7 @@ No secret value appears in this review.
 None of these is in the author's lists. `CTRL-R` and `CTRL-L` (unmutated copies): both pass.
 
 | Id | Tool | Result | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RV1 | remint `verify` | SURVIVED | R4-1 / R4-2, shown |
 | RV2 | remint plan | SURVIVED | shown |
 | RV3 | remint rewrite | SURVIVED | shown |
@@ -311,7 +311,7 @@ The author's own mutant runs (`runs/remint_mutations.txt` "mutants=53 all killed
 All paths are under `<scratch>/rev_trackintake_v4.7Mz2/`.
 
 | Probe | What |
-|---|---|
+| --- | --- |
 | `probes/p00_head_integrity/` | validate, diff, re-render of head |
 | `probes/p01_lint_head/` | lint of own, base and all items |
 | `probes/p02_target_desc_rewrite/` | R4-1 member (a) |

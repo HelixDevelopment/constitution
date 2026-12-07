@@ -1,7 +1,7 @@
 # tower_detector -- git-history "patch-tower" (S11.4.250 heuristic-tower) detector
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-02 |
 | Last modified | 2026-10-02T20:20:36Z |
@@ -38,7 +38,7 @@ Three tracked SpecKit-004 stories in this very repository's history
 demonstrate the failure mode this tool exists to catch early:
 
 | Item | File | Real diagnosis round | Compensating layers before diagnosis |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | T177 | `scripts/fastcycle/consumers/migrate.sh` | round 19-20 (data-integrity hardening commit `7322d08`) | ~8 rounds of successive narrow patches |
 | T048 | `scripts/fastcycle/tests/test_fc_timer_golden_output.sh` | round 20-21 (architectural rewrite, commit `b348b40`) | 7 enumerated layers (noise-floor classification -> known-flaky registry -> exit-code noise floor -> summary-tail truncation -> registry exact-accounting -> nonzero-delta clause -> unconditional ordering + digit bound), file grew 461 -> 1352 lines |
 | T085 | several shared primitives | round 3-4 (R4-B1 BLOCKING finding) | fewer rounds -- this item moved fast already |
@@ -273,7 +273,7 @@ unrestricted -- an inconsistency corrected here by running every item
 the same way and reporting every finding each produces):
 
 | Item | Flagged symbol | Qualifying commits | Fired at round | Real human diagnosis round | Rounds earlier / reading |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | T177 | `FILE:scripts/fastcycle/consumers/migrate.sh` | 8 | **round 3** (commit `05b6239`) | round 19-20 | **~16-17 rounds earlier** |
 | T177 | `scripts/fastcycle/consumers/audit.py::cmd_summary` | 6 | round 3 (commit `05b6239`) | n/a | genuine finding, not independently diagnosed by a human reviewer this session (audit.py was not the file the T177 tower diagnosis centred on) -- not scored against a human baseline |
 | T177 | `FILE:...test_consumer_audit_red.sh` | 7 | round 3 (commit `05b6239`) | n/a | regression/test-support file; see Honest limitations |

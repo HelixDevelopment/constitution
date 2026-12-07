@@ -1,7 +1,7 @@
 # land_vehicle.sh review round 6 (structural, §11.4.276(E))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-PENDING-LANDER |
 | Status | PROVISIONAL (§11.4.290): needs its round-7 independent review |
 | Evidence class | gate logic only (§11.4.289 clause C(2)): local bare remotes and fixtures, no real upstream, no network |
@@ -13,7 +13,7 @@
 ## Findings and how they are closed
 
 | Finding | What changed | Proof (RED on the old lander, GREEN on round 6) |
-|---|---|---|
+| --- | --- | --- |
 | R5-C (xtrace and startup channels leak URLs) | `set +x +v` is the first statement; then the script re-runs itself once in a clean `bash --norc --noprofile` with every class-C variable removed (`SHELLOPTS`, `BASHOPTS`, `BASH_ENV`, `ENV`, `PS4`, `BASH_XTRACEFD`, 11 more names, and every exported function: 17 names in all); a leftover member exits 2. Whole class: `env_census.md` | R6-C0 (control: the token is visible to a traced shell), R6-C-shellopts, R6-C-bashenv, R6-C-bashx (108/108/99 token lines on r5, 0 on r6), R6-C4, R6-C4b, R6-C4 control, R6-C5-dashO, R6-C5-bashopts |
 | R5-A2 (a folded trailer hides the id) | the commit-object newness check is a case-insensitive substring search over every reachable commit object, not a `^Roadmap-Item:` line match | R6-A2 folded, case, spacing, mention, control |
 | R5-A1 (the header claimed folded values are refused; they were kept) | `folded_ri`: a Roadmap-Item line followed by an indented, non-blank line is refused at prepare and at publish (git's own parsing was measured: `git_folding_measurement.txt`) | R6-A1-emptykey, R6-A1-continued, R6-A1p, R6-A1 control; R5-RM08 (a whitespace-only separator is not a fold) |
@@ -37,7 +37,7 @@
 ## Results (this session, captured in `runs/`)
 
 | Run | Lander | Result |
-|---|---|---|
+| --- | --- | --- |
 | round-6 tests only, RED | round 5 (`land_vehicle_r5.sh`, sha256 a12f02ab…, the reviewed artifact) | pass 15, fail 25 (`runs/red_r6only.log`) |
 | round-6 tests only, GREEN | round 6 before the RM08 fix | pass 40, fail 0 (`runs/green_r6only.log`) |
 | full suite, GREEN run 1 | round 6 before the RM08 fix | pass 330, fail 1: R5-RM08 found a regression in `folded_ri` (a whitespace-only line was read as a fold); fixed at the root cause, measured against git (`git_folding_measurement.txt`), guarded by mutant M15 |

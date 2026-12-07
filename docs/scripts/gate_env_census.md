@@ -1,7 +1,7 @@
 # gate_env_census.py — the static census of ambient environment reads in gate scripts
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-06T14:41:49Z |

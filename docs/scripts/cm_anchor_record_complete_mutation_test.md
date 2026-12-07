@@ -1,7 +1,7 @@
 # cm_anchor_record_complete_mutation_test.sh — the §1.1 proof that an anchor record cannot claim strength it never measured
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:18:00Z |

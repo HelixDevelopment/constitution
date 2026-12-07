@@ -1,7 +1,7 @@
 # Helix Universal Constitution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 99 |
 | Created | 2026-05-14 |
 | Last modified | 2026-12-01T15:00:00Z |
@@ -136,7 +136,7 @@ Every code, configuration, documentation, or infrastructure change MUST
 ship with tests that prove:
 
 | Invariant | Mechanism |
-|---|---|
+| --- | --- |
 | The change is present in source | pre-build / pre-merge gate that scans the source tree for the expected pattern |
 | The change survives compilation / packaging | post-build gate that inspects the produced artifact (binary, archive, image) and verifies the change actually shipped |
 | The change behaves correctly at runtime | runtime / integration / on-device test that exercises the user-visible behaviour |
@@ -926,7 +926,7 @@ Every active item tracked in the project's Issues file MUST carry a
 value is drawn from a closed set:
 
 | State | Meaning |
-|---|---|
+| --- | --- |
 | `Queued` | In backlog, no work has started. Sub-state qualifier `Queued — BLOCKED on <reason>` permitted. |
 | `In progress` | Active investigation or coding underway. |
 | `Ready for testing` | Source-side fix landed (pre-build / meta-test gates green), waiting for the next deploy cycle. |
@@ -972,7 +972,7 @@ same window the §11.4.15 Status audit uses). The type value is
 drawn from a CLOSED set of three values:
 
 | Type | Meaning |
-|---|---|
+| --- | --- |
 | `Bug` | Product defect / regression / user-visible broken behaviour. The product worked before (or was expected to) and now does NOT for the end user. |
 | `Feature` | New capability not previously offered to end users — a new integration, new output, new probe, new bank, new architectural surface. |
 | `Task` | Internal workstream — not user-visible. Refactor, infrastructure, documentation, audit, covenant clause, gate, mutation, propagation enforcement, host-session-safety hardening. The largest class by count; the lowest-stakes default when the classification is ambiguous. |
@@ -1017,7 +1017,7 @@ Constitution / CLAUDE.md / AGENTS.md or to a child submodule's
 equivalents, the author MUST first classify it along this axis:
 
 | Classification | Definition | Destination |
-|---|---|---|
+| --- | --- | --- |
 | **Universal** (reusable) | The rule applies to ANY project — independent of language, framework, target platform, or domain. Examples: anti-bluff covenant, no-guessing mandate, credentials-handling, host-session safety, item-status tracking, multi-upstream push, file-layout discipline, deep-web-research-before-implementation. | This constitution submodule's `Constitution.md` + `CLAUDE.md` + `AGENTS.md`. Propagates to every consuming project via inheritance. |
 | **Project-specific** | The rule references a specific hardware target, vendor, model, SoC, vendor-fork, project-internal package name, deployment topology, or company-internal asset. Examples (illustrative — these are intentionally NOT in this universal file): the SoC's specific power-management quirks; a particular Android/iOS/Linux SDK behaviour; a specific app or service bundled with the project. | The project's own `Constitution.md` / `CLAUDE.md` / `AGENTS.md` (top-level), OR the affected submodule's equivalents (when the rule scopes to that submodule). |
 
@@ -1306,7 +1306,7 @@ values is extended with a seventh value, `Operator-blocked`. The full
 closed-set becomes:
 
 | # | Status value | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `Queued` | Awaiting work to start. |
 | 2 | `In progress` | Active agent / developer work. |
 | 3 | `Ready for testing` | Source-side fix landed, awaiting verification. |
@@ -1562,7 +1562,7 @@ HTML + PDF exports MUST be enriched in a post-processing stage:
 **Type cell base colors:**
 
 | Type | Background |
-|------|-----------|
+| --- | --- |
 | Bug | pale red (`#FFE5E5` or equivalent — ~5% red saturation) |
 | Task | pale blue (`#E5F0FF`) |
 | Feature | pale yellow (`#FFF8DC`) |
@@ -1570,7 +1570,7 @@ HTML + PDF exports MUST be enriched in a post-processing stage:
 **Status cell colors (override the Status column; Fixed also overrides Type cell):**
 
 | Status | Status cell | Effect on Type cell |
-|--------|-------------|---------------------|
+| --- | --- | --- |
 | Queued | no color (transparent) | keeps base type color |
 | In progress | pale green (`#D4F1D4`) | keeps base type color |
 | Ready for testing | pale green-blue (`#C6EAEF`) | keeps base type color |
@@ -2855,7 +2855,7 @@ binds the two: the closure terminal value MUST agree with the item
 Type, drawn from this 3-element closed map:
 
 | Item `**Type:**` | Closure `**Status:**` value |
-|---|---|
+| --- | --- |
 | `Bug` | `Fixed (→ Fixed.md)` |
 | `Feature` | `Implemented (→ Fixed.md)` |
 | `Task` | `Completed (→ Fixed.md)` |
@@ -4647,7 +4647,7 @@ footer literal.
 **Per-file-class decision matrix (canonical):**
 
 | File class | Rebuild required? | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `*test_*.sh` / `tests/lib/*.sh` (on-device) | NO | adb push to /data/local/tmp/tests/ |
 | Host-side test scripts | NO | host script — no device interaction |
 | `atmosphere-*.sh` boot scripts | DEPENDS | adb push to /vendor/bin/ after remount |
@@ -5914,7 +5914,7 @@ historically valid but MUST migrate to the canonical table at the
 next substantive edit. The canonical table has these MANDATORY rows:
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | positive integer; starts at 1, monotonic, never reset |
 | Created | ISO 8601 date — first commit touching the file |
 | Last modified | ISO 8601 date — most recent commit touching the file |
@@ -5924,7 +5924,7 @@ ENCOURAGED rows (REQUIRED when the document tracks workable items or
 has a known continuation; render with `—` / `none` when N/A):
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status summary | one-line current-state hook |
 | Issues | comma-separated workable-item IDs |
 | Issues summary | one-line summary of open issues |
@@ -6037,7 +6037,7 @@ procedure docs are MANDATORY references; no agent or operator may
 invent ad-hoc procedures. The closed-set:
 
 | Procedure doc | Covers |
-|---|---|
+| --- | --- |
 | `Creation.md` | Opening a new workable item (Bug / Feature / Task) |
 | `Updating.md` | Non-closure, non-reopen edits — status transitions, evidence append, type re-classification |
 | `Resolution.md` | Atomic Issues.md → Fixed.md close (Bug→Fixed, Feature→Implemented, Task→Completed per §11.4.33) |
@@ -6743,7 +6743,7 @@ class. Tests annotate themselves with `# §11.4.69 FEATURE: <class>`
 so the pre-build gate can match expected evidence shape.
 
 | Feature class | Required probe | Required evidence shape |
-|---|---|---|
+| --- | --- | --- |
 | `audio_output` | sink-side codec/channel REST probe (Arvus / Sonos / Yamaha / Denon / Marantz / WiSA) + on-device `tinycap` capture + ffprobe channel assertion | non-empty `codec_in_use` matching expected codec AND captured WAV with RMS > -60 dBFS AND ffprobe `channels` matches claim |
 | `audio_input` | tinycap capture from intended device + ffprobe RMS | captured WAV with RMS > -60 dBFS AND `audio_devices_for_attr` shows the claimed source device |
 | `video_display` | `screenrecord` on intended display + `ffprobe -count_frames` + analyzer event-match | non-zero mp4 size AND `nb_read_frames > 0` AND analyzer reports a matched event for the claimed display |
@@ -7452,7 +7452,7 @@ Non-compliance is a process violation; a project worked on by AI agents without 
 **The mandate.** This extends §11.4.78 step 2's exclude-list refinement with a per-submodule-ownership split. Every consuming project's `.codegraph/config.json` MUST distinguish:
 
 | Submodule class | Treatment in CodeGraph index |
-|---|---|
+| --- | --- |
 | **Own-org** — full write access via the project's CLIs (canonical orgs: `vasic-digital` on GitHub/GitLab/GitFlic/GitVerse + `HelixDevelopment` on GitHub) | **MUST be INCLUDED.** Per-submodule sources MUST be indexed so AI coding agents resolve symbols, callers, and impact across the whole repo graph — not just the consuming project's domain code. |
 | **Third-party** — no write access, vendored only (the §11.4.74 `no-match → vendor` path, e.g. an external SDK like `gopkg.in/telebot.v3`) | **MUST be EXCLUDED.** Indexing third-party code wastes the local index budget and creates symbol-noise the project's contributors cannot fix. |
 
@@ -7569,7 +7569,7 @@ Non-compliance is a process violation; severe cases (consuming project has not r
 **Per-OS implementation equivalence catalogue (canonical examples — not exhaustive).**
 
 | Linux primitive | Darwin equivalent | BSD equivalent | Windows equivalent |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `systemd-run --user --scope` (transient cgroup) | `scripts/<rlimit-wrapper>.sh` using `ulimit -t` (`RLIMIT_CPU`) + `ulimit -u` (`RLIMIT_NPROC`) | `rctl process:0:deny:vmemoryuse` (root); `ulimit -v` (unprivileged limited) | Windows Job Object via `CreateJobObjectW` + `SetInformationJobObject` |
 | cgroup `MemoryMax` enforcement | **XNU GAP** — unprivileged `RLIMIT_AS` returns `EINVAL`; root-only via `launchd` `HardResourceLimits` plist. Adjacent test: `RLIMIT_CPU` + `SIGXCPU` proxy | `rctl process:0:deny:memoryuse` (root) | Job Object `JOB_OBJECT_LIMIT_PROCESS_MEMORY` |
 | cgroup `TasksMax` | `RLIMIT_NPROC` via `ulimit -u` (per-user, kernel-enforced) | `rctl user:NN:deny:maxproc` | Job Object `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` |
@@ -8291,7 +8291,7 @@ Progress updates are CONCISE (1-3 lines each); the operator's mental model stays
 **(D) Service-specific risk-classifications.** Documentation for the following service families MUST include explicit safety warnings cross-referenced against the latest published policies, with a §11.4.99 "Sources verified" date NEVER older than 90 days:
 
 | Family | Specific risks the documentation MUST address |
-|---|---|
+| --- | --- |
 | **Telegram / WhatsApp / messenger APIs (unofficial clients)** | Anti-abuse-system observation; one-phone-one-app-id limits; ban-on-VoIP policies; rate-limit floods; user-impersonation risks; pre-login declaration emails. |
 | **Cloud provider APIs (AWS, GCP, Azure, Cloudflare)** | Billing blast-radius; account-lock policies; service-quota limits; least-privilege IAM; data-residency obligations. |
 | **Payment systems (Stripe, PayPal, banks, Mercado Pago)** | KYC/AML compliance; PCI-DSS data-handling rules; webhook signature verification; idempotency keys; refund/chargeback flows. |
@@ -10769,7 +10769,7 @@ Every controlled branch in a governed repository MUST belong to one of THREE can
 **(A) Taxonomy (extends §11.4.181 / §11.4.167(D)).** A branch's PREFIX declares its class and its lifecycle:
 
 | Prefix | Class | Integration lifecycle |
-|---|---|---|
+| --- | --- | --- |
 | `feat/<NAME_OF_FEATURE>` | FEATURE | merges to `main` after full live-manual-QA (clause B) [Amended 2026-10-26 by §11.4.288(C.5): a `feat/*` vehicle lands on `main` at its source-correctness GO; live manual QA tests builds cut from `main`; see clause (E)] |
 | `product/<NAME_OF_PRODUCT>` | PRODUCT line | does NOT merge to `main` the standard way (clause C) [Amended 2026-10-26 by §11.4.288(C.5): merges to `main` as a §11.4.251 data pack; see clause (E)] |
 | `flavor/<NAME_OF_FLAVOR>` | FLAVOR line | does NOT merge to `main` the standard way (clause C) [Amended 2026-10-26 by §11.4.288(C.5): merges to `main` as a §11.4.251 data pack; see clause (E)] |
@@ -12845,7 +12845,7 @@ Classification: universal (§11.4.17) — the consumer supplies its live targets
 **(B) STATE MODEL — closed set, three names.**
 
 | State | Meaning | Carrier (existing Status vocabulary, unchanged) | Counts as done for planning, roadmap, release scope | May be called verified / fixed / passing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `PROVISIONAL-DONE` (alias `done-provisional`) | Implemented + wired; a background verification job is scheduled; no verdict yet | Status `Ready for testing` or `In testing` (§11.4.15) plus a `**Verification:** provisional` line | YES | NEVER |
 | `VERIFIED-DONE` | The §11.4.108 runtime signature verified on a clean target, evidence class at or above the §11.4.226 floor, captured proof per §11.4.123 | The §11.4.33 type-aware closure value (`Fixed` / `Implemented` / `Completed (→ Fixed.md)`) | YES | YES |
 | `REOPENED` | Contrary evidence exists (D) | Status `Reopened` plus `**Reopened-Details:**` (§11.4.34) | NO | NO |
@@ -12893,7 +12893,7 @@ Classification: universal (§11.4.17) — no project literal; the consuming proj
 **(C) INPUT CONTRACT — measured, live, with provenance.** The verdict reads, at decision time and for the host and the cgroup scope the model would run in: `MemTotal` and `MemAvailable`; memory PSI `some` and `full`; CPU PSI and the load average against the online CPU count; the scope's `memory.max`, `memory.current`, `cpu.max` and the throttle counters of §11.4.225 where the scope has them; the RAM, thread and CPU footprint of every llmctl profile already running; the candidate profile's footprint; the `RLIMIT_NPROC` headroom; and the reserve values used. Every input carries its source and its timestamp; a value that could not be read is recorded as unreadable, never defaulted (§11.4.6). The canonical source is `llmctl capacity --json`, under this contract:
 
 | Field of schema `llmctl.capacity/1` | Required | Use under this anchor |
-|---|---|---|
+| --- | --- | --- |
 | `schema` | yes; must equal `llmctl.capacity/1` | absent or any other value: `undetermined` (a newer schema is adopted only by amending this table) |
 | `time` | yes | the measurement time (Unix seconds); recorded as the timestamp of every input taken from this document |
 | `profiles.<p>.verdict` | yes, for every candidate | `fits` / `fits_with_reduced_threads` / `does_not_fit` / `running`; any other value: `undetermined` |
@@ -12945,7 +12945,7 @@ Classification: universal (§11.4.17) — no project literal; the consuming proj
 **(B) REPRODUCTION RESULT — closed set, four values.**
 
 | Result | Meaning | Item label | A fix may land | The item may reach VERIFIED-DONE |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `reproduced-live` | the symptom signature was observed TRUE on the live target and the RED was captured | `REPRODUCED` | yes | yes, through the clause (E) pair and the clause (G) live coverage test |
 | `reproduced-host-fixture` | the symptom signature was observed TRUE by running the real faulty code on the host against a fixture (a captured input, a synthetic tree, a replayed recording, an emulator) instead of the live target | `REPRODUCED` when the record's surface is `host-only`; `UNREPRODUCED` when it is `live-target` | yes; only as PROVISIONAL-DONE while `UNREPRODUCED` (clause (D)) | only when the surface is `host-only` |
 | `not-reproducible-with-evidence` | the reported sequence was driven on the live target at the reported build the declared number of times, with a positive control needle, and the signature never read TRUE (clause (F)) | `UNREPRODUCED` | no fix may be written against the symptom | no |
@@ -12996,7 +12996,7 @@ Classification: universal (§11.4.17) — no project literal; the consuming proj
 **(C) THE VERDICT — closed set, three values.**
 
 | Verdict | Holds when | Release and tag |
-|---|---|---|
+| --- | --- | --- |
 | `NO-WORSE-PROVEN` | a baseline exists that matches clause (B), AND no test that was `PASS` on the baseline is anything but `PASS` on the new image, AND the new image's count of not-PASS verdicts over the baseline's test set is not higher than the baseline's, AND every targeted issue flipped RED to GREEN with evidence (clause (D)) | allowed, subject to every other seam |
 | `REGRESSED` | a matching baseline exists and any condition of `NO-WORSE-PROVEN` fails; the record names each failing condition with a reason code from `baseline-pass-lost`, `issue-count-higher`, `targeted-flip-missing` | refused (clause (F)) |
 | `INCOMPARABLE-BASELINE-MISSING` | no baseline matching clause (B) exists, or either run lacks a recorded image identity, board serial, harness fingerprint, suite definition or command | a blocker, never a pass (clause (F)) |
@@ -13038,7 +13038,7 @@ Classification: universal (§11.4.17) — no project literal; the consuming proj
 **(A) THE TWO FIELDS.** Two fields are added to every workable item. The §11.4.93 database is the single source of truth; the body lines are the human-readable mirror and the carrier of the details; the rendered Issues and Fixed documents, the per-item documents, the summaries, every derived document and the external tracker are generated from the database and never hand-edited (§11.4.106).
 
 | Field | Where it lives | Vocabulary (closed, no seventh value) | Default | Written by |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `reproduction_state` | column of the items table: `TEXT NOT NULL DEFAULT 'UNSET' CHECK (reproduction_state IN ('UNSET','UNREPRODUCED','reproduced-live','reproduced-host-fixture','not-reproducible-with-evidence','blocked-no-device-with-recorded-blocker'))` | `UNSET` · `UNREPRODUCED` · `reproduced-live` · `reproduced-host-fixture` · `not-reproducible-with-evidence` · `blocked-no-device-with-recorded-blocker` | `UNSET` | the workable-items engine only, from a command that carries the evidence path (clause (C)) |
 | `investigation_state` | column of the items table: `TEXT NOT NULL DEFAULT 'UNSET' CHECK (investigation_state IN ('UNSET','not-started','in-progress','root-cause-found-with-evidence','root-cause-unconfirmed','closed-no-defect'))` | `UNSET` · `not-started` · `in-progress` · `root-cause-found-with-evidence` · `root-cause-unconfirmed` · `closed-no-defect` | `UNSET` | the same |
 | `**Reproduction:**` body line | the item body | the §11.4.292(C) record line, unchanged; its first token maps to the column (clause (B)) | `none — UNREPRODUCED` (every `Bug`, per §11.4.292) | the worker, in the same commit or regeneration as the column |
@@ -13052,7 +13052,7 @@ A value is never typed twice: a body line whose first token maps to a different 
 **(B) VOCABULARY AND THE MAPPING TO §11.4.292.**
 
 | `reproduction_state` | Meaning (quotable) | §11.4.292(B) result | §11.4.292 label |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `UNSET` | never assessed | no `Reproduction:` record | `UNREPRODUCED` for a defect item (an item with no record is `UNREPRODUCED`) |
 | `UNREPRODUCED` | assessed; no capture of the symptom exists; an attempt is possible or was never run | `none` | `UNREPRODUCED` |
 | `reproduced-live` | a captured observation, on a running board or rig, of the symptom state or of the exact RED signature the fix must flip | `reproduced-live` | `REPRODUCED` |
@@ -13063,7 +13063,7 @@ A value is never typed twice: a body line whose first token maps to a different 
 The body-token map used by every reader: `none` maps to the column value `UNSET` or `UNREPRODUCED`; every other body token IS its column value, spelled identically (`reproduced-live`, `reproduced-host-fixture`, `not-reproducible-with-evidence`, `blocked-no-device-with-recorded-blocker`). **ONE SPELLING of every state.** The stored column value, the body token, the history text, every derived document and the tracker mirror print the long form `blocked-no-device-with-recorded-blocker`, which is the spelling of §11.4.292(B); the short form is an alias that is read and never written (input alias only: `blocked-no-device`): a command-line flag value or an import-file cell may carry it, the engine normalises it to the long form before anything is stored, and it is never stored, never rendered and never a closed-set head of a `**Reproduction:**` body line (a body line that starts with it is a validator problem, not a state). A derived document that prints the §11.4.292 LABEL for `reproduced-host-fixture` MUST read `surface` from the body record; the column alone does not decide that label. A derived document that prints only the STATE names the vocabulary, never the label.
 
 | `investigation_state` | Meaning (quotable) | §11.4.292 anchor |
-|---|---|---|
+| --- | --- | --- |
 | `UNSET` | never assessed | n/a |
 | `not-started` | assessed; no investigation has begun | before (G) |
 | `in-progress` | an investigation is running and no root cause is confirmed yet | (G), §11.4.102 |
@@ -13076,7 +13076,7 @@ The body-token map used by every reader: `none` maps to the column value `UNSET`
 **(D) THE LIFECYCLE TRANSITIONS AND THE GATE OF EACH.** Statuses are the closed set of §11.4.15 / §11.4.21 / §11.4.90; this anchor adds no status word. "Defect item" is defined in clause (E). A "fix commit" is a commit that claims to address the item.
 
 | # | Transition | `reproduction_state` required | `investigation_state` required | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | T1 | create a defect item | `UNSET`, with `**Reproduction:** none — UNREPRODUCED` in the body | `UNSET` or `not-started`, with `**Investigation:** not-started` | the item template writes both lines for every `Bug` |
 | T2 | `Queued` to `In progress` | none at entry; the FIRST work act is the live reproduction (§11.4.292(A)) | none at entry | the first status write after the first attempt sets the states; `UNSET` never survives it for a defect item |
 | T3 | any fix commit | `reproduced-live`, `reproduced-host-fixture` or `blocked-no-device-with-recorded-blocker`; NOT `UNSET`, `UNREPRODUCED` or `not-reproducible-with-evidence` (no fix against a symptom never observed, §11.4.292(F)) | `root-cause-found-with-evidence` when the reproduction is `reproduced-*`; `root-cause-found-with-evidence` or `root-cause-unconfirmed` only when the reproduction is `blocked-no-device-with-recorded-blocker` (§11.4.292(D)(3): the root-cause claim is written `UNCONFIRMED:`) | a fix before the root cause is investigated is the §11.4.102 violation this row repeats; `in-progress` is not enough to land a fix |
@@ -13094,7 +13094,7 @@ A transition that fails its row is refused by the engine (exit non-zero, the sta
 **(F) PROVISIONAL-DONE VERSUS VERIFIED-DONE, AND THE REOPEN RULE WHEN THE REPRODUCTION REGRESSES.** The matrix for a defect item ("fix may land" is row T3; "highest done level" is the highest the item may reach while the combination holds):
 
 | `reproduction_state` | Fix may land | Highest done level | Label | Needs from `investigation_state` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `UNSET` | no | none (`In progress` at most) | `UNREPRODUCED` | n/a |
 | `UNREPRODUCED` | no | none | `UNREPRODUCED` | n/a |
 | `reproduced-live` | yes | VERIFIED-DONE | `REPRODUCED` | `root-cause-found-with-evidence` |
@@ -13116,7 +13116,7 @@ A VERIFIED-DONE closure carries `**Closure-Record:**` with three lines: the fina
 **(H) PROPAGATION TO DERIVED AND LINKED DOCUMENTS.** Every document that quotes the status of a workable item carries the two states of the PARENT item where it makes sense, READ from the database (the Markdown the engine renders is the same data). A derived document never decides, retypes or defaults a state; where the database cannot be read it prints `UNCONFIRMED` (§11.4.6), not `UNSET`.
 
 | Document class | Carries the states | How |
-|---|---|---|
+| --- | --- | --- |
 | a per-item table (roadmap row pages, per-row lists, changelog per-row tables, summaries) | yes | two plain columns at the END of the table (existing column positions do not move; the columns are never a sort key) |
 | a document that lists items with a label per reference (labelled analysis documents) | yes, once per document | one derived table of the referenced defect items; the label group on each reference is not extended |
 | a document that counts items (roadmap numbers-only cell, burndown, progress counters) | no | a count is a count of status; mixing a second vocabulary into a numbers-only cell breaks its contract and every parser of it; the per-row pages carry the per-state counts one level down |
@@ -13268,7 +13268,7 @@ Classification: universal (§11.4.17) — no project literal; the consuming proj
 **(D) THE GATE STATE — closed set, four values.**
 
 | State | Holds when | Deployment | Release tag | Dev-class tag (§11.4.293(F)) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `RELEASABLE` | the live run of clause (B) completed on connected hardware of the product AND its §11.4.293 verdict against the product's baseline is `NO-WORSE-PROVEN` | allowed, subject to every other seam | allowed, subject to every other seam | allowed |
 | `BLOCKED-NO-HARDWARE` | no target hardware of the product was connected and identified for the live run, or the run did not complete on it | refused | refused | refused |
 | `BLOCKED-NO-BASELINE` | the live run completed and the §11.4.293 verdict is `INCOMPARABLE-BASELINE-MISSING` | refused | refused | only as §11.4.293(F) states, the blocker stated first |
@@ -13312,7 +13312,7 @@ ADMISSION. An admission exists only when each of these is shown by a record made
 (H9) FAILURE, RESTORATION AND ROLLBACK. A completion deadline for (H7), no later than the longest one that the operator decision of (H3) records, is declared as DATA before the deployment and is not changed after it. An upload is OPEN from the first request that can change what a production target serves until a row below closes it. The uploaded tree, a candidate or a first-baseline tree, FAILS when the upload errors, is interrupted or has an unknown outcome, when any part of (H7) has a first result other than a pass, when a condition of (H3) or of ADMISSION is shown not to have held for it, when at the deadline not all of (H7) has passed, or, for a candidate, when at the deadline it is not `RELEASABLE` for any reason. It is then not released, gets no tag, is reported with its state, and the project at once acts as its row says. RESTORATION is the upload, byte-identical, of the baseline tree of that same failed deployment. It is made only while that upload is open, once; it is forbidden where the removal record says yes, unless an operator decision recorded under §11.4.66 and naming this candidate orders it, because it puts back whatever the candidate removed. This table is closed:
 
 | The open upload | The only outcome |
-|---|---|
+| --- | --- |
 | not failed, and all of (H7) passed by the deadline | closed, released: the uploaded tree is the baseline (a first-baseline upload: accepted, not released) |
 | failed, with a baseline, and a reading of every production target shows every baseline file served byte-identical, every path that only the uploaded tree carries answering "not found", and no publication of this upload still able to happen | closed, unchanged: the baseline stays; nothing more is uploaded |
 | failed otherwise, with a baseline, restoration possible and not forbidden | one restoration; or, only where the operator decision of (H3) allows it instead, or another one that (H3) admits orders it, taking the product out of publication |

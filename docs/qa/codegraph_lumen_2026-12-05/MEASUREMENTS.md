@@ -1,7 +1,7 @@
 # Measured route comparison — CodeGraph vs Lumen vs grep+read
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:40:00Z |
@@ -25,7 +25,7 @@ Question set: `golden_questions.json` — 7 questions (4 structural, 3 semantic)
 ## Per-question
 
 | Q | class | question target | grep+read | CodeGraph | Lumen |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | M1 | py | semantic | HIT 1437kB 359257tok | MISS 7kB 1953tok | BLOCKED 0kB 0tok |
 | M2 | sh | semantic | HIT 78kB 19517tok | EMPTY 0kB 1tok | BLOCKED 0kB 0tok |
 | M3 | py | semantic | HIT 109kB 27268tok | HIT 1kB 300tok | BLOCKED 0kB 0tok |

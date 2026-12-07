@@ -91,7 +91,7 @@ A different project inherits §11.4.141 by: keeping its governance prefix stable
 ## 4. The must-not-break / must-not-degrade safety summary (per measure)
 
 | Measure | Could it remove a rule? | Could it weaken a gate? | Could it lower quality? | Could it change a verdict? |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | M1 cache | No (bytes identical) | No (literal anchors present, identical bytes) | No (transparent) | No |
 | M2 tier+file | No | No | No (strong model owns all decisions; mechanical-only tier-down) | No (cheap model never emits PASS/FAIL) |
 | M3 index | No (canonical text kept in submodule, reachable 1 hop, literal anchors in index) | No (literal-anchor scan passes; full text still gate-scanned) | No (rules still reachable) | No |

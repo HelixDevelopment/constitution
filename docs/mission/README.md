@@ -6,7 +6,7 @@
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
 | Document | Purpose |
-|---|---|
+| --- | --- |
 | [MISSION.md](v74/MISSION.md) | v74 mission artefact |
 | [P1_items_census.md](v74/P1_items_census.md) | v74 mission artefact |
 | [P1_prompt_archaeology.md](v74/P1_prompt_archaeology.md) | v74 mission artefact |

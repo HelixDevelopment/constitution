@@ -1,7 +1,7 @@
 # cm_upstream_parity_mutation_test.sh — the §1.1 proof that BEHIND, DIVERGED, UNREACHABLE and EMPTY all stop being a pass
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:18:00Z |

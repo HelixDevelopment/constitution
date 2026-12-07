@@ -1,7 +1,7 @@
 # status_summary_archive.py — Companion Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T10:54:21Z |
@@ -97,7 +97,7 @@ real move: QWEN.md row 133088 bytes sha256 `909426ee...0d18` rebuilt identical, 
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | archive done (or already compact: nothing to move) / verify passed |
 | 1 | `verify` failed; each failed check is printed (`cell is not compact`, `no pointer`, `pointer does not name the archive`, `archive missing`, `figure mismatch`, `entry does not start with a Prior marker`) |
 | 2 | usage or format error: no or several Status summary rows, row not ending ` |`, empty newest entry, nothing older to archive, archive without entry markers, non-reversible split |

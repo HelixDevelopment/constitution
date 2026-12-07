@@ -1,7 +1,7 @@
 # Independent review: vehicle/con033 (CON-033), review round 7 (structural round past R_max, operator decision 2026-11-11)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -20,7 +20,7 @@
 - [Not run by me](#not-run-by-me)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Bundle | con033_r7.bundle, sha256 848dc279bcfa50995c35509aa8deb1a456344b2dfce2f1583c7e32f440e93727 (matches); ref `refs/heads/vehicle/con033` = f020d1ca (R6-N1 closed: the ref is named); prerequisites 2e8cfb90, 27dcf518, fc57ad0c present in my clone |
 | Reviewer tree | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/constitution (worktree at f020d1ca of my round-6 clone; live checkout not touched) |
 | Logs | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/logs/ (rv7.out, cap8.out, enum_sample.out, ss_head_consumer.log, mergetree.txt); runner rv7_runner.py beside it |
@@ -32,7 +32,7 @@ Round range reviewed: b26bd542..f020d1ca (4351813e wip + f020d1ca), 5 test files
 ## Prior findings (round 6): closure check
 
 | Prior | Status | Evidence (this session) |
-|---|---|---|
+| --- | --- | --- |
 | R6-F1 (RV6-E) | **CLOSED** | RV6-E (records passed as ledger) replayed: KILLED by tier_legs (spy leg). Also run against the r4 suite alone: head rc=0 (27/0, `PASS: R4-CAP8: through the real gate at release-tag, qa-deploy and manual-qa-handoff ... COVERED when the dispatch ledger is owner-owned, and REFUSED (instance, ledger named) when the ledger is not`); RV6-E mutant rc=1, `FAIL: R4-CAP8: [release-tag control 0\|capability\|False ... attack 0\|capability\|False]`. So the real-podman real-gate leg kills it independently of the spy. The spy test drives the real `cmd_gate` at `ordinary` + every `HIGH_BLAST_SEAMS` entry and pins the 4 positional args in order with distinct records/ledger paths. The `_store_tier` -> `_path_tier` forwarding spy pins runner_uid/ranges/getpw with three distinct sentinels. RV6-E is also in the gate_authority_mutations table. |
 | R6-F2 (anchor drift) | **CLOSED** | Consumer layout (atmosphere DB via `sqlite3 .backup` into `cons/docs/`, canon worktree at f020d1ca as `cons/constitution`): rc=0, 66 ok / 0 NOT ok, 641 s; `ok mutation R4_retro_gap_le60 killed (3 failing check(s))`, `ok mutation R4_retro_gap_gt0 killed (3 failing check(s))`. Anchor `if 0 <= gap < 60 else` occurs once (select_sample.py:504). Failure message now carries the reason. |
 | R6-F3 (SKIP) | **CLOSED** | Standalone checkout named `constitution` (ROOT has no docs/workable_items.db): exit 77, `SKIP: ... or the consumer tracker DB .../rev_con033_r7/docs/workable_items.db absent ... reason=topology_unsupported`. |
@@ -49,7 +49,7 @@ Round range reviewed: b26bd542..f020d1ca (4351813e wip + f020d1ca), 5 test files
 ## Reviewer-authored mutants (§11.4.194(6)(d)): 7 of my own + 2 replays, every STAGE2 suite, control all rc 0
 
 | Mutant | Class member | Result |
-|---|---|---|
+| --- | --- | --- |
 | RV7-A gate ctx `"tier": tier` -> `"capability"` | consumption of the tier result | KILLED (gate_authority_r4) |
 | RV7-B `_load_ledger(a.dispatch_ledger)` -> `_load_ledger(a.records)` | gate call-site binding of a non-tier function | KILLED (subclause_cases) |
 | RV7-C `_store_tier` roots `[records_dir, ledger_path]` -> `[records_dir]` | store-tier composition | KILLED (store_tier_all_entries) |
@@ -78,7 +78,7 @@ Merge base fc57ad0c. Conflicts only in: docs/Fixed.md (1 hunk), docs/Fixed_Summa
 ## Findings this round
 
 | Id | Layer | Severity | Finding | Proposed fix |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R7-M1 | test-instrumentation | minor | The mechanical enumerator covers tier-function bodies and tier-function call sites. Module constants the tier consumes (`_FOREIGN_WRITE`, `_SUBID_FILES`, `HIGH_BLAST_SEAMS`) and the gate-side consumption of the tier result (ctx `tier`/`seam`, return unpacking) are still covered only by hand-written mutants (RV6-A/B/D, RV7-A/E/F; all killed). The census is proven non-blind by fixed needles, not by an independent count (I did the count by grep: 10 = 10). No survivor, so not blocking. | Extend TARGETS with "names read by a tier function" (module constants) and the `cmd_gate` lines from the tier call to the ctx dict; cross-check the census against a token count. Follow-up item. |
 | R7-M2 | test-instrumentation | minor | mutate_tier_legs.py still has no self-test RED (a planted survivor must make it exit 1; an arg-mutant generator that drops kinds must be noticed). Carried from round 6. | Small RED suite. Follow-up. |
 | R7-N1 | test-instrumentation | nit | With `--keys`, every equivalence key outside the selected subset is printed `STALE` and the run exits 1 (seen in my 7-key sample: the two `_has_acl` keys). Only a full run gives a meaningful stale check. | Compute staleness against the full enumeration, not the filtered list. |

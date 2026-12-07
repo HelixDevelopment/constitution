@@ -1,7 +1,7 @@
 # Mechanical Tools Manual — `scripts/mechanical/`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -41,7 +41,7 @@ prevent (§11.4.274(d)).
 ## The six tools
 
 | Tool | One line |
-|---|---|
+| --- | --- |
 | `await_condition.sh` | wait until a condition holds, with a hard ceiling, and report WHICH outcome the wait ended on |
 | `anchor_census.sh` | count governance anchors across N carriers, verify each heads exactly one block, verify the carriers hold the same set |
 | `census_query.sh` | run a counting query that PROVES it can see — a mandatory positive *and* a mandatory negative needle |
@@ -57,7 +57,7 @@ escape-handling fixes), `tests/run_all.sh` and one `tests/test_*.sh` per tool.
 Deliberately three facts, plus one extra for the tool that waits.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the operation **ran** and the outcome matched expectation |
 | `1` | the operation **ran** and **found something** — residue, drift, a violated expectation |
 | `2` | the operation **could not run** — bad args, missing target, missing dependency, unparseable output, **or an instrument that cannot see** |
@@ -73,7 +73,7 @@ substantive finding.
 Every tool that **measures** can prove it is able to measure (§11.4.273):
 
 | Tool | Needle | Behaviour when it fails |
-|---|---|---|
+| --- | --- | --- |
 | `residue_scan.sh` | `--control-needle STR` — a string that must be findable in the tree | exit 2; also refuses to report `residue=0` when *every* file was excluded (`examined=0`) |
 | `anchor_census.sh` | `--control-needle ID` — an anchor that must open a block in every carrier | exit 2; zero anchors in any carrier is exit 2, never "all sets identical" |
 | `mutation_harness.sh` | the mutation itself: `--from` text absent from the target | exit 2 rather than reporting a suite result, because a result from an unapplied mutation describes nothing |

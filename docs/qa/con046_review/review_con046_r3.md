@@ -1,7 +1,7 @@
 # Independent re-review, CON-046 round 3 (vehicle/con046)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 - [5. Evidence (all under the scratchpad directory)](#5-evidence-all-under-the-scratchpad-directory)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed head | 0b79d0c0d44d9422f8fd6e2f1f8dd2616e11850a (parent 4402ae8 = merge of main 8e496db) |
 | Bundle | con046_r3.bundle, range origin/main..vehicle/con046 |
 | Reviewer | independent subagent, Opus 5.5; effort not settable or readable on this dispatch path (11.4.231(F.2)), so no effort is claimed |
@@ -40,7 +40,7 @@
 Real submodule (`git submodule`-style clone at `sub`), hook symlinked into `.git/hooks/pre-commit`, sequence: reviewed rollback B->A with a new waiver row (WAIVED, rc 0), forward A->B without moving the checkout (rc 0), then a snapshot commit.
 
 | Snapshot form | Head gate | Old gate 2fbbf3d (RED control) |
-|---|---|---|
+| --- | --- | --- |
 | `commit -a` | rc 1, pin stays B, reason "waiver row already in the base commit" | rc 0, pin A (downgrade landed) |
 | `add -A` + commit | rc 1, pin B | (not rerun) |
 | `commit --amend -a` | rc 1, pin B | (not rerun) |
@@ -51,7 +51,7 @@ Evidence: `rv046r3_p1.out`, `rv046r3_p1_red.out` (the first RED attempt ran with
 ### Prior findings status
 
 | Prior | Status at 0b79d0c | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R2-I1 waiver persists in HEAD | FIXED for the HEAD case; the class is NOT closed (R3-I1 below) | p1, p7, p7b, p8 |
 | R2-m1 shallow forward refused | FIXED (forward checked first; T1 rc 0) | p4 T1 |
 | R2-m2a index unreadable | FIXED (mode 000 -> BLIND rc 2) | p3 R7 |
@@ -90,7 +90,7 @@ T1 shallow provable forward -> ok rc 0; T2 shallow, relation hidden -> BLIND rc 
 The novelty rule compares the row with the waiver file of ONE base commit (the hook's HEAD). It does not ask whether the row was ever consumed in history. On branch X: reviewed rollback B->A with row R (WAIVED), then X is moved forward A->B without moving the submodule checkout (the incident precondition: the pin advances, the checkout stays at A). On `main`, R is not in HEAD's waiver file, so any integration that stages X's waiver file makes R "new" again, and the stale checkout (A) is picked up by `commit -a`:
 
 | Integration (single worktree, real hook) | Result |
-|---|---|
+| --- | --- |
 | conflicted `git merge X`, concluded with `commit -a` | WAIVED, merge commit lands pin A (p7) |
 | `git merge --squash X` + `commit -a` | WAIVED, pin A on main (p7b, p8) |
 | `git merge --no-commit --no-ff X` + `commit -a` | WAIVED, pin A on main (p8) |
@@ -119,7 +119,7 @@ A row written into the waiver file and never committed (an abandoned rollback) i
 All seven are killed by small fixtures against the real gate (`rv046r3_killers.sh`, `rv046r3_p5.out`), so the gate is right and the suite is missing the case.
 
 | Mutant | Change | Killer fixture (real -> mutant) |
-|---|---|---|
+| --- | --- | --- |
 | RV1 | base config unreadable treated as absent | K1 base config is a tree: real FAIL (waivers disabled) -> mutant WAIVED |
 | RV2 | base waiver file unreadable ignored | K2 base waiver file is a tree: FAIL -> WAIVED |
 | RV3 | duplicate config key allowed | K3: FAIL -> WAIVED |
@@ -142,7 +142,7 @@ The author harness run with RV1-RV7 added: `rv046r3_rv_mutants.out` (vector unch
 ## 3. Classification and verdict
 
 | ID | Severity | finding_layer | Blocks |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R3-I1 | important | source-defect | yes |
 | R3-m1 | minor | source-defect | no (minor-class) |
 | R3-m2 | minor | process-doc | no |

@@ -1,7 +1,7 @@
 # cm_no_nested_markdown_fence_leak_mutation_test.sh — the §1.1 proof that four distinct fence leaks are caught and prose is not
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:49:00Z |

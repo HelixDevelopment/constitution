@@ -1,7 +1,7 @@
 # cm_discovery_channel_record_complete.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T10:00:00Z |

@@ -1,7 +1,7 @@
 # terse_output_guidance.md — §11.4.141 Measure M5 (output-token reduction)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-06-09 |
 | Last modified | 2026-06-09T00:00:00Z |
@@ -47,7 +47,7 @@ OUTPUT DISCIPLINE (§11.4.141 M5 — terse, cost-leveraged; presentation-only):
 ## Why it cannot lower quality
 
 | Concern | Why M5 is safe |
-|---|---|
+| --- | --- |
 | "Less output → less rigour?" | Output is *narration*. Evidence is captured to disk regardless (§11.4.5/§11.4.69). |
 | "effort:low → weaker reasoning?" | `effort:low` is mechanical-only (M2 allowlist). Reasoning/verdict paths keep full effort. |
 | "Could it drop a PASS's evidence?" | No — `ab_pass_with_evidence` and the captured-artefact requirement are untouched; a terse PASS still cites its artefact path. |

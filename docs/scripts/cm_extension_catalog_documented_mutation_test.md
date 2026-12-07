@@ -1,7 +1,7 @@
 # cm_extension_catalog_documented_mutation_test — paired mutation test for `cm_extension_catalog_documented`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |

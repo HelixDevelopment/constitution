@@ -1,7 +1,7 @@
 # SOL-08 — Tracker Scope-Coverage Gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T21:45:00Z |
 | Rank | 8 |

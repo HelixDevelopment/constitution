@@ -1,7 +1,7 @@
 # Decisions wizard for the Jev decision layer and other decision models — plan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-30T06:00:00Z |
@@ -43,7 +43,7 @@ Read from this repository on 2026-10-29 (no live run of the decision layer was m
 ## 3. Files and inheritance
 
 | File | Scope | Content |
-|---|---|---|
+| --- | --- | --- |
 | `<project>/.constitution/decisions.yml` | project | `schema_version: 1`, `inherits:` (the detected constitution path, `submodules/constitution` or `constitution`), `decisions:` with ONLY the overridden keys, sorted, no timestamps (byte-deterministic). |
 | `<project>/.constitution/decisions.sha256` | project | sha256 of the file the wizard last wrote; a mismatch means the file was edited outside the wizard. PROVENANCE ONLY: anyone who can write the yml can rewrite the sidecar, so it detects accidental hand edits, not an attacker; every value is validated against the catalogue regardless. |
 | Managed block in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md` (only files that already exist, plus any file passed with `--doc`) | project | Between `<!-- BEGIN constitution-decisions ... -->` and `<!-- END constitution-decisions -->`. States that decisions inherit from the constitution, points at `.constitution/decisions.yml`, lists overrides. Text outside the markers is never touched. |
@@ -60,7 +60,7 @@ Precedence (lowest first): constitution defaults < user file < project file < `J
 Closed set; any other key is refused (exit 4).
 
 | Key | Type | Default (inherited) | Constraint | Anchor |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `layer.mode` | off, shadow, enforce | shadow | enforce is an intent: the engine still needs calibration and STRICT validation. `off` = no enforcement and the wizard prints no bootstrap command; it CONFLICTS with §11.4.279(E) ("no separate enablement flag; a present key MUST be served in shadow") and is kept only pending an operator waiver (section 10, open question) | §11.4.285, §11.4.279(E) |
 | `question_types.<name>.mode` | off, shadow, enforce | inherit layer | name `[a-z][a-z0-9_]{0,39}` (whole string); a name containing any excluded stem (review, merge, conflict, finding, qa, readiness, ready, evidence, verif, verdict) may only be `off`; `enforce` is allowed only for a name that EXACTLY equals an enforce-eligible name (gate, route, routing, truncate, truncation, tier); a name merely containing one of them (for example `gate_keeper`) is not eligible — every other type is default-deny for enforce | §11.4.279(E)(3), §11.4.284 |
 | `exclusions.never_enforce` | list of type names | [] | extra types kept out of enforce (stricter only) | §11.4.285 |
@@ -127,7 +127,7 @@ flowchart TD
 Number grammar (values given as text, `--set`/`--answers`/TTY): integers `[+-]?[0-9]{1,15}`; floats `[+-]?(digits[.digits]|.digits)([eE][+-]?[0-9]{1,4})?`; ASCII digits only. Underscores, hex, `nan`, `inf`, thousands separators and non-ASCII digits are refused (exit 4). Native YAML numbers in files are range-checked as before.
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | done (including no-change, show, plan) |
 | 1 | internal failure |
 | 2 | usage error, or interactive run with no TTY and no `--non-interactive` |
@@ -138,7 +138,7 @@ Number grammar (values given as text, `--set`/`--answers`/TTY): integers `[+-]?[
 ## 7. Edge cases and combinations
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | No llmctl | `--plan --probe` records `llmctl: SKIP (not found)`; decisions still work. |
 | No endpoints / no key / placeholder key | not the wizard's job to probe; the plan shows the jev-status record or SKIP. |
 | Offline | the wizard makes no network call at all. |
@@ -190,7 +190,7 @@ The rows below are a PROPOSAL for builder E2 (who owns `actions/registry.yaml`).
 All under `tests/decisions/`, each in its own `mktemp -d`, real git repositories, no real LLM, no network, `CONSTITUTION_DECISIONS_USER_FILE` inside the sandbox, `JEV_HOME` inside the sandbox.
 
 | Type | What |
-|---|---|
+| --- | --- |
 | unit | catalogue validation per key, locked floors, contradictions, secret detection, marker parser |
 | integration | real `git init` project with CLAUDE.md/AGENTS.md; set, show, reset, import/export; both layouts (`submodules/constitution`, `constitution`) |
 | e2e | interactive pass through a real pseudo-terminal; non-interactive from env and answers file; `--plan` with the real `jev-status.sh` |

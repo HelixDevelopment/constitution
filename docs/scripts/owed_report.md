@@ -1,7 +1,7 @@
 # owed_report — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:15Z |
@@ -51,7 +51,7 @@ python3 scripts/codegraph/owed_report.py --root <constitution dir>
 ```
 
 | Flag | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--root ROOT` | Constitution root to scan (default: two levels above the script). | lines 88-89 |
 | `--json` | Print JSON instead of the table. | lines 90, 117-118 |
 | `--strict` | Exit 1 when at least one tool owes something. | lines 91, 126 |
@@ -65,7 +65,7 @@ variables read in the source).
 **Tool discovery** (lines 43-53, extensions line 26, skip list line 28):
 
 | Kind | Files considered |
-|---|---|
+| --- | --- |
 | `tool` | `scripts/codegraph/*.sh`, `*.py`, `*.js` |
 | `runner_patch` | `scripts/codegraph/runner_patches/*.py`, except `__init__.py` and `common.py` |
 | `tool` | `scripts/lumen/*.sh`, `*.py` |
@@ -108,7 +108,7 @@ something is owed, then `owed: <n> of <total> tool(s)`.
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Report produced (also when tools owe something, unless `--strict`) | line 126 |
 | 1 | `--strict` and at least one tool owes tests or a guide | line 126 |
 | 2 | argparse usage error (unknown argument) | argparse default; confirmed below |
@@ -146,7 +146,7 @@ file operations are `os.listdir`, `os.walk`, `os.path.isfile` and read-mode
 ## Related
 
 | Guide / file | Relation |
-|---|---|
+| --- | --- |
 | [codegraph_guard](codegraph_guard.md) | Sibling gate in the same tool set |
 | [codegraph_safe_helper](codegraph_safe_helper.md) | One of the tools this report covers |
 | [codegraph_mcp_probe](codegraph_mcp_probe.md) | One of the tools this report covers |

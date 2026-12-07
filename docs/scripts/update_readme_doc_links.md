@@ -1,7 +1,7 @@
 # `update_readme_doc_links.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:25Z |
@@ -58,7 +58,7 @@ bash scripts/testing/update_readme_doc_links.sh --readme path/to/README.md
 Exit codes:
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | README up to date (or rewritten) and every document has a header |
 | 1 | `--check` found drift: the README would change |
 | 2 | configuration problem: no README, no documents, unknown argument, or a render that produced nothing |

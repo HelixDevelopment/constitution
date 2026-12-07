@@ -1,7 +1,7 @@
 # The calibration contract, as read from the code (not assumed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:14:24Z |
@@ -21,7 +21,7 @@ Source of truth: `scripts/jev/jev-calibrate.sh` header + body, `scripts/jev/lib_
 ## The loop
 
 | Step | Implemented by | Detail |
-|---|---|---|
+| --- | --- | --- |
 | 1. shadow-log | the gate (`jev-gate.sh`, toolkit) | writes `$JEV_STATE_DIR/decisions.jsonl` (and, when sampled, `calibration-samples.jsonl`). Shadow mode records the decision; it does not act on it. |
 | 2. read | `jev-calibrate.sh` | reads BOTH `decisions.jsonl` and `calibration-samples.jsonl`. |
 | 3. sample | `jev-calibrate.sh` | DETERMINISTIC: sort the type's rows by `ts`, take every k-th to reach `--sample` (default 50/type). |

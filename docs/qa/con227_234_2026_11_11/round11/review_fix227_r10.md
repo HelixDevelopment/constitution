@@ -1,7 +1,7 @@
 # Independent review: fix227 vehicle (CON-234), round 10
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -23,7 +23,7 @@
 - [7. Artefacts (all under `rev_fix227_r10.G0OC/`)](#7-artefacts-all-under-rev_fix227_r10g0oc)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | fresh independent reviewer subagent, Opus 5.5 (claude-opus-5-5). Effort could not be set or read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed |
 | Subject | bundle `fix227_r10.bundle`, sha256 `85ae835594936d15de2f7f1877ac42e858de155e2d4ec2316847034b9b172ca7`, head `3fe216bdcacf0f3a88d2cea2cca82a0cf1b80908` (`vehicle/fix227-r9`), one new commit on `9d2171e4`, range `02c10935..HEAD` (23 commits) |
 | Work tree | my own scratch clones under `rev_fix227_r10.G0OC/` (`base`, `r1` = head, `mut` = mutant clone). I did not touch the live checkout and pushed nothing |
@@ -55,7 +55,7 @@ The rest of the round-10 claims are reproduced:
 ## 2. Counts measured in this session (§11.4.5)
 
 | Suite | Run 1 | Run 2 | Committed green | Note |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | test_redact_cut.sh | 365/0 | 365/0 | 365/0 | verdict-set sha256 identical in both runs |
 | test_channel_census.sh | 39/0 | 39/0 | 39/0 | identical |
 | test_derive_release_facts.sh | 104/0 | 104/0 | 104/0 | identical once the per-run ENVCENSUS record counts are removed |
@@ -93,7 +93,7 @@ contradicts `round10/threat_model.md` §2: "Every uncertainty it can detect turn
   then stops at its own CHANGELOG precondition, after the fetch.
 
 | Case | How the SendEnv is reached | Canary at the server | In the author's limits list? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | C1 | `GIT_SSH_COMMAND='ssh -F ~/c1.cfg'` (git runs it through the shell, which expands `~`) | **sent** | no |
 | C2 | `GIT_SSH_COMMAND='ssh -F "$HOME"/c2.cfg'` | **sent** | no |
 | C3 | `GIT_SSH_COMMAND='ssh -qF /abs/c3.cfg'` (clustered flags; ssh's getopt accepts them) | **sent** | no |
@@ -193,7 +193,7 @@ proven correct. Under §11.4.194(6)(d), each survivor is a finding. All of them 
 ### R10-3: the round-10 security claims are false as written (minor, but on the security surface, so not follow-up eligible)
 
 | Where | Claim | What is measured |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/release/redact_cut.sh:176-177` | "A file that cannot be read is skipped (ssh, as the same user, cannot read it either)" | false for `-F` paths written with `~`, `$HOME`, quotes or clustered flags (C1, C2, C3, C16): ssh reads them |
 | `round10/threat_model.md` §2 | "Every uncertainty it can detect turns into a refusal of every `RELEASE_ENV_KEEP` name (fail closed)" | the C4w, C4s, C9, C10, C14 and C15 conditions are all detectable (`.git` is a file, cwd is not the top level, `GIT_SSH` is set, a git config holds `include`, a keyword has a quote) and fail open |
 | `round10/threat_model.md` §2 | "a `-F` file named inside `core.sshCommand` (it does see the word `sendenv` there and fails closed)" | false in a linked worktree or submodule (C4w), from a subdirectory (C4s), and through `include.path` (C10) |
@@ -242,7 +242,7 @@ from the real `rc_env_lockdown` with an input built for the mutant, comparing ho
 that prove the runner kills what it should. The other 15 are new.
 
 | Id | Mutation | Result | First killing test, or semantic proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R01 | the `-F?*` branch dropped (`-F/abs` attached form not read) | **SURVIVED** | canaries exported 1→2 (`GIT_SSH_COMMAND=ssh -F/abs/a.cfg`) |
 | R02 | Include depth > 8 returns without setting BLIND | **SURVIVED** | 0→2 (an 11-level Include chain) |
 | R03 | an Include holding `%` or `$` is skipped without BLIND | **SURVIVED** | 0→2 (`Include ${HOME}/inc3.conf`) |

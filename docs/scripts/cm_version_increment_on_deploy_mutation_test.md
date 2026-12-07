@@ -1,7 +1,7 @@
 # cm_version_increment_on_deploy_mutation_test.sh — the §1.1 proof of a five-verdict exit contract, from a re-deploy case to the decimal-carry grammar
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:22:00Z |

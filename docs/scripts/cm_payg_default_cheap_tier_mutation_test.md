@@ -1,7 +1,7 @@
 # cm_payg_default_cheap_tier_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:00:00Z |

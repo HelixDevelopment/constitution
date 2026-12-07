@@ -1,7 +1,7 @@
 # CON-637 — mcpro1 read-only runner re-derived for codegraph upstream 1.6.4
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T15:36:34Z |
@@ -117,7 +117,7 @@ state, not a re-assertion.
 ## Commits that landed the fix
 
 | Commit | Subject (verbatim, first line) | Scope |
-|--------|-------------------------------|-------|
+| --- | --- | --- |
 | `d7ccdd60` | `merge(codegraph): re-derive mcpro1 for 1.6.4 and fix the blind topology probe (CON-636, CON-637)` | Carries the CON-637 fix. Its body states: "the guard MOVED, it was not fixed. Upstream relocated daemonOptOutSet() from mcp/index.js into mcp/daemon-paths.js and rewrote the MCPEngine construction (adding onWorkBegins). So the shape-B anchor matched 0x and the builder correctly REFUSED (fail-closed, no PATH fallback — that behaviour is preserved). The fix adds a shape C that patches the opt-out at its new home and forces read-only at the MCPEngine constructor (readOnly/watch/queryPool), closing the whole class rather than one construction literal." |
 | `26624f73` | `fix(codegraph): resolve1 re-derived for upstream 1.6.4 — the WRITER runner could not be built at all` | Co-landed in the same series. It repairs the `resolve1` patch anchors, four of five of which had gone stale, so the **default writer patch set** (`fkidx1,resolve1,resolve2`) builds again. This is the writer-runner counterpart — production indexing/sync, not the `mcpro1` read-only runner — and is recorded here because it is the other half of the 1.6.4 anchor migration. |
 

@@ -1,7 +1,7 @@
 # SOL-01 — Status Custody at the Database Layer
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T20:40:00Z |
 | Rank | 1 (highest measured leverage) |
@@ -13,7 +13,7 @@
 ## 1. The measured problem this closes
 
 | Measurement | Value | Source |
-|---|---|---|
+| --- | --- | --- |
 | Terminal-status items with ZERO history rows | **52 / 108 (48%)** | [M2] |
 | Currently-Reopened items with no Reopened event | **13 / 26** | [M4] |
 | Worst item R1: reopen events / terminal events | **4 / 0** — an impossible sequence proving ledger bypass | [M5] |
@@ -94,7 +94,7 @@ RED first (§11.4.224): `evidence/RED.txt` — test run before any implementatio
 3 missing artifacts. Then implementation; `evidence/GREEN.txt` — **10/10 PASS, exit 0**:
 
 | Case | Kind | Result |
-|---|---|---|
+| --- | --- | --- |
 | A1–A3 | golden-good: full chain → write succeeds, history auto-row, sweep PASS | PASS |
 | B1 | golden-bad: raw un-evidenced terminal UPDATE → `CUSTODY-REFUSED` | PASS |
 | C1 | golden-bad: legacy DB, terminal item, zero history → sweep FAILs naming the item | PASS |

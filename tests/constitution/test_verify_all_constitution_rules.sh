@@ -91,10 +91,15 @@ sweep() { # <registry> [extra args…] → sets OUT and RC
     RC=$?
 }
 
-# ── A1: the declared check set is the §11.4.32 six ─────────────────────────
+# ── A1: the declared check set CONTAINS the §11.4.32 six ──────────────────
+# A frozen equality ("declares six") was the 2026-12-05 pre-existing red: the
+# registry grew to 126 and the assertion still said 6, so the sweep's own
+# meta-test was failing for a stale constant rather than a real defect. The
+# registry is DATA that grows by design (§11.4.227(A) named-gate ledger), so the
+# invariant worth asserting is a FLOOR plus resolvability (A2), never a count.
 list_out="$(bash "$SWEEP" --list 2>&1)"
 n_declared="$(awk -F'\t' '/^[[:space:]]*#/ || NF<4 {next} {c++} END{print c+0}' "$ROOT/config/constitution_rules_sweep.tsv")"
-expect_eq "A1 the real registry declares six checks" "$n_declared" "6"
+if [ "$n_declared" -ge 6 ]; then ok "A1 the real registry declares at least the six §11.4.32 checks (=$n_declared)"; else bad "A1 the real registry declares only $n_declared checks, below the §11.4.32 six"; fi
 for id in S11-4-32-1-governance-cascade CONST-051C-nested-own-org CONST-053-gitignore \
           CONST-052-case CONST-050A-mock-from-production CONST-035-anti-bluff-smoke; do
     if grep -qF -- "$id" "$ROOT/config/constitution_rules_sweep.tsv"; then ok "A1 declares $id"; else bad "A1 missing $id"; fi
@@ -188,8 +193,63 @@ case "$OUT" in *'CONFIG-ERROR'*) ok "A14 names the configuration error" ;; *) ba
 # ── A15: audit ids are a closed list ─────────────────────────────────────
 if bash "$LIB" --list >/dev/null 2>&1; then ok "A15 --list works on the audit library"; else bad "A15 --list failed on the audit library"; fi
 n_audits="$(bash "$LIB" --list | wc -l)"
-expect_eq "A15 the library declares four built-in audits" "$n_audits" "4"
+if [ "$n_audits" -ge 4 ]; then ok "A15 the library declares at least the four §11.4.32 audits (=$n_audits)"; else bad "A15 the library declares only $n_audits audits"; fi
+for a in const053_gitignore const052_case const050a_mock_from_production const035_antibluff_pairing gate_coverage; do
+    if bash "$LIB" --list | grep -qx "$a"; then ok "A15 --list declares $a"; else bad "A15 --list omits $a"; fi
+done
 if bash "$LIB" zz_no_such_audit --root "$ROOT" >/dev/null 2>&1; then bad "A15 unknown audit id exited 0"; else ok "A15 unknown audit id refuses (non-zero)"; fi
+
+# ── A16-A19: gate_coverage — the §11.4.32 sweep-coverage audit's own plant ──
+# A built-in audit's §1.1 mutation lives here (the registry uses "-" for the
+# paired column on builtin rows). The point of these four is that the audit can
+# FAIL: an audit that passes unconditionally is unvalidated instrumentation, and
+# a first draft of this one DID pass unconditionally (its membership helper
+# printed the answer but exited 0, so every `if !` was false). These tests are
+# that defect's permanent guard.
+cvg_root() { # builds a minimal non-git fixture tree
+    rm -rf "$tmpd/cvg"
+    mkdir -p "$tmpd/cvg/scripts/gates" "$tmpd/cvg/config"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_alpha.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_alpha_mutation_test.sh"
+    printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\nCVG-A\t§11.4.32-test\tgate\tscripts/gates/cm_alpha.sh\tscripts/gates/cm_alpha_mutation_test.sh\tfixture\t-\n' > "$tmpd/cvg/config/constitution_rules_sweep.tsv"
+    : > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+}
+
+# A16: every gate bound (one registered, one declared-unregistered) -> PASS
+cvg_root
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_beta.sh"
+printf 'scripts/gates/cm_beta.sh\ttoo-slow-for-sweep\tfixture gate that is deliberately not registered\n' > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A16 gate_coverage fully-bound tree -> exit 0 (PASS)" "$RC" "0"
+case "$OUT" in *'AUDIT|gate_coverage|PASS|0|2'*) ok "A16 reports PASS over 2 gate scripts" ;; *) bad "A16 PASS line wrong: $(printf '%s' "$OUT" | tail -1)" ;; esac
+
+# A17 (§1.1 mutation): a gate in NEITHER file -> FAIL, and it is named
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_orphan.sh"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A17 an unbound gate -> exit 1 (FAIL), never a silent pass" "$RC" "1"
+case "$OUT" in *cm_orphan.sh*) ok "A17 names the unbound gate" ;; *) bad "A17 did not name the orphan gate" ;; esac
+
+# A18: an unregistered declaration for a file that does not exist -> FAIL (a
+# stale claim narrows the census while looking like diligence)
+cvg_root
+printf 'scripts/gates/cm_ghost.sh\ttoo-slow-for-sweep\trow for a file that was deleted\n' > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A18 stale unregistered row -> exit 1 (FAIL)" "$RC" "1"
+case "$OUT" in *cm_ghost.sh*) ok "A18 names the stale row" ;; *) bad "A18 did not name the stale row" ;; esac
+
+# A19: a class outside the closed set -> configuration error (exit 4), never a
+# silent skip: an unjustified omission must not read as a classified one.
+cvg_root
+printf 'scripts/gates/cm_beta.sh\tbecause-i-said-so\tno real class\n' > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_beta.sh"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A19 unknown coverage class -> exit 4 (configuration error)" "$RC" "4"
+
+# A20: the REAL tree is fully bound — the live instance of the defect this
+# audit was written for (252 of 372 gates unregistered before, 0 unclassified after)
+OUT="$(bash "$LIB" gate_coverage --root "$ROOT" --quiet 2>&1)"; RC=$?
+expect_eq "A20 the real tree has every gate bound -> exit 0" "$RC" "0"
+case "$OUT" in *'AUDIT|gate_coverage|PASS|0|372'*) ok "A20 passes over all 372 gate scripts" ;; *) bad "A20 unexpected census: $(printf '%s' "$OUT" | tail -1)" ;; esac
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

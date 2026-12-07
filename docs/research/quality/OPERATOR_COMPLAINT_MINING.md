@@ -1,7 +1,7 @@
 # Operator Complaint Mining — Corpus 4 (Claude Code session transcripts)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-07-22 |
 | Last modified | 2026-07-22T21:20:00Z |
@@ -94,7 +94,7 @@ Commands: pass-2 extractor `extract_op_prompts.py` (walks both stores, skips
 `complaints.tsv` beside this file (91 classified rows, redacted).
 
 | Measure | Value |
-|---|---|
+| --- | --- |
 | JSONL files walked (both stores, full depth) | 16,555 |
 | Files in operator extraction (subagent transcripts excluded) | 9,843 |
 | **Operator-channel prompts (the entire real operator voice)** | **2,039** |
@@ -128,7 +128,7 @@ network 1, boot_flash 1, device_stability 1, other(toolkit) 1. Grouping by
 DEFECT FAMILY rather than tag — the form that maps onto the tracker:
 
 | Defect family | Operator-experienced report occasions (dated) | Tracker ids in the family (measured) | Recorded reopen events for the family |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Video/subtitles routed to WRONG display (2nd-display enforcing) | ≥5: 2026-05-29 ("subtitles are still being played on 1st display"), 07-16 ×4 (ATM-787/790/792/793/794 sources), 07-17 ("first video clip … played on primary display instead of 2nd"), 07-21 ×2 (ATM-809 YouTube no picture, ATM-814 Kinopoisk) | ≥8: ATM-352, ATM-239, ATM-277, ATM-787, ATM-790, ATM-793, ATM-794, ATM-809, ATM-814 | 6 (ATM-352 ×2 on 06-09, ATM-277 ×4 on 07-09..14) — all `by='AI'` |
 | Audio output switching | ≥3: 05-28 ("5.1 movies … as stereo"), 07-16 (switch dialog hangs, endless spinner), 07-17 (re-raise) | ≥7: ATM-306, ATM-346, ATM-361, ATM-451, ATM-474, ATM-789, ATM-799 | 2 (ATM-346 ×2 on 06-09); ATM-346 sits in status `Reopened` since then |
 | 4K local playback glitch | 3: 05-28 (VLC/MPV compare), 06-09 (FIND-10), 07-16 (ATM-800) | ≥2: ATM-351, ATM-800 | 2 (ATM-351 ×2) |
@@ -213,7 +213,7 @@ The operator's lived words map onto the forensic causes — and name two the
 taxonomy does not cover:
 
 | Operator's words (verbatim, dated) | PC mapping |
-|---|---|
+| --- | --- |
 | "Wasnt all this tested before the release!?!" (07-22, toolkit) | **PC-2 / PC-7** — absence of verification indistinguishable from verification; guards never run where the defect lives |
 | "we have not fixed something properly!" (07-16, 0.0.7 crash-loop) | **PC-3** — source/artifact green read as done |
 | "its flash didn't take (came back on the old Jul-9 build)" (07-14, quoted agent admission the operator escalates) | **PC-3** at the ARTIFACT→RUNTIME seam (the §11.4.200 deploy-verify class) — validated work never reached the device |

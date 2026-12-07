@@ -1,7 +1,7 @@
 # live_artifact_probe.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T18:33:34Z |

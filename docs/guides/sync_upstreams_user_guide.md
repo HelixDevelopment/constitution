@@ -1,7 +1,7 @@
 # Sync-all-upstreams user guide — keep a project and every submodule current, fast-forward only
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-16T23:30:00Z |
@@ -116,7 +116,7 @@ line). They run `--check` only and are **not installed** by anything: copying th
 ## Reading the result
 
 | Exit | Verdict | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `CURRENT` / `APPLIED` | Everything is on its upstream main (after `--apply`: everything that could move, moved). |
 | 3 | `UPDATES-AVAILABLE` | Something is behind and nothing else needs you. Run `--apply`. |
 | 4 | `ATTENTION` | Something needs a human: diverged, ahead, dirty, unreachable remote, a pin not on main, root not on main, a symbolic link or a file where a submodule should be (`pin-not-a-directory`), a submodule left on its branch (`kept-on-branch:…`), an ignored file the move would overwrite, a submodule moved on its own branch (modified gitlink), a branch deleted upstream, a staged pin (`gitlink-staged:…`), a write a re-check refused (`write-blocked:…`), a gitlink path that is unsafe or leads outside its parent. |

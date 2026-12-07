@@ -1,7 +1,7 @@
 # Review: fixu round 3, CON-099 slice only (§11.4.209 independent re-review)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -28,7 +28,7 @@
 - [11. Not done, or limited](#11-not-done-or-limited)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Date | 2026-11-06 |
 | Reviewer | independent subagent, model `claude-opus-5-5` (Opus). The dispatch asked for `xhigh`; the effort cannot be read from inside the agent (§11.4.231(F.2)), so it is not claimed |
 | Input | `S/fixu3/fixu3.bundle`, sha256 `1e1c65198e2e46f8bfaf7de9b94b5c869b0312118d4e023b24e85d580521fe64` (re-measured, matches), incremental over `351fe277` |
@@ -42,7 +42,7 @@
 ## 1. Verdict
 
 | Unit | Verdict | Open findings |
-|---|---|---|
+| --- | --- | --- |
 | `ec047648`, CON-099 test fix (F099-2, F099-3) | **GO-with-follow-ups** | F099-4, F099-5, F099-6, F099-8 (minor, test-instrumentation), F099-7 (minor, process-doc), nits N099-1..N099-6 |
 | `ec047648`, manifest row + guide census | GO | none (one pre-existing stale note, N099-7) |
 | `5dc6097e`, tracker | GO | nits N099-8..N099-10 |
@@ -54,7 +54,7 @@ Both prior findings are closed. I checked each one RED then GREEN on the same co
 The same command (the author's harness `test_precheck_slicer_c2a_mutants.sh`) runs against three versions of the test, using `C2A_TEST_UNDER`:
 
 | Test version | Result | rc | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | head `ec047648` | ok 5 / NOT ok 0 | 0 | `ev/mut_head.out` |
 | `6ec2a72b` (the round-2 version, F099-2/3 present) | ok 1 / NOT ok 4 | 1 | `ev/mut_old_6ec2a72b.out` |
 | `19b86795` (earlier) | ok 1 / NOT ok 4 | 1 | `ev/mut_old_19b86795.out` |
@@ -69,7 +69,7 @@ My results match the author's (`docs/qa/fixu3_round3/f099/mutants_RED_old_test.o
 Driver: `scripts/scen.py`. Each scenario runs a scratch copy of `scripts/fastcycle`. Rows marked "stub" are gate-logic stubs (§11.4.289(C)(2)); every other row runs the real pack. Results: `ev/scen_head.tsv`.
 
 | Scenario | What it does | Expected | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R0 | real pack, normal env | PASS | PASS 16/0 |
 | R1 | real pack, shellcheck off PATH | SKIP+PASS | SKIP+PASS 15/0 |
 | R2 | real pack, no session bus (the full-suite default) | FAIL (blind leg, CON-117) | FAIL `parse=True shellcheck=NO` |
@@ -97,7 +97,7 @@ Removed defect: the author's M2 covers this case. I also checked the B2 self-che
 Generator: `scripts/mk_test_mutants.py`. Each replacement must match exactly once, and each one did. Mutant files: `ev/tm/`. Harness runs: `ev/harness_TM*.out`. Scenario kills: `ev/scen_mutants.tsv`.
 
 | Mutant | Change | Author's harness | Killed by (reviewer scenario) | Equivalent on real pack output? |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | TM1 | drop the `command -v` cross-check | **survives 5/0** | P1 (real pack), S5 | no |
 | TM2 | drop the file match | **survives 5/0** | S2 (stub only) | yes on today's real pack |
 | TM3 | drop the `files_linted > 0` check | **survives 5/0** | S3 (stub only) | yes on today's real pack |
@@ -184,7 +184,7 @@ The harness installs `trap cleanup EXIT` only. Under `sh` (dash), SIGTERM does n
 The class is a substring or carrier match standing in for a structured fact. I grepped every substring and `grep` match in `test_precheck_slicer_red.sh`. The negative needle `zzq_no_such_token_qq` gives 0.
 
 | Line | Match | Carrier risk | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 177, 182 | `grep -qF` on the gate's stderr | text from the gate's own argparse/refusal | low, outside this slice |
 | 258 (B1) | `grep -qi 'syntax error'` on `sh -n` stderr | `sh -n` prints only its own error | sound |
 | 287 (B2) | `grep -q SC2086` on shellcheck stdout | fixture comments mention SC2086, but shellcheck does not echo them (defect-removed run: 0 hits; real: 2) | sound, measured |

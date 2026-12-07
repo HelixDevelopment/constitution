@@ -1,7 +1,7 @@
 # cm_jev_detection_mutation_test.sh — the §1.1 proof that `CM-JEV-DETECTION` catches a fabricated detection record
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:14:00Z |

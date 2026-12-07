@@ -1,7 +1,7 @@
 # Independent review: landing commit e389b069 (CON-402 gitenv vehicle onto main e90d4aea)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -19,7 +19,7 @@
 - [Not checked](#not-checked)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewer | independent review subagent, model Claude Opus 5.5 (claude-opus-5-5); effort UNKNOWN (not reported on this dispatch path) |
 | Date | 2026-11-15 |
 | Scope | only what the landing added beyond the reviewed vehicle head fd799642 (vehicle base bcac0882), plus its integration with main e90d4aea (CON-401) |
@@ -30,7 +30,7 @@
 ## Findings
 
 | Id | Severity | finding_layer | Minor-class | Summary |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | F1 | important | process-doc | yes (process-doc layer, §11.4.276(G.2)) | The landing silently dropped reviewed vehicle content: the paragraph of `docs/guides/full_suite_runner_guide.md` that documents the gate CM-FULL-SUITE-MANIFEST-COMPLETE (how to regenerate rows, what the gate judges, exit codes 0/1/2/3, the control needles, the clearing of ambient git variables, `tests/test_full_suite_manifest_gate_git_env.sh`, the mutation test, why it exists). Present at fd799642, absent at e389b069; not declared in the commit message, which lists the guide only as "census synced". |
 | F2 | minor | process-doc | yes | Commit message: "Vehicle-only paths ... equal fd799642 byte for byte ... (proof in the landing pack README)". The landing README contains no such proof (no file list, no command, no output). The claim itself holds (independently checked, below), but its cited evidence does not exist. |
 | F3 | minor | process-doc | yes | Landing README: "the mutation suite result is in the landing commit message". The commit message carries no result for `tests/security/test_security_scripts_mutations.sh`, a file the landing edited. The run is unrecorded. |
@@ -126,7 +126,7 @@ a follow-up item.
 ### Claim 4: re-runs
 
 | Check | Tree | Result |
-|---|---|---|
+| --- | --- | --- |
 | `python3 scripts/validation/git_env_class_census.py` | e389b069 | rc 0, PASS members=629 hermetic=490 exempt=139 unscrubbed=0 |
 | `bash scripts/run_full_suite.sh --verify-manifest` | e389b069 | rc 0, census total=936, RESULT: MANIFEST-OK |
 | `sha256sum -c` in the four packs | e389b069 | all rc 0 |
@@ -140,7 +140,7 @@ Sentinel runs (own design: tool copied from docs/qa/gitenv_class_2026_11_14/tool
 via GITLEAKS, SCRATCH per run):
 
 | Label | Tree | Script | Mode | rc | Sentinel |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | hss_main_git_dir | e90d4aea | scripts/security/history_secret_scan.sh | GIT_DIR | 0 | CHANGED (needles written into the caller repo; reported "control OK", findings=0) |
 | hss_main_both | e90d4aea | same | GIT_DIR+GIT_INDEX_FILE | 0 | CHANGED |
 | hss_main_git_index_file | e90d4aea | same | GIT_INDEX_FILE | 0 | UNCHANGED (the script writes no index) |
@@ -158,7 +158,7 @@ runs were repeated with `env -u OUT`; only the repeated runs are reported.
 Own census mutants (on the `mut` clone, working tree only, restored after each):
 
 | Mutant | Change | Census | Caught |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1 | scrub line of history_secret_scan.sh moved below `trap`/`fail()` | FAIL, UNSCRUBBED line 55 | yes |
 | M2 | scrub line moved below the first `git clone` | FAIL, UNSCRUBBED line 97 | yes |
 | M3 | scrub removed and a `no-git-execution` row added for history_secret_scan.sh (a file that runs git writes) | FAIL, unscrubbed=1 | yes |

@@ -1,7 +1,7 @@
 # cm_dependency_pointer_preflight_fail_closed_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:45:00Z |
@@ -60,7 +60,7 @@ Exit `0` iff all assertions pass, printing `MUTATION PAIR VALID`.
 ## What is asserted
 
 | Case | Class | Expectation |
-|---|---|---|
+| --- | --- | --- |
 | golden-good: real initialised aligned pointer | baseline | gate **PASSES** |
 | MUTATION A: submodule content present, `.git` removed | **condition** | gate **FAILS** |
 | MUTATION B: checkout HEAD drifted from the recorded gitlink | **condition** | gate **FAILS** |

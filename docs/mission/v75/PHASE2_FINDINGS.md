@@ -1,7 +1,7 @@
 # Phase 2 — Consolidated discovery findings (5 of 9 lanes returned)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:45:00Z |
@@ -44,7 +44,7 @@ read a checked-in file that nothing regenerates.** A stale ledger and a clean tr
 to them. This is exactly the shape §11.4.201(6)–(8) forbids, and it was live on main.
 
 | Gate | What it *claims* to assert | What it actually reads | Measured |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `cm_zero_findings_monotone_ratchet.sh` | tree has ≤ ceiling findings per class | the **checked-in ledger** | BREACH **+602** total |
 | `tests/test_type_coverage.sh` (§11.4.27) | each test type is COVERED | the **manifest's text** | `tests/ddos/test_ghost.sh` (nonexistent) → `ddos 1 COVERED ok` |
 | `cm_readme_badges_match_computed.sh` | README row == machine row | correct, but the README row was **one commit stale** | FAIL C2 → **fixed, now PASS** |
@@ -53,7 +53,7 @@ to them. This is exactly the shape §11.4.201(6)–(8) forbids, and it was live 
 ### 1a. Zero-findings ratchet — breached +602, and never wired
 
 | class | ceiling | gate reads (ledger) | actual sweep | state |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `todo_fixme_placeholder` | 137 | 137 | **151** | **+14** |
 | `gap` | 177 | 177 | **594** | **+417** |
 | `danger_zone` | 16 | 16 | **172** | **+156** |
@@ -97,7 +97,7 @@ README ships in"* and names `compute_badges.sh --facts` as the re-derivation pat
 disagrees with the table on 9 of 11 rows.
 
 | README line | claim | measured | verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 127 | release `v72.2` (2026-10-30) | `v73.8` (2026-12-04) | FALSE |
 | 128 | canon r96, 13,092 lines, 2,243,968 B | r99, 13,522 lines, 2,386,135 B | FALSE |
 | 129 | 315 anchors | 316 | FALSE |
@@ -120,7 +120,7 @@ gates have a code reference. The lies are confined to numbers and self-authored 
 ## 3. Tests that cannot catch the bug (six, five proven by execution)
 
 | # | file | why it cannot fail | proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | `tests/test_type_coverage.sh` | validates manifest text, not tests | see 1b |
 | F2 | `tests/pi-constitution/test_security.sh:66` | `ok "pi.exec call sites: $SHELL_RUN (all use array args)"` prints `ok` for **any** count, including 0 | the security property is asserted by no assertion |
 | F3 | `tests/pi-constitution/test_security.sh` S1–S5 | five `if [ -f … ]` blocks with no `else` — assertions vanish with the artefact | stub repo without the plugin: `security: PASS 2 FAIL 0`, `EXIT=0` |
@@ -141,7 +141,7 @@ missing member (127 → `failed+=`).
 ## 4. Documentation that lies (the specific, actionable ones)
 
 | doc:line | claim | reality |
-|---|---|---|
+| --- | --- | --- |
 | `docs/guides/shell_instrument_footguns.md:134` | `scripts/testing/sync_all_markdown_exports.sh` **exists** and was run | never existed; `git log --diff-filter=D` confirms it was never deleted. The doc's own subject is "an absence reported without a control needle" |
 | `docs/guides/setup_script.md:204` | `scripts/doc_revision_bump.sh` **does not exist in this tree** | `scripts/testing/doc_revision_bump.sh` exists, 25,137 B, executable |
 | `docs/guides/gate_system_guide.md:181` | "only 4 of 224 gates have a companion doc" | 470 `docs/scripts/cm_*.md` exist for 231 gates; the batch landed the same day |
@@ -162,7 +162,7 @@ the ratchet. **None has a tracker item** — searched all 621 items for their id
 0 matches.
 
 | file:line | what is unbuilt | note |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/fastcycle/gates/verdict_cache.py:87` | VC-003 full admission rule | stub owned by `T068`, which exists nowhere in `specs/` or the tracker |
 | `scripts/fastcycle/verify/plan_struct_check.py` (6 sites) | FR-003 coverage, citation-TARGET existence, heading-reformat/line-MOVE detection, EvidencePath per cause | a gate asserting less than it claims |
 | `scripts/jev/jev-place.sh:523` | §11.4.291(A.1) waiver / attestation override | **a constitution-anchored capability, unbuilt** |
@@ -222,7 +222,7 @@ operator text. Recorded as `UNCONFIRMED`, not guessed.
 ## 8. Ranked fix queue (highest value first)
 
 | # | item | why it ranks here |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Wire `zero_findings_sweep.sh` into pre-build; regenerate ledger; re-baseline downward | makes every "zero findings" claim earned; +602 is the true gap |
 | 2 | Fix `test_type_coverage.sh` to assert path existence + observed-RED | it is the §11.4.27 gate; it currently certifies fiction |
 | 3 | Implement `CM-DOC-REVISION-HEADER-PRESENT` | mandated gate has no code, which is why 12 headers are stale |
@@ -246,7 +246,7 @@ what makes it credible: **slicing sorted file paths does not collect operator pr
 disagreed on the number, so I measured it directly with a full census of the session directory:
 
 | Measure | Value |
-|---|---|
+| --- | --- |
 | `*.jsonl` under the session dir | **275** |
 | MAIN sessions (no `parentSession` key) | **102** |
 | subagent `run-0` transcripts | **173** |
@@ -289,7 +289,7 @@ row. There is no regex, no implementation check, no carrier guard, no corpus che
 unlike classes 5, 6 and 10, which all carry carrier guards.
 
 | bucket | count | share |
-|---|---|---|
+| --- | --- | --- |
 | phantom — name is not a gate in the corpus at all (line-wrap fragments) | 22 | 3.7% |
 | **implemented** — self-identifying, executable, mutation-tested script on disk | **10** | 1.7% |
 | mention-only — real gate name, appears only as a comment or another gate's reference | 39 | 6.6% |

@@ -1,7 +1,7 @@
 # cm_production_readiness_tracker_present.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:21:10Z |

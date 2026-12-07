@@ -1,7 +1,7 @@
 # cm_codegraph_single_writer.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:30:00Z |

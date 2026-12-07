@@ -1,7 +1,7 @@
 ## Table counts
 
 | table | B rows | V rows | T rows | L rows | V-B added | V-B removed | V-B changed | L-T added | L-T removed | L-T changed |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | doc_segments | 263 | 307 | 263 | 307 | (engine-written) | (engine-written) | (engine-written) | (engine-written) | (engine-written) | (engine-written) |
 | firebase_metadata | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | item_history | 509 | 623 | 509 | 623 | (engine-written) | (engine-written) | (engine-written) | (engine-written) | (engine-written) | (engine-written) |
@@ -17,7 +17,7 @@
 ## Items the vehicle changed or added, and where they landed
 
 | vehicle id | landed id | kind | content columns changed in V (against B) | content columns of L that differ from V |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CON-046 | CON-046 | base item changed | body_md, description, reproduction_state, reproduction_updated_at, reproduction_updated_by | none |
 | CON-243 | CON-243 | base item changed | body_md, current_location, description, status | none |
 | CON-262 | CON-262 | base item changed | body_md, description | none |
@@ -69,7 +69,7 @@
 ## Target items the landing changed
 
 | id | content columns changed (L against T) | changed in V too |
-|---|---|---|
+| --- | --- | --- |
 | CON-046 | body_md, description, reproduction_state, reproduction_updated_at, reproduction_updated_by | yes |
 | CON-243 | body_md, current_location, description, status | yes |
 | CON-262 | body_md, description | yes |

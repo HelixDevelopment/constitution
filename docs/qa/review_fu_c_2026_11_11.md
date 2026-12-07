@@ -1,7 +1,7 @@
 # Independent review: follow-up bundle fu_c (CON-186..CON-191) on main fc57ad0c
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -42,7 +42,7 @@ The bundle's ref is `HEAD`, not `fu_c`; the branch has to be named on fetch. The
 ## Checks run this session
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `bash tests/test_run_full_suite.sh` on fu_c | `passed=280 failed=0`, rc 0 (3m44s) |
 | **RED**: main's tests + the bundle's F47d (Y3) and F47e (Y1) rows, `test_run_full_suite_mutations.sh F47d F47e` | `ok baseline`, `SURVIVED F47d`, `SURVIVED F47e`, `SUMMARY mutants=2 killed=0 survivors=2`, rc 1. This reproduces the reviewer's measurement that the author marked UNCONFIRMED |
 | **GREEN**: the bundle's suite, `... F47d F47e Z1 Z2 Z6 Z7` | `ok baseline`, `killed F47d (2)`, `killed F47e (1)`, plus my mutants below; `SUMMARY mutants=7 killed=7 survivors=0`, rc 0 |
@@ -57,7 +57,7 @@ The bundle's ref is `HEAD`, not `fu_c`; the branch has to be named on fetch. The
 ## Own mutants (§11.4.194(6)(d)) on `check_known_open`, run against the bundle's suite
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | Z1 | `if stale:` -> `if stale > 1:` (a single stale row reads KNOWN-OPEN) | killed (2 failing checks) |
 | Z2 | the lookup also matches `ATM-5`, ordered last (an unknown id resolves to an open item) | killed (4) |
 | Z6 | `elif r[1] != "Issues":` -> `... and r[0] != "Queued":` (closure decided by status text for a Queued item) | killed (1); only the new ATM-10/Archive row can catch this one |

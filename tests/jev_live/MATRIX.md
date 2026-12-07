@@ -1,7 +1,7 @@
 # Jev live test matrix (J-07)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T15:42:46Z |
@@ -26,7 +26,7 @@ Verdicts: PASS, FAIL, SKIP(reason), EXPECTED-RED, FLIPPED-GREEN. The runner exit
 ## Test types
 
 | Type | Test ids | Class |
-|---|---|---|
+| --- | --- | --- |
 | unit | unit.risk_floor, unit.kill_switch, unit.fail_open | GATE-LOGIC |
 | integration | integ.ranking, integ.cma_jev_env, integ.local_detected | LIVE / LIVE / LIVE (flipped: real sync registers priority-10 jev-local) |
 | e2e | e2e.live_decision, e2e.hosted_never_enforces, e2e.dangerous_flagged | LIVE |
@@ -50,7 +50,7 @@ K = key {present, placeholder, absent}; M = mode {shadow, enforce(local only)}.
 Hosted endpoints are clamped to shadow by the gate (§11.4.279), so enforce is only meaningful for a local endpoint.
 
 | Cell | Coverage |
-|---|---|
+| --- | --- |
 | TS ok, key present, shadow | LIVE: e2e.live_decision, contract.systemone, perf/scale/stress |
 | TS ok, any hosted endpoint, enforce requested | LIVE: e2e.hosted_never_enforces (clamped to shadow) |
 | TS down (connection refused) | LIVE: chaos.unreachable, unit.fail_open (fallback=unreachable) |

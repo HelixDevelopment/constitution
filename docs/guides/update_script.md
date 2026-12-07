@@ -1,7 +1,7 @@
 # update.sh user guide — rebase-based recursive update of the constitution and all its submodules
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-03T21:55:00Z |
@@ -125,7 +125,7 @@ instructions, and a `RESULT:` line with counts and elapsed time. Colour and icon
 ## Policy per repository
 
 | Repository | What happens |
-|---|---|
+| --- | --- |
 | The `--root` repository | Treated as own-org. Rebased onto the upstream of its branch; a detached HEAD follows `main` (then `master`). |
 | Own-org submodule (declared URL names an own org, see below) | Same: advances to latest upstream `main`, local commits rebased on top (§11.4.288). |
 | Third-party submodule | Only moved to the commit the parent records (its pinned ref); never to upstream; local changes or commits are left alone (`SKIPPED`). |
@@ -151,7 +151,7 @@ A submodule that is already checked out is always processed.
 ## Flags
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--root DIR` | Repository to update. Default: the checkout that holds the script. Must be the top of a repository. |
 | `--dry-run` | Print the plan from refs already present. No fetch, no lock, no snapshot, no change. A rebase or a dirty tree is verified in a temporary worktree whose new objects go to a temporary object directory (no object is written to your repository, not even by the `merge-tree` check of a local merge commit; hooks and rerere are off), so `WOULD-REBASE` / `WOULD-UPDATE` means the real run would succeed on the same refs. Run `git fetch` yourself first if you want it to see new upstream commits. |
 | `--no-fetch` | Do not contact any remote; use the remote-tracking refs already present, and do the update. |
@@ -175,7 +175,7 @@ repository or inject configuration (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Every repository updated or already current. **A `SKIPPED` does not fail the run**: an operation in progress, unmerged files, a held `index.lock`, a detached HEAD that would need a rebase, a third-party pin left where it is, a submodule left uninitialised, or — this is deliberate (review round 2, residual 2) — **an uncommitted edit to a file marked `assume-unchanged`**. In every one of those cases the run itself completed and that repository was **not touched**, and nothing was claimed to have been kept that was not kept. `exit 1` stays reserved for `FAILED`, a step the script could not decide or complete, so `exit 0` answers "did the run complete", **not** "is everything current": a caller that must know whether a *specific* repository is current reads its progress line or the `RESULT` counts (`skipped=`), never the exit code. |
 | 1 | At least one `FAILED` (all remotes unreachable, rebase could not start, a git read that decides the step failed, …) and no conflict. |
 | 2 | Usage error. |
@@ -339,7 +339,7 @@ set aside and could not put back is in `git stash list` (`update.sh: autostash` 
 ## Overlap with the other tools (audit, 2026-12-01)
 
 | Tool | Contract | Relation to `update.sh` |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/update_constitution.sh` | Consumer project updates its constitution submodule to the newest release tag or `main` by **fast-forward only**; refuses on local changes, unpushed commits or divergence; stages the gitlink; runs the hook. Pinned by 4 installer gates and `tests/install/test_updater.sh`. | Different contract (no rebase, no local work). **Kept unchanged**: forwarding it to `update.sh` would silently change its guarantees (§11.4.122). Use it to move a project to a release tag; use `update.sh` to follow upstream with local work. **The two must not run on the same project at the same time**: they use different locks (`update_constitution.sh` locks `<git dir>/helix-constitution-install.lock`, `update.sh` a file in its state directory). |
 | `scripts/sync/sync_all_upstreams.sh` | Fetch every remote at every depth and report; `--apply` fast-forwards only, never rebases or writes a snapshot. | Complementary read/report engine (`--check`). `update.sh` shares its discovery idea but must rebase, so it has its own walker. |
 | `scripts/setup.sh` | One-time hook wiring; optional `--sync-upstreams`. | Unrelated; does not update. |

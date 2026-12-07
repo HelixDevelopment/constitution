@@ -1,7 +1,7 @@
 # Sync-all-upstreams design — fetch every remote of a project tree, fast-forward only
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-11-12 |
 | Last modified | 2026-11-13T20:26:13Z |
@@ -35,7 +35,7 @@ every supported type, live and deterministic, with machine-produced evidence.
 ## What exists (inventory, measured on 02c10935)
 
 | Mechanism | What it does | What it does NOT do |
-|---|---|---|
+| --- | --- | --- |
 | `install_upstreams.sh` (+ `upstreams/*.sh`) | Configures every declared upstream as a git remote (§11.4.36); naming by URL (§11.4.111). | Fetch or integrate anything. |
 | `scripts/install_constitution.sh` | Interactive (`/dev/tty`) or `--non-interactive` first-time install / update of the constitution submodule; runs `setup.sh`; gate `CM-INSTALLER-NO-PUSH-NO-FORCE` holds it to an allow-list. | Touch any other submodule or the project's own remotes. |
 | `scripts/update_constitution.sh` | Fetch + fast-forward-only update of the constitution submodule only; stages the gitlink; runs the post-update hook. | Any other submodule, nested submodules, the project root. |

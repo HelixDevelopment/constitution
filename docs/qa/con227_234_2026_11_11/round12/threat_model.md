@@ -1,7 +1,7 @@
 # CON-234 class, round 12: the network-spawn gate becomes default-deny by syntax
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Round | 12, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO); fresh fixer instance |
 | Review answered | the round-11 review (NO-GO; F1 IMPORTANT, F2 minor, F3 nit), reviewer scratch file `review_fix227_r11.md` |
 | Base | `fed933c0` (round 11) |
@@ -25,7 +25,7 @@
 ## 1. What the round-11 review found, and the round-12 answer
 
 | Id | Finding | Answer | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | `netgate` was not default-deny. It kept only the command words `shutil.which()` found on the checking host and found command positions with a regular expression, so a quoted, escaped, path or redirection-prefixed command word, a trap string, `coproc`, `alias`, `command -p` and every program absent on the host passed; RM30b survived every suite, RM31 and RM32 passed the gate and the lint (only the tag suite's runtime census caught them), RM34 passed the tag suite | the gate is replaced by a recursive-descent bash parser and a classifier that decide by syntax alone, with no lookup on the host (section 2); the census lint uses the same parser; the class inventory (`class_inventory.md`) has 9 classes and 127 must-find controls plus 11 must-pass controls; case C53 runs the gate in the tag, derive and publish suites, so an added network line dies in the suite of the script it is added to | `red_r11_netgate*.txt`, `green_r12_netgate*.txt`, part 2c of the channel suite, the mutant tables |
 | F1 (record) | the round-11 README (lines 37-38 at `fed933c0`) and threat model (lines 16 and 53 at `fed933c0`) call the round-11 gate default-deny | dated correction notes in both round-11 files; the fed933c0 commit message has the same overstatement and is corrected in `README.md` section 6 (a commit message is never rewritten, §11.4.113) | `../round11/README.md`, `../round11/threat_model.md` |
 | F2 | RM20 survived: a locale modifier not on the closed list was not tested | K9 R12 F2 in the redact suite: `en_US.UTF-8@zztoken11` and a 32-character lower-case modifier must be dropped; RM20 is adopted with the pattern `R12 F2` | redact suite runs, RM20 in the mutant table |
@@ -98,7 +98,7 @@ models. Total: 138 controls, 127 that must be a finding and 11 that must pass.
 ## 5. Evidence classes (§11.4.289)
 
 | Evidence | Class | What it shows |
-|---|---|---|
+| --- | --- | --- |
 | `sshd_probe_green_round12.txt` | LIVE | the round-11 probe, re-run on this tree: two throwaway sshd on 127.0.0.1, 18 configurations each, 36 CLEAN, 0 LEAK, 0 BLIND |
 | `suites_run1.tsv`, `suites_run2.tsv` | UNIT/fixture | the six suites, twice, with identical results |
 | `red_r11_*.txt`, `green_r12_*.txt` | gate logic | the gate on the reviewer's fixtures and added-line mutants, RED on the round-11 gate, GREEN on round 12 |

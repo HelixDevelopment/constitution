@@ -1,7 +1,7 @@
 # `scripts/post_update_hook.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-04T23:12:56Z |

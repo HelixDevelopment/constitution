@@ -1,7 +1,7 @@
 # cm_tracked_symlink_not_absolute_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:10:00Z |

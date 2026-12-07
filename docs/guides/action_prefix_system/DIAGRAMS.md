@@ -1,7 +1,7 @@
 # Action-Prefix System — Diagrams
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-06-09 |
 | Last modified | 2026-12-05T01:15:48Z |

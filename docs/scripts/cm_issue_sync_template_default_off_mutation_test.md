@@ -1,7 +1,7 @@
 # cm_issue_sync_template_default_off_mutation_test.sh — the §1.1 proof that the issue-sync template cannot default to live
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:27:00Z |

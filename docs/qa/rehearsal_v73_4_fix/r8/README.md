@@ -1,7 +1,7 @@
 # CON-PENDINGpvl8 round 8: the checker reads characters and comments as a person and a browser read them
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Item | CON-PENDINGpvl8 (placeholder id; tracker item CON-521 on main; earlier commits call it CON-423, which collides with main's unrelated CON-423) |
@@ -39,7 +39,7 @@ The user guide is [docs/guides/provisional_verification_line_guide.md](../../../
 RED is the r7 checker; GREEN is the r8 checker; each pair was run with the same command.
 
 | Finding | RED (on r7) | Fix | GREEN (on r8) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 HTML5 comment ends | `red/probe_bang_on_r7.txt`: the reviewer's 4 hiding bodies accepted (and the plain-comment control); `red/f1_suite_rows_on_r7.txt`: `F1ROWS rc=0 accepted=CON-016,CON-022,CON-023` | every comment is raw HTML | `green/probe_bang_on_r8.txt`: all 6 refused (the plain-comment control is a listed false refusal); `green/f1_suite_rows_on_r8.txt`: `accepted=CON-016 refused=CON-022,CON-023`; suite P2 rows CON-022 and CON-023; `api_r8` CON-971, CON-972 |
 | F2 invisible characters in a label | `red/probe_near_on_r7.txt`: 9 accepted (the plain and ZWJ controls refused) | `fold()` from ICU (THE NEAR RULE) | `green/probe_near_on_r8.txt`: 14 refused; `api_r8` CON-973, CON-974, CON-977, CON-978; suite P11 `probes_r7` |
 | F3 the reader model | `red/probe_class_r8_on_r7.txt`: "F3 GFM footnote def before line" and "F11 GFM table delimiter after line" accepted | the GFM reading; the footnote rule | `green/probe_class_r8_on_r8.txt`; `api_r8` CON-982, CON-983, CON-989; blockstate contexts `fn-def`, `gfm-setext-table`, suffix `table-delim` |

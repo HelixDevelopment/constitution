@@ -1,7 +1,7 @@
 # con118_persistent_launch_user_bus_live
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:25:00Z |

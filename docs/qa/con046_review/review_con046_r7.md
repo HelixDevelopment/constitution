@@ -1,7 +1,7 @@
 # CON-046 review, structural round CON-108 (round 1 of a fresh budget; 7th review overall): uncommitted working tree
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -27,7 +27,7 @@
 - [16. Evidence (R = `S/rv046r7.tMNcDq`, S = the session scratchpad of the dispatch)](#16-evidence-r-srv046r7tmncdq-s-the-session-scratchpad-of-the-dispatch)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | **No new bundle exists.** The structural agent left its work UNCOMMITTED in the scratch clone `S/con046r7.M4TsIX/repo` (branch `vehicle/con046r7`, HEAD `bdc3ac43`; the index still holds the round-6 files, the working tree holds the round-7 files). I froze the four files (section 1). The last bundle reviewed is `con046_r6.bundle`, head `349f9a124bce64dbe294a4129772ed68740d8ad4`, sha256 `227f9c1d2b80c7d57534d190cef5d88df61b6ef0c47de7696cf5de8b85e49cfa` (round 6) |
 | Reviewer | independent review agent (§11.4.142 / §11.4.209), model claude-opus-5-5. The dispatch did not report the reasoning effort to me, so I do not claim xhigh (§11.4.231(F.2)) |
 | Verdict | **NO-GO.** Four blocking findings. R7-1 (important, source-defect, real behaviour): a true downgrade passes as WARN, exit 0, when the submodule has a commit-graph and an incomplete object store; the header promises BLIND. R7-2 (important, source-defect, proof-of-batch): all three of the inventory's "UNCONFIRMED-equivalent" claims are false, and one of them, the back member of the decide line, fails OPEN on a true downgrade. R7-7 (important, source-defect, proof-of-batch): the suite's verdict depends on the calendar day; a run that crosses midnight reports every later mutant killed, so a real survivor would be hidden. R7-8 (important): the submitted suite is RED on its own subject even on a single day, with 4 equivalence proofs failing and 16 dynamic-lint findings. R7-3 (fresh member-level survivors) also rules out GO-with-follow-ups, because it sits on the proof-of-batch surface (§11.4.276(G.2)) |
@@ -45,7 +45,7 @@ The dispatch said the structural agent finished before a host reboot and its han
 Frozen subject (`R/subject/`, R = `S/rv046r7.tMNcDq`), sha256:
 
 | File | sha256 | Note |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/gates/cm_submodule_pin_not_downgraded.sh` | `1abac16eb810ea7a8057189d1aeaf9e2f181cb7d4ce9f31acfb44545f3c33c83` | 300 lines; header text only changed vs round 6 (CON-083 to CON-109, Unicode category C wording, inventory pointer) |
 | `scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh` | `01c5e3c26a5bd43ddd476e5509425221f8ed3f55097244916e9204647f5a72cb` | 1488 lines; 280 registered mutants / proofs (round 6: 125) |
 | `scripts/gates/cm_submodule_pin_not_downgraded_inventory.tsv` | `66b3e7152d3c8a5686fbe9212d1276a8362e7a26847316ab7a3cf3279c4f10f8` | new, 214 rows; need: both 41, ch 80, fo 46, fr 36, none 11 |
@@ -62,7 +62,7 @@ Safety: every probe of mine runs in its own `mktemp -d` root under my TMPDIR, se
 The author's surviving evidence (`S/con046r7_evidence/`):
 
 | File | sha256 (prefix) | What it is |
-|---|---|---|
+| --- | --- | --- |
 | `redgreen_old_r6_test.log` | `5f532f11...` | RED. The ROUND-6 suite, run on the 13 round-6 reviewer mutants. 12 SURVIVE (V07, V08, V12, V13, V16, V17, V18, V19, V20, V22, V28, V29); only NM1 is killed. This reproduces the round-6 review. |
 | `redgreen_new_test.log` | `54b05903...` | GREEN for the instances. The ROUND-7 suite, filtered to the same 13: `mutants: 13 (killed 12, survived 1)`. V28 survives here because in the full suite it is the `eqp` `eq-V28-...`, not a plain mutant. Filtering also empties the lint's registry (`registered 0`, 341 L4 findings, `BAD lint control needle`), so this file is not a GREEN of the whole suite (R7-6). |
 | `verify_manifest.txt` | `628d12c9...` | `RESULT: MANIFEST-OK`, census total 854, on the vehicle's old base (R7-5) |
@@ -72,7 +72,7 @@ My run of the full round-7 suite (run1, section 4): Part 1's vector is byte-iden
 ## 3. The round-6 findings, closed or not
 
 | Finding | Status | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R6-1 (V22, V17 survive, fail-open) | **instances closed; class recurs** | Killed in run2 (same day): `V22-sub-shallow-unknown-is-complete` and `V17-spent-fileless-kid-ends-scan` (by KV22SUBUNKNOWN and KV17ORDER). The class (a member of a guard with no killing fixture, wrongly marked equivalent) recurs one member to the left on the same decide line: R7-2, I158a / I158b, where one member fails open on a downgrade |
 | R6-2 (nine more survivors) | **instances closed; class recurs** | Killed in run2: V07, V08, V12, V13, V16, V18, V19, V20, V29. V28 is an `eqp` and its proof passes in run2. The class recurs below the lint's granularity: R7-3 |
 | R6-3 (V02, `-h` exit status) | **closed**; sibling recurs as a nit | `KV02HELP=0` is in the vector. The `--help` alternative of the same `case` pattern is unasserted (RV7-05) |
@@ -83,7 +83,7 @@ My run of the full round-7 suite (run1, section 4): Part 1's vector is byte-iden
 ## 4. My runs of the author's suite (frozen subject, unmodified unless stated)
 
 | Run | Scope | When | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | run1 | the full suite, `MUT_JOBS=6` | 2026-11-10 23:10 to 2026-11-11 00:53 (6195 s), **crossed midnight** | exit 1. `mutants: 280 (killed 263, survived 0, equivalent-with-proof 0)`; all 17 eqp mutants reported "the suite kills it, so it is NOT equivalent"; `lint dynamic ... findings 33`; Part 3 right. Log `R/out/run1.log`, sha256 `ef1ad253...` |
 | run2 | `MUT_ONLY` = NM1, the 11 round-6 V mutants, all 17 `eq-` proofs | 2026-11-11 00:53 to 01:04 (637 s), one calendar day | exit 1. `mutants: 29 (killed 12, survived 0, equivalent-with-proof 13)`. All 17 eqp mutants: "whole-suite vector equals the real gate's". Probe level: 13 pass; 4 fail with control = real (`eq-unchanged-entry-dropped` and the three UNCONFIRMED). Log `R/out/run2.log`, sha256 `773a1963...` |
 | run3 | `MUT_ONLY` = the 16 mutants of the non-proof dynamic-lint rows; a scratch copy of the test whose EXIT trap also copies `dirs.tsv` out (the only change, `R/run3/`) | 2026-11-11 01:05 to 01:11 (363 s), one calendar day | exit 0, `mutants: 16 (killed 16, survived 0, equivalent-with-proof 0)`. Directions (`R/out/run3keep/dirs.tsv`): 12 `-` (killed, but no item's exit code changed, so the kill came from a count or message field), 3 `ch`, and `usage-argc-off-by-one` `ch,fr`. The author's lint, extracted unchanged and run three times on this `dirs.tsv` (identical output), reproduces all 16 findings (`R/out/run3_lint16.out`). Log `R/out/run3.log`, sha256 `68f34654...` |
@@ -109,7 +109,7 @@ The header (lines 41 to 43) promises BLIND when "ancestry cannot be decided (a s
 Measured on git 2.53.0 (`R/probes/p_graph_missing.sh`, output `R/out/p_graph_missing.out`, three identical runs). Submodule history A <- M <- T; a commit-graph is written while only A exists (`commit-graph write --reachable`, which is also what `git gc` does by default); the loose object of M is then removed, so the object store is incomplete while both pins exist and the repository is not shallow. The base pins T, A is staged: the truth is a downgrade.
 
 | Shape | gate exit / FAIL / WARN / "cannot be decided" | raw `merge-base --is-ancestor A T` |
-|---|---|---|
+| --- | --- | --- |
 | DOWNGRADE (graph, M missing) | **0 / 0 / 1 / 0**: WARN "DIVERGED", exit 0 | rc **1**, stderr `error: Could not read <M>` |
 | CTL (graph, M present) | 1 / 1 / 0 / 0: FAIL, as it must be | rc 0 |
 | NOGRAPH (no graph, M missing; the suite's MISSINGMID shape) | 2 / 0 / 0 / 1: BLIND | rc 128 |
@@ -125,7 +125,7 @@ Severity **important**, finding_layer **source-defect** (the shipped gate's own 
 The redesign's acceptance (CON-108) says "every equivalent mutant has a passing differential proof", and the lint's dynamic part accepts a `need none` row only once its proof has passed. For the three rows the inventory itself calls "UNCONFIRMED-equivalent", the suite does NOT pass the proof: in run1 the author's own control needle gives the same probe output as the real gate (I021: `[down:1,div:0/1,fwd:0]` on all three gates; I158a and I158b: `[div:0/1,down:1,fwd:0,divmiss:2/0]` on all three), so the eqp check and the lint mark them `did not pass`. That part of the mechanism is honest; this probe uses no dates, so it is not affected by R7-7. What the suite cannot say is whether the claims are true. They are not: each of the three mutants changes the gate's behaviour on an input that the author's probe never feeds:
 
 | Inventory row | Proof (author's probe) | Why the probe is blind | My probe, result (N = 3 identical) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I021 keep-list `GIT_CONFIG_PARAMETERS\|GIT_CONFIG_COUNT) ;;`, need `ch`, proof `eq-UNCONFIRMED-config-params-unset` | `pr_cfgparams`: `core.abbrev`, `diff.ignoresubmodules` through the two channels | inert keys: no key it passes can change a verdict | `R/probes/p_safedir.sh` (real git, no double): a checkout owned by another user (git's own `GIT_TEST_ASSUME_DIFFERENT_OWNER=1`) with `safe.directory=*` given on the command line, the `git -c safe.directory=... commit` shape. Real gate: forward 0, downgrade 1. The eq mutant: **2 / 2** ("not a repository", false BLIND on both). Control without safe.directory: 2 / 2 on every gate |
 | I158a decide `fwd` member, need `none`, proof `eq-UNCONFIRMED-diverged-fwd-member-dropped` | `pr_decide`: real-git shapes only | with real git 2.53 both directions run the same code path, so the two rcs never differ outside {0, 1} | `R/probes/p_decide_oneway.sh`: a gate-logic double (§11.4.289(C)(2)), a `git` wrapper that kills ITSELF with SIGKILL for one `merge-base --is-ancestor` pair (rc 137, the OOM-kill / timeout shape) and passes every other call to the real git. FWDKILLFWD (true forward bump, fwd killed): real **2** BLIND, mutant **0** WARN |
 | I158b decide `back` member, need `none`, proof `eq-UNCONFIRMED-diverged-back-member-dropped` | same | same | DOWNKILLBACK (true DOWNGRADE, back killed): real **2** BLIND, mutant **0** WARN "DIVERGED": **fail-open on a downgrade**. CTL (no kill): 1 on every gate |
@@ -141,7 +141,7 @@ The lint counts a line's members as 1 + its `&&` / `||` joins (shell) or 1 + its
 Probe outputs read `rc/n`: the gate's exit status and the number of matching lines (BLIND lines for `p_safedir`, `WAIVED` lines for ITEM / SELF, help lines for HELP).
 
 | Mutant (gate line, one-line sed) | Inventory row that should own it | Author's full suite with `GATE_UNDER_TEST` | Killing probe, real gate vs mutant (N = 3 identical) | Impact on the shipped behaviour |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RV7-01, line 148: keep-list `GIT_CONFIG_PARAMETERS\|GIT_CONFIG_COUNT)` becomes `GIT_CONFIG_PARAMETERS)` | I021 (one row for both alternatives; its only fr/fo mutant removes the whole keep-list and is the false eq claim of R7-2) | **SURVIVED**, rc 0, 0 BAD lines, 327 s | `p_safedir.sh`, `safe.directory=*` passed through `GIT_CONFIG_COUNT` / `KEY_0` / `VALUE_0` in a foreign-owned checkout: real forward 0/0, downgrade 1/0; mutant forward **2/1**, downgrade **2/1** | false BLIND (exit 2) on every commit made that way; no fail-open |
 | RV7-02, line 148: the same alternation becomes `GIT_CONFIG_COUNT)` | I021 | **SURVIVED**, rc 0, 0 BAD, 328 s | same probe, `git -c safe.directory=* commit` (GIT_CONFIG_PARAMETERS, the common form): real 0/0 and 1/0; mutant **2/1** and **2/1** | false BLIND on every `git -c safe.directory=...` commit in a foreign-owned checkout |
 | RV7-03, line 245: item regex `[0-9]{3,}` becomes `[0-9]{3}` | I115 (need `both`; satisfied by `item-digits-loosened` (fo) and `item-always-bad` (fr), neither of which touches the upper bound) | **SURVIVED**, rc 0, 0 BAD, 225 s | `p_rv7_fresh.sh` ITEM4 (a valid row whose item is `CON-1234`): real 0/1 (WAIVED); mutant **1/0** (FAIL "does not match CON-NNN"). ITEM3 control 0/1 on both | false refusal of every valid waiver whose item has 4 or more digits, which the header (line 97: "3+ digits") allows. A consumer whose tracker is past 999 could not waive at all (commits on live `main` already cite ids such as `ATM-1809`) |
@@ -210,7 +210,7 @@ Part 2 keeps every finished job's fixture tree (about 80 MiB each) until the sui
 ## 14. Per-slice verdicts
 
 | Slice | Verdict | Why |
-|---|---|---|
+| --- | --- | --- |
 | Gate `cm_submodule_pin_not_downgraded.sh` | **NO-GO** | R7-1 is a behaviour defect of the real gate on a fail-open path: a true downgrade gives WARN with exit 0 under a commit-graph plus an incomplete object store. On every other shape I measured, the real gate gives the right answer: p_safedir, p_decide_oneway (BLIND under one-way kills), p_rv7_fresh, the CTL rows. The fix is a few lines in the decide block, plus one fixture. |
 | Mutation test `..._mutation_test.sh` + inventory | **NO-GO** | R7-2 (three false eq claims; all three "UNCONFIRMED-equivalent" rows are false), R7-3 (five member-level survivors), R7-7 (the verdict depends on the calendar day; a survivor can be reported killed), R7-8 (the suite is RED on its own subject on one day: 4 proofs fail their needle, 16 dynamic-lint findings), R7-4 (the dynamic lint has no needle), R7-9 (about 22 GiB of temp disk per run). The round-6 instances are closed (section 3). |
 | Hook `pre-commit-submodule-pin-not-downgraded` | **GO in isolation** | Byte-identical to round 6. Part 3 in run1 and run2: plain downgrade rc 1, forward rc 0, downgrade-after rc 1, a real-submodule worktree forward 0 / downgrade 1, persist rollback 0 / fwd 0 / snapshot 1, and a layout SKIP (rc 0) with the honest "gate not found beside this hook" message |
@@ -237,7 +237,7 @@ The same answer as round 6: **it does no harm, but this review does not clear it
 ## 16. Evidence (R = `S/rv046r7.tMNcDq`, S = the session scratchpad of the dispatch)
 
 | Path | What it shows |
-|---|---|
+| --- | --- |
 | `R/out/subject.tar` (`f77451f6...`), `R/subject/` | the frozen round-7 files (sha256 in section 1) |
 | `R/out/static.out` | `bash -n`, shellcheck, control needle |
 | `R/out/run1.log`, `R/out/run1.sha` | my full run of the author's suite; it crossed midnight (sections 4 and 11) |

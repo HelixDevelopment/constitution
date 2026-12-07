@@ -7,7 +7,7 @@
 **Per-FAIL classification + action (per §11.4.42 systematic-debugging):**
 
 | # | FAIL | Classification | Root cause | Action |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | NanoKVM Integration | TEST-INFRASTRUCTURE-BUG | `set -e` + `x=$(creds_get …)` non-zero exit kills script before [G]/[H]/[I] sections run when /data/local/tmp/secrets/.nanokvm.env absent | Append `\|\| true` to creds_get calls in `test_nanokvm_integration.sh:200-202` |
 | 2 | §BJ Fix #135 SW H.264 Encoder Fallback | TEST-INFRASTRUCTURE-BUG (2 issues) | (a) `ab_section` missing from anti_bluff.sh; (b) `ab_skip` required `$2` under `set -u`; (c) B1 parser used `od -c` (space-separated output) + `grep "ftyp\|mp42"` (no-space pattern) — mismatch made EVERY mp4 fail validation | Add `ab_section` no-op + tolerate missing `$2` in `ab_skip` + `tr -d ' '` before regex |
 | 3-6 | §11.4.58 PWU validation surfaces (4 tests) | TEST-INFRASTRUCTURE-BUG (single root) | `_ab_strip_volatile` did not normalise `ACTION #N` counter values or compact 12-char hex tokens — every iteration produced different hash → divergence FAIL per §11.4.50 | Extend strip regex with token/PID/ACTION/iter normalisation patterns |

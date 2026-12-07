@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:51:58Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active — design constraint, not a bug to fix |

@@ -5,8 +5,8 @@ tool call runs. It closes the gap recorded in this repository's own wiring gate:
 Pi had a "documented fallback" note and **zero** interception, so every Pi tool call
 bypassed the decision layer while Claude Code gated through a `PreToolUse` hook.
 
-| | |
-|---|---|
+| --- | --- |
+| --- | --- |
 | Mandates | §11.4.279 detection · §11.4.280 per-agent installation · §11.4.282 use every instance · §11.4.284 pre-ladder stage · §11.4.285 shadow-first · §11.4.291 capacity/placement · §11.4.10 no credential leak · §11.4.201 fail-safe |
 | Hook | `pi.on("tool_call")` — fires after `tool_execution_start`, before execution; may block |
 | Command | `/jev-gate` — reports mode, endpoints, calibration; changes nothing |
@@ -122,7 +122,7 @@ logged as `extension_error`; it can never break a tool call.
 ## Environment
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `JEV_MODE` | `shadow` | `shadow` or `enforce`; overrides the config file |
 | `JEV_GATE` | — | `off` = kill switch |
 | `JEV_GATE_FAIL` | `open` | `closed` denies when no decision can be made |

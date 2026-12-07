@@ -1,7 +1,7 @@
 # Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T00:30:01Z |
@@ -67,7 +67,7 @@ Related: [release runbook](../qa/release-runbook.md) · [release publishing guid
 Constitution-specific: every value that differs between projects is read from the project it is run in.
 
 | Reads | From |
-|---|---|
+| --- | --- |
 | which project is being released | `git rev-parse --show-toplevel` — running the shim from any checkout releases **that** checkout |
 | tag prefix, changelog path, targets, push remotes | `<project>/config/release.conf`, else derived from the project's own tags and `git remote -v` |
 | credentials | `~/api_keys.sh`, sourced with `set -a`; **variable names only** are printed, never a value (§11.4.10) |
@@ -76,7 +76,7 @@ Constitution-specific: every value that differs between projects is read from th
 Two entry points, one program:
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `scripts/release.sh` | a **symlink** to `release_all.sh`, installed per project by `ensure_release_shim.sh` (§12). It forwards every argument and adds nothing. |
 | `scripts/release/release_all.sh` | the engine. Resolves its own symlinks first, so its location — not the link's — decides the Constitution root. |
 
@@ -92,7 +92,7 @@ Verbatim from `bash scripts/release.sh --help` (the flags are parsed in the same
 and the code cannot drift without the parser changing):
 
 | Flag | Effect (as implemented) |
-|---|---|
+| --- | --- |
 | `--release` | performs a REAL release; sets `WANT_REAL=1` and asks for interactive confirmation listing every platform and repository. It does **not** itself set the do-it flag — the operator's `y` does. |
 | `--yes`, `-y` | real release without asking; sets `DO_IT=1` and `WANT_REAL=1` (implies `--release`). |
 | `--dry-run` | prints every action and changes nothing. It is **the default**: `DO_IT` starts at `0` and no other flag but `--yes`/a confirmed `--release` sets it. |
@@ -113,7 +113,7 @@ An unrecognised argument is `release: unknown argument '<x>' (try --help)` and *
 ### 2.2 Exit status
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | complete, **or** a clean dry run, **or** a real release where every configured target was SKIPPED (tag pushed, nothing published — the summary says so explicitly) |
 | `1` | aborted, or partially published / partially pushed |
 | `2` | usage or environment error |
@@ -182,7 +182,7 @@ Every phase prints `=== N/8 <NAME>` before it acts, so a log reader can see exac
 stopped. "Proves" below is the claim a PASS at that phase licenses — nothing wider.
 
 | # | Phase | What it does | What it proves | What it refuses |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `PREFLIGHT` | reports project, Constitution-or-consumer, current tag, derived next tag, release tag + class, config file, count of distinct repository URLs, every token **present/absent by name**, the platform filter, one line per target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` line, and `git`/`curl`/`python3` presence (plus notes when `gh`/`glab` are absent) | that the run's inputs resolve: a project root, a version line, at least one target, the three required tools | not inside a git work tree, no derivable prefix, no tag matching the prefix, a tag remainder that is not a version, an unreadable `--conf`, an unknown config key, a `TARGET` row with an unknown platform or no owner/repo slot, an unknown platform name, a missing required tool, `--publish-only` naming a tag that does not exist locally — all exit 2; an explicit `--tag` that already exists — exit 1 |
 | 2 | `COMMIT pending work` | lists and commits pending changes so the tag is cut from a clean tree (a clean tree is a no-op) | that what is about to be pushed and published is committed, and that nothing forbidden is in that set | a staged path matching the forbidden pattern (`.env*`, `id_rsa*`, `*.pem\|key\|p12\|keystore`, `__pycache__/`, `node_modules/`, `*.log\|pyc\|class\|so\|exe`) — exit 1 naming each path (§11.4.30); a failing `git add`/`git commit` — exit 1 |
 | 3 | `PREPARE release artifacts` | promotes the changelog heading (§8), bumps every `docs/scripts/*.md` revision header, regenerates the tracker docs (`sync_issues_docs.sh --skip-formats`), README doc links, suite manifest + runner-guide census, then **one** export pass, then the per-release log (§7), then the README badges | that the documentation set and the release log were regenerated **in an order that cannot publish a stale badge or a stale sibling**, from the project's own tools | nothing — a failing preparation step prints `WARNING` plus the last line of its log and the run continues (the release-log step included) |
@@ -200,7 +200,7 @@ report is then committed on its own (`docs(release): <tag> publish evidence`).
 `CLASS` is `prerelease` unless `--production` is given. The class travels to exactly four places:
 
 | Consumer | `prerelease` (default) | `release` (`--production`) |
-|---|---|---|
+| --- | --- | --- |
 | the changelog heading written in phase 3 | `## <tag> — <date> — PROVISIONAL pre-release` | `## <tag> — <date> — release` |
 | the release-notes first line | `<tag> (prerelease) — released <date>` | `<tag> (release) — released <date>` |
 | GitHub / Gitea / GitVerse / Gitee / GitFlic payloads | `prerelease: true` (GitFlic: `preRelease: true`) | `false` |
@@ -249,7 +249,7 @@ than being presented as a full release.
 ### 5.3 What each target result word means
 
 | Word | Meaning |
-|---|---|
+| --- | --- |
 | `PASS (gh)` / `PASS (REST)` | GitHub release object created (by the CLI, or by the REST fallback). |
 | `PASS (HTTP 200\|201)` | the provider created the release object. |
 | `PASS tag present …` | the provider **has no release object**; the tag was verified instead (§6). |
@@ -265,7 +265,7 @@ the ten supported platforms have a **release object**; three do not, and for tho
 **tag was verified**, nothing more.
 
 | Platform | Auth | Endpoint | Release object? | Idempotency signal |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `github` | `Authorization: Bearer <GITHUB_TOKEN_PR_WRITE>` (falls back to `GITHUB_TOKEN` **only** for the default variable name); `gh` first if present | `POST /repos/{owner}/{repo}/releases` | **yes** | `422`/`409` with `already_exists` → `SKIP` |
 | `gitlab` | `PRIVATE-TOKEN: <GITLAB_TOKEN>` | `POST /api/v4/projects/{url-encoded path}/releases` | **yes** | `409`, or `400` whose body says "already exists" → `SKIP` |
 | `codeberg`, `m3w` | `Authorization: token <VAR>` | `POST {base}/api/v1/repos/{owner}/{repo}/releases` | **yes** (Gitea/Forgejo) | `409` → `SKIP` |
@@ -353,7 +353,7 @@ python3 scripts/release/changelog_edit.py handover <changelog> <handover-tag> <d
 ```
 
 | Mode | Guarantees |
-|---|---|
+| --- | --- |
 | `promote` | collapses the bodies of any existing `## <tag>` and `## Unreleased` sections into **one** release section placed as the first `## ` heading, then puts the next-cycle `## Unreleased — <date> — development toward <handover-tag>` immediately after it, so the tag stays first. Idempotent: a re-run after a partial failure cannot duplicate a heading. |
 | `handover` | ensures exactly **one** `## Unreleased` heading naming `<handover-tag>`, placed immediately after the first `## ` heading; rewrites a heading that names a different version and never adds a second one. |
 
@@ -369,7 +369,7 @@ The release tag is `TAG_PREFIX + <version>`, and the next version is computed wi
 rule of §11.4.151: every position right of the first is a single digit, and 9 carries left.
 
 | Step | Rule (as implemented) |
-|---|---|
+| --- | --- |
 | prefix | `TAG_PREFIX` from the config; otherwise derived from the newest version-looking tag by **commit date**, by stripping the trailing version |
 | current version | `git tag -l "<prefix>[0-9]*" --sort=-v:refname \| head -1` — the search is scoped by prefix first, so an unrelated `v1.0.0` can never sort above `helixconstitution-v73.5` |
 | owned pre-release group | a version may be `<release>-dev-<group>` (§11.4.230(F.1)); the group is split off and **it** is what gets bumped, so `73.5-dev-0.0.3 → 73.5-dev-0.0.4` |
@@ -390,7 +390,7 @@ exit 1. Versions are never reused and never skipped.
 other key is exit 2 with the known set named.
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `TAG_PREFIX` | the prefix every version carries (e.g. `helixconstitution-v`) |
 | `CHANGELOG` | repository-relative changelog path (default `CHANGELOG.md`); also the file the release notes fall back to |
 | `PUSH_REMOTES` | remote **names** — one per distinct repository — for the atomic main+tag push. Each name is validated against `git remote get-url` and an unknown name is exit 2 |
@@ -409,7 +409,7 @@ variable names.
 ## 11. Evidence artefacts
 
 | Path | Written by | Contents |
-|---|---|---|
+| --- | --- | --- |
 | `docs/qa/releases/<tag>.md` | phase 7/8 of the engine | project, class, release timestamp, commit, a `\| target \| result \| detail \|` table with one row per attempted platform, and a `Next candidate` line naming the tag opened by the handover (or `(not opened: --publish-only)`) |
 | `docs/changelogs/<tag>.md` | phase 3 (`release_changelog.py`) | the exhaustive generated log of §7, including its own reproduction commands |
 | `CHANGELOG.md` | phase 3 (`changelog_edit.py promote`) and phase 8 (`handover`) | the release section named for the tag, first `## ` heading, plus the next-cycle `## Unreleased` heading |
@@ -425,7 +425,7 @@ regression test, not by inspection.
 checkout that may move. It is run by the Constitution's install, setup and update entry points.
 
 | Mode | Behaviour | Exit |
-|---|---|---|
+| --- | --- | --- |
 | default (apply) | idempotent and non-destructive: creates the link, or repoints a link that points elsewhere; **never** clobbers a real file | `0` ok, `1` a real (non-symlink) file is in the way and was left untouched, `2` usage/environment |
 | `--check` | verify only, writes **nothing**: the shim must exist, be a symlink, not dangle, point at the computed target and resolve to a readable+executable file | `0` ok, `1` any of those fails, `2` usage |
 | `--force` | replaces a real file or a wrong link; refuses to replace a real **directory** | `0` ok, `2` refused |
@@ -478,7 +478,7 @@ A partial is a real state with one correct remedy, and it is never a second tag.
 ### 15.1 Exit codes seen by a caller
 
 | Situation | Code |
-|---|---|
+| --- | --- |
 | clean dry run | 0 |
 | real release, ≥1 target published, no failures, push complete | 0 |
 | real release, every target skipped (tag pushed) | 0 |
@@ -491,7 +491,7 @@ A partial is a real state with one correct remedy, and it is never a second tag.
 ### 15.2 Files the engine writes on a real run
 
 | Path | Phase |
-|---|---|
+| --- | --- |
 | `CHANGELOG.md` (promotion, then handover heading) | 3, 8 |
 | `docs/scripts/*.md` revision headers, tracker docs, README links, suite manifest, HTML/PDF exports, README badges | 3 |
 | `docs/changelogs/<tag>.md` | 3 |

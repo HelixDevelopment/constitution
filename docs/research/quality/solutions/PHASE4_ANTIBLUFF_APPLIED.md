@@ -1,7 +1,7 @@
 # PHASE 4 — anti_bluff Submodule: Incorporation Record
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-23T04:59:28Z |
 | Author | (T1/main - claude1) BG-QUALITY-ROOTCAUSE Phase 4 subagent, Fable, §11.4.182 |
@@ -24,7 +24,7 @@ highest-leverage mechanisms per the measured ranking), not the whole program.
 Everything not listed here is OWED (§6) — nothing un-built is claimed.
 
 | Mechanism | Seam it binds | Shipped as | Golden-bad result (the self-validation) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **SOL-03 needled measurement primitive** | every load-bearing measurement | `lib/needle.sh` (`nq_absent` / `nq_count` / `nq_stream_contains`) | injected see-nothing grep → `INSTRUMENT-BLIND(2)`, never `CERTIFIED-ABSENT`; alternation query + literal needle → `NEEDLE-CLASS-MISMATCH(3)`; mid-line carrier does NOT satisfy an anchored query (negative control); 2 MB SIGPIPE payload read PRESENT by construction |
 | **SOL-01 status custody at the DB layer** | status-write (triggers travel WITH the data — bind raw `sqlite3` writers) + build (full-table sweep) | `seams/status_custody/` (`apply_custody.sh` + templated triggers + `custody_sweep.sh`) | raw un-evidenced terminal `UPDATE` → `CUSTODY-REFUSED` (trigger abort); identical RED/GREEN fingerprints → refused (§11.4.115(F)); un-staged `Reopened` → refused; `item_history` UPDATE → refused; legacy DB flagged by sweep NAMING the item; open item NOT flagged (§11.4.201(1) negative control); empty table → `SWEEP-BLIND-OR-EMPTY(2)` never PASS |
 | **SOL-04 evidence-class-at-closure** | status-write (the discriminator: runtime-vs-source at closure) | `seams/evidence_class/evidence_class_check.sh` | grep transcript wearing a runtime label → `WRONG-LAYER`; fieldless label → `SHAPE-INCOMPLETE`; artifact evidence for a user-visible defect → `CLASS-INSUFFICIENT`; source-on-source ACCEPTED (negative control — no false refusal); unreadable evidence → `BLIND(2)` |
@@ -64,7 +64,7 @@ vasic-digital/continuum` → `{"name":"continuum","visibility":"PUBLIC"}`;
 vasic-digital/continuum` returned the real project. Then:
 
 | Step | Command | Result |
-|---|---|---|
+| --- | --- | --- |
 | GitHub create | `gh repo create vasic-digital/anti_bluff --public …` | `https://github.com/vasic-digital/anti_bluff`, rc=0 |
 | GitLab create | `glab repo create vasic-digital/anti_bluff --public …` | `https://gitlab.com/vasic-digital/anti_bluff`, rc=0 |
 | Read-back (a tool's success message is not proof, §11.4.200) | `gh repo view` + `glab repo view` on the NEW repo | both resolve, `PUBLIC` |

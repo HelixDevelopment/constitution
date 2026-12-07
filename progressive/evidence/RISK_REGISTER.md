@@ -1,13 +1,13 @@
 # Risk register
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:45:05Z |
 | Status | active |
 | Risk | Likelihood | Mitigation | Residual |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Generated layer drifts from source | medium | `--check` reproducibility gate + `rules_manifest.json` hashes | none (gate catches it) |
 | A consumer reads a stale rule | low | `verify_anchor` recomputes the hash against `rules_manifest.json` | none |
 | Evidence artifacts go stale after an edit | medium | `validate_evidence.py` fails on a stale manifest/anchors/index; `gen_evidence.py --check` diffs a regeneration; matrix mutations M-13..M-19 | none (gate catches it) |

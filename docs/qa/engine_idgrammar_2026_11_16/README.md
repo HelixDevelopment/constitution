@@ -1,7 +1,7 @@
 # Evidence: workable-items id grammar (CON-456), 2026-11-16
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 |
 | Base | RED on origin main `ce3dfaea`; landed on origin main `3e5e7e7d` (no engine source change between the two) |
 | Evidence class | gate-logic and unit (§11.4.289): host tests and scratch copies of the committed tracker database |

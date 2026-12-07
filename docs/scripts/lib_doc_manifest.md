@@ -1,7 +1,7 @@
 # lib_doc_manifest.sh — the one manifest parser behind the three §11.4.257 documentation gates
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

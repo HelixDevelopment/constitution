@@ -1,7 +1,7 @@
 # agent_stack policy module (fail-open defaults · duplicate authority · unbounded hooks)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:00:00Z |
@@ -32,7 +32,7 @@ really three CLASSES, and a per-instance fix would have gone green the moment th
 next permissive switch appeared:
 
 | class | what it is | audit rows |
-|---|---|---|
+| --- | --- | --- |
 | **fail-open default** | a switch whose permissive value silently turns an approval prompt into an approval | SC-04 (Claude Code + Qwen `enableAllProjectMcpServers: true`), SC-05 (Qwen `dont_ask` + `trustDirectories: ["$HOME"]`) |
 | **duplicate authority** | two places declare the same fact, at most one can win, and the loser drops a capability silently | SC-06 (opencode `opencode.json` **and** `opencode.jsonc` with incompatible `mcp` schemas, plus two Jev plugin dirs), SC-12 (Claude Code MCP state in four places) |
 | **unbounded hook** | a hook with no timeout: a hook that can stall every tool call with no bound | SC-14 (all four Claude Code hooks) |
@@ -45,7 +45,7 @@ consuming project can declare its own platform roster without editing code
 ## The pieces
 
 | file | role |
-|---|---|
+| --- | --- |
 | `policy.tsv` | the declared posture: one row per (platform, file, key). Five row kinds: `fail_open`, `hook_required`, `authority`, `plugin_dir`, `hook_emitter`, plus `grant` for MCP permission grants. |
 | `agent_stack_lib.py` | the ONE implementation: policy parsing, JSON/JSONC loading, home-root detection, rule evaluation with a control needle per rule, the analyzer. |
 | `verify_agent_stack_policy.py` | read-only verifier (CLI) + `--selftest` golden fixtures. Never writes. |
@@ -56,7 +56,7 @@ consuming project can declare its own platform roster without editing code
 ## The safe defaults, and why each one
 
 | key | safe value | why (evidence) |
-|---|---|---|
+| --- | --- | --- |
 | `enableAllProjectMcpServers` (Claude Code, everywhere) | `false` | `true` launches **any** cloned repository's `.mcp.json` server commands with no approval prompt. Post-update STEP 3 *writes* `.mcp.json`, so the stack routinely mutates the auto-trusted file. |
 | `mcp.enableAllProjectMcpServers` (Qwen) | `false` | same mechanism, measured set to `true` in the audit. |
 | `general.defaultPermissionMode` (Qwen) | `ask` | `dont_ask` grants tool use with no prompt. Measured under `general`, **not** `permissions` — the audit row printed them separately. |

@@ -1,7 +1,7 @@
 # fk_cascade_probe — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T14:04:05Z |
@@ -69,7 +69,7 @@ python3 scripts/codegraph/fk_cascade_probe.py [--dist <codegraph lib/dist dir>] 
 ```
 
 | Flag | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | `--dist DIR` | The target's `lib/dist` directory (it must contain `db/schema.sql` and `db/index.js`). Default: the first sorted platform package under `$(npm root -g)/@colbymchenry/codegraph/node_modules/@colbymchenry/` that has `lib/dist/db/index.js`. Given, `npm` is never consulted. | lines 81-93, 241, 252 |
 | `--threshold-s S` | A measured window is a hazard when its median REPLACE time is strictly greater than `S` seconds. Default `0.05`. | lines 229-230, 242 |
 | `--scale-nodes / --scale-refs / --scale-edges N` | Rows in the scaled scratch DB. Defaults 1,000,000 / 4,000,000 / 1,200,000. | lines 243-245 |
@@ -81,7 +81,7 @@ python3 scripts/codegraph/fk_cascade_probe.py [--dist <codegraph lib/dist dir>] 
 ### Exit codes
 
 | Code | Verdict | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `SAFE` | static AND measured agree there is no hazard (lines 271-272) |
 | 1 | `HAZARD` | a window leaves an FK child column unserved and/or a measured REPLACE exceeds the threshold |
 | 2 | `CANNOT_EVALUATE` | missing/unparseable target, unexpected schema shape, disk/DB error, or ANY unexpected exception — FAIL-CLOSED, never reported as safe (lines 273-278; §11.4.201(4)) |
@@ -177,7 +177,7 @@ the probe (the harness does this for each mutant).
 Fail-closed inputs (each has a test; all exit 2 with `verdict: CANNOT_EVALUATE`):
 
 | Condition | `error` text starts/contains | Source |
-|---|---|---|
+| --- | --- | --- |
 | `schema.sql` or `index.js` unreadable | `cannot read target files` | lines 98-102 |
 | A `BULK_PARSE/REF/EDGE_INDEX_NAMES` list absent or empty | `list <NAME> not found/empty (upstream shape changed)` | lines 104-106 |
 | No `FOREIGN KEY ... REFERENCES nodes(id)` in `schema.sql` | `no FOREIGN KEY ... REFERENCES nodes(id) found` | lines 111-112 |

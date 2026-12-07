@@ -1,7 +1,7 @@
 # rotate_setup_prompt.sh — rotate the constitution setup prompt
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:30:00Z |

@@ -1,7 +1,7 @@
 # Independent review: fixu landing (3bd34494, e6b16598, 2e8cfb90)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -29,7 +29,7 @@ the evidence does not support.
 ## What I checked, with results (run in this session)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `run_full_suite.sh --verify-manifest` at 2e8cfb90 | `RESULT: MANIFEST-OK`, census total=869, py/excluded=25, py/member=24 (matches e6b16598 message) |
 | Lock rows | 55 data rows, 7 comment lines; new chained line `rows=55 chain=c7b6cb5288e723f0`; earlier acceptance lines unchanged |
 | Lock hashes of the two new rows | sha256-16 of the manifest notes (no newline) = `b936cad3425d32bc`, `949a083d5d9e16cd`, same as the lock and the commit message |
@@ -55,7 +55,7 @@ the evidence does not support.
 Baseline (unmutated worktree): passed=274 failed=0, rc=0.
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | X1 | `check_known_open`: `elif r[1] != "Issues":` -> `elif r[0].startswith("Fixed"):` (staleness from status text instead of location) | **SURVIVED** (274/0) |
 | X2 | `match_known`: `if ids != {tid}:` -> `if not ids <= {tid}:` (no tracked token accepted) | killed: `FAIL 11b: rc 3 without any tracked token is not KNOWN` |
 | X3 | `match_known`: `if reason != code:` -> `if reason != code and not need_tracked:` (rc 1 accepted under a +tracked row) | killed: `FAIL 11b: rc 1 is never KNOWN under a reason row` |

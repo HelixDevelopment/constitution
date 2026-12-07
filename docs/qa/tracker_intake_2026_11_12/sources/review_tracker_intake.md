@@ -1,7 +1,7 @@
 # Independent review: tracker-intake vehicle (head 1a307322 on base 02c10935)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -23,7 +23,7 @@ The intake work is careful and nearly correct. Two shipped tracker facts are wro
 ## Checks run (captured output)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | bundle sha256 | `c8ac1d871a69…9eed`, matches. `git bundle verify` okay, requires 02c10935, head 1a3073229cf0 |
 | commit shape | one commit, parent 02c10935; touches only docs/Issues.md, docs/Issues_Summary.md, docs/workable_items.db |
 | `validate` head DB (from repo root) | `OK — 298 items` (base: 263) |
@@ -44,7 +44,7 @@ The intake work is careful and nearly correct. Two shipped tracker facts are wro
 ## Findings
 
 | # | Severity | finding_layer | Finding |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I1 | important | source-defect (tracker data, §11.4.214) | **CON-308 duplicates two open items.** Both CON-243 ("run_all.sh counts the new exit 77 … as FAIL") and CON-262 ("… run_all.sh labels exit 77 FAIL") already describe the same defect in the same file. Under §11.4.214 an open match gets a link only, never a new id. CON-308 links neither (it cites CON-092 and CON-098). Fix: do not mint CON-308. Instead, append the retest-lander C-2 context to CON-262 (or CON-243) through `update`. Or close CON-308 as `duplicate-of` CON-262 and link it. |
 | I2 | important | source-defect (invented fact) | **CON-300 and CON-332 cite "CON-296 (GitHub issues sync)".** CON-296 on main is "full-suite runner self-test oracle shares the engine formula…". The GitHub-issues rule is anchor §11.4.296, not an item, so the anchor number was mistaken for an item id. Fix: replace the link with "§11.4.296 (anchor)" or remove it. |
 | I3 | minor | process-doc (§11.4.294) | The Bugs CON-308 and CON-311 state reproduction/investigation states in prose ("UNREPRODUCED"; "reproduced-host-fixture once … Investigation: in-progress"), but their DB columns are `UNSET`/`UNSET`. §11.4.294(A) makes the column the source. A `reproduced-host-fixture` state also needs an evidence path and sha256 (§11.4.294(C)), and CON-311 has neither. Fix: set the columns with `update --reproduction-state …` and add evidence, or reword the prose to "not assessed". |
@@ -60,7 +60,7 @@ Collision note for the lander: re-minting CON-300..CON-311 (and possibly CON-299
 ## Reviewer-authored mutants (12; run on scratch copies, never on the vehicle DB)
 
 | # | Mutant | Detector | Caught? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1 | duplicate CON-310 heading in Issues.md | `diff` | yes (rc 1, body differs, 299 vs 298) |
 | M1b | same, then `sync md-to-db` | engine | yes (UNIQUE constraint) |
 | M2 | drop CON-313's UNKNOWN gap, invent a path (description column) | `validate` / `diff` / regen | **no** (validate OK, diff in sync, regen identical: description vs body_md divergence is invisible) |

@@ -1,7 +1,7 @@
 # `scripts/lib/sync_wizard_ui_block.sh` — keep the embedded convention honest
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T00:00:00Z |

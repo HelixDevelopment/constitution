@@ -1,7 +1,7 @@
 # CON-234 class, round 8 (structural): exact allow-list with value checks, closed descriptors, no re-exec loop
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -17,7 +17,7 @@
 - [6. Equivalent mutants (justified one by one)](#6-equivalent-mutants-justified-one-by-one)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r8` |
 | Round | 8. Operator decision 2026-11-11: review rounds run until GO; every round past 5 is structural (§11.4.276(E)(3)), fresh fixer instance, class-exhaustive (§11.4.276(C)) |
 | Review answered | `scratchpad/review_fix227_r7.md` (round-7 head `4dd5235e`, NO-GO): N1..N8 and the surviving mutant A5 |
@@ -28,7 +28,7 @@
 ## 1. What the round-7 review found
 
 | Id | Finding | Round-8 answer |
-|---|---|---|
+| --- | --- | --- |
 | N1 | `rc_env_lockdown` kept every `LC_*` name, so any caller variable named `LC_<anything>` reached every child, and ssh forwards `LC_*` off the host (`SendEnv LANG LC_* COLORTERM NO_COLOR`, `/etc/ssh/ssh_config:50`) | the 13 locale category names are listed exactly; every allow-listed value is checked against a shape for its class (`_rc_env_shape_ok`); the whole list is enumerated as a class by an instrument (section 2) |
 | N2 | a marked process that is not clean re-executes again, without end | loop guard: argv[0] is read again after the state check; a process that already carries the marker returns status 4 |
 | N3 | fd 63 (the process-substitution pipe of the exec) and every descriptor the caller passed reach every child | `_rc_env_closefds`: in the clean process every descriptor above 2 except fd 9 that has no close-on-exec flag is closed before the records are read; the recorders now list inherited descriptors |
@@ -52,7 +52,7 @@ must not match a fabricated name (`ZZNOTSENT8`); a name not on the list (`ZZUNLI
 closed). On the round-7 library the instrument reports `FINDING: the allow-list holds a name prefix` (rc 1).
 
 | Class | Names | Shape kept | ssh sends it |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | locale | `LANG` and the 13 `LC_*` category names | `[A-Za-z0-9_.@-]`, at most 64 | yes (`LANG`, `LC_*`) |
 | locale-list | `LANGUAGE` | `[A-Za-z0-9_.@:-]`, at most 256 | no |
 | tz | `TZ` | `:` optional, then `[A-Za-z0-9/_.,:+<>-]`, at most 128 | no |

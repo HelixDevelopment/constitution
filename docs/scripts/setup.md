@@ -1,7 +1,7 @@
 # setup.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T19:09:47Z |

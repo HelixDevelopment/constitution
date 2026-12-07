@@ -1,7 +1,7 @@
 # /constitution per-agent wiring plan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-31 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -25,7 +25,7 @@
 ## Per agent
 
 | Agent | What it needs for /constitution | State |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | bare `/constitution` = skill link `.claude/skills/constitution`; `/helix:constitution` = plugin command. Both done by the installer. | Mechanism read from source. Skill link absent in this repo checkout (`.claude/skills` does not exist here; this is the hub, not a consumer). Whether bare `/constitution` resolves to the skill: UNCONFIRMED (guide says so too). |
 | OpenCode | Nothing generated. Needs a command file (`.opencode/command/constitution.md` or `~/.config/opencode/command/`) or a skill path, plus the same `--args-file` instruction. No generator target exists. | Binary present. No wiring code. Command directory layout UNCONFIRMED (not verified against the installed version). |
 | Gemini CLI | `.gemini/commands/constitution.toml` symlink; already done by `link_agent_commands`. The TOML must tell the model to use its file-write tool then run the one command; `{{args}}` is forwarded. | Wiring code exists; binary NOT installed, so end-to-end behaviour UNCONFIRMED. |

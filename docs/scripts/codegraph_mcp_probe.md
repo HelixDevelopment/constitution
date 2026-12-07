@@ -1,7 +1,7 @@
 # codegraph_mcp_probe — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-09-25 |
 | Last modified | 2026-12-04T14:04:02Z |
@@ -58,7 +58,7 @@ codegraph_mcp_probe.py --project DIR [--bin CMD] [--env K=V]...
 ```
 
 | Flag | Default | Meaning | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `--project DIR` | required | Working directory and `rootUri` of the server | lines 57, 114, 130, 164 |
 | `--bin CMD` | `codegraph` | Server executable; run as `CMD serve --mcp` | lines 58, 128 |
 | `--env K=V` | none | Extra environment entry, repeatable; merged over the inherited environment, later entries win | lines 59, 116-121 |
@@ -84,7 +84,7 @@ inherited by the server (line 116).
 ONE JSON line on stdout (line 204). Fields (lines 162-187):
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `init_ok` | `true` when the `initialize` reply contained `result` |
 | `server` | `result.serverInfo` of the initialize reply |
 | `tools` | names from `tools/list` |
@@ -105,7 +105,7 @@ the exit code is 1 (lines 132-134).
 ## Exit codes
 
 | Code | Meaning | Source |
-|---|---|---|
+| --- | --- | --- |
 | 0 | Initialized AND every requested call was OK (`calls_ok == calls`); with `--list-only`: initialized | lines 205-207 |
 | 1 | Spawn failed, initialization failed, or any call failed the expectation / returned `isError` / timed out | lines 133-134, 205-207 |
 | 2 | Usage: `--project` not a directory, or `--env` value without `=`; also argparse errors (missing `--project`) | lines 50-52, 114-119 |
@@ -145,7 +145,7 @@ the exit code is 1 (lines 132-134).
 ## Related
 
 | Guide / file | Relation |
-|---|---|
+| --- | --- |
 | `codegraph_mcp_preflight.sh` | Calls this probe (`codegraph_mcp_preflight.sh:37`) |
 | `tests/test_mcp_readonly.sh`, `tests/test_codegraph_mcp.sh` | Use it as `PROBE` (`test_mcp_readonly.sh:46`, `test_codegraph_mcp.sh:27`) |
 | [owed_report](owed_report.md) | Reports whether this tool has tests and a guide |

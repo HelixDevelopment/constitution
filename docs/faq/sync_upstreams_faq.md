@@ -1,7 +1,7 @@
 # Sync-all-upstreams FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-11-12 |
 | Last modified | 2026-12-06T15:35:01Z |

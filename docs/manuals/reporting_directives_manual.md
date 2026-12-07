@@ -1,7 +1,7 @@
 # Reporting Directives Manual — `scripts/reporting/` (`ISSUE`/`BUG`/`TASK` intake, config schema, exit codes)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -57,7 +57,7 @@ makes "fully synced" checkable instead of asserted.
 ## 2. Pieces
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `report_item.sh` | The engine (bash). Parses flags, reads the consumer config, renders the description, calls the DB binary, runs the sync command, pushes trackers, writes evidence. |
 | `reporting.example.yaml` | The consumer config template. Copied into a project as `.helix/reporting.yaml` — never edited in place. |
 | `scripts/gates/cm_reporting_directives.sh` | The pre-build gate `CM-REPORTING-DIRECTIVES` plus its paired §1.1 mutation test. |
@@ -83,7 +83,7 @@ report_item.sh --kind <bug|task|issue> [--type <Bug|Feature|Task>]
 ### 3.1 `--kind` and Type mapping
 
 | `--kind` | Resulting Type | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `bug` | `Bug` | |
 | `task` | `Task` | |
 | `issue` | from `--type` | `--type` must be one of `Bug`, `Feature`, `Task` (the §11.4.16 closed set) |
@@ -109,7 +109,7 @@ reproduction or an acceptance criterion.
 ### 3.4 Behaviour-changing flags
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--dry-run` | Build and print everything; write nothing (no DB row, no sync, no tracker). |
 | `--json` | Machine-readable result object on stdout instead of the human summary. |
 | `--no-sync` | Skip step 2. The item still exists in the DB. |
@@ -129,7 +129,7 @@ Absent config is **exit 2** with the template path in the message — the engine
 path.
 
 | Key | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | yes | `1` |
 | `db` | yes | Workable-items SQLite path, relative to the project root or absolute. **Must already exist.** |
 | `id_prefix` | no | Ticket-id prefix (§11.4.54). Omit to accept the binary's own default. |
@@ -153,7 +153,7 @@ fresh `go build`. If none of those work: exit 3.
 ## 6. Outputs
 
 | Path | Content |
-|---|---|
+| --- | --- |
 | stdout | human summary, or one JSON object with `--json` |
 | `<evidence_dir>/<id>_<ts>/result.json` | machine-readable outcome of all three steps |
 | `<evidence_dir>/<id>_<ts>/create.log` | the DB binary's own output |
@@ -166,7 +166,7 @@ result you cannot cite.
 ## 7. Exit codes
 
 | Code | Meaning | Item created? |
-|---|---|---|
+| --- | --- | --- |
 | 0 | OK — created; sync and trackers reported honestly (SKIPs included) | yes |
 | 2 | config not found or invalid | no |
 | 3 | workable-items binary not resolvable | no |
@@ -183,7 +183,7 @@ Each step reports one of: `PASS`, `FAIL`, `SKIP` (with a reason), `SKIPPED` (wit
 `PASS` is recorded **only** after a real push command exited 0. The honest SKIP reasons are:
 
 | Reason | Meaning |
-|---|---|
+| --- | --- |
 | `credentials_absent: unset env: NAME …` | variable **names** only, never values |
 | `tracker_client_absent` | the tracker's command is configured empty (client not built) |
 
@@ -219,7 +219,7 @@ forms are never affected.
 ## 11. Related documents
 
 | Document | Why |
-|---|---|
+| --- | --- |
 | [Reporting Guide](../guides/reporting_directives_guide.md) | file a report end to end and verify all three steps |
 | [Reporting FAQ](../faq/reporting_directives_faq.md) | no config, refused `--kind issue`, SKIP vs FAIL, stale docs |
 | [`docs/scripts/report_item.md`](../scripts/report_item.md) | the per-script companion guide (§11.4.18) with the internal step-by-step |

@@ -1,7 +1,7 @@
 # gate_constitution_generate_no_drift.sh — delegating shim for the constitution index freshness gate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

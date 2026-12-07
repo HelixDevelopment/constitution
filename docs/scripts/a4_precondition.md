@@ -1,7 +1,7 @@
 # `scripts/label-sync/render/tests/a4_precondition.sh` — the A4b host-saturation decision
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:30:00Z |
@@ -29,7 +29,7 @@ be proved on golden values instead of only being observed on whatever host ran t
 It answers exactly one question and prints exactly one word:
 
 | stdout   | meaning                                                                        |
-|----------|--------------------------------------------------------------------------------|
+| --- | --- |
 | `assert` | load ≤ ceiling: a newly spawned process is not queued, so the claim IS judged    |
 | `skip`   | load > ceiling: per-process latency is noise, so the claim is NOT judged here    |
 

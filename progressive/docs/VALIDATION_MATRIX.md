@@ -1,7 +1,7 @@
 # Validation matrix
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -10,7 +10,7 @@ Every gate, its mutation, the command that proves the mutation fails, and the
 evidence path. Executed by `progressive/mutation_matrix.py` (20/20 PASS).
 
 | ID | Gate | Injected defect | Observed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M-01 | `test_core_budget` | append ~5k tokens to `core.md` | mutated FAIL → restored PASS |
 | M-02 | `test_anchor_integrity` | delete §11.4.141 from `catalog.json` | mutated FAIL → restored PASS |
 | M-03 | `test_twin_consistency` | remove §11.4.141 from every twin | mutated FAIL → restored PASS |

@@ -1,7 +1,7 @@
 # `test_engine_cli.py` — engine and CLI logic over an in-memory tracker
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

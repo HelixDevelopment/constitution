@@ -1,7 +1,7 @@
 # cm_doc_revision_header_present_mutation_test — paired mutation test for `cm_doc_revision_header_present`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |

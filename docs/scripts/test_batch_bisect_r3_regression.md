@@ -1,7 +1,7 @@
 # test_batch_bisect_r3_regression.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:40:00Z |

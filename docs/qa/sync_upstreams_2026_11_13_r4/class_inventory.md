@@ -1,7 +1,7 @@
 # Sync upstreams, review round 4: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13T20:26:13Z |
@@ -53,7 +53,7 @@ engine's AST with it as a multiset, so a widened `ok` set (reviewer mutants X01,
 real status 128 at every site.
 
 | Site (function: argument list) | `ok` | Exit 128 means | Round-3 member? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `read_head`: `rev-parse --verify -q HEAD^{commit}` | (0, 1) | no answer (BLIND) | — |
 | `is_ancestor`: `merge-base --is-ancestor` | (0, 1) | no answer | — |
 | `count_range`: `rev-list --left-right --count` | (0,) | no answer | — |
@@ -130,7 +130,7 @@ as well as for "not there". Where that `False` decides that something is absent,
 as absent: the same "unread is never clean" class as F1.
 
 | Read (function) | What a swallowed error became in round 3 | Round 4 |
-|---|---|---|
+| --- | --- | --- |
 | `is_repo_root`: `isdir(path)` and `exists(path/.git)` | "not a repository": the submodule shows as not initialised, its subtree vanishes | `path_kind()` (one `os.lstat`, errors other than "not found" are "unreadable"); `probe_child()` records an unreadable path as a no-answer, never as uninitialised |
 | `discover`: `lexists(child)` | "absent" | `path_kind()`: unreadable is a no-answer |
 | `in_progress`: `exists(gitdir/<name>)` | "no operation in progress": a write could proceed | `path_kind()`: unreadable counts as in progress (`<name>?unreadable`), which blocks the write |
@@ -141,7 +141,7 @@ as absent: the same "unread is never clean" class as F1.
 ## Class C: record fields read before the state they describe changed
 
 | Field | Where it went stale in round 3 | Round 4 |
-|---|---|---|
+| --- | --- | --- |
 | `head_after` | read only at the end of an `integrate` iteration: a `continue` after a follow-pin, after an advance-pin whose checkout succeeded and whose add failed, or after a write that answered nothing left it unset, and `run` then copied `head_before` into it (F2) | read once for EVERY initialised repository after the whole integration pass, so every exit path is covered; in apply mode a value that could not be read is a no-answer (`head-after-not-read`), never a copy of `head_before` |
 | `head_after` in the `want` test of an advance-pin | used before it existed (always fell back to `head_before`) | uses `head_before` directly (a repository that followed in this run is excluded by `followed`) |
 | `result = updated` | "moved" alone decided it, even when a blocking reason (for example an unreachable remote after a follow) stood | `updated` only when the repository moved AND no blocking reason stands; otherwise `attention`, with `moved: true` recorded |
@@ -151,7 +151,7 @@ as absent: the same "unread is never clean" class as F1.
 ## Class D: every path a credential-bearing string can take
 
 | Path | Source of the string | Round 4 |
-|---|---|---|
+| --- | --- | --- |
 | `strip_userinfo` | any text with `scheme://` | the URL token now runs from the scheme mark to the end of the LINE, with no length limit and no cut at the next scheme mark; a mark inside an already-removed token is skipped (X05 and its class: a long secret, a secret holding `://`) |
 | `redact_url` (new) | a remote URL from `config --get` | the whole value is one URL (newline-safe), used for the report's `url` field |
 | known-secret registry (new) | the userinfo of every remote URL read, before any fetch thread starts | every registered piece (8 characters or more) is replaced everywhere before the structural cut, so git stderr that quotes a secret without its URL is also cleaned |
@@ -166,7 +166,7 @@ as absent: the same "unread is never clean" class as F1.
 ## Class E: every signal path
 
 | Site | Sends to | Guard after round 4 | Covered by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `proc_kill_group` (engine) | the process group of a git call the engine started in its own session | `os.getpgid(p.pid)` bound once; the call runs only inside `if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:` — the gate now requires exactly that conjunction (no `or`, no `not`, no constant) and exactly `os.killpg(pgid, signal.SIGKILL)` | gate (X04 and seven new static shapes), unit tests with a patched `os.getpgid` / `os.killpg` (pgid 1, 0, -1, a string, `True`, a foreign pgid, `OSError`: never a signal; pgid equal to the child's pid: exactly one), and a real positive control (a child in its own session ends with -9) and a real negative control (a pgid that is not the child's is never signalled) |
 | `tests/sync/test_mutations.py`, `run()` | its own suite child, started with `start_new_session` | `pgid = p.pid`, `> 1`, and `os.getpgid(p.pid) == pgid` (read; an `OSError` sends nothing) | ADDED in round 4: revision 1 of this inventory listed the `getpgid` check as already present; it was not (the round-3 harness checked `pgid > 1` only). Found while adopting the reviewer's mutants, whose harness had it |
 | `tests/sync/test_chaos.sh` trap | background pids this suite recorded | `case` refuses empty, non-numeric, 0 and 1 | unchanged |
@@ -181,7 +181,7 @@ input that should match. Found by the round-3 review in `tests/install/lib.sh` (
 `tests/sync/test_chaos.sh` (nit).
 
 | Site | Round 4 |
-|---|---|
+| --- | --- |
 | `tests/install/lib.sh`, `_refuse_shallow` (partial-clone check) | `_partial_refused` reads the config lines from a here-string in pure bash, no pipe and no external process; tested with a deterministic large input (a match on the first line followed by more than 128 KiB), with the round-3 pipeline as a control needle that returns 141 on the same input |
 | `tests/sync/test_chaos.sh`, escaper cleanup | no pipe (class E) |
 | `scripts/gates/cm_sync_upstreams_ff_only_mutation_test.sh`, failure excerpt | here-string instead of `printf | grep -m1` (display only, but the class is closed in every vehicle file) |
@@ -195,7 +195,7 @@ Four findings that are not members of the six classes above, found after the fix
 taken. None is a review-round-3 finding.
 
 | Finding | How it was found | Round 4 |
-|---|---|---|
+| --- | --- | --- |
 | M67 survived: no test changes the parent's index between discovery and the writer's re-read (step 3 of `write_git`), so removing the re-read is not caught | the full mutation table (M67 SURVIVED); the round-3 suites on the round-3 engine pass M67 too, so the round-3 inventory's claim that hardening killed it was not true ([evidence](m67_r3_suites.txt)) | `tests/sync/test_hardening.sh` section 14: a git wrapper stages another gitlink in the root at libs/a's second status read (the writer's re-read); the case checks that libs/a is not checked out, that the other gitlink stays staged and that the action names `blocked:parent-index-changed`, with a control run that advances and stages the pin. M67 fails it; the round-4 engine passes it ([evidence](hardening_s14.txt)) |
 | M70 survived: the check that an `--out` report file is a regular file was never the only thing between a case and a pass, because the one symlink case (unit `test_only_our_files`, hardening section 7) links the tsv path to a file whose content the content check refuses anyway | the full mutation table (M70 SURVIVED); the round-3 unit and hardening suites on the round-3 engine pass M70 too ([evidence](m70_r3_suites.txt)) | `tests/sync/test_hardening.sh` section 15: a link to a report this engine wrote, of the same kind, and a FIFO at the report path are both refused with exit 2 and left as they are, with a control run that reuses the directory holding the real report. M70 fails it (the link is replaced by a regular file; the engine blocks on the FIFO until `timeout 120` stops it); the round-4 engine passes it ([evidence](hardening_s15.txt)) |
 | A write that a guard blocks (tree changed, parent index changed) leaves the repository `behind` (exit 3, UPDATES-AVAILABLE) with no reason; the ignored-file guard instead gives the reason `ignored-file-would-be-overwritten` (exit 4, ATTENTION) | section 14 of the hardening suite returned exit 3, not the expected 4 | not changed (the engine is unchanged by this): the case pins the current classification (`3 behind`). Whether a blocked write should be ATTENTION is an open item for the next round |

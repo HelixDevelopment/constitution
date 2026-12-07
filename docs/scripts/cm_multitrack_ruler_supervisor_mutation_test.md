@@ -1,7 +1,7 @@
 # cm_multitrack_ruler_supervisor_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:31:49Z |

@@ -1,7 +1,7 @@
 # spelling_battery_report — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:33:00Z |

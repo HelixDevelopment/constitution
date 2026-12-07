@@ -1,7 +1,7 @@
 # cm_continuation_doc_insync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -26,7 +26,7 @@ every in-scope tracked Markdown document to carry a readable revision header. Th
 half of that mandate — the five clauses a file check can settle without judging prose:
 
 | Reason code | Condition |
-|---|---|
+| --- | --- |
 | `UNTRACKED` | the document exists on disk but is not tracked (a clone resumes from nothing) |
 | `NO_REVISION_HEADER` | no `\| Revision \| <n> \|` row |
 | `REVISION_NOT_POSITIVE` | `Revision` present but `< 1` |
@@ -47,7 +47,7 @@ scripts/gates/cm_continuation_doc_insync.sh --doc docs/HANDOFF.md --min-lines 40
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — present, tracked, header-valid, substantial, marker-free |
 | 1 | FAIL — one or more clauses violated (each cited by reason code) |
 | 2 | BLIND — unusable root, not a git work-tree, or the header extractor failed its control needle |

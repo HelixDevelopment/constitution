@@ -1,7 +1,7 @@
 # Independent review: fixu landing follow-ups 65383536 (CON-186..CON-188) on main 9cd7cacd
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-11 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -29,7 +29,7 @@ Nothing pushed or tagged; the live checkout was only read (`git remote -v`). Wor
 ## Checks run in this session
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Unmutated `bash tests/test_run_full_suite.sh` at 65383536 | passed=276 failed=0 (the 4 new 11c lines ok) |
 | Mutant X1 (`elif str(r[0]).startswith("Fixed"):`) | killed: passed=274 failed=2, exactly the two new 11c assertions (ATM-8 Obsolete, ATM-9 Completed). Matches the commit message |
 | `--verify-manifest` at head | `RESULT: MANIFEST-OK`, census total=878 |
@@ -44,7 +44,7 @@ Nothing pushed or tagged; the live checkout was only read (`git remote -v`). Wor
 ## Own mutants of check_known_open (§11.4.194(6)(d)), not written by the author
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | Y1 | `elif r[1] != "Issues":` -> `elif r[1] == "Fixed":` (any other location read as open) | survived 276/0. Equivalent on a schema DB (`CHECK (current_location IN ('Issues','Fixed'))`, schema.sql:85); the test fixture DB has no such constraint. Nit |
 | Y3 | drop `stale += 1` in the `r is None` (unknown id) branch | **survived 276/0**. Real: with a table holding only an unknown id, head prints `STALE ATM-77 ...` then `RESULT: KNOWN-STALE`, the mutant prints the STALE line and `RESULT: KNOWN-OPEN` (rc 0). 11c always pairs the unknown id with a closed one, so rc 1 comes from ATM-6 |
 | Y4 | lookup `WHERE atm_id LIKE 'ATM-%'` (wrong item resolved) | killed 271/5 |

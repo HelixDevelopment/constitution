@@ -1,7 +1,7 @@
 # cm_dependency_pointer_preflight_fail_closed.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -24,7 +24,7 @@ The `CM-DEPENDENCY-POINTER-PREFLIGHT-FAIL-CLOSED` gate for **§11.4.233(G)**. Th
 dependency-pointer preflight from ONE mess class to FOUR and requires it to fail closed on each:
 
 | Class | Condition |
-|---|---|
+| --- | --- |
 | `absent` | declared in `.gitmodules` but no `160000` gitlink recorded in the parent index |
 | `uninitialised` | gitlink recorded but the working-tree path is missing, empty, or is not its OWN checkout |
 | `drifted` | the checked-out submodule `HEAD` differs from the recorded gitlink |
@@ -52,7 +52,7 @@ scripts/gates/cm_dependency_pointer_preflight_fail_closed.sh --gitmodules .gitmo
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — every pointer recorded, initialised, aligned and fetchable |
 | 1 | FAIL — at least one pointer absent / uninitialised / drifted / unfetchable, each cited by class |
 | 2 | BLIND — unusable root, not a git work-tree, or the control needle could not be seen |

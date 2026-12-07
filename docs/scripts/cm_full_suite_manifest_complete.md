@@ -1,7 +1,7 @@
 # cm_full_suite_manifest_complete.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:33:30Z |

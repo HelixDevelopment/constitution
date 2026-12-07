@@ -1,7 +1,7 @@
 # cm_zero_findings_monotone_ratchet.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-06T19:31:58Z |

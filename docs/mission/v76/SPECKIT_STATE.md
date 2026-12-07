@@ -1,7 +1,7 @@
 # v76 SPECKIT STATE — the exact current state of the SpecKit / Superpowers / Superspec machinery
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T11:20:58Z |
@@ -31,7 +31,7 @@ The SpecKit pipeline is **wired and operational**, and the Superpowers bridge is
 Every claim below came from a live probe on this checkout, not from a document.
 
 | Evidence | Path / command |
-|---|---|
+| --- | --- |
 | Bridge layer report (authoritative) | `bash scripts/extensions/probe_bridge_layers.sh` → `qa-results/hxc159/bridge_layers/20261207T111804Z/report.json` |
 | Artifact inventory | `specify artifact list --json` → 38 artifacts |
 | Template stack | `specify preset resolve <template>` (all five) |
@@ -56,7 +56,7 @@ Note one CLI quirk so it is not misread as a failure: **`specify artifact list` 
 From the probe report of run `20261207T111804Z`:
 
 | Layer | Verdict | Basis (measured) |
-|---|---|---|
+| --- | --- | --- |
 | L1 Developer workstation | **PARTIAL** | carrier files **4/5** (`CRUSH.md` absent); `claude` CLI on PATH: true |
 | L2 Spec-Kit core | **WIRED** | `.specify` present; `specify` on PATH; speckit skills in `.claude/skills`: **15** (`.kimi-code/skills`: 0) |
 | L3 SuperSpec (orchestration) | **WIRED** | submodule checked out; `extension.yml` present; `specify extension list` shows **Enabled**; listed in `.specify/extensions.yml` |
@@ -86,7 +86,7 @@ From the probe report of run `20261207T111804Z`:
 **Scripts** — `.specify/scripts/bash/` (6, all harness-agnostic):
 
 | Script | Purpose |
-|---|---|
+| --- | --- |
 | `create-new-feature.sh` | `[--json] [--dry-run] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] <description>` → branch + `SPEC_FILE` + `FEATURE_NUM` |
 | `setup-plan.sh` | `[--json]` → `FEATURE_SPEC`, `IMPL_PLAN`, `FEATURE_DIR`, `BRANCH` |
 | `setup-tasks.sh` | `[--json]` → `FEATURE_DIR`, `TASKS_TEMPLATE_CONTENT`, `TASKS_TEMPLATE`, `AVAILABLE_DOCS` |
@@ -137,7 +137,7 @@ All three hooks appear in the artifact inventory (`hook:after_tasks:speckit.supe
 This is the difference between "the extension is enabled" and "the extension actually changes output". Measured for all five templates:
 
 | Template | Top layer of the override stack |
-|---|---|
+| --- | --- |
 | `spec-template` | `extension:superspec v1.0.2` |
 | `plan-template` | `extension:superspec v1.0.2` |
 | `tasks-template` | `extension:superspec v1.0.2` |
@@ -167,7 +167,7 @@ Exactly one spec exists.
 `specs/001-v74-production-readiness/`
 
 | File | Role | Present |
-|---|---|---|
+| --- | --- | --- |
 | `spec.md` | specification, 10 user stories (US1–US3 P1, US4–US7 P2, US8–US10 P3), FRs, success criteria, deferrals | yes |
 | `plan.md` | implementation plan, Phase 0 + Phases A–J, constitution check | yes |
 | `tasks.md` | task list | yes |
@@ -255,7 +255,7 @@ specify event run after_tasks               # dispatch a hook manually (stdin pa
 `specify integration list` reports `pi` ("Pi Coding") as **supported**, with `CLI Required: yes` and `Multi-install Safe: yes`. But `Default integration: claude` / `Installed integrations: claude`, and the skill surface proves the consequence:
 
 | Surface | speckit skills | total entries |
-|---|---|---|
+| --- | --- | --- |
 | `.claude/skills` | **15** | 27 |
 | `.pi/skills` | **0** | 11 |
 | `.opencode/skills` | **0** | 12 |

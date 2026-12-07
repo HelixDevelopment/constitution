@@ -1,7 +1,7 @@
 # For the lander: after the six vehicle items are re-minted
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-17 |
 | Last modified | 2026-12-04T16:17:32Z |

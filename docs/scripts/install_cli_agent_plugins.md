@@ -1,7 +1,7 @@
 # install_cli_agent_plugins.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 11 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-05T01:32:59Z |
@@ -131,7 +131,7 @@ Real `--check` output on a fully-wired tree:
 ## Edge cases
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | `claude` CLI not on `PATH` (install) | WARNs, prints the two one-time commands, **does not** fail the whole install (`install_plugin \|\| true`). Honest, never faked. |
 | `claude` CLI not on `PATH` (`--check`) | Plugin state reported as **UNKNOWN** — not installed, not missing. A guard must assert the real condition or say honestly that it could not (§11.4.201). |
 | `claude plugin list` does not show `helix` after install | WARNs explicitly ("NOT claiming success") and prints the commands to run manually and read the error. |
@@ -197,7 +197,7 @@ does not fail the run.
 ## Related scripts
 
 | Script | Relationship |
-|---|---|
+| --- | --- |
 | [`generate_agent_prefix_commands.md`](generate_agent_prefix_commands.md) | The generator this script invokes in step 1. |
 | `scripts/install_action_prefix.sh` | Owns the `UserPromptSubmit` hook; **chained** by this script in step 3. |
 | `scripts/post_update_hook.sh` | Calls this script (STEP 4b) on every constitution pull when `actions/**`, `plugins/**`, `.claude-plugin/**` or `skills/**` changed. |

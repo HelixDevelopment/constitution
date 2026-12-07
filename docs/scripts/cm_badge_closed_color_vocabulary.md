@@ -1,7 +1,7 @@
 # cm_badge_closed_color_vocabulary.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:00Z |

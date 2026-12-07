@@ -1,7 +1,7 @@
 # testing / generate_status_summary.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:10:00Z |
@@ -27,7 +27,7 @@ is the **section 11.4.56** two-audience generator: for a `docs/<domain>/<integra
 writes the companion `Status_Summary.md` plus its `.html` + `.pdf` siblings.
 
 | Page | Audience | Carries | Carries nothing of |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | the domain team, in plain language | what the record is, where things stand, how it has gone, what went wrong, what needs a person, and what the page cannot tell you | `§`-references, gate names, commit hashes, repository paths, backticks |
 | 2 | software engineers | the anchors, gate names, commit hashes, evidence paths, the per-section inventory, the event ledger with a class per event, and this document's own provenance | — |
 
@@ -71,7 +71,7 @@ scripts/testing/generate_status_summary.sh docs/dolby/audio/Status.md --audience
 ### Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | the summary is written, or already current; exports current when requested |
 | 1 | `--check`: the summary is absent or stale |
 | 2 | usage or environment error (including a source not named `Status.md`) |
@@ -93,7 +93,7 @@ counts on the same page are read out of the ledger at generation time.
 ## What is derived, from what
 
 | Fact on the page | Read from |
-|---|---|
+| --- | --- |
 | header properties, revision, last modified | the source's header table **and** the `**Revision:**` / `**Last modified:**` bold form |
 | dated entries, first/last date, per-class tally | `## <ISO-8601 stamp> — <title>` headings (classes: failed, rolled back, verified, no-op, updated, recorded) |
 | "what went wrong" | the entries classified `failed` / `rolled back`, most recent three named |

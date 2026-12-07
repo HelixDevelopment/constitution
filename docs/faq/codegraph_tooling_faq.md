@@ -1,7 +1,7 @@
 # CodeGraph Tooling FAQ
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T00:53:36Z |
@@ -96,7 +96,7 @@ second half of the same incident.
 Six named, composable patches, each with a `PATCH_ID`, a `SUMMARY` and a `plan(view)`:
 
 | Id | Summary (verbatim from `--list-patches` / the registry) |
-|---|---|
+| --- | --- |
 | `fkidx1` | keep FK child-key indexes during bulk windows (no cascade full scans) |
 | `resolve1` | memoize resolution-context `getAllFiles` per cache generation (no `O(#files)` query per ref) |
 | `resolve2` | swift-objc bridge: stream method nodes (no 3.5M-row `getNodesByKind` materialization → heap OOM) |
@@ -192,7 +192,7 @@ can only **raise** it — a value below the file/default is refused with exit 6.
 The grammar is strict and line-based, **not YAML**:
 
 | Spelling | Result |
-|---|---|
+| --- | --- |
 | `min_mem_avail_gib: 20` at the start of a line | recognised |
 | `min_mem_avail_gib : 20` (space before colon) | **not recognised** — 32 GiB default stays |
 | `"min_mem_avail_gib": 20` (quoted key) | **not recognised** |

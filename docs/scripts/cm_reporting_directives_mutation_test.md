@@ -1,7 +1,7 @@
 # cm_reporting_directives_mutation_test.sh — the §1.1 proof for BUG / ISSUE / TASK, including that prose must NOT be questioned
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:59:00Z |

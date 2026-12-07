@@ -1,7 +1,7 @@
 # Data flow
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T15:40:00Z |
@@ -525,7 +525,7 @@ done
 Measured 2026-12-07:
 
 | Stage of the §2 flow | Live figure | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `docs/workable_items.db` `meta.schema_version` | 8 | matches the engine's current schema (`CM-WORKABLE-ITEMS-DB-PRESENT` check C6) |
 | `items` rows | 639 | the store the renderers read |
 | `doc_segments` rows | 641 | per-item document segments, slightly ahead of `items` because raw segments exist |

@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 5: structural fix for the round-4 review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-14T05:49:39Z |
@@ -33,7 +33,7 @@
 ## What round 5 changes
 
 | Area | Round 4 | Round 5 |
-|---|---|---|
+| --- | --- | --- |
 | Merge of a base item both sides changed (`scripts/workable-items/remint_ids.py`) | the vehicle's whole state block written over the target's; target text re-pointed through the map | per-unit three-way merge: a column, a state block (its columns and both stamps) or the lifecycle; only a unit the vehicle changed relative to base is passed; target text is never rewritten; the same unit changed on both sides is a conflict unless both landed the same value (a block also needs the same stamps); a lifecycle change on one side and any change on the other is a conflict; `--resolve ID=vehicle` lands the vehicle's conflicting units and the target's own units |
 | Values passed as written | not read | every vehicle value the replay hands to the engine without rewriting it (evidence paths, states, stamps, closure evidence, Reopened rows, `obsolete_details` fields, type, severity, authors, assignees, status words) is refused when it names a moved id, unless the item declares that id foreign (found by the branch sweep) |
 | Ranges | the dotted and tight en dash forms | every connector (inventory R): the spaced dashes, the other dash code points, ellipses, tildes, worded `to` / `through` / `between ... and`; chains pair by pair, tight chains included |
@@ -48,7 +48,7 @@
 ## Finding by finding
 
 | Finding | Fix | RED | GREEN | Mutants |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R4-1 a MERGE writes columns the vehicle did not change | per-unit merge (inventory M1..M14); target text never rewritten; block or lifecycle on both sides is a conflict | the review's probes p02 and p03 (`runs/probe_replay.txt`): round 4 re-pointed the target's text and merged a block both sides changed; the round-5 suite on the round-4 tool (`red/remint_suite_on_r4.txt`) | p02 lands the target's text verbatim, p03 is a CONFLICT; suite cases `R4-1a: ...`, `R4-1b: ...` | RV1, RV2, RV7a, RV7b; N1..N13 |
 | R4-2 7 of 8 reviewer mutants survive; untested branches | the 8 reviewer mutants adopted; the branch sweep forces every branch of the planner, replay and verify True and False; every survivor has a case or a written equivalence | the reviewer's mutant table (`sources/review_r4_rvmut.tsv`): 7 survivors; the sweep's earlier runs on round-5 states found survivors (46 in the 221 mutants of run 4, 35 in the 420 of the complete run 5, 4 in the 426 of the complete run 6) and ten defects (inventory B: B1..B3, B6..B8 and B10 in the tool, B4 and B5 in the sweep itself, B9 in the suite); the final suite on the tool before the run-5 fixes (`red/remint_suite_on_pre_finalsweep.txt`) | every RV mutant killed; the final sweep ran 426 mutants after its control passed: 418 killed, 8 registered equivalent, 0 survived, 0 timeouts (`runs/branch_sweep.tsv`) | RV1..RV7b; the sweep; N38..N91 |
 | R4-3 lint pattern gaps | SECRET for unquoted assignments and `Authorization: Basic`; CONTROL-CHAR for category Cf | `red/lint_suite_on_r4.txt` (the round-5 lint suite on the round-4 lint: 16 cases fail); probe p06 | p06: every shape found; suite cases | LN1..LN6 |
@@ -73,7 +73,7 @@ the same suite on the final tree. The engine is `scripts/workable-items/bin/work
 `runs/inputs.sha256`); every run used fixture databases and scratch copies only.
 
 | Run | Code under test | Result | Record |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RED: re-mint suite on the round-4 tool | `git show b48091ea:scripts/workable-items/remint_ids.py` | pass 325, fail 77 | `red/remint_suite_on_r4.txt` |
 | RED: re-mint suite with the chain fix taken out (B1) | `red/remint_ids_pre_chainfix.py.txt` (the final tool with the two removed lines put back) | pass 399, fail 3 (the three range-chain cases) | `red/remint_suite_on_pre_chainfix.txt` |
 | RED: re-mint suite before `keep` and the always-passed stamp (B2, B3) | `red/remint_ids_pre_keep.py.txt` (a historical copy of the round-5 work tree) | pass 383, fail 19 (the nine refusals of a value passed as written that names a moved id and the plan file one of them then writes, the two empty-stamp cases, and the seven cases of B6, B7, B8 and B10, which this copy predates too) | `red/remint_suite_on_pre_keep.txt` |
@@ -112,7 +112,7 @@ does not occur exactly once is a stale mutant and fails the run. A mutant is kil
 fails on it; for a lint mutant declared `yes`, the lint's built-in control needles must also stop it.
 
 | Harness | Mutants | In round 4 | Added in round 5 | Result on the final tree | Record |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `tests/workable_items/test_intake_lint_mutations.sh` | 110 | 92 | LV1..LV6 (the round-4 reviewer's lint mutants, verbatim or mapped), LN1..LN12 (12 own: the unquoted assignment and `Authorization: Basic` SECRET shapes, the reference-value exemption, CONTROL-CHAR for format characters, every row of an item, ASCII digits, the `-wal` refusal and the quoted URI); M1 mapped onto the round-5 code | all 110 killed as declared (`RESULT: mutants=110 all killed as declared`, rc 0) | `runs/lint_mutations.txt` |
 | `tests/workable_items/test_remint_ids_mutations.sh` | 152 | 53 | RV1..RV7b (8, the round-4 reviewer's), N1..N91 (own; N38..N47 for the defects the branch sweep found, N48..N88 for the survivors of its fifth run and the refusal they led to, B10, N89..N91 for three survivors of its sixth run); RC5, RC6, X2, X9, X39 and X41 mapped onto the round-5 code | all 152 killed after the control passed (`RESULT: mutants=152 all killed`, rc 0) | `runs/remint_mutations.txt` |
 | `tests/workable_items/remint_branch_sweep_mutations.py` | 18 | — | the sweep's own mutation driver (new) | all 18 killed after the control passed (`RESULT: mutants=18 killed=18 survived=0 PASS`, rc 0) | `runs/branch_sweep_mutations.txt` |
@@ -131,7 +131,7 @@ False), after a control run of the unmutated source. A survivor fails the sweep 
 equivalence register holds its key with a written reason.
 
 | Run | Source | Mutants run | Killed | Timeout | Setup | Survived | Registered equivalent | Record |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1, stopped part-way | the round-5 work tree of that time; inputs not recorded | 49 | 38 | 0 | 2 | 9 | 0 | `runs/branch_sweep_partial_bytebug.txt` |
 | 2, `--only` re-run of run 1's survivors | inputs not recorded | 9 | 8 | 0 | 0 | 0 | 1 | `runs/branch_sweep_only_rerun.txt` |
 | 3, stopped part-way | the work tree before the chain fix; inputs not recorded | 53 | 49 | 0 | 0 | 3 | 1 | `runs/branch_sweep_partial_prechainfix.txt` |
@@ -143,7 +143,7 @@ equivalence register holds its key with a written reason.
 What the survivors and setup verdicts of the earlier runs became:
 
 | Run | Verdicts | Became |
-|---|---|---|
+| --- | --- | --- |
 | 1 | 2 SETUP (a condition after a non-ASCII character did not compile) | the sweep's own defect B5: offsets converted to characters, and the span control needle |
 | 1 | 9 survived | cases for 8 (killed in run 2); 1 registered equivalent (`Rewriter\|if\|not text#1=False`) |
 | 3 | 3 survived | 1 the skip of tight pairs in `Rewriter._checks`, defect B1 (the branch was removed by the fix); 2 `lifecycle_steps` branches, survivors again in run 4 and killed in the final run |
@@ -164,7 +164,7 @@ ran with these results: the suite passed 42 of 42, run twice with byte-identical
 is 02c10935; the vehicle is the working-tree `docs/workable_items.db`.
 
 | Target | Plan | Replay | `verify` | Engine `validate` | Landing facts | Referential census |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | fix227 round 11 (fed933c0, 275 items) | REPLAY, own 44 re-minted CON-299..CON-342 → CON-312..CON-355, 3 base changes, 68 steps, 0 conflicts, 0 refusals | APPLIED, 68 steps, 44 items | PASS, 47 items, 0 mismatches, 46 KNOWN (45 `created_at`, 1 lifecycle history rows) | OK, 319 items | 5 of 5 hold | CLEAN |
 | main (bd0036bd) | FAST-FORWARD, own 44 keep CON-299..CON-342, 3 base changes, 0 steps | (the landed copy is the vehicle) | PASS, 307 items, 0 mismatches, 0 KNOWN | OK, 307 items | 5 of 5 hold | CLEAN |
 | main, replay forced (`:no-ff`) | REPLAY, own 44 at CON-299..CON-342, 3 base changes, 68 steps, 0 conflicts | APPLIED, 68 steps, 44 items | PASS, 47 items, 0 mismatches, 46 KNOWN (as for fix227) | OK, 307 items | 5 of 5 hold | CLEAN |
@@ -245,7 +245,7 @@ targets and the three landed copies (rebuilt from the committed plans).
 ## Checks run
 
 | Check | Command (record) | Result |
-|---|---|---|
+| --- | --- | --- |
 | Shell lint | `shellcheck -S warning` on the eight shell files of this change (`runs/checks.txt`) | rc 0 at `-S warning`; at every level the eight files give info and style notes only (SC1091 5, SC2015 41, SC2016 9, SC2018 1, SC2019 1, SC2329 1) |
 | Python types | `pyright` on the Python files of this change (`runs/checks.txt`) | 0 errors, 0 warnings, 0 informations |
 | Suite manifest | `scripts/run_full_suite.sh --sync-guide`, then `--verify-manifest` (`runs/checks.txt`) | the guide census was already in sync (no diff); `RESULT: MANIFEST-OK` (the two new `tools/*_mutations.py` entries have manifest rows, tier `heavy`) |
@@ -355,7 +355,7 @@ The RED runs use earlier code from git or from `red/`: `git show b48091ea:script
 ## Files in this directory
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `README.md` | this record |
 | `SHA256SUMS` | sha256 of every other file in this directory |
 | `class_inventory.md` | the class enumeration (section 11.4.276(C)) behind every finding, with the sections K and B added after the branch sweep |

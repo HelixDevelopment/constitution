@@ -5,7 +5,7 @@ version: 1.0.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-15 |
 | Last modified | 2026-12-05T19:10:37Z |
@@ -52,7 +52,7 @@ adding an action is a registry row, never a code change.
 All six resolve to the SAME action, the SAME expansion, the SAME execution:
 
 | # | Form | Example |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `ACTION :: <rest>` | `BACKGROUND :: refactor the parser` |
 | 2 | `PREFIX::ACTION :: <rest>` | `DEFAULT::BACKGROUND :: refactor the parser` |
 | 3 | `/ACTION <rest>` | `/background refactor the parser` |

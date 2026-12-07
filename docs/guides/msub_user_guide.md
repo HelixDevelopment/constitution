@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:43:26Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 
@@ -44,7 +44,7 @@ proves nothing.
 So `verify` has three answers:
 
 | Answer | What it means for you |
-|---|---|
+| --- | --- |
 | `PASS` | every slot's account is known, and they are all different — you really do hold that many quotas |
 | `FAIL` | two slots are the SAME account, or a slot is not a subscription credential — you hold fewer quotas than you think |
 | `BLIND` | the gate could not tell: at least one slot's credential names no account, so it will not claim distinctness it cannot prove |

@@ -1,7 +1,7 @@
 # CON-030 independent review, round 3 (section 11.4.209 / 11.4.142)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-06 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -21,7 +21,7 @@
 - [Evidence (this session, under rv030r3.1XCVj7/)](#evidence-this-session-under-rv030r31xcvj7)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner: submodule paths cut out of `git submodule status` text), round 3 = the structural round of section 11.4.276(E)(3) |
 | Vehicle | vehicle/con030, head 34f62dbfbb68b6a1c7d218341dfa638fac33a333; round-3 commits 94c734cb (merge main efe2cc6, tracker taken from main), f6567349 (engine, tests, guide rev 8, runner header, docs/qa/con030_review/), 9c9e9d67 (Q1..Q13, duplicate-id refusal), 34f62dbf (tracker) |
 | Bundle | con030_r3.bundle, sha256 5fbdfbdd07741552c74c5a21ee35742db1a3190125e18e1c8b1ad9e55aa75858 (matched before cloning; range efe2cc6c..vehicle/con030) |
@@ -63,7 +63,7 @@ ends FAIL rc 1); that is coverage, not encoding, and belongs in its own item.
 ## Per-slice verdicts (section 11.4.235(D))
 
 | Slice | Files | Verdict | Open findings |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Engine | scripts/full_suite/run_full_suite.py | **NO-GO** | H1 (important), H2 (important), H3 (minor, treated as not minor-class, see below); H4 is out of scope (new item) |
 | Self-test | tests/test_run_full_suite.sh | GO-with-follow-ups | H6 (minor: two non-equivalent reviewer mutants survive); the tests for H1..H3 belong to the engine fix; otherwise every round-2 requirement is covered (G3 e2e pair, QuickIdent unit, G1, G2, G12 fixtures, class cases) |
 | Mutation file | tests/test_run_full_suite_mutations.sh | GO-with-follow-ups | the duplicate-id refusal works (measured: exit 2 in 0 s naming `G3D`, before the baseline; the committed table plus my six rows has 0 duplicate ids); every row I ran applies; add RW3 and RW6 (H6) with the tests that kill them |
@@ -76,7 +76,7 @@ ends FAIL rc 1); that is coverage, not encoding, and belongs in its own item.
 Severity from the closed set critical / important / minor / nit; layer per section 11.4.235(D).
 
 | Id | Severity | Layer | Where | Finding | Pre-existing? |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | H1 | **important** | source-defect (class member: in-band delimiter in a key; proof-of-batch surface) | run_full_suite.py:2388 `uid = path + ("" if not args else " " + " ".join(args))`; resume key `key_ok` at 3240 compares `o["unit"] == u["id"]` only | Two different units (path `x/run_all.sh` with args `["--quick"]`, and path `x/run_all.sh --quick` with no args) get one id. Fixture (drv/uid_collision.sh, real git, real `go test`): `x/run_all.sh` (runall-quick) next to a Go module in `x/run_all.sh --quick` whose test fails. `--list` shows `RUN x/run_all.sh --quick` twice; the run prints `[1/2] PASS x/run_all.sh --quick`, `[2/2] resumed x/run_all.sh --quick (PASS)`, `RESULT: PASS-FULL` rc 0; one record only. Control (module dir `x/gomod`): FAIL rc 1. `--include-heavy` alone is correct (runall has no args there), but a heavy run that reuses an `--out` written by a default run resumes the Go unit from the runall-quick record: `RESULT: PASS-FULL` rc 0, a false section 11.4.40 full retest (logs/uid_crossmode.txt; fresh `--out` control: FAIL rc 1). Main efe2cc6 does the same. Fix shape: a structured key (`(path, tuple(args))`, records already carry `path` and `args`), and `plan()` refusing two units with one key. | yes (main efe2cc6) |
 | H2 | **important** | source-defect (class member: universal-newline line splitting; security surface, operator authority, section 11.4.240) | run_full_suite.py:2041-2042, `read_roster`: `open(path, errors="replace")` + `fh.read().splitlines()` | `str.splitlines()` also splits on NEL (U+0085), LS (U+2028), CR and others; text mode also turns a CR into `\n`. A committed roster whose third line is `# former operator, removed<SEP>eve<TAB>not an operator` reads as ids `['alice', 'eve']`. `git show HEAD:config/...roster` displays it as one comment line (NEL: `removedeve`, LS: `removed eve`, CR: `removedeve`). `--verify-manifest --accept-excluded-change eve` rc 0, then the run `RESULT: PASS-FULL` with `EXCLUDED set last accepted_by: eve`. Control (a plain space instead of the separator): ids `['alice']`, accept refused rc 3. Same on main. This is the CR/universal-newline member round 3 fixed in the manifest, known-failures and lock readers (`newline=""` + `split("\n")`) and missed here. Fix: the same reader, plus refusing any control or line-separator character in a roster line. | yes (main efe2cc6) |
 | H3 | minor (treated as **not** minor-class, see note) | source-defect (class member: output framing; evidence file) | every `out("[%d/%d] ... %s" % (..., u["id"]))` (3270-3299) and the summary lines (3341: `lines.append(... u["id"] ...)`), written raw to stdout and summary.txt | Round 3 makes CR paths runnable (round 2 refused them with rc 3), but ids are printed without escaping (`shown()` escapes only non-UTF-8 bytes). Fixture (drv/cr_forge.sh): directory `tests/x\rRESULT: PASS-FULL (every unit run, none skipped) /` holding a failing suite. rc 1, the last RESULT line is the real `RESULT: FAIL`, grep counts one RESULT line; but split on CR (a terminal, or any universal-newline reader) shows two forged `RESULT: PASS-FULL` lines before it, and summary.txt read in Python text mode holds exactly one RESULT line, the forged PASS-FULL (summary.txt never holds the real RESULT). No in-repo program reads summary.txt or the RESULT lines except the tests (grep). Note: the exit code and the final RESULT line are right, so I grade it minor; but summary.txt is the run's evidence file (section 11.4.262), so I do not count it as minor-class under section 11.4.276(G.2) (conservative default, section 11.4.235(D)). The verdict does not depend on this. Fix: one escaping function for every path, id, label and gap on output (escape CR, LF, other C0/C1 and line separators), or refuse such names in the census. | new exposure in round 3 |
@@ -95,7 +95,7 @@ I listed every in-band key, sentinel, delimiter, line split and framing site in 
 `errors="replace"`, markers and sentinels), then tested each that could matter.
 
 | # | Site | Round-3 state | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | submodule paths from `git submodule status` (CON-030 itself) | fixed: paths from `git ls-files -s -z`, line matched against the known set | case 0: main rc 9, round 3 rc 0 PASS-FULL |
 | 2 | quick identity (G3, F8) | fixed: `QuickIdent` | case A + e2e: round 2 rc 0, round 3 rc 1 (status and other) |
 | 3 | `?`+path "no module" sentinel in the Go census | fixed: removed | case B: `[?mod][plainmod]` (main/r2 only `[plainmod]`) |
@@ -121,7 +121,7 @@ I listed every in-band key, sentinel, delimiter, line split and framing site in 
 ## Round-2 findings: status
 
 | Id | Round-2 severity | Status at round 3 | How checked |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | G1 | minor | fixed | case F rc 0; test `G1: a clean checkout with a non-UTF-8 submodule path runs` (fails on r2) |
 | G2 | minor | fixed; guide rev 8 line 91 now true | case G; test `r3 G2` (fails on r2) |
 | G3 | important | fixed structurally | e2e pair rerun; QuickIdent unit test; mutants G3D, RW1-RW3 (see Mutants) |
@@ -137,7 +137,7 @@ I listed every in-band key, sentinel, delimiter, line split and framing site in 
 ## RED before, GREEN after
 
 | Engine | Self-test (head's tests, FSR_RUNNER) | Class repro driver (cases 0, A..J) |
-|---|---|---|
+| --- | --- | --- |
 | main efe2cc6 | rc 1, passed=262 failed=38 | 0 rc 9; A status rc 1 (empty diff label), other rc 1; B, C (collision + crash), D, E (rc 3), F (rc 9), G, I, J (rc 0) wrong |
 | round 2 94c734cb | rc 1, passed=276 failed=24 (every new round-3 check) | as main, except 0 rc 0 and A status rc 0 PASS-FULL (the G3 regression) |
 | round 3 34f62dbf | rc 0, passed=300 failed=0, no SKIP line | all right (table above) |
@@ -152,7 +152,7 @@ first passed its unmutated baseline (`ok baseline: unmutated copy passes the sel
 the self-test exits non-zero AND prints at least one `FAIL ` line.
 
 | Shard | Mutants | Result (SUMMARY line) |
-|---|---|---|
+| --- | --- | --- |
 | A | G3D, RV4, Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q10 | `mutants=12 killed=12 survivors=0 not_applicable=0` |
 | B | Q5k, Q5x, Q5c, Q11, Q12, Q13, RW1, RW2, RW3, RW4, RW5, RW6 | `mutants=12 killed=9 survivors=3 not_applicable=0` |
 
@@ -162,7 +162,7 @@ Q5k 1, Q5x 1, Q5c 1, Q11 3, Q12 2, Q13 1, RW1 1, RW2 3, RW5 1. Survivors: RW3, R
 My six new mutants (drv/rw_mutants.tsv), each aimed at the identity or framing code:
 
 | Id | Mutation | Result |
-|---|---|---|
+| --- | --- | --- |
 | RW1 | `ident_unknown` stops checking `q.status is None` | killed (1 check: the QuickIdent unit test only) |
 | RW2 | the root status value becomes the constant `"s"` | killed (3 checks) |
 | RW3 | the root status is hashed even when `git status` fails (no `None`) | **SURVIVED**, not equivalent: end-to-end probe gives a false PASS-FULL (H6) |
@@ -186,7 +186,7 @@ average was 17.4. Each shard passed its baseline. 89 mutants have FINISHED, all 
 was not applicable. 45 are UNFINISHED. Only finished mutants count as evidence.
 
 | Shard | Finished (killed) | Unfinished |
-|---|---|---|
+| --- | --- | --- |
 | 0 | M6 M12 M17 M21 M26 M30 M34 R3 X1 X9 V4 V8 E1 E5 S4 T3 O2 D1 S5 Y1 W2 I1 (22) | L2 M30c M30g M30k RF RV2 RV6 Q2 Q5k Q7 Q11 (11) |
 | 1 | M1 M7 M14 M18 M22 M27 M31 M35 R4 X3 V1 V5 V9 E2 S1 K1 C1 O5 D2 S6 Y2 W3 (22) | I2 Z4 M30d M30h M30l G3D RV3 RV7 Q3 Q5x Q8 Q12 (12) |
 | 2 | M2 M10 M15 M19 M24 M28 M32 R1 R5 X4 V2 V6 V10 E3 S2 T1 C2 O7 D3 S7 Y3 W4 (22) | I3 Z7 M30e M30i RA G3R RV4 RV8 Q4 Q5c Q9 Q13 (12) |
@@ -247,7 +247,7 @@ Sandbox: `scratchpad/rv030r3.1XCVj7/`. Every run used `HOME=$R/home TMPDIR=$R/tm
 fixture is a fresh real-git repository built under `$R/tmp`. Hashes are the first 16 hex digits of the sha256.
 
 | What | File | sha256 (16) |
-|---|---|---|
+| --- | --- | --- |
 | Self-test on head (rc 0, passed=300 failed=0, 0 SKIP lines) | logs/selftest_on_head.log | 31eba27982dfa590 |
 | Self-test, head's tests against the round-2 engine (rc 1, 276/24) | logs/selftest_on_r2.log | efd633a5218c2f86 |
 | Self-test, head's tests against the main efe2cc6 engine (rc 1, 262/38) | logs/selftest_on_m.log | 37362a5155879abc |

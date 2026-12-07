@@ -10,7 +10,7 @@ metadata:
 # speckit.superspec.execute
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:13:37Z |
@@ -74,7 +74,7 @@ Never skip a checkpoint.
 ## Superpowers Adaptation
 
 | Skill | Adaptation |
-|-------|------------|
+| --- | --- |
 | `executing-plans` | Follow its batch processing protocol with human checkpoints |
 | `subagent-driven-development` | Follow its dispatch protocol for `[SUBAGENT]` tasks |
 | `test-driven-development` | Follow its RED-GREEN-REFACTOR discipline for `[TDD]` tasks |

@@ -1,7 +1,7 @@
 # CON-030 independent review, round 6 (sections 11.4.142 / 11.4.209 / 11.4.194(6))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -17,7 +17,7 @@
 - [Needed for GO](#needed-for-go)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-030 (full-suite runner), round 6; vehicle items CON-070, CON-192..CON-195 |
 | Bundle | `con030_r6/con030_r6.bundle`, sha256 3d04d890434214837fc7fd3c0af225bd942ab4d79b00e5ab52454ede38e6e3d4 (checked); `git bundle verify` OK once the prerequisite 64ac151d was fetched from the github remote (it was not in /home/milosvasic/Projects/constitution); head 10ad4e05bcb20ce1767ba66635b546aebcb35df9, 27 commits over main 64ac151d (ancestor checked) |
 | Round | 6, past R_max under the standing operator decision recorded in CON-030 ("Keep running rounds until GO is reached!") |
@@ -32,7 +32,7 @@ The round-6 code does what the author claims for the members it tests: self-test
 ## Findings
 
 | Id | Severity | finding_layer | Where | What, measured |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | G1 (RV6f) | important (proof-of-batch: a reviewer mutant surviving on this batch's proving guard, sections 11.4.194(6)(d), 11.4.235(D)) | source-defect (test gap) | `guide_parse` near list; matrix in self-test 2b | Mutant: near detection for the END marker reduced to white space only (`startswith((GUIDE_BEGIN, GUIDE_END))` -> `startswith(GUIDE_BEGIN) or l.strip() == GUIDE_END`). Survives 539/0. Cause: every `near:*:end` case is `[B, S, f(E)]`, whose outcome (class "marker", rc 3, unchanged) is the same as "begin alone"; the `outside` cases put the near shape on the begin marker only. Effect, measured (probe2): guide `B / stale / "<!-- census:end --> (old)" / IMPORTANT PROSE / E`: head verify rc 3, sync rc 3, prose kept; mutant sync rc 0 and the prose line is DELETED. Fix: add cases where an end near-marker sits outside a block or between a block and a later real end, with a byte-identity check; adopt RV6f verbatim |
 | G2 (RV6a) | important (same reason as G1) | source-defect (test gap) | `marker_lead` | Mutant: `unicodedata.category(l[i]) == "Cf"` -> `l[i] in "​﻿"`. Survives 539/0: the matrix only uses U+200B and U+FEFF. Effect, measured: U+2060 (word joiner) or U+00AD (soft hyphen) in front of both markers of a stale block: head verify rc 3, mutant rc 0 MANIFEST-OK. Fix: add at least one other Cf code point (U+2060) to the NEAR set; adopt RV6a verbatim |
 | G3 | minor (minor-class: a guide census-sync check, not a critical-invariant / security / data-safety surface; a reappearing member of r5 F3, section 11.4.276(C)/(E)(2)) | source-defect | `marker_lead` / `guide_parse` docstring and guide line 34 | The rule strips white space and category Cf only. Measured on the head (probe_head.txt, sha256 86a2c918...): a stale block whose two markers start with U+034F (combining grapheme joiner, Mn), U+FE0F (variation selector, Mn), U+3164 (Hangul filler, Lo) or a non-UTF-8 byte (read as U+FFFD), or carry U+200B INSIDE the marker, gives `--verify-manifest` rc 0 MANIFEST-OK. U+034F/U+FE0F/U+3164 are Default_Ignorable_Code_Point and render as nothing, so the docstring claim "an invisible leading character can never hide a block from the reader" is false, and the matrix pins `text:inner_zwsp:both` as a deliberate pass of a visually exact marker. Also, deleting the block entirely passes (by design, guide line 34). Proposed tracked follow-up: normalise a line by removing every Default_Ignorable code point (and treat U+FFFD as a near signal) anywhere in the line before the near test, or record an operator decision (section 11.4.66) that the repository's own guide must carry a block. Either keeps backticked / prose quotes legal |
@@ -44,7 +44,7 @@ The round-6 code does what the author claims for the members it tests: self-test
 ## Prior findings (review r5), checked on the head
 
 | r5 | Status | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | F1 MX7 | closed | row in table; matrix `block:end_only` kills it per author RED file; my baseline self-test 539/0 includes it |
 | F2 MX10 | closed | matrix `block:extra_after/extra_before`; same |
 | F3 | partly closed: trailing text, NBSP, leading ZWSP/BOM, leading U+2060/U+00AD refused (measured); other invisibles and inner ZWSP still pass (G3), and the guard does not pin the general rule (G1, G2) |

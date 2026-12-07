@@ -1,7 +1,7 @@
 # Jev S3/S4 round 6 (CON-299): structural fixes for the independent review of `5a9e72be` (NO-GO, R5-1 to R5-14, nits N5-2 and N5-3, surviving reviewer mutant RM13)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -28,7 +28,7 @@ RED first, on the round-5 producer (`5a9e72be`, sha256 `4c689f83…`) with the F
 the round-6 producer:
 
 | File | Round-5 producer (RED) | Round-6 producer (GREEN) |
-|---|---|---|
+| --- | --- | --- |
 | `tests/jev/test_s4_round6.sh` (183 rows) | 96 pass / 87 fail (`red_final_round6_on_r5.txt`) | 183 pass / 0 fail (both suite passes, below) |
 | `tests/jev/test_no_real_tools.sh` N3 (R5-11) | 10 pass / 1 fail (`red_n3_gate_pairs_on_r5.txt`) | 11 pass / 0 fail (`green_n3_gate_pairs_r6.txt`) |
 
@@ -41,7 +41,7 @@ answer). `red_s4_round6_on_r5_earlier_test_version.txt` is the RED of an earlier
 ## Findings
 
 | Finding | What changed | Tests |
-|---|---|---|
+| --- | --- | --- |
 | R5-1 no start after a start | After `llmctl start` rc 0 whose record step cannot take the lock, the loop ends ("lease held, start recorded late", rc 0). A further candidate is judged only on a FRESH capacity answer read after the first model is resident, and a failed fresh read ends the loop (a failed read leaves the pre-start answer in `cap.json`, so the stop is load-bearing). `mark_start_locked` refuses while any set, this process's own included, is starting or stopping, also a mark taken after this acquire planned. | P51, P51b, P51c, P51d, P64, P65, P70, P71 |
 | R5-2 cache as a derived view | One writer of the `llmctl-local` entry, `derive_cache`, run by every `leases_save`; observation tickets (only a newer ticket records health); a start floor (an answer read before a start never judges the started set). `cache_register` and `cache_normalize` removed. | P52, P53, P55 (42-cell table, oracle reads the stub), P58, P68, P69 |
 | R5-14 https only | Default `https://127.0.0.1:8095`; a non-https registry URL or `LLMCTL_GATEWAY_URL` is refused (`gateway_refused`); the default applied is logged. | P54 (status rc ≠ 0, no gateway listed, http registry URL, http override) |
@@ -110,7 +110,7 @@ Both suite passes ran on the final tree, one after the other, in one `systemd-ru
 Pass A (`suites/passA/`):
 
 | Step | rc | Time | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | run_all | 0 | 1278s | ran 36, failed 0 |
 | gate_pairs_nokeys | 0 | 91s | [test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent) |
 | gate_pairs_fakekeys | 0 | 140s | [test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent) |
@@ -128,7 +128,7 @@ Pass A (`suites/passA/`):
 Pass B (`suites/passB/`):
 
 | Step | rc | Time | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | run_all | 0 | 1704s | ran 36, failed 0 |
 | gate_pairs_nokeys | 0 | 128s | [test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent) |
 | gate_pairs_fakekeys | 0 | 110s | [test_gate_pairs] PASS (4 pairs GREEN+RED, propagation data pack + wrappers consistent) |

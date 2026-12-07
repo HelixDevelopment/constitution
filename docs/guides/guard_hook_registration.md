@@ -1,7 +1,7 @@
 # Guard-hook registration — how the PreToolUse guards actually get wired into a project
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T17:35:00Z |
@@ -45,7 +45,7 @@ paragraph — it is performed by the installer, and the installer proves it.
 Nothing new to remember: the existing wiring seam does it.
 
 | Trigger | What runs | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/setup.sh` (project scope) | `scripts/agent_extensions/install_agent_extensions.sh` | registers the guards for every detected agent |
 | `scripts/post_update_hook.sh` STEP 4g (every constitution pull) | same installer (`AGENT_EXTENSIONS=apply` default) | re-asserts the registration; a second run is a byte-identical no-op |
 | by hand | `bash <constitution>/scripts/agent_extensions/install_agent_extensions.sh --project-root . --non-interactive` | same |
@@ -90,7 +90,7 @@ exactly this gap, so the live run is worth doing on a host with a working login.
 never guesses a format.
 
 | Platform | Mechanism | Verdict | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Claude Code | JSON settings, `hooks.PreToolUse` | **SUPPORTED** | Verified here: `scripts/label-sync/install_label_sync.sh` ships the same file shape, and our suites drive the registered command end to end. |
 | Pi | TypeScript extension (`pi.on("tool_call")`) | UNSUPPORTED | A settings file cannot register a hook; `docs/settings.md` has no hooks key. Needs an extension module (tracked work). |
 | OpenCode / Kilo | JavaScript plugin (`tool.execute.before`) | UNSUPPORTED | A plugin *module* in `opencode.json`'s `plugin` array — not a hook entry. |
@@ -106,7 +106,7 @@ visible instead of silent (§11.4.280).
 the probe it must refuse. By default (`--guards default`):
 
 | Guard | Matcher | Probe it must refuse |
-|---|---|---|
+| --- | --- | --- |
 | `guard-destructive-paths.py` | `Bash\|Write\|Edit\|MultiEdit` | `rm -rf "$HOME"` (the §11.4.287 incident, as a string — the guard only scans text) |
 | `guard-forbidden-commands.sh` | `Bash` | `git push --force origin main` |
 
@@ -146,7 +146,7 @@ paired mutation suite (7 mutants, all killed).
 ## 7. Changing or turning it off
 
 | Want | Do |
-|---|---|
+| --- | --- |
 | no guards at all | `install_agent_extensions.sh --no-hooks`, or `--only skills,mcp,instructions` |
 | only some guards | `--guards destructive-paths,forbidden-commands` (or a single id) |
 | also the registry-dependent guards | `--guards all` — still refused if a row has no probe |

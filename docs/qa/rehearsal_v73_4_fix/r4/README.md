@@ -1,7 +1,7 @@
 # CON-423 r4: structural fix of review r3 B1, B2, B3 (evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (placeholder id; the lander re-mints) |
 | Answers | review round 3 of CON-423 (NO-GO; blocking B1 single-letter runs with other separators, B2 shape-only weak-word paths, B3 invisible characters as content; also F1 quadratic split, F2 absolute paths outside --root, F3, F4, survivors R10, R12). No review text file exists; the dispatch brief carries the summary. |
 | Base | fix_rehearsal_v73_4_r3.bundle (sha256 20eb0fb5f4ef476779494ca88c0def1acfa6fbbc24756f9725ffc785e2b0a29f, head 662edb3e), merged with origin main 9f9f808b (merge commit 3e1d18eb, merge, no rebase) |

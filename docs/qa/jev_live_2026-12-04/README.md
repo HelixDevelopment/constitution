@@ -14,7 +14,7 @@ hosted Jev call now serves agent gate decisions.
 `~/.local/state/jev/decisions.jsonl`, last 20 000 rows before this change:
 
 | endpoint | fallback | rows |
-|---|---|---|
+| --- | --- | --- |
 | `jev-openrouter` | `endpoint_error` | 18 859 |
 | `none` | `endpoint_error` | 1 133 |
 | `jev-openrouter` | `timeout` | 7 |

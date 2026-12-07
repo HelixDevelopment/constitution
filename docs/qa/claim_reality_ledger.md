@@ -1,7 +1,7 @@
 # Claim-vs-reality ledger (§11.4.266)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -55,7 +55,7 @@ does **not** enumerate capabilities nobody advertised.
 ## 2. Advertised surfaces declared (§11.4.266(A), consumer DATA per §11.4.35)
 
 | # | Surface | Path | In scope because |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | README badge row | `README.md` line 3 | §11.4.259 badge assertions, at the reader's first visual position |
 | S2 | README "Facts at a glance" table | `README.md` §"Facts at a glance" | countable claims in prose, presented as machine-derived |
 | S3 | README install/update section | `README.md` §"Install / update with one command" | user-facing entry point; names scripts, flags and exit codes |
@@ -73,7 +73,7 @@ matrix (this repository ships no such matrix file — see CRL-060), and marketin
 ## 3. Schema
 
 | Column | Meaning |
-|---|---|
+| --- | --- |
 | **ID** | `CRL-NNN`, stable, never renumbered (§11.4.54 discipline applied to ledger rows) |
 | **Claim** | the capaability as the reader reads it, quoted from the advertising surface |
 | **Surface** | which declared surface above carries it |
@@ -87,7 +87,7 @@ matrix (this repository ships no such matrix file — see CRL-060), and marketin
 ### 3.1 Status vocabulary
 
 | Status | Definition |
-|---|---|
+| --- | --- |
 | `PROVEN` | The challenge was **run at this commit** and passed, or the claim is a path/entity claim and the artefact is present and matches. |
 | `STALE` | The claim is a countable number in prose that **no longer equals** the measured value. |
 | `FALSE` | The claim names an artefact that **does not exist**, or asserts a check passes that **fails**. |
@@ -109,7 +109,7 @@ finding reaches its counter mechanically instead of by recall. This ledger **cit
 does not restate them.
 
 | Bluff type (closed set) | Counter owned by | Remediation shape, every time |
-|---|---|---|
+| --- | --- | --- |
 | `green-but-broken` | §11.4.108 (four-layer, RUNTIME-ON-CLEAN-TARGET) + §11.4.262 | re-run the failing layer at the candidate fingerprint; a green badge over a red check is the finding |
 | `coverage-theater` | §1.1 paired mutation + §11.4.224(C) | land the failing gate, or the metric is prose |
 | `rubber-stamp-verified` | §11.4.146(D3) status custody + §11.4.240 + §11.4.249 | verdict must be written by a verifier that is not the producer |
@@ -132,7 +132,7 @@ unsoftened set.
 ### 4.1 Badge row (surface S1)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-001 | `version-v73.8` | S1 | `CHANGELOG.md` head heading | `bash scripts/badges/compute_badges.sh --facts` → `VERSION=helixconstitution-v73.8 VERSION_STATE=released`; `git tag --list 'helixconstitution-v73.8'` → present | PROVEN | none | — | Badge is recomputed by `--check`, not hand-edited |
 | CRL-002 | `anchors-312` | S1 | `constitution_index.yaml`, `groups/` | `compute_badges.sh --facts` → `INDEX_ANCHORS=312` | PROVEN | none | — | Machine-derived from the generated index |
 | CRL-003 | `groups-12` | S1 | `constitution_index.yaml`, `groups/*.md` | `compute_badges.sh --facts` → `INDEX_GROUPS=12` | PROVEN | none | — | |
@@ -150,7 +150,7 @@ countable row below is therefore **challenge-absent**, which §11.4.266(D) makes
 status column records whether the number is additionally *wrong*.
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-010 | Latest release tag `helixconstitution-v72.2` | S2 | `CHANGELOG.md`, git tags | `git tag --list 'helixconstitution-v*' \| sort -V \| tail -1` → `helixconstitution-v73.8` | STALE | doc-vs-code-drift | HIGH | Eight releases behind the tree |
 | CRL-011 | Canon `revision 96` | S2 | `Constitution.md` header | `grep -m1 Revision Constitution.md` → the `Revision` row prints `98` | STALE | doc-vs-code-drift | HIGH | §11.4.44 says the revision literal is the authority for document state — here the advertised literal is two revisions behind |
 | CRL-012 | Canon `13,092 lines` | S2 | `Constitution.md` | `wc -l Constitution.md` → `13324` | STALE | doc-vs-code-drift | MEDIUM | 232 lines undeclared |
@@ -169,7 +169,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.3 Install / update (surface S3)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-024 | `curl … setup.sh \| bash` installs; preview with `bash -s -- --dry-run`; "a second run changes nothing" | S3 | `scripts/setup.sh` | In a scratch `git init` repo: `cat scripts/setup.sh \| bash -s -- --dry-run` → rc 0, `[1/8] Preflight` … `Dry run complete … Nothing was changed.`; `git status --porcelain` afterwards shows only files I created | PROVEN | none | — | Idempotence of a *second real* run not exercised here (it would have written a submodule); only the dry-run path is proven |
 | CRL-025 | `setup.sh` accepts `--dry-run` as a bare script argument | S3 | `scripts/setup.sh` | `bash scripts/setup.sh --dry-run` → rc 2, `unknown argument: --dry-run` | DISCLOSED | none | — | Not a bluff: the README scopes the flag to the piped `bash -s --` form, and the script's own `--help` says so. Recorded so a future reader does not "fix" a non-defect |
 | CRL-026 | `install_constitution.sh` prints one snippet per upstream | S3 | `scripts/install_constitution.sh` | `--print-snippets \| grep -c '^curl'` → `5` | PROVEN | none | — | |
@@ -185,7 +185,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.4 Progressive-disclosure layer (surface S4)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-035 | `progressive/core.md` = 999 tokens (budget 3,000) | S4 | `progressive/core.md` | `wc -c` → 3,987 bytes; token count needs a tokenizer and the harness reports `UNCONFIRMED` without a live measurement | UNVERIFIED | none | LOW | Bytes are not tokens; no local tokenizer run in this audit, so the number is not refuted either |
 | CRL-036 | Catalog 21,052 tokens, 4.1 % of a 516,424-token monolith | S4 | `progressive/catalog.json` | same measurement gap as CRL-035 | UNVERIFIED | none | LOW | |
 | CRL-037 | Rule files **289**; largest is §11.4.230 at 20,442 tokens | S4 | `progressive/rules/` | `ls progressive/rules/*.md \| wc -l` → `312` | STALE | doc-vs-code-drift | LOW | Third anchor count in the same file |
@@ -202,7 +202,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.5 Decision layer (surface S5)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-047 | `scripts/jev/bootstrap.sh` and `scripts/jev/jev-calibrate.sh` exist | S5 | `scripts/jev/` | both present (`ls scripts/jev` → `bootstrap.sh … jev-calibrate.sh …`) | PROVEN | none | — | |
 | CRL-048 | `scripts/jev/jev-setup.sh`, `jev-gate.sh`, `jev-stats.sh` exist (tooling map, `scripts/jev/` row) | S6 | `scripts/jev/` | `ls scripts/jev/jev-setup.sh` → **MISSING**; same for `jev-gate.sh`, `jev-stats.sh`. Only a test fixture exists: `tests/jev/fixtures/tools/claude_toolkit/scripts/jev-setup.sh` | FALSE | doc-vs-code-drift | MEDIUM | The decision-layer *table* (S5) honestly disclaims itself — *"verified with `ls scripts/jev scripts/gates \| grep -i jev`, not by this table"*. The **tooling map** carries no such disclaimer, so this is a map defect, not a bluff by the decision-layer prose |
 | CRL-049 | Four Jev gates `CM-JEV-DETECTION`, `CM-JEV-WIRING`, `CM-JEV-BOOTSTRAP-IDEMPOTENT`, `CM-JEV-TOKEN-REDUCTION`, each with a paired mutation test | S5 | `scripts/gates/cm_jev_*.sh` | all four gate files present, each with a `_mutation_test.sh` sibling | PROVEN | none | — | Pairing proven (CRL-004 strength limit applies) |
@@ -211,7 +211,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.6 Tooling map and machinery (surface S6)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-051 | Token-efficiency library with tests in `tests/token_efficiency/` | S6 | `scripts/token_efficiency/`, `tests/token_efficiency/` | `bash tests/token_efficiency/test_token_efficiency_unit.sh` → rc 0, `RESULT: 14 PASS / 0 FAIL` | PROVEN | none | — | Evidence written under `qa-results/token_efficiency/…` |
 | CRL-052 | Action registry: **19** registered prefix actions (nine named + ten sub-system shortcuts) | S6 | `actions/registry.yaml` | `python3 -c` on the YAML → `actions: 13`, `subsystems: 10` → 23 addressable tokens (`BACKGROUND, REMINDER, CRITICAL, IMPORTANT, NOTE, BUG, TASK, ISSUE, FEATURE, JEV_BOOTSTRAP, JEV_STATUS, CONSTITUTION, RELEASE` + 10 Helix subsystem shortcuts) | STALE | doc-vs-code-drift | LOW | Undercount: four newer actions are unadvertised, not phantom |
 | CRL-053 | `actions/subagent_tiering.yaml`, `scripts/subagent_tier.sh`, `scripts/token_accounting.sh`, `scripts/enable_prompt_caching_check.sh`, `actions/terse_output_guidance.md` | S6 | named paths | all present | PROVEN | none | — | Presence only |
@@ -228,7 +228,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.7 Documentation, reachability and evidence (surface S9)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-063 | Every project document is reachable from `README.md` (§11.4.212, no orphans) | S9 | `README.md` + `docs/**/README.md` indices | `python3 scripts/testing/doc_reachability_report.py --check` → rc **0**, `documents in scope 938 / documents reached 938 / ORPHANS 0 / deepest hop 3` | PROVEN | none | — | Strongest measured claim in the file |
 | CRL-064 | Every Documentation Map link and every component-trio link resolves | S9 | 286 local links in `README.md` | scripted resolution of all README markdown links → `local links: 286 ok: 286 broken: 0` | PROVEN | none | — | Covers the 21 component manual + guide + FAQ trios (§11.4.257) as a set |
 | CRL-065 | Captured QA evidence lives under `docs/qa/`, one directory per cycle, each with `VERIFICATION.md` | S9 | `docs/qa/` | `ls -d docs/qa/*/VERIFICATION.md \| wc -l` → `14` | PROVEN | none | MEDIUM | 14 of the cycle directories carry one; the claim says "each with its own VERIFICATION.md", which the tree does not universally satisfy — the count is measured, the universal quantifier is not |
@@ -238,7 +238,7 @@ status column records whether the number is additionally *wrong*.
 ### 4.8 Anchor-level mandates advertised on the README (surfaces S5, S7)
 
 | ID | Claim | Surface | Implemented? | Challenge | Status | Bluff type | Severity | Notes |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRL-068 | `CM-PROVISIONAL-DONE-ANCHOR-WIRED` proves the §11.4.290 rule present in canon, mirrors, lifecycle skill and generated index; "run on every pull by `scripts/post_update_hook.sh`" | S5 | `scripts/gates/cm_provisional_done_anchor_wired.sh` | gate file present; `grep -n provisional scripts/post_update_hook.sh` → line 1188 lists it in the per-pull gate loop | PROVEN | none | — | The "runs on every pull" half is proven by the hook's own loop, not just by the gate existing |
 | CRL-069 | §11.4.266 itself: "every advertised capability is a row with a Bluff type and a severity, and a capability with no passing challenge is a release blocker" | S1–S9 spine | `scripts/gates/lib_claim_ledger.sh` + `cm_ledger_row_typed_from_closed_vocabulary.sh` + `cm_unchallenged_capability_blocks_release.sh`, each with a `_mutation_test.sh` sibling; this ledger | `bash scripts/gates/cm_ledger_row_typed_from_closed_vocabulary.sh --root . --ledger <scratch tsv>` → parses, types rows, reports per-row OK/FAIL and a SUMMARY; with an invented type → `FAIL capability='bad type row' bluff_type='made-up-type' reason=TYPE_OUTSIDE_CLOSED_VOCABULARY`; `cm_unchallenged_capability_blocks_release.sh --root . --ledger <scratch tsv>` → `BLIND — ledger has rows but no release-candidate artifact fingerprint was supplied … will not invent the candidate identity` | PROVEN | none | — | **Two of the three recommended gates EXIST and are paired and functional** — this correction replaces an earlier draft of this row that wrongly said all three were absent (the draft tested only the one name that is missing). The honest remaining gap is the wiring and the third gate: CRL-073, CRL-074 |
 | CRL-070 | `verify_helix_deps_manifests.sh` checks every own-org manifest; "Measured 2026-10-22: both PASS for every engine" | S6/S2 | `scripts/deps_manifest/verify_helix_deps_manifests.sh`, `scripts/gates/cm_helix_deps_manifest_present.sh` | verifier ran → rc 2, `VERDICT: BLIND (pass=1 fail=0 blind=10 skip_third_party=17 known=0)`; submodules are not initialised in this worktree | UNVERIFIED | none | MEDIUM | The dated measurement is not refuted; it simply cannot be re-earned here. `BLIND` is never a pass (§11.4.201) |
@@ -255,7 +255,7 @@ Tallies are of the 74 rows above, counted mechanically from the Status column (`
 `CRL-NNN` rows, not by hand).
 
 | Status | Rows | Meaning for a release |
-|---|---:|---|
+| --- | --- | --- |
 | `PROVEN` | 36 | Challenge executed and passed, or the named artefact is present and matches |
 | `STALE` | 16 | A countable claim in prose that no longer matches the tree |
 | `FALSE` | 3 | A named artefact absent, or an advertised verification command that fails |
@@ -272,7 +272,7 @@ assumed absent (§11.4.6).
 ### 5.1 The release blockers (§11.4.266(D) — no passing challenge)
 
 | Blocker | Rows | Why it blocks |
-|---|---|---|
+| --- | --- | --- |
 | **BLOCKER-1 — the "Facts at a glance" table is an unguarded advertised surface** | CRL-010 … CRL-023 (14 rows) | No gate reads it (`grep -rl "Facts at a glance" scripts/gates/` → 0 files). Twelve of its fourteen claims are wrong at this commit, and nothing can notice. A number a reader is told is "computed from the repository" that no longer is, is the exact `doc-vs-code-drift` shape §11.4.266 exists to expose |
 | **BLOCKER-2 — `progressive/validate_structure.py` FAILS** | CRL-044 | The README lists it under Verification as proof of the progressive layer. It exits 1: four anchors defined in the canon are mirrored by no twin and are not declared exceptions |
 | **BLOCKER-3 — `progressive/validate_evidence.py` FAILS** | CRL-045 | Same section, same advertisement. `ANCHORS.json` is stale against a fresh inventory; the EVIDENCE set advertises freshness it no longer has |
@@ -373,7 +373,7 @@ bash scripts/install_constitution.sh --print-snippets                    # CRL-0
 ## 8. Open items and how they are tracked
 
 | Item | Owner anchor | Note |
-|---|---|---|
+| --- | --- | --- |
 | Reconcile the two twin-freshness instruments | CRL-008 | `compute_badges.sh` judges by git commit time; `cm_docs_composite_sync.sh` judges by mtime with `[ -ot ]`, so a 1–9 ms write-order difference inside one regeneration reads as staleness. Either both use the same clock, or the mtime comparison gains a declared tolerance. Recorded, not fixed here (§11.4.293 scope) |
 | Gate the facts table, or derive it at render time | §11.4.266(D) + §11.4.106 | The highest-value fix in this ledger: it closes BLOCKER-1 permanently. Tracked separately (§11.4.197); not attempted here (§11.4.293 scope) |
 | Land `CM-CLAIM-REALITY-LEDGER-COMPLETE` | §11.4.266 gates | Owed; needs a paired §1.1 mutation and a golden-FALSE per §11.4.201(1). Registered `OWED-GATE-065`, blocker: a consumer advertised-surface inventory plus a capability extractor |

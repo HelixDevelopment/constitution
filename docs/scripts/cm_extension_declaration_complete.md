@@ -1,7 +1,7 @@
 # cm_extension_declaration_complete.sh — declared, installed and registered must agree, or the gate FAILs
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T14:58:09Z |
@@ -28,7 +28,7 @@ a clean Pi extension surface while the three sources that decide what a host act
 carries disagree.
 
 | Source | What it is | How the gate reads it |
-|---|---|---|
+| --- | --- | --- |
 | **DECLARED** | the rows of `scripts/agent_extensions/*.tsv` | `pi_required_packages.tsv` + `host_pi_packages.tsv` |
 | **INSTALLED** | what is physically present | `<home>/.pi/agent/npm/node_modules/<name>` |
 | **REGISTERED** | what the Pi host loads | `<home>/.pi/agent/settings.json` `packages` |
@@ -86,7 +86,7 @@ bash scripts/gates/cm_extension_declaration_complete.sh \
 ## Output and exit codes
 
 | Exit | Verdict | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `VERDICT:PASS` | the three sources agree in every direction, and every in-tree source is wired |
 | 1 | `VERDICT:FAIL` | at least one direction is violated (each `FAIL` line names the package/directory and the remediation) |
 | 2 | `VERDICT:BLIND` | a source could not be read, **or a control needle did not fire**: nothing was verified, and an un-inspected surface is never reported clean. A usage error also exits 2 |
@@ -98,7 +98,7 @@ verdict) / `NEEDLE` (control-needle proof).
 ## What it checks (the invariants)
 
 | Tag | Invariant | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | `B0` | both declaration files parse with 5 TAB-separated fields per row | malformed ⇒ **BLIND** (a mangled row would silently drop a real entry) |
 | `B1` | every reader is needle-proven before any absence is reported | needle blind ⇒ **BLIND** |
 | `B2` | the installed/registered/settings sources are readable | unreadable ⇒ **BLIND** |
@@ -112,7 +112,7 @@ verdict) / `NEEDLE` (control-needle proof).
 **The closed class set** (what a row may say, and what absence means):
 
 | Class | Declared in | Absence is |
-|---|---|---|
+| --- | --- | --- |
 | `required` | `pi_required_packages.tsv` col 2, or `host_pi_packages.tsv` role `authoritative` | **FAIL** — the host must carry it |
 | `optional` | `pi_required_packages.tsv` col 2 | permitted, and its group is not counted missing — the class is the declaration's explicit de-escalation of a package whose *installable form* is still landing. It does **not** excuse a present, un-wired in-tree **source**: there the source IS the form (see I3 below) |
 | `alternate` | `pi_required_packages.tsv` col 2 | permitted; its *group* decides (col 3) — two remedies for one defect are never both forced (§11.4.228) |
@@ -162,7 +162,7 @@ downgrade to a confident-looking absence.
 ## Edge cases (each is a case in the mutation suite)
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | no Pi at all under the home | **SKIP** (exit 3), never a pass |
 | `settings.json` present but no npm install tree | **BLIND** — packages may come from a global npm tree, so installation is not determinable here; refusing would be a false refusal (§11.4.201(1)) |
 | npm manifest deleted while `node_modules` exists | **BLIND** — the direct-dependency set cannot be enumerated |

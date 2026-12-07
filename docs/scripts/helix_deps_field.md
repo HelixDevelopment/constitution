@@ -1,7 +1,7 @@
 # deps_manifest/helix_deps_field.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -47,7 +47,7 @@ string** — so the field count always equals the request count and a caller can
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | ok |
 | `9` | **no dep with that name** — parsed fine, nothing printed. Measured 2026-12-05 with `constitution` (not a dep in this manifest) → exit `9` with empty stdout |
 | `3` | PyYAML unavailable (or `HELIX_DEPS_FIELD_FORCE_NO_YAML=1`, a test switch honoured **only** together with `HELIX_TEST_MODE=1`; alone it is ignored) |

@@ -1,7 +1,7 @@
 # retrieval_bench.py — measured three-route comparison
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-07T13:48:11Z |
@@ -25,7 +25,7 @@ representative questions it records **tool calls, bytes returned, estimated toke
 known gold answer was found** for the three routes an agent can take.
 
 | Route | Command it runs | What an agent would have done |
-|---|---|---|
+| --- | --- | --- |
 | `grep` | `rg -n --no-heading -m 40 -j 1 --sort path -e <pattern> .` then ONE read of the top-ranked hit (capped) | Tier 3 fallback |
 | `codegraph` | `codegraph query <terms> --json --limit 10` | Tier 1 (`codegraph_search`) |
 | `lumen` | `lumen search -n 5 --summary -p <project> <question>` | Tier 2 (`semantic_search`) |

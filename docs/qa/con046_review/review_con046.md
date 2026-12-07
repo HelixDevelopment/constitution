@@ -1,7 +1,7 @@
 # Independent review: vehicle/con046 (CM-SUBMODULE-PIN-NOT-DOWNGRADED)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -29,7 +29,7 @@
 - [Evidence files (scratchpad)](#evidence-files-scratchpad)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Reviewed | bundle con046.bundle, head 8afca2f070cf1e83f4dfd8639d245bf881c21ffd, base feacc507 |
 | Files | scripts/gates/cm_submodule_pin_not_downgraded.sh, ..._mutation_test.sh, scripts/hooks/pre-commit-submodule-pin-not-downgraded |
 | Reviewer | independent subagent, Opus 5.5; reasoning effort not settable or readable on this dispatch path (11.4.231(F.2)), so no effort is claimed |

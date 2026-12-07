@@ -1,7 +1,7 @@
 # `tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:18:40Z |

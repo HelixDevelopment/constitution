@@ -1,7 +1,7 @@
 # CON-423 round 6: fixes for the r5 review (NO-GO), evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (rehearsal of the v73.4 cut, D2: verification lines) |
 | Round | 6 (operator decision: rounds continue until GO; fresh fixer, fresh reviewer) |
 | Base | bundle fix_rehearsal_v73_4_r5.bundle, head 7967fbdf |
@@ -18,7 +18,7 @@ fixed checker (GREEN). The files are under `red/` and `green/`.
 ## Findings and what changed
 
 | Finding | RED (r5 artifact) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I-1 lone CR is a line ending | `red/lineend_r5.txt`: danger=844 of 18720 variants; `red/linemodel_r5.txt`: 11 mismatches; `red/probe_e2e_r5.txt` | the body is split on `\r\n`, `\r` and `\n` (CommonMark 2.1); indentation in columns (a tab to the next multiple of 4); a "near" rule refuses a body when a line a reader shows carries the Verification label and is not the one counted line; thematic breaks take precedence over list items; a setext `=` underline ends a paragraph | `green/lineend_green.txt`: danger=0; P8 `LINEMODEL cases=65 mismatches=0 pandoc_mismatches=0 mdit_mismatches=0`; `probe_e2e_r6.txt` all as expected |
 | I-1 second reader | pandoc drops a lone CR (blind) | `tests/release/pvl_refreader.py`: markdown-it-py 3.0.0 (commonmark preset), which normalises `\r\n?` and `\n`; pandoc kept, never used for a body with a lone CR; control needle proves pandoc's blindness (`pandoc_cr_blind=yes`) | P8b |
 | I-1 class enumeration | - | `tests/release/pvl_lineend.py`: 30 members (LF CR CRLF LFCR CRCR CRCRLF NEL VT FF LS PS NUL BOM FS GS RS US DEL, and the start-of-line class found by the run: SP SP3 SP4 TAB NBSP ZWSP ZWJ WJ SHY IDSP LRM RLO), 65 line-model bodies at every LF position plus 21 shapes; acceptance computed by the real `check_body` | `LINEEND variants=19350 danger=0 pandoc_danger=0` |

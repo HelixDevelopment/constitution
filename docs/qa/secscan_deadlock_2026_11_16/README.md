@@ -5,7 +5,7 @@ repositories, real git and python3. PROVISIONAL (§11.4.290). Reasoning effort o
 the producing agent: UNKNOWN.
 
 | File | What it shows |
-|---|---|
+| --- | --- |
 | `red_deadlock_test_on_prefix.txt` | RED: the deadlock suite **as it stood when the RED ran, 16 cases**, against the unfixed script (sha256 e03c80988748a0cd...), `HSS_DL_TIMEOUT=60`: **4 of 16 cases pass**, so 12 fail. Case 1 is the case that proves the deadlock: it fails with rc 124 after the gitleaks stage reported "control OK" |
 | `red_wchan_prefix.txt` | RED, root cause: after 25 s the python3 matcher and `git cat-file --batch` both wait in `anon_pipe_write`; the script is still running |
 | `green_wchan_fixed.txt` | decisive experiment: the same probe on the fixed script; the run ends before 25 s and prints the exact-match result |
@@ -22,7 +22,7 @@ the producing agent: UNKNOWN.
 Same suite, same target, same symptom, one command, two artifact states:
 
 | | Suite case count when run | Script artifact | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | RED | **16** | the unfixed script, sha256 `e03c80988748a0cd...` | 4 of 16 pass; case 1 fails rc 124 (the deadlock) |
 | GREEN | **17** | the fixed script | 17 of 17 pass, two runs, identical sha256 (`history_secret_scan_deadlock_run1.txt`, `run2.txt`) |
 

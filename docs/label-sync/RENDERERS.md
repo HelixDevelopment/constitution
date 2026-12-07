@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/RENDERERS.md` |
 | Created | 2026-10-12 |
 | Status | implemented and tested on branch `feature/label-sync` (local, unpushed); zsh + fish integrations written but NOT executed (UNCONFIRMED, see §9) |
@@ -48,7 +48,7 @@ absolute path of the constitution checkout (`…/constitution` or
 ## 1. Files
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `render/lib.sh` | shared helpers (state dir, snapshot lookup, safe OSC title emitter, THE output sanitiser `ls_sanitize`) — sourced |
 | `render/statusline.sh` | Claude Code `statusLine` command |
 | `render/title.sh` | set the terminal title (OSC 0) from the snapshot or a text |
@@ -141,7 +141,7 @@ source <C>/scripts/label-sync/render/shell-integration.bash
 What it does, and what it costs (measured, `tests/test_render.sh`, `METRIC` lines):
 
 | Path | Cost | Bound asserted |
-|---|---|---|
+| --- | --- | --- |
 | prompt, `seq` unchanged | one builtin `read` + string compare, no fork: measured 0.29–0.72 ms average per prompt (load average ~20) | < 5 ms (C8) |
 | prompt, `seq` changed | one `jq` fork + (only if the label text changed) one title write: measured 7.9–29 ms average | < 100 ms (C8b) |
 | per command (DEBUG trap) | two function calls, plus a builtin `type -t` for the first command of a cycle: measured 0.08–0.17 ms | < 2 ms (C8c) |

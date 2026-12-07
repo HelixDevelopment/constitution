@@ -1,7 +1,7 @@
 # GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T00:33:11Z |
@@ -16,7 +16,7 @@
 2026-12-07:
 
 | Question | Measured answer |
-|---|---|
+| --- | --- |
 | Is there a credential that can create a GitHub release? | **Yes.** `GITHUB_TOKEN_PR_WRITE` and `GITHUB_TOKEN` are both set and both are **classic** PATs (type read from the prefix only — never the value). `gh api /repos/HelixDevelopment/constitution` authenticated with `GITHUB_TOKEN_PR_WRITE` answers `permissions {"admin":true,…,"push":true}`. |
 | Does the release tooling already prefer it? | **Yes.** `publish_github()` reads `GITHUB_TOKEN_PR_WRITE` first, then `GITHUB_TOKEN`, and passes it to `gh` as `GH_TOKEN` with a REST fallback. |
 | Is the release path proven? | **Yes, by dry run.** `scripts/release.sh --dry-run` exits `0` and reports `publishable targets: 8 of 8`, including both GitHub targets `[will publish]`. |
@@ -47,7 +47,7 @@ forbids.
 ## Credential inventory (names only — no value appears in this document or in any log)
 
 | Credential | Type (from prefix only) | Scope evidence | Can create a release |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `GITHUB_TOKEN_PR_WRITE` (env + `~/api_keys.sh`) | classic PAT (`ghp_`, 40 chars) | `repo` + `admin:org` + … (`gh auth status`) | **yes** — `permissions.push=true`, `admin=true` |
 | `GITHUB_TOKEN` (env + `~/api_keys.sh`) | classic PAT (`ghp_`, 40 chars) | `repo` + `admin:org` + … (`gh auth status`, active account) | **yes** |
 | `gh` keyring login (`gho_`, 40 chars) | OAuth (device-flow `gh auth login`) | `repo`, `gist`, `read:org` | **yes** (used by `tag_and_release.sh`, which scrubs token env from its children) |

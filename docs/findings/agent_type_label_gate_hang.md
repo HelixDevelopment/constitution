@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T13:46:49Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -34,7 +34,7 @@ This is exactly the footgun the constitution already records at **§11.4.201(12)
 ## Consequences already observed
 
 | Effect | Explanation |
-|---|---|
+| --- | --- |
 | Mutation test times out at every budget | it waits on a gate that cannot return |
 | M9 reported as a **survived mutation** | a hung mutant is not a killed mutant; the harness cannot distinguish "gate failed to catch it" from "gate never finished" |
 | 3 stale copies accumulated | each hung run leaks a process; 0 % CPU but never releases |

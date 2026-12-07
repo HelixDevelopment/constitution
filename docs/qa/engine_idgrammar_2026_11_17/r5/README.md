@@ -1,7 +1,7 @@
 # CON-456 round 5: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-456 (workable-items engine id grammar and whole-item round trip) |
 | Round | 5 (fixer, STRUCTURAL round per §11.4.276(E)(2)), after the round-4 independent review NO-GO |
 | Base | `94c95d83` (round-4 head) |
@@ -18,7 +18,7 @@ instrument sees the loss it is meant to measure.
 ## 1. Findings of the round-4 review and what this round did
 
 | Finding | What changed | Proof |
-|---|---|---|
+| --- | --- | --- |
 | 1 (important): `block`, `update --description` and `close` regenerated the whole body from the columns and dropped every authored line of an item read by `md-to-db` (its description column is derived) | Structural change, new `bodypatch.go`: one invariant for every body writer. A writer patches the stored body in place and may change only the lines it owns (heading, its own Status line, the state records, the description region, and the records of the metadata block it writes or ends). `ownedLinesProblems` removes the owned lines from the old and new body and refuses the write when the rest differs. `detailcarry.go` (the round-4 carry list) is deleted. | reviewer RED `TestRev456R4_RED_BlockKeepsAuthoredBody` FAIL on 94c9, PASS now; `TestCON456R5_EveryWriterKeepsAuthoredBodyOfMdReadItem`; proseloss sweep on the real tracker copy: 0 bytes lost (main control 314,118 bytes on 207 items), section 5 |
 | 2 (important): the description-owned skip let two description edits drop the block record | A record counts as engine-owned only inside the metadata block; a line in the description region is the operator's text. `update --description` additionally refuses a write that would drop the block record of a blocked item (`blockRecordKept`). | reviewer RED `TestRev456R4_RED_DescriptionOwnedSkipKeepsBlockRecord` FAIL on 94c9, PASS now; `TestCON456R5_DescriptionQuoteThenDropKeepsEvidence`; `TestBodyPatch_UpdateRefusesDroppingBlockRecordFromDescription` |
 | 3 (minor): leaving Operator-blocked through `update --status`, `reopen` or `move` left the `operator_block_details` row | Every status writer that moves an item off Operator-blocked ends the record in the body and deletes the row in the same transaction, with a history event. Writers swept: update, reopen, move, close, obsolete. | `TestCON456R5_UnblockingWritersRemoveBlockRow` FAIL on 94c9, PASS now; mdsweep `row_ok` failures 0 (main control 6) |
@@ -67,7 +67,7 @@ the full `cmd/workable-items` test package. KILLED = at least one test fails;
 `mutants/mutants_table.tsv`.
 
 | Pass | Revision | Mutants | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 (`plan.sh`) | `a81f3f13` (same engine as the final head) | CONTROL; reviewer RM1, RM1b, RM3, RM4, RM5, RM6, RM7, RM9, M2; own OM1 to OM15 | CONTROL rc 0. KILLED: RM1, RM3, RM4, RM5, RM6, RM7, RM9, OM1, OM2, OM3, OM6, OM9, OM10, OM12, OM13, OM14, OM15. SURVIVED: M2, OM5, OM7, OM8, OM11. Did not compile: RM1b, OM4 |
 | 2 (`plan2.sh`) | `60b87d73` | superseded (reverted change, section 3) | record only |
 | 3 (`plan3.sh`) | `1e90804c` (final) | NOOP3 (identity control); RM1b3 and OM43 (compiling re-authorings of RM1b and OM4); OM53, OM113, M23 (OM5, OM11, M2 against the new tests) | NOOP3 rc 0. KILLED: RM1b3 (34 tests), OM43, OM53, OM113, M23 |

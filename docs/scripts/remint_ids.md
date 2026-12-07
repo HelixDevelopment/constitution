@@ -1,7 +1,7 @@
 # remint_ids.py — land a vehicle's tracker changes onto a target tracker, three-way
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:24:00Z |

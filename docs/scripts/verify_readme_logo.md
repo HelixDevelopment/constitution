@@ -1,7 +1,7 @@
 # `verify_readme_logo.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T14:04:25Z |

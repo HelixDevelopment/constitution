@@ -1,7 +1,7 @@
 # cm_first_refusal_observed.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:01:20Z |

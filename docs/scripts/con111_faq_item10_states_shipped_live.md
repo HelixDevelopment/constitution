@@ -1,7 +1,7 @@
 # con111_faq_item10_states_shipped_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T22:51:00Z |

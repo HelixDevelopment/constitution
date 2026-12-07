@@ -1,7 +1,7 @@
 # cm_healthcheck_covers_served_ports.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:00Z |

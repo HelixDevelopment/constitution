@@ -1,7 +1,7 @@
 # Engine created_at vehicle, round 2 (CON-339)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-11-14 |
 | Status | PROVISIONAL; round-2 review NO-GO (R2-F1 to R2-F5); superseded by `../round3/README.md`. Revision 2 corrects the overclaims of R2-F3 in place |
@@ -14,7 +14,7 @@ checkout or the real tracker database.
 ## Per finding
 
 | Finding | Status | What changed | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 surviving mutants | fixed | `created_at_r2_test.go`: a test for each surviving non-control mutant (RM01, RM02, RM03, RM05, RM06, RM07, RR01 to RR07, RR10, RR15); RR07 through the test-only seam `rcaBeforeWriteHook` (nil in production, called after every check and before the write transaction); RR09 is equivalent (argument plus a factored check (corrected in round 3: the check is factored, not exhaustive)) | `r2_red1_head_decls_only.raw.txt`, `r2_green1.raw.txt`, `mutation_r2_*.txt`, `rr09_equivalence.txt` |
 | F2 final plan row | fixed | `apply_restore_plan.sh` reads a last row without a trailing newline | `test_apply_restore_plan.sh` case A4; `r2_red_applier.txt` (RED), `r2_green_applier.txt`; shell mutant MS01 |
 | F3 evidence provenance | partly fixed, rest registered | new refusal `VALUE-BEFORE-TRACKER`: a value earlier than the tracker's first well-formed history row by more than a declared 60 s slack is refused (the round-1 review's `2000-01-01` forgery now fails); backdating inside the tracker's lifetime with a hand-built evidence file still passes and is documented; reading evidence from git is draft item CON-PENDING-EVIDENCE-PROVENANCE | tests `ValueBeforeTracker*`, `TrackerBound*`, `TrackerMinimumNotARealTimeRefused`; mutants MR01 to MR07 |
@@ -40,7 +40,7 @@ of the go selection and of the shell suite, mutates a disposable git worktree in
 checks the worktree is clean at the end.
 
 | Run | Set | KILLED | SURVIVED (equivalent) | STALE / BUILD-BROKEN | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | full package, head `b81b8756` | reviewer 22 | 20 | 2: RR09 (factored check `rr09_equivalence.txt`, (corrected in round 3: the check is factored, not exhaustive)), RR13 (reviewer's control) | 0 | `mutation_r2_full.txt` |
 | full package, head `b81b8756` | own 44 | 42 | 2: MS11 equivalent; MS03 survived UNTESTED, not equivalent (round 3 correction; the true round-2 tally is 62 killed / 3 equivalent / 1 untested) | 0 | same |
 | targeted, first pass | 66 | 55 | 4 equivalent + 5 real (MR07, MR09, MS08 and the two above were not yet declared) | 1 stale, 3 build-broken (own anchors, fixed) | `mutation_r2_targeted.txt` |

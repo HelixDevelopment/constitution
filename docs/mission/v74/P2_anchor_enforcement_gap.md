@@ -27,7 +27,7 @@
 ## Summary
 
 | State | Meaning | Anchors |
-|---|---|---:|
+| --- | --- | --- |
 | ENFORCED | an IMPLEMENTED **mechanism** gate is named in the anchor block | 105 |
 | TEXT-INTEGRITY-ONLY | only `*-PROPAGATION` / `*-ANCHOR-WIRED` gates are implemented — corpus presence and cross-reference, **not** rule enforcement | 49 |
 | DEFERRED | no implemented gate; the named gate(s) carry registered deferral ids | 91 |
@@ -54,7 +54,7 @@ neither is presented as exact.
 ## Per-anchor classification
 
 | Anchor | State | Strict state | Gate / deferral id | Evidence path |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | §11.4.1 | CITED-ONLY | NOT-DECLARED | CM-GATE-RECONCILED-NOT-FAKE-PASSED, CM-GIT-HOOKS-SOURCE-DIR, CM-REQUEST-HISTORY-DOC-PRESENT | `scripts/gates/cm_gate_reconciled_not_fake_passed.sh (cites only)` |
 | §11.4.2 | SILENT-DEBT | NOT-DECLARED | — | `Constitution.md:520 (no gate, no deferral)` |
 | §11.4.3 | CITED-ONLY | NOT-DECLARED | CM-AF-FIREBASE-REVIEW-CADENCE, CM-BUILD-ON-SOURCE-PROVEN-NOT-TEST-SIDE, CM-CANONICAL-ROOT-CLARITY | `scripts/gates/cm_firebase_review_cadence.sh (cites only)` |

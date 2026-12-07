@@ -1,7 +1,7 @@
 # mcpro1 (runner patch) — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 12 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T15:01:36Z |
@@ -43,7 +43,7 @@ The patch makes the runner **incapable** of mutating a project, unconditionally 
 variable cannot re-enable a writer; lines 16-17). Nine anchors, six files (shape-A constants at lines 59-142; shape C at 163-170; shape B at 190-227):
 
 | Anchor | File | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `DatabaseConnection.open(dbPath)` | `lib/dist/db/index.js` | Opens with `createDatabase(dbPath, {readOnly: true})`, `PRAGMA query_only=ON`, no migration, no heal; throws if the database is missing or its schema version is older than this build's (never migrates); the stock body is kept, unreachable, as `helixLegacyOpen` (lines 60-83) |
 | `DatabaseConnection.initialize(dbPath)` | same | Throws: a read-only runner never creates a database (lines 84-89) |
 | `FileLock.acquire()` | `lib/dist/utils.js` | Prints a notice and throws; no lock is ever taken and no lock file is unlinked (lines 91-99) |
@@ -73,7 +73,7 @@ connection. Fail-closed worked as designed; what was missing was a gate that not
 installed 1.6.2 is in the reference consumer's evidence pack, `79_mcpro1_plan_current_shapeB.json`):
 
 | Shape-B anchor | File | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `static open(dbPath, options = {})` (`:190`) | `lib/dist/db/index.js` | 1.6.2 has a native `readOnly` option; the wrapper forces `readOnly: true` for every caller, then still refuses a schema older than this build (never migrates) |
 | `catchUpSync(afterReopen = false)` (`:208`) | `lib/dist/mcp/engine.js` | No-op (the signature changed in 1.6.2) |
 | `function makeFallbackEngine(root)` (`:214`) | `lib/dist/mcp/index.js` | Returns the read-only fallback engine only; never a writable one |
@@ -119,7 +119,7 @@ Shape C therefore re-derives exactly two anchors and keeps every shape-A/B guara
 once and are applied unchanged):
 
 | Shape-C anchor | File | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `function daemonOptOutSet() {` (now in `mcp/daemon-paths.js`) | `lib/dist/mcp/daemon-paths.js` | `return true`: MCP is always direct — no detached daemon, no daemon files. Also disables `hook-client.js`'s daemon RPC path, which is what a read-only runner wants |
 | `this.opts = { readOnly: opts.readOnly ?? false, watch: opts.watch ?? true, queryPool: opts.queryPool ?? false, ... }` | `lib/dist/mcp/engine.js` | Rewritten to `readOnly: true, watch: false, queryPool: false`: **every** engine in the runner is read-only whatever the caller asks. Closes the CLASS, not one construction literal: `engine.js` gates the writer lock on `writerLockRoot && !readOnly`, the query pool on `readOnly || !queryPool`, and `startWatching()`/`catchUpSync()` on `readOnly`, so a read-only engine cannot lock, pool, watch or sync — including the 1.6.4 `onWorkBegins` liveness watchdog and any option a later release adds |
 

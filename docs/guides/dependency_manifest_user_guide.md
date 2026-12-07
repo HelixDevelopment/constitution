@@ -1,7 +1,7 @@
 # Dependency Manifest User Guide — `helix-deps.yaml` in every own-org repository
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-21 |
 | Last modified | 2026-10-22T00:34:17Z |
@@ -140,7 +140,7 @@ instead.
 ## Task 5 — validate one file or a whole tree
 
 | Goal | Command |
-|---|---|
+| --- | --- |
 | One file | `verify_helix_deps_manifests.sh --validate-file helix-deps.yaml` |
 | Whole project | `verify_helix_deps_manifests.sh --root .` |
 | The gate (what the pull hook runs) | `bash constitution/scripts/gates/cm_helix_deps_manifest_present.sh --root .` |
@@ -149,7 +149,7 @@ instead.
 ## Task 6 — fix every failure the verifier reports
 
 | Message (part) | What it means | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `helix-deps.yaml missing at the repository root` | An own-org repository has no manifest | Task 4 in that repository |
 | `present but not tracked by git` | The file exists but was never added | `git add helix-deps.yaml` and commit |
 | `undeclared own-org submodule <path>` | The root or the hub carries an own-org submodule its manifest does not list | Add a `deps` entry (Task 2) |

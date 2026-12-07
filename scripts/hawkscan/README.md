@@ -16,7 +16,7 @@ about HawkScan's own distribution is a clonable source repository, and its
 ## Files in this directory
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `hawkscan_lib.sh` | Shared functions (sourced, never executed directly). |
 | `hawkscan_install_check.sh` | Verifies the container runtime + image; reports (never fails the build over) credential state. |
 | `hawkscan_run_scan.sh` | Runs a real scan, or fails OPEN with a loud warning if credentials/config are incomplete. |

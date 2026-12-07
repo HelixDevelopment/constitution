@@ -1,7 +1,7 @@
 # PHASE 5B — DB-only remediation APPLIED (BG-QUALITY-ROOTCAUSE, doable-now slice)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-23 |
 | Last modified | 2026-07-23T04:35:00Z (+05 host clock) |
@@ -14,7 +14,7 @@
 ## 0. Write ledger (complete — 10 sanctioned-tool writes, nothing else)
 
 | # | Verb | Target | Effect |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1–3 | `update --description` | ATM-812, ATM-793, ATM-800 | §11.4.214 duplicate/candidate links appended (T1); tool wrote its own `Updated` audit rows |
 | 4–9 | `diary add` (User, FAIL) | ATM-277, ATM-352, ATM-351, ATM-789, ATM-788, ATM-797 | Operator reopen-channel backfill (T2); `test_diary` entry_id 103–108 |
 | 10 | `reopen` (AI, captured-evidence-contradicts) | ATM-799 | Demotion Fixed→Reopened, relocated Fixed→Issues (T3) |
@@ -48,7 +48,7 @@ Every pair's BOTH full bodies were read from the DB before the verdict (§11.4.1
 Pre-write fact (re-verified): all 25 `item_history` Reopened events were `by='AI'`; the six operator-experienced recurrences (mining §4/§6) left zero tracker events. Per §11.4.214, **every family target is currently OPEN**, so minting `Reopened` history events for them is structurally forbidden (reopen presupposes a closure to demote from). The sanctioned vehicle used instead: **§11.4.149 `test_diary` rows with `tested_by='User'`** — the operator's manual-QA FAIL observations, mechanically queryable (`SELECT * FROM test_diary WHERE tested_by='User'`). No date fabricated: exact timestamps come from the §11.4.202 directive records / the mining doc; where only a date is recoverable the time is recorded literally as UNKNOWN.
 
 | entry_id | Item (status at write) | date_time | feature_class | Operator occasion recorded |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 103 | ATM-277 (`Reopened`) | 2026-07-16 (time UNKNOWN — QA burst 20:50–21:22) | video_display | "All reported issues with Watch here button still exist!" after 4 AI-attributed reopen cycles in one week; family failed first-touch again 07-21 (ATM-809/814) |
 | 104 | ATM-352 (`Reopened`) | 2026-07-16T21:03:50Z | subtitle_render | "Subtitles never show on 2nd display… has not been fixed at all!!!" (entered tracker as ATM-793 — now linked) |
 | 105 | ATM-351 (`Reopened`) | 2026-07-16T21:50:16Z | video_display | 4K glitch re-reported (entered as ATM-800 — candidate-linked); FAIL records the OBSERVATION, explicitly NOT a confirmation ATM-351's named mechanism recurred |

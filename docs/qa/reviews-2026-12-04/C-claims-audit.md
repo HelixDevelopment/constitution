@@ -1,7 +1,7 @@
 # Claims Audit — helixconstitution-v73.5 preparation
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -30,7 +30,7 @@
 Spot-checked 17 bullets; all named scripts/files/anchors exist and described behaviour matches code.
 
 | Bullet (abbrev) | Claim | Verification |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/setup.sh` | bootstrap entry point, CON-614 fixed | `EXISTS` |
 | `scripts/install.sh` | forwarder for older entry point | `EXISTS` |
 | `scripts/update.sh` | rebase-based recursive updater, CON-612/613 | `EXISTS` |
@@ -56,7 +56,7 @@ Spot-checked 17 bullets; all named scripts/files/anchors exist and described beh
 ## 2. `docs/qa/release-readiness.md` amendment table — command re-runs
 
 | Gate | Amendment claim | Observed (this audit) | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | badge computer `--check` | PASS | `BADGES: README badge row matches the computed row` | **TRUE** |
 | §11.4.299 upstream parity | PASS | `RESULT: every upstream carries the sha -- exit 0` | **TRUE** |
 | zero-findings ratchet | PASS | `CM-ZERO-FINDINGS-MONOTONE-RATCHET: PASS — every class's live finding count is within its ratchet ceiling` | **TRUE** |
@@ -72,7 +72,7 @@ Spot-checked 17 bullets; all named scripts/files/anchors exist and described beh
 ## 3. `docs/qa/release-runbook.md` — three operator acts
 
 | Step | Claim | Verification |
-|---|---|---|
+| --- | --- | --- |
 | 1. Accept excluded-set change | `run_full_suite.sh --verify-manifest` should exit 0 | **TRUE** — `RESULT: MANIFEST-OK` |
 | 2. Run §11.4.40 full retest | NOT RUN (hours, blocked by step 1) | **TRUE** — honestly NOT RUN |
 | 3. Tag and publish | operator-only, `tag_and_release.sh --dry-run` then real | **TRUE** — correctly operator-gated |
@@ -82,7 +82,7 @@ Spot-checked 17 bullets; all named scripts/files/anchors exist and described beh
 ## 4. VERIFICATION.md re-runs (cheapest commands)
 
 | File | Item | Command | Observed | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | bug-audit | CON-312 | `bash tests/install/test_sigpipe.sh` | `PASS 67 FAIL 0` | **TRUE** |
 | bug-audit | CON-312 | `grep -nE '\|[[:space:]]*grep -q' scripts/install_constitution.sh` | only line 655 (comment) | **TRUE** |
 | bug-audit | CON-314 | `timeout --version` | `timeout (uutils coreutils) 0.10.0` | **TRUE** |
@@ -96,7 +96,7 @@ Spot-checked 17 bullets; all named scripts/files/anchors exist and described beh
 ## 5. README.md badge row & Documentation Map
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `bash scripts/badges/compute_badges.sh --check` | `BADGES: README badge row matches the computed row` — **TRUE** |
 | All 27 Documentation Map links | Every target file/directory `EXISTS` — **TRUE** |
 
@@ -105,7 +105,7 @@ Spot-checked 17 bullets; all named scripts/files/anchors exist and described beh
 ## Summary Table
 
 | Claim (file:line) | TRUE/FALSE/UNCONFIRMED | Command + Observed Line |
-|---|---|---|
+| --- | --- | --- |
 | CHANGELOG: `scripts/setup.sh` exists | TRUE | `ls scripts/setup.sh` → EXISTS |
 | CHANGELOG: `CM-ESCAPE-RATCHET` has paired mutation test | **UNCONFIRMED** | `ls scripts/gates/cm_escape_ratchet_mutation_test.sh` → MISSING |
 | release-readiness: `--verify-manifest` has 2 problems | **FALSE** | `bash scripts/run_full_suite.sh --verify-manifest` → `RESULT: MANIFEST-OK` |

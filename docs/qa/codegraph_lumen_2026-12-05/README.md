@@ -15,7 +15,7 @@ the host under load average ≈ 29 (which matters for every latency number here)
 ## 1. Wiring audit — what was true BEFORE any change
 
 | Platform | Config surface | Before | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Claude Code** | `.mcp.json` (project) | **absent** — file did not exist, and `git log --all -- .mcp.json` is empty (never existed) | `ls .mcp.json` → not found; `git log --all -- .mcp.json` → no commits |
 | Claude Code (host) | user scope | a **user-scope** `codegraph` → stock `codegraph serve --mcp` existed and **shadowed** everything | `claude mcp get codegraph` → `Scope: User config … Command: codegraph Args: serve --mcp` |
 | **Pi** | `.pi/mcp.json` (project) | **absent**; only a user-scope `ory-lumen` → `/home/milosvasic/go/bin/lumen stdio` (cwd-dependent) | `pi mcp list` → only `ory-lumen: connected` |
@@ -36,7 +36,7 @@ path**.
 ## 2. Wiring audit — what is true AFTER the change
 
 | Platform | Registration | Live proof |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `.mcp.json` → `bash scripts/codegraph/codegraph_mcp.sh` and `bash scripts/lumen/lumen_mcp.sh` | `claude mcp list` shows `lumen: bash scripts/lumen/lumen_mcp.sh` (project scope, pending operator approval) and reports the **conflicting** user-scope `codegraph` — the operator must remove it (APPLY.md) |
 | Pi | `.pi/mcp.json` (same two servers, `cwd: "."`) | `pi mcp list` prints: `.pi/mcp.json is ignored because the project is not trusted` → operator must trust the project once |
 | OpenCode | `opencode.json` → `mcp.codegraph`, `mcp.lumen` (`type: local`) | `opencode mcp list` → **`✓ codegraph`**, **`✓ lumen`**; opencode's own log: `mcp connected server=codegraph tools=8` |
@@ -81,7 +81,7 @@ Raw evidence in `repo/results.tsv`, `repo/summary.txt`, `repo/raw/*`; the full t
 `MEASUREMENTS.md`. Headline (7 questions: 4 structural, 3 semantic; 2 of the 7 target `.sh` files):
 
 | Route | calls | bytes | est. tokens | gold found |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | grep + read (Tier 3) | 14 | 2 297 990 | 574 497 | 7/7 |
 | CodeGraph (Tier 1) | 7 | 28 545 | 7 136 | 4/7 (2 MISS, 1 EMPTY — all shell or intent targets) |
 | Lumen (Tier 2) | 7 | 0 | 0 | **BLOCKED 7/7** — see §5 |

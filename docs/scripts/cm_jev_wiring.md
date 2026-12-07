@@ -1,7 +1,7 @@
 # cm_jev_wiring.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:37:10Z |

@@ -1,7 +1,7 @@
 # PHASE 4 — anti_bluff Submodule: Independent Review (§11.4.142 / §11.4.194 / §11.4.209)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-07-22T23:36:54Z |
 | Reviewer | (T1/main - claude1) independent review seam — NOT the build subagent |
@@ -219,7 +219,7 @@ incorporation is clean and ff-only on all six mirrors.
 ## 3. Summary for the conductor
 
 | Question | Answer |
-|---|---|
+| --- | --- |
 | Did any seam pass its own golden-bad? | **NO** — all golden-bads refuse, verified live in my own runs + 3 mutation probes on temp copies all caught |
 | RED-first genuine? | **YES** — committed RED transcript independently reproduced byte-for-byte from tests-without-implementations |
 | Out-of-box test real? | **YES** — 8/8 from the incorporated clone; real `git clone` of committed state, real raw-`sqlite3` refusal on the consumer DB |

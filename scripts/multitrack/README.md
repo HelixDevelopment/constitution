@@ -18,7 +18,7 @@ canonical-root) and supplies ONLY its own per-host config data.
 ## What lives here (GENERIC) vs what the consumer supplies (PROJECT DATA)
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `multitrack_config.sh` | SOURCED library: per-host YAML loader + live-drive detect (by serial, §11.4.111) + protect-guard + track-plan. Provides `mt_repo_root` / `mt_config_dir` / `mt_config_file` / `mt_resolve_host` / `mt_load_config` / `mt_load_pool` + the scalar/list accessors `mt_config_conductor` / `mt_config_fallback_signatures`. |
 | `multitrack.sh` | Entrypoint (`status` / `up`). |
 | `multitrack_resolve_worktree.sh` | Alias → worktree resolution (`resolve`), alias → track resolution (`track`, used by bind-on-start), and the `map` table. Honors the `conductor:` key (conductor stays on /home), orchestrator binding (most-recent wins), else positional map. |
@@ -49,7 +49,7 @@ engine, shadowing every sibling consumer on the host that ships its own
 wins, and exports it as `MT_REPO_ROOT` so the resolver's existing pin honours it:
 
 | # | Source | Notes |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `MT_REPO_ROOT` env | explicit pin (operator / launcher / test seam) |
 | 2 | invocation context | nearest ancestor of `$PWD` carrying `config/multitrack/` |
 | 3 | operator binding file | `MT_CONSUMER_ROOTS`, default `${XDG_CONFIG_HOME:-$HOME/.config}/multitrack/consumer_roots.conf` |
@@ -115,7 +115,7 @@ Schema: `schema_version: 1`, **one file per host**.
 ### The `MT_*` environment contract (retained verbatim, no renames)
 
 | Env | Meaning | Default |
-|---|---|---|
+| --- | --- | --- |
 | `MT_REPO_ROOT` | project/repo root | script `../..` (⇒ set this from the constitution location) |
 | `MT_CONFIG` | explicit config-file path (overrides host resolution) | — |
 | `MT_CONFIG_DIR` | per-host config directory | `$(mt_repo_root)/config/multitrack` |
@@ -141,7 +141,7 @@ Beyond `host` / `protected_drives` / `tracks` / `device_pool` / `lease_policy` /
 **consumer data** (§11.4.28(B)) — the engine never hardcodes their values.
 
 | Key | Shape | Read by | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `conductor:` | top-level scalar (alias name) | `mt_config_conductor` → the resolver | §11.4.177 auto-conductor. The named alias is NEVER worktree-bound — its session stays on the shared `/home` checkout (`resolve` prints nothing / exit 0, and bind-on-start never binds it). **Empty string (default) ⇒ no alias is special-cased** (the `/home` session is simply whichever session is unbound). Consumer-overridable (e.g. `conductor: claude3`, or a provider alias to dedicate a conductor account). |
 | `fallback.signatures:` | block-style list under a top-level `fallback:` | `mt_config_fallback_signatures` → the (PWU-4) rate-limit monitor | §11.4.177 auto-fallback. The rate-limit transcript signatures the monitor matches to detect a usage/quota limit and trigger `orchestrator fallback`. Surrounding single/double quotes are stripped (values that themselves contain `"` are single-quoted in YAML). **Consumer-overridable** — a future rate-limit wording change is a one-line pin here, not a code change. Empty/absent ⇒ no signatures (the monitor decides its own default). |
 
@@ -178,8 +178,8 @@ MT_CONFIG=config/multitrack/<host>.yaml MT_REPO_ROOT="$PWD" \
 **You do not need a per-host config to use this engine.** A host with no
 `config/multitrack/<hostname>.yaml` runs in **default single-track mode**:
 
-| | |
-|---|---|
+| --- | --- |
+| --- | --- |
 | tracks | exactly **one** |
 | track-1 | the **invocation project root**, used as-is |
 | worktrees | none — the project root *is* the track |
@@ -202,7 +202,7 @@ what made multi-track work on exactly one hand-provisioned host.
 ### The three cases, kept strictly apart
 
 | situation | behaviour |
-|---|---|
+| --- | --- |
 | a host config **exists** | loaded exactly as before — **no behaviour change at all** |
 | a host config **is malformed** (unparsable, or zero tracks) | **still FATAL.** That *is* ambiguity and is never defaulted past (§11.4.6) |
 | **no** host config at all | default single-track mode + a loud notice |
@@ -221,7 +221,7 @@ constrain a host that is configured.
 ### Overrides
 
 | variable | effect |
-|---|---|
+| --- | --- |
 | `MT_REQUIRE_HOST_CONFIG=1` | strict mode: restore the pre-§11.4.187 behaviour — a missing host config is fatal, never defaulted |
 | `MT_REPO_ROOT=/path` | pin the project root explicitly instead of deriving it from the invocation context |
 | `MT_CONFIG=/path/to.yaml` | use an explicit config file, bypassing the hostname-keyed lookup |
@@ -300,7 +300,7 @@ A cooled alias's `cooldowns.snapshot` row is `alias|until|reason|class` where
 epoch. The three classes have DIFFERENT windows:
 
 | class          | window (`MT_COOLDOWN_*`)          | meaning                                                   |
-|----------------|-----------------------------------|-----------------------------------------------------------|
+| --- | --- | --- |
 | `session`      | `MT_COOLDOWN_SESSION` (=300s)      | a 429 session rate-limit — self-heals at the reset        |
 | `weekly`       | `MT_COOLDOWN_WEEKLY` (=604800s)    | weekly-limit-reached — ~until the weekly reset            |
 | `subscription` | far-future sentinel (2100-01-01Z)  | subscription expired — INDEFINITE until a REAL renewal    |

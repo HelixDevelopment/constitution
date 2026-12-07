@@ -1,7 +1,7 @@
 # cm_summary_clarity_descriptions
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:02:18Z |

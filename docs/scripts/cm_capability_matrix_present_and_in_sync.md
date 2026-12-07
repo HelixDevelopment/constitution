@@ -1,7 +1,7 @@
 # cm_capability_matrix_present_and_in_sync.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T00:00:00Z |

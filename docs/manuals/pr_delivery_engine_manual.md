@@ -1,7 +1,7 @@
 # Pull-request delivery engine manual — contract, phases, exit codes, reason codes, configuration
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:48:05Z |
@@ -23,7 +23,7 @@
 - [10. Honest boundary (§11.4.6)](#10-honest-boundary-1146)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Subject | `scripts/pr/` — the executable form of §11.4.297 (one task branch, one pull request per task id) |
 | Companion task guide | [`docs/guides/pr_delivery_task_guide.md`](../guides/pr_delivery_task_guide.md) |
 | Companion FAQ | [`docs/faq/pr_delivery_faq.md`](../faq/pr_delivery_faq.md) |
@@ -59,7 +59,7 @@ STATE: <journal state>  # after a step that advanced the journal
 A consumer may parse stdout alone. Additional line shapes, all stable:
 
 | Line | Emitted by | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CHECK <id> <name> <verdict> <detail>` | `preflight` | one preflight check; verdict is `PASS`, `NOTE`, `SKIP <reason>`, `FAIL` or `CANNOT-DETERMINE` |
 | `BRANCH:` / `COMMIT:` / `PUSH:` / `PR:` | `create` | the effect each step read back |
 | `REVIEW:` / `REVIEWS:` / `APPROVAL:` / `GO:` | `review` | the verdict read back, the quorum, the approval record, the aggregate GO |
@@ -74,7 +74,7 @@ place.
 ## 3. Exit codes (closed set)
 
 | Code | Word | Meaning | What to do |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `OK` / `READY` / `NO-OP` | the step ran and its effect was read back | nothing |
 | 1 | `FAIL` | the step ran and the provider or local git contradicted the request | read `REASON:`, fix the cause, `recover` |
 | 2 | `USAGE` | bad arguments, unknown subcommand | fix the arguments |
@@ -90,7 +90,7 @@ Each phase names its subcommand, what it mutates, and what it reads back. The jo
 in brackets.
 
 | Phase | Subcommand | Mutates | Reads back | Blocking codes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **S0 preflight** | `preflight` (and inside every mutating step) | nothing | — | the `REASON` of the first failing check (§6) |
 | **S1 branch** [`branch_ready`] | `create` | a local/remote task branch | the branch on the remote; a merged-but-present branch is refused | `stale_branch`, `push_rejected:…` |
 | **S2 change** | (outside the engine) | the working tree | — | — |
@@ -119,7 +119,7 @@ a closed set are all refused** (exit 6, see §6).
 `T` free text · `B` `on|off` · `M` `none` or a positive integer.
 
 | Key | Type | Default | Who reads it |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `decision_id` | R | — | engine (`config`, preflight P2, PR body) |
 | `decision_date` | R | — | preflight P2 (must be `YYYY-MM-DD`) |
 | `pr_repository` | R | — | engine (slug for every provider call, lock key) |
@@ -161,7 +161,7 @@ A code outside this list is reported as `engine_reason_unlisted_<code>`, so an o
 silent. The paired mutation M7 asserts exactly that.
 
 | Group | Codes |
-|---|---|
+| --- | --- |
 | configuration | `config_absent`, `config_malformed_line:<n>`, `config_unknown_key:<k>`, `config_duplicate:<k>`, `config_missing:<k>`, `config_invalid_value:<k>`, `config_invalid_combination:approval_mode`, `config_no_effect` |
 | usage | `usage_no_subcommand`, `usage_unknown_subcommand:<s>`, `usage_missing_required:<opt>`, `usage_unknown_argument:<a>` |
 | tooling and credentials | `pr_tool_absent:<tool>`, `pr_tool_broken:<tool>`, `credentials_absent:<vars>`, `credentials_refused:<tried>`, `credentials_no_merge_right:<repo>` |
@@ -178,7 +178,7 @@ silent. The paired mutation M7 asserts exactly that.
 ## 7. Provider support
 
 | Provider | Client | Create / merge / delete | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GitHub | `gh` | `gh pr create`, `gh pr merge --merge --match-head-commit`, git-refs DELETE | **measured on this host** end to end; an author APPROVE answers 422 |
 | GitLab | REST (`curl`+`jq`) | `POST /merge_requests`, `PUT …/merge` with `sha=` | reads proved; the **merge write is UNCONFIRMED-live** (no MR was ever merged here) |
 | Gitea / Forgejo | REST | `POST /pulls/{n}/merge` (**no head pin**) | reads proved; the **write verbs are UNCONFIRMED-live** |

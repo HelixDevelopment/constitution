@@ -6,7 +6,7 @@
 EXTENDS the §11.4.140 action-prefix design with additional equivalences. Every registered action (e.g. BACKGROUND, REMINDER) MUST be invocable in ALL of these EQUIVALENT forms — same action, same expansion, same execution:
 
 | # | Form | Example | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `ACTION_NAME :: <rest>` | `BACKGROUND :: Do X` | bare `::` form (no namespace) |
 | 2 | `PREFIX::ACTION_NAME :: <rest>` | `DEFAULT::BACKGROUND :: Do X` | namespaced `::` form |
 | 3 | `/ACTION_NAME <rest>` | `/BACKGROUND Do X` | bare slash form — ONLY if `/ACTION_NAME` does NOT collide with an existing/built-in slash command of the host agent |

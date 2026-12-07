@@ -1,7 +1,7 @@
 # cm_control_needle_required_mutation_test.sh — the §1.1 proof that `CNR-A3` (the needle-hits comparison) is load-bearing
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:32:00Z |

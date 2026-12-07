@@ -1,5 +1,5 @@
 | Set | Mutant | Verdict | Killed by (first FAIL) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | producer | M01_no_sha_check | KILLED | T6 wrong bundle sha256 refused |
 | producer | M02_no_headref_check | KILLED | T7 head not a ref tip in the bundle refused |
 | producer | M03_no_diverge_refusal | KILLED | T9 diverged remote mains refused |

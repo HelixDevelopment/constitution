@@ -1,7 +1,7 @@
 # catalog-engine/generate_catalog.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T09:00:00Z |
@@ -62,7 +62,7 @@ Arguments (from `--help`, measured 2026-12-05): `--roots`, `--taxonomy`, `--git-
 
 ## Exit codes
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the catalog was generated (or `--check-only` found it current), or a fingerprint was printed |
 | non-zero | a required argument was missing/unreadable, or `--check-only` found the emitted artifacts stale |
 

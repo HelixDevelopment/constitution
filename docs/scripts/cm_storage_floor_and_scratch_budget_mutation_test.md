@@ -1,7 +1,7 @@
 # cm_storage_floor_and_scratch_budget_mutation_test.sh — the §1.1 proof that a stub returning 0 cannot pass, and eight reviewer mutants the previous gate let through
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:08:00Z |

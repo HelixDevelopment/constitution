@@ -1,7 +1,7 @@
 # ClickUp API Reference — clickup_sync design input
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-06-09T00:00:00Z |
 | Phase | 0 — research only (no code, no writes to ClickUp) |
@@ -24,7 +24,7 @@
 SOURCE: <https://developer.clickup.com/docs/rate-limits>
 
 | Plan | Requests / minute / token |
-|---|---|
+| --- | --- |
 | Free Forever, Unlimited, Business | **100** |
 | Business Plus | 1,000 |
 | Enterprise | 10,000 |
@@ -53,7 +53,7 @@ SOURCE: <https://developer.clickup.com/docs/rate-limits>
 SOURCE: <https://developer.clickup.com/llms.txt> + <https://developer.clickup.com/docs/tasks>
 
 | Operation | Method + path |
-|---|---|
+| --- | --- |
 | Get Tasks (one List, paginated) | `GET /api/v2/list/{list_id}/task` |
 | Get Task (single) | `GET /api/v2/task/{task_id}` |
 | Create Task | `POST /api/v2/list/{list_id}/task` |

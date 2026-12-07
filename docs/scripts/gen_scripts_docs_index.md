@@ -1,7 +1,7 @@
 # `gen_scripts_docs_index.py` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T01:14:20Z |
@@ -103,7 +103,7 @@ regeneration removes.
 ## Edge cases
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | No index file at the given path | BLIND, exit 2 (`§11.4.212` has no subject here) |
 | Guide directory absent | BLIND, exit 2 |
 | Curated body links NO existing guide | BLIND, exit 2 — a zero under a blind reader is a FALSE-NULL (§11.4.201(6)), never "the index is complete" |
@@ -118,7 +118,7 @@ regeneration removes.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS — the index already covers every guide (check), or the block was written (write) |
 | 1 | FAIL — the index is stale; the unlinked guides are named |
 | 2 | BLIND — the subject or the instrument is unusable; never a PASS |

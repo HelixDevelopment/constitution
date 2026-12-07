@@ -1,7 +1,7 @@
 # Verification evidence — `scripts/update.sh` (CON-612 data-safety, CON-613 signal/interrupt)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T20:05:00Z |
@@ -28,7 +28,7 @@ changes, but `git stash create`, `git status --porcelain` and `git diff` all hon
 so such an edit was in no stash and the reset destroyed it — while the tool printed "local changes kept".
 
 | | pre-fix `8fc21515` | post-fix `c9cc5d5f` |
-|---|---|---|
+| --- | --- | --- |
 | message | `[1] UPDATED . (1 commit from origin/main, 1120421..20317c9; local changes kept)` | `[1] SKIPPED . (…would be overwritten: hidden.txt (edited); …state unchanged)` |
 | exit / RESULT | `0` / `RESULT: OK updated=1` | `0` / `RESULT: OK skipped=1` |
 | `hidden.txt` after | **`v2` — the edit was DESTROYED** | `LOCAL-EDIT-MUST-SURVIVE` — intact |
@@ -43,7 +43,7 @@ Precondition verified in-process: `chmod 000` on `.gitmodules` makes `git config
 exit **1** (not 128), which the old code read as "no submodules".
 
 | probe | pre-fix | post-fix |
-|---|---|---|
+| --- | --- | --- |
 | (a) unreadable `.gitmodules` | `RESULT: OK`, exit **0**, subtree never visited, 0 FAILED | `RESULT: FAILED`, exit **1**, `cannot read .gitmodules (it exists but is not a readable file), so its submodules were not followed` (failed=2) |
 | (b) unenterable submodule dir | `SKIPPED sub` + `RESULT: OK` exit **0** | `RESULT: FAILED` exit **1**, `cannot tell whether the submodule is checked out (…cannot be searched), so it and everything below it were not updated` (failed=2) |
 
@@ -52,7 +52,7 @@ Guards: `path_state()` `:498`, `gitmodules_state()` `:1471`, `gitcfg_v()` `:1481
 ## Reviewer mutants (all three now KILLED)
 
 | mutant | scenario | unmutated failures | mutated failures | verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `RM1_ap_drop_any_entry` | `theirs_stash` | 0 | 4 | KILLED |
 | `RM5_index_part_of_change_check_dropped` | `stage_during_check` | 0 | 3 | KILLED |
 | `RM6_tmpdir_equal_root_allowed` | `tmpdir_root` | 0 | 3 | KILLED |

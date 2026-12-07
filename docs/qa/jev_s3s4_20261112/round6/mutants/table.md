@@ -1,5 +1,5 @@
 | Mutant | What it changes | Result | Decisive rows (first two failures) | Run |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM01 | holder_alive: a dead --pid holder counts as alive | KILLED (test_s4_round6, 3 fails) | P52 reap: lease dropped, cache entry removed, no stop (expected [0 0 0 0] got [0 1 1 0]) / P52 status reports the fallback route (none: no hosted key) (expected [none] got [local]) | snapshot |
 | RM02 | pid_alive: a reused pid counts as alive | KILLED (test_s4_placement, 2 fails) | P24 a reused pid (start time differs) is reaped (expected [0] got [1]) / P41 (old 1 s bound, instrument fault, see the note) | snapshot |
 | RM03 | plan_locked (C): an acquire on a starting/stopping set is not refused | KILLED (test_s4_round6, 2 fails) | P58 a stopping set: reason_code endpoint_stopping (expected [5 refused_stopping endpoint_stopping] got [5 no_f / P58 reason [no candidate profile fits] | snapshot |

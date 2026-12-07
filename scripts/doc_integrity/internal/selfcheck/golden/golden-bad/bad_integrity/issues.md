@@ -1,7 +1,7 @@
 # Golden-BAD integrity — Feature closed as Fixed + orphan dep (MUST FAIL)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-07-08 |
 | Last modified | 2026-07-08T10:16:41Z |

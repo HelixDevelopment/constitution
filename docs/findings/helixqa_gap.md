@@ -1,7 +1,7 @@
 # HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T11:57:54Z |
@@ -37,7 +37,7 @@ owed work (`§7` item 2).
 lands at `submodules/<name>` — flat at the hub root, never nested (§11.4.28(C)).
 
 | # | `replace` target | resolves to | present? | own-org? | upstream repo (default branch @ tip) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | `../challenges` | `submodules/challenges` | **yes** — real checkout, HEAD `2cea0bf` = gitlink `2cea0bf`, `module digital.vasic.challenges` | own-org (`vasic-digital`) | `vasic-digital/Challenges` |
 | 2 | `../containers` | `submodules/containers` | **yes** — real checkout, HEAD `ec32935` = gitlink `ec32935`, `module digital.vasic.containers` | own-org (`vasic-digital`) | `vasic-digital/Containers` |
 | 3 | `../doc_processor` | `submodules/doc_processor` | **NO** | own-org (`HelixDevelopment`) | `HelixDevelopment/DocProcessor` `master` @ `e89bcc3` |
@@ -134,7 +134,7 @@ Found while verifying `§2`: the leg's build line is
 before compiling anything**, for a reason unrelated to topology:
 
 | invocation | rc | what it reports |
-|---|---|---|
+| --- | --- | --- |
 | `env GOFLAGS=-mod=mod go build ./...` (exactly as the test runs it) | 1 | `go: -mod may only be set to readonly or vendor when in workspace mode, but it is set to "mod"` |
 | `env GOFLAGS= go build ./...` (workspace default) | 1 | 68 × `reading ../doc_processor/go.mod: no such file or directory` — zero `go.sum` noise |
 | `env GOFLAGS= GOWORK=off go build ./...` | 1 | 6 distinct missing replacement dirs + 28 `missing go.sum entry` (go.work.sum not consulted) |
@@ -161,7 +161,7 @@ What the single registered row (`config/full_suite_manifest.tsv:1060`) actually 
 measured live:
 
 | leg | what really executes |
-|---|---|
+| --- | --- |
 | `helixqa.pin` | parent gitlink vs checkout HEAD (`618b8b4`) |
 | `helixqa.scanner_selftest` | `submodules/helixqa/scripts/anti-bluff/tests/run-fixtures.sh` ×2, exit 0/0 |
 | `helixqa.control_needle` | 7 fixture verdicts + `Scanner self-test PASSED` needle (§11.4.201(7)(b)) |

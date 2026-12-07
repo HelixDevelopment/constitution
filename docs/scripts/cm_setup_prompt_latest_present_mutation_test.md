@@ -1,7 +1,7 @@
 # cm_setup_prompt_latest_present_mutation_test.sh — the §1.1 proof for the setup-prompt rotation, with the LEGACY and DOT-PATH traps
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:04:00Z |

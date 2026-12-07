@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 11: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16T22:30:00Z |
@@ -48,7 +48,7 @@ longer disagree.
 ## K. The shared primitive
 
 | Row | Part | Code | Pinned by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | K1 | decoding to a fixpoint, at most `SECRET_LAYERS` layers on top, at most `SECRET_MAX_VIEWS` views | `canonical_views()` | canon contracts; census CLASS E* |
 | K2 | the fold (NFKC, NFD, marks and fillers dropped, Mc as one placeholder letter, confusables, Latin by name) | `fold()`, `_fold_char()` | census CLASS S* |
 | K3 | words and joining (camelCase, single-letter runs, up to 4 parts) | `words()`, `key_spans()` | census CLASS S1, S2 |
@@ -59,7 +59,7 @@ longer disagree.
 ## S. Spelling dimension
 
 | Row | Member | Rule |
-|---|---|---|
+| --- | --- | --- |
 | S1 | separators between the letters of a key (`p_a_s_s`, `p.a.s.s`, `p a s s`) | runs of 3 or more single letters squashed (`SQUASH_MIN`) |
 | S2 | a key split into words (`pass_word`, `pass word`, `mot de passe`, `PassWord`) | joined over up to `JOIN_MAX` parts; camelCase split |
 | S3 | case (`PASSWORD`, `PaSsWoRd`) | lower-cased after the fold |
@@ -72,7 +72,7 @@ longer disagree.
 ## E. Encoding dimension
 
 | Row | Member | Decoder |
-|---|---|---|
+| --- | --- | --- |
 | E1 | `\uXXXX`, `\U`, `\u{}`, `\x`, `\x{}`, `\N{NAME}`, octal, `%uXXXX`, CSS `\H ` | `_ESC` |
 | E2 | percent layers of any depth | `_PCT`, fixpoint |
 | E3 | HTML entities, with or without `;`, named or numeric | `html.unescape` |
@@ -87,7 +87,7 @@ longer disagree.
 ## L. Layout dimension
 
 | Row | Member | Rule |
-|---|---|---|
+| --- | --- | --- |
 | L1 | `=`, `:`, `:=`, `::=`, `?=`, `+=`, `!=`, `=>`, `==` | `_AFTER` |
 | L2 | R arrows `<-`, `<<-` | `_AFTER` |
 | L3 | fullwidth `＝` and `：` | `_AFTER` |
@@ -108,7 +108,7 @@ longer disagree.
 ## V. Value dimension
 
 | Row | Member | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | V1 | length 8 to 4096 | in range is read |
 | V2 | masks, placeholders, paths, references (`$X`, `${X}`, `%(x)s`, `@Annot(`, vault and file schemes) | not a value |
 | V3 | a single-quoted `$Literal` (shell keeps it literal) | a value |
@@ -122,7 +122,7 @@ longer disagree.
 ## N. Negatives and the boundary
 
 | Row | Member | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | N1 | a keyword as a substring of another word (`bypass`, `secretary`, `passage`, `compass`) | not a key: words are matched whole, after the fold |
 | N2 | a meta tail (`password_policy`, `token_hash`, `password_sha256`) | not a key: an attached word after the key cancels it unless it is in `TAIL_OK`, a number or a version |
 | N3 | a negative qualifier (`public_key`, `primary_key`, `cache_key`) | not a key (`KEY_NEGATIVE`) |
@@ -137,7 +137,7 @@ longer disagree.
 ## M. Mutant classes
 
 | Row | Class | Treatment |
-|---|---|---|
+| --- | --- | --- |
 | M1 | a reviewer mutant whose target text exists in the round-11 code | adopted verbatim into the harness; must be KILLED, or proven equivalent with a recorded run |
 | M2 | a reviewer mutant whose target text the round-11 rewrite removed (v10 scan `window_hits`, v10 lint per-shape knobs moved into the shared module) | STALE as written; its INTENT is ported to the same knob in `secret_canon.py` and that port must be KILLED |
 | M3 | own mutants, one per shared-primitive part (K1 to K6) | must be KILLED |
@@ -146,7 +146,7 @@ longer disagree.
 ## R. Re-mint classes
 
 | Row | Member | Treatment |
-|---|---|---|
+| --- | --- | --- |
 | R1 | plan and verify reading the supersede backing by two different checks | one check, `dup_rule_errors()`, used by both |
 | R2 | `--supersede VID=VID` with a SAME-DEFECT verdict | covered by the one check; witness `runs/rma_witness.txt` of the round-10 review |
 | R3 | the shared-path basename minimum, the closed-target count, the bare target-own form, a target-own id the target lacks | each with its own failing test (RM-e, RM-f, RM-g, RM-j) |

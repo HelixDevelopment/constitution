@@ -1,7 +1,7 @@
 # CM-DOC-INTEGRITY-VALIDATION.gate.sh — reference pre-build gate stub for the doc-integrity validator
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:42:00Z |

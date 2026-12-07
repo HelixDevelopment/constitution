@@ -6,7 +6,7 @@ description: Use whenever you are about to search or read code in this repositor
 # Tiered code retrieval (CodeGraph → Lumen → native read)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T02:19:55Z |
@@ -27,7 +27,7 @@ Gate: `scripts/gates/cm_code_retrieval_policy.sh`.
 ## Decide the tier BEFORE you search
 
 | If the question is… | Use | Tools |
-|---|---|---|
+| --- | --- | --- |
 | **TIER 1** structural ("where is X defined", "who calls Y", "what breaks if Z changes", "list this file/package") | **CodeGraph** | `codegraph_search`, `codegraph_node`, `codegraph_callers`, `codegraph_callees`, `codegraph_impact`, `codegraph_files`, `codegraph_explore`, `codegraph_status` |
 | **TIER 2** semantic / intent ("how does X work", "where is the logic that does Y", "which code enforces Z") | **Lumen** | `semantic_search`, `index_status`, `health_check` |
 | **TIER 3** you already know the file and the line range | **native read** | `read`, `grep`, `find` |

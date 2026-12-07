@@ -1,5 +1,5 @@
 | Mutant | Mutation | Verdict | Killed by (first FAIL) | Note |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RM01 | read-back compares with main re-read after the pushes | KILLED | R5-K01 a commit made in the clone during the pushes: publish exits 1 (rc=1, want rc=1 and /clone main moved during publish/) | the round-4 survivor: R5-K01 commits in the clone during the pushes |
 | RM02 | g() no longer pins core.fsmonitor=false | KILLED | R5-RM02 fsmonitor (rc=0/0 lander runs=22 control runs=24) | R5-RM02 counts fsmonitor program runs (lander 0, control run without the pin >0) |
 | RM03 | tracker patterns compared as literal strings (no glob) | KILLED | R5-F2a an id already in an untouched tracker file is refused (rc=1, want rc=1 and /CON-100 already appears in docs/tracker\.fake before the mint/) | first FAIL is R5-F2a (a glob tracker pattern docs/*.fake); R5-F2c also uses a glob |

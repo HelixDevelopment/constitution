@@ -1,7 +1,7 @@
 # CON-615 verification — §12.9 the DISK axis of §12
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T15:00:15Z |

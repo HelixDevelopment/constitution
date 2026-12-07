@@ -1,7 +1,7 @@
 # CON-423 r3: structural fix of review r2 B2 (evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-423 (placeholder id; Jev r12 mints the same ids, the lander re-mints) |
 | Answers | REVIEW_CON-423_r2.md sha256 37fc72c50daa423818817a73c5caf473843ccb47772c49066b369d6a6cdd4950 (NO-GO, B2) |
 | Base | fix_rehearsal_v73_4_r2.bundle head 7b8e99de (origin main bbdf4ac1 is its ancestor, no merge needed) |

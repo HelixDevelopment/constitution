@@ -1,7 +1,7 @@
 # cm_covenant_12_9_propagation_mutation_test.sh — the §1.1 proof for `CM-COVENANT-12-9-PROPAGATION`, written from a real adversarial review
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:33:00Z |

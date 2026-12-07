@@ -1,7 +1,7 @@
 # skill-activate-wrapper.sh — host-level, project-agnostic `skill-activate` entry point
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:04:00Z |

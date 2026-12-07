@@ -1,7 +1,7 @@
 # Independent §11.4.142 / §11.4.209 review: fu_a bundle (follow-ups CON-159, CON-160, CON-161, CON-162)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -30,7 +30,7 @@
 - [Not re-verified](#not-re-verified)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Bundle | `fu_a.bundle`, sha256 `cf9c8ebbab32d43e8ea476419dfe6c451a911681a42e7375a183ee9114bc11c8` (measured, matches). Head `bdf7a135`, 5 commits on `fc57ad0c`. Prerequisite `fc57ad0c` fetched from `github_helixdevelopment` (`git@github.com:HelixDevelopment/constitution.git`); `git bundle verify` then OK. The bundle's only ref is `HEAD` (not a `vehicle/fu-a` branch name); I fetched it as local branch `fu_a`. |
 | Reviewer | Claude Opus 5.5, dispatched as a subagent. Reasoning effort cannot be set or read from inside a subagent, so no `xhigh` claim is made (§11.4.231(F.2) gap). |
 | Clone | `.../74ce2b36-.../scratchpad/rev_fu_a/constitution` (fresh clone of the local repo + bundle). Each own mutant ran in a throwaway `git archive` copy under `.../rev_fu_a/mut/w.*/constitution`, deleted afterwards (`rm -rf "${W:?}"`). Mutant driver `.../rev_fu_a/mut/run.sh`, outputs `.../rev_fu_a/mut/*.out`. Live checkout not touched; nothing pushed. |
@@ -43,7 +43,7 @@ All four items close what the parent review asked for in their core; two narrowi
 ## What I ran (all in the clone, this session)
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `test_custody_sweep_stash_index_unpatched_r23_regression.sh` (bash, and `sh`) | rc 0, `pass=5 fail=0` (5 axes; Y12/Y14/Y15/Y16 killed), 1.5 s |
 | `test_host_report_probe_thread_headroom_r2_regression.sh` (bash, and `sh`) | rc 0, `pass=6 fail=0` (Y4/Y5/**Y6**/Y9/Y10 killed), 1.8 s. **Y6 independently verified killed**: no hang; the THREADS_UNREADABLE case catches the TypeError as `EXC` and fails the case. |
 | `test_enumerate_decision_mutants_r2_regression.sh` | rc 0, `pass=4 fail=0` (n1 leftover check, 4 n2 classifier checks, M1/M2/M3 killed) |
@@ -82,7 +82,7 @@ Docstring, meta-test header and CON-158 text reworded to "matched by the closed 
 ## Reviewer-authored mutants (§11.4.194(6)(d)): 8 run, 4 killed, 4 survived
 
 | # | Item | Mutation | Test | Result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RA | CON-160 | `git diff --quiet ^1 ^2` -> `^1 <stash>` (compare base with the worktree tree) | r23 | KILLED (4/1) |
 | RB | CON-160 | pass `env=None` to `_run` (ignore the caller's env) | r23 | KILLED (4/1, GITF axis) |
 | RC | CON-161 | `if returned_n is None:` -> `if returned_n == 0:` (a real "0" read as probe_failed) | r2 | KILLED (5/1, EXHAUSTED and ZERO) |

@@ -70,7 +70,7 @@ leaks. Every one of these ends as exit 0, "0 real leaks": a false PASS.
 ## Files
 
 | File | What it shows |
-|---|---|
+| --- | --- |
 | `red/red_real_{1,2,3}.txt` | RED. The new suite with the real gitleaks against the scripts of 55b225f1: 8/27. Every attribute source, textconv, caller `--log-opts`, merge-only secret, grafts and fake shallow exit 0 with 0 findings in S. Caller attributes and a shallow remote exit 0 in H. The positive and negative controls pass. |
 | `red/red_fake_{1,2,3}.txt` | The same with the fake scanners: 8/33. |
 | `red/verdict_hashes.txt` | sha256 of each RED and GREEN file without its `     \|` detail lines (they carry temporary paths). The three runs of each leg have the same hash. |
@@ -105,7 +105,7 @@ leaks. Every one of these ends as exit 0, "0 real leaks": a false PASS.
 Measured 2026-11-16/17, one heavy job at a time, load between about 15 and 45.
 
 | Leg | Result |
-|---|---|
+| --- | --- |
 | New suite, real gitleaks, 3 runs | 27/27 each, same verdict hash (`green/verdict_hashes.txt`) |
 | New suite, fake scanners, 3 runs | 33/33 each, same verdict hash |
 | Paired mutants AM1 to AM24, fake | killed 24, skipped 0, failed 0 |

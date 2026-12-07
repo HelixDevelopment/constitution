@@ -89,7 +89,7 @@ and it is the standard every cause below is measured against.
 ## 2. The measured record (all commands + needles in Appendix A)
 
 | # | Measurement | 2026-07-17 (forensic baseline) | 2026-07-22 (this analysis) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1 | Tracked items / terminal-status items | 576 / — | 619 / 108 |
 | M2 | Terminal-status items with **zero** history rows | — | **52 / 108 (48%)** |
 | M3 | Recorded reopen events vs recorded terminal events | 24 / 46 = **52%** | 25 / 51 = **49%** |
@@ -538,7 +538,7 @@ project's Track-1 checkout; historical figures cite that project's dated forensi
 measurement-trap catalogue).
 
 | Ref | Command (parameterised) | Needle |
-|---|---|---|
+| --- | --- | --- |
 | M1 | `sqlite3 -readonly <DB> "SELECT COUNT(DISTINCT atm_id) FROM items"` → 619; terminal: `...WHERE status IN (<3 terminal values>)` → 108 | non-zero corpus proves path sighted |
 | M2 | terminal-status ids `NOT IN (SELECT atm_id FROM item_history)` → 52 | history table non-empty (682 rows by type-sum) |
 | M3 | `SELECT event_type, COUNT(*) FROM item_history GROUP BY event_type` → Reopened 25; Fixed 24 + Implemented 2 + Completed 25 = 51 | same query returns Opened 287 |

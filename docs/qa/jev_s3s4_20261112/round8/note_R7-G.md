@@ -1,7 +1,7 @@
 # Separate note (review R7-G, outside this vehicle; nothing changed here)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-12-04T16:17:32Z |

@@ -1,7 +1,7 @@
 # CON-034 and CON-036 — deferred with transcripts (2026-12-06, worker session, HEAD 6880453a)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T17:22:00Z |

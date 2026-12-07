@@ -1,7 +1,7 @@
 # cm_codegraph_single_writer_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:50:00Z |

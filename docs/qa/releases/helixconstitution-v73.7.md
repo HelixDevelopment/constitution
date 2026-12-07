@@ -1,7 +1,7 @@
 # Release helixconstitution-v73.7
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -20,7 +20,7 @@
 ## Platforms
 
 | target | result | detail |
-|---|---|---|
+| --- | --- | --- |
 | gitverse:helixdevelopment/HelixConstitution | PASS | (HTTP 201) |
 
 ## Next candidate

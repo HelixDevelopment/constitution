@@ -1,7 +1,7 @@
 # cm_agent_stack_no_fail_open_mutation_test.sh — the §1.1 proof that `CM-AGENT-STACK-NO-FAIL-OPEN` restores real defects, not deleted strings
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:15:00Z |

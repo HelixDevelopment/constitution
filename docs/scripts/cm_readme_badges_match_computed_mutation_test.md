@@ -1,7 +1,7 @@
 # cm_readme_badges_match_computed_mutation_test.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T19:30:36Z |
@@ -27,7 +27,7 @@ invariant, asserting that each is detected **for its intended reason**
 (§11.4.115(F) — a mutant that breaks for an unrelated cause proves nothing).
 
 | Mutant | Shape | Required outcome |
-|---|---|---|
+| --- | --- | --- |
 | M7 | unmutated fixture (golden-FALSE) | PASS — a gate that refuses everything is a deadlock, not a fix (§11.4.201(1)) |
 | M1 | hand-edited badge **colour** (`green` → `red`) | FAIL on **C2 only** |
 | M2 | hand-typed badge **value** (`anchors-1` → `anchors-999`) | FAIL on **C2 only** |

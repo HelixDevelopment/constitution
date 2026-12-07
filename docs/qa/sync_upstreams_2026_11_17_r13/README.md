@@ -1,7 +1,7 @@
 # Sync-all-upstreams, review round 13 (structural fixer)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Round | 13 (after the round-12 independent review, verdict NO-GO) |
 | Tracker item | CON-519 (the branch keeps the placeholders CON-PENDINGsync1/2/3; the lander mints the ids) |
 | Base | `e8a2df220e4c562bd0f922550c622ff17bd2894f` (round 12, branch `sync-r12`) |
@@ -16,7 +16,7 @@ run on the round-12 engine and the GREEN run on this one. All RED and GREEN file
 reviewer's own probes were copied unchanged except `lib.py`, which now points at the two engines.
 
 | Finding | Class | Fix | RED (r12) | GREEN (r13) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | RV12-1 | a ref name git does not take literally: a SYMBOLIC ref at the exact name `refs/remotes/<r>/<b>` (its value is a local branch, a tag or another remote's ref) | both for-each-ref formats read `%(refname)%00%(symref)` first. `resolve_ref_exact()` gives no commit for a symbolic hit and records it, so the reasons are `symbolic-tracking-ref:<remote>` and `no-upstream-<branch>`. The new `contained_refs()` drops symbolic lines from the `--contains` answer, and a line of the wrong shape counts as no answer. | `p_symref_r12.txt`: `--apply --no-fetch` moved dev to the local commit (rc 0); `--check`/`--dry-run` said behind (rc 3). `p_pinsym_pushed_r12.txt`: a pin only on a local branch read `at-main`, CURRENT, rc 0. | `p_symref_r13.txt`: rc 4, nothing moved, in every mode. `p_pinsym_pushed_r13.txt`: `not-on-any-remote`, rc 4. |
 | RV12-2 | a path git reads as a pattern: `add -- <path>` is a pathspec (globs, magic, `GIT_*_PATHSPECS`, `core.ignoreCase`) | `GIT_LITERAL_PATHSPECS=1` on every git call (`PATH_LITERAL_PIN`). The caller's four pathspec variables are scrubbed first, because git refuses LITERAL combined with GLOB or ICASE. After the add, `stage_pin_verified()` checks that exactly one index entry changed (the gitlink, now at the target); otherwise the action fails with `stage-pin-not-exact:<other-entries\|not-staged>`. | `p_pathspec_r12.txt`, `p_icase_wrap_r12.txt`, `p_magic_r12.txt`: B's local commit was staged in each shape (`lib[1]`/`lib1`, `lib*`/`libB`, `lib`/`LIB` with ICASE, `:!x`). | the same files for r13: only A is staged. |
 | RV12-3 | a work-tree file named HEAD makes `rev-list --count HEAD` ambiguous | every rev-list shape ends with `--` (allow-list, `count_range`, `control_needle`) | `p_extra_r12.txt`: exit 6 BLIND (`unresolved:rev-list:rc:128`) | `p_extra_r13.txt`: exit 0 CURRENT |
@@ -33,7 +33,7 @@ file of that exact name (`ground_truth/gt_checkout_detach.txt`). The raw git fac
 Three further gaps were found by this round's own mutation runs and fixed:
 
 | Mutant | What survived | Fix | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | AE12 | the pre-add index read failing was ignored (the stage-pin verified against nothing) | new robustness check `pre_index`: the race shim makes every `ls-files` after the child's checkout hang past the engine's 60 s local limit; the action must record `unresolved:stage-pin-pre-index` with no add run, the old gitlink kept, not APPLIED, non-zero exit; control without the shim stages the pin | `mutants/new_rows_first_run.txt` (SURVIVED), `mutants/new_rows_ae12_rerun.txt` (KILLED) |
 | M01 | the `+` (forced refspec) rule: every non-fetch shape is closed now, so `rev-parse +x`, the old unit case, is refused by the closed shape first; the `+` rule is reachable only through the still-open `config --get/--get-regexp` | unit `test_forced_refspec_refused_where_a_shape_is_open` (`config --get +refs/heads/*:refs/heads/*`, `config --get-regexp +x`; golden-false `config --get x.y`) | SURVIVED (70.2 s, no suite killed it) in the first full run, which was stopped at that row and restarted after the fix; its log was overwritten by the restart, so the survival is stated, not attached. `mutants/m01_rerun.txt` (KILLED by unit) |
 | S04 | RV6-1, the second write site's own pre-check (`write_refused_now` in `begin_write`). The RV12-2 fix put a final read (the parent's pre-add index) before the stage-pin marker, and a hard stop refuses that read first, so the old fixture `hardstop-before-stage-marker` no longer reached the marker site: a precondition the fix took away from the test (§11.4.199), not an engine defect | new driver fault `hardstop-after-pre-index` (the stop lands right after the pre-add read answered; the driver reports `fired`) and scenario `refused_stage.after_pre_index.*`: the stage-pin marker is never written, no parent marker, the pin not staged, the action `unresolved:` | SURVIVED in the full run (`mutants/full_part1.txt`), KILLED by `robustness:refused_stage` (`mutants/s04_rerun.txt`) |
@@ -43,7 +43,7 @@ Three further gaps were found by this round's own mutation runs and fixed:
 ### Mutation table (`tests/sync/test_mutations.py`, 393 rows: the round-12 table plus AE01-AE14, AD03 and AD13 re-anchored)
 
 | Part | Rows | Killed | Equivalent | Survived | File |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | part 1 (rows up to AA08) | 325 | 321 | 3 (M37, Z12, AA07) | 1 (S04, fixed, see above) | `mutants/full_part1.txt` |
 | part 2 (the remaining rows) | 68 | 65 | 3 (AA11, AC10, CX1) | 0 | `mutants/full_part2.txt` |
 | S04 rerun after its fix | 1 | 1 | 0 | 0 | `mutants/s04_rerun.txt` |
@@ -60,7 +60,7 @@ list in this round without being killed.
 ### Suites, run twice on the committed engine (`suites/suites_run1.txt`, `suites/suites_run2.txt`)
 
 | Suite | Run 1 | Run 2 |
-|---|---|---|
+| --- | --- | --- |
 | unit | 147/0 | 147/0 |
 | integration | 149/0 | 149/0 |
 | e2e | 24/0 | 24/0 |

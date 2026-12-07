@@ -5,7 +5,7 @@ current artifact fingerprint (`fp-2026-09-29`) the freshness-queue is
 computed against.
 
 | guard_id     | reopens_count | fingerprint matches current? | last_verdict_at |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GUARD-HIGH   | 9  | no (`fp-OLD-1`) — STALE  | 2026-01-01 |
 | GUARD-MID    | 4  | no (`fp-OLD-2`) — STALE  | 2026-06-01 |
 | GUARD-TIE    | 4  | no (`fp-OLD-3`) — STALE  | 2026-08-01 |

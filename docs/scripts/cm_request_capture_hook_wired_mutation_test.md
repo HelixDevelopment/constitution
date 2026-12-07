@@ -1,7 +1,7 @@
 # cm_request_capture_hook_wired_mutation_test.sh — operator guide (§11.4.18)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T22:45:00Z |

@@ -1,7 +1,7 @@
 # tce_normalize_ref.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -44,7 +44,7 @@ different mutants.
 There are **two divergent copies**:
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `scripts/fastcycle/lib/tce_normalize_ref.py` | **this file** — never loaded by anything |
 | `scripts/fastcycle/tests/lib/tce_normalize_ref.py` | the copy `test_mutation_reuse_red.sh` actually runs |
 
@@ -89,7 +89,7 @@ digest = compute_digest("gate.sh")                # -> hex digest of the normali
 ## Exported surface
 
 | Name | Kind | Contract |
-|---|---|---|
+| --- | --- | --- |
 | `normalise_script(text)` | function | Returns the TCE-normalised form of a script's source text. |
 | `compute_digest(path)` | function | Reads `path`, normalises it, returns the hex digest. Raises `OSError` if unreadable. |
 | `_normalise_line(line)` | function | Per-line normalisation step (internal, but the unit of the rule). |
@@ -97,7 +97,7 @@ digest = compute_digest("gate.sh")                # -> hex digest of the normali
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | Digest printed on stdout. |
 | `1` | `OSError` — the path could not be read. Message prefixed `tce_normalize_ref.py:` on stderr. |
 | `2` | Wrong argument count. Usage: `tce_normalize_ref.py <script-path>`. |

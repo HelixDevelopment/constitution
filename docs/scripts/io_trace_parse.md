@@ -1,7 +1,7 @@
 # io_trace_parse.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:07:00Z |

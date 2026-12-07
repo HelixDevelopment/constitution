@@ -874,7 +874,7 @@ footer literal.
 **Per-file-class decision matrix (canonical):**
 
 | File class | Rebuild required? | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `*test_*.sh` / `tests/lib/*.sh` (on-device) | NO | adb push to /data/local/tmp/tests/ |
 | Host-side test scripts | NO | host script — no device interaction |
 | `atmosphere-*.sh` boot scripts | DEPENDS | adb push to /vendor/bin/ after remount |
@@ -1118,7 +1118,7 @@ Non-compliance is a release blocker regardless of context.
 **Per-OS implementation equivalence catalogue (canonical examples — not exhaustive).**
 
 | Linux primitive | Darwin equivalent | BSD equivalent | Windows equivalent |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `systemd-run --user --scope` (transient cgroup) | `scripts/<rlimit-wrapper>.sh` using `ulimit -t` (`RLIMIT_CPU`) + `ulimit -u` (`RLIMIT_NPROC`) | `rctl process:0:deny:vmemoryuse` (root); `ulimit -v` (unprivileged limited) | Windows Job Object via `CreateJobObjectW` + `SetInformationJobObject` |
 | cgroup `MemoryMax` enforcement | **XNU GAP** — unprivileged `RLIMIT_AS` returns `EINVAL`; root-only via `launchd` `HardResourceLimits` plist. Adjacent test: `RLIMIT_CPU` + `SIGXCPU` proxy | `rctl process:0:deny:memoryuse` (root) | Job Object `JOB_OBJECT_LIMIT_PROCESS_MEMORY` |
 | cgroup `TasksMax` | `RLIMIT_NPROC` via `ulimit -u` (per-user, kernel-enforced) | `rctl user:NN:deny:maxproc` | Job Object `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` |
@@ -1752,7 +1752,7 @@ Non-compliance is a release blocker regardless of context. No escape hatch — n
 **(B) REPRODUCTION RESULT — closed set, four values.**
 
 | Result | Meaning | Item label | A fix may land | The item may reach VERIFIED-DONE |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `reproduced-live` | the symptom signature was observed TRUE on the live target and the RED was captured | `REPRODUCED` | yes | yes, through the clause (E) pair and the clause (G) live coverage test |
 | `reproduced-host-fixture` | the symptom signature was observed TRUE by running the real faulty code on the host against a fixture (a captured input, a synthetic tree, a replayed recording, an emulator) instead of the live target | `REPRODUCED` when the record's surface is `host-only`; `UNREPRODUCED` when it is `live-target` | yes; only as PROVISIONAL-DONE while `UNREPRODUCED` (clause (D)) | only when the surface is `host-only` |
 | `not-reproducible-with-evidence` | the reported sequence was driven on the live target at the reported build the declared number of times, with a positive control needle, and the signature never read TRUE (clause (F)) | `UNREPRODUCED` | no fix may be written against the symptom | no |

@@ -1,7 +1,7 @@
 # `test_review_fixes.py` — regression tests for the independent-review findings
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

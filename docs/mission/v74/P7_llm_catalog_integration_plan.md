@@ -1,7 +1,7 @@
 # P7 — LLM Catalog LIVE Integration Plan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:40:22Z |
@@ -49,7 +49,7 @@ pin is **94 commits stale**. The blocker must be restated (see §6) rather than 
 Evidence (all read-only, §11.4.262 path+hash):
 
 | Claim | Command | Observed |
-|---|---|---|
+| --- | --- | --- |
 | `.gitmodules` declares the hub | `cat .gitmodules` | `[submodule "submodules/constitution"] path = submodules/constitution` |
 | Hub is checked out | `ls submodules/constitution/` | `Constitution.md`, `AGENTS.md`, `CLAUDE.md`, `scripts/`, `constitutional_index.yaml`… |
 | Hub gitlink at HEAD | `git ls-tree HEAD submodules/constitution` | `160000 commit 2c0b3ad16a12799eefa7d8a59cdd5544857ce277` |
@@ -84,7 +84,7 @@ Size: **227 tracked files**, of which **111 are `*.go`** and **59 are `*_test.go
 ## 2. Surfaces
 
 | Surface | Entry point | Notes |
-|---|---|---|
+| --- | --- | --- |
 | CLI (primary) | `cmd/catalog/main.go` → built to `./catalog` | scanner; driven by `config.yaml`, `llm.yaml` |
 | CLI wrapper (bash) | `catalog-scan` | thin `exec` shim around the Go binary |
 | REST API (canonical) | `cmd/api-gin/main.go` | Gin, h2c HTTP/2, `/v1` prefix |
@@ -137,7 +137,7 @@ manifest regardless of its organisation**.
 `llm_catalog` declares exactly three submodules:
 
 | Submodule | Declared URL org | §11.4.31 requirement |
-|---|---|---|
+| --- | --- | --- |
 | `submodules/constitution` | `HelixDevelopment` | hub — manifest required, **PASS** |
 | `submodules/simkl-service` | `milos85vasic` | third party — **not required**, `SKIP(third_party)` |
 | `submodules/superspec` | `WangX0111` | third party — **not required**, `SKIP(third_party)` |
@@ -153,7 +153,7 @@ inherited by reference, never listed here"*.
 `helix-constitution-inheritance` block that `setup.sh` writes.
 
 | File | State | sha256 | Inheritance form |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `AGENTS.md` | **untracked** | `4786daf8…f39e` | quoted-summary block + project rules |
 | `CLAUDE.md` | **untracked** | `cb1104b4…ba97` | `@submodules/constitution/CLAUDE.md` import |
 | `QWEN.md` | **staged (A)** | `dbed6d22…8745` | `@submodules/constitution/QWEN.md` import |
@@ -324,7 +324,7 @@ make ci-race                          # race detector (recommended before LIVE)
 ## 7. Gate commands `llm_catalog` can run once integrated
 
 | Gate | Command | Current result |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.31 manifest cascade | `verify_helix_deps_manifests.sh --root .` | **PASS** (12 pass / 0 fail / 19 skip) |
 | Hook integrity | `setup.sh --check-only` | **in sync** (2 hooks, sha256 matched) |
 | Project CI | `./scripts/ci-local.sh` | not run in this prep pass (Go build writes artifacts) |

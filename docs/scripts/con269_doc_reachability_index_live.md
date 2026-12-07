@@ -1,7 +1,7 @@
 # con269_doc_reachability_index_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T01:15:49Z |

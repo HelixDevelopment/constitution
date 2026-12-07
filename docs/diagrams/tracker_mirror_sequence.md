@@ -1,7 +1,7 @@
 # Workable-item mirror to external trackers — plan, guard, apply, verify, inbound
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T01:24:33Z |
@@ -133,7 +133,7 @@ sequenceDiagram
 ### Source of truth — the sequence
 
 | Step | Where |
-|---|---|
+| --- | --- |
 | Both entry points are thin wrappers over one module | `scripts/issue_sync.sh:9-13`; `scripts/verify_issues_sync.sh:9-13` |
 | Config load; invalid → `CONFIG-INVALID`, exit 2; disabled or absent → `disabled (default OFF)`, exit 0 | `cli.py:140` (invalid), `cli.py:143` (disabled) |
 | `apply` needs the flag, `mode: apply` **and** a git-tracked decision file | `cli.py:145-148`; the decision file is resolved, size-checked, tracked-checked and confined to the config's repository at `cli.py:89-105` |
@@ -200,7 +200,7 @@ since the first revision of this document; see the verification record at the to
 ### Source of truth — the classification
 
 | Rule | Where |
-|---|---|
+| --- | --- |
 | The closed-status predicate is a prefix test over the four closure words; the engine reuses it everywhere | `engine.py:56`, `:61-63` |
 | Identity is `[ID] ` title prefix **plus** a hidden `<!-- workable-item: ID \| sha256: HASH -->` footer; the issue number is never the identity | `FOOTER` `engine.py:57`; `key_of` `engine.py:91-97`; `index_issues` `:99-129` |
 | One `wi-sync` label plus `status:` and `type:` labels are part of the comparison | `engine.py:58`, `:69-71`; compared at `:172-186` |
@@ -252,7 +252,7 @@ sequenceDiagram
 ### Source of truth — the inbound half
 
 | Step | Where |
-|---|---|
+| --- | --- |
 | Record classes: `missing-in-tracker`, `db-ahead`, `tracker-edited` (conflict), `duplicate`, `orphan`, `anomaly` | `inbound.py:146-185` (`reconcile_leg`, classes named at `:147`) |
 | `db-ahead` requires the tracker to still equal what the engine last recorded; anything else fails closed as a conflict | `inbound.py:180` (and the docstring at `:150`) |
 | A conflict proposal preserves the tracker's state, labels, differing fields and full body | `inbound.py:191-216` (`conflict_proposals`) |

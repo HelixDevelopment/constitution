@@ -1,7 +1,7 @@
 # testing / generate_summaries.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 9 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T14:04:06Z |
@@ -39,7 +39,7 @@ that silently drifts (§11.4.251), so this script DRIVES the engine and adds onl
 what the engine does not do:
 
 | Stage | Owner | Note |
-|---|---|---|
+| --- | --- | --- |
 | render the summary bodies from the DB | `workable-items export` (engine) | the single renderer; the column contract lives there |
 | keep the committed trackers untouched | this script | the engine writes all four docs into a temp dir; only the two summaries are copied out |
 | §11.4.44 revision header | `scripts/testing/generate_summaries.py` | the engine reconciles headers only for `Issues.md` / `Fixed.md` |

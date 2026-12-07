@@ -1,7 +1,7 @@
 # Action-Directive System — Reference Manual
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-07-15 |
 | Last modified | 2026-10-23T00:00:00Z |
@@ -60,7 +60,7 @@ adding a directive is a registry row — never a code change in any consumer.
 The system has two independent layers. Both read the same registry.
 
 | Layer | Mechanism | Where |
-|---|---|---|
+| --- | --- | --- |
 | **LAYER 1 — recognition** | The agent reads the §11.4.140 block in its context carrier (`CLAUDE.md` / `AGENTS.md` / `QWEN.md` / `GEMINI.md`) and expands the prefix itself. Works in any agent, including ones with no hook or command support. | `actions/recognition_instruction.md` (the canonical carrier block) |
 | **LAYER 2 — mechanical** | (a) A Claude Code `UserPromptSubmit` hook rewrites/augments the prompt deterministically before the model sees it. (b) Generated **slash commands** per agent. Both survive a model recall lapse (the §11.4.109 anti-forgetting pattern). | `scripts/hooks/action_prefix_expand.sh`, `plugins/helix/commands/`, `actions/generated/<agent>/` |
 
@@ -75,7 +75,7 @@ block, not by a hook.
 ## 2. File layout
 
 | Path | Kind | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `actions/registry.yaml` | **DATA — source of truth** | Grammar constants, the registered `actions:`, the `subsystems:` catalogue. |
 | `actions/recognition_instruction.md` | doc | The verbatim LAYER-1 block embedded into every agent context carrier. |
 | `actions/generated/gemini/<name>.toml` | **generated** | Gemini CLI custom command. |
@@ -112,7 +112,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 ### 3.1 Top level
 
 | Key | Type | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `schema_version` | int | Currently `1`. Required — the library's `validate` refuses a registry without it. |
 | `grammar` | map | The grammar constants (§3.2). Required — `grammar.prefix_regex` must be present for validation to pass. |
 | `actions` | list | The registered behavioural actions (§3.3). Must be non-empty; every entry needs `name` + `expansion`. |
@@ -121,7 +121,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 ### 3.2 `grammar:` fields
 
 | Field | Value in the shipped registry | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `prefix_regex` | `^([A-Z][A-Z0-9_]*) :: ` | Legacy bare-`::` anchor (form 1). Kept for back-compat; its **presence is what `apx_validate_registry` checks**. |
 | `colon_form_regex` | `^(?:([A-Z][A-Z0-9_]*)::)?([A-Z][A-Z0-9_]*) :: (.*)$` | Forms 1 + 2. g1 = optional `PREFIX`, g2 = `ACTION`, g3 = rest. |
 | `single_colon_form_regex` | `^(?:([A-Z][A-Z0-9_]*)::)?([A-Z][A-Z0-9_]*): (.*)$` | Form 6 (§11.4.202). |
@@ -142,7 +142,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 ### 3.3 `actions[]` fields
 
 | Field | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `name` | **yes** | UPPERCASE token, `[A-Z][A-Z0-9_]*`. The lowercased name becomes the slash-command filename. |
 | `expansion` | **yes** | The text that REPLACES the prefix. Folded scalar (`>-`); newlines collapse to single spaces. |
 | `version` | no | Registry-row version (informational). |
@@ -156,7 +156,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 ### 3.4 `subsystems[]` fields
 
 | Field | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `name` | **yes** | Display name; the uppercased form is the canonical token (`HelixOTA` → `HELIXOTA`). |
 | `url` | **yes** | Canonicalised to merge with any local checkout of the same repo. |
 | `org` | no | Owning org (defaults to the org parsed from the URL). |
@@ -165,7 +165,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 ### 3.5 Registered actions (shipped)
 
 | Action | Type produced | `slash_conflicts` | Summary |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `BACKGROUND` | — | — | Run the rest of the prompt as a durable, subagent-driven background work stream, in parallel with the main stream, with hard physical proof. |
 | `REMINDER` | — | — | Re-surface previously-scheduled, critical, status-UNCERTAIN work: verify the ACTUAL status from captured evidence FIRST, then act on the delta. |
 | `BUG` | `Bug` | `[bug]` | Report a product defect → fully-populated Type=Bug workable item + full DB → docs → tracker sync. |
@@ -183,7 +183,7 @@ banner naming its source row. Edit `actions/registry.yaml`, re-run the generator
 All six resolve to the **same action, the same expansion, the same execution**.
 
 | # | Form | Example | Anchor regex |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `ACTION :: <rest>` | `BACKGROUND :: refactor the parser` | `^([A-Z][A-Z0-9_]*) :: (.*)$` |
 | 2 | `PREFIX::ACTION :: <rest>` | `DEFAULT::BACKGROUND :: refactor the parser` | `^([A-Z][A-Z0-9_]*)::([A-Z][A-Z0-9_]*) :: (.*)$` |
 | 3 | `/ACTION <rest>` | `/task bump the pandoc pin` | `^/([A-Z][A-Z0-9_]*)\s+(.*)$` |
@@ -219,7 +219,7 @@ The spacing rules are not cosmetic; each one exists to avoid a specific
 false-trigger:
 
 | Separator | Rule | The false-trigger it avoids |
-|---|---|---|
+| --- | --- | --- |
 | Namespace `::` **inside** the token | **No** surrounding spaces — `DEFAULT::BUG` | Keeps the namespace separator distinguishable from the body separator. |
 | Body ` :: ` (forms 1/2) | Exactly one ASCII space **each side** | C++ / Rust / PHP scoping — `Foo::Bar`, `std::vector`, `Self::new` — has no spaces, so it never matches. |
 | Body `: ` (form 6) | Colon + one space, **no space before** the colon | Distinguishes it from ` :: `. Still collides in *shape* with YAML `key: value` and prose `NOTE:` — which is exactly why form 6 is registered-action-only (§4.6). |
@@ -246,7 +246,7 @@ can be talked about (as this document does) without triggering them.
 ### 4.6 Unknown grammar-shaped tokens
 
 | Form | Unknown token behaviour | Why |
-|---|---|---|
+| --- | --- | --- |
 | 1, 2, 3, 4, 5 | **ASK** (§11.4.66 / §11.4.105) — "this looks like an action prefix but is not registered; which registered action did you mean?" The closest registered name (longest shared prefix) is offered as a hint. **Never invent an expansion** (§11.4.6). | These shapes do not occur in ordinary prose, so an unknown one is almost certainly a typo or an unregistered directive. |
 | 6 (`NAME: text`) | **NO-OP** — the prompt is ordinary text, passed through unchanged. Never an ASK, never a sub-system lookup. | `NOTE:` / `TODO:` / `WARNING:` / `FIXME:` are ordinary English openers with this exact shape. Routing them to the clarify path would question every such sentence. |
 
@@ -275,7 +275,7 @@ guessed:
 What follows from that single data row:
 
 | Invocation | What happens |
-|---|---|
+| --- | --- |
 | `/bug …` | **The HOST built-in wins.** Claude Code resolves the bare name to its own `/bug` (report a bug to Anthropic). The plugin does **not** shadow it. |
 | `/helix:bug …` | **The action.** Claude Code's plugin namespacing (`/<plugin>:<command>`) *is* the §11.4.140 form-4 `PREFIX::ACTION` escape — always unambiguous. |
 | `/default-bug …` | **The action.** A collision-free alias generated for *every* agent (see §6). |
@@ -300,7 +300,7 @@ Two command files are generated **per action**: the bare form and a
 `default-<name>` alias.
 
 | Agent | Generated at | Install location (consuming project) | Bare form (3) | Namespaced form (4) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **Claude Code** | `plugins/helix/commands/<name>.md` and `default-<name>.md` | installed as the plugin `helix` | `/<name>` | `/helix:<name>` (native plugin namespacing) **and** `/default-<name>` |
 | **Gemini CLI** | `actions/generated/gemini/<name>.toml`, `default-<name>.toml` | symlinked into `.gemini/commands/` | `/<name>` | `/default-<name>` |
 | **Qwen Code** | `actions/generated/qwen/<name>.toml`, `default-<name>.toml` | symlinked into `.qwen/commands/` | `/<name>` | `/default-<name>` |
@@ -346,7 +346,7 @@ HXQA :: add a Challenge bank entry for the subtitle oracle
 Two data sources feed one resolver (`apx_lookup_subsystem`):
 
 | Source | What it provides |
-|---|---|
+| --- | --- |
 | (a) the registry `subsystems:` catalogue | Curated Helix-ecosystem sub-systems + human abbreviations (`HXOTA` → HelixOTA, `HXQA` → HelixQA, `CTOOLKIT` → ClaudeToolkit, …). These are Helix-org products, so they carry no project coupling — a consuming project's own submodules are **never** listed here. |
 | (b) recursive `.gitmodules` discovery | Walks the **invoking project's** submodule graph (depth ≤ 6) from `$HELIX_PROJECT_ROOT`, else the nearest ancestor of `$PWD` containing a `.gitmodules`. Every submodule auto-derives alias tokens: uppercased name, camelCase-split snake form, and initials. A newly-added submodule is covered out of the box with **no** edit to the registry. |
 
@@ -374,7 +374,7 @@ tests. It writes no files and mutates no global state.
 ### 8.1 Public API
 
 | Function | Returns |
-|---|---|
+| --- | --- |
 | `apx_registry_path` | The resolved registry path (`$HELIX_ACTION_REGISTRY`, else `<lib>/../actions/registry.yaml`). |
 | `apx_validate_registry` | Exit 0 if the registry parses **and** has `schema_version` + `grammar.prefix_regex` + ≥1 action with `name` + `expansion`. |
 | `apx_list_actions` | One action name per line. |
@@ -386,7 +386,7 @@ tests. It writes no files and mutates no global state.
 ### 8.2 `apx_expand_prompt` result JSON
 
 | Field | Values |
-|---|---|
+| --- | --- |
 | `matched` | `true` when a REGISTERED action or sub-system expanded. |
 | `verdict` | `expand` · `noop` · `escape` · `ask` |
 | `action` | The matched action name (or, on `ask`, the unknown token). |
@@ -422,7 +422,7 @@ cannot drift (§11.4.50 determinism). The sub-system tier has **no** awk fallbac
 ## 9. Scripts
 
 | Script | What it does |
-|---|---|
+| --- | --- |
 | `scripts/generate_agent_prefix_commands.sh` | Reads the registry; for every action emits `plugins/helix/commands/<name>.md` + `default-<name>.md`, `actions/generated/{gemini,qwen}/<name>.toml` + `default-<name>.toml`, `actions/generated/codex/<name>.md` + `default-<name>.md`; regenerates `plugins/helix/README.md` (command inventory + conflict rows) and `actions/generated/README.md`. Aborts if `apx_validate_registry` fails. Deterministic; safe to re-run. Companion doc: [`docs/scripts/generate_agent_prefix_commands.md`](../scripts/generate_agent_prefix_commands.md). |
 | `scripts/install_cli_agent_plugins.sh` | The single entry point. (1) runs the generator; (2) symlinks the Gemini / Qwen / Codex commands into `.gemini/commands/`, `.qwen/commands/`, `prompts/` — never clobbering a hand-written file; (3) chains `install_action_prefix.sh` to wire the `UserPromptSubmit` hook; (4) symlinks every constitution skill **that has a `SKILL.md`** into `<project>/.claude/skills/<name>`; (5) `claude plugin marketplace add <const_root>` + `claude plugin install helix@helix-constitution`, then **verifies via `claude plugin list`** — it never trusts the tool's own success message (§11.4.6 / §11.4.200). Flags: `--check` (constitution **and** project side), `--skills-only`, `--skill NAME`, `--no-plugin`. Companion doc: [`docs/scripts/install_cli_agent_plugins.md`](../scripts/install_cli_agent_plugins.md). |
 | `scripts/install_action_prefix.sh` | The **owner** of the `UserPromptSubmit` hook entry in `<project>/.claude/settings.json` (BY REFERENCE — the entry points at the constitution path; the hook is never copied), backs the file up first, and regenerates the commands. Genuinely idempotent (refuses to append a hook command it already finds), which is why chaining it from the installer above is safe. |
@@ -453,7 +453,7 @@ Three canonical Agent Skills (each a directory with a `SKILL.md` + a
 §11.4.80: a copy diverges silently).
 
 | Skill | Loads when |
-|---|---|
+| --- | --- |
 | `action-prefix-system` | A prompt begins with an UPPERCASE action token in any form; or the operator asks how the directive system works, how to add one, why a bare `/name` did not resolve, or what an unregistered grammar-shaped token should do. **Also before inventing any expansion for an unknown token.** |
 | `reporting-workable-items` | Anything trackable is reported or discovered — a bug, a regression, a feature request, an internal task, "this is broken", "we should add X" — or `/issue` / `/bug` / `/task` is invoked. Use it **before** answering a report in prose. |
 | `workable-item-lifecycle` | Moving a tracked item through its lifecycle — start, ready-for-testing, close, reopen, obsolete, operator-blocked — or asking which Status/Type is legal, how to close a Feature vs a Bug, or why generated docs must never be hand-edited. |
@@ -467,7 +467,7 @@ HXC-159 T-P1.01/T-P1.02) and are discoverable as Agent Skills.
 ## 11. Gates and tests
 
 | Artifact | Asserts |
-|---|---|
+| --- | --- |
 | `scripts/gates/cm_subsystem_shortcuts.sh` (+ `_mutation_test.sh`) | The sub-system shortcut mechanism is present and wired. |
 | `scripts/gates/cm_covenant_114_202_propagation.sh` (+ `_mutation_test.sh`) | The `11.4.202` anchor literal is present in every owned context carrier (`CLAUDE.md` / `AGENTS.md` / `QWEN.md` / `GEMINI.md`) across the consumer fleet. Exits non-zero on any carrier missing it. `Constitution.md` is intentionally not re-scanned (it is the anchor's own source of truth). |
 | `tests/action_prefix/test_action_prefix_grammar.sh` | The grammar — every form, escape, stacking, anchoring, unknown-token verdicts. |

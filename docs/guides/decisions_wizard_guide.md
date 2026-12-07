@@ -1,7 +1,7 @@
 # Decisions Wizard Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T11:30:00Z |
@@ -50,7 +50,7 @@ Other flags (from `--help`): `--project-root DIR`, `--scope project|user`, `--do
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | done (including no change) |
 | 1 | internal failure |
 | 2 | usage, or no TTY without `--non-interactive` |
@@ -67,7 +67,7 @@ In a throwaway git project with an empty `submodules/constitution` directory: `-
 ## Files and backups
 
 | Path | Content |
-|---|---|
+| --- | --- |
 | `.constitution/decisions.yml` | only the overridden keys, sorted, no timestamps |
 | `.constitution/decisions.sha256` | hash of the last written file; detects hand edits (provenance, not a defence against an attacker) |
 | `.constitution/.decisions.lock` | lock; a second concurrent writer exits 5 |

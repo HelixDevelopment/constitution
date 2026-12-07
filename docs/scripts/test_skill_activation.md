@@ -1,7 +1,7 @@
 # test_skill_activation.sh — anti-bluff proof for the skill-activation engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:06:00Z |

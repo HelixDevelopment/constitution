@@ -1,7 +1,7 @@
 # land_vehicle.sh round 4: evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Created | 2026-11-13 |
 | Status | fixer evidence, awaiting independent review (no GO is claimed) |
 | Lander | `scripts/release/land_vehicle.sh` sha256 `e3c86345401507cf093d56ad311faf78a29ffe9bd7438cd21672ed07247eddc6` |
@@ -16,7 +16,7 @@ Every run ran in its own `systemd-run --user --scope -p TasksMax=3000` scope und
 ## Results (final files)
 
 | Run | Result | Where |
-|---|---|---|
+| --- | --- | --- |
 | GREEN x3, final test on the round-4 lander | rc=0, pass 203, fail 0, each run | `final/green_run{1,2,3}.log` |
 | GREEN determinism | the canonicalised PASS/FAIL/RESULT lines have sha256 `4347e44651edffe9…` in all 3 runs | `final/driver.txt`, `final/*.canon` |
 | RED, final test on the round-3 lander | rc=1, pass 160, fail 43 (only round-4 tests fail) | `final/red_round3_lander.log` |
@@ -30,7 +30,7 @@ The producer set has 110 mutants: the 85 from round 3 (11 ported because their c
 An earlier complete run (`run1_before_v8d_v16/`) used the test before V8d, V14, V15 and V16 existed. It killed 106 of 110 producer mutants and 13 of 13 reviewer mutants. Its 4 survivors were Z09, Z14, Z20 and Z23, and each now has a test:
 
 | Survivor | Test added | How |
-|---|---|---|
+| --- | --- | --- |
 | Z09 | V8d | a deleted file inside LANDER_TRACKER_PATHS |
 | Z14 | V14 | a bad name in LANDER_REMOTES |
 | Z20 | V15 | a fault-injection shim that stages an extra file just before the mint commit |
@@ -41,7 +41,7 @@ All four were re-run against the new tests and killed (`logs/quick_Z*.log`), and
 ## Findings: closure
 
 | Finding | Fix | Tests / evidence |
-|---|---|---|
+| --- | --- | --- |
 | R3-1 credential leak (malformed remotes line echoed) | messages give only the line number; the URL and the line text are never printed | V1 (URL-only line, 3-field line, URL as name, token count 0), V1e; S_A6 leak_in_output=0; S_A19 leak 0/0; mutant Z12 |
 | R3-2 inherited git env | the git env is scrubbed before the first git call (fixed list, `GIT_CONFIG_KEY_*`/`VALUE_*`, `GIT_PUSH_OPTION_*`, `GIT_TRACE*`, every `git rev-parse --local-env-vars` name, CDPATH) | V2a-V2g, each with a control needle; S_A28/S_A29/S_A30 (victim repo, worktree and index unchanged); Z01-Z04 |
 | R3-3 mint id must be new; token boundaries | the id must be absent from the HEAD blob of every modified tracker file and present as a token in the staged blob; a binary file uses a fail-closed substring match; only A/M on LANDER_TRACKER_PATHS, regular mode; the commit's name-status must equal the recorded one | V3a-V3e, V8a-V8d, V15, V16; S_A3 (rc=1); S_A3b (iii) "CON-001 already appears … not new"; MR03 and MR12 killed; Z08-Z11, Z19, Z20, Z22, Z23 |

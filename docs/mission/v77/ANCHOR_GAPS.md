@@ -32,7 +32,7 @@ This inventory is read-only discovery. Nothing was fixed here.
 ## 1. Headline counts
 
 | anchor status | count | meaning |
-|---|---|---|
+| --- | --- | --- |
 | ENFORCED | 119 | at least one NON-propagation gate for this anchor is IMPLEMENTED at a real seam |
 | DEFERRED | 137 | the anchor names mechanism gate(s), but not one of them is implemented |
 | PROPAGATION-ONLY | 16 | the only gates named are text-presence (propagation) gates — the mandate itself is unchecked |
@@ -52,7 +52,7 @@ anchor that names none is invisible to it; `scripts/gates/anchor_seam_coverage.t
 this class but does not cover all of them — see §3.1.
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.1 | FAIL-bluffs are equally forbidden | none | not-applicable |
 | 11.4.2 | Recorded-evidence requirement | none | not-applicable |
 | 11.4.3 | Per-environment-topology test dispatch | none | not-applicable |
@@ -89,7 +89,7 @@ present in `Constitution.md` / `CLAUDE.md` / `AGENTS.md`; they do not check that
 anchor mandates exists. Operationally these anchors are as unenforced as (a).
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.42 | Iteration-discipline mandate (User mandate, 2026-05-18) | CM-COVENANT-114-40-PROPAGATION,CM-COVENANT-114-42-PROPAGATION | no-enforcement-site |
 | 11.4.43 | TDD-Fix-Discipline Mandate (User mandate, 2026-05-18) | CM-COVENANT-114-43-PROPAGATION | no-enforcement-site |
 | 11.4.66 | Blocker-resolution interactive-clarification mandate (User mandate, 2026-05-19) | CM-COVENANT-114-66-PROPAGATION | no-enforcement-site |
@@ -117,7 +117,7 @@ artefact — with no enforcement seam behind it (§11.4.201(7)(a) carrier-vs-thi
 extractor matches token presence, so a comment satisfies it):
 
 | gate | anchor it belongs to | why the credit is false | attributed site |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CM-AF-RELIABILITY-CHECK` | §11.4.50 | occurs 0x in Constitution.md; real gate CM-AF-RELIABILITY-CHECK-WIRED is DEFERRED | `scripts/gates/gate_ledger.sh (comment)` |
 | `CM-AF-UI-DRIVEN` | §11.4.48 | occurs 0x in Constitution.md; real gate CM-AF-UI-DRIVEN-VIDEO-COVERAGE is DEFERRED | `scripts/gates/gate_ledger.sh (comment)` |
 | `CM-COVENANT-114-50` | §11.4.50 | occurs 0x in Constitution.md (line-wrap artefact) | `scripts/gates/gate_ledger.sh (comment)` |
@@ -137,7 +137,7 @@ IMPLEMENTED while the REAL gate for the same anchor (`CM-AF-UI-DRIVEN-VIDEO-COVE
 **(b2) Anchors whose phantom credit was discounted — their real status is the one shown (7):**
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.48 | UI-Driven Video Testing Mandate (User mandate, 2026-05-18) | CM-AF-UI-DRIVEN,CM-AF-UI-DRIVEN-VIDEO-COVERAGE,CM-COVENANT-114-48-PROPAGATION | not-implemented |
 | 11.4.50 | Deterministic Consistency Mandate (User mandate, 2026-05-18) | CM-AF-FEATURE-COVERAGE-MATRIX,CM-AF-RELIABILITY-CHECK,CM-AF-RELIABILITY-CHECK-WIRED,CM-... | not-implemented |
 | 11.4.65 | Universal Markdown export mandate (User mandate, 2026-05-19) | CM-COVENANT-114-65-PROPAGATION,CM-UNIVERSAL-MARKDOWN,CM-UNIVERSAL-MARKDOWN-EXPORT,CM-UN... | proven-mutation-pair |
@@ -150,7 +150,7 @@ IMPLEMENTED while the REAL gate for the same anchor (`CM-AF-UI-DRIVEN-VIDEO-COVE
 missing, so nothing proves it can return FAIL:
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.236 | QA-deploy-readiness gate: no manual-QA hand-off until the mandated validation produced a candidate-fingerprinted PASS verdict; a blocker MUST bind ... | CM-COVENANT-114-236-PROPAGATION,CM-QA-DEPLOY-READINESS-GATE | unproven-no-mutation-test |
 
 **(b4) ENFORCED but the gate SKIPs on this tree (1)** — `CM-WAIVER-ROSTERED-EXPIRY-TRACKED` returns
@@ -163,7 +163,7 @@ Every mechanism gate these anchors name is registered as a deferral. The full pe
 the TSV; the distribution of the deferral TARGETS is the finding:
 
 | deferral id | gates riding it | nature |
-|---|---|---|
+| --- | --- | --- |
 | `OWED-GATE-192` | 175 | "named gates with no executable seam" — a bulk bucket, not a per-gate plan |
 | `OWED-GATE-191` | 127 | "§11.4.* propagation gates with no generated wrapper" — a bulk bucket |
 | every other id | 118 | individually planned deferrals |
@@ -174,7 +174,7 @@ as §11.4.227(A) requires, but it carries no per-gate implementation plan and no
 Deferred anchors, with the mechanism gates they name:
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.10.A | Pre-store credential leak audit (User mandate, 2026-05-17) | CM-PRE-STORE-CREDENTIAL-AUDIT | not-implemented |
 | 11.4.17 | Universal-vs-project classification of new rules (User mandate, 2026-05-14) | CM-UNIVERSAL-VS-PROJECT-CLASSIFICATION | not-implemented |
 | 11.4.20 | Subagent-driven-by-default mandate (User mandate, 2026-05-14) | CM-SUBAGENT-DELEGATION-AUDIT | not-implemented |
@@ -319,7 +319,7 @@ At least one non-propagation gate is IMPLEMENTED at a real seam. 116 of these re
 paired mutation test; the remaining 2 are listed in (b3)/(b4).
 
 | anchor | mandate (anchor title) | gate(s) named | can it fail |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11.4.15 | Item-status tracking mandate | CM-CLOSURE | proven-mutation-pair |
 | 11.4.16 | Item-type tracking mandate | CM-COVENANT-114-16-PROPAGATION,CM-DOCS-EXPORT-SYNC,CM-ITEM-TYPE-TRACKING | proven-mutation-pair |
 | 11.4.19 | Fixed-document column-alignment mandate (User mandate, 2026-05-14) | CM-COVENANT-114-19-PROPAGATION,CM-FIXED-COLUMN-ALIGNMENT | proven-mutation-pair |

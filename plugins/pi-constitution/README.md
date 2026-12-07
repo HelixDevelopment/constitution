@@ -31,7 +31,7 @@ drift cannot happen silently.
 ## What it does
 
 | Hook / tool | What happens |
-|---|---|
+| --- | --- |
 | `session_start` | Audits the Constitution submodule (`submodules/constitution`), verifies all three governance files (`Constitution.md`, `CLAUDE.md`, `AGENTS.md`) are present, checks that the four mandated sections (§11.4.26, §11.4.28, §11.4.31, §11.4.32) are referenced across those files, emits a shame-compatible status line from validated data, and reports each failure as a deterministic triage-error code. |
 | `tool_call` | Intercepts bash commands that reference the Constitution submodule or governance files. If the submodule is absent, peer-gates via a typed `pi-constitution.collab_question.v1` / `collab_answer.v1` packet before allowing the operation — no silent bypass, no governance drift. |
 | `pi-constitution-doctor` (custom tool) | On-demand full Constitution governance audit: submodule presence, HEAD, governance files, mandate sections, per-issue structured result. |
@@ -211,7 +211,7 @@ pi-constitution-doctor
 The tool returns a structured result:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `plugin` | `pi-constitution` |
 | `version` | `1.0.0` |
 | `submodulePresent` | boolean |
@@ -239,7 +239,7 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 ### `pi-constitution-doctor`
 
 | Property | Value |
-|---|---|
+| --- | --- |
 | Name | `pi-constitution-doctor` |
 | Label | Constitution Doctor |
 | Description | Full Constitution governance audit |
@@ -250,7 +250,7 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 ### Lifecycle events
 
 | Event | Handler | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `session_start` | `auditConstitution` | Audit Constitution binding at session start |
 | `tool_call` | `guardConstitutionOps` | Peer-gate Constitution-relevant bash commands |
 
@@ -364,7 +364,7 @@ plugins/pi-constitution/
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `pi.cwd is not a function` | Extension used removed API | Use `ctx.cwd` (string property on ExtensionContext) — see `pi-constitution.ts` |
 | Tool name rejected by provider | Colon in tool name | Tool names allow only `[a-zA-Z0-9_-]` — `pi-constitution-doctor`, not `pi-constitution:doctor` |
 | Extension fails to load | Syntax/import error | Check `pi --help` for "Failed to load extension" errors; fix imports from `@earendil-works/pi-coding-agent` |

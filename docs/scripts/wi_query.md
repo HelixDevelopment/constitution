@@ -1,7 +1,7 @@
 # wi_query.py — read-only query layer over the workable-items SQLite database
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:36:00Z |

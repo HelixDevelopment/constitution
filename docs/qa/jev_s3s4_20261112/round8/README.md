@@ -1,7 +1,7 @@
 # Jev S3/S4 round 8 (CON-PENDING-JEV): fixes for the independent review of `c811d0cd` (NO-GO: R7-A, R7-B, R7-C, R7-D, R7-G)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -27,7 +27,7 @@ not only `me_mark`).
 RED then GREEN (`tests/jev/test_s4_round8.sh`, hermetic, `S4_PLACE_UNDER_TEST`):
 
 | Producer | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | `c811d0cd` (round 7, sha256 103e0f94…) | pass 28, fail 19 (P91, P92, P93a/b/c/e) | `red_round8_on_c811d0cd.txt` |
 | round 8 | pass 47, fail 0 (first run) | `green_round8_first.txt` |
 | round 8 (REAL lane of the mutant run) | pass, 197 s | `mutants/REAL_r8.txt` |
@@ -43,7 +43,7 @@ file refused.
 ## R7-C: rows and mutants
 
 | Row | Purpose | Kills |
-|---|---|---|
+| --- | --- | --- |
 | P94 | reviewer probe F1 (`p_floor_equal.sh`): the floor when the observer's ticket is the newest | OWN01, OWN02 |
 | P95 | the start-mark freshness check runs after the reap (CRAFTED state: a stop_owed set holding a lease is not produced by this producer; defence in depth) | OWN03 |
 | P96 | a last release during a start does not stop the starting set; its starter stops it | OWN10 |

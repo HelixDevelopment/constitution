@@ -1,7 +1,7 @@
 # cm_dependency_adoption_admitted_mutation_test.sh — the §1.1 proof that a missing wiring sweep is not "no findings"
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:39:00Z |

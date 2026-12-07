@@ -1,7 +1,7 @@
 # created_at_mutation_runner.py — paired-mutation runner for CON-339 (`items.created_at` preservation)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:30:00Z |

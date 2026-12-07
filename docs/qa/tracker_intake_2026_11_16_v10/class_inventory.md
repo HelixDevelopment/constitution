@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 10: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-11-16T09:00:00Z |
@@ -46,7 +46,7 @@
 ## L. The secret-shape class, round-10 members (R9-1, R9-2)
 
 | Row | Member | Round 9 | Round 10 rule | Tests |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | L36 | split heads: `pass_word`, `pass-word`, `pass.word`, `PASS WORD`, `mot de passe` | missed ("word" a meta word) | `SECRET_SPLIT_HEADS`; "word" removed from `META_WORDS` | census CLASS L36 (members=48 hit=24 gap=0 fp=0); `r10-own-*`; mutants XL3, R10-5 |
 | L37 | stand-in letters in a head: at most half of the letters | 3 of 5 allowed (XL4) | `_like()`: `2 * odd <= len(h)`, heads of 5 or more letters | contracts C2 to C4; census CLASS L37 (members=286 hit=177 gap=0 fp=0); XL4, XL4b, XL5 |
 | L38 | an identifier-shaped value after a strong key (`dbpass_prod2`) | read only after a generic key | `credential_value`: the identifier exclusion only after short and generic keys | contract C7; census CLASS L38 (members=6 hit=3 gap=0 fp=0); XL6 |
@@ -70,7 +70,7 @@
 Rows B1 to B39 of rounds 8 and 9 hold unchanged. New rows:
 
 | Row | Member | Verdict | Reason |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | B40 | the four round-9 reviewer negatives the lint reports (n04 `credentials: aws-profile-prod2`, n06 `pin=2026`, n18 a UUID session, n19 a cookie value) | reported (kept as hit rows) | each is a value after a key word that names a credential; reading them as clean needs knowledge of the value's meaning, which a shape rule cannot have. Kept visible as rows B41 to B44 so silencing one is a reviewed edit |
 | B41 | `credentials: <identifier>` | reported | a strong key; the identifier exclusion stays off for strong keys (XL6) |
 | B42 | `pin=<4 digits>` | reported | a PIN is digits |
@@ -95,7 +95,7 @@ Rows B1 to B39 of rounds 8 and 9 hold unchanged. New rows:
 ## E. Equivalent mutants, with evidence
 
 | Id | Edit | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | XL12 | U+3164 dropped from `_FILLERS` | `runs/equiv_XL12.txt`: NFKC folds U+3164 to U+1160, which stays a filler |
 | RV2 | the escape view without NFKC | `runs/equiv_RV2.txt` |
 | LR2 | `SECRET_NFKC` off | `runs/equiv_LR2.txt` |

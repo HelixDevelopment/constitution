@@ -1,7 +1,7 @@
 # reopen_rate.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T06:16:00Z |

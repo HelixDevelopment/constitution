@@ -1,7 +1,7 @@
 # con120_select_sample_unparseable_tristate_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:33:28Z |

@@ -1,7 +1,7 @@
 # datafrag1 (runner patch) — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 12 |
 | Created | 2026-09-28 |
 | Last modified | 2026-12-04T15:47:29Z |
@@ -38,7 +38,7 @@ guide: [fk_index_patch](fk_index_patch.md).
 `tests/test_datafrag1_shape.sh` — 8 cases against the REAL installed package:
 
 | Case | Asserts |
-|---|---|
+| --- | --- |
 | S1 | builds (rc 0); receipt is `CREATED`, the key ends `-datafrag1`, and a NON-EMPTY shape was detected (the shape TEXT is not matched, so a future shape D cannot break this case) |
 | S2 | the classifier is in the BUILT artifact at BOTH call sites, no stale `const MAX_FILE_SIZE` re-declaration, and the artifact passes `node --check` |
 | S3 | **RUNTIME** bulk path (`indexAll`): a 240000-byte digit-only `.h` becomes a skip row (0 nodes + `data_fragment_skipped`), a NUL-containing `.c` becomes `binary_content_skipped`, while a 210018-byte DECLARATION, a 1000-byte digit fragment (below the 200 KiB gate) and a normal `.py` are not skipped |
@@ -65,7 +65,7 @@ index (§11.4.78) and the vendor's `healZeroNodeRows` keeps it (zero nodes WITH 
 Classification rule (docstring lines 10-16, 63-100):
 
 | Class | Condition | Code |
-|---|---|---|
+| --- | --- | --- |
 | Data fragment | path ends in `.h .c .cc .cpp .hpp .inc .cxx .hxx`, size `>= 200 KiB` (204800), and the first character after leading whitespace and `/* */` / `//` comments, within the first 20,000 characters, is a digit `0-9` | `data_fragment_skipped` |
 | Binary | decoded content contains a NUL character (`\u0000`), any extension | `binary_content_skipped` |
 
@@ -77,7 +77,7 @@ matched exactly the 3 timing-out files across 584,604 (docstring lines 12-13).
 The patch is dispatched by ANCHOR COUNTS, never by a version string (`plan`, lines 134-163):
 
 | Shape | Upstream | Helper insertion point | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A/B | `<= 1.6.2` | the module's own `const MAX_FILE_SIZE = 1024 * 1024;` — the patch replaces it and re-declares it (`HELPER`, line 102) | historical (see revision 10) |
 | **C** | **`>= 1.6.4`** | after `const file_limits_1 = require("../file-limits");` — the patch inserts the helper there and declares NO limit of its own (`HELPER_C`, line 104) | measured 2026-12-04 on installed 1.6.4 |
 
@@ -150,7 +150,7 @@ out of the window inside a comment (unterminated `/*` or `//` within the window)
 ## Edge cases
 
 | Condition | Result |
-|---|---|
+| --- | --- |
 | Stock 1.6.4 (shape C) | APPLIED, 3 anchors, `detail.shape` names shape C — `VERIFIED (ran 2026-12-04)` |
 | Stock 1.6.0-1.6.2 (shape A/B) | APPLIED, 3 anchors, `detail.shape` names shape A/B — historical (revision 10) |
 | Plan again on the already-patched text | **Refuse**: `datafrag1: source is ALREADY patched — --src must be the pristine package` (S7) |

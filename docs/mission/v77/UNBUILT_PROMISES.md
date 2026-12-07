@@ -1,7 +1,7 @@
 # v77 Phase 1 — Unbuilt promises: features and changes described in this project's own writing but never built
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T12:40:00Z |
@@ -96,7 +96,7 @@ Four §11.4.18 companion docs carry the same generated "Usage examples" block, e
 cannot exist because its own name ends `.sh.sh`:
 
 | Doc | Line | Documented command |
-|---|---|---|
+| --- | --- | --- |
 | `docs/scripts/cm_binding_doc_in_repo_mutation_test.md` | 33 | `scripts/gates/cm_binding_doc_in_repo_mutation_test.sh.sh` |
 | `docs/scripts/cm_code_index_agent_accessible_mutation_test.md` | 33 | `scripts/gates/cm_code_index_agent_accessible_mutation_test.sh.sh` |
 | `docs/scripts/cm_constitution_never_enables_llmctl_mutation_test.md` | 33 | `scripts/gates/cm_constitution_never_enables_llmctl_mutation_test.sh.sh` |
@@ -136,7 +136,7 @@ Within it, these tasks name artefacts that are absent from the tree entirely (ve
 by reading the task):
 
 | Task | Line | Named artefact | Measured |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | T005 | 85 | `scripts/gates/ledger_per_gate_custody.py` + its doc + its mutation test | absent; `find . -name 'ledger_per_gate_custody*'` returns nothing |
 | T017 | 119 | `scripts/gates/cm_requests_proper_form.sh` | absent; no gate of that name |
 | T024 | 135 | `scripts/hooks/request_capture.sh` | absent |

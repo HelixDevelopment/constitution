@@ -1,7 +1,7 @@
 # Landing-path class inventory (CON-443, §11.4.276(C)) — 2026-11-16
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -20,7 +20,7 @@ the repository (forge buttons, a hand-typed `git push`) are added from the proce
 (§11.4.297, §11.4.113), because no grep can see them.
 
 | # | Path | Moves upstream main? | Drift step set | Status after this change |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `land_vehicle.sh publish`, integration fast-forward (step 5, `--item-id` path) | yes | both checks, shared runner | COVERED (D14, D14b; the prepare log is asserted to name the fast-forward. Before D14 this row was NOT covered: every other D fixture lands through the merge path) |
 | 2 | `land_vehicle.sh publish`, integration merge commit (step 5, `--mint-cmd` path) | yes | both checks, same code path as 1 (`do_publish` has one call) | COVERED (D1-D13; every one of those fixtures lands through the mint path, so through a merge commit) |
 | 3 | §11.4.297 pull-request merge on the forge (merge commit or fast-forward) | yes | before: none; now `pr_landing_check.sh` (shared runner) run by the merging agent | COVERED BY PROCEDURE, NOT ENFORCED: nothing in this repository can stop a forge merge made without running it (no CI, §11.4.156); P1-P15, L1 |

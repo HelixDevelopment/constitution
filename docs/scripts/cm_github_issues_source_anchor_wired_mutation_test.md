@@ -1,7 +1,7 @@
 # cm_github_issues_source_anchor_wired_mutation_test.sh — the §1.1 proof for §11.4.296's anchor wiring
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:55:00Z |

@@ -1,7 +1,7 @@
 # SLSA level of this repository — current level, evidence, target
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:28:20Z |
@@ -62,7 +62,7 @@ Requirement text is quoted from the SLSA v1.0 specification (levels + provenance
 the *status* column is measured on this tree.
 
 | Level | Requirement (SLSA v1.0 Build track) | Status here | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | L0 | No requirements | — | — |
 | L1 | "Provenance showing how the package was built" — a machine-readable provenance with `buildDefinition` and `runDetails` | **NOT MET** | No provenance document is produced by any script. `scripts/release/release_all.sh` writes a changelog entry, a tag and platform releases; it writes no provenance record. `[VERIFIED]` by the grep above |
 | L1 | The build is scripted/automated rather than hand-performed | **MET (in substance)** | `scripts/release/release_all.sh` (91 KB, subcommands `--release`, `--production`, `--with-retest`, `--record-retest-evidence`) and `scripts/run_full_suite.sh`; both are tracked and executable `[VERIFIED]` |
@@ -101,7 +101,7 @@ recorded commits. Hermetic at the source layer. `[VERIFIED]`
 Five Go modules are in the tree; four carry a `go.sum` lockfile and one is stdlib-only:
 
 | Module | Lockfile | Notable third-party requirement |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/workable-items` | `go.sum` present | `github.com/mattn/go-sqlite3 v1.14.48` (cgo) |
 | `scripts/doc_integrity` | `go.sum` present | module-internal only |
 | `scripts/scheduled-work-engine` | `go.sum` present | `gin`, `brotli`, `uuid`, `quic-go`, `yaml.v3` |
@@ -149,7 +149,7 @@ the single highest-severity supply-chain gap found in this assessment, tracked a
 ## 4. Supply-chain extension (§11.4.246) — dependency provenance
 
 | Dependency class | State | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Own-org submodules (27, all pinned) | Provenance = our own repositories; pin recorded in `.gitmodules` + gitlink; manifest in `helix-deps.yaml` (§11.4.31) | `[VERIFIED]` `git ls-files -s`, `helix-deps.yaml` |
 | Third-party submodules nested inside own-org engines | `submodules/llmctl` nests only `llama.cpp` + `colibri`; `submodules/claude_toolkit` nests only `submodules/go` | `[VERIFIED]` per `helix-deps.yaml`'s own measured note, 2026-10-22 |
 | Go modules | Lockfiles present for 4 of 5 modules; no `vendor/`; no provenance attestation of the module zip | §3.2 |

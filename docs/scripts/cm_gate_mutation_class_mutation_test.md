@@ -1,7 +1,7 @@
 # cm_gate_mutation_class_mutation_test.sh — §1.1 proof that the classifier cannot be fooled
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:20:00Z |
@@ -44,7 +44,7 @@ Exit 0 = every sub-case behaved as required. Exit 1 = at least one did not.
 ## Sub-cases
 
 | # | What it proves |
-|---|---|
+| --- | --- |
 | T1 | golden-good: a `condition` pair whose mutation really writes a gate-named tree document PASSes |
 | **T2** | **the load-bearing one** — declare `condition` for a pair whose mutation writes ONLY a proxy record; the gate MUST FAIL `CONTRADICTION` |
 | T3 | restore PASSes (the gate is not stuck after a finding) |

@@ -1,7 +1,7 @@
 # test_update_and_resync — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:29:00Z |

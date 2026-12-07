@@ -1,7 +1,7 @@
 # Custody runtime-class closure — 4-item handoff (measured, not closed)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:10:00Z |
@@ -32,7 +32,7 @@ The 30 `new` (unguarded, non-ratcheted) ids from the sweep output. **14 are
 `Type=Bug`**, read from `docs/workable_items.db` (`items.atm_id/type/status`):
 
 | id | status | one-line (truncated) |
-|---|---|---|
+| --- | --- | --- |
 | CON-100 | Fixed (→ Fixed.md) | test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) |
 | CON-411 | Fixed (→ Fixed.md) | full-suite manifest lacked rows for the 3 sonarqube registry-login tests |
 | CON-313 | Fixed (→ Fixed.md) | workable-items engine: close/sync md-to-db rewrite items.created_at |

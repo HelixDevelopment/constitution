@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:48:18Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -16,7 +16,7 @@ Operator: "Check all warnings we get as well!"
 Emitted on **every** subagent run. Investigated:
 
 | Measurement | Value |
-|---|---|
+| --- | --- |
 | `codegraph --version` direct | exit **0**, prints `1.6.4` |
 | Wall time, 3 runs | **0.12 s / 0.14 s / 0.15 s** |
 | Extension's timeout | **10 000 ms** (`codegraph.ts:270`) |
@@ -80,7 +80,7 @@ Advisory typing opinions on a large dynamically-typed script. Not errors, and no
 ## Summary
 
 | Warning | Real? | Actionable by us? | Action |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | W1 codegraph setup skipped | real, misdirecting | no (upstream) | recorded; the tool works |
 | W2 PERM0006 | real, informational | no | none needed |
 | W3 markdownlint | cosmetic | partly | 2 fixed, rest recorded |

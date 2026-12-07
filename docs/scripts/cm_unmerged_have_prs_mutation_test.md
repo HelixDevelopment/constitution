@@ -1,7 +1,7 @@
 # scripts/gates/cm_unmerged_have_prs_mutation_test.sh — §1.1 paired mutation suite for `verify_unmerged_have_prs.sh`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:40:22Z |

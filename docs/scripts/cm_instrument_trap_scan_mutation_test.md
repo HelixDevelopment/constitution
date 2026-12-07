@@ -1,7 +1,7 @@
 # cm_instrument_trap_scan_mutation_test.sh — the §1.1 proof that disabling ONE class matcher is attributable, because class 3 would blind the scanner
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:25:00Z |

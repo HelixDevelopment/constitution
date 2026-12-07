@@ -1,7 +1,7 @@
 # CON-313 — workable-items engine keeps `items.created_at` (closure evidence, 2026-12-06)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-313 (`Bug`, `Fixed (→ Fixed.md)`) |
 | Verification head | `549451ce962ef8ceb549de2330d68f487d58cc96` (2026-12-06T10:15Z) |
 | Verdict | ALREADY FIXED in source — re-verified LIVE on this head and by a paired mutation |

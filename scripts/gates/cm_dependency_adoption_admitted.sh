@@ -105,7 +105,18 @@ REG="$TMP/register.jsonl"
   printf '%s\n' '{"name":"fx-covered","verdict":"VERIFIED","artifact_url":"https://example.invalid/covered","gap_mapping":"G9-not-a-gap","capability_status":"SHIPPED","covered_by":"CM-COVENANT-114-109-PROPAGATION"}'
 } > "$REG"
 OKSWEEP="$TMP/sweep_ok.txt"
-if [ -s "$SWEEP" ]; then cp "$SWEEP" "$OKSWEEP"; else printf 'wiring sweep result for the current tree state: 0 unreferenced gates\n' > "$OKSWEEP"; fi
+# The ADMIT fixture is an explicit ALLOW artefact. Inheriting the ambient repo
+# result made the negative control's meaning depend on the tree: once the real
+# sweep began reporting UNBOUND gates, A6 would refuse for a reason that has
+# nothing to do with what A6 asserts (§11.4.201(1) — a fixture that cannot
+# distinguish the property under test from unrelated tree state).
+if [ -s "$SWEEP" ] && [ "$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' -- "$SWEEP" 2>/dev/null)" = "ALLOW" ]; then
+    cp "$SWEEP" "$OKSWEEP"
+else
+    printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\tdeadbeef\tgates=0\tseams=0\n' > "$OKSWEEP"
+fi
+REFUSESWEEP="$TMP/sweep_refuse.txt"
+printf 'sweep-verdict\tREFUSE\t2026-01-01T00:00:00Z\tunbound=108\ntree-fingerprint\tdeadbeef\tgates=709\tseams=11\n' > "$REFUSESWEEP"
 NOSWEEP="$TMP/no_such_sweep_result.txt"
 
 run_adopt() { sh "$DR" adopt "$REG" "$1" "$GAPS" "$2" 2>&1; }
@@ -145,6 +156,17 @@ elif [ "$rc" -ne 0 ]; then
     cn_fail DAA-A5-SWEEP-PRECONDITION "refused, but the refusal is bare (path-named=$named phrase=$phrase): $out"
 else
     cn_fail DAA-A5-SWEEP-PRECONDITION "adoption proceeded with NO sweep result — a missing result was read as 'no findings', the exact false null this feature exists to close"
+fi
+
+# --- A5b FR-021 second half: a sweep that RAN and REFUSED ---------------------
+out=$(run_adopt fx-verified-mapped "$REFUSESWEEP"); rc=$?
+verdict_shown=$(printf '%s\n' "$out" | grep -Ec 'REFUSE' || true)
+if [ "$rc" -ne 0 ] && [ "${verdict_shown:-0}" -gt 0 ] && printf '%s' "$out" | grep -q 'sweep-verdict\|verdict is REFUSE'; then
+    cn_pass DAA-A5b-SWEEP-VERDICT-READ "a present sweep result whose verdict is REFUSE is refused, and the refusal names the verdict — the sweep's OUTCOME, not its side effect, gates adoption"
+elif [ "$rc" -ne 0 ]; then
+    cn_pass DAA-A5b-SWEEP-VERDICT-READ "a present sweep result whose verdict is REFUSE is refused (outcome: $out)"
+else
+    cn_fail DAA-A5b-SWEEP-VERDICT-READ "adoption proceeded on a sweep result whose verdict is REFUSE — a fingerprint/file presence was read as a pass, which is the defect FR-021's second half closes: $out"
 fi
 
 # --- A6 NEGATIVE CONTROL --------------------------------------------------------

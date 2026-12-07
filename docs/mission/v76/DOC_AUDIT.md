@@ -1,7 +1,7 @@
 # Documentation completeness and sync audit — v76
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T11:32:00Z |
@@ -29,7 +29,7 @@ bash scripts/gates/cm_readme_doc_entrypoint_complete.sh
 ```
 
 | Measurement | Value | Command |
-|---|---|---|
+| --- | --- | --- |
 | Entry document | `README.md` | `doc_reachability_report.py --summary` |
 | Scope globs | `*.md`, `docs/**/*.md` | same |
 | Documents in scope | 2298 @ 11:29:04Z (2292 @ 11:20Z) | same |
@@ -47,7 +47,7 @@ yet seen. **Both agree the gate FAILs.**
 ### Orphan list (union across the runs; `v76/*` rows are transient — being written now)
 
 | Orphan document | Directory class | Action needed |
-|---|---|---|
+| --- | --- | --- |
 | `docs/CLAIM_REALITY_LEDGER.md` | **mandated doc** | **HIGHEST PRIORITY** — §11.4.266's claim-vs-reality ledger exists but no path from `README.md` reaches it. A mandated ledger that cannot be found is not discharging §11.4.266. Link from README's doc-link section. |
 | `docs/findings/covenant_propagation_divergence_2026-12-03.md` | findings | Link from a `docs/findings/README.md` index. |
 | `docs/findings/github_release_blocker.md` | findings | same |
@@ -94,7 +94,7 @@ for f in <paths>; do [ -f "$f" ] && echo "EXISTS $f" || echo "MISSING $f"; done
 ```
 
 | Document | required_by | exists | revision_header | html/pdf_ok | action_needed |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `docs/Issues.md` | §11.4.15, §11.4.12 | yes | **yes** (table form, `Revision 1`) | yes, both +24s | none |
 | `docs/Issues_Summary.md` | §11.4.12, §11.4.53, §11.4.54 | yes | **yes** (bold form, `1`) | yes, both +36s | none |
 | `docs/Fixed.md` | §11.4.19, §11.4.33 | yes | **yes** (table, `1`) | yes, both +43s | content `Last modified` 2026-12-03T22:26:54Z vs Summary 2026-12-07T11:15:49Z — Summary newer than its source; confirm `sync_issues_docs.sh` ran after the last Fixed edit. |
@@ -122,7 +122,7 @@ bash scripts/gates/cm_af_integration_status_docs.sh   # PASS — status_docs=1, 
 ```
 
 | Integration domain | arbiter doc count | Status.md | Status_Summary.md | action_needed |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `docs/codegraph/` | 6 | yes | yes | none — gate PASS |
 | `docs/jev/` | 12 | **no** | **no** | candidate §11.4.45 gap — the decision layer is a non-trivial domain integration |
 | `docs/label-sync/` | 7 | **no** | **no** | candidate §11.4.45 gap |
@@ -138,7 +138,7 @@ audit finding — recorded here rather than silently decided.
 ## §3 Revision headers (§11.4.44) and export sync (§11.4.60 / §11.4.65)
 
 | Check | Verdict | Command |
-|---|---|---|
+| --- | --- | --- |
 | §11.4.44 revision headers | **FAIL — 1 missing** of 2153 in scope (2120 compliant: 2103 ok, 1 annotated, 16 date-only; 32 exempt-no-H1, 0 stale-exempt, 0 unreadable) | `bash scripts/gates/cm_doc_revision_header_present.sh` |
 | §11.4.60 composite sync (8 classes) | **PASS** — 9 checks; 6 fixed classes present / 0 absent; Status fleet 2 files; every `.html`/`.pdf` no older than its `.md` | `bash scripts/gates/cm_docs_composite_sync.sh` |
 | §11.4.65 universal markdown export sync | **PASS** — 6 in-scope documents, 2289 Markdown files swept, 0 violations; control needle C0 confirms the comparator sees a backdated and an absent render | `bash scripts/gates/cm_universal_markdown_export_sync.sh` |
@@ -147,7 +147,7 @@ audit finding — recorded here rather than silently decided.
 ### The one missing revision header
 
 | Document | required_by | exists | revision_header | html/pdf_ok | action_needed |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `docs/qa/custody/CON-env-reads-blind-backlog/root_cause.md` | §11.4.44 | yes | **NO** — no `**Revision:**` + `**Last modified:**` pair under the H1 | no html, no pdf | Add the header via `python3 scripts/testing/doc_header_scaffold.py --apply` (or `scripts/testing/doc_revision_bump.sh`). **Also an orphan** (§1) — fix both in one pass. |
 
 ### The 10 stale governance twins
@@ -188,7 +188,7 @@ instrument measures).
 ### Diagrams (§11.4.258, four canonical classes)
 
 | Class | Manifest | Declared entries | Every referenced file exists | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Architecture | `docs/diagrams/ARCHITECTURE_MANIFEST.tsv` | `architecture.md` | yes | covered |
 | Data flow | `docs/diagrams/DATAFLOW_MANIFEST.tsv` | 7 components → `data_flow.md` | yes | covered |
 | State machine | `docs/diagrams/STATEMACHINE_MANIFEST.tsv` | workable-item, long-op, release → `lifecycles.md` | yes | covered |
@@ -217,7 +217,7 @@ find . -name '*.sql' -not -path './.git/*'                   # all present
 Every referenced SQL definition resolves, with one deliberate exception:
 
 | Reference | Present | Note |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/workable-items/schema.sql`, `.../cmd/workable-items/schema_embed.sql` | yes | workable-items store |
 | `scripts/custody/custody_schema.sql` | yes | status custody |
 | `submodules/anti_bluff/seams/status_custody/{custody_schema,custody_triggers}.sql` | yes | §11.4.268/§11.4.146 chain |
@@ -237,7 +237,7 @@ Every referenced SQL definition resolves, with one deliberate exception:
 Whole-tree sweep: 2290 Markdown files, **121 broken relative links**, concentrated in two places:
 
 | Location | Broken | Class | Action needed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `docs/research/extensions/speckit_superpowers/request_with_materials.md` | 38 | **not broken links** — `[start_span](start_span)`-shaped annotation syntax, a false positive of a naive link scan (§11.4.273 carrier class: the token MENTIONS a span, it is not a link). | none — instrument limitation, not a defect |
 | `docs/scripts/**` companion docs | ~75 across ~40 files | real: generated companions reference each other and their source scripts by short name (`codegraph_runner_patches.md`, `codegraph_lumen_overview.md`, `multitrack_config.sh`, `index_watch.md`, `../owed_report.md`, …) that the generator did not emit | regenerate/patch the companion index with `python3 scripts/testing/gen_scripts_docs_index.py` and emit the missing companion pages, or fix the generator's cross-reference emission |
 | `docs/guides/extensions_guide.md` | 2 | `../plugins/pi-constitution/README.md`, `.../GOVERNANCE.md` — plugin docs not written | either write the two plugin docs or drop the links (§11.4.197 tracked item) |
@@ -250,7 +250,7 @@ link corpus for the mandated doc set is clean).
 ## §5 Summary — actions, priority ordered
 
 | # | Action | Anchor | Severity |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Add a §11.4.44 header to `docs/qa/custody/CON-env-reads-blind-backlog/root_cause.md` and link it | §11.4.44 + §11.4.212 | **gate-blocking** (header gate FAILs today) |
 | 2 | Link `docs/CLAIM_REALITY_LEDGER.md` from `README.md` | §11.4.212 + §11.4.266 | **mandated doc unreachable** |
 | 3 | Regenerate the five stale governance twin pairs and refresh the badge | §11.4.60 class / §11.4.59 | largest export gap; already red in README |

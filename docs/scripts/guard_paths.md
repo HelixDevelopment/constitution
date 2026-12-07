@@ -1,7 +1,7 @@
 # guard_paths.sh — the one repository/tag resolver for custody guards
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |

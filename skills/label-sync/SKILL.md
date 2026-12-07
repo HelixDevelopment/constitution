@@ -7,7 +7,7 @@ version: 1.1.0
 # label-sync — always-live work-stream labels (§11.4.182)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-12 |
 | Last modified | 2026-10-14T15:47:29Z |
@@ -66,7 +66,7 @@ Rules that follow from this:
 ## Reading the bus
 
 | Want | Command / tool |
-|---|---|
+| --- | --- |
 | my label | `label_get {session_id}` · `labelctl.sh get --id ID --json` |
 | everything live | `label_list {}` · `labelctl.sh list --text` |
 | only one alias | `label_list {alias:"claude2"}` |

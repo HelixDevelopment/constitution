@@ -1,7 +1,7 @@
 # execution_record.sh — the flight recorder for executed commands, and its reconciler
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:38:00Z |

@@ -1,7 +1,7 @@
 # Jev S3/S4 round 5 (CON-299): structural fixes for the independent review of `da7d97da` (NO-GO, R4-1 to R4-5, nits N1 and N2, surviving mutants R4M2 and R4M12)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-13 |
@@ -22,7 +22,7 @@ round (971 + 319 replacements in 27 files, no other byte changed); `../SHA256SUM
 ## RED then GREEN
 
 | Suite | Round-4 code (RED) | Round-5 code (GREEN) | Log |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | test_s4_placement.sh, P1 to P48 (real-shape stub) | 205 pass / 48 fail (`da7d97da` worktree, round-5 stub and test) | see the final row | `red_s4.txt` |
 | test_s4_placement.sh, P49 (status shows `starting`) | 253 / 1 (round-4 `jev-status.sh`) | see the final row | `red_s4_p49.txt` |
 | test_s4_placement.sh, P50 (held degraded set leaves the cache) | 258 / 1 (round-5 producer before the P50 fix) | 259 / 0 | `red_s4_p50.txt`, `green_s4.txt` |
@@ -33,7 +33,7 @@ round (971 + 319 replacements in 27 files, no other byte changed); `../SHA256SUM
 ## Findings
 
 | id | status | what changed | test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R4-2 | FIXED (gate-logic) | The capacity model was re-derived from the pinned llmctl (`ground_truth.md`): a unit's status is only `ok` or `degraded`; a running profile has verdict `running`, `threads` 0 and is judged by its OWN unit (owner `self`, tenant-keyed profile). The stub `tests/jev/fixtures/bin-place/llmctl` now builds exactly that answer (pressure reasons on every unit, exit 75 / 3 / 0, `PLACE_GONE` for a crashed unit); `jev-place.sh` classifies every candidate into one instance state `ok` / `degraded` / `absent` / `unknown` (`inst_state`). | S4 P1 to P48 against the real-shape stub (RED 48) |
 | R4-1 | FIXED | One stop helper: every `llmctl stop` runs through `do_stop` -> `finish_stop_locked`, which drops the set and normalises the endpoint cache (`cache_normalize`): the single `llmctl-local` entry names a held, routable set or is re-pointed or dropped. Round 5 also found (P50) that a HELD set degraded in the current answer stayed in the cache on the refused path; `plan_locked` now normalises against the not-ok list before it returns (§11.4.291(D)(1)). | S4 P27 to P35, P50; mutants M01, M03, M16, M19 |
 | R4-3 | FIXED | No llmctl call runs under the lease lock: capacity, candidates and the gateway URL are read before the lock; a set needing a stop or start is marked (`stopping` / `starting`) under the lock, the call runs unlocked, the result is recorded under the lock. The stub records any call made while the caller holds the lock file open (`LOCKHELD`). `jev-status.sh` shows the `starting` mark. | S4 P38 to P49 (P48 counts LOCKHELD over the whole file, with a control needle); mutant M04, M15 |
@@ -57,7 +57,7 @@ first S10 table: an `-lc` script that is only the gate path also passes the plai
 pass). Killed = the test exits non-zero with at least one FAIL. Per-mutant output: `mutants/<id>.out`.
 
 | id | target | test | pass / fail | verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | M01-R4M2 (the reviewer's R4M2 shape: keep the cache entry while ANY set is routable) | jev-place.sh | S4 | 258 / 1 | KILLED |
 | M02-R4M12 (the reviewer's R4M12 shape: recurse only on an exact `-c`) | lib_decide.sh | health | 106 / 4 | KILLED |
 | M03 single stop helper: no cache normalise after a successful stop | jev-place.sh | S4 | 259 / 0 | EQUIVALENT (probe below) |
@@ -95,7 +95,7 @@ All on the final tree, hermetic as above, with a guard directory first on PATH w
 `claude-providers`, `claude` and `systemctl` refuse (exit 97) and record the call.
 
 | check | result | log |
-|---|---|---|
+| --- | --- | --- |
 | `tests/jev/run_all.sh` | ran 35, failed 0, rc 0 | `run_all.txt` |
 | `tests/jev/test_gate_pairs.sh`, no keys | PASS (4 pairs GREEN+RED), rc 0 | `gate_pairs_nokeys.txt` |
 | `tests/jev/test_gate_pairs.sh`, FAKE keys exported and a fake keys file (`JEV_HOSTED_PROBE=0`, unlike round 4) | PASS (4 pairs GREEN+RED), rc 0; 0 fake key values in any output | `gate_pairs_fakekeys.txt` |

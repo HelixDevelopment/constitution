@@ -57,7 +57,7 @@ The bridge system decomposes user-facing features into sub-sub-sub-N-layer nano-
 TDD applies to ALL executable surfaces in the bridge ecosystem:
 
 | Work Product | TDD Artifact |
-|---|---|
+| --- | --- |
 | TypeScript/JavaScript (SuperBridge MCP server) | Jest/Vitest `.test.ts` |
 | Go (Helix LLM Gateway, DAG Engine) | `go test` `_test.go` files |
 | Bash (tooling scripts, helpers) | Executing test through the script's REAL invocation path asserting exit + output + state delta (§11.4.224(A)) |
@@ -488,7 +488,7 @@ echo "GREEN_PASS: $SCRIPT_UNDER_TEST correctly produced '$output'"
 Per §11.4.224(B): **≥85% line coverage, ~100% target**, applying to ALL executable code in the bridge ecosystem:
 
 | Language | Instrument | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Go | `go test -coverprofile` + `go tool cover` | Built-in, measures per-function and per-line |
 | TypeScript | `vitest --coverage` (c8/istanbul) | Branch and line coverage |
 | Bash | `PS4='+COV:${BASH_SOURCE##*/}:${LINENO}:' bash -x` | Line coverage only; branch coverage needs `kcov` |
@@ -552,7 +552,7 @@ When systematic-debugging is auto-activated:
 This TDD integration document binds to the following constitution anchors:
 
 | Anchor | What It Mandates | How This Document Satisfies It |
-|---|---|---|
+| --- | --- | --- |
 | **§11.4.43** | TDD-fix-discipline: RED→LIVE-ADB→GREEN→VERIFY→DOCUMENT | All five steps mechanized in `implementation-gate.js` |
 | **§11.4.115** | RED-baseline-on-the-broken-artifact + polarity switch | `RED_MODE` env var, RED-then-GREEN verdict chain |
 | **§11.4.224** | TDD for ALL work, not only fixes; ≥85% coverage floor | Coverage gate wired; bash scripts included |

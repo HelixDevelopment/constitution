@@ -1,7 +1,7 @@
 # con037_replica_for_symlink_escape_live.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:33:28Z |

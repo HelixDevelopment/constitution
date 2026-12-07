@@ -1,7 +1,7 @@
 # cm_codegraph_wired.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:56:39Z |

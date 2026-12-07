@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:23:40Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Gate | `CM-CODE-INDEX-COMPLETE-BEFORE-READY` (constitution §11.4.275(C)) |
 | Script | `scripts/gates/cm_code_index_complete_before_ready.sh` |
 | Paired §1.1 mutation test | `scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh` |
@@ -57,7 +57,7 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND / config error · `3` SKIP (no ind
 ## What it asserts
 
 | Check | Condition | Evidence class |
-|---|---|---|
+| --- | --- | --- |
 | `needle` | a known-present table (`files`) is found and a fabricated table is not | instrument validation |
 | `delegated` | `codegraph_safe_helper.py verify` exits 0 — state complete, files non-zero, pending zero, accounting agrees, count within tolerance | runtime (the helper's own measurement) |
 | `evaluated` | the contract emitted at least one `VERIFY … PASS` line | instrument validation |

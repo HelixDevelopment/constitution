@@ -1,7 +1,7 @@
 # P4 #6 — Test-Type Coverage: which of the 15 required types exist AND actually run
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:35:50Z |
@@ -39,7 +39,7 @@ Evidence reused (not re-run from scratch): `/tmp/v74_p2_exec.tsv`, `/tmp/v74_p2_
 executed here. `exit` = the real captured exit code.
 
 | # | Type | manifest | sample executed | exit | verdict |
-|---|------|---------:|-----------------|-----:|---------|
+| --- | --- | --- | --- | --- | --- |
 | 1 | unit | 7 | `tests/toon/test_unit.py`, `tests/sync/test_unit.py` | 0, 0 | **COVERED** — runs, passes |
 | 2 | integration | 5 | `tests/toon/test_integration.py` | 0 | **COVERED** — runs, passes (3s) |
 | 3 | e2e | 4 | `tests/install/test_e2e.sh` | 1 | **COVERED, RED** — real defect, see §2.1 |

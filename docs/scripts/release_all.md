@@ -1,7 +1,7 @@
 # `release_all.sh` — user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 21 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T15:46:35Z |
@@ -69,7 +69,7 @@ Every phase prints `=== N/8 <name>` before it acts, so a log reader can see exac
 stopped.
 
 | # | Phase | What it does | What it refuses |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` summary, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
 | 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`) and appends a fresh `## Unreleased … development toward <next>` heading; bumps the revision header of every `docs/scripts/*.md` via `scripts/doc_revision_bump.sh`; then runs whichever of the project's tooling exists — `scripts/testing/sync_issues_docs.sh --skip-formats`, `scripts/testing/update_readme_doc_links.sh`, `scripts/run_full_suite.sh --generate-manifest --write`, `scripts/run_full_suite.sh --sync-guide`, one `scripts/testing/export_docs_formats.sh --root` pass (falling back to `sync_issues_docs.sh --skip-trackers`) — **then writes the release log document** `docs/changelogs/<tag>.md` (§11.4.41) from git history via `release_changelog.py --out-dir`, and finally `scripts/testing/update_readme_badges.sh`. The order is deliberate: every step that mutates a §11.4.60 document runs before the export pass, and the badge writer runs last because the twins badge counts fresh `.html`/`.pdf` siblings | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues (the release-log step included) |
@@ -163,7 +163,7 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 ## Flags
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--release` | perform a REAL release: ask for interactive confirmation listing every platform and repository, then proceed on `y`. This is what `/release` runs. |
 | `--yes`, `-y` | real release without asking (implies `--release`) — for automation and for `/release --yes` |
 | `--dry-run` | print every action, change nothing (the default when no consent flag is given) |
@@ -194,7 +194,7 @@ variable that holds one (§11.4.10). The parser accepts `KEY=VALUE`, strips `#` 
 and trailing), and recognises four keys; any other key is exit `2`.
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `TAG_PREFIX` | the prefix every version tag carries (§11.4.151) |
 | `CHANGELOG` | repository-relative changelog path; the release notes are the tag's section of it (default `CHANGELOG.md`) |
 | `TARGET` | one row per release target: `platform\|api-base\|owner/repo\|token-variable-name` |
@@ -254,7 +254,7 @@ for the default variable only), `GITLAB_TOKEN`, `CODEBERG_GITEA_TOKEN`, `M3W_GIT
 The three shapes that matter all normalise to the same pair:
 
 | Remote URL form | host | slot |
-|---|---|---|
+| --- | --- | --- |
 | `git@github.com:vasic-digital/HelixConstitution.git` (scp-style) | `github.com` | `vasic-digital/HelixConstitution` |
 | `ssh://git@gitlab.com:2222/helixdevelopment1/helixconstitution.git` | `gitlab.com` | `helixdevelopment1/helixconstitution` |
 | `https://codeberg.org/HelixDevelopment/constitution` | `codeberg.org` | `HelixDevelopment/constitution` |
@@ -262,7 +262,7 @@ The three shapes that matter all normalise to the same pair:
 Host map:
 
 | Host | Platform | API base | Token variable |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `github.com` | `github` | `https://api.github.com` | `GITHUB_TOKEN_PR_WRITE` |
 | `gitlab.com` | `gitlab` | `https://gitlab.com` | `GITLAB_TOKEN` |
 | `codeberg.org` | `codeberg` | `https://codeberg.org` | `CODEBERG_GITEA_TOKEN` |
@@ -278,7 +278,7 @@ Three path shapes are normalised before the slot reaches a publisher, so every p
 `owner/repo`-like slot (`url_host_slot`):
 
 | Remote URL | Normalised to |
-|---|---|
+| --- | --- |
 | `ssh.dev.azure.com:v3/<org>/<project>/<repo>` | host `dev.azure.com`, slot `<org>/<project>/<repo>` (the `v3/` prefix is stripped) |
 | `https://dev.azure.com/<org>/<project>/_git/<repo>` | host `dev.azure.com`, slot `<org>/<project>/<repo>` (`_git/` is removed) |
 | `https://git-codecommit.<region>.amazonaws.com/v1/repos/<repo>` | host `git-codecommit.<region>.amazonaws.com`, slot `<repo>` (`v1/repos/` is stripped) |
@@ -374,7 +374,7 @@ in their own result line (`tag present (<provider> has no release objects; tag v
 `PASS` there can never be misread as a created release.
 
 | `--platforms` name | Git host(s) auto-detected | API base | Auth scheme | Token variable | Release object? | What "publish" means |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `github` | `github.com` | `https://api.github.com` | `GH_TOKEN` for `gh`; `Authorization: Bearer` for REST | `GITHUB_TOKEN_PR_WRITE` (`GITHUB_TOKEN` accepted as the fallback for the default variable only) | **yes** | create the release: `gh release create`, falling back to `POST /repos/<slot>/releases` |
 | `gitlab` | `gitlab.com` | `https://gitlab.com` | `PRIVATE-TOKEN: <t>` | `GITLAB_TOKEN` | **yes** | create the release: `POST /api/v4/projects/<slot with / → %2F>/releases` |
 | `codeberg` | `codeberg.org` | `https://codeberg.org` | `Authorization: token <t>` | `CODEBERG_GITEA_TOKEN` | **yes** | create the release: `POST /api/v1/repos/<slot>/releases` (Gitea family) |
@@ -418,7 +418,7 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
 Worked carry examples (§11.4.151):
 
 | current | next |
-|---|---|
+| --- | --- |
 | `v73.5` | `v73.6` |
 | `v73.9` | `v74.0` |
 | `v9.9.9` | `v10.0.0` |
@@ -451,7 +451,7 @@ failure only surfaces at read time, so the fd is opened first and "no terminal" 
 asking. The three outcomes are distinct:
 
 | Answer / condition | Result |
-|---|---|
+| --- | --- |
 | `y`, `Y`, `yes`, `YES` | proceeds (`DO_IT=1`) |
 | anything else (`n`, a stray word) | `aborted by the operator — nothing was changed`, **exit 1** |
 | an empty answer (EOF or bare Enter) | `no answer on the confirmation prompt — nothing was changed; re-run with --yes to release`, **exit 2** |
@@ -514,7 +514,7 @@ success-without-confirmation bluff (§11.4, §11.4.1, §11.4.201(2): a false-neg
 so **every create is read back and compared with what was claimed** before the run calls it published:
 
 | Checked | Fails when |
-|---|---|
+| --- | --- |
 | existence at the tag | the release is not readable at `releases/tags/<tag>` even though the create returned a success status — the create produced nothing |
 | exact tag match | the provider reports any other tag — a different tag is a different release |
 | not a draft | `draft: true` — a draft is not released, whatever the status code said |
@@ -535,7 +535,7 @@ The verdicts are therefore:
 ### Which providers can be read back
 
 | Provider | Read-back | Verdict it can reach |
-|---|---|---|
+| --- | --- | --- |
 | `github` (`gh` **and** REST) | `GET /repos/<slot>/releases/tags/<tag>`; a `404` is followed by the release list (`?per_page=100`) because a GitHub **draft is invisible to the by-tag read** (a fact measured in `scripts/forge/providers/github.sh`) | `PASS` / `FAIL` / `UNCONFIRMED` |
 | `gitlab` | `GET /api/v4/projects/<enc>/releases/<tag>` (no pre-release flag exists, so that part of the claim is not made) | `PASS` / `FAIL` / `UNCONFIRMED` |
 | `codeberg`, `m3w` (Gitea/Forgejo) | `GET /api/v1/repos/<slot>/releases/tags/<tag>`; a `404` is disambiguated against the repository's `has_releases`, because a repository with the Releases unit off answers `404` for every `/releases` URL (Codeberg ships it off) | `PASS` / `FAIL` / `UNCONFIRMED` |
@@ -584,7 +584,7 @@ in the evidence report. No publisher fakes a result: a `FAIL` always carries the
 (truncated to 160 bytes), never a synthesized cause.
 
 | Platform | Endpoint and auth | Payload | Result mapping |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `github` | `GH_TOKEN=<tok> gh release create <tag> --repo <slot> --title <tag> --notes-file <notes> [--prerelease]`; fallback `POST https://api.github.com/repos/<slot>/releases` with `Authorization: Bearer`, `Accept: application/vnd.github+json` | `{tag_name, name, body, prerelease, draft:false}` | `200`/`201` → **read back** (by-tag, then the release list for a draft), then `PASS`/`FAIL`/`UNCONFIRMED`; `gh` exit `0` is treated exactly the same way — the `(gh)` verdict comes from the read-back, not from the exit status; `422`/`409` whose body contains `already_exists` → SKIP (idempotent re-run), otherwise FAIL; `401`/`403` and everything else FAIL |
 | `gitlab` | `POST https://gitlab.com/api/v4/projects/<slot with / → %2F>/releases` with `PRIVATE-TOKEN` | `{name, tag_name, description}` | `200`/`201` → **read back** (`GET …/releases/<tag>`; GitLab has no pre-release flag, so that check is `n/a`), then `PASS`/`FAIL`/`UNCONFIRMED`; `409` SKIP; `400` whose body says `already exists` → SKIP, otherwise FAIL; everything else FAIL |
 | `codeberg`, `m3w` (Gitea family) | `POST <base>/api/v1/repos/<slot>/releases` with `Authorization: token` | `{tag_name, name, body, prerelease}` | `200`/`201` → **read back** (`releases/tags/<tag>`, disambiguated against the repo's `has_releases` on a `404`), then `PASS`/`FAIL`/`UNCONFIRMED`; `409` SKIP; `403` FAIL; everything else FAIL |
@@ -643,7 +643,7 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | release complete, or a clean dry run. An `UNCONFIRMED` platform does **not** change this: the tag is published and nothing was refused — but the summary names it as `NOT PROVEN PUBLISHED`, so gate on that line if your policy is stricter than the exit code |
 | `1` | aborted (operator said no, an existing tag, a dirty tree at tag time), validation failed, a push failed, or the release is PARTIAL because at least one platform failed — including a platform whose read-back contradicted the claim |
 | `2` | usage or environment error: unknown argument or platform, unreadable or invalid config, no tag to derive from, no release targets, a missing required tool, no terminal to confirm on, no answer to the prompt |
@@ -663,7 +663,7 @@ After a real run the engine writes `docs/qa/releases/<tag>.md` (creating the dir
 ## Platforms
 
 | target | result | detail |
-|---|---|---|
+| --- | --- | --- |
 | github:HelixDevelopment/constitution | PASS | (gh) |
 | gitverse:helixdevelopment/HelixConstitution | PASS | (HTTP 201) |
 

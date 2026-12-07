@@ -1,7 +1,7 @@
 # Constitution extensions and the `/constitution` command family — plan
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-29T16:00:00Z |
@@ -104,7 +104,7 @@ Extensions are inactive by default; `/constitution` itself is a thin skill; acti
 ## 4. Workstreams (fan-out, disjoint file ownership)
 
 | ID | Work | Owns | Depends on |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | E1 | Extension engine: strict manifest parser, schema validator, lock file, staged atomic install/remove/enable/disable/verify/doctor, security checks, catalog reader | `scripts/constitution_ext/*`, `tests/extensions/*` | none |
 | E2 | `/constitution` command family: registry row, engine dispatcher, skill, generated shims, per-agent wiring (OpenCode, Gemini, Qwen, Kimi, pi, Codex), unify the two skill-link seams | `actions/registry.yaml`, `skills/constitution/*`, `plugins/helix/*`, `scripts/install_cli_agent_plugins.sh`, `scripts/post_update_hook.sh` | E1, and W1 finished (it edits the same scripts) |
 | E3 | Reference extensions: `hello-example` (test vehicle), `speckit-bridge` (wraps `scripts/extensions/`), `jev-decision-layer` registered by reference | `extensions/*` | E1 |
@@ -149,7 +149,7 @@ R22 is now an allow-list; wire builds one private staged copy of the locked tree
 Class inventory written down before the fix (each class is closed by an allow-list or a structural rule, never by adding names):
 
 | Class | What was open | Closure |
-|---|---|---|
+| --- | --- | --- |
 | A. What a launched program reads from its environment | Unbounded set (OPENSSL_CONF, KRB5_CONFIG, GLIBC_TUNABLES, LOCPATH, ...); a deny-list can never be complete | Env names must match an inert-suffix allow-list minus loader patterns, in the file and in `env_vars`; others need `capabilities.shell` and are tagged `env-code:` in the consent; values carry no path separator (URLs only for `*_URL`/`*_ENDPOINT`); `--opt=a=b` parts are all checked |
 | B. Shape of an MCP server entry | Entries without `command` (http/sse/ws, headers, url) were never looked at | Document shape allow-list (`mcpServers` only); entry is stdio or remote; remote needs matching `provides.mcp` (transport http, same name, network host) and `capabilities.network`; header values are env references; consent lists server keys, endpoints and header names |
 | C. Selecting the project to change | Implicit walk up from the cwd followed symlinked ancestors into a foreign project | No cwd search at all; implicit root only from the engine's own location; discovered project must equal the cwd's git top level before any writing command |
@@ -165,7 +165,7 @@ Reviewer mutants RM1-RM5 are in `tests/extensions/test_mutations.sh` (rows `R7 R
 Class: a recovery or cleanup path that renames or deletes a path taken from journal content or from a name pattern. Census (control-needled: `os.rename` 4 hits, an absent needle 0 hits) of every rename, delete and unlink in the engine, and the proof each one now has:
 
 | Site | Proof before acting |
-|---|---|
+| --- | --- |
 | add rollback (`rm_tree(final)`) | identity recorded by the add journal (device, inode, mtime), compared with the tree at `final` |
 | remove rollback (rename trash to `final`) and remove completion (delete trash) | NEW: the remove journal records the identity of `final` before the rename; the trash is touched only when both ends sit directly in `_installed`, the name is a trash name, it is a directory of this user and its identity equals the journal's. Otherwise it is left in place and reported; an old journal with no identity is treated the same way |
 | `.staging-*` sweep | dead pid, shape, and NEW: owned by this user |

@@ -1,7 +1,7 @@
 # suite_verdict_set_check.sh — validate a suite's VERDICT SET, not just its exit code
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T01:18:43Z |

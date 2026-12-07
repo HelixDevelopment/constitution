@@ -1,7 +1,7 @@
 # Installer follow-ups (2026-11-14): evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Status | PROVISIONAL (independent review pending) |
 | Roadmap item | CON-PENDING-installer-followups |
 | Base | bundle `installer_sigpipe_r2.bundle`, sha256 `1030dba6485c440cd57a9d3373a7c532d2f066726080d965ffdabce937a8f95b`, head `2e397cba` (`refs/heads/vehicle/installer-sigpipe-r2`), requires `bd0036bd` |
@@ -30,7 +30,7 @@ processes the signal reaches, so it was not used.
 census inside `tests/install/test_timeout_tty.sh`, which fails when a new site is not classified):
 
 | Site | Change |
-|---|---|
+| --- | --- |
 | `hi_gx` (installer and updater, identical block) | ignore on the timeout branch only |
 | `hi_version_of` | ignore in the command substitution |
 | `hi_detect_agents`, `claude-list-accounts` and `claude-providers list` | ignore in a `{ }` group before `timeout` |
@@ -44,7 +44,7 @@ no process left in the session. Control needles: a direct uutils `timeout` of th
 driver must count a process left in the session; the census must tell an ignored site from a bare one.
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | before the fix (`runs/timeout_tty_RED_before_fix.txt`) | GNU 7 of 7 ok; uutils T1 to T7 all CAPPED: FAIL 7 |
 | after the fix, three runs (`runs/final_timeout_tty_run1..3.txt`, on `d9dfb884`) | PASS 22 FAIL 0, three times |
 
@@ -123,7 +123,7 @@ Checked by measurement:
 ## 6. Other checks
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | `test_unit.sh` (blocks identical in installer and updater) | PASS 222 FAIL 0 (`runs/final_test_unit.txt`) |
 | `test_sigpipe.sh` | PASS 67 FAIL 0 (`runs/final_test_sigpipe.txt`) |
 | `cm_installer_no_push_no_force.sh`, `_script_modes`, `_snippets_consistent`, `_truncation_safe` | PASS |

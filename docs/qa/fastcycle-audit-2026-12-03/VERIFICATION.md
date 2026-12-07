@@ -1,7 +1,7 @@
 # Verification evidence — eight fastcycle items audited in the 2026-12-03 overnight cycle
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-04T01:15:00Z |
@@ -21,7 +21,7 @@ Seven of the eight were already fixed by later work; one was still broken and is
 half and an unconfirmed half and is therefore NOT closed. Every proof below is a command that a reader can re-run.
 
 | Item | Verdict | Proof |
-|---|---|---|
+| --- | --- | --- |
 | CON-092 | ALREADY FIXED | `test_consumer_section_con092_red.sh` → `rc=0 all ok` (C5–C9 per-section skips, `sh:77 bash:77`); `…con092_mutations.sh` → `rc=0`, 8/8 mutants killed (H2 skip→0, H3 fail→skip, H7 absolute-under-root) |
 | CON-093 | ALREADY FIXED | all nine driven canon-alone: `test_backstop_red.sh`, `test_flake_ledger_red.sh`, `test_mutation_reuse_red.sh` → `rc=77` + `SKIP-SECTION: contracts…` + `SUMMARY pass=15 fail=0`; `test_evidence_ref`, `test_governance_subset`, `test_resume_revalidate` → `rc=0`; `test_reopen_rate_red.sh` → `rc=0`; the two `*_mutations` suites → `rc=77` naming the consumer-only script |
 | CON-097 | ALREADY FIXED | `test_canon_root_rename_con097_red.sh` → `rc=0`: *"none of 184 test files reaches canon as $ROOT/constitution"* + 5 live-rename passes; `…_mutations.sh` → 9/9 killed |

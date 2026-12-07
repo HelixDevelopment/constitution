@@ -1,7 +1,7 @@
 # cm_badge_self_validated.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:48:00Z |

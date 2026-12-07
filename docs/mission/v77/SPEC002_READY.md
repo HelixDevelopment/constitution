@@ -1,7 +1,7 @@
 # Spec 002 is ready — the blocker is fixed, the spec is landed, plan and tasks are the next two commands
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-07 |
 | Last modified | 2026-12-07T13:52:00Z |
@@ -151,7 +151,7 @@ re-run will never refresh a stale plan.
 ## 4. What the spec encodes (one line each)
 
 | Group | Requirements | Encodes |
-|---|---|---|
+| --- | --- | --- |
 | A | FR-001…FR-004 | Efficiency **condition 1** — every commit advances a tracked item, enforced at a seam, landing `CM-COMMIT-NAMES-ROADMAP-ITEM` (`OWED-GATE-175`) after removing its recorded blocker (no in-repo Roadmap manifest) |
 | B | FR-005…FR-007 | **Condition 2** — a completed task moves its item in the **same** commit, checked against `item_history` by sha, class `task-complete-without-item-move` |
 | C | FR-008…FR-011 | **Condition 3** — no generated artefact outside the sync wrapper; completes the in-flight `config/generated_artifacts.tsv` mechanism and lands `CM-GENERATED-ARTIFACTS-SINGLE-WRITER` |
@@ -167,7 +167,7 @@ User stories: **US1 P1** closure-disciplined commits · **US2 P2** ranked decida
 ## 5. Numbers the spec uses, and where each came from
 
 | Figure | Value | Source (measured, not quoted from memory) |
-|---|---|---|
+| --- | --- | --- |
 | Efficiency audit window | 85 commits / 39 `fix` / 0 closures / 546→546 / 104 stranded | `docs/findings/efficiency_audit_v77.md` §1 |
 | Non-terminal items | **535** (Task 386 · Bug 130 · Feature 19) | `select count(*) … current_location='Issues'`, HEAD `94518e84` |
 | Items with a closure criterion | **0 of 535** | same query |
@@ -179,7 +179,7 @@ User stories: **US1 P1** closure-disciplined commits · **US2 P2** ranked decida
 ## 6. Open items carried forward (nothing silently dropped)
 
 | # | Item | Owner | Why it matters now |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **C1-commit** | The `.specify/.gitignore` + `.specify/feature.json` change is **uncommitted** | conductor | The blocker is fixed for this checkout only until it lands; §3 step 0 |
 | **Q1** | The predicate selecting the **36** release-blocking items is unpinned | operator decision (§11.4.66) or FR-015's driver | FR-016/FR-017 cannot be tested until it exists |
 | **Q5** | Condition 3's registry + helper library are being written by a **concurrent work-stream** (`config/generated_artifacts.tsv` and `scripts/gates/lib/generated_artifact_causality.py` untracked at the measured HEAD; the gate site `scripts/gates/cm_generated_artifacts_single_writer.sh` **absent**, and its name registered in neither implementations nor deferrals) | conductor | Two agents minting rival mechanisms is exactly §11.4.227's failure; the plan must name one owner |

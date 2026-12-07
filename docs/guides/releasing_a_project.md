@@ -1,7 +1,7 @@
 # Releasing a project that incorporates the Constitution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T13:27:20Z |
@@ -36,7 +36,7 @@ own companion at `docs/scripts/ensure_release_shim.md`.
 Know these before you start, so you never mistake one for another:
 
 | Ending | Output | Exit | What it means | What to do next |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Complete | `RELEASE COMPLETE — <tag>` | `0` | Tag cut, pushed to every upstream, every selected platform published | Read the evidence report, verify the next-cycle heading |
 | Partial | `RELEASE PARTIAL — <tag> is tagged and pushed; N platform(s) failed.` | `1` | **The release exists.** The tag is public; one or more platforms refused. Not a failure of the release, a failure of a mirror. | Fix the cause, then re-publish only the affected platforms |
 | Nothing happened | `aborted by the operator`, `no terminal to confirm on`, `tag … already exists`, `validation failed`, or a dry-run banner | `1` or `2` | Nothing was committed, tagged or published | Correct the cause and run again |
@@ -146,7 +146,7 @@ forwards your arguments verbatim: `/release --yes`, `/release --platforms github
 The engine prints `=== N/8` before each phase. What you should see, and what each phase can stop for:
 
 | Phase | You will see | It stops only for |
-|---|---|---|
+| --- | --- | --- |
 | 1 PREFLIGHT | project, whether it is the Constitution, current/next/release tag, config source, target list, token states, tool checks | a usage or environment problem (exit 2), or an explicit `--tag` that already exists (exit 1) |
 | 2 COMMIT | `tree already clean` or `committed pending work` | a failing commit (exit 1) |
 | 3 PREPARE | the changelog promoted to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release`), then whichever project tooling exists (`sync_issues_docs`, `update_readme_doc_links`, `compute_badges`, `run_full_suite --generate-manifest`, per-script revision bumps) | nothing — a failing step is a `WARNING` that names the last log line |
@@ -241,7 +241,7 @@ publisher returns before making any request. The release still completes for the
 work, and the exit code reflects only real failures:
 
 | Line you see | Counted as | Effect on the exit code |
-|---|---|---|
+| --- | --- | --- |
 | `PASS` | published | none |
 | `SKIP <VAR> absent` | skipped | none — a `SKIP` never fails a release |
 | `SKIP already exists` | skipped | none (idempotent re-run) |
@@ -258,7 +258,7 @@ targets from the run rather than skipping them.
 **Exit codes**, so a partial-provider run is never misread:
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | release complete (or a clean dry run) — including a run where every provider was a `SKIP` |
 | `1` | aborted (you said no, the tag exists, the tree was dirty at tag time), validation failed, a push failed, or at least one platform `FAIL`ed (PARTIAL) |
 | `2` | usage or environment error: unknown argument or platform name, unreadable or invalid config, no tag to derive a version from, no targets at all, a missing required tool, no terminal to confirm on, no answer to the prompt |
@@ -272,7 +272,7 @@ dry run first with whatever subset you intend to publish.
 The `FAIL` line always carries the captured response. Work from it:
 
 | What you see | Likely cause | What to do |
-|---|---|---|
+| --- | --- | --- |
 | `SKIP <VAR> absent` | the token variable is not in the environment | add it to `~/api_keys.sh`, re-publish that platform |
 | `FAIL HTTP 401` / `403` | token expired, revoked, or lacks release scope on that repository | reissue the token with release rights, re-publish that platform |
 | `FAIL HTTP 404` | wrong owner/repo slot, or the token cannot see a private repository | fix the `TARGET` row or the token's visibility |

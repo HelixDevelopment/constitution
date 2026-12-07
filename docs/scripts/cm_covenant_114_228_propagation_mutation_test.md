@@ -1,7 +1,7 @@
 # cm_covenant_114_228_propagation_mutation_test.sh — §1.1 paired-mutation meta-test for `CM-COVENANT-114-228-PROPAGATION`
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:05:00Z |

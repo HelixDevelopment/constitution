@@ -1,7 +1,7 @@
 # cm_cutting_edge_posture_always_on.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-08T00:00:00Z |

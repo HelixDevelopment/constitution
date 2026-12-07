@@ -1,7 +1,7 @@
 # Proposal — make the model segment optional in the agent-type NAME (§11.4.182 extension (8))
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T00:00:00Z |
@@ -72,7 +72,7 @@ cannot drift. A one-line change of BOTH is still one commit.
 ## What is already covered by tests (so the flip is safe in one commit)
 
 | Behaviour | Covered by |
-|---|---|
+| --- | --- |
 | the model segment is present in every name (today's shape, byte-identical to the pre-switch generator) | `test_gen_agent_label_defs.sh` G03a/G03b, G40a (exact captured ten names), G40c (explicit `false` tree == unset-default tree) |
 | `true` omits it for the non-opus types and KEEPS it for opus | G41a/G41b/G41c |
 | frontmatter and the description label are unchanged in the model-less shape | G41d/G41e |
@@ -87,7 +87,7 @@ cannot drift. A one-line change of BOTH is still one commit.
 ## Consumers and how each handles both shapes
 
 | Consumer | Behaviour |
-|---|---|
+| --- | --- |
 | `scripts/multitrack/gen_agent_label_defs.sh` | the switch itself; `opus` always keeps the model segment |
 | `scripts/multitrack/agent_label_frontmatter_check.py` | accepts `T<N>-<branch>-<model>-<effort>` and `T<N>-<branch>-<effort>`; still enforces name == file name, closed model/effort/colour sets, the label text and its consistency (model from the name when present, otherwise from the frontmatter) |
 | `scripts/hooks/guard-track-branch-label.sh` | a model-less type takes the same track/model/effort consistency path; the model is read from the definition's frontmatter, so an overriding `model` parameter is still flagged (advisory WARN, BLOCK under `AGENT_TYPE_LABEL_ENFORCE=1`) |

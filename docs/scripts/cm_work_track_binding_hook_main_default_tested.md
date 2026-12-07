@@ -1,7 +1,7 @@
 # cm_work_track_binding_hook_main_default_tested.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -53,7 +53,7 @@ bash scripts/gates/cm_work_track_binding_hook_main_default_tested.sh --root /pat
 
 ## Edge cases
 | Case | Result |
-|---|---|
+| --- | --- |
 | hook absent | FAIL `reason=ABSENT` |
 | hook or test present but untracked | FAIL `reason=UNTRACKED` |
 | zero-length hook or test | FAIL `reason=EMPTY` |

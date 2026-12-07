@@ -1,7 +1,7 @@
 # cm_readme_badge_row_at_top.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:48:00Z |

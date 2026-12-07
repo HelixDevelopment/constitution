@@ -1,7 +1,7 @@
 # issue_sync manual: the workable-items Issues mirror (anchor 11.4.300)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 4 |
 | Created | 2026-11-24 |
 | Last modified | 2026-11-25T13:00:00Z |

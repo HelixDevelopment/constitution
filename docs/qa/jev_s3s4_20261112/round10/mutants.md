@@ -1,7 +1,7 @@
 # Round 10 mutants
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T17:19:38Z |
@@ -10,7 +10,7 @@
 | Round | 10 (structural, §11.4.276(E): a fresh fixer under the standing operator decision "review rounds until GO, fresh fixer and reviewer each round") |
 
 | Mutant | Change | Verdict | Killed by | First failing row |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CTRL | CONTROL: frozen base, no change | survived (control) | - | - |
 | R9-01 | leases_save ACQ_REFRESH stamps heartbeat with the process-start clocks | killed | r9 | FAIL - P112 A refreshed its lease when it recorded the start; an observer at once keeps it (expected [0 1 1700 |
 | R9-02 | reap_locked: the holder of a CLEARED mark also suspends lease TTLs | killed | r10 | FAIL - P117 the mark older than MARK_TTL is cleared and the expired lease of the holder it named is reaped in  |

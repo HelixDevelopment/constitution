@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-07T15:23:40Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | **Revision** | 1 |
 | **Last modified** | 2026-12-08T00:00:00Z |
 | **Status** | active |
@@ -16,7 +16,7 @@ Operator: "TUI spinners are not spinning smoothly, they are extremely glitchy! E
 ## Measured
 
 | Moment | Load (16 cores) | Memory PSI `full avg10` | Processes | RAM |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Peak | **63.42** (4× over) | **18.41%** (thrashing) | **53** | 20/30 GB |
 | After stopping excess | 40.90 | 0.10% | 9 | 12/30 GB |
 | Settling | 32.61 | 0.01% | 9 | 12/30 GB |

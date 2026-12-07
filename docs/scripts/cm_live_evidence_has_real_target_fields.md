@@ -1,7 +1,7 @@
 # cm_live_evidence_has_real_target_fields.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T21:01:38Z |
@@ -34,7 +34,7 @@ scripts/gates/cm_live_evidence_has_real_target_fields.sh --db path/to/store.db -
 
 ## What it checks
 | Check | Obligation |
-|---|---|
+| --- | --- |
 | `C1` | `target_identity` is present and **not** a placeholder (`unknown`, `none`, `n/a`, `tbd`, `todo`, `-`, `?`, `null`) |
 | `C2` | `artifact_fingerprint` is present and not a placeholder |
 | `C3` | the cited evidence artefact resolves in the tree |

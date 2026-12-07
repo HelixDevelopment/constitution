@@ -1,7 +1,7 @@
 # CON-046 round 13: fixer evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-046, PROVISIONAL, gate-logic class (§11.4.289(C)(2)); no live or verified claim |
 | Review fixed | round-12 independent review (delivered through the coordinator; not in the tree), findings R12-1 to R12-5 and N1 |
 | Source commits | `8304c6e4` (round 13), `42a72131` (site rows), `21d726bc` (needle grep), `eb3dc44d` (targeted-run findings); vehicle base `c9b0de35` |
@@ -13,7 +13,7 @@
 ## Findings and what was done
 
 | Finding | Done | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | R12-1 casefold-only characters | identity is `k(s)=NFKD(casefold(NFD(s)))`; the 163 code points (Unicode 16.0) whose full casefold changes the equality are enumerated over the whole code space by the paired test (FOLD13ALL); 6 of their 18 classes have a class mutant (FOLD13CLS), the other 12 are killed only by FOLD13ALL | `norm_census.py`, `tools/cfclasses.py`, `tools/foldenum*.py`; census output in the run log |
 | N1 locale | the gate and the hook run their checks under `LC_ALL=C`; mutants `locale-unpinned`, `locale-pin-en`, `RVX-13-locale-en-forced` killed (HLOC13, LOC13) | targeted runs below |
 | R12-2 (operator: "All of it!") | NFKC-class caseless match plus the UTS #39 confusable skeleton from the pinned local table, iterated to a fixpoint (at most 8 rounds; measured maximum 3); missing or unpinned table = rc 5 (not waived); empty skeleton = rc 3 (malformed); fixtures per class (CONF13, COMPAT13) with negative controls (`release-mgr`, `milo`, a transliteration) that stay waived | `tools/gen_confusables.py`, `tools/verify_skel.py` (checked against ICU's whole-string skeleton), `tools/fixiter.py` |
@@ -45,7 +45,7 @@ A different person whose name is a confusable of the producer's (rn/m, 1/l/I, 0/
 Six runs, two at a time, each `systemd-run --user --scope -p TasksMax=2000 nice -n 10`, `MUT_JOBS=6`, the regex in `tools/targeted13.sh` (the round-13 mutants, every RVX reviewer mutant, the category, normalisation, strip and boolean members of the identity code, their proofs, the unborn and shallow mutants, the hook mutants, the self-tests), outer locale C, C.UTF-8 and en_US.UTF-8 twice each, 2026-11-16 02:00 to 05:20 CET:
 
 | Log | Locale | Result | sha256 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `runs/tg6_C.log`, `runs/tg6_C2.log` | C | 103 = killed 92, survived 0, equivalent-with-proof 9, inconclusive 0 (plus the two self-tests in the 103), rc 0 | `53965bfd827adf634b44cad365f079361f7c8ca6892191e9731df950f970026b` |
 | `runs/tg6_CU.log`, `runs/tg6_CU2.log` | C.UTF-8 | same | same |
 | `runs/tg6_EN.log`, `runs/tg6_EN2.log` | en_US.UTF-8 | same | same |

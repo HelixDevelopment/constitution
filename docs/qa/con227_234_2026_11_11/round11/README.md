@@ -1,7 +1,7 @@
 # CON-234 round 11 (structural): network children get a fixed allow-list
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-234 (vehicle fix227, round 11) |
 | Base | `3fe216bd` (round 10, review NO-GO) |
 | Date | 2026-11-13 |
@@ -62,7 +62,7 @@ It then runs the real `tag_and_release.sh --dry-run` fetch through each of the 1
 configurations of R10-1, C7 and C8, and 3 controls), with 16 fake canaries (`ZZFAKE-*`) in `RELEASE_ENV_KEEP`.
 
 | Run | File | Result |
-|---|---|---|
+| --- | --- | --- |
 | RED, `3fe216bd` | `sshd_probe_red_3fe216bd.txt` | 36 cases: 26 LEAK, 10 CLEAN, 0 BLIND. Leaks on both servers: C1, C2, C3, C4w, C4s, C5, C9, C10, C12, C13, C14, C15, C16. The controls (C4m, C6, C11) and the configurations the review refuted (C7, C8) are CLEAN |
 | GREEN, round 11 | `sshd_probe_green_round11.txt` | 36 of 36 CLEAN, 0 BLIND. Positive needle: server A logs `LC_ALL=C` for every case, so the instrument sees the env channel. The caller's `LANG` is absent |
 
@@ -80,7 +80,7 @@ bash docs/qa/con227_234_2026_11_11/round11/probe_sendenv_leak_sshd.sh <checkout>
 ## 3. UNIT/fixture evidence
 
 | Check | Result | Files |
-|---|---|---|
+| --- | --- | --- |
 | Six suites, run 1 | redact 433/0, channel 63/0, derive 106/0, publish 164/0, tag 307/0, render 19/0 | `green_*_run1.txt`, `summary_run1.txt` |
 | Six suites, run 2 (with the mutation harness running at the same time) | same counts, fail=0 | `green_*_run2.txt`, `summary_run2.txt` |
 | Mutation harness, full | PENDING: the run was still going when this commit was made (see below) | `mutations_full_partial.txt`, `mutations_stale_only_round11.txt`, `mutants.md` §5 |

@@ -1,7 +1,7 @@
 # shell-integration — bash and zsh prompt integration for label-sync
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:32:00Z |

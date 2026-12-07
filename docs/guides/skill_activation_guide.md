@@ -1,7 +1,7 @@
 # Skill Activation Guide — shrink a session's skill surface, and prove it shrank
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -213,7 +213,7 @@ resolution instead: set `HELIX_SKILL_ENGINE` (explicit override, always wins) or
 ## What "done" looks like
 
 | Question | Evidence you can point at |
-|---|---|
+| --- | --- |
 | Is the surface minimal? | `status` active count equals the manifest's `core` length |
 | Did pruning destroy anything? | `list` line count unchanged; attic holds the demoted entries |
 | Is the budget respected in both render modes? | `skill_budget_gate.sh` exit 0 |

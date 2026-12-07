@@ -1,7 +1,7 @@
 # Census of git-read captures in scripts/update.sh (U-01c, §11.4.276(C) class-exhaustive)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-02 |
 | Last modified | 2026-12-03T13:40:19Z |

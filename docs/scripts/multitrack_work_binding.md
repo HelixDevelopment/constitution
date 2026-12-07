@@ -1,7 +1,7 @@
 # multitrack_work_binding.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 10 |
 | Created | 2026-07-11 |
 | Last modified | 2026-12-04T14:04:13Z |
@@ -65,7 +65,7 @@ multitrack_work_binding.sh check   --branch B [--track T] [--db P]
 ```
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--db P` | registry DB path (else `$WI_DB`, else the convention paths) |
 | `--branch B` | the branch the change lands on / is dispatched to (required by `check` unless `--staged`) |
 | `--track T` | the track (`track-<N>`); `?` or empty ⇒ track assertion skipped (honest) |
@@ -107,7 +107,7 @@ multitrack_work_binding.sh check --branch feature/mistiq-vader --track track-2 -
 ## Outputs / exit codes
 
 | Subcommand | stdout | exit |
-|---|---|---|
+| --- | --- | --- |
 | `resolve` | tab-separated matched rows | 0 (2 fail-closed) |
 | `check` | none | 0 allow / 2 BLOCK / 2 fail-closed |
 

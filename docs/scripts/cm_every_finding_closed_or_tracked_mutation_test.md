@@ -1,7 +1,7 @@
 # cm_every_finding_closed_or_tracked_mutation_test.sh — the §1.1 proof that an absent findings ledger is a vacuous PASS, not a defect
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T03:44:00Z |

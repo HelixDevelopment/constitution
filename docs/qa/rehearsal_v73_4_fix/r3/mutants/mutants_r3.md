@@ -1,7 +1,7 @@
 # CON-423 r3 mutant table (gate-logic, PROVISIONAL)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -17,7 +17,7 @@
 Source: logs/reviewer_mutants_on_r3.txt.
 
 | Mutant | Result on r3 | Note |
-|---|---|---|
+| --- | --- | --- |
 | X1 fence closed by the other fence character | KILLED |  |
 | X2 fence closed by an opening line with an info string | KILLED |  |
 | X3 4-space-indented ``` opens a fence | KILLED |  |

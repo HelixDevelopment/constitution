@@ -40,7 +40,7 @@ reproduction_state, investigation_state`) is d9d1b92edd54... for both.
 ## Id mapping
 
 | Round-10 vehicle id | Round-11 on bcac0882 (not landed) | Round-11 on e90d4aea (not landed) | Item | Id on `main` f67d926c |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CON-388 | CON-401 | CON-402 | Jev decision layer | CON-412 |
 | CON-389 | CON-402 | CON-403 | O6-1 | CON-413 |
 | CON-390 | CON-403 | CON-404 | CLOCK-BOOTSTRAP | CON-414 |

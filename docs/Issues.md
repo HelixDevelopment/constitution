@@ -1,7 +1,7 @@
 # Issues
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Last modified | 2026-12-03T22:26:54Z |
 
@@ -5848,8 +5848,9 @@ Origin: tracker-intake vehicle 2026-11-12 (sections 11.4.202, 11.4.210, 11.4.148
 
 ## CON-574 — Secrets found in other own-org repositories: report only (repository names and key kinds, no values); the operator rotates
 
-**Status:** Queued
+**Status:** Operator-blocked
 **Type:** Task
+**Operator-Block-Details:** WHAT: rotate, per repository, the credentials reported in the 27 own-org repositories, starting with vasic-digital/sftp (991 of the 1000 jwt rows live there), and record the rotation per repository; then decide whether the file-level report is worth re-deriving. Each alternative was tried first: (a) rotation is a credential operation the operator holds — §11.4.10 forbids an agent holding, printing or rotating a value; (b) the agent-side obligations were measured and hold: no secret value reached the tracker or the database (control-needled grep, positive control 2/2, negative control 0, both real results 0) and no scan artefact is tracked in the repository; (c) the one acceptance criterion an agent cannot now meet is the report copy — the per-file report (real_by_path.txt, with SKIPPED.tsv and CONTROLS.tsv) is LOST: a control-needled find over /tmp, /var/tmp and /home/milosvasic to depth 5 found nothing with the finder proven to find a planted file, so re-deriving it needs a re-scan of the 27 repositories; (d) the aggregate report survives in full in the item body (1082 unique repository/kind/path rows, 2216 hits, the kind histogram, the per-repository counts, the two repositories skipped as over 3 GB), so nothing is lost except the file-level detail; (e) whether any row is a live credential or a test fixture is UNKNOWN — the scan never classified it (docs/findings/queue_t005_con_574_con_624.md) WHY: rotating the credentials is the operator's act (§11.4.10) and the per-file report can only be re-derived by an operator-authorised re-scan of 27 repositories UNBLOCK: two recorded operator decisions (§11.4.66): [A] rotate per repository and record it, or [B] accept the aggregate report as final; plus [C] order a re-scan for the file-level paths, or [D] accept that they are lost WHO: operator
 **Severity:** High
 **Created-By:** Conductor
 
@@ -6739,8 +6740,9 @@ Release builds and debug builds go to two named trees; the debug tree never feed
 
 ## CON-624 — Open pull requests 48, 49 and 50: anchor 11.4.301 is claimed twice; operator acceptance owed
 
-**Status:** Queued
+**Status:** Operator-blocked
 **Type:** Task
+**Operator-Block-Details:** WHAT: close GitHub pull requests 48 and 49 as superseded, by a recorded operator decision. Each alternative was tried first: (a) the anchor collision this item was opened for is not real on main — §11.4.301 heads exactly one mandate (cost-tier default-deny) and the two tied rules landed as §11.4.302 (pull request 48's rule) and §11.4.303 (pull request 49's rule), measured 2026-12-07 with scripts/gates/cm_anchor_block_integrity.sh, needle-certified PASS; (b) all three pull requests were read back with gh: 48 and 49 are OPEN and CONFLICTING, and merging either would overwrite progressive/rules/11.4.301.md (the cost-tier anchor) with a different anchor, so closing and not renumbering is the action; (c) pull request 50 is already MERGED, so that leg is satisfied; (d) the backlog row and the anchor-number step in docs/requests/constitution_requests.md were corrected, and the decision-record id drift that pointed decision 7 at CON-333 was fixed (docs/findings/queue_t005_con_574_con_624.md); (e) the residual act is closing another account's pull requests, which the consumer ledger records as an operator act an agent may not perform WHY: closing pull requests 48 and 49 is an operator act per the consumer ledger; the anchor-collision premise is already resolved on main UNBLOCK: a recorded operator decision under docs/operator_decisions/ (§11.4.66) naming pull requests 48 and 49 as closed/superseded WHO: operator
 **Severity:** High
 **Created-By:** Conductor
 

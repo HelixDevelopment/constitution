@@ -1,7 +1,7 @@
 # Translation Pipeline Manual — `scripts/translation/` (engine wiring, modes, exit codes, evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -42,7 +42,7 @@ per-language review), §11.4.237 (context-and-spirit review), §11.4.18 (script 
 Four pieces, three of them runnable:
 
 | File | Role | Runs? |
-|---|---|---|
+| --- | --- | --- |
 | `translate-pipeline.sh` | Translates one Markdown/plain file with the HelixTranslate `unified-translator` engine; two modes (plain, article). | yes |
 | `review-translations.sh` | Driver that walks a site's translated article tree and runs the reviewer for each file, aggregating a report. | yes — **see §6.1: it carries originating-host absolute paths** |
 | `render-articles.sh` | Renders translated article Markdown into standalone HTML fragments via `pandoc`. | yes — gated by the formats-export switch |
@@ -66,7 +66,7 @@ exit 2 (`ERROR: unknown argument: <arg>` on stderr).
 ### 2.2 Modes
 
 | Mode | Selection | What is translated | What is written |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | plain | default | the whole file | the engine's output, verbatim |
 | article | `--article` | only the body after the second `---` fence | the original frontmatter lines **byte-identical**, then one blank line, then the translated body |
 
@@ -85,7 +85,7 @@ pipeline does not.
 ### 2.4 Engine and provider routing (closed, not configurable by flag)
 
 | Position | Provider | Model |
-|---|---|---|
+| --- | --- | --- |
 | primary | `groq` | `llama-3.3-70b-versatile` |
 | fallback | `mistral` | `mistral-large-latest` |
 
@@ -97,7 +97,7 @@ them is a §11.4.255 deviation that must be stated in configuration and logged.
 ### 2.5 Environment
 
 | Variable | Required | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `HELIX_TRANSLATE_BIN` | **yes** | Path to the HelixTranslate `unified-translator` binary. The script has **no** machine-specific default: an unset or non-executable value is exit 2. |
 | `TRANSLATE_EVIDENCE_DIR` | no | Where the per-run log is appended. Default `<repo-root>/_tests/evidence/translate` (two levels above `scripts/translation/`). |
 
@@ -118,7 +118,7 @@ reviewer can tell a canonical-routing run from a failover run.
 ### 2.7 Exit codes
 
 | Code | Meaning | Destination written? |
-|---|---|---|
+| --- | --- | --- |
 | 0 | a real, engine-produced translation | yes |
 | 1 | every provider exhausted (6 engine attempts) | **no** |
 | 2 | usage or precondition: missing/unknown argument, `--in` not a file, engine not executable, `--lang` not `ru`/`sr` | no |
@@ -175,7 +175,7 @@ fluency, completeness, correct script/orthography and whether untranslated sourc
 behind (proper nouns, brands, code and URLs may legitimately stay).
 
 | Provider | Endpoint | Credential env var | Default model |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `groq` | `https://api.groq.com/openai/v1/chat/completions` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
 | `openrouter` | `https://openrouter.ai/api/v1/chat/completions` | `OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct` |
 | `mistral` | `https://api.mistral.ai/v1/chat/completions` | `MISTRAL_API_KEY` | `mistral-large-latest` |
@@ -264,7 +264,7 @@ There is no YAML parse, so malformed frontmatter is copied through unchanged.
 ## 7. Related documents
 
 | Document | Why read it |
-|---|---|
+| --- | --- |
 | [Translation Pipeline Guide](../guides/translation_pipeline_guide.md) | do a translation end to end, and prove it worked |
 | [Translation Pipeline FAQ](../faq/translation_pipeline_faq.md) | missing engine, SKIP vs failure, reviewer independence, hardcoded paths |
 | `scripts/translation/README.md` | the directory's own summary sheet (note §6.2: it cites §11.4.133, a stale pointer) |

@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 9: class inventory
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T20:00:00Z |
@@ -45,7 +45,7 @@ The rows L1 to L16 of round 8 (`../tracker_intake_2026_11_15_v8/class_inventory.
 fixtures are unchanged. Round 9 adds:
 
 | # | Member | Round-8 result | Round-9 rule | Tests |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | L17 | a key with a suffix after the head (`DB_PASSWORD_PROD`, `API_KEY_V2`, `password2`, `SECRET_KEY_BASE`) | missed | `key_tier()`: a head word followed only by non-property words | `r9-pos-p01`, `p02`; census `suffix *` |
 | L18 | a property suffix that makes a non-key (`password_policy`, `token_count`, `passwordless`) | (not read, by luck) | `META_WORDS`, `SUFFIX_HEADS` needs the head at the word end | `r9-neg-n13`, `n17`; census `suffix-neg *` |
 | L19 | a string prefix before the value quote (`b"…"`, `f'…'`, `r"…"`) | missed | the value quote may carry a string prefix | `r9-pos-p03` to `p05`; census `strprefix *` |
@@ -109,7 +109,7 @@ file. The harness checks that the edit still matches the code once and that the 
 that exact edit (for the lint, an `EDIT edit_sha256=` line), so a later change re-opens the question.
 
 | Mutant | Why it cannot change the answer | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | RV2 (escape view without NFKC) | `_clean()` applies NFKD, removes marks and applies NFKC to every view; NFKD(NFKC(s)) = NFKD(s), so the NFKC before `_clean` is absorbed. The reviewer's witness (an escaped full-width key) is the fixture `r9-adopt-rv2-escaped-fullwidth-key` and is reported by the lint with and without the edit | `runs/equiv_RV2.txt`: views and rule names equal on 2742618 strings (census, fixtures, 200000 seeded strings, every code point inside and before a key); control needle ok |
 | LR2 (SECRET_NFKC off) | the same identity for the first view | `runs/equiv_LR2.txt`, same corpus, control needle ok |
 | RW2 (collision with a target id not refused) | every new id is `start + k` with `start` above the highest target id of the prefix, and a target key equal to a new id would match the prefix with the same number | `runs/equiv_RW2.txt`: `tools/equiv_rw2.py` runs the tool's own three lines on 200000 random cases, no collision; its control (`+ 0`) collides |
@@ -120,7 +120,7 @@ the normalization identity, for RW2 the arithmetic argument in the tool's docstr
 ## R. Landing reconciliation (F2, F3)
 
 | # | Member | Fix | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | a vehicle item that the target already holds (vehicle CON-339 = main CON-313) is minted again | `remint_ids.py plan --supersede VEHICLE=TARGET`: the vehicle id lands on the target item, no row is minted, every reference is rewritten | re-mint suite `--supersede` cases; mutants OR1 to OR4, OR14 |
 | R2 | a target text that names a vehicle id that will be re-bound by the landing (main CON-313 says "CON-339") | XREF-REBOUND and XREF-SUPERSEDED are refusals of the plan; `--annotate-foreign TID` appends a Foreign ids line to the target item that declares the named id foreign, and the refusal no longer applies | re-mint suite; mutants OR5, OR6, OR7, OR10, OR13, OR17 |
 | R3 | the vehicle's Duplicate check lines were written against the base, not the target | `--dup-resolution FILE`: one verdict per (vehicle item, target item) pair that shares a path; DISTINCT, DISTINCT-but-similar or UNDECIDED with a reason that names no id; the plan appends the landing checks to the Duplicate check line | re-mint suite; mutants OR8, OR9, OR11, OR15, OR16; `remint/dup_resolution_*.tsv` |

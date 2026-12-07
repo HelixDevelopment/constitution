@@ -1,7 +1,7 @@
 # check_mutation_anchors.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:31:00Z |

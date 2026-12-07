@@ -123,7 +123,7 @@ either JSON file was written (§11.4.201(7)(a)/§11.4.273).
 ## The 4 scenarios
 
 | Directory | Task-line clause | Kind | What the test does |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `rk_unchanged_today/` | "an unchanged source re-renders today" | control needle | `touch`es a real toy `source.md` (content byte-identical, sha256-verified before/after) and shows a REAL, non-`--check-only` invocation of the CURRENT `scripts/testing/sync_all_markdown_exports.sh` re-renders its already-rendered `.html`/`.pdf`/`.docx` siblings anyway (their mtimes bump again) — because today's freshness check is mtime-only (`[ "$md" -nt "$html" ]`), proven by grepping the real exporter's own source text. |
 | `rk_changed_all_four/` | "a changed source re-renders all four formats" | golden | Genuinely edits a toy `source.md`'s content (marker V1 → V2), and shows a REAL invocation of the CURRENT exporter regenerates ALL THREE sibling formats (`.html`/`.pdf`/`.docx`) — mtime-bumped AND content-updated (new marker present, old marker gone) — alongside the `.md` itself: the full §11.4.65 four-format set. |
 | `rk_stale_key_caught/` | "golden-bad: a twin whose source changed but whose key was not updated is caught by the freshness gate" | golden-bad | Genuinely edits `source.md` (V1 → V2) WITHOUT updating `key_v1.json` (which still records V1's key), then genuinely invokes the (today, absent) `render_keys.py check` against this stale pairing — real invocation, rc=127 today, self-flips GREEN (expected: `STALE` + non-zero exit) once T-C12 lands. |

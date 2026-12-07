@@ -1,7 +1,7 @@
 # Independent review: retest-failure-items vehicle (NEW-1..NEW-4)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-13 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -15,7 +15,7 @@
 - [Verdict](#verdict)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Artifact | rtfix_bundle.aUWK/retest_new1-4.bundle, sha256 4fc7f43c...b6da6fd (checked, matches) |
 | HEAD | a3b8564efea9e51e5fc5ed69e78628b1d8baba08, one commit on 02c109350ca2 |
 | Reviewer | Opus 5.5 subagent; effort not settable or readable on this dispatch path (§11.4.231(F.2)), so no effort is claimed |
@@ -27,7 +27,7 @@
 Clone setup: a `--shared` clone of idg3.Yabv/constitution, then a fetch of the bundle. The live checkout was not touched.
 
 | Run | Result |
-|---|---|
+| --- | --- |
 | shellcheck -S warning on the 11 changed .sh files | 0 warnings, the same as base for every file; `bash -n` passes on all of them, `dash -n` passes on the anchor test (#!/bin/sh) |
 | `run_full_suite.sh --verify-manifest` | census total=902, `RESULT: MANIFEST-OK` |
 | new regression test (its leg A runs the 7 edited units once, canon alone) | rc 0, 17/0 |
@@ -40,7 +40,7 @@ So in both directions of §11.4.201, today: a consumer that is missing the data 
 
 ## Reviewer-authored mutants (none of these were written by the author)
 | id | mutation | result |
-|---|---|---|
+| --- | --- | --- |
 | X1 | tool_deferral final `exit 77` -> `exit 0` (a SKIP reported as PASS) | **SURVIVES** the regression test (leg A accepts rc 0) |
 | X3 | verdict_cache probe forced to 0 (consumer FAIL hidden) | **SURVIVES** (leg A is canon-alone only) |
 | X4 | custody synthetic pair: no tamper | killed (NOT ok synthetic golden-good) |
@@ -52,7 +52,7 @@ So in both directions of §11.4.201, today: a consumer that is missing the data 
 
 ## Findings
 | # | layer / severity | finding | fix direction |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 | test-instrumentation / important | Leg A of test_consumer_layout_probe_retest_regression.sh accepts rc 0 OR 77 for every unit. A unit that skips the consumer checks but exits 0 (a SKIP counted as PASS, §11.4.1/§11.4.3) is not caught. X1 shows this for tool_deferral. Only token_stability has rc 77 pinned (B3). | Pin the expected rc for each unit in leg A (77 for the six skipping units, 0 for fc_timer_selftest), and add an X1-style paired mutant. |
 | F2 | test-instrumentation / important | The consumer-layout path (probe=1, data absent, so FAIL) is guarded only for the token_stability copy. The probe is pasted byte-identically into 6 files. A miswired or forced-0 probe in any other unit survives (X3; custody passes `$FC/tests`, golden_output inlines the probe in a compound condition). The consumer layout behaves correctly today; I checked it by hand, see above. | Add a consumer-layout leg for every unit (superproject fixture without data: rc not 0 and not 77, no SKIP), or put the probe in one shared library (F4) and test it there. |
 | F3 | test-instrumentation / minor | The two §11.4.201 guards of the anchor "another consumer" SKIP (`--is-shallow-repository = false`, and a HEAD exists) are not tested. X6 survives. A shallow clone of the real consumer whose visible history has no ATM commit would SKIP instead of FAIL if the guard regressed. | Add a C3 leg: a shallow superproject with no visible ATM commit must keep rc 1. |

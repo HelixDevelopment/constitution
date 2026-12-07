@@ -8,7 +8,7 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 ## Counts by Type × Status
 
 | Type | Status | Count |
-|---|---|---|
+| --- | --- | --- |
 | Bug | Fixed (→ Fixed.md) | 49 |
 | Bug | Obsolete (→ Fixed.md) | 1 |
 | Feature | Implemented (→ Fixed.md) | 4 |
@@ -19,7 +19,7 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 ## Items
 
 | # | Level | Status | Type | Fixed-In Tag(s) | One-line description | Reproduction | Investigation |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Low | Completed (→ Fixed.md) | Task | — | CON-008 — killpg N-2: gitlink with no recorded name falls to the HEAD rule (documented limit) | UNSET | UNSET |
 | 2 | Low | Completed (→ Fixed.md) | Task | — | CON-009 — atm1220 surviving reviewer mutants A, C, G, H, I (baseline_replay trusted parent) | UNSET | UNSET |
 | 3 | Low | Completed (→ Fixed.md) | Task | — | CON-011 — atm1220 N8: census SH_EXEMPT row trusts $BASH without proving it | UNSET | UNSET |

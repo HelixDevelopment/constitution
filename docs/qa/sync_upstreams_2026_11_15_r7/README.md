@@ -1,7 +1,7 @@
 # Sync-all-upstreams, review round 7 fixes (RV6-1 to RV6-6) — evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15 |
@@ -57,7 +57,7 @@ output is `class_inventory_marker_lifecycle_r6.txt` (6 marker calls). The r7 out
 `started` value).
 
 | Member | r6 | r7 | Proof |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | stop or deadline before the marker | marker written, never cleared | no marker | `refused_marker` (stop-before, deadline-before), unit `test_write_refused_now_is_runs_own_refusal` |
 | stop or deadline between the marker and `r.run` | marker left (reproduced by the reviewer) | marker cleared (`started` False) | `refused_marker` (stop-after, deadline-after) |
 | refused by the allow-list | marker left | cleared | unit `test_started_is_false_only_without_a_process` |

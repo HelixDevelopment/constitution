@@ -1,7 +1,7 @@
 # P5 — Documentation and Materials Audit (machine evidence)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:09:06Z |
@@ -35,7 +35,7 @@ Mission phase: **P5 DOCS** (`MISSION.md`). Anchor scope: §11.4.44 / §11.4.45 /
 ## 0. Verdict vocabulary used in this document (anti-bluff, §11.4.201)
 
 | Verdict | Meaning |
-|---|---|
+| --- | --- |
 | `PASS` | the gate RAN in this audit window and reported success **on a non-empty, control-proven scope** |
 | `FAIL` | the gate RAN and reported failure; the failing artefacts are named |
 | `PASS-VACUOUS` | the gate RAN and exited 0 **while asserting nothing** (its manifest is absent, so its declared scope is 0). This is **not** a PASS: an empty corpus is not a clean corpus (§11.4.201(6)). |
@@ -58,7 +58,7 @@ cross-checked by hand.
 ## 2. Per-obligation table
 
 | # | Obligation | Gate (ledger state) | Verdict | Evidence (command → measured output) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | §11.4.44 revision header on every IN-scope doc | `CM-DOC-REVISION-HEADER-PRESENT` (**DEFERRED**, `OWED-GATE-192`); enforcement tool `scripts/testing/doc_header_scaffold.py --check` | **FAIL** | `total=1835 compliant=1798 missing=5 offset=0 exempt-noh1=32 stale-exempt=0` → `VERDICT: FAIL (§11.4.44 debt remains: 5 document(s))`, exit 1. No commit-seam hook exists: `git config core.hooksPath` empty, `.git/hooks` active hooks = 0. |
 | 2 | §11.4.60 composite sync (every md twin fresh) | `cm_docs_composite_sync.sh` = `CM-DOCS-COMPOSITE-SYNC`, `CM-DOCS-EXPORT-SYNC`, `CM-ISSUES-SUMMARY-SYNC`, `CM-FIXED-SUMMARY-SYNC`, `CM-README-EXPORT-SYNC` (all **IMPLEMENTED**) | **PASS** | gate: `fixed-classes 6 present / 0 absent; Status fleet 2 file(s) · 9 check(s)` → PASS. Independent cross-check: 28 md↔sibling pairs on disk, **0 stale**; tracked siblings = 15 `.html`, 14 `.pdf`. |
 | 3 | §11.4.45 per-domain integration `Status.md` | `CM-AF-INTEGRATION-STATUS-DOCS` (**DEFERRED**, `OWED-GATE-192`) | **NOT-RUN** | `git ls-files | grep '/Status\(_Summary\)\?\.md$'` = **1 pair** (`docs/codegraph/Status.md`, `docs/codegraph/Status_Summary.md`). Coverage of the 21 components in `docs/services/CAPABILITY_MATRIX.md` by Status docs is therefore 1/21 and is **unmeasured by any gate**. |
@@ -87,7 +87,7 @@ Canon form is `**Revision:** N` + `**Last modified:** …Z` (bold). `total=1835,
 compliant=1798, missing=5`:
 
 | Document | Measured cause |
-|---|---|
+| --- | --- |
 | `docs/mission/v74/MISSION.md` | header written as **`Revision: 1`** (not bolded) → does not match `^\*\*Revision:\*\*`; same for its `Last modified:` line |
 | `docs/mission/v74/P1_prompt_archaeology.md` | same non-bold form (untracked, in flight) |
 | `docs/mission/v74/P2_danger_zones.md` | same non-bold form (untracked, in flight) |
@@ -108,7 +108,7 @@ no `docs/scripts/<name>.md`) — independently reproduced with the same
 exclusion fence (`fixtures|fixture|testdata|golden|third_party`):
 
 | Script | Missing artefact | Directory |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/gates/cm_covenant_114_303_propagation.sh` | `docs/scripts/cm_covenant_114_303_propagation.md` | gates |
 | `scripts/gates/cm_covenant_114_303_propagation_mutation_test.sh` | `docs/scripts/cm_covenant_114_303_propagation_mutation_test.md` | gates |
 | `scripts/gates/cm_pi_required_extensions_present_mutation_test.sh` | `docs/scripts/cm_pi_required_extensions_present_mutation_test.md` | gates |
@@ -169,7 +169,7 @@ rather than dead.
 ## 4. Obligations that are NOT-RUN (deferred gates) — never counted as PASS
 
 | Gate | Deferral | Obligation it would enforce |
-|---|---|---|
+| --- | --- | --- |
 | `CM-DOC-REVISION-HEADER-PRESENT` | `OWED-GATE-192` | §11.4.44 at the commit/build seam |
 | `CM-AF-INTEGRATION-STATUS-DOCS` | `OWED-GATE-192` | §11.4.45 per-domain Status docs |
 | `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS` | `OWED-GATE-192` | §11.4.56 parity |
@@ -211,7 +211,7 @@ instrument, not the corpus, was at fault.
 ### 5.2 Reachability moved during the window because the mission index landed concurrently
 
 | Time | Instrument | Result |
-|---|---|---|
+| --- | --- | --- |
 | ~21:50Z | `cm_doc_reachability.sh` | **FAIL** — 1 orphan (`docs/mission/v74/MISSION.md`) of 1964 in scope |
 | ~21:55Z | `doc_reachability_report.py --check` | **FAIL** — 5 orphans, all `docs/mission/v74/` (1968 in scope: it walks the disk and counted the 4 untracked phase docs) |
 | 22:08Z | `cm_doc_reachability.sh` | **PASS** — 1970 in scope, 1970 reached, **0 orphans** |

@@ -1,7 +1,7 @@
 # Provisional verification lines - User Guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-11-17 |
 | Last modified | 2026-11-17T20:00:00Z |
@@ -48,7 +48,7 @@ It prints one `FAIL <id> <status>: <reason>` line per refused item, then `CHECKE
 fail=F` and `VERDICT: PASS|FAIL|BLIND`.
 
 | Exit | Meaning |
-|---|---|
+| --- | --- |
 | 0 | PASS: every provisional item has one line that is a sentence of the grammar |
 | 1 | FAIL: the refused items are listed |
 | 2 | BLIND: the database cannot be read, or the parser or the reading table is missing; a zero proves nothing |
@@ -66,7 +66,7 @@ independent Markdown libraries confirm the result. Anything outside that set is 
 Round 10 adds three checks that run before the line rules, and one that reads the whole exported document:
 
 | Round 10 check | What it refuses |
-|---|---|
+| --- | --- |
 | THE BODY ALPHABET | Any character other than tab, LF, CR, printable ASCII and four extra characters (`—` U+2014, `§` U+00A7, `→` U+2192, `·` U+00B7), written directly or as a numeric character reference (`&#x7F;`, `&#xFDD0;`, `&#151;` and so on). Look-alike and invisible characters are refused this way as a class. The four extra characters are not letters, marks or controls and do not fold to a letter, digit or colon. Enumerated over all 1112064 code points: 100 are accepted, none outside this set (`docs/qa/rehearsal_v73_4_fix/r10/enum_alphabet.txt`). An emoji shortcode such as `:smile:` is refused because pandoc `gfm` shows it as an emoji. |
 | THE STRUCTURE BOUND | More than 8 container markers (`>`, list markers) on one line, more than 6 open `[` in one paragraph, or more than the per-character count bounds. pandoc `markdown` takes time exponential in open `[` (8 open: 0.4 s, 16 open: 9.7 s, 32 open: over 60 s). Every pattern at its bound in a 65 KB body was read in at most 2.34 s on this host (`bound_timing.txt`). This is a measurement on one host, not a proven bound. |
 | THE END OF THE BODY | The body followed by a blank line and a probe paragraph must show the probe as its own paragraph to every reader. A body that leaves a fence, comment, HTML block or raw HTML element open is refused. |
@@ -75,7 +75,7 @@ Round 10 adds three checks that run before the line rules, and one that reads th
 **The body** (these hold before any reader runs):
 
 | Body holds | Why it is refused |
-|---|---|
+| --- | --- |
 | More than 65536 bytes (64 KiB) | The readers need about 17 seconds per MiB; the longest real body is 13433 bytes. |
 | A run of more than 512 characters with no space, tab or line break | pandoc `gfm` slows down sharply on one long unbroken run (4000 characters took 6.7 seconds); the longest real run is 179. |
 | A CR that is not followed by LF | pandoc does not end a line at a lone CR, markdown-it does, so the two readers disagree. |
@@ -87,7 +87,7 @@ Round 10 adds three checks that run before the line rules, and one that reads th
 **The line** (the one line that starts with `**Verification:** provisional`):
 
 | Rule | Why |
-|---|---|
+| --- | --- |
 | It is at most 4096 characters long | Checked before any reader runs. |
 | It starts at column 0, not indented, not in a quote or a list item | Otherwise a reader puts it in a code block, a quote or a list. |
 | The line above it is blank (or it is the first line), and the line below it is blank (or it is the last line) | Otherwise a reader may join it to the text next to it into one paragraph, or read the two lines as one construct (a table, a heading, a list). Add a blank line. |
@@ -119,7 +119,7 @@ destination or the title of a link definition elsewhere in the body can change w
 does not exempt code spans. That is a deliberate false refusal. Two ways that are accepted:
 
 | Refused | Accepted |
-|---|---|
+| --- | --- |
 | ``run the job for <name> first`` | `run the job for NAME first` |
 | ``run the job for `<name>` first`` | a ```` ```text ```` fence at column 0 that holds the placeholder, closed by ```` ``` ```` |
 

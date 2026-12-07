@@ -1,7 +1,7 @@
 # cm_hub_engine_no_ownorg_nesting_mutation_test.sh — the §1.1 proof that a hub engine nests no own-org repository, with SKIP distinguished from PASS
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:20:00Z |

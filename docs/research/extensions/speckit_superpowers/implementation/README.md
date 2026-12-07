@@ -50,7 +50,7 @@ This documentation defines the **Helix Constitution–Powered SpecKit–Superpow
 Modern software development with LLM-assisted agents suffers from four structural problems:
 
 | Problem | Manifestation | Root Cause |
-|---------|--------------|------------|
+| --- | --- | --- |
 | **Context fragmentation** | Each tool (specifier, planner, coder, reviewer) runs in its own silo; no shared understanding of what is being built | No canonical bridge between specification artifacts and execution tools |
 | **Discipline drift** | Specifications written but never consulted during implementation; plans that do not reflect reality; "fix it later" culture | No mechanical enforcement that the spec *governs* the work |
 | **Inference latency & cost** | Centralized LLM APIs introduce round-trip latency, rate limits, and per-token billing that blocks autonomous-loops | No local-first distributed inference pipeline |
@@ -105,7 +105,7 @@ machinery**. Every responsibility the original design assigned to the phantom MC
 server has a real owner among the other six layers:
 
 | Original claimed L5 responsibility | Actual owner |
-|---|---|
+| --- | --- |
 | Skill contract exposure (the `superbridge_*` tool list) | Claude Code's own native skill system (`superpowers:*` skills, loaded directly — no MCP indirection needed) |
 | Task decomposition / dispatch loop | `speckit-tasks` (Layer 2), via SuperSpec's (Layer 3) template/preset resolution |
 | Subagent execution of an individual task | Claude Code's native `Agent` tool — a genuine dispatched, isolated-context subagent (§11.4.20/§11.4.70) |
@@ -295,7 +295,7 @@ above), not a live layer with a health verdict.
 The physical development machine running the CLI agent, git repositories, container runtime, MCP servers, and the local Helix LLM Gateway instance.
 
 | Component | Specification | Role |
-|-----------|--------------|------|
+| --- | --- | --- |
 | **CPU** | AMD Threadripper 64-core (128 threads) | Parallel subagent execution (§11.4.70/.103), AOSP builds, multi-track development |
 | **RAM** | 256 GB DDR5 ECC (384 GB peak per §12.6 ceiling) | Bounded by §12.6 60% memory budget; `bounded_run` enforced |
 | **GPU** | NVIDIA RTX A6000 32 GB VRAM | Local inference for Helix LLM Gateway; offloads smaller models |
@@ -310,7 +310,7 @@ The physical development machine running the CLI agent, git repositories, contai
 The canonical [Spec-Kit](https://github.com/github/spec-kit) SDD toolkit, extended by the Helix Constitution. This is the **source of truth** for what is being built and how.
 
 | Phase | Tool | Input | Output | Constitutional Binding |
-|-------|------|-------|--------|------------------------|
+| --- | --- | --- | --- | --- |
 | **Constitution** | `speckit-constitution` | Project principles, invariants | Constitution file with mandates and enforcement points | §11.4 (anti-bluff covenant), §11.4.6 (no-guessing), §11.4.10 (credentials), §11.4.75 (mechanical enforcement), §11.4.65 (documentation exports) |
 | **Specify** | `speckit-specify` | Natural-language feature description | `spec.md` with acceptance criteria, edge cases, topology constraints | §11.4.91 (≥6-word/≥40-char clear meaning), §11.4.146 (reproduce-first test workflow) |
 | **Plan** | `speckit-plan` | `spec.md` + `constitution.md` | `plan.md` with architecture, data-model, research citations, contract definitions | §11.4.8 (deep-web-research citation), §11.4.99 (latest authoritative sources), §11.4.150 (multi-angle research pass) |
@@ -327,7 +327,7 @@ The canonical [Spec-Kit](https://github.com/github/spec-kit) SDD toolkit, extend
 The [SuperSpec](https://github.com/WangX0111/superspec) bridge sits between Spec-Kit's governance artifacts and the execution layer. It translates `spec.md` / `plan.md` / `tasks.md` into structured workflows that can be dispatched to subagents.
 
 | Command | Purpose | Input | Output |
-|---------|---------|-------|--------|
+| --- | --- | --- | --- |
 | `superspec status` | Capture current project context snapshot | All `.md` artifacts + git state | Structured context JSON fed to every subagent dispatch |
 | `superspec brainstorm` | Generate solution approaches | `spec.md` + `plan.md` + constitution | Ranked solution alternatives with trade-offs |
 | `superspec tasks` | Nano-task decomposition DAG | `spec.md` + `plan.md` + `tasks.md` | Sub-100-line tasks with file-scope manifests per §11.4.58 |
@@ -346,7 +346,7 @@ The [SuperSpec](https://github.com/WangX0111/superspec) bridge sits between Spec
 The [SuperB](https://speckit-community.github.io/extensions/superb) extension enforces Spec-Kit discipline mechanically — no implementation proceeds past any gate that fails its §11.4.107(10) golden-good/golden-bad self-validation.
 
 | Gate | When It Fires | What It Checks | Pass Condition |
-|------|--------------|----------------|----------------|
+| --- | --- | --- | --- |
 | `superb check` | Pre-specify, pre-plan, pre-implement | Constitution invariants, spec completeness, plan consistency | All `CM-*` gates GREEN |
 | `superb brainstorm` | After `speckit-plan`, before `speckit-tasks` | Solution design covers all acceptance criteria, cites research, enumerates alternatives | Zero unexamined acceptance criteria |
 | `superb implementation-gate` | Before `superspec execute` dispatches any subagent | RED test exists per nano-task, file-scope manifests declared, pre-build gates wired | All RED tests parse with `sh -n` / `bash -n` per §11.4.67 |
@@ -375,7 +375,7 @@ The [SuperB](https://speckit-community.github.io/extensions/superb) extension en
 An MCP (Model Context Protocol) server that would have exposed the Superpowers skill suite as tool-callable endpoints consumable by any MCP-compatible CLI agent — as originally designed, never implemented.
 
 | Tool | Superpowers Skill | Contract |
-|------|------------------|----------|
+| --- | --- | --- |
 | `superbridge_brainstorm` | `superpowers:brainstorming` | Input: problem statement + constraints. Output: ranked alternatives with evidence per §11.4.69. |
 | `superbridge_debug` | `superpowers:systematic-debugging` | Input: failure evidence (logcat, tombstone, crash dump). Output: `file:line` root cause + blast radius. |
 | `superbridge_review` | `superpowers:executing-code-review` | Input: diff + context. Output: findings classified (BLOCKING/WARNING/NIT) per §11.4.134. |
@@ -399,7 +399,7 @@ An MCP (Model Context Protocol) server that would have exposed the Superpowers s
 The [Helix LLM](https://github.com/HelixDevelopment/helix_llm) distributed inference system provides **local-first, zero-cost-per-token** inference powering the entire bridge pipeline.
 
 | Component | Role | Technology |
-|-----------|------|-----------|
+| --- | --- | --- |
 | **Gateway** | API router, load-balancer, fallback-orchestrator, rate-limit manager | Go HTTP server with RPC client pool; routes to local instance first, then remote cluster nodes |
 | **Brain** | Planner (task decomposition), reasoner (systematic debugging per §11.4.102), prompt-optimizer (constitution-aware system prompts) | Helix LLM model loaded via `llama.cpp`; prompt templates keyed to skill |
 | **Knowledge** | RAG (Retrieval-Augmented Generation) with vector embeddings of all project specs, plans, constitution, and codebase | `llama.cpp` embedding endpoint + `chromadb` / `qdrant` vector store |
@@ -428,7 +428,7 @@ Request arrives at Gateway
 A pool of machines running `llama.cpp` in RPC-server mode, providing horizontally-scalable inference capacity.
 
 | Node Type | Hardware | Role | Typical Model Assignment |
-|-----------|---------|------|-------------------------|
+| --- | --- | --- | --- |
 | **GPU Node** | ≥1 × RTX 4090 / A6000 / H100 | High-throughput batch inference | Fable (32B+), Opus (large models) |
 | **CPU Node** | ≥64-core, ≥128 GB RAM | Inference for smaller models, RAG embedding generation | Helix-local (7-13B), embeddings |
 | **Edge Node** | Orange Pi 5 Max / RK3588 (16 GB) | Inference at the edge for on-device agents | Tiny (1-3B) models for on-device classification |
@@ -595,7 +595,7 @@ Step 5 — Merge gate (§11.4.41):
 ## Document Index
 
 | Document | Path | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | **Architecture Deep Dive** | `01_architecture/` | Detailed layer-by-layer architecture with component diagrams, interface definitions, and contract specifications |
 | **SpecKit Extensions** | `02_extensions/` | Custom Spec-Kit skill extensions (`speckit-superpowers-bridge-*`), manifest definitions, extension installation guide |
 | **Helix LLM Integration** | `03_helix_llm/` | Gateway configuration, Brain prompt templates, Knowledge RAG pipeline, Agents orchestration engine, llama.cpp RPC backend setup |
@@ -630,7 +630,7 @@ directory, linked below (§11.4.212 README-reachability):
 ### Prerequisites
 
 | Requirement | Minimum | Verified Command |
-|-------------|---------|-----------------|
+| --- | --- | --- |
 | Git | 2.40+ | `git --version` |
 | Podman | 4.0+ (rootless) | `podman info \| grep rootless` |
 | Python | 3.11+ | `python3 --version` |
@@ -757,7 +757,7 @@ grep "<feature-slug>" docs/Fixed.md
 > struck and replaced.
 
 | Decision | Rationale |
-|----------|----------|
+| --- | --- |
 | **Governance (L2) separate from Orchestration (L3)** | Spec-Kit artifacts are static documents; SuperSpec interprets them. Separating lets Spec-Kit evolve independently and lets SuperSpec adapt to different CLI-agent tool shapes without touching governance files. |
 | **Orchestration (L3) separate from execution (Claude Code's own skill/subagent machinery)** | SuperSpec manages workflows; individual nano-task execution is carried out by dispatched Claude Code subagents (§11.4.20/§11.4.70), not by a separate MCP server layer. A new Superpowers skill is available to every subagent directly — no intermediary tool-contract server to update. |
 | **Discipline (L4) is its own layer, not a sub-component of Orchestration** | SuperB's enforcement is adversarial — it MUST refuse work that passes orchestration but fails constitutional invariants. Embedding it in SuperSpec would create the self-review blind spot (§11.4.70). |
@@ -805,7 +805,7 @@ A new constitutional mandate added to the submodule takes effect in every consum
 ## Constitutional Mandates Applied
 
 | Mandate | How the Bridge Applies It |
-|---------|--------------------------|
+| --- | --- |
 | **§11.4** (anti-bluff covenant) | Every gate, review, and verdict carries captured physical evidence (§11.4.5) keyed to a §11.4.69 feature class. No metadata-only PASS, no config-only PASS, no absence-of-error PASS. |
 | **§11.4.6** (no-guessing mandate) | Every verdict cites a `file:line` or a captured-evidence path. The bridge's decomposer, reviewer, and debugger all refuse to emit `likely`/`probably`/`maybe`/`seems` in any formal output. |
 | **§11.4.10** (credentials-handling) | API keys, tokens, and passwords never appear in tracked files. The `.env.example` template documents required env vars; real values live in git-ignored `.env` files (`chmod 600`). The `pre-commit` hook scans staged files for credential patterns and refuses the commit. |
@@ -898,7 +898,7 @@ constitution/docs/research/extensions/speckit_superpowers/implementation/
 ## References
 
 | # | Title | URL | Relevance |
-|---|-------|-----|-----------|
+| --- | --- | --- | --- |
 | 1 | **Spec-Kit** (SDD toolkit) | https://github.com/github/spec-kit | Spec-Kit core: specify, plan, tasks, implement lifecycle |
 | 2 | **Superpowers** (agent skills) | https://github.com/obra/superpowers | 15+ agent skills: brainstorming, TDD, debugging, code review, refactoring, documentation |
 | 3 | **SuperSpec** (SpecKit-Superpowers bridge) | https://github.com/WangX0111/superspec | Bridge orchestration: status, brainstorm, tasks, execute, review |

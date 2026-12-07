@@ -1,7 +1,7 @@
 # CON-046 round 14: erratum to the round-13 evidence (append-only)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -11,7 +11,7 @@ follows that: no file under `r13_runs/` or an earlier `rN_runs/` is changed. Eac
 statement, what was wrong with it, and where the round-14 evidence is.
 
 | # | Round-13 statement (where) | Correction | Round-14 evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | E1 | AUTHCF / AUTHCO / AUTHCN prove the category-C check (`r13_runs/README.md` item 4) | They place the character inside the name, never at position 0 or at the end. The reviewer mutant RVR13-04 (`for c in a` becomes `for c in a[1:]`) survived and waived `<U+E000>release-mgr` (R13-1). | AUTHPOS14 fixtures (12 code points: Cc, Cf, Co, Cn, at the start, middle and end); `catpos/catpos_new.txt` (22 per-position and off-by-one variants, all killed by AUTHPOS14 alone; `a.strip()` is equivalent and proven) |
 | E2 | The caseless skeleton refuses every confusable spelling of the producer (gate header, round 13) | `AIex` (capital I) is not refused for `Alex`: casefold makes `I` into `i` before the table can map it to `l`. 165 single-code-point skeleton classes were split by the caseless form alone (R13-2). | The case-preserving skeleton e is compared beside f (union); `caseconf14.txt` (0 split classes), `falseref14.txt` (+12 refusals of 38781 distinct name pairs, 0.0309%); fixtures CASE14, QNFD14, FTWIN14 |
 | E3 | An authoriser whose skeleton is empty (267 non-C code points) is refused (gate header, round 13) | U+2800 BRAILLE PATTERN BLANK (So) renders blank but had a non-empty skeleton, so `milos` + U+2800 was waived and an authoriser of U+2800 alone was accepted (R13-3). | The gate maps U+2800 to nothing and refuses a whitespace-only skeleton; `catpos/blank_census.txt` (268 code points); fixture BRAILLE14. Other visible-blank glyphs are an OPEN operator question (gate header). |

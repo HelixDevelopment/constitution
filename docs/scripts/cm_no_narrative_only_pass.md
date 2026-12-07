@@ -1,7 +1,7 @@
 # cm_no_narrative_only_pass.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T19:18:50Z |

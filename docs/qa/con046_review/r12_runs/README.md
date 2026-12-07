@@ -1,7 +1,7 @@
 # CON-046 round 12: fixer evidence
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-046, PROVISIONAL, gate-logic class (§11.4.289(C)(2)); no live or verified claim |
 | Review fixed | `review_con046_r11.md` (sha256 `1a537247…`), findings F1 to F5 |
 | Source commit | `892aa4ea` (parent `ce139483`); the evidence commit follows it |
@@ -57,7 +57,7 @@ The four bash `=~` bracket ranges (`[A-Z]`, `[A-Z0-9]`, `[0-9]`) are collation-d
 `locale_probe.py` against the real gate, three runs, identical (`locale_probe_run[123].txt`):
 
 | case | C.UTF-8 rc | en_US.UTF-8 rc |
-|---|---|---|
+| --- | --- | --- |
 | item `CON-046` (control) | 0 | 0 |
 | item `CON-²³¹` (superscript digits) | 1 | **0** (waived) |
 | `item_prefix=AB` (control) | 0 | 0 |
@@ -103,7 +103,7 @@ Each of the three runs ended with:
 - `member ledger current: 141 generated members, 141 viable`.
 
 | run | start | end | pids.peak | pids.events |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | 10:36:34 | 12:18:35 | 48 | 0 |
 | 2 | 12:18:35 | 13:56:42 | 47 | 0 |
 | 3 | 13:56:42 | 15:23:33 | 43 | 0 |
@@ -116,7 +116,7 @@ three runs: `82860cba…`.
 `tools/drive12.sh` ran with MUT_JOBS 6 and TasksMax 2000. Its 1.5x guard takes no input passed by hand.
 
 | screen | start | end | result | pids.peak |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | 10:41:34 | 15:32:26 | 498 entries (496 mutants + 2 self-tests): killed 470, survived 0, equivalent-with-proof 26, inconclusive 0, rc 0 | 66 |
 | 2 | 15:32:26 | 19:35:10 | same counts, rc 0 | 64 |
 | 3 | not run | - | REFUSED by the guard at 19:35:10: 15,590 s were left, and 1.5 x 17,452 s were needed | - |

@@ -1,7 +1,7 @@
 # Reporting Directives FAQ — no config, a refused `--kind issue`, why a tracker SKIPs, and why exit 0 is not "everything mirrored"
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T20:59:06Z |
@@ -204,7 +204,7 @@ No. Three different directions, three different engines, and confusing them prod
 items:
 
 | Direction | Engine | Anchor |
-|---|---|---|
+| --- | --- | --- |
 | a report → a tracked item | **this engine** (`scripts/reporting/`) | §11.4.202 |
 | GitHub Issues → tracked items | `scripts/issue_sync/` import direction | §11.4.296 |
 | tracked items → upstream Issues | `scripts/issue_sync/` mirror direction | §11.4.300 |

@@ -1,7 +1,7 @@
 # ext_engine.py — implementation of the constitution extension engine
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T09:50:00Z |

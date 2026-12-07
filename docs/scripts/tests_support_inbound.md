@@ -1,7 +1,7 @@
 # `tests_support_inbound.py` — the inbound test double
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:25:00Z |

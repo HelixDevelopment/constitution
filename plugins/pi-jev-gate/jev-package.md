@@ -1,7 +1,7 @@
 # pi decision-layer integration (§11.4.280)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T23:06:35Z |

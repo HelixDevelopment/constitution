@@ -1,7 +1,7 @@
 # pointer_carrier.sh — the fence-aware §11.4.35 pointer-inheritance predicate
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T05:42:00Z |

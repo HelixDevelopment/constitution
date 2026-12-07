@@ -1,7 +1,7 @@
 # Optimization plan (progressive disclosure)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-10-18 |
 | Last modified | 2026-10-19T10:41:45Z |
@@ -20,7 +20,7 @@ its baseline; the split artifacts are generated from it.
 ## Phases and acceptance criteria
 
 | Phase | Deliverable | Acceptance (deterministic) | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 — Baseline | anchor + consumer inventory, hashes | `validate_structure.py` PASS | DONE |
 | 1 — Generator | `generate_split.py` → `catalog.json` + `rules_manifest.json` + `rules/` | `--check` byte-identical on re-run | DONE (289 anchors) |
 | 1 — Lean core | `core.md` | ≤3000 tokens, byte-stable prefix | DONE (999 tokens) |
@@ -39,7 +39,7 @@ exactly: only `Constitution.md` is used; the generated layer is ignored.
 ## Owners
 
 | Area | Owner |
-|---|---|
+| --- | --- |
 | generator + catalog | constitution maintainer |
 | validators + mutations | QA / anti-bluff reviewer |
 | consumer integration | consuming project |

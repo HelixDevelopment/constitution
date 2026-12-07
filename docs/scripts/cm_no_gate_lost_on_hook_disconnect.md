@@ -1,7 +1,7 @@
 # cm_no_gate_lost_on_hook_disconnect.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T20:59:50Z |

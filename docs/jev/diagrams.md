@@ -1,7 +1,7 @@
 # Jev Decision Layer — Diagrams
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-10-23 |
 | Last modified | 2026-12-05T01:15:48Z |

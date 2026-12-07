@@ -1,7 +1,7 @@
 # cm_unchecked_throwing_call_ratchet_mutation_test — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T20:10:48Z |

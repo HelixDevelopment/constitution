@@ -4,7 +4,7 @@
 **Last modified:** 2026-12-04T16:22:02Z
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Document | `docs/label-sync/CONTRACT.md` |
 | Created | 2026-10-12 |
 | Status | CORE implemented and tested on branch `feature/label-sync` (local, unpushed) |
@@ -44,7 +44,7 @@ left alone because a concurrent writer may own them. Tests MUST set
 `LABEL_SYNC_DIR` to a temp dir.
 
 | File | Writer | Semantics |
-|---|---|---|
+| --- | --- | --- |
 | `events.jsonl` | any (under flock) | Append-only SOURCE OF TRUTH from `base.json` onward. One JSON `Event` per line, `seq` strictly increasing. Compacted (§1.2). |
 | `base.json` | compaction (under flock) | Authoritative folded state at `seq = B`; the log holds `B+1..head`. Absent until the first compaction (B = 0). |
 | `fold.json` | any (under flock) | INTERNAL cache: declared state at head + `index{ino,off,events,base_seq}` locating it in `events.jsonl`, so readers parse only newer events. Rebuildable; do not read. |
@@ -139,7 +139,7 @@ re-implement resolution; they print `label`.
 `{"seq":N,"ts":RFC3339,"type":T, ...}` where `type` is:
 
 | type | payload | effect |
-|---|---|---|
+| --- | --- | --- |
 | `register` | `entity` | create/replace entity (started_at kept). Writes ONLY that entity — bindings are derived (§4) |
 | `update` | `id`, `patch` (string map) | change only the keys given; an EMPTY value clears a field (`labelctl update --clear k1,k2`). Keys: `parent_id session_id pid pid_start host cwd track branch alias model effort follow_active source state kind` |
 | `heartbeat` | `id` [`patch`] | `updated_at=now`; `unknown`→`running` unless `state` given |

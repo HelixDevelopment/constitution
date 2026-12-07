@@ -1,7 +1,7 @@
 # Tracker-intake vehicle, round 9: evidence pack
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T21:35:00Z |
@@ -26,7 +26,7 @@
 ## Findings, one by one
 
 | Finding | RED (on the broken artifact) | Fix | GREEN |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 secret class not closed (lint) | `red/probe_r9_on_v8.txt`: 36 of the reviewer's 50 shapes missed, 4 of 20 lookalikes reported; `red/census_r9_on_v8.txt`: the round-9 census on the round-8 lint | structural (section 11.4.276(E)): extractors yield a key token, one classifier `key_tier()` decides its tier from its words; marks, invisible fillers, a Latin-by-name fold and up to three decoding layers (escapes, octal, percent, HTML entities, joined literals) in the front end; the class is enumerated in `class_inventory.md` (L17 to L35) | `runs/probe_r9_on_v9.txt`: 0 of 50 missed, 0 of 20 reported; census and shapes below |
 | F1 secret class not closed (independent scan) | `red/probe_scan_r9_on_v8.txt`: 22 of 50 missed; `red/leak_scan_test_before_glued.txt`, `red/leak_scan_test_before_onelfix.txt`: shared rows the scan missed; `red/leak_scan_mutations_stale.txt`: 10 scan mutants stale | the scan reads the widened class again in its own way (it imports nothing from the lint); its mutation harness is remapped and extended (`class_inventory.md` L35) | `runs/probe_scan_r9_on_v9.txt`: 0 of 50 missed; `runs/leak_scan_test_*.txt`, `runs/leak_scan_mutations_*.txt` |
 | F2 CON-339 minted again, CON-313's text rebound | the review's landing: vehicle CON-339 landed as an open duplicate of CON-313; CON-313 kept "CON-339" | `remint_ids.py plan --supersede CON-339=CON-313` (no row minted, references rewritten), `--annotate-foreign CON-313` (a Foreign ids line), refusals XREF-REBOUND and XREF-SUPERSEDED | `remint/main_*/plan.txt`, `verify.txt`; `landed_touched_lint.txt`: the CON-339 cross-reference finding is REMOVED, nothing NEW |
@@ -37,7 +37,7 @@
 ## Tests and mutants
 
 | Suite or harness | Result |
-|---|---|
+| --- | --- |
 | `tests/workable_items/test_intake_lint.sh` | pass=372 fail=0 |
 | `tests/workable_items/test_remint_ids.sh` | pass=518 fail=0 (5 cases added for OR1, OR11, OR12, OR14) |
 | `tests/workable_items/test_remint_branch_sweep.sh` | pass=42 fail=0 |
@@ -85,7 +85,7 @@ Each target: `runs/simulate_landing_main_<rev>.txt` and `remint/main_<rev>/`. In
 `--supersede CON-339=CON-313 --annotate-foreign CON-313 --dup-resolution remint/dup_resolution_<rev>.tsv`.
 
 | Target | Plan | Replay | Verify | Facts | Validate | Landed own items | Target items the landing writes |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | `584c287e` | REPLAY own=46 steps=70 conflicts=0 refusals=0, CON-315 to CON-359 | APPLIED 70 | PASS items=49 mismatches=0 known=46 | PASS 5 | OK 324 items | PASS selected=45 findings=0 | CON-313: landed=11 target=12 NEW=0 REMOVED=1 |
 | `2031bc05` | the same, CON-388 to CON-432 | APPLIED 70 | PASS items=49 mismatches=0 known=46 | PASS 5 | OK 397 items | PASS selected=45 findings=0 | CON-313: landed=12 target=13 NEW=0 REMOVED=1 |
 | `bcac0882` | the same, CON-401 to CON-445 | APPLIED 70 | PASS items=49 mismatches=0 known=46 | PASS 5 | OK 410 items | PASS selected=45 findings=0 | CON-313: landed=18 target=19 NEW=0 REMOVED=1 |
@@ -154,7 +154,7 @@ Drafts for tracked items, not filed by this round:
 ## Files
 
 | Path | What |
-|---|---|
+| --- | --- |
 | `class_inventory.md` | the class (L17 to L35), the boundary, the mutants (V), the equivalent mutants (E), the landing reconciliation (R) |
 | `red/` | RED runs on the round-8 lint and on the scan before its fixes |
 | `runs/` | suites three times, mutation runs, equivalence evidence, probes, census, leak scans, landing simulations, long-line timing |

@@ -1,7 +1,7 @@
 # Release log — helixcode-v1.1.0
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |

@@ -1,7 +1,7 @@
 # cm_universal_markdown_export_sync.sh — CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC gate user guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -71,7 +71,7 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND · `3` SKIP · `64` usage.
 ## Environment variables
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `CM_EXPORT_ROOT` | git top-level of `$PWD`, else the tree above the script | project root |
 | `CM_EXPORT_SCOPE` | `docs/Issues.md docs/Issues_Summary.md docs/Fixed.md docs/Fixed_Summary.md docs/CONTINUATION.md README.md` | in-scope documents that MUST carry every format |
 | `CM_EXPORT_FORMATS` | `html pdf` | render extensions |

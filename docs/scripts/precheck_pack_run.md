@@ -1,7 +1,7 @@
 # precheck_pack_run.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T07:21:00Z |

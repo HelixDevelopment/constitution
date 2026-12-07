@@ -28,7 +28,7 @@ and SpecKit installation so all subsequent phases build on a solid foundation._
 ### Week 1 — Environment & LLM Setup
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Provision Helix LLM API access — obtain API key, endpoint, rate limits | Ops | API credentials in `.env` |
 | Mon | Install `node >=18`, `bash >=5`, `jq`, `ripgrep`, `graphviz` on all hosts | Ops | Verified `command -v` for each tool |
 | Tue | Clone `helix-nano-bridge` template repo, scaffold directory structure | Dev | `tree constitution/submodules/helix-nano-bridge/` |
@@ -42,7 +42,7 @@ and SpecKit installation so all subsequent phases build on a solid foundation._
 ### Week 2 — Constitution Integration
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Study `constitution/Constitution.md` §11.4.27 (HelixQA), §11.4.43 (TDD), §11.4.115 (RED/GREEN) | Dev | Notes in `docs/research/constitution_audit.md` |
 | Tue | Map every SpecKit extension hook to the corresponding Constitution §-letter | Dev | Traceability matrix `docs/research/speckit_constitution_map.md` |
 | Tue | Write `CM-HELIX-NANO-BRIDGE-EXTENSION-EXISTS` pre-build gate | Dev | Gate in `pre_build_verification.sh` |
@@ -54,7 +54,7 @@ and SpecKit installation so all subsequent phases build on a solid foundation._
 ### Week 3 — MCP Server Deployment
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Scaffold `superbridge-mcp` TypeScript project: `package.json`, `tsconfig.json`, `src/index.ts` | Dev | `npm install && npm run build` succeeds |
 | Tue | Implement `execute_tdd_cycle` tool with RED→GREEN→VERIFY pipeline | Dev | Integration test: mocked TDD cycle exits correctly |
 | Wed | Implement `verify_anti_bluff` tool — evidence file parsing + pattern matching | Dev | Unit tests for golden-good / golden-bad inputs |
@@ -65,7 +65,7 @@ and SpecKit installation so all subsequent phases build on a solid foundation._
 ### Week 4 — SpecKit Installation & Smoke Test
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Install SpecKit CLI: `specify --version` resolves | Dev | `specify --version` ≥ 2.0.0 |
 | Tue | Install SpecKit extensions: `superb`, `helix-nano-bridge` (skeleton) | Dev | `specify extension list` shows both |
 | Tue | Create skeleton `extension.yml` with all 5 commands registered | Dev | `specify helix-nano-bridge --help` prints usage |
@@ -111,7 +111,7 @@ TDD execution pipeline, and anti-bluff oracle — the core intellectual property
 ### Week 5 — Nano-Task Schema & Decompose Command
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Define `nano-tasks.json` JSON Schema (JSON Schema draft-2020-12) | Dev | `spec/nano-tasks.schema.json` — validates with `ajv` |
 | Tue | Implement `nano_decompose_task()` in `lib/nano_bridge_common.sh` | Dev | Parses tasks.md → extracts files/symbols |
 | Wed | Implement `nano_build_dependency_dag()` — adjacency list from plan.md | Dev | DAG builder with test coverage |
@@ -122,7 +122,7 @@ TDD execution pipeline, and anti-bluff oracle — the core intellectual property
 ### Week 6 — DAG Engine & Phase Assignment
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Implement `nano_assign_phases()` — level-order grouping | Dev | Tasks assigned to phases, no file collisions in same phase |
 | Tue | Implement critical path computation — longest path in DAG | Dev | `nano-tasks.json` includes `critical_path_length` |
 | Wed | Implement `nano_generate_mermaid()` / `nano_generate_dot()` | Dev | Mermaid and DOT output renderable in tools |
@@ -133,7 +133,7 @@ TDD execution pipeline, and anti-bluff oracle — the core intellectual property
 ### Week 7 — TDD Execution Engine
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Implement `nano_execute_single_task()` — RED→GREEN→VERIFY cycle | Dev | Core execution loop |
 | Tue | Implement RED phase: run test, assert FAIL, capture evidence | Dev | `RED_<timestamp>.log` with exit code ≠ 0 |
 | Wed | Implement GREEN phase: run test, assert PASS, 3-iteration consistency | Dev | `GREEN_<timestamp>.log` with exit code = 0, all 3 identical |
@@ -144,7 +144,7 @@ TDD execution pipeline, and anti-bluff oracle — the core intellectual property
 ### Week 8 — Unit Tests & Anti-Bluff Oracle
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Write unit tests for `nano_decompose_task()` — 10+ test cases | Dev | 100% pass rate |
 | Tue | Write unit tests for `nano_build_dependency_dag()` — cycle/no-cycle/multi-dep | Dev | 100% pass rate |
 | Wed | Write unit tests for `nano_execute_single_task()` — RED-fail/GREEN-pass/verify | Dev | 100% pass rate |
@@ -187,7 +187,7 @@ full pipeline works from `tasks.md` to verified implementation._
 ### Week 9 — MCP Server Completion
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Complete `execute_tdd_cycle` tool — full RED→GREEN→VERIFY with evidence capture | Dev | Tool returns structured PASS/FAIL verdict |
 | Tue | Complete `verify_anti_bluff` tool — expected/forbidden pattern matching | Dev | Tool catches golden-bad inputs |
 | Wed | Complete `nano_task_decompose` tool — calls bash library via `exec` | Dev | Tool produces valid `nano-tasks.json` |
@@ -198,7 +198,7 @@ full pipeline works from `tasks.md` to verified implementation._
 ### Week 10 — SuperB Integration
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Map `superb` 7-command workflow to `helix-nano-bridge` 5 commands | Dev | `superb/integrations/helix-nano-bridge.yaml` |
 | Tue | Wire `superb:plan` → `decompose`, `superb:implement` → `execute` | Dev | SpecKit hooks fire correctly |
 | Wed | Implement `implementation-gate.js` — 7 checks before execution | Dev | `node implementation-gate.js <feature_dir>` |
@@ -209,7 +209,7 @@ full pipeline works from `tasks.md` to verified implementation._
 ### Week 11 — E2E Tests
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Create test feature: `specify feature new e2e-nano-test` with 3 tasks | Dev | `tasks.md` with 3 tasks, 5 dependencies |
 | Tue | Run full pipeline: `tasks.md` → decompose → execute → graph → status | QA | 100% GREEN, evidence captured for all nano-tasks |
 | Wed | Inject a bug: modify a RED test to pass when it should fail → verify gate BLOCKS | QA | Gate exit 2, `FAIL` verdict recorded |
@@ -220,7 +220,7 @@ full pipeline works from `tasks.md` to verified implementation._
 ### Week 12 — Completion & Polish
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Write user documentation: `docs/guides/HELIX_NANO_BRIDGE_USER_GUIDE.md` | Dev | Complete user guide, exported to HTML+PDF+DOCX |
 | Tue | Write installation guide: `docs/guides/HELIX_NANO_BRIDGE_INSTALL.md` | Dev | Step-by-step install, verified on fresh clone |
 | Wed | Polish error messages — every exit code has a human-readable explanation | Dev | `helix-nano-bridge --help` shows all exit codes |
@@ -274,7 +274,7 @@ security audit, and documentation finalization — ready for production use._
 ### Week 13 — Multi-Host RPC & Scalability
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Implement `superbridge-mcp` over HTTP/SSE transport (beyond stdio) | Dev | MCP server listens on TCP port, SSE streaming |
 | Tue | Implement remote execution: nano-tasks dispatched to worker nodes | Dev | Task dispatched via `POST /execute` to remote MCP server |
 | Wed | Implement distributed evidence store: shared `qa-results/` over NFS/SSHFS | Dev | All hosts read/write same evidence directory |
@@ -285,7 +285,7 @@ security audit, and documentation finalization — ready for production use._
 ### Week 14 — 100% Test Coverage
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Audit current test coverage — identify gaps | QA | Coverage report: `coverage_report.json` |
 | Tue | Write tests for all error paths in `nano_bridge_common.sh` | Dev | Every `exit 1/2/3/4` path has a test |
 | Wed | Write tests for all 5 MCP tools with edge cases | Dev | `npm test` → 100% pass, 80%+ coverage |
@@ -296,7 +296,7 @@ security audit, and documentation finalization — ready for production use._
 ### Week 15 — Performance Benchmarking & Security Audit
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Benchmark decompose: 50-task `tasks.md` → nano-tasks (target: <5s) | QA | Latency p50/p95/p99 in benchmark report |
 | Tue | Benchmark execute: 50 nano-tasks sequential (target: <2 min) | QA | Per-task latency distribution |
 | Wed | Benchmark graph: 500-node DAG → Mermaid/DOT/SVG (target: <1s) | QA | Format-specific rendering times |
@@ -307,7 +307,7 @@ security audit, and documentation finalization — ready for production use._
 ### Week 16 — Documentation & Release
 
 | Day | Task | Owner | Deliverable |
-|-----|------|-------|-------------|
+| --- | --- | --- | --- |
 | Mon | Finalize `EXTENSION_DEVELOPMENT.md` — ensure every section complete | Dev | Document passes `CM-DOC-REVISION-HEADER-PRESENT` |
 | Tue | Finalize `IMPLEMENTATION_PLAN.md` — verify all weeks mapped to actual deliverables | Dev | Document passes `CM-DOC-REVISION-HEADER-PRESENT` |
 | Wed | Generate all 4 export formats (MD+HTML+PDF+DOCX) per §11.4.65 | Dev | All mtimes ≥ source `.md` |
@@ -350,7 +350,7 @@ dist/
 ## Milestones & Deliverables
 
 | Milestone | End of Phase | Deliverables | Evidence |
-|-----------|-------------|--------------|----------|
+| --- | --- | --- | --- |
 | **M1: Foundation** | Week 4 | LLM configured, SpecKit installed, MCP skeleton running, 5 command specs complete | `llm_probe.sh` GREEN, `specify helix-nano-bridge --help` works, MCP server connects to Claude Code |
 | **M2: Nano-Task Engine** | Week 8 | Decompose, execute, graph, status, retry all functional; DAG engine correct; anti-bluff oracle validated | All 5 commands tested on real `tasks.md`, `nano-tasks.json` valid, golden-good/bad fixtures pass |
 | **M3: Superbridge Integration** | Week 12 | MCP server complete (5 tools), SuperB integrated, E2E pipeline GREEN, user docs published | Full E2E log: decompose → execute → graph → status all GREEN |
@@ -361,7 +361,7 @@ dist/
 ## Risk Register
 
 | # | Risk | Probability | Impact | Mitigation | Owner |
-|---|------|------------|--------|------------|-------|
+| --- | --- | --- | --- | --- | --- |
 | R1 | Helix LLM API rate-limits during decompose phase | Medium | High | Fallback to deepseek-v4-pro; cache decompositions; batch LLM requests | Dev Lead |
 | R2 | Dependency cycles in complex `tasks.md` files | Medium | Medium | Kahn's algorithm + DFS fallback in `nano_detect_cycles()`; operator-override flag | Dev |
 | R3 | MCP server stdio transport incompatible with some agents | Medium | High | Ship both stdio and HTTP/SSE transports; test on all 4 agents in Week 3 | Dev |
@@ -380,7 +380,7 @@ dist/
 ### Hardware (per development host)
 
 | Component | Minimum | Recommended | Purpose |
-|-----------|---------|-------------|---------|
+| --- | --- | --- | --- |
 | CPU | 16 cores | 32+ cores (Threadripper) | Parallel nano-task execution |
 | RAM | 32 GB | 64 GB | LLM context windows + parallel workers |
 | GPU | None | NVIDIA RTX 4090 / A6000 | LLM inference offload |
@@ -390,7 +390,7 @@ dist/
 ### Software
 
 | Tool | Version | Purpose |
-|------|---------|---------|
+| --- | --- | --- |
 | Node.js | ≥18 LTS | MCP server runtime |
 | Bash | ≥5.0 | Core scripting |
 | jq | ≥1.6 | JSON processing |
@@ -403,7 +403,7 @@ dist/
 ### Personnel
 
 | Role | Count | Commitment |
-|------|-------|------------|
+| --- | --- | --- |
 | Lead Developer | 1 | Full-time, 16 weeks |
 | Developer (MCP + JS) | 1 | Full-time, weeks 3–15 |
 | QA Engineer | 1 | 50%, weeks 4–16 |
@@ -419,7 +419,7 @@ Each phase is complete ONLY when the following evidence is captured:
 ### Phase 1 Success Criteria
 
 | # | Criterion | Evidence Type |
-|---|-----------|---------------|
+| --- | --- | --- |
 | P1.1 | `llm_probe.sh` exits 0 against all 3 LLM backends | Captured stdout with per-backend latency |
 | P1.2 | `specify helix-nano-bridge --help` prints usage for all 5 commands | Captured terminal output |
 | P1.3 | MCP server connects to Claude Code — `superbridge-mcp` listed in `ListTools` | MCP handshake log |
@@ -429,7 +429,7 @@ Each phase is complete ONLY when the following evidence is captured:
 ### Phase 2 Success Criteria
 
 | # | Criterion | Evidence Type |
-|---|-----------|---------------|
+| --- | --- | --- |
 | P2.1 | `decompose` produces valid `nano-tasks.json` from 10 diverse `tasks.md` files | 10 `nano-tasks.json` files, all passing `ajv` validation |
 | P2.2 | Dependency graph is acyclic for all 10 samples | Cycle detection: 0 cycles found |
 | P2.3 | `execute` runs a full TDD cycle: RED fails → GREEN passes → VERIFY confirms | `verdict.json` with `PASS` and 3 iterations |
@@ -439,7 +439,7 @@ Each phase is complete ONLY when the following evidence is captured:
 ### Phase 3 Success Criteria
 
 | # | Criterion | Evidence Type |
-|---|-----------|---------------|
+| --- | --- | --- |
 | P3.1 | Full E2E: `tasks.md` (3 tasks) → decompose → execute → all GREEN | `qa-results/e2e/full_pipeline.log` |
 | P3.2 | `implementation-gate.js` BLOCKS execution when RED test is missing | Gate exit 2, `FAIL` verdict |
 | P3.3 | Retry recovers intentionally-failed tasks | Retry log: RED→GREEN→VERIFY for each recovered task |
@@ -449,7 +449,7 @@ Each phase is complete ONLY when the following evidence is captured:
 ### Phase 4 Success Criteria
 
 | # | Criterion | Evidence Type |
-|---|-----------|---------------|
+| --- | --- | --- |
 | P4.1 | 4 worker nodes execute 200 nano-tasks in parallel, throughput ≥ 10 tasks/s | Benchmark report in `qa-results/benchmarks/` |
 | P4.2 | Test coverage ≥ 85% line, ≥ 80% branch | Istanbul/NYC coverage report |
 | P4.3 | Chaos tests: process death, disk full, OOM → graceful degradation (no crash) | Chaos test logs with recovery traces |

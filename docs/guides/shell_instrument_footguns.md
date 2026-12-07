@@ -1,7 +1,7 @@
 # Shell-Instrument Footguns — the §11.4.201(12) control-needle checklist
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-07-22 |
 | Last modified | 2026-12-06T16:50:33Z |

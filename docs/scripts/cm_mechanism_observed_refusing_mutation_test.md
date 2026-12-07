@@ -1,7 +1,7 @@
 # cm_mechanism_observed_refusing_mutation_test.sh — the §1.1 proof that a dangling first-refusal reference is refused
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T04:44:00Z |

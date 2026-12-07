@@ -1,7 +1,7 @@
 # CON-031 excluded list: plan (2026-11-05)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T12:45:05Z |
@@ -30,7 +30,7 @@ retest. Every step that changes code is RED-first and keeps its paired mutation.
 ## Ordered work
 
 | # | Step | State | Effort | Risk | Who |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Independent review (§11.4.209, Opus at xhigh) of the vehicle's code commits: 4db86ed6 (new `test_parse_mutation.sh`, 9 mutants), 322c25ef (refusal order in `capture_fc_timer_triplet.sh`), 485c341d (27 manifest rows + 13 notes), 2595f06e (merge), 35e8d53f (tracker re-mint + docs/qa evidence), cd1e55ee (three note corrections) | done in the vehicle, not reviewed | S | low: one test added, one block moved, data rows | reviewer |
 | 2 | Land the vehicle on main fast-forward after GO (merge main again first if it moved) | waiting for 1 | S | low | conductor |
 | 3 | **Operator**: accept the excluded-set change once 2 has landed: `bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <roster id>`. It adds 2 rows (`check_safepath_census.py`, `foreign_uid_cause.sh`) and accepts 13 changed notes; the diff is printed by `--verify-manifest`. Not run by this investigation, as instructed | waiting for 2 | S | none: the tool refuses while any other manifest problem exists | operator (O1) |

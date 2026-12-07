@@ -1,7 +1,7 @@
 # Git environment class: landing on main e90d4aea (2026-11-15)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Item | CON-402 (minted at the landing on main) |
 | Status | PROVISIONAL (§11.4.290); evidence class: gate logic plus host-fixture runs (§11.4.289), no live-target proof |
 | Base | main `e90d4aea` (CON-401, security scripts), landed after the vehicle's base `bcac0882` |
@@ -32,7 +32,7 @@ After the change: `PASS - members=629 hermetic=490 exempt=139 unscrubbed=0`, unc
 the script with the ambient variable aimed at it.
 
 | Run | Tree | Mode | Exit | Sentinel |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `red_hss` | main `e90d4aea` | GIT_DIR | 1 | CHANGED (sentinel HEAD moved, index has 3 entries) |
 | `green_hss_git_dir` | landed tree | GIT_DIR | 0 | UNCHANGED |
 | `green_hss_both` | landed tree | GIT_DIR + GIT_INDEX_FILE | 0 | UNCHANGED |

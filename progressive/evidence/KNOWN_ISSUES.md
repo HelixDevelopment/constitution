@@ -1,7 +1,7 @@
 # Known issues (pre-existing; found by running the existing validators)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:45:05Z |

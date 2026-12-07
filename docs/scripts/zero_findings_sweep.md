@@ -1,7 +1,7 @@
 # `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 zero-findings audit sweep
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 15 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-06T20:35:32Z |
@@ -31,7 +31,7 @@ vocabulary over the repository's code / config / docs and emits a machine-readab
 ledger that two gates consume:
 
 | Consumer | Reads | Contract |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/gates/cm_zero_findings_audit_sweep.sh` | this script | present, executable, `bash -n` clean, names all 10 vocabulary classes + all 3 fixture classes, `--selftest` exits 0 |
 | `scripts/gates/cm_zero_findings_monotone_ratchet.sh` | `docs/findings/zero_findings_ledger.jsonl` + `docs/findings/zero_findings_ratchet.tsv` + `docs/findings/zero_findings_class_kinds.tsv` | per-class live count ≤ checked-in ceiling; a class absent from the snapshot tolerates zero; the reserved `CODE_TOTAL` and `UNIMPLEMENTED_GATE_DEBT` rows ceiling **one metric each** (never a shared total — see *Two metrics, not one*) |
 | `scripts/gates/cm_every_finding_closed_or_tracked.sh` (registered deferral `OWED-GATE-021`) | the same ledger | each row's `status` ∈ {`closed`, `tracked`} with its evidence fields |
@@ -88,7 +88,7 @@ The closed vocabulary mixes **two incompatible measurements**, and summing them 
 number that could not honestly be called code debt:
 
 | Metric | Sums | What it measures |
-|---|---|---|
+| --- | --- | --- |
 | `CODE_TOTAL` | the nine **codebase** classes | findings an auditor found by **scanning the tree** |
 | `UNIMPLEMENTED_GATE_DEBT` | the **register** classes (`gap`) | the **size of a promise list** — one row per gate name registered as owed in `scripts/gates/gate_ledger_deferrals.tsv`, read from a file, never from the code |
 
@@ -119,7 +119,7 @@ the classes carry their own, later reading because those are the numbers this se
 explain. Every value here is a dated measurement — re-derive with `--summary-only` before quoting.
 
 | Class | Count | What the detector actually reads | Known limit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `shortcoming` | 5 | `SHORTCOMING:` / `KNOWN-LIMITATION` markers in code | only *declared* deficiencies are visible |
 | `gap` | 177 | rows of `scripts/gates/gate_ledger_deferrals.tsv`: a `CM-*` gate named in the corpus with no implementation site — **register kind**: it is a promise-list size, and it sums into `UNIMPLEMENTED_GATE_DEBT`, never into `CODE_TOTAL` | an invented-but-unregistered gate is invisible |
 | `weak_spot` | 174 | scripts under `scripts/` that never enable `set -u` | `set -u` presence is a proxy for unset-variable safety, not a proof |
@@ -147,7 +147,7 @@ findings were carriers of something else, so the class was counting the reposito
 correct use of two opposite patterns:
 
 | Carrier shape | Count | Why it is not a fork candidate |
-|---|---|---|
+| --- | --- | --- |
 | a **tracked symlink** | 3 | a symlink stores a *pointer*, not a second copy — it is exactly the inherit-by-reference form §11.4.177 **mandates** (`scripts/release.sh -> release/release_all.sh`, `.pi/extensions/*.ts -> plugins/**`). It was reported because `sha256sum` follows the link and so hashed the target's bytes a second time. Git's mode `120000` is authoritative for a tracked file; a non-git root needs no subtraction because its census is `find -type f`, which never lists a link |
 | a **test-fixture copy** | 6 | fixture INPUT data: byte-identity there **is** the controlled variable (`er_unchanged/verifier.sh` must equal `er_changed_input/verifier.sh`, and the handoff fixture's `notes_as_first_written.md` is the pre-tamper baseline its golden-bad twin tampers from) |
 | a **frozen real-sample copy** | 5 | `gate_audit/_shared/real_sample/` freezes 5 live propagation-gate files “copied verbatim — never hand-edited” (its own README states why: the audit test needs a *real-shaped* gate, and a frozen one cannot chase a moving tree) |
@@ -174,7 +174,7 @@ itself the defect (§11.4.201(1)). Seven refinements, each asserting the shape's
 condition, took the class from **231 → 0**:
 
 | Refinement | What it asserts | Measured yield |
-|---|---|---|
+| --- | --- | --- |
 | Whole-flag match | `--no-verify` must not match the unrelated `--no-verify-signatures`; a substring is a false match, not a finding | 1 |
 | Shell data-string filter | in a `*.sh` file a shape inside a data string (`'…'`, or a `"…"` outside any `$( )` / backtick substitution) is a mention — an install usage line, a user message, a pattern definition or a fixture payload is not an executed command | 60 |
 | Docstring code-span filter | in a `*.py` file an ODD number of backticks before the shape means it sits inside a markdown code-span in prose (Python has no backtick operator) | 25 |
@@ -229,7 +229,7 @@ measurement, 140 after concurrent work added one), classified by which refinemen
 rejects each:
 
 | Refinement | What it asserts | Findings it rejects |
-|---|---|---|
+| --- | --- | --- |
 | Marker heads the line's FIRST comment | a later `#` is content (TAP's `not ok … # TODO` directive, a quoted word) and a token mid-sentence is the object of a sentence, not a label | 125 |
 | The token is in a comment at all | `PLACEHOLDER_RE = re.compile(…)`, a `sed s/CON-777/CON-XXX/` argument, `for m in … "XXX-MUTATION"` — code and data, not a note | 13 |
 | The comment marker is not inside a literal | quote parity before the marker: `printf '# TODO: …'` WRITES a marker into a fixture, and a `"# placeholder …"` test string is a fixture payload | 2 |
@@ -262,7 +262,7 @@ no timestamps and no absolute paths, so the checked-in ledger diffs honestly:
 `status` is the §11.4.261(D) closed disposition set:
 
 | Status | Meaning here | When it is emitted |
-|---|---|---|
+| --- | --- | --- |
 | `tracked` | already carried by a checked-in registry | `gap` (its `OWED-GATE-*` id from the deferral registry), `unresolved_item` (its `CON-*` id from `docs/Issues.md`) |
 | `closed` | repaired with defect-layer evidence | not emitted by the sweep — a closed finding stops being detected |
 | `open` | real, and not yet carried by any registry | everything else. Honest default; never faked |
@@ -308,7 +308,7 @@ ambiguous total.
 ## Related scripts
 
 | Path | Relation |
-|---|---|
+| --- | --- |
 | `scripts/gates/cm_zero_findings_audit_sweep.sh` | machinery gate over this script (+ paired mutation test) |
 | `scripts/gates/cm_zero_findings_monotone_ratchet.sh` | ceiling gate over the ledger + ratchet snapshot (+ paired mutation test) |
 | `scripts/gates/cm_every_finding_closed_or_tracked.sh` | disposition gate over the ledger (deferral `OWED-GATE-021`) |

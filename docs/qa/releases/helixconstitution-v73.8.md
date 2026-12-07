@@ -1,7 +1,7 @@
 # Release helixconstitution-v73.8
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -20,7 +20,7 @@
 ## Platforms
 
 | target | result | detail |
-|---|---|---|
+| --- | --- | --- |
 | github:HelixDevelopment/constitution | PASS | (gh) |
 | github:vasic-digital/HelixConstitution | PASS | (gh) |
 | gitlab:helixdevelopment1/helixconstitution | PASS | (HTTP 201) |

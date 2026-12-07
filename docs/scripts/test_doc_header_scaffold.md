@@ -1,7 +1,7 @@
 # test_doc_header_scaffold.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T18:36:44Z |
@@ -41,7 +41,7 @@ bash scripts/testing/tests/test_doc_header_scaffold.sh
 ## Exit codes
 
 | code | meaning |
-|---|---|
+| --- | --- |
 | 0 | every case behaved as required |
 | 1 | at least one case failed |
 | 2 | harness precondition missing (e.g. no `python3`) |

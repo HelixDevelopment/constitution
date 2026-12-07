@@ -1,7 +1,7 @@
 # test_render — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T08:25:27Z |

@@ -1,7 +1,7 @@
 # issues_item_blocks.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T19:23:13Z |

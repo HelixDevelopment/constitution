@@ -1,7 +1,7 @@
 # fixtures/stub_probe_tool — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T11:04:00Z |

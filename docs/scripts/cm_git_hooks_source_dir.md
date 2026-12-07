@@ -1,7 +1,7 @@
 # cm_git_hooks_source_dir.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-07T00:00:00Z |
@@ -51,7 +51,7 @@ prints **no** verdict line — a BLIND is not a verdict.
 
 ## Edge cases
 | Case | Result |
-|---|---|
+| --- | --- |
 | hooks dir absent | FAIL `reason=ABSENT` |
 | hooks dir present but untracked | FAIL `reason=UNTRACKED` |
 | zero-length file in the dir | FAIL `reason=EMPTY` |

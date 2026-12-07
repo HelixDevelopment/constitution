@@ -1,7 +1,7 @@
 # Feature Research Engine Guide — task by task
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T22:39:28Z |
@@ -122,7 +122,7 @@ parseable object.
 Work down this list; each step narrows the cause rather than guessing.
 
 | Exit | First thing to check |
-|---|---|
+| --- | --- |
 | `64` | you passed no description; supply `--description`, `--description-file`, or stdin |
 | `2` | the config: is it at one of the searched paths, or passed with `--config`? Is `db:` pointing at a file that exists? |
 | `3` | the delegated engine: does `constitution/scripts/reporting/report_item.sh` exist next to this engine? |

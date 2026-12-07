@@ -1,7 +1,7 @@
 # test_scope_exceptions_mutations — guide
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T12:21:00Z |

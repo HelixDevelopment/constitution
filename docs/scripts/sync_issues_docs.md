@@ -1,7 +1,7 @@
 # testing / sync_issues_docs.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 13 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-08T00:00:00Z |

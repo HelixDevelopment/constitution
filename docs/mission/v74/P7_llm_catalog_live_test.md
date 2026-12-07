@@ -1,7 +1,7 @@
 # P7 — LLM_CATALOG LIVE INTEGRATION TEST (v74)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 3 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T09:53:03Z |
@@ -55,7 +55,7 @@
 The constitution's **consumer-facing plumbing works** and its **gates do not**.
 
 | Area | Result |
-|---|---|
+| --- | --- |
 | Pin bump to a fetchable constitution tip, committed + pushed to all 6 upstreams with read-back | **PASS** |
 | `setup.sh --check-only` (hook wiring, drift) | **PASS** (before and after) |
 | Dependency-manifest gates (`verify_helix_deps_manifests.sh`, `cm_helix_deps_manifest_present.sh`) | **PASS** (before and after) |
@@ -96,7 +96,7 @@ A previous session had **staged** a bump and never committed it. So the pin the 
 Measured against the codeberg upstream; the upstream-relative numbers are stable, the HEAD-relative ones drifted (§1.3):
 
 | Commit | Date | Behind published tip (`8c65c8c5`) | Behind local HEAD at snapshot |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `2c0b3ad1` — **committed** gitlink | 2026-11-26 11:21 | **561** | 602 |
 | `52248269` — **staged/checked-out** pin | 2026-12-05 15:23 | **94** | 135 |
 | `8c65c8c5` — published upstream tip | 2026-12-05 22:34 | 0 | 41 |
@@ -119,7 +119,7 @@ NOT-ON-UPSTREAM
 Every constitution upstream was probed (`git ls-remote <remote> refs/heads/main`):
 
 | Remote | `refs/heads/main` |
-|---|---|
+| --- | --- |
 | codeberg, github, github_helixdevelopment, gitlab_vasic_digital, gitverse, m3w, upstream | `8c65c8c5a879dd2f8c0f57492dd236838b1d27dc` |
 | github_vasic_digital, gitlab_helixdevelopment1 | `7ce5ff76f82663ef9e66a8dcd70b85f76cbe0898` (ancestor of `8c65c8c5` — mirror lag) |
 | gitflic | unreachable during the probe (emitted a post-quantum key-exchange warning, then no line) |
@@ -141,7 +141,7 @@ Environment note: llm_catalog's `scripts/ci-local.sh` redirects `GOCACHE`/`TMPDI
 ### 3.1 Before the bump (pin `52248269`)
 
 | # | Command | Exit | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `bash submodules/constitution/scripts/update_constitution.sh --check` | **0** | `UPDATE_AVAILABLE=no` — **wrong**, 94 commits behind |
 | 2 | `bash submodules/constitution/scripts/setup.sh --check-only` | **0** | PASS, hooks in sync |
 | 3 | `bash submodules/constitution/scripts/deps_manifest/verify_helix_deps_manifests.sh --root .` | **0** | `VERDICT: PASS (pass=12 fail=0 blind=0 skip_third_party=19 known=0)` |
@@ -175,7 +175,7 @@ EXIT=0
 ### 3.2 The bump (sanctioned path)
 
 | # | Command | Exit | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 8 | `bash submodules/constitution/scripts/update_constitution.sh --ref 8c65c8c5a879…` | **0** | checkout moved; gitlink staged; post-update hook ran **with errors** (I3/I4/I6) |
 | 9 | `git commit -- submodules/constitution` | **0** | `61d88756d34ce9d6418e10bdc68866f356e3432b` |
 | 10 | `bash submodules/constitution/scripts/sync/push_all_upstreams.sh --repo . --sha 61d88756 --branch main` (dry run) | **1** | 6 × `BEHIND … push owed (fast-forward)`; `DRY-RUN: nothing pushed` |
@@ -208,7 +208,7 @@ $ git ls-tree HEAD submodules/constitution
 ### 3.3 After the bump (pin `8c65c8c5`)
 
 | # | Command | Exit | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 12 | `update_constitution.sh --check` | **0** | `UPDATE_AVAILABLE=no` — now *accidentally* correct, still blind (I1) |
 | 13 | `setup.sh --check-only` | **0** | PASS, hooks in sync |
 | 14 | `verify_helix_deps_manifests.sh --root .` | **0** | `VERDICT: PASS (pass=12 fail=0 blind=0 skip_third_party=19 known=0)` |
@@ -377,7 +377,7 @@ fce6556f fix(lint): clear all 29 ruff findings in the suite runner, behaviour pr
 ## 5. Blocked / not run (never reported as PASS)
 
 | Item | Status | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/ci-local.sh --phase1` | **SKIP (by design)** | Needs a live SMB share and real credentials; the script itself reports `SKIP: … this SKIP is not a pass — nothing was tested` |
 | `CM-WAIVER-ROSTERED-EXPIRY-TRACKED` | **SKIP (rc=4)** | No waiver-register binding on this host; gate correctly refuses to call it a pass |
 | `CM-AF-FIREBASE-REVIEW-CADENCE` | **SKIP (rc=4)** | `firebase_review_not_bound`; gate's own selftest passed (34 assertions, 0 failures) |
@@ -406,7 +406,7 @@ Because I5 is unfixed at three snapshots, and because I1/I2 leave no trustworthy
 ## 7. Recommendations (report only — nothing here was fixed)
 
 | Issue | Recommended owner action |
-|---|---|
+| --- | --- |
 | I5 | Add `//go:build ignore` to the 4 fixture files (or rename them `.go.txt`, or add a `go.mod` at the fixture root). Add a gate that refuses a tracked `*.go` outside an intentional module. |
 | I1 | Make upstream `main` the default target (tag as opt-in via `--release-tag`), or make `--check` report both the tag delta and the upstream delta. |
 | I2 | Stop counting the constitution's own uninitialised nested submodules as blocking for a consumer; they are the constitution's inventory, not the consumer's. |
@@ -436,7 +436,7 @@ Round 1 refused to pin llm_catalog to the constitution's local HEAD because that
 Measured from the constitution clone against all **10** configured remotes. The parse is strict (`^[0-9a-f]{40}\s+refs/heads/main$`) because a first attempt using a bare `awk '{print $1}'` mis-read `gitflic` as `DIFFERS` — it had captured the `**` of ssh's post-quantum warning banner instead of the SHA. That was my own instrument's artifact, and a raw re-read proved `gitflic` carries the same commit as the other nine. (§11.4.201(7)(b) / §11.4.273 — the null/false-match lesson applied to my own census.)
 
 | Remote | `refs/heads/main` at bump time | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | codeberg, gitflic, github, github_helixdevelopment, github_vasic_digital, gitlab_helixdevelopment1, gitlab_vasic_digital, gitverse, m3w, upstream | `d24ed403e6d42e489ac6c8bfa8f0afcfb1793823` | **10/10 exact parity** |
 
 `git rev-list --count <remote>/main..HEAD` = **0** on all ten after `fetch --all --prune`. Target confirmed fetchable **from llm_catalog's own submodule clone** before the bump (object present locally; the clone's single `origin` carries it).
@@ -444,7 +444,7 @@ Measured from the constitution clone against all **10** configured remotes. The 
 ### 9.2 Pin bump (sanctioned path, gitlink only)
 
 | Item | Value |
-|---|---|
+| --- | --- |
 | Before | `8c65c8c5a879dd2f8c0f57492dd236838b1d27dc` |
 | **After** | **`d24ed403e6d42e489ac6c8bfa8f0afcfb1793823`** (+45 commits) |
 | Method | `update_constitution.sh --ref d24ed403e6d4…` (check first: `UPDATE_AVAILABLE=yes`, 45 new commits) |
@@ -457,7 +457,7 @@ Pre-existing staged `QWEN.md` + `helix-deps.yaml` were again left staged and unc
 ### 9.3 Round-1 issues, re-tested one by one at the new pin
 
 | Id | Claim | Reproduces at `d24ed403`? | Exact command → observed output |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I1 | `update_constitution.sh` targets a stale release tag | **YES** | `update_constitution.sh --check` → `target: helixconstitution-v73.8 = 7fa68731…` / `UPDATE_AVAILABLE=no` / `already up to date: current d24ed403… is ahead of helixconstitution-v73.8` (exit 0) |
 | I2 | `verify_constitution_latest.sh` fails a perfect pin | **YES, worse** | `verify_constitution_latest.sh --root .` → `NESTED 32 submodule row(s), 22 not initialised/at pin` / `RESULT: NOT-LATEST (23 finding(s), 0 undetermined)` exit 1 (round 1: 21 findings) |
 | I3 | README badges diverge from computed values | **YES, worse** | `cm_readme_badges_match_computed.sh` exit 1 — computed `gates-231/231`, `mutation-240`, `submodules-28/28`, `twins-7/7`, `readiness-ready-green` vs README `gates-228/228`, `mutation-236`, `submodules-27/27`, `twins-6/7-red`, `readiness-blocked-red` |
@@ -476,7 +476,7 @@ The round-2 briefing stated I5 was disproved because *"there is no root `go.mod`
 **Every one of those three facts is true — of the CONSTITUTION. Every one is false — of llm_catalog.** The disproof reasoned about the wrong repository.
 
 | Proposition | llm_catalog | Constitution |
-|---|---|---|
+| --- | --- | --- |
 | root `go.mod` exists | **YES** — `module llm-catalog`, `go 1.26.0` | no |
 | number of go.mod | 1 tracked (`./go.mod`; + `submodules/simkl-service/go.mod`) | **5** (`scripts/{doc_integrity,label-sync,llm-alias-health,scheduled-work-engine,workable-items}`) |
 | `pkg/` at root | **YES** | no |
@@ -503,7 +503,7 @@ The failure is **entirely** attributable to the constitution's four files; the i
 **The fix is not `//go:build ignore`** (commit `81d753c9`, reverted in `c5367d2a` — correctly, because the tag removes a file from the build and the language server then loses its sibling package, reporting 17 phantom errors). The idiomatic fix is the one **the constitution already uses for its own five component modules**: give the fixture subtree a `go.mod`. Measured — a `go.mod` in a nested directory excludes it from the parent module's `./...`:
 
 | constitution subtree | has `go.mod` | descended into by llm_catalog's `./...` |
-|---|---|---|
+| --- | --- | --- |
 | `scripts/workable-items` (and the other 4 components) | PRESENT | **no** — 0 errors |
 | `docs/qa/proxy_eval_2026_12_05` | **ABSENT** | **yes** — 4 errors |
 
@@ -575,7 +575,7 @@ No sweep result and no gate FAIL is an input. At this pin all eight inputs happe
 ### 9.9 Tally
 
 | Category | Count | Ids |
-|---|---|---|
+| --- | --- | --- |
 | Reproduce exactly as reported | **7** | I1, I2, I3, I4, I5, I9, I10 |
 | Reproduce in a changed form | **1** | I7 (published now, still moving) |
 | Masked at this pin, unfixed | **1** | I6 |
@@ -590,7 +590,7 @@ No sweep result and no gate FAIL is an input. At this pin all eight inputs happe
 Two constitution fixes landed **during** this work (by the concurrent writer, not by this task), and both confirm the two highest-value defects:
 
 | Commit | What it did | Effect on this round |
-|---|---|---|
+| --- | --- | --- |
 | `81d753c9` → reverted in `c5367d2a` | added `//go:build ignore` to the 4 QA files | **wrong fix**, correctly reverted; see §9.4 for the right one (`go.mod`) |
 | `8a34f1e3` | "add the comma my ISC004 change dropped, **and sync the guide census block**" | touches the I4 manifest/guide area — I4 nevertheless still reports 11 problems at `d24ed403` |
 
@@ -610,7 +610,7 @@ The five recommendations that would move the most weight, in order: **I5** (`go.
 Every status in §9.3 is **pin-relative**: it describes `d24ed403` exactly as measured. A concurrent writer continued landing work while this report was being written, and two of the reported defects have since moved. Recorded so the next reader is not misled by either state:
 
 | Issue | At `d24ed403` (measured) | At `afc7f5b1`+ (re-verified) |
-|---|---|---|
+| --- | --- | --- |
 | **I3** README badges / CON-707 | FAIL (`gates-231/231` computed vs `228/228` in README) | **FIXED** — commit `afc7f5b1` "clear the release badge drift; land README.md/.html/.pdf in ONE commit"; `cm_readme_badges_match_computed.sh` now `PASS` exit 0, source digest `e6210185…` agrees in both `constitution_index.yaml` and `progressive/catalog.json` |
 | **I5** stray `package main` `.go` | **reproduces** — 4 errors, 0 packages | **fix in progress, uncommitted**: the 4 `.go` are renamed to `.go.txt` in the working tree |
 

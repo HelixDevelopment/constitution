@@ -1,7 +1,7 @@
 # Consumer Constitution change requests (backlog)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-03 |
 | Last modified | 2026-12-07T17:09:02Z |
@@ -80,7 +80,7 @@ without that host works from the item text; a kit is a starting point, never evi
 Status of every row: open on `main` 2c0b3ad1 (searched on 2026-12-03; the search is named in each item's context field).
 
 | Item | Source ids | Intent (operator's words, excerpt) | Target | Needs | State and consumer kit |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CON-600 | R-2026-12-03-175939, R-2026-11-25-222334 | "get written in propper form (workable items, continuation docs, memory, remembering and all other means we have) and via propper PR merged to main of Constitution Submodule" | this file, tracker | repo change | delivered by the pull request that adds this file; stays open until the operator checks it |
 | CON-601 | R-2026-11-25-222334 | "ALWAYS fully up to date and in sync with all Git services Issues services we have" | §11.4.300 switch for this repository | operator decision (public repository, redaction), then repo change | §11.4.300 mechanism landed, default OFF, not declared for this repository |
 | CON-602 | R-2026-11-16-134235, R-2026-11-16-171534, R-2026-11-17-161854, R-2026-11-18-195936, R-2026-11-23-212259, R-2026-11-23-223113; D-ALX-189 | "3 sets in our root Cosntitution (Submodule) max == 40, default == 25, min = 12"; "derrived and driven directly from / by our Constitution" | cap engine and data | operator decision (which defaults ship; the numbers changed across orders), then repo change | no cap engine on main; kit `t1_oneshot_20261113/CAP12_UPDATE_PREP` never landed |
@@ -119,7 +119,7 @@ Status of every row: open on `main` 2c0b3ad1 (searched on 2026-12-03; the search
 Evidence is `Constitution.md` line numbers on `main` 2c0b3ad1, or a path or pull request on `main`.
 
 | Source ids | Intent (excerpt or summary) | Landed as | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R-2026-07-15-18 | "everything we have been requesting in this big session MUST BE added into constitution Submodule" | §11.4.197 to §11.4.202, §11.4.207 | lines 10628 to 10756 |
 | R-2026-07-15-19 | the request-history rule is universal | §11.4.208 | line 10764 |
 | R-2026-07-15-30 | zero-loss request intake | §11.4.210 | line 10794 |
@@ -160,7 +160,7 @@ Evidence is `Constitution.md` line numbers on `main` 2c0b3ad1, or a path or pull
 Every row here now carries a resolved state — `not a root change`, `superseded`, `landed` with a `file:line` citation, or `open → <tracked item>`. CON-628 closed out the four rows that previously had no matching anchor.
 
 | Source ids | Intent | Status | Reason and evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R-2026-11-06-140658, R-2026-11-06-162035 | "Assignment for PRs MUST BE only on this project level! Not the universal on root constitution level" | not a root change | account names stay in the consumer's configuration (§11.4.297(D)(1)) |
 | D-ALX-189, R-2026-11-16-134235, R-2026-11-17-161854, R-2026-11-18-195936, R-2026-11-23-212259 | cap values 8/6, 12/10/8, 25/12, 40/25/12, 40 | superseded values | later order R-2026-11-23-223113 ("16 agents cap"); the consumer recorded on 2026-12-01 a request to stay at 8. The mechanism stays open as CON-602 |
 | R-2026-07-22-174531 | quality work on one named model | superseded | the consumer's later standing rule fixes the model tiers (main work on the mid tier, reviews on the strongest) |
@@ -176,7 +176,7 @@ Every row here now carries a resolved state — `not a root change`, `superseded
 Listed so that nothing is lost; they are done in the consumer repository or by the operator, not here.
 
 | Source | Ask | Needs |
-|---|---|---|
+| --- | --- | --- |
 | token audit 2026-12-03, K3 | consumer CLAUDE.md and AGENTS.md under 16,384 bytes so its N-INV1 gate passes | operator order (its section 1e change control) and a consumer repo change |
 | token audit, K4 | the semantic-search hint fires once per session or not in subagents (injected 86,159 times in 72 hours, used 0 times) | operator (user-scope plugin) |
 | token audit, K5 | recapture the token-efficiency evidence files (45 days old; M2, M3, M4 and the gate are MISSING) and add a runtime gate row | consumer repo change |

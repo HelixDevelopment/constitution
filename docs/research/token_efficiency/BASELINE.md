@@ -37,7 +37,7 @@ the band with the returned `input_tokens`. That follow-up is the one remaining
 ## 2. Per-file token counts (cl100k_base, measured)
 
 | Group | File | Bytes | Chars | Tokens (cl100k) | bytes/tok |
-|---|---|---:|---:|---:|---:|
+| --- | --- | --- | --- | --- | --- |
 | consumer | `CLAUDE.md` | 361,977 | 358,202 | **95,894** | 3.77 |
 | consumer | `AGENTS.md` | 212,549 | 209,817 | 56,445 | 3.77 |
 | consumer | `QWEN.md` | 84,467 | 83,283 | 23,039 | 3.67 |
@@ -74,7 +74,7 @@ Code injects each turn.** Two facts narrow it down:
 Therefore the **always-loaded-every-turn static governance block** in a Claude Code session is:
 
 | Component | Tokens (cl100k) |
-|---|---:|
+| --- | --- |
 | consumer `CLAUDE.md` | 95,894 |
 | `@import`ed `constitution/CLAUDE.md` | 83,462 |
 | **Always-loaded total (cl100k, measured)** | **179,356** |
@@ -115,7 +115,7 @@ input **$5.00 / 1M tokens**; cache **read ≈ 0.1× = $0.50 / 1M**; cache **writ
 Cost of the **static governance prefix alone**, per turn:
 
 | Scenario | Tokens | $/turn (prefix) |
-|---|---:|---:|
+| --- | --- | --- |
 | Full price (no cache), cl100k | 179,356 | **$0.8968** |
 | Full price (no cache), Claude-est | 197,000–215,000 | **$0.99 – $1.08** |
 | Cached read (0.1×), cl100k | 179,356 | **$0.0897** |

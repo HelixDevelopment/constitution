@@ -1,7 +1,7 @@
 # Feature Specification: v74 Production-Readiness — the unfinished operator requirements, organised for execution
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-06 |
 | Last modified | 2026-12-06T01:22:19Z |
@@ -292,7 +292,7 @@ Every requirement is one requirement from the measured corpus. `Source:` is mand
 ### Deferrals *(explicit — a deferral is never a silent drop)*
 
 | FR | Deferred because | Unblock condition | Carried by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | FR-010 | Operator-owned decision (§11.4.21 / §11.4.66): anchor-by-anchor rulings on §11.4.290/.292/.288/.156 cannot be made by an agent | The operator answers the ruling packet | T019 (packet), then a follow-on item |
 | FR-017 | Blocked on operator decision **D8** recorded as pending in `docs/jev/DECISIONS.md:16`; the review stopped at `R_max` 5 under §11.4.276(E)(3) | D8 decided | T029 (escalation packet) |
 | FR-018 | Chained on FR-017 (its PR cannot be reviewed before J-09 completes) | FR-017 unblocked | T030 |

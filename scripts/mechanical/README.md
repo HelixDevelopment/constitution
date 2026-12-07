@@ -22,7 +22,7 @@ Each was extracted from a sequence observed being executed **by hand, more than
 twice, in a single session** (§11.4.274(a)):
 
 | Tool | The loop it replaces | Times done by hand |
-|---|---|---|
+| --- | --- | --- |
 | `mutation_harness.sh` | copy tree → mutate → run suite → read summary → restore → verify | ~35 |
 | `census_query.sh` | count/grep → hand-check a positive needle → hand-check a negative → decide | every census; 15 instrument errors when skipped |
 | `suite_fanout.sh` | run N suites → tabulate → compare to last round | repeatedly, per review |
@@ -42,7 +42,7 @@ for the reader. A script that rendered that verdict would be a bluff gate
 ## Exit-code vocabulary — shared by every tool (§11.4.201)
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | the operation **ran** and the outcome matched expectation |
 | `1` | the operation **ran** and **found something** (residue, drift, a violated expectation) |
 | `2` | the operation **could not run** — bad args, missing target, missing dependency, unparseable output, an instrument that cannot see |
@@ -165,7 +165,7 @@ prove the query's path can see. Escape metacharacters yourself.
 ### Three refusals, and why each is its own message
 
 | Situation | Exit | Message |
-|---|---|---|
+| --- | --- | --- |
 | positive needle absent from the tree | 2 | `POSITIVE CONTROL FAILED … the instrument cannot see` |
 | positive needle present but outside `--include` | 2 | `POSITIVE CONTROL OUT OF SCOPE … the CONTROL is misplaced` |
 | negative needle found | 2 | `NEGATIVE CONTROL FAILED … matches things it must not` |

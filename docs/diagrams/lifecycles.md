@@ -1,7 +1,7 @@
 # Lifecycles and sequences
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-07T15:35:00Z |
@@ -53,7 +53,7 @@ a §11.4.6 bluff in picture form. Method: every `file:line` citation was re-read
 files that had changed since the first pass were identified from git rather than assumed.
 
 | Section | Source files changed since 2026-12-04? | Result |
-|---|---|---|
+| --- | --- | --- |
 | §1 workable-item lifecycle | no (`scripts/workable-items` untouched) | every citation re-read and **still exact** — e.g. `schema.sql:36`, `mutate.go:957`, `sync.go:490` |
 | §2 reproduction/investigation states | no | **exact** — `schema.sql:100`, `states.go:867` |
 | §3 long-op lifecycle | no | behaviour claims hold; one citation corrected (below). The negative claim that `agent_registry_writer.sh` does not exist was re-run and is **still true** |
@@ -150,7 +150,7 @@ sqlite3 docs/workable_items.db "select status, count(*) from items group by stat
 ```
 
 | Status | Rows | Note |
-|---|---|---|
+| --- | --- | --- |
 | `Queued` | 481 | the queue dominates; expected |
 | `Fixed (→ Fixed.md)` | 49 | terminal |
 | `Completed (→ Fixed.md)` | 43 | terminal |
@@ -271,7 +271,7 @@ stateDiagram-v2
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | The ten status literals, enforced by a DB `CHECK` | `scripts/workable-items/schema.sql:36-40` |
 | The location closed set `{Issues, Fixed}`, DB `CHECK` | `scripts/workable-items/schema.sql:85` |
 | The same ten literals in Go, plus synonym normalisation | `scripts/workable-items/cmd/workable-items/parse.go:451-505` |
@@ -327,7 +327,7 @@ hand-edited (`skills/workable-item-lifecycle/SKILL.md:20-23`).
 The Status set is **not** extended to express this. Both levels ride on existing statuses:
 
 | Level | Carrier | Enforced by |
-|---|---|---|
+| --- | --- | --- |
 | PROVISIONAL-DONE | Status `Ready for testing` or `In testing` **plus** one `**Verification:** provisional …` line in the body | `scripts/validation/check_provisional_verification_lines.py` (closed grammar, resolvable job/target/due fields) |
 | VERIFIED-DONE | A §11.4.33 closure value (`Fixed` / `Implemented` / `Completed (→ Fixed.md)`) **plus** a §11.4.292 record labelled `REPRODUCED` | `states.go:826-833` (`verifiedClosureStatus`), `states.go:867-910` (`closureReproProblems`, invariant C1) |
 | Release counts `V` / `P` / `O` | derived, never typed | `scripts/release/derive_release_facts.sh` (header: the §11.4.290(4) count line) |
@@ -399,7 +399,7 @@ stateDiagram-v2
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | `reproduction_state` closed set, DB `CHECK` | `scripts/workable-items/schema.sql:100-113` |
 | `investigation_state` closed set, DB `CHECK` | `scripts/workable-items/schema.sql:115-125` |
 | The same sets in Go, plus the input-only alias `blocked-no-device` | `scripts/workable-items/cmd/workable-items/states.go:63-118` |
@@ -483,7 +483,7 @@ stateDiagram-v2
 ### Measurement: what is actually implemented
 
 | Clause | Requirement | Implemented here? | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | (A) | durable lifecycle registry keyed by `op_id` / `purpose_key` | **No** | no `purpose_key` outside a fixture baseline (`scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt`); no registry writer |
 | (B) | single owner per `purpose_key`, reuse-or-supersede | **No** | same |
 | (C) | liveness proven by an advancing heartbeat, never by `kill -0` alone | **Yes, the primitive** | `scripts/fastcycle/orchestration/heartbeat.sh` (`beat`, `classify`, `classify-key`) |
@@ -603,7 +603,7 @@ flowchart TD
 ### Source of truth for the implemented half
 
 | What | Where |
-|---|---|
+| --- | --- |
 | Pre-release id split, and the refusal to guess | `scripts/release/release_all.sh:184-191` |
 | `bump_version` — the decimal carry | `release_all.sh:194-201` |
 | `next_version_of` — bumps the owned half only | `release_all.sh:202-209` |
@@ -670,7 +670,7 @@ sequenceDiagram
 ### Source of truth
 
 | Step | Where |
-|---|---|
+| --- | --- |
 | A suite's output is read as a closed, named verdict set, never as `rc` plus a tally | `scripts/gates/suite_verdict_set_check.sh:1-30` (rule ids `R-RC`, `R-INNER`, …) |
 | It is genuinely consumed, not decorative | `scripts/gates/covenant_propagation_suite.sh`, `scripts/hooks/test_credential_scan_lib.sh` |
 | Machine-created, content-addressed, layer-bound evidence | `scripts/gates/cm_machine_evidence_at_every_gate.sh:1-20` |
@@ -730,7 +730,7 @@ sequenceDiagram
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | Push helper: one merged sha to every upstream that lacks it, then a read-back | `scripts/sync/push_all_upstreams.sh:1-9`, `scripts/sync/verify_upstream_parity.sh:1-32` |
 | Never forced: refspec `SHA:refs/heads/BRANCH`, no `+`, no `--force`, no `--no-verify` | `push_all_upstreams.sh:6-7` |
 | Upstream set = union of every remote's **push** URLs and every enabled `upstreams/*.sh` recipe, de-duplicated by normalised URL | `scripts/sync/verify_upstream_parity.sh:22-24` |
@@ -799,7 +799,7 @@ sequenceDiagram
 ### Source of truth
 
 | What | Where |
-|---|---|
+| --- | --- |
 | The single entry point, the three stages and their exact order | `scripts/testing/sync_issues_docs.sh:14-28` |
 | Exit codes: `1` stale, `3` stage 1 failed, `4` stage 2 failed, `6` stage 3 failed, `7` formats UNVERIFIED | `sync_issues_docs.sh:69-77` |
 | Stage 3's "never fake a sibling" rule | `sync_issues_docs.sh:23-27`; `scripts/workable-items/cmd/workable-items/export.go:20-26` |
@@ -812,7 +812,7 @@ The `validate` checks, in the order the code defines them, are the drift detecto
 `(a)`–`(i)` with `(f2)` as the mirror half of `(f)`, so ten assertions appear under nine letters:
 
 | Id | Assertion | Line |
-|---|---|---|
+| --- | --- | --- |
 | (a) | `current_location` is in the closed set | `sync.go:272` |
 | (b) | every `doc_segment` item-reference resolves | `sync.go:288` |
 | (c) | no dangling `doc_segment` | `sync.go:300` |

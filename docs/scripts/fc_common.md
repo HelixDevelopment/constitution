@@ -1,7 +1,7 @@
 # fc_common.sh / fc_common.py
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05T03:58:32Z |

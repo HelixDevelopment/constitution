@@ -1,7 +1,7 @@
 # Sync-all-upstreams — round-5 evidence (CON-PENDING-SYNC-UPSTREAMS)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-11-14 |
@@ -13,7 +13,7 @@
 ## Contents
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `class_inventory.md` | The structural class inventory: (a) user state that changes between inspection and the write, (b) streams and resources a remote can supply, (c) process lifecycle under signals, (d) environment and configuration rows with their ground truth. Every row names its closure and the test or mutant that proves it. |
 | `ground_truth/` | git 2.53 precedence experiments D1–D22 (`git_precedence_experiments.py`, run twice: `run1.txt` = `run2.txt`) and D23/D24 (`git_uploadpack_experiment.py`, run twice, identical). |
 | `red/red_robustness_r4_engine.txt` | RED: the new live suite `tests/sync/test_robustness.sh` against the ROUND-4 engine: PASS 43 FAIL 43. |
@@ -25,7 +25,7 @@
 ## Findings of review round 4 and their status
 
 | Finding | Status | Where |
-|---|---|---|
+| --- | --- | --- |
 | RV4-1 write-time TOCTOU | Fixed: `write_git` re-reads, as its last checks before git starts, the status, the in-progress markers, the ignored files, for a pin the parent's index AND its HEAD tree, then HEAD and the symbolic ref; after the write HEAD and the ref are read again. A blocked write is a reason (`write-blocked:<why>`, attention). The window of milliseconds between the last read and git's own ref lock remains and is stated, never claimed closed. | class (a) a1–a6; robustness `race_*`; unit `RoundFive` |
 | RV4-2 staged gitlinks | Fixed: reported `gitlink-staged:<path>` (attention); never written over (write step 3). Decision 2026-11-14: a stage equal to the submodule's checkout is not re-advanced either (it is the reviewer's P32 case), so after `--advance-pins` a check reports attention until the user commits the pin; ui 4, security 3 and hardening M67 expect that. | a7; robustness `staged_gitlink` |
 | RV4-3 quadratic redaction | Fixed: `_strip_line` is linear; measured best of 5: ≤ 0.037 s for 256 KiB, ≤ 0.118 s for 1 MiB (`green/redaction_timing.txt`). "Bounded" wording corrected. | unit equivalence fuzz (4000 cases) + linearity test |
@@ -49,7 +49,7 @@ this round (P01–P34, one per closure this round adds). A mutant counts as kill
 the mutated copy; every suite runs against the copy, never the real tree.
 
 | Run | Result | File |
-|---|---|---|
+| --- | --- | --- |
 | Full table, all 189 (tests as they stood at the start of the run) | killed 178, equivalent 1 (M37), survived 10: M53, V04, V16, P05, P14, P24, P27, P29, P33, P34 | `green/mutants_full_189.txt` |
 | The 10 survivors, after the checks below were added | killed 10 of 10 | `green/mutants_survivors_rerun.txt` |
 | The RV4-9 list without the static gate (`--no-gate`), plus P34 | killed 9 of 10 named (V01, V02, V04, V08, V09, V13, V17, V18, V22); V16 and P34 survive | `green/mutants_rv4_9_no_gate.txt` |

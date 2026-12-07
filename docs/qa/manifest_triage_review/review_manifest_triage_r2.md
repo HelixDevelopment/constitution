@@ -1,7 +1,7 @@
 # Review round 2: manifest-triage vehicle, fix round 2
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-04T16:22:02Z |
@@ -23,7 +23,7 @@
 - [11. Not checked (honest boundary)](#11-not-checked-honest-boundary)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Review | independent, §11.4.209 / §11.4.142, round 2 of max 5 (§11.4.276(G)) |
 | Reviewed | bundle `manifest_triage_r2.bundle`, range `efe2cc6c..7560e0f8` (`vehicle/manifest-triage`) |
 | Author report | `scratchpad/manifest_triage_fix_r2_report.md` |
@@ -47,7 +47,7 @@ Two things must happen before the runner can run anything. Neither is something 
 `git merge 1e0c9cbb` on `7560e0f8` gives these conflicts:
 
 | File | Conflict |
-|---|---|
+| --- | --- |
 | `config/full_suite_manifest.tsv` | 4 hunks: `check_safepath_census.py` (vehicle: member of `test_fc_safepath_v4r12.sh`; main: excluded `tool`); the dec*/`foreign_uid_cause` note block; the `precheck_shellcheck` note; the wiring-ledger notes |
 | `docs/Issues.md` | 3 hunks (tracker sections) |
 | `docs/Issues_Summary.md` | 2 hunks |
@@ -69,7 +69,7 @@ Census after the merge: `go/entry=5 js/excluded=5 py/entry=9 py/excluded=22 py/f
 For comparison, measured the same way:
 
 | Tree | rc | Lock problem | total |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Main `1e0c9cbb` alone | 3 | added `check_safepath_census.py` and `foreign_uid_cause.sh`; the same 13 notes changed | 847 (`js/entry=5`) |
 | Vehicle alone | 3 | lock only | 850 |
 
@@ -78,7 +78,7 @@ So main already needs the lock acceptance. The merge adds six paths to the same 
 Plan check, read-only. I imported the runner and called `read_manifest` and `plan` while bypassing only the lock:
 
 | Tree | Units | Run |
-|---|---|---|
+| --- | --- | --- |
 | Vehicle | 597 | 331 |
 | Main | 600 | 334 |
 | Merge | 598 | 332 |
@@ -88,7 +88,7 @@ On main the 5 js helpers are `entry` rows and are planned as units. The vehicle 
 ## 2. Round-1 blockers: my own RED and GREEN
 
 | Id | RED (old code, same check) | GREEN (vehicle head) | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F1 POSIX root | Round-1 helper: helper test 17 pass / 20 fail; the dash legs false-SKIP | Helper test 37 / 0 under bash and dash, with a plain root, a root with a space, and a relative `$0`. All 24 converted tests: rc 77 under their own shebang shell, last line `reason=topology_unsupported`, judge `SKIP topology_unsupported`, no "Bad substitution". Positive layout (consumer data present) under dash and bash: no false SKIP (churn_rank ran 7/4, consumer_audit 71/5, io_trace 6/0 rc 0, render_keys 9/2, render_keys_wiring control needle PASS, consumer_enumerate ran until its timeout) | CLOSED |
 | F2 effective path | Round-1: a stub override still gave rc 77 | timer_prebuild with a broken dependency: rc 1 (it ran). monday RED_MODE=0 with a broken mock: rc 1 (19/15). monday RED_MODE=1 with a broken mock: PASS (the mock is not used). pid_status, supervisor_wiring and balance_autoselect with a broken dependency: rc 1. A present but broken dependency gives FAIL, not SKIP or PASS | CLOSED |
 | F7 superspec | Round-1 test with no submodules: rc 0 on a vacuous zero | Guard 7 / 0. Real submodules checked out: rc 0, pass=3. Gate blinded (exclusion row removed): rc 1, so the needle discriminates | CLOSED |
@@ -114,7 +114,7 @@ The runner judges `PASS` for the helper test, `test_upstream_main`, the topology
 ## 3. My own mutants (13; none written by the author)
 
 | Id | Target | Mutation | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1A | helper | `[ -e ]` to `[ -f ]` | **survives** the helper test (37/0) |
 | M1C | helper | missing path returns 0 instead of exit 77 | killed (24 / 13) |
 | M1G | helper | `for _fcr_p in "$@"` to `$*` | **survives** (37/0) |
@@ -134,7 +134,7 @@ Killed: 6. Survived: 7.
 For every survivor I proved the protected behaviour with a live run outside the guard test, so each is a guard-coverage gap (`test-instrumentation`), not an unproven fix (§11.4.235(D)):
 
 | Survivor | Correct code, live | Mutant, live |
-|---|---|---|
+| --- | --- | --- |
 | M1A | directory arguments, absolute and relative, under bash and dash: rc 0, body runs; churn_rank in the consumer layout also needs a directory and ran | rc 77, false SKIP |
 | M1G | an absolute path containing a space, under bash and dash: rc 0 | rc 77, false SKIP |
 | M2A | layout with overrides set and the default path absent: rc 124 (it ran until its timeout) | rc 77 |
@@ -183,7 +183,7 @@ This is not fixable by rewriting history (§11.4.113). The remedy is to register
 Every finding below is minor-class (§11.4.276(G.2)).
 
 | Id | finding_layer | severity | Finding | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | R2-1 | test-instrumentation | minor | The helper test has no directory case and no absolute-path-with-space case, so M1A and M1G survive | section 3; behaviour proven live |
 | R2-2 | test-instrumentation | minor | The helper test part 2 pins the effective path for 2 of the 5 override callers. commit_stage, prebuild_tsv and metatest_r4 are unpinned (M2A, M2D survive). Monday's RED_MODE other than 0/1 is unpinned (M2C, nit) | section 3 |
 | R2-3 | test-instrumentation | minor | The superspec topology guard has no blinded-gate layout (M7B survives) and no "real failure with a missing carrier" layout (M7C survives) | section 3 |
@@ -199,7 +199,7 @@ Outside this vehicle, UNCONFIRMED, and not a finding of this round: in my constr
 ## 9. Per-slice verdicts
 
 | Slice | Verdict | Condition or follow-up |
-|---|---|---|
+| --- | --- | --- |
 | S1 manifest (rows, classes, census) | GO-with-follow-ups | Take main's excluded `check_safepath_census.py` row at landing; R2-8. Lock acceptance is the operator's act (CON-031) |
 | S2 helper and fastcycle conversions (F1, F2, F9) | GO-with-follow-ups | R2-1, R2-2, R2-5 |
 | S5 install fixture (F8) | GO-with-follow-ups | killed M8A..M8D |

@@ -1,7 +1,7 @@
 # Setup Script Guide - one-line bootstrap with scripts/setup.sh
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 6 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-06T16:50:33Z |
@@ -78,7 +78,7 @@ The setup never asks a question, so `--yes` and `--non-interactive` are accepted
 Flags also accept the `--flag=value` form. `bash scripts/setup.sh --bootstrap --help` prints the authoritative list.
 
 | Flag | Meaning |
-|---|---|
+| --- | --- |
 | `--dir DIR`, `--project-root DIR` | Project to bind (default: current directory; its git root is used). |
 | `--ref REF` | Tag, branch or commit to install or update to (default: the upstream main tip). |
 | `--repo-url URL` | Clone URL to try, repeatable, tried in order; replaces the built-in mirror list. A URL that carries credentials (`https://TOKEN@host`, `user:pass@`, or a query string) is **refused** (exit 2) and never written or printed; use ssh keys or a credential helper. |
@@ -103,7 +103,7 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Done. Warnings (for example an indexer that failed) are allowed. |
 | 1 | A step failed before verification (clone, install, submodule init). |
 | 2 | Usage error. |
@@ -162,7 +162,7 @@ Offline with a constitution already installed: the update step is skipped, every
 ## Troubleshooting
 
 | Symptom | Cause and fix |
-|---|---|
+| --- | --- |
 | `is not inside a git repository` (exit 3) | Run it inside your project, or pass `--init-git`. |
 | `refusing to run without the entry sentinel` (exit 64) | The download was cut. Download again and check the last line is `# __HELIX_SETUP_SH_END__`. |
 | Clone fails on every mirror (exit 1) | No network or the hosts are blocked. Give a reachable URL with `--repo-url`, or use `--ssh` if you have keys. |
@@ -219,7 +219,7 @@ proves the committed art still matches it.
 It degrades safely. An animated banner in a CI log is a defect, so:
 
 | you run it | you see |
-|---|---|
+| --- | --- |
 | in a terminal | the seal, revealed top-down (well under a second) |
 | piped, in CI, or `TERM=dumb` | **one** title line — no art, no escape sequences |
 | with `--no-banner` or `--quiet` | nothing at all |

@@ -1,7 +1,7 @@
 # Release cut procedure (scripts/release/)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 7 |
 | Created | 2026-11-11 |
 | Status | active, PROVISIONAL (scripts tested on host fixtures only; no release has been cut with them yet) |
@@ -13,7 +13,7 @@ script reading committed data; a person supplies only the decisions listed under
 ## The scripts
 
 | Script | What it does | Exit codes | Test |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `scripts/release/derive_release_facts.sh --base C --prev-tag T [--remotes "R..."] [--today D]` | Prints KEY=VALUE facts: commit and diff counts since the previous tag, tracker counts by status, severity and reproduction/investigation state (§11.4.294(H)), the §11.4.290(4) count line, §11.4.288 refs not on `main` per remote. Reads `git show C:docs/workable_items.db` from a temp copy opened read-only; never fetches. Output is buffered: when any tracker query fails (for example a missing column) nothing is printed. An item closed on the previous tag's date is not counted as verified since it (the tag date has day granularity). | 0 facts, 2 usage, 3 data missing or a query failed (stdout empty) | `tests/release/test_derive_release_facts.sh` |
 | `scripts/release/render_release_entry.py [--draft] TEMPLATE FACTS MANUAL` | Fills `{{key}}` from FACTS and `{{MANUAL:name}}` from MANUAL (`@@name` blocks), builds `states_block` and `unmerged_refs_block`, drops the template's leading comment. Refuses a left-over placeholder, an empty or TODO/TBD manual value, an unused manual block, and an `open_status[...]` / `open_severity[...]` fact the template does not render (a status or severity value new at cut time; extend the template). Revision 6 (B-M4 of the v73.4 dry run): also refuses a manual value that is still a placeholder (see "Placeholders and --draft" below) unless `--draft` is given; a `--draft` render carries a fixed marker line that `tag_and_release.sh` refuses. Marker words TODO, TBD and `DRAFT` are matched with no ASCII letter on either side after Unicode folding (CON-423 / CON-521); `cut_date` must be a bare date `YYYY-MM-DD` (with `--draft` a non-date value is rendered as a draft placeholder; the D9 rule that keeps the date check under `--draft` is a tracked follow-up). | 0 rendered, 2 usage, 3 refused (nothing on stdout) | `tests/release/test_render_release_entry.sh` |
 | `scripts/release/tag_and_release.sh --tag T --sha S --remotes "R..." [--release SPEC]... [--prerelease] [--gitlab-released-at ISO8601] [--dry-run]` | Preflight on every remote before any write (fetch main, ancestor of S, clean tree at S, CHANGELOG first heading = T, badge check, tag identity), then `git push --atomic` of `main` and the tag per remote, ls-remote read-back, platform releases only for remotes read back OK. Never forces; a re-run resumes and skips remotes already OK. | 0 OK, 1 FAIL, 2 usage, 5 OK with release GAPs (a gitea publisher exit 3 is a GAP only with its `SKIPPED-NO-TOKEN` line; any other exit 3 is a FAIL). `--dry-run` writes nothing, prints a plan line per leg with its `prerelease=` value and read-only probes (gitea: token shape only, never the value); exit 0 no problem, 1 a probe says the real run would fail, 5 it would leave a gap. One remote per distinct repository: a repeated name or two remotes pushing to the same repository abort (CON-423) | `tests/release/test_tag_and_release.sh` |

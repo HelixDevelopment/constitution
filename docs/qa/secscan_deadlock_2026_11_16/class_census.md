@@ -1,7 +1,7 @@
 # Class census: a process feeds a child's stdin in full before draining its stdout
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-16 |
 | Last modified | 2026-12-04T16:17:32Z |
@@ -23,7 +23,7 @@ returns nothing. Of 27 files under scripts/ that call `Popen(`, 5 pass a
 stdin pipe; each is listed below.
 
 | Site | Shape | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | scripts/security/history_secret_scan.sh (exact-match matcher) | all blob ids written to `git cat-file --batch` stdin, then stdout read | IN CLASS, defect, FIXED here (ids come from a regular file; replies checked) |
 | scripts/codegraph/codegraph_mcp_probe.py:130-192 | one small JSON-RPC line per send, then select/read of the reply before the next send | not in class (request/response lockstep; stderr goes to a file) |
 | scripts/codegraph/codegraph_mcp_health.py:459-496 | same lockstep as above | not in class; adjacent risk recorded: stderr=PIPE is never read while the session runs, so a server writing more than one pipe buffer of stderr would block (UNCONFIRMED whether any server does; not fixed here, out of scope §11.4.293) |

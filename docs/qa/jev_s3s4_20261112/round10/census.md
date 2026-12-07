@@ -1,7 +1,7 @@
 # Round 10 census: every lease-set write that records the result of a long operation (R9-1)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-15 |
 | Last modified | 2026-11-15T17:19:38Z |
@@ -47,7 +47,7 @@ definition and 1 comment; that count does not match either instrument, so it is 
 Found with `grep -n '^[a-z_]*() {' scripts/jev/jev-place.sh` and `grep -n leases_save`, read line by line.
 
 | Site | Long operation whose result it records | Disposition in round 10 |
-|---|---|---|
+| --- | --- | --- |
 | `finish_start_locked` | `llmctl start` | REWRITTEN on `set_view` + `rule_sole` (placed / released / handed / refused / failed / failed_kept). P115a to P115g |
 | `finish_stop_locked` | `llmctl stop` | UNIFIED on `set_view` + `rule_sole` (round 9 had its own ownership check) |
 | `arm_stop_locked` | none: it runs at its own turn, after `reap_locked`, and marks only a set with no lease and no mark | unchanged; the reap-first order is now pinned by P118 (mutant R9-04) |

@@ -1,7 +1,7 @@
 # gitenv-class round 2: follow-up drafts (F5)
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-11-14 |
 | Last modified | 2026-12-04T16:22:02Z |

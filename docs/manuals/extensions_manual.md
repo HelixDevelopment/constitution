@@ -1,7 +1,7 @@
 # Extensions Manual - commands, layout, rules, limits
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 2 |
 | Created | 2026-10-29 |
 | Last modified | 2026-11-05T18:00:00Z |
@@ -31,7 +31,7 @@ constitution_ext.sh [--root DIR] [--project-root DIR] [--json] [--dry-run] <comm
 ```
 
 | Command | Purpose |
-|---|---|
+| --- | --- |
 | `validate <dir>` | check a manifest and tree; print the content sha256 |
 | `list` / `info <id>` | bundled and installed extensions with lock state / manifest summary, capabilities, lock entry, wiring |
 | `add <source> [--sha SHA] [--sha256 H] [--dev] [--waiver-id ID] [--yes]` | install from a local directory (pin `--sha256`) or git URL/repo (pin `--sha` 40-hex AND `--sha256`); unpinned needs `--waiver-id` |

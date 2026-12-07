@@ -1,7 +1,7 @@
 # v74 P4 #2 — Jev calibration: shadow → evidence-based enforcement
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T22:38:00Z |
@@ -34,7 +34,7 @@ missing provider and not a missing labeller — it is that **`decisions.jsonl` c
 to label**, and the file that is supposed to supply such rows (`calibration-samples.jsonl`) has never been written.
 
 | Metric | Value |
-|---|---|
+| --- | --- |
 | Question types present in traffic | **1** (`gate`) |
 | Question types with any calibratable row | **0** |
 | Question types meeting floor 0.90 with ≥30 samples | **0** |
@@ -102,7 +102,7 @@ gate that would let the type be derived from criteria**, the only type name avai
 Exactly one survived.
 
 | Question type | Calibratable rows | Labelled (n) | Agreement | Floor | Min sample | Promoted | Mode | Reason |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `gate` | 0 | 0 | not measured | 0.90 | 30 | no | shadow | no row carries question+criteria+state material, so nothing is labellable |
 | `risky` | 0 | — | — | 0.90 | 30 | no | shadow | **absent from traffic**: only the `gate` question is asked; the `risky` sub-question is embedded in the same request |
 | *(no other type)* | — | — | — | — | — | — | — | the corpus contains no other question type |
@@ -122,7 +122,7 @@ Each link is measured, not inferred. The control needle (§11.4.273) is applied 
 Single consistent snapshot, `sha256(first16)=90cef83443198b01`, 59,756,317 bytes:
 
 | Literal searched | Hits |
-|---|---|
+| --- | --- |
 | `"question":"gate"` | 223,640 (100% of 223,640 lines) |
 | `"state_hash"` | 223,641 |
 | `"criteria"` | **0** |
@@ -170,7 +170,7 @@ JEV_AGENT=claude bash /home/milosvasic/Projects/claude_toolkit/scripts/jev-gate.
 ```
 
 | Property | LIVE gate (`~/Projects/claude_toolkit`, sha256 `b2c6b253…`, HEAD `ac258e3`) | Vendored gate (`constitution/submodules/claude_toolkit`, sha256 `5fd60880…`) |
-|---|---|---|
+| --- | --- | --- |
 | `_calibration_sample()` | **absent** | present (line ~927) |
 | `JEV_CALIBRATION_SAMPLE_N` | **absent** | present (line 32, default 10) |
 | writes `calibration-samples.jsonl` | **never** | yes, 0600, pruned |

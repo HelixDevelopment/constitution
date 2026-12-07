@@ -1,7 +1,7 @@
 # resolve_engine.sh — locate the skill-activation engine, in either mode
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Revision | 1 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-05T10:02:00Z |
