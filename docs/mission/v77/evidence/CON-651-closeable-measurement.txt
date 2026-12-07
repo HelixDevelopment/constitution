@@ -1,0 +1,16 @@
+# CON-651 CLOSEABLE-MEASUREMENT - both generated summaries carry a Revision header and export.go writes it
+# measured: 2026-12-07T13:32:31Z  HEAD: 7b1b6669
+
+## Measurement
+docs/Issues_Summary.md  3:**Revision:** 1
+docs/Fixed_Summary.md   3:**Revision:** 1
+grep -c reconcileRevisionHeader scripts/workable-items/cmd/workable-items/export.go -> 2
+
+## VERDICT: CLOSEABLE - both summaries carry the §11.4.44 revision header and the generator writes it.
+
+## §11.4.292 RED -> GREEN on ONE command
+command: grep -c '^\*\*Revision:\*\*' <Issues_Summary.md at the named revision>   (0 = defect present)
+RED   at 58200c70^ (2f4d4fc3) -> 0 matches, rc=1   (the generated summary carried no revision header)
+GREEN at HEAD                 -> 1 match,  rc=0   (the header is present)
+fix commit: 58200c70 "fix(con-670, con-651): the tracker export strips the §11.4.44 header from the two generated summaries"
+symptom signature: "docs/Issues_Summary.md carries no **Revision:** header line"

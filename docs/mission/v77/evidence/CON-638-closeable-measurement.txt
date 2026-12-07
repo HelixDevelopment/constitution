@@ -1,0 +1,12 @@
+# CON-638 CLOSEABLE-MEASUREMENT - the deepwiki mechanism, its post-update wiring and the README badge are all present
+# measured: 2026-12-07T13:32:31Z  HEAD: 7b1b6669
+
+## Measurement
+scripts/deepwiki/ files                       -> 7
+post_update_hook.sh deepwiki references       -> 15
+README.md top-of-file deepwiki badge links    -> 1
+
+## Control needle (section 11.4.273)
+grep -c no_such_deepwiki_marker README.md     -> 0
+
+## VERDICT: CLOSEABLE - 7 mechanism files, 15 post-update references and the live badge link are present.

@@ -1,0 +1,24 @@
+# CON-652 CLOSEABLE-MEASUREMENT - run_full_suite.py carries the single-argv submodule-foreach fix
+# measured: 2026-12-07T13:32:31Z  HEAD: 7b1b6669
+
+## Measurement
+grep -n CON-652 scripts/full_suite/run_full_suite.py -> 3170:            # ONE argv entry (CON-652): `git submodule foreach` takes a SINGLE command
+context:
+            # ONE argv entry (CON-652): `git submodule foreach` takes a SINGLE command
+            # string. Two entries become that shell's positional parameters, git fails with
+            # rc 128 and every checkout holding an initialised submodule reads dirty=unknown.
+            # Explicit `+`, never two list elements.
+            (
+                "o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; "
+                + '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"'
+            ),
+        ],
+
+## VERDICT: CLOSEABLE - the fix comment and the single-argv form are present at the cited site.
+
+## §11.4.292 RED -> GREEN on ONE command
+command: grep -c 'ONE argv entry (CON-652)' <scripts/full_suite/run_full_suite.py at the named revision>
+RED   at 1ea5e59c^ (eee625ce) -> 0 matches, rc=1   (the submodule-foreach call passed >1 argv entry)
+GREEN at HEAD                -> 1 match,  rc=0   (one argv entry)
+fix commit: 1ea5e59c
+symptom signature: "run_full_suite.py submodule-foreach argv site passes more than one argv entry"

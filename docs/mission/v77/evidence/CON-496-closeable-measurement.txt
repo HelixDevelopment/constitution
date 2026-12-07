@@ -1,0 +1,10 @@
+# CON-496 CLOSEABLE-MEASUREMENT - config/delivery.conf declares the §11.4.297 pull-request delivery mode
+# measured: 2026-12-07T13:32:24Z  HEAD: 7b1b6669
+
+## Measurement
+config/delivery.conf declares: 49:mode=pr;76:pr_reviewers=milos85vasic;81:landing_form=merge-commit;84:merger=author-agent;
+
+## Control needle (section 11.4.273)
+grep -cE '^no_such_key=' config/delivery.conf -> 0
+
+## VERDICT: CLOSEABLE - mode=pr, a reviewer list, landing_form=merge-commit and merger=author-agent are all declared.

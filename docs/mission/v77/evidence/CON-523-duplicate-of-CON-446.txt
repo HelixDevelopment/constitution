@@ -1,0 +1,19 @@
+# CON-523 DUPLICATE-OF CON-446 - measured
+# measured: 2026-12-07T13:32:50Z  HEAD: 7b1b6669
+
+## CON-523 (this item)
+title: CON-443 review F2: drift checks run from the candidate tree, so a pull request that rewrites its own check passes while stale
+
+## CON-446 (canonical, still open in Issues)
+status|title: Queued | land_vehicle publish step 6b runs the drift-check scripts from the vehicle head, so a vehicle can weaken the check it is judged by
+
+## Why the same defect
+Both name ONE condition: the drift-check scripts are executed from the CANDIDATE/VEHICLE tree
+rather than the BASE tree, so a change can weaken the check that judges it. CON-523 is the
+review finding that reported it; CON-446 is the workable item that carries it. The target is
+OPEN, so per section 11.4.214 this is LINK-ONLY (no reopen; 'reopen an open item' is undefined).
+
+## Control needle (section 11.4.273)
+select count(*) where atm_id='CON-446__no_such__' -> 0
+
+## VERDICT: DUPLICATE of CON-446 - linked, not re-minted; the reopen counter stays on CON-446.

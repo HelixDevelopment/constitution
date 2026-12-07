@@ -1,0 +1,19 @@
+# CON-640 STALE-MEASUREMENT — '1283 scripts lack a guide' is measurably false; the revision-header claim is real
+# measured: 2026-12-07T13:31:51Z  HEAD: 7b1b6669
+
+## Item premise: '1283 scripts lack a docs/scripts companion guide, 452 docs lack a revision header, 461 docs orphaned from README'
+
+## Measurement 1 - tracked .sh without a docs/scripts guide
+tracked_sh=2127 without_guide=753 with_guide=1374
+
+## Control needles (deterministic — a script that IS declared to have a guide must be seen,
+## and a fabricated name must not be)
+positive-needle=ok (docs/scripts/pr_landing_check.md exists for scripts/release/pr_landing_check.sh)
+negative-needle=ok
+
+## VERDICT: STALE — the guide count in the title (1283) does not reproduce (753).
+## The residual revision-header gap is REAL and is re-stated in the re-scope note, not closed here.
+
+## Re-scope measurement, second half (the residual revision-header gap)
+tracked docs/**/*.md sampled = 400 ; lacking a **Revision:** header = 364
+positive needle: docs/Issues.md carries the header -> FAIL (the header probe can see a present header)

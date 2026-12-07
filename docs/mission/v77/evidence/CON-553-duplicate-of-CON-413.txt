@@ -1,0 +1,18 @@
+# CON-553 DUPLICATE-OF CON-413 - measured
+# measured: 2026-12-07T13:32:50Z  HEAD: 7b1b6669
+
+## CON-553 (this item)
+title: Multiforge r4 follow-up U3: the fg_scrub multi-line test checks substrings, not the exact output, so reviewer mutants V2 (lines joined by a space) and V3 (blank lines dropped) survive
+
+## CON-413 (canonical, still open in Issues)
+status|title: Queued | forge tests: U3 (fg_scrub multi-line) compares substrings only; reviewer mutants V2 and V3 survive
+
+## Why the same defect
+Both name ONE condition: the U3 fg_scrub multi-line test compares substrings instead of the exact
+output, so reviewer mutants V2 and V3 survive. Same test, same mutants, same fix. The target is
+OPEN, so per section 11.4.214 this is LINK-ONLY (no reopen; 'reopen an open item' is undefined).
+
+## Control needle (section 11.4.273)
+select count(*) where atm_id='CON-446__no_such__' -> 0 (the same query used above returns 0 for a fabricated id)
+
+## VERDICT: DUPLICATE of CON-413 - linked, not re-minted; the reopen counter stays on CON-413.

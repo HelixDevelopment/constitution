@@ -1,0 +1,25 @@
+# CON-046 CLOSEABLE-MEASUREMENT - containers pin verified restored AND advanced
+# measured: 2026-12-07T13:32:18Z  HEAD: 7b1b6669
+
+## Item premise: the containers gitlink was regressed to an ancestor (22b4970); the fix commit 84084a2 restored 5ea870a
+
+## Measurement (git, live)
+git cat-file -t 84084a2                          -> commit
+git log -1 --format=%s 84084a2                   -> fix(submodules): restore containers pin to 5ea870a (auto-commit 724d818 regressed it to 22b4970, an ancestor; section 11.4.288(D))
+git ls-tree HEAD submodules/containers            -> ec32935dbed61806b2d8b65c2ad31c5fddbe02da
+git -C submodules/containers cat-file -t 5ea870a  -> commit
+is-ancestor 5ea870a <current containers gitlink>  -> yes
+
+## Control needle (section 11.4.273)
+git -C submodules/containers cat-file -t deadbeefdeadbeef -> fatal: Not a valid object name deadbeefdeadbeef
+(a fabricated sha is refused, so the 'commit' answers above are real object lookups)
+
+## VERDICT: CLOSEABLE - the fix commit exists with its stated subject, the restored commit 5ea870a is a real commit in the containers repository, and the current gitlink ec32935dbed61806b2d8b65c2ad31c5fddbe02da contains it (ancestor=yes).
+
+## §11.4.292 RED -> GREEN on ONE command, ONE target repository
+red_target=22b49707f9bb3175ec51ee259032b1d4fd9d0dc6   (gitlink at the REGRESSION commit 724d818)
+green_target=ec32935dbed61806b2d8b65c2ad31c5fddbe02da (gitlink at HEAD)
+command: git -C submodules/containers merge-base --is-ancestor 5ea870a <gitlink>
+RED   on 22b4970 -> rc=1  (the restored pin is ABSENT: the defect)
+GREEN on ec32935 -> rc=0  (the restored pin is PRESENT: the fix)
+symptom signature: "containers gitlink does not contain 5ea870a"

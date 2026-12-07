@@ -1,0 +1,27 @@
+# CON-648 STALE-MEASUREMENT — the three mandated status records EXIST and three gates PASS on them
+# measured: 2026-12-07T13:31:44Z  HEAD: 7b1b6669
+
+## Item premise (from docs/mission/v77/WORK_INVENTORY.tsv):
+# 'No machine check binds the four mandated status documents to reality: an absent SLSA record,
+#  capability matrix, readiness tracker or request ledger was invisible'
+
+## Measurement 1 - the named records exist
+EXISTS docs/security/SLSA_LEVEL.md (181 lines, tracked=yes)
+EXISTS docs/services/CAPABILITY_MATRIX.md (147 lines, tracked=yes)
+EXISTS docs/PRODUCTION_READINESS.md (188 lines, tracked=yes)
+
+## Measurement 2 - gates that read them, run live
+--- scripts/gates/cm_capability_matrix_present_and_in_sync.sh rc=0
+VERDICT: PASS (5 checks)
+--- scripts/gates/cm_production_readiness_tracker_present.sh rc=0
+✅ CM-PRODUCTION-READINESS-TRACKER-PRESENT: PASS — the §11.4.260 tracker is present, tracked, header-ed, declares the closed invariant set and carries a matrix
+--- scripts/gates/cm_cutting_edge_posture_always_on.sh rc=0
+✅ CM-CUTTING-EDGE-POSTURE-ALWAYS-ON: PASS — every declared component has evaluated all ten closed §11.4.260 invariants
+
+## Control needles (§11.4.273)
+negative-needle=ok (fabricated record docs/services/__no_such_record__.md correctly absent)
+positive-needle=ok (gate reports its own denominator 'checks=5' and the matrix path)
+
+## VERDICT: STALE — all three records present, three gates PASS reading them.
+## Residual: no declared config/observability_signals.tsv inventory; that absence is already
+## tracked by CON-646 under its own gate (cm_correlation_id_threaded_across_boundaries.sh SKIP).

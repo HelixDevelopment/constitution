@@ -1,0 +1,9 @@
+# CON-647 CLOSEABLE-MEASUREMENT - the §11.4.259 production-readiness gauge PASSes
+# measured: 2026-12-07T13:32:31Z  HEAD: 7b1b6669
+
+## Measurement (command run live)
+bash scripts/gates/cm_production_readiness_gauge.sh -> rc=0
+VERDICT: PASS
+CM-PRODUCTION-READINESS-GAUGE: PASS — the Readiness gauge ('blocked'/'red') agrees with the composite 'red' of the badges in the top-of-README row (README.md; 0 gray/inert)
+
+## VERDICT: CLOSEABLE - the gauge reports VERDICT: PASS and agrees with the composite red of the README badge row.

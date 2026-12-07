@@ -1,0 +1,13 @@
+# CON-443 CLOSEABLE-MEASUREMENT - pr_landing_check.sh exists and is named by landing_drift_checks.sh
+# measured: 2026-12-07T13:32:24Z  HEAD: 7b1b6669
+
+## Measurement (correcting the inventory citation: the drift-check script lives at
+## scripts/release/lib/landing_drift_checks.sh, not scripts/release/landing_drift_checks.sh)
+scripts/release/pr_landing_check.sh                        -> present
+grep -n pr_landing_check scripts/release/lib/landing_drift_checks.sh -> 6:#   scripts/release/pr_landing_check.sh    the pull-request landing path (section 11.4.297 merges) (1 hit(s))
+docs/qa/pr_path_drift_2026_11_16/                          -> present, 11 entries
+
+## Control needle (section 11.4.273)
+grep -c pr_landing_check__no_such__ <same file>            -> 0 (instrument can return zero)
+
+## VERDICT: CLOSEABLE - the artefact is present and the drift-check library names it.

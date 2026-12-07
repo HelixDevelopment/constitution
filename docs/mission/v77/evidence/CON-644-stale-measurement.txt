@@ -1,0 +1,16 @@
+# CON-644 STALE-MEASUREMENT - submodules are fully initialised, not '0 of 27'
+# measured: 2026-12-07T13:32:12Z  HEAD: 7b1b6669
+
+## Item premise: 'A fresh checkout has 0 of 27 submodules initialised and no gate reports which capabilities that removes'
+
+## Measurement 1 - declared vs initialised
+declared=29 initialised=29 missing=0
+
+## Control needles (section 11.4.273 - the needle must be INSIDE the instrument declared scope.
+## A first attempt used submodules/codegraph, which is NOT a declared submodule, so it read a
+## working instrument as broken. Recorded because it is the exact failure 11.4.273 names.)
+positive-needle=ok (declared entry submodules/token_optimizer resolves)
+negative-needle=ok (fabricated entry correctly absent)
+positive-needle initialised=yes (the initialisation probe can see a real checkout)
+
+## VERDICT: STALE - 29 declared, 29 initialised, 0 missing. The '0 of 27' census is false.
