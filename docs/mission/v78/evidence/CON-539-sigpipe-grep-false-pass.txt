@@ -1,0 +1,30 @@
+CON-539 — SIGPIPE false PASS in '! grep -v PAT F | grep -q .' under set -o pipefail
+Measured 2026-12-07T18:27:35Z at HEAD f2255467
+
+== RED (before the fix): the construct false-passes on a large violating log ==
+$ bash tests/security/test_no_sigpipe_grep_check.sh  # case 1
+ok   1 old form false-passes on a 200 000-line violating log (the CON-539 defect is real)
+
+== GREEN (after the fix):
+$ bash tests/security/test_no_sigpipe_grep_check.sh
+ok   1 1 old form false-passes on a 200 000-line violating log (the CON-539 defect is real)
+ok   2 2 old form correctly FAILs on a 3-line violating log (why the defect went unseen)
+ok   3 3 new one-grep form FAILs on the same big violating log (the fix)
+ok   4 4 golden-FALSE: new form PASSes a log holding only the pattern line
+ok   5 5 census: no tests/security file pipes grep -v into grep -q (CON-539)
+ok   6 6 control needle: the census sees the unsafe form in code and skips the comment carrier
+RESULT: 6/6 passed
+
+== The two affected real security tests, re-run whole ==
+$ bash tests/security/test_github_actions_inventory_disable.sh
+RESULT: 44/44 passed
+$ bash tests/security/test_forge_branch_protect.sh
+RESULT: 168/168 passed
+
+== Paired mutation: reverting ONE site to the unsafe form flips the census ==
+mutated: RESULT: 5/6 passed (case 5 FAIL)  -> restored: RESULT: 6/6 passed
+
+== Sites fixed ==
+tests/security/test_forge_branch_protect.sh:424,425
+tests/security/test_github_actions_inventory_disable.sh:195,196
+form: ! grep -v -x PAT F | grep -q .   ->   ! grep -q -v -x PAT F
