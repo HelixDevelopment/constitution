@@ -23,7 +23,7 @@ run() { # root -> rc, output in $OUT
 # one writable copy; each case appends to ONE file and restores it afterwards (a 52 MB tree copy per case would be slow)
 cp -R "$sb/base" "$sb/w"; BK=""; BKF=""
 fresh() { [ -z "$BKF" ] || cp -- "$BK" "$sb/w/$BKF"; BKF=""; }
-append() { fresh; BKF="$1"; BK="$sb/bk.$$"; cp -- "$sb/w/$1" "$BK"; shift_f="$1"; }
+append() { fresh; BKF="$1"; BK="$sb/bk.$$"; cp -- "$sb/w/$1" "$BK"; }
 run "$sb/base"; rc=$?; [ "$rc" = 0 ]; chk $? "control: the copied real tree PASSes (rc=$rc)"
 inject() { # name file-in-tree line... -> expects FAIL (rc 1) naming EVIL var
   local name="$1" f="$2"; shift 2; append "$f"; printf '%s\n' "$@" >>"$sb/w/$f"
@@ -58,6 +58,25 @@ append scripts/gates/cm_killpg_pgid_guard.sh; printf '%s\n' '. "$1"' >>"$sb/w/sc
 [ "$rc" = 2 ] && grep -q 'BLIND' <<<"$OUT" && grep -qi 'unresolved' <<<"$OUT"; chk $? "F2 unresolvable source statement is BLIND naming it (rc=$rc)"
 append scripts/gates/cm_killpg_pgid_guard.sh; printf '%s\n' '. "$HERE/lib/no_such_file_anywhere.sh"' >>"$sb/w/scripts/gates/cm_killpg_pgid_guard.sh"; run "$sb/w"; rc=$?
 [ "$rc" = 2 ]; chk $? "F2 source of a non-existent file is BLIND (rc=$rc)"
+fresh
+# F2 (CON-655) a source whose FINAL component is a variable: `. "$ROOT/$LIB_REL"` in cm_tracked_symlink_not_absolute.sh.
+# The library that statement really sources is scripts/portable_symlink_lib.sh, so a read injected THERE must be seen: this
+# is the positive proof that the resolution is real and not a silent omission dressed up as coverage.
+inject "F2 portable_symlink_lib.sh (sourced via \$ROOT/\$LIB_REL)" scripts/portable_symlink_lib.sh ': "${EVIL_F2D:-}"'
+# ...and the SAME instrument must still refuse to guess a file for a shape that is NOT that one. A bare concatenation has
+# the expansion inside ONE component, so resolving it alone could census a file the statement never sources.
+fresh; append scripts/gates/cm_killpg_pgid_guard.sh
+printf '%s\n' 'RELX="portable_symlink_lib.sh"; . "scripts/gates$RELX"' >>"$sb/w/scripts/gates/cm_killpg_pgid_guard.sh"; run "$sb/w"; rc=$?
+[ "$rc" = 2 ] && grep -q 'UNRESOLVED-SOURCE scripts/gates/cm_killpg_pgid_guard\.sh:' <<<"$OUT"; chk $? "F2 concatenated final expansion (scripts/gates\$RELX) is BLIND, not guessed (rc=$rc)"
+fresh; append scripts/gates/cm_killpg_pgid_guard.sh
+printf '%s\n' 'AA="scripts/portable"; BB="_symlink_lib.sh"; . "$AA$BB"' >>"$sb/w/scripts/gates/cm_killpg_pgid_guard.sh"; run "$sb/w"; rc=$?
+[ "$rc" = 2 ] && grep -q 'UNRESOLVED-SOURCE scripts/gates/cm_killpg_pgid_guard\.sh:' <<<"$OUT"; chk $? "F2 two adjacent expansions (\$AA\$BB) are BLIND, not guessed (rc=$rc)"
+fresh
+# A shape exemption is NOT a name record. The five gates above read PROJECT_ROOT / DOCS_DIR / WI_BIN / WI_DB behind a
+# `[ "${HELIX_TEST_MODE:-0}" = "1" ]` guard and each is RECORDED BY NAME in config/gate_env_allowlist.tsv. A read wearing the
+# SAME shape, of a variable nobody recorded, is still an uncovered ambient read - including in a file that already has a
+# HELIX_TEST_MODE row, so a row for the switch cannot be stretched into a licence for whatever sits beside it.
+inject "shape: an unrecorded read in the HELIX_TEST_MODE guard shape is still uncovered" scripts/gates/cm_tracker_sync_idempotent.sh 'if [ "${HELIX_TEST_MODE:-0}" = "1" ] && [ -n "${EVIL_GUARDSHAPE:-}" ]; then echo "$EVIL_GUARDSHAPE"; fi'
 fresh
 # N3: source shapes beyond `.`/`source` in command position. Each injects ONE statement into the real cm_killpg_pgid_guard.sh
 # that loads a sandbox library reading EVIL_LIBX; the gate must be BLIND (rc 2, naming it) or FAIL (rc 1), never PASS (rc 0).

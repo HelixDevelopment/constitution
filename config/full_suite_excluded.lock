@@ -17,6 +17,7 @@
 # accepted 2026-12-04T00:21:33Z accepted_by=i@mvasic.ru set=ae9331b04f9efd78 rows=88 chain=790ea3e1556f174f
 # accepted 2026-12-04T20:54:49Z accepted_by=i@mvasic.ru set=5025ff92a7113cd5 rows=89 chain=2cc532096e5c2e1d
 # accepted 2026-12-05T09:09:00Z accepted_by=i@mvasic.ru set=72935993fc3a58e5 rows=93 chain=66e2ab8c882c94b2
+# accepted 2026-12-07T09:22:51Z accepted_by=i@mvasic.ru set=c02e239a3db17cbf rows=100 chain=6eb0300bdb3dced8
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	63c38a93d87363bb
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	0837ba36a0a34a88
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	b2f4fc376f1c395c
@@ -71,9 +72,15 @@ scripts/fastcycle/tests/lib/triple_harness.sh	e6c4b8211c1c78ac
 scripts/fastcycle/tests/mutate_tier_legs.py	d09977a276882412
 scripts/fastcycle/tests/sweep_review_record_subclauses.sh	126fab392a76e553
 scripts/gates/cm_build_on_source_proven_not_test_side.sh	d022ed40fc470bfe
+scripts/gates/cm_extracted_tool_documented_and_tested.sh	b194e0e2ff93feb5
+scripts/gates/cm_flaky_test_quarantine_wired.sh	478dde035829a804
+scripts/gates/cm_gate_mutation_class.sh	715ce72e9a79dca1
 scripts/gates/cm_mutation_score_on_diff.sh	1f26e00735da68e7
 scripts/gates/cm_setup_prompt_latest_present.sh	4ce452c9736a763e
 scripts/gates/cm_test_mock_pid_explicit_int.sh	e55c7878955e3f71
+scripts/gates/cm_work_track_binding_hook_main_default_tested.sh	642fc429e60eb257
+scripts/gates/cm_zero_findings_sweep_selftest.sh	06f8950724d242fa
+scripts/gates/gate_mutation_class_hint.py	0c83a3417031aebd
 scripts/gates/lib/covenant_propagation_mutation_engine.sh	d32882982ecb344b
 scripts/gates/lib/gate_mutation_harness.sh	40d394af727a1e50
 scripts/gates/lib/shell_mutation_engine.sh	3819e96962e26be1
@@ -107,6 +114,7 @@ tests/release/env_allow.sh	ab229010c3e1ce41
 tests/release/env_census.py	968cf36c778c35b7
 tests/release/net_probe.py	8ec600d3bbcbca9a
 tests/release/pvl_grid.py	90a905182007fd7d
+tests/replace_targets/lib/replace_targets.sh	b5e0a1114957f80a
 tests/update/reads_keys.sh	50e52f7479592ffb
 tests/wizard_ui/run_all.sh	e6fa7a63f8368ccc
 tests/workable_items/secret_shape_fixtures_r11.py	6d53b22ba44bc59c

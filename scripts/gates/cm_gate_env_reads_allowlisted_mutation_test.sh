@@ -166,6 +166,12 @@ else echo "  FAIL baseline closure test unmutated rc=$cbrc (want 3): the cen kil
 cen N3a "builtin/command prefix not recognised" 's/(?:(?:builtin|command)\\s+)?(?:\\.|source)\\s+(?=/(?:\\.|source)\\s+(?=/'
 cen N3b "process-substitution source not reported" 's/if exp.startswith("<", st):/if False:/'
 cen N3c "eval-of-source not reported" 's/if RE_SRC_EVAL.match(line, em.start()):/if False:/'
+# CON-655: the `<dir>/<variable>` source word (`. "$ROOT/$LIB_REL"`) must be RESOLVED, and resolved EXACTLY. N7a reverts the
+# resolution: the tree is BLIND again on cm_tracked_symlink_not_absolute.sh:372, so the read injected into the library it
+# sources cannot be seen at all. N7b keeps the resolution but drops the separator requirement, so a bare concatenation
+# (`scripts/gates$RELX`) is guessed into a file the statement never sources - the closure test's negative case flips.
+cen N7a "final-component variable source not resolved" 's/^    if pieces\[-2\]\[0\] == "lit" and pieces\[-2\]\[1\].endswith("\/"):/    if False:/'
+cen N7b "concatenated final expansion resolved anyway" 's/^    if pieces\[-2\]\[0\] == "lit" and pieces\[-2\]\[1\].endswith("\/"):/    if True:/'
 cen N6a "[ -v X ] not detected" '/# \[ -v NAME \]/d'
 cen N6b "printenv \"\$n\" not flagged" 's/if RE_PRINTENV_VAR.search(l) or RE_PRINTENV_VAR.search(e):/if False:/'
 # F5: region-owner mutants of the census, driven by tests/gates/test_gate_env_census_jq_regions.sh (baseline first)

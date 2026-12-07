@@ -47,8 +47,11 @@ kind=ambient-default (the default form only makes sense when the value may come 
 
 SOURCE CLOSURE (--closure): every file reachable by `.` / `source` is censused. A source argument is resolved for real:
 a literal path, `$VAR/rel/path` and `"$(...)/rel/path"` (the tail after the last expansion is tried against the script's
-directory, every ancestor up to the root, and the root), or a whole variable (`. "$LIB"`) through ITS assignments in the file
-(including `for f in dir/*.sh`). A source statement that cannot be resolved to a file is NOT skipped silently: the run
+directory, every ancestor up to the root, and the root), a whole variable (`. "$LIB"`), or a `<dir>/<variable>` whose final
+component is the variable (`. "$ROOT/$LIB_REL"`) — both forms of the last kind through ITS assignments in the file, the value
+tried against the same directories (including `for f in dir/*.sh`). A bare concatenation (`x$LIB`, `$A$B`) is NOT resolved
+that way: there the expansion is part of one component, so resolving it alone would census a file the statement does not
+source. A source statement that cannot be resolved to a file is NOT skipped silently: the run
 prints `UNRESOLVED-SOURCE file:line token` on stderr and exits 2 (BLIND).
 
 BEST-EFFORT TRIPWIRE, NOT A PROOF (honest boundary, precedent: the 11.4.287 destructive-path guard). This is a static TEXT scan.
@@ -1108,6 +1111,25 @@ def dirs_of_word(word, values, here, root, depth=0):
     return out
 
 
+def _final_component_variable(pieces):
+    """The trailing variable of a source word whose FINAL path component is that variable itself, else None.
+
+    Two shapes qualify: a whole-variable source (`. "$LIB"`) and a `<dir>/<variable>` one (`. "$ROOT/$LIB_REL"`), where the
+    piece before it is a literal ending in a path separator. A bare concatenation (`x$LIB`, `$A$B`) does NOT: there the
+    expansion is part of one component, so resolving it alone could census a file the statement does not source.
+    """
+    if not pieces:
+        return None
+    kind, text = pieces[-1]
+    if kind != "exp" or not text.startswith("$") or text.startswith("$("):
+        return None
+    if len(pieces) == 1:
+        return text
+    if pieces[-2][0] == "lit" and pieces[-2][1].endswith("/"):
+        return text
+    return None
+
+
 def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
     """Files a sourced shell word can name, or None when nothing resolves."""
     seen = set() if seen is None else seen
@@ -1142,8 +1164,13 @@ def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
                 ):
                     f.add(os.path.abspath(cand))
         return f or None
-    if len(pieces) == 1 and last_t.startswith("$") and not last_t.startswith("$("):
-        inner = last_t[2:-1] if last_t.startswith("${") else last_t[1:]
+    # The FINAL path component is a variable: resolve it through ITS assignments and try the value against the script's
+    # directory, its ancestors and the root -- the same convention a literal tail already uses, because the preceding
+    # pieces only ever make the path longer, never a different file inside the root. A value that resolves nowhere leaves
+    # the word unresolved (BLIND), never a guess. See _final_component_variable for why `x$LIB` is not this case.
+    fin = _final_component_variable(pieces)
+    if fin:
+        inner = fin[2:-1] if fin.startswith("${") else fin[1:]
         dflt = None
         m = re.match(r"(" + NAME + r")(?::?[-=])(.*)$", inner, re.DOTALL)
         vn = inner
