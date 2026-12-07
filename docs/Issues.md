@@ -7300,3 +7300,38 @@ Composes §11.4.273 / §11.4.201(6)-(8) / §11.4.261(B) / §11.4.6 / §11.4.248 
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
 
+## CON-676 — CON-653 remainder — resolve the 324 remaining unscrubbed git-env members in the categorised batches (5 resolved in the T009 scoping wave)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** AI
+
+SCOPE PROGRAMME, not a single fix. CON-653 stays open; this item owns the 324 members that remain UNSCRUBBED after the T009 scoping wave resolved a first safe class.
+
+MEASURED (2026-12-07, scripts/validation/git_env_class_census.py --tsv):
+- Before the T009 wave: members=1161 hermetic=639 exempt=193 unscrubbed=329, exit 1.
+- The previously recorded figure of 328 is STALE: the re-measure is 329 (drift +1).
+- After the T009 wave: members=1161 hermetic=639 exempt=198 unscrubbed=324, exit 1. Drop 329->324 = exactly 5, matching the 5 exemption rows added; 0 stale rows.
+
+WHAT THE T009 WAVE RESOLVED (config/git_env_class_exemptions.tsv, the whole scripts/lib/ class):
+scripts/lib/agent_wiring_verdict.sh and scripts/lib/constitution_rule_audits.sh -> sourced-library (both sourced into callers; git is read-only via explicit -C). scripts/lib/doc_class_set.sh, helix_work_dir.sh, wizard_ui.sh -> no-git-execution (the word git appears only in comments and in the path literal $d/.git). A file-level scrub was deliberately NOT applied to the two sourced libraries: clearing the class at source time would clear the CALLER's GIT_DIR, which is the wrong fix and is why sourced-library is in the census's closed reason set.
+
+CATEGORISATION OF THE REMAINING 324 (measured, mutually exclusive, sums to 324):
+- 209 text-mention-no-write: no git write detected, only text mentions. Resolvable in bulk by no-git-execution exemption rows AFTER a reviewed per-file reading (the census requires the row to be justified against what the file does; a blind row is a bluff).
+- 94 real-git-writer: a git write IS detected. Needs real judgement per file, NOT a blind scrub: an entry script that creates its own temp repo is scrubbed at file level; a read-only gate that must inspect the CALLER's repository is the subject-follows-caller case and must NOT be scrubbed.
+- 6 scrub-list-mismatch: a canonical scrub line whose list differs from CL_GIT_SCRUB_VARS. Mechanical fix (align the list verbatim).
+- 4 python-scrub-ineffective: a python scrub not in the top-level _ge_os.environ.pop form. Mechanical fix (move it to the canonical top-level position).
+- 3 ts-no-canonical-form: TypeScript members for which the census defines NO canonical scrub form. Needs a canonical form DEFINED in the instrument first; cannot be resolved by editing the members alone.
+- 3 inherits-unscrubbed-lib: a sourced-library whose git runs outside a scrubbing wrapper; fixed by giving that library a scrubbing wrapper.
+- 2 wrapper-does-not-scrub: a file whose only writes go through its own wrapper (pr_git, g) that does not scrub; fixed in the wrapper.
+- 3 other: residual detail shapes to be re-read individually.
+
+BY TOP DIRECTORY (concentration): scripts/gates 104, scripts/custody 53, scripts/issue_sync 24, scripts/testing 11, scripts/pr 10, tests/pr 9, tests/release 7, scripts/codegraph 7, tests/testing 6, tests/update 5, tests/lib 4, tests/extensions 4, then a long tail.
+
+ONE INSTRUMENT FINDING FROM THIS WAVE (do not lose it): scripts/lib/storage_budget.sh could not be resolved. It never runs git — the words 'git worktree' appear only inside one diagnostic MESSAGE STRING ($d/.git is detected with [ -d ], [ -f ] and find -name .git) — but the census's write detector reads that message as a write and therefore refuses BOTH no-git-execution and sourced-library for it. Rewording the product message to dodge the detector was rejected as fixing the symptom, not the cause. The real fix is detector precision (a diagnostic string is text, not an execution), which belongs with the census precision follow-ups (CON-403..CON-410/CON-450/CON-493/CON-592 family), not with a member edit.
+
+ACCEPTANCE: the census exits 0 on main with its control needle, and every one of the 324 carries either an effective file-level scrub or an exemption row from the closed reason set that a reviewer can check against the file. The batches above should be worked largest-and-safest first (209 text-mention, then the 6 list-mismatch and 4 python-scrub mechanical batches, then the 94 real-git-writer with per-file judgement, then the 3 ts members once a canonical form exists).
+
+NOT a duplicate of CON-653 (the parent bug: no seam runs the census, so the count can grow), nor of the census-precision follow-ups above (which fix the instrument, not the members).
+
