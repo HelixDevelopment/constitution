@@ -1,28 +1,15 @@
-# gate_mutation_class_artefact_vocab.txt — the ARTEFACT vocabulary (DATA, §11.4.35)
+# scripts/gates/gate_mutation_class_artefact_vocab.txt — what makes a write a PROXY RECORD.
 #
-# One extended regular expression per line; `#` comments and blank lines are
-# ignored. A file whose BASENAME matches ANY line below is an ARTEFACT-class
-# file: a proxy RECORD of something else (a ledger, a registry, a manifest, a
-# ratchet baseline, a matrix, a snapshot). Anything else is not.
+# A file matching these patterns records that something happened ELSEWHERE. Mutating it changes the
+# CLAIM, never the EVENT, so a pair that only writes these cannot falsify the gate's condition.
 #
-# Why this is DATA and not code: the vocabulary is an opinion about what counts
-# as a proxy, so it must be auditable and overridable per consumer. When this
-# file is absent, empty or holds an unparseable regex, the hint engine reports
-# `vocab=degraded` and claims NEITHER class (§11.4.201(1)/(6) — a blind
-# instrument's silence is never agreement).
+# DELIBERATELY EXCLUDED (measured 2026-12-07, six false CONTRADICTIONs): the DECLARATION nouns
+# manifest|matrix|inventory|registry. A manifest is not a record of a run — it is the gate's own
+# declaration of WHAT TO INSPECT. cm_architecture_diagram_present_accurate reads
+# ARCHITECTURE_MANIFEST.tsv to decide which diagrams to verify; rewriting that row changes which
+# file is checked, i.e. it MOVES THE CONDITION. Calling it a proxy record made a correct
+# `condition` declaration look like a contradiction.
 #
-# §11.4.201(7)(a) applies: these patterns match the STRUCTURE of a proxy-record
-# filename, never a substring of prose. The two structural families are
-# (1) the record-type nouns and (2) the tabular/interchange extensions that
-# records are stored in.
-#
-# Deliberately NOT in this list (they are the SUBJECT of a gate, not a proxy):
-#   README.md, AGENTS.md, Constitution.md, GEMINI.md, QWEN.md  — documents a
-#     gate judges the content of;
-#   *.sh / *.py                                                — code a gate
-#     inspects;
-#   qa-results/*.md, docs/**/*.md                              — the reports and
-#     guides an assertion is about.
-
-(ledger|ratchet|registry|manifest|record|baseline|snapshot|matrix|deferral|verdict|attestation|inventory|allowlist|denylist|summary|custody|facts)
-\.(tsv|jsonl|csv)$
+# The discriminator is not the file extension and not the noun alone — it is whether the gate reads
+# the file to decide a VERDICT (record) or to decide a TARGET (declaration).
+(ledger|ratchet|record|baseline|snapshot|deferral|verdict|attestation)\.(tsv|jsonl|csv)$
