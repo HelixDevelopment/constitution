@@ -12,7 +12,8 @@
 #   mt_roster_from_env <value>        -> same output; rc 0 parsed, 3 rejected (bare name, unknown kind, duplicate, blank)
 #   mt_roster_d20_filter              -> stdin "name<TAB>kind" -> stdout without claude1..claude5 unless
 #                                        MT_ALLOW_NATIVE_CLAUDE_ALIASES is exactly "1"; every drop is named on stderr
-#   mt_roster_is_d20_name <name>      -> rc 0 when the name is one of claude1..claude5 (operator decision D20)
+#   mt_roster_is_d20_name <name>      -> rc 0 when the name, with surrounding blanks trimmed, is one of claude1..claude5
+#                                        (operator decision D20), or when it contains a '/' (a path, fail-closed)
 # Inputs: MT_ALLOW_NATIVE_CLAUDE_ALIASES (only for the D20 filter); MT_ROSTER_AWK overrides the parser path (tests).
 # Outputs: stdout records, stderr diagnostics.  awk runs with LC_ALL=C (byte semantics, so the UTF-8 BOM check sees 3 bytes).  Side-effects: none.  Dependencies: awk.
 # D20 (operator decision 2026-12-03, verbatim): "Do not trigger or use any of Claude Toolkit claude native aliases
@@ -46,7 +47,20 @@ mt_roster_from_env() {
 }
 
 mt_roster_is_d20_name() {
-    case "${1:-}" in claude1|claude2|claude3|claude4|claude5) return 0 ;; esac
+    # Round-2 review F5: blanks around the name (space, tab, CR, LF) are trimmed first, so ' claude3' and 'claude3<CR>'
+    # are still claude3; a '/' anywhere in a name position is fail-closed (rc 0), because a path such as './claude3' or
+    # '/x/bin/claude3' runs the launcher it names.  Both rules live here so every caller (the D20 filter, the balancer)
+    # gets them.  Blanks inside a name are not trimmed ('claude 3' is not claude3).
+    _mr_d=${1:-}
+    while :; do
+        case "$_mr_d" in
+            [[:space:]]*) _mr_d=${_mr_d#?} ;;
+            *[[:space:]]) _mr_d=${_mr_d%?} ;;
+            *) break ;;
+        esac
+    done
+    case "$_mr_d" in */*) return 0 ;; esac
+    case "$_mr_d" in claude1|claude2|claude3|claude4|claude5) return 0 ;; esac
     return 1
 }
 

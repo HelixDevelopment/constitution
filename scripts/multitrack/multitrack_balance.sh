@@ -212,18 +212,34 @@ _mt_bal_norm_operable() {
     # `provider:<route>`, or a comma route `<provider>,<model>` (the documented provider encoding). A bare word
     # (no tag, no comma) and an unknown `kind:` tag are REJECTED on stderr (finding NEW-2: a bare word used to
     # become a native route, which let `claude2` in without the D20 opt-in).
+    # Round-2 review F5: the route after the tag is trimmed too, so `native: claude3` and `native<TAB> claude3` reach the
+    # D20 check (and the spawn) as claude3. The NAME part of a route (the whole native route, the provider part before
+    # the first comma) must be an alias name, never a path: a '/' there is rejected whatever the opt-in, because a
+    # route such as `./claude3` runs the launcher it names. Any other character outside the roster parser's name grammar
+    # ([A-Za-z0-9._-]+, lib/roster_parse.awk) is rejected too, so this source accepts exactly the names a config or env
+    # roster accepts. The model part after the comma is not checked (model ids may contain '/').
+    _tab=$(printf '\t')
     printf '%s\n' "$1" | tr '|' '\n' | while IFS= read -r _e; do
         _e=$(printf '%s' "$_e" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
         [ -n "$_e" ] || continue
         case "$_e" in
-            native"$(printf '\t')"?*|provider"$(printf '\t')"?*) printf '%s\n' "$_e" ;;
-            *"$(printf '\t')"*) _mt_bal_reject "unknown kind" "$_e" ;;
-            native:?*)   printf 'native\t%s\n'   "${_e#native:}" ;;
-            provider:?*) printf 'provider\t%s\n' "${_e#provider:}" ;;
-            *:*)         _mt_bal_reject "unknown kind" "$_e" ;;
-            *,*)         printf 'provider\t%s\n' "$_e" ;;              # comma => provider,model
-            *)           _mt_bal_reject "untagged route" "$_e" ;;
+            native"$_tab"?*)   _k=native;   _r=${_e#native"$_tab"} ;;
+            provider"$_tab"?*) _k=provider; _r=${_e#provider"$_tab"} ;;
+            *"$_tab"*)         _mt_bal_reject "unknown kind" "$_e"; continue ;;
+            native:?*)         _k=native;   _r=${_e#native:} ;;
+            provider:?*)       _k=provider; _r=${_e#provider:} ;;
+            *:*)               _mt_bal_reject "unknown kind" "$_e"; continue ;;
+            *,*)               _k=provider; _r=$_e ;;                 # comma => provider,model
+            *)                 _mt_bal_reject "untagged route" "$_e"; continue ;;
         esac
+        _r=$(printf '%s' "$_r" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+        _n=${_r%%,*}
+        case "$_n" in
+            */*) _mt_bal_reject "path in alias name" "$_e"; continue ;;
+            ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-]*)
+                _mt_bal_reject "alias name not valid" "$_e"; continue ;;
+        esac
+        printf '%s\t%s\n' "$_k" "$_r"
     done
 }
 

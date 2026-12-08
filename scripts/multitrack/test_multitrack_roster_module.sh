@@ -154,6 +154,63 @@ got=$(MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 bash -c "$(declare -f d20); LIB='$LIB' WO
 got=$(printf 'zeta\tprovider' | env -u MT_ALLOW_NATIVE_CLAUDE_ALIASES bash -c ". '$LIB/roster.sh'; mt_roster_d20_filter" | tr '\n\t' ' :')
 [ "$got" = "zeta:provider " ] && ok "D20 filter keeps a final record without a trailing newline" || bad "D20 filter dropped an unterminated last record: '$got'"
 
+# --- D20 name check (round-2 review F5): blanks around a name are trimmed, a '/' in a name position is fail-closed -------
+# One line per name: the expected rc of mt_roster_is_d20_name (0 = treated as claude1..5, dropped without the opt-in),
+# then the name as a printf %b string (\040 space, \011 tab, \015 CR, \012 LF; %b reads up to three octal digits after
+# \0, so a space followed by a digit is written \00403, never \0403, which is octal 403). Blanks INSIDE a name are not trimmed:
+# 'claude 3' is not claude3 (the balancer rejects it by its name grammar, test_multitrack_balance_roster.sh B23).
+D20NAMES='0 claude3
+0 \040claude3
+0 claude3\040
+0 \011claude3
+0 claude3\015
+0 \040\011\040claude5\015\012
+0 ./claude3
+0 /x/.local/bin/claude3
+0 claude3/
+0 a/b
+0 /
+1 claude6
+1 deepseek
+1 claude3x
+1 claude
+1 xclaude3
+1 claude\00403'
+# d20names_check <roster.sh> <shell> -> rc 0 when every name gives its expected rc; WHY names the first mismatches
+d20names_check() {
+    WHY=$(printf '%s\n' "$D20NAMES" | "$2" -c '. "$1"
+        while read -r want enc; do
+            n=$(printf "%b_" "$enc"); n=${n%_}
+            mt_roster_is_d20_name "$n"; rc=$?
+            [ "$rc" = "$want" ] || printf "[%s] rc=%s want=%s; " "$enc" "$rc" "$want"
+        done
+        mt_roster_is_d20_name ""; [ $? = 1 ] || printf "[empty] not rc 1; "' _ "$1" 2>&1)
+    [ -z "$WHY" ]
+}
+for sh_ in bash dash; do
+    command -v "$sh_" >/dev/null 2>&1 || { ok "D20 name check under $sh_ skipped: $sh_ not installed (SKIP-with-reason)"; continue; }
+    if d20names_check "$LIB/roster.sh" "$sh_"; then
+        ok "D20 name check under $sh_: blanks trimmed, '/' fail-closed, other names untouched ($(printf '%s\n' "$D20NAMES" | wc -l) names + empty)"
+    else bad "D20 name check under $sh_: $WHY"; fi
+done
+got=$(printf ' claude3\tnative\n./claude2\tnative\nclaude6\tnative\n' | env -u MT_ALLOW_NATIVE_CLAUDE_ALIASES bash -c ". '$LIB/roster.sh'; mt_roster_d20_filter" 2>"$WORK/ef5" | tr '\n\t' ' :')
+[ "$got" = "claude6:native " ] && grep -q 'D20: alias  claude3 dropped' "$WORK/ef5" && grep -q 'D20: alias ./claude2 dropped' "$WORK/ef5" \
+  && ok "D20 filter drops a padded claude3 and a ./claude2 path and names each" || bad "D20 filter on padded/path names gave '$got' ($(tr '\n' ' ' <"$WORK/ef5"))"
+# paired mutants of lib/roster.sh: each must make the name check FAIL (the check can see a regression)
+rmutate() {  # $1 id $2 old $3 new
+    if ! python3 -I -c 'import sys,pathlib; s=pathlib.Path(sys.argv[1]).read_text(); o,n=sys.argv[2],sys.argv[3]
+if s.count(o)!=1: sys.exit(3)
+pathlib.Path(sys.argv[4]).write_text(s.replace(o,n))' "$LIB/roster.sh" "$2" "$3" "$WORK/rmut.sh"; then
+        bad "roster.sh mutant $1: did not apply exactly once (blind)"; return
+    fi
+    if d20names_check "$WORK/rmut.sh" bash; then bad "roster.sh mutant $1 SURVIVED the D20 name check"
+    else ok "roster.sh mutant $1 killed by the D20 name check ($WHY)"; fi
+}
+rmutate "MR1 leading blanks not trimmed" '[[:space:]]*) _mr_d=${_mr_d#?} ;;' '[[:space:]]*) break ;;'
+rmutate "MR2 trailing blanks not trimmed" '*[[:space:]]) _mr_d=${_mr_d%?} ;;' '*[[:space:]]) break ;;'
+rmutate "MR3 a path in a name position accepted" '*/*) return 0 ;;' '*/*) return 1 ;;'
+rmutate "MR4 the name matched untrimmed" 'case "$_mr_d" in claude1|' 'case "${1:-}" in claude1|'
+
 # --- mutants: each must die by ITS pinning case (the case named in the table), measured on a mutated copy ----------------
 mutate() {  # $1 old $2 new $3 out -> rc 0 when applied exactly once
     python3 -I -c 'import sys,pathlib; s=pathlib.Path(sys.argv[1]).read_text(); o,n=sys.argv[2],sys.argv[3]
