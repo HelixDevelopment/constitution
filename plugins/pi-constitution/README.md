@@ -265,9 +265,9 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 
 The handler receives Pi's `SessionStartEvent` (`{ type: "session_start", reason }`) and `ExtensionContext` (`{ cwd, ui, ... }`). It:
 
-1. Resolves the project root from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (that section is the single source; it is not restated here). It then detects the state (`self`, `submodule:<path>`, `legacy:<path>` or `missing`) from that root with `node:fs` probes (no subprocess), `expectedSubmodule = <root>/submodules/constitution`
+1. Resolves the project root from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (that section is the single source; it is not restated here). It then detects the state (`self`, `submodule:<path>`, `legacy:<path>` or `missing`) from that root with `node:fs` probes and git asked through one seam (SPEC 5.3.3, "How git is asked"), `expectedSubmodule = <root>/submodules/constitution`
 2. If the state is `missing`, records `constitution_submodule_missing` (a `self` or `legacy` binding is accepted; `detection.path` is the bound location)
-3. Runs `git -C <path> rev-parse HEAD` on the bound location — records its HEAD
+3. Asks git, through the same seam, for `HEAD^{commit}` of the bound location — records its HEAD
 4. Reads each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` under the bound location — records presence
 5. Scans each governance file for the four mandate sections — records coverage
 6. Calls `ctx.ui.setStatus("constitution", ...)` with validated data
