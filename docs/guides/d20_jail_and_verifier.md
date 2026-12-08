@@ -7,18 +7,80 @@ Purpose: operator decision D20 (2026-12-03) forbids touching or running the nati
 The matrix harness enforces it structurally: every child runs in a bubblewrap jail (`--clearenv`, `--unshare-pid`, an
 allowlist of mounts; the native dirs and the real binary do not exist inside it), under `strace -ff`; the verifier reads
 the kernel trace and raises a breach for any exec outside the allowlist or a real-claude run beyond `--version`.
-Threat boundary: `docs/qa/claude_live/THREAT_BOUNDARY.md`.
+Threat boundary, with the bind table, the host-access table and the residuals: `docs/qa/claude_live/THREAT_BOUNDARY.md`.
 
-Run (host self-tests, fake binaries only, no model call):
+## How a run is measured
 
-    python3 -I scripts/testing/test_live_claude_matrix.py
-    python3 -I scripts/testing/test_live_claude_matrix_jail.py
-    python3 -I scripts/testing/test_d20_jail.py
-    python3 -I scripts/testing/test_d20_verifier.py
-    python3 -I scripts/testing/test_live_claude_matrix_mutations.py   # paired mutants; slow
-    python3 -I scripts/testing/summarize_matrix_run.py [--mutations-output FILE]  # the numbers to quote
+- strace runs OUTSIDE the jail and starts bwrap (`strace -ff --kill-on-exit -o <trace root>/t -- bwrap ...`). The trace
+  root is a `cct.` temp dir that is never bound into a jail, so a child cannot delete or edit its own trace.
+- The verifier is BLIND (never a pass) when: the trace holds no file; any traced process, the first one included, has no
+  trace file or a trace file has no exit record; the root process does not start with the launcher exec; no exec
+  succeeded beyond the launcher; or, with the real binary bound (C1), an exec under the scratch or the project cannot be
+  identified through the bind table.
+- Exec paths are judged lexically (cases E7: a symlink in an allowed dir is judged by its name; E8: `ld.so <file>` is
+  an exec of the loader; E9: a copy made during the run is judged by its path). The jail closes those: the targets do
+  not exist inside it, and copies of the real binary are caught by the harness copy check (B2-copy).
+- The harness never stats or opens a path a child chose: exec paths from the trace are mapped through the bind table,
+  files are read through fds with O_NOFOLLOW, and the evidence dir is written through its fd. Nor does it follow a
+  symlink into a native dir while looking something up: the parent-PATH `claude`, `strace` and `lumen` are found with
+  `_which_safe` (each candidate resolved by `d20_resolve` before it is stat-ed), and the jail builder resolves bind
+  sources, the `bwrap` binary and the self-check needles with `walk_no_native` (the symlink judged from `readlink`), never
+  `os.path.realpath` or `shutil.which`, which lstat or stat the path first. On a breach the trace,
+  the full verifier JSON and a hashed record are saved before the run halts.
+- Every jail has a seccomp filter that makes `io_uring_setup`, `io_uring_enter` and `io_uring_register` fail with EPERM
+  (io_uring file operations are not syscalls, so strace would not see them). `jail_selfcheck` probes it inside the jail,
+  together with the hardening flags (a nested user namespace refused, NoNewPrivs 1, CapEff 0, session id 1) and a
+  needle file with a made-up random name that it creates under the real home and that must be invisible inside the
+  jail; `test_d20_jail.py` runs the host-side positive control (io_uring allowed outside the jail).
+- Tool binds are single files, read-only, at `/opt/d20-tools/<name>`, never their directory. A bind source that names
+  a native dir, does not resolve, or is too broad (`/`, an ancestor of the home, a dir with a native-named entry) is
+  refused.
+
+## Run (host self-tests, fake binaries only, no model call)
+
+Use a synthetic `CLAUDE_CONFIG_DIR` (the runners refuse or ignore a native-classed value):
+
+    export CLAUDE_CONFIG_DIR=/nonexistent/synthetic/.claude-prov-review
+    python3 -I -B scripts/testing/test_d20_verifier.py
+    python3 -I -B scripts/testing/test_d20_jail.py
+    python3 -I -B scripts/testing/test_live_claude_matrix_jail.py      # J1..J24
+    python3 -I -B scripts/testing/test_live_claude_matrix.py
+    python3 -I -B scripts/testing/test_live_claude_matrix_mutations.py --selftest   # the runner's own F9 rules only
+    python3 -I -B scripts/testing/test_live_claude_matrix_mutations.py   # paired mutants; about 55 minutes
+    python3 -I -B scripts/testing/summarize_matrix_run.py [--mutations-output FILE]  # the numbers to quote
+
+The mutation runner (round-2 F9): every mutant runs under the fixed synthetic value `MUTANT_AMBIENT`, never the value of
+the calling process; the runner refuses to start (exit 2, `REFUSED (F9)`) when the calling `CLAUDE_CONFIG_DIR` is
+native-classed (`.claude`, `.claude1..5`, `.claude-claude1..5`, also through a symlink); its self-test runs first on
+every run, and a mutant is reported KILLED only by an assertion line (a crash is `KILLED-BY-CRASH`).
+
+Jail-wiring cases added in round 2: J17 (a copy run from the jail's `/tmp` tmpfs is B1), J18 (an exec through a project
+symlink to a host path outside the binds is never stat-ed by the harness), J19 (a breach with no evidence dir keeps its
+trace), J20 (an evidence dir replaced during the run: exit 2, `evidence_dir_moved`, files only in the original dir), J21
+(an unidentified exec in C1 is BLIND), J22 (a trace in which bwrap could not exec the child is BLIND), J23 (a parent-PATH
+`claude` that is a symlink into a native dir is never stat-ed and is listed as native), J24 (a `strace` or `lumen` on PATH
+that is a symlink into a native dir is never stat-ed).
+
+Layer isolation: where two layers refuse the same thing (the harness guard and the jail builder), each test asserts the
+layer it names by the refusal's reason (§11.4.201(5)): P5 requires the guard's `cwd` channel; the jail's native tool
+destination check requires the word `native` in the refusal; J1 requires the no-jail check's own message ("returned no
+jail"), and J1c gives that check a case only it can see (an argv that passes the structural check but is not started by
+bwrap). Without that, a mutant that removes one layer survives because the other layer still refuses (author mutants
+D-cwd and HM2, reviewer mutant RX10).
 
 Exit codes of `live_claude_matrix.py`: 0 clean, 1 a FAIL, 2 BLIND or preflight failure, 3 D20 breach (run halted).
 Running the real matrix runs `claude --version` (C1) and needs the conductor or operator (OD-4); it is not part of the
 self-tests. C2..C4 stay SKIP(needs_operator_approval) until OD-1/OD-2 are decided.
-Honest boundary: no `--unshare-net` (OD-7); reads through fds inherited from outside the jail are not seen.
+
+## Roster names (round-2 F5)
+
+`mt_roster_is_d20_name` trims blanks around a name and treats a name containing `/` as D20 (fail closed). The balancer
+checks the name part of every operable route against `[A-Za-z0-9._-]+` and rejects a `/` in it even with
+`MT_ALLOW_NATIVE_CLAUDE_ALIASES=1`. Tests: `scripts/multitrack/test_multitrack_roster_module.sh`,
+`scripts/multitrack/test_multitrack_balance_roster.sh`.
+
+Honest boundary: no `--unshare-net` (OD-7); reads through fds inherited from outside the jail are not seen; the
+remaining residuals are listed in the threat boundary.
+
+Revision 2 (2026-12-08): round-2 fixes F1..F11 (measurement section, run commands with `-I -B`, mutation-runner rules,
+J17..J24, the class sweep of host-side lookups, layer isolation, roster names).

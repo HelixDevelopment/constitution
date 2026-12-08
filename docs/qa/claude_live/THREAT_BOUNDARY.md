@@ -2,9 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
+| Last modified | 2026-12-08 (round-2 fixes F1..F11: rows M9, M10; measurement integrity; bind and host-access tables; residuals; the class sweep of every host-side path lookup, rows for `_which_safe` and `walk_no_native`) |
 | Status | fixed for the structural re-fix item (§11.4.276(E)); changed only by a recorded operator decision (§11.4.66) |
+| Revision note | Revision 2 adds mechanism rows (allowed by the rule under the M table) and documentation. The sections Asset, Adversary model, In scope, Out of scope and Success criterion are unchanged from revision 1. |
 | Applies to | `scripts/testing/live_claude_matrix.py`, `scripts/testing/d20_jail.py`, `scripts/testing/d20_verifier.py`, the multitrack roster module `scripts/multitrack/lib/roster.sh` |
 | Source | re-analysis dossier of `vehicle/claude-live-matrix` (stopped at R_max 5), section 0 |
 
@@ -63,5 +65,82 @@ String recognition of native names is a logged lexical pre-check, never the guar
 | M6 | inherited state: env value, cwd, `TMPDIR`, PATH entry, inherited fd | jail with `--clearenv` and an allowlisted env; `close_fds` |
 | M7 | another process's view: `/proc/<pid>/cwd`, `/proc/<pid>/root`, `/proc/<pid>/fd` | `--unshare-pid` |
 | M8 | IPC to a running native session (loopback or abstract socket) | OPEN unless the network is unshared (OD-7) |
+| M9 | a file operation submitted through io_uring (a submission queue entry is not a syscall, so strace does not see it) | seccomp filter in every jail: `io_uring_setup`, `io_uring_enter`, `io_uring_register` return EPERM (round-2 F11); `jail_selfcheck` probes `io_uring_setup` inside the jail (want EPERM); `test_d20_jail.py` probes it on the host (want allowed, the positive control that the EPERM comes from the filter) |
+| M10 | a child undoing the jail: a nested user namespace to remount, a capability, input injected into the caller's terminal, outliving the harness | `--unshare-user --disable-userns` (probe: a nested user namespace is refused), NoNewPrivs 1 and CapEff 0 (probed), `--new-session` (probe: the session id inside is 1), `--die-with-parent` |
 
-A new finding must be placed in a row M1 to M8, or a new row is added with its own jail property.
+A new finding must be placed in a row M1 to M10, or a new row is added with its own jail property.
+
+## Measurement integrity (how a child could make the measurement lie)
+
+These are not reach mechanisms: they do not reach the asset. They are the ways a child could make a breach look clean.
+
+| # | Way | Closed by | Pinned by |
+| --- | --- | --- | --- |
+| I1 | delete or edit its own trace | strace runs OUTSIDE the jail and starts bwrap. The trace root (a `cct.` mkdtemp) is never bound into a jail. Preflight refuses a trace root inside or above the scratch or the project, and the jail self-check proves a needle file in it invisible. The verifier is BLIND when any traced process, the first one included, has no trace file, or a trace file has no exit record (round-2 F1). | J9, L6, L7 |
+| I2 | a trace that holds nothing | BLIND when the root process does not start with the launcher exec (`root_exec`), or when no exec succeeded beyond the launcher | J22 |
+| I3 | an exec the harness cannot identify while the real binary is mounted (C1) | an exec under the scratch or the project whose host file cannot be identified through the bind table is BLIND | J21 |
+| I4 | make the harness stat or open a path a child planted (a symlink or FIFO in the scratch or the read-write project) | the host-access table below: fd-based reads with O_NOFOLLOW, exec paths mapped through the bind table only, a walk that stops before it leaves a child-writable root (round-2 F2, F3); every PATH lookup and every jail-builder resolution walks the path and judges a symlink into a native dir from `readlink` alone (round-2 class sweep) | J18, J23, J24, HM20, HM25, HM28, HM29, JM26..JM29 |
+| I5 | redirect, replace or rename the evidence | the evidence dir is opened once with O_DIRECTORY and O_NOFOLLOW; every write goes through that fd (an O_EXCL, O_NOFOLLOW temp name, then a rename in the same dir). A renamed or replaced evidence dir path is reported as `evidence_dir_moved` and the run exits 2. `index.json` carries the sha256 of every record. | J20, HM21, HM22 |
+| I6 | lose a breach | the trace files, the full verifier JSON and a hashed record are written into the evidence dir BEFORE the run halts (round-2 F6). Without an open evidence dir the trace root is kept and named in the index. | J19, HM15, HM16 |
+| I7 | replace the shims or the shim log | both are read through the scratch dir fd with O_NOFOLLOW and compared with the sha256 the harness wrote; a replaced log is counted as `shim_log_tampered` | RV1, RV1b, RV6 |
+
+## Jail bind table (what exists inside every jail)
+
+| Inside the jail | Source on the host | Mode | Rule |
+| --- | --- | --- | --- |
+| `/usr`, `/etc` | the same host path | read-only bind | fixed list |
+| `/bin`, `/sbin`, `/lib`, `/lib32`, `/lib64`, `/libx32` | the host symlink target, or the host dir | `--symlink`, or read-only bind | only those that exist on the host |
+| `/home`, `/tmp`, `/run`, `/var`, `/opt`, `/mnt`, `/media`, `/srv`, `/root` | nothing | empty tmpfs, writable by the child, discarded at exit | `/tmp` and `/opt/d20-tools` are writable inside the jail, so neither is exec-allowed as a whole (RX15, J17) |
+| `/proc`, `/dev` | a procfs of the jail's own pid namespace, a minimal dev | | |
+| the project, at its resolved path | the project root | read-only bind; read-write only for C8 (`project_rw=True`) | `resolve_bind_source` |
+| the scratch, at its resolved path | the run's `ccm.` mkdtemp | read-write bind | `resolve_bind_source`; HOME and TMPDIR are created inside it one component at a time, and an existing component that is not a real dir (a planted symlink) is refused, never followed (`_plain_dir`) |
+| `/opt/d20-tools/<name>` | ONE regular file (a guard copy, the lumen binary, the self-check tool) | read-only bind | never its directory (round-2 F4); a plain, non-native file name; one destination per bind; sha256 recorded |
+| `/opt/claude/claude` | the resolved real `claude` file | read-only bind | C1 leg only, with the operator opt-in `CC_ALLOW_REAL_CLAUDE_VERSION=1` |
+| (not present) | the trace root, the real home, every native dir | not bound | |
+
+`resolve_bind_source` refuses a source whose path or resolution names a native dir (the resolution is `walk_no_native`, which
+judges a symlink from `readlink` and never lstats a native-named path), a source that does not resolve,
+and a source that is too broad: `/`, an ancestor of (or equal to) the real home or `$HOME`, or a directory with a
+native-named direct child (only the names are listed; nothing native-named is stat-ed or opened). Environment values and
+the start directory that name a native dir are refused too. The exec allowlist is `/usr`, `/bin`, `/sbin`, the `/lib*`
+dirs, the project, the scratch and the EXACT destination of each tool bind; in the C1 leg it is exactly
+`/opt/claude/claude`.
+
+## Host-access table (what the harness itself touches, outside the jail)
+
+| Access | Where the path comes from | How it is done |
+| --- | --- | --- |
+| the lexical pre-check of argv, env and cwd; inspected files; settings JSON; guard paths; lumen candidates; parent PATH entries | harness inputs and operator config, never a child | `d20_resolve`: a component-by-component walk. A component whose path names a native dir is never lstat-ed; a symlink whose target names one is judged from `readlink` alone. Inside a child-writable root (the scratch; the project once C8 ran) a followed symlink taints the walk, and leaving those roots is reported as "outside" before the outside path is touched. |
+| bytes of a file a verdict depends on (`inspect`, `_read_json`) | as above, after `d20_resolve` | `_read_nofollow` and `_hash_nofollow`: O_NOFOLLOW and O_NONBLOCK, and `fstat` must show a regular file |
+| exec'd files, for the copy check (B2-copy) | the in-jail exec paths in the TRACE (chosen by a child) | `_host_file`, through the launch's bind table only: a tool destination maps to its source, the real-claude destination to its source, and a path under a same-path root (`/usr`, `/etc`, the `/lib*` dirs, the project, the scratch) to a walk in which every lstat stays under or above one of those roots. A path that exists only inside the jail (a tmpfs) has no host file and is not touched. |
+| identity of the real binary | the parent-PATH `claude` and the other files in its `versions` dir | each candidate through `d20_resolve`; `os.stat` of the resolved, non-native path; a sha256 only for a candidate whose size equals the exec'd file's size |
+| the parent-PATH `claude` (import time) | operator PATH | each PATH entry and the `claude` in it through `d20_resolve` before any stat; a `claude` that resolves into a native dir is listed in `PARENT_PATH_NATIVE_BEFORE_CLAUDE` and never stat-ed (J23) |
+| the `strace` and `lumen` binaries (import time) | operator PATH, `~/.local/bin` and the other lumen roots | `_which_safe`, not `shutil.which` (which stats the joined path first and follows a symlink into a native dir): each directory and each candidate through `d20_resolve`, a native-resolving one skipped, `isfile`/`X_OK` only on the resolved path (J24) |
+| shims and the shim log | files the harness wrote into the scratch | through the scratch dir fd (a bind mount point inside the jail, so a child cannot rename it), O_NOFOLLOW at every step |
+| evidence | the evidence dir | through the evidence dir fd; `lstat` of its path only to compare its identity |
+| trace files | the trace root | read directly: the trace root is never bound into a jail |
+| processes | `/proc/<pid>/stat`, `/proc/<pid>/exe` | `readlink` and a read of the `/proc/<pid>/exe` magic link (the running file; no host path is resolved). An exe path that names a native dir is never read. A kill goes only to a child of the harness's own strace whose exe basename is `bwrap` and whose pid is above 1; a process-group kill only to the strace pid's own group, above 1 (§11.4.263). |
+| the inside-the-project test of a registered guard | a guard path named in a settings file | `Path.resolve()`, which follows symlinks, runs only after `is_native` (the walk above) judged the path non-native and `inspect` read it |
+| the jail builder (`d20_jail.py`): bind sources, the structural argv check, the `bwrap` lookup (`D20_BWRAP` or PATH), the self-check needle paths, the scratch | harness inputs | `walk_no_native` (a component walk: a native-named component is never lstat-ed, a symlink whose `readlink` target names a native dir is refused, at most 40 links) replaces `os.path.realpath`, which lstats every component; `_which_no_native` replaces `shutil.which`; a needle is tested with `_lexists_no_native` (`test_d20_jail.py` round-2 sweep checks, killed mutants JM26..JM29) |
+
+## Residuals (stated, not claimed closed)
+
+| # | Residual | Why it stays | Bound |
+| --- | --- | --- | --- |
+| R1 | the verifier is lexical over exec path strings: an exec through a symlink in an allowlisted dir is judged by the link name (case E7); `ld.so <file>` is an exec of the loader (E8); a copy of the real stand-in made during the run and run from the scratch is judged by its path (E9) | a trace records the path string the syscall received | closed by the jail (M1, M5: the target does not exist inside it) and, for copies, by the harness copy check (B2-copy); E7, E8 and E9 are documented test cases |
+| R2 | a copy of the real binary deleted or rewritten in place before the harness hashes it (C1 leg only) | the copy check hashes the exec'd file after the run | a deleted copy is "not identified" and BLIND (I3); a copy rewritten in place with other bytes is not recognised. Only C1 mounts the real binary, and C1 runs only `--version` and its control flag. |
+| R3 | the default evidence dir (`docs/qa/claude_live/<UTC>`) is inside the project, which is read-write for C8 | C8 runs the project's own suites | renaming or replacing the dir is detected (I5); a file changed inside it is detectable from the sha256 in `index.json`, but nothing re-hashes the records automatically (`summarize_matrix_run.py` does not: owed). Setting `CC_EVID_DIR` outside the project removes the residual. |
+| R4 | a pid read from `/proc` can be reused before `readlink` or the kill | the harness does not use pidfds | the kill is limited to a child of the harness's own strace whose exe was `bwrap` when listed |
+| R5 | `_descendants` skips a process whose `/proc/<pid>/exe` cannot be read | `readlink` errors are skipped | UNCONFIRMED whether that happens for a jailed process; the list is a report, not a gate |
+| R6 | M8 stays open | the jail keeps the host network namespace | operator decision OD-7 (`unshare_net=True`) |
+| R7 | reads through an fd inherited from outside the jail are not seen | strace sees the read, the verifier judges execs and path syscalls | the launch closes every fd except the seccomp fd |
+| R8 | `--new-session` is checked by the session id only | this host has `legacy_tiocsti` = 0 (measured 2026-12-08), so the kernel refuses TIOCSTI anyway and a real injection test cannot tell | UNCONFIRMED on a host with `legacy_tiocsti` = 1 |
+| R9 | `CLAUDE3` (upper case) and other case variants are not D20 names | alias names are case-sensitive and the launchers are lower case | a case variant does not run a native launcher on a case-sensitive file system; UNCONFIRMED on a case-insensitive one |
+
+## Roster names (the multitrack roster module)
+
+`mt_roster_is_d20_name` trims blanks around a name (space, tab, CR, LF) and treats any name containing `/` as D20 (fail
+closed), so `' claude3'`, `'claude3<CR>'` and `'./claude3'` are all dropped without the opt-in. The balancer's
+operable-set source checks the name part of every route against the roster parser's name grammar (`[A-Za-z0-9._-]+`)
+and rejects a `/` in it even with the opt-in (round-2 F5; `test_multitrack_balance_roster.sh` B14..B25,
+`test_multitrack_roster_module.sh` MR1..MR4).
