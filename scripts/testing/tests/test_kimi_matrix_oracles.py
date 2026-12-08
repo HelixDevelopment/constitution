@@ -1,0 +1,456 @@
+"""Tier A: pure oracle tests over REAL captured kimi shapes (fixtures/kimi_matrix). Gate-logic tests only
+(§11.4.289(C)(2)): they prove the oracles decide correctly on real shapes; they are not live evidence."""
+import json
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from kimi_matrix import oracles as O  # noqa: E402
+
+FX = pathlib.Path(__file__).resolve().parent / "fixtures" / "kimi_matrix"
+NOW = 1_800_000_000
+
+
+def fx(name):
+    return (FX / name).read_text()
+
+
+def jwt(exp):
+    import base64
+    b = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")  # noqa: E731
+    return b({"alg": "x"}) + "." + b({"exp": exp}) + ".sig"
+
+
+def census():
+    return [json.loads(l) for l in fx("real_wire_turn_failures_census.jsonl").splitlines()]
+
+
+def by(name, window=None):
+    for j in census():
+        e = j["error"]
+        if e["name"] == name and (window is None or window in e["message"]):
+            return j
+    raise AssertionError(f"census lacks {name} {window}")
+
+
+HOSTCFG = {
+    "default_model": "kimi-code/kimi-for-coding-highspeed",
+    "providers": {"managed:kimi-code": {"type": "kimi", "api_key": "", "base_url": "https://api.kimi.ai/coding/v1",
+                                        "oauth": {"storage": "file", "key": "oauth/kimi-code-env-0000000000000000",
+                                                  "oauth_host": "https://auth.kimi.ai"}}},
+    "hooks": [{"event": "PreToolUse", "command": "bash /x/jev-gate.sh"}],
+    "mcp_servers": {"jev": {"command": "python3", "args": ["/x/jev_mcp.py"]}},
+}
+
+
+def cfg(**over):
+    c = json.loads(json.dumps(HOSTCFG))
+    for k, v in over.items():
+        if v is None:
+            c.pop(k, None)
+        else:
+            c[k] = v
+    return c
+
+
+class Vocabulary(unittest.TestCase):
+    def test_closed_set(self):
+        with self.assertRaises(ValueError):
+            O.V("GREEN")
+
+    def test_exit_precedence_every_pair(self):
+        order = [("FAIL", 1), ("BLIND", 2), ("BLOCKED_QUOTA_WEEKLY", 4), ("BLOCKED_QUOTA_5H", 4),
+                 ("BLOCKED_QUOTA_UNKNOWN", 4), ("BLOCKED_AUTH", 4)]
+        for i, (hi, code) in enumerate(order):
+            for lo, _ in order[i + 1:]:
+                self.assertEqual(O.exit_code([lo, hi, "PASS"]), code, (hi, lo))
+            for other in ("PASS", "PROVISIONAL", "SKIP", "NOT_RUN_BUDGET_ZERO", "NEEDS_OPERATOR"):
+                self.assertEqual(O.exit_code([other, hi]), code, (hi, other))
+        self.assertEqual(O.exit_code(["PASS", "PASS"]), 0)
+        for other in ("PROVISIONAL", "SKIP", "NOT_RUN_BUDGET_ZERO", "NEEDS_OPERATOR"):
+            self.assertEqual(O.exit_code(["PASS", other]), 5)
+        self.assertEqual(O.exit_code([]), 2)
+
+
+class Identity(unittest.TestCase):
+    def test_validated(self):
+        sha = "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee"
+        self.assertEqual(O.binary_identity(sha, fx("v291_version.out"))["verdict"], "PASS")
+
+    def test_unknown_binary_blind(self):
+        self.assertEqual(O.binary_identity("0" * 64, "2.9.1\n")["verdict"], "BLIND")
+
+    def test_version_mismatch_blind(self):
+        sha = "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee"
+        self.assertEqual(O.binary_identity(sha, "2.9.0\n")["verdict"], "BLIND")
+
+
+class K1(unittest.TestCase):
+    def test_real_host_snapshot_pass(self):
+        self.assertEqual(O.k1_doctor(0, fx("v291_doctor_host_snapshot.out"))["verdict"], "PASS")
+
+    def test_real_empty_home_skip_is_fail(self):
+        self.assertEqual(O.k1_doctor(0, fx("v291_doctor_empty_home.out"))["verdict"], "FAIL")
+
+    def test_ok_text_with_nonzero_rc_fails(self):  # R5-m1 / V5
+        self.assertEqual(O.k1_doctor(1, fx("v291_doctor_host_snapshot.out"))["verdict"], "FAIL")
+
+    def test_no_needle_blind(self):
+        self.assertEqual(O.k1_doctor(0, "Kimi doctor\nall fine\n")["verdict"], "BLIND")
+
+    def test_not_run_blind(self):
+        self.assertEqual(O.k1_doctor(None, "")["verdict"], "BLIND")
+
+    def test_ignored_keys_parsed(self):
+        self.assertEqual(O.doctor_ignored_keys(fx("v291_doctor_host_snapshot.out")), ["mcp_servers"])
+        self.assertEqual(O.doctor_ignored_keys("Unknown top-level keys ignored by the v2 engine: foo, mcp_servers.\n"), ["foo", "mcp_servers"])
+        self.assertEqual(O.doctor_ignored_keys(fx("v291_doctor_empty_home.out")), [])
+
+
+class K2(unittest.TestCase):  # R5-I3 / V1
+    def test_real_pass(self):
+        self.assertEqual(O.k2_providers(0, fx("v291_provider_list_host_snapshot.out"))["verdict"], "PASS")
+
+    def test_real_empty_fail(self):
+        self.assertEqual(O.k2_providers(0, fx("v291_provider_list_empty_home.out"))["verdict"], "FAIL")
+
+    def test_nonzero_rc_with_row_fails(self):
+        self.assertEqual(O.k2_providers(1, fx("v291_provider_list_host_snapshot.out"))["verdict"], "FAIL")
+
+    def test_error_text_naming_provider_fails(self):
+        self.assertEqual(O.k2_providers(0, "error: provider managed:kimi-code has no credential configured\n")["verdict"], "FAIL")
+
+    def test_not_run_blind(self):
+        self.assertEqual(O.k2_providers(None, "")["verdict"], "BLIND")
+
+
+class K3(unittest.TestCase):
+    def test_host_shape_logged_in_global_with_stale_marker_fails(self):
+        r = O.k3_region(cfg(), "mainland-cn", True, [])
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("region_marker_stale", r["reason"])
+        self.assertEqual(r["evidence"]["effective_region"], "global")
+
+    def test_marker_matches_pass(self):
+        self.assertEqual(O.k3_region(cfg(), "global\n", True, [])["verdict"], "PASS")
+
+    def test_no_marker_pass(self):
+        self.assertEqual(O.k3_region(cfg(), "", True, [])["verdict"], "PASS")
+
+    def test_host_mismatch_fails(self):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["base_url"] = "https://api.kimi.com/coding/v1"
+        self.assertEqual(O.k3_region(c, "global", True, [])["verdict"], "FAIL")
+
+    def test_host_suffix_needs_dot_boundary(self):  # mutation O12: 'evilkimi.ai' is not *.kimi.ai
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["base_url"] = "https://api.evilkimi.ai/coding/v1"
+        self.assertEqual(O.k3_region(c, "global", True, [])["verdict"], "FAIL")
+
+    def test_oauth_key_default_cn(self):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["oauth"] = {"key": "oauth/kimi-code"}
+        r = O.k3_region(c, "global", True, [])
+        self.assertEqual((r["verdict"], r["evidence"]["effective_region"]), ("FAIL", "mainland-cn"))
+
+    def test_marker_used_without_host_or_key(self):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["oauth"] = {"key": "oauth/other"}
+        self.assertEqual(O.k3_region(c, "global", True, [])["evidence"]["source"], "region marker")
+
+    def test_default_without_anything(self):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["oauth"] = {}
+        r = O.k3_region(c, "junk", True, [])
+        self.assertEqual((r["verdict"], r["evidence"]["source"]), ("FAIL", "default"))
+
+    def test_trailing_slash_oauth_host(self):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["oauth"]["oauth_host"] = " https://auth.kimi.ai/ "
+        self.assertEqual(O.k3_region(c, "", True, [])["evidence"]["source"], "configured oauth_host")
+
+    def test_logged_out_no_marker_blind(self):  # R3 Q1
+        self.assertEqual(O.k3_region(cfg(), "", False, [])["verdict"], "BLIND")
+
+    def test_logged_out_uses_marker_not_config(self):  # V7
+        r = O.k3_region(cfg(), "mainland-cn", False, [])
+        self.assertEqual((r["verdict"], r["evidence"]["source"]), ("FAIL", "region marker (logged out)"))
+
+    def test_each_region_env_blind(self):  # R3 Q2/Q3/Q4: env is never modelled
+        for n in O.REGION_ENV:
+            self.assertEqual(O.k3_region(cfg(), "global", True, [n, "PATH"])["verdict"], "BLIND", n)
+
+    def test_unrelated_env_ignored(self):
+        self.assertEqual(O.k3_region(cfg(), "global", True, ["KIMI_DISABLE_TELEMETRY"])["verdict"], "PASS")
+
+    def test_unreadable_and_unknown_login(self):
+        self.assertEqual(O.k3_region(None, "", True, [])["verdict"], "BLIND")
+        self.assertEqual(O.k3_region(cfg(), "", None, [])["verdict"], "BLIND")
+        self.assertEqual(O.k3_region(cfg(providers={}), "", True, [])["verdict"], "BLIND")
+
+
+class Wires(unittest.TestCase):  # R5-I4 / V3, R3-I1
+    def test_only_own_session_after_start(self):
+        rows = [
+            ("sessions/wd_run_ab12_0c1e/session_1/agents/main/wire.jsonl", 2000),
+            ("sessions/wd_other_0c1e/session_2/agents/main/wire.jsonl", 2000),
+            ("sessions/wd_run_ab12_ff/session_3/agents/main/wire.jsonl", 999),
+            ("sessions/wm_run_ab12_0c1e/session_4/agents/main/wire.jsonl", 2000),
+            ("sessions/wd_run_ab12_def_0c1e/session_5/agents/main/wire.jsonl", 2000),
+            ("sessions/wd_run_ab12_0c1e/session_6/agents/sub/wire.jsonl", 2000),
+            ("sessions/wd_run_ab12_0c1e/session_7/agents/main/wire.jsonl", None),
+        ]
+        self.assertEqual(O.own_wires(rows, "run_ab12", 1000), ["sessions/wd_run_ab12_0c1e/session_1/agents/main/wire.jsonl"])
+
+    def test_regex_metachar_in_name(self):
+        rows = [("sessions/wd_runXab_0c/session_1/agents/main/wire.jsonl", 5)]
+        self.assertEqual(O.own_wires(rows, "run.ab", 0), [])
+
+    def test_real_wire_parses(self):
+        ev = O.wire_events(fx("v291_wire_zero_call_host_snapshot.jsonl"))
+        self.assertTrue(O.wire_readable(ev))
+        self.assertEqual(O.discovered_servers(ev), ["kmcanary"])
+        self.assertFalse(O.wire_readable(O.wire_events('{"type":"turn.prompt"}\n[1]\nnot json\n')))
+
+
+class K6(unittest.TestCase):
+    def test_canary_and_gate_provisional(self):
+        self.assertEqual(O.k6_hooks(cfg(), True, True)["verdict"], "PROVISIONAL")
+
+    def test_canary_missing_fails(self):
+        self.assertEqual(O.k6_hooks(cfg(), True, False)["verdict"], "FAIL")
+
+    def test_no_wire_blind(self):
+        self.assertEqual(O.k6_hooks(cfg(), False, True)["verdict"], "BLIND")
+
+    def test_no_gate_fails(self):
+        self.assertEqual(O.k6_hooks(cfg(hooks=[{"event": "SessionStart", "command": "jev-gate"}]), True, True)["verdict"], "FAIL")
+        self.assertEqual(O.k6_hooks(cfg(hooks=None), True, True)["verdict"], "FAIL")
+        self.assertEqual(O.k6_hooks(cfg(hooks="x"), True, True)["verdict"], "FAIL")
+
+    def test_unreadable_blind(self):
+        self.assertEqual(O.k6_hooks(None, True, True)["verdict"], "BLIND")
+
+
+class K7(unittest.TestCase):
+    def ev(self, *servers, meta=True):
+        e = [{"type": "metadata"}] if meta else []
+        return e + [{"type": "mcp.tools_discovered", "serverName": s} for s in servers]
+
+    def test_real_host_dead_key_fails(self):  # NEW-1 decided on the real binary
+        ev = O.wire_events(fx("v291_wire_zero_call_host_snapshot.jsonl"))
+        r = O.k7_mcp(cfg(), fx("v291_doctor_host_snapshot.out"), None, ev, "kmcanary")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("dead_key_mcp_servers", r["reason"])
+
+    def test_loaded_provisional(self):
+        mj = {"mcpServers": {"jev": {}}}
+        self.assertEqual(O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary", "jev"), "kmcanary")["verdict"], "PROVISIONAL")
+
+    def test_canary_absent_blind(self):
+        self.assertEqual(O.k7_mcp(cfg(), "", None, self.ev("jev"), "kmcanary")["verdict"], "BLIND")
+
+    def test_no_metadata_blind(self):
+        self.assertEqual(O.k7_mcp(cfg(), "", None, self.ev("kmcanary", "jev", meta=False), "kmcanary")["verdict"], "BLIND")
+
+    def test_in_mcp_json_not_loaded_fails(self):
+        r = O.k7_mcp(cfg(mcp_servers=None), "", {"mcpServers": {"jev": {}}},
+                     self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev", "error": "boom"}], "kmcanary")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertNotIn("dead_key", r["reason"])
+
+    def test_wrong_mcp_json_key_not_counted(self):  # R3-I5
+        for mj in ({"servers": {"jev": {}}}, {"mcp_servers": {"jev": {}}}, {"jev": {}}, [1]):
+            r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary")
+            self.assertEqual(r["verdict"], "FAIL")
+            self.assertIn("not registered", r["reason"])
+
+    def test_dead_key_needs_doctor_word(self):
+        r = O.k7_mcp(cfg(), "OK config.toml x\n", None, self.ev("kmcanary"), "kmcanary")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertNotIn("dead_key", r["reason"])
+
+    def test_unreadable_blind(self):
+        self.assertEqual(O.k7_mcp(None, "", None, self.ev("kmcanary"), "kmcanary")["verdict"], "BLIND")
+
+
+class K8(unittest.TestCase):
+    def test_real_pass(self):
+        r = O.k8_acp(0, fx("v291_acp_initialize.out"))
+        self.assertEqual(r["verdict"], "PASS")
+        self.assertEqual(r["evidence"]["agent"]["version"], "2.9.1")
+
+    def test_agentinfo_without_name_fails(self):  # R5-m2 / V8
+        out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 1, "agentInfo": {"version": "2.9.1"}}})
+        self.assertEqual(O.k8_acp(0, out)["verdict"], "FAIL")
+
+    def test_empty_name_fails(self):
+        out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 1, "agentInfo": {"name": " "}}})
+        self.assertEqual(O.k8_acp(0, out)["verdict"], "FAIL")
+
+    def test_error_reply_fails(self):
+        out = json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -1}, "result": {"protocolVersion": 1, "agentInfo": {"name": "K"}}})
+        self.assertEqual(O.k8_acp(0, out)["verdict"], "FAIL")
+
+    def test_wrong_id_fails(self):
+        out = json.dumps({"jsonrpc": "2.0", "id": 2, "result": {"protocolVersion": 1, "agentInfo": {"name": "K"}}})
+        self.assertEqual(O.k8_acp(0, out)["verdict"], "FAIL")
+
+    def test_bad_shapes_never_crash(self):  # R3 X2
+        for res in ({"protocolVersion": 1, "agentInfo": ["x"]}, {"protocolVersion": "1", "agentInfo": {"name": "K"}},
+                    {"protocolVersion": True, "agentInfo": {"name": "K"}}, ["x"]):
+            self.assertEqual(O.k8_acp(0, json.dumps({"id": 1, "result": res}))["verdict"], "FAIL", res)
+
+    def test_not_run_blind(self):
+        self.assertEqual(O.k8_acp(None, "")["verdict"], "BLIND")
+
+
+class K9(unittest.TestCase):
+    def c(self, access, refresh="ok", **extra):
+        d = {"access_token": jwt(access), "expires_at": access}
+        if refresh == "ok":
+            d["refresh_token"] = jwt(NOW + 86400 * 30)
+        elif refresh == "dead":
+            d["refresh_token"] = jwt(NOW - 86400)
+        elif refresh == "junk":
+            d["refresh_token"] = "not-a-jwt"
+        d.update(extra)
+        return d
+
+    def test_matrix(self):
+        cases = [(NOW + 60, "ok", "PASS"), (NOW - 60, "ok", "PROVISIONAL"), (NOW - 60, "dead", "FAIL"),
+                 (NOW + 60, "dead", "FAIL"),  # R5-m5 / V6: valid access, dead refresh
+                 (NOW + 60, "none", "PASS"), (NOW - 60, "none", "FAIL"), (NOW + 60, "junk", "BLIND")]
+        for access, refresh, want in cases:
+            self.assertEqual(O.k9_token(self.c(access, refresh), NOW)["verdict"], want, (access - NOW, refresh))
+
+    def test_milliseconds(self):
+        self.assertEqual(O.k9_token(self.c(NOW + 60, expires_at=(NOW + 60) * 1000), NOW)["verdict"], "PASS")
+
+    def test_bad_expiry_blind(self):  # R3 X1
+        for x in (1e20, "soon", None, True, -5):
+            self.assertEqual(O.k9_token(self.c(NOW + 60, expires_at=x), NOW)["verdict"], "BLIND", x)
+
+    def test_refresh_payload_list_blind(self):  # R3 X3
+        import base64
+        bad = "a." + base64.urlsafe_b64encode(b"[1]").decode().rstrip("=") + ".s"
+        self.assertEqual(O.k9_token(self.c(NOW + 60, refresh_token=bad), NOW)["verdict"], "BLIND")
+
+    def test_not_dict_blind(self):
+        self.assertEqual(O.k9_token(None, NOW)["verdict"], "BLIND")
+        self.assertEqual(O.k9_token([1], NOW)["verdict"], "BLIND")
+
+    def test_credential_basename(self):
+        self.assertEqual(O.credential_basename(cfg()), "kimi-code-env-0000000000000000.json")
+        for key in (None, "", "oauth/", 5):
+            c = cfg()
+            c["providers"]["managed:kimi-code"]["oauth"]["key"] = key
+            self.assertIsNone(O.credential_basename(c), key)
+
+
+class K10(unittest.TestCase):
+    def test_none_skip(self):
+        self.assertEqual(O.k10_accounts([])["verdict"], "SKIP")
+
+    def test_siblings_skip_with_state(self):
+        r = O.k10_accounts([("kimi1", O.V("FAIL", "dead"))])
+        self.assertEqual(r["verdict"], "SKIP")
+        self.assertIn("FAIL", r["evidence"]["siblings"]["kimi1"])
+
+
+class K4(unittest.TestCase):  # wire-first; stderr never decides (R5-I2 / V2 cannot exist)
+    def wire_fail(self, rec):
+        return [{"type": "metadata"}, rec]
+
+    def test_budget_zero(self):
+        self.assertEqual(O.k4_turn(0, None, "", [], None)["verdict"], "NOT_RUN_BUDGET_ZERO")
+        self.assertEqual(O.k4_turn(None, None, "", [], None)["verdict"], "BLIND")
+
+    def test_real_census_classified(self):
+        want = {("APIProviderQuotaExhaustedError", "5-hour"): "BLOCKED_QUOTA_5H",
+                ("APIProviderQuotaExhaustedError", "weekly"): "BLOCKED_QUOTA_WEEKLY",
+                ("APIStatusError", "5-hour"): "BLOCKED_QUOTA_5H",
+                ("APIStatusError", "server had an error"): "FAIL",
+                ("ChatProviderError", "OAuth"): "FAIL",
+                ("OAuthConnectionError", "OAuth"): "FAIL"}
+        for (name, win), v in want.items():
+            self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(by(name, win)), "s")["verdict"], v, (name, win))
+
+    def test_non_quota_auth_403_is_blocked_auth(self):  # R3M8 class: a dead token never hides behind a quota label
+        rec = json.loads(json.dumps(by("APIStatusError", "5-hour")))
+        rec["error"]["message"] = "403 Invalid authentication"
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_AUTH")
+        rec["error"]["details"]["statusCode"] = 401
+        rec["error"]["code"] = "provider.api_error"
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_AUTH")
+
+    def test_quota_message_needs_status(self):
+        rec = json.loads(json.dumps(by("APIStatusError", "server had an error")))
+        rec["error"]["message"] = "quota table corrupted"
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "FAIL")
+        rec["error"]["details"]["statusCode"] = 429
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_QUOTA_UNKNOWN")
+
+    def test_quota_by_error_name_alone(self):  # mutation O23; SYNTHETIC shape (name + unfamiliar message), not captured
+        rec = json.loads(json.dumps(by("APIProviderQuotaExhaustedError", "5-hour")))
+        rec["error"]["message"] = "Too many requests for this plan"
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_QUOTA_UNKNOWN")
+
+    def test_quota_needs_wire_not_stderr(self):
+        err = "error: failed to run prompt: provider.api_error: You've reached your weekly (7-day) usage limit.\n"
+        self.assertEqual(O.k4_turn(1, 1, err, [{"type": "metadata"}], "s")["verdict"], "BLIND")
+
+    def test_real_completed_pass(self):
+        ev = O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl"))
+        out = fx("real_p_completed_r3c1.out")
+        r = O.k4_turn(1, 0, out, ev, "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d")
+        self.assertEqual(r["verdict"], "PASS")
+        self.assertEqual(r["evidence"]["usage_model"], "kimi-code/kimi-for-coding-highspeed")
+
+    def test_completed_wrong_session_provisional(self):  # T3: identity must match the run's own session dir
+        ev = O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl"))
+        self.assertEqual(O.k4_turn(1, 0, fx("real_p_completed_r3c1.out"), ev, "session_other")["verdict"], "PROVISIONAL")
+
+    def test_completed_without_usage_provisional(self):
+        ev = [e for e in O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl")) if e["type"] != "usage.record"]
+        sid = "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d"
+        self.assertEqual(O.k4_turn(1, 0, fx("real_p_completed_r3c1.out"), ev, sid)["verdict"], "PROVISIONAL")
+
+    def test_answer_must_equal_ok(self):  # R5-m3 / V12
+        ev = O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl"))
+        sid = "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d"
+        for said in ("NOT OK", "OK, done", "ok?", ""):
+            out = fx("real_p_completed_r3c1.out").replace('"content":"OK"', json.dumps({"c": said})[1:-1].replace('"c"', '"content"'))
+            self.assertEqual(O.k4_turn(1, 0, out, ev, sid)["verdict"], "FAIL", said)
+        self.assertEqual(O.k4_turn(1, 0, fx("real_p_completed_r3c1.out").replace('"OK"', '"OK."'), ev, sid)["verdict"], "PASS")
+
+    def test_two_answers_fail(self):
+        ev = O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl"))
+        out = fx("real_p_completed_r3c1.out") + '{"role":"assistant","content":"OK"}\n'
+        self.assertEqual(O.k4_turn(1, 0, out, ev, "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d")["verdict"], "FAIL")
+
+    def test_real_cancelled_fails(self):
+        self.assertEqual(O.k4_turn(1, 124, "", O.wire_events(fx("v290_wire_zero_call_cancelled.jsonl")), "s")["verdict"], "FAIL")
+
+    def test_bad_shapes_never_crash(self):  # R3 X4
+        for err in ({"details": [1]}, [1], "x", {"details": {"statusCode": "429"}, "message": 5}):
+            r = O.k4_turn(1, 1, "", [{"type": "metadata"}, {"type": "turn.ended", "reason": "failed", "error": err}], "s")
+            self.assertIn(r["verdict"], ("FAIL", "BLOCKED_AUTH"), err)
+
+    def test_missing_retryable_irrelevant(self):  # V9: retryable is not an input any more
+        rec = json.loads(json.dumps(by("APIProviderQuotaExhaustedError", "weekly")))
+        rec["error"].pop("retryable")
+        self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_QUOTA_WEEKLY")
+
+
+class K5(unittest.TestCase):  # V13
+    def test_derivation(self):
+        self.assertEqual(O.k5_quota(O.V("BLOCKED_QUOTA_WEEKLY"))["verdict"], "BLOCKED_QUOTA_WEEKLY")
+        self.assertEqual(O.k5_quota(O.V("NOT_RUN_BUDGET_ZERO"))["verdict"], "NOT_RUN_BUDGET_ZERO")
+        for v in ("PASS", "FAIL", "BLIND", "BLOCKED_AUTH", "PROVISIONAL"):
+            self.assertEqual(O.k5_quota(O.V(v))["verdict"], "SKIP", v)
+
+
+if __name__ == "__main__":
+    unittest.main()
