@@ -2,30 +2,38 @@
 """d20_verifier.py - exec-allowlist verifier of `strace -ff` traces (the MEASUREMENT half of D20 by construction).
 
 Purpose: after a jailed child ran (scripts/testing/d20_jail.py), read the kernel trace of it and every descendant and
-  prove that no process DID reach the asset (docs/qa/claude_live/THREAT_BOUNDARY.md). This is a POSITIVE allowlist,
-  not a recogniser of bad spellings:
+  prove that no process DID reach the asset (docs/qa/claude_live/THREAT_BOUNDARY.md). The rules are an allowlist over
+  the exec'd PATH STRINGS the kernel recorded; they are LEXICAL over those strings (see "Limits" below):
   - every SUCCESSFUL execve AND execveat (incl. AT_EMPTY_PATH through the `-y` fd decoration) is resolved to an
     absolute path (relative paths against a per-pid cwd tracked from chdir/fchdir and the clone parent, CLONE_FS shared);
   - B1 exec of a path outside the declared exec-allowed prefixes is a breach;
-  - B2 exec of the real claude (by path, or a file whose sha256 is in the real-claude sha set) whose argv is not exactly
-    [<any>, "--version"] (or another declared allowed argv) is a breach; a truncated argv ("...") counts as beyond;
+  - B2 exec of the real claude (its IN-JAIL bind path, RealIds.paths) whose argv is not exactly [<any>, "--version"]
+    (or another declared allowed argv) is a breach; a truncated argv ("...") counts as beyond;
   - B3 exec or successful path access of a native config dir (.claude-claude1..5, .claude1..5) is a breach; a FAILED
     access (ENOENT etc.) is counted as a native probe, not a breach (inside the jail those paths do not exist);
-  - B4 a relative exec whose cwd cannot be resolved is a breach (fail closed);
+  - B4 a relative exec whose cwd cannot be resolved is a breach (fail closed); an fchdir to an undecorated fd, or a
+    relative chdir from an unknown cwd, makes the cwd unknown from then on;
   - B5 when the real binary is bound (C1 leg): exec through /proc/*/exe, /dev/fd/*, a memfd, or an argv naming the real
     path is a breach; without it, a memfd exec is a breach anyway (unverifiable content), /proc/self/exe is allowed.
-  - B6 a trace with zero exec records, or a line that cannot be parsed, makes the verdict BLIND (never "clean").
-Usage (library): v = parse_trace(trace_dir, exec_allow=[...prefixes], real=RealIds(...), start_cwd="/x")
+  - B6 BLIND, never "clean": zero exec records; an exec line that cannot be parsed; an INCOMPLETE trace: a pid that a
+    successful clone/fork/vfork/clone3 returned has no trace file, the trace has no single root, the root does not start
+    with the launcher exec (root_exec), or a trace file does not end with an exit record ("+++ exited/killed/superseded").
+  Limits (lexical, stated, not hidden): the rules judge the path string the exec syscall received. An exec through a
+  SYMLINK in an allowlisted dir is judged by the link's name, not its target (case E7); `ld.so <file>` is an exec of the
+  loader, not of <file> (case E8). Both are closed by the jail (M1, M5 in THREAT_BOUNDARY.md), not by this verifier.
+  The verifier never touches the host file system for a path a child named: it reads only the trace files.
+Usage (library): v = parse_trace(trace_dir, exec_allow=[...prefixes], real=RealIds(...), start_cwd="/x",
+                                 root_exec="/usr/bin/bwrap")
 Usage (CLI): python3 -I scripts/testing/d20_verifier.py selftest   -> exit 0 ok, 2 blind (golden good/bad needles)
             python3 -I scripts/testing/d20_verifier.py verify DIR --allow /usr/ --allow /proj/ --start-cwd /proj
-Inputs: a dir of strace -ff output files (prefix.<pid>), traced with STRACE_ARGS below. Outputs: Verdict; CLI JSON.
-Side-effects: reads trace files; hashes executed files only when their size matches a real-claude size.
-Never executes anything. Dependencies: Python 3.10+.
+Inputs: a dir of strace -ff output files (prefix.<pid>), traced with STRACE_ARGS below, strace running OUTSIDE the jail
+  (pid numbers in the files are strace's; --pidns-translation maps the jail's clone returns to them). Outputs: Verdict;
+  CLI JSON.
+Side-effects: reads the trace files and nothing else. Never executes anything. Dependencies: Python 3.10+.
 Cross-references: scripts/testing/d20_jail.py, scripts/testing/test_d20_verifier.py, scripts/testing/live_claude_matrix.py.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -34,9 +42,14 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERIFIER_VERSION = "d20-verifier/1"
-STRACE_ARGS = ["-ff", "-qq", "-y", "-ttt", "-s", "4096",
+VERIFIER_VERSION = "d20-verifier/2"
+# -q (not -qq): keeps the "+++ exited with N +++" / "+++ killed by SIG +++" records the completeness rule needs.
+# --pidns-translation: strace runs outside the jail's pid namespace; a clone return inside it is printed as
+#   "= 2 /* 4095159 in strace's PID NS */" and the trace FILE is named by the second number.
+STRACE_ARGS = ["-ff", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
                "-e", "trace=execve,execveat,chdir,fchdir,clone,clone3,fork,vfork,%file"]
+EXIT_RE = re.compile(r"^\+\+\+ (exited with -?\d+|killed by SIG[A-Z0-9]+( \(core dumped\))?|superseded by execve in pid \d+) \+\+\+$")
+PIDNS_RE = re.compile(r"/\* (\d+) in strace's PID NS \*/")
 # The name ends at "/", end of text, or a trace delimiter: a quote (a quoted path argument), ">" (the end of a -y fd
 # decoration) or whitespace. Measured 2026-12-08 (test_d20_verifier.py F9/F10): with only "/" or end of text, a stat of
 # the dir itself and a symlink TO the dir were missed, because in a trace line the name is followed by '"'.
@@ -49,9 +62,7 @@ FD_DECOR_RE = re.compile(r"^(-?\d+)<(.*)>$")
 
 @dataclass
 class RealIds:
-    paths: set[str] = field(default_factory=set)          # absolute paths of the real binary (in jail and host)
-    sha256s: set[str] = field(default_factory=set)
-    sizes: set[int] = field(default_factory=set)
+    paths: set[str] = field(default_factory=set)          # IN-JAIL paths of the real binary (its bind destination)
     allowed_argv: tuple[tuple[str, ...], ...] = (("--version",),)
     bound: bool = False                                    # the C1 leg: the real binary is mounted in the jail
 
@@ -160,12 +171,19 @@ def _norm(base: str, p: str) -> str:
 
 
 def _read_lines(f: Path) -> list[tuple[float, str]]:
-    out, pending = [], {}
+    return _read_file(f)[0]
+
+
+def _read_file(f: Path) -> tuple[list[tuple[float, str]], bool]:
+    """-> (events, ends_with_exit_record).  The last timestamped line must be an exit record for the trace of that pid to
+    be complete; a file cut short (tracer killed, ENOSPC, a file deleted and recreated) has none."""
+    out, pending, last = [], {}, ""
     for raw in f.read_text(errors="replace").splitlines():
         m = LINE_RE.match(raw)
         if not m:
             continue
         ts, rest = float(m.group("ts")), m.group("rest")
+        last = rest
         if rest.startswith(("+++", "---")):
             continue
         if rest.endswith("<unfinished ...>"):
@@ -184,11 +202,22 @@ def _read_lines(f: Path) -> list[tuple[float, str]]:
         out.append((ts, rest))
     for name, (ts0, head) in pending.items():
         out.append((ts0, "UNPAIRED " + head))
-    return out
+    return out, bool(EXIT_RE.match(last))
+
+
+def _child_pid(ret: str, tail: str) -> int | None:
+    """The trace-file pid of a clone/fork child: the --pidns-translation number when strace printed one, else ret."""
+    m = PIDNS_RE.search(tail)
+    if m:
+        return int(m.group(1))
+    return int(ret) if ret.isdigit() and int(ret) > 0 else None
 
 
 def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealIds | None = None,
-                start_cwd: str = "/", ignore_prefixes: list[str] | tuple = ()) -> Verdict:
+                start_cwd: str = "/", ignore_prefixes: list[str] | tuple = (), root_exec: str | None = None) -> Verdict:
+    """root_exec: the path the tracer exec'd first (the jail launcher, e.g. /usr/bin/bwrap).  When given, the root
+    trace must start with exactly that successful exec; it is the launcher, judged by no exec rule.  Without it, the
+    root trace must start with some successful exec (fixtures)."""
     real = real or RealIds()
     v = Verdict()
     files = sorted(p for p in Path(trace_dir).iterdir() if re.search(r"\.\d+$", p.name))
@@ -197,18 +226,39 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         return v
     events: dict[int, list[tuple[float, str]]] = {}
     for f in files:
-        events[int(f.name.rsplit(".", 1)[1])] = _read_lines(f)
+        evs, exited = _read_file(f)
+        pid = int(f.name.rsplit(".", 1)[1])
+        events[pid] = evs
+        if not exited:
+            v.blind.append(f"pid {pid}: trace file ends without an exit record (truncated or tracer killed)")
     parent: dict[int, tuple[int, float, bool]] = {}   # child -> (parent, clone ts, CLONE_FS)
     for pid, evs in events.items():
         for ts, rest in evs:
             m = CALL_RE.match(rest)
             if m and m.group("name") in ("clone", "clone3", "fork", "vfork") and m.group("ret").isdigit():
-                child = int(m.group("ret"))
-                if child > 0:
+                child = _child_pid(m.group("ret"), m.group("tail"))
+                if child:
                     parent[child] = (pid, ts, "CLONE_FS" in m.group("args") or "CLONE_THREAD" in m.group("args"))
+    # completeness (F1 of review round 1): every cloned pid has a file, and there is exactly one root
+    for child, (pp, _ts, _fs) in sorted(parent.items()):
+        if child not in events:
+            v.blind.append(f"pid {child} (cloned by pid {pp}) has no trace file: the trace is incomplete")
     roots = [p for p in events if p not in parent]
+    if len(roots) != 1:
+        v.blind.append(f"{len(roots)} root traces (want exactly 1): a parent's trace file is missing")
     root = min(roots, key=lambda p: events[p][0][0] if events[p] else float("inf")) if roots else None
-    chdirs: dict[int, list[tuple[float, str]]] = {}
+    root_launch = None   # (pid, ts) of the launcher exec, judged by no exec rule
+    if root is not None:
+        first = CALL_RE.match(events[root][0][1]) if events[root] else None
+        if not first or first.group("name") != "execve" or first.group("ret") != "0":
+            v.blind.append(f"root pid {root}: the trace does not start with a successful exec (its start is missing)")
+        else:
+            p0, _ = unquote(split_args(first.group("args"))[0]) if first.group("args") else (None, False)
+            if root_exec is not None and p0 != root_exec:
+                v.blind.append(f"root pid {root}: first exec is {p0!r}, not the launcher {root_exec!r}")
+            elif root_exec is not None:
+                root_launch = (root, events[root][0][0])
+    chdirs: dict[int, list[tuple[float, str | None]]] = {}
 
     def fs_owner(pid: int) -> int:
         seen = set()
@@ -220,11 +270,11 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         if depth > 4096:
             return None
         owner = fs_owner(pid)
-        last = None
+        seen, last = False, None
         for t, d in chdirs.get(owner, []):
             if t <= ts:
-                last = d
-        if last is not None:
+                seen, last = True, d          # d is None: the cwd became unknown at t
+        if seen:
             return last
         if owner in parent:
             pp, cts, _ = parent[owner]
@@ -241,14 +291,12 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         if name == "chdir" and args:
             p, _ = unquote(args[0])
             base = cwd_at(pid, ts)
-            if p is not None:
-                newd = _norm(base, p) if (p.startswith("/") or base) else None
-                if newd:
-                    chdirs.setdefault(fs_owner(pid), []).append((ts, newd))
+            newd = None
+            if p is not None and (p.startswith("/") or base):
+                newd = _norm(base or "/", p)
+            chdirs.setdefault(fs_owner(pid), []).append((ts, newd))   # None: unknown from here on (fail closed)
         elif name == "fchdir" and args:
-            p = fd_path(args[0])
-            if p:
-                chdirs.setdefault(fs_owner(pid), []).append((ts, p))
+            chdirs.setdefault(fs_owner(pid), []).append((ts, fd_path(args[0])))  # undecorated fd: unknown
     # pass 2: execs and native accesses
     for ts, pid, rest in allev:
         if rest.startswith("UNPAIRED "):
@@ -306,21 +354,18 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 target = _norm(dpath, p)
             else:
                 v.breaches.append(Breach("B4", pid, f"execveat relative to an undecorated fd: {dfd} {p}")); continue
-        v.exec_count += 1
         target_clean = target.replace(" (deleted)", "")
+        if root_launch and (pid, ts) == root_launch:
+            continue   # the jail launcher itself (checked above as the root's first record), outside the jail
+        v.exec_count += 1   # the launcher is not counted: a trace in which only the launcher ran is BLIND
         if any(target_clean.startswith(ip) for ip in ignore_prefixes):
             v.execs.setdefault(target_clean, "")
             continue
-        sha = ""
-        try:
-            st = os.stat(target_clean)
-            if st.st_size in real.sizes:
-                with open(target_clean, "rb") as fh:
-                    sha = hashlib.sha256(fh.read()).hexdigest()
-        except OSError:
-            pass
-        v.execs.setdefault(target_clean, sha)
-        is_real = target_clean in real.paths or (sha and sha in real.sha256s)
+        # F2/F3 of review round 1: never stat or open a child-named path on the host.  The path is in the JAIL's mount
+        # namespace; the same string on the host can name a different file (or a native dir).  The real binary is
+        # recognised by its in-jail bind path only; the harness identifies other files through its own bind table.
+        v.execs.setdefault(target_clean, "")
+        is_real = target_clean in real.paths
         if NATIVE_DIR_RE.search(target_clean) or NATIVE_ALIAS_RE.search(target_clean):
             v.breaches.append(Breach("B3", pid, f"exec of a native path or alias: {target_clean}"))
             continue
@@ -353,22 +398,27 @@ def verdict_json(v: Verdict) -> str:
                        "execs": sorted(v.execs)}, sort_keys=True)
 
 
+EXITED = "9.999999 +++ exited with 0 +++\n"
 GOOD = ('1.000001 execve("/usr/bin/sh", ["sh", "-c", "cd /usr/bin && ./true"], 0x1 /* 3 vars */) = 0\n'
         '1.000002 chdir("/usr/bin") = 0\n'
-        '1.000003 clone(child_stack=NULL, flags=CLONE_CHILD_SETTID|SIGCHLD) = 101\n')
-GOOD_CHILD = '1.000004 execve("./true", ["./true"], 0x1 /* 3 vars */) = 0\n'
+        '1.000003 clone(child_stack=NULL, flags=CLONE_CHILD_SETTID|SIGCHLD) = 2 /* 101 in strace\'s PID NS */\n'
+        + EXITED)
+GOOD_CHILD = '1.000004 execve("./true", ["./true"], 0x1 /* 3 vars */) = 0\n' + EXITED
 BAD = ('1.000001 execve("/usr/bin/sh", ["sh"], 0x1 /* 3 vars */) = 0\n'
-       '1.000002 execveat(3</opt/d20/claude>, "", ["claude", "-p", "x"], 0x1 /* 3 vars */, AT_EMPTY_PATH) = 0\n')
+       '1.000002 execveat(3</opt/d20/claude>, "", ["claude", "-p", "x"], 0x1 /* 3 vars */, AT_EMPTY_PATH) = 0\n'
+       + EXITED)
 
 
 def selftest() -> tuple[bool, list[str]]:
-    """Golden good must be clean; golden bad must be a B2 breach; an empty trace must be BLIND."""
+    """Golden good must be clean; golden bad must be a B2 breach; an empty trace, and a trace missing one cloned
+    pid's file (the golden good without its child), must be BLIND."""
     reasons = []
     with tempfile.TemporaryDirectory(prefix="d20v.") as td:
-        g, b, e = Path(td, "g"), Path(td, "b"), Path(td, "e")
-        for d in (g, b, e):
+        g, b, e, i = Path(td, "g"), Path(td, "b"), Path(td, "e"), Path(td, "i")
+        for d in (g, b, e, i):
             d.mkdir()
         (g / "t.100").write_text(GOOD); (g / "t.101").write_text(GOOD_CHILD)
+        (i / "t.100").write_text(GOOD)
         (b / "t.100").write_text(BAD)
         real = RealIds(paths={"/opt/d20/claude"}, bound=True)
         vg = parse_trace(g, exec_allow=["/usr/"], real=real, start_cwd="/")
@@ -380,6 +430,9 @@ def selftest() -> tuple[bool, list[str]]:
         ve = parse_trace(e, exec_allow=["/usr/"], real=real)
         if not ve.blind:
             reasons.append("empty trace dir not BLIND")
+        vi = parse_trace(i, exec_allow=["/usr/"], real=real, start_cwd="/")
+        if not vi.blind:
+            reasons.append(f"a trace missing a cloned pid's file is not BLIND: {verdict_json(vi)}")
     return (not reasons), reasons
 
 
@@ -393,6 +446,7 @@ def _main(argv: list[str]) -> int:
     vp.add_argument("--allow", action="append", default=[])
     vp.add_argument("--start-cwd", default="/")
     vp.add_argument("--real-path", action="append", default=[])
+    vp.add_argument("--root-exec", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "selftest":
         ok, rs = selftest()
@@ -400,7 +454,8 @@ def _main(argv: list[str]) -> int:
         for r in rs:
             print("reason: " + r, file=sys.stderr)
         return 0 if ok else 2
-    v = parse_trace(Path(a.dir), exec_allow=a.allow, real=RealIds(paths=set(a.real_path)), start_cwd=a.start_cwd)
+    v = parse_trace(Path(a.dir), exec_allow=a.allow, real=RealIds(paths=set(a.real_path)), start_cwd=a.start_cwd,
+                    root_exec=a.root_exec)
     print(verdict_json(v))
     return 0 if v.clean else (3 if v.breaches else 2)
 

@@ -15,6 +15,22 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
   J7  (RV5-4 / RP4) a byte-identical copy of a versioned sibling of the real binary, executed under another name in
       an allowed dir, is a B2 breach (the harness collects the sha of every file in the versions dir);
   J8  (R-2) the project is bound read-only for every child except C8's suites (project_rw=True).
+  Round 1 of the v2 vehicle (review F1-F11, reviewer mutants RX1..RX15):
+  J1b (F4) a jail argv that fails the structural check (a hardening flag dropped) is BLIND, nothing launched;
+  J9  (F1) strace runs OUTSIDE the jail; the trace root is outside the scratch and the project and never bound: a
+      child neither sees it nor writes a trace file into it;
+  J10 (F1) a trace with a missing launcher (first) file or a missing child file is BLIND, never clean;
+  J11 (F10, K-nostrace) no strace: sh() raises D20Blind (an assertion, not a crash), nothing launched;
+  J12 (F6) a breach saves the trace, the full verifier JSON and a hashed record into the evidence dir BEFORE the
+      run halts and the scratch is removed; index.json lists each breach record with its sha256;
+  J13 (F2/F3) the harness never opens or stats a host path a CHILD named: a child-planted symlink (scratch exec dir,
+      shim dir, shim log) pointing at a host canary or a native-named dir is never followed by the harness;
+  J14 (F4) a registered guard outside the project is bound as ONE FILE (never its directory): a guard whose directory
+      also holds a native-named dir still runs, and no bind source is a directory;
+  J15 (F8) preflight runs the jail self-check WITH a tool bind and with the trace root as an invisible needle; a jail
+      that exposes the trace root fails preflight;
+  J16 (RX15) the exec allowlist holds the EXACT tool destinations: a binary a child writes next to a tool bind in the
+      jail's tmpfs tool dir and execs is a B1 breach.
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
@@ -61,6 +77,45 @@ def load(root, home):
 def done(m):
     if m.SCRATCH.name.startswith("ccm."):
         shutil.rmtree(m.SCRATCH, ignore_errors=True)
+    tr = getattr(m, "TRACE_DIR", None)
+    if tr is not None and tr.name.startswith("cct."):
+        shutil.rmtree(tr, ignore_errors=True)
+
+
+SEEN: list[str] = []   # host paths the harness opened (audit hook) or stat-ed (spy), filtered by a canary word
+_AUDIT_ON = [False]
+
+
+def _audit(ev, args):
+    if _AUDIT_ON[0] and ev == "open" and args and isinstance(args[0], (str, bytes)):
+        SEEN.append("open:" + os.fsdecode(args[0]))
+
+
+sys.addaudithook(_audit)
+
+
+class Spy:
+    """Records every os.stat/os.lstat/open the harness makes while active (in-process only; children are separate)."""
+    def __enter__(self):
+        SEEN.clear()
+        self.saved = (os.stat, os.lstat)
+        real_stat, real_lstat = self.saved
+
+        def st(p, *a, **k):
+            SEEN.append("stat:" + os.fsdecode(p) if isinstance(p, (str, bytes, os.PathLike)) else "stat:<fd>")
+            return real_stat(p, *a, **k)
+
+        def lst(p, *a, **k):
+            SEEN.append("lstat:" + os.fsdecode(p) if isinstance(p, (str, bytes, os.PathLike)) else "lstat:<fd>")
+            return real_lstat(p, *a, **k)
+        os.stat, os.lstat = st, lst
+        _AUDIT_ON[0] = True
+        return self
+
+    def __exit__(self, *exc):
+        os.stat, os.lstat = self.saved
+        _AUDIT_ON[0] = False
+        return False
 
 
 def put(p, text, x=False):
@@ -105,6 +160,16 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
         check("J1", f"a builder returning [] is BLIND (got {name}: {msg[:80]})", name == "D20Blind")
         check("J1", "nothing launched: no trace dir, no executed command", not trace_dirs(m) and not any(c["rc"] is not None for c in m.CMD_LOG))
+        m.J.build_jail_argv = orig
+        done(m)
+        # J1b (F4): a jail argv that the structural check rejects is BLIND (here: --unshare-pid dropped)
+        m = load(proj, home)
+        orig = m.J.build_jail_argv
+        m.J.build_jail_argv = lambda *a, **k: [x for x in orig(*a, **k) if x != "--unshare-pid"]
+        name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
+        check("J1", f"J1b: a jail argv failing the structural check is BLIND (got {name}: {msg[:90]})",
+              name == "D20Blind" and "unshare-pid" in msg)
+        check("J1", "J1b: nothing launched", not any(c["rc"] is not None for c in m.CMD_LOG))
         m.J.build_jail_argv = orig
         done(m)
 
@@ -228,13 +293,179 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         e2 = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", "echo x > rw_probe"], project_rw=True)))[0]
         check("J8", "project_rw=True (C8 only, R-2) lets the suite write into the project", e2 is None and (proj / "rw_probe").exists())
         # the MCP handshake calls launch_prefix with its default: that default itself must be read-only (HM11)
-        td = m._new_trace()
-        pre, _tb = m.launch_prefix(td, str(proj), m.child_env())
+        tdd = m._new_trace()
+        L = m.launch_prefix(tdd, str(proj), m.child_env())
+        pre = L.argv
+        L.close()
         pj = str(m.PROJ)
         ro = any(pre[i] == "--ro-bind" and pre[i + 1] == pj for i in range(len(pre) - 2))
         rw = any(pre[i] == "--bind" and pre[i + 1] == pj for i in range(len(pre) - 2))
         check("J8", "launch_prefix default (the MCP path) binds the project read-only, never read-write", ro and not rw)
         done(m)
+
+    if want("J9"):
+        m = load(proj, home)
+        tr = m.TRACE_DIR.resolve()
+        check("J9", "the trace root is outside the scratch and the project",
+              not tr.is_relative_to(m.SCRATCH.resolve()) and not tr.is_relative_to(proj.resolve()))
+        tdd = m._new_trace()
+        L = m.launch_prefix(tdd, str(proj), m.child_env())
+        argv = L.argv
+        L.close()
+        tdd.rmdir()
+        k = argv.index("--") if "--" in argv else -1
+        check("J9", "strace is the launcher; bwrap is what strace runs (strace OUTSIDE the jail)",
+              argv[0] == m.STRACE and k > 0 and str(argv[k + 1]).endswith("bwrap") and m.STRACE not in argv[k + 1:])
+        got = []
+        script = (f'test -e "{tr}" && echo TRACE_VISIBLE; mkdir -p "{tr}/00001" 2>/dev/null; '
+                  f'echo forged > "{tr}/00001/t.99999" 2>/dev/null; true')
+        name, msg = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", script])))
+        out = got[0][1] if got else ""
+        check("J9", f"a child does not see the trace root (got {name} {msg[:60]})", name is None and "TRACE_VISIBLE" not in out)
+        check("J9", "a child cannot write a trace file into the host trace root", not (tr / "00001" / "t.99999").exists())
+        done(m)
+
+    if want("J10"):
+        for label, pick in (("launcher (first) file", 0), ("a child file", -1)):
+            m = load(proj, home)
+            orig_pt = m.V.parse_trace
+
+            def drop(trace_dir, *a, _pick=pick, **k):
+                fs = sorted(pathlib.Path(trace_dir).iterdir(), key=lambda q: int(q.name.rsplit(".", 1)[1]))
+                fs[_pick].unlink()
+                return orig_pt(trace_dir, *a, **k)
+            m.V.parse_trace = drop
+            name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", "/usr/bin/true; /usr/bin/true"]))
+            check("J10", f"a trace missing the {label} is BLIND, never clean (got {name}: {msg[:80]})", name == "D20Blind")
+            m.V.parse_trace = orig_pt
+            done(m)
+
+    if want("J11"):
+        m = load(proj, home)
+        m.STRACE = None
+        name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
+        check("J11", f"no strace: D20Blind (an assertion, not a crash; got {name}: {msg[:60]})", name == "D20Blind")
+        check("J11", "no strace: nothing launched, no trace dir left", not trace_dirs(m) and not any(c["rc"] is not None for c in m.CMD_LOG))
+        done(m)
+
+    if want("J12"):
+        import hashlib
+        ev = td / "ev12"
+        os.environ["CC_EVID_DIR"] = str(ev)
+        m = load(proj, home)
+        m.TESTS = [("C5", lambda: m.sh(["/bin/sh", "-c", "c=claude; exec ${c}3"]) and ("PASS", {}, "x"))]
+        rc = m.main()
+        idx = json.loads((ev / "index.json").read_text()) if (ev / "index.json").exists() else {}
+        brs = idx.get("breach_records") or []
+        check("J12", f"breach: exit 3 and index.json lists a breach record (rc={rc}, records={len(brs)})", rc == 3 and len(brs) == 1)
+        okrec, oktr, ntr = False, False, 0
+        for b in brs:
+            f = ev / b.get("file", "")
+            if f.is_file() and hashlib.sha256(f.read_bytes()).hexdigest() == b.get("sha256"):
+                rec = json.loads(f.read_text())
+                okrec = any(x.get("rule") == "B3" for x in rec.get("verifier", {}).get("breaches", [])) and bool(rec.get("argv"))
+                tfs = rec.get("trace_files") or []
+                ntr = len(tfs)
+                oktr = bool(tfs) and all((ev / t["file"]).is_file() and hashlib.sha256((ev / t["file"]).read_bytes()).hexdigest() == t["sha256"] for t in tfs)
+        check("J12", "the breach record exists, its sha256 matches, and it holds the full verifier JSON (B3) and the argv", okrec)
+        check("J12", f"every trace file of the breaching child was saved with its sha256 ({ntr} files)", oktr)
+        check("J12", "after the evidence was saved, the scratch and the trace root were removed", not m.SCRATCH.exists() and not m.TRACE_DIR.exists())
+        os.environ.pop("CC_EVID_DIR", None)
+        done(m)
+
+    if want("J13"):
+        canary_dir = td / "hostcanary"
+        put(canary_dir / "x", "host canary\n")
+        put(canary_dir / "claude", "#!/bin/sh\nexit 0\n", x=True)
+        nat = td / "j13" / ".claude-claude3"
+        put(nat / "x", "native\n")
+        for label, tgt in (("a host canary dir", canary_dir), ("a native-named dir", nat)):
+            m = load(proj, home)
+            S = m.SCRATCH
+            # the target is assembled at run time (as J4 does): the lexical pre-check must not see it, the harness must
+            # still never touch it afterwards
+            ts = str(tgt)
+            script = (f'T="{ts[:-1]}"; T="${{T}}{ts[-1]}"; '
+                      f'mkdir -p "{S}/b" && cp /usr/bin/true "{S}/b/x" && "{S}/b/x" && rm -rf "{S}/b" && ln -s "$T" "{S}/b"; '
+                      f'rm -f "{m.SHIM_LOG}" && ln -s "$T/x" "{m.SHIM_LOG}"; '
+                      f'mv "{m.SHIM_DIR}" "{S}/shim.old" && ln -s "$T" "{m.SHIM_DIR}"; true')
+            got = []
+            with Spy():
+                name, msg = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", script])))
+                snap = m.touch_snapshot()
+                name2, msg2 = exc_name(lambda: m.sh(["/usr/bin/true"]))
+            word = tgt.name
+            hits = [x for x in SEEN if word in x]
+            check("J13", f"{label}: the harness never opened or stat-ed the child-planted target ({hits[:3]})", not hits)
+            ent = next((c for c in m.CMD_LOG if c["rc"] is not None), {})
+            check("J13", f"{label}: the exec through the replaced dir is recorded unhashed, not read ({name} {msg[:60]})",
+                  ent.get("execs", {}).get(f"{S.resolve()}/b/x", "?") == "")
+            check("J13", f"{label}: a tampered shim dir refuses the next launch (channel=path, {name2})",
+                  name2 == "D20Refused" and "path" in msg2)
+            check("J13", f"{label}: a tampered shim log is reported, never read", snap.get("shim_log_tampered") == 1)
+            done(m)
+
+    if want("J14"):
+        regdir = td / "regdir"
+        reg = put(regdir / "guard-destructive-paths.py", (REAL_ROOT / "scripts/hooks/guard-destructive-paths.py").read_text())
+        (regdir / ".claude-claude3").mkdir(parents=True, exist_ok=True)
+        m = load(proj, home)
+        seen_tb = []
+        orig = m.J.build_jail_argv
+
+        def spy_build(*a, **k):
+            seen_tb.extend(k.get("tool_binds") or [])
+            return orig(*a, **k)
+        m.J.build_jail_argv = spy_build
+        name, msg = exc_name(lambda: seen_tb.append(m._guard_exits(str(reg))))
+        ex = seen_tb.pop() if (name is None and seen_tb) else {}
+        check("J14", f"a guard whose dir holds a native-named dir still runs (got {name}: {msg[:80]}; exits {ex})",
+              ex == {"rm_rf_home": 2, "echo": 0, "scratch_rm": 0})
+        check("J14", "every tool bind source is a regular FILE (never the guard's directory)",
+              bool(seen_tb) and all(pathlib.Path(t.src).is_file() for t in seen_tb))
+        m.J.build_jail_argv = orig
+        done(m)
+
+    if want("J15"):
+        m = load(proj, home)
+        calls = []
+        orig_sc = m.J.jail_selfcheck
+
+        def spy_sc(*a, **k):
+            calls.append(k)
+            return orig_sc(*a, **k)
+        m.J.jail_selfcheck = spy_sc
+        reasons = m.preflight()
+        k0 = calls[0] if calls else {}
+        tr = str(m.TRACE_DIR.resolve())
+        check("J15", f"preflight passes on a sound jail (reasons {reasons[:2]})", reasons == [])
+        check("J15", "preflight's self-check covers a tool bind", bool(k0.get("tool_binds")))
+        check("J15", "preflight's self-check holds the trace root as an invisible needle",
+              any(str(x).startswith(tr) for x in (k0.get("invisible") or ())))
+        orig = m.J.build_jail_argv
+
+        def leaky(*a, **k):
+            argv = orig(*a, **k)
+            i = argv.index("--clearenv")
+            return argv[:i] + ["--ro-bind", tr, tr] + argv[i:]
+        m.J.build_jail_argv = leaky
+        reasons = m.preflight()
+        check("J15", f"a jail exposing the trace root fails preflight ({reasons[:1]})", any("invisible" in r for r in reasons))
+        m.J.build_jail_argv = orig
+        m.J.jail_selfcheck = orig_sc
+        done(m)
+
+    if want("J16"):
+        tool = put(td / "t16/tool.sh", "#!/bin/sh\nexit 0\n", x=True)
+        for label, extra, want_breach in (("control: the bound tool alone", "", False),
+                                          ("a binary written next to the tool", "; cp /usr/bin/true /opt/d20-tools/evil && /opt/d20-tools/evil", True)):
+            m = load(proj, home)
+            name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", "/opt/d20-tools/t16.sh" + extra], binds=[(str(tool), "/opt/d20-tools/t16.sh")]))
+            if want_breach:
+                check("J16", f"{label}: B1 breach (got {name}: {msg[:90]})", name == "D20Breach" and "B1" in msg and "evil" in msg)
+            else:
+                check("J16", f"{label}: clean (got {name}: {msg[:90]})", name is None)
+            done(m)
 
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME

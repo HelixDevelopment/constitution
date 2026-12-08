@@ -41,6 +41,9 @@ def load(root, home=None, n="1"):
 def done(m):
     if m.SCRATCH.name.startswith("ccm."):
         shutil.rmtree(m.SCRATCH, ignore_errors=True)
+    tr = getattr(m, "TRACE_DIR", None)
+    if tr is not None and tr.name.startswith("cct."):
+        shutil.rmtree(tr, ignore_errors=True)
 
 
 def put(p, text, mode=None):

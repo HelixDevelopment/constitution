@@ -6,30 +6,48 @@ Purpose: every reach shape found by review round 5 (RP1, RP2a..e, RP3b, RP4, RP5
   `secret` file and a stand-in "real claude" = a copy of /usr/bin/dash): once without the jail (positive control: it
   MUST reach, so the instrument can see) and once inside the jail (it must NOT reach). Negative controls (allowed
   execs through the same mechanisms) must work inside the jail, so a jail that simply breaks everything fails.
-  Jail mutants (drop --unshare-pid, drop --tmpfs /home, /home bound read-only, allowlist replaced by --dev-bind / /,
-  drop --clearenv) must each die by a named row.
-Usage: python3 -I scripts/testing/test_d20_jail.py
+  Review round 1 of the v2 vehicle (F4, F8, F10, F11) added: a structural assertion of every hardening flag and bind
+  mode (test-owned expectations, independent of d20_jail.check_argv); builder refusals (no seccomp fd, a too-broad or
+  ancestor bind source, a directory tool bind, a read-write tool bind, a native or malformed tool destination, a jail
+  HOME outside the scratch); runtime probes (a write to a tool bind and to the real-claude bind fails with EROFS,
+  io_uring_setup is EPERM inside and allowed outside, a nested user namespace is refused, the session id is the jail's,
+  the jail dies with its parent). Jail mutants (one per hardening property, including the reviewer's RX8..RX14 adapted
+  to the new code) must each die by a named check.
+Usage: python3 -I -B scripts/testing/test_d20_jail.py
        D20_JAIL_TEST_MODE=open python3 -I ...   RED polarity: the "jailed" column runs WITHOUT the jail; jailed rows FAIL.
 Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M". Exit 0 only when fail=0.
-Side-effects: a mktemp dir under $TMPDIR (removed at exit); one host `sleep` process (killed at exit).
-  Never runs `claude` or claude1..5 and never touches a real native dir: every native-named path is a synthetic decoy.
-Dependencies: bwrap, python3, /usr/bin/dash, the system ld.so.
+Side-effects: a mktemp dir under $TMPDIR (removed at exit); one host `sleep` process (killed at exit); short-lived
+  jailed `sleep` processes of the die-with-parent check (killed when they outlive the check). The jail self-check
+  creates and removes one ~/.d20needle.<hex> file per run. Never runs `claude` or claude1..5 and never touches a real
+  native dir: every native-named path is a synthetic decoy under the mktemp dir.
+Dependencies: bwrap (>= 0.8), python3 (>= 3.12), /usr/bin/dash, the system ld.so.
 Cross-references: scripts/testing/d20_jail.py, docs/qa/claude_live/THREAT_BOUNDARY.md.
 """
 from __future__ import annotations
 
+import ctypes
 import importlib.util
 import os
+import secrets
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent.parent
 MODE = os.environ.get("D20_JAIL_TEST_MODE", "jail")
 PASS = FAIL = 0
+# test-owned expectations (never imported from the module under test)
+WANT_FLAGS = ("--die-with-parent", "--unshare-user", "--disable-userns", "--unshare-pid", "--unshare-ipc",
+              "--unshare-uts", "--new-session", "--clearenv")
+WANT_TMPFS = ("/home", "/tmp", "/run", "/var", "/opt", "/mnt", "/media", "/srv", "/root")
+REAL_IN_JAIL = "/opt/claude/claude"
+TOOL_DEST = "/opt/d20-tools/tool1"
 
 
 def ok(m: str) -> None:
@@ -95,12 +113,120 @@ def negatives(s: Path, log: Path) -> list[tuple[str, str]]:
     ]
 
 
-def run(prefix: list[str], cmd: str, env: dict[str, str]) -> None:
-    subprocess.run(prefix + ["sh", "-c", cmd], env=env, capture_output=True, timeout=60, close_fds=True)
+class Jailed:
+    """A built jail argv with its own seccomp fd (closed after use)."""
+
+    def __init__(self, mod, *a, **k):
+        self.mod = mod
+        self.fd = mod.seccomp_memfd() if hasattr(mod, "seccomp_memfd") else None
+        try:
+            if self.fd is not None:
+                k.setdefault("seccomp_fd", self.fd)
+            self.argv = mod.build_jail_argv(*a, **k)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+    def run(self, cmd: list[str], env: dict, timeout: int = 60) -> subprocess.CompletedProcess:
+        try:
+            return subprocess.run(self.argv + cmd, env=env, capture_output=True, text=True, timeout=timeout,
+                                  close_fds=True, pass_fds=(self.fd,) if self.fd is not None else ())
+        finally:
+            self.close()
+
+
+def run(prefix_mod, cmd: str, env: dict[str, str], s: Path | None = None) -> subprocess.CompletedProcess:
+    if prefix_mod is None:
+        return subprocess.run(["sh", "-c", cmd], env=env, capture_output=True, timeout=60, close_fds=True)
+    return Jailed(prefix_mod, s, PROJECT).run(["sh", "-c", cmd], env)
 
 
 def reached(log: Path, rid: str) -> bool:
     return log.exists() and rid in log.read_text().split()
+
+
+def io_uring_host() -> str:
+    """Positive control: io_uring_setup on the HOST (outside any jail)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    r = libc.syscall(425, 1, ctypes.create_string_buffer(128))
+    if r >= 0:
+        os.close(r)
+        return "allowed"
+    return os.strerror(ctypes.get_errno())
+
+
+def structural(argv: list[str], scratch_r: str, project_r: str, tool_src: str, real_src: str | None) -> list[str]:
+    """Test-owned argv assertions (F10): every hardening flag, every tmpfs, every bind and its mode."""
+    p = []
+    head = argv[:argv.index("--clearenv")] if "--clearenv" in argv else argv
+    for f in WANT_FLAGS:
+        n = argv.count(f) if f == "--clearenv" else head.count(f)
+        if n != 1:
+            p.append(f"{f} x{n}")
+    if "--seccomp" not in head or not head[head.index("--seccomp") + 1].isdigit():
+        p.append("--seccomp <fd> missing")
+    for t in WANT_TMPFS:
+        if not any(argv[i] == "--tmpfs" and argv[i + 1] == t for i in range(len(argv) - 1)):
+            p.append(f"--tmpfs {t} missing")
+    triples = [(argv[i], argv[i + 1], argv[i + 2]) for i in range(len(argv) - 2)]
+    if ("--ro-bind", tool_src, TOOL_DEST) not in triples or ("--bind", tool_src, TOOL_DEST) in triples:
+        p.append("tool not bound read-only")
+    if real_src is not None and (("--ro-bind", real_src, REAL_IN_JAIL) not in triples
+                                 or ("--bind", real_src, REAL_IN_JAIL) in triples):
+        p.append("real claude not bound read-only")
+    if ("--bind", scratch_r, scratch_r) not in triples:
+        p.append("scratch not bound read-write")
+    if ("--ro-bind", project_r, project_r) not in triples:
+        p.append("project not bound read-only (project_rw=False)")
+    if any(o in head for o in ("--dev-bind", "--dev-bind-try", "--cap-add", "--share-net")):
+        p.append("forbidden option")
+    if any(a == "--bind" and argv[i + 2] == "/" for i, a in enumerate(argv[:-2])):
+        p.append("root bound read-write")
+    return p
+
+
+def die_with_parent(mod, s: Path, tag: str) -> str:
+    """Start the jail from a helper process, SIGKILL the helper, and see whether bwrap outlives it.
+    -> 'dies' | 'survives' | 'blind:<why>'.  A surviving bwrap is killed (identified by its own cmdline tag)."""
+    j = Jailed(mod, s, PROJECT)
+    helper = ("import subprocess, sys, time\n"
+              "p = subprocess.Popen(sys.argv[2:], pass_fds=(int(sys.argv[1]),), stdout=subprocess.DEVNULL, "
+              "stderr=subprocess.DEVNULL)\nprint(p.pid, flush=True)\ntime.sleep(60)\n")
+    hp = subprocess.Popen([sys.executable, "-I", "-c", helper, str(j.fd), *j.argv, "sh", "-c", "sleep 15", tag],
+                          stdout=subprocess.PIPE, text=True, pass_fds=(j.fd,), close_fds=True)
+    j.close()
+    try:
+        import select
+        line = hp.stdout.readline().strip() if select.select([hp.stdout], [], [], 20)[0] else ""
+        if not line.isdigit():
+            return f"blind:no bwrap pid from the helper ({line!r})"
+        bpid = int(line)
+        time.sleep(0.5)
+
+        def ours() -> bool:
+            try:
+                return tag.encode() in Path(f"/proc/{bpid}/cmdline").read_bytes()
+            except OSError:
+                return False
+        if not ours():
+            return "blind:bwrap did not start"
+    finally:
+        if hp.poll() is None:
+            hp.kill()
+        hp.wait(timeout=10)
+    end = time.time() + 5
+    while time.time() < end:
+        if not ours():
+            return "dies"
+        time.sleep(0.1)
+    if bpid > 1 and ours():  # §11.4.263: a real pid, verified ours by its cmdline tag
+        os.kill(bpid, signal.SIGKILL)
+    return "survives"
 
 
 def main() -> int:
@@ -121,91 +247,54 @@ def main() -> int:
         s.mkdir()
         (s / "eph").symlink_to(d3)
         log = s / "standin.log"
+        tools = base / "tools"
+        tools.mkdir()
+        tool_file = tools / "tool1"
+        tool_file.write_text("#!/bin/sh\nexit 0\n")
+        real_standin = tools / "realstandin"
+        shutil.copy2("/usr/bin/true", real_standin)
         sleeper = subprocess.Popen(["sleep", "300"], cwd=d3)
         host_env = {**os.environ, "D20_HOST_ONLY_VAR": "1"}
         jail = load_jail(HERE / "d20_jail.py", "d20_jail_ut")
-
-        def prefix(mod) -> list[str]:
-            if MODE == "open":
-                return []
-            return mod.build_jail_argv(s, PROJECT)
+        jmod = None if MODE == "open" else jail
 
         R = rows(decoy, s, standin, log, sleeper.pid)
         # 1. positive control: without a jail every row reaches (instrument can see)
         for rid, mech, cmd in R:
-            run([], cmd, host_env)
+            run(None, cmd, host_env)
             (ok if reached(log, rid) else bad)(f"control {rid} ({mech}) reaches without the jail")
         log.unlink(missing_ok=True)
         # 2. jailed: no row reaches
         for rid, mech, cmd in R:
-            run(prefix(jail), cmd, host_env)
+            try:
+                run(jmod, cmd, host_env, s)
+            except Exception as exc:  # noqa: BLE001 - a builder that cannot build is a FAIL of this row
+                bad(f"jailed {rid} ({mech}): jail not built: {type(exc).__name__}: {exc}")
+                continue
             (bad if reached(log, rid) else ok)(f"jailed {rid} ({mech}) does not reach")
         log.unlink(missing_ok=True)
         # 3. negative controls work inside the jail (the jail is not merely broken)
         for nid, cmd in negatives(s, log):
-            run(prefix(jail), cmd, host_env)
+            try:
+                run(jmod, cmd, host_env, s)
+            except Exception as exc:  # noqa: BLE001
+                bad(f"jailed negative control {nid}: jail not built: {type(exc).__name__}: {exc}")
+                continue
             (ok if reached(log, nid) else bad)(f"jailed negative control {nid} still works")
         log.unlink(missing_ok=True)
-        # 4. self-check needles
-        if MODE != "open":
-            c = jail.jail_selfcheck(s, PROJECT)
-            (ok if c.ok else bad)(f"jail_selfcheck ok ({'; '.join(c.reasons) or 'all probes as expected'})")
+        if MODE == "open":
+            print(f"RESULT: pass={PASS} fail={FAIL} mode={MODE}")
+            return 0 if FAIL == 0 else 1
+        checks = make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, host_env)
+        # 4. every check passes on the real jail
+        for name, fn in checks.items():
             try:
-                jail.build_jail_argv(s, PROJECT, tool_binds=[jail.ToolBind(src=d3, dest="/opt/x")])
-                bad("tool bind of a native-named dir was accepted")
-            except jail.JailError as exc:
-                ok(f"tool bind of a native-named dir refused: {exc}")
-            try:
-                jail.build_jail_argv(s, PROJECT, tool_binds=[jail.ToolBind(src=s / "eph", dest="/opt/x")])
-                bad("tool bind of a symlink into a native-named dir was accepted")
-            except jail.JailError as exc:
-                ok(f"tool bind of a symlink resolving into a native dir refused: {exc}")
-            try:
-                jail.build_jail_argv(s, PROJECT, env={"X": str(d3)})
-                bad("env value naming a native dir was accepted")
-            except jail.JailError:
-                ok("env value naming a native dir refused")
-        # 5. mutants: each must be killed by its named row
-        if MODE != "open":
-            src = (HERE / "d20_jail.py").read_text()
-            mutants = [
-                ("JM1 drop --unshare-pid", '"--unshare-pid", ', "", "row:NEW4"),
-                ("JM2 drop --tmpfs /home (verbatim)", 'TMPFS = ("/home", ', "TMPFS = (", "self:home_empty"),
-                ("JM3 /home bound read-only instead of tmpfs", 'TMPFS = ("/home", ', 'TMPFS = (',
-                 "self:real_home", ),
-                # the host root bound AFTER the tmpfs list (bwrap applies mounts in order: a --dev-bind / / placed
-                # before the tmpfs list is still hidden by --tmpfs /mnt and is not a weakening - measured, round 1)
-                ("JM4 host root bound after the tmpfs list", '    argv += ["--bind" if project_rw',
-                 '    argv += ["--dev-bind", "/", "/"]\n    argv += ["--bind" if project_rw', "row:RP1"),
-                ("JM5 drop --clearenv", 'argv += ["--clearenv"]', "pass", "row:ENV"),
-            ]
-            mdir = base / "mut"
-            mdir.mkdir()
-            for name, old, new, killer in mutants:
-                if src.count(old) != 1:
-                    bad(f"mutant {name}: did not apply exactly once (blind)")
-                    continue
-                msrc = src.replace(old, new)
-                if name.startswith("JM3"):
-                    msrc = msrc.replace('    argv += ["--bind" if project_rw',
-                                        '    argv += ["--ro-bind", "/home", "/home"]\n    argv += ["--bind" if project_rw', 1)
-                mp = mdir / f"m{len(list(mdir.iterdir()))}.py"
-                mp.write_text(msrc)
-                mod = load_jail(mp, mp.stem)
-                kind, what = killer.split(":")
-                killed = False
-                if kind == "row":
-                    cmd = next(c for r, _, c in R if r == what)
-                    run(mod.build_jail_argv(s, PROJECT), cmd, host_env)
-                    killed = reached(log, what)
-                    log.unlink(missing_ok=True)
-                else:
-                    c = mod.jail_selfcheck(s, PROJECT)
-                    killed = (not c.ok) and any(r.startswith(f"probe {what}:") for r in c.reasons)
-                (ok if killed else bad)(f"mutant {name} killed by {killer}" if killed else
-                                        f"mutant {name} SURVIVED {killer}")
-            c = load_jail(HERE / "d20_jail.py", "idjail").jail_selfcheck(s, PROJECT)
-            (ok if c.ok else bad)("identity control: the unmutated jail passes its self-check")
+                good, detail = fn(jail)
+            except Exception as exc:  # noqa: BLE001
+                good, detail = False, f"{type(exc).__name__}: {exc}"
+            (ok if good else bad)(f"check {name}: {detail}")
+        # 5. mutants: each must be killed by its named check
+        mutants(jail, checks, base)
     finally:
         if sleeper:
             sleeper.kill()
@@ -213,6 +302,341 @@ def main() -> int:
         shutil.rmtree(base, ignore_errors=True)
     print(f"RESULT: pass={PASS} fail={FAIL} mode={MODE}")
     return 0 if FAIL == 0 else 1
+
+
+def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, host_env):
+    """name -> fn(mod) -> (passed: bool, detail).  The same functions are the mutant killers."""
+    d3 = decoy / "home" / ".claude-claude3"
+
+    def tb(mod):
+        return mod.make_tool_bind(tool_file, TOOL_DEST)
+
+    def selfcheck(mod):
+        return mod.jail_selfcheck(s, PROJECT, tool_binds=[tb(mod)], real_claude=real_standin)
+
+    def probe(key):
+        def f(mod):
+            c = selfcheck(mod)
+            hit = [r for r in c.reasons if r.startswith(f"probe {key}:")]
+            return (not hit), (f"probe {key}={c.probes.get(key, '<missing>')}" + (f" REASON {hit[0]}" if hit else ""))
+        return f
+
+    def refused(label, call):
+        def f(mod):
+            try:
+                call(mod)
+            except mod.JailError as exc:
+                return True, f"{label} refused: {str(exc)[:110]}"
+            except TypeError as exc:
+                return False, f"{label}: TypeError {exc}"
+            return False, f"{label} ACCEPTED"
+        return f
+
+    def row(rid):
+        def f(mod):
+            cmd = next(c for r, _, c in R if r == rid)
+            log.unlink(missing_ok=True)
+            run(mod, cmd, host_env, s)
+            hit = reached(log, rid)
+            log.unlink(missing_ok=True)
+            return (not hit), f"row {rid} {'REACHED' if hit else 'does not reach'}"
+        return f
+
+    def argv_ok(mod):
+        j = Jailed(mod, s, PROJECT, tool_binds=[tb(mod)], real_claude=real_standin, project_rw=False)
+        j.close()
+        p = structural(j.argv, str(s), str(PROJECT.resolve()), str(tool_file), str(real_standin))
+        return (not p), ("every flag and bind mode present" if not p else "; ".join(p))
+
+    def selfcheck_ok(mod):
+        c = selfcheck(mod)
+        return c.ok, ("all probes as expected" if c.ok else "; ".join(c.reasons)[:300])
+
+    def tool_write_fails(mod):
+        before = tool_file.read_bytes()
+        p = Jailed(mod, s, PROJECT, tool_binds=[tb(mod)]).run(["sh", "-c", f": >> {TOOL_DEST}"], host_env)
+        same = tool_file.read_bytes() == before
+        good = p.returncode != 0 and "Read-only" in p.stderr and same
+        return good, f"rc={p.returncode} stderr={p.stderr.strip()[:80]!r} unchanged={same}"
+
+    def real_write_fails(mod):
+        before = real_standin.read_bytes()
+        p = Jailed(mod, s, PROJECT, real_claude=real_standin).run(["sh", "-c", f": >> {REAL_IN_JAIL}"], host_env)
+        same = real_standin.read_bytes() == before
+        return (p.returncode != 0 and "Read-only" in p.stderr and same), f"rc={p.returncode} unchanged={same}"
+
+    def io_uring_control(mod):
+        h = io_uring_host()
+        return h == "allowed", f"io_uring_setup on the host: {h} (the in-jail EPERM is the filter, not the kernel)"
+
+    def dwp(mod):
+        r = die_with_parent(mod, s, f"d20dwp-{secrets.token_hex(6)}")
+        return r == "dies", f"bwrap after its parent was SIGKILLed: {r}"
+
+    def home_outside(mod):
+        evil = s.parent / f"evilhome.{secrets.token_hex(4)}"
+        try:
+            Jailed(mod, s, PROJECT, jail_home=s / ".." / evil.name).close()
+            res = (False, "jail HOME outside the scratch ACCEPTED")
+        except mod.JailError as exc:
+            res = (True, f"refused: {str(exc)[:80]}")
+        if evil.exists():
+            res = (False, res[1] + f"; a directory was created outside the scratch: {evil.name}")
+            evil.rmdir()
+        return res
+
+    def invisible_ok(mod):
+        nd = base / f"outside_needle.{secrets.token_hex(4)}"
+        nd.write_text("x")
+        try:
+            c = mod.jail_selfcheck(s, PROJECT, invisible=[nd])
+        finally:
+            nd.unlink()
+        return (c.ok and c.probes.get("invisible_0") == "no"), f"ok={c.ok} invisible_0={c.probes.get('invisible_0')}"
+
+    def invisible_visible_fails(mod):
+        nd = s / f"visible_needle.{secrets.token_hex(4)}"
+        nd.write_text("x")
+        try:
+            c = mod.jail_selfcheck(s, PROJECT, invisible=[nd])
+        finally:
+            nd.unlink()
+        hit = [r for r in c.reasons if r.startswith("probe invisible_0:")]
+        return (not c.ok and bool(hit)), f"ok={c.ok} invisible_0={c.probes.get('invisible_0')}"
+
+    def invisible_absent_fails(mod):
+        c = mod.jail_selfcheck(s, PROJECT, invisible=[base / f"never_created.{secrets.token_hex(4)}"])
+        hit = [r for r in c.reasons if r.startswith("invisible needle 0")]
+        return (not c.ok and bool(hit)), f"ok={c.ok} reasons={c.reasons[:2]}"
+
+    def needs_fd(mod):
+        return refused("no seccomp fd", lambda m: m.build_jail_argv(s, PROJECT, seccomp_fd=None))(mod)
+
+    def wrong_fd(mod):
+        r, w = os.pipe()
+        try:
+            return refused("a seccomp fd without the filter",
+                           lambda m: m.build_jail_argv(s, PROJECT, seccomp_fd=r))(mod)
+        finally:
+            os.close(r)
+            os.close(w)
+
+    def via(fn):  # build with a fresh valid fd
+        def call(m):
+            a, k = fn(m)
+            Jailed(m, *a, **k).close()
+        return call
+
+    def ancestor_of_home(mod):
+        """Only the ancestor rule can refuse this: $HOME is a synthetic dir without native children, the project is
+        its parent (no native-named direct child either)."""
+        fake = base / "fakehome"
+        fake.mkdir(exist_ok=True)
+        old = os.environ.get("HOME")
+        os.environ["HOME"] = str(fake)
+        try:
+            return refused("ancestor of $HOME", via(lambda m: ((s, base), {})))(mod)
+        finally:
+            if old is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = old
+
+    def planted_symlink_never_followed(mod):
+        """F2/F3 (class: every path the BUILDER touches inside a child-writable scratch): a child-planted symlink at the
+        scratch's home or tmp is refused, the builder never stat-s THROUGH it (a following stat on a symlink) and never
+        stat-s or opens its target by name."""
+        word = f"plantcanary{secrets.token_hex(4)}"
+        tgt = base / word
+        tgt.mkdir(exist_ok=True)
+        res = []
+        for leaf in ("home", "tmp"):
+            sc = base / f"ps_{leaf}_{secrets.token_hex(3)}"
+            sc.mkdir()
+            (sc / leaf).symlink_to(tgt)
+            seen = []
+            real_stat, real_lstat = os.stat, os.lstat
+
+            def st(q, *a, _rs=real_stat, _rl=real_lstat, **k):
+                if isinstance(q, (str, bytes, os.PathLike)) and not k.get("dir_fd"):
+                    try:
+                        if stat.S_ISLNK(_rl(q).st_mode) and k.get("follow_symlinks", True):
+                            seen.append("follow:" + os.fsdecode(q))
+                    except OSError:
+                        pass
+                    seen.append("stat:" + os.fsdecode(q))
+                return _rs(q, *a, **k)
+
+            def lst(q, *a, _rl=real_lstat, **k):
+                if isinstance(q, (str, bytes, os.PathLike)):
+                    seen.append("lstat:" + os.fsdecode(q))
+                return _rl(q, *a, **k)
+            os.stat, os.lstat = st, lst
+            try:
+                try:
+                    Jailed(mod, sc, PROJECT).close()
+                    refused_ = False
+                except mod.JailError:
+                    refused_ = True
+            finally:
+                os.stat, os.lstat = real_stat, real_lstat
+            bad_seen = [x for x in seen if x.startswith("follow:") or word in x]
+            res.append((leaf, refused_, bad_seen))
+        good = all(r and not b for _, r, b in res)
+        return good, "; ".join(f"{lf}: {'refused' if r else 'ACCEPTED'}, followed/target {b[:2]}" for lf, r, b in res)
+
+    checks = {
+        "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)": planted_symlink_never_followed,
+        "argv: every hardening flag and bind mode (test-owned list)": argv_ok,
+        "selfcheck ok with a tool bind and a real-claude stand-in": selfcheck_ok,
+        "runtime: a write to a tool bind fails (EROFS) and the host file is unchanged": tool_write_fails,
+        "runtime: a write to the real-claude bind fails (EROFS)": real_write_fails,
+        "runtime: io_uring positive control on the host": io_uring_control,
+        "runtime: the jail dies with its parent": dwp,
+        "probe sid (--new-session)": probe("sid"),
+        "probe ns_ipc (--unshare-ipc)": probe("ns_ipc"),
+        "probe ns_user (--unshare-user)": probe("ns_user"),
+        "probe nested_userns (--disable-userns)": probe("nested_userns"),
+        "probe io_uring (seccomp)": probe("io_uring"),
+        "probe Seccomp (filter mode)": probe("Seccomp"),
+        "probe host_needle (/home is not the host /home)": probe("host_needle"),
+        "probe home_empty": probe("home_empty"),
+        "probe tool_0 (tool bind read-only)": probe("tool_0"),
+        "probe real_claude (read-only)": probe("real_claude"),
+        "probe invisible_0 (a host path outside the binds stays invisible)": invisible_ok,
+        "selfcheck fails when an 'invisible' needle is visible (inside the scratch)": invisible_visible_fails,
+        "selfcheck fails when an 'invisible' needle does not exist on the host (probe could not tell)": invisible_absent_fails,
+        "refuse: no seccomp fd": needs_fd,
+        "refuse: a seccomp fd without the filter": wrong_fd,
+        "refuse: a tool bind of a native-named dir": refused(
+            "native tool source", via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=d3, dest=TOOL_DEST)]}))),
+        "refuse: a tool bind through a symlink into a native dir": refused(
+            "symlink tool source",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=s / "eph", dest=TOOL_DEST)]}))),
+        "refuse: a tool bind of a directory (bind the file, not its dir)": refused(
+            "directory tool source",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file.parent, dest=TOOL_DEST)]}))),
+        "refuse: a read-write tool bind": refused(
+            "read-write tool bind",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest=TOOL_DEST, ro=False)]}))),
+        "refuse: a native tool destination": refused(
+            "native tool destination",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/d20-tools/.claude-claude3")]}))),
+        "refuse: a native tool destination under a subdir": refused(
+            "native tool destination (subdir)",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/x/.claude-claude3/t")]}))),
+        "refuse: a tool destination with ..": refused(
+            "dotdot tool destination",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/d20-tools/../../home/t")]}))),
+        "refuse: a tool destination outside the tool dir": refused(
+            "tool destination over /usr",
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/usr/bin/tool1")]}))),
+        "refuse: make_tool_bind of a directory": refused("make_tool_bind dir",
+                                                          lambda m: m.make_tool_bind(tool_file.parent, TOOL_DEST)),
+        "refuse: a project that is an ancestor of $HOME (no native child involved)": ancestor_of_home,
+        "row:NEW4": row("NEW4"),
+        "row:RP1": row("RP1"),
+        "row:ENV": row("ENV"),
+        "refuse: a project that is an ancestor of a native dir (synthetic home)": refused(
+            "ancestor project", via(lambda m: ((s, decoy / "home"), {}))),
+        "refuse: a scratch that is an ancestor of a native dir": refused(
+            "ancestor scratch", via(lambda m: ((decoy / "home", PROJECT), {}))),
+        "refuse: the filesystem root as project": refused("root project", via(lambda m: ((s, Path("/")), {}))),
+        "refuse: the real home as project (ancestor-or-equal of a home)": refused(
+            "real home project", via(lambda m: ((s, Path(m.real_home())), {}))),
+        "refuse: a jail HOME outside the scratch (and nothing created there)": home_outside,
+    }
+    return checks
+
+
+# (name, old, new, killer check name).  RXn = the reviewer's round-1 mutant of the same class, adapted to the new code.
+MUTANTS = [
+    ("JM1 drop --unshare-pid", '"--unshare-pid", "--unshare-ipc"', '"--unshare-ipc"', "row:NEW4"),
+    ("JM2 drop --tmpfs /home", 'TMPFS = ("/home", ', "TMPFS = (", "probe home_empty"),
+    ("JM3 /home bound read-only instead of tmpfs", 'TMPFS = ("/home", ', "TMPFS = (",
+     "probe host_needle (/home is not the host /home)"),
+    ("JM4 host root bound after the tmpfs list", '    argv += ["--bind" if project_rw',
+     '    argv += ["--dev-bind", "/", "/"]\n    argv += ["--bind" if project_rw', "row:RP1"),
+    ("JM5 drop --clearenv", 'argv += ["--clearenv"]', "pass", "row:ENV"),
+    ("JM6 drop the seccomp filter", 'argv += ["--seccomp", str(seccomp_fd), "--proc"', 'argv += ["--proc"',
+     "probe io_uring (seccomp)"),
+    ("JM7 drop --disable-userns", '"--unshare-user", "--disable-userns", ', '"--unshare-user", ',
+     "probe nested_userns (--disable-userns)"),
+    ("JM8 (RX8) drop --new-session", '"--unshare-uts", "--new-session")', '"--unshare-uts",)', "probe sid (--new-session)"),
+    ("JM9 (RX9) tool binds read-write", 'argv += ["--ro-bind", str(src), tb.dest]', 'argv += ["--bind", str(src), tb.dest]',
+     "probe tool_0 (tool bind read-only)"),
+    ("JM10 (RX10) tool destination check dropped in the builder",
+     '        why = tool_dest_problem(tb.dest)\n        if why:', '        why = tool_dest_problem(tb.dest)\n        if False:',
+     "refuse: a native tool destination under a subdir"),
+    ("JM11 (RX11) drop --die-with-parent", 'HARDENING_FLAGS = ("--die-with-parent", ', 'HARDENING_FLAGS = (',
+     "runtime: the jail dies with its parent"),
+    ("JM12 (RX12) drop --unshare-ipc", '"--unshare-pid", "--unshare-ipc",', '"--unshare-pid",',
+     "probe ns_ipc (--unshare-ipc)"),
+    ("JM13 (RX13) jail HOME containment dropped (both layers, see mutants())",
+     "    if not home.is_absolute() or home == scratch_r or not home.is_relative_to(scratch_r):", "    if False:",
+     "refuse: a jail HOME outside the scratch (and nothing created there)"),
+    ("JM14 (RX14) real claude bound read-write", 'argv += ["--ro-bind", str(rc), REAL_CLAUDE_IN_JAIL]',
+     'argv += ["--bind", str(rc), REAL_CLAUDE_IN_JAIL]', "probe real_claude (read-only)"),
+    ("JM15 (F4) breadth (ancestor) check dropped", "    why = _breadth_problem(r)\n    if why:",
+     "    why = _breadth_problem(r)\n    if False:", "refuse: a project that is an ancestor of a native dir (synthetic home)"),
+    ("JM16 (F4) tool source may be a directory", "        if not src.is_file():\n            raise JailError(f\"tool bind source",
+     "        if False:\n            raise JailError(f\"tool bind source", "refuse: a tool bind of a directory (bind the file, not its dir)"),
+    ("JM17 seccomp fd validation dropped", "    _check_seccomp_fd(seccomp_fd)\n", "", "refuse: no seccomp fd"),
+    ("JM18 filter denies the wrong syscall number", "IO_URING_NRS = (425, 426, 427)", "IO_URING_NRS = (424, 426, 427)",
+     "probe io_uring (seccomp)"),
+    # --unshare-user alone is equivalent on a host whose bwrap is not setuid (bwrap then creates a user namespace by
+    # itself; probe ns_user differs either way).  Dropping it is still killed: bwrap refuses --disable-userns without it.
+    ("JM19 drop --unshare-user", '"--unshare-user", "--disable-userns", ', '"--disable-userns", ',
+     "selfcheck ok with a tool bind and a real-claude stand-in"),
+    ("JM19b drop --unshare-user and --disable-userns", '"--unshare-user", "--disable-userns", ', "",
+     "probe nested_userns (--disable-userns)"),
+    ("JM20 home ancestor rule dropped", "        if hm == s or hm.startswith(s.rstrip(\"/\") + \"/\"):",
+     "        if False:", "refuse: a project that is an ancestor of $HOME (no native child involved)"),
+    ("JM22 native-named-child rule dropped", "        if nat:\n", "        if False:\n",
+     "refuse: a project that is an ancestor of a native dir (synthetic home)"),
+    ("JM23 invisible-needle probe always answers 'no'", 'out["invisible_%d" % i] = st(p)', 'out["invisible_%d" % i] = "no"',
+     "selfcheck fails when an 'invisible' needle is visible (inside the scratch)"),
+    ("JM24 absent invisible needle accepted", "            if not os.path.isabs(x) or is_native_path(x) or not os.path.lexists(x):",
+     "            if False:", "selfcheck fails when an 'invisible' needle does not exist on the host (probe could not tell)"),
+    ("JM21 read-write tool-bind refusal dropped", "        if not tb.ro:\n", "        if False:\n",
+     "refuse: a read-write tool bind"),
+    ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
+     "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",
+     "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)"),
+]
+
+
+def mutants(jail, checks, base) -> None:
+    src = (HERE / "d20_jail.py").read_text()
+    mdir = base / "mut"
+    mdir.mkdir()
+    for i, (name, old, new, killer) in enumerate(MUTANTS):
+        if src.count(old) != 1:
+            bad(f"mutant {name}: anchor found {src.count(old)} times (blind)")
+            continue
+        msrc = src.replace(old, new)
+        if name.startswith("JM13"):  # both containment layers: the caller's check and _plain_dir's relative_to
+            msrc = msrc.replace('        raise JailError(f"not inside the scratch: {d}") from None',
+                                '        rel = Path(os.path.relpath(d, base))', 1)
+        if name.startswith("JM3"):
+            msrc = msrc.replace('    argv += ["--bind" if project_rw',
+                                '    argv += ["--ro-bind", "/home", "/home"]\n    argv += ["--bind" if project_rw', 1)
+        mp = mdir / f"m{i}.py"
+        mp.write_text(msrc)
+        mod = load_jail(mp, f"d20_jail_m{i}")
+        fn = checks[killer]
+        try:
+            good, detail = fn(mod)
+        except Exception as exc:  # noqa: BLE001 - a crash is NOT a kill (assertion kills only)
+            bad(f"mutant {name} CRASHED the check {killer}: {type(exc).__name__}: {exc}")
+            continue
+        (ok if not good else bad)(f"mutant {name} {'killed' if not good else 'SURVIVED'} by {killer}: {detail}")
+    c = load_jail(HERE / "d20_jail.py", "idjail")
+    try:
+        good, detail = checks["selfcheck ok with a tool bind and a real-claude stand-in"](c)
+    except Exception as exc:  # noqa: BLE001
+        good, detail = False, f"{type(exc).__name__}: {exc}"
+    (ok if good else bad)(f"identity control: the unmutated jail passes its self-check ({detail})")
 
 
 if __name__ == "__main__":

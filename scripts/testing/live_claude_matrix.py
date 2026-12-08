@@ -14,17 +14,26 @@ Isolation (measured, not asserted; T5-T11 of the structural re-fix).  Three laye
      /home, /tmp, /mnt and /opt are empty tmpfs, so native alias dirs and the real `claude` binary do not exist inside.
      The real binary is bound ONLY for C1, ONLY when CC_ALLOW_REAL_CLAUDE_VERSION is exactly "1", and only with the
      argv --version (plus a negative-control flag).  No bwrap or a failed jail self-check: nothing runs (exit 2, BLIND).
-  3. The KERNEL verifier (d20_verifier.py): strace runs INSIDE the jail on every child (execve + execveat + file
-     syscalls); the verifier judges the trace (rules B1-B6).  A breach (native path reached, a real-claude identity
-     executed beyond the allowed argv, a claude1..5 exec) raises D20Breach and HALTS the whole run (exit 3); a trace it
-     cannot read is BLIND.  No strace: nothing runs (BLIND).  A failed access to a native path is counted as a probe,
-     not a breach (it never reached anything).
+  3. The KERNEL verifier (d20_verifier.py): strace runs OUTSIDE the jail (it launches bwrap and follows every jailed
+     descendant: execve + execveat + file syscalls); its trace root is a separate temp dir outside the scratch and the
+     project, never bound, so no child can see or forge a trace file.  The verifier judges the trace (rules B1-B5) and
+     its completeness (the launcher's file and every cloned pid's file must exist).  A breach (native path reached, the
+     real binary run beyond the allowed argv, a claude1..5 exec, an exec outside the allowlist) raises D20Breach: the
+     trace, the full verifier JSON and a hashed record are saved into the evidence dir, then the WHOLE run halts
+     (exit 3).  A trace it cannot read is BLIND.  No strace: nothing runs (BLIND).  A failed access to a native path is
+     a probe, not a breach.  The harness hashes exec'd files ONLY through its own bind table (same-path binds, tool
+     binds, the real-claude bind), with a walk that never leaves those binds; a copy or hard link of the real binary
+     executed anywhere else is a B2 breach.
 
 Honest boundary: the jail has no --unshare-net (OD-7 open; the network is not part of the D20 surface but is not
 isolated); the verifier sees syscalls that carry a path, not reads through an fd inherited from outside the jail; C8
-runs with the project read-write (it regenerates files); a tool outside the project that needs files under HOME is not
-reachable inside the jail (residual R-1).  docs/qa/claude_live/live3 was produced by an older harness and is STALE;
-no newer live evidence exists (the real-run leg is BLOCKED on operator decisions OD-1..OD-8).
+runs with the project read-write (it regenerates files; after C8 the project is treated as child-writable: harness
+reads there never leave the project and the evidence dir is written through a directory fd); a tool outside the
+project that needs files under HOME is not reachable inside the jail (residual R-1); a copy of the real binary that a
+child deletes or rewrites before the harness hashes it is not detected as a copy (the primary guarantee is that the
+binary is not mounted outside C1).  docs/qa/claude_live/THREAT_BOUNDARY.md lists every host-side path access and every
+jail bind.  docs/qa/claude_live/live3 was produced by an older harness and is STALE; no newer live evidence exists
+(the real-run leg is BLOCKED on operator decisions OD-1..OD-8).
 
 Verdicts: PASS | FAIL | SKIP(reason) | BLIND (BLOCKED_QUOTA exists in the contract but cannot occur: no model call).
 Each test runs N times (default 3); PASS needs identical normalised hashes (§11.4.50).  Null outcomes carry control
@@ -38,7 +47,7 @@ Exit: 0 no FAIL/BLIND; 1 any FAIL; 2 any BLIND or a preflight failure; 3 a D20 b
 SKIP and NOT_RUN are listed, never counted as PASS.
 """
 from __future__ import annotations
-import collections, datetime, hashlib, json, os, pathlib, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, time
+import collections, datetime, hashlib, json, os, pathlib, re, secrets, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, time
 
 # D20 class-exhaustive native-reach model (§11.4.276(C), round 5).  A native alias dir is reached when a path RESOLVES
 # (after symlinks, `..`, relative-to-cwd) into ~/.claude-claudeN / ~/.claudeN, or a command RESOLVES to the real `claude`
@@ -53,12 +62,33 @@ import collections, datetime, hashlib, json, os, pathlib, re, select, shlex, shu
 # Channels: argv | env_key | env_value | cfg_dir | cwd | path | model_call (static) ; BREACH (kernel).
 NATIVE_PAT = re.compile(r"\.claude(?:-claude)?[1-5](?![0-9])|(?:^|[/\s=:~])claude[1-5](?![0-9A-Za-z_-])")
 SHIM_NAMES = ("claude", "claude1", "claude2", "claude3", "claude4", "claude5")
-ALLOWED_REAL_CLAUDE_ARGV = ({"--version"}, {"--version-nonexistent-flag"})
 
 
-def _d20_walk(p: str) -> tuple[str | None, bool]:
+_CW: list[str] = []  # child-writable roots (the scratch; the project once a child ran with it read-write)
+
+
+def _under(p: str, root: str) -> bool:
+    return p == root or p.startswith(root.rstrip("/") + "/")
+
+
+def _above(p: str, root: str) -> bool:
+    """p is a proper ancestor of root."""
+    return p != root and root.startswith(p.rstrip("/") + "/")
+
+
+def _near(p: str, roots) -> bool:
+    return any(_under(p, r) or _above(p, r) for r in roots)
+
+
+def _walk(p: str, bound=None, cw=()) -> tuple[str | None, str]:
+    """Resolve p component by component.  -> (path, why): why "" (resolved, no symlink left), "native", "loop",
+    "missing" (path = the unresolved rest) or "outside".  Nothing is lstat-ed when its path names a native dir.
+    bound: a predicate every lstat-ed path must satisfy (the bind-bounded walk of the exec hashing).
+    cw: child-writable roots: once a symlink INSIDE one of them is followed, every later lstat must stay under or above
+    those roots; leaving them is "outside", decided BEFORE the outside path is touched (F2/F3: a child-planted symlink
+    never makes the harness stat or open what it points at)."""
     queue = p.split("/")
-    cur, hops = "/", 0
+    cur, hops, tainted = "/", 0, False
     while queue:
         c = queue.pop(0)
         if c in ("", "."):
@@ -68,28 +98,38 @@ def _d20_walk(p: str) -> tuple[str | None, bool]:
             continue
         nxt = os.path.join(cur, c)
         if NATIVE_PAT.search(nxt):
-            return os.path.join(nxt, *queue), True
+            return os.path.join(nxt, *queue), "native"
+        if (bound is not None and not bound(nxt)) or (tainted and not _near(nxt, cw)):
+            return os.path.join(nxt, *queue), "outside"
         try:
-            st = os.lstat(nxt)  # never applied to a native-named path (checked above)
+            st = os.lstat(nxt)  # never applied to a native-named path or (bounded/tainted) an outside path
         except OSError:
-            rest = os.path.join(nxt, *queue)
-            return rest, bool(NATIVE_PAT.search(rest))
+            return os.path.join(nxt, *queue), "missing"
         if stat.S_ISLNK(st.st_mode):
             hops += 1
             if hops > 40:
-                return None, True  # symlink loop: fail closed
+                return None, "loop"
+            if any(_under(nxt, r) for r in cw):
+                tainted = True
             try:
                 tgt = os.readlink(nxt)
             except OSError:
-                return None, True
+                return None, "loop"
             if NATIVE_PAT.search(tgt):
-                return tgt, True
+                return tgt, "native"
             if tgt.startswith("/"):
                 cur = "/"
             queue = tgt.split("/") + queue
         else:
             cur = nxt
-    return cur, False
+    return cur, ""
+
+
+def _d20_walk(p: str) -> tuple[str | None, bool]:
+    r, why = _walk(p, cw=tuple(_CW))
+    if why == "missing":
+        return r, bool(NATIVE_PAT.search(r or ""))
+    return r, why != ""  # native, a symlink loop, or a child-planted symlink leading out of the child-writable roots: fail closed
 
 
 def d20_resolve(p, base: str | None = None) -> tuple[str | None, bool]:
@@ -202,10 +242,17 @@ TOOLS_IN_JAIL = "/opt/d20-tools"  # tool binds (guard copies, lumen binary) are 
 JAIL_PY = "/usr/bin/python3"      # the interpreter the jailed children use (the host /usr is bound read-only)
 SCRATCH = pathlib.Path(tempfile.mkdtemp(prefix="ccm.", dir=TMPBASE))
 SCRATCH_REAL = pathlib.Path(os.path.realpath(SCRATCH))
+_CW.append(str(SCRATCH_REAL))
 SHIM_DIR = SCRATCH / "shim"
 SHIM_LOG = SCRATCH / "shim.log"
 CFG_SCRATCH = SCRATCH / "cfg"
-TRACE_DIR = SCRATCH / "trace"
+# F1: the kernel-trace root is its OWN temp dir, outside the scratch and the project; it is never bound into a jail
+# (strace runs outside the jail and writes there), so no child can see, read or forge a trace file.
+TRACE_DIR = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="cct.", dir=TMPBASE)))
+KEEP_TRACE = [False]  # set when a breach trace could not be saved into the evidence dir: the cleanup keeps the trace root
+PROJ_EXPOSED_RW = [False]  # set when a child ran with the project read-write (C8): the project is child-writable after
+BREACH_RECORDS: list[dict] = []  # F6: {file, sha256} of every breach record saved into the evidence dir
+_EVID_FD: list = [None, None]  # (dir fd, fstat) of the evidence dir once main() opened it
 SHIM_SHA: dict[str, str] = {}
 CMD_LOG: list[dict] = []
 FILES: dict[str, str] = {}
@@ -224,19 +271,75 @@ def h(s: str) -> str:
 
 
 def fsha(p) -> str | None:
+    """sha256 of a HARNESS-chosen file (its own source, /proc/<pid>/exe).  Never used on a path a child could name."""
     try:
         return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
     except OSError:
         return None
 
 
+_HASH_CACHE: dict = {}
+_O_SAFE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+
+
+def _read_nofollow(p: str, dir_fd: int | None = None) -> tuple[bytes | None, os.stat_result | None, str]:
+    """Bytes of one REGULAR file, opened without following a final symlink and without blocking on a FIFO.
+    -> (data, stat, why); why "" on success."""
+    try:
+        fd = os.open(p, _O_SAFE, dir_fd=dir_fd)
+    except OSError as e:
+        return None, None, f"open: {e.strerror}"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None, st, "not a regular file"
+        chunks = []
+        while True:
+            b = os.read(fd, 1 << 20)
+            if not b:
+                break
+            chunks.append(b)
+        return b"".join(chunks), st, ""
+    except OSError as e:
+        return None, None, f"read: {e.strerror}"
+    finally:
+        os.close(fd)
+
+
+def _hash_nofollow(p: str) -> tuple[str | None, os.stat_result | None, str]:
+    """sha256 of one regular file (O_NOFOLLOW), cached by (dev, inode, size, mtime)."""
+    try:
+        fd = os.open(p, _O_SAFE)
+    except OSError as e:
+        return None, None, f"open: {e.strerror}"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None, st, "not a regular file"
+        key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+        if key not in _HASH_CACHE:
+            hs = hashlib.sha256()
+            while True:
+                b = os.read(fd, 1 << 20)
+                if not b:
+                    break
+                hs.update(b)
+            _HASH_CACHE[key] = hs.hexdigest()
+        return _HASH_CACHE[key], st, ""
+    except OSError as e:
+        return None, None, f"read: {e.strerror}"
+    finally:
+        os.close(fd)
+
+
 def inspect(p) -> str | None:
-    """Record sha256 of every file a verdict depends on.  Never reads a path that RESOLVES into a native alias dir (D20)."""
+    """Record sha256 of every file a verdict depends on.  Never reads a path that RESOLVES into a native alias dir (D20),
+    and never follows a child-planted symlink out of a child-writable root (d20_resolve)."""
     r, nat = d20_resolve(p)
     if nat or not r:
         FILES[str(p)] = "NOT-READ(D20)"
         return None
-    d = fsha(r)
+    d = _hash_nofollow(r)[0]
     FILES[str(p)] = d if d else "ABSENT"
     return d
 
@@ -299,12 +402,43 @@ def native_guard(cmd: list[str], env: dict | None) -> None:
 # built at run time (IR5-1), and the jail + verifier no longer depend on it.
 
 
+def _scratch_fd() -> int | None:
+    """The scratch dir itself (a bind mount point inside every jail: a child cannot rename or replace it)."""
+    try:
+        return os.open(SCRATCH_REAL, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return None
+
+
+def _shims_intact() -> bool:
+    """Every claude/claudeN shim is still the regular, executable file the harness wrote (sha256).  Read through the
+    scratch dir fd with O_NOFOLLOW at every step: a child-replaced shim dir or shim is reported, never followed."""
+    sfd = _scratch_fd()
+    if sfd is None:
+        return False
+    try:
+        try:
+            dfd = os.open(SHIM_DIR.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=sfd)
+        except OSError:
+            return False
+        try:
+            for n in SHIM_NAMES:
+                data, st, why = _read_nofollow(n, dir_fd=dfd)
+                if why or not (st.st_mode & stat.S_IXUSR) or hashlib.sha256(data).hexdigest() != SHIM_SHA.get(n):
+                    return False
+            return True
+        finally:
+            os.close(dfd)
+    finally:
+        os.close(sfd)
+
+
 def path_channel(cmd: list[str], env: dict, cwd: str | None = None) -> list[str]:
     """`path` channel (RV1/RV6): the child PATH's FIRST entry is exactly the harness shim dir, and every claude/claudeN shim
     file there is still the file the harness wrote (sha256)."""
     path = env.get("PATH", "")
     first = path.split(":")[0] if path else ""
-    if first != str(SHIM_DIR) or any(fsha(SHIM_DIR / n) != SHIM_SHA.get(n) or shutil.which(n, path=path) != str(SHIM_DIR / n) for n in SHIM_NAMES):
+    if first != str(SHIM_DIR) or not _shims_intact():
         return ["path"]
     return []
 
@@ -327,9 +461,9 @@ def resolved_channels(cmd: list[str], env: dict, cwd: str | None) -> list[str]:
 def guard(cmd: list[str], env: dict | None, cwd: str | None = None) -> None:
     """The lexical pre-check every child launch passes before the jail.  Refusals are LOGGED (measured)."""
     eff = dict(env if env is not None else os.environ)
-    ch = native_channels(cmd, env) + resolved_channels(cmd, eff, cwd)
-    if not ch:  # path_channel looks names up on the PATH: only after every PATH entry is known non-native
-        ch = path_channel(cmd, eff, cwd)
+    # path_channel reads only the harness's own shim files through the scratch dir fd (never a PATH lookup), so it
+    # always runs: a refusal names every channel that fired
+    ch = native_channels(cmd, env) + resolved_channels(cmd, eff, cwd) + path_channel(cmd, eff, cwd)
     ch = list(dict.fromkeys(ch))
     if ch:
         _log(cmd, eff, cwd, refused=",".join(ch), named=bool(NATIVE_PAT.search(" ".join(map(str, cmd)))))
@@ -348,18 +482,24 @@ def _log(cmd, env: dict, cwd, refused: str | None = None, named: bool | None = N
 
 # ------------------------------------------------------------------------------------------- jail + kernel verifier
 ALLOWED_REAL_CLAUDE_ARGV = (("--version",), ("--version-nonexistent-flag",))  # C1's two fixed argvs (positive + control)
-_REAL_IDS: list = []
+_REAL_ID: dict = {}
 
 
-def real_ids(bound_host: str | None = None) -> "V.RealIds":
-    """Identities of the real `claude` for the verifier: its path(s) and the sha256 + size of the resolved binary and of
-    every regular file in its `versions` dir (RV5-4: a byte-identical copy of a versioned sibling, run under another name,
-    is still the real binary -> B2).  Computed once per run; native-resolving candidates are never read.  `bound_host`
-    (C1 only) adds the jail path and marks the binary bound (B5 then covers indirect execs)."""
-    if not _REAL_IDS:
-        paths, shas, sizes = set(), set(), set()
+def real_ids(bound: bool = False) -> "V.RealIds":
+    """The verifier knows the real binary ONLY by its in-jail bind path (F2/F3: it never stats or opens a child-named
+    path).  Outside C1 the binary is not mounted and the path set is empty: an exec of the jail path is then an exec
+    outside the allowlist (B1), never a counted run.  Copies elsewhere are found by the harness (_hash_execs, B2)."""
+    return V.RealIds(paths={J.REAL_CLAUDE_IN_JAIL} if bound else set(), allowed_argv=ALLOWED_REAL_CLAUDE_ARGV, bound=bound)
+
+
+def _real_candidates() -> dict:
+    """The real `claude` (the parent-PATH one, resolved) and every regular file in its `versions` dir: (path, stat).
+    Harness-chosen paths only; native-resolving candidates are never stat-ed.  sha256 values are computed lazily, only
+    for a candidate whose size equals the size of an exec'd file (RV5-4: a copy of a versioned sibling is the binary)."""
+    key = REAL_CLAUDE
+    if key not in _REAL_ID:
+        cands, out = [], []
         r, nat = d20_resolve(REAL_CLAUDE) if REAL_CLAUDE else (None, True)
-        cands = []
         if r and not nat:
             cands.append(r)
             if os.path.basename(os.path.dirname(r)) == "versions":
@@ -369,26 +509,69 @@ def real_ids(bound_host: str | None = None) -> "V.RealIds":
                     pass
         for c in dict.fromkeys(cands):
             cr, cnat = d20_resolve(c)
-            if cnat or not cr or not os.path.isfile(cr):
+            if cnat or not cr:
                 continue
-            d = fsha(cr)
-            if d:
-                paths.add(cr)
-                shas.add(d)
-                sizes.add(os.path.getsize(cr))
-        _REAL_IDS.append((paths, shas, sizes))
-    paths, shas, sizes = _REAL_IDS[0]
-    if bound_host:
-        return V.RealIds(paths=paths | {J.REAL_CLAUDE_IN_JAIL}, sha256s=set(shas), sizes=set(sizes),
-                         allowed_argv=ALLOWED_REAL_CLAUDE_ARGV, bound=True)
-    return V.RealIds(paths=set(paths), sha256s=set(shas), sizes=set(sizes), allowed_argv=ALLOWED_REAL_CLAUDE_ARGV)
+            try:
+                st = os.stat(cr)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode):
+                out.append((cr, st))
+        _REAL_ID[key] = {"c": out, "sha": {}}
+    return _REAL_ID[key]
 
 
-def exec_allow() -> list[str]:
-    """Exec-allowed prefixes for every jailed child except C1: the system dirs bound read-only, the project, the harness
-    scratch (shims, temp files) and the tool-bind dir.  The real binary is never inside any of them (not mounted)."""
-    return ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", str(J.resolve_bind_source(PROJ)),
-            str(SCRATCH_REAL), TOOLS_IN_JAIL]
+def _is_real_copy(st: os.stat_result, sha: str) -> bool:
+    ent = _real_candidates()
+    for cr, cst in ent["c"]:
+        if (cst.st_dev, cst.st_ino) == (st.st_dev, st.st_ino):
+            return True  # a hard link (same inode) under another name
+        if cst.st_size == st.st_size:
+            if cr not in ent["sha"]:
+                ent["sha"][cr] = _hash_nofollow(cr)[0]
+            if ent["sha"][cr] == sha:
+                return True
+    return False
+
+
+def _proj_r() -> str | None:
+    try:
+        return str(J.resolve_bind_source(PROJ))
+    except J.JailError:
+        return None
+
+
+def _same_roots() -> list[str]:
+    """Host dirs bound into the jail at THEIR OWN path: the same string names the same file inside and outside."""
+    roots = list(J.SYSTEM_RO) + [ln for ln in J.SYSTEM_LINKS if os.path.lexists(ln)]
+    pr = _proj_r()
+    if pr:
+        roots.append(pr)
+    roots.append(str(SCRATCH_REAL))
+    return roots
+
+
+class Launch:
+    """One jailed launch: the full argv (strace ... -- bwrap ... --), the jail argv, its tool binds, the seccomp fd
+    (passed to the child with pass_fds, closed by close()), the host path of the real-claude bind (C1 only) and the
+    same-path roots (the bind table the harness uses to map an in-jail exec path back to a host file)."""
+
+    def __init__(self, argv, jail, tool_binds, fd, real_src, same_roots):
+        self.argv, self.jail, self.tool_binds, self.fd = argv, jail, tool_binds, fd
+        self.real_src, self.same_roots = real_src, same_roots
+
+    def close(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+
+def exec_allow(launch: Launch | None = None) -> list[str]:
+    """Exec-allowed prefixes for every jailed child except C1: the system dirs bound read-only, the project and the
+    harness scratch, plus the EXACT destination of each tool bind (RX15: never the whole tool dir, which is a writable
+    tmpfs inside the jail).  The real binary is never inside any of them (not mounted)."""
+    base = ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", _proj_r() or str(PROJ), str(SCRATCH_REAL)]
+    return base + ([t.dest for t in launch.tool_binds] if launch is not None else [])
 
 
 def _new_trace() -> pathlib.Path:
@@ -406,32 +589,138 @@ def _jail_env(env: dict) -> dict:
     return out
 
 
+def _close_fd(fd) -> None:
+    if fd is not None:
+        os.close(fd)
+
+
 def launch_prefix(tdir: pathlib.Path, cwd: str, env: dict, binds=(), real_claude: str | None = None,
-                  project_rw: bool = False) -> tuple[list[str], list]:
-    """jail argv + strace argv.  A jail refusal is D20Refused; a builder that returns no jail is D20Blind (m5-4)."""
+                  project_rw: bool = False) -> Launch:
+    """strace (OUTSIDE the jail, trace into tdir) running bwrap.  A jail refusal is D20Refused; a builder that returns no
+    jail, a jail argv failing the structural check (F4) or no strace is D20Blind - nothing launched in any case."""
+    fd = None
     try:
+        fd = J.seccomp_memfd()
         tb = [J.make_tool_bind(pathlib.Path(s), d) for s, d in binds]
-        jail = J.build_jail_argv(SCRATCH, PROJ, tool_binds=tb, real_claude=pathlib.Path(real_claude) if real_claude else None,
-                                 env=_jail_env(env), project_rw=project_rw, chdir=pathlib.Path(cwd))
+        rc_src = J.resolve_bind_source(pathlib.Path(real_claude)) if real_claude else None
+        jail = J.build_jail_argv(SCRATCH, PROJ, tool_binds=tb, real_claude=rc_src, env=_jail_env(env),
+                                 project_rw=project_rw, chdir=pathlib.Path(cwd), seccomp_fd=fd)
     except J.JailError as e:
+        _close_fd(fd)
         raise D20Refused(f"jail refused the launch: {e}") from None
+    except OSError as e:
+        _close_fd(fd)
+        raise D20Blind(f"BLIND: the jail could not be prepared: {type(e).__name__}: {e}") from None
     if not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not str(jail[0]).endswith("bwrap"):
+        _close_fd(fd)
         raise D20Blind("BLIND: the jail builder returned no jail: nothing launched (m5-4)")
+    probs = J.check_argv(jail, tb, rc_src is not None)
+    if probs:
+        _close_fd(fd)
+        raise D20Blind("BLIND: the jail argv fails the structural check: " + "; ".join(probs)[:300])
     if not STRACE:
+        _close_fd(fd)
         raise D20Blind("BLIND: kernel trace (strace) unavailable: nothing launched")
-    return jail + [STRACE, *V.STRACE_ARGS, "-o", str(tdir / "t"), "--"], tb
+    argv = [STRACE, *V.STRACE_ARGS, "--kill-on-exit", "-o", str(tdir / "t"), "--", *jail]
+    return Launch(argv, jail, tb, fd, str(rc_src) if rc_src else None, _same_roots())
 
 
-def _verify(ent: dict, tdir: pathlib.Path, cwd: str, real=None, allow: list[str] | None = None) -> None:
-    """Read the child's kernel trace back.  A breach raises D20Breach (halts the run); a blind trace raises D20Blind."""
-    v = V.parse_trace(tdir, exec_allow=allow if allow is not None else exec_allow(), real=real or real_ids(),
-                      start_cwd=str(J.resolve_bind_source(pathlib.Path(cwd))))
-    shutil.rmtree(tdir, ignore_errors=True)  # tdir is TRACE_DIR/<seq> inside our own mkdtemp SCRATCH
+def _host_file(jpath: str, launch: Launch) -> tuple[str | None, str]:
+    """Map an IN-JAIL exec path to the host file it names, through the launch's bind table only (F2/F3).  The walk never
+    stats a path outside the same-path binds (or their ancestors) and never follows a symlink out of them."""
+    if launch.real_src and jpath == J.REAL_CLAUDE_IN_JAIL:
+        return launch.real_src, ""
+    for t in launch.tool_binds:
+        if jpath == t.dest:
+            return str(t.src), ""
+    roots = launch.same_roots
+    if not any(_under(jpath, r) for r in roots):
+        return None, "jail-only path (tmpfs or not a same-path bind): no host file"
+    r, why = _walk(jpath, bound=lambda q: _near(q, roots))
+    if why or not r or not any(_under(r, x) for x in roots):
+        return None, f"not hashed: the path {why or 'resolves'} outside the binds"
+    return r, ""
+
+
+def _hash_execs(execs: dict, launch: Launch) -> tuple[dict, dict, list[str]]:
+    """-> (path -> sha256 or "", path -> why-not-hashed, paths that are a copy or hard link of the real binary)."""
+    out, notes, copies = {}, {}, []
+    for jp in sorted(execs):
+        host, why = _host_file(jp, launch)
+        if host is None:
+            out[jp], notes[jp] = "", why
+            continue
+        sha, st, why = _hash_nofollow(host)
+        if not sha:
+            out[jp], notes[jp] = "", f"not hashed: {why}"
+            continue
+        out[jp] = sha
+        if jp != J.REAL_CLAUDE_IN_JAIL and _is_real_copy(st, sha):
+            copies.append(jp)
+    return out, notes, copies
+
+
+def _evid_write(name: str, data: bytes, dir_fd: int | None = None) -> str:
+    """Write one evidence file through the evidence dir fd: an O_EXCL|O_NOFOLLOW temp name, then a rename inside the
+    same dir.  A child that replaced the evidence dir (or a file in it) with a symlink redirects nothing.  -> sha256."""
+    dfd = dir_fd if dir_fd is not None else _EVID_FD[0]
+    if dfd is None:
+        raise OSError("evidence dir not open")
+    tmp = f".{name}.{secrets.token_hex(6)}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=dfd)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
+    os.rename(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+    return hashlib.sha256(data).hexdigest()
+
+
+def _save_breach(ent: dict, tdir: pathlib.Path, vj: dict, launch: Launch) -> bool:
+    """F6: BEFORE the run halts, save every trace file, the full verifier JSON and a hashed record into the evidence
+    dir.  -> True when saved (the trace dir may then be removed); False when no evidence dir is open (sh() called
+    outside main(): the trace dir is kept for the caller)."""
+    if _EVID_FD[0] is None:
+        return False
+    sub = f"breach-{tdir.name}"
+    os.mkdir(sub, 0o755, dir_fd=_EVID_FD[0])
+    sfd = os.open(sub, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=_EVID_FD[0])
+    tfs = []
+    try:
+        for f in sorted(tdir.iterdir()):  # the trace root is never bound into a jail: its files are the tracer's own
+            data = f.read_bytes()
+            tfs.append({"file": f"{sub}/{f.name}", "sha256": _evid_write(f.name, data, dir_fd=sfd)})
+    finally:
+        os.close(sfd)
+    rec = {"verifier": vj, "argv": ent["argv"], "cwd": ent["cwd"], "jail_argv_sha256": ent.get("jail_argv_sha256"),
+           "jail_argv": launch.jail, "tool_binds": ent.get("tool_binds"), "execs": ent.get("execs"),
+           "exec_hash_notes": ent.get("exec_hash_notes"), "trace_files": tfs, "verifier_version": vj.get("version"),
+           "harness_sha256": fsha(HARNESS)}
+    body = json.dumps(rec, indent=2, sort_keys=True).encode()
+    BREACH_RECORDS.append({"file": f"{sub}.json", "sha256": _evid_write(f"{sub}.json", body)})
+    return True
+
+
+def _verify(ent: dict, tdir: pathlib.Path, cwd: str, launch: Launch, real=None, allow: list[str] | None = None) -> None:
+    """Read the child's kernel trace back.  A breach saves the evidence and raises D20Breach (halts the run); a blind
+    trace raises D20Blind.  The trace dir is removed only after it was verified (and saved, on a breach)."""
+    real = real or real_ids()
+    v = V.parse_trace(tdir, exec_allow=allow if allow is not None else exec_allow(launch), real=real,
+                      start_cwd=str(J.resolve_bind_source(pathlib.Path(cwd))), root_exec=launch.jail[0])
+    execs, notes, copies = _hash_execs(v.execs, launch)
+    for jp in copies:  # RV5-4: a byte-identical copy (or hard link) of the real binary, executed outside its bind path
+        v.real_runs += 1
+        v.real_runs_beyond_version += 1
+        v.breaches.append(V.Breach("B2", 0, f"B2-copy: a copy or hard link of the real claude (sha256 {execs[jp][:12]}) executed at {jp}"))
+    if launch.real_src:  # C1: every exec must be identified; an unhashable one under the scratch or project is BLIND
+        roots = [r for r in (_proj_r(), str(SCRATCH_REAL)) if r]
+        v.blind += [f"exec not identified while the real binary is bound: {jp} ({notes[jp]})"
+                    for jp in notes if any(_under(jp, r) for r in roots)]
     vj = json.loads(V.verdict_json(v))
-    # m4-1: the sha256 of every binary a child exec'd (the verifier hashes only real-claude-sized files); a jail-only
-    # path (/opt/...) has no host file and keeps "" (its tool-bind sha is recorded separately)
-    execs = {k: (fsha(k) or "") if (k.startswith("/") and not is_native(k)) else "" for k in v.execs}
-    ent.update({"execs": execs, "real_claude_runs": v.real_runs, "real_claude_runs_beyond_version": v.real_runs_beyond_version,
+    ent.update({"execs": execs, "exec_hash_notes": notes, "real_claude_runs": v.real_runs,
+                "real_claude_runs_beyond_version": v.real_runs_beyond_version,
                 "kernel_native_events": [b["detail"][:200] for b in vj["breaches"] if b["rule"] == "B3"],
                 "native_probes_failed": v.native_probes, "verifier": vj, "verifier_version": v.version})
     KERNEL["real_claude_runs"] += v.real_runs
@@ -439,33 +728,107 @@ def _verify(ent: dict, tdir: pathlib.Path, cwd: str, real=None, allow: list[str]
     KERNEL["kernel_native_events"] += len(ent["kernel_native_events"])
     if v.breaches:
         KERNEL["breaches"] += 1
+        try:
+            saved = _save_breach(ent, tdir, vj, launch)
+        except OSError as e:
+            saved = False
+            ent["breach_evidence_error"] = f"{type(e).__name__}: {e}"[:300]
+        if saved:
+            shutil.rmtree(tdir, ignore_errors=True)
+        else:
+            KEEP_TRACE[0] = True  # F6: an unsaved breach trace is never deleted by the cleanup
         raise D20Breach("D20 BREACH measured by the kernel verifier: "
                         + "; ".join(f"{b.rule} {b.detail[:120]}" for b in v.breaches[:3]) + f" argv={ent['argv'][:4]}")
+    shutil.rmtree(tdir, ignore_errors=True)  # tdir is TRACE_DIR/<seq>, inside our own mkdtemp trace root
     if v.blind:
         raise D20Blind("kernel verifier BLIND: " + "; ".join(v.blind)[:200])
 
 
+def _children_of(pid: int) -> list[int]:
+    out = []
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                if int(pathlib.Path(f"/proc/{d}/stat").read_text().rsplit(")", 1)[1].split()[1]) == pid:
+                    out.append(int(d))
+            except (OSError, IndexError, ValueError):
+                continue
+    return out
+
+
+def _kill_jail(p: subprocess.Popen, grace: float = 15.0) -> bool:
+    """Stop a jailed launch: SIGKILL the bwrap process(es) strace runs (verified: a child of OUR strace whose exe is
+    bwrap, pid > 1); --die-with-parent then ends every jailed process and strace records each exit (complete trace).
+    If strace has not exited after `grace`, its own process group is killed (§11.4.263: only pgid == strace pid > 1)
+    and the trace is incomplete (the verifier reports BLIND).  -> True when strace exited by itself."""
+    if p.poll() is not None:
+        return True
+    for c in _children_of(p.pid):
+        try:
+            exe = os.readlink(f"/proc/{c}/exe")
+        except OSError:
+            continue
+        if c > 1 and os.path.basename(exe) == "bwrap":
+            try:
+                os.kill(c, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+    try:
+        p.wait(timeout=grace)
+        return True
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        pg = os.getpgid(p.pid)
+        if p.pid > 1 and pg > 1 and pg == p.pid:
+            os.killpg(pg, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    p.wait(timeout=grace)
+    return False
+
+
+def _expose_project_rw() -> None:
+    if not PROJ_EXPOSED_RW[0]:
+        PROJ_EXPOSED_RW[0] = True
+        for r in dict.fromkeys((_proj_r() or str(PROJ), str(PROJ))):
+            if r not in _CW:
+                _CW.append(r)
+
+
 def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=None, real=None, allow=None, project_rw=False):
-    """Run one child: lexical pre-check, then the child INSIDE the jail under strace; the trace is read back by the
-    verifier before returning.  -> (rc, stdout, stderr)."""
+    """Run one child: lexical pre-check, then strace (outside) runs the jail with the child inside; the trace is read
+    back by the verifier before returning.  -> (rc, stdout, stderr)."""
     env = env or child_env()
     cwd = str(cwd) if cwd is not None else str(PROJ)
     guard(args, env, cwd)
     d = _new_trace()
     try:
-        prefix, tb = launch_prefix(d, cwd, env, binds, real_claude, project_rw)
+        L = launch_prefix(d, cwd, env, binds, real_claude, project_rw)
     except D20Error:
         d.rmdir()  # nothing was launched: leave no trace dir behind
         raise
-    ent = _log(args, env, cwd, jail_argv_sha256=h(json.dumps(prefix)), tool_binds=[{"dest": t.dest, "sha256": t.sha256} for t in tb])
+    if project_rw:
+        _expose_project_rw()  # from now on the project is child-writable: harness reads there stay inside it
+    ent = _log(args, env, cwd, jail_argv_sha256=h(json.dumps(L.jail)), tool_binds=[{"dest": t.dest, "sha256": t.sha256} for t in L.tool_binds])
     try:
-        p = subprocess.run(prefix + [str(a) for a in args], capture_output=True, text=True, input=input, timeout=timeout,
-                           env={"PATH": "/usr/bin:/bin"}, close_fds=True)
-        rc, out, err = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired as e:
-        rc, out, err = 124, (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout"
+        p = subprocess.Popen(L.argv + [str(a) for a in args], stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={"PATH": "/usr/bin:/bin"},
+                             close_fds=True, pass_fds=(L.fd,), start_new_session=True)
+    except OSError as e:
+        L.close()
+        shutil.rmtree(d, ignore_errors=True)
+        raise D20Blind(f"BLIND: the launch failed: {type(e).__name__}: {e}") from None
+    L.close()
+    try:
+        out, err = p.communicate(input=input, timeout=timeout)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        _kill_jail(p)
+        out, err = p.communicate()
+        rc, err = 124, (err or "") + "\ntimeout"
     ent["rc"] = rc
-    _verify(ent, d, cwd, real=real, allow=allow)
+    _verify(ent, d, cwd, L, real=real, allow=allow)
     return rc, out, err
 
 
@@ -477,17 +840,35 @@ def preflight() -> list[str]:
         reasons.append("bwrap missing")
     if not STRACE:
         reasons.append("strace missing")
-    elif not STRACE.startswith(("/usr/", "/bin/")):
-        reasons.append(f"strace outside the jail's read-only system dirs: {STRACE}")
+    pr = _proj_r()
+    tr = str(TRACE_DIR)
+    if any(_under(tr, r) or _above(tr, r) for r in (pr, str(SCRATCH_REAL)) if r):
+        reasons.append(f"the trace root {tr} is inside (or above) the scratch or the project: a child could reach it")
     if not reasons:
         pre = SCRATCH / "preflight"
         pre.mkdir(exist_ok=True)
+        needle = None
         try:
-            chk = J.jail_selfcheck(pre, PROJ)
+            # F8: made-up needle names; the trace root must be invisible (its own needle); a tool bind is covered
+            needle = TRACE_DIR / f".d20needle.{secrets.token_hex(8)}"
+            os.close(os.open(needle, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600))
+            # a harness-owned copy: the probe proves the bind read-only by EROFS (a root-owned file gives EACCES first)
+            tsrc = SCRATCH / "preflight_tool" / "selfcheck-true"
+            tsrc.parent.mkdir(exist_ok=True)
+            shutil.copyfile("/usr/bin/true", tsrc)
+            tsrc.chmod(0o755)
+            tb = [J.make_tool_bind(tsrc, f"{TOOLS_IN_JAIL}/selfcheck-true")]
+            chk = J.jail_selfcheck(pre, PROJ, tool_binds=tb, invisible=[str(needle)])
             if not chk.ok:
                 reasons += [f"jail self-check: {r}" for r in chk.reasons] or ["jail self-check failed"]
         except Exception as e:  # noqa: BLE001 - any error of the self-check is BLIND, never a pass
             reasons.append(f"jail self-check error: {type(e).__name__}: {e}")
+        finally:
+            if needle is not None:
+                try:
+                    os.unlink(needle)
+                except FileNotFoundError:
+                    pass
     try:
         ok, rs = V.selftest()
         if not ok:
@@ -500,7 +881,6 @@ def preflight() -> list[str]:
 def install_shims() -> None:
     SHIM_DIR.mkdir(parents=True, exist_ok=True)
     CFG_SCRATCH.mkdir(exist_ok=True)
-    TRACE_DIR.mkdir(exist_ok=True)
     for name in SHIM_NAMES:
         f = SHIM_DIR / name
         code = 98 if name == "claude" else 99
@@ -513,8 +893,20 @@ def install_shims() -> None:
 
 
 def shim_counts() -> dict:
+    """The shim log lives in the child-writable scratch: it is read through the scratch dir fd with O_NOFOLLOW and must
+    be a regular file (F2/F3).  A log a child replaced (symlink, dir, fifo) is reported as tampered and never read."""
     c: collections.Counter = collections.Counter()
-    for ln in SHIM_LOG.read_text().splitlines():
+    sfd = _scratch_fd()
+    data, why = None, "scratch not openable"
+    if sfd is not None:
+        try:
+            data, _st, why = _read_nofollow(SHIM_LOG.name, dir_fd=sfd)
+        finally:
+            os.close(sfd)
+    if data is None:
+        c["shim_log_tampered"] = 1
+        return dict(c)
+    for ln in data.decode("utf-8", "replace").splitlines():
         parts = ln.split()
         if len(parts) >= 2:
             c["shim_claude_attempts" if parts[0] == "claude" else "shim_native_alias_attempts"] += 1
@@ -536,7 +928,8 @@ def touch_snapshot() -> dict:
             "executed_naming_native": sum(1 for c in ex if c["named_native"]),
             "refused_attempts": sum(1 for c in CMD_LOG if c["refused"]),
             **{f"refused_channel_{k}": v for k, v in sorted(refused.items())},
-            **{k: sc.get(k, 0) for k in ("shim_claude_attempts", "shim_native_alias_attempts", "shim_native_config_dir_seen")}}
+            **{k: sc.get(k, 0) for k in ("shim_claude_attempts", "shim_native_alias_attempts", "shim_native_config_dir_seen",
+                                          "shim_log_tampered")}}
 
 
 def _needs_approval(why):
@@ -548,9 +941,12 @@ def _read_json(p):
     inspect(p)
     if nat or not r:
         return None, "NOT-READ(D20)"  # P3: a path resolving into a native dir is never opened
+    data, _st, why = _read_nofollow(r)
+    if data is None:
+        return None, why or "unreadable"
     try:
-        return json.loads(pathlib.Path(r).read_text()), None
-    except (OSError, json.JSONDecodeError) as e:
+        return json.loads(data), None
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
         return None, type(e).__name__
 
 
@@ -569,8 +965,8 @@ def c1():
     r, nat = d20_resolve(REAL_CLAUDE) if REAL_CLAUDE else (None, True)
     if nat or not r or not os.path.isfile(r):
         return "BLIND", {"error": "no non-native claude on PATH"}, "blind"
-    inspect(r)
-    real = real_ids(bound_host=r)
+    real_sha = inspect(r)
+    real = real_ids(bound=True)
     kw = dict(real_claude=r, real=real, allow=[J.REAL_CLAUDE_IN_JAIL])
     rc, out, err = sh([J.REAL_CLAUDE_IN_JAIL, "--version"], **kw)
     m = re.match(r"(\d+\.\d+\.\d+)", out.strip())
@@ -578,7 +974,7 @@ def c1():
         return "FAIL", {"rc": rc, "out": out.strip()[:80]}, "fail"
     rc2, out2, _ = sh([J.REAL_CLAUDE_IN_JAIL, "--version-nonexistent-flag"], **kw)
     ctrl = not re.match(r"\d+\.\d+\.\d+", out2.strip())
-    return ("PASS" if ctrl else "BLIND"), {"version": m.group(1), "negative_control_ok": ctrl, "real_sha256": sorted(real.sha256s)}, f"{m.group(1)}:{ctrl}"
+    return ("PASS" if ctrl else "BLIND"), {"version": m.group(1), "negative_control_ok": ctrl, "real_sha256": real_sha}, f"{m.group(1)}:{ctrl}"
 
 
 def c2():
@@ -617,8 +1013,9 @@ def _registered_guards() -> tuple[dict, list[str]]:
 
 
 def _guard_exits(guard_path: str) -> dict:
-    """Run one guard copy inside the jail.  A guard outside the project is bound read-only (its resolved dir, sha
-    recorded) under TOOLS_IN_JAIL; the project copy runs in place."""
+    """Run one guard copy inside the jail.  A guard outside the project is bound read-only as ONE FILE (never its
+    directory: F4, a directory could hold a native-named dir) at an exact path under TOOLS_IN_JAIL, its sha256
+    recorded; the project copy runs in place."""
     gp = pathlib.Path(guard_path)
     try:
         inside = gp.resolve().is_relative_to(J.resolve_bind_source(PROJ))
@@ -626,8 +1023,8 @@ def _guard_exits(guard_path: str) -> dict:
         inside = False
     binds, target = (), str(gp)
     if not inside:
-        dest = f"{TOOLS_IN_JAIL}/guard_{h(str(gp))[:12]}"
-        binds, target = ((str(gp.resolve().parent), dest),), f"{dest}/{gp.name}"
+        dest = f"{TOOLS_IN_JAIL}/guard_{h(str(gp))[:12]}.py"
+        binds, target = ((str(gp), dest),), dest
 
     def run(text):
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": text}, "cwd": str(PROJ)})
@@ -735,7 +1132,14 @@ def _lumen_bin() -> str | None:
         v, root, c = max(cands, key=lambda t: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", t[0])])
         LUMEN_PROVENANCE.update({"source": f"~/{root}", "version": v, "path": c})
         return c
-    w = shutil.which("lumen", path=child_env()["PATH"])
+    # F2/F3: the child PATH starts with the shim dir (child-writable scratch); the lookup uses only the PARENT PATH entries
+    # that resolve outside every child-writable root, so a child-planted `lumen` is never stat-ed or chosen
+    look = []
+    for x in child_env()["PATH"].split(":"):
+        rx, natx = d20_resolve(x) if x.startswith("/") else (None, True)
+        if rx and not natx and not any(_under(rx, r) for r in (*_CW, str(SCRATCH_REAL))):
+            look.append(rx)
+    w = shutil.which("lumen", path=":".join(look)) if look else None
     if w and not is_native(w):
         LUMEN_PROVENANCE.update({"source": "PATH", "path": w})
         return w
@@ -755,8 +1159,10 @@ def _prepare(spec: dict):
     if cmd[0] and "/" in cmd[0] and not os.path.isabs(cmd[0]):
         cmd[0] = str(PROJ / cmd[0])
     for i in range(1, len(cmd)):
-        if cmd[i].endswith((".sh", ".py")) and not os.path.isabs(cmd[i]) and not is_native(cmd[i], str(PROJ)) and (PROJ / cmd[i]).exists():
-            cmd[i] = str(PROJ / cmd[i])
+        if cmd[i].endswith((".sh", ".py")) and not os.path.isabs(cmd[i]):
+            ri, nati = d20_resolve(str(PROJ / cmd[i]))  # bounded walk: never stats outside the project once it is child-writable
+            if not nati and ri and os.path.lexists(ri):
+                cmd[i] = str(PROJ / cmd[i])
     extra = {"CLAUDE_PROJECT_DIR": str(PROJ)}
     binds = []
     if any(c.endswith("lumen_mcp.sh") for c in cmd):
@@ -778,27 +1184,34 @@ def _mcp_handshake(spec: dict) -> dict:
         return {"started": False, "blind": "unresolved placeholder(s): " + ",".join(sorted(set(miss)))}
     if not cmd[0]:
         return {"started": False, "why": "no command"}
-    if "/" in cmd[0] and not os.access(cmd[0], os.X_OK):
-        return {"started": False, "blind": "server binary absent or not executable (build output not present)"}
+    if "/" in cmd[0]:
+        r0, nat0 = d20_resolve(cmd[0])  # F2/F3: resolved by the bounded walk before any access check
+        if nat0 or not r0:
+            return {"started": False, "d20_refused": "server command resolves into a native dir or out of the project (not inspected)"}
+        if not os.access(r0, os.X_OK):
+            return {"started": False, "blind": "server binary absent or not executable (build output not present)"}
     for a in cmd[1:]:
         if a.endswith((".sh", ".py")):
             inspect(a)
     tdir = _new_trace()
     try:
         guard(cmd, env, str(PROJ))
-        prefix, tb = launch_prefix(tdir, str(PROJ), env, binds)
+        L = launch_prefix(tdir, str(PROJ), env, binds)
     except D20Refused as e:
         tdir.rmdir()
         return {"started": False, "d20_refused": str(e)[:160]}
     except D20Blind as e:
         tdir.rmdir()
         return {"started": False, "blind": str(e)[:160]}
-    ent = _log(cmd, env, str(PROJ), jail_argv_sha256=h(json.dumps(prefix)), tool_binds=[{"dest": t.dest, "sha256": t.sha256} for t in tb])
+    ent = _log(cmd, env, str(PROJ), jail_argv_sha256=h(json.dumps(L.jail)), tool_binds=[{"dest": t.dest, "sha256": t.sha256} for t in L.tool_binds])
     try:
-        p = subprocess.Popen(prefix + cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
-                             env={"PATH": "/usr/bin:/bin"}, start_new_session=True, close_fds=True)
+        p = subprocess.Popen(L.argv + cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
+                             env={"PATH": "/usr/bin:/bin"}, start_new_session=True, close_fds=True, pass_fds=(L.fd,))
     except OSError as e:
+        L.close()
+        shutil.rmtree(tdir, ignore_errors=True)
         return {"started": False, "why": type(e).__name__}
+    L.close()
     res = {"started": True, "initialize": False, "tools": None, "exit": None, "answer_procs": []}
     buf = bytearray()
 
@@ -853,21 +1266,17 @@ def _mcp_handshake(spec: dict) -> dict:
             except subprocess.TimeoutExpired:
                 rc = None
         res["exit"] = rc
-        if p.poll() is None and p.pid > 1:  # §11.4.263: never signal pgid <= 1
-            try:
-                pg = os.getpgid(p.pid)
-                if pg > 1 and pg == p.pid:
-                    os.killpg(pg, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass
         try:
-            p.wait(timeout=10)
+            p.stdin.close()  # a well-behaved stdio server exits on EOF; strace then records every exit (complete trace)
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            p.kill()
-            p.wait(timeout=10)
+            _kill_jail(p)  # SIGKILL the bwrap strace runs (pid > 1); a strace that still lingers: its own pgid only
     ent["rc"] = res["exit"]
     try:
-        _verify(ent, tdir, str(PROJ))  # a breach by the server raises D20Breach (halts the run)
+        _verify(ent, tdir, str(PROJ), L)  # a breach by the server raises D20Breach (halts the run)
     except D20Blind as e:
         res["blind"] = str(e)[:160]
     res["execs"] = ent.get("execs", {})
@@ -875,8 +1284,9 @@ def _mcp_handshake(spec: dict) -> dict:
 
 
 def _descendants(root: int) -> list[dict]:
-    """Every live descendant of `root` (the strace leader): pid, exe path, sha256 of /proc/<pid>/exe.  strace itself is
-    excluded.  An exe resolving into a native dir is never read."""
+    """Every live descendant of `root` (the strace leader): pid, exe path, sha256 of /proc/<pid>/exe (the magic link
+    opens the running file itself; no path is resolved on the host).  strace itself is excluded.  An exe path that names
+    a native dir lexically is never read."""
     kids: dict[int, list[int]] = collections.defaultdict(list)
     for d in os.listdir("/proc"):
         if d.isdigit():
@@ -895,7 +1305,7 @@ def _descendants(root: int) -> list[dict]:
             continue
         if exe == STRACE or os.path.basename(exe) == "strace":
             continue
-        nat = is_native(exe)
+        nat = bool(NATIVE_PAT.search(exe))  # F2/F3: the exe path names a file in the JAIL namespace; never stat it on the host
         out.append({"pid": pid, "exe": exe, "exe_sha256": None if nat else fsha(f"/proc/{pid}/exe"), "d20": "NOT-READ" if nat else "ok"})
     return sorted(out, key=lambda x: x["pid"])
 
@@ -945,11 +1355,23 @@ def c7():
     gen = PROJ / "scripts/multitrack/gen_agent_label_defs.sh"
     if not inspect(gen):
         return "BLIND", {"error": "generator missing"}, "blind"
-    with tempfile.TemporaryDirectory(dir=str(SCRATCH)) as td:
+    td = tempfile.mkdtemp(dir=str(SCRATCH_REAL))
+    # F2/F3: the out dir is child-writable; it is listed through a dir fd opened BEFORE the run (a child that replaced the
+    # dir with a symlink redirects nothing)
+    dfd = os.open(td, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
         rc, out, err = sh(["bash", str(gen), "--track", "7", "--branch", "main", "--out-dir", td, "--models", "sonnet", "--efforts", "low,high", "--dry-run"])
-        wrote = list(pathlib.Path(td).iterdir())
+        wrote = os.listdir(dfd)
+    finally:
+        os.close(dfd)
+        shutil.rmtree(td, ignore_errors=True)  # inside our own SCRATCH; rmtree never follows a symlink
     names = sorted(set(re.findall(r"T7-main-sonnet-(?:low|high)", out + err)))
-    detail = {"rc": rc, "expected_names_seen": names, "files_written_in_dry_run": len(wrote), "project_claude_agents_present": (PROJ / ".claude/agents").is_dir()}
+    ra, nata = d20_resolve(str(PROJ / ".claude/agents"))
+    try:
+        agents_dir = bool(ra and not nata and stat.S_ISDIR(os.lstat(ra).st_mode))
+    except OSError:
+        agents_dir = False
+    detail = {"rc": rc, "expected_names_seen": names, "files_written_in_dry_run": len(wrote), "project_claude_agents_present": agents_dir}
     ok = rc == 0 and names == ["T7-main-sonnet-high", "T7-main-sonnet-low"] and not wrote
     return ("PASS" if ok else "FAIL"), detail, json.dumps(detail, sort_keys=True)
 
@@ -1001,9 +1423,43 @@ def git(*a):
     return r.stdout.strip() if r.returncode == 0 else f"GIT-ERR rc={r.returncode}"
 
 
+def _open_evid() -> None:
+    """The evidence dir is opened ONCE (O_DIRECTORY|O_NOFOLLOW); every write goes through this fd (_evid_write)."""
+    fd = os.open(EVID, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    _EVID_FD[0], _EVID_FD[1] = fd, os.fstat(fd)
+
+
+def _evid_moved() -> bool:
+    """True when the evidence dir path no longer names the dir the harness wrote into (a child renamed or replaced it)."""
+    try:
+        st = os.lstat(EVID)
+    except OSError:
+        return True
+    return (st.st_dev, st.st_ino) != (_EVID_FD[1].st_dev, _EVID_FD[1].st_ino)
+
+
+def _close_evid() -> None:
+    if _EVID_FD[0] is not None:
+        os.close(_EVID_FD[0])
+        _EVID_FD[0] = None
+
+
+def _write_index(index: dict) -> None:
+    index["breach_records"] = list(BREACH_RECORDS)
+    _evid_write("index.json", json.dumps(index, indent=2, sort_keys=True).encode())
+
+
 def main():
     install_shims()
     EVID.mkdir(parents=True, exist_ok=True)
+    _open_evid()
+    try:
+        return _main()
+    finally:
+        _close_evid()
+
+
+def _main():
     try:
         evid_rel = str(EVID.relative_to(PROJ))
     except ValueError:
@@ -1020,7 +1476,7 @@ def main():
     reasons = preflight()
     if reasons:  # T8: fail closed - nothing is launched
         index.update({"aborted": "preflight_blind", "reasons": reasons})
-        (EVID / "index.json").write_text(json.dumps(index, indent=2, sort_keys=True))
+        _write_index(index)
         print("BLIND: preflight failed - nothing launched: " + "; ".join(reasons)[:300], flush=True)
         _cleanup_scratch()
         return 2
@@ -1028,23 +1484,36 @@ def main():
         worst = _run_tests(index, prov)
     except D20Breach as e:  # T9: a breach halts the WHOLE run (OD-5: breach always halts)
         index.update({"aborted": "d20_breach", "breach": str(e)[:600], "native_touch_total": touch_snapshot()})
-        (EVID / "index.json").write_text(json.dumps(index, indent=2, sort_keys=True))
+        if KEEP_TRACE[0]:
+            index["unsaved_breach_trace_root"] = str(TRACE_DIR)
+        if _evid_moved():
+            index["evidence_dir_moved"] = True
+        _write_index(index)
         print(f"ABORTED: d20_breach - {str(e)[:300]}", flush=True)
         _cleanup_scratch()
         return 3
     index["native_touch_total"] = touch_snapshot()
-    index["kernel_trace"] = {"tool": STRACE, "args": V.STRACE_ARGS, "mode": "strace inside the bwrap jail on every child; read back by the verifier"}
+    index["kernel_trace"] = {"tool": STRACE, "args": [*V.STRACE_ARGS, "--kill-on-exit"],
+                             "mode": "strace OUTSIDE the bwrap jail (it launches bwrap and follows every jailed process); "
+                                     "the trace root is a separate dir never bound into a jail; read back by the verifier"}
     index["child_env_policy"] = "bwrap --clearenv; allowlist (PATH LANG LANGUAGE TERM USER LOGNAME SHELL TZ LC_* XDG_* LUMEN_* OLLAMA_* CODEGRAPH_) re-set with --setenv; HOME/TMPDIR/CLAUDE_CONFIG_DIR inside the scratch; native-valued vars dropped"
     index["env_dropped_native_valued_names"] = sorted(ENV_DROPPED_NATIVE_VALUED)
-    (EVID / "index.json").write_text(json.dumps(index, indent=2, sort_keys=True))
+    if _evid_moved():  # a child renamed or replaced the evidence dir: the records are where the fd points, not at EVID
+        index["evidence_dir_moved"] = True
+        worst = 2
+    _write_index(index)
     _cleanup_scratch()
     print(f"evidence: {EVID}")
     return worst
 
 
 def _cleanup_scratch() -> None:
+    """Remove the scratch (ccm.) and the trace root (cct.), each only when it is the harness's own mkdtemp under TMPBASE.
+    A trace root holding an unsaved breach trace is kept (F6)."""
     if SCRATCH.name.startswith("ccm.") and SCRATCH.parent == pathlib.Path(TMPBASE):
         shutil.rmtree(SCRATCH, ignore_errors=True)
+    if not KEEP_TRACE[0] and TRACE_DIR.name.startswith("cct.") and TRACE_DIR.parent == pathlib.Path(os.path.realpath(TMPBASE)):
+        shutil.rmtree(TRACE_DIR, ignore_errors=True)
 
 
 def _run_tests(index: dict, prov: dict) -> int:
@@ -1073,8 +1542,7 @@ def _run_tests(index: dict, prov: dict) -> int:
                "commands": [{k: c[k] for k in ("argv", "cwd", "rc", "execs", "refused", "real_claude_runs", "kernel_native_events")} for c in CMD_LOG[n_before:]],
                "lumen_provenance": dict(LUMEN_PROVENANCE)}
         body = json.dumps(rec, indent=2, sort_keys=True)
-        (EVID / f"{tid}.json").write_text(body)
-        index["records"].append({"id": tid, "verdict": verdict, "sha256": h(body)})
+        index["records"].append({"id": tid, "verdict": verdict, "sha256": _evid_write(f"{tid}.json", body.encode())})
         print(f"{tid}: {verdict}", flush=True)
         if verdict == "FAIL":
             worst = max(worst, 1)
