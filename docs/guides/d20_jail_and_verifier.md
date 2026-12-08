@@ -22,6 +22,15 @@ Threat boundary, with the bind table, the host-access table and the residuals: `
 - Every path argument of every traced syscall is resolved before it is judged (round 3, N1): a relative path against
   the tracked cwd, a dirfd path against its `-y` decoration, a symlink target against the link's dir. The child's start
   directory is the `--chdir` value of its own jail argv, fixed at launch, never re-resolved on the host after the run.
+- Round 4 (structural, F-A..F-H): the trace set is DERIVED from the running kernel by
+  `scripts/testing/d20_syscall_inventory.py` (kernel syscall tables and prototypes, plus a live seccomp ENOSYS probe
+  of every syscall number under strace), and `test_d20_verifier.py` I1..I3 FAIL when the verifier's tables, the live
+  trace set and the inventory differ in either direction. The AF_UNIX socket calls (`bind`, `connect`, `sendto`,
+  `sendmsg`, `sendmmsg`) are traced and their `sun_path` judged. ONE native-name rule applies to every traced call,
+  `execve` and `execveat` included, on the raw join, its normalisation and every `-y` decoration; an unknown outcome
+  (`= ?`) with a native or unresolvable name is BLIND; a child shares its parent's cwd only on `CLONE_FS`.
+  Indirect carriers (`bpf`, `perf_event_open`, `fsconfig`, io_uring) are BLIND on success unless the decoded form shows
+  no path. Inventory report: `python3 -I scripts/testing/d20_syscall_inventory.py report`.
 - A verifier that fails (any exception) makes that command BLIND, never an untyped crash; any other exception during the
   run writes `index.json` with `aborted=internal_error` and exits 2. A BLIND trace is kept and named in
   `kept_trace_root` (round 3, N2/N6).
@@ -40,14 +49,19 @@ Threat boundary, with the bind table, the host-access table and the residuals: `
   32-bit compat arch (x86_64 and aarch64; the x32 bit masked). `jail_selfcheck` probes it inside the jail through the
   native syscall and through `int 0x80` (the host `int 0x80` probe is the positive control; a host without the ia32 entry
   is recorded as `io_uring_ia32_skip`), reads `/proc/self/mountinfo` inside the jail (no native-named mount, no mount
-  point equal to the home or an ancestor, the `/usr` control found),
+  point equal to the home or an ancestor, the `/usr` control found; a table without the control is BLIND). The mount
+  table is read only in this preflight self-check jail, once per run; case jails are checked statically by
+  `check_argv` (round 4, F-E),
   together with the hardening flags (a nested user namespace refused, NoNewPrivs 1, CapEff 0, session id 1) and a
   needle file with a made-up random name that it creates under the real home and that must be invisible inside the
   jail; `test_d20_jail.py` runs the host-side positive control (io_uring allowed outside the jail).
 - `check_argv` is a whole-argv allowlist (round 3, N3): every option the builder may emit has a fixed arity; every
   bind before `--clearenv` must be the scratch, the project, a declared tool bind or (C1) the real claude; after it only
   `--setenv` and one final `--chdir` inside the project or the scratch. The launcher is the real bwrap by dev+ino, never
-  by a name ending in `bwrap` (N8).
+  by a name ending in `bwrap` (N8). A `--setenv` name must be on `SETENV_ALLOW_EXACT`, start with a
+  `SETENV_ALLOW_PREFIX`, or be a plain identifier outside the loader/interpreter hook class and not credential-shaped
+  (a per-call extra, such as an MCP server's declared env); `HOME` and `TMPDIR` must point inside the scratch (round
+  4, F-D; the per-call tier is a denylist, residual R19).
 - Tool binds are single files, read-only, at `/opt/d20-tools/<name>`, never their directory. A bind source that names
   a native dir, does not resolve, or is too broad (`/`, an ancestor of the home, a dir with a native-named entry) is
   refused.
@@ -59,7 +73,7 @@ Use a synthetic `CLAUDE_CONFIG_DIR` (the runners refuse or ignore a native-class
     export CLAUDE_CONFIG_DIR=/nonexistent/synthetic/.claude-prov-review
     python3 -I -B scripts/testing/test_d20_verifier.py
     python3 -I -B scripts/testing/test_d20_jail.py
-    python3 -I -B scripts/testing/test_live_claude_matrix_jail.py      # J1..J28
+    python3 -I -B scripts/testing/test_live_claude_matrix_jail.py      # J1..J29
     bash scripts/multitrack/test_multitrack_roster_d20_mutations.sh    # reviewer roster mutants RX17, RX18
     python3 -I -B scripts/testing/test_live_claude_matrix.py
     python3 -I -B scripts/testing/test_live_claude_matrix_mutations.py --selftest   # the runner's own F9 rules only
@@ -105,6 +119,13 @@ Jail-wiring cases added in round 3: J25 (a C8 child that makes a native-named pr
 the index written), J26 (a verifier exception is BLIND with exit 2 and the trace kept; any other exception is
 `aborted=internal_error`, exit 2), J27 (a BLIND trace is kept), J28 (a launcher named `bwrap` that is not the real bwrap
 is refused before anything runs).
+
+Jail-wiring case added in round 4: J29 (the verifier's start directory is the jail's `--chdir`, a scratch subdir, never
+the project; kills the reviewer mutant RY26).
+
+Revision 4 (2026-12-08): round-4 structural fixes F-A..F-I (the derived trace set and its inventory tests, socket
+paths, one native-name rule including exec, `= ?` BLIND, `CLONE_FS` only, the `--setenv` allowlist, the mount-table
+wording, J29, the reviewer mutants RY10, RY12, RY14, RY15, RY21, RY23 and RY26 adopted as committed rows).
 
 Revision 3 (2026-12-08): round-3 structural fixes N1..N8 (path resolution of every syscall argument, typed verifier
 errors, the whole-argv allowlist and the mount-table scan, the per-arch seccomp test and the `int 0x80` probe, `-A`,
