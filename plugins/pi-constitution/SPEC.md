@@ -23,6 +23,7 @@
 - [5. Behavior specification](#5-behavior-specification)
   - [5.1 session_start flow](#51-session_start-flow)
   - [5.2 tool_call guard flow](#52-tool_call-guard-flow)
+  - [5.3 Root resolution contract](#53-root-resolution-contract)
 - [6. Error handling & triage codes](#6-error-handling-triage-codes)
 - [7. Security & trust boundary](#7-security-trust-boundary)
 - [8. Performance characteristics](#8-performance-characteristics)
@@ -218,7 +219,7 @@ registerTool({
 - `pi-constitution`
 
 **Guard logic:**
-1. Detect the constitution state from `<root>`, resolved by walking up from `ctx.cwd` (see 5.1)
+1. Detect the constitution state from `<root>`, resolved from `ctx.cwd` by the root resolution contract (see 5.3)
 2. If the state is `missing` (neither `self`, nor a bound `submodules/constitution`, nor a legacy `constitution/`) → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`; any other state allows without a prompt
 3. If user declines → return `{ block: true, reason: "..." }`
 4. If user accepts or submodule present → return `undefined` (allow)
@@ -233,7 +234,7 @@ registerTool({
 START
   │
   ▼
-root = findDetectRoot(ctx.cwd)   # walk-up, nearest first: first dir with .git / canonical triad / (qualified) binding; <=16 levels; never above $HOME
+root = findDetectRoot(ctx.cwd)   # ownership-anchored walk-up, see 5.3 Root resolution contract
 state = detect(root)   # self | submodule:<path> | legacy:<path> | missing ; cPath = detection.path
   │
   ▼
@@ -276,6 +277,56 @@ ctx.ui.confirm(...) ──accept──► RETURN (undefined)
     RETURN { block: true, reason }
 END
 ```text
+
+### 5.3 Root resolution contract
+
+This section is the single source for how `ctx.cwd` becomes the project root that
+detection reads. The README, TROUBLESHOOTING and CHANGELOG link here and do not
+restate it. The executable form is the decision table in
+`root_resolution_table.mjs`, checked by `root_resolution.test.mjs` against an
+independent oracle (git itself) and against the shipped predicate.
+
+#### 5.3.1 Threat boundary (declared before implementation; changed only by operator decision)
+
+| Kind | Members |
+| --- | --- |
+| In scope | `ctx.cwd` as Pi 1.8.0 produces it: an absolute, normalised, existing directory (the physical `process.cwd()`, or a resumed session's header path after `path.resolve`); any real filesystem layout under that path's ancestors; a `.git` entry (directory or file); the `.gitmodules` file of the anchor repository; the environment variable `GIT_CEILING_DIRECTORIES` |
+| Out of scope (one defensive guard, no class table) | a non-string cwd, a relative cwd, an unnormalised spelling (`..`, `//`, trailing `/`), Windows paths, `$HOME` of any kind (HOME is not an input), a filesystem that changes during the call, `include` directives in `.gitmodules`, symlinked entries of `GIT_CEILING_DIRECTORIES` (compared lexically, git compares them after resolving symlinks) |
+| Safety property | the walk never adopts a binding the anchor repository does not own, and a binding at the resolved root counts only when it is owned. A false bound is worse than a false `missing` |
+
+#### 5.3.2 Ground truth: Pi 1.8.0 (read-only source facts)
+
+Paths are relative to `node_modules/@earendil-works/pi-coding-agent/dist/` of Pi 1.8.0.
+
+| Fact | Source |
+| --- | --- |
+| `ctx.cwd` is the runner cwd, which is `path.resolve(options.cwd ?? sessionManager.getCwd() ?? process.cwd())` | `core/extensions/runner.js:645-647`, `core/sdk.js:70`, `utils/paths.js:124-127` |
+| project `.agents/skills` are collected from cwd up to the nearest ancestor holding `.git` (file or directory), or to `/` when there is none; no HOME bound, no depth cap | `core/package-manager.js:293-322` |
+| project `.pi/` resources are read at `<cwd>/.pi` only; there is no walk-up for them | `core/package-manager.js:764`, `:2192-2227` |
+
+#### 5.3.3 Contract
+
+1. A non-string or relative cwd is returned unchanged (no walk); a string cwd is normalised lexically.
+2. The git anchor `G` is the nearest ancestor-or-self of the cwd holding a `.git` entry (directory or file; a `.git` file whose `gitdir:` target is gone still counts, as in Pi). A directory listed in `GIT_CEILING_DIRECTORIES` that is a proper ancestor of the cwd is never examined and ends the search, as in git. With no `G` there is no walk: the root is the cwd.
+3. From the cwd up to `G` inclusive, the first directory `P` that owns a binding is the root. `P` owns a binding when `P/submodules/constitution` or `P/constitution` holds the full canonical triad and that binding directory either has no `.git` of its own (vendored in `G`'s work tree) or is registered as `path = <relative path>` of a `[submodule ...]` section in `G/.gitmodules`. A directory named exactly `submodules` is never itself a binder: `X/submodules/constitution` is the submodule-layout binding of `X`. Directories above `G` are never considered.
+4. If nothing owns a binding, the root is `G` (DEFAULT, adjustable: decision D3).
+5. At the root, a binding counts only when it is owned in the sense of item 3 (relative to `G`; with no `G`, only a binding without its own `.git` counts). `self` is decided exactly as before (root triad, git root, canonical corpus, and no binding triad present at the root).
+
+`.gitmodules` parsing: section names and the `path` key are matched case-insensitively; a value may be double-quoted (with `\"` and `\\` escapes); an unquoted value ends at `#` or `;`; trailing `/` is ignored; CRLF line ends are accepted. An unreadable `.gitmodules` means "not registered" (fail toward `missing`).
+
+#### 5.3.4 Decisions (DEFAULT, adjustable; an operator decision may change any of them)
+
+| Id | Default | Reason |
+| --- | --- | --- |
+| D2 | a directory holding its own triad inside a binding repository does not stop the walk | consuming projects carry their own root triad (canon §11.4.35) |
+| D3 | when nothing owns a binding, the reported root is the git anchor, not the cwd | matches git and Pi |
+| D4 | a cwd inside an initialised hub-engine submodule resolves to that submodule (`missing`); no superproject hop | owed as a separate tracked item, UNCONFIRMED |
+| D5 | a non-git project with a binding, cwd in a subdirectory, reports `missing` | Pi has no project notion without git either |
+| D7 | `GIT_CEILING_DIRECTORIES` is honoured | same semantics as git; gives tests a real boundary instead of HOME |
+| D8 | an unowned binding at the anchor itself (for example a clone with its own `.git` at `submodules/constitution` that is not in `.gitmodules`) reports `missing` | follows the safety property; this is a behaviour change from 1.0.0 |
+
+Known limit: a vendored `constitution/` copy that is not really a binding (for
+example a documentation snapshot) inside a repository still counts as owned.
 
 ---
 
