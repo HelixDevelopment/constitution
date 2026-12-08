@@ -1,0 +1,78 @@
+PASS: corpus: scalar
+PASS: corpus: yaml mapping item
+PASS: corpus: quoted items
+PASS: corpus: upper-case kind
+PASS: corpus: flow list
+PASS: corpus: P2 flow list without a space
+PASS: corpus: column-0 sequence
+PASS: corpus: P5 kind before name
+PASS: corpus: P6 flow mapping
+PASS: corpus: P7 hyphenated key ends the block
+PASS: corpus: P9 CRLF line ends
+PASS: corpus: P10 inline name, kind
+PASS: corpus: P14 quoted kind
+PASS: corpus: comments and blank lines
+PASS: corpus: Q8 OR1 header with a space before the colon
+PASS: corpus: name under a non-aliases key
+PASS: corpus: no aliases key at all
+PASS: corpus: P1 mapping without a list
+PASS: corpus: P3 flow list over two lines
+PASS: corpus: P4 block entry without kind
+PASS: corpus: P8 empty flow list
+PASS: corpus: P11 duplicate alias
+PASS: corpus: P12 tab indentation
+PASS: corpus: P13 aliases nested under another key
+PASS: corpus: unknown kind
+PASS: corpus: scalar without kind
+PASS: corpus: scalar value
+PASS: corpus: second aliases key
+PASS: corpus: empty block
+PASS: corpus: unterminated flow mapping
+PASS: corpus: unknown mapping key
+PASS: corpus: mapping without name
+PASS: corpus: Q1 quoted key double
+PASS: corpus: Q2 quoted key single
+PASS: corpus: Q3 UTF-8 BOM before aliases
+PASS: corpus: Q4 explicit-key form
+PASS: corpus: Q5 OR2 invalid name characters
+PASS: corpus: Q6 OR3 kind continuation at the dash indent
+PASS: corpus: Q7 anchor on the header
+PASS: corpus: OR4 name given twice
+PASS: corpus: OR5 kind given twice
+PASS: corpus: E1 bare name
+PASS: corpus: E2 unknown kind
+PASS: corpus: E3 provider kind
+PASS: corpus: E4 conflicting duplicate
+PASS: corpus: E5 blank value
+PASS: corpus: env comma and space separators
+PASS: Q9 unreadable config: rc 1, nothing listed, named on stderr
+PASS: Q10 awk missing: rc 1, nothing listed
+PASS: sourcing from bash locates the parser next to roster.sh
+PASS: D20 filter drops claude1..5 by name whatever the kind, names each drop, keeps claude6 and providers
+PASS: D20 opt-in value true does not enable natives
+PASS: D20 opt-in value yes does not enable natives
+PASS: D20 opt-in value 01 does not enable natives
+PASS: D20 opt-in value \ 1 does not enable natives
+PASS: D20 opt-in value 1\  does not enable natives
+PASS: D20 opt-in value 11 does not enable natives
+PASS: D20 opt-in value 0 does not enable natives
+PASS: D20 opt-in exactly 1 keeps every alias
+PASS: mutant OR1 header aliases : no longer recognised killed by 'Q8 OR1 header with a space before the colon' (rc=4 got='' err=)
+PASS: mutant OR2 alias-name character check dropped killed by 'Q5 OR2 invalid name characters' (rc=0 got='clau de2:native zeta:provider ' err=)
+PASS: mutant OR3 continuation key accepted at the dash indent killed by 'Q6 OR3 kind continuation at the dash indent' (rc=0 got='claude3:native ' err=)
+PASS: mutant OR4 name given twice accepted killed by 'OR4 name given twice' (rc=0 got='zeta:provider ' err=)
+PASS: mutant OR5 kind given twice accepted killed by 'OR5 kind given twice' (rc=0 got='claude3:native ' err=)
+PASS: mutant OM2 any kind accepted killed by 'unknown kind' (rc=0 got='claude2:weird zeta:provider ' err=)
+PASS: mutant OM4 block ends only at [A-Za-z0-9_]+ keys killed by 'P7 hyphenated key ends the block' (rc=0 got='zeta:provider claude2:native ' err=)
+PASS: mutant OM5 duplicates accepted killed by 'P11 duplicate alias' (rc=0 got='claude2:native claude2:provider ' err=)
+PASS: mutant OM6 mapping entry without kind accepted killed by 'P4 block entry without kind' (rc=3 got='' err=roster: config aliases block rejected (line 10): kind must be native or provider, got:  )
+PASS: mutant OM7 empty block accepted killed by 'empty block' (rc=0 got='' err=)
+PASS: mutant OM9 tabs accepted killed by 'P12 tab indentation' (rc=3 got='' err=roster: config aliases block rejected (line 10): not a sequence item or a name/kind continuation: - claude2:native )
+PASS: mutant OM10 nested aliases key ignored killed by 'P13 aliases nested under another key' (rc=4 got='' err=)
+PASS: mutant QK quoted or explicit-key aliases ignored killed by 'Q1 quoted key double' (rc=1 got='' err=awk: /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/rmod.WdLUcW/mut.awk:60:         \047aliases\047)[ \t]*:/|if (0 && line ~ )
+PASS: mutant BOM byte-order mark skipped silently killed by 'Q3 UTF-8 BOM before aliases' (rc=0 got='claude2:native zeta:provider ' err=)
+PASS: mutant NK no-key result reported as an empty roster killed by 'no aliases key at all' (rc=0 got='' err=)
+PASS: mutant EB env bare name accepted killed by 'E1 bare name' (rc=3 got='' err=roster: MT_ALIAS_ROSTER rejected (line 1): entry is not name:kind: claude2 )
+PASS: mutant EZ env blank accepted killed by 'E5 blank value' (rc=0 got='' err=)
+PASS: identity control: an unmutated copy passes all 47 cases
+RESULT: pass=77 fail=0 cases=47
