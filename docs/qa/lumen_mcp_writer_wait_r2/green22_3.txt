@@ -22,4 +22,3 @@ W21 PASS unreadable lock table: served at once, one notice, dry-run writer unkno
 W22 PASS lock table lost during the wait: served after 2s, one notice naming pid 3152044
 cases=22 failed=0
 rc=0
-RGDONE

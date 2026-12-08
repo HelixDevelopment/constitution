@@ -8,7 +8,8 @@
 # first as the control and MUST pass; every mutant is checked to apply exactly once and to change
 # the file, so a mutant that silently did nothing cannot be counted as killed.
 # Mutants RMnn are the independent reviewer's round-1 mutants (adopted verbatim where the code they
-# target still exists; reported N/A where round 2 removed that code). Mnn are the author's own.
+# target still exists; reported N/A where round 2 removed that code). RVnn are the reviewer's
+# round-2 mutants, copied verbatim (same id, description, old and new strings). Mnn are the author's.
 #
 # ── Usage ───────────────────────────────────────────────────────────────
 #   mutate_lumen_mcp_writer_wait.sh            # exit 0 iff control passes and every mutant is KILLED
@@ -51,6 +52,20 @@ M16	decimal device numbers in the /proc/locks key	'keys["%02x:%02x:%d" % ('	'key
 M17	registered symlink spellings not hashed (realpath only)	'names = {project} | {r for rs in registered.values() for r in rs if os.path.realpath(r) == project}'	'names = {project}'
 M18	unreadable lock table read as no writer	'except OSError:\n    sys.exit(3)'	'except OSError:\n    sys.exit(0)'
 M19	lock table lost during the wait reported as finished	'if [ "$SCAN_RC" -ne 0 ]; then\n            WRITER_STATE="unknown"'	'if false; then\n            WRITER_STATE="unknown"'
+M20	test seam: non-regular file no longer refused	'    if [ -e "$LOCK_TABLE" ] && [ ! -f "$LOCK_TABLE" ]; then'	'    if false; then'
+M21	test seam: no TEST SEAM label on stderr	'    echo "lumen_mcp: TEST SEAM: LUMEN_MCP_TEST_LOCK_TABLE is set;'	'    : "lumen_mcp: TEST SEAM: LUMEN_MCP_TEST_LOCK_TABLE is set;'
+M22	inode-only fallback removed (overlayfs/btrfs writer read as none)	'    elif f[3] == "WRITE" and f[5].rsplit(":", 1)[-1] in inodes:'	'    elif False:'
+M23	inode-only match not labelled in the notice	'$1" in *" inode "*) printf'	'$1" in *" never-matches "*) printf'
+M24	dry-run lock_table always reports /proc/locks	'"$((10#$POLL_S))" "$LOCK_TABLE"'	'"$((10#$POLL_S))" "/proc/locks"'
+M25	crashed scan reported as an unreadable lock table	'    if [ "$SCAN_RC" -eq 3 ]; then printf'	'    if true; then printf'
+RV01	INT trap removed (sleep child orphaned on SIGINT)	"trap '_on_signal 130' INT"	':'
+RV02	wait-loop bound -lt -> -le (overruns WAIT, sleep 0 busy loop)	'[ $((SECONDS - t0)) -lt "$WAIT_S" ]; do'	'[ $((SECONDS - t0)) -le "$WAIT_S" ]; do'
+RV03	TERM trap exits 0 instead of 143	"trap '_on_signal 143' TERM"	"trap '_on_signal 0' TERM"
+RV04	WARNING names the first-seen pid, not the current holder	'            WRITER_STATE="alive"\n            wpid="${WRITERS%%[ ]*}"\n'	'            WRITER_STATE="alive"\n'
+RV05	only scan exit 3 is "unknown"; a crashed scan (exit 1) reads as "none"	'if [ "$SCAN_RC" -ne 0 ]; then\n    WRITER_STATE="unknown"'	'if [ "$SCAN_RC" -eq 3 ]; then\n    WRITER_STATE="unknown"'
+RV06	collection registration by exact string, not realpath	'    if any(os.path.realpath(r) == project for r in registered[d]):\n        targets.append(db + ".lock")'	'    if project in registered[d]:\n        targets.append(db + ".lock")'
+RV07	bypass on any value other than "0"	'if [ "${LUMEN_MCP_ALLOW_CONCURRENT_INDEX:-0}" = "1" ]; then'	'if [ "${LUMEN_MCP_ALLOW_CONCURRENT_INDEX:-0}" != "0" ]; then'
+RV08	scan stderr python crash: a traceback in the scan is silently ignored (rc forced 0)	'scan() { WRITERS="$(find_writers)"; SCAN_RC=$?; }'	'scan() { WRITERS="$(find_writers 2>/dev/null)"; SCAN_RC=0; }'
 EOF
 )
 NA=$(cat <<'EOF'
@@ -61,6 +76,7 @@ RM07	no root check on argv writers — replaced by the per-project lock name (se
 RM08	relative root resolved against the wrapper cwd — argv roots are no longer read
 RM09	unreadable cwd skipped — argv roots are no longer read
 RM10	'index' sub-command word not checked — argv is no longer read (W02 is the carrier guard)
+RV09	waiter skip removed — equivalent mutant: a "->" line has "ADVISORY" in field 3, never "WRITE"
 EOF
 )
 

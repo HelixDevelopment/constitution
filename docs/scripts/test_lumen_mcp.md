@@ -58,7 +58,7 @@ bash scripts/lumen/tests/test_lumen_mcp.sh
 ## Related scripts
 
 * `scripts/lumen/lumen_mcp.sh` — the wrapper under test.
-* `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait cases (W01–W20).
+* `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait cases (W01–W30).
 * `docs/scripts/lumen_mcp.md` — its guide.
 * `scripts/lumen/tests/test_lumen_verify.sh` — recall verification (a different concern).
 

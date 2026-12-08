@@ -29,14 +29,18 @@
 #                                  held, before serving anyway (0..3600, no leading zero, default 2;
 #                                  keep it below every MCP client's start-up timeout)
 #              LUMEN_MCP_WRITER_POLL  seconds between lock checks while waiting (1..60, default 1)
-#              LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1  do not wait at all (still prints the notice)
-#              LUMEN_MCP_PROC_LOCKS  TEST SEAM: path read instead of /proc/locks (default /proc/locks);
-#                                  used only by the hermetic suite to exercise the unreadable branch
+#              LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1  do not wait at all (still prints the notice); only
+#                                  the exact value 1 bypasses, any other value waits normally
+#              LUMEN_MCP_TEST_LOCK_TABLE  TEST ONLY: a REGULAR file read instead of /proc/locks. When set,
+#                                  every run prints a "TEST SEAM" line on stderr and --dry-run reports
+#                                  it as lock_table; a FIFO, device or directory is refused (exit 2).
+#                                  It exists for the hermetic suite; never set it for a real client.
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
 #              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary missing.
 #              A held Lumen writer lock (index or clean) on the project never makes it exit: it waits
 #              up to LUMEN_MCP_WRITER_WAIT, then serves, with ONE stderr line saying which case happened.
-#              --dry-run JSON also reports writer, writer_wait_s and writer_poll_s.
+#              --dry-run JSON also reports writer, writer_wait_s, writer_poll_s and lock_table.
+#              --dry-run runs the real wait (bounded by LUMEN_MCP_WRITER_WAIT) so that "writer" is true.
 #              (Exit 5, the former refusal, was removed: the MCP client saw CONNECTION_CLOSED.)
 # Side effects none — `lumen stdio` only reads (its own EnsureFresh is the query path's behaviour,
 #              identical to any `lumen search`; this wrapper never runs `lumen index`).
@@ -57,7 +61,7 @@ while [ $# -gt 0 ]; do
         --project) [ $# -ge 2 ] || die 2 "--project needs a directory"; PROJECT="$2"; shift 2 ;;
         --project=*) PROJECT="${1#--project=}"; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '2,52p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die 2 "refusing '$1': this entry point only serves MCP (indexing belongs to the operator's `lumen index`)" ;;
     esac
 done
@@ -124,21 +128,31 @@ printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexe
 #   (b) the collection lock of a collection whose registry lists THIS root (`lumen clean`).
 # Not writers: shared holders, blocked waiters ("->" lines), other projects' locks, unrelated
 # collections, and any process that merely names `lumen index` in its argv (no lock = not writing).
-# Root hash input: Lumen hashes the root string it was given (the git toplevel, else filepath.Abs,
-# which keeps symlinks). The scan hashes the realpath AND every registered spelling that resolves
-# to it (measured on this host: the served project's lock file name is sha256 of its `pwd -P` path).
-# Known misses (source-derived, not measured): seeding a NEW collection from a donor takes
-# <db>.seed.lock while the served DB does not exist yet (nothing to serve); another user's lumen
-# writes its own XDG directory and is correctly ignored.
-# If /proc/locks cannot be read, the writer state is "unknown": one stderr line, serve at once.
+# Root hash input: Lumen hashes the root string it was given (the git toplevel, else filepath.Abs).
+# The scan hashes the realpath AND every registered spelling that resolves to it (measured on this
+# host: the served project's lock file name is sha256 of its `pwd -P` path).
+# Matching: a /proc/locks line names the file as "<major>:<minor>:<inode>" (hex device numbers). An
+# exact match is the normal case. When only the inode matches (the device part differs), the line is
+# still counted as a writer and the stderr line says "matched by inode only": on overlayfs and on
+# btrfs subvolumes the device number from stat() is not the one /proc/locks prints, and an exact-only
+# match would read a real writer as "none". The cost is a possible false match with a file of the
+# same inode number on another device, which costs at most the bounded wait.
+# Known misses (stated, not fixed): (1) a lumen running in ANOTHER pid namespace (container) is shown
+# with pid 0 or not at all in this namespace's /proc/locks; (2) a lock held on a lock file that was
+# then unlinked and re-created (another inode) is not matched; (3) an open-file-description lock
+# (F_OFD_SETLK) shows pid -1, so the notice names pid -1 (Lumen v0.0.42 uses flock, not OFD locks);
+# (4) seeding a NEW collection from a donor takes <db>.seed.lock while the served DB does not exist
+# yet (nothing to serve); (5) another user's lumen writes its own XDG directory and is ignored.
+# If the scan fails, the writer state is "unknown": one stderr line saying WHY (lock table not
+# readable = scan exit 3; any other non-zero exit = the scan itself failed), then serve at once.
 # Prior behaviour was exit 5 (refuse) — an MCP client then saw CONNECTION_CLOSED for as long as any
 # indexer ran. Now: wait up to LUMEN_MCP_WRITER_WAIT seconds, then serve, ALWAYS with one stderr line.
 # The default wait (2 s) is shorter than OpenCode's MCP request timeout (5000 ms, its config schema
 # default); the Claude Code and Pi start-up timeouts are UNKNOWN. Agents never see this stderr line;
 # what they see is Lumen's own `stale_warning` in tool output while the lock is held.
-find_writers() { # prints "<pid> <lock file>" per exclusive holder; exit 3 when /proc/locks is unreadable
-    python3 -I - "$DATA" "$PROJECT" "${LUMEN_MCP_PROC_LOCKS:-/proc/locks}" <<'PY'
-import glob, hashlib, os, sqlite3, sys
+find_writers() { # prints "<pid> exact|inode <lock file>" per exclusive holder; exit 3 when the table is unreadable
+    python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" <<'PY'
+import glob, hashlib, os, sqlite3, stat, sys
 data, project, proc_locks = sys.argv[1], sys.argv[2], sys.argv[3]
 dirs = sorted(glob.glob(os.path.join(data, "*", "")))
 registered = {}  # collection dir -> registered root strings
@@ -160,16 +174,21 @@ for d in dirs:
     if any(os.path.realpath(r) == project for r in registered[d]):
         targets.append(db + ".lock")
 keys = {}
+inodes = {}
 for path in targets:
     try:
         st = os.stat(path)
     except OSError:
         continue
     keys["%02x:%02x:%d" % (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino)] = path
+    inodes[str(st.st_ino)] = path
 if not keys:
     sys.exit(0)
 try:
-    with open(proc_locks) as fh:
+    fd = os.open(proc_locks, os.O_RDONLY | os.O_NONBLOCK)  # never blocks, even on a FIFO
+    with os.fdopen(fd) as fh:
+        if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+            raise OSError("lock table is not a regular file")
         lines = fh.read().splitlines()
 except OSError:
     sys.exit(3)
@@ -178,7 +197,9 @@ for line in lines:
     if len(f) < 6 or f[1] == "->":  # a blocked waiter holds nothing
         continue
     if f[3] == "WRITE" and f[5] in keys:
-        print("%s %s" % (f[4], keys[f[5]]))
+        print("%s exact %s" % (f[4], keys[f[5]]))
+    elif f[3] == "WRITE" and f[5].rsplit(":", 1)[-1] in inodes:
+        print("%s inode %s" % (f[4], inodes[f[5].rsplit(":", 1)[-1]]))
 PY
 }
 _secs() { # $1 value, $2 min, $3 max: a plain base-10 whole number (no sign, no leading zero), in range
@@ -188,6 +209,22 @@ _secs() { # $1 value, $2 min, $3 max: a plain base-10 whole number (no sign, no 
 WAIT_S="${LUMEN_MCP_WRITER_WAIT:-2}"; POLL_S="${LUMEN_MCP_WRITER_POLL:-1}"
 _secs "$WAIT_S" 0 3600 || die 2 "LUMEN_MCP_WRITER_WAIT must be a whole number of seconds 0..3600 without leading zeros, got '$WAIT_S'"
 _secs "$POLL_S" 1 60 || die 2 "LUMEN_MCP_WRITER_POLL must be a whole number of seconds 1..60 without leading zeros, got '$POLL_S'"
+LOCK_TABLE=/proc/locks
+if [ -n "${LUMEN_MCP_TEST_LOCK_TABLE:-}" ]; then
+    LOCK_TABLE="$LUMEN_MCP_TEST_LOCK_TABLE"
+    if [ -e "$LOCK_TABLE" ] && [ ! -f "$LOCK_TABLE" ]; then
+        die 2 "LUMEN_MCP_TEST_LOCK_TABLE must name a regular file (a FIFO, device or directory is refused): $LOCK_TABLE"
+    fi
+    echo "lumen_mcp: TEST SEAM: LUMEN_MCP_TEST_LOCK_TABLE is set; the writer check reads $LOCK_TABLE instead of /proc/locks and says nothing about real writers" >&2
+fi
+scan_why() { # why the last scan failed, for the one stderr line
+    if [ "$SCAN_RC" -eq 3 ]; then printf 'the lock table %s could not be read' "$LOCK_TABLE"
+    else printf 'the lock scan itself failed (exit %s)' "$SCAN_RC"; fi
+}
+inode_note() { # " (matched by inode only ...)" when any holder line matched by inode only
+    case "
+$1" in *" inode "*) printf ' (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match)' ;; esac
+}
 scan() { WRITERS="$(find_writers)"; SCAN_RC=$?; }
 SLEEP_PID=""
 _on_signal() { [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null; exit "$1"; }
@@ -196,14 +233,14 @@ scan
 WRITER_STATE="none"
 if [ "$SCAN_RC" -ne 0 ]; then
     WRITER_STATE="unknown"
-    echo "lumen_mcp: cannot read /proc/locks (scan exit $SCAN_RC); serving $PROJECT without checking for a running 'lumen index' writer" >&2
+    echo "lumen_mcp: writer check unknown: $(scan_why); serving $PROJECT without knowing whether a 'lumen index' writer is running" >&2
 elif [ -n "$WRITERS" ]; then
     wpid="${WRITERS%%[ ]*}"
     if [ "${LUMEN_MCP_ALLOW_CONCURRENT_INDEX:-0}" = "1" ]; then
         WRITER_STATE="bypass"
-        echo "lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid $wpid holds Lumen's writer lock for $PROJECT; results may be partial" >&2
+        echo "lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid $wpid holds Lumen's writer lock for $PROJECT$(inode_note "$WRITERS"); results may be partial" >&2
     else
-        t0=$SECONDS
+        W0="$WRITERS"; t0=$SECONDS
         while [ -n "$WRITERS" ] && [ "$SCAN_RC" -eq 0 ] && [ $((SECONDS - t0)) -lt "$WAIT_S" ]; do
             left=$((WAIT_S - (SECONDS - t0))); [ "$left" -lt "$POLL_S" ] && step="$left" || step="$POLL_S"
             sleep "$step" & SLEEP_PID=$!; wait "$SLEEP_PID"; SLEEP_PID=""
@@ -212,21 +249,21 @@ elif [ -n "$WRITERS" ]; then
         waited=$((SECONDS - t0))
         if [ "$SCAN_RC" -ne 0 ]; then
             WRITER_STATE="unknown"
-            echo "lumen_mcp: waited ${waited}s for pid $wpid, then could not read /proc/locks (scan exit $SCAN_RC); serving $PROJECT anyway — the index may be partial" >&2
+            echo "lumen_mcp: waited ${waited}s for pid $wpid, then the writer check failed: $(scan_why); serving $PROJECT anyway — the index may be partial" >&2
         elif [ -n "$WRITERS" ]; then
             WRITER_STATE="alive"
             wpid="${WRITERS%%[ ]*}"
-            echo "lumen_mcp: WARNING: pid $wpid still holds Lumen's writer lock for $PROJECT after ${waited}s (LUMEN_MCP_WRITER_WAIT=$WAIT_S); serving anyway — the index is partial or being rewritten, so a 'not found' may be false" >&2
+            echo "lumen_mcp: WARNING: pid $wpid still holds Lumen's writer lock for $PROJECT$(inode_note "$WRITERS") after ${waited}s (LUMEN_MCP_WRITER_WAIT=$WAIT_S); serving anyway — the index is partial or being rewritten, so a 'not found' may be false" >&2
         else
             WRITER_STATE="finished"
-            echo "lumen_mcp: waited ${waited}s; the writer (pid $wpid) finished and released Lumen's writer lock for $PROJECT; serving the rewritten index" >&2
+            echo "lumen_mcp: waited ${waited}s; the writer (pid $wpid) finished and released Lumen's writer lock for $PROJECT$(inode_note "$W0"); serving the rewritten index" >&2
         fi
     fi
 fi
 trap - TERM INT
 
 if [ "$DRY" -eq 1 ]; then
-    printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s", "writer": "%s", "writer_wait_s": %d, "writer_poll_s": %d}\n' "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE" "$((10#$WAIT_S))" "$((10#$POLL_S))"
+    printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s", "writer": "%s", "writer_wait_s": %d, "writer_poll_s": %d, "lock_table": "%s"}\n' "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE" "$((10#$WAIT_S))" "$((10#$POLL_S))" "$LOCK_TABLE"
     echo "EXEC $LUMEN_BIN stdio (cwd $PROJECT)"
     exit 0
 fi

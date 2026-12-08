@@ -9,8 +9,8 @@
 #   W02 a lumen-named process `lumen index <root>` that holds NO lock, and a python carrier quoting
 #       the same words, are NOT writers
 #   W03 a stale (unlocked) project lock file is NOT a writer
-#   W04 an exclusive holder of the project lock that outlives the wait: waits, serves, ONE warning
-#       naming the holder pid
+#   W04 an exclusive holder of the project lock that outlives the wait: waits WAIT..WAIT+1 s, serves,
+#       ONE warning naming the holder pid, no "matched by inode only" note (exact device:inode match)
 #   W05 an exclusive holder that releases inside the wait: serves, ONE "finished" notice
 #   W06 LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1 serves at once, ONE notice
 #   W07 numeric validation: leading zeros, huge, negative, fractional, padded and out-of-cap values
@@ -26,16 +26,35 @@
 #   W14 with a writer present, stdout is still exactly the server output (MCP channel purity)
 #   W15 --dry-run JSON reports the effective wait/poll: defaults 2/1, overrides honoured
 #   W16 the last sleep is clamped to the time left (WAIT=2, POLL=5 must not sleep 5)
-#   W17 SIGTERM during the wait leaves no orphan `sleep` child
+#   W17 SIGTERM during the wait: exit status 143 and no orphan `sleep` child
 #   W18 with the DEFAULT wait and a writer that never ends, a client that gives up after 5 s
 #       (OpenCode's documented MCP request timeout) is still served
 #   W19 the wrapper never exits 5 (the exit-5 refusal was removed)
 #   W20 a lock named after a REGISTERED SYMLINK spelling of the root (Lumen hashes the string it was
 #       given; for a non-git root that is filepath.Abs, which keeps symlinks) IS a writer
-#   W21 the lock table cannot be read at the first scan: served at once, ONE "cannot read" line,
-#       --dry-run writer "unknown" (test seam LUMEN_MCP_PROC_LOCKS points at a missing path)
+#   W21 the lock table cannot be read at the first scan: served at once, the TEST SEAM line plus ONE
+#       "could not be read" line, --dry-run writer "unknown" (seam points at a missing path)
 #   W22 the lock table becomes unreadable DURING the wait (seam is a symlink to /proc/locks that is
-#       removed after 1.5 s): served before WAIT ends, ONE "then could not read" line naming the pid
+#       removed after 1.5 s): served before WAIT ends, ONE "then the writer check failed" line naming
+#       the pid
+#   W23 SIGINT during the wait (SIGINT at its default disposition, as from a terminal): exit status
+#       130 and no orphan `sleep` child
+#   W24 WAIT=0 with a live writer: no wait at all, the warning says "after 0s"
+#   W25 the holder CHANGES during the wait (a blocked waiter takes the lock when the first holder
+#       dies): the warning names the CURRENT holder, not the first one
+#   W26 the lock scan CRASHES (an undecodable lock table, not an unreadable one): writer "unknown",
+#       the line says "the lock scan itself failed (exit 1)", never "none"
+#   W27 a collection that registers the project ONLY under a symlink spelling: its collection lock
+#       (`lumen clean`) IS a writer (registration is compared by realpath)
+#   W28 LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true (anything but exactly 1) does NOT bypass: it waits
+#   W29 the test seam is labelled and fenced: a regular file prints ONE "TEST SEAM" line and
+#       --dry-run reports lock_table; the default reports "/proc/locks"; a FIFO and /dev/null are
+#       refused with exit 2 at once
+#   W30 a lock-table line whose device part differs but whose inode matches (overlayfs, btrfs) IS a
+#       writer and the warning says "matched by inode only"
+#
+# The test seam LUMEN_MCP_TEST_LOCK_TABLE (a regular file read instead of /proc/locks) is used only by
+# W21, W22, W26, W29 and W30; every other case reads the real /proc/locks.
 #
 # ── How the fixtures work ───────────────────────────────────────────────
 # Lock holders are python3 processes that call flock(2) on the exact lock file name Lumen v0.0.42
@@ -83,7 +102,7 @@ bad() { CASES=$((CASES + 1)); FAILED=$((FAILED + 1)); echo "W$1 FAIL ${2:-}"; }
 # ---- fixtures ----------------------------------------------------------------------------------
 export XDG_DATA_HOME="$SCRATCH/xdg"
 L="$XDG_DATA_HOME/lumen"
-mkdir -p "$L/c1" "$L/c2" "$L/c3" "$SCRATCH/proj" "$SCRATCH/other" "$SCRATCH/bin" "$SCRATCH/wd"
+mkdir -p "$L/c1" "$L/c2" "$L/c3" "$L/c4" "$SCRATCH/proj" "$SCRATCH/other" "$SCRATCH/bin" "$SCRATCH/wd"
 PROJ="$(cd "$SCRATCH/proj" && pwd -P)"; OTHER="$(cd "$SCRATCH/other" && pwd -P)"
 mkdb() { # $1 db path, $2.. registered roots
     python3 -I - "$@" <<'PY'
@@ -98,6 +117,7 @@ ln -s "$PROJ" "$SCRATCH/plink"; PLINK="$SCRATCH/plink"
 mkdb "$L/c1/index.db" "$PROJ" "$OTHER" "$PLINK"   # shared collection: several roots, one a symlink spelling
 mkdb "$L/c2/index.db" "$OTHER"           # second collection, PROJ not (yet) registered
 mkdb "$L/c3/index.db" "$OTHER"           # unrelated collection
+mkdb "$L/c4/index.db" "$PLINK"           # registers this project ONLY under its symlink spelling
 h16() { printf '%s' "$1" | sha256sum | cut -c1-16; }
 PLOCK1="$L/c1/index.db.project-$(h16 "$PROJ").lock"
 PLOCK2="$L/c2/index.db.project-$(h16 "$PROJ").lock"
@@ -105,6 +125,7 @@ OLOCK1="$L/c1/index.db.project-$(h16 "$OTHER").lock"
 CLOCK1="$L/c1/index.db.lock"
 SLOCK1="$L/c1/index.db.project-$(h16 "$PLINK").lock"
 CLOCK3="$L/c3/index.db.lock"
+CLOCK4="$L/c4/index.db.lock"
 BIN="$SCRATCH/bin/lumen"; cp "$(command -v bash)" "$BIN"; chmod +x "$BIN"
 export LUMEN_BIN="$BIN"
 printf 'sleep 60 & wait\n' > "$SCRATCH/wd/index"
@@ -114,7 +135,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}'
 exit 0
 SRV
 EXPECT_OUT='{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}'
-unset LUMEN_MCP_ALLOW_CONCURRENT_INDEX LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL LUMEN_MCP_PROJECT
+unset LUMEN_MCP_ALLOW_CONCURRENT_INDEX LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL LUMEN_MCP_PROJECT LUMEN_MCP_TEST_LOCK_TABLE
 
 HOLDER='import fcntl, os, sys, time
 p, mode, secs, ready = sys.argv[1:5]
@@ -150,10 +171,11 @@ for line in open("/proc/locks"):
 sys.exit(1)
 PY
 }
-run_wrap() { # serve once; sets RC OUT ERR EL. $1 = client timeout seconds (default 60)
-    local t0=$SECONDS
+now_ms() { local t="$EPOCHREALTIME"; echo $(( ${t%.*} * 1000 + 10#${t#*.} / 1000 )); }
+run_wrap() { # serve once; sets RC OUT ERR EL (whole seconds) MS (milliseconds). $1 = client timeout s
+    local t0=$SECONDS m0; m0="$(now_ms)"
     echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | (cd "$SCRATCH" && timeout "${1:-60}" bash "$WRAP" --project "$PROJ") >"$SCRATCH/out" 2>"$SCRATCH/err"
-    RC=$?; EL=$((SECONDS - t0)); OUT="$(cat "$SCRATCH/out")"; ERR="$(cat "$SCRATCH/err")"
+    RC=$?; EL=$((SECONDS - t0)); MS=$(( $(now_ms) - m0 )); OUT="$(cat "$SCRATCH/out")"; ERR="$(cat "$SCRATCH/err")"
 }
 served() { [ "$RC" -eq 0 ] && [ "$OUT" = "$EXPECT_OUT" ]; }   # exact: nothing but the server output
 lines()  { [ -z "$ERR" ] && echo 0 || printf '%s\n' "$ERR" | wc -l; }
@@ -197,9 +219,10 @@ quiet_case 03 "an unlocked project lock file is not a writer"
 if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     export LUMEN_MCP_WRITER_WAIT=3 LUMEN_MCP_WRITER_POLL=1
     run_wrap
-    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq "pid $HP" && [ "$EL" -ge 3 ] && [ "$EL" -lt 10 ]; then
-        ok 04 "waited ${EL}s, served, one warning naming pid $HP"
-    else bad 04 "rc=$RC el=$EL lines=$(lines) out=[$OUT] err=[$ERR]"; fi
+    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq "pid $HP" \
+       && ! printf '%s' "$ERR" | grep -q 'inode only' && [ "$MS" -ge 2000 ] && [ "$MS" -lt 4500 ]; then
+        ok 04 "waited ${MS} ms (WAIT=3), served, one warning naming pid $HP, exact match"
+    else bad 04 "rc=$RC ms=$MS lines=$(lines) out=[$OUT] err=[$ERR]"; fi
     unset LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
 else bad 04 "control needle: holder pid ${HP:-?} not seen as WRITE in /proc/locks"; fi
 killpid "$HP"
@@ -321,11 +344,11 @@ if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     if [ -z "$kids" ]; then
         bad 17 "control needle: the waiting wrapper has no child to orphan"
     else
-        kill -TERM "$XP" 2>/dev/null; wait "$XP" 2>/dev/null; sleep 0.5
+        kill -TERM "$XP" 2>/dev/null; wait "$XP" 2>/dev/null; xrc=$?; sleep 0.5
         alive=""
         for k in $kids; do kill -0 "$k" 2>/dev/null && alive="$alive $k"; done
-        if [ -z "$alive" ]; then ok 17 "no child survives SIGTERM (children were: $kids)"
-        else bad 17 "orphans after SIGTERM:$alive"; for k in $alive; do killpid "$k"; done; fi
+        if [ -z "$alive" ] && [ "$xrc" -eq 143 ]; then ok 17 "SIGTERM: exit 143, no child survives (children were: $kids)"
+        else bad 17 "after SIGTERM: exit $xrc (expected 143), orphans:${alive:- none}"; for k in $alive; do killpid "$k"; done; fi
     fi
     killpid "$XP"
 else bad 17 "control needle: holder not seen"; fi
@@ -350,32 +373,144 @@ killpid "$HP"
 
 # ---- W21 lock table unreadable at the first scan --------------------------------------------------------------------
 : > "$PLOCK1"   # a lock file must exist, otherwise the table is never read
-export LUMEN_MCP_PROC_LOCKS="$SCRATCH/no-such-locks"
+export LUMEN_MCP_TEST_LOCK_TABLE="$SCRATCH/no-such-locks"
 run_wrap
 dj="$(dry_json)"
-if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'cannot read' && [ "$EL" -lt 2 ] \
+if served && [ "$(lines)" -eq 2 ] && printf '%s' "$ERR" | grep -q 'TEST SEAM' && printf '%s' "$ERR" | grep -q 'could not be read' && [ "$EL" -lt 2 ] \
    && printf '%s' "$dj" | grep -Fq '"writer": "unknown"'; then
     ok 21 "unreadable lock table: served at once, one notice, dry-run writer unknown"
 else bad 21 "rc=$RC el=$EL lines=$(lines) out=[$OUT] err=[$ERR] dry=[$dj]"; fi
-unset LUMEN_MCP_PROC_LOCKS
+unset LUMEN_MCP_TEST_LOCK_TABLE
 
 # ---- W22 lock table becomes unreadable during the wait -----------------------------------------------------------
 LINK="$SCRATCH/locks-link"
 if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     ln -s /proc/locks "$LINK"
-    export LUMEN_MCP_PROC_LOCKS="$LINK" LUMEN_MCP_WRITER_WAIT=6 LUMEN_MCP_WRITER_POLL=1
+    export LUMEN_MCP_TEST_LOCK_TABLE="$LINK" LUMEN_MCP_WRITER_WAIT=6 LUMEN_MCP_WRITER_POLL=1
     ( sleep 1.5; rm -f -- "${LINK:?}" ) &
     RMP=$!; PIDS+=("$RMP")
     run_wrap
     wait "$RMP" 2>/dev/null
-    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'then could not read' \
+    if served && [ "$(lines)" -eq 2 ] && printf '%s' "$ERR" | grep -q 'then the writer check failed: the lock table' \
        && printf '%s' "$ERR" | grep -Fq "pid $HP" && [ "$EL" -lt 6 ]; then
         ok 22 "lock table lost during the wait: served after ${EL}s, one notice naming pid $HP"
     else bad 22 "rc=$RC el=$EL lines=$(lines) out=[$OUT] err=[$ERR]"; fi
-    unset LUMEN_MCP_PROC_LOCKS LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
+    unset LUMEN_MCP_TEST_LOCK_TABLE LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
     rm -f -- "${LINK:?}"
 else bad 22 "control needle: holder not seen"; fi
 killpid "$HP"
+
+# ---- W23 SIGINT during the wait: exit 130, no orphan sleep -----------------------------------------------------
+# A non-interactive shell starts background jobs with SIGINT ignored, and bash cannot trap a signal that
+# was ignored on entry, so the wrapper is started with SIGINT reset to its default (env --default-signal).
+if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
+    LUMEN_MCP_WRITER_WAIT=30 LUMEN_MCP_WRITER_POLL=20 env --default-signal=INT bash "$WRAP" --project "$PROJ" </dev/null >/dev/null 2>&1 &
+    XP=$!; PIDS+=("$XP"); sleep 1.5
+    kids="$(pgrep -P "$XP" 2>/dev/null | tr '\n' ' ')"
+    if [ -z "$kids" ]; then
+        bad 23 "control needle: the waiting wrapper has no child to orphan"
+    else
+        kill -INT "$XP" 2>/dev/null; wait "$XP" 2>/dev/null; xrc=$?; sleep 0.5
+        alive=""
+        for k in $kids; do kill -0 "$k" 2>/dev/null && alive="$alive $k"; done
+        if [ -z "$alive" ] && [ "$xrc" -eq 130 ]; then ok 23 "SIGINT: exit 130, no child survives (children were: $kids)"
+        else bad 23 "after SIGINT: exit $xrc (expected 130), orphans:${alive:- none}"; for k in $alive; do killpid "$k"; done; fi
+    fi
+    killpid "$XP"
+else bad 23 "control needle: holder not seen"; fi
+killpid "$HP"
+
+# ---- W24 WAIT=0: no wait at all ---------------------------------------------------------------------------------------
+if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
+    export LUMEN_MCP_WRITER_WAIT=0
+    run_wrap
+    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq 'after 0s' && [ "$MS" -lt 1000 ]; then
+        ok 24 "WAIT=0 with a writer: served in ${MS} ms, warning says 'after 0s'"
+    else bad 24 "rc=$RC ms=$MS lines=$(lines) err=[$ERR]"; fi
+    unset LUMEN_MCP_WRITER_WAIT
+else bad 24 "control needle: holder not seen"; fi
+killpid "$HP"
+
+# ---- W25 the holder changes during the wait: the warning names the CURRENT holder ------------------------------------
+if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
+    start_waiter "$PLOCK1"
+    if lock_seen "$PLOCK1" "$WP" WRITE waiter; then
+        FIRST="$HP"
+        ( sleep 1.5; kill "$FIRST" 2>/dev/null ) &
+        KP=$!; PIDS+=("$KP")
+        export LUMEN_MCP_WRITER_WAIT=4 LUMEN_MCP_WRITER_POLL=1
+        run_wrap
+        unset LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
+        wait "$KP" 2>/dev/null
+        if ! lock_seen "$PLOCK1" "$WP" WRITE holder; then
+            bad 25 "control needle: the waiter $WP did not take over the lock"
+        elif served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -Fq "WARNING: pid $WP still holds" && ! printf '%s' "$ERR" | grep -Fq "pid $FIRST "; then
+            ok 25 "holder changed $FIRST -> $WP during the wait; the warning names $WP"
+        else bad 25 "first=$FIRST current=$WP rc=$RC lines=$(lines) err=[$ERR]"; fi
+    else bad 25 "control needle: waiter line not seen in /proc/locks"; fi
+    killpid "$WP"
+else bad 25 "control needle: holder not seen"; fi
+killpid "$HP"
+
+# ---- W26 a crashed scan is "unknown", never "none" ----------------------------------------------------------------------
+: > "$PLOCK1"   # a lock file must exist, otherwise the table is never read
+printf '1: FLOCK  ADVISORY  WRITE 1 \377\376 0 EOF\n' > "$SCRATCH/bad-locks"   # not valid text: decoding raises, not OSError
+export LUMEN_MCP_TEST_LOCK_TABLE="$SCRATCH/bad-locks"
+run_wrap
+dj="$(dry_json)"
+if served && printf '%s' "$ERR" | grep -Fq 'writer check unknown: the lock scan itself failed (exit 1)' && [ "$EL" -lt 2 ] \
+   && printf '%s' "$dj" | grep -Fq '"writer": "unknown"'; then
+    ok 26 "a crashed scan reads as unknown (exit 1 named), served at once"
+else bad 26 "rc=$RC el=$EL out=[$OUT] err=[$ERR] dry=[$dj]"; fi
+unset LUMEN_MCP_TEST_LOCK_TABLE
+
+# ---- W27 collection lock of a collection that registers ONLY the symlink spelling ---------------------------------------
+if start_holder "$CLOCK4" ex 60 && lock_seen "$CLOCK4" "$HP" WRITE holder; then
+    writer_case 27 "collection lock of a collection registering only the symlink spelling is a writer" "$HP"
+else bad 27 "control needle: holder not seen"; fi
+killpid "$HP"
+
+# ---- W28 a bypass value other than exactly 1 does not bypass --------------------------------------------------------------
+if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
+    export LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
+    run_wrap
+    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && ! printf '%s' "$ERR" | grep -q 'LUMEN_MCP_ALLOW_CONCURRENT_INDEX'; then
+        ok 28 "LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true waited (no bypass)"
+    else bad 28 "rc=$RC el=$EL lines=$(lines) err=[$ERR]"; fi
+    unset LUMEN_MCP_ALLOW_CONCURRENT_INDEX LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
+else bad 28 "control needle: holder not seen"; fi
+killpid "$HP"
+
+# ---- W29 the test seam is labelled and fenced ---------------------------------------------------------------------------
+w29=""
+: > "$SCRATCH/empty-locks"
+export LUMEN_MCP_TEST_LOCK_TABLE="$SCRATCH/empty-locks"
+run_wrap
+served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'TEST SEAM' || w29="$w29 regular:rc=$RC err=[$ERR]"
+dj="$(dry_json)"
+printf '%s' "$dj" | grep -Fq "\"lock_table\": \"$SCRATCH/empty-locks\"" || w29="$w29 dry=[$dj]"
+unset LUMEN_MCP_TEST_LOCK_TABLE
+dj="$(dry_json)"
+printf '%s' "$dj" | grep -Fq '"lock_table": "/proc/locks"' || w29="$w29 default-dry=[$dj]"
+mkfifo "$SCRATCH/fifo-locks"
+for seam in "$SCRATCH/fifo-locks" /dev/null; do
+    m0="$(now_ms)"
+    e="$(LUMEN_MCP_TEST_LOCK_TABLE="$seam" timeout 10 bash "$WRAP" --project "$PROJ" </dev/null 2>&1 >/dev/null)"; rc=$?
+    ms=$(( $(now_ms) - m0 ))
+    { [ "$rc" -eq 2 ] && printf '%s' "$e" | grep -q 'regular file' && [ "$ms" -lt 3000 ]; } || w29="$w29 seam=$seam:rc=$rc,ms=$ms,err=[$e]"
+done
+if [ -z "$w29" ]; then ok 29 "seam: one TEST SEAM line, lock_table in dry-run, FIFO and /dev/null refused (exit 2)"; else bad 29 "$w29"; fi
+
+# ---- W30 inode-only match (device part differs, as on overlayfs/btrfs) --------------------------------------------------
+: > "$PLOCK1"
+ino="$(stat -c %i "$PLOCK1")"
+printf '1: FLOCK  ADVISORY  WRITE 424242 ff:ff:%s 0 EOF\n' "$ino" > "$SCRATCH/odd-dev-locks"
+export LUMEN_MCP_TEST_LOCK_TABLE="$SCRATCH/odd-dev-locks" LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
+run_wrap
+if served && [ "$(lines)" -eq 2 ] && printf '%s' "$ERR" | grep -Fq 'WARNING: pid 424242' && printf '%s' "$ERR" | grep -q 'matched by inode only'; then
+    ok 30 "device mismatch, inode match: counted as a writer, warning says 'matched by inode only'"
+else bad 30 "ino=$ino rc=$RC lines=$(lines) err=[$ERR]"; fi
+unset LUMEN_MCP_TEST_LOCK_TABLE LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
 
 echo "cases=$CASES failed=$FAILED"
 [ "$FAILED" -eq 0 ]
