@@ -58,6 +58,18 @@ REAL_CLAUDE_IN_JAIL = "/opt/claude/claude"
 TOOL_DEST_ROOT = "/opt/d20-tools"
 TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 JAIL_PATH_ENV = "/usr/local/bin:/usr/bin:/bin"
+# Round 4 (F-D): the --setenv NAMES the jail accepts, an allowlist (the harness's child env allowlist plus the names
+# it adds: the scratch config dir, the shim log, the project dir, the lumen binary).  LD_PRELOAD, BASH_ENV, PYTHON*,
+# NODE_OPTIONS and every other loader or interpreter hook are refused by construction.  HOME and TMPDIR must name a
+# dir inside the scratch.
+SETENV_ALLOW_EXACT = frozenset({"PATH", "HOME", "TMPDIR", "LANG", "LANGUAGE", "TERM", "USER", "LOGNAME", "SHELL", "TZ",
+                                "LC_ALL", "CLAUDE_CONFIG_DIR", "CC_SHIM_LOG", "CLAUDE_PROJECT_DIR", "LUMEN_BIN"})
+SETENV_ALLOW_PREFIX = ("LC_", "XDG_", "LUMEN_", "OLLAMA_", "CODEGRAPH_")
+SETENV_IN_SCRATCH = ("HOME", "TMPDIR")
+
+
+def setenv_name_allowed(name: str) -> bool:
+    return bool(name) and (name in SETENV_ALLOW_EXACT or name.startswith(SETENV_ALLOW_PREFIX))
 # native config dir names (operator decision D20): .claude-claude1..5 and the stale .claude1..5 form
 NATIVE_DIR_RE = re.compile(r"(^|/)\.claude(-claude[1-5]|[1-5])(/|$)")
 NATIVE_NAME_RE = re.compile(r"^\.claude(-claude[1-5]|[1-5])$")
@@ -388,6 +400,8 @@ def build_jail_argv(scratch: Path, project: Path, tool_binds: list[ToolBind] | t
     for k, v in {**base_env, **(env or {})}.items():
         if is_native_path(str(v)):
             raise JailError(f"env value names a native dir: {k}")
+        if not setenv_name_allowed(k):
+            raise JailError(f"env name {k!r} is not on the jail's --setenv allowlist")
         argv += ["--setenv", k, str(v)]
     cd = str(chdir or project_r)
     if is_native_path(cd):
@@ -466,6 +480,13 @@ def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, 
             if opt == "--setenv":
                 if not args[0] or is_native_path(args[1]):
                     probs.append(f"--setenv {args[0]!r}: empty name or a native value")
+                elif not setenv_name_allowed(args[0]):
+                    probs.append(f"--setenv {args[0]!r}: the name is not on the allowlist")
+                elif args[0] in SETENV_IN_SCRATCH:
+                    sc = roots.get("scratch")
+                    d = os.path.normpath(args[1])
+                    if not (sc and args[1].startswith("/") and (d == sc or d.startswith(sc.rstrip("/") + "/"))):
+                        probs.append(f"--setenv {args[0]}={args[1]!r}: not inside the scratch")
             elif opt == "--chdir":
                 seen_chdir += 1
                 d = os.path.normpath(args[0])

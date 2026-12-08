@@ -493,6 +493,13 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             "P --setenv before --clearenv": head(["--setenv", "Y", "1"]),
             "R an allowlisted bind placed after --clearenv": tail(["--ro-bind", "/usr", "/usr"]),
             "Q real claude bound although not requested": None,
+            # round 4: RY21 (the --chdir containment) and F-D (the --setenv name allowlist, HOME/TMPDIR in the scratch)
+            "S --chdir / (outside the project and the scratch, RY21)": g[:ch + 1] + ["/"] + g[ch + 2:],
+            "T --chdir to a native-named dir inside the scratch (RY21)": g[:ch + 1] + [sr + "/.claude1"] + g[ch + 2:],
+            "U --setenv LD_PRELOAD (a name not on the allowlist, F-D)": tail(["--setenv", "LD_PRELOAD", "/x.so"]),
+            "V --setenv NODE_OPTIONS (a name not on the allowlist, F-D)": tail(["--setenv", "NODE_OPTIONS", "-r x"]),
+            "W --setenv HOME outside the scratch (F-D)": tail(["--setenv", "HOME", "/tmp"]),
+            "X --setenv TMPDIR outside the scratch (F-D)": tail(["--setenv", "TMPDIR", "/var/tmp"]),
         }
         out, bad_ = [], []
         try:
@@ -508,6 +515,56 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
                 p = mod.check_argv(a, tbs, True, **kw)
             (out if p else bad_).append(name if p else f"{name} ACCEPTED")
         return not bad_, (f"refused {len(out)}/{len(cases)}" + (f"; {bad_}" if bad_ else ""))
+
+    def mount_control_needle(mod):
+        """Round 4 (RY23): the mount scan's control is MISSING when the control path is not mounted in the jail (a
+        fresh host dir); a scan that reports "found" for any control cannot tell a blind instrument from a clean one."""
+        if not hasattr(mod, "mount_scan"):
+            return False, "no mount_scan in the module"
+        cz = base / f"ctl_{secrets.token_hex(3)}"
+        cz.mkdir()
+        try:
+            j = Jailed(mod, s, PROJECT)   # one jail per scan: bwrap consumes the seccomp fd
+            try:
+                r_miss = mod.mount_scan(j.argv, j.fd, control=[str(cz)])
+            finally:
+                j.close()
+            j = Jailed(mod, s, PROJECT)
+            try:
+                r_usr = mod.mount_scan(j.argv, j.fd)
+            finally:
+                j.close()
+        finally:
+            cz.rmdir()
+        good = r_miss.get("control") == "missing" and r_usr.get("control") == "found"
+        return good, f"unmounted control={r_miss.get('control')} /usr control={r_usr.get('control')}"
+
+    def setenv_names(mod):
+        """Round 4 (F-D): every env name the harness can produce passes the jail's --setenv allowlist (read from the
+        harness source by ast, not copied), loader/interpreter hooks are refused, the builder refuses a foreign name."""
+        import ast
+        tree = ast.parse((HERE / "live_claude_matrix.py").read_text())
+        vals = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
+                    and node.targets[0].id in ("ENV_ALLOW_EXACT", "ENV_ALLOW_PREFIX"):
+                vals[node.targets[0].id] = [c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant)]
+        extra = ["CLAUDE_CONFIG_DIR", "CC_SHIM_LOG", "CLAUDE_PROJECT_DIR", "LUMEN_BIN"]
+        exact, pref = vals.get("ENV_ALLOW_EXACT", []), vals.get("ENV_ALLOW_PREFIX", [])
+        if "PATH" not in exact or not pref:
+            return False, f"harness allowlists not found (control): exact={exact[:3]} prefixes={pref}"
+        names = exact + extra + [p_ + "X" for p_ in pref]
+        refused_ok = [n for n in names if not mod.setenv_name_allowed(n)]
+        hooks = ["LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP",
+                 "GCONV_PATH", "CLAUDE_CODE_OAUTH_TOKEN"]
+        accepted_bad = [n for n in hooks if mod.setenv_name_allowed(n)]
+        try:
+            Jailed(mod, s, PROJECT, env={"LD_PRELOAD": "/x.so"}).close()
+            builder = "ACCEPTED LD_PRELOAD"
+        except mod.JailError:
+            builder = "refused"
+        good = not refused_ok and not accepted_bad and builder == "refused"
+        return good, f"harness names refused={refused_ok} hooks accepted={accepted_bad} builder={builder}"
 
     def mounts_clean(mod):
         """Round 3 (N3): the runtime mount-table scan of the real jail: no mount is the host home or an ancestor of it
@@ -883,6 +940,9 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         "argv: the whole built argv equals the test-owned expectation (round 3, N3)": argv_exact,
         "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)": allowlist_cases,
         "runtime: the jail's mount table holds no host home or ancestor, /usr control found (round 3, N3)": mounts_clean,
+        "runtime: the mount scan's control is missing for an unmounted path (round 4, RY23)": mount_control_needle,
+        "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)":
+            setenv_names,
         "runtime: the mount scan reports an injected forbidden bind and a native-named mount root (round 3, N3)":
             mounts_detect,
         "seccomp: interpreted filter over arch x nr x x32 (round 3, N4)": seccomp_matrix,
@@ -1069,6 +1129,22 @@ MUTANTS = [
      "runtime: the jail's mount table holds no host home or ancestor, /usr control found (round 3, N3)"),
     ("JM40 the forbidden ids stop at the home (no ancestors)", '            if cur == "/":\n                break',
      "            break", "mount scan: the forbidden ids cover the home and every ancestor (round 3, N3)"),
+    # ---- review round 3 survivors adopted VERBATIM (RY21, RY23) and round 4 F-D rows
+    ("RY21 the --chdir containment refusal dropped",
+     'probs.append(f"--chdir {args[0]!r} is not inside the project or the scratch")', 'pass',
+     "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("RY23 the mount scan's control found without a match", '        if k in control_ids:\n            ctl = "found"',
+     '        ctl = "found"', "runtime: the mount scan's control is missing for an unmounted path (round 4, RY23)"),
+    ("JM41 (F-D) the --setenv name allowlist dropped in check_argv", "                elif not setenv_name_allowed(args[0]):",
+     "                elif False:", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM42 (F-D) HOME/TMPDIR not required inside the scratch", "                elif args[0] in SETENV_IN_SCRATCH:",
+     "                elif False:", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM43 (F-D) the builder accepts any env name", "        if not setenv_name_allowed(k):\n            raise",
+     "        if False:\n            raise",
+     "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
+    ("JM44 (F-D) the allowlist accepts every name", "    return bool(name) and (name in SETENV_ALLOW_EXACT",
+     "    return True or (name in SETENV_ALLOW_EXACT",
+     "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
     ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
      "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",
      "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)"),
