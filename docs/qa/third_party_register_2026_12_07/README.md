@@ -22,7 +22,7 @@ The captured outputs behind every claim of the candidate register
 [`docs/third_party/upstream_fork_register.md`](../../third_party/upstream_fork_register.md) (rows TP-01 to
 TP-09, items CON-2002 to CON-2010), the round-1 RED of the reviewer's fabricated-row check, the round-2
 runs, and the round-3 RED, GREEN and mutation runs of `scripts/upstream_forks/check_upstream_fork_register.py`
-and its tests. Every upstream read was read-only (`gh api`, `git ls-remote`, `npm view`); no fork, issue,
+and its tests, and the round-4 runs in `runs_round4/`. Every upstream read was read-only (`gh api`, `git ls-remote`, `npm view`); no fork, issue,
 pull request or comment was created on any platform. The account that ran `gh` appears only as `<viewer>`.
 
 ## Item numbers
@@ -76,13 +76,20 @@ scratch paths). The scripts under [`tools/`](tools/) are the probes those comman
 ## Integrity
 
 - [`SHA256SUMS`](SHA256SUMS) lists the sha256 of every file of this directory and of `tools/`, except
-  `SHA256SUMS` itself, `runs/` and `runs_round3/`, which have their own `SHA256SUMS`. Verify with
-  `sha256sum -c SHA256SUMS` from each directory.
+  `SHA256SUMS` itself, `runs/`, `runs_round3/` and `runs_round4/`, which have their own `SHA256SUMS`.
+  Verify with `sha256sum -c SHA256SUMS` from each directory.
 - [`docs/third_party/upstream_fork_register.sha256`](../../third_party/upstream_fork_register.sha256) is the
-  citation manifest: one sha256 per evidence token the register cites (a file, a line range, a glob
-  member or a licence source). The checker recomputes every one, refuses a cited file without an entry
-  and an entry nobody cites, and also compares each cited file with every `SHA256SUMS` in its ancestor
-  directories. A changed cited file therefore fails the check wherever it lives.
+  citation manifest: one sha256 per file or line range the register cites (Evidence items, glob members,
+  licence sources, paths cited in prose, and TSV evidence paths). The checker recomputes every one,
+  refuses a cited file without an entry and an entry nothing cites, and compares each cited file with
+  every `SHA256SUMS` in its ancestor directories (names compared after removing a leading `*` and
+  normalising `./name`). A cited file that has a `SHA256SUMS` above it must be listed by at least one of
+  them.
+- What this proves, and what it does not: a cited file covered by a `SHA256SUMS` cannot be changed by
+  regenerating the manifest alone, because the checker never rewrites a `SHA256SUMS`. A cited file outside
+  every `SHA256SUMS` (for example under `docs/findings/` or `docs/jev/`) can be changed together with its
+  manifest line and still pass; for those files the manifest diff in review is the only guard. The
+  PASS-OFFLINE verdict line states this.
 
 ## Limits
 

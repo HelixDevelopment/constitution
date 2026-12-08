@@ -1,0 +1,57 @@
+# test_real_row_judged.sh — Companion Guide
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-08 |
+| Last modified | 2026-12-08T14:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Cases](#cases)
+- [Exit codes](#exit-codes)
+- [Related files](#related-files)
+
+Source: `scripts/upstream_forks/tests/test_real_row_judged.sh`.
+
+## Overview
+
+The full-suite row `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` is useful only if
+the full-suite runner reads its outcome the way the row means it. This test builds small fixture
+repositories in the row's default layout, runs the row in each, and passes the row's exit code and output
+to `judge()` loaded from `scripts/full_suite/run_full_suite.py`. It also checks that the row's closed
+SKIP code set equals the set `scripts/run_full_suite.sh` lists. It uses no network and removes its
+scratch directory on exit.
+
+## Usage
+
+```bash
+bash scripts/upstream_forks/tests/test_real_row_judged.sh
+```
+
+`ROW_UNDER_TEST`, `CHECKER_UNDER_TEST` and `JUDGE_FROM` replace the row, the checker and the runner file
+(the row mutation tool `docs/qa/third_party_register_2026_12_07/tools/row_mutations.py` uses the first).
+
+## Cases
+
+| Fixture | Row exit | Runner verdict |
+| --- | --- | --- |
+| anchor present, register clean | 0 | PASS |
+| anchor absent, register clean | 77 | SKIP `artifact_not_yet_built` |
+| anchor present, cited file changed | 1 | FAIL |
+| anchor absent, cited file changed | 1 | FAIL |
+| `Constitution.md` missing | 1 | FAIL |
+| heading present, clause (F) renamed | 1 | FAIL |
+| a tracked file equal to the path-negative needle | 1 | FAIL |
+
+## Exit codes
+
+0 every case passed; 1 at least one case failed; 2 setup failed.
+
+## Related files
+
+- Row guide: [test_real_upstream_fork_register.md](test_real_upstream_fork_register.md)
+- Checker guide: [check_upstream_fork_register.md](check_upstream_fork_register.md)

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T06:52:58Z |
+| Last modified | 2026-12-08T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -56,24 +56,37 @@ Paths given relative are taken from `--repo` (default: the git top level of the 
    database has items and lacks a fabricated id; with network, `git/git` answers and a fabricated
    repository does not. A failed control gives BLIND. The anchor is reported too; when it is absent or
    unparseable, every other check still runs (any failure there gives FAIL, otherwise BLIND).
-2. Evidence tokens: a normalised repository-relative path (no bare name, no `.` or `..` segment, no
-   absolute path, no `~` range) to a tracked file, or a glob that matches at least one tracked file; a
-   line range satisfies `1 <= start <= end <=` the file's line count.
-3. Citation manifest: one `<sha256>  <token>` line per cited file or cited line range (globs expanded,
-   the declared licence sources included). A cited token without an entry, a changed hash, a duplicate
-   entry and an entry no row cites all fail. Every `SHA256SUMS` between a cited file and the repository
-   root that lists the file must agree with it.
+2. Evidence: each `;`-separated item of an Evidence cell, taken whole, is a normalised
+   repository-relative path (no bare name, no `.` or `..` segment, no absolute path, no `~` range) to a
+   tracked file, or a glob that matches at least one tracked file; a line range satisfies
+   `1 <= start <= end <=` the file's line count. Free text and an empty item fail (no file-extension
+   pattern picks tokens out of a cell).
+   Prose: outside the Evidence cells and the "Licence sources" row, every word that starts with a
+   top-level tracked directory and holds a `/` is a citation resolved the same way (a word ending in `/`
+   must be a tracked directory); a bare word equal to the name of a tracked file in the directory of a
+   cited file fails (the generic noun SHA256SUMS excepted); every relative markdown link must reach a
+   tracked file. The register's own inputs (register, manifest, TSV, database, anchor, this script) are
+   resolved but not hashed; links are resolved but not hashed.
+3. Citation manifest: one `<sha256>  <token>` line per cited file or cited line range (globs expanded;
+   the declared licence sources, the prose citations and the TSV evidence paths included). A cited token
+   without an entry, a changed hash, a duplicate entry and an entry nothing cites all fail. Every
+   SHA256SUMS between a cited file and the repository root that lists the file (names compared after
+   removing a leading `*` and normalising `./name`) must agree with it, and a cited file with a
+   SHA256SUMS above it must be listed by at least one of them.
 4. Rows: one table header; unique row ids; the same cell count as the header; exactly one item per row,
    in the database, not shared; the item's description binds it to the row (`Register row: TP-NN in
    <register path>`), and every item bound to a row of this register has that row (a deleted or swapped
    row fails); the Reproduction cell equals `<reproduction_state>` or `<reproduction_state> (surface
    <reproduction_surface>)` and the Investigation cell equals `investigation_state`, in full.
-5. Licences: each Licence cell starts with the licence the declared "Licence sources" give for the row's
-   first upstream (an SPDX id; a `NOASSERTION` answer is classified from the recorded first lines of the
+5. Licences: the lead of each Licence cell (everything before the first `;` or `(`, so
+   `MIT OR GPL-3.0` is compared whole) equals the licence the declared "Licence sources" give for EVERY
+   github.com upstream the row names (an SPDX id; a `NOASSERTION` answer is classified from the recorded first lines of the
    LICENSE file); sources that disagree on one repository fail.
-6. TSV: the register's "Fork pins" count equals the TSV row count; each `# field <column> = <phrase>`
+6. TSV: the register's "Fork pins" count (ASCII digits, no leading zero) equals the TSV row count; each `# field <column> = <phrase>`
    line names a header column; header columns are unique; each data row's item is in the database and is
-   an item of a register row; its evidence file's sha256 matches. With the anchor: every column maps to
+   an item of a register row, and its upstream URL (trailing `/` and `.git` removed) is that register
+   row's first github.com upstream; its evidence path names one whole tracked file without a glob, its
+   sha256 matches, and the file is a cited file of the manifest. With the anchor: every column maps to
    a phrase of the clause (F) row-field list and nothing of the list is left unmapped; each vocabulary
    value is in the anchor's set (`-` allowed except for the lifecycle state); no row is `security-private`.
 7. Upstream repositories named `github.com/<owner>/<repo>` are probed with an anonymous, read-only
@@ -96,7 +109,20 @@ Paths given relative are taken from `--repo` (default: the git top level of the 
 - It proves that cited content has not changed since the manifest was recorded and that states match
   the database; it does not prove that a cited line says what the row claims. That stays a review task.
 - The manifest is written by a person after review (`--print-manifest` output); the checker never writes
-  it. A manifest updated together with a tampered file passes: the diff review is the guard there.
+  it. A manifest regenerated together with a tampered file passes unless a SHA256SUMS above that file
+  lists it (SHA256SUMS files are not regenerated by this script). For a cited file outside every
+  SHA256SUMS (for example under `docs/findings/`) the manifest diff in review is the only guard. The
+  PASS-OFFLINE verdict line says so.
+- Known survivors of the round-3 reviewer's data mutants (measured in round 4, see
+  `docs/qa/third_party_register_2026_12_07/runs_round4/reviewer_harness.txt`): N3, a TSV row whose fork
+  URL is fabricated while everything else is consistent, is caught only by the online probe (not with
+  `--offline`); N10, a cited file outside every SHA256SUMS changed together with its manifest line, and
+  N13, a row deleted together with its item binding and manifest lines, pass offline: review of the
+  manifest and database diff is the guard.
+- The TSV checks run on real data only when the TSV has rows; today it has none, so they are proven on
+  the hermetic fixture only. TSV fork URLs are probed only without `--offline`.
+- The prose rule treats a word as a citation only when its first segment is a top-level tracked
+  directory; a path written with another first segment, or split across lines, is not seen.
 - A path under a `third_party/` segment is skipped by some gates of this repository; this script lives
   in `scripts/upstream_forks/` for that reason.
 - The database is opened read-only (SQLite URI `mode=ro`). Messages show repository-relative paths.
@@ -106,5 +132,7 @@ Paths given relative are taken from `--repo` (default: the git top level of the 
 - Test: `scripts/upstream_forks/tests/test_check_upstream_fork_register.sh` ([guide](test_check_upstream_fork_register.md))
 - Real-register test: `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` ([guide](test_real_upstream_fork_register.md))
 - Citation manifest: `docs/third_party/upstream_fork_register.sha256`
-- Paired mutation evidence: `docs/qa/third_party_register_2026_12_07/checker_test_mutations.txt`
+- Paired mutation evidence (round 4): `docs/qa/third_party_register_2026_12_07/runs_round4/`
+  (`checker_mutations.txt`, `reviewer_harness.txt`, `row_mutations.txt`)
+- Row judged by the full-suite runner: `scripts/upstream_forks/tests/test_real_row_judged.sh` ([guide](test_real_row_judged.md))
 - Register: `docs/third_party/upstream_fork_register.md`; TSV: `docs/dependencies/upstream_forks.tsv`

@@ -2,7 +2,8 @@
 """binary_account_scan.py -- raw whole-word scan of the README and tracker pdf/docx exports for the delivery
 accounts (config/delivery.conf pr_reviewers, pr_assignees, pr_approvers) and the gh viewer login (env V).
 Run from the repository root: V=<login> python3 -I <this file>. Names are never printed. Controls: CON-nnn
-or "Constitution" must be found (positive), a fabricated needle must not (negative). Exit 0 always; read VERDICT.
+or "Constitution" must be found (positive), a fabricated needle must not (negative).
+Exit: 0 PASS, 1 FAIL (a hit or a failed control), 2 BLIND (no account name to scan for).
 """
 import os, re, subprocess, datetime
 print(datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -18,6 +19,9 @@ for line in open("config/delivery.conf"):
 if os.environ.get("V"): accts.add(os.environ["V"])
 accts = sorted(accts)
 print("account count=%d" % len(accts))
+if not accts:
+    print("VERDICT: BLIND (no account name to scan for)")
+    raise SystemExit(2)
 files = ["README.pdf"] + ["docs/%s.%s" % (b, e) for b in ("Issues", "Issues_Summary", "Fixed", "Fixed_Summary") for e in ("pdf", "docx")]
 def text(f):
     if f.endswith(".pdf"):
@@ -43,3 +47,4 @@ for f in files:
     where = (" near item heading(s) %s" % ",".join(item_of_hits(t, pats))) if hits else ""
     print("%-26s chars=%-7d positive_control=%-4d negative_control=%d account_hits=%d %s%s" % (f, len(t), pos, neg, hits, "ok" if ok and hits == 0 else ("BLIND" if not ok else "HIT"), where))
 print("VERDICT: %s" % ("PASS" if bad == 0 else "FAIL") + " (raw whole-word scan only; the gate's normalised and skeleton forms are not applied)")
+raise SystemExit(0 if bad == 0 else 1)

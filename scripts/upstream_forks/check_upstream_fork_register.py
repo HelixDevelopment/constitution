@@ -5,25 +5,35 @@ Purpose
   Checks the human register (docs/third_party/upstream_fork_register.md, one `| TP-NN |` row per
   third-party candidate) and the machine fork-pin register (docs/dependencies/upstream_forks.tsv)
   against their sources of truth, so neither can claim what the repository does not hold:
-    * the tracked tree: every evidence token in a register row is a normalised repo-relative path
-      (or a glob matching at least one tracked file) to a tracked file; a bare file name, a `.` or
-      `..` segment, an absolute path and an approximate (`~`) range are refused; a line range must
-      satisfy 1 <= start <= end <= number of lines;
+    * the tracked tree: every ';'-separated item of a row's Evidence cell, as a whole, is a
+      normalised repo-relative path (or a glob matching at least one tracked file) to a tracked file;
+      free text, an empty item, a bare file name, a `.` or `..` segment, an absolute path and an
+      approximate (`~`) range are refused; a line range must satisfy 1 <= start <= end <= number of
+      lines;
+    * the register's prose (every line except the Evidence cells and the 'Licence sources' row):
+      every word that starts with a top-level tracked directory and holds a '/' is a citation and
+      must resolve the same way (a word ending in '/' must be a tracked directory); a bare word equal
+      to the name of a tracked file in the directory of a cited file is refused (the generic noun
+      SHA256SUMS excepted); every relative markdown link must reach a tracked file. The register's
+      own inputs (register, manifest, TSV, database, anchor, this script) are resolved, not hashed;
     * the citation manifest (<register without .md>.sha256, or --manifest): it lists, for every cited
-      file or cited line range (globs expanded; the declared licence sources included), the sha256 of
-      the cited content. A cited token without an entry, an entry whose hash differs, a duplicate
-      entry and an entry no row cites all fail. Every SHA256SUMS in a directory between the cited file
-      and the repository root that lists the file must agree with it too;
+      file or cited line range (globs expanded; the declared licence sources, the prose citations and
+      the TSV evidence paths included), the sha256 of the cited content. A cited token without an
+      entry, an entry whose hash differs, a duplicate entry and an entry nothing cites all fail.
+      Every SHA256SUMS in a directory between the cited file and the repository root that lists the
+      file (names normalised: a leading '*' and './' removed) must agree with it, and a cited file
+      with such a SHA256SUMS above it must be listed by at least one of them;
     * the workable-items database: every row names exactly one existing item, not shared with another
       row; the item's description binds it to that row ("Register row: TP-NN in <register path>"),
       and every item bound to a row of this register has that row (a deleted or swapped row fails);
       the Reproduction cell equals `<reproduction_state>` or `<reproduction_state> (surface
       <reproduction_surface>)` exactly, and the Investigation cell equals `investigation_state`;
     * the licence sources declared in the register's "Licence sources" field: each row's Licence cell
-      starts with the licence a source gives for the row's first upstream repository (an SPDX id; a
+      lead equals the licence a source gives for EVERY github.com upstream the row names (an SPDX id; a
       NOASSERTION answer is classified from the recorded first lines of the LICENSE file);
-    * the register's "Fork pins" field equals the number of TSV data rows, and every TSV item is an
-      item of a register row;
+    * the register's "Fork pins" field (ASCII digits, no leading zero) equals the number of TSV data
+      rows; every TSV item is an item of a register row, and the TSV upstream_url of that row is the
+      register row's first github.com upstream; a TSV evidence path names one whole file (no glob);
     * the anchor text of section 11.4.305 (read at run time from --anchor): the TSV header maps every
       "Fork-register row fields, at minimum" phrase of clause (F) to exactly one column, and every
       value in a vocabulary column is a member of the clause (F) closed set that column maps to.
@@ -67,6 +77,12 @@ Exit
                         never a pass
   64 usage error
 
+Limits (stated, not closed)
+  The manifest is written by --print-manifest from the current content, so a change that rewrites a
+  cited file and regenerates the manifest in the same commit is detected only when a SHA256SUMS above
+  that file lists it (this script never writes a SHA256SUMS). Review of the manifest diff is the
+  control for the rest. Upstream existence and the TSV fork URLs are probed only without --offline.
+
 Side-effects
   none: reads files, the database (read-only URI) and `git ls-files`; network reads only.
 
@@ -82,13 +98,17 @@ import argparse
 import fnmatch
 import hashlib
 import os
+import posixpath
 import re
 import sqlite3
 import subprocess
 import sys
 
-PATH_TOKEN = re.compile(
-    r"[A-Za-z0-9_./*~-]+\.(?:md|tsv|py|err|json|sh|txt|go|ts|js|toml|yaml|yml)(?::~?[0-9]+(?:-~?[0-9]+)?)?")
+PROSE_SPLIT = re.compile(r"[\s`|(),;\[\]<>\"']+")
+LINK = re.compile(r"\]\(([^()\s]+)\)")
+RANGE_SUFFIX = re.compile(r":[0-9]+(?:-[0-9]+)?$")
+CANONICAL_COUNT = re.compile(r"^(?:0|[1-9][0-9]*)$")
+SUMS = "SHA256SUMS"
 GH_TOKEN = re.compile(r"github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
 ITEM_TOKEN = re.compile(r"\b[A-Z][A-Z0-9]+-[0-9]+\b")
 BINDING = re.compile(r"Register row:\**\s*(TP-[0-9]+)\s+in\s+`?([^\s`]+)`?")
@@ -181,21 +201,32 @@ class Tree:
         return sha256_bytes(b"".join(data.splitlines(True)[lo - 1:hi]))
 
     def sums_disagreements(self, path):
-        """Every SHA256SUMS between the file and the repo root that lists it must match it."""
-        bad = []
+        """Return (disagreeing, seen, listing): the tracked SHA256SUMS files between the file and the
+        repo root whose line for the file has another hash, all of them, and those that list it.
+        Names are normalised (a leading '*' binary marker removed, then posixpath.normpath)."""
+        bad, seen, listing = [], [], []
         whole = sha256_bytes(read_bytes(self.repo, path))
         d = os.path.dirname(path)
-        while True:
-            sums = os.path.join(d, "SHA256SUMS") if d else "SHA256SUMS"
+        if os.path.basename(path) == SUMS:  # a SHA256SUMS never lists itself: start one level up
+            d = os.path.dirname(os.path.dirname(path)) if os.path.dirname(path) else None
+        while d is not None:
+            sums = os.path.join(d, SUMS) if d else SUMS
             if sums in self.fileset and os.path.isfile(os.path.join(self.repo, sums)):
+                seen.append(sums)
                 rel = os.path.relpath(path, d) if d else path
                 for line in open(os.path.join(self.repo, sums), encoding="utf-8", errors="replace"):
                     parts = line.split()
-                    if len(parts) == 2 and parts[1].lstrip("*") == rel and parts[0] != whole:
-                        bad.append(sums)
+                    if len(parts) != 2:
+                        continue
+                    name = posixpath.normpath(parts[1][1:] if parts[1].startswith("*") else parts[1])
+                    if name == rel:
+                        listing.append(sums)
+                        if parts[0] != whole:
+                            bad.append(sums)
             if not d:
-                return bad
+                break
             d = os.path.dirname(d)
+        return bad, seen, listing
 
 
 def repo_exists(owner, name, timeout):
@@ -306,15 +337,23 @@ def check_register(args, tree, conn, report, cited):
     pins = meta_field(lines, "Fork pins")
     report(pins is not None and pins.isdigit(), "register declares 'Fork pins' as a number (got %r)" % pins
            if pins is not None else "register does not declare 'Fork pins'")
+    if pins is not None and pins.isdigit():
+        report(CANONICAL_COUNT.match(pins) is not None,
+               "register 'Fork pins' %r is written in ASCII digits without leading zeros" % pins)
     sources_cell = meta_field(lines, "Licence sources")
     sources = []
     if sources_cell is None:
         report(False, "register does not declare 'Licence sources'")
     else:
-        for tok in [t.strip() for t in sources_cell.replace("`", "").split(";") if t.strip()]:
+        for tok in [t.strip() for t in sources_cell.replace("`", "").split(";")]:
+            if not tok:
+                report(False, "'Licence sources' has an empty item")
+                continue
             units, why = tree.expand(tok)
-            report(bool(units) and units[0][2] is None, "licence source %s%s" % (tok, "" if units else " UNRESOLVED: " + why))
-            for key, path, lo, hi in units:
+            whole = bool(units) and units[0][2] is None
+            report(bool(units) and units[0][2] is None, "licence source %s%s" % (
+                tok, "" if whole else " UNRESOLVED: " + (why or "a line range (cite the whole file)")))
+            for key, path, lo, hi in (units if whole else []):
                 cited.setdefault(key, (path, lo, hi))
                 sources.append(path)
     licences = licence_map(tree, sources, report)
@@ -322,7 +361,7 @@ def check_register(args, tree, conn, report, cited):
     rows = [l for l in lines if re.match(r"^\|\s*TP-[0-9]+\s*\|", l)]
     if not rows:
         raise Blind("no TP rows parsed")
-    seen_tp, seen_item, gh, row_items = set(), set(), [], {}
+    seen_tp, seen_item, gh, row_items, row_upstream = set(), set(), [], {}, {}
     for row in rows:
         cells = split_cells(row)
         if len(cells) != len(cols):
@@ -356,7 +395,11 @@ def check_register(args, tree, conn, report, cited):
                        % (tp, item, tp, rel_register))
             else:
                 report(binds == [tp], "%s item %s is bound to %s" % (tp, item, ", ".join(binds)))
-        for tok in PATH_TOKEN.findall(cells[idx["Evidence"]]):
+        for item_text in cells[idx["Evidence"]].split(";"):
+            tok = item_text.replace("`", "").strip()
+            if not tok:
+                report(False, "%s Evidence cell has an empty item" % tp)
+                continue
             units, why = tree.expand(tok)
             report(bool(units), "%s evidence %s%s" % (tp, tok, "" if units else " UNRESOLVED: " + why))
             for key, path, lo, hi in units:
@@ -365,16 +408,19 @@ def check_register(args, tree, conn, report, cited):
         for owner, name in ups:
             gh.append((tp, owner, name))
         lic_cell = cells[idx["Licence"]].replace("`", "")
-        got_lic = (re.split(r"[\s;(]+", lic_cell) + [""])[0]
+        got_lic = re.split(r"[;(]", lic_cell, maxsplit=1)[0].strip()  # the whole lead, not its first word
         if not ups:
             report(False, "%s names no github.com upstream, so its licence cannot be checked" % tp)
         else:
-            repo = "%s/%s" % (ups[0][0], ups[0][1].rstrip(".,);"))
-            if repo not in licences:
-                report(False, "%s no licence source names %s" % (tp, repo))
-            else:
-                report(got_lic == licences[repo], "%s licence %r == licence source %r for %s"
-                       % (tp, got_lic, licences[repo], repo))
+            row_upstream[item] = "https://github.com/%s/%s" % (ups[0][0], ups[0][1].rstrip(".,);"))
+            # every upstream the row names is checked, not only the first (round-4 N15)
+            for owner, name in ups:
+                repo = "%s/%s" % (owner, name.rstrip(".,);"))
+                if repo not in licences:
+                    report(False, "%s no licence source names %s" % (tp, repo))
+                else:
+                    report(got_lic == licences[repo], "%s licence %r == licence source %r for %s"
+                           % (tp, got_lic, licences[repo], repo))
 
     # completeness: every item bound to a row of this register has that row, with that item
     bound = {}
@@ -385,10 +431,68 @@ def check_register(args, tree, conn, report, cited):
     for tp, ids in sorted(bound.items()):
         report(len(ids) == 1, "%s is bound by exactly one item (%s)" % (tp, ", ".join(ids)))
         report(tp in row_items, "%s is missing from the register although %s is bound to it" % (tp, ", ".join(ids)))
-    return len(rows), gh, (int(pins) if pins and pins.isdigit() else None), set(row_items.values())
+    check_prose(args, tree, lines, idx, report, cited)
+    return (len(rows), gh, (int(pins) if pins and CANONICAL_COUNT.match(pins) else None),
+            set(row_items.values()), row_upstream)
+
+
+def check_prose(args, tree, lines, idx, report, cited):
+    """Citations outside the Evidence cells: repository paths, bare file names and relative links."""
+    rel_register = os.path.relpath(args.register, args.repo)
+    inputs = {os.path.relpath(getattr(args, n), args.repo) for n in ("register", "manifest", "tsv", "db", "anchor")}
+    inputs.add(os.path.relpath(os.path.abspath(__file__), args.repo))
+    tops = {f.split("/", 1)[0] for f in tree.files if "/" in f}
+    text = []
+    for line in lines:
+        if re.match(r"^\|\s*Licence sources\s*\|", line):
+            continue  # checked as licence sources
+        if re.match(r"^\|\s*TP-[0-9]+\s*\|", line):
+            cells = split_cells(line)
+            if len(cells) > idx["Evidence"]:
+                cells[idx["Evidence"]] = ""  # checked as evidence
+            line = " | ".join(cells)
+        text.append(line)
+    text = "\n".join(text)
+    for link in LINK.findall(text):
+        if re.match(r"^[a-z][a-z0-9+.-]*:", link) or link.startswith("#"):
+            continue
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(rel_register), link.split("#", 1)[0]))
+        found = target in tree.fileset
+        report(found, "link %s %s" % (link, ("resolves to " + target) if found else
+                                      "does not resolve to a tracked file"))
+    words = [w.rstrip(".:") for w in PROSE_SPLIT.split(text) if w]
+    seen = set()
+    for word in words:
+        if "/" not in word or word.split("/", 1)[0] not in tops or word in seen:
+            continue
+        seen.add(word)
+        if word.endswith("/"):
+            ok = all(seg not in ("", ".", "..") for seg in word[:-1].split("/")) and any(
+                f.startswith(word) for f in tree.files)
+            report(ok, "prose directory %s %s" % (word, "is tracked" if ok else "is not a tracked directory"))
+            continue
+        if RANGE_SUFFIX.sub("", word) in inputs:
+            ok = RANGE_SUFFIX.sub("", word) in tree.fileset
+            report(ok, "prose input %s %s" % (word, "is tracked" if ok else "UNRESOLVED: not a tracked file"))
+            continue
+        units, why = tree.expand(word)
+        report(bool(units), "prose citation %s%s" % (word, "" if units else " UNRESOLVED: " + why))
+        for key, path, lo, hi in units:
+            cited.setdefault(key, (path, lo, hi))
+    dirs = {os.path.dirname(p) for p, _, _ in cited.values()}
+    names = {os.path.basename(f) for f in tree.files if os.path.dirname(f) in dirs} - {SUMS}
+    for word in sorted({RANGE_SUFFIX.sub("", w) for w in words if "/" not in w}):
+        if word in names:
+            report(False, "bare file name in prose: %s (cite the repo-relative path)" % word)
 
 
 def check_manifest(args, tree, cited, report):
+    for path in sorted({p for p, _, _ in cited.values()}):
+        bad, seen, listing = tree.sums_disagreements(path)
+        for sums in bad:
+            report(False, "%s sha256 differs from %s" % (path, sums))
+        if seen and not listing:
+            report(False, "%s is not listed by %s (a SHA256SUMS above it)" % (path, ", ".join(seen)))
     if not os.path.isfile(args.manifest):
         report(False, "citation manifest not found: %s" % os.path.relpath(args.manifest, args.repo))
         return
@@ -412,12 +516,9 @@ def check_manifest(args, tree, cited, report):
             key, "matches" if got == entries[key] else "differs from"))
     for key in sorted(set(entries) - set(cited)):
         report(False, "citation manifest entry %s is not cited by the register" % key)
-    for path in sorted({p for p, _, _ in cited.values()}):
-        for sums in tree.sums_disagreements(path):
-            report(False, "%s sha256 differs from %s" % (path, sums))
 
 
-def check_tsv(args, tree, conn, vocab, sentence, report, register_items):
+def check_tsv(args, tree, conn, vocab, sentence, report, register_items, row_upstream, cited, gh):
     raw = open(args.tsv, encoding="utf-8").read().split("\n")
     fieldmap = {}
     for l in raw:
@@ -450,6 +551,7 @@ def check_tsv(args, tree, conn, vocab, sentence, report, register_items):
     path_col = next((c for c, p in fieldmap.items() if p == "the evidence path"), None)
     sum_col = next((c for c, p in fieldmap.items() if p.startswith("its sha256")), None)
     life_col = next((c for c, p in fieldmap.items() if p == "lifecycle state"), None)
+    up_col = next((c for c, p in fieldmap.items() if p == "upstream URL"), None)
     for n, l in enumerate(body[1:], start=1):
         cells = l.split("\t")
         if len(cells) != len(header):
@@ -467,10 +569,22 @@ def check_tsv(args, tree, conn, vocab, sentence, report, register_items):
             hit = conn.execute("select 1 from items where atm_id=?", (row[item_col],)).fetchone()
             report(hit is not None, "TSV row %d item %s in database" % (n, row[item_col]))
             report(row[item_col] in register_items, "TSV row %d item %s is an item of a register row" % (n, row[item_col]))
+            if up_col in row and row[item_col] in row_upstream:
+                got_up = re.sub(r"(?:\.git)?/*$", "", row[up_col])
+                want_up = row_upstream[row[item_col]]
+                report(got_up == want_up, "TSV row %d upstream_url %r == register row upstream %r for %s"
+                       % (n, row[up_col], want_up, row[item_col]))
+        if up_col in row:
+            for owner, name in GH_TOKEN.findall(row[up_col]):
+                gh.append(("TSV row %d" % n, owner, re.sub(r"\.git$", "", name)))
         if path_col in row and row[path_col] != EMPTY:
             units, why = tree.expand(row[path_col])
             ok = bool(units) and units[0][2] is None and len(units) == 1
-            report(ok, "TSV row %d evidence %s%s" % (n, row[path_col], "" if ok else " UNRESOLVED: " + (why or "not one whole file")))
+            ok = ok and (len(units) != 1 or units[0][0] == row[path_col])  # one file named without a glob
+            report(ok, "TSV row %d evidence %s%s" % (n, row[path_col], "" if ok else " UNRESOLVED: " + (
+                why or "not one whole file named without a glob")))
+            if ok:
+                cited.setdefault(units[0][0], (units[0][1], None, None))
             if ok and sum_col in row:
                 got = tree.content_sha(units[0][1], None, None)
                 report(row[sum_col] == got, "TSV row %d evidence sha256 matches the file" % n)
@@ -557,13 +671,13 @@ def main():
         if vocab is not None and not args.print_manifest:
             print("ANCHOR  vocabularies: " + "; ".join("%s=%d" % (k, len(v)) for k, v in sorted(vocab.items())))
         cited = {}
-        n_rows, gh, pins, register_items = check_register(args, tree, conn, report, cited)
+        n_rows, gh, pins, register_items, row_upstream = check_register(args, tree, conn, report, cited)
+        n_tsv = check_tsv(args, tree, conn, vocab, sentence, report, register_items, row_upstream, cited, gh)
         if args.print_manifest:
             for key, (path, lo, hi) in sorted(cited.items()):
                 print("%s  %s" % (tree.content_sha(path, lo, hi), key))
             return 0
         check_manifest(args, tree, cited, report)
-        n_tsv = check_tsv(args, tree, conn, vocab, sentence, report, register_items)
         if pins is not None:
             report(pins == n_tsv, "register declares %d fork pins, the TSV has %d" % (pins, n_tsv))
     except Blind as exc:
@@ -592,7 +706,8 @@ def main():
         print("VERDICT: BLIND (%d upstream probes timed out; %s)" % (timeouts, summary))
         return 2
     if args.offline:
-        print("VERDICT: PASS-OFFLINE (%s; upstream reachability NOT checked)" % summary)
+        print("VERDICT: PASS-OFFLINE (%s; upstream reachability NOT checked; a cited file outside every "
+              "SHA256SUMS can be rewritten together with its manifest line, see Limits)" % summary)
         return 3
     print("VERDICT: PASS (%s)" % summary)
     return 0

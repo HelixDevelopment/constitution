@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T07:08:00Z |
+| Last modified | 2026-12-08T15:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -37,7 +37,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 
 ## Cases
 
-52 cases:
+93 cases:
 
 - Golden fixture: PASS-OFFLINE (exit 3, never 0), with the path and anchor controls reported.
 - The round-1 reviewer's mutant: a fabricated row with a fabricated item and evidence path (exit 1).
@@ -60,6 +60,20 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
   vocabulary in an unknown grammar (BLIND); a value only a later anchor version defines is refused by the
   older one (exit 1) and accepted by the newer shape (exit 3).
 - Missing database (BLIND, exit 2).
+- The round-3 reviewer's code mutants (K1-K21 where a fixture case was missing): a binding to another
+  register, two items bound to one row, a NOASSERTION licence classified from its LICENSE text, two
+  disagreeing licence sources, ranges starting at line 0 or ending one line past the end, an untracked or
+  malformed manifest, a duplicate TSV field line, a one-member or duplicated anchor vocabulary (BLIND), a
+  TSV evidence glob (many or one match), a non-github upstream, undeclared or ranged licence sources (a ranged source is not read as a source, K19b), a
+  subdirectory file tampered with the manifest regenerated, a tracked file missing from the work tree.
+- The round-3 reviewer's data mutants N3b-N15 and the round-4 class "every cited token, whole": fabricated
+  `.log`, `.csv` and extended-name evidence items, free text and empty items in an Evidence cell, a
+  tampered file whose `SHA256SUMS` line was dropped or written as `./name` or `*name` with the manifest
+  regenerated, a TSV upstream that is not its row's upstream, a TSV evidence file without a manifest
+  entry, a fork-pin count with a leading zero, a dual licence cell, prose citations (a changed file, a
+  fabricated path with and without backticks, a bare file name, a fabricated directory, a dead relative
+  link), a second fabricated upstream in a row (N15), an empty licence-source item, and a golden-FALSE
+  case: a `SHA256SUMS` cited in prose is hashed and passes (exit 3).
 
 ## Exit codes
 
@@ -68,6 +82,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 ## Related files
 
 - Checker guide: [check_upstream_fork_register.md](check_upstream_fork_register.md)
-- Paired mutation run: `docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py` and its output
-  `docs/qa/third_party_register_2026_12_07/checker_test_mutations.txt` (each checker mutant must make
-  this test fail).
+- Paired mutation run: `docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py` and its
+  round-4 output `docs/qa/third_party_register_2026_12_07/runs_round4/checker_mutations.txt` (each checker
+  mutant must make this test fail). RED and GREEN of round 4: `runs_round4/red_hermetic_test_vs_round3_checker.txt`,
+  `runs_round4/red_n15_hermetic_test_vs_round4_checker_before_n15.txt`, `runs_round4/green_hermetic_test.txt`.
