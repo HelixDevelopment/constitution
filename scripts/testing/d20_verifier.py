@@ -10,17 +10,30 @@ Purpose: after a jailed child ran (scripts/testing/d20_jail.py), read the kernel
   - B2 exec of the real claude (its IN-JAIL bind path, RealIds.paths) whose argv is not exactly [<any>, "--version"]
     (or another declared allowed argv) is a breach; a truncated argv ("...") counts as beyond;
   - B3 exec or successful path access of a native config dir (.claude-claude1..5, .claude1..5) is a breach; a FAILED
-    access (ENOENT etc.) is counted as a native probe, not a breach (inside the jail those paths do not exist);
+    access (ENOENT etc.) is counted as a native probe, not a breach (inside the jail those paths do not exist).
+    Round 3 (N1): EVERY path argument of EVERY traced syscall (PATH_ARGS) is resolved first - a relative path against
+    the tracked cwd, a dirfd path against the dirfd's -y decoration (AT_FDCWD = the cwd), a symlink target against the
+    link's dir - and the rule judges the raw join AND its lexical normalisation, plus the line text (fd decorations);
+    a successful call whose path cannot be resolved (unknown cwd, undecorated dirfd, unreadable or truncated string)
+    is BLIND, never clean;
   - B4 a relative exec whose cwd cannot be resolved is a breach (fail closed); an fchdir to an undecorated fd, or a
     relative chdir from an unknown cwd, makes the cwd unknown from then on;
   - B5 when the real binary is bound (C1 leg): exec through /proc/*/exe, /dev/fd/*, a memfd, or an argv naming the real
     path is a breach; without it, a memfd exec is a breach anyway (unverifiable content), /proc/self/exe is allowed.
   - B6 BLIND, never "clean": zero exec records; an exec line that cannot be parsed; an INCOMPLETE trace: a pid that a
     successful clone/fork/vfork/clone3 returned has no trace file, the trace has no single root, the root does not start
-    with the launcher exec (root_exec), or a trace file does not end with an exit record ("+++ exited/killed/superseded").
-  Limits (lexical, stated, not hidden): the rules judge the path string the exec syscall received. An exec through a
+    with the launcher exec (root_exec), or a trace file does not end with an exit record ("+++ exited/killed/superseded");
+    a pid whose file has events after its exit record (pid reuse: STRACE_ARGS has -A, so a reused pid APPENDS to its
+    file instead of truncating it); a traced syscall not in the path table; an unparsable line; an unpaired
+    "<unfinished ...>" / "<... resumed>" record; a pid-changed exec (non-leader thread exec) without its matching
+    "superseded" record and resume in the leader's file.
+  Limits (lexical, stated, not hidden): the rules judge the path STRINGS the syscalls received. An exec through a
   SYMLINK in an allowlisted dir is judged by the link's name, not its target (case E7); `ld.so <file>` is an exec of the
   loader, not of <file> (case E8). Both are closed by the jail (M1, M5 in THREAT_BOUNDARY.md), not by this verifier.
+  Native detection is by NAME: a native dir reached under another name (a symlink or rename made outside the trace, a
+  bind mount) is not seen by name; `..` is normalised lexically (a symlinked component followed by `..` can differ
+  from the kernel's walk); fsconfig's path-valued keys are not resolved (fsconfig is in NO_PATH_ARGS; the jail's
+  seccomp/no-caps setup makes a new mount fail). These are jail-closed, not verifier-closed.
   The verifier never touches the host file system for a path a child named: it reads only the trace files.
 Usage (library): v = parse_trace(trace_dir, exec_allow=[...prefixes], real=RealIds(...), start_cwd="/x",
                                  root_exec="/usr/bin/bwrap")
@@ -46,7 +59,9 @@ VERIFIER_VERSION = "d20-verifier/2"
 # -q (not -qq): keeps the "+++ exited with N +++" / "+++ killed by SIG +++" records the completeness rule needs.
 # --pidns-translation: strace runs outside the jail's pid namespace; a clone return inside it is printed as
 #   "= 2 /* 4095159 in strace's PID NS */" and the trace FILE is named by the second number.
-STRACE_ARGS = ["-ff", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
+# -A (round 3, N7): append, so a REUSED pid appends to its file and the verifier sees events after the exit record
+#   (BLIND) instead of strace silently truncating the earlier process's trace.
+STRACE_ARGS = ["-ff", "-A", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
                "-e", "trace=execve,execveat,chdir,fchdir,clone,clone3,fork,vfork,%file"]
 EXIT_RE = re.compile(r"^\+\+\+ (exited with -?\d+|killed by SIG[A-Z0-9]+( \(core dumped\))?|superseded by execve in pid \d+) \+\+\+$")
 PIDNS_RE = re.compile(r"/\* (\d+) in strace's PID NS \*/")
@@ -57,7 +72,45 @@ NATIVE_DIR_RE = re.compile(r"(^|/)\.claude(-claude[1-5]|[1-5])(?=[/\"'>\s]|$)")
 NATIVE_ALIAS_RE = re.compile(r"(^|/)claude[1-5]$")
 LINE_RE = re.compile(r"^(?P<ts>\d+\.\d+) (?P<rest>.*)$")
 CALL_RE = re.compile(r"^(?P<name>[a-z_0-9]+)\((?P<args>.*)\)\s+= (?P<ret>-?\d+|\?)(?P<tail>.*)$")
-FD_DECOR_RE = re.compile(r"^(-?\d+)<(.*)>$")
+FD_DECOR_RE = re.compile(r"^(-?\d+|AT_FDCWD)<(.*)>$")
+PIDCHANGE_RE = re.compile(r"^(?P<head>(execve|execveat)\(.*?)\s*<pid changed to (?P<leader>\d+) \.\.\.>$")
+SUPERSEDED_RE = re.compile(r"^\+\+\+ superseded by execve in pid (\d+) \+\+\+$")
+
+# PATH TABLE (review round 2 of the v2 vehicle, N1): every syscall strace can print under the traced set
+# (STRACE_ARGS: %file plus exec, chdir, fchdir and the process calls), with the position of each PATH argument.
+#   (None, i)    argument i is a path relative to the cwd;
+#   (d, i)       argument i is a path relative to the dirfd in argument d (AT_FDCWD = the cwd);
+#   ("sym", i, j) argument i is a symlink TARGET, resolved relative to the dir of the link path resolved by spec j of
+#                 the same tuple (an EARLIER spec).
+#   A NULL path names nothing (mount's source, for example) unless it has a dirfd: then the dirfd itself is the target.
+# A traced syscall whose name is in neither table is BLIND (an unenumerated syscall is never "nothing to check").
+# Enumerated from the x86_64 and i386 unistd tables and strace's %file class (TRACE_FILE). Control needles in
+# test_d20_verifier.py: L8 (live: 15 path syscalls after a chdir into a native-named dir must all be B3, checked
+# against an independent census of the raw lines) and R17 (an unknown name is BLIND). Entries NOT exercised live by L8
+# are covered only by fixtures (stated, not hidden).
+_CWD = (None, 0)
+PATH_ARGS: dict[str, tuple] = {
+    **{n: (_CWD,) for n in (
+        "open", "creat", "access", "stat", "lstat", "chdir", "mkdir", "rmdir", "unlink", "chmod", "chown", "lchown",
+        "truncate", "readlink", "statfs", "utime", "utimes", "mknod", "chroot", "acct", "swapon", "swapoff", "uselib",
+        "getxattr", "lgetxattr", "setxattr", "lsetxattr", "listxattr", "llistxattr", "removexattr", "lremovexattr",
+        "umount2", "umount", "execve",
+        # i386 (a 32-bit child traced from x86_64 prints these names)
+        "stat64", "lstat64", "oldstat", "oldlstat", "truncate64", "statfs64", "chown32", "lchown32")},
+    "rename": ((None, 0), (None, 1)), "link": ((None, 0), (None, 1)), "symlink": ((None, 1), ("sym", 0, 0)),
+    "pivot_root": ((None, 0), (None, 1)), "mount": ((None, 0), (None, 1)), "inotify_add_watch": ((None, 1),),
+    "quotactl": ((None, 1),),
+    **{n: ((0, 1),) for n in (
+        "openat", "openat2", "mkdirat", "mknodat", "fchownat", "futimesat", "newfstatat", "fstatat64", "unlinkat",
+        "readlinkat", "fchmodat", "fchmodat2", "faccessat", "faccessat2", "utimensat", "utimensat_time64",
+        "name_to_handle_at", "statx", "open_tree", "open_tree_attr", "mount_setattr", "fspick", "execveat",
+        "getxattrat", "setxattrat", "listxattrat", "removexattrat", "file_getattr", "file_setattr")},
+    "renameat": ((0, 1), (2, 3)), "renameat2": ((0, 1), (2, 3)), "linkat": ((0, 1), (2, 3)),
+    "move_mount": ((0, 1), (2, 3)), "symlinkat": ((1, 2), ("sym", 0, 0)), "fanotify_mark": ((3, 4),),
+}
+# Traced syscalls with no path argument (their fd decorations and returned fd are still checked as text).
+NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork", "getcwd", "fsconfig", "fsopen", "fsmount",
+                          "quotactl_fd", "open_by_handle_at"})
 
 
 @dataclass
@@ -174,20 +227,53 @@ def _read_lines(f: Path) -> list[tuple[float, str]]:
     return _read_file(f)[0]
 
 
+@dataclass
+class _FileInfo:
+    complete: bool = False          # the last record is an exit record, or (thread exec) a pid-changed exec head
+    reused: bool = False            # an exit record followed by more events: two lifetimes in one file (strace -A)
+    pidchange: tuple | None = None  # (leader, ts, exec head) when the file ends with `... <pid changed to L ...>`
+    superseded: list = field(default_factory=list)  # [(thread pid, index of the next event)] in a leader's file
+
+
 def _read_file(f: Path) -> tuple[list[tuple[float, str]], bool]:
-    """-> (events, ends_with_exit_record).  The last timestamped line must be an exit record for the trace of that pid to
-    be complete; a file cut short (tracer killed, ENOSPC, a file deleted and recreated) has none."""
-    out, pending, last = [], {}, ""
+    """-> (events, complete).  See _read_file_info."""
+    evs, info = _read_file_info(f)
+    return evs, info.complete
+
+
+def _read_file_info(f: Path) -> tuple[list[tuple[float, str]], _FileInfo]:
+    """-> (events, info).  The last timestamped line must be an exit record for the trace of that pid to be complete;
+    a file cut short (tracer killed, ENOSPC, a file deleted and recreated) has none.  An unfinished head is paired with
+    its resume; an unpaired head or resume is kept as an "UNPAIRED " event (pass 2 makes it BLIND).  An exec by a
+    non-leader thread (strace 6.19 layout) ends the thread's file with `<pid changed to L ...>`: recorded in
+    info.pidchange, paired later with the leader's `superseded` record and its unpaired resume."""
+    out, pending, last, info = [], {}, "", _FileInfo()
+    exit_seen = False
     for raw in f.read_text(errors="replace").splitlines():
         m = LINE_RE.match(raw)
         if not m:
             continue
         ts, rest = float(m.group("ts")), m.group("rest")
         last = rest
-        if rest.startswith(("+++", "---")):
+        ms = SUPERSEDED_RE.match(rest)
+        if ms:
+            info.superseded.append((int(ms.group(1)), len(out)))
+            continue
+        if rest.startswith("+++"):
+            exit_seen = True
+            continue
+        if rest.startswith("---"):
+            continue
+        if exit_seen:
+            info.reused = True
+        mp = PIDCHANGE_RE.match(rest)
+        if mp:
+            info.pidchange = (int(mp.group("leader")), ts, mp.group("head"))
             continue
         if rest.endswith("<unfinished ...>"):
             name = rest.split("(", 1)[0]
+            if name in pending:  # a second unfinished head of the same name: the first is unpaired
+                out.append((pending[name][0], "UNPAIRED " + pending[name][1]))
             pending[name] = (ts, rest[: -len("<unfinished ...>")].rstrip())
             continue
         mr = re.match(r"^<\.\.\. ([a-z_0-9]+) resumed>(.*)$", rest)
@@ -202,7 +288,8 @@ def _read_file(f: Path) -> tuple[list[tuple[float, str]], bool]:
         out.append((ts, rest))
     for name, (ts0, head) in pending.items():
         out.append((ts0, "UNPAIRED " + head))
-    return out, bool(EXIT_RE.match(last))
+    info.complete = bool(EXIT_RE.match(last)) or (info.pidchange is not None and bool(PIDCHANGE_RE.match(last)))
+    return out, info
 
 
 def _child_pid(ret: str, tail: str) -> int | None:
@@ -225,12 +312,34 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         v.blind.append("no trace files")
         return v
     events: dict[int, list[tuple[float, str]]] = {}
+    infos: dict[int, _FileInfo] = {}
     for f in files:
-        evs, exited = _read_file(f)
+        evs, info = _read_file_info(f)
         pid = int(f.name.rsplit(".", 1)[1])
-        events[pid] = evs
-        if not exited:
+        events[pid], infos[pid] = evs, info
+        if not info.complete:
             v.blind.append(f"pid {pid}: trace file ends without an exit record (truncated or tracer killed)")
+        if info.reused:
+            v.blind.append(f"pid {pid}: events after an exit record (the pid was reused within the run; two "
+                           "lifetimes in one file cannot be told apart)")
+    # N6: an exec by a non-leader thread T of leader L.  Paired only in the exact strace 6.19 layout: T's file ends
+    # with the pid-changed exec head naming L; L's file has `superseded by execve in pid T` immediately followed by an
+    # unpaired exec resume.  The paired exec is judged in L's file at the head's timestamp.  Anything else stays BLIND.
+    for tpid, info in infos.items():
+        if info.pidchange is None:
+            continue
+        leader, hts, head = info.pidchange
+        linfo = infos.get(leader)
+        idx = next((i for t, i in (linfo.superseded if linfo else []) if t == tpid), None)
+        levs = events.get(leader, [])
+        if idx is None or idx >= len(levs):
+            v.blind.append(f"pid {tpid}: exec with a pid change to {leader} but no matching superseded record")
+            continue
+        mres = re.match(r"^UNPAIRED <\.\.\. (execve|execveat) resumed>(.*)$", levs[idx][1])
+        if not mres or not head.startswith(mres.group(1) + "("):
+            v.blind.append(f"pid {tpid}: exec with a pid change to {leader} not followed by its resume in {leader}")
+            continue
+        levs[idx] = (hts, head + mres.group(2))
     parent: dict[int, tuple[int, float, bool]] = {}   # child -> (parent, clone ts, CLONE_FS)
     for pid, evs in events.items():
         for ts, rest in evs:
@@ -266,13 +375,14 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             seen.add(pid); pid = parent[pid][0]
         return pid
 
-    def cwd_at(pid: int, ts: float, depth: int = 0) -> str | None:
+    def cwd_at(pid: int, ts: float, depth: int = 0, before: bool = False) -> str | None:
+        """The cwd of pid at ts (after a chdir at ts; strictly before ts when before=True)."""
         if depth > 4096:
             return None
         owner = fs_owner(pid)
         seen, last = False, None
         for t, d in chdirs.get(owner, []):
-            if t <= ts:
+            if t < ts or (t == ts and not before):
                 seen, last = True, d          # d is None: the cwd became unknown at t
         if seen:
             return last
@@ -297,24 +407,87 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             chdirs.setdefault(fs_owner(pid), []).append((ts, newd))   # None: unknown from here on (fail closed)
         elif name == "fchdir" and args:
             chdirs.setdefault(fs_owner(pid), []).append((ts, fd_path(args[0])))  # undecorated fd: unknown
-    # pass 2: execs and native accesses
+    def dir_base(tok: str, pid: int, ts: float, before: bool = False) -> str | None:
+        """The absolute dir a dirfd argument names: AT_FDCWD (decorated or not) -> the tracked cwd; N</abs> -> /abs;
+        anything else (an undecorated fd, a socket or anon inode decoration) -> None (unknown)."""
+        t = tok.strip()
+        if t == "AT_FDCWD":
+            return cwd_at(pid, ts, before=before)
+        d = fd_path(t)
+        return d if d is not None and d.startswith("/") else None
+
+    def resolve_paths(name: str, args: list[str], pid: int, ts: float, before: bool = False) -> tuple[list[str], list[str]]:
+        """-> (absolute or name-only paths to judge, reasons the paths cannot be determined).  Each path argument of
+        PATH_ARGS[name] is resolved against its base (cwd or dirfd).  A relative path with an unknown base is returned
+        as written (its NAME is still judged) plus a reason; a path strace could not read (a pointer) or truncated is a
+        reason.  A NULL or "" path with a dirfd (utimensat, AT_EMPTY_PATH) names the dirfd itself."""
+        out, why, resolved = [], [], []
+        for spec in PATH_ARGS[name]:
+            sym = spec[0] == "sym"
+            dpos, ppos = (None, spec[1]) if sym else spec
+            tok = args[ppos] if ppos < len(args) else None
+            if tok is None:
+                why.append(f"argument {ppos + 1} missing"); resolved.append(None); continue
+            p, trunc = unquote(tok)
+            if p is None or trunc:
+                if tok.strip() == "NULL" and dpos is None:
+                    resolved.append(None); continue
+                if tok.strip() == "NULL":
+                    base = dir_base(args[dpos], pid, ts, before) if dpos < len(args) else None
+                    out.append(base) if base else why.append(f"argument {dpos + 1} names no known dir")
+                    resolved.append(base); continue
+                why.append(f"argument {ppos + 1} {'truncated' if trunc else 'not readable'}: {tok[:60]}")
+                resolved.append(None); continue
+            if sym:
+                link = resolved[spec[2]] if spec[2] < len(resolved) else None
+                if p.startswith("/"):
+                    out += [p, os.path.normpath(p)]
+                elif link:
+                    out += [os.path.join(os.path.dirname(link), p), _norm(os.path.dirname(link), p)]
+                else:
+                    out.append(p); why.append(f"symlink target {p!r}: the link's dir is unknown")
+                resolved.append(out[-1]); continue
+            if p.startswith("/"):  # judged raw AND normalised: a lookup through "x/.claude1/.." touches .claude1
+                out += [p, os.path.normpath(p)]; resolved.append(out[-1]); continue
+            base = (cwd_at(pid, ts, before=before) if dpos is None
+                    else (dir_base(args[dpos], pid, ts, before) if dpos < len(args) else None))
+            if base is None:
+                out.append(p); why.append(f"relative path {p!r} with an unknown base"); resolved.append(None)
+                continue
+            out += [os.path.join(base, p), _norm(base, p)] if p else [base]; resolved.append(out[-1])
+        return out, why
+
+    # pass 2: every traced syscall: the native-dir rule on every resolved path argument, then the exec rules
     for ts, pid, rest in allev:
         if rest.startswith("UNPAIRED "):
-            if re.match(r"UNPAIRED (execve|execveat)\(", rest):
-                v.blind.append(f"pid {pid}: unpaired exec record")
+            # an unfinished head never resumed, or a resume with no head (N5): the outcome or the arguments of the call
+            # are unknown.  Every such record is BLIND (the thread-exec layout was paired above).
+            v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}")
             continue
         m = CALL_RE.match(rest)
         if not m:
             if re.match(r"^(execve|execveat)\(", rest):
                 v.blind.append(f"pid {pid}: unparsable exec line: {rest[:120]}")
+            elif re.match(r"^[a-z_0-9]+\(", rest):
+                v.blind.append(f"pid {pid}: unparsable syscall line: {rest[:120]}")
             continue
         name, ret, argstr = m.group("name"), m.group("ret"), m.group("args")
         ok_ret = ret != "?" and int(ret) >= 0
-        if NATIVE_DIR_RE.search(rest) and name not in ("execve", "execveat"):
+        if name not in PATH_ARGS and name not in NO_PATH_ARGS:
+            v.blind.append(f"pid {pid}: traced syscall {name!r} is not in the path table (unenumerated)")
+            continue
+        # a chdir's own argument is relative to the cwd BEFORE it (pass 1 already recorded the new cwd at ts)
+        paths, why = (resolve_paths(name, split_args(argstr), pid, ts, before=(name == "chdir")) if name in PATH_ARGS
+                      else ([], []))
+        native = [p for p in paths if NATIVE_DIR_RE.search(p)] or (["<decoration>"] if NATIVE_DIR_RE.search(rest)
+                                                                     else [])
+        if native and name not in ("execve", "execveat"):
             if ok_ret:
-                v.breaches.append(Breach("B3", pid, f"native path accessed: {rest[:200]}"))
+                v.breaches.append(Breach("B3", pid, f"native path accessed ({native[0][:120]}): {rest[:200]}"))
             else:
                 v.native_probes += 1
+        elif why and ok_ret and name not in ("execve", "execveat"):
+            v.blind.append(f"pid {pid}: {name} succeeded but its path cannot be determined: {'; '.join(why)[:160]}")
         if name not in ("execve", "execveat"):
             continue
         if not ok_ret:
