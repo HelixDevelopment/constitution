@@ -123,7 +123,9 @@
 #
 # Outputs
 #   One line per document that is not already compliant — `CREATE`, `NORMALIZE`, `REFUSE-noh1`,
-#   `EXEMPT-noh1`, `SKIP-generated`, `STALE-EXEMPT` — then a summary carrying the counts (total
+#   `EXEMPT-noh1`, `SKIP-generated`, `STALE-EXEMPT`, plus `SKIP-CORRUPT-FRONTMATTER` (a header
+#   table, ToC, bold header line or header row already inside pi's frontmatter; printed even
+#   with --quiet) and `ERROR-WRITE` (a file that could not be written) — then a summary carrying the counts (total
 #   scanned, ok, created, normalised, refused-no-h1, exempt-no-h1, stale-exempt, date-only) and
 #   the final verdict banner. `--quiet` prints only the summary. Exit code is the contract, not
 #   the wording:
@@ -134,21 +136,25 @@
 #        repair impossible (either mode), or an exemption row is STALE. Refusals and stale rows
 #        are ALWAYS non-zero — a document this script cannot repair, and a row whose justification
 #        no longer holds, are both owed work, not a pass.
+#     3  at least one document was left alone because its frontmatter already holds header
+#        content (pi_frontmatter.corrupt_frontmatter); those documents need a human, and a
+#        file is never repaired by adding a second header under the H1.
 #     2  usage error or configuration error: unknown flag, bad --timestamp, a --root that is not a
 #        directory, or an exemption list that cannot be read or has a malformed row. On a
 #        configuration error NOTHING is exempted (fail closed).
 #
 # Side-effects
-#   --apply rewrites files in place, atomically (temp file in the same directory, mode bits
-#   copied, one rename), so a reader never sees a half-written document. Text is inserted or one
-#   timestamp token is substituted; no other byte changes, and the file's final-newline state is
-#   preserved. A compliant document is never opened for write. Creates and removes one buffer
-#   plus one temp file per modified document. Every removal is `${VAR:?}`-equivalent
-#   (`os.remove` on an explicitly constructed temp path only, inside the target directory).
+#   --apply rewrites files in place through pi_frontmatter.write_guarded: it refuses any change
+#   of the frontmatter bytes or boundary and a read-only file (`ERROR-WRITE`, exit 1), and
+#   replaces atomically (temp file in the same directory, mode bits copied, one rename). Text is
+#   inserted, or one timestamp token on the header's own line is substituted (never a search of
+#   the whole text, which could hit the same text inside the frontmatter); no other byte
+#   changes. A compliant document is never opened for write. A normalised document counts as
+#   compliant, so `--apply --normalize` exits 0 when nothing else is owed.
 #
 # Dependencies
-#   python3 >= 3.11 (stdlib only: argparse, datetime — `datetime.UTC`, os, re, sys, tempfile,
-#   shutil, importlib). Measured present on this host 2026-12-04 (CPython 3.14.4). No
+#   python3 >= 3.11 (stdlib only: argparse, datetime — `datetime.UTC`, os, re, sys,
+#   importlib). Measured present on this host 2026-12-04 (CPython 3.14.4). No
 #   third-party import, so it runs on any governed consumer with a modern CPython.
 #   scripts/testing/pi_frontmatter.py beside this file (the shared frontmatter rule, loaded by
 #   path so it also works under `python3 -I`, from beside this file's REAL path); missing,
@@ -170,9 +176,7 @@ import datetime as _dt
 import importlib.util
 import os
 import re
-import shutil
 import sys
-import tempfile
 
 
 def _load_shared_rule():
@@ -187,6 +191,8 @@ def _load_shared_rule():
     tool uses for "debt remains"). Test: F34 in tests/testing/test_backfill_frontmatter.sh.
     """
     path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
+    # A run of a doc tool must not leave a __pycache__ beside the source (review round 4, N2).
+    sys.dont_write_bytecode = True
     try:
         spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
         mod = importlib.util.module_from_spec(spec)
@@ -199,6 +205,10 @@ def _load_shared_rule():
     # which the scaffold uses for "debt remains"; report it as a configuration error instead.
     bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
            if not callable(getattr(mod, n, None))]
+    bad += [n for n in ("corrupt_frontmatter", "write_guarded") if not callable(getattr(mod, n, None))]
+    if not (isinstance(getattr(mod, "GuardError", None), type)
+            and issubclass(mod.GuardError, Exception)):
+        bad.append("GuardError")
     window = getattr(mod, "HEADER_WINDOW", None)
     if not (type(window) is int and window > 0):
         bad.append("HEADER_WINDOW")
@@ -292,11 +302,24 @@ def _lines(text):
     return _pf.split_lines(text)
 
 
-def _head(text):
-    """The header window: HEADER_WINDOW lines BELOW any frontmatter."""
-    lines = _lines(text)
+def _field(lines, bold, table):
+    """(line index, match) of the first line in the header window that matches `bold`, else
+    the first that matches `table`, else (None, None). Searched line by line over the BODY
+    window only, so a match is never a line of pi's frontmatter (review round 4, I2)."""
     start, end = _pf.header_window(lines, HEADER_WINDOW)
-    return "".join(lines[start:end])
+    for rx in (bold, table):
+        for i in range(start, end):
+            m = rx.match(lines[i])
+            if m:
+                return i, m
+    return None, None
+
+
+def _body_text(text):
+    """The text below pi's frontmatter (all of it when there is none)."""
+    lines = _lines(text)
+    start = _pf.body_start(lines)
+    return "".join(lines[start:])
 
 
 def _has_h1(text):
@@ -393,9 +416,9 @@ def classify(doc):
       offset        both fields present, timestamp carries a numeric offset (fixable)
       refused-noh1  missing header AND no H1 to hang it under
     """
-    head = _head(doc.text)
-    rev = REV_BOLD.search(head) or REV_TABLE.search(head)
-    lm = LM_BOLD.search(head) or LM_TABLE.search(head)
+    lines = _lines(doc.text)
+    rev = _field(lines, REV_BOLD, REV_TABLE)[1]
+    lm = _field(lines, LM_BOLD, LM_TABLE)[1]
     has_h1 = _has_h1(doc.text)
 
     if not (rev and lm):
@@ -445,8 +468,8 @@ def insert_header(doc, timestamp):
 
 def normalise_timestamp(doc):
     """Rewrite an offset timestamp to the equivalent Z instant, instant and revision preserved."""
-    head = _head(doc.text)
-    lm = LM_BOLD.search(head) or LM_TABLE.search(head)
+    lines = _lines(doc.text)
+    idx, lm = _field(lines, LM_BOLD, LM_TABLE)
     if lm is None:
         return None
     value = lm.group(1).strip()
@@ -454,23 +477,24 @@ def normalise_timestamp(doc):
     utc = to_utc_z(token)
     if utc is None:
         return None
-    # Replace ONLY the leading token inside that one line, preserving any trailing annotation.
-    old_line = lm.group(0)
-    new_line = old_line.replace(token, utc, 1)
-    return doc.text.replace(old_line, new_line, 1)
+    # Edit ONLY that line of the body, and only the token's own position in it: a search-and-
+    # replace over the whole text would hit the same text earlier, e.g. quoted inside a
+    # frontmatter value (review round 4, I2).
+    k = lm.start(1) + lm.group(1).index(token)
+    line = lines[idx]
+    lines[idx] = line[:k] + utc + line[k + len(token):]
+    return "".join(lines)
 
 
-def write_atomic(path, text):
-    d = os.path.dirname(path) or "."
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".doc_header_scaffold.", suffix=".tmp")
+def write_document(doc, new_text):
+    """Write through the one guarded writer (pi_frontmatter.write_guarded). None on success,
+    else the reason; the document is then untouched (read-only target, or a new text that
+    would change pi's frontmatter)."""
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
-        shutil.copymode(path, tmp)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+        _pf.write_guarded(doc.path, doc.text, new_text)
+    except (_pf.GuardError, OSError) as exc:
+        return str(exc)
+    return None
 
 
 def walk_scope(root):
@@ -570,7 +594,8 @@ def main(argv):
     docs = walk_scope(args.root)
     counts = {"ok": 0, "ok-annotated": 0, "ok-date-only": 0, "missing": 0,
               "offset": 0, "refused-noh1": 0, "exempt-noh1": 0, "stale-exempt": 0,
-              "unreadable": 0, "created": 0, "normalised": 0, "generated-exempt": 0}
+              "unreadable": 0, "created": 0, "normalised": 0, "generated-exempt": 0,
+              "corrupt-frontmatter": 0, "write-error": 0}
 
     for doc in docs:
         if doc.state == "unreadable":
@@ -578,7 +603,15 @@ def main(argv):
             if not args.quiet:
                 print(f"UNREADABLE\t{doc.rel}\t{doc.detail}")
             continue
-        if GENERATED_MARKER.search(doc.text[:2000]):
+        reason = _pf.corrupt_frontmatter(_lines(doc.text))
+        if reason:
+            # The damage state of commit 318e1ec5: a header already INSIDE the frontmatter. A
+            # second header under the body H1 would hide it; a human must repair the file.
+            # Reported even with --quiet, and the run exits 3 (review round 4, I3).
+            counts["corrupt-frontmatter"] += 1
+            print(f"SKIP-CORRUPT-FRONTMATTER\t{doc.rel}\t({reason})")
+            continue
+        if GENERATED_MARKER.search(_body_text(doc.text)[:2000]):
             # The canon's remaining OUT class. Reported so the gap is visible, never silent.
             state, detail = classify(doc)
             if state in ("missing", "offset"):
@@ -609,7 +642,11 @@ def main(argv):
         if state == "missing":
             counts["missing"] += 1
             if apply_mode:
-                write_atomic(doc.path, insert_header(doc, timestamp))
+                err = write_document(doc, insert_header(doc, timestamp))
+                if err:
+                    counts["write-error"] += 1
+                    print(f"ERROR-WRITE\t{doc.rel}\t{err}")
+                    continue
                 counts["created"] += 1
                 if not args.quiet:
                     print(f"CREATE\t{doc.rel}\tRevision 1, {timestamp}")
@@ -627,7 +664,11 @@ def main(argv):
                     if not args.quiet:
                         print(f"UNPARSEABLE-OFFSET\t{doc.rel}\t{detail}")
                     continue
-                write_atomic(doc.path, new_text)
+                err = write_document(doc, new_text)
+                if err:
+                    counts["write-error"] += 1
+                    print(f"ERROR-WRITE\t{doc.rel}\t{err}")
+                    continue
                 counts["normalised"] += 1
                 if not args.quiet:
                     print(f"NORMALIZE\t{doc.rel}\t{detail} -> {to_utc_z(detail)}")
@@ -651,13 +692,15 @@ def main(argv):
     # tests/test_doc_header_scaffold.sh T1c before the fix; `--check` accounting is unchanged.
     if apply_mode:
         counts["missing"] -= counts["created"]
+        # Same for a timestamp this run normalised: it is no longer an offset (review round 4, M1).
+        counts["offset"] -= counts["normalised"]
 
     total = len(docs)
     compliant = counts["ok"] + counts["ok-annotated"] + counts["ok-date-only"]
     # In an --apply run the headers this run wrote ARE compliant at the end of the run; without
     # this the same-run summary undercounts compliance by `created` and disagrees with the very
     # next --check over the tree it just repaired. Reporting only ("created" still names them).
-    compliant += counts["created"]
+    compliant += counts["created"] + counts["normalised"]
     debt = (counts["missing"] + counts["offset"] + counts["refused-noh1"]
             + counts["unreadable"] + counts["stale-exempt"])
     print(
@@ -668,8 +711,15 @@ def main(argv):
         f"refused-noh1={counts['refused-noh1']} exempt-noh1={counts['exempt-noh1']} "
         f"stale-exempt={counts['stale-exempt']} unreadable={counts['unreadable']} "
         f"generated-exempt={counts['generated-exempt']} "
-        f"created={counts['created']} normalised={counts['normalised']}"
+        f"created={counts['created']} normalised={counts['normalised']} "
+        f"corrupt-frontmatter={counts['corrupt-frontmatter']} write-error={counts['write-error']}"
     )
+
+    if counts["corrupt-frontmatter"]:
+        # Exit 3 wins over 1, as in backfill_md_metadata.py: the listed files need a human.
+        print(f"VERDICT: FAIL ({counts['corrupt-frontmatter']} document(s) with a header INSIDE "
+              "the frontmatter, listed above as SKIP-CORRUPT-FRONTMATTER; exit 3)")
+        return 3
 
     if debt:
         print(f"VERDICT: FAIL (§11.4.44 debt remains: {debt} document(s))")

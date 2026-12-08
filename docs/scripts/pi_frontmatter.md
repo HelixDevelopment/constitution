@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T08:31:23Z |
+| Last modified | 2026-12-08T10:35:51Z |
 | Status | active |
 
 ## Table of contents
@@ -59,15 +59,28 @@ The header window (`HEADER_WINDOW = 40`) is counted from the first line after th
 | `scripts/testing/doc_header_scaffold.py` | loads the module by path; reads files with universal newlines |
 | `scripts/testing/doc_revision_bump.sh` | cannot import Python; carries steps 1, 3, 4 and 5 in its marked `PI_FM_AWK` block and refuses any file with a CR not followed by a LF (`pi_bare_cr`) instead of implementing step 2 |
 
-Functions: `split_lines(text)`, `frontmatter_end(lines)` (0-based closing line, 0 when none),
-`body_start(lines)`, `header_window(lines, window=HEADER_WINDOW)`.
+Functions:
+
+- `split_lines(text)`, `frontmatter_end(lines)` (0-based closing line, 0 when none),
+  `body_start(lines)`, `header_window(lines, window=HEADER_WINDOW)`: the boundary rule;
+- `corrupt_frontmatter(lines)`: a reason string when a `| Field | Value |` row, a
+  `## Table of contents` heading (any case, any indentation), or a bold `**Revision:**` /
+  `**Last modified:**` line or a `| Revision |` / `| Last modified |` row at column 0 already sits
+  inside the frontmatter, including on the rest of the opener line after its first four characters
+  (pi's frontmatter text starts there); `None` otherwise. Both Python tools refuse such a file
+  (exit 3, `SKIP-CORRUPT-FRONTMATTER`) instead of adding a second header under the H1;
+- `write_guarded(path, old_text, new_text)`: the one write path of both Python tools. It raises
+  `GuardError` and writes nothing when the new text would change the frontmatter lines (opener to
+  closer, BOM included) or the frontmatter boundary, or when the target is not writable; otherwise
+  it replaces the file's real path atomically (temporary file in the same directory, mode bits
+  copied, one rename).
 
 ## Usage examples
 
 Diagnostic command line (prints the 0-based closing-line index, 0 when there is no frontmatter):
 
 ```bash
-python3 scripts/testing/pi_frontmatter.py skills/demo/SKILL.md
+python3 scripts/testing/pi_frontmatter.py skills/constitution/SKILL.md
 ```
 
 As a library, the tools load it by path so it also works under `python3 -I`:
@@ -82,13 +95,16 @@ spec.loader.exec_module(mod)
 
 Both Python tools stop with exit 2 and an `ERROR: shared frontmatter rule not loadable` line
 when the file is missing, does not load (for example a `SyntaxError` or `NameError`), or lacks
-the interface (`split_lines`, `frontmatter_end`, `body_start`, `header_window`, a positive integer
-`HEADER_WINDOW`). There is no fallback copy. A file of the same name planted beside a symlink to
+the interface (`split_lines`, `frontmatter_end`, `body_start`, `header_window`,
+`corrupt_frontmatter`, `write_guarded`, the `GuardError` class, and a positive integer
+`HEADER_WINDOW`, never `0`, a negative number or `True`). There is no fallback copy. The tools set
+`sys.dont_write_bytecode` before loading it, so no `__pycache__` appears beside the source. A file of the same name planted beside a symlink to
 a tool is not loaded: the tools use the directory of their real path.
 
 ## What it does not do
 
-- It does not read or write files (except the diagnostic command line).
+- It reads no file except in the diagnostic command line; it writes only through
+  `write_guarded`, and only the file a tool asks it to write.
 - It does not parse YAML; it only finds the block boundary.
 - It does not normalise line ends (see step 2 above).
 
@@ -104,11 +120,18 @@ a tool is not loaded: the tools use the directory of their real path.
 - F27, F28, F33: the header-window boundary in the bump, the backfill and the scaffold;
 - F31, F31b: no tool keeps a copy of the rule; the bump's one `"$PI_FM_AWK"` call site; every
   tool's `HEADER_WINDOW` equals the module's;
-- F34: the symlink-plant and broken-module loader cases;
+- F25k to F25n, F26g to F26n, F27i to F27m: corrupt frontmatter in both Python tools, the
+  `--limit` and read-only cases, `--normalize` on the header line only, and the bump's bare CR at
+  any line, CR LF, indentation, trailing text and read-only cases;
+- F31c: a static check (Python AST) that the two Python tools write only through
+  `write_guarded` and never edit by a search of the whole text;
+- F34, F34b, F34c, F34d: the symlink-plant and broken-module loader cases, each module name the
+  tools use removed in turn, bad `HEADER_WINDOW` values, and no `__pycache__` beside the source;
+- F35: `write_guarded` itself (frontmatter change refused, read-only refused, atomic replace);
 - F9: paired mutations, including the independent reviewers' mutants.
 
 ## Related scripts
 
-- `scripts/testing/backfill_md_metadata.py` (no companion guide yet)
+- [backfill_md_metadata](backfill_md_metadata.md)
 - [doc_header_scaffold](doc_header_scaffold.md)
 - [doc_revision_bump](doc_revision_bump.md)

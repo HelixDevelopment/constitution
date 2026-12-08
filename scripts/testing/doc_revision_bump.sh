@@ -228,12 +228,13 @@ split_bold() {
     SPLIT_POST="$trail"
 }
 
-# split_row <line>  -> SPLIT_PRE ('| Label |'), SPLIT_LEAD (blanks after the second pipe),
+# split_row <line>  -> SPLIT_PRE (indentation + '| Label |'), SPLIT_LEAD (blanks after the second pipe),
 #                      SPLIT_VAL (trimmed), SPLIT_TRAIL (blanks before the final pipe),
 #                      SPLIT_POST ('|' + trailing blanks). Reassembles byte-exactly.
 # Caller guarantees the row has exactly two pipes.
 split_row() {
-    local line="$1" left after_first label_cell cell lead core trail
+    local line="$1" left indent after_first label_cell cell lead core trail
+    indent="${line%%|*}"                    # blanks before the first pipe (kept, review round 4 M4)
     left="${line%|*}"                       # line minus its final pipe
     SPLIT_POST="|${line#"$left"|}"          # final pipe + any trailing blanks
     after_first="${left#*|}"                # everything after the first pipe
@@ -242,7 +243,7 @@ split_row() {
     lead="${cell%%[![:space:]]*}"
     core="${cell#"$lead"}"
     trail="${core##*[![:space:]]}"
-    SPLIT_PRE="|${label_cell}|"
+    SPLIT_PRE="${indent}|${label_cell}|"
     SPLIT_LEAD="$lead"
     SPLIT_VAL="$(trim "$cell")"
     SPLIT_TRAIL="$trail"
@@ -398,6 +399,13 @@ bump_one() {
         n_error=$((n_error+1)); return
     fi
 
+    # The writer's own guard: neither replaced line may lie inside pi's frontmatter, whatever the
+    # scan above returned (the write-path counterpart of pi_frontmatter.write_guarded).
+    if [ "$revln" -le "$fm_end" ] || [ "$modln" -le "$fm_end" ]; then
+        shout "ERROR $base: a header line ${revln}/${modln} lies inside the frontmatter (ends at line ${fm_end}) — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+
     local rev_line mod_line
     rev_line="$(sed -n "${revln}p" "$target")"
     mod_line="$(sed -n "${modln}p" "$target")"
@@ -406,7 +414,7 @@ bump_one() {
     local rev_pre rev_val rev_post new_rev_line
     if [ "$revbold" = "1" ]; then
         split_bold "$rev_line" '**Revision:**'
-        rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"
+        rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"; rev_post="$SPLIT_POST"
     else
         split_row "$rev_line"
         rev_pre="${SPLIT_PRE}${SPLIT_LEAD}"; rev_val="$SPLIT_VAL"; rev_post="${SPLIT_TRAIL}${SPLIT_POST}"
@@ -421,11 +429,9 @@ bump_one() {
         n_error=$((n_error+1)); return
     fi
     local new_rev=$((rev_val + 1))
-    if [ "$revbold" = "1" ]; then
-        new_rev_line="${rev_pre}${new_rev}"
-    else
-        new_rev_line="${rev_pre}${new_rev}${rev_post}"
-    fi
+    # rev_post keeps what follows the value: trailing blanks and, in a CRLF file, the CR (the bold
+    # form lost it before review round 4, M4; F27j / F27l pin both forms).
+    new_rev_line="${rev_pre}${new_rev}${rev_post}"
 
     # --- last modified ---------------------------------------------------------------------
     local mod_pre mod_val mod_post new_mod_line old_prefix tail shape new_prefix new_val
@@ -471,6 +477,11 @@ bump_one() {
     dir="$(dirname -- "$target")"
     if [ ! -w "$dir" ]; then
         shout "ERROR $base: directory '${dir}' is not writable — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+    # `mv -f` would replace a read-only document behind its owner's back (review round 4, M5).
+    if [ ! -w "$target" ]; then
+        shout "ERROR $base: the document is not writable — nothing written"
         n_error=$((n_error+1)); return
     fi
     repl="$(mktemp "${dir}/.doc_revision_bump.repl.XXXXXX")" || {

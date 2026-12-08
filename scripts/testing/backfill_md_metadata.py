@@ -73,8 +73,9 @@
 #   round 2, S4). Frontmatter lines are masked like fenced code: no H1, table, ToC
 #   or heading is detected inside. The header window (HEADER_WINDOW) is counted from
 #   the first body line, so a long frontmatter cannot push the table out of view
-#   (duplicate table / row). A table or ToC already INSIDE frontmatter is not stacked
-#   on: the file is left alone, its path is printed as `SKIP-CORRUPT-FRONTMATTER`
+#   (duplicate table / row). A table, ToC, bold header line or header row already
+#   INSIDE frontmatter is not stacked on (the rule is pi_frontmatter.corrupt_frontmatter,
+#   shared with the scaffold): the file is left alone, its path is printed as `SKIP-CORRUPT-FRONTMATTER`
 #   and the run exits 3. Defect repaired: a YAML `# comment` was taken as the H1 and
 #   the table + ToC were inserted inside the frontmatter, which broke 7 skills for
 #   pi (commit 318e1ec5). Test: tests/testing/test_backfill_frontmatter.sh.
@@ -110,7 +111,9 @@
 #     --dry-run       default; report every action, write nothing
 #     --apply         write the changes
 #     --refresh-toc   with --apply, also regenerate STALE existing ToCs
-#     --limit N       stop after N files that would change (bounded trial)
+#     --limit N       change at most N files (bounded trial); the later files are still
+#                     read for the corrupt-frontmatter check, so exit 3 stays honest,
+#                     and the summary names how many files were not processed
 #     --root DIR      project root (default: the directory two levels above)
 #     --quiet         summary only
 #
@@ -121,14 +124,19 @@
 # Outputs
 #   stdout: one line per file with its action, then a summary block, plus one
 #   `SKIP-CORRUPT-FRONTMATTER <path> (<reason>)` line per file left alone because a
-#   metadata table or ToC already sits inside its frontmatter (printed even with
-#   --quiet). Exit 0 when the run completed with no such file, 3 when it completed
-#   but skipped at least one corrupt-frontmatter file (the listed files need a human),
+#   metadata table, ToC or header line already sits inside its frontmatter (printed
+#   even with --quiet), and one `ERROR-WRITE <path> (<reason>)` line per file that
+#   could not be written. Exit 0 when the run completed with no such file, 3 when it
+#   completed but skipped at least one corrupt-frontmatter file (the listed files need
+#   a human), 1 when a write failed (for example a read-only file; nothing else of
+#   that file is written),
 #   2 on a configuration/environment error (not a git repository, unreadable root,
 #   pi_frontmatter.py missing, broken or incomplete beside this script's real path).
 #
 # Side-effects
-#   With `--apply` only: rewrites in-scope `*.md` files in place. Never touches
+#   With `--apply` only: rewrites in-scope `*.md` files in place, every write through
+#   pi_frontmatter.write_guarded (refuses any change of the frontmatter bytes or of its
+#   boundary, refuses a read-only file, replaces atomically). Never touches
 #   git state, never commits, never stages.
 #
 # Dependencies
@@ -160,6 +168,8 @@ def _load_shared_rule():
     because a fallback copy is exactly what drifted before.
     """
     path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
+    # A run of a doc tool must not leave a __pycache__ beside the source (review round 4, N2).
+    sys.dont_write_bytecode = True
     try:
         spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
         mod = importlib.util.module_from_spec(spec)
@@ -172,6 +182,10 @@ def _load_shared_rule():
     # which the scaffold uses for "debt remains"; report it as a configuration error instead.
     bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
            if not callable(getattr(mod, n, None))]
+    bad += [n for n in ("corrupt_frontmatter", "write_guarded") if not callable(getattr(mod, n, None))]
+    if not (isinstance(getattr(mod, "GuardError", None), type)
+            and issubclass(mod.GuardError, Exception)):
+        bad.append("GuardError")
     window = getattr(mod, "HEADER_WINDOW", None)
     if not (type(window) is int and window > 0):
         bad.append("HEADER_WINDOW")
@@ -327,22 +341,10 @@ def header_limit(lines):
 
 
 def corrupt_frontmatter(lines):
-    """A reason string when a §11.4.61 table or ToC already sits INSIDE the frontmatter.
-
-    That is the damage state of commit 318e1ec5. Stacking a second table under the
-    body H1 would hide it, so such a file is reported by path and left alone. None
-    when the frontmatter (or its absence) is clean.
-    """
-    fm_end = frontmatter_end(lines)
-    if not fm_end:
-        return None
-    for idx, line in enumerate(lines[1:fm_end], start=1):
-        text = line.strip()
-        if text == "| Field | Value |":
-            return f"metadata table inside frontmatter, line {idx + 1}"
-        if text.lower() == TOC_HEADING.lower():
-            return f"table of contents inside frontmatter, line {idx + 1}"
-    return None
+    """A reason string when a header table, header line or ToC already sits INSIDE the
+    frontmatter (the damage state of commit 318e1ec5), else None. The rule is the shared one in
+    pi_frontmatter.py, so the scaffold refuses exactly the same files (review round 4, I3)."""
+    return _pf.corrupt_frontmatter(lines)
 
 
 def fenced_mask(lines):
@@ -568,10 +570,10 @@ def headings(lines):
 
 def toc_block(heads):
     lines = [TOC_HEADING, ""]
-    for level, text in heads:
-        label = text.replace("[", r"\[").replace("]", r"\]")
+    for level, heading in heads:
+        label = heading.replace("[", r"\[").replace("]", r"\]")
         indent = "" if level == 2 else "  "
-        lines.append(f"{indent}- [{label}](#{slug(text)})")
+        lines.append(f"{indent}- [{label}](#{slug(heading)})")
     lines.append("")
     return "\n".join(lines)
 
@@ -608,14 +610,19 @@ def find_toc(lines):
     return start, end
 
 
-def process(root, rel, dates):
-    """Return (action, new_text, detail). new_text is None when nothing is written."""
+def process(root, rel, dates, seen=None):
+    """Return (action, new_text, detail). new_text is None when nothing is written.
+
+    `seen`, when given, receives the text as read: the caller hands it to the guarded writer,
+    which refuses any new text whose frontmatter differs from it."""
     path = os.path.join(root, rel)
     try:
         with open(path, "r", encoding="utf-8") as fh:
             text = fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         return "skip-unreadable", None, str(exc)
+    if seen is not None:
+        seen.append(text)
 
     lines = read_lines(text)
 
@@ -853,8 +860,17 @@ def main(argv):
     skipped_by_dir = {}
     changed = 0
     corrupt = 0
+    write_errors = 0
+    limited = 0
     for rel in files:
-        action, new_text, detail = process(root, rel, dates)
+        seen = []
+        action, new_text, detail = process(root, rel, dates, seen)
+        if limited:
+            # --limit stopped the writes, not the corrupt-frontmatter check: a later file that
+            # needs a human is still named and still sets exit 3 (review round 4, M3).
+            limited += 1
+            if action != "skip-corrupt-frontmatter":
+                continue
         counts[action] = counts.get(action, 0) + 1
         if action == "skip-corrupt-frontmatter":
             corrupt += 1
@@ -868,12 +884,13 @@ def main(argv):
                 verb = "DONE " if apply_mode else "WOULD"
                 print(f"{verb} {action:<12} {rel}")
             if apply_mode:
-                with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
-                    fh.write(new_text)
+                try:
+                    _pf.write_guarded(os.path.join(root, rel), seen[0], new_text)
+                except (_pf.GuardError, OSError) as exc:
+                    write_errors += 1
+                    print(f"ERROR-WRITE {rel} ({exc})")
             if args.limit and changed >= args.limit:
-                if not args.quiet:
-                    print(f"-- limit {args.limit} reached, stopping")
-                break
+                limited = 1
 
     print()
     print(
@@ -890,9 +907,14 @@ def main(argv):
         for name, n in sorted(skipped_by_dir.items(), key=lambda kv: -kv[1])[:10]:
             print(f"  {name:<18} {n}")
     print(f"files changed:         {changed}")
+    if limited:
+        print(f"-- limit {args.limit} reached: {limited - 1} later file(s) not processed; "
+              "corrupt-frontmatter check still run on them")
+    if write_errors:
+        print(f"write errors:          {write_errors} file(s) not written, listed above (exit 1)")
     if corrupt:
         print(f"corrupt frontmatter:   {corrupt} file(s) left alone, listed above (exit 3)")
-    return 3 if corrupt else 0
+    return 3 if corrupt else (1 if write_errors else 0)
 
 
 if __name__ == "__main__":
