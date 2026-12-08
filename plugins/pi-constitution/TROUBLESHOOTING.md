@@ -246,7 +246,7 @@ The mandate section is not referenced in `Constitution.md`, `CLAUDE.md`, or `AGE
 
 | Cause | Fix |
 | --- | --- |
-| Running from wrong directory | The project root is resolved from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (not restated here). Its declared limits (decisions D4, D5, D8 and the out-of-scope list in 5.3.1) say when a layout reports `missing`; the usual fixes are to start Pi at the project root, `git init` a non-git project, or register the constitution clone in `.gitmodules`. |
+| Running from wrong directory | The project root is resolved from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (not restated here). Its declared limits (decisions D4, D5, D8, D9, the declared safe divergences in 5.3.3 and the out-of-scope list in 5.3.1) say when a layout reports `missing`; the usual fixes are to start Pi at the project root, `git init` a non-git project, or register the constitution clone in `.gitmodules` (as `git config -f .gitmodules --get-regexp '^submodule\..*\.path$'` must list it: a `.gitmodules` file git rejects registers nothing). |
 | Submodule not initialized | `git submodule update --init submodules/constitution` |
 | File permissions | Ensure the governance files are readable: `ls -la submodules/constitution/Constitution.md` |
 | Stale submodule pointer | The parent's gitlink points to an old HEAD; run `git submodule update --remote submodules/constitution` |
