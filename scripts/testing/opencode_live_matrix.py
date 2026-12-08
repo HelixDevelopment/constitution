@@ -9,30 +9,44 @@ Each oracle is control-needled by CALLING THE SAME FUNCTION the test uses (golde
 fail); flow-based tests (OC-08, OC-10) also run a live negative control per iteration. A failing needle => BLIND.
 Records carry §11.4.289(D) identity: realpath + sha256 of the binary, version output, the pid + /proc exe
 realpath/sha256 of the answering process, AND the producing command + every OC_* override + resolved paths
-(identity.run_context). A run with ANY target-redirecting override has live_evidence=false and can never count as live evidence.
+(identity.run_context). live_evidence is DERIVED FROM THE RESOLVED TARGET (class A, structural re-scope): it is false when ANY input
+that redirects what the binary resolves differs from the account default -- an OC_* target knob, HOME != the passwd home,
+an XDG_{CONFIG,DATA,CACHE,STATE}_HOME that is not the default, any OPENCODE_* variable the binary honours (names enumerated
+from the binary's own bytes at run time, control-needled; a blind enumeration is itself a redirect), or a project config
+(opencode.json / opencode.jsonc / .opencode) in the child working directory or any ancestor. Names are recorded, never values.
 Evidence: <OC_EVID_DIR | docs/qa/opencode_live/<UTC>>/<id>.json, <id>.iterN.raw, SHA256SUMS, summary.json ({verdicts, run})
 
 Env, TARGET-redirecting (recorded, live_evidence=false): OC_BIN OC_EXPECT_VERSION OC_HOME OC_API_PATH OC_ROOT OC_SKILLS_SRC
-     OC_SKILLS_WIRED OC_EXT_FIXTURE OC_CTL_PATH OC_T10_FORCE_NEG_ENABLE OC_FORCE_NEEDLE_FAIL OC_PROC_ROOT (and any unknown OC_*)
+     OC_SKILLS_WIRED OC_EXT_FIXTURE OC_CTL_PATH OC_T10_FORCE_NEG_ENABLE OC_FORCE_NEEDLE_FAIL OC_PROC_ROOT OC_ENDPOINT_SERVER
+     (and any unknown OC_*)
 Env, SCOPE/BOUND (recorded): OC_ONLY OC_EVID_DIR OC_N_ITER(>=3) OC_TIMEOUT(>0) OC_DAEMON_GAP(>=0) OC_MCP_BOUND(>0) OC_DAEMON_OBSERVE
 
 OC-02 starts a PRIVATE `opencode serve` (random port, random password in the child env only, never logged) and polls
 `mcp list --server` until the MCP registry is non-empty, has no pending entry and two consecutive reads agree, or the bound
 expires (BLIND). The registry fills ASYNCHRONOUSLY ~2-10 s after launch (measured by the round-3 reviewer); `--standalone`
-lists once before it fills, so it is not used. Only our own process group (pgid>1 guard, §11.4.263) and our own descendants
-(ancestry + start time verified) are signalled.
+lists once before it fills, so it is not used.
+Process lifetime (class C): every child gets a fresh per-iteration token in its environment (OCMATRIX_RUN_TOKEN) and its own
+process group; after each iteration the driver kills its own groups, then sweeps every same-uid process whose environ carries
+the token (a double-forked/detached child included), re-checking start time before each signal, never pid <= 1 or itself.
+The record carries cleanup.found / reaped / remaining; remaining > 0 makes the verdict BLIND (cleanup_failed). Before the
+sweep, a canary the driver starts carrying the same token must be seen by the scan (positive control, independent of whether
+the test's own children are still alive); not seen makes the verdict BLIND (cleanup_instrument_blind). The canary is reaped
+before the sweep, so cleanup.found counts only the test's processes. A child that clears its whole environment is not found
+(honest boundary).
+OC-02C (class B) reads the response as JSON or as an SSE event stream EVENT BY EVENT until the initialize response (id 1)
+or the deadline; it parses JSON, never substring-matches, and ends a session it opened (DELETE with Mcp-Session-Id).
 OC-02F observes the operator's background DAEMON and is OPT-IN (OC_DAEMON_OBSERVE=1) because a plain `mcp list` can START
-the daemon's MCP fleet (descendants 3 -> 46 measured); it records descendant counts before/after and is BLIND on a cold start.
+the daemon's MCP fleet; it records descendant counts before/after and is BLIND on a cold start.
 Exit: 4 refused (unknown id / N_ITER<3 / non-numeric or out-of-range knob); 1 any FAIL; 2 any BLIND; 3 nothing executed (all SKIP); else 0.
 Read-only on the host opencode config.
 """
 from __future__ import annotations
-import datetime, hashlib, http.client, json, math, os, pathlib, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import datetime, hashlib, http.client, json, math, os, pathlib, pwd, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(os.environ.get("OC_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 
 TARGET_KNOBS = ("OC_BIN", "OC_EXPECT_VERSION", "OC_HOME", "OC_API_PATH", "OC_ROOT", "OC_SKILLS_SRC", "OC_SKILLS_WIRED", "OC_EXT_FIXTURE",
-                "OC_CTL_PATH", "OC_T10_FORCE_NEG_ENABLE", "OC_FORCE_NEEDLE_FAIL", "OC_PROC_ROOT")
+                "OC_CTL_PATH", "OC_T10_FORCE_NEG_ENABLE", "OC_FORCE_NEEDLE_FAIL", "OC_PROC_ROOT", "OC_ENDPOINT_SERVER")
 SCOPE_KNOBS = ("OC_ONLY", "OC_EVID_DIR", "OC_N_ITER", "OC_TIMEOUT", "OC_DAEMON_GAP", "OC_MCP_BOUND", "OC_DAEMON_OBSERVE")
 
 
@@ -79,6 +93,12 @@ PASS, FAIL, BLOCKED, SKIP, BLIND = "PASS", "FAIL", "BLOCKED_QUOTA", "SKIP", "BLI
 EXTRA: dict = {}
 RAW: list = []          # per-iteration full raw text (outside the hash)
 CTL_PATH = os.environ.get("OC_CTL_PATH", "/zz-no-such-route-ctl")
+ENDPOINT_SERVER = os.environ.get("OC_ENDPOINT_SERVER", "cloudflare-docs")
+REAL_HOME = pwd.getpwuid(os.getuid()).pw_dir
+TOKEN_VAR = "OCMATRIX_RUN_TOKEN"
+_TOKEN = [secrets.token_hex(12)]
+XDG_DEFAULTS = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_CACHE_HOME": ".cache", "XDG_STATE_HOME": ".local/state"}
+PROJECT_CONFIG_NAMES = ("opencode.json", "opencode.jsonc", ".opencode")
 FORCE_NEG = os.environ.get("OC_T10_FORCE_NEG_ENABLE", "") not in ("", "0")
 FORCE_NEEDLE_FAIL = os.environ.get("OC_FORCE_NEEDLE_FAIL", "")
 
@@ -97,28 +117,148 @@ def sha_file(p) -> str:
         return ""
 
 
+def new_run_token() -> str:
+    """Fresh per-iteration token: every child started after this call carries it (class C)."""
+    _TOKEN[0] = secrets.token_hex(12)
+    return _TOKEN[0]
+
+
+def current_token() -> str:
+    return _TOKEN[0]
+
+
+def child_env(extra: dict | None = None) -> dict:
+    """The environment EVERY child gets: ambient env + the run token (+ HOME when OC_HOME redirects the target)."""
+    env = dict(os.environ)
+    env[TOKEN_VAR] = _TOKEN[0]
+    if os.environ.get("OC_HOME"):
+        env["HOME"] = str(HOME)
+    env.update(extra or {})
+    return env
+
+
 def run(cmd, timeout=TIMEOUT, env=None):
+    """Bounded child in its OWN process group; on timeout the WHOLE group is killed (not only the direct child)."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=CWD, check=False, env=env)
-        return r.returncode, r.stdout, r.stderr
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=CWD,
+                             env=env if env is not None else child_env(), start_new_session=True)
     except FileNotFoundError as e:
         return None, "", f"NOEXEC {e}"
     except (OSError, subprocess.SubprocessError) as e:
         return None, "", f"ERR {type(e).__name__}"
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out, err
+    except subprocess.TimeoutExpired:
+        kill_own(p)
+        try:
+            p.communicate(timeout=5)
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            pass
+        return None, "", "ERR TimeoutExpired"
 
 
 def kill_own(p: subprocess.Popen):
+    """TERM then KILL our own process group; the group is killed even when the leader has already exited."""
     pg = p.pid
-    if isinstance(pg, int) and pg > 1:          # §11.4.263: never signal pgid <= 1
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(pg, sig)
-            except ProcessLookupError:
-                break
-            try:
-                p.wait(timeout=5); break
-            except subprocess.TimeoutExpired:
+    if not (isinstance(pg, int) and pg > 1):     # §11.4.263: never signal pgid <= 1
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(pg, sig)
+        except (ProcessLookupError, PermissionError):
+            break
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(0.2)
+
+
+def _environ_has(pid_dir: pathlib.Path, needle: bytes) -> bool:
+    try:
+        return needle in (pid_dir / "environ").read_bytes().split(b"\0")
+    except OSError:
+        return False
+
+
+def starttime_of(pid: int, root=None):
+    try:
+        s = ((root or REAL_PROC) / str(pid) / "stat").read_text()
+        return s[s.rindex(")") + 2:].split()[19]
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def token_procs(token: str, root=None) -> dict:
+    """pid -> starttime of every SAME-UID process (not us) whose environ carries TOKEN_VAR=token."""
+    root = root or REAL_PROC
+    needle, me, uid, out = f"{TOKEN_VAR}={token}".encode(), os.getpid(), os.getuid(), {}
+    for d in root.glob("[0-9]*"):
+        try:
+            if int(d.name) == me or d.stat().st_uid != uid:
                 continue
+        except (OSError, ValueError):
+            continue
+        if _environ_has(d, needle):
+            st = starttime_of(int(d.name), root)
+            if st is not None:
+                out[int(d.name)] = st
+    return out
+
+
+def sweep(token: str, scan=None, starttime=None, kill=None, settle=0.5, rounds=3) -> dict:
+    """Signal every process carrying the token (TERM, then KILL), re-checking start time right before each signal;
+    never pid <= 1 nor ourselves (§11.4.263). Returns {found, reaped, remaining, skipped_reused, skipped_guard}."""
+    scan = scan or token_procs
+    starttime = starttime or starttime_of
+    kill = kill or os.kill
+    first = scan(token)
+    res = {"found": len(first), "reaped": 0, "remaining": 0, "skipped_reused": 0, "skipped_guard": 0}
+    signalled, guard, reused = set(), set(), set()
+    for r in range(rounds):
+        cand = first if r == 0 else scan(token)
+        if not cand:
+            break
+        sig = signal.SIGTERM if r == 0 else signal.SIGKILL
+        for pid, st in cand.items():
+            if not isinstance(pid, int) or pid <= 1 or pid == os.getpid():
+                guard.add(pid)
+                continue
+            if starttime(pid) != st:                 # the pid now belongs to another process: never signal it
+                reused.add(pid)
+                continue
+            try:
+                kill(pid, sig); signalled.add(pid)
+            except (ProcessLookupError, PermissionError):
+                pass
+        if settle:
+            time.sleep(settle)
+    left = {p: s for p, s in scan(token).items() if isinstance(p, int) and p > 1 and p != os.getpid() and starttime(p) == s}
+    res["remaining"], res["skipped_guard"], res["skipped_reused"] = len(left), len(guard), len(reused)
+    res["reaped"] = len(signalled - set(left))
+    return res
+
+
+def cleanup_control_seen(wait_s: float = 3.0) -> bool:
+    """Positive control of the token scan (class C): start a canary that carries the CURRENT token, require the scan to see it
+    within wait_s, then kill and reap the canary (own group) so the following sweep counts only the test's processes."""
+    tok = current_token()
+    try:
+        c = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=child_env(), start_new_session=True)
+    except OSError:
+        return False                                 # the control could not run: never read as "seen"
+    seen, t0 = False, time.time()
+    try:
+        while time.time() - t0 < wait_s:
+            if c.pid in token_procs(tok):
+                seen = True
+                break
+            time.sleep(0.05)
+    finally:
+        kill_own(c)
+    return seen
 
 
 def proc_table(root=None) -> dict:
@@ -149,24 +289,6 @@ def descendants(pid: int, root=None) -> dict:
     return out
 
 
-def reap_survivors(desc: dict) -> int:
-    """Signal ONLY our recorded descendants that are still alive with the SAME start time (pid reuse guard); pid>1 (§11.4.263)."""
-    n = 0
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        now = proc_table(REAL_PROC)
-        alive = [p for p, st in desc.items() if isinstance(p, int) and p > 1 and p in now and now[p][1] == st]
-        if sig == signal.SIGTERM:
-            n = len(alive)
-        for p in alive:
-            try:
-                os.kill(p, sig)
-            except (ProcessLookupError, PermissionError):
-                pass
-        if alive:
-            time.sleep(1.0)
-    return n
-
-
 def proc_ident(pid: int) -> dict:
     try:
         exe = os.path.realpath(f"/proc/{pid}/exe")
@@ -182,16 +304,90 @@ def bin_ident() -> dict:
     return {"bin_realpath": real, "bin_sha256": sha_file(real) if real else "", "version_out": clean((out or err).strip())[:80]}
 
 
-def run_context() -> dict:
-    """§11.4.289(D): the producing command + every override + resolved paths. Any target-redirecting override => not live evidence."""
-    setv = {k: clean(v) for k, v in os.environ.items() if k.startswith("OC_")}
+_NEEDLE_PRESENT, _NEEDLE_ABSENT = "OPENCODE_CONFIG", "OPENCODE_ZZQX_ABSENT"
+_ENV_NAME = re.compile(rb"\bOPENCODE_[A-Z0-9_]{2,}\b")
+
+
+def honoured_env_names(binary) -> set | None:
+    """OPENCODE_* names present in the binary's own bytes (read only, never executed). Control needles: OPENCODE_CONFIG must be
+    found; a fabricated name must not. A blind enumeration returns None (callers treat None as fail-closed)."""
+    try:
+        b = pathlib.Path(binary).read_bytes()
+    except OSError:
+        return None
+    names = {m.decode() for m in _ENV_NAME.findall(b)}
+    if _NEEDLE_PRESENT not in names or _NEEDLE_ABSENT in names:
+        return None
+    return names
+
+
+def target_redirects_env(environ: dict, real_home: str, honoured: set | None) -> list:
+    """Class A: names (never values) of environment inputs that make the binary resolve a target other than the account default."""
+    out = []
+    if os.path.realpath(environ.get("HOME") or "/nonexistent-home") != os.path.realpath(real_home):
+        out.append("HOME")
+    for k, d in XDG_DEFAULTS.items():
+        if k in environ and os.path.realpath(environ[k]) != os.path.realpath(os.path.join(real_home, d)):
+            out.append(k)
+    ocv = sorted(k for k in environ if k.startswith("OPENCODE_"))
+    out += ocv if honoured is None else [k for k in ocv if k in honoured]      # unknown honoured set => every OPENCODE_* counts
+    return out
+
+
+def cwd_project_configs(work_dir) -> list:
+    """Project config opencode may pick up from the child working directory: the dir itself and EVERY ancestor (fail-closed:
+    whether opencode stops at a git root is not relied on)."""
+    found, d = [], pathlib.Path(work_dir).resolve()
+    for a in [d] + list(d.parents):
+        for n in PROJECT_CONFIG_NAMES:
+            if (a / n).exists():
+                found.append(str(a / n))
+    return found
+
+
+def cmdline_credential_servers(cfg: dict) -> list:
+    """Names (never values) of declared local MCP servers whose COMMAND LINE carries a credential (scheme://user:pass@ or a
+    --password-style argument): visible in /proc/<pid>/cmdline while it runs. Environment-held secrets are not flagged."""
+    out = []
+    m = cfg.get("mcp", {}) if isinstance(cfg, dict) else {}
+    m = m.get("servers", m) if isinstance(m.get("servers"), dict) else m
+    for name, spec in (m.items() if isinstance(m, dict) else []):
+        cmd = spec.get("command") if isinstance(spec, dict) else None
+        if not isinstance(cmd, list):
+            continue
+        args = [str(a) for a in cmd]
+        if any(re.search(r"://[^/\s:@]+:[^@\s]+@", a) for a in args) or \
+                any(re.fullmatch(r"--?(password|passwd|pass|pwd|token|secret|api[-_]?key)(=.+)?", a, re.I) for a in args):
+            out.append(name)
+    return sorted(out)
+
+
+def run_context(honoured="auto", work_dir=None, environ=None) -> dict:
+    """§11.4.289(D): the producing command + every override + resolved paths. live_evidence is derived from the RESOLVED TARGET (class A)."""
+    environ = dict(os.environ if environ is None else environ)
+    setv = {k: clean(v) for k, v in environ.items() if k.startswith("OC_") and v != ""}      # an empty knob means "default" everywhere
     known = set(TARGET_KNOBS) | set(SCOPE_KNOBS)
     unknown = sorted(k for k in setv if k not in known)
     redirects = sorted(k for k in setv if k in TARGET_KNOBS or k in unknown)
-    ambient = {k: clean(os.environ[k]) for k in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME") if k in os.environ}
-    return {"argv": [clean(a) for a in sys.argv], "cwd": os.getcwd(), "overrides": dict(sorted(setv.items())), "unknown_overrides": unknown,
-            "target_redirects": redirects, "live_evidence": not redirects, "ambient_env": ambient,
-            "ambient_opencode_env_names": sorted(k for k in os.environ if k.startswith("OPENCODE_")),
+    if honoured == "auto":
+        honoured = honoured_env_names(OC_BIN)
+    env_redirects = target_redirects_env(environ, REAL_HOME, honoured)
+    if honoured is None:
+        env_redirects.append("ENV_ENUMERATION_BLIND")
+    projcfg = cwd_project_configs(work_dir or CWD)
+    if projcfg:
+        env_redirects.append("CWD_PROJECT_CONFIG")
+    redirects = sorted(set(redirects) | set(env_redirects))
+    try:
+        cred = cmdline_credential_servers(load_jsonc(CFG)) if CFG.exists() else []
+    except (OSError, ValueError, AttributeError):
+        cred = ["<config unparseable>"]
+    ambient = {k: clean(environ[k]) for k in ("HOME",) + tuple(XDG_DEFAULTS) if k in environ}
+    return {"argv": [clean(a) for a in sys.argv], "cwd": os.getcwd(), "child_cwd": str(work_dir or CWD), "overrides": dict(sorted(setv.items())),
+            "unknown_overrides": unknown, "target_redirects": redirects, "live_evidence": not redirects, "ambient_env": ambient,
+            "real_home": REAL_HOME, "cwd_project_configs": projcfg, "honoured_env_count": None if honoured is None else len(honoured),
+            "config_findings": {"cmdline_credential_servers": cred},
+            "ambient_opencode_env_names": sorted(k for k in environ if k.startswith("OPENCODE_")),
             "paths": {"driver": str(pathlib.Path(__file__).resolve()), "root": str(ROOT), "home": str(HOME), "config": str(CFG), "plugin_cache": str(CACHE),
                       "skills_src": str(SKILLS_SRC), "skills_wired": str(SKILLS_WIRED), "ext_fixture": str(EXT_FIXTURE), "proc_root": str(PROC),
                       "opencode_bin": OC_BIN}, "expect_version": EXPECT_VER}
@@ -292,24 +488,96 @@ def classify_mcp_all(declared, text):
     return (PASS if not missing and not failed else FAIL), f"declared_missing_from_list={missing} failed={failed}"
 
 
-def classify_sse(status, ctype, body=""):
-    return (PASS if status == 200 and "text/event-stream" in (ctype or "") else FAIL), f"http={status} ctype={(ctype or '-').split(';')[0]}"
+def media_type(ctype) -> str:
+    """Parsed media type of a Content-Type header: lower-case type/subtype, parameters dropped."""
+    return (ctype or "").split(";")[0].strip().lower()
 
 
-def classify_streamable(status, ctype, body=""):
-    """Streamable-HTTP MCP: a POSTed initialize must answer 200, JSON or event-stream, carrying a JSON-RPC result with protocolVersion."""
-    ct = (ctype or "")
-    okc = "application/json" in ct or "text/event-stream" in ct
-    return (PASS if status == 200 and okc and '"protocolVersion"' in (body or "") and '"result"' in (body or "") else FAIL), \
-        f"http={status} ctype={ct.split(';')[0] or '-'} initialize_result={'yes' if '\"protocolVersion\"' in (body or '') else 'no'}"
+def is_json_media(ctype) -> bool:
+    m = media_type(ctype)
+    return m == "application/json" or (m.startswith("application/") and m.endswith("+json"))
+
+
+def classify_sse(status, ctype, message=None):
+    return (PASS if status == 200 and media_type(ctype) == "text/event-stream" else FAIL), f"http={status} ctype={media_type(ctype) or '-'}"
+
+
+def _init_result(msg):
+    """True when msg is a JSON-RPC response to id 1 whose result carries a non-empty string protocolVersion."""
+    return isinstance(msg, dict) and msg.get("id") == 1 and isinstance(msg.get("result"), dict) \
+        and isinstance(msg["result"].get("protocolVersion"), str) and bool(msg["result"]["protocolVersion"])
+
+
+def _messages(obj):
+    return obj if isinstance(obj, list) else [obj]
+
+
+def initialize_message(ctype, stream, deadline, max_bytes=1 << 20, max_events=200):
+    """Class B: read a streamable-HTTP initialize response. application/json: parse the body. text/event-stream: read EVENT BY
+    EVENT (priming events, notifications and requests before the response are skipped) until the id-1 response, the deadline,
+    max_events or max_bytes. A read that times out AFTER the headers ends the read (st["read_timeout"] = True): the server
+    answered, so the caller reports a missing initialize result, never an unreachable endpoint.
+    Returns (the id-1 result message or None, stats dict)."""
+    st = {"events": 0, "bytes": 0, "read_timeout": False}
+    if is_json_media(ctype):
+        try:
+            raw = stream.read(max_bytes)
+        except (TimeoutError, socket.timeout):
+            st["read_timeout"] = True
+            return None, st
+        st["bytes"] = len(raw or b"")
+        try:
+            obj = json.loads(raw)
+        except (ValueError, TypeError):
+            return None, st
+        hit = [m for m in _messages(obj) if isinstance(m, dict) and m.get("id") == 1]
+        return (hit[0] if hit and _init_result(hit[0]) else None), st
+    if media_type(ctype) != "text/event-stream":
+        return None, st
+    data: list = []
+    while time.time() < deadline and st["bytes"] < max_bytes and st["events"] < max_events:
+        try:
+            line = stream.readline()
+        except (TimeoutError, socket.timeout):
+            st["read_timeout"] = True
+            break
+        if not line:
+            break
+        st["bytes"] += len(line)
+        line = line.decode("utf-8", "replace").rstrip("\r\n")
+        if line == "":                                       # dispatch one event
+            if data:
+                st["events"] += 1
+                try:
+                    obj = json.loads("\n".join(data))
+                except ValueError:
+                    obj = None
+                data = []
+                for m in _messages(obj) if obj is not None else []:
+                    if isinstance(m, dict) and m.get("id") == 1:
+                        return (m if _init_result(m) else None), st
+            continue
+        if line.startswith(":"):
+            continue
+        field, _, val = line.partition(":")
+        if field == "data":
+            data.append(val[1:] if val.startswith(" ") else val)
+    return None, st
+
+
+def classify_streamable(status, ctype, message=None):
+    """Streamable-HTTP MCP: a POSTed initialize must answer 200 (JSON or event-stream) carrying a parsed id-1 result with protocolVersion."""
+    okc = is_json_media(ctype) or media_type(ctype) == "text/event-stream"
+    good = _init_result(message)
+    return (PASS if status == 200 and okc and good else FAIL), f"http={status} ctype={media_type(ctype) or '-'} initialize_result={'yes' if good else 'no'}"
 
 
 def transport_of(path):
     return "sse" if (path or "").rstrip("/").endswith("/sse") else "streamable-http"
 
 
-def classify_endpoint(transport, status, ctype, body=""):
-    return (classify_sse if transport == "sse" else classify_streamable)(status, ctype, body)
+def classify_endpoint(transport, status, ctype, message=None):
+    return (classify_sse if transport == "sse" else classify_streamable)(status, ctype, message)
 
 
 def parse_acp(text, version=None):
@@ -318,18 +586,27 @@ def parse_acp(text, version=None):
             j = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if isinstance(j, dict) and j.get("id") == 1 and isinstance(j.get("result", {}).get("protocolVersion"), int) \
-                and j["result"].get("agentInfo", {}).get("name") == "OpenCode" \
-                and (version is None or j["result"]["agentInfo"].get("version") == version):
+        if not (isinstance(j, dict) and j.get("id") == 1 and isinstance(j.get("result"), dict)):
+            continue
+        r = j["result"]
+        ai = r.get("agentInfo") if isinstance(r.get("agentInfo"), dict) else {}
+        if isinstance(r.get("protocolVersion"), int) and not isinstance(r.get("protocolVersion"), bool) and ai.get("name") == "OpenCode" \
+                and (version is None or ai.get("version") == version):
             return True
     return False
 
 
 def classify_api(code, ctype, body, ctl=None):
-    """API layer answered (401 JSON _tag) AND differs from the control route's answer."""
-    if ctl is not None and (ctl[0], ctl[1].split(";")[0]) == (code, ctype.split(";")[0]):
+    """API layer answered (401, JSON media type, body PARSES to an object with a string _tag) AND differs from the control route."""
+    if ctl is not None and (ctl[0], media_type(ctl[1])) == (code, media_type(ctype)):
         return False
-    return code == 401 and "json" in ctype and '"_tag"' in body
+    if code != 401 or not is_json_media(ctype):
+        return False
+    try:
+        j = json.loads(body)
+    except (ValueError, TypeError):
+        return False
+    return isinstance(j, dict) and isinstance(j.get("_tag"), str) and bool(j["_tag"])
 
 
 def skill_ok(f: pathlib.Path) -> bool:
@@ -404,11 +681,12 @@ NEEDLES = {
     and classify_mcp_all(["a"], "✗ a failed")[0] == FAIL and classify_mcp_all(["a"], "")[0] == BLIND and _jsonc_ok(),
     "OC-02C": lambda: classify_endpoint("sse", 200, "text/event-stream")[0] == PASS and classify_endpoint("sse", 200, "text/html")[0] == FAIL
     and classify_endpoint("sse", 410, "application/problem+json")[0] == FAIL
-    and classify_endpoint("streamable-http", 200, "application/json", '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"}}')[0] == PASS
-    and classify_endpoint("streamable-http", 405, "application/json", "")[0] == FAIL
-    and classify_endpoint("streamable-http", 200, "text/html", "<html>")[0] == FAIL
-    and classify_endpoint("streamable-http", 200, "application/json", "{}")[0] == FAIL
-    and classify_endpoint("streamable-http", 200, "text/html", '{"result":{"protocolVersion":"x"}}')[0] == FAIL
+    and classify_endpoint("streamable-http", 200, "application/json", _needle_msg("application/json", '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"}}'))[0] == PASS
+    and classify_endpoint("streamable-http", 200, "text/event-stream", _needle_msg("text/event-stream", 'id: 0\ndata:\n\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"x"}}\n\n'))[0] == PASS
+    and classify_endpoint("streamable-http", 405, "application/json", None)[0] == FAIL
+    and classify_endpoint("streamable-http", 200, "application/json", _needle_msg("application/json", '{"jsonrpc":"2.0","id":1,"error":{"message":"\\"result\\" \\"protocolVersion\\""}}'))[0] == FAIL
+    and classify_endpoint("streamable-http", 200, "application/json", _needle_msg("application/json", "{}"))[0] == FAIL
+    and classify_endpoint("streamable-http", 200, "text/html", {"id": 1, "result": {"protocolVersion": "x"}})[0] == FAIL
     and transport_of("/sse") == "sse" and transport_of("/mcp") == "streamable-http",
     "OC-07": lambda: parse_acp('{"id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"OpenCode"}}}') and not parse_acp("garbage")
     and not parse_acp('{"id":1,"result":{}}') and not parse_acp('{"id":1,"result":{"protocolVersion":"1","agentInfo":{"name":"OpenCode"}}}')
@@ -422,6 +700,11 @@ NEEDLES = {
     "OC-12": lambda: _n12(),
     "KNOBS": lambda: _knobs_cover(),
 }
+
+
+def _needle_msg(ctype, text):
+    import io as _io
+    return initialize_message(ctype, _io.BytesIO(text.encode()), time.time() + 5)[0]
 
 
 def _n11():
@@ -493,16 +776,16 @@ def daemon_ident():
 
 def t02():
     port = free_port()
-    env = dict(os.environ, OPENCODE_PASSWORD=secrets.token_hex(16))           # password lives in the CHILD env only: never printed/recorded
-    if os.environ.get("OC_HOME"):
-        env["HOME"] = str(HOME)
+    env = child_env({"OPENCODE_PASSWORD": secrets.token_hex(16)})            # password lives in the CHILD env only: never printed/recorded
     url = f"http://127.0.0.1:{port}"
     p = subprocess.Popen([OC_BIN, "serve", "--hostname", "127.0.0.1", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, cwd=CWD, env=env, start_new_session=True)
     ident = proc_ident(p.pid)
     EXTRA.update({"serve_pid": ident.get("pid"), "serve_exe_realpath": ident.get("exe_realpath"), "serve_exe_sha256": ident.get("exe_sha256")})
-    t0, prev, stable, last, rc, desc = time.time(), None, None, "", 0, {}
+    t0, prev, stable, last, rc = time.time(), None, None, "", 0
     try:
+        time.sleep(0.2)
+        EXTRA["token_scan_sees_serve"] = p.pid in token_procs(current_token())   # information only (a serve that already exited is not seen)
         while time.time() - t0 < MCP_BOUND:
             rc, out = mcp_list(url, env, max(1, min(TIMEOUT, int(MCP_BOUND - (time.time() - t0)) + 1)))
             if rc is None and out.startswith("NOEXEC"):
@@ -515,11 +798,9 @@ def t02():
                 stable = out; EXTRA["registry_stable_after_s"] = round(time.time() - t0, 1); break
             prev = key or None
             time.sleep(0.5)
-        desc = descendants(p.pid, REAL_PROC)
+        EXTRA["serve_descendants_seen"] = len(descendants(p.pid, REAL_PROC))   # information only; cleanup is by token (execute)
     finally:
         kill_own(p)
-        EXTRA["serve_descendants_seen"] = len(desc)
-        EXTRA["serve_descendants_reaped"] = reap_survivors(desc) if desc else 0
     RAW.append(stable if stable is not None else last)
     if stable is None:
         why = "servers still pending at bound" if pending(last) else "no MCP status markers within bound"
@@ -559,18 +840,51 @@ def t02f():
                     "answerer attributed by cmdline pattern (exactly one match required), not by TCP peer (UNCONFIRMED)")
 
 
-def t02c():
+def declared_server(name):
+    """-> (spec dict | None, reason) for MCP server `name` from opencode.json and opencode.jsonc (mcp.<n> or mcp.servers.<n>)."""
+    seen_any, bad = False, []
+    for fn in (CFG, CFG.with_suffix(".jsonc")):
+        if not fn.exists():
+            continue
+        try:
+            m = load_jsonc(fn).get("mcp", {})
+        except (OSError, ValueError, AttributeError):
+            bad.append(fn.name); continue
+        seen_any = True
+        if isinstance(m, dict) and isinstance(m.get("servers"), dict):
+            m = m["servers"]
+        if isinstance(m, dict) and isinstance(m.get(name), dict):
+            return m[name], f"declared in {fn.name}"
+    if bad:
+        return None, f"config unparseable: {bad}"
+    return None, ("not declared" if seen_any else "no config file")
+
+
+def _end_session(u, sid):
+    """Spec SHOULD: a client that no longer needs a session sends DELETE with Mcp-Session-Id. Returns the status or an error class."""
     try:
-        url = load_jsonc(CFG)["mcp"]["cloudflare-docs"]["url"]
-    except (OSError, KeyError, ValueError, TypeError):
-        return BLIND, "cloudflare-docs url not readable from config", "not declared/readable"
+        C = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        c = C(u.hostname, u.port, timeout=10)
+        c.request("DELETE", (u.path or "/") + (f"?{u.query}" if u.query else ""), headers={"Mcp-Session-Id": sid})
+        st = c.getresponse().status; c.close(); return st
+    except (OSError, http.client.HTTPException) as e:
+        return f"error:{type(e).__name__}"
+
+
+def t02c():
+    spec, why = declared_server(ENDPOINT_SERVER)
+    if spec is None:
+        return BLIND, f"{ENDPOINT_SERVER}: {why}", "endpoint not judged"
+    url = spec.get("url")
+    if not isinstance(url, str) or not url:
+        return BLIND, f"{ENDPOINT_SERVER}: no url (not a remote server)", "endpoint not judged"
     u = urllib.parse.urlsplit(url)
     transport = transport_of(u.path)
     target = (u.path or "/") + (f"?{u.query}" if u.query else "")
-    body = ""
+    msg, stats, sid = None, {}, None
     try:
         C = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-        conn = C(u.hostname, u.port, timeout=15)
+        conn = C(u.hostname, u.port, timeout=max(1.0, min(15.0, float(TIMEOUT))))   # a blocked line cannot outlive the deadline by much
         if transport == "sse":
             conn.request("GET", target, headers={"Accept": "text/event-stream"})
         else:                                           # streamable HTTP: the protocol's own handshake (what the operator's client sends at every launch)
@@ -578,18 +892,23 @@ def t02c():
                          body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                                                                                           "clientInfo": {"name": "oc-matrix", "version": "1"}}}))
         ip = conn.sock.getpeername()[0] if conn.sock else ""      # before getresponse: http.client may drop the socket
-        resp = conn.getresponse()                      # headers (+ first bytes for POST): a healthy SSE stream stays open, we never read its body
+        resp = conn.getresponse()                      # SSE leg: headers only (a healthy stream stays open, its body is never read)
         status, ctype = resp.status, resp.getheader("content-type", "")
-        if transport != "sse":
-            body = resp.read1(8192).decode("utf-8", "replace")
+        if transport != "sse":                         # streamable: JSON body, or SSE events read one by one until the id-1 response (class B)
+            sid = resp.getheader("mcp-session-id")
+            msg, stats = initialize_message(ctype, resp, time.time() + TIMEOUT)
         conn.close()
     except (socket.gaierror, OSError):
         return BLIND, "no http response (dns/connect/timeout)", "cannot reach endpoint"
     except http.client.HTTPException:
         return BLIND, "malformed http response", "cannot parse endpoint response"
-    EXTRA["endpoint_host"], EXTRA["endpoint_ip"], EXTRA["transport"] = u.hostname, ip, transport
-    v, obs = classify_endpoint(transport, status, ctype, body)
-    return v, f"{transport} {obs}", (f"transport chosen from the declared URL path ({transport}): sse = header-only GET, streamable-http = POST initialize + result check; "
+    EXTRA["endpoint_host"], EXTRA["endpoint_ip"], EXTRA["transport"], EXTRA["endpoint_server"] = u.hostname, ip, transport, ENDPOINT_SERVER
+    EXTRA["read_stats"] = stats
+    if sid:
+        EXTRA["session_end_status"] = _end_session(u, sid)
+    v, obs = classify_endpoint(transport, status, ctype, msg)
+    return v, f"{transport} {obs}", (f"transport chosen from the declared URL path ({transport}): sse = header-only GET, streamable-http = POST initialize, "
+                                      "response parsed (JSON body or SSE events until the id-1 response), session ended with DELETE when one was opened; "
                                       "config NOT modified; removal needs operator decision §11.4.122")
 
 
@@ -600,7 +919,7 @@ def t07():
         return BLIND, "cannot read --version", "version for comparison unavailable"
     ver = mv.group(1)
     p = subprocess.Popen([OC_BIN, "acp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                         cwd=CWD, start_new_session=True)
+                         cwd=CWD, env=child_env(), start_new_session=True)
     EXTRA.update(proc_ident(p.pid)); buf = b""; ok = False
     try:
         p.stdin.write((json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": 1, "clientCapabilities": {}}}) + "\n").encode())
@@ -627,20 +946,23 @@ def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close(); return port
 
 
+_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def http_get(port, path):
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=4) as r:
-            return r.status, r.headers.get("content-type", ""), r.read(300).decode("utf-8", "replace")
+        with _NO_PROXY.open(f"http://127.0.0.1:{port}{path}", timeout=4) as r:     # loopback target: never through an ambient proxy
+            return r.status, r.headers.get("content-type", ""), r.read(65536).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        return e.code, e.headers.get("content-type", ""), e.read(300).decode("utf-8", "replace")
+        return e.code, e.headers.get("content-type", ""), e.read(65536).decode("utf-8", "replace")
     except (urllib.error.URLError, OSError):
         return None, "", ""
 
 
 def t08():
     port = free_port()
-    p = subprocess.Popen([OC_BIN, "serve", "--hostname", "127.0.0.1", "--port", str(port)], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, cwd=CWD, start_new_session=True)
+    p = subprocess.Popen([OC_BIN, "serve", "--hostname", "127.0.0.1", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, cwd=CWD, env=child_env(), start_new_session=True)
     ident = proc_ident(p.pid)
     EXTRA.update({"serve_pid": ident.get("pid"), "serve_exe_realpath": ident.get("exe_realpath"), "serve_exe_sha256": ident.get("exe_sha256")})
     try:
@@ -657,10 +979,14 @@ def t08():
             return BLIND, f"GET {API_PATH} no response", "no response"
         if ctl[0] is None:
             return BLIND, "control route no response", "negative control unavailable"
-        if "json" in ctl[1]:
+        if is_json_media(ctl[1]):
             return BLIND, "control route returned JSON; cannot tell shell from API", "negative control failed"
-        tag = re.search(r'"_tag":"(\w+)"', body)
-        obs = f"GET {API_PATH} -> {code} ctype={ctype.split(';')[0]} tag={tag.group(1) if tag else '-'} | control({CTL_PATH})->{ctl[0]} {ctl[1].split(';')[0]}"
+        try:
+            tj = json.loads(body)
+        except (ValueError, TypeError):
+            tj = None
+        tag = tj["_tag"] if isinstance(tj, dict) and isinstance(tj.get("_tag"), str) else "-"
+        obs = f"GET {API_PATH} -> {code} ctype={media_type(ctype)} tag={tag} | control({CTL_PATH})->{ctl[0]} {media_type(ctl[1])}"
         return (PASS if classify_api(code, ctype, body, ctl[:2]) else FAIL), obs, "API layer answers (401 JSON _tag), distinct from the HTML shell; port randomised, not hashed"
     finally:
         kill_own(p)
@@ -675,7 +1001,7 @@ def wire_flow(enable: bool):
         shutil.copytree(ROOT / "scripts/lib", r / "scripts/lib")
         shutil.copytree(EXT_FIXTURE, r / "extensions" / EXT_FIXTURE.name)
         shutil.copy(ROOT / "Constitution.md", r / "Constitution.md")
-        subprocess.run(["git", "init", "-q", str(proj)], check=False, capture_output=True)
+        run(["git", "init", "-q", str(proj)], 30)
         eng = ["bash", str(r / "scripts/constitution_ext/constitution_ext.sh"), "--root", str(r), "--project-root", str(proj)]
         if enable:
             run(eng + ["enable", EXT_FIXTURE.name, "--yes"], 120)
@@ -741,7 +1067,7 @@ def execute(tid, evid, ident, ctx):
     detail_skip = "model-bearing; harness never calls a model without operator approval"
     if tid in OPT_IN and not OPT_IN[tid][1]():
         fn, skip_reason = None, OPT_IN[tid][0]
-        detail_skip = "opt-in: a plain `mcp list` can start the operator's daemon MCP fleet (measured descendants 3->46); set OC_DAEMON_OBSERVE=1 to run"
+        detail_skip = "opt-in: a plain `mcp list` can start the operator's daemon MCP fleet; set OC_DAEMON_OBSERVE=1 to run"
     rec = {"id": tid, "title": title, "n_iter": N_ITER, "ts": datetime.datetime.now(datetime.UTC).isoformat(), "identity": dict(ident),
            "live_evidence": ctx["live_evidence"]}
     rec["identity"]["run_context"] = ctx
@@ -761,10 +1087,19 @@ def execute(tid, evid, ident, ctx):
                 EXTRA.clear(); RAW.clear()
                 if i > 1 and tid in UNSTABLE_BLIND:
                     time.sleep(DAEMON_GAP)                       # spread iterations over a longer window
+                tok = new_run_token()                            # class C: every child of this iteration carries it
                 try:
                     v, obs, detail = fn()
                 except Exception as e:                           # always write evidence
                     v, obs, detail = BLIND, f"exception {type(e).__name__}", "test crashed"
+                finally:
+                    control = cleanup_control_seen()             # positive control: a canary carrying the token must be seen
+                    EXTRA["cleanup"] = sweep(tok)                # survivors found by token (detached children included), measured after
+                    EXTRA["cleanup"]["control_seen"] = control
+                if EXTRA["cleanup"]["remaining"]:
+                    v, obs, detail = BLIND, "cleanup_failed", f"{EXTRA['cleanup']['remaining']} process(es) carrying this iteration's token survived TERM+KILL: " + detail
+                elif not control:
+                    v, obs, detail = BLIND, "cleanup_instrument_blind", "the token scan did not see the control canary carrying this iteration's token: " + detail
                 obs = clean(obs)
                 raw = evid / f"{tid}.iter{i}.raw"; raw.write_text(obs + "\n")
                 h = hashlib.sha256(obs.encode()).hexdigest()
@@ -812,7 +1147,19 @@ def main():
         return 4
     evid = pathlib.Path(os.environ.get("OC_EVID_DIR") or ROOT / "docs/qa/opencode_live" / datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ"))
     evid.mkdir(parents=True, exist_ok=True)
-    ident, ctx = bin_ident(), run_context()
+    global CWD
+    CWD = tempfile.mkdtemp(prefix="ocm-cwd.", dir=tempfile.gettempdir())      # private, empty working dir for every child (class A: no project config)
+    try:
+        return _main(only, evid)
+    finally:
+        if pathlib.Path(CWD).name.startswith("ocm-cwd.") and len(pathlib.Path(CWD).parts) >= 3:
+            shutil.rmtree(CWD, ignore_errors=True)
+
+
+def _main(only, evid):
+    new_run_token()
+    ident, ctx = bin_ident(), run_context(work_dir=CWD)
+    ctx["bin_ident_cleanup"] = sweep(current_token())
     recs = [execute(t, evid, dict(ident), ctx) for t in only]
     (evid / "summary.json").write_text(json.dumps({"verdicts": {r["id"]: r["verdict"] for r in recs}, "run": ctx}, indent=2) + "\n")
     with open(evid / "SHA256SUMS", "w") as f:
