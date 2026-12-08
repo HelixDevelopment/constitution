@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T10:06:14Z |
+| Last modified | 2026-12-08T18:33:35Z |
 | Status | active |
 
 ## Table of contents
@@ -67,8 +67,13 @@ python3 scripts/testing/backfill_md_metadata.py --apply --refresh-toc
   `**Status:**` value.
 - A file without an H1 gets no table; it is listed as `skip-no-h1`.
 - An existing ToC is not rewritten unless `--refresh-toc` is given.
-- Every write goes through `pi_frontmatter.write_guarded`: it refuses a change of the frontmatter
-  bytes or boundary and a read-only file, and replaces the file atomically.
+- Files are read with `pi_frontmatter.read_doc`; a file that is not valid UTF-8 is skipped
+  (`skip-unreadable`, "not valid UTF-8") and never written.
+- Every write goes through `pi_frontmatter.write_guarded`, the byte-exact writer of `pi_frontmatter` (see [What the writer guarantees](pi_frontmatter.md#what-the-writer-guarantees)): it refuses a change of the
+  frontmatter bytes or boundary, a read-only file, and a file that changed on disk after it was
+  read; it keeps every byte outside the edit (CR LF line ends included) and the file's mode,
+  group, extended attributes and hard links. A single-link file is replaced atomically; a
+  hard-linked file is written in place, which is not atomic against a crash.
 
 ## YAML frontmatter
 

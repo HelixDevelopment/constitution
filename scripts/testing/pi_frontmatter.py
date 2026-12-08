@@ -22,11 +22,10 @@
 #   `description: a<U+2028>--- b` value would look like a closer to `splitlines()` and
 #   the tools put their table inside pi's frontmatter (review round 2, finding S4).
 #
-#   This module does NOT perform step 2 itself: the two Python tools read their files with
-#   Python's universal newlines (`open(path)` without `newline=`), which turns `\r\n` and a
-#   bare `\r` into `\n` as pi does, and pass that text here. That read is part of the rule:
-#   the test runs the corpus through each tool's real file read (F32), so a read without
-#   universal newlines fails it.
+#   The boundary functions do NOT perform step 2 on their input: the two Python tools read
+#   their files with read_doc() (below), which turns `\r\n` and a bare `\r` into `\n` as pi
+#   does, and pass that text here. That read is part of the rule: the test runs the corpus
+#   through each tool's real file read (F32), so a read without step 2 fails it.
 #
 #   The bump tool (`doc_revision_bump.sh`) cannot import this file. It carries steps 1, 3, 4
 #   and 5 in awk (the marked PI_FM_AWK block), and it does NOT implement step 2: it refuses,
@@ -44,15 +43,22 @@
 # Usage
 #   Library. Loaded with importlib from the tools' own directory. `python3
 #   pi_frontmatter.py FILE` prints the 0-based closing-line index (0 = no frontmatter);
-#   a diagnostic only.
+#   a diagnostic only. `python3 pi_frontmatter.py --commit TARGET SNAPSHOT NEW` writes the
+#   bytes of the file NEW to TARGET through commit_bytes(), with the bytes of the file SNAPSHOT
+#   as the expected current content; exit 0 written, 1 refused or failed (reason on stderr),
+#   2 usage. Used by doc_revision_bump.sh.
 #
 # Inputs / Outputs
-#   Strings and lists of lines in, integers or reason strings out. One writer, write_guarded():
-#   both Python tools send every write through it (pinned by F31c), so no tool path can change
-#   a byte of pi's frontmatter or replace a read-only document.
+#   Strings and lists of lines in, integers or reason strings out, plus the one write path:
+#   read_doc() takes a byte snapshot of a document; write_guarded() writes a new text into it;
+#   commit_bytes() is the byte writer under both, and `--commit` gives the bump the same writer.
+#   Both Python tools send every write through write_guarded (pinned by F31c), and the bump
+#   sends its write through --commit (T7c). What the writer guarantees, and what it does not,
+#   is stated in commit_bytes() and in docs/scripts/pi_frontmatter.md; it is tested by
+#   tests/testing/test_pi_frontmatter_writer.sh.
 #
 # Side-effects
-#   write_guarded() replaces one file atomically (see its docstring); nothing else writes.
+#   commit_bytes() writes one file (see its docstring); nothing else writes.
 #
 # Dependencies
 #   python3 (stdlib only).
@@ -64,9 +70,10 @@
 #   tests/testing/test_backfill_frontmatter.sh.
 """pi 1.8.0 frontmatter boundary, shared by the Python doc tools. See the block above."""
 
+import errno
 import os
 import re
-import shutil
+import stat
 import sys
 import tempfile
 
@@ -153,32 +160,207 @@ def corrupt_frontmatter(lines):
 
 
 class GuardError(Exception):
-    """write_guarded() refused the write; the target was not touched."""
+    """The guarded writer refused the write; the target was not touched."""
 
 
-def write_guarded(path, old_text, new_text):
-    """The ONE write path of the Python doc tools. Replace `path` with `new_text` only when the
-    write cannot touch pi's frontmatter, else raise GuardError and write nothing.
+class Snapshot:
+    """The bytes of one document as a tool read them, and the text the tool works on.
 
-    `old_text` is the text the tool read (universal newlines). Refused: a new text whose
-    frontmatter lines (opener..closer, BOM included) or boundary differ from the old text's,
-    including frontmatter appearing on a document that had none, and a target this process may
-    not write (a read-only document is never replaced behind its owner's back). The write is
-    atomic (temp file in the same directory, mode bits copied, os.replace onto the real path, so
-    a symlinked document stays a symlink) and leaves no temp file. Tested as F35.
+    `raw` is the file's bytes. `text` is those bytes decoded the way pi and the tools read a
+    document: UTF-8 with universal newlines (`\\r\\n` and a bare `\\r` become `\\n`, the BOM is
+    kept as U+FEFF). A byte that is not valid UTF-8 becomes a lone surrogate (surrogateescape),
+    so it is carried through an edit and written back as the same byte, never as U+FFFD;
+    `undecodable` says whether the file had such a byte. Only read_doc() makes snapshots.
     """
-    old_lines, new_lines = split_lines(old_text), split_lines(new_text)
-    a, b = body_start(old_lines), body_start(new_lines)
-    if a != b or old_lines[:a] != new_lines[:b]:
-        raise GuardError("the new text would change pi's frontmatter; nothing written")
-    target = os.path.realpath(path)
-    if not os.access(target, os.W_OK):
-        raise GuardError("not writable; nothing written")
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".pi_frontmatter.", suffix=".tmp")
+
+    __slots__ = ("path", "raw", "text", "undecodable")
+
+    def __init__(self, path, raw):
+        self.path = path
+        self.raw = raw
+        self.text, self.undecodable = _decode(raw)
+
+
+def _decode(raw):
+    """(text, undecodable) for `raw`, the same text open(path, encoding="utf-8") would give
+    for a valid file (universal newlines)."""
+    text = raw.decode("utf-8", "surrogateescape")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            fh.write(new_text)
-        shutil.copymode(target, tmp)
+        raw.decode("utf-8")
+        undecodable = False
+    except UnicodeDecodeError:
+        undecodable = True
+    return text.replace("\r\n", "\n").replace("\r", "\n"), undecodable
+
+
+def _offsets(raw):
+    """Byte offset in `raw` of every character of _decode(raw)[0], plus len(raw) at the end.
+
+    A `\\r\\n` pair is ONE character of the text and maps to the offset of its `\\r`, so a text
+    boundary never falls between the two bytes of a CR LF.
+    """
+    rtext = raw.decode("utf-8", "surrogateescape")
+    out = []
+    b = 0
+    i = 0
+    n = len(rtext)
+    while i < n:
+        ch = rtext[i]
+        out.append(b)
+        if ch == "\r" and i + 1 < n and rtext[i + 1] == "\n":
+            b += 2
+            i += 2
+            continue
+        b += 1 if "\udc80" <= ch <= "\udcff" else len(ch.encode("utf-8"))
+        i += 1
+    out.append(b)
+    return out
+
+
+def _line_end(raw):
+    """The line end of inserted text: the file's own when it uses exactly one kind, else LF."""
+    crlf = raw.count(b"\r\n")
+    lf = raw.count(b"\n") - crlf
+    cr = raw.count(b"\r") - crlf
+    kinds = [k for k, c in (("\r\n", crlf), ("\n", lf), ("\r", cr)) if c]
+    return kinds[0] if len(kinds) == 1 else "\n"
+
+
+def read_doc(path):
+    """Read one document for a later write_guarded(). Raises OSError when it cannot be read."""
+    with open(path, "rb") as fh:
+        return Snapshot(path, fh.read())
+
+
+def _splice(snap, new_text):
+    """The bytes of the document with `new_text` written into it: every byte before and after
+    the changed span of the text is the file's own byte, unchanged; only the span is encoded,
+    with the file's line end. GuardError when the result would not read back as `new_text`."""
+    old = snap.text
+    p = 0
+    limit = min(len(old), len(new_text))
+    while p < limit and old[p] == new_text[p]:
+        p += 1
+    s = 0
+    while s < limit - p and old[len(old) - 1 - s] == new_text[len(new_text) - 1 - s]:
+        s += 1
+    offs = _offsets(snap.raw)
+    middle = new_text[p:len(new_text) - s].replace("\n", _line_end(snap.raw))
+    raw = snap.raw[:offs[p]] + middle.encode("utf-8", "surrogateescape") + snap.raw[offs[len(old) - s]:]
+    if _decode(raw)[0] != new_text:
+        raise GuardError("the new bytes would not read back as the new text "
+                         "(an edit next to a bare CR); nothing written")
+    return raw
+
+
+def _frontmatter_bytes(raw):
+    """Length in bytes of the frontmatter block (opener to closer line, BOM included), 0 if none."""
+    text = _decode(raw)[0]
+    lines = split_lines(text)
+    start = body_start(lines)
+    return _offsets(raw)[len("".join(lines[:start]))]
+
+
+def _check_frontmatter(old_raw, new_raw):
+    """GuardError unless the new bytes keep the old frontmatter byte for byte (or keep having
+    none) and the frontmatter boundary does not move."""
+    a = _frontmatter_bytes(old_raw)
+    b = _frontmatter_bytes(new_raw)
+    if a != b or old_raw[:a] != new_raw[:b]:
+        raise GuardError("the new bytes would change pi's frontmatter; nothing written")
+
+
+def _read_bytes(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _write_all(fd, data):
+    view = memoryview(data)
+    while view:
+        done = os.write(fd, view)
+        view = view[done:]
+
+
+def _copy_metadata(src_st, src, fd):
+    """Give the temp file `fd` the target's mode, group and extended attributes (ACLs are
+    extended attributes). False when any of them cannot be copied: the caller then writes in
+    place instead, which keeps them all."""
+    try:
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        if os.fstat(fd).st_gid != src_st.st_gid:
+            os.fchown(fd, -1, src_st.st_gid)
+        try:
+            names = os.listxattr(src)
+        except OSError as exc:
+            if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP):
+                return False
+            names = []
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))
+        return True
+    except OSError:
+        return False
+
+
+def _fsync_dir(directory):
+    fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _write_in_place(target, old_raw, new_raw):
+    """Overwrite the target's own inode (keeps hard links, owner, group, mode, ACL, xattrs).
+    Not atomic: on a failed write it puts the old bytes back and re-raises."""
+    fd = os.open(target, os.O_RDWR)
+    try:
+        now = b""
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                break
+            now += chunk
+        if now != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            _write_all(fd, new_raw)
+            os.ftruncate(fd, len(new_raw))
+            os.fsync(fd)
+        except BaseException:
+            os.lseek(fd, 0, os.SEEK_SET)
+            _write_all(fd, old_raw)
+            os.ftruncate(fd, len(old_raw))
+            os.fsync(fd)
+            raise
+    finally:
+        os.close(fd)
+
+
+def _write_replace(target, st, old_raw, new_raw):
+    """Write a temp file beside the target, copy the target's metadata onto it, fsync, replace,
+    fsync the directory. False (nothing changed) when the metadata cannot all be copied."""
+    directory = os.path.dirname(target)
+    try:
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".pi_frontmatter.", suffix=".tmp")
+    except OSError:
+        return False  # no temp file possible beside the target (for example a read-only directory)
+    try:
+        try:
+            _write_all(fd, new_raw)
+            if not _copy_metadata(st, target, fd):
+                os.close(fd)
+                fd = -1
+                os.unlink(tmp)
+                return False
+            os.fsync(fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if _read_bytes(target) != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
         os.replace(tmp, target)
     except BaseException:
         try:
@@ -186,11 +368,56 @@ def write_guarded(path, old_text, new_text):
         except OSError:
             pass
         raise
+    _fsync_dir(directory)
+    return True
+
+
+def commit_bytes(path, old_raw, new_raw):
+    """The ONE byte writer of the three header tools. Writes `new_raw` to `path` only when:
+    the file on disk still holds exactly `old_raw` (a concurrent edit is refused, never
+    reverted), the frontmatter bytes and boundary are unchanged, and this process may write the
+    file. Writes the file's real path (a symlink stays a symlink). The file keeps its inode
+    metadata: a file with one link owned by this user is replaced atomically by a temp file in
+    the same directory that carries its mode, group and extended attributes (ACLs included),
+    fsync'ed, then the directory is fsync'ed; any other file (hard links, another owner,
+    metadata that cannot be copied, or no temp file possible beside it) is overwritten in
+    place, which keeps all of it but is not atomic (a failed write puts the old bytes back). Each path compares the disk bytes with
+    `old_raw` immediately before it writes; an edit made after that comparison is not seen.
+    GuardError: refused, nothing written. OSError: the write failed (nothing written, or the old
+    bytes put back)."""
+    if not isinstance(old_raw, bytes) or not isinstance(new_raw, bytes):
+        raise GuardError("bytes expected; nothing written")
+    _check_frontmatter(old_raw, new_raw)
+    target = os.path.realpath(path)
+    if not os.access(target, os.W_OK):
+        raise GuardError("not writable; nothing written")
+    st = os.stat(target)
+    if not (st.st_nlink == 1 and st.st_uid == os.geteuid() and _write_replace(target, st, old_raw, new_raw)):
+        _write_in_place(target, old_raw, new_raw)
+
+
+def write_guarded(path, snap, new_text):
+    """The ONE write path of the Python doc tools: write `new_text` into the document `snap`
+    was read from (read_doc), changing no byte outside the edited span (see _splice) and
+    nothing commit_bytes() refuses. GuardError: refused, nothing written."""
+    if not isinstance(snap, Snapshot) or not isinstance(new_text, str):
+        raise GuardError("a read_doc() snapshot and a text are required; nothing written")
+    commit_bytes(path, snap.raw, _splice(snap, new_text))
 
 
 def _main(argv):
+    if argv[:1] == ["--commit"]:
+        if len(argv) != 4:
+            sys.stderr.write("usage: pi_frontmatter.py --commit TARGET SNAPSHOT NEW\n")
+            return 2
+        try:
+            commit_bytes(argv[1], _read_bytes(argv[2]), _read_bytes(argv[3]))
+        except (GuardError, OSError) as exc:
+            sys.stderr.write("pi_frontmatter --commit: %s\n" % exc)
+            return 1
+        return 0
     if len(argv) != 1:
-        sys.stderr.write("usage: pi_frontmatter.py FILE\n")
+        sys.stderr.write("usage: pi_frontmatter.py FILE | --commit TARGET SNAPSHOT NEW\n")
         return 2
     with open(argv[0], encoding="utf-8") as fh:
         print(frontmatter_end(split_lines(fh.read())))

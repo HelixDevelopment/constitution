@@ -1388,6 +1388,7 @@ tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto

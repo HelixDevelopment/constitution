@@ -144,12 +144,13 @@
 #        configuration error NOTHING is exempted (fail closed).
 #
 # Side-effects
-#   --apply rewrites files in place through pi_frontmatter.write_guarded: it refuses any change
-#   of the frontmatter bytes or boundary and a read-only file (`ERROR-WRITE`, exit 1), and
-#   replaces atomically (temp file in the same directory, mode bits copied, one rename). Text is
-#   inserted, or one timestamp token on the header's own line is substituted (never a search of
-#   the whole text, which could hit the same text inside the frontmatter); no other byte
-#   changes. A compliant document is never opened for write. A normalised document counts as
+#   --apply rewrites files through pi_frontmatter.write_guarded: it refuses a frontmatter change,
+#   a read-only file and an edit made by someone else since the scan read the file
+#   (`ERROR-WRITE`, exit 1). Text is inserted, or one timestamp token on the header's own line is
+#   substituted (never a search of the whole text, which could hit the same text inside the
+#   frontmatter); every other byte is written back as read (CR LF and bytes that are not valid
+#   UTF-8 included), and hard links, mode, group, ACL and xattrs are kept
+#   (docs/scripts/pi_frontmatter.md says how, and what is not guaranteed). A compliant document is never opened for write. A normalised document counts as
 #   compliant, so `--apply --normalize` exits 0 when nothing else is owed.
 #
 # Dependencies
@@ -205,7 +206,7 @@ def _load_shared_rule():
     # which the scaffold uses for "debt remains"; report it as a configuration error instead.
     bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
            if not callable(getattr(mod, n, None))]
-    bad += [n for n in ("corrupt_frontmatter", "write_guarded") if not callable(getattr(mod, n, None))]
+    bad += [n for n in ("corrupt_frontmatter", "read_doc", "write_guarded") if not callable(getattr(mod, n, None))]
     if not (isinstance(getattr(mod, "GuardError", None), type)
             and issubclass(mod.GuardError, Exception)):
         bad.append("GuardError")
@@ -395,12 +396,13 @@ def load_exemptions(path):
 
 
 class Doc:
-    __slots__ = ("detail", "path", "rel", "state", "text")
+    __slots__ = ("detail", "path", "rel", "snap", "state", "text")
 
-    def __init__(self, path, rel, text):
+    def __init__(self, path, rel, snap):
         self.path = path
         self.rel = rel
-        self.text = text
+        self.snap = snap
+        self.text = snap.text if snap is not None else ""
         self.state = ""
         self.detail = ""
 
@@ -491,7 +493,7 @@ def write_document(doc, new_text):
     else the reason; the document is then untouched (read-only target, or a new text that
     would change pi's frontmatter)."""
     try:
-        _pf.write_guarded(doc.path, doc.text, new_text)
+        _pf.write_guarded(doc.path, doc.snap, new_text)
     except (_pf.GuardError, OSError) as exc:
         return str(exc)
     return None
@@ -525,14 +527,13 @@ def walk_scope(root):
                 continue
             rel = os.path.relpath(path, root)
             try:
-                with open(path, encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
+                snap = _pf.read_doc(path)
             except OSError as exc:
-                d = Doc(path, rel, "")
+                d = Doc(path, rel, None)
                 d.state, d.detail = "unreadable", str(exc)
                 out.append(d)
                 continue
-            out.append(Doc(path, rel, text))
+            out.append(Doc(path, rel, snap))
     return out
 
 

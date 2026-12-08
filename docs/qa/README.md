@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 17
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 18
+**Last modified:** 2026-12-08T18:34:49Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,14 +10,15 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**332 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**333 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 104 are such README.md
-files, leaving 228 content documents. Re-measured after the `live_power_v74.0/` addition (CON-694,
+files, leaving 229 content documents. Re-measured after the `live_power_v74.0/` addition (CON-694,
 which added 8 `.md` files); the 324 previously stated here measured 324 against the HEAD tree at
 `52248269f22d` and 100 README.md files — that README-count was itself 3 low, corrected to 104 here
 against the same rule.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
+- [Scope note — SKILL.md frontmatter fix, structural item (round-5 re-scope)](skill_frontmatter_structural_scope_note.md)
 - [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
 - [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)

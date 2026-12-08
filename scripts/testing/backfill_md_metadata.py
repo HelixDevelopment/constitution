@@ -135,8 +135,11 @@
 #
 # Side-effects
 #   With `--apply` only: rewrites in-scope `*.md` files in place, every write through
-#   pi_frontmatter.write_guarded (refuses any change of the frontmatter bytes or of its
-#   boundary, refuses a read-only file, replaces atomically). Never touches
+#   pi_frontmatter.write_guarded: only the edited span changes (every other byte, CR LF and
+#   invalid UTF-8 included, is written back as read), a frontmatter change, a read-only file and
+#   an edit made by someone else since the read are refused, and inode metadata (hard links,
+#   mode, group, ACL, xattrs) is kept (docs/scripts/pi_frontmatter.md). A file that is not
+#   valid UTF-8 is skipped as skip-unreadable, as before. Never touches
 #   git state, never commits, never stages.
 #
 # Dependencies
@@ -182,7 +185,7 @@ def _load_shared_rule():
     # which the scaffold uses for "debt remains"; report it as a configuration error instead.
     bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
            if not callable(getattr(mod, n, None))]
-    bad += [n for n in ("corrupt_frontmatter", "write_guarded") if not callable(getattr(mod, n, None))]
+    bad += [n for n in ("corrupt_frontmatter", "read_doc", "write_guarded") if not callable(getattr(mod, n, None))]
     if not (isinstance(getattr(mod, "GuardError", None), type)
             and issubclass(mod.GuardError, Exception)):
         bad.append("GuardError")
@@ -313,7 +316,7 @@ def slug(text):
 def read_lines(text):
     """The document's lines, split on `\\n` only (pi's line model, see pi_frontmatter.py).
 
-    `text` is read with universal newlines, which already turns `\\r\\n` and bare `\\r`
+    `text` comes from `_pf.read_doc`, which already turns `\\r\\n` and bare `\\r`
     into `\\n` the way pi does.
     """
     return _pf.split_lines(text)
@@ -613,16 +616,18 @@ def find_toc(lines):
 def process(root, rel, dates, seen=None):
     """Return (action, new_text, detail). new_text is None when nothing is written.
 
-    `seen`, when given, receives the text as read: the caller hands it to the guarded writer,
-    which refuses any new text whose frontmatter differs from it."""
+    `seen`, when given, receives the snapshot as read (pi_frontmatter.read_doc): the caller hands
+    it to the guarded writer, which writes only if the file still holds exactly those bytes."""
     path = os.path.join(root, rel)
     try:
-        with open(path, "r", encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError) as exc:
+        snap = _pf.read_doc(path)
+    except OSError as exc:
         return "skip-unreadable", None, str(exc)
+    if snap.undecodable:
+        return "skip-unreadable", None, "not valid UTF-8"
+    text = snap.text
     if seen is not None:
-        seen.append(text)
+        seen.append(snap)
 
     lines = read_lines(text)
 

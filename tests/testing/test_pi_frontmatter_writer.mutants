@@ -1,0 +1,94 @@
+# Paired mutations for tests/testing/test_pi_frontmatter_writer.sh (sourced by it; §1.1).
+# Every mutant MUST be killed: the batteries print at least one FAIL line for it.
+#
+# R5-*  the nine reviewer mutants of review round 5 that survived (N2, N3, N4, N7, N11, N12, N14,
+#       N15, N16) and N20. N7, N14, N15 and N16 are verbatim (their code is unchanged). N2, N3,
+#       N4, N11, N12 and N20 hit code that this change replaced; each is re-targeted to the line
+#       that now holds the same responsibility, and the name says which.
+# C*    the byte-exact-writer class: line ends, invalid UTF-8, concurrency, metadata, fsync,
+#       failure restore, and the bump's use of the writer.
+#
+# Format: kill_mutant NAME FILE OLD NEW [all]   (FILE is $M, $B, $SC or $BU)
+
+kill_mutant "R5-N2 (re-targeted) the writer writes the given path, not its real path (a symlink is replaced)" $M \
+    '    target = os.path.realpath(path)' '    target = path'
+kill_mutant "R5-N3 (re-targeted) the temp file is left behind when the write fails" $M \
+    '        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise' '        try:
+            pass
+        except OSError:
+            pass
+        raise'
+kill_mutant "R5-N4 (re-targeted) the temp file is made in TMPDIR (not beside the target)" $M \
+    'tempfile.mkstemp(dir=directory,' 'tempfile.mkstemp(dir=None,'
+kill_mutant "R5-N7 (verbatim) corrupt_frontmatter misses an indented ToC heading" $M \
+    '        if text.lower() == TOC_HEADING.lower():' '        if line.rstrip("\r\n").lower() == TOC_HEADING.lower():'
+kill_mutant "R5-N11 (re-targeted) backfill re-reads the document just before the write (its own read is no longer the reference)" $B \
+    '_pf.write_guarded(os.path.join(root, rel), seen[0], new_text)' '_pf.write_guarded(os.path.join(root, rel), _pf.read_doc(os.path.join(root, rel)), new_text)'
+kill_mutant "R5-N12 (re-targeted) scaffold re-reads the document just before the write" $SC \
+    '_pf.write_guarded(doc.path, doc.snap, new_text)' '_pf.write_guarded(doc.path, _pf.read_doc(doc.path), new_text)'
+kill_mutant "R5-N14 (verbatim) backfill exit precedence swapped (write error beats corrupt)" $B \
+    '    return 3 if corrupt else (1 if write_errors else 0)' '    return 1 if write_errors else (3 if corrupt else 0)'
+kill_mutant "R5-N15 (verbatim) backfill catches GuardError only (an OSError crashes the run)" $B \
+    '                except (_pf.GuardError, OSError) as exc:' '                except _pf.GuardError as exc:'
+kill_mutant "R5-N16 (verbatim) scaffold catches GuardError only (an OSError crashes the run)" $SC \
+    '    except (_pf.GuardError, OSError) as exc:
+        return str(exc)' '    except _pf.GuardError as exc:
+        return str(exc)'
+kill_mutant "R5-N20 (re-targeted) the writer no longer copies the mode (and the group) onto the temp file" $M \
+    '        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))' '        pass'
+
+kill_mutant "C1 no fsync of the temp file" $M \
+    '            os.fsync(fd)
+        finally:' '            pass
+        finally:'
+kill_mutant "C2 no fsync of the directory after the replace" $M \
+    '    _fsync_dir(directory)
+    return True' '    return True'
+kill_mutant "C3 no fsync after the in-place write" $M \
+    '            os.ftruncate(fd, len(new_raw))
+            os.fsync(fd)' '            os.ftruncate(fd, len(new_raw))'
+kill_mutant "C4 extended attributes (and ACLs) not copied" $M \
+    '            os.setxattr(fd, name, os.getxattr(src, name))' '            pass'
+kill_mutant "C5 group not copied" $M \
+    '            os.fchown(fd, -1, src_st.st_gid)' '            pass'
+kill_mutant "C6 a hard-linked file is replaced (the link is split)" $M \
+    'st.st_nlink == 1 and st.st_uid' 'True and st.st_uid'
+kill_mutant "C7 the replace path does not compare the disk with the snapshot" $M \
+    '        if _read_bytes(target) != old_raw:' '        if False:'
+kill_mutant "C8 the in-place path does not compare the disk with the snapshot" $M \
+    '        if now != old_raw:' '        if False:'
+kill_mutant "C9 the splice does not check that its bytes read back as the new text" $M \
+    '    if _decode(raw)[0] != new_text:' '    if False:'
+kill_mutant "C10 inserted text always LF (the file's CR LF is not used)" $M \
+    '.replace("\n", _line_end(snap.raw))' '.replace("\n", "\n")'
+kill_mutant "C11 the read replaces invalid UTF-8 (U+FFFD) instead of keeping the byte" $M \
+    '    text = raw.decode("utf-8", "surrogateescape")
+    try:' '    text = raw.decode("utf-8", "replace")
+    try:'
+kill_mutant "C12 the splice encodes without surrogateescape (an invalid byte in the edited span)" $M \
+    'middle.encode("utf-8", "surrogateescape")' 'middle.encode("utf-8", "replace")'
+kill_mutant "C13 a CR LF pair counted as one byte in the offset map" $M \
+    '            b += 2' '            b += 1'
+kill_mutant "C14 a failed in-place write does not put the old bytes back" $M \
+    '            _write_all(fd, old_raw)
+            os.ftruncate(fd, len(old_raw))' '            pass'
+kill_mutant "C15 the byte writer does not check the frontmatter bytes" $M \
+    '    if a != b or old_raw[:a] != new_raw[:b]:' '    if False:'
+kill_mutant "C16 the writability check is gone (a read-only file is replaced)" $M \
+    '    if not os.access(target, os.W_OK):' '    if False:'
+kill_mutant "C17 write_guarded accepts a text instead of a snapshot" $M \
+    '    if not isinstance(snap, Snapshot) or not isinstance(new_text, str):' '    if False:'
+kill_mutant "C18 commit_bytes accepts a str" $M \
+    '    if not isinstance(old_raw, bytes) or not isinstance(new_raw, bytes):' '    if False:'
+kill_mutant "C19 a single-link file is always written in place (not atomic)" $M \
+    'st.st_nlink == 1 and st.st_uid == os.geteuid() and _write_replace' 'False and _write_replace'
+kill_mutant "C20 backfill no longer skips a document that is not valid UTF-8" $B \
+    '    if snap.undecodable:' '    if False:'
+kill_mutant "C21 the bump commits against the document itself, not its snapshot" $BU \
+    '--commit "$target" "$src" "$out"' '--commit "$target" "$target" "$out"'
+kill_mutant "C22 the bump writes the document itself, bypassing the writer" $BU \
+    'if ! commit_err="$(python3 "$PF_WRITER" --commit "$target" "$src" "$out" 2>&1)"; then' 'if ! commit_err="$(cat -- "$out" >"$target" 2>&1)"; then'

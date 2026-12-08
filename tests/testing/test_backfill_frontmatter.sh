@@ -760,7 +760,14 @@ def emit(ok, msg):
 try:
     spec = importlib.util.spec_from_file_location("pfguard", path)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    wg, GE = m.write_guarded, m.GuardError
+    wg0, GE, rdoc = m.write_guarded, m.GuardError, m.read_doc
+    def wg(p, old, new):
+        # the writer takes a snapshot of the document as read (read_doc), never a bare text;
+        # the snapshot is taken from disk, so it must equal the text the case started from
+        snap = rdoc(p)
+        if snap.text != old:
+            raise AssertionError("fixture text differs from disk")
+        return wg0(p, snap, new)
 except Exception as exc:
     emit(False, "F35 write_guarded not available: %s: %s" % (type(exc).__name__, exc)); sys.exit(0)
 def mk(name, text, mode=0o640):
@@ -890,12 +897,14 @@ bump = open(os.path.join(d, "doc_revision_bump.sh"), encoding="utf-8").read()
 m = re.search(r"^# >>> PI_FM_AWK\n.*?^# <<< PI_FM_AWK\n", bump, re.S | re.M)
 emit(m is not None, "F31b bump carries one marked PI_FM_AWK block")
 outside = bump.replace(m.group(0), "") if m else bump
-call = 'fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0'
+call = 'fm_end="$(awk "$PI_FM_AWK" "$src" 2>/dev/null)" || fm_end=0'
 code = "\n".join(l for l in outside.split("\n") if not l.lstrip().startswith("#"))
 emit(code.count('"$PI_FM_AWK"') == 1 and call in code, "F31b bump's fm_end comes from \"$PI_FM_AWK\" at its one call site (V3)")
 emit("^---" not in code, "F31b bump keeps no second frontmatter regex outside the marked block (V3)")
-cr = code.find('pi_bare_cr "$target"')
+cr = code.find('pi_bare_cr "$src"')
 emit(0 <= cr < code.find(call), "F31b bump checks pi_bare_cr before computing fm_end")
+snap = code.find('cat -- "$target" >"$src"')
+emit(0 <= snap < cr, "F31b bump reads the document once into its snapshot, before any check (every later read uses the snapshot)")
 __import__("sys").dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("pfpin", os.path.join(d, "pi_frontmatter.py"))
 mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
@@ -945,13 +954,15 @@ for name in ("backfill_md_metadata.py", "doc_header_scaffold.py"):
     emit(not off, "F31c %s writes and edits only through the guarded path (offences: %s)" % (name, off[:3]))
     emit(src.count("_pf.write_guarded(") >= 1, "F31c %s calls _pf.write_guarded" % name)
 msrc = open(os.path.join(d, "pi_frontmatter.py"), encoding="utf-8").read()
-g = msrc.find("def write_guarded(")
-chk, opn = msrc.find("old_lines[:a] != new_lines[:b]", g), msrc.find("mkstemp(", g)
+g = msrc.find("def commit_bytes(")
+chk = msrc.find("_check_frontmatter(old_raw, new_raw)", g)
 acc = msrc.find("os.access(target, os.W_OK)", g)
-emit(g >= 0 and 0 <= chk < opn and 0 <= acc < opn,
-     "F31c write_guarded compares the frontmatter and checks writability before it creates any file")
+opn = msrc.find("_write_replace(target", g)
+emit(g >= 0 and 0 <= chk < opn and 0 <= acc < opn and msrc.find("commit_bytes(", msrc.find("def write_guarded(")) > 0,
+     "F31c write_guarded goes through commit_bytes, which compares the frontmatter and checks writability before any write")
 emit('if [ "$revln" -le "$fm_end" ] || [ "$modln" -le "$fm_end" ]; then' in code and '[ ! -w "$target" ]' in code,
      "F31c bump's writer refuses a header line inside the frontmatter and a read-only document")
+emit('--commit "$target" "$src" "$out"' in code, "F31c bump writes only through the byte writer (pi_frontmatter.py --commit)")
 PY
 }
 
@@ -1710,15 +1721,19 @@ kill_mutant "R12 bump: fm_end failure silently becomes window 0" $BU "    case \
 
 # Review round 3 (§11.4.276(D)): the independent reviewer's surviving mutants V1..V11, adopted
 # verbatim (old and new text exactly as the reviewer defined them).
-kill_mutant "V1 backfill reads without universal newlines (step 2 of the rule dropped)" $B \
-    'with open(path, "r", encoding="utf-8") as fh:' 'with open(path, "r", encoding="utf-8", newline="") as fh:'
-kill_mutant "V2 scaffold reads without universal newlines (step 2 of the rule dropped)" $SC \
-    'with open(path, encoding="utf-8", errors="replace") as fh:' 'with open(path, encoding="utf-8", errors="replace", newline="") as fh:'
-V3_OLD='fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0'
+# V1, V2 re-targeted (structural writer change): both tools now read through _pf.read_doc and
+# take its universal-newline text; the mutant makes the tool decode the raw bytes itself.
+kill_mutant "V1 (re-targeted) backfill reads without universal newlines (step 2 of the rule dropped)" $B \
+    '    text = snap.text' '    text = snap.raw.decode("utf-8", "surrogateescape")'
+kill_mutant "V2 (re-targeted) scaffold reads without universal newlines (step 2 of the rule dropped)" $SC \
+    'self.text = snap.text if snap is not None else ""' 'self.text = snap.raw.decode("utf-8", "surrogateescape") if snap is not None else ""'
+kill_mutant "V1m the module's read keeps CR LF and bare CR (universal newlines dropped)" $M \
+    '    return text.replace("\r\n", "\n").replace("\r", "\n"), undecodable' '    return text, undecodable'
+V3_OLD='fm_end="$(awk "$PI_FM_AWK" "$src" 2>/dev/null)" || fm_end=0'
 V3_NEW="$(cat <<'EOF'
 fm_end="$(awk 'NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---[ \t]*$/) exit }
         NR > 1 && /^---/ { print NR; found = 1; exit }
-        END { if (!found) print 0 }' "$target" 2>/dev/null)" || fm_end=0
+        END { if (!found) print 0 }' "$src" 2>/dev/null)" || fm_end=0
 EOF
 )"
 kill_mutant "V3 bump call site drifts from PI_FM_AWK (inline copy, exact opener)" $BU "$V3_OLD" "$V3_NEW"
@@ -1734,7 +1749,7 @@ kill_mutant "V9b bump awk strips a BOM from every line (closer after mid-file BO
 kill_mutant "V11 backfill loads the rule beside abspath(__file__), not realpath (symlink plant)" $B \
     'os.path.dirname(os.path.realpath(__file__))' 'os.path.dirname(os.path.abspath(__file__))'
 # Round 4 own mutants (beyond the reviewer's).
-kill_mutant "O1 bump skips the bare-CR refusal" $BU 'if pi_bare_cr "$target"; then' 'if false; then'
+kill_mutant "O1 bump skips the bare-CR refusal" $BU 'if pi_bare_cr "$src"; then' 'if false; then'
 kill_mutant "O2 bump bare-CR check misses a CR at end of file" $BU \
     '    [ "$(LC_ALL=C tail -c 1 -- "$1" | od -An -c | tr -d '"' '"')" = '"'\\r'"' ] && return 0' '    :'
 kill_mutant "O3 bump bare-CR check also refuses CRLF (trailing CR counted)" $BU 'substr($0, 1, length($0) - 1)' '$0'
@@ -1843,12 +1858,12 @@ kill_mutant "O18 backfill exits 0 after a failed write" $B '    return 3 if corr
 kill_mutant "O19 bump drops the indentation of a header row" $BU 'SPLIT_PRE="${indent}|${label_cell}|"' 'SPLIT_PRE="|${label_cell}|"'
 kill_mutant "O20 bump drops what follows a bold Revision value" $BU 'rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"; rev_post="$SPLIT_POST"' 'rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"; rev_post=""'
 kill_mutant "O21 bump replaces a read-only document" $BU 'if [ ! -w "$target" ]; then' 'if false; then'
-kill_mutant "O22 write_guarded does not compare the frontmatter" $M 'if a != b or old_lines[:a] != new_lines[:b]:' 'if False:'
+kill_mutant "O22 (re-targeted) the byte writer does not compare the frontmatter" $M 'if a != b or old_raw[:a] != new_raw[:b]:' 'if False:'
 kill_mutant "O23 write_guarded replaces a read-only document" $M 'if not os.access(target, os.W_OK):' 'if False:'
 kill_mutant "O24 corrupt check misses a column-0 header line or row" $M '        if _HEADER_AT_COL0.match(line):' '        if False:'
 kill_mutant "O25 backfill writes with a plain open() (guard bypassed)" $B '_pf.write_guarded(os.path.join(root, rel), seen[0], new_text)' 'open(os.path.join(root, rel), "w", encoding="utf-8").write(new_text)'
 kill_mutant "O26 bump writer has no inside-frontmatter guard (pin only: the scan already skips those lines)" $BU 'if [ "$revln" -le "$fm_end" ] || [ "$modln" -le "$fm_end" ]; then' 'if false; then'
-kill_mutant "O27 scaffold loader does not check write_guarded / corrupt_frontmatter" $SC 'bad += [n for n in ("corrupt_frontmatter", "write_guarded") if not callable(getattr(mod, n, None))]' 'pass'
+kill_mutant "O27 scaffold loader does not check write_guarded / corrupt_frontmatter" $SC 'bad += [n for n in ("corrupt_frontmatter", "read_doc", "write_guarded") if not callable(getattr(mod, n, None))]' 'pass'
 kill_mutant "O28 tools write __pycache__ beside the source" $B '    sys.dont_write_bytecode = True' '    pass'
 kill_mutant "O29 corrupt check ignores the rest of the opener line (pi reads it as frontmatter)" $M 'rows = [(0, opener[4:])] + list(' 'rows = [] + list('
 

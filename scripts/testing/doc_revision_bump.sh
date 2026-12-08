@@ -109,16 +109,21 @@
 #     2  usage error: no paths, or an unknown flag / bad --window — nothing was read or written
 #
 # Side-effects
-#   Rewrites the `Revision` and last-modified VALUES of each processed document, in place and
-#   atomically (temp file in the same directory, permission bits copied from the original, one
-#   rename), so a reader never sees a half-written file. No other byte changes: the test suite
-#   compares whole files against expected text and checks the line count and final-newline state
-#   before replacing. Refused and failed files are never opened for write. Creates and removes
-#   one buffer plus one temp file per processed document. No network, no git, no lock.
+#   Rewrites the `Revision` and last-modified VALUES of each processed document. The document is
+#   copied to a snapshot first; every read and the new bytes come from that snapshot (temp files
+#   under $TMPDIR, removed on exit), and the write is done by `pi_frontmatter.py --commit`, the
+#   one byte writer of the header tools: it writes only if the document still holds the
+#   snapshot's bytes (an edit made meanwhile is refused, never reverted), refuses a frontmatter
+#   change, and keeps the file's inode metadata (hard links, mode, group, ACL, xattrs) by an
+#   atomic replace or, when that cannot keep it, an in-place write; docs/scripts/pi_frontmatter.md
+#   states what it guarantees and what not. No other byte changes: the test suite compares whole
+#   files against expected text and checks the line count and final-newline state before
+#   writing. Refused and failed files are never opened for write. No network, no git, no lock.
 #
 # Dependencies
 #   bash >= 4 (BASH_REMATCH, parameter expansion), awk, sed, date (GNU `date -d` for the window),
-#   mktemp, readlink, chmod, mv, head, wc. All present on this host (measured 2026-12-03).
+#   mktemp, readlink, cat, head, wc, tail; python3 and scripts/testing/pi_frontmatter.py beside
+#   this script's real path (the writer; a missing writer is an ERROR, nothing written).
 #
 # Cross-references
 #   docs/scripts/doc_revision_bump.md         (external user guide, §11.4.18)
@@ -138,6 +143,11 @@ WINDOW="${DOC_REVISION_BUMP_WINDOW:-5}"
 # still refusing to bump a `**Revision:**` line quoted in the BODY of a long report. The window
 # starts BELOW a leading YAML frontmatter block (see the fm_end scan in the bump function).
 HEADER_WINDOW=40
+# The one byte writer of the header tools (pi_frontmatter.py --commit), beside this script's REAL
+# path. The bump computes its new bytes from a snapshot of the document and hands snapshot and
+# new bytes to that writer, which refuses a frontmatter change and an edit made since the
+# snapshot, and keeps the file's inode metadata (tests/testing/test_pi_frontmatter_writer.sh).
+PF_WRITER="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/pi_frontmatter.py"
 
 # >>> PI_FM_AWK
 # The frontmatter boundary, in awk because this tool has no Python dependency. It is the rule
@@ -350,12 +360,23 @@ bump_one() {
     # (boundary: the PI_FM_AWK block at the top of this file) has its header below it, and an
     # absolute window would never reach a header under a long frontmatter. Frontmatter lines are
     # never header lines.
-    if pi_bare_cr "$target"; then
+    # --- snapshot: every read below is of this copy, and the write is committed against it ------
+    local src
+    src="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.snap.XXXXXX")" || {
+        shout "ERROR $base: cannot create a snapshot buffer — nothing written"
+        n_error=$((n_error+1)); return
+    }
+    TMP_FILES+=("$src")
+    if ! cat -- "$target" >"$src"; then
+        shout "ERROR $base: cannot read the document into a snapshot — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+    if pi_bare_cr "$src"; then
         shout "ERROR $base: a carriage return not followed by a line feed (bare CR or mixed line ends) — nothing written (pi reads it as a line break, this tool's awk does not, so the frontmatter end and the header window cannot be located the way pi sees them)"
         n_error=$((n_error+1)); return
     fi
     local fm_end
-    fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0
+    fm_end="$(awk "$PI_FM_AWK" "$src" 2>/dev/null)" || fm_end=0
     case "${fm_end:-x}" in ''|*[!0-9]*) fm_end=0 ;; esac
     local scan
     scan="$(awk -v win="$HEADER_WINDOW" -v off="$fm_end" '
@@ -371,7 +392,7 @@ bump_one() {
                                                                               nmod++; modln = NR; modbold = 0; next }
         }
         END { printf "%d %d %d %d %d %d\n", nrev+0, revln+0, revbold+0, nmod+0, modln+0, modbold+0 }
-    ' "$target" 2>/dev/null)" || scan=""
+    ' "$src" 2>/dev/null)" || scan=""
     if [ -z "$scan" ]; then
         shout "ERROR $base: header scan failed (awk could not read the file) — nothing written"
         n_error=$((n_error+1)); return
@@ -407,8 +428,8 @@ bump_one() {
     fi
 
     local rev_line mod_line
-    rev_line="$(sed -n "${revln}p" "$target")"
-    mod_line="$(sed -n "${modln}p" "$target")"
+    rev_line="$(sed -n "${revln}p" "$src")"
+    mod_line="$(sed -n "${modln}p" "$src")"
 
     # --- Revision --------------------------------------------------------------------------
     local rev_pre rev_val rev_post new_rev_line
@@ -473,24 +494,25 @@ bump_one() {
     fi
 
     # --- write: exactly two lines replaced, every other byte identical ----------------------
-    local dir repl out old_lines new_lines nonl
-    dir="$(dirname -- "$target")"
-    if [ ! -w "$dir" ]; then
-        shout "ERROR $base: directory '${dir}' is not writable — nothing written"
-        n_error=$((n_error+1)); return
-    fi
-    # `mv -f` would replace a read-only document behind its owner's back (review round 4, M5).
+    # The new bytes are built in temp files (TMPDIR) from the snapshot; pi_frontmatter.py --commit
+    # writes them to the document only if it still holds the snapshot's bytes.
+    local repl out old_lines new_lines nonl commit_err
+    # The writer would refuse a read-only document anyway; say so before doing any work.
     if [ ! -w "$target" ]; then
         shout "ERROR $base: the document is not writable — nothing written"
         n_error=$((n_error+1)); return
     fi
-    repl="$(mktemp "${dir}/.doc_revision_bump.repl.XXXXXX")" || {
+    if [ ! -f "$PF_WRITER" ]; then
+        shout "ERROR $base: the writer ${PF_WRITER} is missing — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+    repl="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.repl.XXXXXX")" || {
         shout "ERROR $base: cannot create a replacement buffer — nothing written"
         n_error=$((n_error+1)); return
     }
     TMP_FILES+=("$repl")
-    out="$(mktemp "${dir}/.doc_revision_bump.out.XXXXXX")" || {
-        shout "ERROR $base: cannot create a temp file beside the document — nothing written"
+    out="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.out.XXXXXX")" || {
+        shout "ERROR $base: cannot create an output buffer — nothing written"
         n_error=$((n_error+1)); return
     }
     TMP_FILES+=("$out")
@@ -501,7 +523,7 @@ bump_one() {
     # A document whose last line has no terminating newline keeps that shape: awk cannot tell,
     # so the caller measures it and asks for the last record to be printed without a newline.
     nonl=0
-    if [ -n "$(tail -c 1 -- "$target" 2>/dev/null)" ]; then nonl=1; fi
+    if [ -n "$(tail -c 1 -- "$src" 2>/dev/null)" ]; then nonl=1; fi
     if ! awk -v rl="$revln" -v ml="$modln" -v nonl="$nonl" '
             NR == FNR { repl[FNR] = $0; next }
             { line[FNR] = $0; n = FNR }
@@ -514,19 +536,18 @@ bump_one() {
                     else                     print s
                 }
             }
-        ' "$repl" "$target" >"$out"; then
+        ' "$repl" "$src" >"$out"; then
         shout "ERROR $base: rewrite failed — original left untouched"
         n_error=$((n_error+1)); return
     fi
-    old_lines="$(wc -l <"$target")"
+    old_lines="$(wc -l <"$src")"
     new_lines="$(wc -l <"$out")"
     if [ "$old_lines" != "$new_lines" ]; then
         shout "ERROR $base: the rewrite would change the line count (${old_lines} -> ${new_lines}) — original left untouched"
         n_error=$((n_error+1)); return
     fi
-    chmod --reference="$target" "$out" 2>/dev/null || true
-    if ! mv -f -- "$out" "$target"; then
-        shout "ERROR $base: cannot replace the document atomically — original left untouched"
+    if ! commit_err="$(python3 "$PF_WRITER" --commit "$target" "$src" "$out" 2>&1)"; then
+        shout "ERROR $base: ${commit_err#pi_frontmatter --commit: } — original left untouched"
         n_error=$((n_error+1)); return
     fi
     say "BUMP $base: revision ${rev_val} -> ${new_rev}; last modified '${mod_val}' -> '${new_val}'"

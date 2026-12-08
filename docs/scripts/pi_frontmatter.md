@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T10:35:51Z |
+| Last modified | 2026-12-08T18:33:09Z |
 | Status | active |
 
 ## Table of contents
@@ -15,6 +15,7 @@
 - [Who uses it](#who-uses-it)
 - [Usage examples](#usage-examples)
 - [Failure behaviour](#failure-behaviour)
+- [What the writer guarantees](#what-the-writer-guarantees)
 - [What it does not do](#what-it-does-not-do)
 - [Tests](#tests)
 - [Related scripts](#related-scripts)
@@ -46,8 +47,10 @@ Read from pi 1.8.0 `dist/utils/frontmatter.js` (`extractFrontmatter`):
 Lines are split on `\n` only. Python's `str.splitlines()` also splits on U+2028, U+2029, U+0085,
 form feed, vertical tab and FS/GS/RS; pi does not, so the module does not either.
 
-The module does not perform step 2 itself. The two Python tools read files with universal
-newlines (`open(path)` without `newline=`), which performs step 2, and pass that text in.
+The boundary functions (`split_lines`, `frontmatter_end`, ...) do not perform step 2 on their
+input. `read_doc(path)` does: it reads the file's bytes and gives a text with `\r\n` and `\r`
+turned into `\n`, which the tools then use. The bytes themselves are kept unchanged in the
+snapshot, so the writer can put the file's own line ends back (see below).
 
 The header window (`HEADER_WINDOW = 40`) is counted from the first line after the frontmatter.
 
@@ -55,9 +58,9 @@ The header window (`HEADER_WINDOW = 40`) is counted from the first line after th
 
 | Tool | How |
 | --- | --- |
-| `scripts/testing/backfill_md_metadata.py` | loads the module by path; reads files with universal newlines |
-| `scripts/testing/doc_header_scaffold.py` | loads the module by path; reads files with universal newlines |
-| `scripts/testing/doc_revision_bump.sh` | cannot import Python; carries steps 1, 3, 4 and 5 in its marked `PI_FM_AWK` block and refuses any file with a CR not followed by a LF (`pi_bare_cr`) instead of implementing step 2 |
+| `scripts/testing/backfill_md_metadata.py` | loads the module by path; reads with `read_doc`, writes with `write_guarded`; skips a file that is not valid UTF-8 |
+| `scripts/testing/doc_header_scaffold.py` | loads the module by path; reads with `read_doc`, writes with `write_guarded` |
+| `scripts/testing/doc_revision_bump.sh` | cannot import Python for the boundary; carries steps 1, 3, 4 and 5 in its marked `PI_FM_AWK` block and refuses any file with a CR not followed by a LF (`pi_bare_cr`) instead of implementing step 2; copies the document to a snapshot first, computes from the snapshot, and writes through `python3 pi_frontmatter.py --commit` |
 
 Functions:
 
@@ -69,11 +72,21 @@ Functions:
   inside the frontmatter, including on the rest of the opener line after its first four characters
   (pi's frontmatter text starts there); `None` otherwise. Both Python tools refuse such a file
   (exit 3, `SKIP-CORRUPT-FRONTMATTER`) instead of adding a second header under the H1;
-- `write_guarded(path, old_text, new_text)`: the one write path of both Python tools. It raises
-  `GuardError` and writes nothing when the new text would change the frontmatter lines (opener to
-  closer, BOM included) or the frontmatter boundary, or when the target is not writable; otherwise
-  it replaces the file's real path atomically (temporary file in the same directory, mode bits
-  copied, one rename).
+- `read_doc(path)`: a `Snapshot` of the file: `raw` (its bytes), `text` (decoded as UTF-8 with
+  invalid bytes kept as surrogate escapes, line ends turned into `\n`), `undecodable` (true when
+  the bytes are not valid UTF-8);
+- `write_guarded(path, snap, new_text)`: the one write path of both Python tools. `snap` must be
+  the `Snapshot` the tool read (a bare text is refused). It maps the change from `snap.text` to
+  `new_text` back onto `snap.raw`: the unchanged prefix and suffix keep their exact bytes, and
+  only the changed middle is encoded, with the file's own line end (when the file uses one kind
+  of line end; `\n` when it mixes them) and with any invalid byte carried through. It refuses
+  (`GuardError`) when those bytes would not read back as `new_text` (for example a merge of a
+  bare CR and a LF), then hands the bytes to `commit_bytes`;
+- `commit_bytes(path, old_raw, new_raw)`: refuses (`GuardError`, nothing written) when the
+  frontmatter bytes (opener to closer, BOM included) or the boundary would change, or when the
+  target is not writable; otherwise writes, see the next section. The command line form
+  `python3 pi_frontmatter.py --commit TARGET SNAPSHOT NEW` does the same with two files of bytes
+  (exit 0 written, 1 refused or failed with a reason on stderr, 2 usage).
 
 ## Usage examples
 
@@ -101,12 +114,38 @@ the interface (`split_lines`, `frontmatter_end`, `body_start`, `header_window`,
 `sys.dont_write_bytecode` before loading it, so no `__pycache__` appears beside the source. A file of the same name planted beside a symlink to
 a tool is not loaded: the tools use the directory of their real path.
 
+## What the writer guarantees
+
+Measured by `tests/testing/test_pi_frontmatter_writer.sh` on this host (Linux, ext4):
+
+- outside the edited span, every byte is kept: CR LF line ends, invalid UTF-8 bytes, the BOM and
+  the frontmatter bytes;
+- the file is written at its real path (a symlink stays a symlink);
+- just before it writes, the writer reads the file again and refuses (`GuardError`, nothing
+  written) when it no longer equals the snapshot, so an edit made after the tool read the file
+  is not reverted;
+- a file with one link and owned by the user is replaced atomically: a temporary file in the
+  same directory gets the mode, the group and every extended attribute (ACLs included), is
+  fsynced, renamed over the target, and the directory is fsynced;
+- a file with more than one hard link, a file owned by someone else, or a case where the
+  temporary file or its metadata cannot be made is written in place (same inode, so the links,
+  owner and attributes stay); the old bytes are put back when that write fails, then fsynced;
+- no temporary file is left behind when a write fails.
+
+What it does NOT guarantee (stated, not hidden):
+
+- the re-read narrows the race with a concurrent writer but does not close it: an edit that
+  lands between the last comparison and the rename (or the in-place write) is lost;
+- the in-place path is not atomic against a crash: a crash during that write can leave a partly
+  written file (the restore runs only when the write raises);
+- the owner-other-than-the-user branch and the "file system does not support extended
+  attributes" fallback are not exercised by the tests (they need root or another file system).
+
 ## What it does not do
 
-- It reads no file except in the diagnostic command line; it writes only through
-  `write_guarded`, and only the file a tool asks it to write.
+- It reads no file except through `read_doc` and the command line forms; it writes only through
+  `write_guarded` / `commit_bytes`, and only the file a tool asks it to write.
 - It does not parse YAML; it only finds the block boundary.
-- It does not normalise line ends (see step 2 above).
 
 ## Tests
 
@@ -129,6 +168,14 @@ a tool is not loaded: the tools use the directory of their real path.
   tools use removed in turn, bad `HEADER_WINDOW` values, and no `__pycache__` beside the source;
 - F35: `write_guarded` itself (frontmatter change refused, read-only refused, atomic replace);
 - F9: paired mutations, including the independent reviewers' mutants.
+
+`tests/testing/test_pi_frontmatter_writer.sh` (the byte-exact writer, on real files): CR LF and
+mixed line ends, invalid UTF-8, a concurrent edit (made by an audit hook inside the real tool
+run, at the moment the tool opens the file), hard links, symlinks, mode, group, extended
+attributes, ACLs, read-only files, a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
+(counted with `strace`), the `--commit` command line, and each of the three tools run end to end;
+its paired mutants are in `tests/testing/test_pi_frontmatter_writer.mutants` (the nine
+round-5 reviewer survivors plus the writer class).
 
 ## Related scripts
 
