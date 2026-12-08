@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T00:40:00Z |
+| Last modified | 2026-12-09T00:50:00Z |
 | Status | active — producer evidence, not an independent review |
 
 ## Table of contents
@@ -15,6 +15,7 @@
 - [Reviewer mutants adopted](#reviewer-mutants-adopted)
 - [Gate runs](#gate-runs)
 - [Pre-existing failures, not fixed here](#pre-existing-failures-not-fixed-here)
+- [Post-commit runs](#post-commit-runs)
 - [Honest boundary](#honest-boundary)
 
 ## Context
@@ -112,8 +113,26 @@ The governance twins of `Constitution`, `CLAUDE`, `AGENTS`, `GEMINI` and `QWEN` 
 are not regenerated here.
 
 All the runs above were made before the commit, with the new files of this round still untracked. The ledger
-reads tracked files only; whether the readme entry-point check and the manifest census do is UNCONFIRMED. The
-post-commit runs are recorded separately.
+reads tracked files only; whether the readme entry-point check and the manifest census do is UNCONFIRMED, so they
+were run again after the commit (next section).
+
+## Post-commit runs
+
+`post_commit_runs_e256d47c.txt`: one run of each step on commit `e256d47c`, with every file of this round tracked.
+The header counts 1 changed path because the output file itself exists before `git status` runs; nothing else was
+changed.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| `compute_badges.sh --check` | 0 | the README badge row matches the computed row |
+| `cm_covenant_114_305_propagation.sh` | 0 | as in the gate runs above |
+| clause, excerpt, digest, transitions tests | 0 each | 220 cases (67 of 67 rows covered), 32, 57 and 29 cases |
+| `cm_readme_doc_entrypoint_complete.sh` | 1 | 59 orphans, baseline 18; none of them a file of this round |
+| `gen_scripts_docs_index.py --check` | 1 | 212 unlinked of 1579; none of them a guide of this round |
+| `cm_script_docs_ratchet.sh` | 1 | current 158 |
+| `run_full_suite.sh --verify-manifest` | 3 | the same 5 problems as at `bdc162a4` |
+| `cm_gate_ledger_ratchet.sh` | 1 | unimplemented 2, 12 fails, as at `bdc162a4` |
+| `require_independent_digests.sh` | 1 | refused: 4 of 4 §11.4.305 digests are `producer:`-recorded (intended until an independent review binds them) |
 
 ## Honest boundary
 
@@ -121,7 +140,8 @@ post-commit runs are recorded separately.
   behavioural failures computed from the 31 rules that are in force there. It shows the old text lacks rules
   the new table needs; it does not encode rules that only the old text had.
 - Not every RED failure is behavioural. In the excerpt RED, O6-O9, O13 and O20 fail because the old engine has
-  no hook for the plant or pack edit; the decisive cases are X0 and M1-M8 and M10, which exit 0 on the old step.
+  no hook for the plant or pack edit; the decisive cases are M1-M8 and M10, which exit 0 on the old step (X0
+  fails only because the old step prints no `COMPACT-EXCERPTS-MATCH-SELECTION` line).
   In the digest RED, F12 and H1-H5 fail because the seam script and the floor did not exist; the decisive cases
   are M9b, M9c, F1-F7 and F11, which exit 0 on the old engine.
 - The table quotes the text, but which sentences count as a rule and how each is encoded is still the fixer's
