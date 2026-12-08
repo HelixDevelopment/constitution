@@ -49,12 +49,16 @@ echo "   trap invocations other than the needle: $TRAPS"
 [ "$RC" = 0 ] || grep -E '^(FAIL|ERROR):' "$T/tierA.out" | head -20
 
 if [ "${KM_SKIP_TIER_B:-0}" != 1 ]; then
-  echo "== tier B (real bwrap, FAKE kimi only)"
-  ( cd "$TT" && KM_TIER_B=1 PYTHONDONTWRITEBYTECODE=1 timeout 600 python3 -m unittest \
-      tests.test_kimi_matrix_collect.TierBRealSandbox tests.test_kimi_matrix_cli.TierBEndToEnd ) >"$T/tierB.out" 2>&1 || RC=1
-  grep -E '^(Ran|OK|FAILED)' "$T/tierB.out"
-  grep -q '^Ran [1-9]' "$T/tierB.out" || { echo "BLIND: tier B ran no tests"; RC=1; }
-  [ "$RC" = 0 ] || grep -E '^(FAIL|ERROR):' "$T/tierB.out" | head -20
+  # F11: tier B runs twice, under the inherited TMPDIR and under TMPDIR=/tmp, so no test depends on where the
+  # scratch lives (a fixture under /tmp must still be reachable inside the sandbox, which mounts its own /tmp).
+  for TD in "${TMPDIR:-/tmp}" /tmp; do
+    echo "== tier B (real bwrap, FAKE kimi only, TMPDIR=$TD)"
+    ( cd "$TT" && TMPDIR="$TD" KM_TIER_B=1 PYTHONDONTWRITEBYTECODE=1 timeout 600 python3 -m unittest \
+        tests.test_kimi_matrix_collect.TierBRealSandbox tests.test_kimi_matrix_cli.TierBEndToEnd ) >"$T/tierB.out" 2>&1 || RC=1
+    grep -E '^(Ran|OK|FAILED)' "$T/tierB.out"
+    grep -q '^Ran [1-9]' "$T/tierB.out" || { echo "BLIND: tier B ran no tests"; RC=1; }
+    grep -q '^OK' "$T/tierB.out" || { RC=1; grep -E '^(FAIL|ERROR):' "$T/tierB.out" | head -20; }
+  done
 fi
 [ "${KM_TRAP_COUNT_FILE:-}" ] && echo "$TRAPS" >"$KM_TRAP_COUNT_FILE"
 echo "RESULT rc=$RC"

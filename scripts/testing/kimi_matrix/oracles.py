@@ -3,7 +3,8 @@
 Every function takes captured artifacts (exit codes, text, parsed JSON/TOML) and returns a verdict
 record. Ground truth for every shape is a REAL capture kept under scripts/testing/tests/fixtures/kimi_matrix/
 (kimi 2.9.0 and 2.9.1, captured in a network-less sandbox, plus a read-only census of real wire failures);
-see docs/qa/kimi_live/STRUCTURAL_R1.md for the capture provenance.
+see that directory's README.md and docs/qa/kimi_live/STRUCTURAL_R2.md for the provenance. Which kimi version
+each check's shapes were captured from is recorded PER CHECK in SHAPES_VALIDATED (finding F6), never per binary.
 """
 from __future__ import annotations
 
@@ -48,6 +49,23 @@ def exit_code(verdicts):
     if vs == {"PASS"}:
         return 0
     return 5
+
+
+# Per-check shape validation (F6): kimi versions whose REAL output each oracle's shapes were captured from.
+# K4/K5 (turn.ended, completed turn, quota records) come from pre-2.9.1 captures only, so no version is listed.
+SHAPES_VALIDATED = {
+    "K1": ("2.9.1",), "K2": ("2.9.1",), "K8": ("2.9.1",),
+    "K6": ("2.9.0", "2.9.1"), "K7": ("2.9.0", "2.9.1"),
+    "K4": (), "K5": (),
+}
+
+
+def shape_gate(check, rec, version):
+    """A PASS is only claimable for a kimi version this check's shapes were captured from; otherwise PROVISIONAL."""
+    if rec["verdict"] != "PASS" or check not in SHAPES_VALIDATED or version in SHAPES_VALIDATED[check]:
+        return rec
+    return V("PROVISIONAL", f"{check} oracle shapes not validated for kimi {version or 'of unknown version'}: "
+             "the PASS is not claimable", unvalidated_verdict="PASS", unvalidated_reason=rec["reason"], **rec["evidence"])
 
 
 def binary_identity(sha256, version_text):
@@ -147,9 +165,18 @@ REGION_ENV = ("KIMI_CODE_OAUTH_HOST", "KIMI_OAUTH_HOST", "KIMI_CODE_REGION_MARKE
 
 
 def k3_region(cfg, marker_text, logged_in, ambient_env_names):
-    """Logged-in resolution of kimi 2.9.x: recognised configured oauth_host > oauth key 'oauth/kimi-code'
-    (mainland-cn) > region marker > default mainland-cn. Ambient env that changes the resolution, and the
-    logged-out path, are NOT modelled: they give BLIND instead of a guess."""
+    """Region check. The precedence used (logged in: recognised configured oauth_host > oauth key 'oauth/kimi-code'
+    (mainland-cn) > region marker > default mainland-cn; logged out: the region marker, BLIND without one) was READ
+    FROM kimi SOURCE, not captured from a 2.9.1 run (finding F5). So every non-BLIND result is PROVISIONAL and
+    carries the source-derived verdict and reason as evidence. Ambient env that changes the resolution gives BLIND."""
+    r = _k3_source_derived(cfg, marker_text, logged_in, ambient_env_names)
+    if r["verdict"] == "BLIND":
+        return r
+    return V("PROVISIONAL", "region precedence read from kimi source, not captured from a kimi 2.9.1 run",
+             source_derived=r["verdict"], source_derived_reason=r["reason"], **r["evidence"])
+
+
+def _k3_source_derived(cfg, marker_text, logged_in, ambient_env_names):
     if cfg is None:
         return V("BLIND", "config.toml unreadable or not TOML")
     env = sorted(set(ambient_env_names or ()) & set(REGION_ENV))
@@ -243,7 +270,13 @@ def k6_hooks(cfg, wire_ok, canary_fired):
 
 
 # ------------------------------------------------------------------ K7 MCP (zero-call)
-def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev"):
+def _under(path, root):
+    return isinstance(path, str) and bool(root) and (path == root or path.startswith(root.rstrip("/") + "/"))
+
+
+def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev", hidden_root=None):
+    """hidden_root: the account home the sandbox replaces by a fixture. A server whose command or args live under it
+    cannot start inside the sandbox; that says nothing about the host, so it is BLIND, never FAIL (finding F9)."""
     if cfg is None:
         return V("BLIND", "config.toml unreadable or not TOML")
     if not wire_readable(events):
@@ -261,6 +294,11 @@ def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev"):
     if in_dead_key and not in_mcp_json and "mcp_servers" in doctor_ignored_keys(doctor_out):
         return V("FAIL", "dead_key_mcp_servers: registered only under config.toml [mcp_servers], which the v2 engine ignores "
                  "(kimi doctor says so); kimi reads mcpServers from mcp.json only", **ev)
+    spec = _dict(user_mcp["mcpServers"][server]) if in_mcp_json else {}
+    args = spec.get("args") if isinstance(spec.get("args"), list) else []
+    if in_mcp_json and any(_under(x, hidden_root) for x in [spec.get("command")] + args):
+        return V("BLIND", f"{server}'s command lives under the account home, which is hidden inside the sandbox: whether it loads "
+                 "on the host is not observable here", **ev)
     if in_mcp_json:
         return V("FAIL", f"{server} is in mcp.json but kimi did not load it", server_failed=[str(x)[:160] for x in failed], **ev)
     return V("FAIL", f"{server} MCP is not registered in any location kimi loads", **ev)
@@ -319,11 +357,11 @@ def k9_token(cred, now):
 
 # ------------------------------------------------------------------ K10 second account
 def k10_accounts(siblings):
-    """siblings: [(name, k9 verdict record)] for other kimi homes. A second subscription needs the operator."""
+    """siblings: directory NAMES of other kimi homes (their credentials are never read, finding F4)."""
     if not siblings:
         return V("SKIP", "no_second_account: no sibling kimi home found")
-    return V("SKIP", "second-account rerun is operator-scheduled",
-             siblings={n: r["verdict"] + (": " + r["reason"] if r["reason"] else "") for n, r in siblings})
+    return V("SKIP", "second-account rerun is operator-scheduled; sibling credentials are not read by the harness",
+             siblings=sorted(siblings))
 
 
 # ------------------------------------------------------------------ K4 / K5 model turn
@@ -396,4 +434,10 @@ def k5_quota(k4):
         return V(v, "derived from K4's quota record; no extra call")
     if v == "NOT_RUN_BUDGET_ZERO":
         return V("NOT_RUN_BUDGET_ZERO", "derived from K4: no call made")
-    return V("SKIP", "quota_not_observed: K4 did not hit a quota limit")
+    if v == "NEEDS_OPERATOR":
+        return V("NEEDS_OPERATOR", "derived from K4: the live turn is blocked pending an operator decision")
+    if v == "BLIND":
+        return V("BLIND", "derived from K4: K4 was not observable, so no quota state was observed")
+    if v in ("PASS", "PROVISIONAL"):
+        return V("SKIP", "quota_not_observed: K4's turn completed without a quota refusal")
+    return V("SKIP", "quota_not_observed: K4 ended without a quota classification")

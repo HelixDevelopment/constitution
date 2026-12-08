@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -48,30 +49,52 @@ MUTANTS = [
     ("O26", "auth refusal is not FAIL/quota", O, '    if ev["error"]["status_code"] == 401 or', '    if False and', "A"),
     ("O27", "V13: K5 derived from K4", O, '    if v.startswith("BLOCKED_QUOTA"):', "    if False:", "A"),
     ("O28", "P1: budget 0 means no turn", O, "    if budget < 1:", "    if budget < 0:", "A"),
-    ("C01", "P1/S: --unshare-net", C, '        a.append("--unshare-net")', "        pass", "A"),
+    ("C01", "P1/S: --unshare-net", C, '    a.append("--unshare-net")', "    pass", "A"),
     ("C02", "P2/B: --clearenv", C, '"--new-session", "--clearenv"]', '"--new-session"]', "A"),
     ("C03", "P2/B: exact env allowlist", C, '"TERM": "dumb"}', '"TERM": "dumb", **os.environ}', "A"),
     ("C04", "C/S: account home replaced by fixture", C, '"--bind", plan.fixture_home, plan.account_home,', '"--bind", plan.fixture_home, plan.fixture_home,', "A"),
     ("C05", "C: fixture outside account home", C, '    if fh == ah or fh.startswith(ah + "/"):', "    if False:", "A"),
-    ("C06", "S: snapshot blanks api_key", C, "r'\\1\"\"'", "r'\\g<0>'", "A"),
-    ("C07", "P2: runner env", C, 'env={"PATH": HOST_PATH})', "env=None)", "A"),
+    ("C07", "P2: runner env", C, 'env={"PATH": HOST_PATH}, pass_fds=(fd,))', "env=None, pass_fds=(fd,))", "A"),
     ("C08", "F: timeout is a capture", C, '        return Captured(None, "", "timeout", True)', "        raise", "A"),
     ("C09", "D: sandbox probe sees the network", C, 'ifaces == ["lo"] and ', "", "B"),
-    ("C10", "C: extra binds never from account home", C, "        if h == ah or h.startswith(ah + \"/\") or not os.path.isabs(view)", "        if not os.path.isabs(view)", "A"),
-    ("L01", "R5-I1/V11: every planned run offline", L, "    p = r.plan(fh)\n    home_view", "    p = r.plan(fh, net=True)\n    home_view", "A"),
-    ("L02", "P1: budget needs --live", L, "    if a.budget > 0 and not a.live:", "    if False:", "A"),
-    ("L03", "P1: pinned sha", L, "        if a.pin_sha != bin_sha:", "        if False:", "A"),
-    ("L04", "P1: approval token text", L, "        if (_read_text(a.approval) or \"\").strip() != approval_text(bin_sha, a.budget):", "        if False:", "A"),
-    ("L05", "P1: token is one-shot", L, "        os.unlink(tok_path)", "        pass", "A"),
     ("L06", "G/m: overrides never write docs/qa", L, "    if (a.kimi_home or a.bin) and (not a.evid_dir or _inside(a.evid_dir, docs_qa)):", "    if False:", "A"),
     ("L07", "determinism: N iterations agree", L, "        if len(set(vs)) != 1:", "        if False:", "A"),
     ("L08", "D: failed probe runs nothing", L, '        if not probe["ok"]:', "        if False:", "A"),
-    ("L09", "S: live fixture removed", L, "        C.remove_tree(fh, r.live_base)", "        pass", "A"),
     ("L10", "S: real-state tripwire", L, '    if not summary["real_state_tripwire"]["all_unchanged"]:', "    if False:", "A"),
     ("L11", "S: scratch removed", L, "        r.cleanup()", "        pass", "A"),
     ("L12", "D: canaries planted", L, '    C.add_canaries(fh / ".kimi-code", home_view, home_view + "/.kmcanary.py")', "    pass", "B"),
     ("L13", "evidence dir must be new", L, "    if evid.exists():", "    if False:", "A"),
     ("L14", "K10 siblings of the target home only", L, 'r.kh.parent.glob(r.kh.name + "-*")', 'pathlib.Path(acct).glob(".kimi-code-*")', "B"),
+    # ---- R2 guards (F1 seal, F2/F14 no live mode, F4 no credential read, F5/F6/F9/F10 oracle honesty, F7 probe, F8 redaction)
+    ("O29", "F6: shape gate (PASS only for a captured version)", O, "or version in SHAPES_VALIDATED[check]:", "or True:", "A"),
+    ("O30", "F5: K3 never PASS/FAIL without capture", O, '    if r["verdict"] == "BLIND":\n        return r\n    return V("PROVISIONAL"', '    if True:\n        return r\n    return V("PROVISIONAL"', "A"),
+    ("O31", "F9: server under hidden home is BLIND", O, "    if in_mcp_json and any(_under(x, hidden_root)", "    if False and any(_under(x, hidden_root)", "A"),
+    ("O32", "F9: dot boundary of the hidden root", O, 'path.startswith(root.rstrip("/") + "/"))', 'path.startswith(root.rstrip("/")))', "A"),
+    ("O33", "F10: K5 BLIND when K4 BLIND", O, '    if v == "BLIND":\n        return V("BLIND", "derived from K4', '    if False:\n        return V("BLIND", "derived from K4', "A"),
+    ("O34", "F10: K5 NEEDS_OPERATOR passthrough", O, '    if v == "NEEDS_OPERATOR":', "    if False:", "A"),
+    ("C10", "F1: sha re-check before every use", C, "        if sha != plan.binary.sha256:", "        if False:", "A"),
+    ("C11", "F1: binary passed as sealed fd", C, '"--perms", "0555", "--file", str(plan.binary.fd if bin_fd is None else bin_fd), BIN_VIEW]',
+     '"--ro-bind", "/proc/self/exe", BIN_VIEW]', "A"),
+    ("C12", "F1: memfd sealed against writes", C, "fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL", "fcntl.F_SEAL_SEAL", "B"),
+    ("C13", "F7: probe socket needle exact", C, "    sockets_ok = socks == [needle_sock]", "    sockets_ok = needle_sock in socks", "A"),
+    ("C14", "F7: probe mounts allowed", C, "    mounts_ok = bool(mounts) and all(_mount_allowed(m, acct) for m in mounts)", "    mounts_ok = True", "A"),
+    ("C15", "F7: probe needles must be seen", C, "    needles_seen = needle_sock in socks and needle_cred in creds", "    needles_seen = True", "A"),
+    ("C16", "F7: --unshare-pid (probe PIDS)", C, '    pid_ns_ok = kv.get("PIDS", "").isdigit() and int(kv["PIDS"]) <= 8', "    pid_ns_ok = True", "A"),
+    ("C17", "F7: --new-session (probe SID)", C, 'kv.get("SID", "0").strip() != "0"', "True", "A"),
+    ("C18", "F7: minimal root (no host /)", C, '    binds, links = ["/usr", "/etc"], []', '    binds, links = ["/", "/usr", "/etc"], []', "B"),
+    ("C19", "F8: secret keys blanked by parser", C, "                if blank_all_children or (isinstance(k, str) and SECRET_KEY.search(k)):", "                if blank_all_children:", "A"),
+    ("C20", "F8: mcp env/headers blanked", C, 'k.lower() in ("env", "headers")', 'k.lower() in ("headers",)', "A"),
+    ("C21", "F8: secret-shaped values blanked", C, "        if isinstance(o, str) and SECRET_VALUE.search(o):", "        if False:", "A"),
+    ("C22", "F8: leak check after writing", C, "    if any(v in blob for v in red.removed if len(v) >= 8):", "    if False:", "A"),
+    ("L01", "F2/F14: no live mode (refuse every live flag)", L, "    if a.live or a.approval or a.pin_sha or a.budget > 0:", "    if a.live and a.budget > 0 and a.approval and a.pin_sha:", "A"),
+    ("L02", "F14: an approval file alone is refused", L, "    if a.live or a.approval or a.pin_sha or a.budget > 0:", "    if a.live or a.budget > 0:", "A"),
+    ("L03", "F2: K4 is NEEDS_OPERATOR, not a quiet budget-zero", L, '            checks["K4"] = O.V("NEEDS_OPERATOR", LIVE_BLOCKED)', '            checks["K4"] = O.V("NOT_RUN_BUDGET_ZERO", LIVE_BLOCKED)', "A"),
+    ("L04", "F4: login state by stat, content never read", L, '    elif not (r.kh / "credentials" / base).is_file():', '    elif not (r.kh / "credentials" / base).read_text():', "A"),
+    ("L05", "F6: static checks shape-gated", L, "    return {k: O.shape_gate(k, v, version) for k, v in raw.items()}, doc.out", "    return raw, doc.out", "A"),
+    ("L09", "R05: credentials dir listed in the tripwire", L, '    out["credentials_dir"] = {n: C.stat_sig(d / n) for n in sorted(os.listdir(d))} if d.is_dir() else None', '    out["credentials_dir"] = None', "A"),
+    ("L15", "F9: hidden root passed to K7", L, "C.CANARY_MCP, hidden_root=r.acct)", "C.CANARY_MCP)", "B"),
+    ("L16", "F1: evidence names the sealed bytes' sha", L, '"kimi_bin_sha256": r.sealed.sha256,', '"kimi_bin_sha256": "0" * 64,', "A"),
+    ("L17", "evidence never names the account (home masked)", L, "    checks, summary = mask_home(checks, acct), mask_home(summary, acct)\n", "", "A"),
 ]
 
 
@@ -90,9 +113,22 @@ def run_suite(tree, tier, scratch):
     env.pop("KM_TIER_B", None)
     if tier == "A":
         env["KM_SKIP_TIER_B"] = "1"
-    r = subprocess.run(["bash", str(RUNNER), str(tree)], capture_output=True, text=True, env=env, timeout=900)
+    proc = subprocess.Popen(["bash", str(RUNNER), str(tree)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, env=env, start_new_session=True)
+    try:
+        stdout, _ = proc.communicate(timeout=900)
+        rc = proc.returncode
+    except subprocess.TimeoutExpired:
+        # A suite that never finishes is not a pass: the mutant is detected (KILLED, by timeout).
+        # The runner was started in its own session, so its group id is its own pid; never signal a
+        # group id <= 1 (§11.4.263).
+        pgid = os.getpgid(proc.pid)
+        if isinstance(pgid, int) and pgid > 1 and pgid == proc.pid:
+            os.killpg(pgid, signal.SIGKILL)
+        stdout, _ = proc.communicate()
+        rc = "timeout"
     traps = pathlib.Path(scratch, "traps").read_text().strip() if pathlib.Path(scratch, "traps").exists() else "UNKNOWN"
-    return r.returncode, traps, r.stdout[-600:]
+    return rc, traps, (stdout or "")[-600:]
 
 
 def main(argv):

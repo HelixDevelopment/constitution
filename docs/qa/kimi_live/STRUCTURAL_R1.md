@@ -4,7 +4,7 @@
 | --- | --- |
 | Vehicle | `wt-kimi-matrix2`, branch `vehicle/kimi-live-matrix2`, branched from `07e8013b` (old vehicle held at R_max with a NO-GO) |
 | Operator decision | 2026-12-08: an item at R_max gets a structural re-scope with a fresh budget (R_max 5) on a new vehicle |
-| Status | PROVISIONAL. Not reviewed. No GO is claimed by the author. |
+| Status | SUPERSEDED by `STRUCTURAL_R2.md` (review round 1 NO-GO). The live mode and approval token described here were removed in round 2. |
 | Roadmap item | UNFILED, owed (§11.4.302 / §11.4.293(A)) |
 | Evidence | `docs/qa/kimi_live/20261208T201152Z_structural/` |
 

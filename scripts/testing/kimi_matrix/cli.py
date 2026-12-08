@@ -1,23 +1,22 @@
-"""Kimi Code live matrix, structural re-scope (R1 of wt-kimi-matrix2).
+"""Kimi Code live matrix, structural re-scope R2 (wt-kimi-matrix2).
 
-Default run: ZERO model calls by construction. Every kimi invocation runs in collect.py's sandbox with
---unshare-net and a fixture home that holds no credential, so neither a wrong HOME, a stray budget nor a
-forgotten override can reach the provider (two independent barriers: no network, no credential).
+There is NO live mode. Every kimi invocation runs in collect.py's sandbox: network unshared, a minimal read-only
+root (no /run, /home, /mnt, /var), a fixture home holding no credential, and the kimi binary passed as a SEALED
+memfd copy whose sha256 is re-checked before every use (never bound by path). The harness never opens a file
+under any kimi home's credentials/ directory: login state and the tripwire use stat() only.
 
   python3 kimi_live_matrix.py [--evid-dir DIR] [--kimi-home DIR --bin PATH --evid-dir DIR-outside-docs/qa]
-  python3 kimi_live_matrix.py --live --budget 1 --approval TOKEN_FILE --pin-sha SHA256 [--evid-dir DIR]
-  python3 kimi_live_matrix.py relabel-k4 OLD_K4.json SESSION_ID      (offline; reads kimi's own wire, no call)
+  python3 kimi_live_matrix.py relabel-k4 --kimi-home DIR OLD_K4.json SESSION_ID   (offline; kimi's own wire)
 
-Live (K4 model turn) needs ALL of: --live, --budget >= 1, a token file whose text is approval_text(sha, budget)
-(consumed on use), and --pin-sha equal to the binary's sha256. Only that path builds a networked plan, and only
-for the single K4 turn, with a credential copy in a fixture that is removed afterwards.
+--live, --budget > 0, --approval and --pin-sha are REFUSED (blocked by design, finding F2/F14): a real model turn
+needs the real login inside the sandbox, and kimi may refresh (rewrite) that credential. Whether and how that may
+ever happen is an operator decision; K4, K5 (quota) and K9 (credential expiry) are recorded NEEDS_OPERATOR.
 
-Checks: K0 binary identity; K1 doctor; K2 provider list; K3 region (read-only config, marker, login state);
-K4/K5 model turn and quota (budget 0 => NOT_RUN_BUDGET_ZERO); K6 hook engine and K7 MCP loading proven with
-zero calls (SessionStart hook canary + MCP canary, the control needles); K8 ACP initialize; K9 credential
-expiry (read-only, O_RDONLY, stat tripwire); K10 sibling kimi homes. Static checks and K6/K7 run 3 times on a
-fresh snapshot each time; any disagreement is FAIL. If K0 is not PASS the run exits >= 2 and every other verdict
-is conditional on oracle shapes that were never validated for that binary (the summary says so).
+Checks: K0 binary identity; K1 doctor; K2 provider list; K3 region (PROVISIONAL: precedence read from source);
+K6 hook engine and K7 MCP loading proven with zero calls (SessionStart hook canary + MCP canary, control needles);
+K8 ACP initialize; K10 sibling kimi homes (names only). A PASS is only claimable for a kimi version the check's
+shapes were captured from (oracles.SHAPES_VALIDATED), else PROVISIONAL. Static checks and K6/K7 run 3 times on a
+fresh snapshot each time; any disagreement is FAIL. A failed sandbox probe makes everything BLIND.
 EXIT: 1 any FAIL > 2 any BLIND > 4 any BLOCKED_* > 0 all PASS > 5 otherwise; 3 refused (nothing ran).
 """
 from __future__ import annotations
@@ -28,7 +27,7 @@ import hashlib
 import json
 import os
 import pathlib
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -62,10 +61,10 @@ for line in sys.stdin:
     sys.stdout.flush()
 '''
 SELF = pathlib.Path(__file__).resolve()
-
-
-def approval_text(sha256, budget):
-    return f"KIMI-MATRIX-LIVE-APPROVAL sha256={sha256} budget={budget}"
+LIVE_BLOCKED = ("live model turns are blocked by design: running kimi against the real provider needs the real login "
+                "inside the sandbox, and kimi may refresh (rewrite) that credential. An operator decision is required "
+                "(see docs/qa/kimi_live/STRUCTURAL_R2.md, 'Operator decision owed'); no approval token or flag can "
+                "substitute for it")
 
 
 def sha_file(p):
@@ -76,12 +75,11 @@ def sha_file(p):
     return h.hexdigest()
 
 
-def _nonneg_int(s):
+def _int(s):
     try:
-        v = int(s)
+        return int(s)
     except ValueError:
         raise argparse.ArgumentTypeError("budget must be an integer")
-    return v
 
 
 def parse(argv):
@@ -89,10 +87,10 @@ def parse(argv):
     ap.add_argument("--evid-dir")
     ap.add_argument("--kimi-home")
     ap.add_argument("--bin")
-    ap.add_argument("--budget", type=_nonneg_int, default=0)
-    ap.add_argument("--live", action="store_true")
-    ap.add_argument("--approval")
-    ap.add_argument("--pin-sha")
+    ap.add_argument("--budget", type=_int, default=0)
+    ap.add_argument("--live", action="store_true", help="refused: blocked by design")
+    ap.add_argument("--approval", help="refused: blocked by design")
+    ap.add_argument("--pin-sha", help="refused: blocked by design")
     return ap.parse_args(argv)
 
 
@@ -132,48 +130,57 @@ def _json(p):
 
 
 class Run:
-    def __init__(self, a, runner, acct, scratch_base, live_base):
+    def __init__(self, a, runner, acct, scratch_base):
         self.a, self.runner, self.acct = a, runner, acct
         self.kh = pathlib.Path(a.kimi_home) if a.kimi_home else pathlib.Path(acct, ".kimi-code")
         self.bin = a.bin or str(pathlib.Path(acct, ".kimi-code", "bin", "kimi"))
-        self.root = pathlib.Path(tempfile.mkdtemp(prefix="kmrun_", dir=scratch_base))
-        self.live_base = live_base
-        self.invocations = []  # (purpose, net)
+        self.source_sha = sha_file(self.bin)
+        self.sealed = C.seal_binary(self.bin)  # F1: every invocation runs THESE bytes, never the path
+        try:
+            self.root = pathlib.Path(tempfile.mkdtemp(prefix="kmrun_", dir=scratch_base))
+        except BaseException:
+            os.close(self.sealed.fd)
+            raise
+        self.invocations = []
         self.snapshot_info = None
 
-    def fixture(self, tag, base=None):
-        fh = pathlib.Path(tempfile.mkdtemp(prefix=f"fh_{tag}_", dir=base or self.root))
+    def fixture(self, tag):
+        fh = pathlib.Path(tempfile.mkdtemp(prefix=f"fh_{tag}_", dir=self.root))
         os.chmod(fh, 0o700)
         info = C.snapshot_kimi_home(self.kh, fh / ".kimi-code")
         if self.snapshot_info is None:
             self.snapshot_info = info
         return fh
 
-    def plan(self, fh, net=False):
+    def plan(self, fh):
         name = "run_" + pathlib.Path(fh).name.replace("-", "_").rsplit("_", 1)[-1]
         name = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in name)
-        p = C.Plan(bin_path=self.bin, fixture_home=str(fh), account_home=self.acct, run_name=name, net=net)
+        p = C.Plan(binary=self.sealed, fixture_home=str(fh), account_home=self.acct, run_name=name)
         C.prepare_fixture(p)
         return p
 
     def kimi(self, p, args, purpose, stdin=None, timeout_s=60):
-        self.invocations.append({"purpose": purpose, "network": "enabled" if p.net else "unshared"})
+        self.invocations.append({"purpose": purpose, "network": "unshared"})
         return C.run(p, args, stdin=stdin, timeout_s=timeout_s, runner=self.runner)
 
     def cleanup(self):
-        C.remove_tree(self.root, os.path.dirname(self.root))
+        try:
+            C.remove_tree(self.root, os.path.dirname(self.root))
+        finally:
+            os.close(self.sealed.fd)
 
 
-def static_iteration(r, i):
+def static_iteration(r, i, version):
     fh = r.fixture(f"s{i}")
     p = r.plan(fh)
     doc = r.kimi(p, ["doctor"], "K1/K7 doctor")
     prov = r.kimi(p, ["provider", "list"], "K2 provider list")
     acp = r.kimi(p, ["acp"], "K8 acp initialize", stdin=ACP_REQUEST, timeout_s=30)
-    return {"K1": O.k1_doctor(doc.rc, doc.out), "K2": O.k2_providers(prov.rc, prov.out), "K8": O.k8_acp(acp.rc, acp.out)}, doc.out
+    raw = {"K1": O.k1_doctor(doc.rc, doc.out), "K2": O.k2_providers(prov.rc, prov.out), "K8": O.k8_acp(acp.rc, acp.out)}
+    return {k: O.shape_gate(k, v, version) for k, v in raw.items()}, doc.out
 
 
-def zero_call_iteration(r, i, doctor_out):
+def zero_call_iteration(r, i, doctor_out, version):
     fh = r.fixture(f"z{i}")
     p = r.plan(fh)
     home_view = r.acct
@@ -185,13 +192,12 @@ def zero_call_iteration(r, i, doctor_out):
     user_mcp = _json(r.kh / "mcp.json")
     wires = O.own_wires(C.list_wires(fh / ".kimi-code"), p.run_name, started)
     events = O.wire_events(_read_text(fh / ".kimi-code" / wires[-1])) if len(wires) == 1 else []
-    hook_log = _read_text(fh / C.CANARY_HOOK_LOG) or ""
-    fired = "CANARY_SessionStart" in hook_log
+    fired = "CANARY_SessionStart" in (_read_text(fh / C.CANARY_HOOK_LOG) or "")
     k6 = O.k6_hooks(cfg, O.wire_readable(events), fired)
-    k7 = O.k7_mcp(cfg, doctor_out, user_mcp, events, C.CANARY_MCP)
+    k7 = O.k7_mcp(cfg, doctor_out, user_mcp, events, C.CANARY_MCP, hidden_root=r.acct)
     if len(wires) > 1:
         k6 = k7 = O.V("BLIND", "more than one own session wire for one probe: identity ambiguous", wires=len(wires))
-    return {"K6": k6, "K7": k7}
+    return {"K6": O.shape_gate("K6", k6, version), "K7": O.shape_gate("K7", k7, version)}
 
 
 def merge_iterations(runs):
@@ -206,60 +212,42 @@ def merge_iterations(runs):
 
 
 def k3_check(r):
+    """Login state from stat() of the configured credential path; its content is never opened (F4)."""
     cfg = _toml(r.kh / "config.toml")
     base = O.credential_basename(cfg) if cfg else None
-    cred, sig = C.read_json_readonly(r.kh / "credentials" / base) if base else (None, None)
     if base is None:
         logged_in = None  # no oauth key configured: login state not derivable
-    elif sig is None:
+    elif not (r.kh / "credentials" / base).is_file():
         logged_in = False  # credential file absent
     else:
-        logged_in = True if isinstance(cred, dict) else None  # present but unparseable: unknown
+        logged_in = True  # present (content not read; whether it still works is K9's question, operator-only)
     return O.k3_region(cfg, _read_text(r.kh / "region"), logged_in, list(os.environ))
 
 
-def k9_check(kh, now):
-    cfg = _toml(pathlib.Path(kh) / "config.toml")
-    base = O.credential_basename(cfg) if cfg else None
-    cred = C.read_json_readonly(pathlib.Path(kh) / "credentials" / base)[0] if base else None
-    return O.k9_token(cred, now)
-
-
 def tripwire(kh):
+    """stat() signatures only: no file under the credentials directory is ever opened."""
+    kh = pathlib.Path(kh)
     out = {}
     for rel in ("config.toml", "region", "mcp.json"):
-        p = pathlib.Path(kh) / rel
+        p = kh / rel
         out[rel] = C.stat_sig(p) if p.exists() else None
-    cfg = _toml(pathlib.Path(kh) / "config.toml")
+    cfg = _toml(kh / "config.toml")
     base = O.credential_basename(cfg) if cfg else None
-    p = pathlib.Path(kh) / "credentials" / base if base else None
+    p = kh / "credentials" / base if base else None
     out["credential"] = C.stat_sig(p) if p and p.exists() else None
+    d = kh / "credentials"
+    out["credentials_dir"] = {n: C.stat_sig(d / n) for n in sorted(os.listdir(d))} if d.is_dir() else None
     return out
 
 
-def live_k4(r, budget):
-    """Armed path only. One networked call with a credential copy in a 0700 fixture removed afterwards."""
-    fh = r.fixture("live", base=r.live_base)
-    try:
-        cfg = _toml(r.kh / "config.toml")
-        base = O.credential_basename(cfg) if cfg else None
-        src = r.kh / "credentials" / base if base else None
-        if not src or not src.is_file():
-            return O.V("BLIND", "no credential to arm the live turn with"), 0
-        d = fh / ".kimi-code" / "credentials"
-        d.mkdir(mode=0o700, parents=True)
-        shutil.copyfile(src, d / base)
-        os.chmod(d / base, 0o600)
-        p = r.plan(fh, net=True)
-        started = int(time.time() * 1000) - 1000
-        cap = r.kimi(p, ["-p", PROMPT, "--output-format", "stream-json"], "K4 armed live model turn", timeout_s=120)
-        wires = O.own_wires(C.list_wires(fh / ".kimi-code"), p.run_name, started)
-        events = O.wire_events(_read_text(fh / ".kimi-code" / wires[0])) if len(wires) == 1 else []
-        sess = pathlib.PurePosixPath(wires[0]).parts[2] if len(wires) == 1 else None
-        made = sum(1 for e in events if e.get("type") == "usage.record")
-        return O.k4_turn(budget, cap.rc, cap.out, events, sess), made
-    finally:
-        C.remove_tree(fh, r.live_base)
+def mask_home(o, acct):
+    """Evidence never names the account: the account home path is written as <HOME> (whole path components only)."""
+    pat = re.compile(re.escape(os.path.normpath(acct)) + r"(?![^/])")
+    if isinstance(o, dict):
+        return {mask_home(k, acct): mask_home(v, acct) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [mask_home(x, acct) for x in o]
+    return pat.sub("<HOME>", o) if isinstance(o, str) else o
 
 
 def write_evidence(evid, checks, summary):
@@ -287,110 +275,95 @@ def harness_commit(repo_root):
 
 
 def relabel_k4(old_path, sid, kh):
+    """Offline: rescore an older K4 record from kimi's own session wire under an EXPLICIT kimi home (F12)."""
     old = _json(old_path) or {}
-    cap = (old.get("evidence") or {}).get("captured", "") if isinstance(old.get("evidence"), dict) else ""
+    ev = old.get("evidence") if isinstance(old.get("evidence"), dict) else {}
+    cap = ev.get("captured", "")
     files = sorted(pathlib.Path(kh).glob(f"sessions/*/{sid}/agents/main/wire.jsonl"))
     events = O.wire_events(_read_text(files[0])) if len(files) == 1 else []
     rescore = O.k4_turn(1, None, cap if isinstance(cap, str) else "", events, sid)
     return O.V("PROVISIONAL", "older K4 record relabelled from kimi's own wire (offline, no model call); not VERIFIED "
-               "until K4 is re-run on the structural harness with operator approval",
+               "until K4 is re-run on a harness the operator has approved for live turns",
                original_verdict=old.get("verdict"), offline_rescore=rescore["verdict"], offline_rescore_reason=rescore["reason"],
                wire_fields=rescore["evidence"], wires_found=len(files), source_sha256=sha_file(old_path),
                session_id=sid, model_calls_by_this_command=0)
 
 
-def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_base=None, live_base="/dev/shm"):
+def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_base=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     acct = acct or C.account_home()
     repo_root = pathlib.Path(repo_root or SELF.parents[3])
     if argv[:1] == ["relabel-k4"]:
-        if len(argv) != 3:
-            return refuse("usage: relabel-k4 OLD_K4.json SESSION_ID")
-        print(json.dumps(relabel_k4(argv[1], argv[2], pathlib.Path(acct, ".kimi-code")), indent=2, sort_keys=True))
+        if len(argv) != 5 or argv[1] != "--kimi-home":
+            return refuse("usage: relabel-k4 --kimi-home DIR OLD_K4.json SESSION_ID")
+        print(json.dumps(relabel_k4(argv[3], argv[4], pathlib.Path(argv[2])), indent=2, sort_keys=True))
         return 0
     a = parse(argv)
+    if a.live or a.approval or a.pin_sha or a.budget > 0:
+        return refuse(LIVE_BLOCKED)
+    if a.budget < 0:
+        return refuse("budget must be 0 (the only supported value)")
     docs_qa = repo_root / "docs" / "qa"
     if (a.kimi_home or a.bin) and (not a.evid_dir or _inside(a.evid_dir, docs_qa)):
         return refuse("--kimi-home/--bin need --evid-dir outside docs/qa (doubles never write into docs/qa)")
-    if a.budget < 0:
-        return refuse("budget must be >= 0")
-    if a.budget > 0 and not a.live:
-        return refuse("a model-call budget needs --live (and an approval token and a pinned sha)")
-    bin_path = a.bin or str(pathlib.Path(acct, ".kimi-code", "bin", "kimi"))
-    try:
-        bin_sha = sha_file(bin_path)
-    except OSError:
-        return refuse(f"kimi binary unreadable: {bin_path}")
-    tok_path = None
-    if a.live:
-        if a.budget < 1 or not a.approval or not a.pin_sha:
-            return refuse("--live needs --budget >= 1, --approval TOKEN_FILE and --pin-sha SHA256")
-        if a.pin_sha != bin_sha:
-            return refuse("--pin-sha does not match the binary's sha256")
-        if (_read_text(a.approval) or "").strip() != approval_text(bin_sha, a.budget):
-            return refuse("approval token text does not match approval_text(sha, budget)")
-        tok_path = a.approval
     evid = pathlib.Path(a.evid_dir) if a.evid_dir else docs_qa / "kimi_live" / (
         datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_structural")
     if evid.exists():
         return refuse(f"evidence dir already exists: {evid}")
-    if tok_path:
-        os.unlink(tok_path)  # one-shot: consumed once every arming condition held
     try:
-        r = Run(a, runner, acct, scratch_base, live_base)
+        r = Run(a, runner, acct, scratch_base)
     except (OSError, ValueError) as e:
-        return refuse(f"scratch setup failed: {type(e).__name__}")
+        return refuse(f"kimi binary or scratch setup failed: {type(e).__name__}")
     trip_before = tripwire(r.kh)
-    now = time.time()
-    attempted = made = 0
     try:
         probe_fh = r.fixture("probe")
         probe = C.sandbox_probe(r.plan(probe_fh), runner=runner)
         r.invocations.append({"purpose": "sandbox probe (/bin/sh, no kimi)", "network": "unshared"})
         ver = r.kimi(r.plan(probe_fh), ["--version"], "K0 version")
-        checks = {"K0": O.binary_identity(bin_sha, ver.out)}
+        checks = {"K0": O.binary_identity(r.sealed.sha256, ver.out)}
+        version = checks["K0"]["evidence"].get("version") if checks["K0"]["verdict"] == "PASS" else None
         if not probe["ok"]:
             for k in ("K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"):
                 checks[k] = O.V("BLIND", "sandbox probe failed: isolation not proven, nothing else was run", probe=probe)
         else:
-            stat_runs, docs = zip(*(static_iteration(r, i) for i in range(N)))
+            stat_runs, docs = zip(*(static_iteration(r, i, version) for i in range(N)))
             checks.update(merge_iterations(list(stat_runs)))
-            checks.update(merge_iterations([zero_call_iteration(r, i, docs[i]) for i in range(N)]))
+            checks.update(merge_iterations([zero_call_iteration(r, i, docs[i], version) for i in range(N)]))
             checks["K3"] = k3_check(r)
-            checks["K9"] = k9_check(r.kh, now)
-            sib = [(d.name, k9_check(d, now)) for d in sorted(r.kh.parent.glob(r.kh.name + "-*")) if d.is_dir()]
-            checks["K10"] = O.k10_accounts(sib)
-            if a.live:
-                attempted = 1
-                checks["K4"], made = live_k4(r, a.budget)
-            else:
-                checks["K4"] = O.k4_turn(a.budget, None, "", [], None)
+            checks["K4"] = O.V("NEEDS_OPERATOR", LIVE_BLOCKED)
             checks["K5"] = O.k5_quota(checks["K4"])
+            checks["K9"] = O.V("NEEDS_OPERATOR", "credential expiry needs the credential content, which the harness never "
+                               "reads (F4); the oracle k9_token is ready for an operator-run reading")
+            names = [d.name for d in sorted(r.kh.parent.glob(r.kh.name + "-*")) if d.is_dir()]
+            checks["K10"] = O.k10_accounts(names)
     finally:
         r.cleanup()
     trip_after = tripwire(r.kh)
-    order = sorted(checks, key=lambda k: int(k[1:]))
-    checks = {k: checks[k] for k in order}
+    checks = {k: checks[k] for k in sorted(checks, key=lambda k: int(k[1:]))}
     summary = {
         "captured_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "harness_sha256": sha_file(SELF), "oracles_sha256": sha_file(SELF.parent / "oracles.py"),
         "collect_sha256": sha_file(SELF.parent / "collect.py"), "harness_commit": harness_commit(repo_root),
         "target": "override" if (a.kimi_home or a.bin) else "account kimi home",
-        "kimi_bin_sha256": bin_sha, "kimi_version": (ver.out or "").strip(),
+        "kimi_bin_sha256": r.sealed.sha256, "kimi_bin_source_sha256_at_seal": r.source_sha,
+        "kimi_bin_sealed": True, "kimi_version": (ver.out or "").strip(),
         "binary_identity_conditional": checks["K0"]["verdict"] != "PASS",
+        "shapes_validated": {k: list(v) for k, v in O.SHAPES_VALIDATED.items()},
         "sandbox_probe": probe, "invocations": r.invocations,
-        "network": "unshared for every kimi invocation" if not a.live else "unshared except the single armed K4 turn",
-        "credentials_in_sandbox": "never" if not a.live else "only the armed K4 fixture (removed)",
-        "model_calls_attempted": attempted, "model_calls_made": made,
+        "network": "unshared for every kimi invocation",
+        "credentials_in_sandbox": "never",
+        "model_calls_attempted": 0, "model_calls_made": 0,
         "budget": a.budget, "n_iter": N, "snapshot": r.snapshot_info,
         "ambient_env_names_relevant": sorted(n for n in os.environ if n.startswith(("KIMI", "NODE_", "HTTP", "HTTPS", "ALL_PROXY", "NO_PROXY", "SSL_", "REQUESTS_"))),
         "real_state_tripwire": {"credential_unchanged": trip_before["credential"] == trip_after["credential"],
+                                "credentials_dir_unchanged": trip_before["credentials_dir"] == trip_after["credentials_dir"],
                                 "config_unchanged": trip_before["config.toml"] == trip_after["config.toml"],
-                                "all_unchanged": trip_before == trip_after},
+                                "all_unchanged": trip_before == trip_after, "method": "stat only"},
         "checks": checks,
     }
     if not summary["real_state_tripwire"]["all_unchanged"]:
         checks["TRIP"] = O.V("FAIL", "real kimi home files changed during the run (stat signature)")
+    checks, summary = mask_home(checks, acct), mask_home(summary, acct)
     dg = write_evidence(evid, checks, summary)
     for k, v in checks.items():
         print(f"  {k:4s} {v['verdict']:22s} {v['reason'][:100]}")

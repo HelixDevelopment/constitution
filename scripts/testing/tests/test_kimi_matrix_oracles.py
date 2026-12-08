@@ -125,34 +125,50 @@ class K2(unittest.TestCase):  # R5-I3 / V1
         self.assertEqual(O.k2_providers(None, "")["verdict"], "BLIND")
 
 
+def sd(r):
+    """K3 verdicts rest on a precedence read from source (F5): every non-BLIND result is PROVISIONAL and carries
+    the source-derived verdict as evidence. BLIND stays BLIND."""
+    if r["verdict"] == "BLIND":
+        return "BLIND"
+    assert r["verdict"] == "PROVISIONAL" and "not captured" in r["reason"], r
+    return r["evidence"]["source_derived"]
+
+
 class K3(unittest.TestCase):
+    def test_never_pass_or_fail_without_capture(self):  # F5: precedence has no captured 2.9.1 ground truth
+        for marker, logged in (("global", True), ("mainland-cn", True), ("mainland-cn", False)):
+            r = O.k3_region(cfg(), marker, logged, [])
+            self.assertEqual(r["verdict"], "PROVISIONAL", (marker, logged))
+            self.assertIn(r["evidence"]["source_derived"], ("PASS", "FAIL"))
+            self.assertIn("source_derived_reason", r["evidence"])
+
     def test_host_shape_logged_in_global_with_stale_marker_fails(self):
         r = O.k3_region(cfg(), "mainland-cn", True, [])
-        self.assertEqual(r["verdict"], "FAIL")
-        self.assertIn("region_marker_stale", r["reason"])
+        self.assertEqual(sd(r), "FAIL")
+        self.assertIn("region_marker_stale", r["evidence"]["source_derived_reason"])
         self.assertEqual(r["evidence"]["effective_region"], "global")
 
     def test_marker_matches_pass(self):
-        self.assertEqual(O.k3_region(cfg(), "global\n", True, [])["verdict"], "PASS")
+        self.assertEqual(sd(O.k3_region(cfg(), "global\n", True, [])), "PASS")
 
     def test_no_marker_pass(self):
-        self.assertEqual(O.k3_region(cfg(), "", True, [])["verdict"], "PASS")
+        self.assertEqual(sd(O.k3_region(cfg(), "", True, [])), "PASS")
 
     def test_host_mismatch_fails(self):
         c = cfg()
         c["providers"]["managed:kimi-code"]["base_url"] = "https://api.kimi.com/coding/v1"
-        self.assertEqual(O.k3_region(c, "global", True, [])["verdict"], "FAIL")
+        self.assertEqual(sd(O.k3_region(c, "global", True, [])), "FAIL")
 
     def test_host_suffix_needs_dot_boundary(self):  # mutation O12: 'evilkimi.ai' is not *.kimi.ai
         c = cfg()
         c["providers"]["managed:kimi-code"]["base_url"] = "https://api.evilkimi.ai/coding/v1"
-        self.assertEqual(O.k3_region(c, "global", True, [])["verdict"], "FAIL")
+        self.assertEqual(sd(O.k3_region(c, "global", True, [])), "FAIL")
 
     def test_oauth_key_default_cn(self):
         c = cfg()
         c["providers"]["managed:kimi-code"]["oauth"] = {"key": "oauth/kimi-code"}
         r = O.k3_region(c, "global", True, [])
-        self.assertEqual((r["verdict"], r["evidence"]["effective_region"]), ("FAIL", "mainland-cn"))
+        self.assertEqual((sd(r), r["evidence"]["effective_region"]), ("FAIL", "mainland-cn"))
 
     def test_marker_used_without_host_or_key(self):
         c = cfg()
@@ -163,7 +179,7 @@ class K3(unittest.TestCase):
         c = cfg()
         c["providers"]["managed:kimi-code"]["oauth"] = {}
         r = O.k3_region(c, "junk", True, [])
-        self.assertEqual((r["verdict"], r["evidence"]["source"]), ("FAIL", "default"))
+        self.assertEqual((sd(r), r["evidence"]["source"]), ("FAIL", "default"))
 
     def test_trailing_slash_oauth_host(self):
         c = cfg()
@@ -171,23 +187,23 @@ class K3(unittest.TestCase):
         self.assertEqual(O.k3_region(c, "", True, [])["evidence"]["source"], "configured oauth_host")
 
     def test_logged_out_no_marker_blind(self):  # R3 Q1
-        self.assertEqual(O.k3_region(cfg(), "", False, [])["verdict"], "BLIND")
+        self.assertEqual(sd(O.k3_region(cfg(), "", False, [])), "BLIND")
 
     def test_logged_out_uses_marker_not_config(self):  # V7
         r = O.k3_region(cfg(), "mainland-cn", False, [])
-        self.assertEqual((r["verdict"], r["evidence"]["source"]), ("FAIL", "region marker (logged out)"))
+        self.assertEqual((sd(r), r["evidence"]["source"]), ("FAIL", "region marker (logged out)"))
 
     def test_each_region_env_blind(self):  # R3 Q2/Q3/Q4: env is never modelled
         for n in O.REGION_ENV:
-            self.assertEqual(O.k3_region(cfg(), "global", True, [n, "PATH"])["verdict"], "BLIND", n)
+            self.assertEqual(sd(O.k3_region(cfg(), "global", True, [n, "PATH"])), "BLIND", n)
 
     def test_unrelated_env_ignored(self):
-        self.assertEqual(O.k3_region(cfg(), "global", True, ["KIMI_DISABLE_TELEMETRY"])["verdict"], "PASS")
+        self.assertEqual(sd(O.k3_region(cfg(), "global", True, ["KIMI_DISABLE_TELEMETRY"])), "PASS")
 
     def test_unreadable_and_unknown_login(self):
-        self.assertEqual(O.k3_region(None, "", True, [])["verdict"], "BLIND")
-        self.assertEqual(O.k3_region(cfg(), "", None, [])["verdict"], "BLIND")
-        self.assertEqual(O.k3_region(cfg(providers={}), "", True, [])["verdict"], "BLIND")
+        self.assertEqual(sd(O.k3_region(None, "", True, [])), "BLIND")
+        self.assertEqual(sd(O.k3_region(cfg(), "", None, [])), "BLIND")
+        self.assertEqual(sd(O.k3_region(cfg(providers={}), "", True, [])), "BLIND")
 
 
 class Wires(unittest.TestCase):  # R5-I4 / V3, R3-I1
@@ -265,6 +281,19 @@ class K7(unittest.TestCase):
             r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary")
             self.assertEqual(r["verdict"], "FAIL")
             self.assertIn("not registered", r["reason"])
+
+    def test_server_under_hidden_account_home_blind_not_fail(self):  # F9: the sandbox hides it, not the host
+        for spec in ({"command": "/home/acct/.local/bin/jev-mcp"}, {"command": "python3", "args": ["/home/acct/x/jev_mcp.py"]}):
+            mj = {"mcpServers": {"jev": spec}}
+            r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev"}],
+                         "kmcanary", hidden_root="/home/acct")
+            self.assertEqual(r["verdict"], "BLIND", spec)
+            self.assertIn("hidden", r["reason"])
+
+    def test_server_outside_hidden_root_still_fails(self):  # F9 negative control: /home/acctx is not under /home/acct
+        mj = {"mcpServers": {"jev": {"command": "/home/acctx/bin/jev"}}}
+        r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary", hidden_root="/home/acct")
+        self.assertEqual(r["verdict"], "FAIL")
 
     def test_dead_key_needs_doctor_word(self):
         r = O.k7_mcp(cfg(), "OK config.toml x\n", None, self.ev("kmcanary"), "kmcanary")
@@ -353,13 +382,20 @@ class K10(unittest.TestCase):
     def test_none_skip(self):
         self.assertEqual(O.k10_accounts([])["verdict"], "SKIP")
 
-    def test_siblings_skip_with_state(self):
-        r = O.k10_accounts([("kimi1", O.V("FAIL", "dead"))])
+    def test_siblings_listed_by_name_only(self):  # F4: sibling credentials are never read
+        r = O.k10_accounts([".kimi-code-kimi1", ".kimi-code-kimi2"])
         self.assertEqual(r["verdict"], "SKIP")
-        self.assertIn("FAIL", r["evidence"]["siblings"]["kimi1"])
+        self.assertEqual(r["evidence"]["siblings"], [".kimi-code-kimi1", ".kimi-code-kimi2"])
+        self.assertIn("not read", r["reason"])
 
 
 class K4(unittest.TestCase):  # wire-first; stderr never decides (R5-I2 / V2 cannot exist)
+    def test_turn_ended_without_metadata_blind(self):  # reviewer R09: an unreadable wire is never classified
+        ev = [e for e in O.wire_events(fx("real_wire_completed_turn_r3c1.jsonl")) if e["type"] != "metadata"]
+        self.assertTrue(any(e["type"] == "turn.ended" for e in ev))
+        r = O.k4_turn(1, 0, fx("real_p_completed_r3c1.out"), ev, "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d")
+        self.assertEqual(r["verdict"], "BLIND")
+
     def wire_fail(self, rec):
         return [{"type": "metadata"}, rec]
 
@@ -444,12 +480,39 @@ class K4(unittest.TestCase):  # wire-first; stderr never decides (R5-I2 / V2 can
         self.assertEqual(O.k4_turn(1, 1, "", self.wire_fail(rec), "s")["verdict"], "BLOCKED_QUOTA_WEEKLY")
 
 
+class ShapeGate(unittest.TestCase):  # F6: validation is per check, never per binary
+    def test_pass_on_validated_version_kept(self):
+        for k in ("K1", "K2", "K8"):
+            self.assertEqual(O.shape_gate(k, O.V("PASS", rc=0), "2.9.1")["verdict"], "PASS", k)
+
+    def test_pass_on_unvalidated_version_provisional(self):
+        for k, ver in (("K1", "2.9.0"), ("K2", None), ("K8", "9.9.9")):
+            r = O.shape_gate(k, O.V("PASS", rc=0), ver)
+            self.assertEqual(r["verdict"], "PROVISIONAL", (k, ver))
+            self.assertEqual(r["evidence"]["unvalidated_verdict"], "PASS")
+
+    def test_k4_k5_validated_for_no_version(self):  # the turn shapes come from pre-2.9.1 captures only
+        self.assertEqual(O.SHAPES_VALIDATED["K4"], ())
+        self.assertEqual(O.SHAPES_VALIDATED["K5"], ())
+        self.assertEqual(O.shape_gate("K4", O.V("PASS"), "2.9.1")["verdict"], "PROVISIONAL")
+
+    def test_non_pass_untouched(self):
+        for v in ("FAIL", "BLIND", "SKIP", "NEEDS_OPERATOR"):
+            self.assertEqual(O.shape_gate("K1", O.V(v), None)["verdict"], v)
+
+
 class K5(unittest.TestCase):  # V13
     def test_derivation(self):
         self.assertEqual(O.k5_quota(O.V("BLOCKED_QUOTA_WEEKLY"))["verdict"], "BLOCKED_QUOTA_WEEKLY")
         self.assertEqual(O.k5_quota(O.V("NOT_RUN_BUDGET_ZERO"))["verdict"], "NOT_RUN_BUDGET_ZERO")
-        for v in ("PASS", "FAIL", "BLIND", "BLOCKED_AUTH", "PROVISIONAL"):
+        self.assertEqual(O.k5_quota(O.V("NEEDS_OPERATOR"))["verdict"], "NEEDS_OPERATOR")
+        for v in ("PASS", "FAIL", "BLOCKED_AUTH", "PROVISIONAL"):
             self.assertEqual(O.k5_quota(O.V(v))["verdict"], "SKIP", v)
+
+    def test_blind_k4_is_blind_not_a_quota_claim(self):  # F10: nothing observed is not "no quota hit"
+        r = O.k5_quota(O.V("BLIND"))
+        self.assertEqual(r["verdict"], "BLIND")
+        self.assertNotIn("did not hit", r["reason"])
 
 
 if __name__ == "__main__":
