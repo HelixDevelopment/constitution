@@ -252,8 +252,9 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(self.invocations(), 0)
 
     def test_window_rechecked_before_every_call(self):  # M02: the fake clock runs; call 2 would cross the end
+        # budget per call = LH_CALL_TIMEOUT (5) + KILL_GRACE_S (15) = 20 s; 21.5 s remain before call 1, < 20 after it
         r = self.run_h("pi", FAKE_AGENT="pi", FAKE_SLEEP="3", LH_CALL_TIMEOUT="5",
-                       LH_FAKE_NOW_UTC="2026-12-08T23:49:53Z")
+                       LH_FAKE_NOW_UTC="2026-12-08T23:49:38.5Z")
         self.assertEqual(self.model_calls(), 1, r.stderr + r.stdout)
         self.assertEqual(len(self.rows("reserve")), 1)
         self.assertIn("window", json.dumps(self.summary()["agents"]["pi"]).lower())
@@ -369,7 +370,7 @@ class LedgerContinuityTests(HarnessCase):
         self.ledger.unlink()
         r = self.run_h("pi", FAKE_AGENT="pi")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
-        self.assertIn("genesis", r.stderr)
+        self.assertIn("anchored", r.stderr)  # the anchor outside evidence_base refuses the silent reset (N4)
 
 
 class SignalTests(HarnessCase):
@@ -443,10 +444,162 @@ class ClaudeTests(HarnessCase):
         self.assertIn("--max-turns", self.call_json("claude")["argv"])
 
 
+class Round3Tests(HarnessCase):
+    """Red-first tests for review round 2 findings N1, N5, N6 (V11, V13, V17, V18), N8, N11, N12."""
+
+    def cfg_bins(self, **kw):
+        bins = K.pinned_binaries(**kw)
+        self.cfg = K.window_config(self.td, agent_binaries=bins)
+        return bins
+
+    def test_live_mode_refuses_every_redirect_variable_before_anything(self):  # N1 (whole class)
+        base = {"LIVE_WINDOW_CONFIG": None, "LH_FAKE_NOW_UTC": None, "LH_PI_BIN": None, "LH_OPENCODE_BIN": None,
+                "LH_KIMI_BIN": None, "LH_CLAUDE_BIN": None, "LH_PI_SETTINGS": None, "LH_OPENCODE_CONFIG": None,
+                "LH_KIMI_HOME": None, "LH_CALL_TIMEOUT": None}
+        for k, v in (("LH_PI_BIN", str(K.FAKE_AGENT)), ("LH_KIMI_HOME", str(self.kimi_home)),
+                     ("LH_MODEL_KIMI", "kimi-for-coding-highspeed"), ("LH_PI_SETTINGS", str(self.pi_settings)),
+                     ("LH_WINDOW_CONFIG", str(self.cfg)), ("LIVE_ANYTHING", "1")):
+            r = self.run_h("pi", hermetic=False, FAKE_AGENT="pi", **dict(base, **{k: v}))
+            self.assertEqual(r.returncode, 3, f"{k}: {r.stderr}")
+            self.assertIn(k, r.stderr)
+            self.assertEqual(self.invocations(), 0, k)
+
+    def test_pin_mismatch_is_blind_before_any_invocation(self):  # N1
+        bins = K.pinned_binaries()
+        bins["pi"]["sha256"] = "0" * 64
+        self.cfg = K.window_config(self.td, agent_binaries=bins)
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+        self.assertIn("differs from the window config pin", self.summary()["agents"]["pi"]["reason"])
+
+    def test_unpinned_binary_is_at_most_provisional(self):  # N1
+        self.cfg_bins(pin_agent=False)
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        a = self.summary()["agents"]["pi"]
+        self.assertEqual(a["verdict"], "PROVISIONAL")
+        self.assertIn("binary sha256 pin", a["reason"])
+        self.assertEqual(self.call_json("pi")["binary"]["pin_status"], "UNPINNED")
+
+    def test_unattested_socket_holder_is_provisional(self):  # N1: a test double holding the socket proves nothing
+        self.cfg_bins(attest_python=False)
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        call = self.call_json("pi")
+        self.assertFalse(call["identity_match"]["ok"])
+        self.assertIn("provider endpoint identity", self.summary()["agents"]["pi"]["reason"])
+
+    def test_child_env_is_an_allowlist(self):  # N5
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", ANTHROPIC_API_KEY="x", OPENROUTER_API_KEY="y",
+                       DEEPSEEK_API_KEY="z", LD_PRELOAD="", BASH_ENV="/dev/null", CURL_HOME=str(self.td))
+        self.assertIn(r.returncode, (0, 4), r.stderr + r.stdout)
+        names = set(self.marks()[-1]["env_names"])
+        for bad in ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "LD_PRELOAD", "BASH_ENV",
+                    "CURL_HOME", "LH_CALL_TIMEOUT", "LIVE_WINDOW_CONFIG", "LH_PI_BIN"):
+            self.assertNotIn(bad, names, bad)
+        self.assertTrue({"PATH", "HOME", "FAKE_AGENT"} <= names)  # positive control
+        self.assertEqual(sorted(self.call_json("pi")["child_env_names"]),
+                         sorted(n for n in self.marks()[-1]["env_names"] if n not in ("PWD", "SHLVL", "_")))
+
+    def test_kernel_held_kill_bound_outlives_a_sigkilled_harness(self):  # N8
+        p = subprocess.Popen(self.args("pi", "--repeats", "1"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, env=self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="5"))
+        deadline = time.time() + 30
+        while time.time() < deadline and self.model_calls() < 1:
+            time.sleep(0.1)
+        self.assertEqual(self.model_calls(), 1)
+        child = next(m["pid"] for m in self.marks() if "--help" not in m["argv"])
+        p.kill()
+        p.communicate(timeout=30)
+        gone = time.time() + 25  # bound = ceil(5) + 2 = 7 s, then SIGKILL 10 s later at the latest
+        while time.time() < gone and pathlib.Path(f"/proc/{child}").exists():
+            time.sleep(0.2)
+        self.assertFalse(pathlib.Path(f"/proc/{child}").exists(), "agent survived its SIGKILLed harness")
+
+    def test_call_record_names_the_kill_bound(self):  # N8
+        self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi")
+        kb = self.call_json("pi")["kill_bound"]
+        self.assertEqual((kb["seconds"], kb["kill_after_s"]), ("22", 10))
+        self.assertTrue(kb["wrapper"].startswith("/") and kb["wrapper"].endswith("/timeout"))
+
+    def test_cancel_before_popen_returns_at_once(self):  # V11: the cancel re-check after Popen
+        sys.path.insert(0, str(K.REPO / "scripts/testing"))
+        import live_agent_harness as H
+        old = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        env = self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="30")
+        saved = dict(H.os.environ)
+        try:
+            H.os.environ.clear()
+            H.os.environ.update(env)
+            run = H.Run(H.parse_args(["--agents", "pi", "--hermetic-test"]))
+            spec = run.specs["pi"]
+            b = run.resolve_bin("pi", spec)
+            argv = run.build_argv(spec, b, "fake-model-flash", "fakeprov",
+                                  {x["if_help"] for x in spec["argv"] if isinstance(x, dict)})
+            run.cancelled = "SIGTERM"
+            t0 = time.time()
+            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", run.scratch_dir("pi", 1))
+            elapsed = time.time() - t0
+        finally:
+            H.os.environ.clear()
+            H.os.environ.update(saved)
+            for s, h in old.items():
+                signal.signal(s, h)
+        self.assertEqual(rec["outcome"], "CANCELLED")
+        self.assertLess(elapsed, 10, "a cancel set before Popen did not kill the child at once")
+
+    def test_reported_model_absent_is_provisional(self):  # V13
+        r = self.run_h("pi", FAKE_AGENT="pi", FAKE_MODE="nomodel")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        a = self.summary()["agents"]["pi"]
+        self.assertEqual(a["verdict"], "PROVISIONAL")
+        self.assertIn("model id", a["reason"])
+
+    def test_planning_window_budget_includes_timeout_and_grace(self):  # V17: refused with ZERO invocations
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_CALL_TIMEOUT="5", LH_FAKE_NOW_UTC="2026-12-08T23:49:42Z")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0, "the help preflight ran although no call fits the window")
+        self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_WINDOW")
+
+    def test_per_call_window_budget_includes_timeout_and_grace(self):  # V18: help preflight eats the margin
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_CALL_TIMEOUT="5", FAKE_HELP_SLEEP="3",
+                       LH_FAKE_NOW_UTC="2026-12-08T23:49:38.5Z")
+        self.assertEqual(self.model_calls(), 0, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 1)  # the help preflight only
+        self.assertEqual(self.rows("reserve"), [])
+        self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_WINDOW")
+
+    def test_unpriceable_usage_fails_and_charges_projection_without_crashing(self):  # N8 / N11
+        r = self.run_h("pi", FAKE_AGENT="pi", FAKE_MODE="hugeusage")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(self.model_calls(), 3)  # the run continued
+        call = self.call_json("pi")
+        self.assertEqual(call["verdict"], "FAIL")
+        self.assertIn("cost_error", call)
+        st, rv = self.rows("settle")[0], self.rows("reserve")[0]
+        self.assertEqual(st["charged_usd"], rv["projected_usd"])
+        self.assertEqual(st["basis"], "usage_unparseable_projection_charged")
+
+    def test_dry_run_with_a_blind_row_exits_two(self):  # N12
+        r = self.run_h("pi", "--dry-run", FAKE_AGENT="pi", LH_PI_BIN=None)
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+
+    def test_evidence_ledger_and_anchor_files_are_private(self):  # N4 / N12
+        self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi")
+        paths = list(self.ev.rglob("*")) + list((self.td / "anchors").rglob("*")) + [self.td / "anchors"]
+        self.assertTrue(any(p.name == "spend.jsonl" for p in paths))
+        self.assertTrue(any(p.name.endswith(".jsonl") and "anchor" in p.name for p in paths))
+        for p in paths:
+            self.assertEqual(p.stat().st_mode & 0o077, 0, str(p))
+
+
 class SecretTests(HarnessCase):
     def test_credential_values_never_in_evidence_or_stdout(self):
         secret = "lhSecretValue_0123456789abcdef"
-        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="leak", TEST_LEAK_API_KEY=secret)
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="leak", FAKE_LEAK_API_KEY=secret)
         self.assertNotIn(secret, r.stdout + r.stderr)
         self.assertNotIn(secret, self.all_evidence_text())
 

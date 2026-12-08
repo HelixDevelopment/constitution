@@ -3,8 +3,8 @@
 identity, oracle, redaction). Shared by scripts/testing/live_agent_harness.py and scripts/testing/live_model_matrix.py.
 
 PURPOSE
-  Every real, billable agent/model call passes through these guards BEFORE it starts. Round-2 design (review
-  NO-GO round 1, findings F1-F19): every input is validated by ONE strict parser per kind, and the shared state
+  Every real, billable agent/model call passes through these guards BEFORE it starts. Round-3 design (review
+  NO-GO round 1, findings F1-F19; round 2, findings N1-N14): every input is validated by ONE strict parser per kind, and the shared state
   (window, caps, approved models, providers, endpoints, ledger location) comes from ONE tracked window config
   (scripts/testing/live_window.json), never from per-invocation arguments.
 
@@ -17,9 +17,11 @@ PURPOSE
   * Ledger        — ONE append-only JSONL ledger per window (flock-serialised, fsync). The header pins window id,
                     cap, sub-caps and max calls; a mismatching header is refused. Every row is validated on read
                     (non-finite or negative values => BLIND). settle() charges max(actual, projected): absent,
-                    zero or under-reported usage can never free a reservation. A genesis marker next to the
-                    ledger makes a deleted ledger a refusal instead of a silent reset. A STOP file next to the
-                    ledger refuses every further call.
+                    zero or under-reported usage can never free a reservation. Rows are hash-chained (seq,
+                    prev) and every append is anchored in an AnchorRegistry OUTSIDE the evidence base (live:
+                    <passwd home>/.local/state/helix-live-harness): a deleted, truncated, rewritten, reordered or
+                    relocated ledger is a refusal, never a reset (N4). A STOP file next to the ledger refuses
+                    every further call. Files 0600 (O_NOFOLLOW), directories 0700.
   * Window        — refuses before the start and when now + call budget passes the end; the call budget must be
                     finite and > 0 (a negative timeout can no longer reach past the end).
   * require_cheap — the model id must be in the window's exact approved allowlist AND classify `cheap` in the ONE
@@ -28,14 +30,19 @@ PURPOSE
                     answer `expensive`, a known-cheap one `cheap`, an unknown one `unknown`; otherwise BLIND).
                     fable and HELIX_ALLOW_EXPENSIVE_MODELS=1 are refusals.
   * identity_match — PASS identity requires an observed TCP endpoint inside the provider's declared endpoint
-                    set; a loopback endpoint counts only when its listener executable hash is a registered real
-                    proxy. Loopback/private literals in the endpoint set are refused outside hermetic tests.
+                    set HELD by an attested executable (realpath + sha256); a loopback endpoint counts only when
+                    its listener executable hash is a registered real proxy. Every non-global literal in the
+                    endpoint set is refused outside hermetic tests, and so is any non-global DNS answer (N1).
+  * child_env     — the child environment is BUILT from an allowlist (passwd identity, fixed locale, child_path,
+                    declared credential NAMES), never stripped from the caller's (N5).
+  * live_env_refusals — every LH_/LM_/LIVE_ variable a live run does not honour is a refusal (N1).
+  * numbers       — one strict parser; every value has a finite ceiling (1e9) and prices a floor (0.01) (N11).
   * compare       — closed-form oracle with golden-good / golden-bad / control-needle self-check (§11.4.107(10)).
   * redact        — removes credential values (by variable-name class, plus values registered by the caller) and
                     token shapes before anything is stored or printed (§11.4.10); self-checked.
 
 INPUTS   explicit arguments; DATA files scripts/testing/live_window.json and live_harness_prices.json.
-OUTPUTS  the ledger, its .lock, .genesis files only. No network (endpoint hostnames are resolved only by
+OUTPUTS  the ledger, its .lock, .genesis files and the anchor registry only. No network (endpoint hostnames are resolved only by
          resolve_endpoint_ips(), which the harness calls in live mode). No model call.
 EXIT     library; raises GuardRefused and its subclasses.
 Classification: universal (§11.4.17); window, caps, prices, providers are consumer DATA (§11.4.35).
@@ -51,7 +58,9 @@ import json
 import math
 import os
 import pathlib
+import pwd
 import re
+import shutil
 import socket
 import subprocess
 import threading
@@ -74,6 +83,17 @@ TIER_NEEDLES = (("claude-opus-4-8", "expensive"), ("deepseek-v4-pro", "expensive
                 ("deepseek-v4-flash", "cheap"), ("zz-needle-unknown-model-q7", "unknown"))
 NATIVE_ALIASES = tuple(f"claude{i}" for i in range(1, 6))
 ANTHROPIC_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
+FINITE_CEILING = 1e9          # N11: every parsed number has a finite ceiling, even when the caller names none
+PRICE_FLOOR_PER_MTOK = 0.01   # N12: a price row below this (e.g. 0) would make the projection free: refused
+KILL_GRACE_S = 15             # N8: kill + reap bound added to the call budget in every window check
+ANCHOR_SUBDIR = ".local/state/helix-live-harness"
+LEDGER_GENESIS = "live-ledger-genesis:"
+ANCHOR_GENESIS = "live-anchor-genesis:v1"
+# N1/N5: the ONLY LH_/LM_/LIVE_ variables a LIVE run honours. Every other one (binary overrides, config/home
+# overrides, fake clocks, the hermetic window config) is a refusal in live mode, checked FIRST by both tools.
+LIVE_ALLOWED = frozenset({"LH_CALL_TIMEOUT", "LH_CLAUDE_ALIAS", "LH_CLAUDE_ALIAS_SCOPE", "LH_MODEL_PI",
+                          "LH_MODEL_OPENCODE", "LH_MODEL_CLAUDE", "LM_N_ITER", "LM_TIMEOUT", "LM_PI_AUTH",
+                          "LM_PROXY_URL", "LM_PROXY_KEY", "LM_HERMETIC_TEST"})
 
 
 class GuardRefused(Exception):
@@ -136,7 +156,9 @@ def parse_decimal(value, what: str, *, minimum: float, inclusive: bool, maximum:
     lo = decimal.Decimal(repr(float(minimum)))
     if d < lo or (d == lo and not inclusive):
         raise GuardRefused(f"{what}: {value!r} must be {'>=' if inclusive else '>'} {minimum}")
-    if maximum is not None and d > decimal.Decimal(repr(float(maximum))):
+    if maximum is None:
+        maximum = FINITE_CEILING
+    if d > decimal.Decimal(repr(float(maximum))):
         raise GuardRefused(f"{what}: {value!r} must be <= {maximum}")
     return float(d)
 
@@ -179,13 +201,55 @@ def _ts(v, what):
 
 
 def _is_local_literal(host: str) -> bool:
-    if host.lower() in ("localhost", "localhost.localdomain"):
+    """True for a localhost name or ANY IP literal that is not globally routable (loopback, private, link-local,
+    shared/CGNAT, unspecified, reserved, multicast, documentation ranges): N1 — whole class, not a list."""
+    if host.lower().rstrip(".") in ("localhost", "localhost.localdomain") or host.lower().endswith(".localhost"):
         return True
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not ip.is_global
+
+
+# ---------------------------------------------------------------- the real user, never the HOME variable (N1/N5)
+def passwd_home() -> pathlib.Path:
+    """The home directory of the real uid from the password database. HOME is never consulted: a caller cannot
+    redirect a live run to other agent configs or binaries by exporting HOME."""
+    return pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir)
+
+
+def expand_declared(path: str) -> pathlib.Path:
+    """`~/x` -> <passwd home>/x; an absolute path as is; anything else is refused."""
+    if path.startswith("~/"):
+        return passwd_home() / path[2:]
+    if path.startswith("/"):
+        return pathlib.Path(path)
+    raise GuardRefused(f"declared path {path!r} must be absolute or start with ~/")
+
+
+def tool_path(name: str) -> str:
+    """Absolute path of a system tool from CLEAN_PATH only (never the caller's PATH)."""
+    p = shutil.which(name, path=CLEAN_PATH)
+    if not p:
+        raise GuardRefused(f"{name} not found on {CLEAN_PATH}")
+    return p
+
+
+def live_env_refusals(env=None) -> list:
+    """N1: every LH_*/LM_*/LIVE_* variable a LIVE run does not honour, plus HELIX_ALLOW_EXPENSIVE_MODELS=1.
+    Empty list = clean. Called first by both tools in live mode."""
+    env = os.environ if env is None else env
+    bad = sorted(k for k in env if k.startswith(("LH_", "LM_", "LIVE_")) and k not in LIVE_ALLOWED)
+    if env.get("HELIX_ALLOW_EXPENSIVE_MODELS") == "1":
+        bad.append("HELIX_ALLOW_EXPENSIVE_MODELS=1")
+    return bad
+
+
+def _hex64(x) -> bool:
+    return isinstance(x, str) and re.fullmatch(r"[0-9a-f]{64}", x) is not None
 
 
 class WindowConfig:
@@ -248,6 +312,71 @@ class WindowConfig:
             raise GuardRefused("window config: evidence_base must be an absolute path")
         self.evidence_base = assert_outside_repo(eb)
         self.ledger_path = self.evidence_base / "spend.jsonl"
+        self._load_binaries(d.get("agent_binaries"), hermetic)
+        cp = d.get("child_path")
+        if not isinstance(cp, list) or not cp or not all(isinstance(x, str) and x.startswith("/") for x in cp):
+            raise GuardRefused("window config: child_path must be a non-empty list of absolute directories")
+        self.child_path = list(cp)
+        ce = d.get("child_credential_env")
+        if not isinstance(ce, dict) or set(ce) != set(self.AGENTS):
+            raise GuardRefused(f"window config: child_credential_env must name exactly {list(self.AGENTS)}")
+        self.child_credential_env = {}
+        for a in self.AGENTS:
+            names = ce[a]
+            if not isinstance(names, list) or not all(isinstance(x, str) and re.fullmatch(r"[A-Z_][A-Z0-9_]*", x)
+                                                      for x in names):
+                raise GuardRefused(f"window config: child_credential_env.{a} must be a list of variable names")
+            for x in names:
+                if x.startswith(("LH_", "LM_", "LIVE_", "HELIX_", "FAKE_")) or x in ("PATH", "HOME", "LD_PRELOAD",
+                                                                                   "LD_LIBRARY_PATH", "BASH_ENV"):
+                    raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x}")
+                if a != "claude" and (x.startswith("ANTHROPIC_") or x.startswith("CLAUDE")):
+                    raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x} (Claude route)")
+            self.child_credential_env[a] = list(names)
+        ad = d.get("anchor_dir")
+        if hermetic:
+            if not isinstance(ad, str) or not ad.startswith("/"):
+                raise GuardRefused("hermetic window config: anchor_dir (absolute, outside the repo) is required")
+            self.anchor_dir = assert_outside_repo(ad)
+        else:
+            if ad is not None:
+                raise GuardRefused("window config: anchor_dir is fixed in live mode (<passwd home>/" + ANCHOR_SUBDIR
+                                   + "); the tracked config may not name one")
+            self.anchor_dir = assert_outside_repo(passwd_home() / ANCHOR_SUBDIR)
+        eb_s, an_s = str(self.evidence_base), str(self.anchor_dir)
+        if an_s == eb_s or an_s.startswith(eb_s + os.sep) or eb_s.startswith(an_s + os.sep):
+            raise GuardRefused("window config: the anchor directory must be outside the evidence base (and v.v.)")
+
+    def _load_binaries(self, ab, hermetic):
+        """agent_binaries: per agent {path: absolute|~/...|null, sha256: hex|null, attested_exes: [{path, sha256}]}.
+        Live mode takes the binary ONLY from here (never from PATH or an environment variable); null = SKIP."""
+        if not isinstance(ab, dict) or set(ab) != set(self.AGENTS):
+            raise GuardRefused(f"window config: agent_binaries must name exactly {list(self.AGENTS)}")
+        self.binaries = {}
+        for a in self.AGENTS:
+            e = ab[a]
+            if not isinstance(e, dict) or set(e) - {"path", "sha256", "attested_exes", "_note"}:
+                raise GuardRefused(f"window config: agent_binaries.{a} has unknown or missing keys")
+            path = e.get("path")
+            if path is not None:
+                if not isinstance(path, str):
+                    raise GuardRefused(f"window config: agent_binaries.{a}.path must be a string or null")
+                path = expand_declared(path)
+                if not hermetic:
+                    assert_outside_repo(path)
+            sha = e.get("sha256")
+            if sha is not None and not _hex64(sha):
+                raise GuardRefused(f"window config: agent_binaries.{a}.sha256 must be a sha256 hex digest or null")
+            att = e.get("attested_exes", [])
+            if not isinstance(att, list):
+                raise GuardRefused(f"window config: agent_binaries.{a}.attested_exes must be a list")
+            atts = {}
+            for x in att:
+                if not (isinstance(x, dict) and set(x) == {"path", "sha256"} and isinstance(x["path"], str)
+                        and _hex64(x["sha256"])):
+                    raise GuardRefused(f"window config: agent_binaries.{a}.attested_exes entries are {{path, sha256}}")
+                atts[str(expand_declared(x["path"]))] = x["sha256"]
+            self.binaries[a] = {"path": None if path is None else str(path), "sha256": sha, "attested": atts}
 
     @classmethod
     def load(cls, hermetic: bool, override_env: str):
@@ -272,12 +401,176 @@ class WindowConfig:
         return Window(self.start, self.end)
 
 
+# ---------------------------------------------------------------- private files (N4: 0700 dirs, 0600 files)
+def secure_mkdir(path) -> pathlib.Path:
+    """mkdir -p where every component THIS call creates is 0700, and the leaf is tightened to 0700 when we own it."""
+    path = pathlib.Path(path)
+    missing = []
+    probe = path
+    while not probe.exists():
+        missing.append(probe)
+        probe = probe.parent
+    for d in reversed(missing):
+        try:
+            os.mkdir(d, 0o700)
+        except FileExistsError:
+            pass
+    if not path.is_dir():
+        raise GuardRefused(f"{path} is not a directory")
+    st = path.stat()
+    if st.st_uid == os.getuid() and st.st_mode & 0o077:
+        os.chmod(path, 0o700)
+    return path
+
+
+def _private_fd(path, flags) -> int:
+    fd = os.open(path, flags | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+    st = os.fstat(fd)
+    if st.st_uid == os.getuid() and st.st_mode & 0o077:
+        os.fchmod(fd, 0o600)
+    return fd
+
+
+def write_private(path, text: str):
+    fd = _private_fd(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+class _Lock:
+    def __init__(self, path):
+        self.path = str(path)
+
+    def __enter__(self):
+        self.f = os.fdopen(_private_fd(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND), "a")
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+def read_chain(path, genesis_prev: str, what: str) -> tuple[list, list]:
+    """Reads a hash-chained JSONL file. Row i carries seq == i and prev == sha256(line i-1), row 0 prev ==
+    genesis_prev. Any blank line, gap, reorder, edit or splice raises (BLIND). -> (rows, raw lines)."""
+    p = pathlib.Path(path)
+    if not p.exists():
+        return [], []
+    raw = p.read_text()
+    if raw and not raw.endswith("\n"):
+        raise GuardRefused(f"{what}: last line is incomplete (torn write or tamper)")
+    lines = raw.splitlines()
+    rows, prev = [], genesis_prev
+    for n, line in enumerate(lines):
+        r = strict_json(line, f"{what} line {n + 1}")
+        if not isinstance(r, dict):
+            raise GuardRefused(f"{what} line {n + 1} is not an object")
+        if r.get("seq") != n or r.get("prev") != prev:
+            raise GuardRefused(f"{what} line {n + 1}: hash chain broken (seq/prev mismatch): the file was edited, "
+                               "truncated in the middle, reordered or spliced")
+        rows.append(r)
+        prev = _sha(line)
+    return rows, lines
+
+
+def _append_chained(path, row: dict, lines: list, genesis_prev: str) -> str:
+    row = dict(row, seq=len(lines), prev=_sha(lines[-1]) if lines else genesis_prev)
+    line = json.dumps(row, sort_keys=True, allow_nan=False)
+    fd = _private_fd(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+    with os.fdopen(fd, "a") as f:
+        f.write(line + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    lines.append(line)
+    return line
+
+
+class AnchorRegistry:
+    """N4: an append-only, hash-chained registry OUTSIDE the evidence base (live: <passwd home>/ANCHOR_SUBDIR)
+    recording, for every window ledger, its window id, time range, evidence base, path, row count and head hash.
+    It turns a deleted, truncated, rewritten or relocated ledger into a refusal: editing evidence_base (or the
+    window id over the same time range) in the window config cannot reset the window's total."""
+    NAME = "live_window_anchors.jsonl"
+
+    def __init__(self, directory):
+        self.dir = secure_mkdir(directory)
+        self.path = self.dir / self.NAME
+
+    def lock(self):
+        return _Lock(str(self.path) + ".lock")
+
+    def rows(self):
+        return read_chain(self.path, _sha(ANCHOR_GENESIS), f"anchor registry {self.path}")
+
+    def check(self, cfg, rows):
+        return check_anchors(self.path, cfg, rows)
+
+    def anchor(self, cfg, lines_ledger, rows_anchor_lines):
+        return _append_chained(self.path, {"window_id": cfg.window_id, "start_utc": cfg.start.isoformat(),
+                                           "end_utc": cfg.end.isoformat(), "evidence_base": str(cfg.evidence_base),
+                                           "ledger": str(cfg.ledger_path), "rows": len(lines_ledger),
+                                           "head": _sha(lines_ledger[-1]), "utc": iso(utcnow())},
+                               rows_anchor_lines, _sha(ANCHOR_GENESIS))
+
+
+def check_anchors(path, cfg, rows):
+    """Refuses a conflicting window anchor; returns the latest anchor row of this window or None."""
+    latest = None
+    for r in rows:
+        try:
+            rs, re_ = _ts(r.get("start_utc"), "anchor start"), _ts(r.get("end_utc"), "anchor end")
+        except GuardRefused:
+            raise GuardRefused(f"anchor registry {path}: malformed row (BLIND)")
+        overlap = rs < cfg.end and cfg.start < re_
+        if r.get("window_id") == cfg.window_id:
+            if r.get("evidence_base") != str(cfg.evidence_base) or r.get("ledger") != str(cfg.ledger_path):
+                raise GuardRefused(f"window {cfg.window_id} is anchored with evidence base {r.get('evidence_base')}"
+                                   f", not {cfg.evidence_base}: changing the evidence base would reset the window "
+                                   "total (refused; record an operator decision)")
+            latest = r
+        elif overlap:
+            raise GuardRefused(f"window {r.get('window_id')} already anchored over an overlapping time range "
+                               f"({r.get('start_utc')}..{r.get('end_utc')}): a new window id cannot restart the "
+                               "same window's spend (refused)")
+    return latest
+
+
+
+def verify_against_anchor(cfg, latest, ledger_lines) -> bool:
+    """-> True when the ledger is exactly the anchored state, False when it is the anchored state plus ONE row
+    (a crash between append and anchor; the caller re-anchors). Anything else raises."""
+    n = len(ledger_lines)
+    if latest is None:
+        if n:
+            raise GuardRefused(f"ledger {cfg.ledger_path} exists but has no anchor in the registry: refused (BLIND)")
+        return True
+    want = parse_int(latest.get("rows"), "anchor rows", 1, 10**7)
+    head = latest.get("head")
+    if n == 0:
+        raise GuardRefused(f"ledger {cfg.ledger_path} is gone or empty but the window is anchored with {want} rows: "
+                           "refusing a silent reset of the window total (restore it or record an operator decision)")
+    if n < want:
+        raise GuardRefused(f"ledger {cfg.ledger_path} has {n} rows, fewer than the anchored {want}: truncated (BLIND)")
+    if _sha(ledger_lines[want - 1]) != head:
+        raise GuardRefused(f"ledger {cfg.ledger_path}: row {want} does not match the anchored head: rewritten (BLIND)")
+    if n > want + 1:
+        raise GuardRefused(f"ledger {cfg.ledger_path} has {n - want} rows beyond its anchor (at most 1 after a "
+                           "crash): appended outside the guard (BLIND)")
+    return n == want
+
+
 # ---------------------------------------------------------------- ledger
 class Ledger:
-    """ONE append-only JSONL ledger per window. Line kinds: header {window_id, cap_usd, agent_caps_usd,
-    agent_max_calls}, reserve {call_id, agent, model, projected_usd, price_status}, settle {call_id,
-    actual_usd|null, charged_usd, basis}. charged = max(actual, projected); cumulative() sums charged for settled
-    calls and projected for unsettled ones."""
+    """ONE append-only, hash-chained JSONL ledger per window. Line kinds: header {window_id, cap_usd,
+    agent_caps_usd, agent_max_calls, evidence_base, ledger}, reserve {call_id, agent, model, projected_usd,
+    price_status}, settle {call_id, actual_usd|null, charged_usd, basis}. charged = max(actual, projected);
+    cumulative() sums charged for settled calls and projected for unsettled ones. Every read verifies the chain and
+    the anchor; every append re-anchors. Lock order: ledger lock, then anchor lock."""
 
     def __init__(self, cfg: WindowConfig, lower_caps: dict | None = None):
         self.cfg, self.path, self.cap = cfg, cfg.ledger_path, cfg.cap
@@ -289,76 +582,88 @@ class Ledger:
             if v > self.agent_caps[a]:
                 raise GuardRefused(f"agent cap {a}={v} would RAISE the window sub-cap {self.agent_caps[a]}")
             self.agent_caps[a] = v
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        secure_mkdir(self.path.parent)
+        self.anchors = AnchorRegistry(cfg.anchor_dir)
+        self.genesis_prev = _sha(LEDGER_GENESIS + cfg.window_id)
         genesis = pathlib.Path(str(self.path) + ".genesis")
-        hdr = {"kind": "header", "window_id": cfg.window_id, "cap_usd": cfg.cap, "agent_caps_usd": cfg.agent_caps,
-               "agent_max_calls": cfg.agent_max_calls}
+        hdr = self.header_fields(cfg)
         with self._locked():
-            if not self.path.exists():
+            rows, lines = self._load(create_ok=True)
+            if not lines:
                 if genesis.exists():
                     raise GuardRefused(f"{genesis} exists but the ledger is gone: refusing a silent reset of the "
                                        "window total (restore the ledger or record an operator decision)")
-                self._append(dict(hdr, created_utc=iso(utcnow())))
-                genesis.write_text(json.dumps({"window_id": cfg.window_id, "created_utc": iso(utcnow())}) + "\n")
-            rows = self._rows()
-            h = rows[0] if rows else {}
+                self._append(dict(hdr, created_utc=iso(utcnow())), lines)
+                write_private(genesis, json.dumps({"window_id": cfg.window_id, "created_utc": iso(utcnow())}) + "\n")
+                rows = [strict_json(lines[0], "ledger header")]
+            h = rows[0]
             if h.get("kind") != "header" or any(h.get(k) != hdr[k] for k in hdr):
                 raise GuardRefused(f"ledger {self.path} header does not match the window config (window id, cap, "
-                                   "sub-caps or max calls differ): refusing")
+                                   "sub-caps, max calls or evidence base differ): refusing")
+
+    @staticmethod
+    def header_fields(cfg):
+        return {"kind": "header", "window_id": cfg.window_id, "cap_usd": cfg.cap, "agent_caps_usd": cfg.agent_caps,
+                "agent_max_calls": cfg.agent_max_calls, "evidence_base": str(cfg.evidence_base),
+                "ledger": str(cfg.ledger_path)}
 
     def _locked(self):
-        lg = self
+        return _Lock(str(self.path) + ".lock")
 
-        class _L:
-            def __enter__(self):
-                self.f = open(str(lg.path) + ".lock", "a")
-                fcntl.flock(self.f, fcntl.LOCK_EX)
-                return self
+    def _load(self, create_ok=False):
+        """Verified rows. Holds the anchor lock while reading the registry; re-anchors a crash-left extra row."""
+        rows, lines = read_chain(self.path, self.genesis_prev, f"ledger {self.path}")
+        with self.anchors.lock():
+            arows, alines = self.anchors.rows()
+            latest = self.anchors.check(self.cfg, arows)
+            if latest is None and not lines and not create_ok:
+                raise GuardRefused(f"ledger {self.path} has no anchor and no rows (BLIND)")
+            exact = verify_against_anchor(self.cfg, latest, lines)
+            if not exact:
+                self.anchors.anchor(self.cfg, lines, alines)
+        self._lines = lines
+        return rows, lines
 
-            def __exit__(self, *a):
-                fcntl.flock(self.f, fcntl.LOCK_UN)
-                self.f.close()
-        return _L()
+    def _append(self, row: dict, lines: list):
+        _append_chained(self.path, row, lines, self.genesis_prev)
+        with self.anchors.lock():
+            arows, alines = self.anchors.rows()
+            self.anchors.check(self.cfg, arows)
+            self.anchors.anchor(self.cfg, lines, alines)
 
     def _rows(self) -> list:
-        if not self.path.exists():
-            return []
-        rows = []
-        for n, line in enumerate(self.path.read_text().splitlines(), 1):
-            if not line.strip():
-                continue
-            r = strict_json(line, f"ledger line {n}")
-            if not isinstance(r, dict):
-                raise GuardRefused(f"ledger line {n} is not an object")
-            rows.append(r)
-        return rows
-
-    def _append(self, row: dict):
-        with open(self.path, "a") as f:
-            f.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
+        return self._load()[0]
 
     @staticmethod
     def totals(rows):
-        """call_id -> {agent, usd}. Every value is validated; a malformed row raises (BLIND, fail closed)."""
-        calls = {}
+        """call_id -> {agent, usd}. Every value is validated; a malformed row, a second reservation for one call id
+        or a second settlement of one call raises (BLIND, fail closed)."""
+        calls, settled = {}, set()
         for n, r in enumerate(rows, 1):
             k = r.get("kind")
             if k == "reserve":
-                calls[r["call_id"]] = {"agent": r["agent"], "projected": parse_money(r["projected_usd"],
-                                                                                   f"ledger row {n} projected_usd")}
-                calls[r["call_id"]]["usd"] = calls[r["call_id"]]["projected"]
+                cid = r.get("call_id")
+                if not isinstance(cid, str) or not cid:
+                    raise GuardRefused(f"ledger row {n}: reserve without a call id")
+                if cid in calls:
+                    raise GuardRefused(f"ledger row {n}: second reservation for call {cid}")
+                calls[cid] = {"agent": r.get("agent"), "projected": parse_money(r.get("projected_usd"),
+                                                                                f"ledger row {n} projected_usd")}
+                calls[cid]["usd"] = calls[cid]["projected"]
             elif k == "settle":
-                c = calls.get(r.get("call_id"))
+                cid = r.get("call_id")
+                c = calls.get(cid)
                 if c is None:
                     raise GuardRefused(f"ledger row {n}: settle for an unknown call")
+                if cid in settled:
+                    raise GuardRefused(f"ledger row {n}: second settlement of call {cid}")
+                settled.add(cid)
                 ch = parse_money(r.get("charged_usd"), f"ledger row {n} charged_usd", allow_zero=True)
                 if ch < c["projected"]:
                     raise GuardRefused(f"ledger row {n}: charged {ch} below the reservation {c['projected']}")
                 c["usd"] = ch
-            elif k != "header":
-                raise GuardRefused(f"ledger row {n}: unknown kind {k!r}")
+            elif not (k == "header" and n == 1):
+                raise GuardRefused(f"ledger row {n}: unknown or misplaced kind {k!r}")
         return calls
 
     def cumulative(self, agent: str | None = None) -> float:
@@ -383,7 +688,8 @@ class Ledger:
         if agent not in self.agent_caps:
             raise GuardRefused(f"unknown agent {agent!r} for the window ledger")
         with self._locked():
-            calls = self.totals(self._rows())
+            rows, lines = self._load()
+            calls = self.totals(rows)
             if call_id in calls:
                 raise GuardRefused(f"duplicate call id {call_id}")
             total = sum(c["usd"] for c in calls.values())
@@ -398,31 +704,37 @@ class Ledger:
                 raise SpendRefused(f"{agent}: {len(mine)} call(s) already made in this window; the maximum is "
                                    f"{self.cfg.agent_max_calls[agent]}")
             self._append({"kind": "reserve", "call_id": call_id, "agent": agent, "model": model,
-                          "projected_usd": round(projected_usd, 6), "price_status": price_status, "utc": iso(utcnow())})
+                          "projected_usd": round(projected_usd, 6), "price_status": price_status, "utc": iso(utcnow())},
+                         lines)
 
     def settle(self, call_id: str, actual_usd, basis: str) -> float:
-        """Charges max(actual, projected) and returns the charged amount. actual None = usage absent."""
+        """Charges max(actual, projected) and returns the charged amount. actual None = usage absent. An actual
+        that cannot be parsed (N8: e.g. beyond the finite ceiling) raises; the caller then settles the projection."""
         actual = None if actual_usd is None else parse_money(actual_usd, "actual_usd", allow_zero=True)
         with self._locked():
-            c = self.totals(self._rows()).get(call_id)
+            rows, lines = self._load()
+            c = self.totals(rows).get(call_id)
             if c is None:
                 raise GuardRefused(f"settle for unknown call {call_id}")
             charged = max(c["projected"], actual if actual is not None else 0.0)
             self._append({"kind": "settle", "call_id": call_id,
                           "actual_usd": None if actual is None else round(actual, 6),
-                          "charged_usd": round(charged, 6), "basis": basis, "utc": iso(utcnow())})
+                          "charged_usd": round(charged, 6), "basis": basis, "utc": iso(utcnow())}, lines)
         return charged
 
 
 def readonly_cumulative(cfg: WindowConfig) -> dict:
-    """Dry-run view of the window ledger without writing anything. Missing file = empty."""
-    p = cfg.ledger_path
-    if not p.exists():
-        return {}
-    rows = []
-    for n, line in enumerate(p.read_text().splitlines(), 1):
-        if line.strip():
-            rows.append(strict_json(line, f"ledger line {n}"))
+    """Dry-run view of the window ledger without writing anything: the chain and the anchor are verified exactly as
+    for a live call (a truncated, rewritten, relocated or unanchored ledger is refused). Missing + unanchored = {}."""
+    rows, lines = read_chain(cfg.ledger_path, _sha(LEDGER_GENESIS + cfg.window_id), f"ledger {cfg.ledger_path}")
+    reg = pathlib.Path(cfg.anchor_dir) / AnchorRegistry.NAME
+    arows, _ = read_chain(reg, _sha(ANCHOR_GENESIS), f"anchor registry {reg}")
+    latest = check_anchors(reg, cfg, arows)
+    verify_against_anchor(cfg, latest, lines)
+    if rows:
+        hdr = Ledger.header_fields(cfg)
+        if rows[0].get("kind") != "header" or any(rows[0].get(k) != hdr[k] for k in hdr):
+            raise GuardRefused(f"ledger {cfg.ledger_path} header does not match the window config: refusing")
     return Ledger.totals(rows)
 
 
@@ -442,15 +754,18 @@ class Window:
             raise WindowRefused(f"now {iso(now)} + {reserve_s:.0f}s call budget passes the window end {iso(self.end)}")
 
 
-def clock_synchronised() -> tuple[bool, str]:
-    """Live-mode clock check (F18c): systemd-timesyncd/chrony via timedatectl. Unknown is not synchronised."""
+def clock_synchronised(binary: str | None = None) -> tuple[bool, str]:
+    """Live-mode clock check (F18c): systemd-timesyncd/chrony via timedatectl. Unknown is not synchronised.
+    N1/V06: timedatectl is the ABSOLUTE path from CLEAN_PATH, run in a clean environment (a PATH or env spoof of the
+    caller cannot answer `yes`); only the exact answer `yes` counts."""
     try:
-        r = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True,
-                           text=True, timeout=10, check=False)
-    except (OSError, subprocess.SubprocessError) as e:
+        b = binary or tool_path("timedatectl")
+        r = subprocess.run([b, "show", "-p", "NTPSynchronized", "--value"], capture_output=True,
+                           text=True, timeout=10, check=False, env={"PATH": CLEAN_PATH, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError, GuardRefused) as e:
         return False, f"timedatectl unavailable ({type(e).__name__})"
     v = r.stdout.strip()
-    return v == "yes", f"NTPSynchronized={v or '?'}"
+    return v == "yes" and r.returncode == 0, f"NTPSynchronized={v or '?'} rc={r.returncode}"
 
 
 # ---------------------------------------------------------------- tier (§11.4.301), clean environment
@@ -533,10 +848,28 @@ def claude_gate(env=None):
     return alias, ""
 
 
-def child_env(base: dict, drop_prefixes=("LH_", "LM_")) -> dict:
-    """Environment for an agent child: harness variables and EVERY Anthropic credential/route variable removed
-    (F6, §11.4.187)."""
-    return {k: v for k, v in base.items() if not k.startswith(drop_prefixes) and k not in ANTHROPIC_ENV}
+HERMETIC_CHILD_PREFIXES = ("FAKE_",)
+HERMETIC_CHILD_NAMES = ("LIVE_CANARY_FILE",)
+
+
+def child_env(cfg: "WindowConfig", agent: str, hermetic: bool, base=None, path=None) -> dict:
+    """N5: the environment of every child is BUILT FROM AN ALLOWLIST, never by stripping the caller's: identity of
+    the real user from the password database (HOME/USER/LOGNAME), a fixed locale and terminal, PATH from the window
+    config's child_path (or `path`), and only the credential variable NAMES the window config declares for this
+    agent. In hermetic tests the fixture controls (FAKE_*, LIVE_CANARY_FILE) are added. Nothing else of the caller
+    (BASH_ENV, LD_PRELOAD, proxies, *_BASE_URL, agent config dirs, unknown credentials) reaches the child."""
+    base = os.environ if base is None else base
+    pw = pwd.getpwuid(os.getuid())
+    env = {"HOME": pw.pw_dir, "USER": pw.pw_name, "LOGNAME": pw.pw_name, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+           "TERM": "dumb", "PATH": path or ":".join(cfg.child_path)}
+    for k in cfg.child_credential_env.get(agent, []):
+        if k in base:
+            env[k] = base[k]
+    if hermetic:
+        for k, v in base.items():
+            if k.startswith(HERMETIC_CHILD_PREFIXES) or k in HERMETIC_CHILD_NAMES:
+                env[k] = v
+    return env
 
 
 # ---------------------------------------------------------------- binaries (F2)
@@ -562,8 +895,10 @@ class Prices:
                 continue
             if not isinstance(v, dict):
                 raise GuardRefused(f"price row {k} is not an object")
-            self.table[k] = (parse_money(v.get("in_per_mtok"), f"price {k}.in_per_mtok"),
-                             parse_money(v.get("out_per_mtok"), f"price {k}.out_per_mtok"),
+            self.table[k] = (parse_decimal(v.get("in_per_mtok"), f"price {k}.in_per_mtok",
+                                           minimum=PRICE_FLOOR_PER_MTOK, inclusive=True, maximum=1000),
+                             parse_decimal(v.get("out_per_mtok"), f"price {k}.out_per_mtok",
+                                           minimum=PRICE_FLOOR_PER_MTOK, inclusive=True, maximum=1000),
                              str(v.get("status", "UNCONFIRMED")))
 
     @classmethod
@@ -609,9 +944,12 @@ def usage_tokens(u):
 
 
 # ---------------------------------------------------------------- endpoint identity (F11)
-def resolve_endpoint_ips(hosts, hermetic: bool) -> set:
+def resolve_endpoint_ips(hosts, hermetic: bool, resolver=None) -> set:
     """IP literals are taken as is. Hostnames are resolved only in live mode (a DNS lookup, as the agent itself
-    makes); in hermetic tests they contribute nothing, so tests never touch the network."""
+    makes); in hermetic tests they contribute nothing, so tests never touch the network. N1: in live mode EVERY
+    resolved address must be globally routable — a hostile or split-horizon DNS answer naming a loopback/private
+    address (where a local fake could answer) is a refusal, never an expected provider address."""
+    resolver = resolver or socket.getaddrinfo
     ips = set()
     for h in hosts:
         try:
@@ -622,10 +960,15 @@ def resolve_endpoint_ips(hosts, hermetic: bool) -> set:
         if hermetic:
             continue
         try:
-            for fam, _t, _p, _c, sa in socket.getaddrinfo(h, 443, proto=socket.IPPROTO_TCP):
-                ips.add(str(ipaddress.ip_address(sa[0])))
+            infos = resolver(h, 443, proto=socket.IPPROTO_TCP)
         except OSError:
             continue
+        for _fam, _t, _p, _c, sa in infos:
+            a = str(ipaddress.ip_address(sa[0]))
+            if _is_local_literal(a):
+                raise GuardRefused(f"DNS answer for provider host {h} includes {a}, which is not globally routable: "
+                                   "refused (a local responder could impersonate the provider)")
+            ips.add(endpoint_ip(a))
     return ips
 
 
@@ -640,13 +983,40 @@ def endpoint_ip(remote: str) -> str:
     return str(ip)
 
 
-def identity_match(endpoints, expected_ips: set, registered_proxies: set) -> tuple[bool, str]:
-    """True when at least one observed endpoint is a declared provider IP, or a loopback endpoint whose listener
-    executable hash is a registered real proxy (§11.4.289(D))."""
+def attest_holder(e, attested: dict) -> tuple[bool, str]:
+    """N1: the process that HELD the provider socket must be an attested executable: its exe realpath is a key of
+    `attested` and the file's sha256 (read now) equals the pinned value. -> (ok, why)."""
+    exe = e.get("exe")
+    if not exe:
+        return False, f"holder of {e.get('remote')} not readable"
+    real = os.path.realpath(exe)
+    if real not in attested:
+        return False, f"socket holder {real} is not an attested executable"
+    try:
+        got = sha256_file(real)
+    except OSError:
+        return False, f"socket holder {real} unreadable"
+    if got != attested[real]:
+        return False, f"socket holder {real} sha256 {got[:12]} differs from the pinned {attested[real][:12]}"
+    return True, f"socket holder {real} attested"
+
+
+def identity_match(endpoints, expected_ips: set, registered_proxies: set, attested=None) -> tuple[bool, str]:
+    """True when at least one observed endpoint is a declared provider IP held by an attested executable, or a
+    loopback endpoint whose listener executable hash is a registered real proxy (§11.4.289(D)). attested=None
+    (no attestation possible) never yields True for a provider address."""
+    why_last = "no observed endpoint is a declared provider address or a registered real proxy"
     for e in endpoints:
         ip = endpoint_ip(e["remote"])
         if ip in expected_ips:
-            return True, f"endpoint {e['remote']} is a declared provider address"
+            if attested is None:
+                why_last = f"endpoint {e['remote']} is a provider address but no executable is attested"
+                continue
+            ok, why = attest_holder(e, attested)
+            if ok:
+                return True, f"endpoint {e['remote']} is a declared provider address; {why}"
+            why_last = why
+            continue
         li = e.get("local_listener") or {}
         try:
             loop = ipaddress.ip_address(ip).is_loopback
@@ -654,7 +1024,7 @@ def identity_match(endpoints, expected_ips: set, registered_proxies: set) -> tup
             loop = False
         if loop and li.get("exe_sha256") in registered_proxies:
             return True, f"loopback endpoint {e['remote']} is a registered real proxy"
-    return False, "no observed endpoint is a declared provider address or a registered real proxy"
+    return False, why_last
 
 
 # ---------------------------------------------------------------- oracle
@@ -728,13 +1098,10 @@ def redaction_self_check():
 
 # ---------------------------------------------------------------- paths / files
 def assert_outside_repo(path, repo=REPO):
-    p = pathlib.Path(path).expanduser()
-    probe, tail = p, []
-    while not probe.exists() and probe != probe.parent:
-        tail.append(probe.name)
-        probe = probe.parent
-    real = probe.resolve().joinpath(*reversed(tail))
-    r = pathlib.Path(repo).resolve()
+    """N3: os.path.realpath follows EVERY symlink component, dangling ones included (a dangling link into the
+    repository resolves to its repository target and is refused). HOME / ~ are never expanded here."""
+    real = pathlib.Path(os.path.realpath(str(path)))
+    r = pathlib.Path(os.path.realpath(str(repo)))
     if real == r or r in real.parents:
         raise GuardRefused(f"{path} resolves inside the repository {r}: evidence/ledger must live outside the tree")
     return real

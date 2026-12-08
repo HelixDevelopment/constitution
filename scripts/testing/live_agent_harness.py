@@ -9,31 +9,58 @@ PURPOSE
   Built for the operator-approved window declared in scripts/testing/live_window.json (2026-12-08 20:50 ..
   2026-12-09 00:50 CET, USD 20 TOTAL, cheap tier only, §11.4.301).
 
-GUARDS (all fail closed; scripts/testing/live_guard.py). Round 2 after review NO-GO round 1.
+GUARDS (all fail closed; scripts/testing/live_guard.py). Round 3 after review NO-GO rounds 1 and 2.
   * window config : ONE tracked file (live_window.json) holds the window, the total cap, sub-caps, maximum call
               counts (Kimi: 1), approved model ids, allowed providers, provider endpoints and the evidence base.
-              In live mode no other config is honoured (LIVE_WINDOW_CONFIG set is a refusal).
+              In live mode no other config is honoured: EVERY LH_*/LM_*/LIVE_* variable outside the documented
+              live set (LH_CALL_TIMEOUT, LH_CLAUDE_ALIAS[_SCOPE], LH_MODEL_PI/OPENCODE/CLAUDE) is a refusal before
+              anything runs (binary, config and Kimi-home overrides, LH_MODEL_KIMI, LIVE_WINDOW_CONFIG ...).
+  * binaries: live mode runs ONLY agent_binaries.<agent>.path from the window config (absolute or ~/ = the passwd
+              home, never $HOME or $PATH); its sha256 is compared with agent_binaries.<agent>.sha256 before the
+              help preflight: a mismatch is BLIND, a null pin (UNPINNED, the tracked state until the operator pins
+              it) caps the verdict at PROVISIONAL. A path inside the repository is refused (a fixture cannot be
+              run live).
   * spend   : ONE ledger per window, <evidence_base>/spend.jsonl, shared with live_model_matrix.py; header pinned
               to the window config; charge per call = max(reported usage cost, projection); --agent-cap may
               only lower a sub-cap; a call over the total, the sub-cap or the agent's maximum call count is refused.
-  * window  : a call starts only inside the window and only if now + LH_CALL_TIMEOUT (5..600 s) ends before the
-              window end. Live mode also requires the host clock to be NTP-synchronised.
+              Every ledger row is hash-chained (seq, prev = sha256 of the previous line) and every append is
+              anchored in <passwd home>/.local/state/helix-live-harness/live_window_anchors.jsonl, OUTSIDE the
+              evidence base: deleting, truncating, rewriting or relocating the ledger (editing evidence_base) is a
+              refusal, never a fresh USD 20. A usage report that cannot be priced charges the projection and the
+              call is FAIL (the run continues). OVERSHOOT BOUND (N11): a call may end above its projection (the
+              agent decides its own token use); the cap refuses the NEXT call, so the total can exceed the cap by
+              at most the actual cost of the last call, itself bounded by the price row (<= 1000 USD/Mtok, floor
+              0.01) times the token ceiling (1e9) — in practice by LH_CALL_TIMEOUT and the prompt.
+  * window  : a call starts only inside the window and only if now + LH_CALL_TIMEOUT (5..600 s) + 15 s kill grace
+              ends before the window end. Each call runs under `timeout -k 10 <ceil(T)+2>` (absolute coreutils
+              path), a kernel-held bound that outlives a SIGKILLed harness. Live mode also requires the host clock
+              to be NTP-synchronised (absolute timedatectl, clean environment, exact answer `yes`, rc 0).
   * tier    : the model id (agent config or LH_MODEL_<AGENT>) must be in the window's exact approved allowlist
               AND classify `cheap` in scripts/lib/model_cost_policy.sh run in a clean environment after a
               control-needle check. A responder that REPORTS an unapproved or non-cheap model ends that agent
               with FAIL_COST_TIER.
   * provider: pi/opencode must use an allowed provider (deepseek for this window); any Anthropic/Claude route is
-              refused outside the Claude leg; ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL are removed from every child.
+              refused outside the Claude leg. The child environment is an ALLOWLIST (N5): HOME/USER/LOGNAME from
+              the password database, fixed locale/TERM, PATH from child_path in the window config, and only the
+              credential variable NAMES child_credential_env.<agent> declares (empty in the tracked config: the
+              agents read their own login files). Nothing else of the caller reaches the child.
   * claude  : BLOCKED_BY_DESIGN unless LH_CLAUDE_ALIAS names exactly one of claude1..claude5 AND that alias is
               listed in LH_CLAUDE_ALIAS_SCOPE. Even then at most PROVISIONAL (D20 has not reached GO).
-  * identity: PASS needs an observed TCP endpoint inside the provider's declared endpoint set (a loopback
-              endpoint only when its listener hash is a registered real proxy); otherwise PROVISIONAL.
+  * identity: PASS needs an observed TCP endpoint inside the provider's declared endpoint set, HELD by an attested
+              executable (the pinned binary, or agent_binaries.<agent>.attested_exes such as pi's node
+              interpreter, path + sha256), or a loopback endpoint whose listener hash is a registered real proxy;
+              otherwise PROVISIONAL. Declared literals must be globally routable, and in live mode EVERY DNS
+              answer for a declared hostname must be global (else refused). UNCONFIRMED: that a pinned binary
+              talks to the provider itself and not through a helper process (N13 — the attestation then fails
+              and the verdict is PROVISIONAL, never PASS).
   * stop    : SIGINT/SIGTERM/SIGHUP kill the in-flight call's process group, write a CANCELLED record (the
               reservation stays charged) and stop; a file <ledger>.STOP refuses every further call.
   * help preflight: the help output must list every flag the call uses (argv forms are UNCONFIRMED), and the
               agent's turn-limit flag when it has one; else BLIND and no model call.
   * dry-run : --dry-run starts no agent binary and makes no model call or network access; it does run the local
-              tier classifier (bash) and `timedatectl`, and prints the plan with projected cost.
+              tier classifier (bash) and `timedatectl`, and prints the plan with projected cost. A dry-run with a
+              BLIND row exits 2, never 0.
+  * files   : every evidence directory is created 0700 and every evidence/ledger/anchor file 0600 (O_NOFOLLOW).
   * hermetic: --hermetic-test (tests only) requires every binary to resolve inside tests/testing/fixtures and a
               test window config (LIVE_WINDOW_CONFIG); it is the only mode honouring LH_FAKE_NOW_UTC.
 
@@ -42,8 +69,15 @@ EVIDENCE (outside the repo): <evidence_base>/agents/run_<UTC>_<pid>/<agent>_call
 
 EXIT  0 all PASS · 1 any FAIL · 2 BLIND · 3 refused/stopped/cancelled · 4 only BLOCKED/PROVISIONAL/SKIP
       (precedence 1>2>3>4>0)
-ENV   LH_<AGENT>_BIN, LH_MODEL_<AGENT>, LH_PI_SETTINGS, LH_OPENCODE_CONFIG, LH_KIMI_HOME, LH_CALL_TIMEOUT,
-      LH_CLAUDE_ALIAS, LH_CLAUDE_ALIAS_SCOPE; hermetic only: LH_FAKE_NOW_UTC, LIVE_WINDOW_CONFIG.
+ENV   live: LH_CALL_TIMEOUT, LH_MODEL_PI, LH_MODEL_OPENCODE, LH_MODEL_CLAUDE, LH_CLAUDE_ALIAS, LH_CLAUDE_ALIAS_SCOPE
+      (Kimi's model always comes from its own config.toml). Hermetic only: LH_<AGENT>_BIN, LH_PI_SETTINGS,
+      LH_OPENCODE_CONFIG, LH_KIMI_HOME, LH_FAKE_NOW_UTC, LIVE_WINDOW_CONFIG.
+INVOKE (operator, live) — start from an empty environment so nothing of the shell leaks in:
+      env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 scripts/testing/live_agent_harness.py --agents pi --dry-run
+      Pin first: put each binary's `sha256sum` into agent_binaries.<agent>.sha256 (and the node interpreter pi
+      execs into attested_exes) in live_window.json, through a reviewed change. KIMI ORDER: Kimi's ONE call of
+      the window is shared with live_model_matrix.py through the window ledger; whichever tool runs first
+      spends it and the other then reports REFUSED_SPEND for Kimi.
 Classification: universal (§11.4.17); agents/prices/window are consumer DATA (§11.4.35).
 """
 from __future__ import annotations
@@ -54,7 +88,6 @@ import math
 import os
 import pathlib
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -89,24 +122,28 @@ def _split(v: str):
 
 
 def _cfg_path(env_name: str, default: str, hermetic: bool) -> pathlib.Path:
-    v = os.environ.get(env_name)
-    if not v:
-        if hermetic:
+    """Hermetic: the override variable is REQUIRED (a test never reads a real agent config). Live: the override
+    variable is never read (live_env_refusals() already refused it) and `~/` is the passwd home, not HOME — the
+    same file the agent child, which gets the passwd HOME, reads itself (N1/N7)."""
+    if hermetic:
+        v = os.environ.get(env_name)
+        if not v:
             raise G.GuardRefused(f"hermetic mode requires {env_name} (a test never reads a real agent config)")
-        v = default
-    return pathlib.Path(os.path.expanduser(v))
+        return pathlib.Path(v)
+    return G.expand_declared(default)
 
 
 def resolve_model(name: str, spec: dict, hermetic: bool):
     """-> (provider, model, source). Raises G.GuardRefused when the agent's own config cannot be read."""
     ov = os.environ.get(f"LH_MODEL_{name.upper()}")
+    if name == "kimi" and not hermetic:
+        ov = None  # N7: the Kimi model is always read from the file the CLI itself reads (LH_MODEL_KIMI is refused)
     src = spec["model_source"]
     if src == "pi_settings":
         if ov and "/" in ov:
             prov, model = _split(ov)
             return prov, model, "LH_MODEL_PI"
-        p = _cfg_path("LH_PI_SETTINGS", os.path.join(os.environ.get("PI_AGENT_DIR") or "~/.pi/agent",
-                                                     "settings.json"), hermetic)
+        p = _cfg_path("LH_PI_SETTINGS", "~/.pi/agent/settings.json", hermetic)
         d = _read_json(p)
         if ov:
             return d.get("defaultProvider"), ov, "LH_MODEL_PI (provider from settings)"
@@ -282,6 +319,10 @@ class Run:
         self.hermetic = a.hermetic_test
         self.cancelled = None
         self.current = None
+        if not self.hermetic:
+            bad = G.live_env_refusals()
+            if bad:
+                refuse(f"live mode does not honour {bad}: unset them (only {sorted(G.LIVE_ALLOWED)} are read)")
         fake = os.environ.get("LH_FAKE_NOW_UTC")
         if fake and not self.hermetic:
             refuse("LH_FAKE_NOW_UTC is set in live mode (a fake clock could bypass the window): unset it")
@@ -292,6 +333,9 @@ class Run:
             self.cfg = G.WindowConfig.load(self.hermetic, "LIVE_WINDOW_CONFIG")
             self.window = self.cfg.window()
             self.timeout = G.parse_seconds(os.environ.get("LH_CALL_TIMEOUT", "180"), "LH_CALL_TIMEOUT", 5, 600)
+            # N8: the window check reserves the call timeout PLUS the kill grace of the kernel-held bound below
+            self.budget_s = self.timeout + G.KILL_GRACE_S
+            self.timeout_bin = G.tool_path("timeout")
             self.lower_caps = {}
             for item in a.agent_cap or []:
                 k, _, v = item.partition("=")
@@ -320,9 +364,13 @@ class Run:
         self.self_checks = {"comparator": det_c, "comparator_ok": ok_c, "redaction_ok": ok_r, "tier": det_t}
         stamp = self.now().strftime("%Y%m%dT%H%M%SZ")
         self.run_dir = self.ev_root / f"run_{stamp}_{os.getpid()}"
-        self.run_dir.mkdir(parents=True, mode=0o700, exist_ok=False)
+        if self.run_dir.exists():
+            refuse(f"run directory {self.run_dir} already exists")
+        G.secure_mkdir(self.run_dir)
         self.ledger = None
         self.planned = 0.0
+        self.pins = {}
+        self.cur_agent = None
         if not a.dry_run:
             try:
                 self.ledger = G.Ledger(self.cfg, lower_caps=self.lower_caps)
@@ -357,37 +405,60 @@ class Run:
     def write(self, name: str, obj):
         p = self.run_dir / name
         txt = obj if isinstance(obj, str) else json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n"
-        p.write_text(G.redact(txt))
+        G.write_private(p, G.redact(txt))
         return p
 
     def resolve_bin(self, name, spec):
+        """N1: LIVE mode takes the binary ONLY from the tracked window config (agent_binaries.<agent>.path, absolute
+        or ~/ = passwd home): never from PATH, HOME or an environment variable. A null path is SKIP. HERMETIC mode
+        takes LH_<AGENT>_BIN, confined to the fixture root. Either way the file's sha256 is compared with the
+        window config's pin before anything runs: a mismatch is BLIND (no help preflight, no call)."""
         if name == "claude":
             alias, why = G.claude_gate()
             if not alias:
                 raise _Verdict("BLOCKED_BY_DESIGN", why)
-            b = os.environ.get(spec["bin_env"]) if self.hermetic else shutil.which(alias)
+        decl = self.cfg.binaries[name]
+        if self.hermetic:
+            b = os.environ.get(spec["bin_env"])
             if not b:
-                raise _Verdict("SKIP", f"binary_absent: alias {alias}")
-        else:
-            env_b = os.environ.get(spec["bin_env"])
-            if self.hermetic and not env_b:
                 raise _Verdict("BLIND", f"hermetic mode requires {spec['bin_env']} (a fixture binary)")
-            b = os.path.expanduser(env_b or spec["default_bin"])
-            if os.sep not in b:
-                b = shutil.which(b) or b
+        else:
+            b = decl["path"]
+            if not b:
+                raise _Verdict("SKIP", f"binary_not_declared: agent_binaries.{name}.path is null in the window config")
         if not (os.path.isfile(b) and os.access(b, os.X_OK)):
-            raise _Verdict("SKIP", f"binary_absent: {spec['bin_env']} -> {b}")
+            raise _Verdict("SKIP", f"binary_absent: {b}")
         try:
-            G.confine_binary(b, self.hermetic, f"{name} binary")
+            real = G.confine_binary(b, self.hermetic, f"{name} binary")
+            if not self.hermetic:
+                G.assert_outside_repo(real)
         except G.GuardRefused as e:
             raise _Verdict("BLIND", str(e))
+        got = G.sha256_file(real)
+        pin = decl["sha256"]
+        self.pins[name] = {"path": b, "realpath": real, "sha256": got, "pinned_sha256": pin,
+                           "pin_status": "UNPINNED" if pin is None else ("MATCH" if pin == got else "MISMATCH")}
+        if pin is not None and pin != got:
+            raise _Verdict("BLIND", f"{name} binary {real} sha256 {got[:16]} differs from the window config pin "
+                                    f"{pin[:16]}: refused before any run")
         return b
+
+    def attested(self, name):
+        """Executables allowed to HOLD the provider socket: the pinned binary itself and the declared attested
+        interpreters (e.g. node for pi). An unpinned binary is never attested."""
+        pin = self.pins.get(name) or {}
+        att = dict(self.cfg.binaries[name]["attested"])
+        if pin.get("pin_status") == "MATCH":
+            att[pin["realpath"]] = pin["sha256"]
+        return att
 
     def help_tokens(self, b, spec):
         argv = [x.replace("{bin}", b) for x in spec["help_argv"]]
         try:
-            r = subprocess.run(argv, capture_output=True, text=True, timeout=HELP_TIMEOUT_S, stdin=subprocess.DEVNULL,
-                               env=G.child_env(os.environ), check=False, start_new_session=True)
+            r = subprocess.run([self.timeout_bin, "-k", "5", str(HELP_TIMEOUT_S), *argv], capture_output=True,
+                               text=True, timeout=HELP_TIMEOUT_S + 10, stdin=subprocess.DEVNULL,
+                               env=G.child_env(self.cfg, self.cur_agent, self.hermetic), check=False,
+                               start_new_session=True)
         except (OSError, subprocess.SubprocessError) as e:
             raise _Verdict("BLIND", f"help preflight could not run: {type(e).__name__}")
         words = set(re.findall(r"(?<![\w-])(-{1,2}[\w-]+|\w[\w-]*)", r.stdout + r.stderr))
@@ -416,9 +487,12 @@ class Run:
 
     def scratch_dir(self, name, i):
         scratch = self.run_dir / "scratch" / f"lh_{name}_{i}_{os.getpid()}"
-        scratch.mkdir(parents=True)
-        inside = subprocess.run(["git", "-C", str(scratch), "rev-parse", "--is-inside-work-tree"],
-                                capture_output=True, text=True, check=False).returncode == 0
+        if scratch.exists():
+            raise _Verdict("BLIND", f"scratch {scratch} already exists")
+        G.secure_mkdir(scratch)
+        inside = subprocess.run([G.tool_path("git"), "-C", str(scratch), "rev-parse", "--is-inside-work-tree"],
+                                capture_output=True, text=True, check=False,
+                                env={"PATH": G.CLEAN_PATH, "LC_ALL": "C"}).returncode == 0
         if inside:
             raise _Verdict("BLIND", "scratch cwd is inside a git work tree (the agent would load repo context)")
         return scratch
@@ -427,12 +501,18 @@ class Run:
     def call(self, name, spec, i, b, argv, model, scratch):
         khome = kimi_home(self.hermetic) if name == "kimi" else None
         wires_before = kimi_wires(khome, scratch.name) if khome else set()
+        bound = str(math.ceil(self.timeout) + 2)
         rec = {"agent": name, "call": i, "model": model, "argv": argv, "cwd": str(scratch),
-               "binary": {"path": b, "realpath": os.path.realpath(b), "sha256": G.sha256_file(os.path.realpath(b))},
+               "kill_bound": {"wrapper": self.timeout_bin, "seconds": bound, "kill_after_s": 10},
+               "binary": dict(self.pins.get(name) or {}),
                "turn_bound": spec.get("turn_bound") or "NONE: cost bounded only by the call timeout and the prompt",
                "evidence_class": self.evidence_class(), "started_utc": G.iso(G.utcnow())}
-        p = subprocess.Popen(argv, cwd=scratch, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, env=G.child_env(os.environ), start_new_session=True)
+        env = G.child_env(self.cfg, name, self.hermetic)
+        rec["child_env_names"] = sorted(env)
+        # N8: a kernel-held bound (coreutils timeout, SIGKILL 10 s after TERM) outlives a SIGKILLed harness
+        p = subprocess.Popen([self.timeout_bin, "-k", "10", bound, *argv], cwd=scratch, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+                             start_new_session=True)
         self.current = p
         smp = G.ConnSampler(p.pid, interval=0.1)
         smp.start()
@@ -492,8 +572,8 @@ class Run:
                     if ev.get("role") == "assistant":
                         ident["answer"] = _text_of(ev.get("content"))
         rec["identity"] = ident
-        (self.run_dir / f"{name}_call_{i}.stdout.txt").write_text(G.redact(out or ""))
-        (self.run_dir / f"{name}_call_{i}.stderr.txt").write_text(G.redact(err or ""))
+        G.write_private(self.run_dir / f"{name}_call_{i}.stdout.txt", G.redact(out or ""))
+        G.write_private(self.run_dir / f"{name}_call_{i}.stderr.txt", G.redact(err or ""))
         rec["stderr_excerpt"] = G.redact(err or "")[-600:]
         return rec, err or ""
 
@@ -520,9 +600,15 @@ class Run:
             return "FAIL", f"comparator {cmp_v} (answer {str(ident['answer'])[:60]!r}), rc={rec['rc']}"
         if rec["rc"] != 0 or ident["is_error"]:
             return "FAIL", f"answer correct but agent reported an error (rc={rec['rc']}, is_error={ident['is_error']})"
-        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies)
-        rec["identity_match"] = {"ok": ok, "reason": why, "expected_ips": sorted(expected_ips)}
+        att = self.attested(name)
+        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies, att)
+        rec["identity_match"] = {"ok": ok, "reason": why, "expected_ips": sorted(expected_ips),
+                                 "attested_exes": sorted(att)}
         missing = []
+        if (self.pins.get(name) or {}).get("pin_status") != "MATCH":
+            missing.append("binary sha256 pin (agent_binaries." + name + ".sha256 is null)")
+        if rec.get("cost_error"):
+            return "FAIL", f"usage report could not be priced ({rec['cost_error']}); the projection was charged"
         if not ident["models"]:
             missing.append("model id")
         if not ident["ids"]:
@@ -544,6 +630,7 @@ class Run:
     # ---- one agent
     def agent(self, name):
         spec = self.specs[name]
+        self.cur_agent = name
         res = {"agent": name, "calls": [], "repeats_done": 0}
         try:
             b = self.resolve_bin(name, spec)
@@ -575,11 +662,12 @@ class Run:
                 n = fit
             res["repeats_planned"] = n
             try:
-                self.window.check(self.now(), reserve_s=self.timeout)
+                self.window.check(self.now(), reserve_s=self.budget_s)
             except G.WindowRefused as e:
                 raise _Verdict("REFUSED_WINDOW", str(e))
             if self.a.dry_run:
                 self.planned += n * proj
+                res["binary"] = dict(self.pins.get(name) or {})
                 res["plan_argv"] = self.build_argv(spec, b, model, prov, {x["if_help"] for x in spec["argv"] if isinstance(x, dict)})
                 raise _Verdict("PLANNED", "dry-run: no agent binary started")
             words = self.help_tokens(b, spec)
@@ -593,7 +681,7 @@ class Run:
                     res["stopped"] = f"cancelled: {self.cancelled}"
                     break
                 try:
-                    self.window.check(self.now(), reserve_s=self.timeout)
+                    self.window.check(self.now(), reserve_s=self.budget_s)
                 except G.WindowRefused as e:
                     res["stopped"] = f"window: {e}"
                     break
@@ -609,8 +697,13 @@ class Run:
                     break
                 rec, err = self.call(name, spec, i, b, argv, model, scratch)
                 u = rec["identity"]["usage_tokens"]
-                actual = self.prices.projected(model, u[0], u[1])[0] if u else None
-                charged = self.ledger.settle(cid, actual, "usage_reported" if u else "usage_missing_projection_charged")
+                basis = "usage_reported" if u else "usage_missing_projection_charged"
+                try:
+                    actual = self.prices.projected(model, u[0], u[1])[0] if u else None
+                    charged = self.ledger.settle(cid, actual, basis)
+                except G.GuardRefused as e:  # N8: an unpriceable usage never crashes the run or frees the reservation
+                    rec["cost_error"], actual = str(e), None
+                    charged = self.ledger.settle(cid, None, "usage_unparseable_projection_charged")
                 rec["cost"] = {"projected_usd": round(proj, 6), "actual_usd": None if actual is None else round(actual, 6),
                                "charged_usd": round(charged, 6), "usage_tokens": u, "price_status": pst}
                 v, why = self.evaluate(name, rec, err, expected_ips)
@@ -670,7 +763,7 @@ class Run:
         self.write("summary.json", summary)
         lines = [f"{G.sha256_file(p)}  {p.name}" for p in sorted(self.run_dir.glob("*"))
                  if p.is_file() and p.name != "SHA256SUMS"]
-        (self.run_dir / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+        G.write_private(self.run_dir / "SHA256SUMS", "\n".join(lines) + "\n")
         hdr = "DRY-RUN (no agent binary started, no model call)" if self.a.dry_run else self.evidence_class()
         print(f"live_agent_harness: {hdr}")
         for x, r in results.items():
@@ -681,8 +774,10 @@ class Run:
                 print(f"            argv(UNCONFIRMED, before help preflight): {r['plan_argv']}")
         print(f"  evidence: {self.run_dir}\n  ledger  : {self.cfg.ledger_path} cumulative_usd={summary['cumulative_usd']}"
               + (f" planned_usd={summary['dry_run_planned_usd']}" if self.a.dry_run else ""))
-        if self.a.dry_run:
-            return 3 if self.cancelled else 0
+        if self.a.dry_run:  # N12: a dry-run with a BLIND row is not a clean plan
+            if self.cancelled:
+                return 3
+            return 2 if any(r["verdict"] == "BLIND" for r in results.values()) else 0
         code = "0"
         for r in results.values():
             c = VERDICT_EXIT.get(r["verdict"], "2")

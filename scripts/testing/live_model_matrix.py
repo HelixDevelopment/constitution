@@ -9,17 +9,26 @@ with, per model, N iterations, a content hash of each response, and a closed ver
 This file SUPERSEDES the unguarded variant of the same path (no window, no ledger, no tier check, evidence in
 docs/qa). Run it only from a checkout that carries this guarded version.
 
-GUARDS (round 2 after review NO-GO round 1; shared with live_agent_harness.py via live_guard.py)
+GUARDS (round 3 after review NO-GO rounds 1 and 2; shared with live_agent_harness.py via live_guard.py)
   * Window config: ONE tracked file, scripts/testing/live_window.json (window, total cap, sub-caps, maximum
     call counts, approved ids, providers, endpoints, evidence base). LIVE_WINDOW_CONFIG is honoured only with
-    LM_HERMETIC_TEST=1, where it is required.
+    LM_HERMETIC_TEST=1, where it is required. In live mode EVERY LH_*/LM_*/LIVE_* variable outside the documented
+    live set (LM_N_ITER, LM_TIMEOUT, LM_PI_AUTH, LM_PROXY_URL, LM_PROXY_KEY, LH_CLAUDE_ALIAS[_SCOPE]) is refused
+    before anything runs.
   * Spend: ONE ledger per window, <evidence_base>/spend.jsonl, shared with the agent harness (same sub-caps and
-    call counts: the window's single Kimi call is one call across BOTH tools). Charge = max(usage cost, projection).
+    call counts: the window's single Kimi call is one call across BOTH tools; whichever tool runs first spends it,
+    the other reports REFUSED for Kimi). Charge = max(usage cost, projection). Hash-chained and anchored outside
+    the evidence base (see live_agent_harness.py).
   * Models: only ids in the window's approved allowlist that also classify `cheap` (clean-environment classifier
     with control needles) are sent. Others are recorded REFUSED_TIER and never sent.
   * Claude: excluded unless the SAME gate as the harness is open (LH_CLAUDE_ALIAS in LH_CLAUDE_ALIAS_SCOPE) AND
     LM_PROXY_KEY is set (no default key in source). Kimi: at most the window's maximum call count (1).
-  * LM_N_ITER 1..3, LM_TIMEOUT 5..120 s; the window is checked per request with the request budget.
+  * LM_N_ITER 1..3, LM_TIMEOUT 5..120 s; the window is checked per request with the request budget. PASS needs
+    N >= 3 iterations (§11.4.50): Kimi's single allowed call is PROVISIONAL at best.
+  * curl: live mode runs the absolute curl found on /usr/bin:/bin (its realpath and sha256 are recorded), with
+    `-q` FIRST (no ~/.curlrc or CURL_HOME), in an ALLOWLISTED environment (no proxy variables, no credentials).
+    UNCONFIRMED: KIMI_URL below is the endpoint observed in earlier ad-hoc use; it is not documented by the
+    provider for this client and is recorded, not asserted.
   * Secrets never in argv: headers reach curl through `-K -` on stdin. Token values read from the auth file are
     registered for redaction.
   * Responder identity (§11.4.289(D)): the remote ip:port curl connected to must be a declared provider address
@@ -37,8 +46,10 @@ CONTRACT
 
 EVIDENCE  <evidence_base>/matrix/<UTC>_<pid>/matrix.json (+ .sha256) and matrix.tsv. Credential values are never stored.
 EXIT  0 every probed model PASSED · 1 a FAIL · 2 BLIND · 3 refused, cancelled, nothing probeable, or PROVISIONAL
-ENV   LM_N_ITER (3) LM_TIMEOUT (45) LM_PI_AUTH LM_PROXY_URL LM_PROXY_KEY; hermetic only: LM_CURL_BIN,
-      LM_FAKE_NOW_UTC, LIVE_WINDOW_CONFIG.
+ENV   LM_N_ITER (3) LM_TIMEOUT (45) LM_PI_AUTH (~/ = passwd home) LM_PROXY_URL LM_PROXY_KEY; hermetic only:
+      LM_CURL_BIN, LM_FAKE_NOW_UTC, LIVE_WINDOW_CONFIG.
+INVOKE (operator, live): env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 scripts/testing/live_model_matrix.py
+EVIDENCE FILES are 0600 in 0700 directories.
 Classification: universal (§11.4.17). Consumer data: the candidate table below and live_window.json.
 """
 from __future__ import annotations
@@ -47,7 +58,6 @@ import hashlib
 import json
 import os
 import pathlib
-import shutil
 import signal
 import subprocess
 import sys
@@ -95,16 +105,17 @@ def _curl_quote(v: str) -> str:
     return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def probe(curl: str, url: str, model: str, headers: dict, timeout: float) -> dict:
+def probe(curl: str, url: str, model: str, headers: dict, timeout: float, env: dict) -> dict:
     body = json.dumps({"model": model, "max_tokens": PROJECTED_OUT, "messages": [{"role": "user", "content": "Say OK"}]})
-    cmd = [curl, "-sS", "-m", str(int(timeout)), "-K", "-", "-w", "\n%{http_code} %{remote_ip} %{remote_port}",
+    # N9: -q FIRST, so ~/.curlrc / CURL_HOME (proxies, extra headers, trace files with the token) never apply
+    cmd = [curl, "-q", "-sS", "-m", str(int(timeout)), "-K", "-", "-w", "\n%{http_code} %{remote_ip} %{remote_port}",
            "-X", "POST", url, "-H", "content-type: application/json", "-H", "anthropic-version: 2023-06-01",
            "-d", body]
     cfg = "".join(f"header = {_curl_quote(f'{k}: {v}')}\n" for k, v in headers.items())  # F8: never in argv
     t0, started = time.time(), G.iso(G.utcnow())
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                             start_new_session=True, env=G.child_env(os.environ))
+                             start_new_session=True, env=env)
         STATE["current"] = p
         try:
             raw, err = p.communicate(input=cfg, timeout=timeout + 10)
@@ -144,6 +155,11 @@ def probe(curl: str, url: str, model: str, headers: dict, timeout: float) -> dic
 def setup():
     """-> dict of validated settings, or raises GuardRefused."""
     hermetic = os.environ.get("LM_HERMETIC_TEST") == "1"
+    if not hermetic:
+        bad = G.live_env_refusals()
+        if bad:
+            raise G.GuardRefused(f"live mode does not honour {bad}: unset them (only {sorted(G.LIVE_ALLOWED)} are read; "
+                                 "the real curl from /usr/bin:/bin is used)")
     fake = os.environ.get("LM_FAKE_NOW_UTC")
     if fake and not hermetic:
         raise G.GuardRefused("LM_FAKE_NOW_UTC set outside LM_HERMETIC_TEST=1")
@@ -160,19 +176,16 @@ def setup():
         s["curl"] = G.confine_binary(cb, True, "curl")
         s["auth_path"] = os.environ["LM_PI_AUTH"]
     else:
-        if os.environ.get("LM_CURL_BIN"):
-            raise G.GuardRefused("LM_CURL_BIN is set in live mode: the real curl from /usr/bin:/bin is used")
-        cb = shutil.which("curl", path=G.CLEAN_PATH)
-        if not cb:
-            raise G.GuardRefused("curl not found on /usr/bin:/bin")
-        s["curl"] = cb
-        s["auth_path"] = os.path.expanduser(os.environ.get("LM_PI_AUTH", "~/.pi/agent/auth.json"))
+        s["curl"] = os.path.realpath(G.tool_path("curl"))
+        s["auth_path"] = str(G.expand_declared(os.environ.get("LM_PI_AUTH", "~/.pi/agent/auth.json")))
         ok, why = G.clock_synchronised()
         if not ok:
             raise G.GuardRefused(f"host clock not proven synchronised ({why})")
     ok_t, det_t = G.tier_self_check()
     if not ok_t:
         raise G.GuardRefused(f"cost-policy classifier failed its control needles {det_t}: BLIND")
+    s["curl_sha256"] = G.sha256_file(s["curl"])
+    s["env"] = G.child_env(cfg, None, hermetic)
     s["window"] = cfg.window()
     s["ledger"] = G.Ledger(cfg)
     return s
@@ -228,7 +241,10 @@ def run() -> int:
 
     stamp = now().strftime("%Y%m%dT%H%M%SZ")
     evid = cfg.evidence_base / "matrix" / f"{stamp}_{os.getpid()}"
-    evid.mkdir(parents=True, exist_ok=False, mode=0o700)
+    if evid.exists():
+        print(f"LM: REFUSED — evidence directory {evid} already exists", file=sys.stderr)
+        return 3
+    G.secure_mkdir(evid)
     records, rows, stopped = [], [], set()
     for agent, prov, model, url, hdrs in plan:
         expected = G.resolve_endpoint_ips(cfg.endpoints.get(prov, []), s["hermetic"])
@@ -247,7 +263,7 @@ def run() -> int:
                 stopped.add(agent)
                 stop_reason = str(e)
                 break
-            it = probe(s["curl"], url, model, hdrs, timeout)
+            it = probe(s["curl"], url, model, hdrs, timeout, s["env"])
             try:
                 u = G.usage_tokens(it.get("usage"))
             except G.GuardRefused:
@@ -287,8 +303,9 @@ def run() -> int:
         elif len(iters) < planned_n:
             verdict = "REFUSED"  # F13: stopped by a guard, never called flaky
         elif all(c == "200" for c in codes) and deterministic:
-            verdict = ("PASS" if identity and all(i.get("response_id") and i.get("reported_model") for i in iters)
-                       else "PROVISIONAL")
+            # N10: PASS needs the §11.4.50 N >= 3 bar; Kimi's single allowed call is therefore PROVISIONAL at best
+            verdict = ("PASS" if identity and len(iters) >= 3
+                       and all(i.get("response_id") and i.get("reported_model") for i in iters) else "PROVISIONAL")
         elif any(c == "200" for c in codes):
             verdict = "FAIL-FLAKY"
         else:
@@ -306,14 +323,15 @@ def run() -> int:
         print(f"  {r['provider']:8s} {r.get('model', '-'):30s} {r['verdict']:17s} {r['reason']}")
 
     doc = {"captured_utc": G.iso(G.utcnow()), "n_iter": n_iter, "records": records, "refused": refused,
-           "hermetic_test": s["hermetic"], "window_id": cfg.window_id, "ledger": str(cfg.ledger_path),
+           "hermetic_test": s["hermetic"], "window_id": cfg.window_id,
+           "curl": {"path": s["curl"], "sha256": s["curl_sha256"]}, "child_env_names": sorted(s["env"]), "ledger": str(cfg.ledger_path),
            "cancelled_by": STATE["cancelled"], "cumulative_usd": round(ledger.cumulative(), 6),
            "harness_sha256": G.sha256_file(__file__), "guard_sha256": G.sha256_file(G.__file__)}
-    (evid / "matrix.json").write_text(G.redact(json.dumps(doc, indent=2)) + "\n")
-    (evid / "matrix.tsv").write_text(G.redact(
+    G.write_private(evid / "matrix.json", G.redact(json.dumps(doc, indent=2)) + "\n")
+    G.write_private(evid / "matrix.tsv", G.redact(
         "provider\tmodel\tverdict\tcodes\tdeterministic\terror_type\ttext\n" + "\n".join("\t".join(r) for r in rows) + "\n"))
     digest = G.sha256_file(evid / "matrix.json")
-    (evid / "matrix.json.sha256").write_text(digest + "\n")
+    G.write_private(evid / "matrix.json.sha256", digest + "\n")
     print(f"\n  evidence: {evid}\n  sha256  : {digest}\n  ledger cumulative_usd={doc['cumulative_usd']}")
     vs = [r[2] for r in rows]
     if any(v.startswith("FAIL") for v in vs):

@@ -16,7 +16,8 @@ a = sys.argv[1:]
 body = json.loads(a[a.index("-d") + 1])
 cfg = sys.stdin.read() if "-K" in a and a[a.index("-K") + 1] == "-" else ""
 with open(os.environ["FAKE_MARKER"], "a") as f:
-    f.write(json.dumps({"model": body["model"], "argv": a, "config": cfg, "pid": os.getpid()}) + "\n")
+    f.write(json.dumps({"model": body["model"], "argv": a, "config": cfg, "pid": os.getpid(),
+                        "env_names": sorted(os.environ)}) + "\n")
 time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
 rm = os.environ.get("FAKE_REPORT_MODEL") or body["model"]
 out = {"id": "msg_fake1", "model": rm, "content": [{"type": "text", "text": "OK"}]}

@@ -12,6 +12,7 @@ Nothing here contacts the network, reads a real agent config or credential, or s
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -32,6 +33,20 @@ IN_WINDOW = "2026-12-08T21:00:00Z"
 WINDOW_END = "2026-12-08T23:50:00+00:00"
 
 
+def sha256(path) -> str:
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+def pinned_binaries(pin_agent: bool = True, attest_python: bool = True) -> dict:
+    """agent_binaries for a HERMETIC config: the fake agent's sha256 pinned and the interpreter that holds its socket
+    (this Python, via the jail's python3 link) attested. In hermetic mode the binary PATH comes from LH_<AGENT>_BIN
+    (confined to the fixture root); only the pins and attested executables are taken from here."""
+    py = os.path.realpath(sys.executable)
+    ent = {"path": None, "sha256": sha256(FAKE_AGENT) if pin_agent else None,
+           "attested_exes": [{"path": py, "sha256": sha256(py)}] if attest_python else []}
+    return {a: dict(ent) for a in ("pi", "opencode", "kimi", "claude")}
+
+
 def window_config(td: pathlib.Path, **over) -> pathlib.Path:
     d = {
         "window_id": "hermetic-test-window",
@@ -45,6 +60,10 @@ def window_config(td: pathlib.Path, **over) -> pathlib.Path:
         "provider_endpoints": {"fakeprov": ["127.0.0.1"], "kimi": ["127.0.0.1"], "anthropic": ["127.0.0.1"],
                                "elsewhere": ["127.0.0.2"]},
         "registered_proxies_sha256": [],
+        "agent_binaries": pinned_binaries(),
+        "child_path": [str(td / "jail_bin")],
+        "child_credential_env": {"pi": [], "opencode": [], "kimi": [], "claude": []},
+        "anchor_dir": str(td / "anchors"),
     }
     for k, v in over.items():
         if isinstance(v, dict) and isinstance(d.get(k), dict):

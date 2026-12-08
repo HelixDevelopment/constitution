@@ -40,9 +40,24 @@ def cfg_dict(td, **over):
          "allowed_providers": {"pi": ["deepseek"], "opencode": ["deepseek"], "kimi": ["kimi"],
                                "claude": ["anthropic"]},
          "provider_endpoints": {"deepseek": ["192.0.2.10"], "kimi": ["192.0.2.11"], "anthropic": ["192.0.2.12"]},
-         "registered_proxies_sha256": []}
+         "registered_proxies_sha256": [],
+         "agent_binaries": {a: {"path": None, "sha256": None, "attested_exes": []}
+                            for a in ("pi", "opencode", "kimi", "claude")},
+         "child_path": ["/usr/bin", "/bin"],
+         "child_credential_env": {"pi": [], "opencode": [], "kimi": [], "claude": []},
+         "anchor_dir": str(pathlib.Path(td) / "anchors")}
     d.update(over)
     return d
+
+
+def chained_append(c, row):
+    """Appends a CORRECTLY chained and anchored row while bypassing every value check — what a writer that skips
+    the guard (or a buggy future writer) could produce. Lets the value/structure checks be tested on their own."""
+    rows, lines = G.read_chain(c.ledger_path, G._sha(G.LEDGER_GENESIS + c.window_id), "t")
+    G._append_chained(c.ledger_path, row, lines, G._sha(G.LEDGER_GENESIS + c.window_id))
+    reg = G.AnchorRegistry(c.anchor_dir)
+    _a, alines = reg.rows()
+    reg.anchor(c, lines, alines)
 
 
 def cfg(td, hermetic=True, **over):
@@ -86,7 +101,61 @@ class WindowConfigTests(unittest.TestCase):
         eps = {"deepseek": ["127.0.0.1"], "kimi": ["192.0.2.11"], "anthropic": ["192.0.2.12"]}
         cfg(self.td, hermetic=True, provider_endpoints=eps)
         with self.assertRaises(G.GuardRefused):
-            cfg(self.td, hermetic=False, provider_endpoints=eps)
+            cfg(self.td, hermetic=False, provider_endpoints=eps, anchor_dir=None)
+
+    def test_every_non_global_literal_refused_in_live_config(self):  # V24, N1: whole class, not a list
+        G.WindowConfig(cfg_dict(self.td, anchor_dir=None, provider_endpoints={
+            "deepseek": ["8.8.8.8"], "kimi": ["1.1.1.1"], "anthropic": ["2606:4700:4700::1111"]}), "u", False)
+        for lit in ("10.1.2.3", "172.16.0.9", "192.168.1.1", "169.254.1.1", "100.64.0.1", "0.0.0.0", "127.9.9.9",
+                    "::1", "fe80::1", "fd00::1", "::ffff:10.0.0.1", "192.0.2.10", "localhost", "a.localhost"):
+            eps = {"deepseek": [lit], "kimi": ["1.1.1.1"], "anthropic": ["8.8.8.8"]}
+            with self.assertRaises(G.GuardRefused, msg=lit):
+                G.WindowConfig(cfg_dict(self.td, anchor_dir=None, provider_endpoints=eps), "u", False)
+
+    def test_live_config_may_not_name_an_anchor_dir_and_hermetic_must(self):  # N4
+        with self.assertRaises(G.GuardRefused):
+            G.WindowConfig(cfg_dict(self.td, provider_endpoints={"deepseek": ["8.8.8.8"], "kimi": ["1.1.1.1"],
+                                                                 "anthropic": ["8.8.4.4"]}), "u", False)
+        with self.assertRaises(G.GuardRefused):
+            cfg(self.td, anchor_dir=None)
+        with self.assertRaises(G.GuardRefused):  # anchor inside the evidence base
+            cfg(self.td, anchor_dir=str(pathlib.Path(self.td) / "ev" / "anchors"))
+
+    def test_agent_binaries_validated(self):  # N1
+        good = {a: {"path": None, "sha256": None, "attested_exes": []} for a in G.WindowConfig.AGENTS}
+        for bad in ({**good, "pi": {"path": "relative/pi", "sha256": None, "attested_exes": []}},
+                    {**good, "pi": {"path": "/x", "sha256": "abc", "attested_exes": []}},
+                    {**good, "pi": {"path": "/x", "sha256": None, "attested_exes": [{"path": "/y"}]}},
+                    {**good, "pi": {"path": "/x", "sha256": None, "attested_exes": [], "extra": 1}},
+                    {k: v for k, v in good.items() if k != "kimi"}):
+            with self.assertRaises(G.GuardRefused, msg=str(bad)):
+                cfg(self.td, agent_binaries=bad)
+        with self.assertRaises(G.GuardRefused):  # a live binary inside the repository
+            G.WindowConfig(cfg_dict(self.td, anchor_dir=None, provider_endpoints={
+                "deepseek": ["8.8.8.8"], "kimi": ["1.1.1.1"], "anthropic": ["8.8.4.4"]},
+                agent_binaries={**good, "pi": {"path": str(G.FIXTURE_ROOT / "fake_agent_cli.py"), "sha256": None,
+                                               "attested_exes": []}}), "u", False)
+        c = cfg(self.td, agent_binaries={**good, "pi": {"path": "~/bin/pi", "sha256": "a" * 64, "attested_exes": [
+            {"path": "/usr/bin/env", "sha256": "b" * 64}]}})
+        self.assertEqual(c.binaries["pi"]["path"], str(G.passwd_home() / "bin/pi"))
+        self.assertEqual(c.binaries["pi"]["attested"], {"/usr/bin/env": "b" * 64})
+
+    def test_child_credential_env_validated(self):  # N5
+        for a, names in (("pi", ["LD_PRELOAD"]), ("pi", ["ANTHROPIC_API_KEY"]), ("kimi", ["LH_PI_BIN"]),
+                         ("opencode", ["bad name"]), ("pi", ["HOME"]), ("pi", ["FAKE_MODE"])):
+            ce = {"pi": [], "opencode": [], "kimi": [], "claude": []}
+            ce[a] = names
+            with self.assertRaises(G.GuardRefused, msg=f"{a}:{names}"):
+                cfg(self.td, child_credential_env=ce)
+        cfg(self.td, child_credential_env={"pi": ["DEEPSEEK_API_KEY"], "opencode": [], "kimi": [],
+                                           "claude": ["ANTHROPIC_API_KEY"]})
+
+    def test_tracked_config_binaries_unpinned_and_claude_null(self):  # honesty of the tracked DATA
+        c = G.WindowConfig(G.strict_json(G.WINDOW_CONFIG.read_text(), "tracked"), G.WINDOW_CONFIG, False)
+        self.assertIsNone(c.binaries["claude"]["path"])
+        self.assertTrue(all(c.binaries[a]["path"] is None or c.binaries[a]["path"].startswith("/")
+                            for a in c.AGENTS))
+        self.assertEqual(c.anchor_dir, G.passwd_home() / G.ANCHOR_SUBDIR)
 
     def test_live_load_refuses_override_and_hermetic_requires_it(self):
         old = os.environ.pop("LIVE_WINDOW_CONFIG_UNITTEST", None)
@@ -163,6 +232,126 @@ class LedgerTests(unittest.TestCase):
         G.Ledger(self.c).reserve("c1", "kimi", "m", 3.0, "x")
         self.assertAlmostEqual(G.Ledger(self.c).cumulative(), 3.0)
 
+    def test_tamper_truncation_edit_reorder_and_deletion_refused(self):  # N4
+        def fresh():
+            td = tempfile.mkdtemp(prefix="lg_tamp_")
+            c = cfg(td)
+            lg = G.Ledger(c)
+            lg.reserve("c1", "pi", "m", 1.0, "x")
+            lg.settle("c1", None, "usage_missing")
+            lg.reserve("c2", "pi", "m", 1.5, "x")
+            return c, c.ledger_path.read_text().splitlines()
+        c, lines = fresh()  # control: the untouched ledger reads
+        self.assertAlmostEqual(G.Ledger(c).cumulative(), 2.5)
+        cases = {
+            "truncated tail (unsettled reservation removed)": lambda L: L[:-1],
+            "settle removed (chain broken)": lambda L: L[:2] + L[3:],
+            "row edited": lambda L: L[:1] + [L[1].replace('"projected_usd": 1.0', '"projected_usd": 0.5')] + L[2:],
+            "rows reordered": lambda L: [L[0], L[2], L[1], L[3]],
+            "blank line inserted": lambda L: L[:2] + [""] + L[2:],
+            "all but header": lambda L: L[:1],
+        }
+        for name, f in cases.items():
+            c, lines = fresh()
+            c.ledger_path.write_text("\n".join(f(lines)) + "\n")
+            with self.assertRaises(G.GuardRefused, msg=name):
+                G.Ledger(c).cumulative()
+            with self.assertRaises(G.GuardRefused, msg=name + " (dry-run view)"):
+                G.readonly_cumulative(c)
+        # truncation with a recomputed chain (the strongest rewrite): only the anchor can see it
+        c, lines = fresh()
+        rows = [G.strict_json(x, "t") for x in lines[:2]]
+        out, prev = [], G._sha(G.LEDGER_GENESIS + c.window_id)
+        for i, r in enumerate(rows):
+            r.update(seq=i, prev=prev)
+            out.append(G.json.dumps(r, sort_keys=True))
+            prev = G._sha(out[-1])
+        c.ledger_path.write_text("\n".join(out) + "\n")
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(c).cumulative()
+        self.assertIn("fewer than the anchored", str(cm.exception))
+        # same row count, a row edited and the whole chain recomputed: only the anchored head can see it (B03)
+        c, lines = fresh()
+        rows = [G.strict_json(x, "t") for x in lines]
+        rows[-1]["projected_usd"] = 0.5
+        out, prev = [], G._sha(G.LEDGER_GENESIS + c.window_id)
+        for i, r in enumerate(rows):
+            r.update(seq=i, prev=prev)
+            out.append(G.json.dumps(r, sort_keys=True))
+            prev = G._sha(out[-1])
+        c.ledger_path.write_text("\n".join(out) + "\n")
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(c).cumulative()
+        self.assertIn("does not match the anchored head", str(cm.exception))
+        # ledger AND genesis deleted: the anchor still remembers the window, and says the ledger is gone (B04)
+        c, lines = fresh()
+        c.ledger_path.unlink()
+        pathlib.Path(str(c.ledger_path) + ".genesis").unlink()
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(c)
+        self.assertIn("is gone or empty but the window is anchored", str(cm.exception))
+
+    def test_crash_between_append_and_anchor_is_recovered(self):  # N4: at most ONE unanchored row
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 1.0, "x")
+        rows, lines = G.read_chain(self.c.ledger_path, G._sha(G.LEDGER_GENESIS + self.c.window_id), "t")
+        G._append_chained(self.c.ledger_path, {"kind": "settle", "call_id": "c1", "actual_usd": None,
+                                               "charged_usd": 1.0, "basis": "x"}, lines,
+                          G._sha(G.LEDGER_GENESIS + self.c.window_id))
+        self.assertAlmostEqual(G.Ledger(self.c).cumulative(), 1.0)  # re-anchored
+        for _ in range(2):  # two unanchored rows: refused
+            rows, lines = G.read_chain(self.c.ledger_path, G._sha(G.LEDGER_GENESIS + self.c.window_id), "t")
+            G._append_chained(self.c.ledger_path, {"kind": "reserve", "call_id": f"z{len(lines)}", "agent": "pi",
+                                                   "projected_usd": 0.1}, lines,
+                              G._sha(G.LEDGER_GENESIS + self.c.window_id))
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(self.c).cumulative()
+        self.assertIn("beyond its anchor", str(cm.exception))
+
+    def test_editing_evidence_base_cannot_reset_the_cap(self):  # N4
+        lg = G.Ledger(self.c)
+        lg.reserve("p1", "pi", "m", 3.5, "x")
+        moved = cfg(self.td, evidence_base=str(pathlib.Path(self.td) / "ev2"))
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(moved)
+        self.assertIn("evidence base", str(cm.exception))
+        with self.assertRaises(G.GuardRefused):
+            G.readonly_cumulative(moved)
+        renamed = cfg(self.td, window_id="unit-window-2", evidence_base=str(pathlib.Path(self.td) / "ev3"))
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(renamed)
+        self.assertIn("overlapping", str(cm.exception))
+
+    def test_unanchored_ledger_refused(self):  # N4
+        G.Ledger(self.c)
+        (pathlib.Path(self.c.anchor_dir) / G.AnchorRegistry.NAME).unlink()
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(self.c)
+        self.assertIn("no anchor", str(cm.exception))
+
+    def test_ledger_and_anchor_both_lost_still_refused_by_genesis(self):  # N4 layer 2 (A12)
+        G.Ledger(self.c)
+        pathlib.Path(self.c.ledger_path).unlink()
+        (pathlib.Path(self.c.anchor_dir) / G.AnchorRegistry.NAME).unlink()
+        with self.assertRaises(G.GuardRefused) as cm:
+            G.Ledger(self.c)
+        self.assertIn("genesis", str(cm.exception))
+
+    def test_private_modes(self):  # N4: 0700 directories, 0600 files, existing loose modes tightened
+        os.makedirs(self.c.evidence_base, mode=0o755)
+        os.chmod(self.c.evidence_base, 0o755)
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 1.0, "x")
+        st = lambda p: os.stat(p).st_mode & 0o777  # noqa: E731
+        self.assertEqual(st(self.c.evidence_base), 0o700)
+        self.assertEqual(st(self.c.anchor_dir), 0o700)
+        for f in (self.c.ledger_path, str(self.c.ledger_path) + ".genesis", str(self.c.ledger_path) + ".lock",
+                  pathlib.Path(self.c.anchor_dir) / G.AnchorRegistry.NAME):
+            self.assertEqual(st(f), 0o600, f)
+        os.chmod(self.c.ledger_path, 0o644)
+        G.Ledger(self.c).reserve("c2", "pi", "m", 1.0, "x")
+        self.assertEqual(st(self.c.ledger_path), 0o600)
+
     def test_header_mismatch_refused(self):  # F9
         G.Ledger(self.c)
         with self.assertRaises(G.GuardRefused):
@@ -187,6 +376,52 @@ class LedgerTests(unittest.TestCase):
                 f.write(bad + "\n")
             with self.assertRaises(G.GuardRefused, msg=bad):
                 G.Ledger(c).cumulative()
+        # the same values CORRECTLY chained and anchored: the value check alone must refuse them
+        for row in ({"kind": "reserve", "call_id": "x", "agent": "pi", "projected_usd": -100},
+                    {"kind": "reserve", "call_id": "x", "agent": "pi", "projected_usd": 0},
+                    {"kind": "reserve", "call_id": "x", "agent": "pi", "projected_usd": "1e400"},
+                    {"kind": "bogus"}, {"kind": "header"}):
+            td = tempfile.mkdtemp(prefix="lg_badc_")
+            c = cfg(td)
+            G.Ledger(c)
+            chained_append(c, row)
+            with self.assertRaises(G.GuardRefused, msg=str(row)):
+                G.Ledger(c).cumulative()
+
+    def test_duplicate_reservation_row_refused(self):  # V04 (totals), N4
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 1.0, "x")
+        chained_append(self.c, {"kind": "reserve", "call_id": "c1", "agent": "pi", "model": "m", "projected_usd": 0.01})
+        with self.assertRaises(G.GuardRefused) as cm:
+            lg.cumulative()
+        self.assertIn("second reservation", str(cm.exception))
+
+    def test_duplicate_reserve_call_refused_by_reserve(self):  # V04 (reserve)
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 1.0, "x")
+        with self.assertRaises(G.GuardRefused) as cm:
+            lg.reserve("c1", "pi", "m", 1.0, "x")
+        self.assertIn("duplicate call id", str(cm.exception))
+        self.assertEqual(self.c.ledger_path.read_text().count('"reserve"'), 1)
+
+    def test_charge_below_reservation_row_refused(self):  # V03
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 2.0, "x")
+        chained_append(self.c, {"kind": "settle", "call_id": "c1", "actual_usd": 0.01, "charged_usd": 0.01,
+                                "basis": "forged"})
+        with self.assertRaises(G.GuardRefused) as cm:
+            lg.cumulative()
+        self.assertIn("below the reservation", str(cm.exception))
+
+    def test_second_settlement_refused(self):  # N4
+        lg = G.Ledger(self.c)
+        lg.reserve("c1", "pi", "m", 1.0, "x")
+        lg.settle("c1", None, "usage_missing")
+        chained_append(self.c, {"kind": "settle", "call_id": "c1", "actual_usd": None, "charged_usd": 5.0,
+                                "basis": "forged"})
+        with self.assertRaises(G.GuardRefused) as cm:
+            lg.cumulative()
+        self.assertIn("second settlement", str(cm.exception))
 
     def test_lower_caps_only_lower(self):  # M18 at unit level
         with self.assertRaises(G.GuardRefused):
@@ -236,6 +471,50 @@ def _race_worker(args):
         return "refused"
 
 
+class ClockTests(unittest.TestCase):  # V06: the NTP gate answers only for the real, absolute timedatectl
+    def _fake(self, body):
+        d = pathlib.Path(tempfile.mkdtemp())
+        f = d / "timedatectl"
+        f.write_text("#!/bin/sh\n" + body + "\n")
+        f.chmod(0o755)
+        return str(f)
+
+    def test_only_exact_yes_with_rc0_counts(self):
+        self.assertTrue(G.clock_synchronised(self._fake("echo yes"))[0])
+        for body in ("echo no", "echo", "echo yes; exit 1", "echo YES", "echo 'yes yes'", "exit 0"):
+            self.assertFalse(G.clock_synchronised(self._fake(body))[0], body)
+        self.assertFalse(G.clock_synchronised("/nonexistent/timedatectl")[0])
+
+    def test_path_spoof_cannot_answer(self):
+        spoof = pathlib.Path(self._fake("echo yes")).parent
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = f"{spoof}:{old}"
+        try:
+            ok, why = G.clock_synchronised()
+        finally:
+            os.environ["PATH"] = old
+        real = shutil_which("timedatectl")
+        if real is None:
+            self.assertFalse(ok)
+            self.assertIn("unavailable", why)
+        else:  # the result comes from /usr/bin|/bin/timedatectl, never from the spoof in PATH
+            self.assertEqual(G.tool_path("timedatectl"), real)
+            self.assertNotEqual(os.path.dirname(real), str(spoof))
+
+    def test_clean_env_for_timedatectl(self):
+        probe = self._fake('[ -z "$LD_PRELOAD$BASH_ENV$SPOOF" ] && echo yes || echo no')
+        os.environ["SPOOF"] = "1"
+        try:
+            self.assertTrue(G.clock_synchronised(probe)[0])
+        finally:
+            os.environ.pop("SPOOF", None)
+
+
+def shutil_which(name):
+    import shutil
+    return shutil.which(name, path=G.CLEAN_PATH)
+
+
 class WindowTests(unittest.TestCase):
     def test_default_window_is_operator_window(self):
         w = G.Window()
@@ -276,6 +555,12 @@ class NumberTests(unittest.TestCase):
         for s in ('{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}'):
             with self.assertRaises(G.GuardRefused):
                 G.strict_json(s, "t")
+
+    def test_no_number_is_unbounded(self):  # N11
+        for bad in ("1e400", "1e10", 1e300, "9" * 400):
+            with self.assertRaises(G.GuardRefused, msg=str(bad)[:20]):
+                G.parse_money(bad, "x")
+        self.assertEqual(G.parse_money("1e9", "x"), 1e9)
 
     def test_parse_int_and_seconds_bounds(self):
         self.assertEqual(G.parse_int("3", "n", 1, 3), 3)
@@ -339,6 +624,18 @@ class TierTests(unittest.TestCase):
             G.require_cheap("deepseek-v4-flash", self.APPROVED, policy_lib=lib)
         self.assertTrue(G.tier_self_check()[0])
 
+    def test_fable_refused_even_when_listed_and_classified_cheap(self):  # R12: the explicit fable guard
+        lib = pathlib.Path(tempfile.mkdtemp()) / "policy.sh"
+        lib.write_text('helix_model_tier() { case "$1" in claude-opus-4-8|deepseek-v4-pro) echo expensive;; '
+                       'zz-needle-unknown-model-q7) echo unknown;; *) echo cheap;; esac; }\n')
+        self.assertTrue(G.tier_self_check(lib)[0])  # control: this stub passes every needle
+        self.assertEqual(G.model_tier("claude-fable-5", lib), "cheap")  # ...and would call fable cheap
+        self.assertEqual(G.require_cheap("deepseek-v4-flash", ["deepseek-v4-flash"], policy_lib=lib), "cheap")
+        for m in ("claude-fable-5", "Claude-FABLE-5", "fable"):
+            with self.assertRaises(G.TierRefused, msg=m) as cm:
+                G.require_cheap(m, [m], policy_lib=lib)
+            self.assertIn("fable", str(cm.exception))
+
     def test_classifier_unavailable_is_blind(self):
         with self.assertRaises(G.GuardRefused):
             G.require_cheap("deepseek-v4-flash", self.APPROVED, policy_lib="/nonexistent/model_cost_policy.sh")
@@ -358,10 +655,48 @@ class ProviderTests(unittest.TestCase):
             G.require_provider("claude", "anthropic", self.c, False)
         self.assertEqual(G.require_provider("claude", "anthropic", self.c, True), "anthropic")
 
-    def test_child_env_strips_harness_and_anthropic_variables(self):
-        e = G.child_env({"PATH": "/bin", "LH_PI_BIN": "x", "LM_CURL_BIN": "y", "ANTHROPIC_API_KEY": "k",
-                         "ANTHROPIC_AUTH_TOKEN": "t", "ANTHROPIC_BASE_URL": "u"})
-        self.assertEqual(e, {"PATH": "/bin"})
+    def test_child_env_is_an_allowlist(self):  # N5
+        base = {"PATH": "/evil", "HOME": "/fake/home", "LH_PI_BIN": "x", "LM_CURL_BIN": "y", "ANTHROPIC_API_KEY": "k",
+                "ANTHROPIC_MODEL": "m", "ANTHROPIC_CUSTOM_HEADERS": "h", "CLAUDE_CODE_USE_BEDROCK": "1",
+                "AWS_SECRET_ACCESS_KEY": "s", "OPENCODE_CONFIG": "c", "OPENCODE_CONFIG_CONTENT": "{}",
+                "PI_AGENT_DIR": "/d", "HTTPS_PROXY": "p", "ALL_PROXY": "p", "NODE_OPTIONS": "--require x",
+                "LD_PRELOAD": "x.so", "BASH_ENV": "b", "CURL_HOME": "/c", "DEEPSEEK_API_KEY": "dk",
+                "FAKE_MODE": "good", "LIVE_CANARY_FILE": "/c"}
+        c = cfg(tempfile.mkdtemp(), child_credential_env={"pi": ["DEEPSEEK_API_KEY"], "opencode": [], "kimi": [],
+                                                          "claude": []})
+        pw = G.pwd.getpwuid(os.getuid())
+        fixed = {"HOME": pw.pw_dir, "USER": pw.pw_name, "LOGNAME": pw.pw_name, "LANG": "C.UTF-8",
+                 "LC_ALL": "C.UTF-8", "TERM": "dumb", "PATH": "/usr/bin:/bin"}
+        self.assertEqual(G.child_env(c, "opencode", False, base), fixed)
+        self.assertEqual(G.child_env(c, "pi", False, base), {**fixed, "DEEPSEEK_API_KEY": "dk"})
+        self.assertEqual(G.child_env(c, "opencode", True, base),
+                         {**fixed, "FAKE_MODE": "good", "LIVE_CANARY_FILE": "/c"})
+        self.assertEqual(G.child_env(c, None, False, base, path="/x")["PATH"], "/x")
+
+    def test_live_env_refusals_whole_class(self):  # N1/N7/N12 + V21 at library level
+        clean = {k: "1" for k in G.LIVE_ALLOWED} | {"PATH": "/x", "HOME": "/h"}
+        self.assertEqual(G.live_env_refusals(clean), [])
+        for k in ("LH_PI_BIN", "LH_OPENCODE_BIN", "LH_KIMI_BIN", "LH_CLAUDE_BIN", "LM_CURL_BIN", "LH_KIMI_HOME",
+                  "LH_MODEL_KIMI", "LH_PI_SETTINGS", "LH_OPENCODE_CONFIG", "LH_FAKE_NOW_UTC", "LM_FAKE_NOW_UTC",
+                  "LIVE_WINDOW_CONFIG", "LH_WINDOW_CONFIG", "LH_ANYTHING_NEW"):
+            self.assertEqual(G.live_env_refusals({**clean, k: "v"}), [k], k)
+        self.assertEqual(G.live_env_refusals({"HELIX_ALLOW_EXPENSIVE_MODELS": "1"}), ["HELIX_ALLOW_EXPENSIVE_MODELS=1"])
+
+    def test_every_env_read_is_classified(self):  # N1: a new os.environ read cannot silently become a live knob
+        import re as _re
+        names = set()
+        for f in ("live_guard.py", "live_agent_harness.py", "live_model_matrix.py"):
+            src = (REPO / "scripts/testing" / f).read_text()
+            names |= set(_re.findall(r"os\.environ(?:\.get\(|\[)\s*[\"']([A-Z_][A-Z0-9_]*)[\"']", src))
+        self.assertIn("LH_CALL_TIMEOUT", names)          # positive control: the scan sees reads
+        self.assertNotIn("ZZ_NEEDLE_NEVER_READ", names)  # negative control
+        prefixed = {n for n in names if n.startswith(("LH_", "LM_", "LIVE_"))}
+        hermetic_only = {"LH_FAKE_NOW_UTC", "LM_FAKE_NOW_UTC", "LM_CURL_BIN", "LH_PI_SETTINGS", "LH_OPENCODE_CONFIG",
+                         "LH_KIMI_HOME", "LH_MODEL_KIMI", "LM_PI_AUTH"}
+        unclassified = prefixed - G.LIVE_ALLOWED - hermetic_only
+        self.assertEqual(unclassified, set(), "every LH_/LM_/LIVE_ read is either LIVE_ALLOWED or hermetic-only")
+        for n in hermetic_only - G.LIVE_ALLOWED:
+            self.assertEqual(G.live_env_refusals({n: "v"}), [n])
 
     def test_claude_gate(self):
         self.assertIsNone(G.claude_gate({})[0])
@@ -388,9 +723,12 @@ class PriceTests(unittest.TestCase):
         usd2, st2 = p.projected("zzz", 1_000_000, 1_000_000)
         self.assertEqual(st2, "UNCONFIRMED_CONSERVATIVE_DEFAULT")
         self.assertGreater(usd2, usd)
-        for bad in ("NaN", 0, -1, None):
+        for bad in ("NaN", 0, -1, None, 0.009, "1e-9", 1001):  # N11: price floor and ceiling
             with self.assertRaises(G.GuardRefused, msg=str(bad)):
                 G.Prices({"m": {"in_per_mtok": bad, "out_per_mtok": 1}})
+            with self.assertRaises(G.GuardRefused, msg=str(bad)):
+                G.Prices({"m": {"in_per_mtok": 1, "out_per_mtok": bad}})
+        G.Prices({"m": {"in_per_mtok": 0.01, "out_per_mtok": 1000}})
         with self.assertRaises(G.GuardRefused):
             p.projected("m1", -5, 0)
 
@@ -411,12 +749,43 @@ class PriceTests(unittest.TestCase):
 
 class IdentityTests(unittest.TestCase):
     def test_declared_ip_matches_and_loopback_needs_registration(self):  # F11
+        exe = os.path.realpath(sys.executable)
+        att = {exe: G.sha256_file(exe)}
         eps = [{"remote": "127.0.0.1:4000", "local_listener": {"exe_sha256": "a" * 64}}]
-        self.assertFalse(G.identity_match(eps, {"192.0.2.10"}, set())[0])
-        self.assertTrue(G.identity_match(eps, {"192.0.2.10"}, {"a" * 64})[0])
-        self.assertTrue(G.identity_match([{"remote": "192.0.2.10:443"}], {"192.0.2.10"}, set())[0])
-        self.assertTrue(G.identity_match([{"remote": "[::ffff:192.0.2.10]:443"}], {"192.0.2.10"}, set())[0])
-        self.assertFalse(G.identity_match([], {"192.0.2.10"}, set())[0])
+        self.assertFalse(G.identity_match(eps, {"192.0.2.10"}, set(), att)[0])
+        self.assertTrue(G.identity_match(eps, {"192.0.2.10"}, {"a" * 64}, att)[0])
+        self.assertTrue(G.identity_match([{"remote": "192.0.2.10:443", "exe": exe}], {"192.0.2.10"}, set(), att)[0])
+        self.assertTrue(G.identity_match([{"remote": "[::ffff:192.0.2.10]:443", "exe": exe}], {"192.0.2.10"}, set(),
+                                         att)[0])
+        self.assertFalse(G.identity_match([], {"192.0.2.10"}, set(), att)[0])
+
+    def test_holder_must_be_attested(self):  # N1: the process holding the provider socket is proven
+        exe = os.path.realpath(sys.executable)
+        ep = [{"remote": "192.0.2.10:443", "exe": exe}]
+        self.assertTrue(G.identity_match(ep, {"192.0.2.10"}, set(), {exe: G.sha256_file(exe)})[0])  # control
+        ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), None)
+        self.assertFalse(ok)
+        self.assertIn("no executable is attested", why)
+        ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), {"/usr/bin/other": "a" * 64})
+        self.assertFalse(ok)
+        self.assertIn("not an attested executable", why)
+        ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), {exe: "0" * 64})
+        self.assertFalse(ok)
+        self.assertIn("differs from the pinned", why)
+        self.assertFalse(G.identity_match([{"remote": "192.0.2.10:443", "exe": None}], {"192.0.2.10"}, set(),
+                                          {exe: G.sha256_file(exe)})[0])
+
+    def test_live_dns_answers_must_be_global(self):  # N1: DNS filter, with an injected resolver
+        def res(answers):
+            return lambda h, port, proto=None: [(2, 1, 6, "", (a, port)) for a in answers]
+        self.assertEqual(G.resolve_endpoint_ips(["api.example.test"], False, res(["8.8.8.8"])), {"8.8.8.8"})
+        for bad in (["127.0.0.1"], ["8.8.8.8", "10.0.0.5"], ["::1"], ["169.254.169.254"], ["::ffff:192.168.0.1"]):
+            with self.assertRaises(G.GuardRefused, msg=str(bad)):
+                G.resolve_endpoint_ips(["api.example.test"], False, res(bad))
+
+        def boom(*a, **k):
+            raise OSError("no dns")
+        self.assertEqual(G.resolve_endpoint_ips(["api.example.test"], False, boom), set())
 
     def test_hermetic_resolution_never_does_dns(self):
         self.assertEqual(G.resolve_endpoint_ips(["api.example.invalid", "192.0.2.1"], True), {"192.0.2.1"})
@@ -478,9 +847,26 @@ class PathTests(unittest.TestCase):
     def test_symlink_into_repo_refused(self):
         td = pathlib.Path(tempfile.mkdtemp())
         link = td / "lnk"
-        link.symlink_to(REPO / "docs")
+        link.symlink_to(REPO / "scripts")
         with self.assertRaises(G.GuardRefused):
             G.assert_outside_repo(link / "ev", REPO)
+
+    def test_dangling_symlink_into_repo_refused(self):  # N3
+        td = pathlib.Path(tempfile.mkdtemp())
+        dangling = td / "dlnk"
+        dangling.symlink_to(REPO / "zz_not_there_yet" / "ev")
+        self.assertFalse(dangling.exists())  # control: really dangling
+        with self.assertRaises(G.GuardRefused):
+            G.assert_outside_repo(dangling, REPO)
+        with self.assertRaises(G.GuardRefused):
+            G.assert_outside_repo(dangling / "deeper", REPO)
+        chain = td / "chain"
+        chain.symlink_to(td / "dlnk")
+        with self.assertRaises(G.GuardRefused):
+            G.assert_outside_repo(chain, REPO)
+        outside = td / "out"
+        outside.symlink_to(td / "nowhere")
+        G.assert_outside_repo(outside, REPO)  # negative control: dangling but outside is fine
 
 
 class SamplerTests(unittest.TestCase):

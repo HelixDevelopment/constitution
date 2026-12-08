@@ -73,13 +73,13 @@ class LMCase(unittest.TestCase):
 
 
 class DefaultsTests(LMCase):
-    def test_defaults_send_one_kimi_call_and_no_claude(self):  # F7
+    def test_defaults_send_one_kimi_call_and_no_claude(self):  # F7; N10: N=1 is never PASS
         r = self.run_lm(LM_PROXY_KEY="proxyKeyValue_abcdef")
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.models_sent(), ["kimi-for-coding-highspeed"])
         d = self.doc()
         rec = d["records"][0]
-        self.assertEqual((rec["verdict"], rec["planned_n"], rec["n"]), ("PASS", 1, 1))
+        self.assertEqual((rec["verdict"], rec["planned_n"], rec["n"]), ("PROVISIONAL", 1, 1))
         self.assertTrue(rec["identity_ok"])
         claude = [x for x in d["refused"] if x["provider"] == "claude"]
         self.assertEqual(claude[0]["verdict"], "BLOCKED_BY_DESIGN")
@@ -88,7 +88,7 @@ class DefaultsTests(LMCase):
 
     def test_secrets_never_in_argv_or_evidence(self):  # F8, F17
         r = self.run_lm()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)  # Kimi N=1 -> PROVISIONAL (N10)
         s = self.sent()[0]
         self.assertNotIn(TOKEN, json.dumps(s["argv"]))
         self.assertIn(f"Bearer {TOKEN}", s["config"])
@@ -169,7 +169,7 @@ class GuardTests(LMCase):
         self.assertNotIn("FAIL-FLAKY", r.stdout)
 
     def test_shared_window_ledger_single_kimi_call(self):  # F9
-        self.assertEqual(self.run_lm().returncode, 0)
+        self.assertEqual(self.run_lm().returncode, 3)  # PROVISIONAL (N=1)
         r = self.run_lm()
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.sent()), 1)
@@ -204,6 +204,54 @@ class GuardTests(LMCase):
             r = self.run_lm(**kw)
             self.assertEqual(r.returncode, 3, f"{kw}: {r.stderr}")
             self.assertEqual(self.sent(), [], kw)
+
+
+class Round3Tests(LMCase):
+    def test_three_identical_iterations_pass(self):  # N10 golden-good: N=3 with identity is PASS
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        rec = self.doc()["records"][0]
+        self.assertEqual((rec["verdict"], rec["n"]), ("PASS", 3))
+
+    def test_two_iterations_are_provisional(self):  # N10: PASS needs N >= 3
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 2})
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.doc()["records"][0]["verdict"], "PROVISIONAL")
+
+    def test_curl_q_is_the_first_argument(self):  # N9
+        self.run_lm()
+        self.assertEqual(self.sent()[0]["argv"][0], "-q")
+
+    def test_curl_child_env_is_an_allowlist(self):  # N5
+        self.run_lm(ANTHROPIC_API_KEY="must-not-pass", OPENROUTER_API_KEY="must-not-pass2", LD_PRELOAD="",
+                    CURL_HOME=str(self.td), LH_CALL_TIMEOUT="20")
+        names = set(self.sent()[0]["env_names"])
+        for bad in ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "LD_PRELOAD", "CURL_HOME", "LH_CALL_TIMEOUT",
+                    "LM_PROXY_URL", "LIVE_WINDOW_CONFIG"):
+            self.assertNotIn(bad, names)
+        self.assertIn("PATH", names)  # positive control: the allowlist is not empty
+
+    def test_live_mode_refuses_curl_override_before_anything(self):  # V21 / N1
+        for k, v in (("LM_CURL_BIN", str(K.FAKE_CURL)), ("LIVE_WINDOW_CONFIG", str(self.cfg)),
+                     ("LM_FAKE_NOW_UTC", K.IN_WINDOW)):
+            env = {"LM_HERMETIC_TEST": None, "LM_CURL_BIN": None, "LIVE_WINDOW_CONFIG": None, "LM_FAKE_NOW_UTC": None,
+                   "LM_PI_AUTH": None}
+            env[k] = v
+            r = self.run_lm(**env)
+            self.assertEqual(r.returncode, 3, f"{k}: {r.stderr}")
+            self.assertIn(k, r.stderr)
+            self.assertEqual(self.sent(), [], k)
+
+    def test_evidence_files_are_private(self):  # N12
+        self.run_lm()
+        files = [p for p in self.ev.rglob("*") if p.is_file()]
+        self.assertTrue(files)
+        for p in files:
+            self.assertEqual(p.stat().st_mode & 0o077, 0, str(p))
+        for d in [p for p in self.ev.rglob("*") if p.is_dir()]:
+            self.assertEqual(d.stat().st_mode & 0o077, 0, str(d))
 
 
 class SignalTests(LMCase):
