@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url"
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SHIPPED = path.join(HERE, "pi-constitution.ts")
 const TEST = path.join(HERE, "detect.test.mjs")
+const TEST2 = path.join(HERE, "root_resolution.test.mjs")
 const src = fs.readFileSync(SHIPPED, "utf8")
 const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "pi-constitution-mut-"))
 const emptyHome = path.join(work, "home")
@@ -26,65 +27,97 @@ fs.mkdirSync(emptyHome)
 process.on("exit", () => fs.rmSync(work, { recursive: true, force: true }))
 
 // Each mutation is [name, [[from, to], ...]]; every edit must match exactly once.
-const L = "`${p}/${DETECT_LEGACY_REL}`"
+// Every mutant runs BOTH suites (detect.test.mjs and root_resolution.test.mjs); it is
+// killed when either exits non-zero with at least one FAIL line.
 const MUTATIONS = [
-  ["M1 depth cap off-by-one (loop 15 not 16)", [["i < DETECT_WALKUP_MAX_DEPTH;", "i < DETECT_WALKUP_MAX_DEPTH - 1;"]]],
-  ["M1b depth cap 16 -> 4", [["const DETECT_WALKUP_MAX_DEPTH = 16", "const DETECT_WALKUP_MAX_DEPTH = 4"]]],
-  ["M1c depth cap 16 -> 17", [["const DETECT_WALKUP_MAX_DEPTH = 16", "const DETECT_WALKUP_MAX_DEPTH = 17"]]],
-  ["M2 HOME guard removed", [["    if (await isHome(p)) return origin\n", ""]]],
-  ["M2b HOME guard lexical only (no real-path compare)", [["d === home || (await io.samePath(d, home))", "d === home"]]],
-  ["M3 root/boundary returns p instead of start", [['if (p === "" || p === "/") return origin', 'if (p === "" || p === "/") return p']]],
-  ["M4 triad-stop rule removed", [["    if (await detectHasTriadAt(p, io)) return p\n", ""]]],
-  ["M5 own-.git stop removed", [["    if (ownGit) return p\n", ""]]],
-  ["M6 walk starts at PARENT of start", [["let p = start.length > 1 ? detectNormalizePath(start) : start", "let p = (start.length > 1 ? detectNormalizePath(start) : start).replace(/\\/[^/]*$/, \"\")"]]],
-  ["M7 HOME not normalised", [["detectNormalizePath(process.env.HOME)", "process.env.HOME"]]],
-  ["M8 depth-exhaustion fallback returns p, not start", [["  }\n  return origin\n}\n\nasync function detectConstitution", "  }\n  return p\n}\n\nasync function detectConstitution"]]],
-  ["M9 walk-up disabled", [["for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {", "for (let i = 0; i < 1; i++) {"]]],
-  ["M10 binding check removed (F1)", [["    if (binds) {", "    if (false) {"]]],
-  ["M10c legacy binding ignored in walk", [["(!underSubmodulesDir && (await detectHasTriadAt(" + L + ", io)))", "false"]]],
-  ["M11 non-string cwd guard removed (F7)", [['  if (typeof start !== "string" || start === "") return start\n', ""]]],
-  ["M12 submodules/ dir counts as legacy binder (R2-1b)", [["const underSubmodulesDir = /\\/submodules$/.test(p)", "const underSubmodulesDir = false"]]],
-  ["M13 binder without .git adopted outside a git work tree (R2-1a)", [["      if (i === 0 || ownGit) return p\n", "      return p\n"]]],
-  ["M14 ancestor scan ignores HOME bound (R2-1a)", [["        if (await isHome(q)) break\n", ""]]],
-  ["M15 .git FILE does not stop the walk (R2-4)", [["const ownGit = await io.pathExists(`${p}/.git`)", "const ownGit = (await io.pathExists(`${p}/.git`)) && !(await io.fileExists(`${p}/.git`))"]]],
-  ["M16 .. segments not collapsed (R2-3)", [["let p = start.length > 1 ? detectNormalizePath(start) : start", 'let p = start.length > 1 ? start.replace(/\\/+$/, "") : start']]],
-  ["M17 HOME guard moved after the binding check (R2-5)", [["    if (await isHome(p)) return origin\n", ""], ["    if (ownGit) return p\n", "    if (await isHome(p)) return origin\n    if (ownGit) return p\n"]]],
-  // --- reviewer-authored mutations of round 3 (N1..N9) ---
-  ["N1 binder scan counts a .git AT HOME (dotfiles HOME qualifies ~/Projects)", [["        if (await isHome(q)) break\n        if (await io.pathExists(`${q}/.git`)) return p\n", "        if (await io.pathExists(`${q}/.git`)) return p\n        if (await isHome(q)) break\n"]]],
-  ["N2 binder scan starts at the binder itself (off-by-one)", [["      let q = p.replace(/\\/[^/]*$/, \"\")\n", "      let q = p\n"]]],
-  ["N3 binder scan ignores the depth cap", [["for (let k = i + 1; k < DETECT_WALKUP_MAX_DEPTH && q", "for (let k = i + 1; k < 1000 && q"]]],
+  // --- retained from earlier rounds (edit target still exists, verbatim) ---
   ["N4 '..' dropped without popping (normaliser bug)", [['    if (seg === "..") out.pop()\n', '    if (seg === "..") continue\n']]],
-  ["N5 start-dir exemption removed (non-git binder AT cwd needs a .git ancestor)", [["      if (i === 0 || ownGit) return p\n", "      if (ownGit) return p\n"]]],
-  ["N6 start not normalised when it has no '..'", [["let p = start.length > 1 ? detectNormalizePath(start) : start\n", 'let p = start.length > 1 ? (start.includes("..") ? detectNormalizePath(start) : start) : start\n']]],
-  ["N7 binder scan off-by-one: k <= cap", [["for (let k = i + 1; k < DETECT_WALKUP_MAX_DEPTH && q", "for (let k = i + 1; k <= DETECT_WALKUP_MAX_DEPTH && q"]]],
-  ["N8 submodules/ suppression also drops the submodule-layout probe", [["      (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) ||\n", "      (!underSubmodulesDir && (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io))) ||\n"]]],
-  // --- reviewer-authored mutations of round 4 (C8, C13, C14 verbatim) + the R4-1 guard class ---
-  // (C5, `!!home &&` -> `!home ||` in isHome, has no edit target any more: with no usable HOME findDetectRoot
-  //  returns before isHome exists, so C5 would be EQUIVALENT by construction. Its defect class is pinned by G1-G4.)
-  ["C8 depth-exhaustion fallback returns the RAW start", [["  }\n  return origin\n}\n\nasync function detectConstitution", "  }\n  return start\n}\n\nasync function detectConstitution"]]],
-  ["C13 submodules anchor dropped (a dir NAMED *submodules is not a binder)", [["/\\/submodules$/.test(p)", "/submodules$/.test(p)"]]],
   ["C14 non-string guard narrowed to null/undefined", [['typeof start !== "string" || start === ""', 'start == null || start === ""']]],
-  ["G1 no-usable-HOME guard removed (R4-1)", [['  if (!home || home === "/" || home[0] !== "/") return origin\n', ""]]],
-  ["G2 no-usable-HOME guard only checks unset/empty", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home) return origin']]],
-  ["G3 no-usable-HOME guard forgets HOME=/", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home || home[0] !== "/") return origin']]],
-  ["G4 no-usable-HOME guard forgets a relative HOME", [['if (!home || home === "/" || home[0] !== "/") return origin', 'if (!home || home === "/") return origin']]],
-  // (Reordering the binding / .git / triad checks at the SAME directory is EQUIVALENT: all return p. Omitted on purpose.)
+  // --- class-level mutants of the ownership-anchored contract (SPEC 5.3) ---
+  ["O1 ownership check removed: an unregistered clone counts as owned", [["  return detectRegistered(anchor, binding.slice(anchor === \"/\" ? 1 : anchor.length + 1), io)\n", "  return true\n"]]],
+  ["O2 a vendored copy (no own .git) is not owned", [["  if (!(await io.pathExists(`${binding}/.git`))) return true\n", "  if (!(await io.pathExists(`${binding}/.git`))) return false\n"]]],
+  ["O3 only a .git FILE marks a nested repository (a cloned .git dir reads as vendored)", [["  if (!(await io.pathExists(`${binding}/.git`))) return true\n", "  if (!(await io.fileExists(`${binding}/.git`))) return true\n"]]],
+  ["O4 a directory named submodules counts as a legacy binder", [["  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n", ""]]],
+  ["O5 the submodules rule also skips the submodule-layout probe", [["  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n", ""], ["async function detectOwnedBindingKind(dir, anchor, io) {\n", "async function detectOwnedBindingKind(dir, anchor, io) {\n  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n"]]],
+  ["O6 anchor search starts one level above the cwd", [["  for (let d = origin; ; d = detectParent(d)) {\n    if (d !== origin", "  for (let d = detectParent(origin); ; d = detectParent(d)) {\n    if (d !== origin"]]],
+  ["O7 binding walk continues above the anchor", [['    if (p === anchor || p === "/") return { root: anchor, anchor }', '    if (p === "/") return { root: anchor, anchor }']]],
+  ["O8 anchor counts only a .git DIRECTORY", [['    if (await io.pathExists(detectJoin(d, ".git"))) return d\n', '    if ((await io.pathExists(detectJoin(d, ".git"))) && !(await io.fileExists(detectJoin(d, ".git")))) return d\n']]],
+  ["O9 GIT_CEILING_DIRECTORIES ignored", [["    if (d !== origin && ceilings.includes(d)) return null\n", ""]]],
+  ["O10 a ceiling equal to the cwd is honoured", [["d !== origin && ceilings.includes(d)", "ceilings.includes(d)"]]],
+  ["O11 D3: nothing binds -> root is the cwd, not the anchor", [['    if (p === anchor || p === "/") return { root: anchor, anchor }', '    if (p === anchor || p === "/") return { root: origin, anchor }']]],
+  ["O12 D8: an unowned submodule-layout triad at the root still binds", [['  if (ownedKind === "submodule") {', '  if (submoduleTriad) {']]],
+  ["O13 D8: an unowned legacy triad at the root still binds", [['  if (ownedKind === "legacy") {', '  if (legacyTriad) {']]],
+  ["O14 a HOME read reintroduced (anchor search stops at HOME)", [['    if (await io.pathExists(detectJoin(d, ".git"))) return d\n', '    if (d === process.env.HOME) return null\n    if (await io.pathExists(detectJoin(d, ".git"))) return d\n']]],
+  ["O15 String() guard removed from detectConstitution", [['detectResolve(typeof startDir === "string" ? startDir : String(startDir), io)', "detectResolve(startDir, io)"]]],
+  ["O16 relative-cwd guard removed", [['typeof start !== "string" || start === "" || start[0] !== "/"', 'typeof start !== "string" || start === ""']]],
+  ["O17 cwd not normalised", [["  const origin = detectNormalizePath(start)\n", "  const origin = start\n"]]],
+  ["O18 .gitmodules parser ignores quoting", [["    if (v[0] === '\"') {", "    if (false) {"]]],
+  ["O19 .gitmodules section match case-sensitive", [["/^\\[\\s*submodule(\\s|\\])/i", "/^\\[\\s*submodule(\\s|\\])/"]]],
+  ["O20 .gitmodules key match case-sensitive", [["/^path\\s*=\\s*(.*)$/i", "/^path\\s*=\\s*(.*)$/"]]],
+  ["O21 .gitmodules parser not section-aware", [["    if (!inSubmodule) continue\n", ""]]],
+  ["O22 .gitmodules inline comment not cut", [['      v = v.replace(/[#;].*$/, "").trim()\n', "      v = v.trim()\n"]]],
+  ["O23 .gitmodules trailing / not stripped", [['    paths.push(v.replace(/\\/+$/, ""))\n', "    paths.push(v)\n"]]],
+  ["O24 unreadable .gitmodules reads as registered", [['  if (typeof text !== "string") return false\n', '  if (typeof text !== "string") return true\n']]],
+  // --- own new mutants of this round (P1..P12), beyond every prior set ---
+  ["P1 registered path matched by prefix, not exactly", [["  return detectGitmodulesPaths(text).includes(rel)\n", "  return detectGitmodulesPaths(text).some((x) => x !== \"\" && rel.startsWith(x))\n"]]],
+  ["P2 registered path matched case-insensitively", [["  return detectGitmodulesPaths(text).includes(rel)\n", "  return detectGitmodulesPaths(text).map((x) => x.toLowerCase()).includes(rel.toLowerCase())\n"]]],
+  ["P3 binding path relative to anchor off by one (keeps leading /)", [["binding.slice(anchor === \"/\" ? 1 : anchor.length + 1)", "binding.slice(anchor === \"/\" ? 1 : anchor.length)"]]],
+  ["P4 binding kinds swapped (submodule reported as legacy)", [['io))) return "submodule"\n', 'io))) return "legacy"\n'], ['io))) return "legacy"\n  return null', 'io))) return "submodule"\n  return null']]],
+  ["P5 resolver drops the anchor when a binding is found", [["    if ((await detectOwnedBindingKind(p, anchor, io)) !== null) return { root: p, anchor }\n", "    if ((await detectOwnedBindingKind(p, anchor, io)) !== null) return { root: p, anchor: null }\n"]]],
+  ["P6 .gitmodules read from the wrong file name", [['detectJoin(anchor, ".gitmodules")', 'detectJoin(anchor, ".gitmodule")']]],
+  ["P7 quoted-value escapes not decoded", [['        if (v[i] === "\\\\" && i + 1 < v.length) out += v[++i]\n', '        if (false) out += v[++i]\n']]],
+  ["P8 ceiling entries not normalised", [['.filter((e) => e.length > 0 && e[0] === "/").map(detectNormalizePath)', '.filter((e) => e.length > 0 && e[0] === "/")']]],
+  ["P9 section header prefix-matched ([submodulefoo] counts)", [["/^\\[\\s*submodule(\\s|\\])/i", "/^\\[\\s*submodule/i"]]],
+  ["P10 no anchor: a nested clone is owned", [["  if (anchor === null) return false\n", "  if (anchor === null) return true\n"]]],
+  ["P11 binding walk skips the cwd itself", [["  for (let p = origin; ; p = detectParent(p)) {\n    if ((await detectOwnedBindingKind", "  for (let p = detectParent(origin); ; p = detectParent(p)) {\n    if ((await detectOwnedBindingKind"]]],
+  ["P12 key match accepts any key ending in path (e.g. 'xpath')", [["/^path\\s*=\\s*(.*)$/i", "/^\\w*path\\s*=\\s*(.*)$/i"]]],
 ]
 
-function run(srcPath) {
-  const r = spawnSync(process.execPath, [TEST], {
-    env: { ...process.env, HOME: emptyHome, PI_CONSTITUTION_SRC: srcPath, PI_CONSTITUTION_TEST_CHILD: "1" /* j12 re-runs the suite itself; skipped here so mutants are not "killed" by a recursive failure */, TMPDIR: work },
-    encoding: "utf8",
-  })
-  const failed = (r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL ")).map((l) => l.split(" ")[1])
-  return { status: r.status, failed, tally: ((r.stdout || "").match(/\d+ passed, \d+ skipped, \d+ failed/) || ["?"])[0] }
+// Retired mutants: their edit target was removed by the ownership-anchored rewrite (SPEC 5.3);
+// each defect class is re-pinned by the mutant(s) named in the reason. Printed every run.
+const RETIRED = {
+  "M1/M1b/M1c/N3/N7": "the depth cap DETECT_WALKUP_MAX_DEPTH is gone (Pi has none); anchor-bounded walk is pinned by O6/O7/P11",
+  "M2/M2b/M7/M14/M17/N1/G1/G2/G3/G4": "all HOME logic is gone (resolution never reads HOME); a HOME read is pinned by O14 and the T5 invariance case",
+  "M3/M8/C8": "the boundary/depth-exhaustion fallback is gone; the no-binding result is the anchor (D3), pinned by O11",
+  "M4": "D2: a directory with its own triad no longer stops the walk; self-detection is decided at the root only",
+  "M5/M13/M15/N5": "the own-.git stop and the binder-qualification scan are replaced by the git anchor; pinned by O3/O6/O8",
+  "M6/M9/M16/N6": "the old start expression is gone; normalisation and walk start are pinned by O17/N4/P11",
+  "M10/M10c/N8/M12/C13": "the old binds/underSubmodulesDir expressions are gone; pinned by O1/O4/O5/P4",
+  "M11": "the old non-string guard line is gone; pinned by C14/O15/O16",
+  "N2": "the binder ancestor scan is gone; ownership is decided by .gitmodules, pinned by O1/P1/P3",
 }
 
+// Equivalent by construction (not run; reason recorded so they are not mistaken for gaps):
+const EQUIVALENT = {
+  "drop the empty-entry or relative-entry ceiling filter": "an empty or relative entry can never equal an absolute directory, so filtering it changes nothing",
+  "drop the CRLF strip in the .gitmodules parser": "String.prototype.trim() already removes a trailing CR",
+  "drop the anchor-prefix check in detectOwned": "every probed binding lies under the anchor: the walk stops at the anchor and the root is the anchor or below it",
+  "drop the comment-line skip in the .gitmodules parser": "a line starting with # or ; can never match /^path\\s*=/",
+}
+
+function runOne(testPath, srcPath) {
+  const r = spawnSync(process.execPath, [testPath], {
+    env: { ...process.env, HOME: emptyHome, PI_CONSTITUTION_SRC: srcPath, PI_CONSTITUTION_TEST_CHILD: "1" /* both suites re-run themselves; skipped here so mutants are not "killed" by a recursive failure */, TMPDIR: work, PI_CONSTITUTION_TEST_TMP: work },
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const failed = (r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL ")).map((l) => l.split(" ")[1])
+  if (r.error) failed.push(`TIMEOUT/${r.error.code}`)
+  return { status: r.status, failed, tally: ((r.stdout || "").match(/\d+ passed, \d+ skipped, \d+ failed/) || ["?"])[0] }
+}
+function run(srcPath) {
+  const a = runOne(TEST, srcPath)
+  const b = runOne(TEST2, srcPath)
+  return { status: a.status !== 0 ? a.status : b.status, failed: [...a.failed, ...b.failed], tally: `detect ${a.tally} | rootres ${b.tally}` }
+}
+
+for (const [k, v] of Object.entries(RETIRED)) console.log(`RETIRED  ${k} :: ${v}`)
+for (const [k, v] of Object.entries(EQUIVALENT)) console.log(`EQUIV    ${k} :: ${v}`)
 const ctl = path.join(work, "control.ts")
 fs.writeFileSync(ctl, src)
 const c = run(ctl)
 console.log(`CONTROL (unmutated copy): exit=${c.status} ${c.tally} failed=[${c.failed}]`)
-if (c.status !== 0) {
+if (c.status !== 0 || c.failed.length > 0) {
   console.log("ABORT: control run is not green")
   process.exit(2)
 }
