@@ -85,5 +85,5 @@ Writes only under one `mktemp -d` directory, removed on exit.
 
 ## Last verified
 
-2026-12-08 — full run on the 22-case suite: `control=PASS killed=22 survived=0 not_applied=0 na=7`
-(evidence `docs/qa/lumen_mcp_writer_wait_r2/mut_r3.txt`).
+2026-12-08 — full run on the 30-case suite: `control=PASS killed=36 survived=0 na=8` (rc=0)
+(evidence `docs/qa/lumen_mcp_writer_wait_r3/mut_full.txt`).
