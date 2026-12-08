@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
@@ -32,7 +32,7 @@ the live-writer guard. The suite builds its own tiny Lumen index (one file) insi
 | T03 | the wrapper's **own location** resolves the project |
 | T04 | an **unindexed** project is refused with exit 3, never served |
 | T05a | no false-positive refusal when no writer exists |
-| T05b | a live same-project `lumen index` writer: bounded wait (`LUMEN_MCP_WRITER_WAIT=1`), then serve with a WARNING and `"writer": "alive"` — never exit 5 |
+| T05b | Lumen's own project lock (the file the real `lumen index` created) held exclusively by a fixture: bounded wait (`LUMEN_MCP_WRITER_WAIT=1`), then serve with a WARNING and `"writer": "alive"` — never exit 5 |
 | T06 | the `--dry-run` plan names the exec + the resolved project |
 
 ## Prerequisites
@@ -48,16 +48,17 @@ bash scripts/lumen/tests/test_lumen_mcp.sh
 
 ## Edge cases
 
-* The writer fixture is a **copy of bash named `lumen`** that runs the file `index` in its cwd, so
-  `/proc/<pid>/exe` is a lumen-named binary, as for the real indexer. A bash *script* named `lumen`
-  (the earlier fixture) has exe = bash and is, since 2026-12-08, correctly not a writer.
-* The refusal keys on the shared index **collection**, not a path prefix: one Lumen database can hold
-  several project roots, so a prefix match produced a false refusal in the first draft.
+* T05b has a control needle: the real `lumen index` that built the fixture index must have created
+  `<collection>/index.db.project-<sha256(root)[:16]>.lock` for the project; if it did not, the lock
+  naming the wrapper relies on differs from this lumen build and T05b FAILS.
+* The writer signal is the lock, not a process argv: one Lumen database can hold several project
+  roots, and every indexer holds the collection lock shared, so only an exclusive holder of this
+  project's lock (or of the collection lock) counts.
 
 ## Related scripts
 
 * `scripts/lumen/lumen_mcp.sh` — the wrapper under test.
-* `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait cases (W01–W10).
+* `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait cases (W01–W20).
 * `docs/scripts/lumen_mcp.md` — its guide.
 * `scripts/lumen/tests/test_lumen_verify.sh` — recall verification (a different concern).
 
@@ -68,3 +69,5 @@ bash scripts/lumen/tests/test_lumen_mcp.sh
 2026-12-08 — T05b rewritten for the bounded-wait behaviour; NOT re-run in this change (the suite
 builds a real index and needs the embedder). The same T05b steps were run by hand against a fixture
 index: `"writer": "alive"`, one WARNING line, rc 0.
+
+2026-12-08 (round 2) — T05b rewritten to hold Lumen's own project lock; NOT run (needs the embedder).

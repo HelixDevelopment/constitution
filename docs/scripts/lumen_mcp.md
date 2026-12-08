@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 4 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
@@ -60,46 +60,69 @@ Environment for the writer wait:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `LUMEN_MCP_WRITER_WAIT` | seconds to wait for a live same-project `lumen index` writer before serving anyway; whole number `>= 0` (`0` = do not wait); empty means the default | `120` |
-| `LUMEN_MCP_WRITER_POLL` | seconds between writer checks while waiting; whole number `>= 1` | `2` |
+| `LUMEN_MCP_WRITER_WAIT` | seconds to wait while Lumen's writer lock for the project is held, before serving anyway; `0..3600`, plain base-10, no leading zero (`0` = do not wait); empty means the default | `2` |
+| `LUMEN_MCP_WRITER_POLL` | seconds between lock checks while waiting; `1..60`, no leading zero | `1` |
 | `LUMEN_MCP_ALLOW_CONCURRENT_INDEX` | `1` = serve at once, without waiting (still prints the notice) | unset |
+| `LUMEN_MCP_PROC_LOCKS` | TEST SEAM only: the path read instead of `/proc/locks`; the hermetic suite uses it to exercise the unreadable-lock-table branches (W21, W22). Do not set it in a client registration | `/proc/locks` |
+
+`--dry-run` prints `writer`, `writer_wait_s` and `writer_poll_s` in its JSON line, so the effective
+values can be checked without waiting.
+
+**Keep the wait below every registered client's start-up timeout.** OpenCode's MCP request timeout
+defaults to 5000 ms (its config schema text: "Timeout in ms for MCP server requests. Defaults to 5000
+(5 seconds) if not specified"; read from the installed binary by the round-1 reviewer). The Claude
+Code and Pi start-up timeouts are UNKNOWN (not measured). The default of 2 s was chosen for that
+reason; measured in the hermetic suite (W18), a never-ending writer plus the default wait was
+served in 2–3 s under a 5 s client timeout. A larger value is set per registration env only after
+that client's timeout is known. No registration file was changed by this change.
 
 ## Edge cases
 
-* **A live `lumen index` writer on the same project** → the wrapper WAITS, polling every
+* **Lumen's writer lock is held for the project** → the wrapper WAITS, polling every
   `LUMEN_MCP_WRITER_POLL` seconds, for at most `LUMEN_MCP_WRITER_WAIT` seconds, then serves. It
-  always prints exactly one stderr line: `waited Ns; the 'lumen index' writer (pid P) ... finished`
-  when the writer ended in time, or `WARNING: 'lumen index' writer pid P still running after Ns ...`
-  when it did not (queries may then miss code that exists, because the index is partial).
-  `LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1` skips the wait and prints a notice. Why not refuse: the
-  former exit 5 happened before `exec`, so an MCP client saw `CONNECTION_CLOSED` for as long as any
-  indexer ran (reproduced 3/3 with a hermetic fixture, 2026-12-08).
-* **Who counts as a writer** — all of: (1) an argv word whose basename starts with `lumen`, followed
-  by `index` and a root that, resolved against the **writer's own cwd** (`/proc/<pid>/cwd`), is this
-  project; (2) `/proc/<pid>/exe` resolves to a lumen binary (basename starting with `lumen`, or the
-  same file as `LUMEN_BIN`). A python, grep or editor process that merely **quotes**
-  `lumen index <root>` in its argv is not a writer (it was a measured false positive before:
-  `python3 … lumen index <root>` caused exit 5). An exe or cwd that cannot be read (another user's
-  process, a non-dumpable process) is counted as a writer — the conservative default of §11.4.201(4);
-  the cost is at most the bounded wait.
-* **A writer on a *different* collection must NOT block** — measured: one Lumen index database can
-  hold several project roots (a parent, a subdirectory and a scratch clone all landed in one
-  collection), so the check never uses a string prefix of the path (a prefix match caused a false
-  refusal in the first draft, §11.4.201(1)).
-* **A script-wrapped launcher**: the scan finds the `lumen` word anywhere in argv, but a launcher
-  process whose exe is an interpreter (`bash <path>/lumen index …`) is no longer counted itself; the
-  real binary it starts is. UNCONFIRMED: how the real plugin's SessionStart hook starts its indexer
-  (not inspected; `~/.claude*` was out of bounds for this change).
-* **MCP client start-up timeouts**: a client that gives up before the wait ends still sees a closed
-  connection. The client's own timeout is not measured here (UNKNOWN); lower
-  `LUMEN_MCP_WRITER_WAIT` in the MCP registration env if a client times out first.
+  always prints exactly one stderr line: `waited Ns; the writer (pid P) finished and released ...`
+  when the lock was released in time, or `WARNING: pid P still holds Lumen's writer lock ...` when it
+  was not. `LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1` skips the wait and prints a notice. Why not refuse:
+  the former exit 5 happened before `exec`, so an MCP client saw `CONNECTION_CLOSED` for as long as
+  any indexer ran (reproduced 3/3 with a hermetic fixture, 2026-12-08).
+* **The stderr line is for operators, not agents.** MCP clients put server stderr in their logs.
+  What an agent sees while an index is being rewritten is Lumen's own `stale_warning` in the tool
+  output ("Index is being updated in the background. Results may be incomplete…"), which
+  `lumen stdio` returns whenever the same locks are held (lumen v0.0.42 `cmd/stdio.go:825-828`).
+* **Who counts as a writer** — the real signal, Lumen's own advisory flock, read from `/proc/locks`
+  by the lock file's device and inode (reading takes no lock, so it can never make a starting
+  indexer's `TryAcquire` fail). A writer is a WRITE (exclusive) holder of:
+  (a) `<collection>/index.db.project-<sha256(root)[:16]>.lock` in ANY collection directory — taken
+  for the whole index of `<root>` by `lumen index` (hook-spawned or manual, any flags, a sub-path that
+  git moves up to the root) and by the `stdio`/`search` background reindex; or
+  (b) `<collection>/index.db.lock` of a collection whose registry lists this root (`lumen clean`).
+  Source: lumen v0.0.42 `internal/indexlock/lock.go`, `cmd/index.go` `runIndexer`, `cmd/stdio.go`,
+  `cmd/clean.go`. Not writers: shared holders (every indexer holds the collection lock shared),
+  blocked waiters (`->` lines), other projects' locks, unrelated collections, and any process that
+  merely names `lumen index` in its argv (round 1 used argv + exe; that missed `lumen index -f <root>`
+  and `lumen index <root>/sub`, both measured by the reviewer).
+* **Root hash input**: Lumen hashes the root string it was given (the git toplevel, else
+  `filepath.Abs`, which keeps symlinks). The scan hashes the realpath and every registered spelling
+  that resolves to it. Measured on this host: the served project's lock file name is the sha256 of
+  its `pwd -P` path.
+* **Conservative counting**: a held project lock in a collection of another model/profile is
+  counted too (it costs at most the bounded wait; a false positive is possible; test W12 pins it).
+* **Known misses** (source-derived, not measured): seeding a new collection from a donor takes
+  `<db>.seed.lock` while the served database does not exist yet; another user's Lumen writes its
+  own `XDG_DATA_HOME` and is correctly ignored. If `/proc/locks` cannot be read, the writer state is
+  `unknown`: one stderr line, then serve (tests W21 at the first scan and W22 during the wait, via the
+  test seam `LUMEN_MCP_PROC_LOCKS`).
+* **The plugin's SessionStart hook** starts its indexer as `exec.Command(os.Executable(), "index",
+  projectPath)` with `Setsid` (lumen v0.0.42 `cmd/hook_spawn_unix.go`); that indexer takes the same
+  project lock, so it is detected.
+* **SIGTERM / SIGINT during the wait** kill the wrapper's `sleep` child before exiting (143 / 130).
 * **`--dry-run`** prints one JSON verdict line plus the exec plan; it starts nothing.
 
 ## Internal behaviour
 
 1. resolve the lumen binary; 2. enumerate indexed project roots from Lumen's own index registry
    (read-only `sqlite3` over `$XDG_DATA_HOME/lumen/*/index.db`); 3. resolve the project (order
-   above); 4. refuse an unindexed root; 5. while a live same-project `lumen index` writer exists,
+   above); 4. refuse an unindexed root; 5. while Lumen's writer lock for the project is held,
    wait (bounded), then continue with one stderr line; 6. `cd` into the root and `exec lumen stdio` (stdout is the MCP channel — nothing else is
    ever written to stdout).
 
@@ -108,6 +131,7 @@ The wrapper never runs `lumen index`. The operator owns the write path.
 ## Related scripts
 
 * `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait tests (no real index).
+* `scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh` — paired mutation run for those tests.
 * `scripts/lumen/lumen_verify.sh` — golden-query recall verification against a real index.
 * `scripts/lumen/gen_lumenignore.py` — generates `.lumenignore` from an allow-list scope.
 * `scripts/codegraph/codegraph_mcp.sh` — the CodeGraph counterpart (Tier 1).
@@ -119,6 +143,7 @@ The wrapper never runs `lumen index`. The operator owns the write path.
 `$CLAUDE_PROJECT_DIR` and from the wrapper's own location, unindexed-root refusal, no false
 positive without a writer, refusal with a same-collection writer, dry-run plan).
 
-2026-12-08 — `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh`: `cases=10 failed=0`, three
-identical runs (hermetic fixtures, no real lumen). `test_lumen_mcp.sh` was updated for the new T05b
-but NOT re-run (it builds a real index, which needs the embedder).
+2026-12-08 (round 2) — `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh`: `cases=20 failed=0`,
+three runs with identical normalised output (hermetic fixtures, no real lumen). Mutation run:
+see `docs/scripts/mutate_lumen_mcp_writer_wait.md`. `test_lumen_mcp.sh` T05b now holds the lock file
+a real `lumen index` created; it was NOT run (it builds a real index, which needs the embedder).

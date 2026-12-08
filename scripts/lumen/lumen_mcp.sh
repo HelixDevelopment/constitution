@@ -25,14 +25,18 @@
 # Inputs       LUMEN_MCP_PROJECT   project root override
 #              LUMEN_BIN           lumen binary (default: newest plugin-cache copy, else `lumen` on PATH)
 #              XDG_DATA_HOME       honoured unchanged, so the index used is exactly the caller's
-#              LUMEN_MCP_WRITER_WAIT  seconds to wait for a live `lumen index` writer on the same
-#                                  project before serving anyway (whole number >= 0, default 120)
-#              LUMEN_MCP_WRITER_POLL  seconds between writer checks while waiting (>= 1, default 2)
+#              LUMEN_MCP_WRITER_WAIT  seconds to wait while Lumen's writer lock for the project is
+#                                  held, before serving anyway (0..3600, no leading zero, default 2;
+#                                  keep it below every MCP client's start-up timeout)
+#              LUMEN_MCP_WRITER_POLL  seconds between lock checks while waiting (1..60, default 1)
 #              LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1  do not wait at all (still prints the notice)
+#              LUMEN_MCP_PROC_LOCKS  TEST SEAM: path read instead of /proc/locks (default /proc/locks);
+#                                  used only by the hermetic suite to exercise the unreadable branch
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
 #              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary missing.
-#              A live `lumen index` writer on the same project never makes it exit: it waits up to
-#              LUMEN_MCP_WRITER_WAIT, then serves, with ONE stderr line saying which case happened.
+#              A held Lumen writer lock (index or clean) on the project never makes it exit: it waits
+#              up to LUMEN_MCP_WRITER_WAIT, then serves, with ONE stderr line saying which case happened.
+#              --dry-run JSON also reports writer, writer_wait_s and writer_poll_s.
 #              (Exit 5, the former refusal, was removed: the MCP client saw CONNECTION_CLOSED.)
 # Side effects none — `lumen stdio` only reads (its own EnsureFresh is the query path's behaviour,
 #              identical to any `lumen search`; this wrapper never runs `lumen index`).
@@ -53,7 +57,7 @@ while [ $# -gt 0 ]; do
         --project) [ $# -ge 2 ] || die 2 "--project needs a directory"; PROJECT="$2"; shift 2 ;;
         --project=*) PROJECT="${1#--project=}"; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n '2,44p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die 2 "refusing '$1': this entry point only serves MCP (indexing belongs to the operator's `lumen index`)" ;;
     esac
 done
@@ -105,124 +109,124 @@ fi
 PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die 3 "project directory not found: $PROJECT"
 printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexed by Lumen: $PROJECT (run 'lumen index $PROJECT'; a server that serves an unindexed root answers every query with nothing, which reads as 'absent' — §11.4.273)"
 
-# ---- wait (bounded) while a live `lumen index` writer targets the SAME index collection ---------
-# MEASURED (§11.4.201(1)): one lumen index.db can hold SEVERAL project roots (a parent, a subdirectory
-# and a scratch clone all landed in one collection here), so a prefix match on the path is a
-# FALSE-POSITIVE that would block a legitimate serve. The criterion is therefore the shared
-# COLLECTION database, resolved from lumen's own registry — never a string prefix of the path.
-# A process counts as a writer only when ALL hold (§11.4.201, the REAL condition, not an argv shape):
-#   (1) its argv holds a word whose basename starts with `lumen`, followed by `index` and a root that,
-#       resolved against the WRITER's own cwd (/proc/<pid>/cwd), is this project (checked only when
-#       the project is registered in some collection);
-#   (2) /proc/<pid>/exe resolves to a lumen binary: basename starting with `lumen`, or the same file
-#       as $LUMEN_BIN. A python/grep/editor process that merely QUOTES `lumen index <root>` has an exe
-#       of python/grep/editor and is NOT a writer (measured false positive, the exit-5 race report).
-#       An exe or cwd that cannot be read (another user's or a non-dumpable process) is counted as a
-#       writer — the conservative default of §11.4.201(4): at worst it costs the bounded wait.
+# ---- wait (bounded) while Lumen's own writer lock on this project is held -----------------------
+# The signal is Lumen's OWN advisory flock, read from /proc/locks (reading takes no lock, so it can
+# never make a starting indexer's TryAcquire fail). Source: lumen v0.0.42 internal/indexlock/lock.go,
+# cmd/index.go runIndexer, cmd/stdio.go (background reindex), cmd/clean.go:
+#   <collection>/index.db.project-<sha256(root)[:16]>.lock  EXCLUSIVE for the whole index of <root>,
+#       taken by `lumen index` (hook-spawned or manual, any flags, any sub-path that git moves up to
+#       the root) AND by the stdio/search background reindex;
+#   <collection>/index.db.lock  SHARED by every indexer of the collection, EXCLUSIVE by `lumen clean`.
+# A process is a writer when /proc/locks shows a WRITE (exclusive) holder of either:
+#   (a) the project lock for THIS root in ANY collection directory under $DATA (several collections
+#       exist, one per model/profile; a writer of another profile's collection is counted too —
+#       conservative, it costs at most the bounded wait); or
+#   (b) the collection lock of a collection whose registry lists THIS root (`lumen clean`).
+# Not writers: shared holders, blocked waiters ("->" lines), other projects' locks, unrelated
+# collections, and any process that merely names `lumen index` in its argv (no lock = not writing).
+# Root hash input: Lumen hashes the root string it was given (the git toplevel, else filepath.Abs,
+# which keeps symlinks). The scan hashes the realpath AND every registered spelling that resolves
+# to it (measured on this host: the served project's lock file name is sha256 of its `pwd -P` path).
+# Known misses (source-derived, not measured): seeding a NEW collection from a donor takes
+# <db>.seed.lock while the served DB does not exist yet (nothing to serve); another user's lumen
+# writes its own XDG directory and is correctly ignored.
+# If /proc/locks cannot be read, the writer state is "unknown": one stderr line, serve at once.
 # Prior behaviour was exit 5 (refuse) — an MCP client then saw CONNECTION_CLOSED for as long as any
 # indexer ran. Now: wait up to LUMEN_MCP_WRITER_WAIT seconds, then serve, ALWAYS with one stderr line.
-find_writers() { # prints "<pid> <argv...>" per writer, nothing when none
-    python3 - "$DATA" "$PROJECT" "$LUMEN_BIN" <<'PY'
-import errno, glob, os, sqlite3, sys
-data, project, lumen_bin = sys.argv[1], sys.argv[2], sys.argv[3]
-mine = set()
-for p in sorted(glob.glob(os.path.join(data, "*", "index.db"))):
+# The default wait (2 s) is shorter than OpenCode's MCP request timeout (5000 ms, its config schema
+# default); the Claude Code and Pi start-up timeouts are UNKNOWN. Agents never see this stderr line;
+# what they see is Lumen's own `stale_warning` in tool output while the lock is held.
+find_writers() { # prints "<pid> <lock file>" per exclusive holder; exit 3 when /proc/locks is unreadable
+    python3 -I - "$DATA" "$PROJECT" "${LUMEN_MCP_PROC_LOCKS:-/proc/locks}" <<'PY'
+import glob, hashlib, os, sqlite3, sys
+data, project, proc_locks = sys.argv[1], sys.argv[2], sys.argv[3]
+dirs = sorted(glob.glob(os.path.join(data, "*", "")))
+registered = {}  # collection dir -> registered root strings
+for d in dirs:
     try:
-        c = sqlite3.connect("file:%s?mode=ro&immutable=1" % p, uri=True)
-        roots = {os.path.abspath(r) for (r,) in c.execute("select path from projects") if r}
+        c = sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.join(d, "index.db"), uri=True)
+        registered[d] = [r for (r,) in c.execute("select path from projects") if r]
         c.close()
     except Exception:
-        continue
-    if project in roots:
-        mine.add(os.path.realpath(p))
-if not mine:
-    sys.exit(0)
-try:
-    lumen_real = os.path.realpath(lumen_bin)
-except OSError:
-    lumen_real = None
-me = {os.getpid(), os.getppid()}
-
-def link(pid, name):
-    """('ok', target) | ('gone', None) | ('unreadable', None)"""
+        registered[d] = []
+# Lumen hashes the root STRING it was given (git toplevel, else filepath.Abs, which keeps symlinks),
+# so hash the realpath AND every registered spelling that resolves to it.
+names = {project} | {r for rs in registered.values() for r in rs if os.path.realpath(r) == project}
+hashes = {hashlib.sha256(n.encode("utf-8")).hexdigest()[:16] for n in names}
+targets = []
+for d in dirs:
+    db = os.path.join(d, "index.db")
+    targets.extend(db + ".project-" + h + ".lock" for h in sorted(hashes))
+    if any(os.path.realpath(r) == project for r in registered[d]):
+        targets.append(db + ".lock")
+keys = {}
+for path in targets:
     try:
-        t = os.readlink("/proc/%s/%s" % (pid, name))
-        if t.endswith(" (deleted)"):
-            t = t[: -len(" (deleted)")]
-        return "ok", t
-    except OSError as e:
-        if e.errno == errno.ENOENT and not os.path.exists("/proc/%s" % pid):
-            return "gone", None
-        return "unreadable", None
-
-for pid in os.listdir("/proc"):
-    if not pid.isdigit() or int(pid) in me:
-        continue
-    try:
-        raw = open("/proc/%s/cmdline" % pid, "rb").read().split(b"\0")
+        st = os.stat(path)
     except OSError:
         continue
-    args = [a.decode("utf-8", "replace") for a in raw if a]
-    # Locate the lumen word ANYWHERE in argv: a script-wrapped launcher puts it after the interpreter.
-    i = next((k for k, a in enumerate(args) if os.path.basename(a).split("-")[0] == "lumen"), None)
-    if i is None or len(args) < i + 3 or args[i + 1] != "index":
+    keys["%02x:%02x:%d" % (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino)] = path
+if not keys:
+    sys.exit(0)
+try:
+    with open(proc_locks) as fh:
+        lines = fh.read().splitlines()
+except OSError:
+    sys.exit(3)
+for line in lines:
+    f = line.split()
+    if len(f) < 6 or f[1] == "->":  # a blocked waiter holds nothing
         continue
-    root = args[i + 2]
-    if not os.path.isabs(root):
-        st, cwd = link(pid, "cwd")
-        if st == "gone":
-            continue
-        if st == "unreadable":
-            cand = None  # cannot resolve: conservative, keep it as a writer below
-        else:
-            cand = os.path.realpath(os.path.join(cwd, root))
-    else:
-        cand = os.path.realpath(root)
-    if cand is not None and cand != project:
-        continue
-    st, exe = link(pid, "exe")
-    if st == "gone":
-        continue
-    if st == "ok":
-        is_lumen = os.path.basename(exe).split("-")[0] == "lumen" or (
-            lumen_real is not None and os.path.realpath(exe) == lumen_real)
-        if not is_lumen:
-            continue
-    print("%s %s" % (pid, " ".join(args)[:150]))
+    if f[3] == "WRITE" and f[5] in keys:
+        print("%s %s" % (f[4], keys[f[5]]))
 PY
 }
-_nonneg_int() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
-WAIT_S="${LUMEN_MCP_WRITER_WAIT:-120}"; POLL_S="${LUMEN_MCP_WRITER_POLL:-2}"
-_nonneg_int "$WAIT_S" || die 2 "LUMEN_MCP_WRITER_WAIT must be a whole number of seconds >= 0, got '$WAIT_S'"
-{ _nonneg_int "$POLL_S" && [ "$POLL_S" -ge 1 ]; } || die 2 "LUMEN_MCP_WRITER_POLL must be a whole number of seconds >= 1, got '$POLL_S'"
-WRITERS="$(find_writers | grep -v '^$' || true)"
+_secs() { # $1 value, $2 min, $3 max: a plain base-10 whole number (no sign, no leading zero), in range
+    case "$1" in 0) ;; [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]) ;; *) return 1 ;; esac
+    [ $((10#$1)) -ge "$2" ] && [ $((10#$1)) -le "$3" ]
+}
+WAIT_S="${LUMEN_MCP_WRITER_WAIT:-2}"; POLL_S="${LUMEN_MCP_WRITER_POLL:-1}"
+_secs "$WAIT_S" 0 3600 || die 2 "LUMEN_MCP_WRITER_WAIT must be a whole number of seconds 0..3600 without leading zeros, got '$WAIT_S'"
+_secs "$POLL_S" 1 60 || die 2 "LUMEN_MCP_WRITER_POLL must be a whole number of seconds 1..60 without leading zeros, got '$POLL_S'"
+scan() { WRITERS="$(find_writers)"; SCAN_RC=$?; }
+SLEEP_PID=""
+_on_signal() { [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null; exit "$1"; }
+trap '_on_signal 143' TERM; trap '_on_signal 130' INT
+scan
 WRITER_STATE="none"
-if [ -n "$WRITERS" ]; then
-    first="$(printf '%s' "$WRITERS" | head -1)"; wpid="${first%% *}"
+if [ "$SCAN_RC" -ne 0 ]; then
+    WRITER_STATE="unknown"
+    echo "lumen_mcp: cannot read /proc/locks (scan exit $SCAN_RC); serving $PROJECT without checking for a running 'lumen index' writer" >&2
+elif [ -n "$WRITERS" ]; then
+    wpid="${WRITERS%%[ ]*}"
     if [ "${LUMEN_MCP_ALLOW_CONCURRENT_INDEX:-0}" = "1" ]; then
         WRITER_STATE="bypass"
-        echo "lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while 'lumen index' writer pid $wpid rewrites the index of $PROJECT; results may be partial" >&2
+        echo "lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid $wpid holds Lumen's writer lock for $PROJECT; results may be partial" >&2
     else
         t0=$SECONDS
-        while [ -n "$WRITERS" ] && [ $((SECONDS - t0)) -lt "$WAIT_S" ]; do
+        while [ -n "$WRITERS" ] && [ "$SCAN_RC" -eq 0 ] && [ $((SECONDS - t0)) -lt "$WAIT_S" ]; do
             left=$((WAIT_S - (SECONDS - t0))); [ "$left" -lt "$POLL_S" ] && step="$left" || step="$POLL_S"
-            sleep "$step"
-            WRITERS="$(find_writers | grep -v '^$' || true)"
+            sleep "$step" & SLEEP_PID=$!; wait "$SLEEP_PID"; SLEEP_PID=""
+            scan
         done
         waited=$((SECONDS - t0))
-        if [ -n "$WRITERS" ]; then
+        if [ "$SCAN_RC" -ne 0 ]; then
+            WRITER_STATE="unknown"
+            echo "lumen_mcp: waited ${waited}s for pid $wpid, then could not read /proc/locks (scan exit $SCAN_RC); serving $PROJECT anyway — the index may be partial" >&2
+        elif [ -n "$WRITERS" ]; then
             WRITER_STATE="alive"
-            first="$(printf '%s' "$WRITERS" | head -1)"; wpid="${first%% *}"
-            echo "lumen_mcp: WARNING: 'lumen index' writer pid $wpid still running after ${waited}s (LUMEN_MCP_WRITER_WAIT=$WAIT_S); serving $PROJECT anyway — the index is partial or being rewritten, so a 'not found' may be false" >&2
+            wpid="${WRITERS%%[ ]*}"
+            echo "lumen_mcp: WARNING: pid $wpid still holds Lumen's writer lock for $PROJECT after ${waited}s (LUMEN_MCP_WRITER_WAIT=$WAIT_S); serving anyway — the index is partial or being rewritten, so a 'not found' may be false" >&2
         else
             WRITER_STATE="finished"
-            echo "lumen_mcp: waited ${waited}s; the 'lumen index' writer (pid $wpid) on $PROJECT finished; serving the rewritten index" >&2
+            echo "lumen_mcp: waited ${waited}s; the writer (pid $wpid) finished and released Lumen's writer lock for $PROJECT; serving the rewritten index" >&2
         fi
     fi
 fi
+trap - TERM INT
 
 if [ "$DRY" -eq 1 ]; then
-    printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s", "writer": "%s"}\n' "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE"
+    printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s", "writer": "%s", "writer_wait_s": %d, "writer_poll_s": %d}\n' "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE" "$((10#$WAIT_S))" "$((10#$POLL_S))"
     echo "EXEC $LUMEN_BIN stdio (cwd $PROJECT)"
     exit 0
 fi
