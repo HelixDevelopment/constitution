@@ -16,7 +16,8 @@ the end are computed from the results, never typed by hand (n4-1 / n4-3).
 
 M* = author mutants; RM* / R* = earlier review rounds; RV* = reviewer round-4 mutants; K* / I* / D* = round-5 mechanisms
 (kernel trace, import-time refusal, d20_resolve); HM* = the jail + verifier wiring (HM12..HM27: round 2 of the v2 vehicle,
-one per new mechanism; each is killed by an assertion of test_live_claude_matrix_jail.py J1..J21)."""
+one per new mechanism; each is killed by an assertion of test_live_claude_matrix_jail.py J1..J24; HM28/HM29 are the
+round-2 class sweep of host-side PATH lookups)."""
 import concurrent.futures, os, pathlib, re, shutil, stat, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -115,6 +116,12 @@ MUTS = {
     "HM25 (F2/F3) shim log read through a planted symlink": ("            data, _st, why = _read_nofollow(SHIM_LOG.name, dir_fd=sfd)", '            data, _st, why = SHIM_LOG.read_bytes(), None, ""'),
     "HM26 (F8) preflight self-check without the trace-root needle": ("tool_binds=tb, invisible=[str(needle)])", "tool_binds=tb, invisible=[])"),
     "HM27 (F8) preflight self-check without a tool bind": ("tool_binds=tb, invisible=[str(needle)])", "tool_binds=(), invisible=[str(needle)])"),
+    "HM28 (round-2 sweep) parent-PATH claude stat-ed before its resolution is judged": (
+        "        cr, cnat = d20_resolve(c)\n        if cnat:\n            pre.append(c)\n            continue\n        if cr and os.path.isfile(cr) and os.access(cr, os.X_OK):",
+        "        cr = c\n        if cr and os.path.isfile(cr) and os.access(cr, os.X_OK):"),
+    "HM29 (round-2 sweep) strace/lumen PATH lookups follow a candidate into a native dir": (
+        "        cr, cnat = d20_resolve(c)\n        if cnat or not cr:\n            continue\n        if os.path.isfile(cr) and os.access(cr, os.X_OK):\n            return c",
+        "        if os.path.isfile(c) and os.access(c, os.X_OK):\n            return c"),
 }
 # Round-5 mutants whose target code was REMOVED by T7 (the static model-call resolver and the harness's own trace parser):
 # recorded here, not silently dropped.  The behaviours they guarded are now owned by the jail + verifier and tested there.

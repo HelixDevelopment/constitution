@@ -11,7 +11,9 @@ Purpose: every reach shape found by review round 5 (RP1, RP2a..e, RP3b, RP4, RP5
   ancestor bind source, a directory tool bind, a read-write tool bind, a native or malformed tool destination, a jail
   HOME outside the scratch); runtime probes (a write to a tool bind and to the real-claude bind fails with EROFS,
   io_uring_setup is EPERM inside and allowed outside, a nested user namespace is refused, the session id is the jail's,
-  the jail dies with its parent). Jail mutants (one per hardening property, including the reviewer's RX8..RX14 adapted
+  the jail dies with its parent). Round 2 (class sweep of host-side path access): a bind source that is a symlink into
+  a native dir is refused from readlink alone, and the bwrap lookup skips a bwrap symlink into a native dir; neither
+  stats a native path. Jail mutants (one per hardening property, including the reviewer's RX8..RX14 adapted
   to the new code) must each die by a named check.
 Usage: python3 -I -B scripts/testing/test_d20_jail.py
        D20_JAIL_TEST_MODE=open python3 -I ...   RED polarity: the "jailed" column runs WITHOUT the jail; jailed rows FAIL.
@@ -321,11 +323,15 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             return (not hit), (f"probe {key}={c.probes.get(key, '<missing>')}" + (f" REASON {hit[0]}" if hit else ""))
         return f
 
-    def refused(label, call):
+    def refused(label, call, reason: str | None = None):
+        """A JailError refusal; with `reason`, the refusal must also name it (§11.4.201(5): a refusal reports its
+        resolved cause; reviewer mutant RX10 dropped the native check and the name grammar refused with another reason)."""
         def f(mod):
             try:
                 call(mod)
             except mod.JailError as exc:
+                if reason and reason not in str(exc):
+                    return False, f"{label} refused WITHOUT naming {reason!r}: {str(exc)[:110]}"
                 return True, f"{label} refused: {str(exc)[:110]}"
             except TypeError as exc:
                 return False, f"{label}: TypeError {exc}"
@@ -442,6 +448,131 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             else:
                 os.environ["HOME"] = old
 
+    def native_touch_spy(mod, call):
+        """Run call() with os.stat/os.lstat/os.access recorded.  -> (result or exception, touches): every call whose path
+        names a native dir, and every FOLLOWING stat/access of a symlink whose readlink target names one (the kernel
+        would walk into it).  Round-2 class sweep of F2/F3/F4: host-side lookups never reach into a native dir."""
+        touches = []
+        rs, rl, ra = os.stat, os.lstat, os.access
+
+        def via_native_link(pth, include_last):
+            """A symlink into a native dir among the path's components (the last one only when the call follows it):
+            the kernel would walk through it.  Stops at the first such link, so the spy itself never walks into it."""
+            parts = os.path.abspath(pth).split("/")
+            cur = ""
+            for comp in parts[1:len(parts) if include_last else len(parts) - 1]:
+                cur = f"{cur}/{comp}"
+                try:
+                    if stat.S_ISLNK(rl(cur).st_mode) and mod.is_native_path(os.readlink(cur)):
+                        return True
+                except OSError:
+                    return False
+            return False
+
+        def rec(kind, q, follow):
+            if not isinstance(q, (str, bytes, os.PathLike)):
+                return
+            pth = os.fsdecode(q)
+            if mod.is_native_path(pth):
+                touches.append(f"{kind}:{pth}")
+            elif via_native_link(pth, follow):
+                touches.append(f"{kind}-via-link:{pth}")
+
+        def st(q, *a, **k):
+            if not k.get("dir_fd"):
+                rec("stat", q, k.get("follow_symlinks", True))
+            return rs(q, *a, **k)
+
+        def lst(q, *a, **k):
+            if not k.get("dir_fd"):
+                rec("lstat", q, False)
+            return rl(q, *a, **k)
+
+        def acc(q, *a, **k):
+            if not k.get("dir_fd"):
+                rec("access", q, k.get("follow_symlinks", True))
+            return ra(q, *a, **k)
+        os.stat, os.lstat, os.access = st, lst, acc
+        try:
+            try:
+                res = call()
+            except Exception as exc:  # noqa: BLE001 - the caller judges the exception
+                res = exc
+        finally:
+            os.stat, os.lstat, os.access = rs, rl, ra
+        return res, touches
+
+    def bind_source_no_native_stat(mod):
+        """resolve_bind_source walks component by component: a source that is a symlink into a native dir is refused
+        from readlink alone (no native path lstat-ed); controls: a symlink chain with '..' to a plain file resolves to
+        its real path, and a symlink loop is refused."""
+        tag = secrets.token_hex(3)
+        link, ok1, ok2, lp = (base / f"bsl_{tag}", base / f"bok_{tag}", base / f"bok2_{tag}", base / f"bloop_{tag}")
+        link.symlink_to(d3)
+        ok1.symlink_to(tool_file)
+        ok2.symlink_to(f"tools/../{ok1.name}")
+        lp.symlink_to(lp.name)
+        try:
+            res, t = native_touch_spy(mod, lambda: mod.resolve_bind_source(link))
+            good_ref = isinstance(res, mod.JailError)
+            r_ok = mod.resolve_bind_source(ok2)
+            try:
+                mod.resolve_bind_source(lp)
+                loop_ref = False
+            except mod.JailError:
+                loop_ref = True
+        finally:
+            for x in (link, ok1, ok2, lp):
+                x.unlink()
+        want = Path(os.path.realpath(tool_file))
+        return (good_ref and not t and r_ok == want and loop_ref,
+                f"native link refused={good_ref} ({str(res)[:70]}); native touches={t[:3]}; control {r_ok} == {want}; loop refused={loop_ref}")
+
+    def bwrap_lookup_no_native(mod):
+        """bwrap_path(): a `bwrap` on PATH, or D20_BWRAP, that is a symlink into a native dir is skipped from readlink
+        alone; control: the real bwrap later on PATH is still found."""
+        wb = base / f"wb_{secrets.token_hex(3)}"
+        wb.mkdir()
+        (wb / "bwrap").symlink_to(d3 / "bwrap")  # synthetic native-named target, never created
+        old_path, old_bw = os.environ.get("PATH", ""), os.environ.pop("D20_BWRAP", None)
+        try:
+            os.environ["PATH"] = f"{wb}:{old_path}"
+            r1, t1 = native_touch_spy(mod, mod.bwrap_path)
+            os.environ["D20_BWRAP"] = str(wb / "bwrap")
+            r2, t2 = native_touch_spy(mod, mod.bwrap_path)
+        finally:
+            os.environ["PATH"] = old_path
+            os.environ.pop("D20_BWRAP", None)
+            if old_bw is not None:
+                os.environ["D20_BWRAP"] = old_bw
+        good = (not t1 and isinstance(r1, str) and os.path.basename(r1) == "bwrap" and not mod.is_native_path(r1)
+                and not t2 and r2 is None)
+        return good, f"PATH lookup -> {r1} touches={t1[:2]}; D20_BWRAP into a native dir -> {r2} touches={t2[:2]}"
+
+    def check_argv_native_src_no_stat(mod):
+        """check_argv: a tool bind whose source is a symlink into a native dir is reported, and nothing native is stat-ed
+        while checking (the source is walked, not realpath-ed)."""
+        link = base / f"cal_{secrets.token_hex(3)}"
+        link.symlink_to(d3 / "tool")
+        try:
+            res, t = native_touch_spy(mod, lambda: mod.check_argv(["bwrap", "--", ], [mod.ToolBind(src=link, dest=TOOL_DEST)]))
+        finally:
+            link.unlink()
+        rep = isinstance(res, list) and any(TOOL_DEST in x for x in res)
+        return rep and not t, f"reported={rep} ({str(res)[:90]}); native touches={t[:3]}"
+
+    def needle_parent_native_no_stat(mod):
+        """jail_selfcheck: an 'invisible' needle whose parent is a symlink into a native dir is not an existing host path
+        for the probe (reported), and nothing native is stat-ed while checking it."""
+        link = base / f"ndl_{secrets.token_hex(3)}"
+        link.symlink_to(d3)
+        try:
+            res, t = native_touch_spy(mod, lambda: mod.jail_selfcheck(s, PROJECT, invisible=[str(link / "secret")]))
+        finally:
+            link.unlink()
+        rep = hasattr(res, "reasons") and any("invisible needle 0" in r for r in res.reasons)
+        return rep and not t, f"reported={rep}; native touches={t[:3]}"
+
     def planted_symlink_never_followed(mod):
         """F2/F3 (class: every path the BUILDER touches inside a child-writable scratch): a child-planted symlink at the
         scratch's home or tmp is refused, the builder never stat-s THROUGH it (a following stat on a symlink) and never
@@ -487,6 +618,10 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
 
     checks = {
         "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)": planted_symlink_never_followed,
+        "refuse: a bind source through a symlink into a native dir (judged from readlink, nothing native stat-ed)": bind_source_no_native_stat,
+        "lookup: a bwrap symlink into a native dir (PATH or D20_BWRAP) is skipped, never stat-ed": bwrap_lookup_no_native,
+        "check_argv: a tool source symlinked into a native dir is reported, never stat-ed": check_argv_native_src_no_stat,
+        "selfcheck: an invisible needle under a symlink into a native dir is reported, never stat-ed": needle_parent_native_no_stat,
         "argv: every hardening flag and bind mode (test-owned list)": argv_ok,
         "selfcheck ok with a tool bind and a real-claude stand-in": selfcheck_ok,
         "runtime: a write to a tool bind fails (EROFS) and the host file is unchanged": tool_write_fails,
@@ -521,7 +656,8 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest=TOOL_DEST, ro=False)]}))),
         "refuse: a native tool destination": refused(
             "native tool destination",
-            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/d20-tools/.claude-claude3")]}))),
+            via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/d20-tools/.claude-claude3")]})),
+            reason="native"),
         "refuse: a native tool destination under a subdir": refused(
             "native tool destination (subdir)",
             via(lambda m: ((s, PROJECT), {"tool_binds": [m.ToolBind(src=tool_file, dest="/opt/x/.claude-claude3/t")]}))),
@@ -596,10 +732,26 @@ MUTANTS = [
      "refuse: a project that is an ancestor of a native dir (synthetic home)"),
     ("JM23 invisible-needle probe always answers 'no'", 'out["invisible_%d" % i] = st(p)', 'out["invisible_%d" % i] = "no"',
      "selfcheck fails when an 'invisible' needle is visible (inside the scratch)"),
-    ("JM24 absent invisible needle accepted", "            if not os.path.isabs(x) or is_native_path(x) or not os.path.lexists(x):",
+    ("JM24 absent invisible needle accepted", "            if not os.path.isabs(x) or is_native_path(x) or not _lexists_no_native(x):",
      "            if False:", "selfcheck fails when an 'invisible' needle does not exist on the host (probe could not tell)"),
     ("JM21 read-write tool-bind refusal dropped", "        if not tb.ro:\n", "        if False:\n",
      "refuse: a read-write tool bind"),
+    ("JM26 (round-2 sweep) bind sources realpath-ed again (walks into a native dir)",
+     "        r = Path(walk_no_native(s))  # round-2 sweep: never lstat-s a native path (os.path.realpath would)\n    except JailError as exc:",
+     "        r = Path(os.path.realpath(s, strict=True))\n    except OSError as exc:",
+     "refuse: a bind source through a symlink into a native dir (judged from readlink, nothing native stat-ed)"),
+    ("JM27 (round-2 sweep) bwrap found with shutil.which again", '    return _which_no_native("bwrap")', '    return shutil.which("bwrap")',
+     "lookup: a bwrap symlink into a native dir (PATH or D20_BWRAP) is skipped, never stat-ed"),
+    ("JM28 (round-2 sweep) check_argv realpath-s a tool source", "        if (_walk_or_none(tb.src), tb.dest) not in ro:",
+     "        if (os.path.realpath(tb.src), tb.dest) not in ro:",
+     "check_argv: a tool source symlinked into a native dir is reported, never stat-ed"),
+    ("JM29 (round-2 sweep) invisible-needle existence through a plain lexists",
+     "    return parent is not None and os.path.lexists(os.path.join(parent, os.path.basename(p)))",
+     "    return os.path.lexists(p)",
+     "selfcheck: an invisible needle under a symlink into a native dir is reported, never stat-ed"),
+    ("JM30 (RX10) native check in tool_dest_problem dropped (the name grammar still refuses, with another reason)",
+     '    if is_native_path(dest) or NATIVE_NAME_RE.match(name):\n        return "names a native dir"',
+     '    if False:\n        return "names a native dir"', "refuse: a native tool destination"),
     ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
      "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",
      "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)"),

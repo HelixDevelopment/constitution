@@ -190,7 +190,9 @@ if is_native(TMPBASE):
 
 def _parent_path_scan() -> tuple[str | None, list[str]]:
     """First `claude` on the PARENT PATH, never stat-ing a native PATH entry.  -> (path, native_entries_before_it).
-    A native entry ahead of the first hit makes the claude a shell would run UNKNOWN (C1 then reports BLIND)."""
+    A native entry ahead of the first hit makes the claude a shell would run UNKNOWN (C1 then reports BLIND).
+    Round-2 class sweep (F2/F3): the `claude` in a non-native dir may itself be a symlink into a native dir, so it is
+    resolved with d20_resolve (readlink only) BEFORE any stat; a native-resolving one counts as a native entry (J23)."""
     pre = []
     for d in os.environ.get("PATH", "").split(":"):
         if not d:
@@ -200,13 +202,36 @@ def _parent_path_scan() -> tuple[str | None, list[str]]:
             pre.append(d)
             continue
         c = os.path.join(r, "claude")
-        if os.path.isfile(c) and os.access(c, os.X_OK):
+        cr, cnat = d20_resolve(c)
+        if cnat:
+            pre.append(c)
+            continue
+        if cr and os.path.isfile(cr) and os.access(cr, os.X_OK):
             return c, pre
     return None, pre
 
 
+def _which_safe(name: str, dirs) -> str | None:
+    """shutil.which() without following a candidate into a native dir (round-2 class sweep of F2/F3, J24): each
+    `<dir>/<name>` is d20-resolved (readlink only) BEFORE it is stat-ed, and a native-resolving one is skipped.
+    shutil.which stats the joined path first, which follows a symlink into a native dir."""
+    for d in dirs:
+        if not d:
+            continue
+        r, nat = d20_resolve(d)
+        if nat or not r:
+            continue
+        c = os.path.join(r, name)
+        cr, cnat = d20_resolve(c)
+        if cnat or not cr:
+            continue
+        if os.path.isfile(cr) and os.access(cr, os.X_OK):
+            return c
+    return None
+
+
 REAL_CLAUDE, PARENT_PATH_NATIVE_BEFORE_CLAUDE = _parent_path_scan()  # resolved BEFORE the shim dir is put on PATH
-STRACE = shutil.which("strace", path=":".join(d for d in os.environ.get("PATH", "").split(":") if d and not is_native(d)))
+STRACE = _which_safe("strace", os.environ.get("PATH", "").split(":"))
 
 
 def _load_sibling(name: str):
@@ -1139,7 +1164,7 @@ def _lumen_bin() -> str | None:
         rx, natx = d20_resolve(x) if x.startswith("/") else (None, True)
         if rx and not natx and not any(_under(rx, r) for r in (*_CW, str(SCRATCH_REAL))):
             look.append(rx)
-    w = shutil.which("lumen", path=":".join(look)) if look else None
+    w = _which_safe("lumen", look)
     if w and not is_native(w):
         LUMEN_PROVENANCE.update({"source": "PATH", "path": w})
         return w

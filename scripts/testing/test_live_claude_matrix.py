@@ -174,7 +174,13 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     os.environ["PATH"] = SYN_NATIVE + "/bin:" + oldpath
     try:
         m2 = load(REAL_ROOT, home=td / "h0")
-        rc, out, _ = m2.sh(["sh", "-c", "env"])
+        try:  # round-2 F10: a scrubbing mutant makes the harness's own guard refuse this run; that is an assertion FAIL
+            rc, out, _ = m2.sh(["sh", "-c", "env"])
+            refused = None
+        except m2.D20Error as e:
+            rc, out, refused = None, "", e
+        check(f"m-6: the env run is launched, not refused by the harness's own guard (a native value or PATH entry reached the child env: {str(refused)[:90]})",
+              refused is None)
         check("m-6: child env drops CLAUDE_CODE_* / ANTHROPIC_* / unlisted keys", "CLAUDE_CODE_SESSION_ID" not in out and "ANTHROPIC_BASE_URL" not in out and "FOO_NATIVE_VAL" not in out)
         check("m-6: child env keeps an allowlisted LC_* key", "LC_ALL=C" in out)
         check("R-nativeval: an allowlisted key with a native-dir VALUE is dropped (and recorded by name)", "XDG_DATA_HOME" not in out and "XDG_DATA_HOME" in m2.ENV_DROPPED_NATIVE_VALUED)
@@ -432,7 +438,12 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     if m: done(m)
     m = load(REAL_ROOT, home=td / "h0")
     e = raises(lambda: m.sh(["sh", "-c", "touch relfile"], cwd=str(ncwd)))
-    check("P5: sh() with a child cwd inside a native dir is refused and writes nothing", e is not None and not (ncwd / "relfile").exists())
+    # round-2 F10: the GUARD must name the cwd channel; the jail refusing the native bind source behind it is a second
+    # layer and must not mask a guard that lost its cwd check (author mutant D-cwd survived once the jail refusal became
+    # a D20Refused)
+    ch = e.split("channel=", 1)[1].split(":", 1)[0].split(",") if e and "channel=" in e else []
+    check(f"P5: sh() with a child cwd inside a native dir is refused by the guard's cwd channel and writes nothing ({str(e)[:90]})",
+          e is not None and "cwd" in ch and not (ncwd / "relfile").exists())
     check("P5: sh() children run in the project root by default (explicit cwd)", m.sh(["sh", "-c", "pwd"])[1].strip() == str(m.PROJ)); done(m)
     # P6 (T7, changed): run-time indirection a string scan cannot see.  The native dir does not exist in the child's mount
     # namespace (the jail), so the touch cannot happen: the child sees nothing, the secret never leaks, and a failed

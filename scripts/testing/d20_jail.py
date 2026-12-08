@@ -95,13 +95,85 @@ def real_home() -> str:
     return pwd.getpwuid(os.getuid()).pw_dir
 
 
-def bwrap_path() -> str | None:
-    cand = os.environ.get("D20_BWRAP") or shutil.which("bwrap")
-    return cand if cand and os.access(cand, os.X_OK) else None
-
-
 def is_native_path(p: str) -> bool:
     return bool(NATIVE_DIR_RE.search(p))
+
+
+def walk_no_native(p: str, max_links: int = 40) -> str:
+    """os.path.realpath(p, strict=True) WITHOUT ever lstat-ing a path that names a native dir (round-2 class sweep of
+    F2/F3/F4): each component path is checked lexically BEFORE its lstat, and a symlink target is checked from
+    readlink alone, so a symlink into a native dir is refused without the kernel walking into it.  Raises JailError
+    when a component names a native dir, does not exist, or the link count exceeds max_links (a loop)."""
+    s = os.path.abspath(p)
+    todo = s.split("/")[1:]
+    done, links = "/", 0
+    while todo:
+        comp = todo.pop(0)
+        if comp in ("", "."):
+            continue
+        if comp == "..":
+            done = os.path.dirname(done)
+            continue
+        nxt = os.path.join(done, comp)
+        if is_native_path(nxt):
+            raise JailError(f"path names a native dir: {p} (at {nxt})")
+        try:
+            st = os.lstat(nxt)
+        except OSError as exc:
+            raise JailError(f"path not resolvable: {p}: {exc.strerror}") from exc
+        if stat.S_ISLNK(st.st_mode):
+            links += 1
+            if links > max_links:
+                raise JailError(f"path not resolvable: {p}: too many symbolic links")
+            tgt = os.readlink(nxt)
+            if is_native_path(tgt):
+                raise JailError(f"path resolves into a native dir: {p} (link {nxt} -> {tgt})")
+            if tgt.startswith("/"):
+                done = "/"
+            todo = tgt.split("/") + todo
+            continue
+        done = nxt
+    return done
+
+
+def _walk_or_none(p) -> str | None:
+    try:
+        return walk_no_native(str(p))
+    except JailError:
+        return None
+
+
+def _lexists_no_native(p: str) -> bool:
+    """os.path.lexists(p) whose parent is walked first: a parent that is (or passes through) a symlink into a native
+    dir answers False without the kernel walking into it."""
+    parent = _walk_or_none(os.path.dirname(p))
+    return parent is not None and os.path.lexists(os.path.join(parent, os.path.basename(p)))
+
+
+def _which_no_native(name: str) -> str | None:
+    """shutil.which(name) without following a candidate into a native dir (shutil.which stats the joined path first)."""
+    for d in os.environ.get("PATH", "").split(":"):
+        if not d.startswith("/"):
+            continue  # a relative PATH entry depends on the cwd: skipped
+        try:
+            r = walk_no_native(os.path.join(d, name))
+        except JailError:
+            continue
+        if os.path.isfile(r) and os.access(r, os.X_OK):
+            return r
+    return None
+
+
+def bwrap_path() -> str | None:
+    """D20_BWRAP when set (refused, never followed, when it resolves into a native dir), else the first bwrap on PATH."""
+    env = os.environ.get("D20_BWRAP")
+    if env:
+        try:
+            r = walk_no_native(env)
+        except JailError:
+            return None
+        return r if os.path.isfile(r) and os.access(r, os.X_OK) else None
+    return _which_no_native("bwrap")
 
 
 def seccomp_filter(machine: str | None = None) -> bytes:
@@ -191,9 +263,9 @@ def resolve_bind_source(src: Path) -> Path:
     if is_native_path(s):
         raise JailError(f"bind source names a native dir: {s}")
     try:
-        r = Path(os.path.realpath(s, strict=True))
-    except OSError as exc:
-        raise JailError(f"bind source not resolvable: {s}: {exc.strerror}") from exc
+        r = Path(walk_no_native(s))  # round-2 sweep: never lstat-s a native path (os.path.realpath would)
+    except JailError as exc:
+        raise JailError(f"bind source {exc}") from exc
     if is_native_path(str(r)):
         raise JailError(f"bind source resolves into a native dir: {s} -> {r}")
     why = _breadth_problem(r)
@@ -347,7 +419,7 @@ def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False) 
         if s == "/" or d == "/" or d == "/opt" or d.startswith(("/opt/", "/usr/", "/etc/")) or d in ("/usr", "/etc"):
             probs.append(f"read-write bind at {d}")
     for tb in tool_binds:
-        if (os.path.realpath(tb.src), tb.dest) not in ro:
+        if (_walk_or_none(tb.src), tb.dest) not in ro:  # walked: a native source is reported, never stat-ed
             probs.append(f"tool bind {tb.dest} is not --ro-bind {tb.src}")
     claude_binds = [(s, d) for s, d in rw + ro if d == REAL_CLAUDE_IN_JAIL]
     if real_claude_bound:
@@ -436,9 +508,9 @@ def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Pat
         chk.reasons += [f"argv: {p}" for p in check_argv(argv, tool_binds, real_claude is not None)]
         invisible = [str(x) for x in invisible]
         for i, x in enumerate(invisible):
-            if not os.path.isabs(x) or is_native_path(x) or not os.path.lexists(x):
+            if not os.path.isabs(x) or is_native_path(x) or not _lexists_no_native(x):
                 chk.reasons.append(f"invisible needle {i} is not an existing absolute host path: the probe cannot see")
-        scratch_r = Path(os.path.realpath(scratch))
+        scratch_r = Path(walk_no_native(str(scratch)))  # already accepted by resolve_bind_source in the build above
         tag = secrets.token_hex(8)
         host_needle = Path(real_home()) / f".d20needle.{tag}"
         scratch_needle = scratch_r / f".d20needle.{tag}"

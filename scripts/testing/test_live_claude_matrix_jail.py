@@ -2,7 +2,8 @@
 """test_live_claude_matrix_jail.py - the matrix harness launches every child through the D20 jail + kernel verifier.
 
 Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT_BOUNDARY.md):
-  J1  (T7, m5-4) a jail builder that returns no jail is BLIND, never a TypeError and never an unjailed launch;
+  J1  (T7, m5-4) a jail builder that returns no jail (or an argv not started by bwrap, J1c) is BLIND by the no-jail
+      check, never a TypeError and never an unjailed launch;
   J2  (T7, T10) a child runs inside the jail: cwd = project, the real HOME is invisible, HOME and CLAUDE_CONFIG_DIR
       point into the harness scratch, an ambient ANTHROPIC_* / native CLAUDE_CONFIG_DIR value never reaches the child,
       and the verifier read back at least one exec;
@@ -43,6 +44,12 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
       control: the same run without the real binary bound is clean.
   J22 (F1, HM19) the verifier is told the launcher (root_exec): a run in which bwrap could not exec the child (only the
       launcher ran) is BLIND, never clean; control: a child that ran and exited 7 is clean with rc 7.
+  J23 (F2/F3 class sweep, HM28) the import-time parent-PATH scan never stats a `claude` whose resolution names a native
+      dir (a symlink into a native-named dir): it is judged from readlink alone and counted as a native entry ahead of
+      any real claude (C1 then BLIND); control: a plain executable `claude` first on PATH is the real claude.
+  J24 (F2/F3 class sweep, HM29) the PATH lookups of strace (import time) and lumen never stat a candidate whose
+      resolution is native: a `strace` / `lumen` symlink into a native-named dir is skipped from readlink alone;
+      control: the real strace later on PATH is still found.
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
@@ -170,7 +177,10 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         orig = m.J.build_jail_argv
         m.J.build_jail_argv = lambda *a, **k: []
         name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
-        check("J1", f"a builder returning [] is BLIND (got {name}: {msg[:80]})", name == "D20Blind")
+        # round-2 F10 (layer isolation): the builder check (m5-4) must name itself; the structural check behind it also
+        # turns [] into BLIND, so without the reason the author mutant HM2 (m5-4 check dropped) survived
+        check("J1", f"a builder returning [] is BLIND by the no-jail check (got {name}: {msg[:80]})",
+              name == "D20Blind" and "returned no jail" in msg)
         check("J1", "nothing launched: no trace dir, no executed command", not trace_dirs(m) and not any(c["rc"] is not None for c in m.CMD_LOG))
         m.J.build_jail_argv = orig
         done(m)
@@ -182,6 +192,18 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         check("J1", f"J1b: a jail argv failing the structural check is BLIND (got {name}: {msg[:90]})",
               name == "D20Blind" and "unshare-pid" in msg)
         check("J1", "J1b: nothing launched", not any(c["rc"] is not None for c in m.CMD_LOG))
+        m.J.build_jail_argv = orig
+        done(m)
+        # J1c (round-2 F10): a builder whose argv passes every structural check but does not start with bwrap (here the
+        # inert /usr/bin/true) is BLIND before anything runs: only the m5-4 check sees argv[0]
+        m = load(proj, home)
+        orig = m.J.build_jail_argv
+        m.J.build_jail_argv = lambda *a, **k: ["/usr/bin/true", *orig(*a, **k)[1:]]
+        name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
+        check("J1", f"J1c: a jail argv not started by bwrap is BLIND (got {name}: {msg[:90]})",
+              name == "D20Blind" and "returned no jail" in msg)
+        check("J1", "J1c: nothing launched: no trace dir, no executed command",
+              not trace_dirs(m) and not any(c["rc"] is not None for c in m.CMD_LOG))
         m.J.build_jail_argv = orig
         done(m)
 
@@ -569,6 +591,57 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         name, msg = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", "exit 7"])))
         check("J22", f"control: a child that ran and failed is clean with its rc (got {name}, {got[:1]})", name is None and got and got[0][0] == 7)
         done(m)
+
+    if want("J23"):
+        nat_target = td / "j23n" / ".claude-claude3" / "bin" / "claude"   # synthetic native-named path; never created
+        put(td / "j23bin" / "keep", "")
+        (td / "j23bin" / "claude").symlink_to(nat_target)
+        ok_claude = put(td / "j23ok" / "claude", "#!/bin/sh\nexit 0\n", x=True)
+        saved_path = os.environ.get("PATH", "")
+        try:
+            os.environ["PATH"] = f"{td / 'j23bin'}:{td / 'j23ok'}:/usr/bin:/bin"
+            with Spy():
+                m = load(proj, home)
+            c = str(td / "j23bin" / "claude")
+            hits = [x for x in SEEN if x in (f"stat:{c}", f"open:{c}") or ".claude-claude3" in x]
+            check("J23", f"the parent-PATH scan never stats or opens a claude whose resolution is native ({hits[:3]})", not hits)
+            check("J23", "that claude is counted as a native entry ahead of any real claude (C1 then BLIND)",
+                  c in m.PARENT_PATH_NATIVE_BEFORE_CLAUDE)
+            done(m)
+            os.environ["PATH"] = f"{td / 'j23ok'}:{td / 'j23bin'}:/usr/bin:/bin"
+            m = load(proj, home)
+            check("J23", f"control: a plain executable claude first on PATH is the real claude (got {m.REAL_CLAUDE})",
+                  m.REAL_CLAUDE == str(ok_claude) and not m.PARENT_PATH_NATIVE_BEFORE_CLAUDE)
+            done(m)
+        finally:
+            os.environ["PATH"] = saved_path
+
+    if want("J24"):
+        jb = td / "j24bin"
+        put(jb / "keep", "")
+        for tool in ("strace", "lumen"):
+            (jb / tool).symlink_to(td / "j24n" / ".claude-claude4" / "bin" / tool)  # synthetic native-named, never created
+        saved_path, saved_lb = os.environ.get("PATH", ""), os.environ.pop("LUMEN_BIN", None)
+        try:
+            os.environ["PATH"] = f"{jb}:/usr/bin:/bin"
+            with Spy():
+                m = load(proj, home)
+            sc = str(jb / "strace")
+            hits = [x for x in SEEN if x in (f"stat:{sc}", f"open:{sc}") or ".claude-claude4" in x]
+            check("J24", f"the strace PATH lookup never stats a candidate whose resolution is native ({hits[:3]})", not hits)
+            check("J24", f"control: the real strace later on PATH is still found (got {m.STRACE})",
+                  bool(m.STRACE) and os.path.basename(m.STRACE) == "strace" and ".claude-claude4" not in os.path.realpath(m.STRACE))
+            lc = str(jb / "lumen")
+            with Spy():
+                lb = m._lumen_bin()
+            hits = [x for x in SEEN if x in (f"stat:{lc}", f"open:{lc}") or ".claude-claude4" in x]
+            check("J24", f"the lumen PATH lookup never stats a candidate whose resolution is native ({hits[:3]}, got {lb})",
+                  not hits and (lb is None or ".claude-claude4" not in lb))
+            done(m)
+        finally:
+            os.environ["PATH"] = saved_path
+            if saved_lb is not None:
+                os.environ["LUMEN_BIN"] = saved_lb
 
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME
