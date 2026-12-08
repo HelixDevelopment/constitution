@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T01:40:00Z |
+| Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -30,9 +30,13 @@ This wrapper removes the ambiguity.
 
 ## Prerequisites
 
-* a `lumen` binary — the newest plugin-cache copy
-  (`~/.claude*/plugins/cache/claude-plugins-official/lumen/*/bin/lumen-linux-amd64`), else `lumen` on
-  `PATH`, else `LUMEN_BIN`;
+* a `lumen` binary, resolved in this order: `LUMEN_BIN`; else the plugin-cache copy
+  (`~/.claude*/plugins/cache/claude-plugins-official/lumen/<version>/bin/lumen-linux-amd64`) with the
+  highest version, compared on the version directory name only (sorting whole paths ranks
+  `.claude-b/…/0.0.42` above `.claude-a/…/0.0.50`); else the first `lumen` on `PATH` that carries
+  ory/lumen's Go build-info line, because a different program named `lumen` exists on real hosts.
+  The result must be an executable regular file (a directory is refused with exit 4). The
+  plugin-cache copy is not identity-checked (see Edge cases);
 * the project must already be **indexed** (`lumen index <dir>`), with the embedding backend
   reachable (Ollama or LM Studio). An unindexed root is refused with exit 3 — serving an index-less
   root answers every query with nothing, which reads as "absent" (§11.4.273);
@@ -52,8 +56,10 @@ Resolution order (first candidate that is an INDEXED root wins; never a guess fr
 `--project` → `$LUMEN_MCP_PROJECT` → `$CLAUDE_PROJECT_DIR` → the superproject root of this script's
 location → this script's git toplevel → its two-levels-up parent → `$PWD`.
 
-Exit codes: `0` ok · `2` usage · `3` project/index not found · `4` no lumen binary · `5` a live
-`lumen index` writer targets the same collection.
+Exit codes: `0` ok · `2` usage · `3` project/index not found · `4` no usable lumen binary (unset,
+missing, a directory, not executable) or the sibling wrapper missing / not executable · `5` a live
+`lumen index` writer targets the same collection. After the serve `exec` the status is the
+wrapper's (`docs/scripts/lumen_stdio_eof_wrapper.md`).
 
 ## Edge cases
 
@@ -68,6 +74,8 @@ Exit codes: `0` ok · `2` usage · `3` project/index not found · `4` no lumen b
 * **A script-wrapped launcher** (`#!/usr/bin/env bash` → cmdline begins `env bash <path>/lumen`) is
   detected: the scan locates the `lumen` word anywhere in argv, not only at argv[0].
 * **`--dry-run`** prints one JSON verdict line plus the exec plan; it starts nothing.
+* **The plugin-cache binary is not identity-checked**: only the `PATH` fallback is. A file at the
+  plugin-cache path that is not ory/lumen would be served (tracked residual).
 
 ## Internal behaviour
 
@@ -88,6 +96,7 @@ The wrapper never runs `lumen index`. The operator owns the write path.
 
 ## Last verified
 
-2026-12-05 — `scripts/lumen/tests/test_lumen_mcp.sh`: 8/8 PASS (resolution from
-`$CLAUDE_PROJECT_DIR` and from the wrapper's own location, unindexed-root refusal, no false
-positive without a writer, refusal with a same-collection writer, dry-run plan).
+2026-12-08 — `scripts/lumen/tests/test_lumen_mcp.sh`: the gate cases (serve path, version choice,
+directory refusal, PATH identity check) and the live cases (resolution, refusals, writer guard,
+dry-run plan, a live stdin close through this entry point returning 0) pass; see the commit
+message for the exact output.

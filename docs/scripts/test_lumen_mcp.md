@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T02:20:00Z |
+| Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -35,17 +35,32 @@ the live-writer guard. The suite builds its own tiny Lumen index (one file) insi
 | T05b | a live same-collection `lumen index` writer causes a refusal (exit 5) |
 | T06 | the `--dry-run` plan names the exec + the resolved project |
 | T07a / T07b | a not-executable / missing `lumen_stdio_eof_wrapper.sh` makes `--dry-run` exit 4 |
+| T11 | live: a request whose stdin closes before the answer, sent through `lumen_mcp.sh` itself, exits 0 with 0 bytes on stdout (the EOF race, retried up to 40 times) |
+| T08a-e | gate-logic serve path (recording stub, fake `HOME`): the resolved binary runs, as `stdio`, under `lumen_stdio_eof_wrapper.sh`, the closing-EOF exit 1 maps to 0, served from the project directory |
+| T09 | gate-logic: the plugin-cache copy is chosen by version (0.0.50 over 0.0.42) |
+| T10 | gate-logic: `LUMEN_BIN` naming a directory -> exit 4 |
+| T12 | gate-logic: the `PATH` fallback skips a `lumen` that is not ory/lumen and takes the ory one |
+
+The gate-logic cases run first and need no embedder. They use stubs and a fake `HOME`, so they
+prove the entry point's decisions only (§11.4.289(C)(2)), never lumen itself.
 
 ## Prerequisites
 
-bash, python3, a `lumen` binary (`LUMEN_BIN` or `PATH`), and a working embedding backend. When the
-embedder cannot build the fixture index the suite prints a SKIP and exits 0 — never a PASS.
+bash, python3, an ory/lumen binary (`LUMEN_BIN`, identity-checked, or the first ory/lumen on
+`PATH`), and a working embedding backend for the live cases. Without a binary, or when the embedder
+cannot build the fixture index, the suite prints `SKIP reason=…` as its last line and exits 77 —
+never a PASS (exit 1 instead if a gate case failed).
 
 ## Usage
 
 ```bash
 bash scripts/lumen/tests/test_lumen_mcp.sh
+MCP_GATE_ONLY=1 bash scripts/lumen/tests/test_lumen_mcp.sh                       # gate cases only
+MCP_UNDER_TEST=/path/to/copy/lumen_mcp.sh bash scripts/lumen/tests/test_lumen_mcp.sh  # test a copy
 ```
+
+`MCP_UNDER_TEST` points at another `lumen_mcp.sh` (its directory must also hold
+`lumen_stdio_eof_wrapper.sh`); the wrapper's mutation check uses it for the `lumen_mcp.sh` mutants.
 
 ## Edge cases
 
@@ -64,4 +79,4 @@ bash scripts/lumen/tests/test_lumen_mcp.sh
 
 ## Last verified
 
-2026-12-05 — `cases=8 failed=0`.
+2026-12-08 — `cases=19 failed=0` (8 gate-logic, 11 live).

@@ -23,7 +23,10 @@
 #              $PWD. "Indexed" = the project appears in `lumen`'s own index registry (queried
 #              read-only from the index DBs, never by trusting a directory name).
 # Inputs       LUMEN_MCP_PROJECT   project root override
-#              LUMEN_BIN           lumen binary (default: newest plugin-cache copy, else `lumen` on PATH)
+#              LUMEN_BIN           lumen binary (default: the plugin-cache copy with the highest VERSION,
+#                                  compared on the version directory name, never on the whole path;
+#                                  else the first `lumen` on PATH that carries ory/lumen's Go build
+#                                  info, because a different program named `lumen` exists on real hosts)
 #              XDG_DATA_HOME       honoured unchanged, so the index used is exactly the caller's
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
 #              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary OR the sibling
@@ -53,18 +56,29 @@ while [ $# -gt 0 ]; do
         --project) [ $# -ge 2 ] || die 2 "--project needs a directory"; PROJECT="$2"; shift 2 ;;
         --project=*) PROJECT="${1#--project=}"; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n '2,36p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '2,39p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die 2 "refusing '$1': this entry point only serves MCP (indexing belongs to the operator's `lumen index`)" ;;
     esac
 done
 
-# ---- lumen binary: newest plugin-cache copy (the plugin's own layout), else PATH ------------------
-if [ -z "${LUMEN_BIN:-}" ]; then
-    LUMEN_BIN="$(ls -1d "$HOME"/.claude*/plugins/cache/claude-plugins-official/lumen/*/bin/lumen-linux-amd64 2>/dev/null | sort -V | tail -1)"
-fi
-[ -n "${LUMEN_BIN:-}" ] || LUMEN_BIN="$(command -v lumen 2>/dev/null)"
-[ -n "${LUMEN_BIN:-}" ] || die 4 "no lumen binary (install the lumen plugin, put it on PATH, or set LUMEN_BIN)"
-[ -x "$LUMEN_BIN" ] || die 4 "lumen binary not executable: $LUMEN_BIN"
+# ---- lumen binary: plugin-cache copy with the highest version, else an ory/lumen on PATH ----------
+newest_plugin_bin() { # sort on the VERSION directory name: sorting whole paths ranks .claude-b/0.0.42 over .claude-a/0.0.50
+    local p v
+    for p in "$HOME"/.claude*/plugins/cache/claude-plugins-official/lumen/*/bin/lumen-linux-amd64; do
+        [ -e "$p" ] || continue; v="${p%/bin/lumen-linux-amd64}"; printf '%s\t%s\n' "${v##*/}" "$p"
+    done | sort -t$'\t' -k1,1V | tail -1 | cut -f2-   # PLUGIN-PICK
+}
+path_ory_lumen() { # first `lumen` on PATH that carries ory/lumen's Go build info (module path line)
+    local c mark; mark="$(printf 'path\tgithub.com/ory/lumen')"
+    while IFS= read -r c; do
+        [ -f "$c" ] && LC_ALL=C grep -aqF -- "$mark" "$c" 2>/dev/null && { printf '%s\n' "$c"; return 0; }
+    done < <(type -ap lumen 2>/dev/null)
+    return 1
+}
+[ -n "${LUMEN_BIN:-}" ] || LUMEN_BIN="$(newest_plugin_bin)"
+[ -n "${LUMEN_BIN:-}" ] || LUMEN_BIN="$(path_ory_lumen)"
+[ -n "${LUMEN_BIN:-}" ] || die 4 "no lumen binary (install the lumen plugin, put ory/lumen on PATH, or set LUMEN_BIN)"
+[ -f "$LUMEN_BIN" ] && [ -x "$LUMEN_BIN" ] || die 4 "lumen binary is not an executable regular file: $LUMEN_BIN"
 [ -f "$HERE/lumen_stdio_eof_wrapper.sh" ] && [ -x "$HERE/lumen_stdio_eof_wrapper.sh" ] || die 4 "serve wrapper missing or not executable: $HERE/lumen_stdio_eof_wrapper.sh"
 
 # ---- which projects are actually indexed (read-only, from lumen's own registry) -------------------
