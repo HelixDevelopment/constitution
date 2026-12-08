@@ -445,6 +445,75 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="114305-review-round-5--2026-12-08-not-a-release-independent-review-no-go-fixed-structural-round">§11.4.305
+review round 5 — 2026-12-08 (not a release): independent review NO-GO
+fixed, structural round</h4>
+<ul>
+<li><strong>One register row per fix (B2):</strong> the fork register
+keeps one row per fix, not per fork; the rows of one fork pin share the
+dependency, the fork and the pinned commit (the PIN SET). A new fork
+commit carries every fix of the pin set (B)(6), and the return re-runs
+the reproduction and guard of EVERY row of the pin set (D)(3): RED for
+any row refuses the return, and the rows close together (D)(5). Before
+this, a return triggered by one fix could drop a second fix still
+missing from mainstream (4 unsafe returns in the enumeration of the
+round-3 text).</li>
+<li><strong>The <code>unreadable</code> end (B1):</strong> an
+<code>unreadable</code> contribution no longer holds the return; a
+tracked item owns its branch until the contribution ends. Clause (E)
+adds a declared unreadable window U and an escalation when the upstream
+is read back as gone; the decision may record the contribution
+<code>abandoned-unreadable</code>, after which its branch retires with
+every <code>+</code> commit kept in a verified bundle first (§9.2).
+Clause (F) lists <code>abandoned-unreadable</code> and
+<code>superseded</code> as states the project records, never reads back.
+The §11.4.288 amendment note counts <code>abandoned-unreadable</code> as
+an end and recomputes the contribution base at retirement, after a
+fetch.</li>
+<li><strong>Follow-up and expiry (B3, B4):</strong> a RED re-run on an
+<code>upstream-merged</code> row opens a follow-up contribution on the
+same row (§11.4.214); every register row carries an expiry from
+<code>forked</code> on, and a fork retired before any pin has its fix
+commits bundled first.</li>
+<li><strong>Reviewed-digest lock (B5, structural, §11.4.250 /
+§11.4.276(E)(2)):</strong> the propagation engine gained a step that
+compares the sha256 of the §11.4.305 canonical block, the compact block
+and the two 2026-12-07 amendment-note lines with the digests in the new
+data pack <code>scripts/gates/covenant_reviewed_digests.tsv</code>; any
+change FAILs the gate until a new digest is recorded after a new review.
+The digests in this change were recorded by the author of the text,
+before any review, and their review field says so. Paired test
+<code>covenant_reviewed_digests_mutation_test.sh</code> (30 cases: a
+baseline, the ten round-4 reviewer mutations NM1 to NM10 adopted
+verbatim, a §11.4.302-note edit, three no-false-refusal cases, five
+missing-or-malformed-pack cases, an engine mutant, one case plus a
+row-deleted twin per locked body, and a check that the tracked files are
+untouched). RED first: 27 of 30 cases failed on the tree of
+<code>4403d5b2</code>. The pinned-literal pack grew from 23 to 50 rows;
+its test now covers 144 gate cases.</li>
+<li><strong>Wording (B6, B7):</strong> the compact clause (G) no longer
+says more than the canonical one; the deferral contracts OWED-GATE-209
+to 212 match the round-5 text; clause (E) says which decisions close a
+row; the round-3 QA README carries a dated erratum (its "0 live cells
+FAIL" held only for the one-fix model). The (D)(1) INTERPRETATION is
+still owed to the operator: tracked as CON-679.</li>
+<li><strong>Spotted, tracked, not fixed here (§11.4.302):</strong>
+CON-651 reopened as a recurrence (the configured
+<code>sync_command</code> again drops the summaries' §11.4.44 header);
+CON-680 new (the export never bumps the table-form header of
+<code>docs/Issues.md</code> and <code>docs/Fixed.md</code>).</li>
+<li><strong>Evidence:</strong>
+<code>docs/qa/anchor_305_round5_2026-12-07/</code> — the round-5
+enumeration (<code>enum_paths_r5.py</code>, three model variants and
+three drop-rule controls) is GREEN on the round-5 text and RED on the
+round-3 text (27 trapped cells with a permanently unreadable
+contribution, 3 with a fix abandoned before any pin, 4 unsafe multi-fix
+returns).</li>
+<li><strong>Index count corrected:</strong>
+<code>docs/qa/README.md</code> stated 332 documents; the tree of
+<code>4403d5b2</code> held 361 (362 with this change).</li>
+</ul>
+<h4
 id="114305-review-round-3--2026-12-07-not-a-release-independent-review-no-go-fixed">§11.4.305
 review round 3 — 2026-12-07 (not a release): independent review NO-GO
 fixed</h4>

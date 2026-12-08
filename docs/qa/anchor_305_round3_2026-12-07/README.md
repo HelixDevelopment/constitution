@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T23:30:00Z |
+| Last modified | 2026-12-08T05:26:55Z |
 | Status | active |
 
 Captured evidence for the fix of the round-3 independent review of §11.4.305 (findings A1 and A6, and the
@@ -19,6 +19,7 @@ directory; paths of the machine they ran on are replaced by `<worktree>`, `<scra
 - [The retirement test of the §11.4.288 amendment note](#the-retirement-test-of-the-11-4-288-amendment-note)
 - [Clause-assertion test runs](#clause-assertion-test-runs)
 - [Honest boundary](#honest-boundary)
+- [Erratum (2026-12-08)](#erratum-2026-12-08)
 
 ## What was enumerated
 
@@ -91,3 +92,21 @@ state names to `Constitution.md`, but the events and the retirement rules are a 
 the model gets wrong is not caught here; that stays the independent review's job (§11.4.142). World events are
 modelled optimistically (an upstream may act at any time), so "no trap" means a way out exists, not that it
 will be taken.
+
+## Erratum (2026-12-08)
+
+The result "0 live cells FAIL" in the table above holds only for the model `enum_paths.py` encodes: one fix per
+fork and an `unreadable` read-back that always clears. The round-4 independent review (finding B7g) showed that
+this README presented it as a property of the round-3 text without that limit. The round-5 instrument
+(`../anchor_305_round5_2026-12-07/enum_paths_r5.py`), run in its round-3 mode on the round-3 text of commit
+`4403d5b2`, finds:
+
+| Variant | File | Result |
+| --- | --- | --- |
+| none (one fix per fork, `unreadable` clears) | `../anchor_305_round5_2026-12-07/red_r3.txt` | exit 1: 0 live cells FAIL, but 4 unsafe multi-fix returns (a return that drops a fix still missing from mainstream) |
+| `permanent-unreadable+branch-must-end` | `../anchor_305_round5_2026-12-07/red_r3_permanent-unreadable+branch-must-end.txt` | exit 1: 27 live cells FAIL, 4 unsafe multi-fix returns |
+| `fix-abandoned-before-pin` | `../anchor_305_round5_2026-12-07/red_r3_fix-abandoned-before-pin.txt` | exit 1: 3 live cells FAIL (a `forked` row with no expiry), 4 unsafe multi-fix returns |
+
+The round-3 text therefore had traps and an unsafe return that this directory's run did not model. The fix is
+the round-5 text; its evidence is in `../anchor_305_round5_2026-12-07/README.md`. The files of this directory
+are unchanged.

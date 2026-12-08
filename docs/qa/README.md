@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 18
-**Last modified:** 2026-12-07T23:30:00Z
+**Revision:** 19
+**Last modified:** 2026-12-08T05:26:55Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,12 +10,12 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**332 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 104 are such README.md
-files, leaving 228 content documents. Re-measured after the `live_power_v74.0/` addition (CON-694,
-which added 8 `.md` files); the 324 previously stated here measured 324 against the HEAD tree at
-`52248269f22d` and 100 README.md files — that README-count was itself 3 low, corrected to 104 here
-against the same rule.)
+**362 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 120 are such README.md
+files, leaving 242 content documents. Re-measured 2026-12-08 with the `anchor_305_round5_2026-12-07/`
+addition (one `README.md`): the tree of commit `4403d5b2` already held 361 `.md` files and 119 README.md
+files, so the 332 / 104 previously stated here were stale by 29 / 15 before this change; control needles of the
+measurement: a known file counted 1, a fabricated name counted 0.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
 - [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
@@ -34,6 +34,10 @@ against the same rule.)
 ## `anchor_305_round3_2026-12-07/`
 
 - [§11.4.305 round 3 — lifecycle path inventory and the contribution-branch retirement test](anchor_305_round3_2026-12-07/README.md)
+
+## `anchor_305_round5_2026-12-07/`
+
+- [§11.4.305 round 5 — structural fix: one register row per fix, the unreadable end, an expiry for every row, and a reviewed-digest lock](anchor_305_round5_2026-12-07/README.md)
 
 ## `bug-audit-2026-12-03/`
 

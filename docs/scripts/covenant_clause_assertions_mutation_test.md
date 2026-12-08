@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T23:30:00Z |
+| Last modified | 2026-12-08T05:26:55Z |
 | Status | active |
 
 ## Table of contents
@@ -77,8 +77,24 @@ The round-3 review (2026-12-07) added two more groups:
 | ROW-n-...-DELETED | the same mutation with that one row deleted from the sandbox data pack | exit 0, `CLAUSE-LITERALS-PRESENT`: the row is load-bearing on its own |
 | ROWS-COVERED | every data-pack row of §11.4.305 has at least one ROW case | all rows covered |
 
-With 23 rows (10 of scope `both`) there are 33 ROW cases and 33 DELETED twins: 85 gate cases in all, plus
-the ROWS-COVERED and UNTOUCHED checks of the test itself.
+Round 5 (2026-12-08) added one more group and completed the data pack:
+
+| Case | What it does | Expected |
+| --- | --- | --- |
+| NM1 to NM8 (no NM4) | the round-4 reviewer's mutations that touch the §11.4.305 block, adopted verbatim: the compact "never a silent permanent fork" removed, the CLA given to an agent, RED made not to refuse the return, the return basis put back into the lifecycle list, `third_party: true` and the Terms third-party rule inverted, the bundle-before-delete sentence deleted, §11.4.302(E) made to bind the fork | exit 1, `CLAUSE-DIVERGENT` |
+
+NM4, NM9 and NM10 edit the §11.4.288 amendment note, which lies outside the §11.4.305 block; the pinned-literal
+layer cannot see them by design, and the reviewed-digest lock catches them (see
+`covenant_reviewed_digests_mutation_test.md`). Since round 5 the sandbox copies the digest pack WITHOUT its
+§11.4.305 rows, so every case here measures the pinned-literal layer alone, not the digest lock.
+
+The round-5 data pack also replaced the row `third_party: true` (scope `both`), which either of two canonical
+occurrences satisfied, with two longer rows, and added a canonical row with the whole lifecycle list, because
+the forbid row of clause (F) blocks the return basis only in its old slash-joined position.
+
+With 50 rows (9 of scope `both`) there are 59 ROW cases and 59 DELETED twins: 144 gate cases in all
+(C0 to C10, RM1 to RM8, seven NM cases and 118 ROW cases), plus the ROWS-COVERED and UNTOUCHED checks of the
+test itself.
 
 RED first, measured on 2026-12-07:
 
@@ -87,6 +103,9 @@ RED first, measured on 2026-12-07:
 - Against the engine, data pack (8 rows) and text of commit `c5242a16`: 24 cases failed. They were C0 and C4
   (the old verdict word), RM1 to RM6 and RM8 (the reviewer's mutations survived), and the 15 DELETED twins
   of the 8 rows then in the pack (the old verdict word).
+- Round 5, against the text and data pack of commit `4403d5b2`: the seven NM cases failed (the reviewer's
+  mutations survived the literal layer) and every other case was as expected
+  (`docs/qa/anchor_305_round5_2026-12-07/red_clause_test_nm_head.txt`).
 - The round-2 note in this file ("every case except C7 failed") referred to the 11 cases C0 to C10. The
   round-3 reviewer measured it as 10 of 11; the test header had listed 7 and the round-2 commit message said
   9 of 10. All three counts are superseded by the two measurements above.
@@ -134,7 +153,8 @@ vendor it as `constitution/`; a consumer vendoring it under another path is not 
 - `scripts/gates/covenant_clause_assertions.tsv` — the pinned literals.
 - `scripts/gates/cm_covenant_114_305_propagation.sh` — the gate with rows today.
 - `scripts/gates/covenant_propagation_engine_compact_mutation_test.sh` — the engine's other self-test.
+- `scripts/gates/covenant_reviewed_digests_mutation_test.sh` — the paired test of the reviewed-digest lock.
 
 ## Last verified
 
-2026-12-07 (round 3): all 85 gate cases, ROWS-COVERED (23 of 23 rows) and the untouched check passed (exit 0) on the review worktree.
+2026-12-08 (round 5): all 144 gate cases, ROWS-COVERED (50 of 50 rows) and the untouched check passed (exit 0) on the round-5 worktree (`docs/qa/anchor_305_round5_2026-12-07/green_clause_test.txt`).

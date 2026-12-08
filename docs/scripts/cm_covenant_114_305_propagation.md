@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T23:30:00Z |
+| Last modified | 2026-12-08T05:26:55Z |
 | Status | active |
 
 ## Table of contents
@@ -46,12 +46,12 @@ this file** — `covenant_propagation_wrappers_generate.sh --check` will fail yo
 The block check above proves the four carrier blocks equal EACH OTHER; it cannot see a compact text that
 contradicts the canonical `Constitution.md` block. The independent review of §11.4.305 found exactly that in
 clauses (A) and (D) while this gate was green. The engine therefore also reads the data pack
-`scripts/gates/covenant_clause_assertions.tsv` (format in its header): for §11.4.305 it pins 23 literals
-(Terms and clauses (A), (C), (D), (F), (G), (H), (I), since the round-3 review of 2026-12-07), each one a phrase that MUST appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact
+`scripts/gates/covenant_clause_assertions.tsv` (format in its header): for §11.4.305 it pins 50 literals
+(Terms and clauses (A), (C), (D), (E), (F), (G), (H), (I), since the round-5 fix of 2026-12-08), each one a phrase that MUST appear (require) or MUST NOT appear (forbid) in the canonical block, in every compact
 carrier block, or both. Matching is a fixed-string containment test, never a pattern; a control needle
 (the anchor token must be seen in every text, a fabricated literal must not) runs first.
 
-- On success the gate prints `CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), …` (also
+- On success the gate prints `CLAUSE-LITERALS-PRESENT §11.4.305 — 50 pinned literal(s), 146 check(s), …` (also
   under `--quiet`). The verdict says only that the pinned phrases are present or absent as required, never
   that the compact text means the same as the canonical text (it was named `CLAUSE-CONSISTENT` until
   2026-12-07, which claimed more than the step proves).
@@ -65,6 +65,26 @@ carrier block, or both. Matching is a fixed-string containment test, never a pat
   constitution under another path is not covered by this step (honest gap, §11.4.6).
 - Semantic equivalence of two different texts is not decidable (§11.4.227(C)); the step proves only the
   pinned phrases. A contradiction phrased with none of them passes it, and review stays the check for that.
+
+### Reviewed-digest lock (added 2026-12-08, round 5)
+
+Rounds 2 to 4 of the review each found a meaning change that neither the block check nor the pinned literals
+saw. Since round 5 the engine also reads `scripts/gates/covenant_reviewed_digests.tsv` (format in its header)
+and compares the sha256 of every locked body with the recorded digest. For §11.4.305 four bodies are locked:
+the canonical block, the compact carrier block, and the two amendment-note lines of 2026-12-07 (in §11.4.288 and
+§11.4.302), each checked in `Constitution.md` and in every carrier.
+
+- On success the gate prints `REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: …`
+  with the review field of the first row.
+- A changed body prints `REVIEWED-DIGEST-MISMATCH §11.4.305 <body> <file> — recorded …, computed …` and the gate
+  exits 1. Record a new digest only after a new independent review (§11.4.142, §11.4.209).
+- An absent pack in the canon repository, an unreadable pack, a malformed or duplicated row of any anchor, or a
+  canonical block that is absent or duplicated makes the gate BLIND (exit 2). A hash self-test (the sha256 of
+  `abc`) runs before any digest is believed.
+- Any other root (a consumer that vendors the canon, a test fixture) prints `REVIEWED-DIGESTS-NOT-APPLICABLE`
+  and adds no verdict.
+- The lock proves the text is the one recorded, not that it is right. Paired test:
+  `covenant_reviewed_digests_mutation_test.sh` (companion `covenant_reviewed_digests_mutation_test.md`).
 
 ## Prerequisites
 
@@ -151,4 +171,7 @@ in `Constitution.md`; engine read at `scripts/gates/lib/covenant_propagation_eng
 clause-assertion section added by hand; the gate run on the review worktree printed `CLAUSE-CONSISTENT` (the
 verdict's name at the time) and exit 0, and on an export of commit `31c5cb2c` printed 33 CLAUSE-DIVERGENT lines
 and exit 1. Round 3, 2026-12-07: 23 pinned literals; the gate on the review worktree printed
-`CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s)` and exit 0.
+`CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s)` and exit 0. Round 5, 2026-12-08:
+reviewed-digest section added by hand; the gate on the round-5 worktree printed
+`CLAUSE-LITERALS-PRESENT §11.4.305 — 50 pinned literal(s), 146 check(s)` and `REVIEWED-DIGESTS-MATCH §11.4.305 —
+4 locked bod(ies), 15 file check(s)` and exit 0.

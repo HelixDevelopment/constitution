@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 30 |
+| Revision | 31 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-07T19:54:51Z |
+| Last modified | 2026-12-08T05:26:56Z |
 | Status | active |
 
 ## Table of contents
@@ -1289,28 +1289,28 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
 
 ### §11.4.305 upstream fork-fix-contribute-return (registered 2026-12-07)
 
-Moved here on 2026-12-07 from the v74 / P4 list further down, which covers the 19 anchors of that wave and not §11.4.305; contract of OWED-GATE-210 amended and OWED-GATE-212 added after the independent review of §11.4.305; contracts of OWED-GATE-210, -211 and -212 aligned with the canonical gate paragraph after the round-3 review (2026-12-07).
+Moved here on 2026-12-07 from the v74 / P4 list further down, which covers the 19 anchors of that wave and not §11.4.305; contract of OWED-GATE-210 amended and OWED-GATE-212 added after the independent review of §11.4.305; contracts of OWED-GATE-210, -211 and -212 aligned with the canonical gate paragraph after the round-3 review (2026-12-07); contracts of all four aligned again on 2026-12-08 with the round-5 text (one register row per fix and the pin set, an expiry for every row from `forked` on, the unreadable window and `abandoned-unreadable`).
 
 - **OWED-GATE-209** — `CM-UPSTREAM-FORK-REGISTER-COMPLETE`
-  - **Must assert:** (per §11.4.305(B)/(E)/(F)) every dependency reference that points at a fork has a fork-register row carrying every §11.4.305(F) field and an unexpired expiry, and a §11.4.270 existence-verdict row at the pin
+  - **Must assert:** (per §11.4.305(B)/(E)/(F)) every dependency reference that points at a fork has a fork-register row for every fix the pin carries (one row per fix), each carrying every §11.4.305(F) field, and a §11.4.270 existence-verdict row at the pin; every register row, `forked` included, has an unexpired expiry or a §11.4.305(E) decision
   - **Blocked on:** the fork register, the pin mechanisms and the expiry windows are consuming-project DATA (§11.4.35); this governance repo pins no dependency to a fork, so there is no register to read
   - **Golden-FALSE:** a project with no fork pins
-  - **Paired §1.1 mutation:** a fork pin with no register row, a row missing a field, or a row past its expiry; the gate MUST FAIL
+  - **Paired §1.1 mutation:** a fork pin with no register row, a pin carrying two fixes with a row for only one, a row missing a field, or a row (`forked` included) past its expiry with no decision; the gate MUST FAIL
 
 - **OWED-GATE-210** — `CM-UPSTREAM-FORK-RETURN-PROVEN`
-  - **Must assert:** (per §11.4.305(D)) a row closed `returned-to-mainstream` cites, as its DECIDING evidence, a GREEN re-run of the original §11.4.292(E) reproduction and of the §11.4.135 guard on the mainstream pin; the platform merge state, `git merge-base --is-ancestor` and `git cherry` are recorded as supporting signals only; the return basis is `our-change-merged` or `fixed-upstream-differently` (GREEN with a failing ancestry check; a return basis, never a lifecycle state); a RED re-run keeps the row `fork-pinned`; a row closed while its upstream contribution still reads `open`, `review-open`, `patch-posted`, `changes-requested` or `stale` fails (it is withdrawn and read back `closed-unmerged` first); a row whose candidate mainstream ref is GREEN but is still `fork-pinned` past the declared window fails
+  - **Must assert:** (per §11.4.305(D)) a row closed `returned-to-mainstream` cites, as its DECIDING evidence, a GREEN re-run of the original §11.4.292(E) reproduction and of the §11.4.135 guard on the mainstream pin; the platform merge state, `git merge-base --is-ancestor` and `git cherry` are recorded as supporting signals only; the return basis is `our-change-merged` or `fixed-upstream-differently` (GREEN with a failing ancestry check; a return basis, never a lifecycle state); a RED re-run for any row of the pin set keeps the pin on the fork; a row closed while its upstream contribution still reads `open`, `review-open`, `patch-posted`, `changes-requested` or `stale` fails (it is withdrawn and read back `closed-unmerged` first); a return decided on the re-run of one row of a pin set that carries more than one fix fails; a pin whose candidate mainstream ref re-runs GREEN for every row of its pin set but that is still on the fork past its expiry fails
   - **Blocked on:** needs a live hosting-platform read-back and a real fork pin, neither present in this governance repo
   - **Golden-FALSE:** a row still `fork-pinned` with its upstream contribution open; a row closed `returned-to-mainstream` with return basis `fixed-upstream-differently`, a GREEN re-run, a failing ancestry check and its withdrawn contribution read back `closed-unmerged`
   - **Paired §1.1 mutation:** closing a row on an ancestry check alone, without the re-run evidence, or closing it while its contribution still reads open; the gate MUST FAIL
 
 - **OWED-GATE-211** — `CM-UPSTREAM-FORK-NO-SILENT-PERMANENT`
-  - **Must assert:** (per §11.4.305(E)) a fork pin past its expiry, or whose upstream contribution reads `closed-unmerged` or `stale` with no §11.4.305(D) return, carries a recorded operator decision naming one of the four §11.4.305(E) outcomes and what happens to a still-open contribution (withdrawn, or kept open under a tracked item that owns the contribution branch); a project with fork pins declares its expiry and stale windows
+  - **Must assert:** (per §11.4.305(E)) a register row past its expiry (`forked` included), or whose upstream contribution reads `closed-unmerged` or `stale` with no §11.4.305(D) return, or has been read back `unreadable` past the declared unreadable window, carries a recorded operator decision naming one of the four §11.4.305(E) outcomes and what happens to a still-open or `unreadable` contribution (withdrawn and read back `closed-unmerged`; recorded `abandoned-unreadable`, its branch retiring after its `+` commits are bundled; or kept open under a tracked item that owns the contribution branch); a project with register rows declares its expiry, stale and unreadable windows
   - **Blocked on:** the register, the windows and the decision records are consuming-project DATA; this repo has no fork pin
   - **Golden-FALSE:** an unexpired fork pin with an open contribution; a contribution `closed-unmerged` because upstream fixed the defect another way, whose row returned to mainstream under §11.4.305(D) with a GREEN re-run and no decision
-  - **Paired §1.1 mutation:** an expiry passing with no decision record, or the declared windows deleted; the gate MUST FAIL
+  - **Paired §1.1 mutation:** an expiry passing with no decision record (a row still `forked` included), a contribution `unreadable` past the window with no decision, or the declared windows deleted; the gate MUST FAIL
 
 - **OWED-GATE-212** — `CM-UPSTREAM-CONTRIBUTION-READBACK`
-  - **Must assert:** (per §11.4.305(B)/(C)/(F) and the §11.4.302(E) amendment note of 2026-12-07) every contribution branch in a fork, and every register row whose recorded contribution state is `open`, `review-open`, `patch-posted` or `changes-requested`, names a contribution URL on the declared channel (`fork-pull-request`, `review-ref` or `mailing-list-patch`) and is read back from the hosting platform or list archive within the declared cadence; a contribution branch whose contribution cannot be read back, or reads `merged` or `closed-unmerged` while the row's recorded contribution state is still one of those four, fails; an unreadable read-back is recorded `unreadable`, never `merged`; a row in lifecycle state `upstream-pr-prepared` (no contribution opened yet) appears in the latest §11.4.97 progress report
+  - **Must assert:** (per §11.4.305(B)/(C)/(F) and the §11.4.302(E) amendment note of 2026-12-07) every contribution branch in a fork, and every register row whose recorded contribution state is `open`, `review-open`, `patch-posted` or `changes-requested`, names a contribution URL on the declared channel (`fork-pull-request`, `review-ref` or `mailing-list-patch`) and is read back from the hosting platform or list archive within the declared cadence; a contribution branch whose contribution has been read back `unreadable` past the declared unreadable window with no §11.4.305(E) decision recording it `abandoned-unreadable`, or reads `merged` or `closed-unmerged` while the row's recorded contribution state is still one of those four, fails; an unreadable read-back is recorded `unreadable`, never `merged`; a row in lifecycle state `upstream-pr-prepared` (no contribution opened yet) appears in the latest §11.4.97 progress report
   - **Blocked on:** the read-back needs the upstream hosting platform or list archive and the declared contribution account, which are consuming-project DATA (§11.4.35); this governance repo has no fork and no contribution. Until it lands, a contribution branch run through `scripts/sync/verify_unmerged_have_prs.sh` on a fork is recorded with the instrument's existing `--exempt` row, which is a recorded disposition, not this read-back
   - **Golden-FALSE:** a project with no fork pins; a row whose read-back is fresh and matches
   - **Paired §1.1 mutation:** a row recording `merged` while the read-back says open or is unreadable; the gate MUST FAIL

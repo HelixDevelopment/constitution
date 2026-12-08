@@ -1,0 +1,27 @@
+# covenant_reviewed_digests.tsv — DATA PACK: reviewed-digest lock of governance text (CM-COVENANT-114-<N>-PROPAGATION)
+#
+# The propagation engine (lib/covenant_propagation_engine.sh, function _cpe_reviewed_digests) hashes every LOCKED
+# BODY listed here and FAILs the anchor's propagation gate when a body differs from its recorded sha256. It exists
+# because rounds 2 to 4 of the independent review of §11.4.305 each found the text changed in meaning while every
+# gate stayed green: lockstep compares the carriers with each other, and the pinned literals of
+# covenant_clause_assertions.tsv guard only the sentences that carry a pinned phrase.
+#
+# Format (tab-separated, exactly five fields):
+#   <anchor>\t<body>\t<locator>\t<sha256>\t<review>
+#     anchor   the anchor number, e.g. 11.4.305
+#     body     canonical-block | compact-block | note
+#                canonical-block  the anchor's block in Constitution.md
+#                compact-block    the anchor's block in every carrier (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md)
+#                note             the one line, in Constitution.md and in every carrier, that starts with the locator
+#     locator  '-' for the two block kinds; the note line's leading literal for a note
+#     sha256   64 lower-case hex digits of the body (as printed by the gate on a mismatch)
+#     review   who recorded the digest and when, and which review it reflects (free text, never empty)
+# Lines beginning with '#' and blank lines are ignored. A malformed or duplicated row of ANY anchor makes every
+# CM-COVENANT-114-<N>-PROPAGATION gate BLIND (exit 2). The lock applies only in the canon repository itself; an absent
+# pack there is BLIND, never "no lock". Changing a locked body is legal only together with a new digest recorded
+# after a new independent review (§11.4.142, §11.4.209); the review field must say which. The lock proves the text is
+# the one recorded, not that it is right (§11.4.6). Paired test: covenant_reviewed_digests_mutation_test.sh.
+11.4.305	canonical-block	-	e26c5543d46dd055048e1120d0e3923ada1d1fc1b9a8eb28ad788e66efffa372	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+11.4.305	compact-block	-	4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 forks and upstream contribution branches).**	a3489ead0a8b742d45f1ca1818f632662eea9db7f9f2d1f845fb42028fd7a22f	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 upstream contributions).**	119ebed572885e179e1e8334ff0e30d5198b80d7a6d4db4358c3487bc7abb4cc	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it

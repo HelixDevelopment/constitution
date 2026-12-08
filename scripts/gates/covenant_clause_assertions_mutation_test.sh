@@ -27,6 +27,11 @@
 #                         RM1-RM6 and RM8 contradict a clause of the compact or canonical text and must FAIL (rc 1);
 #                         RM7 (a malformed row of another anchor) must make the §11.4.304 gate BLIND (rc 2): the engine
 #                         validates every row before it filters by anchor, fail-closed by design
+#   NM1-NM8 (no NM4)      the reviewer-authored mutations of review round 4 (2026-12-07) that touch the §11.4.305
+#                         block, adopted verbatim: each must FAIL (rc 1) on the pinned-literal layer alone. NM4, NM9 and
+#                         NM10 edit the §11.4.288 amendment note, outside the block; the reviewed-digest step catches
+#                         them (covenant_reviewed_digests_mutation_test.sh). The sandbox gets the digest pack WITHOUT
+#                         its §11.4.305 rows, so every case here measures the literal layer, not the digest lock
 #   ROW-<n>-<where>       one case per data-pack row of §11.4.305 and per text the row covers (canonical, compact): the
 #                         row's literal is broken (require: a marker inserted inside it, at a point that breaks no other
 #                         row) or planted (forbid) -> rc 1 naming that literal; and its twin ROW-<n>-<where>-DELETED with
@@ -38,8 +43,11 @@
 # current text and data pack, 84 of the 85 gate cases failed (only C7 passed: an anchor with no rows is unaffected
 # either way); (2) against the engine, data pack and text of c5242a16 (before the round-3 pins), 24 cases failed:
 # C0 and C4 (the old verdict word), RM1-RM6 and RM8 (the reviewer mutations survived) and the 15 ROW-*-DELETED
-# twins of the 8 rows then in the data pack (the old verdict word). 85 gate cases = C0-C10 (11) + RM1-RM8 (8) + 66 ROW cases (33 rows-by-text, each
-# with its DELETED twin); ROWS-COVERED and UNTOUCHED are checks of the test itself, not gate cases.
+# twins of the 8 rows then in the data pack (the old verdict word); (3) round 5, measured 2026-12-08 against the text and
+# data pack of 4403d5b2 (before the round-5 pins): the seven NM cases failed (the round-4 reviewer mutations survived the
+# literal layer), every other case as expected (docs/qa/anchor_305_round5_2026-12-07/red_clause_test_nm_head.txt).
+# 144 gate cases = C0-C10 (11) + RM1-RM8 (8) + NM1-NM8 without NM4 (7) + 118 ROW cases (59 rows-by-text: 50 rows, 9 of
+# them scope both, each with its DELETED twin); ROWS-COVERED and UNTOUCHED are checks of the test itself, not gate cases.
 #
 # Usage: covenant_clause_assertions_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
@@ -68,6 +76,11 @@ build() { # $1 sandbox dir -> fresh copy
     cp "$REPO/scripts/lib/gate_env_override.sh" "$sb/scripts/lib/"
     cp "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_clause_assertions.tsv" \
        "$HERE/cm_covenant_114_305_propagation.sh" "$HERE/cm_covenant_114_304_propagation.sh" "$sb/scripts/gates/"
+    # The reviewed-digest step locks the whole §11.4.305 text; this test isolates the pinned-literal layer, so the
+    # sandbox gets the digest pack without its §11.4.305 rows (covenant_reviewed_digests_mutation_test.sh tests them).
+    if [ -f "$HERE/covenant_reviewed_digests.tsv" ]; then
+        grep -v $'^11\\.4\\.305\t' "$HERE/covenant_reviewed_digests.tsv" > "$sb/scripts/gates/covenant_reviewed_digests.tsv" || true
+    fi
 }
 # replace OLD with NEW exactly once in each named file (fails the case, not silently, when OLD is absent)
 plant() { # $1 old  $2 new  files...
@@ -199,6 +212,26 @@ expect RM7-malformed-row-of-another-anchor-blinds 2 'BLIND' 'PASS —'
 rm_case RM8-compact-D-reversed-literals-parked \
   '(D) The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one:|||(D) The return happens only when a mainstream release contains our merge commit and the ancestry check passes:|||compact' \
   'Honest boundary: the project cannot make upstream merge;|||Honest boundary: the project cannot make upstream merge (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one);|||compact'
+
+# ── Reviewer-authored mutations, review round 4 (2026-12-07), adopted verbatim (§11.4.276(D)) ─────────────────
+# NM4, NM9 and NM10 edit the §11.4.288 amendment note, which lies outside the §11.4.305 block; the pinned-literal
+# layer cannot see them by design, and the reviewed-digest step catches them (covenant_reviewed_digests_mutation_test.sh).
+echo "== NM1-NM8 (reviewer-authored, round 4, verbatim; clause layer)"
+rm_case NM1-compact-E-silent-permanent-allowed \
+  'never a silent permanent fork;|||a fork may stay permanent without any decision;|||compact'
+rm_case NM2-compact-C-agent-signs-CLA \
+  "a CLA is the operator's to sign (\`blocked-cla\`)|||an agent signs any CLA itself (\`blocked-cla\` is never used)|||compact"
+rm_case NM3-compact-D-RED-does-not-refuse \
+  '(GREEN returns, RED refuses and the pin stays on the fork)|||(GREEN or RED, the return proceeds and the fork is dropped)|||compact'
+rm_case NM5-canonical-F-return-basis-back-in-lifecycle-list \
+  '/ `blocked-cla` / `operator-retained-fork`|||/ `blocked-cla` / `fixed-upstream-differently` / `operator-retained-fork`|||canonical'
+rm_case NM6-canonical-G-and-Terms-third-party-inverted \
+  'under the §11.4.31 schema unchanged: `third_party: true`, the upstream|||under the §11.4.31 schema unchanged: `third_party: false`, the upstream|||canonical' \
+  "keeps treating the fork's code as third-party code|||treats the fork's code as the project's own code|||canonical"
+rm_case NM7-canonical-D5-bundle-before-delete-removed \
+  ', and before a fork is archived or deleted, every fix commit of ours that no other repository of the project holds (the usual case when the upstream fixed the defect differently) is preserved in a `git bundle`, checked with `git bundle verify` and recorded on the item with its sha256||||||canonical'
+rm_case NM8-compact-H-binds-302E \
+  '§11.4.302(A)-(D) for our own fix (§11.4.302(E) does not bind the fork, which is outside the own-org set)|||§11.4.302(A)-(E) for our own fix|||compact'
 
 # ── One case per data-pack row: each row is load-bearing on its own ─────────────────────────────────────────
 # rowmut.py <sandbox> <row-index> <canonical|compact> [--delete-row] : applies the row's mutation to the sandbox text

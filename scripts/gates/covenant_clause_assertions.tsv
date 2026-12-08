@@ -27,6 +27,14 @@
 # before. Cross-references: §11.4.227(B)/(C), §11.4.201(1)/(7)(b), §11.4.251 (role-as-data-pack),
 # §11.4.305 (the anchor whose 2026-12-07 reviews found the contradictions and the reviewer mutations
 # RM1-RM8 the rows below kill; every row is exercised on its own by covenant_clause_assertions_mutation_test.sh).
+#
+# Round 5 (2026-12-08): the round-4 review showed that the row `third_party: true` (scope both) was satisfied by
+# either of two canonical occurrences, and that the forbid row of clause (F) blocks the return basis only in its
+# old slash-joined position; both are replaced or completed by the longer rows below, together with the pins that
+# the reviewer mutations NM1-NM8 of round 4 showed missing and the pins of the round-5 text (one row per fix, the
+# whole pin set re-run at the return, the unreadable window and `abandoned-unreadable`, an expiry for every row).
+# Since round 5 the engine also locks the whole §11.4.305 text by reviewed digest (covenant_reviewed_digests.tsv);
+# these rows stay as the reworded-contradiction layer and name the clause in the verdict line.
 11.4.305	Terms	compact	require	fork namespace that is NOT on the own-org list
 11.4.305	Terms	canonical	require	it MUST NOT be on the consumer's own-org list
 11.4.305	A	both	require	linked and contributed to rather than duplicated
@@ -45,8 +53,36 @@
 11.4.305	D	canonical	require	(D) RETURN TO MAINSTREAM.** The return happens as soon as
 11.4.305	F	both	require	`fixed-upstream-differently` is a return basis, never a lifecycle state
 11.4.305	F	canonical	forbid	/ `fixed-upstream-differently` / `returned-to-mainstream`
-11.4.305	G	both	require	`third_party: true`
 11.4.305	H	canonical	require	No other rule that binds an own repository binds the fork's upstream-authored content
 11.4.305	H	compact	require	no other own-repository rule binds its upstream-authored content
 11.4.305	I	compact	require	until the disclosure point nothing about it is pushed, posted or logged anywhere public
 11.4.305	I	canonical	require	are never pushed, committed, posted or logged to any repository
+# ── round 5 (2026-12-08) ──
+11.4.305	F	canonical	require	Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-prepared` / `upstream-pr-open` / `upstream-merged` / `returned-to-mainstream` / `security-private` / `blocked-cla` / `operator-retained-fork` / `operator-replaced-dependency` / `operator-workaround`;
+11.4.305	G	canonical	require	under the §11.4.31 schema unchanged: `third_party: true`, the upstream's `licence`
+11.4.305	G	compact	require	listed in `helix-deps.yaml` with `third_party: true` and the upstream licence
+11.4.305	Terms	canonical	require	keeps treating the fork's code as third-party code
+11.4.305	Terms	canonical	require	with one row per fix: a fork that carries more than one fix has one row for each
+11.4.305	Terms	compact	require	the fork register has one row per fix, and the rows a fork pin carries are its pin set
+11.4.305	D	canonical	require	before a fork is archived or deleted, every fix commit of ours that no other repository of the project holds
+11.4.305	D	compact	require	a fork holding our only copy of a fix commit is backed up (`git bundle`, §9.2) before it is archived or deleted
+11.4.305	D	canonical	require	the return moves the whole fork pin, so it is decided for every fix the pin carries
+11.4.305	D	compact	require	the §11.4.135 guard of every fix the pin carries re-run there with machine evidence
+11.4.305	D	canonical	require	RED for any row means that defect is not, the return is refused, the pin stays on the fork
+11.4.305	D	compact	require	(GREEN returns, RED refuses and the pin stays on the fork)
+11.4.305	D	canonical	require	opens a follow-up contribution recorded on the same row
+11.4.305	D	compact	require	opening a follow-up contribution on the same row
+11.4.305	D	canonical	require	so it does not hold the return: a tracked item owns its contribution branch until the contribution reaches one of the ends
+11.4.305	D	compact	require	an `unreadable` one does not hold the return: a tracked item owns its branch until it ends
+11.4.305	C	canonical	require	a contributor licence agreement is the operator's to sign, never an agent's
+11.4.305	C	compact	require	a CLA is the operator's to sign (`blocked-cla`)
+11.4.305	E	canonical	require	Every register row carries an expiry date from the moment it is written in state `forked`
+11.4.305	E	compact	require	Every register row has an expiry from `forked` on
+11.4.305	E	canonical	require	has been read back `unreadable` for U days
+11.4.305	E	compact	require	`unreadable` for U days, or an upstream read back as gone
+11.4.305	E	canonical	require	it is recorded `abandoned-unreadable` and its contribution branch retires
+11.4.305	E	compact	require	recorded `abandoned-unreadable`, its branch then retiring with its `+` commits bundled first (§9.2)
+11.4.305	E	canonical	require	A register row past its expiry with no such decision is a defect, never a quiet default
+11.4.305	E	compact	require	never a silent permanent fork;
+11.4.305	H	canonical	require	§11.4.302(E) does not bind the fork, which is outside the own-org set
+11.4.305	H	compact	require	§11.4.302(A)-(D) for our own fix (§11.4.302(E) does not bind the fork, which is outside the own-org set)
