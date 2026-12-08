@@ -963,6 +963,8 @@ def main(argv=None):
         try:
             data = rr.collect(args.repo, args.db)
             rr.render(data)
+        except rr.Unreadable as exc:
+            raise Blind("a register source cannot be read: %s" % exc)
         except rr.Refusal as exc:
             report(False, "the register data cannot be rendered: %s" % exc)
             OUT.line("VERDICT: FAIL (the register data cannot be rendered)")

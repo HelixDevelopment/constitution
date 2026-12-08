@@ -84,7 +84,10 @@ REPO_HEADER = ["ID", "Item", "Reproduction", "Investigation", "Component", "Upst
 PATCH_OUTCOME_HEADER = SECTION + "11.4.305(A)(2) outcome"
 
 
-ABS_PATH = re.compile(r"(?<![A-Za-z0-9_.@+~%=:/>-])/[A-Za-z0-9_.@+~%=-]+(?:/[A-Za-z0-9_.@+~%=-]+)*/?")
+# An absolute path starts at a '/' not preceded by a path character, a '/' (the second slash of '//') or
+# '>' (already redacted '<abs>/x', '<HOME>/x'); '=' and ':' are NOT in the set, so 'db=/x/y' and 'a:/x/y'
+# are redacted (a URL is safe without them: '//host' never matches, the next '/' follows a path character).
+ABS_PATH = re.compile(r"(?<![A-Za-z0-9_.@+~%/>-])/[A-Za-z0-9_.@+~%=-]+(?:/[A-Za-z0-9_.@+~%=-]+)*/?")
 PATH_TAIL = r"(?![A-Za-z0-9_.@+~%=-])"
 
 
@@ -121,6 +124,11 @@ def redact(text, repo):
 
 class Refusal(Exception):
     """A source the renderer will not render; the message names the file and row."""
+
+
+class Unreadable(Refusal):
+    """A source that could not be read at all (an OS or database error): the content is unknown, so a
+    checker reports BLIND, never FAIL. Every OSError and sqlite3.Error of collect() raises this class."""
 
 
 def char_ok(c):
@@ -172,7 +180,7 @@ def read_tsv(repo, rel, columns):
     try:
         raw = open(path, "rb").read()
     except OSError as exc:
-        raise Refusal("%s cannot be read (%s)" % (rel, exc.strerror))
+        raise Unreadable("%s cannot be read (%s)" % (rel, exc.strerror))
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -204,7 +212,7 @@ def licence_map(repo, sources):
         try:
             text = open(os.path.join(repo, src), "rb").read().decode("utf-8", "replace")
         except OSError as exc:
-            raise Refusal("licence source %s cannot be read (%s)" % (src, exc.strerror))
+            raise Unreadable("licence source %s cannot be read (%s)" % (src, exc.strerror))
         for raw in text.splitlines():
             cols = raw.split("\t")
             key = lic = None
@@ -231,7 +239,7 @@ def probe_status(repo, rel):
     try:
         text = open(os.path.join(repo, rel), "rb").read().decode("utf-8", "replace")
     except OSError as exc:
-        raise Refusal("probe output %s cannot be read (%s)" % (rel, exc.strerror))
+        raise Unreadable("probe output %s cannot be read (%s)" % (rel, exc.strerror))
     out = {}
     for line in text.splitlines():
         m = re.match(r"^([a-z0-9]+)\s+(APPLIES|NOT-NEEDED|REFUSE)\b", line)
@@ -244,9 +252,13 @@ def probe_status(repo, rel):
 
 def fork_pin_rows(repo):
     try:
-        lines = open(os.path.join(repo, FORK_TSV), "rb").read().decode("utf-8").split("\n")
-    except (OSError, UnicodeDecodeError):
-        raise Refusal("%s cannot be read as UTF-8" % FORK_TSV)
+        raw = open(os.path.join(repo, FORK_TSV), "rb").read()
+    except OSError as exc:
+        raise Unreadable("%s cannot be read (%s)" % (FORK_TSV, exc.strerror))
+    try:
+        lines = raw.decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        raise Refusal("%s is not UTF-8" % FORK_TSV)
     body = [l for l in lines if l and not l.startswith("#")]
     if not body:
         raise Refusal("%s has no header line" % FORK_TSV)
@@ -275,7 +287,7 @@ def collect(repo, db_path):
     data["probes"] = probe
     data["fork_pins"] = fork_pin_rows(repo)
     if not os.path.isfile(db_path):
-        raise Refusal("database not found: %s" % db_path)
+        raise Unreadable("database not found: %s" % db_path)
     conn = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True)
     try:
         states = {}
@@ -287,7 +299,7 @@ def collect(repo, db_path):
                               % (CANDIDATES, row["id"], row["item"], len(got)))
             states[row["item"]] = tuple(v or "" for v in got[0])
     except sqlite3.Error as exc:
-        raise Refusal("database unreadable: %s" % exc)
+        raise Unreadable("database unreadable: %s" % exc)
     finally:
         conn.close()
     data["states"] = states

@@ -3,9 +3,10 @@
 #
 # Purpose
 #   The full-suite row for the real register is only useful if the runner reads its outcome the way
-#   the row means it. This test builds small fixture repositories in the row's default layout
-#   (register, citation manifest, TSV, item database, Constitution.md, the checker and the row under
-#   scripts/upstream_forks/), runs the row in each and passes its exit code and output to judge()
+#   the row means it. This test builds fixture repositories in the real layout (the register inputs of
+#   this checkout copied by copy_slice() of test_check_upstream_fork_register.py, a fixture
+#   Constitution.md, the checker, its renderer and the row under scripts/upstream_forks/), runs the row
+#   in each and passes its exit code and output to judge()
 #   loaded from scripts/full_suite/run_full_suite.py. Cases:
 #     anchor present, register clean          row exit 0,  judge PASS
 #     anchor absent, register clean           row exit 77, judge SKIP artifact_not_yet_built
@@ -25,6 +26,9 @@
 #     heading present, exit 2 with a PASS-OFFLINE verdict line                   FAIL
 #     heading present, only 3 controls ok, PASS-OFFLINE exit 3                   FAIL
 #     Constitution.md missing, exit 2 with the anchor-absent verdict text        FAIL
+#     RX5 heading present, exit 0 with an online PASS verdict                     FAIL
+#     RX6 heading absent, exit 0 with an online PASS verdict                      FAIL
+#     RX2 heading absent, exit 2 'anchor unavailable' without the section wording FAIL
 #   and it checks that the row's closed SKIP code set equals the set scripts/run_full_suite.sh lists.
 # Usage
 #   bash scripts/upstream_forks/tests/test_real_row_judged.sh
@@ -52,10 +56,10 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/tp_row_judged_XXXXXX") || exit 2
 trap 'rm -rf -- "${W:?}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
-python3 -I - "${W}" "${ROW}" "${CHECKER}" "${JUDGE}" "${RUNSH}" <<'PY'
+python3 -I - "${W}" "${ROW}" "${CHECKER}" "${JUDGE}" "${RUNSH}" "${REPO}" <<'PY'
 import hashlib, importlib.util, os, re, shutil, sqlite3, subprocess, sys
 
-W, ROW, CHECKER, JUDGE, RUNSH = sys.argv[1:6]
+W, ROW, CHECKER, JUDGE, RUNSH, REPO = sys.argv[1:7]
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
 for v in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
     ENV.pop(v, None)
@@ -67,21 +71,12 @@ try:
 except SystemExit:
     pass
 
-F = ("**(F) Vocabularies.** Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-open` "
-     "/ `returned-to-mainstream` / `security-private`; every state is reachable. Contribution channel: "
-     "`fork-pull-request` / `review-ref`. Contribution state, as read back: `open` / `merged` / `unreadable`. "
-     "Return trigger: `upstream-main-contains-fix` / `mainstream-release-contains-fix`. Return basis: "
-     "`our-change-merged` / `fixed-upstream-differently`. Fork-register row fields, at minimum: dependency name, "
-     "upstream URL, contribution channel, tracked item id, upstream issue, pull-request, review or patch URL "
-     "(or `prepared`), lifecycle state, contribution state with its read-back time, return trigger, return basis, "
-     "and the evidence path with its sha256 for clauses (B)(7) and (D)(3).")
-FIELDS = [("dependency", "dependency name"), ("upstream_url", "upstream URL"),
-          ("contribution_channel", "contribution channel"), ("item_id", "tracked item id"),
-          ("upstream_ref", "upstream issue, pull-request, review or patch URL (or `prepared`)"),
-          ("lifecycle_state", "lifecycle state"), ("contribution_state", "contribution state"),
-          ("contribution_state_readback_at", "its read-back time"), ("return_trigger", "return trigger"),
-          ("return_basis", "return basis"), ("evidence_path", "the evidence path"),
-          ("evidence_sha256", "its sha256 for clauses (B)(7) and (D)(3)")]
+suite_spec = importlib.util.spec_from_file_location(
+    "tp_suite", os.path.join(REPO, "scripts/upstream_forks/tests/test_check_upstream_fork_register.py"))
+suite = importlib.util.module_from_spec(suite_spec)
+suite_spec.loader.exec_module(suite)
+F = suite.ANCHOR_F
+SOURCE = os.environ.get("SOURCE_REPO") or REPO
 
 
 def w(g, rel, text):
@@ -117,33 +112,16 @@ def build(name, anchor="present", checker_double=None):
         head = "### §11.4.304 — earlier anchor"
     if anchor == "mention":
         para = "Section 11.4.305 is cited here: §11.4.305 lands later.\n\n" + para
+    suite.copy_slice(SOURCE, g)
     if anchor != "missing":
         w(g, "Constitution.md", "# Fixture\n\n%s\n\n**(A) Rule.** text\n\n%s\n\n### §11.4.306 — next\n" % (head, para))
-    w(g, "docs/qa/x/ev.txt", "evidence\n")
-    w(g, "docs/qa/x/licences.tsv", "example/one\tmeta=false\tfalse\tmain\tMIT\tlicense_file=LICENSE\n")
-    w(g, "docs/third_party/upstream_fork_register.md",
-      "# Register\n\n| Field | Value |\n| --- | --- |\n| Fork pins | 0 |\n| Licence sources | docs/qa/x/licences.tsv |\n\n"
-      "| ID | Item | Reproduction | Investigation | Upstream | Evidence | Licence |\n|---|---|---|---|---|---|---|\n"
-      "| TP-01 | FIX-1 | UNSET | UNSET | github.com/example/one | docs/qa/x/ev.txt | MIT |\n")
-    w(g, "docs/dependencies/upstream_forks.tsv", "# fixture\n" + "".join(
-        "# field %s = %s\n" % kv for kv in FIELDS) + "\t".join(k for k, _ in FIELDS) + "\n")
-    c = sqlite3.connect(os.path.join(g, "docs/workable_items.db"))
-    c.execute("create table items (atm_id text primary key, reproduction_state text, reproduction_surface text, "
-              "investigation_state text, description text)")
-    c.execute("insert into items values ('FIX-1','UNSET','','UNSET',?)",
-              ("one\n**Register row:** TP-01 in `docs/third_party/upstream_fork_register.md`\n",))
-    c.commit()
-    c.close()
-    os.makedirs(os.path.join(g, "scripts/upstream_forks/tests"))
+    os.makedirs(os.path.join(g, "scripts/upstream_forks/tests"), exist_ok=True)
     shutil.copy2(CHECKER, os.path.join(g, "scripts/upstream_forks/check_upstream_fork_register.py"))
+    shutil.copy2(os.path.join(os.path.dirname(os.path.abspath(CHECKER)), "render_register.py"),
+                 os.path.join(g, "scripts/upstream_forks/render_register.py"))
     shutil.copy2(ROW, os.path.join(g, "scripts/upstream_forks/tests/test_real_upstream_fork_register.sh"))
     git(g, "init", "-q")
     git(g, "add", "-A")
-    man = subprocess.run(["python3", "-I", CHECKER, "--repo", g, "--offline", "--print-manifest"],
-                         env=ENV, capture_output=True, text=True)
-    if man.returncode != 0 or not man.stdout:
-        sys.exit("setup: --print-manifest failed in %s" % name)
-    w(g, "docs/third_party/upstream_fork_register.sha256", man.stdout)
     if checker_double is not None:
         w(g, "scripts/upstream_forks/check_upstream_fork_register.py", checker_double)
     git(g, "add", "-A")
@@ -173,12 +151,13 @@ def case(label, g, want_rc, want_verdict, want_reason=None):
 
 case("anchor present, register clean", build("present"), 0, "PASS")
 case("anchor absent, register clean", build("absent", "absent"), 77, "SKIP", "artifact_not_yet_built")
+EVF = "docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt"
 g = build("present_defect")
-open(os.path.join(g, "docs/qa/x/ev.txt"), "a").write("changed\n")
+open(os.path.join(g, EVF), "a").write("changed\n")
 git(g, "add", "-A")
 case("anchor present, cited file changed", g, 1, "FAIL")
 g = build("absent_defect", "absent")
-open(os.path.join(g, "docs/qa/x/ev.txt"), "a").write("changed\n")
+open(os.path.join(g, EVF), "a").write("changed\n")
 git(g, "add", "-A")
 case("anchor absent, cited file changed", g, 1, "FAIL")
 case("Constitution.md missing", build("missing", "missing"), 1, "FAIL")
@@ -206,6 +185,15 @@ case("double: only 3 controls ok", build("d_rm8", "present", double(3, CTRL[:3] 
     "CONTROL db-negative    got=True want=False FAILED", PASSOFF])), 1, "FAIL")
 case("double: Constitution.md missing with the anchor-absent verdict",
      build("d_rm10", "missing", double(2, CTRL + [ABSENT])), 1, "FAIL")
+PASS = "VERDICT: PASS (1 register rows, 0 TSV rows, 1 GitHub repositories, 0 failed checks)"
+case("double RX5: heading present, exit 0 with an online PASS verdict (the row runs offline)",
+     build("d_rx5", "present", double(0, CTRL + [PASS])), 1, "FAIL")
+case("double RX6: heading absent, exit 0 with an online PASS verdict",
+     build("d_rx6", "absent", double(0, CTRL + [PASS])), 1, "FAIL")
+case("double RX2: heading absent, exit 2 'anchor unavailable' without the section-absent wording",
+     build("d_rx2", "absent", double(2, CTRL + ["VERDICT: BLIND (anchor unavailable: zz other reason; every other "
+                                                "check passed (offline: upstream reachability NOT checked): 1 rows)"])),
+     1, "FAIL")
 
 # the row's closed SKIP code set equals the one scripts/run_full_suite.sh lists
 row_text = open(ROW, encoding="utf-8").read()
