@@ -59,8 +59,9 @@ Controls (run first; any failure makes the verdict BLIND)
   accepts a right hash and refuses a wrong one), repo-positive / repo-negative (network mode only).
 
 Outputs
-  every line goes through one sink that rewrites the checkout root to '', the home directory to
-  <HOME> and any other absolute path to <abs>/<basename>; an uncaught exception goes through it too.
+  every line goes through one sink (render_register.redact) that rewrites a path under the checkout
+  root to its repository-relative form and the root alone to '.', the home directory to <HOME> and any
+  other absolute path to <abs>/<basename>; an uncaught exception goes through it too.
 
 Exit
   0 PASS; 1 FAIL; 2 BLIND (a control failed, a source is unreadable, the anchor is absent with every
@@ -78,7 +79,7 @@ Side-effects
   directory for its control; network reads only.
 
 Dependencies
-  python3 (standard library), git, sha256sum
+  python3 (standard library), git, sha256sum supporting --check --strict (GNU or uutils coreutils)
 
 Cross-references
   docs/scripts/check_upstream_fork_register.md, scripts/upstream_forks/render_register.py,

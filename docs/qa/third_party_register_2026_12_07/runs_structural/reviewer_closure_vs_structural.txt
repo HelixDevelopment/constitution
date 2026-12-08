@@ -1,0 +1,20 @@
+# Reviewer harness r5_mutants.py part 'closure' run against the structural checker at 22905019 (detached snapshot <rr>/dm; anchor = the same Constitution.anchor.md the round-5 RED used)
+# harness sha256: 81caae0b3c3d41448e02ae7752cf5b1877b2bb029453fc88c18218c77bdbff33
+$ python3 -I r5_mutants.py <rr> closure
+CONTROL unmutated (closure): exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub reposito
+P1 fabricated row, ID 'TP-10a'                             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | block register-table differs from its rendering, first at register line 47
+P2 fabricated row, ID '**TP-10**' (bold)                   CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | block register-table differs from its rendering, first at register line 47
+P3 fabricated row, ID 'TP‑10' (U+2011)                     CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 47 holds U+2011, outside LF, printable ASCII and U+00A7
+P4 prose path in bold, fabricated file                     CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt is a citation outside a code span
+P5 prose path with './', fabricated file                   CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word ./docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt is a citation outside a code span
+P6 prose path under an untracked top dir                   CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word zzevidence/third_party/zz_fabricated_run.txt is a citation outside a code span
+P7 prose cites the TSV at a fabricated range               CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word docs/dependencies/upstream_forks.tsv:900-999 is a citation outside a code span
+P7b prose cites the register at a fabricated range         CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word docs/third_party/upstream_fork_register.md:9000-9100 is a citation outside a code span
+P8 reference-style link to a missing file                  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: holds an image, a reference link or a link that is not [text](target)
+P9 inline link with a title to a missing file              CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: holds an image, a reference link or a link that is not [text](target)
+P10 Upstream host 'evil-github.com'                        STALE (needle not found in <rr>/dm/docs/third_party/upstream_fork_register.md: '| github.com/Sarrius/pi-multi-account | Enhancement')
+P11 glob with a range in Evidence                          STALE (needle not found in <rr>/dm/docs/third_party/upstream_fork_register.md: 'docs/findings/msub-identity-defect.md; docs/findings/anthrop')
+P12 offline: Fork pins 1 + TSV row, fabricated fork URL    STALE (needle not found in <rr>/dm/docs/third_party/upstream_fork_register.md: '| Fork pins | 0 |')
+P13 SUMS names the cited file via 'zz/../name'             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 1): zz/../lumen_
+P14 second SUMS line after tampering the cited file        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 1): lumen_stdio_
+CONTROL after restore: exit=3

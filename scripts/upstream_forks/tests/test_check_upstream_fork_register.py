@@ -252,11 +252,20 @@ def cases(s):
     s.case("T3d a line appended inside a block", R("<!-- END GENERATED tp05-patches -->",
                                                    "extra\n<!-- END GENERATED tp05-patches -->"), 1, "tp05-patches")
 
+    def drop_block(d):
+        text = open(os.path.join(d, REG)).read()
+        a = text.index("<!-- BEGIN GENERATED id-mapping")
+        end = "<!-- END GENERATED id-mapping -->\n"
+        b = text.index(end) + len(end)
+        open(os.path.join(d, REG), "w").write(text[:a] + text[b:])
+    s.case("T3e a whole block removed (BEGIN, body and END)", drop_block, 1, "block id-mapping is missing")
+
     # T4 charset
     s.case("T4a no-break space in prose", P("a b"), 1, "U+00A0")
     s.case("T4b CR in prose", P("a\rb"), 1, "U+000D")
     s.case("T4c tab in prose", P("a\tb"), 1, "U+0009")
     s.case("T4d zero-width space in prose", P("a​b"), 1, "U+200B")
+    s.case("T4e no-break space in a heading line", P("## zz heading"), 1, "U+00A0")
     s.case("N1 TP row with Cyrillic homoglyph id, second table",
            P("| ТР-10 | CON-424242 |\n|---|---|"), 1)
     s.case("N2 TP row with U+2212 minus id, second table", P("| TP−10 | CON-424242 |\n|---|---|"), 1)
@@ -278,15 +287,23 @@ def cases(s):
     s.case("T5g link to an absent heading", P("[x](#zz-no-such-heading)"), 1)
     s.case("T5h link to an untracked path", P("[x](../zz_absent_q9.md)"), 1)
     s.case("T5i unmatched backtick run", P("a `b"), 1)
+    s.case("T5j '<' with no '/' on the line", P("a < b"), 1, "holds '<'")
 
     # T6 metadata
     s.case("T6a unknown metadata key", R("| Revision |", "| Fork pins | 1 |\n| Revision |"), 1, "Fork pins")
     s.case("T6b metadata key removed", lambda d: s.edit(d, REG, "\n| Status summary |", "\n| zzremoved |"), 1)
 
+    def swap_meta(d):
+        lines = open(os.path.join(d, REG)).read().split("\n")
+        lines[4], lines[5] = lines[5], lines[4]
+        open(os.path.join(d, REG), "w").write("\n".join(lines))
+    s.case("T6c two metadata rows swapped (keys all present, order wrong)", swap_meta, 1, "closed ordered list")
+
     # T7 TP tokens and item ids
     s.case("T7a spaced TP token", P("see TP 01 here"), 1)
     s.case("T7b lowercase tp token", P("see tp-01 here"), 1)
     s.case("T7c TP token with letter O", P("see TP-O1 here"), 1)
+    s.case("T7g TP id with a trailing letter", P("see TP-01x here"), 1, "TP token")
     s.case("T7d TP id not in candidates.tsv", P("see TP-99 here"), 1, "TP-99")
     s.case("T7e golden-FALSE: canonical existing TP id in prose", P("see TP-01 here"), 3, "VERDICT: PASS-OFFLINE")
     s.case("N6 fabricated item id in prose", P("Related fixed item CON-424242."), 1, "CON-424242")
@@ -312,7 +329,9 @@ def cases(s):
            lambda d: s.append(d, EXTN, "zzunused/thing.go\tupstream-path\tgithub.com/Sarrius/pi-multi-account\n"), 1,
            "zzunused")
     s.case("T9g external name with a bad kind", lambda d: s.append(d, EXTN, "x.go\tzz-kind\t-\n"), 1)
-    s.case("T9h '..' segment in a citation", P("`docs/../README.md`"), 1)
+    s.case("T9h '..' segment in a citation", P("`docs/../README.md`"), 1, "segment")
+    s.case("T9l '.' segment in a citation", P("`docs/./README.md`"), 1, "segment")
+    s.case("T9m empty segment in a citation", P("`docs//README.md`"), 1, "is not a path")
     s.case("T9i manifest hash changed",
            lambda d: s.edit(d, MAN, open(os.path.join(d, MAN)).read()[:8], "00000000"), 1, "differs")
     s.case("T9j manifest entry not cited", lambda d: s.append(d, MAN, "0" * 64 + "  docs/zz.md\n"), 1, "not cited")
@@ -361,6 +380,18 @@ def cases(s):
            env=s.env(path_first=os.path.join(s.work, "sums_slow") + ":/usr/bin:/bin"))
     s.case("T11i sha256sum that accepts everything fails its control: BLIND", None, 2, "sums-wrong",
            env=s.env(path_first=os.path.join(s.work, "sums_zero") + ":/usr/bin:/bin"))
+
+    def bsd_ok(d):
+        good = hashlib.sha256(open(os.path.join(d, EV, victim), "rb").read()).hexdigest()
+        s.append(d, sums, "SHA256 (%s) = %s\n" % (victim, good))
+    s.case("T11j BSD tag line with the correct hash (sha256sum accepts it; the grammar refuses it)", bsd_ok, 1,
+           "BSD tag")
+
+    def link_out(d):
+        open(os.path.join(d, "zz_outside.txt"), "w").write("outside\n")
+        os.symlink("../../../zz_outside.txt", os.path.join(d, EV, "zzlink"))
+        s.append(d, sums, "%s  zzlink\n" % hashlib.sha256(b"outside\n").hexdigest())
+    s.case("T11k SUMS name that is a symlink resolving outside its directory", link_out, 1, "resolves outside")
 
     # T12 output sink: the fabricated account segment must never appear; positive controls prove it would
     outside = os.path.join(s.work, ACCT, "outside")
@@ -467,6 +498,50 @@ def redact_units(s):
         s.result("T12u redact %r -> %r" % (text.replace(ACCT, "<acct>"), want), ok, "got %r" % got.replace(ACCT, "<acct>"))
 
 
+def github_units(s):
+    """T8 unit cases on the real render_register.parse_github_repo (the single GitHub parser)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rr_gh", os.path.join(os.path.dirname(CHECKER), "render_register.py"))
+    rr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rr)
+    table = [  # (text, form, expected (owner, repo) or None for a refusal)
+        ("github.com/o/r", "bare", ("o", "r")),
+        ("https://github.com/o/r.git", "tsv", ("o", "r")),
+        ("github.com/o/..", "bare", None),
+        ("github.com/o/.", "bare", None),
+        ("github.com/o/a..b", "bare", None),
+        ("github.com/o/r.git", "bare", None),
+        ("xgithub.com/o/r", "bare", None),
+        ("evil.github.com/o/r", "bare", None),
+        ("https://evil.github.com/o/r", "tsv", None),
+    ]
+    for text, form, want in table:
+        try:
+            got = rr.parse_github_repo(text, form)
+        except rr.Refusal:
+            got = None
+        s.result("T8u parse_github_repo(%r, %r) -> %r" % (text, form, want), got == want, "got %r" % (got,))
+
+
+def sums_units(s):
+    """T11 unit cases on the checker's run_sums with the real sha256sum: --strict must make an
+    improperly formatted line a failure even when every other line verifies."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cut_sums", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    exe = shutil.which("sha256sum")
+    d = tempfile.mkdtemp(prefix="sums_unit_", dir=s.work)
+    open(os.path.join(d, "a.txt"), "w").write("a\n")
+    good = "%s  a.txt\n" % hashlib.sha256(b"a\n").hexdigest()
+    open(os.path.join(d, mod.SUMS), "w").write(good)
+    rc0, _ = mod.run_sums(exe, d, 20)
+    s.result("T11u control: a valid SHA256SUMS verifies (exit 0)", rc0 == 0, "exit %d" % rc0)
+    open(os.path.join(d, mod.SUMS), "w").write(good + "zz this is not a checksum line\n")
+    rc1, _ = mod.run_sums(exe, d, 20)
+    s.result("T11u an improperly formatted line fails under --strict", rc1 != 0, "exit %d" % rc1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true")
@@ -482,7 +557,8 @@ def main():
     try:
         s.build()
         print("CHECKER %s" % hashlib.sha256(open(CHECKER, "rb").read()).hexdigest())
-        for key, fn in (("T4p", charset_property), ("T12u", redact_units)):
+        for key, fn in (("T4p", charset_property), ("T12u", redact_units), ("T8u", github_units),
+                        ("T11u", sums_units)):
             if not s.filter or key in s.filter:
                 try:
                     fn(s)

@@ -2,7 +2,7 @@
 $ CHECKER_UNDER_TEST=<old_4b9cd97f>/check_upstream_fork_register.py python3 -I scripts/upstream_forks/tests/test_check_upstream_fork_register.py
 CHECKER 86442f68ca20b19835293578de20894a97201aa4e4c68b6d2bb2f8d930b029a9
 FAIL    T4p unit cases could not run: AttributeError: module 'cut' has no attribute 'check_charset'
-FAIL    T12u unit cases could not run: FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/structural/old_4b9cd97f/render_register.py'
+FAIL    T12u unit cases could not run: FileNotFoundError: [Errno 2] No such file or directory: '<scratch>/old_4b9cd97f/render_register.py'
 FAIL    G0 golden offline is PASS-OFFLINE: exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
 FAIL    G1 anchor section absent (the real pre-landing state) is BLIND, never a pass: exit 1 want 2, needle 'anchor unavailable'
 FAIL    G1b --anchor naming a missing file is BLIND: exit 1 want 2, needle 'anchor unavailable'

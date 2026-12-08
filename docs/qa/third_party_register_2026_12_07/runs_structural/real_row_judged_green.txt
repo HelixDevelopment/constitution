@@ -1,4 +1,4 @@
-$ bash scripts/upstream_forks/tests/test_real_row_judged.sh
+# bash scripts/upstream_forks/tests/test_real_row_judged.sh
 ok      anchor present, register clean (row exit 0, judge PASS -; want 0 PASS)
 ok      anchor absent, register clean (row exit 77, judge SKIP artifact_not_yet_built; want 77 SKIP artifact_not_yet_built)
 ok      anchor present, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
