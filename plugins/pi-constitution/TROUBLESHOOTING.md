@@ -6,7 +6,7 @@
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
 | Status | active |
-**Version:** 1.0.0 · **Audience:** operators and developers diagnosing pi-constitution issues
+**Version:** 1.1.0 (unreleased, not tagged) · **Audience:** operators and developers diagnosing pi-constitution issues
 
 Common problems, their causes, and remediation steps.
 
@@ -246,7 +246,7 @@ The mandate section is not referenced in `Constitution.md`, `CLAUDE.md`, or `AGE
 
 | Cause | Fix |
 | --- | --- |
-| Running from wrong directory | The project root is resolved by an ownership-anchored walk-up from `ctx.cwd` (see SPEC.md section 5.3 "Root resolution contract"): the anchor is the nearest ancestor-or-self holding a `.git` entry (file or directory, as Pi itself does; `GIT_CEILING_DIRECTORIES` is honoured), and the root is the nearest directory between `ctx.cwd` and that anchor that holds an OWNED binding (`submodules/constitution` or `constitution/` with the full triad, owned = vendored without its own `.git`, or registered in the anchor's `.gitmodules`); when nothing binds, the root is the anchor; with no anchor it is the normalised `ctx.cwd`. `$HOME` is never read and there is no depth cap. Limits: a non-git project with `ctx.cwd` in a subdirectory reports `missing` (start Pi at the project root, or `git init`); a constitution clone that the repository does not register in `.gitmodules` is not a binding (register it, or start Pi inside the canon itself).
+| Running from wrong directory | The project root is resolved from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (not restated here). Its declared limits (decisions D4, D5, D8 and the out-of-scope list in 5.3.1) say when a layout reports `missing`; the usual fixes are to start Pi at the project root, `git init` a non-git project, or register the constitution clone in `.gitmodules`. |
 | Submodule not initialized | `git submodule update --init submodules/constitution` |
 | File permissions | Ensure the governance files are readable: `ls -la submodules/constitution/Constitution.md` |
 | Stale submodule pointer | The parent's gitlink points to an old HEAD; run `git submodule update --remote submodules/constitution` |

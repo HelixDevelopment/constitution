@@ -29,7 +29,7 @@
 - [8. Performance characteristics](#8-performance-characteristics)
 - [9. Compliance with best-practices-pi-extension](#9-compliance-with-best-practices-pi-extension)
 
-**Version:** 1.0.0 · **Schema:** `pi.extension.v1` · **Status:** active
+**Version:** 1.1.0 (unreleased, not tagged) · **Schema:** `pi.extension.v1` · **Status:** active
 
 This document is the authoritative technical specification for the `pi-constitution`
 Pi extension. It defines types, schemas, event contracts, tool definitions, and
@@ -43,7 +43,7 @@ from it alone.
 | Field | Value |
 | --- | --- |
 | Name | `pi-constitution` |
-| Version | `1.0.0` |
+| Version | `1.1.0` (unreleased, not tagged; matches `plugin.json`) |
 | Schema | `pi.extension.v1` |
 | Entry point | `pi-constitution.ts` |
 | Factory type | `ExtensionFactory = (pi: ExtensionAPI) => void \| Promise<void>` |
