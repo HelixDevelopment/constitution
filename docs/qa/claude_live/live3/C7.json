@@ -1,13 +1,13 @@
 {
   "ambient_anthropic_api_key_present": false,
-  "ambient_claude_config_dir_class": "native",
+  "ambient_claude_config_dir_class": "unset",
   "child_claude_config_dir_class": "scratch",
   "files_inspected_sha256": {
-    "/home/milosvasic/Projects/constitution/scripts/multitrack/gen_agent_label_defs.sh": "9c504db799c8e4be0997a6ddb4db879d5266e65d6bbb9e32dcce3f9354db4c6a"
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/multitrack/gen_agent_label_defs.sh": "9c504db799c8e4be0997a6ddb4db879d5266e65d6bbb9e32dcce3f9354db4c6a"
   },
   "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
-  "harness_repo_head": "13a94b8471c00d2bf1c653e462ba5c5ef281a781",
-  "harness_sha256": "0a8fd4064969a372ed46090fda4487383554091651f0e608a5f38f30aa3911b5",
+  "harness_repo_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "harness_sha256": "305cd3626c2616682db104f996f38cc04c314ed0625ea8539eb069b9a8937d82",
   "id": "C7",
   "iterations": [
     {
@@ -60,19 +60,28 @@
     },
     "cmds_naming_native": 0,
     "commands": 3,
+    "executed_naming_native": 0,
+    "real_claude_runs": 0,
     "real_claude_runs_beyond_version": 0,
+    "refused_attempts": 0,
     "shim_claude_attempts": 0,
     "shim_native_alias_attempts": 0,
     "shim_native_config_dir_seen": 0
   },
   "nondeterminism": "",
-  "project_dirty_paths": 2,
+  "project_dirty_paths": 9,
   "project_dirty_sample": [
-    "M scripts/testing/live_model_matrix.py",
-    "?? docs/superpowers/"
+    "M docs/guides/full_suite_runner_guide.md",
+    " M docs/manuals/multitrack_manual.md",
+    " M scripts/multitrack/multitrack_alias_orchestrator.sh",
+    " M scripts/multitrack/test_multitrack_default_roster_no_native.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh",
+    " M scripts/testing/live_claude_matrix.py",
+    " M scripts/testing/test_live_claude_matrix.py"
   ],
-  "project_head": "bdc162a44b5673852b8d34acc1522dfb2b91d437",
-  "project_root": "/home/milosvasic/Projects/constitution",
-  "utc": "20261207T201908Z",
+  "project_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "project_root": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix",
+  "utc": "20261207T213730Z",
   "verdict": "PASS"
 }
