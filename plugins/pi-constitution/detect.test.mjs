@@ -138,6 +138,13 @@ function realIo() {
         return null
       }
     },
+    realPath: async (p) => {
+      try {
+        return fs.realpathSync(p)
+      } catch {
+        return null
+      }
+    },
     envValue: async (name) => process.env[name],
   }
 }

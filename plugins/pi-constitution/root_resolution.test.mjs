@@ -81,6 +81,7 @@ function realIo() {
       try { return fs.readFileSync(p, "utf8").split("\n").filter((l) => l.includes(needle)).length } catch { return 0 }
     },
     readText: async (p) => { try { return fs.readFileSync(p, "utf8") } catch { return null } },
+    realPath: async (p) => { try { return fs.realpathSync(p) } catch { return null } },
     envValue: async (name) => process.env[name],
   }
 }
@@ -241,6 +242,26 @@ for (const t of built) {
       return `${row.expect.kind}@${row.expect.root}`
     }),
   )
+}
+
+// F1 without an anchor (git cannot decide containment here: with no repository it sees
+// no work tree at all, so this case is judged against the hand expectation only).
+await record("F1b/no-anchor: a constitution/ symlink to an outside directory is not owned; a real vendored copy is", async () => {
+  const B = path.join(W, "F1b")
+  writeTriadLocal(path.join(W, "F1b-ext"))
+  fs.mkdirSync(B)
+  fs.symlinkSync(path.join(W, "F1b-ext"), path.join(B, "constitution"))
+  const d = await detectConstitution(B, io)
+  assert.equal(d.state, "missing", `symlinked outside binding counted: ${d.state}`)
+  const C = path.join(W, "F1b-real")
+  writeTriadLocal(path.join(C, "constitution"))
+  const e = await detectConstitution(C, io)
+  assert.equal(e.state, `legacy:${C}/constitution`, `real vendored copy lost: ${e.state}`)
+  return "symlink -> missing, real copy -> legacy"
+})
+function writeTriadLocal(dir) {
+  fs.mkdirSync(dir, { recursive: true })
+  for (const f of TRIAD) fs.writeFileSync(path.join(dir, f), `# ${f}\n`)
 }
 
 // T5: HOME invariance. HOME is not an input: every row gives the same result under

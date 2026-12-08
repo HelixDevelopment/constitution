@@ -165,11 +165,24 @@ async function detectRegistered(anchor, rel, io) {
   return detectGitmodulesPaths(text).includes(rel)
 }
 
+// A binding without its own `.git` is vendored only when it PHYSICALLY lies in the
+// work tree: its real path (symlinks resolved) is below the real path of the anchor,
+// or, with no anchor, of its binder directory. A symlink to a directory outside is not
+// owned (review r1 F1). An unresolvable path is not owned (fail toward missing).
+async function detectVendoredInside(binding, anchor, io) {
+  const rel = binding.endsWith(`/${DETECT_SUBMODULE_REL}`) ? DETECT_SUBMODULE_REL : DETECT_LEGACY_REL
+  const base = anchor === null ? binding.slice(0, binding.length - rel.length - 1) || "/" : anchor
+  const real = await io.realPath(binding)
+  const realBase = await io.realPath(base)
+  if (typeof real !== "string" || typeof realBase !== "string") return false
+  return realBase === "/" ? real !== "/" : real.indexOf(`${realBase}/`) === 0
+}
+
 // A binding directory is owned by the anchor repository when it has no `.git` of
-// its own (vendored in the anchor's work tree) or is registered in the anchor's
-// .gitmodules. With no anchor, only a binding without its own `.git` is owned.
+// its own and lies in the anchor's work tree (vendored), or is registered in the
+// anchor's .gitmodules. With no anchor, only a vendored binding is owned.
 async function detectOwned(binding, anchor, io) {
-  if (!(await io.pathExists(`${binding}/.git`))) return true
+  if (!(await io.pathExists(`${binding}/.git`))) return detectVendoredInside(binding, anchor, io)
   if (anchor === null) return false
   if (binding.indexOf(`${anchor === "/" ? "" : anchor}/`) !== 0) return false
   return detectRegistered(anchor, binding.slice(anchor === "/" ? 1 : anchor.length + 1), io)
@@ -311,6 +324,7 @@ type DetectionIO = {
   samePath: (a: string, b: string) => Promise<boolean>
   countMatchedLines: (path: string, needle: string) => Promise<number>
   readText: (path: string) => Promise<string | null>
+  realPath: (path: string) => Promise<string | null>
   envValue: (name: string) => Promise<string | undefined>
 }
 
@@ -373,6 +387,13 @@ function constitutionIo(pi: ExtensionAPI): DetectionIO {
     readText: async (path: string) => {
       try {
         return readFileSync(path, "utf8")
+      } catch {
+        return null
+      }
+    },
+    realPath: async (path: string) => {
+      try {
+        return realpathSync(path)
       } catch {
         return null
       }

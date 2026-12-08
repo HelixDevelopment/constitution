@@ -35,8 +35,8 @@ const MUTATIONS = [
   ["C14 non-string guard narrowed to null/undefined", [['typeof start !== "string" || start === ""', 'start == null || start === ""']]],
   // --- class-level mutants of the ownership-anchored contract (SPEC 5.3) ---
   ["O1 ownership check removed: an unregistered clone counts as owned", [["  return detectRegistered(anchor, binding.slice(anchor === \"/\" ? 1 : anchor.length + 1), io)\n", "  return true\n"]]],
-  ["O2 a vendored copy (no own .git) is not owned", [["  if (!(await io.pathExists(`${binding}/.git`))) return true\n", "  if (!(await io.pathExists(`${binding}/.git`))) return false\n"]]],
-  ["O3 only a .git FILE marks a nested repository (a cloned .git dir reads as vendored)", [["  if (!(await io.pathExists(`${binding}/.git`))) return true\n", "  if (!(await io.fileExists(`${binding}/.git`))) return true\n"]]],
+  ["O2 a vendored copy (no own .git) is not owned", [["  if (!(await io.pathExists(`${binding}/.git`))) return detectVendoredInside(binding, anchor, io)\n", "  if (!(await io.pathExists(`${binding}/.git`))) return false\n"]]],
+  ["O3 only a .git FILE marks a nested repository (a cloned .git dir reads as vendored)", [["  if (!(await io.pathExists(`${binding}/.git`))) return detectVendoredInside(binding, anchor, io)\n", "  if (!(await io.fileExists(`${binding}/.git`))) return detectVendoredInside(binding, anchor, io)\n"]]],
   ["O4 a directory named submodules counts as a legacy binder", [["  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n", ""]]],
   ["O5 the submodules rule also skips the submodule-layout probe", [["  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n", ""], ["async function detectOwnedBindingKind(dir, anchor, io) {\n", "async function detectOwnedBindingKind(dir, anchor, io) {\n  if (dir.replace(/^.*\\//, \"\") === DETECT_SUBMODULES_DIR) return null\n"]]],
   ["O6 anchor search starts one level above the cwd", [["  for (let d = origin; ; d = detectParent(d)) {\n    if (d !== origin", "  for (let d = detectParent(origin); ; d = detectParent(d)) {\n    if (d !== origin"]]],
@@ -76,9 +76,12 @@ const MUTATIONS = [
   ["Q3 section header does not reset inSubmodule", [["      inSubmodule = /^\\[\\s*submodule(\\s|\\])/i.test(line)\n", "      inSubmodule = inSubmodule || /^\\[\\s*submodule(\\s|\\])/i.test(line)\n"]]],
   ["Q4 unquoted value: only # starts a comment", [['v.replace(/[#;].*$/, "")', 'v.replace(/#.*$/, "")']]],
   ["Q11 self veto uses ownedKind not raw triads", [["const bindsElsewhere = submoduleTriad || legacyTriad", "const bindsElsewhere = ownedKind !== null"]]],
-  ["Q13b .git of a binding probed as ${binding}/.git/ (a .git FILE reads as absent: unregistered checkout adopted)", [["if (!(await io.pathExists(`${binding}/.git`))) return true", "if (!(await io.pathExists(`${binding}/.git/`))) return true"]]],
+  ["Q13b .git of a binding probed as ${binding}/.git/ (a .git FILE reads as absent: unregistered checkout adopted)", [["if (!(await io.pathExists(`${binding}/.git`))) return detectVendoredInside", "if (!(await io.pathExists(`${binding}/.git/`))) return detectVendoredInside"]]],
   ["Q14 trailing-slash strip removes one / only", [['paths.push(v.replace(/\\/+$/, ""))', 'paths.push(v.replace(/\\/$/, ""))']]],
   ["Q19 ceiling exempted when it is the cwd's immediate parent", [["if (d !== origin && ceilings.includes(d)) return null", "if (d !== origin && ceilings.includes(d) && d !== detectParent(origin)) return null"]]],
+  // --- review r1 F1: a vendored binding must physically lie in the work tree (rows R59..R61, F1b) ---
+  ["F1a vendored binding owned without the containment check", [["  return realBase === \"/\" ? real !== \"/\" : real.indexOf(`${realBase}/`) === 0\n", "  return true\n"]]],
+  ["F1b containment compares the LEXICAL binding path (symlink not resolved)", [["  const real = await io.realPath(binding)\n", "  const real = binding\n"]]],
 ]
 
 // Retired mutants: their edit target was removed by the ownership-anchored rewrite (SPEC 5.3);
@@ -100,8 +103,10 @@ const EQUIVALENT = {
   "drop the empty-entry or relative-entry ceiling filter": "an empty or relative entry can never equal an absolute directory, so filtering it changes nothing",
   "drop the CRLF strip in the .gitmodules parser": "String.prototype.trim() already removes a trailing CR",
   "drop the anchor-prefix check in detectOwned": "every probed binding lies under the anchor: the walk stops at the anchor and the root is the anchor or below it",
+  "F1: an unresolvable binding or base reads as owned (the typeof guard in detectVendoredInside)": "both paths exist whenever it is reached (the binding holds the triad, the base is an ancestor of it), so realpath cannot fail on a stable filesystem",
+  "F1: realBase === '/' branch": "differs only when the anchor or binder resolves to the filesystem root, which no sandboxed row can build",
   "drop the comment-line skip in the .gitmodules parser": "a line starting with # or ; can never match /^path\\s*=/",
-  "reviewer Q13 as written (`!pathExists(b/.git) && !pathExists(b/.git/)`)": "lstat of b/.git/ succeeds only when b/.git exists (as a directory), so the second test can never change the result; the intended defect (probe via b/.git/ alone) is run as Q13b and killed by R52 (and R34..R36)",
+  "reviewer Q13 as written (`!pathExists(b/.git) && !pathExists(b/.git/)`, against the r1 code)": "lstat of b/.git/ succeeds only when b/.git exists (as a directory), so the second test can never change the result; the intended defect (probe via b/.git/ alone) is run as Q13b and killed by R52 (and R34..R36)",
   "reviewer Q6/Q8/Q16 (anchor '/' prefix, root never probed, detectParent of a top-level path)": "differ only for a .git entry at the filesystem root, which no sandboxed row can create (reviewer classification, not re-measured here)",
 }
 

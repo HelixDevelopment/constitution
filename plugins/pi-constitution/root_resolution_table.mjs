@@ -292,6 +292,27 @@ export const ROWS = [
     build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = submodules/constitution//\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
     expect: { kind: "submodule", root: "." },
   },
+  // --- review r1 F1: a binding reached through a symlink ---
+  {
+    id: "R59", why: "an unregistered submodules/constitution SYMLINK to an outside directory without .git is not owned (review r1 F1)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}-ext`); mk(`${B}/submodules`); fs.symlinkSync(`${B}-ext`, `${B}/submodules/constitution`); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R60", why: "a submodules/constitution symlink to a directory INSIDE the work tree is vendored, owned (F1 over-strict guard)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/vendor/canon`); mk(`${B}/submodules`); fs.symlinkSync("../vendor/canon", `${B}/submodules/constitution`); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "submodule", root: "." },
+  },
+  {
+    id: "R61", why: "a legacy constitution/ symlink to an outside directory without .git is not owned (review r1 F1)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}-ext2`); fs.symlinkSync(`${B}-ext2`, `${B}/constitution`); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R62", why: "a binding ABOVE the anchor that symlinks INTO the anchor's work tree is never considered (keeps mutant O7 killable after F1)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/inner`); writeTriad(`${B}/inner/canon`, { index: false }); mk(`${B}/submodules`); fs.symlinkSync(`${B}/inner/canon`, `${B}/submodules/constitution`); mk(`${B}/inner/src`); return { cwd: `${B}/inner/src` } },
+    expect: { kind: "missing", root: "inner" },
+  },
   {
     id: "R31", why: ".gitmodules with a quoted path value", oracle: "git",
     build: (B) => { repo(B); checkout(B, "svc/submodules/constitution"); writeTriad(`${B}/svc/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = "svc/submodules/constitution"\n\turl = x\n' }]); mk(`${B}/svc/src`); return { cwd: `${B}/svc/src` } },
