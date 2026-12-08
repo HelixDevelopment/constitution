@@ -64,6 +64,14 @@
 #   document still in the repository and still referenced is active. A document
 #   whose head already carries `**Status:** <value>` keeps that value.
 #
+#   DECISION — YAML FRONTMATTER IS NOT BODY (fix of 2026-12-08). A document that
+#   opens with a `---` line and has a later exact `---` line carries frontmatter
+#   (pi's parseFrontmatter rule; CRLF tolerated; an UNTERMINATED opener is not
+#   frontmatter). Its lines are masked like fenced code: no H1, table, ToC or
+#   heading is detected inside. Defect repaired: a YAML `# comment` was taken as
+#   the H1 and the table + ToC were inserted inside the frontmatter, which broke 7
+#   skills for pi (commit 318e1ec5). Test: tests/testing/test_backfill_frontmatter.sh.
+#
 #   DECISION — NO H1 MEANS NO TABLE, REPORTED NOT GUESSED. The canon places the
 #   table "immediately after the document's H1 title". A fragment with no H1 has
 #   no such position; fabricating a title would put words in the document's mouth.
@@ -119,7 +127,8 @@
 #   §11.4.61 (the mandate), §11.4.44 (revision header — superseded FORMAT),
 #   §11.4.65 (export freshness, out of scope here), §11.4.18 (script docs),
 #   scripts/testing/doc_revision_bump.sh, scripts/testing/doc_header_scaffold.py,
-#   tests/testing/test_backfill_md_metadata.sh.
+#   tests/testing/test_backfill_md_metadata.sh,
+#   tests/testing/test_backfill_frontmatter.sh.
 
 import argparse
 import datetime
@@ -240,11 +249,37 @@ def slug(text):
     return s
 
 
+def frontmatter_end(lines):
+    """Index of the closing `---` line of a leading YAML frontmatter block, or 0.
+
+    Same rule as pi's parseFrontmatter: line 0 is exactly `---` (CRLF tolerated)
+    and a later line is exactly `---`. Returns 0 when there is no frontmatter or
+    it is UNTERMINATED (no closing line = not frontmatter, as in pi).
+    Why this exists: a YAML `# comment` inside frontmatter matched the H1 pattern,
+    so the §11.4.61 table + ToC were inserted INSIDE the frontmatter (commit
+    318e1ec5 broke 7 skills that way); frontmatter lines are never body content.
+    """
+    if not lines or lines[0].rstrip("\r\n").rstrip() != "---":
+        return 0
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\r\n").rstrip() == "---":
+            return i
+    return 0
+
+
 def fenced_mask(lines):
-    """True for every line that is inside (or is a delimiter of) a fenced block."""
+    """True for every line that is inside (or is a delimiter of) a fenced block.
+
+    Lines of a leading YAML frontmatter block are masked too: they are not body
+    content, so no heading, table or ToC detection may match inside them.
+    """
+    fm_end = frontmatter_end(lines)
     mask = []
     inside = False
-    for line in lines:
+    for idx, line in enumerate(lines):
+        if idx <= fm_end and fm_end:
+            mask.append(True)
+            continue
         if FENCE_RE.match(line):
             mask.append(True)
             inside = not inside
