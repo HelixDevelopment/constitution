@@ -1,132 +1,228 @@
 #!/usr/bin/env python3
-"""Hermetic tests for the guarded scripts/testing/live_model_matrix.py (runbook blocker B3 fix).
+"""Hermetic tests for the guarded scripts/testing/live_model_matrix.py.
 
-EVIDENCE CLASS: UNIT / GATE-LOGIC ONLY (§11.4.289(C)(2)). `curl` is replaced by a FAKE (LM_CURL_BIN) that never
-touches the network; the auth file is a temp fixture holding fake values; the proxy "listener" is a loopback socket
-this test creates. Nothing here proves any real model or provider is available.
+EVIDENCE CLASS: UNIT / GATE-LOGIC ONLY (§11.4.289(C)(2)). `curl` is the fixture tests/testing/fixtures/fake_curl.py
+(LM_CURL_BIN, confined to the fixture root); it never touches the network. The auth file is a temp fixture holding
+fake values. Every run uses a PATH jail whose `curl`, `claude*`, `pi`, `opencode`, `kimi` are canaries: a code path
+that reaches a real binary by name is recorded and fails the test (F14). Nothing here proves any real model or
+provider is available.
 """
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import shutil
-import socket
+import signal
 import subprocess
 import sys
 import tempfile
+import time
+import typing
 import unittest
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
-LM = REPO / "scripts/testing/live_model_matrix.py"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import live_testkit as K  # noqa: E402
 
-FAKE_CURL = r'''#!/usr/bin/env python3
-import json, os, sys
-a = sys.argv[1:]
-body = json.loads(a[a.index("-d") + 1])
-with open(os.environ["FAKE_MARKER"], "a") as f:
-    f.write(body["model"] + "\n")
-rm = os.environ.get("FAKE_REPORT_MODEL") or body["model"]
-print(json.dumps({"id": "msg_fake1", "model": rm, "content": [{"type": "text", "text": "OK"}],
-                  "usage": {"input_tokens": 10, "output_tokens": 1}}))
-print("200 127.0.0.1 " + os.environ.get("FAKE_PORT", "1"), end="")
-'''
+LM = K.REPO / "scripts/testing/live_model_matrix.py"
+TOKEN = "fakeKimiAccessValue123456"
 
 
-class LMTests(unittest.TestCase):
+class LMCase(unittest.TestCase):
     def setUp(self):
         self.td = pathlib.Path(tempfile.mkdtemp(prefix="lm_"))
-        self.curl = self.td / "curl"
-        self.curl.write_text(FAKE_CURL)
-        self.curl.chmod(0o755)
-        self.marker = self.td / "sent.txt"
+        self.jail = K.PathJail(self.td)
+        self.marker = self.td / "sent.jsonl"
         self.auth = self.td / "auth.json"
-        self.auth.write_text(json.dumps({"anthropic": {"x": 1}, "kimi-coding": {"access": "fakeKimiAccessValue123456"}}))
-        self.srv = socket.socket()
-        self.srv.bind(("127.0.0.1", 0))
-        self.srv.listen(4)
-        self.port = self.srv.getsockname()[1]
+        self.auth.write_text(json.dumps({"anthropic": {"x": 1}, "kimi-coding": {"access": TOKEN}}))
+        self.cfg = K.window_config(self.td)
+        self.ev = self.td / "evidence"
+        self.lis = K.Listener()
 
     def tearDown(self):
-        self.srv.close()
+        self.lis.close()
+        calls = self.jail.calls()
         shutil.rmtree(self.td, ignore_errors=True)
+        self.assertEqual(calls, "", "a REAL binary name was executed (PATH canary hit)")
+
+    def env(self, **kw):
+        e = K.base_env(self.jail.env())
+        e.update({"LM_HERMETIC_TEST": "1", "LIVE_WINDOW_CONFIG": str(self.cfg), "LM_CURL_BIN": str(K.FAKE_CURL),
+                  "LM_PI_AUTH": str(self.auth), "FAKE_MARKER": str(self.marker), "FAKE_PORT": str(self.lis.port),
+                  "LM_PROXY_URL": f"http://127.0.0.1:{self.lis.port}/anthropic/v1/messages",
+                  "LM_FAKE_NOW_UTC": K.IN_WINDOW, "LM_N_ITER": "3", "LM_TIMEOUT": "20"})
+        e.update(kw)
+        return {k: v for k, v in e.items() if v is not None}
 
     def run_lm(self, **kw):
-        e = {k: v for k, v in os.environ.items() if not k.startswith(("LM_", "FAKE_", "HELIX_ALLOW"))}
-        # The fake curl is ALSO first on PATH: an artifact that ignores LM_CURL_BIN (e.g. the pre-fix harness during a
-        # RED run) must still reach the fake, never the real network (incident 2026-12-08T20:05Z).
-        e["PATH"] = f"{self.td}:{e.get('PATH', '')}"
-        e.update({"LM_CURL_BIN": str(self.curl), "LM_PI_AUTH": str(self.auth), "FAKE_MARKER": str(self.marker),
-                  "FAKE_PORT": str(self.port), "LM_PROXY_URL": f"http://127.0.0.1:{self.port}/anthropic/v1/messages",
-                  "LM_EVID_DIR": str(self.td / "ev"), "LM_LEDGER": str(self.td / "led" / "spend.jsonl"),
-                  "LM_HERMETIC_TEST": "1", "LM_FAKE_NOW_UTC": "2026-12-08T21:00:00Z", "LM_N_ITER": "3"})
-        e.update(kw)
-        return subprocess.run([sys.executable, str(LM)], capture_output=True, text=True, env=e, timeout=120, check=False)
+        return subprocess.run([sys.executable, str(LM)], capture_output=True, text=True, env=self.env(**kw),
+                              timeout=180, check=False)
 
     def sent(self):
-        return self.marker.read_text().split() if self.marker.exists() else []
+        return [json.loads(x) for x in self.marker.read_text().splitlines()] if self.marker.exists() else []
+
+    def models_sent(self):
+        return [s["model"] for s in self.sent()]
 
     def doc(self):
-        return json.loads(next((self.td / "ev").rglob("matrix.json")).read_text())
+        return json.loads(max(self.ev.rglob("matrix.json")).read_text())
 
-    def test_only_cheap_ids_are_sent_and_phantom_gone(self):
+    def rows(self, kind):
+        p = self.ev / "spend.jsonl"
+        return [r for r in (json.loads(x) for x in p.read_text().splitlines())
+                if r.get("kind") == kind] if p.exists() else []
+
+
+class DefaultsTests(LMCase):
+    def test_defaults_send_one_kimi_call_and_no_claude(self):  # F7
+        r = self.run_lm(LM_PROXY_KEY="proxyKeyValue_abcdef")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.models_sent(), ["kimi-for-coding-highspeed"])
+        d = self.doc()
+        rec = d["records"][0]
+        self.assertEqual((rec["verdict"], rec["planned_n"], rec["n"]), ("PASS", 1, 1))
+        self.assertTrue(rec["identity_ok"])
+        claude = [x for x in d["refused"] if x["provider"] == "claude"]
+        self.assertEqual(claude[0]["verdict"], "BLOCKED_BY_DESIGN")
+        tiers = {x["model"] for x in d["refused"] if x.get("verdict") == "REFUSED_TIER"}
+        self.assertTrue({"kimi-for-coding", "k3", "k3-256k"} <= tiers)
+
+    def test_secrets_never_in_argv_or_evidence(self):  # F8, F17
         r = self.run_lm()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(sorted(set(self.sent())), ["claude-haiku-4-5", "kimi-for-coding-highspeed"])
-        self.assertEqual(len(self.sent()), 6)
-        d = self.doc()
-        refused = {x.get("model") for x in d["refused"] if x["verdict"] == "REFUSED_TIER"}
-        self.assertTrue({"claude-opus-5", "claude-sonnet-4-6", "kimi-for-coding", "k3"} <= refused)
-        self.assertNotIn("claude-sonnet-4-5", json.dumps(d))
+        s = self.sent()[0]
+        self.assertNotIn(TOKEN, json.dumps(s["argv"]))
+        self.assertIn(f"Bearer {TOKEN}", s["config"])
+        self.assertEqual(s["argv"][s["argv"].index("-K") + 1], "-")
+        text = "\n".join(p.read_text() for p in self.ev.rglob("*") if p.is_file())
+        self.assertNotIn(TOKEN, text + r.stdout + r.stderr)
 
-    def test_responder_identity_and_listener_recorded(self):
-        self.run_lm()
-        d = self.doc()
-        rec = next(x for x in d["records"] if x["model"] == "claude-haiku-4-5")
-        self.assertEqual(rec["iterations"][0]["remote"], f"127.0.0.1:{self.port}")
-        self.assertEqual(rec["iterations"][0]["response_id"], "msg_fake1")
-        self.assertEqual(rec["proxy_listener"]["pid"], os.getpid())
-        self.assertTrue(rec["proxy_listener"]["exe_sha256"])
-
-    def test_no_credential_value_in_evidence(self):
-        self.run_lm()
-        blob = "".join(p.read_text() for p in (self.td / "ev").rglob("*") if p.is_file())
-        self.assertNotIn("fakeKimiAccessValue123456", blob)
-        self.assertNotIn("sk-ant-oat01-pi-multi-account-proxy", blob)
-
-    def test_evidence_required_and_outside_repo(self):
-        self.assertEqual(self.run_lm(LM_EVID_DIR="").returncode, 3)
-        self.assertEqual(self.run_lm(LM_EVID_DIR=str(REPO / "docs/qa/lm_SHOULD_NOT_EXIST")).returncode, 3)
-        self.assertFalse((REPO / "docs/qa/lm_SHOULD_NOT_EXIST").exists())
+    def test_kimi_token_absent_is_skip_without_request(self):
+        self.auth.write_text(json.dumps({"anthropic": {"x": 1}}))
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.sent(), [])
 
-    def test_spend_cap_stops_requests(self):
-        r = self.run_lm(LM_CAP="0.0001")
-        self.assertEqual(self.sent(), [], r.stdout)
-        self.assertNotEqual(r.returncode, 0)
 
-    def test_window_and_fake_clock_guards(self):
-        self.assertEqual(self.run_lm(LM_FAKE_NOW_UTC="2026-12-09T00:00:00Z").returncode, 3)
-        self.assertEqual(self.run_lm(LM_HERMETIC_TEST="0").returncode, 3)
+class NumericTests(LMCase):
+    def test_bad_iteration_count_and_timeout_refused(self):  # F1, F12
+        for kw in ({"LM_N_ITER": "4"}, {"LM_N_ITER": "0"}, {"LM_N_ITER": "nan"}, {"LM_N_ITER": "40"},
+                   {"LM_TIMEOUT": "-1"}, {"LM_TIMEOUT": "nan"}, {"LM_TIMEOUT": "121"}):
+            r = self.run_lm(**kw)
+            self.assertEqual(r.returncode, 3, f"{kw}: {r.stderr}")
+            self.assertEqual(self.sent(), [], kw)
+
+
+class ClaudeTests(LMCase):
+    GATE: typing.ClassVar[dict] = {"LH_CLAUDE_ALIAS": "claude3", "LH_CLAUDE_ALIAS_SCOPE": "claude3", "LM_PROXY_KEY": "proxyKeyValue_abcdef"}
+
+    def test_proxy_not_listening_is_blind_and_not_probed(self):  # M16
+        r = self.run_lm(LM_PROXY_URL=f"http://127.0.0.1:{K.free_port()}/anthropic/v1/messages", **self.GATE)
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertNotIn("claude-haiku-4-5", self.models_sent())
+        self.assertIn("BLIND", [x["verdict"] for x in self.doc()["refused"] if x["provider"] == "claude"])
+
+    def test_gate_open_without_proxy_key_skips(self):
+        kw = dict(self.GATE, LM_PROXY_KEY=None)
+        self.run_lm(**kw)
+        self.assertNotIn("claude-haiku-4-5", self.models_sent())
+
+    def test_gate_open_probes_only_approved_claude_and_unregistered_proxy_is_provisional(self):
+        self.cfg = K.window_config(self.td, provider_endpoints={"anthropic": ["127.0.0.2"]})
+        r = self.run_lm(**self.GATE)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        sent = self.models_sent()
+        self.assertEqual(sent.count("claude-haiku-4-5"), 3)
+        self.assertEqual(set(sent), {"claude-haiku-4-5", "kimi-for-coding-highspeed"})
+        self.assertNotIn("proxyKeyValue_abcdef", json.dumps([s["argv"] for s in self.sent()]))
+        rec = next(x for x in self.doc()["records"] if x["provider"] == "claude")
+        self.assertEqual(rec["verdict"], "PROVISIONAL")  # loopback proxy, exe not in registered_proxies
+        self.assertFalse(rec["identity_ok"])
+
+
+class GuardTests(LMCase):
+    def test_window_rechecked_before_every_probe(self):  # M08: the fake clock runs
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
+        r = self.run_lm(FAKE_SLEEP="3", LM_TIMEOUT="5", LM_FAKE_NOW_UTC="2026-12-08T23:49:43Z")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(len(self.sent()), 1)
+        rec = self.doc()["records"][0]
+        self.assertEqual((rec["verdict"], rec["n"], rec["planned_n"]), ("REFUSED", 1, 3))
+
+    def test_outside_window_sends_nothing(self):
+        r = self.run_lm(LM_FAKE_NOW_UTC="2026-12-08T23:55:00Z")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.sent(), [])
 
-    def test_responder_expensive_model_fails_and_stops(self):
-        r = self.run_lm(FAKE_REPORT_MODEL="claude-opus-4-8")
-        self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertEqual(self.sent().count("claude-haiku-4-5"), 1)
+    def test_responder_expensive_model_fails_and_stops(self):  # M09
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
+        r = self.run_lm(FAKE_REPORT_MODEL="deepseek-v4-pro")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertEqual(len(self.sent()), 1)
+        self.assertEqual(self.doc()["records"][0]["verdict"], "FAIL_COST_TIER")
 
-    def test_proxy_not_listening_is_blind_and_not_probed(self):
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        dead = s.getsockname()[1]
-        s.close()
-        r = self.run_lm(LM_PROXY_URL=f"http://127.0.0.1:{dead}/anthropic/v1/messages")
-        self.assertNotIn("claude-haiku-4-5", self.sent())
-        self.assertEqual(r.returncode, 2, r.stdout)
-
-    def test_expensive_opt_in_refused(self):
-        self.assertEqual(self.run_lm(HELIX_ALLOW_EXPENSIVE_MODELS="1").returncode, 3)
+    def test_spend_cap_stops_requests_and_is_labelled_refused(self):  # F13
+        self.cfg = K.window_config(self.td, cap_usd=0.0001, agent_caps_usd={"pi": 0.0001, "opencode": 0.0001,
+                                                                            "kimi": 0.0001, "claude": 0.0001})
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.sent(), [])
+        self.assertNotIn("FAIL-FLAKY", r.stdout)
+
+    def test_shared_window_ledger_single_kimi_call(self):  # F9
+        self.assertEqual(self.run_lm().returncode, 0)
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(len(self.sent()), 1)
+        self.assertEqual(len(self.rows("reserve")), 1)
+
+    def test_loopback_not_declared_is_provisional(self):  # F11
+        self.cfg = K.window_config(self.td, provider_endpoints={"kimi": ["127.0.0.2"]})
+        r = self.run_lm()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.doc()["records"][0]["verdict"], "PROVISIONAL")
+
+    def test_usage_absent_charges_projection(self):  # F4
+        r = self.run_lm(FAKE_NO_USAGE="1")
+        self.assertIn(r.returncode, (0, 3), r.stderr + r.stdout)
+        st, rv = self.rows("settle")[0], self.rows("reserve")[0]
+        self.assertEqual(st["charged_usd"], rv["projected_usd"])
+        self.assertEqual(st["basis"], "usage_missing_projection_charged")
+
+    def test_live_mode_refusals(self):
+        for kw in ({"LM_HERMETIC_TEST": None},  # fake clock outside hermetic
+                   {"LM_HERMETIC_TEST": None, "LM_FAKE_NOW_UTC": None},  # LIVE_WINDOW_CONFIG / LM_CURL_BIN live
+                   {"HELIX_ALLOW_EXPENSIVE_MODELS": "1"}):
+            r = self.run_lm(**kw)
+            self.assertEqual(r.returncode, 3, f"{kw}: {r.stderr}")
+            self.assertEqual(self.sent(), [], kw)
+
+    def test_hermetic_curl_outside_fixtures_refused(self):  # F2
+        other = self.td / "curl_copy.py"
+        shutil.copy(K.FAKE_CURL, other)
+        other.chmod(0o755)
+        for kw in ({"LM_CURL_BIN": str(other)}, {"LM_CURL_BIN": None}, {"LM_PI_AUTH": None}):
+            r = self.run_lm(**kw)
+            self.assertEqual(r.returncode, 3, f"{kw}: {r.stderr}")
+            self.assertEqual(self.sent(), [], kw)
+
+
+class SignalTests(LMCase):
+    def test_sigterm_kills_curl_and_records_cancelled(self):  # F10
+        p = subprocess.Popen([sys.executable, str(LM)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env=self.env(FAKE_SLEEP="30", LM_TIMEOUT="60"))
+        deadline = time.time() + 30
+        while time.time() < deadline and not self.sent():
+            time.sleep(0.1)
+        self.assertEqual(len(self.sent()), 1)
+        child = self.sent()[0]["pid"]
+        time.sleep(0.3)
+        p.send_signal(signal.SIGTERM)
+        out, err = p.communicate(timeout=30)
+        self.assertEqual(p.returncode, 3, err + out)
+        time.sleep(0.3)
+        self.assertFalse(pathlib.Path(f"/proc/{child}").exists(), "curl child survived the cancel")
+        self.assertEqual(self.doc()["records"][0]["verdict"], "CANCELLED")
+        self.assertEqual(self.rows("settle")[0]["charged_usd"], self.rows("reserve")[0]["projected_usd"])
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ It answers instead of a real agent so the HARNESS LOGIC (guards, parsing, compar
 Nothing produced by it is evidence that any real agent, provider or model works. It never contacts the network;
 the only socket it opens is to a loopback listener the test itself created (FAKE_CONNECT_PORT).
 
-Env: FAKE_AGENT (pi|opencode|kimi|claude), FAKE_MODE (good|wrong|quota|expensive|noident|sleep|leak|nohelp),
+Env: FAKE_AGENT (pi|opencode|kimi|claude), FAKE_MODE (good|wrong|quota|expensive|noident|sleep|leak|nohelp|bigusage),
 FAKE_MODEL, FAKE_MARKER (file appended one line per invocation), FAKE_CONNECT_PORT, FAKE_KIMI_HOME.
 """
 import json
@@ -21,24 +21,24 @@ model = os.environ.get("FAKE_MODEL", "fake-model-flash")
 marker = os.environ.get("FAKE_MARKER")
 if marker:
     with open(marker, "a") as f:
-        f.write(json.dumps({"argv": sys.argv[1:]}) + "\n")
+        f.write(json.dumps({"argv": sys.argv[1:], "pid": os.getpid(), "anthropic_key": "ANTHROPIC_API_KEY" in os.environ}) + "\n")
 
 if "--help" in sys.argv:
     if mode == "nohelp":
         print("usage: fake [nothing useful]")
     else:
-        print("usage: fake -p --print --mode --model --provider --output-format --format --verbose --max-turns run json stream-json")
+        print("usage: fake -p --print --mode --model --provider --output-format --format --verbose --max-turns --no-tools run json stream-json")
     sys.exit(0)
 
 port = os.environ.get("FAKE_CONNECT_PORT")
 sock = socket.create_connection(("127.0.0.1", int(port))) if port else None
 if mode == "sleep":
     time.sleep(30)
-time.sleep(0.4)  # keep the socket open long enough for the sampler
+time.sleep(0.4 + float(os.environ.get("FAKE_SLEEP", "0")))  # keep the socket open for the sampler
 
 answer = "43" if mode == "wrong" else "42"
 rmodel = "deepseek-v4-pro" if mode == "expensive" else model
-usage = {"input_tokens": 1200, "output_tokens": 3}
+usage = {"input_tokens": 9000000 if mode == "bigusage" else 1200, "output_tokens": 3}
 ident = mode != "noident"
 if mode == "leak":
     print("debug token " + os.environ.get("TEST_LEAK_API_KEY", ""), file=sys.stderr)
@@ -78,7 +78,8 @@ elif agent == "opencode":
     out({"type": "step_finish", "part": {"type": "step-finish", "tokens": {"input": 900, "output": 2},
                                          "modelID": rmodel if ident else None, "id": "prt_1" if ident else None}})
 else:  # pi
-    msg = {"role": "assistant", "content": [{"type": "text", "text": answer}], "usage": {"input": 1000, "output": 2}}
+    msg = {"role": "assistant", "content": [{"type": "text", "text": answer}],
+           "usage": {"input": 9000000 if mode == "bigusage" else 1000, "output": 2}}
     if ident:
         msg.update({"model": rmodel, "provider": "fakeprov", "responseId": "resp_1"})
     out({"type": "message_end", "message": msg})

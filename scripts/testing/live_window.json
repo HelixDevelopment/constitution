@@ -1,0 +1,28 @@
+{
+  "_note": "Tracked DATA for the operator-approved live window of 2026-12-08 (20:50 to 00:50 CET, USD 20 TOTAL, cheap tier only). Read by scripts/testing/live_guard.py WindowConfig. The harness and the matrix share ONE ledger, derived as <evidence_base>/spend.jsonl; neither takes a ledger path argument. Values here may only NARROW the hard bounds in live_guard.py (window, USD 20.00). Provider names, endpoint hosts and approved ids are UNCONFIRMED against the real agent configs and providers: no real CLI or network was used to write them. registered_proxies_sha256 is empty: no loopback proxy is accepted as a provider endpoint.",
+  "window_id": "op-window-2026-12-08",
+  "start_utc": "2026-12-08T19:50:00+00:00",
+  "end_utc": "2026-12-08T23:50:00+00:00",
+  "cap_usd": 20.0,
+  "evidence_base": "/mnt/DATA7TB/live-window-2026-12-08",
+  "agent_caps_usd": {"pi": 4.0, "opencode": 4.0, "kimi": 6.0, "claude": 4.0},
+  "agent_max_calls": {"pi": 3, "opencode": 3, "kimi": 1, "claude": 3},
+  "approved_models": {
+    "pi": ["deepseek-v4-flash"],
+    "opencode": ["deepseek-v4-flash"],
+    "kimi": ["kimi-for-coding-highspeed"],
+    "claude": ["claude-haiku-4-5"]
+  },
+  "allowed_providers": {
+    "pi": ["deepseek"],
+    "opencode": ["deepseek"],
+    "kimi": ["kimi"],
+    "claude": ["anthropic"]
+  },
+  "provider_endpoints": {
+    "deepseek": ["api.deepseek.com"],
+    "kimi": ["api.kimi.ai", "api.kimi.com", "api.moonshot.ai", "api.moonshot.cn"],
+    "anthropic": ["api.anthropic.com"]
+  },
+  "registered_proxies_sha256": []
+}

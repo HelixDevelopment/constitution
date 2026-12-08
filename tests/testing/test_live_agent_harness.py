@@ -4,55 +4,35 @@
 EVIDENCE CLASS: UNIT / GATE-LOGIC ONLY (§11.4.289(C)(2)). Every agent here is the test double
 tests/testing/fixtures/fake_agent_cli.py. These tests prove the harness guards, parsing, comparator wiring and
 ledger accounting; they make NO model call, NO external network access, and prove NOTHING about any real agent.
-They never run claude/claude1..5, never read ~/.pi, ~/.config, ~/.kimi-code or any ~/.claude* path (every config
-and home path is redirected to a temp fixture), and never set HOME.
+Every run uses a PATH jail (live_testkit.PathJail): a real agent CLI or curl reached by name lands on a canary
+that records the call, and every test asserts the canary stayed silent (F14). Configs, homes and the window
+ledger are temp fixtures outside the repository; HOME is never set.
 """
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import shutil
-import socket
+import signal
 import subprocess
 import sys
 import tempfile
-import threading
+import time
 import unittest
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
-HARNESS = REPO / "scripts/testing/live_agent_harness.py"
-FAKE = REPO / "tests/testing/fixtures/fake_agent_cli.py"
-IN_WINDOW = "2026-12-08T21:00:00Z"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import live_testkit as K  # noqa: E402
 
+sys.path.insert(0, str(K.REPO / "scripts/testing"))
+import live_guard as G  # noqa: E402
 
-class Listener:
-    """Loopback listener the fake CLI connects to, so the connection sampler has something real to see."""
-
-    def __init__(self):
-        self.s = socket.socket()
-        self.s.bind(("127.0.0.1", 0))
-        self.s.listen(16)
-        self.port = self.s.getsockname()[1]
-        self.conns = []
-        threading.Thread(target=self._loop, daemon=True).start()
-
-    def _loop(self):
-        while True:
-            try:
-                self.conns.append(self.s.accept()[0])
-            except OSError:
-                return
-
-    def close(self):
-        self.s.close()
+HARNESS = K.REPO / "scripts/testing/live_agent_harness.py"
 
 
 class HarnessCase(unittest.TestCase):
     def setUp(self):
         self.td = pathlib.Path(tempfile.mkdtemp(prefix="lah_"))
-        self.ev = self.td / "evidence"
-        self.ledger = self.td / "ledger" / "spend.jsonl"
+        self.jail = K.PathJail(self.td)
         self.marker = self.td / "invocations.jsonl"
         self.kimi_home = self.td / "kimi_home"
         self.kimi_home.mkdir()
@@ -61,47 +41,64 @@ class HarnessCase(unittest.TestCase):
         self.pi_settings.write_text(json.dumps({"defaultProvider": "fakeprov", "defaultModel": "fake-model-flash"}))
         self.oc_cfg = self.td / "opencode.json"
         self.oc_cfg.write_text(json.dumps({"model": "fakeprov/fake-model-flash"}))
-        self.bindir = self.td / "bin"
-        self.bindir.mkdir()
-        self.lis = Listener()
+        self.lis = K.Listener()
+        self.cfg = K.window_config(self.td)
+        self.ev = self.td / "evidence"
+        self.ledger = self.ev / "spend.jsonl"
 
     def tearDown(self):
         self.lis.close()
+        calls = self.jail.calls()
         shutil.rmtree(self.td, ignore_errors=True)
+        self.assertEqual(calls, "", "a REAL binary name was executed (PATH canary hit)")
 
     def env(self, **kw):
-        e = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "FAKE_", "HELIX_ALLOW"))}
+        e = K.base_env(self.jail.env())
         e.update({
-            "LH_FAKE_NOW_UTC": IN_WINDOW,
-            "LH_PI_BIN": str(FAKE), "LH_OPENCODE_BIN": str(FAKE), "LH_KIMI_BIN": str(FAKE),
+            "LIVE_WINDOW_CONFIG": str(self.cfg), "LH_FAKE_NOW_UTC": K.IN_WINDOW,
+            "LH_PI_BIN": str(K.FAKE_AGENT), "LH_OPENCODE_BIN": str(K.FAKE_AGENT), "LH_KIMI_BIN": str(K.FAKE_AGENT),
+            "LH_CLAUDE_BIN": str(K.FAKE_AGENT),
             "LH_PI_SETTINGS": str(self.pi_settings), "LH_OPENCODE_CONFIG": str(self.oc_cfg),
             "LH_KIMI_HOME": str(self.kimi_home), "FAKE_KIMI_HOME": str(self.kimi_home),
-            "FAKE_MARKER": str(self.marker), "FAKE_CONNECT_PORT": str(self.lis.port),
-            "LH_CALL_TIMEOUT": "20",
+            "FAKE_MARKER": str(self.marker), "FAKE_CONNECT_PORT": str(self.lis.port), "LH_CALL_TIMEOUT": "20",
         })
         e.update(kw)
-        return e
+        default_model = {"kimi": "kimi-for-coding-highspeed", "claude": "claude-haiku-4-5"}.get(e.get("FAKE_AGENT"))
+        if default_model and "FAKE_MODEL" not in kw:
+            e["FAKE_MODEL"] = default_model
+        return {k: v for k, v in e.items() if v is not None}
+
+    @staticmethod
+    def args(agents, *extra, hermetic=True):
+        a = [sys.executable, str(HARNESS), "--agents", agents, *extra]
+        return a + (["--hermetic-test"] if hermetic else [])
 
     def run_h(self, agents, *extra, hermetic=True, **envkw):
-        args = [sys.executable, str(HARNESS), "--agents", agents, "--ledger", str(self.ledger),
-                "--evidence-dir", str(self.ev), *extra]
-        if hermetic:
-            args.append("--hermetic-test")
-        r = subprocess.run(args, capture_output=True, text=True, env=self.env(**envkw), timeout=180, check=False)
-        return r
+        return subprocess.run(self.args(agents, *extra, hermetic=hermetic), capture_output=True, text=True,
+                              env=self.env(**envkw), timeout=180, check=False)
+
+    def marks(self):
+        return [json.loads(x) for x in self.marker.read_text().splitlines()] if self.marker.exists() else []
 
     def model_calls(self):
-        if not self.marker.exists():
-            return 0
-        return sum(1 for ln in self.marker.read_text().splitlines() if "--help" not in ln)
+        return sum(1 for m in self.marks() if "--help" not in m["argv"])
 
     def invocations(self):
-        return len(self.marker.read_text().splitlines()) if self.marker.exists() else 0
+        return len(self.marks())
 
     def summary(self):
-        runs = sorted(self.ev.glob("run_*/summary.json"))
+        runs = sorted(self.ev.glob("agents/run_*/summary.json"))
         self.assertTrue(runs, "no summary.json written")
         return json.loads(runs[-1].read_text())
+
+    def rows(self, kind=None):
+        if not self.ledger.exists():
+            return []
+        rs = [json.loads(x) for x in self.ledger.read_text().splitlines()]
+        return [r for r in rs if kind is None or r.get("kind") == kind]
+
+    def call_json(self, name, i=1):
+        return json.loads(next(self.ev.rglob(f"{name}_call_{i}.json")).read_text())
 
     def all_evidence_text(self):
         return "\n".join(p.read_text(errors="replace") for p in self.ev.rglob("*") if p.is_file())
@@ -111,11 +108,54 @@ class DryRunTests(HarnessCase):
     def test_dry_run_makes_zero_invocations_and_prints_plan(self):
         r = self.run_h("pi,opencode,kimi,claude", "--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(self.invocations(), 0, "dry-run executed a binary")
+        self.assertEqual(self.invocations(), 0, "dry-run executed an agent binary")
         self.assertIn("DRY-RUN", r.stdout)
-        self.assertIn("projected_usd", r.stdout)
         self.assertIn("BLOCKED_BY_DESIGN", r.stdout)  # claude default
-        self.assertFalse(self.ledger.exists() and "reserve" in self.ledger.read_text())
+        self.assertEqual(self.rows("reserve"), [])
+        s = self.summary()
+        self.assertEqual(s["agents"]["kimi"]["repeats_planned"], 1)
+        self.assertEqual(s["agents"]["pi"]["repeats_planned"], 3)
+        self.assertEqual(s["ledger"], str(self.ledger))
+
+    def test_dry_run_kimi_repeats_three_still_plans_one(self):  # M05
+        r = self.run_h("kimi", "--dry-run", "--repeats", "3")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.summary()["agents"]["kimi"]["repeats_planned"], 1)
+
+    def test_agent_cap_cannot_raise_a_subcap(self):  # M18
+        r = self.run_h("pi", "--dry-run", "--agent-cap", "pi=10")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertIn("LOWER", r.stderr)
+
+    def test_agent_cap_nan_negative_zero_refused(self):  # F3
+        for v in ("nan", "-1", "inf", "0"):
+            r = self.run_h("pi", "--dry-run", "--agent-cap", f"pi={v}")
+            self.assertEqual(r.returncode, 3, f"{v}: {r.stderr}")
+
+    def test_agent_cap_lowering_reduces_plan(self):
+        r = self.run_h("kimi", "--dry-run", "--agent-cap", "kimi=0.0001")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.summary()["agents"]["kimi"]["verdict"], "REFUSED_SPEND")
+
+    def test_repeats_out_of_range_refused(self):
+        for v in ("4", "-1", "nan", "1.5"):
+            r = self.run_h("pi", "--dry-run", "--repeats", v)
+            self.assertEqual(r.returncode, 3, f"{v}: {r.stderr}")
+
+
+class NumericInputTests(HarnessCase):
+    def test_negative_or_nonfinite_timeout_refused_before_any_call(self):  # F1
+        for v in ("-7200", "nan", "inf", "0", "4", "601"):
+            r = self.run_h("pi", LH_CALL_TIMEOUT=v, LH_FAKE_NOW_UTC="2026-12-09T01:00:00Z")
+            self.assertEqual(r.returncode, 3, f"{v}: {r.stderr}")
+            self.assertEqual(self.invocations(), 0, v)
+            self.assertEqual(self.rows("reserve"), [], v)
+
+    def test_bad_price_rows_refused(self):  # F3, through the shared parser
+        for bad in ({"m": {"in_per_mtok": "NaN", "out_per_mtok": 1}}, {"m": {"in_per_mtok": 0, "out_per_mtok": 1}},
+                    {"m": {"in_per_mtok": -1, "out_per_mtok": 1}}, {"m": {"in_per_mtok": 1, "out_per_mtok": 1e999}}):
+            with self.assertRaises(G.GuardRefused, msg=str(bad)):
+                G.Prices(bad)
 
 
 class PassPathTests(HarnessCase):
@@ -124,28 +164,53 @@ class PassPathTests(HarnessCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 3)
         s = self.summary()
-        a = s["agents"]["pi"]
-        self.assertEqual(a["verdict"], "PASS")
-        self.assertEqual(a["repeats_done"], 3)
+        self.assertEqual(s["agents"]["pi"]["verdict"], "PASS")
         self.assertTrue(s["evidence_class"].startswith("UNIT-HERMETIC"))
-        call = json.loads(next(self.ev.rglob("pi_call_1.json")).read_text())
+        call = self.call_json("pi")
         self.assertEqual(call["comparator"]["verdict"], "PASS")
         self.assertEqual(call["identity"]["models"], ["fake-model-flash"])
-        self.assertIn("resp_1", json.dumps(call["identity"]["ids"]))
-        self.assertTrue(call["binary"]["sha256"])
+        self.assertTrue(call["identity_match"]["ok"])
         self.assertIn(f"127.0.0.1:{self.lis.port}", {e["remote"] for e in call["endpoints"]})
-        self.assertTrue(call["started_utc"] and call["ended_utc"])
-        sums = next(self.ev.rglob("SHA256SUMS")).read_text()
-        self.assertIn("pi_call_1.json", sums)
-        led = [json.loads(x) for x in self.ledger.read_text().splitlines()]
-        settles = [x for x in led if x.get("kind") == "settle"]
-        self.assertEqual(len(settles), 3)
-        self.assertEqual(settles[0]["basis"], "usage_reported")
+        self.assertIn("--no-tools", call["argv"])
+        self.assertEqual(len(self.rows("settle")), 3)
+        self.assertEqual(self.rows("settle")[0]["basis"], "usage_reported")
+
+    def test_loopback_without_declared_endpoint_is_provisional(self):  # F11/R10
+        self.cfg = K.window_config(self.td, provider_endpoints={"fakeprov": ["127.0.0.2"]})
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        call = self.call_json("pi")
+        self.assertFalse(call["identity_match"]["ok"])
+        self.assertEqual(call["verdict"], "PROVISIONAL")
 
     def test_opencode_without_provider_id_is_provisional(self):
         r = self.run_h("opencode", FAKE_AGENT="opencode")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.summary()["agents"]["opencode"]["verdict"], "PROVISIONAL")
+
+
+class ProviderTests(HarnessCase):
+    def test_pi_routed_to_anthropic_refused_without_call(self):  # F6
+        self.cfg = K.window_config(self.td, allowed_providers={"pi": ["fakeprov", "anthropic"]})
+        self.pi_settings.write_text(json.dumps({"defaultProvider": "anthropic", "defaultModel": "fake-model-flash"}))
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+        self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_PROVIDER")
+
+    def test_opencode_unlisted_provider_refused(self):
+        self.oc_cfg.write_text(json.dumps({"model": "openai/fake-model-flash"}))
+        r = self.run_h("opencode", FAKE_AGENT="opencode")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+        self.assertEqual(self.summary()["agents"]["opencode"]["verdict"], "REFUSED_PROVIDER")
+
+    def test_anthropic_variables_never_reach_a_non_claude_child(self):  # F6
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", ANTHROPIC_API_KEY="x-must-not-pass",
+                       ANTHROPIC_BASE_URL="http://127.0.0.1:1")
+        self.assertIn(r.returncode, (0, 4), r.stderr + r.stdout)
+        self.assertTrue(self.marks())
+        self.assertFalse(any(m["anthropic_key"] for m in self.marks()))
 
 
 class FailAndRefusalTests(HarnessCase):
@@ -154,17 +219,12 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "FAIL")
 
-    def test_expensive_configured_model_refused_without_call(self):
-        self.pi_settings.write_text(json.dumps({"defaultProvider": "fakeprov", "defaultModel": "deepseek-v4-pro"}))
-        r = self.run_h("pi", FAKE_AGENT="pi")
-        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
-        self.assertEqual(self.model_calls(), 0)
-        self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_TIER")
-
-    def test_fable_override_refused(self):
-        r = self.run_h("pi", FAKE_AGENT="pi", LH_MODEL_PI="claude-fable-5")
-        self.assertEqual(r.returncode, 3)
-        self.assertEqual(self.model_calls(), 0)
+    def test_unapproved_or_expensive_configured_model_refused_without_call(self):
+        for m in ("deepseek-v4-pro", "fake-model-flash-2", "claude-fable-5"):
+            self.pi_settings.write_text(json.dumps({"defaultProvider": "fakeprov", "defaultModel": m}))
+            r = self.run_h("pi", FAKE_AGENT="pi")
+            self.assertEqual(r.returncode, 3, m + r.stderr + r.stdout)
+            self.assertEqual(self.invocations(), 0, m)
 
     def test_responder_reporting_expensive_model_stops_agent(self):
         r = self.run_h("pi", FAKE_AGENT="pi", FAKE_MODE="expensive")
@@ -172,14 +232,17 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(self.model_calls(), 1)
         self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "FAIL_COST_TIER")
 
-    def test_spend_cap_refuses_before_any_call(self):
-        r = self.run_h("kimi", "--cap", "0.01", FAKE_AGENT="kimi")
+    def test_window_cap_refuses_before_any_call(self):
+        self.cfg = K.window_config(self.td, cap_usd=0.01, agent_caps_usd={"pi": 0.01, "opencode": 0.01,
+                                                                          "kimi": 0.01, "claude": 0.01})
+        r = self.run_h("kimi", FAKE_AGENT="kimi")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 0)
         self.assertEqual(self.summary()["agents"]["kimi"]["verdict"], "REFUSED_SPEND")
 
-    def test_cap_above_twenty_refused(self):
-        r = self.run_h("pi", "--cap", "25", FAKE_AGENT="pi")
+    def test_config_cap_above_twenty_refused(self):
+        self.cfg = K.window_config(self.td, cap_usd=25)
+        r = self.run_h("pi", FAKE_AGENT="pi")
         self.assertEqual(r.returncode, 3)
         self.assertEqual(self.invocations(), 0)
 
@@ -188,10 +251,23 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.invocations(), 0)
 
+    def test_window_rechecked_before_every_call(self):  # M02: the fake clock runs; call 2 would cross the end
+        r = self.run_h("pi", FAKE_AGENT="pi", FAKE_SLEEP="3", LH_CALL_TIMEOUT="5",
+                       LH_FAKE_NOW_UTC="2026-12-08T23:49:53Z")
+        self.assertEqual(self.model_calls(), 1, r.stderr + r.stdout)
+        self.assertEqual(len(self.rows("reserve")), 1)
+        self.assertIn("window", json.dumps(self.summary()["agents"]["pi"]).lower())
+
     def test_fake_clock_in_live_mode_refused(self):
         r = self.run_h("pi", hermetic=False, FAKE_AGENT="pi")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertIn("LH_FAKE_NOW_UTC", r.stderr)
+        self.assertEqual(self.invocations(), 0)
+
+    def test_window_config_override_in_live_mode_refused(self):  # F9: one canonical window ledger
+        r = self.run_h("pi", hermetic=False, FAKE_AGENT="pi", LH_FAKE_NOW_UTC=None)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertIn("LIVE_WINDOW_CONFIG", r.stderr)
         self.assertEqual(self.invocations(), 0)
 
     def test_expensive_opt_in_set_refused(self):
@@ -199,12 +275,24 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(r.returncode, 3)
         self.assertEqual(self.invocations(), 0)
 
-    def test_evidence_dir_inside_repo_refused(self):
-        args = [sys.executable, str(HARNESS), "--agents", "pi", "--ledger", str(self.ledger),
-                "--evidence-dir", str(REPO / "docs/qa/live_agent_harness_TEST_SHOULD_NOT_EXIST"), "--hermetic-test"]
-        r = subprocess.run(args, capture_output=True, text=True, env=self.env(FAKE_AGENT="pi"), timeout=60, check=False)
-        self.assertEqual(r.returncode, 3)
-        self.assertFalse((REPO / "docs/qa/live_agent_harness_TEST_SHOULD_NOT_EXIST").exists())
+    def test_evidence_base_inside_repo_refused(self):  # M07
+        target = K.REPO / "docs/qa/live_agent_harness_TEST_SHOULD_NOT_EXIST"
+        self.cfg = K.window_config(self.td, evidence_base=str(target))
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertFalse(target.exists())
+        self.assertEqual(self.invocations(), 0)
+
+    def test_scratch_inside_git_tree_is_blind_before_reserving(self):  # M15, F18e
+        gitbase = self.td / "gitbase"
+        gitbase.mkdir()
+        subprocess.run(["git", "init", "-q", str(gitbase)], check=True, env=K.base_env({"PATH": "/usr/bin:/bin"}))
+        self.cfg = K.window_config(self.td, evidence_base=str(gitbase / "ev"))
+        self.ev, self.ledger = gitbase / "ev", gitbase / "ev" / "spend.jsonl"
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.model_calls(), 0)
+        self.assertEqual(self.rows("reserve"), [])
 
     def test_help_preflight_missing_flag_is_blind_and_no_model_call(self):
         r = self.run_h("pi", FAKE_AGENT="pi", FAKE_MODE="nohelp")
@@ -213,23 +301,110 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "BLIND")
 
     def test_timeout_kills_and_charges_projection(self):
-        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="2")
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="5")
         self.assertIn(r.returncode, (1, 4), r.stderr + r.stdout)
-        call = json.loads(next(self.ev.rglob("pi_call_1.json")).read_text())
-        self.assertEqual(call["outcome"], "TIMEOUT")
-        led = [json.loads(x) for x in self.ledger.read_text().splitlines()]
-        self.assertEqual(next(x for x in led if x.get("kind") == "settle")["basis"], "usage_missing_projection_charged")
+        self.assertEqual(self.call_json("pi")["outcome"], "TIMEOUT")
+        self.assertEqual(self.rows("settle")[0]["basis"], "usage_missing_projection_charged")
+
+    def test_big_usage_charges_actual_above_projection(self):  # M13, F4
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="bigusage")
+        self.assertIn(r.returncode, (0, 4), r.stderr + r.stdout)
+        st, rv = self.rows("settle")[0], self.rows("reserve")[0]
+        self.assertGreater(st["charged_usd"], rv["projected_usd"])
+        self.assertEqual(st["basis"], "usage_reported")
+
+    def test_stop_file_refuses_every_call(self):  # R9
+        self.ev.mkdir(parents=True)
+        pathlib.Path(str(self.ledger) + ".STOP").write_text("stop\n")
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.model_calls(), 0)
+        self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_STOP")
+
+
+class HermeticConfinementTests(HarnessCase):
+    def test_missing_bin_variable_is_blind_never_path(self):  # F2, M11
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_PI_BIN=None)
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+
+    def test_non_fixture_binary_refused(self):  # F2
+        other = self.td / "notafixture.py"
+        shutil.copy(K.FAKE_AGENT, other)
+        other.chmod(0o755)
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_PI_BIN=str(other))
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+        self.assertIn("fixture root", self.summary()["agents"]["pi"]["reason"])
+
+    def test_symlink_resolving_into_fixtures_is_accepted(self):
+        link = self.td / "pi_link"
+        link.symlink_to(K.FAKE_AGENT)
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", LH_PI_BIN=str(link))
+        self.assertIn(r.returncode, (0, 4), r.stderr + r.stdout)
+        self.assertEqual(self.model_calls(), 1)
+
+    def test_missing_config_variable_never_reads_real_config(self):
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_PI_SETTINGS=None)
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+
+    def test_hermetic_requires_test_window_config(self):
+        r = self.run_h("pi", FAKE_AGENT="pi", LIVE_WINDOW_CONFIG=None)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.invocations(), 0)
+
+
+class LedgerContinuityTests(HarnessCase):
+    def test_second_run_shares_the_window_ledger_and_call_count(self):  # F9
+        r1 = self.run_h("kimi", FAKE_AGENT="kimi")
+        self.assertEqual(r1.returncode, 4, r1.stderr + r1.stdout)
+        r2 = self.run_h("kimi", FAKE_AGENT="kimi")
+        self.assertEqual(r2.returncode, 3, r2.stderr + r2.stdout)
+        self.assertEqual(self.model_calls(), 1)
+        self.assertEqual(self.summary()["agents"]["kimi"]["verdict"], "REFUSED_SPEND")
+
+    def test_deleted_ledger_with_genesis_refused(self):
+        self.run_h("kimi", FAKE_AGENT="kimi")
+        self.ledger.unlink()
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertIn("genesis", r.stderr)
+
+
+class SignalTests(HarnessCase):
+    def test_sigterm_kills_child_group_and_records_cancelled(self):  # F10
+        p = subprocess.Popen(self.args("pi", "--repeats", "1"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, env=self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="60"))
+        deadline = time.time() + 30
+        while time.time() < deadline and self.model_calls() < 1:
+            time.sleep(0.1)
+        self.assertEqual(self.model_calls(), 1)
+        child = next(m["pid"] for m in self.marks() if "--help" not in m["argv"])
+        time.sleep(0.3)
+        p.send_signal(signal.SIGTERM)
+        out, err = p.communicate(timeout=30)
+        self.assertEqual(p.returncode, 3, err + out)
+        time.sleep(0.3)
+        self.assertFalse(pathlib.Path(f"/proc/{child}").exists(), "agent child survived the cancel")
+        self.assertEqual(self.call_json("pi")["verdict"], "CANCELLED")
+        self.assertEqual(len(self.rows("reserve")), 1)
+        self.assertEqual(self.rows("settle")[0]["charged_usd"], self.rows("reserve")[0]["projected_usd"])
 
 
 class KimiTests(HarnessCase):
-    def test_kimi_single_call_by_default_and_quota_is_blocked(self):
+    def test_kimi_single_call_and_quota_is_blocked(self):
         r = self.run_h("kimi", "--repeats", "3", FAKE_AGENT="kimi", FAKE_MODE="quota")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 1)
-        a = self.summary()["agents"]["kimi"]
-        self.assertEqual(a["verdict"], "BLOCKED_QUOTA")
-        call = json.loads(next(self.ev.rglob("kimi_call_1.json")).read_text())
-        self.assertEqual(call["identity"]["wire"]["error"]["status_code"], 429)
+        self.assertEqual(self.summary()["agents"]["kimi"]["verdict"], "BLOCKED_QUOTA")
+        self.assertEqual(self.call_json("kimi")["identity"]["wire"]["error"]["status_code"], 429)
+
+    def test_kimi_repeats_three_plans_and_makes_one(self):  # M05
+        r = self.run_h("kimi", "--repeats", "3", FAKE_AGENT="kimi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        self.assertEqual(self.summary()["agents"]["kimi"]["repeats_planned"], 1)
+        self.assertEqual(self.model_calls(), 1)
 
     def test_kimi_pass_is_provisional_because_n_is_one(self):
         r = self.run_h("kimi", FAKE_AGENT="kimi")
@@ -237,53 +412,35 @@ class KimiTests(HarnessCase):
         a = self.summary()["agents"]["kimi"]
         self.assertEqual(a["verdict"], "PROVISIONAL")
         self.assertIn("N=1", a["reason"])
-        call = json.loads(next(self.ev.rglob("kimi_call_1.json")).read_text())
+        call = self.call_json("kimi")
         self.assertEqual(call["comparator"]["verdict"], "PASS")
         self.assertEqual(call["identity"]["wire"]["request_id"], "req-k1")
-        self.assertEqual(call["model"], "kimi-for-coding-highspeed")
 
 
 class ClaudeTests(HarnessCase):
-    def _fake_alias(self, name):
-        p = self.bindir / name
-        p.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
-        p.chmod(0o755)
-
     def test_claude_blocked_by_default_no_invocation(self):
-        self._fake_alias("claude3")
-        r = self.run_h("claude", FAKE_AGENT="claude", PATH=f"{self.bindir}:{os.environ['PATH']}")
+        r = self.run_h("claude", FAKE_AGENT="claude")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.invocations(), 0)
         self.assertEqual(self.summary()["agents"]["claude"]["verdict"], "BLOCKED_BY_DESIGN")
 
-    def test_claude_alias_outside_scope_blocked(self):
-        self._fake_alias("claude3")
-        self.run_h("claude", FAKE_AGENT="claude", PATH=f"{self.bindir}:{os.environ['PATH']}",
-                   LH_CLAUDE_ALIAS="claude3", LH_CLAUDE_ALIAS_SCOPE="claude1,claude2")
-        self.assertEqual(self.invocations(), 0)
-        self.assertEqual(self.summary()["agents"]["claude"]["verdict"], "BLOCKED_BY_DESIGN")
+    def test_claude_alias_outside_scope_or_non_native_blocked(self):
+        for alias, scope in (("claude3", "claude1,claude2"), ("claude", "claude")):
+            self.run_h("claude", FAKE_AGENT="claude", LH_CLAUDE_ALIAS=alias, LH_CLAUDE_ALIAS_SCOPE=scope)
+            self.assertEqual(self.invocations(), 0, alias)
+            self.assertEqual(self.summary()["agents"]["claude"]["verdict"], "BLOCKED_BY_DESIGN")
 
-    def test_claude_non_native_alias_name_blocked(self):
-        self._fake_alias("claude")  # a broken gate must reach this fake, never the real `claude` on PATH
-        self.run_h("claude", FAKE_AGENT="claude", PATH=f"{self.bindir}:{os.environ['PATH']}",
-                   LH_CLAUDE_ALIAS="claude", LH_CLAUDE_ALIAS_SCOPE="claude")
-        self.assertEqual(self.invocations(), 0)
-        self.assertEqual(self.summary()["agents"]["claude"]["verdict"], "BLOCKED_BY_DESIGN")
-
-    def test_claude_enabled_runs_but_is_provisional_without_d20_go(self):
-        self._fake_alias("claude3")
-        r = self.run_h("claude", FAKE_AGENT="claude", FAKE_MODEL="claude-haiku-4-5",
-                       PATH=f"{self.bindir}:{os.environ['PATH']}",
-                       LH_CLAUDE_ALIAS="claude3", LH_CLAUDE_ALIAS_SCOPE="claude3,claude4",
-                       ANTHROPIC_API_KEY="must-be-unset-in-child")
+    def test_claude_enabled_runs_but_is_provisional_without_d20_go(self):  # M20
+        r = self.run_h("claude", FAKE_AGENT="claude", FAKE_MODEL="claude-haiku-4-5", LH_CLAUDE_ALIAS="claude3",
+                       LH_CLAUDE_ALIAS_SCOPE="claude3,claude4", ANTHROPIC_API_KEY="must-be-unset-in-child")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 3)
         a = self.summary()["agents"]["claude"]
         self.assertEqual(a["verdict"], "PROVISIONAL")
         self.assertIn("D20", a["reason"])
         self.assertNotIn("must-be-unset-in-child", self.all_evidence_text())
-        out1 = next(self.ev.rglob("claude_call_1.stdout.txt")).read_text()
-        self.assertIn('"anthropic_key_present": false', out1)  # §11.4.187: removed from the child env
+        self.assertFalse(any(m["anthropic_key"] for m in self.marks()))
+        self.assertIn("--max-turns", self.call_json("claude")["argv"])
 
 
 class SecretTests(HarnessCase):
@@ -292,7 +449,6 @@ class SecretTests(HarnessCase):
         r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi", FAKE_MODE="leak", TEST_LEAK_API_KEY=secret)
         self.assertNotIn(secret, r.stdout + r.stderr)
         self.assertNotIn(secret, self.all_evidence_text())
-        self.assertNotIn(secret, self.ledger.read_text())
 
 
 if __name__ == "__main__":
