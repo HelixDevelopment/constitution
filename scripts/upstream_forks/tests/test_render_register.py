@@ -124,7 +124,7 @@ def make_fixture(root, edits=None):
     files = {
         "docs/third_party/candidates.tsv": TSV["candidates"],
         "docs/third_party/id_mapping.tsv": TSV["id_mapping"],
-        "docs/third_party/tp05_patches.tsv": TSV["tp05"],
+        "docs/third_party/codegraph_patches.tsv": TSV["tp05"],
         "docs/third_party/sources.tsv": TSV["sources"],
         "docs/third_party/external_names.tsv": "name\tkind\tupstream\n",
         "docs/qa/lic.tsv": TSV["lic"],
@@ -216,9 +216,9 @@ def main():
             ("refuse a one-digit TP id", {"docs/third_party/candidates.tsv": row(id="TP-1")}, "TP-"),
             ("refuse a repeated TP id", {"docs/third_party/candidates.tsv": row() + row(item="FX-3").split("\n", 1)[1]}, "repeated"),
             ("refuse a probe-status mismatch",
-             {"docs/third_party/tp05_patches.tsv": "patch\thazard\tstatus_a\tstatus_b\toutcome\np1\th\tAPPLIES\tAPPLIES\to\n"}, "probe"),
+             {"docs/third_party/codegraph_patches.tsv": "patch\thazard\tstatus_a\tstatus_b\toutcome\np1\th\tAPPLIES\tAPPLIES\to\n"}, "probe"),
             ("refuse a probed patch with no row",
-             {"docs/third_party/tp05_patches.tsv": "patch\thazard\tstatus_a\tstatus_b\toutcome\n"}, "no row"),
+             {"docs/third_party/codegraph_patches.tsv": "patch\thazard\tstatus_a\tstatus_b\toutcome\n"}, "no row"),
             ("refuse a wrong header", {"docs/third_party/id_mapping.tsv": "old\tnu\n"}, "header"),
             ("refuse a missing final newline", {"docs/third_party/id_mapping.tsv": "old\tnew\nFX-90\tFX-1"}, "newline"),
             ("refuse an unknown source kind", {"docs/third_party/sources.tsv": TSV["sources"] + "zz\t-\tdocs/qa/lic.tsv\n"}, "kind"),
@@ -281,12 +281,17 @@ def real_case():
     new_rows = table_cells(new["register-table"].decode("utf-8"))
     case("real round trip: 9 rows rendered", len(new_rows) == 9 and len(old_rows) == 9,
          "%d vs %d" % (len(new_rows), len(old_rows)))
-    diffs = []
+    # T15 rewrote six cells to the closed citation grammar (owner/repo words, a '/' word, a bare URL
+    # assignment, an npm name); every other cell must still read as in round 5.
+    rewritten = {("TP-03", 4), ("TP-04", 6), ("TP-05", 6), ("TP-06", 6), ("TP-07", 4), ("TP-09", 6)}
+    diffs = {}
     for a, b in zip(old_rows, new_rows):
         for i, (x, y) in enumerate(zip(a, b)):
             if " ".join(x.split()) != " ".join(y.split()):
-                diffs.append("%s col %d: %r != %r" % (a[0], i, x[:60], y[:60]))
-    case("real round trip: round-5 table cell text == rendered cell text", not diffs, "; ".join(diffs[:6]))
+                diffs[(a[0], i)] = "%s col %d: %r != %r" % (a[0], i, x[:60], y[:60])
+    case("real round trip: round-5 cell text == rendered text, except the six T15 rewrites",
+         set(diffs) == rewritten, "; ".join(diffs[k] for k in sorted(set(diffs) ^ rewritten) if k in diffs)
+         or "missing rewrites: %s" % sorted(rewritten - set(diffs)))
 
 
 if __name__ == "__main__":

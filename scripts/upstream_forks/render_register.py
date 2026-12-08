@@ -9,7 +9,7 @@ Purpose
                     lead computed from the licence sources, then the fork pin count (data rows of
                     docs/dependencies/upstream_forks.tsv);
     bindings        one line per row naming the item and the binding line its description must hold;
-    tp05-patches    docs/third_party/tp05_patches.tsv, each status cell cross-checked against the
+    tp05-patches    docs/third_party/codegraph_patches.tsv, each status cell cross-checked against the
                     probe output named in docs/third_party/sources.tsv;
     id-mapping      docs/third_party/id_mapping.tsv.
   render() is a pure function of the collected data: no clock, no environment, no network. The checker
@@ -25,7 +25,7 @@ Usage
 
 Inputs (relative to --repo, default: the git top level of the current directory)
   docs/third_party/candidates.tsv, external_names.tsv (read by the checker only), id_mapping.tsv,
-  tp05_patches.tsv, sources.tsv; docs/dependencies/upstream_forks.tsv; docs/workable_items.db (read-only
+  codegraph_patches.tsv, sources.tsv; docs/dependencies/upstream_forks.tsv; docs/workable_items.db (read-only
   URI); the files sources.tsv names.
 
 Exit
@@ -54,7 +54,7 @@ REGISTER = "docs/third_party/upstream_fork_register.md"
 CANDIDATES = "docs/third_party/candidates.tsv"
 EXTERNAL_NAMES = "docs/third_party/external_names.tsv"
 ID_MAPPING = "docs/third_party/id_mapping.tsv"
-TP05_PATCHES = "docs/third_party/tp05_patches.tsv"
+TP05_PATCHES = "docs/third_party/codegraph_patches.tsv"
 SOURCES = "docs/third_party/sources.tsv"
 FORK_TSV = "docs/dependencies/upstream_forks.tsv"
 DATABASE = "docs/workable_items.db"
@@ -82,6 +82,41 @@ NO_ASSERTION = ("NOASSERTION", "")
 REPO_HEADER = ["ID", "Item", "Reproduction", "Investigation", "Component", "Upstream", "Finding", "Evidence",
                "Disposition", "Licence"]
 PATCH_OUTCOME_HEADER = SECTION + "11.4.305(A)(2) outcome"
+
+
+ABS_PATH = re.compile(r"(?<![A-Za-z0-9_.@+~%=:/>-])/[A-Za-z0-9_.@+~%=-]+(?:/[A-Za-z0-9_.@+~%=-]+)*/?")
+PATH_TAIL = r"(?![A-Za-z0-9_.@+~%=-])"
+
+
+def home_dirs():
+    """$HOME and the password-database home, as given and as realpaths (longest first)."""
+    found = set()
+    if os.environ.get("HOME"):
+        found.update({os.environ["HOME"], os.path.realpath(os.environ["HOME"])})
+    try:
+        import pwd
+        entry = pwd.getpwuid(os.getuid()).pw_dir
+        found.update({entry, os.path.realpath(entry)})
+    except (ImportError, KeyError):
+        pass
+    return sorted({d.rstrip("/") for d in found if d.rstrip("/")}, key=len, reverse=True)
+
+
+def redact(text, repo):
+    """The one redaction rule set for everything the checker and the renderer print:
+    1. the checkout root (as given and as realpath) followed by '/' becomes '' (the root alone becomes '.');
+    2. $HOME and the password-database home become '<HOME>';
+    3. every other absolute path becomes '<abs>/<basename>'."""
+    text = str(text)
+    if repo:
+        for root in sorted({os.path.abspath(repo).rstrip("/"), os.path.realpath(repo).rstrip("/")}, key=len,
+                           reverse=True):
+            if root:
+                text = text.replace(root + "/", "")
+                text = re.sub(re.escape(root) + PATH_TAIL, ".", text)
+    for home in home_dirs():
+        text = re.sub(re.escape(home) + PATH_TAIL, "<HOME>", text)
+    return ABS_PATH.sub(lambda m: "<abs>/" + m.group(0).rstrip("/").rsplit("/", 1)[-1], text)
 
 
 class Refusal(Exception):
@@ -268,6 +303,7 @@ def code_list(value):
 
 
 def binding_line(tp, register):
+    """The one line an item's description holds to bind it to its register row."""
     return "**Register row:** %s in `%s`" % (tp, register)
 
 
@@ -406,7 +442,7 @@ def main(argv=None):
                 fh.write(new.encode("utf-8"))
         return 0
     except Refusal as exc:
-        sys.stderr.write("REFUSED: %s\n" % exc)
+        sys.stderr.write(redact("REFUSED: %s\n" % exc, repo))
         return 1
 
 

@@ -1,1 +1,16 @@
 name	kind	upstream
+github.com/MoonshotAI/kimi-cli	github-repo	-
+github.com/nexu-io/open-design	github-repo	-
+github.com/WangX0111/superspec	github-repo	-
+github.com/ArcBlock/agent-skills	github-repo	-
+@earendil-works/pi-coding-agent	npm-package	-
+@pi-plugins/no-spinner	npm-package	-
+index.ts	upstream-path	github.com/Sarrius/pi-multi-account
+CONTRIBUTING.md	upstream-path	github.com/Sarrius/pi-multi-account
+cmd/stdio.go	upstream-path	github.com/ory/lumen
+cmd/root.go	upstream-path	github.com/ory/lumen
+config.toml	upstream-path	github.com/MoonshotAI/kimi-code
+models.json	upstream-path	github.com/earendil-works/pi
+https://api.kimi.com/coding	url	-
+https://docs.mcp.cloudflare.com/sse	url	-
+https://api.kimi.ai	url	-
