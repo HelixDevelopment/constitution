@@ -131,6 +131,8 @@ MUTS = {
     "HM35 (N6) index does not name the kept trace root": ("    if KEEP_TRACE[0]:  # N6: a BLIND", "    if False:  # N6: a BLIND"),
     "NX9 (reviewer) _host_file accepts a walk that leaves the binds": ("    if why or not r or not any(_under(r, x) for x in roots):", "    if not r:"),
     "RX16 (reviewer) native-valued env vars not dropped": ('if k != "PATH" and _valueish_native(v):', "if False:"),
+    # ---- round 4 (structural): the reviewer's surviving harness mutant, adopted verbatim, killed by J29
+    "RY26 (reviewer) start_cwd fixed to the project": ('self.start_cwd = os.path.normpath(jail[jail.index("--chdir") + 1])', 'self.start_cwd = os.path.normpath(str(PROJ))'),
 }
 # Round-5 mutants whose target code was REMOVED by T7 (the static model-call resolver and the harness's own trace parser):
 # recorded here, not silently dropped.  The behaviours they guarded are now owned by the jail + verifier and tested there.

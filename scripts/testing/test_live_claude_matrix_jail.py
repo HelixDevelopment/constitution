@@ -757,6 +757,34 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         m.J.build_jail_argv = orig
         done(m)
 
+    if want("J29"):
+        # RY26 (round 4): the verifier's start directory is the jail's --chdir, never the project.  The first check kills the
+        # reviewer's mutant.  The second leg runs /usr/bin/true by a relative path that climbs exactly to "/" from a scratch
+        # subdir SHALLOWER than a deep project.  Measured: that leg passes under the mutant too, because bwrap performs its
+        # own chdir(<abs path>) inside the trace before the exec, so the verifier's cwd tracking takes the traced chdir and
+        # start_cwd only governs bwrap's own calls before it.  The leg stays as a regression check, not as the killer.
+        dproj = td / "d1" / "d2" / "d3" / "d4" / "d5" / "d6" / "proj"
+        dproj.mkdir(parents=True)
+        m = load(dproj, home)
+        sub = m.SCRATCH / "j29"
+        sub.mkdir()
+        tdd = m._new_trace()
+        L = m.launch_prefix(tdd, str(sub), m.child_env())
+        sc = L.start_cwd
+        L.close()
+        tdd.rmdir()
+        check("J29", f"Launch.start_cwd is the jail --chdir (a scratch subdir), not the project (got {sc})",
+              sc == os.path.normpath(str(sub)))
+        ups = len(pathlib.PurePath(os.path.normpath(str(sub))).parts) - 1
+        rel = "/".join([".."] * ups + ["usr", "bin", "true"])
+        deep = len(pathlib.PurePath(str(m.PROJ)).parts) - 1
+        got = []
+        name, msg = exc_name(lambda: got.append(m.sh([rel], cwd=sub)))
+        check("J29", f"control: the project is deeper than the start dir ({deep} > {ups}), so the two readings differ", deep > ups)
+        check("J29", f"a relative exec from the start dir is clean, rc 0 (bwrap's traced chdir governs it) (got {name}: {msg[:100]} {got[:1]})",
+              name is None and got and got[0][0] == 0)
+        done(m)
+
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME
 print(f"RESULT: pass={PASSED} fail={len(FAILED)}" + (f" failed_cases={','.join(sorted(set(FAILED)))}" if FAILED else ""))
