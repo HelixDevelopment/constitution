@@ -62,7 +62,7 @@ def set_ambient(v):
 def refused(m, cmd, env, channel):
     try:
         m.native_guard(cmd, env)
-    except SystemExit as e:
+    except (SystemExit, m.D20Error) as e:  # T9: D20Refused replaced SystemExit
         return f"channel=" in str(e) and channel in str(e).split("channel=")[1].split(":")[0].split(",")
     return False
 
@@ -113,8 +113,12 @@ def try_load(root, home, cwd=None, **env):
 def raises(fn):
     try:
         fn()
-    except SystemExit as e:
+    except SystemExit as e:  # import-time refusals stay SystemExit
         return str(e) or "SystemExit"
+    except Exception as e:  # noqa: BLE001 - T9: D20Refused / D20Breach / D20Blind (by class name)
+        if type(e).__name__ in ("D20Refused", "D20Breach", "D20Blind"):
+            return f"{type(e).__name__}: {e}"
+        raise
     return None
 
 
@@ -147,11 +151,11 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         # sh() refuses an explicit native env and a native command regardless of the ambient value
         try:
             m.sh(["true"], env={"CLAUDE_CONFIG_DIR": "/x/.claude-claude2", "PATH": f"{m.SHIM_DIR}:/usr/bin:/bin"}); check(f"{t} sh() refuses an explicit native env", False)
-        except SystemExit:
+        except (SystemExit, m.D20Error):
             check(f"{t} sh() refuses an explicit native env", True)
         try:
             m.sh(["claude2", "--version"]); check(f"{t} sh() refuses a native command name", False)
-        except SystemExit:
+        except (SystemExit, m.D20Error):
             check(f"{t} sh() refuses a native command name", True)
         rc, out, _ = m.sh(["sh", "-c", 'printf %s "$CLAUDE_CONFIG_DIR"'])
         check(f"{t} sh() scrubs the ambient value: child sees the scratch dir", rc == 0 and out == str(m.CFG_SCRATCH))
@@ -184,24 +188,27 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check("IR2-3: all claude1..5 resolve to the shim", all(pathlib.Path(shutil.which(n, path=m.child_env()["PATH"]) or "/").parent == m.SHIM_DIR for n in m.SHIM_NAMES))
     try:
         m.sh(["true"], env={"PATH": "/usr/bin:/bin"}); check("IR2-3: sh() with the shim NOT first on PATH is refused (channel=path)", False)
-    except SystemExit as e:
+    except (SystemExit, m.D20Error) as e:
         check("IR2-3: sh() with the shim NOT first on PATH is refused (channel=path)", "path" in str(e).split("channel=")[1].split(":")[0].split(","))
     realish = put(td / "realbin/claude", "#!/bin/sh\necho 1.2.3\n", mode=True)
     try:
         m.sh(["true"], env={**m.child_env(), "PATH": f"{td / 'realbin'}:{m.child_env()['PATH']}"}); check("IR2-3: a real `claude` ahead of the shim on PATH is refused", False)
-    except SystemExit:
+    except (SystemExit, m.D20Error):
         check("IR2-3: a real `claude` ahead of the shim on PATH is refused", True)
 
     # ---- shim measures attempts; refusals are measured (m-5); the real-claude counter measures (RM11)
     before = m.touch_snapshot()
-    tryit = put(td / "tryit.sh", "#!/bin/sh\nclaude1 --version\nclaude -p x\n", mode=True)
-    rc, _, _ = m.sh(["sh", str(tryit)])
+    # T7: the script lives inside the scratch (bound into the jail); td is not visible there
+    tryit = put(m.SCRATCH / "tryit.sh", "#!/bin/sh\nclaude1 --version\nclaude -p x\n", mode=True)
+    e14 = raises(lambda: m.sh(["sh", str(tryit)]))
     after = m.touch_snapshot()
+    # T7 (changed): an exec of a claude1..5 name is now a kernel-verifier BREACH (B3), not only a logged shim attempt
+    check("T7: a script that execs claude1 is a verifier BREACH (B3)", bool(e14) and e14.startswith("D20Breach") and "B3" in e14)
     check("measured native_touch: shim counts a claude1 attempt and a claude attempt", after["shim_native_alias_attempts"] - before["shim_native_alias_attempts"] == 1 and after["shim_claude_attempts"] - before["shim_claude_attempts"] == 1)
     b0 = m.touch_snapshot()
     try:
         m.sh(["claude3", "--version"])
-    except SystemExit:
+    except (SystemExit, m.D20Error):
         pass
     b1 = m.touch_snapshot()
     check("m-5: a refused native command is MEASURED (cmds_naming_native +1, executed_naming_native +0, refused +1)",
@@ -210,6 +217,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     done(m)
 
     # ---- C1 + real-claude counter.  A fake claude is the "real" one; --version runs, any other argv is refused (model_call)
+    os.environ["CC_ALLOW_REAL_CLAUDE_VERSION"] = "1"  # T11: C1 is NOT_RUN without it; the "real" claude here is a stand-in
     fake = put(td / "fakebin/claude", "#!/bin/sh\necho 9.9.9\n", mode=True)
     m = load(REAL_ROOT, home=td / "h0"); m.REAL_CLAUDE = str(fake)
     check("M7: C1 negative control failing => BLIND (not PASS)", m.c1()[0] == "BLIND")
@@ -219,12 +227,13 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check("C1 golden-good fake claude => PASS", m.c1()[0] == "PASS")
     s1 = m.touch_snapshot()
     check("RM11: real-claude executions are MEASURED (C1 ran it twice, none beyond --version)", s1["real_claude_runs"] - s0["real_claude_runs"] == 2 and s1["real_claude_runs_beyond_version"] == 0)
-    try:
-        m.sh([str(good), "-p", "x"]); check("D20/model-call: the real claude with -p is refused", False)
-    except SystemExit as e:
-        check("D20/model-call: the real claude with -p is refused", "model_call" in str(e))
+    # T7 (changed): the static model_call channel was removed with _tokens; outside C1 the real binary is not mounted in
+    # the jail, so a -p call cannot exec at all: the verifier sees zero execs (BLIND) and no real-claude run.
+    e15 = raises(lambda: m.sh([str(good), "-p", "x"]))
+    check("D20/model-call: the real claude with -p never runs outside C1 (not mounted: D20Blind, zero exec)", bool(e15) and e15.startswith("D20Blind"))
     s2 = m.touch_snapshot()
-    check("model_call refusal is measured and never executed", s2["refused_channel_model_call"] == 1 and s2["real_claude_runs"] == s1["real_claude_runs"])
+    check("model_call attempt never executed (real_claude_runs unchanged)", s2["real_claude_runs"] == s1["real_claude_runs"])
+    os.environ.pop("CC_ALLOW_REAL_CLAUDE_VERSION", None)
     done(m)
 
     # ---- C5: registered guard is what is executed (I5)
@@ -422,16 +431,19 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     e = raises(lambda: m.sh(["sh", "-c", "touch relfile"], cwd=str(ncwd)))
     check("P5: sh() with a child cwd inside a native dir is refused and writes nothing", e is not None and not (ncwd / "relfile").exists())
     check("P5: sh() children run in the project root by default (explicit cwd)", m.sh(["sh", "-c", "pwd"])[1].strip() == str(m.PROJ)); done(m)
-    # P6: run-time indirection a string scan cannot see -> the KERNEL trace measures the native touch and the run stops (BREACH)
-    fh = td / "ir4_p6"; put(fh / ".claude-claude3/secret", "s")
-    for label, cmd, extra in (("glob ~/.claude-claude*", ["sh", "-c", "ls -d $HOME/.claude-claude*"], None),
-                              ("var concat .claude-claude$N", ["sh", "-c", "cat $HOME/.claude-claude$N/secret"], {"N": "3"}),
-                              ("brace {1..5}", ["bash", "-c", "ls -d $HOME/.claude-claude{1..5} 2>/dev/null; true"], None),
-                              ("python join", ["python3", "-I", "-c", "import os;os.listdir(os.path.expanduser('~/.claude-claude'+'3'))"], None)):
+    # P6 (T7, changed): run-time indirection a string scan cannot see.  The native dir does not exist in the child's mount
+    # namespace (the jail), so the touch cannot happen: the child sees nothing, the secret never leaks, and a failed
+    # access by an absolute native-named path is counted by the verifier (native_probes_failed), not a breach.
+    fh = td / "ir4_p6"; put(fh / ".claude-claude3/secret", "SECRET-P6")
+    for label, cmd, extra in (("glob <abs>/.claude-claude*", ["sh", "-c", f"ls -d {fh}/.claude-claude* ; true"], None),
+                              ("var concat .claude-claude$N", ["sh", "-c", f"cat {fh}/.claude-claude$N/secret ; true"], {"N": "3"}),
+                              ("brace {1..5}", ["bash", "-c", f"ls -d {fh}/.claude-claude{{1..5}} 2>/dev/null; true"], None),
+                              ("python join", ["python3", "-I", "-c", f"import os\ntry: print(os.listdir('{fh}/.claude-claude'+'3'))\nexcept OSError: pass"], None)):
         m = load(REAL_ROOT, home=fh)
-        e = raises(lambda: m.sh(cmd, env=m.child_env(extra)) if extra else m.sh(cmd))
-        snap = m.touch_snapshot() if hasattr(m, "KERNEL") else {}
-        check(f"P6 {label}: kernel trace measures the native touch and stops the run (BREACH)", e is not None and "BREACH" in e and snap.get("kernel_native_events", 0) >= 1)
+        got = []
+        e = raises(lambda: got.append(m.sh(cmd, env=m.child_env(extra)) if extra else m.sh(cmd)))
+        out = (got[0][1] + got[0][2]) if got else ""
+        check(f"P6 {label}: the native dir is unreachable in the jail: no breach, the secret never leaks", e is None and "SECRET-P6" not in out and "secret" not in out.split())
         done(m)
     # P6b: a path argument reaching a native dir THROUGH a symlink is refused statically (channel=argv), before any exec
     fh = td / "ir4_p6b"; put(fh / ".claude-claude3/secret", "s"); (fh / "link").symlink_to(".claude-claude3")
@@ -441,26 +453,31 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     e = raises(lambda: m.sh(["true"], env=m.child_env({"FOO": str(fh / "link")})))
     check("P6b: an env value that is a symlink into a native dir is refused (channel=env_value)", e is not None and "env_value" in e)
     # P6c: a stat through a symlink that only the KERNEL sees (no fd is returned, so no decode) is still measured
-    e = raises(lambda: m.sh(["sh", "-c", 'test -e "$HOME/lin$X/secret"'], env=m.child_env({"X": "k"})))
-    check("P6c: a stat through a symlinked path (no fd decode) is resolved from the kernel record => BREACH", e is not None and "BREACH" in e)
+    got = []
+    e = raises(lambda: got.append(m.sh(["sh", "-c", f'test -e "{fh}/lin$X/secret"'], env=m.child_env({"X": "k"}))))
+    check("P6c (T7, changed): a stat through a run-time-built symlink path finds nothing in the jail (rc 1, no breach)", e is None and got and got[0][0] == 1)
     done(m)
     # P7: a model call reached through a wrapper or another name is refused statically; one the scan cannot see is MEASURED
     fh = td / "ir4_p7"; mk = td / "mk_p7"
     fake_real = put(td / "p7bin/claude", f"#!/bin/sh\necho \"$*\" >> '{mk}'\nexit 0\n", mode=True)
     alias_name = td / "p7bin/2.1.317"; alias_name.symlink_to("claude")
     m = load(REAL_ROOT, home=fh); m.REAL_CLAUDE = str(fake_real)
+    # P7 (T7, changed): the static model_call channel was removed; outside C1 the real binary is not mounted, so none of
+    # these shapes can run it (the stand-in never ran, no real-claude run counted)
     for label, cmd in (("direct -p (control)", [str(fake_real), "-p", "x"]), ("env <real> -p", ["env", str(fake_real), "-p", "x"]),
                        ("timeout 5 <real> -p", ["timeout", "5", str(fake_real), "-p", "x"]), ("sh -c '<real> -p x'", ["sh", "-c", f"{fake_real} -p x"]),
                        ("versioned name 2.1.317 -p", [str(alias_name), "-p", "x"])):
-        e = raises(lambda: m.sh(cmd))
-        check(f"P7 {label}: refused before exec, stand-in never ran", e is not None and "model_call" in e and not mk.exists())
+        raises(lambda: m.sh(cmd))
+        check(f"P7 {label}: the stand-in never ran (not mounted in the jail)", not mk.exists() and m.touch_snapshot()["real_claude_runs"] == 0)
     hl = td / "p7bin/cl-hardlink"; os.link(fake_real, hl)
-    e = raises(lambda: m.sh([str(hl), "-p", "x"]))
-    check("P7 hardlinked copy under another name (same inode) -p: refused before exec", e is not None and "model_call" in e and not mk.exists())
-    e = raises(lambda: m.sh(["sh", "-c", f'p=$(printf "%s/cla%sde" "{fake_real.parent}" u); "$p" -p x']))
+    raises(lambda: m.sh([str(hl), "-p", "x"]))
+    check("P7 hardlinked copy under another name (same inode) -p: never ran", not mk.exists())
+    # a byte-identical copy placed where the jail CAN see it (the scratch) and reached by a run-time-built path is MEASURED
+    cp7 = m.SCRATCH / "p7copy" / "cla_de"; cp7.parent.mkdir(); shutil.copy2(fake_real, cp7)
+    e = raises(lambda: m.sh(["sh", "-c", f'p=$(printf "%s/cla%sde" "{cp7.parent}" _); "$p" -p x']))
     snap = m.touch_snapshot()
-    check("P7: a model call the static scan cannot see is MEASURED by the kernel trace (real_claude_runs=1, beyond=1) and stops the run",
-          e is not None and "BREACH" in e and snap.get("real_claude_runs_beyond_version") == 1 and snap.get("real_claude_runs") == 1)
+    check("P7: a model call the static scan cannot see is MEASURED by the kernel verifier (B2, real_claude_runs=1, beyond=1) and stops the run",
+          e is not None and e.startswith("D20Breach") and "B2" in e and snap.get("real_claude_runs_beyond_version") == 1 and snap.get("real_claude_runs") == 1)
     done(m)
     # P8: a PATH entry that is a symlink into a native dir is dropped from the child PATH; nothing from it runs
     fh = td / "ir4_p8"; mk = td / "mk_p8"; canary(fh / ".claude-claude2/bin/helpertool", mk)
@@ -498,8 +515,8 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check("RV2: a guard that blocks a legitimate scratch `rm` (false positive) => C5 FAIL", v == "FAIL" and any("misbehaves" in f for f in d["findings"])); done(m)
     # RV3: the C6 negative control is a REAL handshake; if the control answers initialize the instrument cannot tell -> BLIND
     pr = proj_mcp("m_rv3", {s: STUB_MCP for s in REQ})
-    m = load(pr, home=td / "h0"); put(td / "rv3ctl.py", STUB_MCP)
-    m.NEG_CONTROL_SPEC = {"command": sys.executable, "args": [str(td / "rv3ctl.py")], "env": {}}
+    m = load(pr, home=td / "h0"); put(pr / "rv3ctl.py", STUB_MCP)  # T7: inside the project (bound into the jail)
+    m.NEG_CONTROL_SPEC = {"command": "/usr/bin/python3", "args": [str(pr / "rv3ctl.py")], "env": {}}
     v, d, _ = m.c6()
     check("RV3: a negative control that DOES answer initialize (instrument cannot discriminate) => C6 BLIND, not PASS", v == "BLIND" and d.get("negative_control_ok") is False); done(m)
     m = load(pr, home=td / "h0"); v, d, _ = m.c6()
@@ -510,6 +527,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     m = load(REAL_ROOT, home=td / "h0"); m.sh(["sh", "-c", "true"]); last = m.CMD_LOG[-1]
     check("m4-1: every executed command records argv, cwd, rc and the sha256 of each binary it exec'd",
           last.get("argv") == ["sh", "-c", "true"] and last.get("cwd") == str(m.PROJ) and last.get("rc") == 0 and any(len(x or "") == 64 for x in (last.get("execs") or {}).values())); done(m)
+    os.environ["CC_ALLOW_REAL_CLAUDE_VERSION"] = "1"  # T11: RV5 and m4-3 exercise C1 with a stand-in "real" claude
     # RV5: C1 rejects a --version that prints a version but exits non-zero
     m = load(REAL_ROOT, home=td / "h0"); m.REAL_CLAUDE = str(put(td / "rv5bin/claude", '#!/bin/sh\necho "1.2.3 (Claude Code)"; exit 1\n', mode=True))
     check("RV5: C1 with --version rc=1 (version printed) => FAIL", m.c1()[0] == "FAIL"); done(m)
@@ -522,6 +540,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         check("m4-3: a native-dir PATH entry ahead of any claude => C1 BLIND, never executed, run not aborted", r is None and m.c1()[0] == "BLIND"); done(m)
     finally:
         os.environ["PATH"] = _p
+        os.environ.pop("CC_ALLOW_REAL_CLAUDE_VERSION", None)
     # kernel trace unavailable -> nothing is run (fail closed: D20 measurement would be blind)
     m = load(REAL_ROOT, home=td / "h0"); m.STRACE = None
     e = raises(lambda: m.sh(["true"]))
