@@ -16,7 +16,15 @@ Threat boundary, with the bind table, the host-access table and the residuals: `
 - The verifier is BLIND (never a pass) when: the trace holds no file; any traced process, the first one included, has no
   trace file or a trace file has no exit record; the root process does not start with the launcher exec; no exec
   succeeded beyond the launcher; or, with the real binary bound (C1), an exec under the scratch or the project cannot be
-  identified through the bind table.
+  identified through the bind table. Round 3 adds: a reused pid (strace runs with `-A`, so the file is appended, never
+  truncated) or events after an exit record; a traced syscall that is not in the path table; an unparsable or unpaired
+  `<unfinished ...>` / `<... resumed>` record; a successful call whose path argument cannot be resolved.
+- Every path argument of every traced syscall is resolved before it is judged (round 3, N1): a relative path against
+  the tracked cwd, a dirfd path against its `-y` decoration, a symlink target against the link's dir. The child's start
+  directory is the `--chdir` value of its own jail argv, fixed at launch, never re-resolved on the host after the run.
+- A verifier that fails (any exception) makes that command BLIND, never an untyped crash; any other exception during the
+  run writes `index.json` with `aborted=internal_error` and exits 2. A BLIND trace is kept and named in
+  `kept_trace_root` (round 3, N2/N6).
 - Exec paths are judged lexically (cases E7: a symlink in an allowed dir is judged by its name; E8: `ld.so <file>` is
   an exec of the loader; E9: a copy made during the run is judged by its path). The jail closes those: the targets do
   not exist inside it, and copies of the real binary are caught by the harness copy check (B2-copy).
@@ -28,10 +36,18 @@ Threat boundary, with the bind table, the host-access table and the residuals: `
   `os.path.realpath` or `shutil.which`, which lstat or stat the path first. On a breach the trace,
   the full verifier JSON and a hashed record are saved before the run halts.
 - Every jail has a seccomp filter that makes `io_uring_setup`, `io_uring_enter` and `io_uring_register` fail with EPERM
-  (io_uring file operations are not syscalls, so strace would not see them). `jail_selfcheck` probes it inside the jail,
+  (io_uring file operations are not syscalls, so strace would not see them), for the machine's native arch and its
+  32-bit compat arch (x86_64 and aarch64; the x32 bit masked). `jail_selfcheck` probes it inside the jail through the
+  native syscall and through `int 0x80` (the host `int 0x80` probe is the positive control; a host without the ia32 entry
+  is recorded as `io_uring_ia32_skip`), reads `/proc/self/mountinfo` inside the jail (no native-named mount, no mount
+  point equal to the home or an ancestor, the `/usr` control found),
   together with the hardening flags (a nested user namespace refused, NoNewPrivs 1, CapEff 0, session id 1) and a
   needle file with a made-up random name that it creates under the real home and that must be invisible inside the
   jail; `test_d20_jail.py` runs the host-side positive control (io_uring allowed outside the jail).
+- `check_argv` is a whole-argv allowlist (round 3, N3): every option the builder may emit has a fixed arity; every
+  bind before `--clearenv` must be the scratch, the project, a declared tool bind or (C1) the real claude; after it only
+  `--setenv` and one final `--chdir` inside the project or the scratch. The launcher is the real bwrap by dev+ino, never
+  by a name ending in `bwrap` (N8).
 - Tool binds are single files, read-only, at `/opt/d20-tools/<name>`, never their directory. A bind source that names
   a native dir, does not resolve, or is too broad (`/`, an ancestor of the home, a dir with a native-named entry) is
   refused.
@@ -43,7 +59,8 @@ Use a synthetic `CLAUDE_CONFIG_DIR` (the runners refuse or ignore a native-class
     export CLAUDE_CONFIG_DIR=/nonexistent/synthetic/.claude-prov-review
     python3 -I -B scripts/testing/test_d20_verifier.py
     python3 -I -B scripts/testing/test_d20_jail.py
-    python3 -I -B scripts/testing/test_live_claude_matrix_jail.py      # J1..J24
+    python3 -I -B scripts/testing/test_live_claude_matrix_jail.py      # J1..J28
+    bash scripts/multitrack/test_multitrack_roster_d20_mutations.sh    # reviewer roster mutants RX17, RX18
     python3 -I -B scripts/testing/test_live_claude_matrix.py
     python3 -I -B scripts/testing/test_live_claude_matrix_mutations.py --selftest   # the runner's own F9 rules only
     python3 -I -B scripts/testing/test_live_claude_matrix_mutations.py   # paired mutants; about 55 minutes
@@ -83,6 +100,15 @@ checks the name part of every operable route against `[A-Za-z0-9._-]+` and rejec
 
 Honest boundary: no `--unshare-net` (OD-7); reads through fds inherited from outside the jail are not seen; the
 remaining residuals are listed in the threat boundary.
+
+Jail-wiring cases added in round 3: J25 (a C8 child that makes a native-named project dir is a B3 breach, exit 3, with
+the index written), J26 (a verifier exception is BLIND with exit 2 and the trace kept; any other exception is
+`aborted=internal_error`, exit 2), J27 (a BLIND trace is kept), J28 (a launcher named `bwrap` that is not the real bwrap
+is refused before anything runs).
+
+Revision 3 (2026-12-08): round-3 structural fixes N1..N8 (path resolution of every syscall argument, typed verifier
+errors, the whole-argv allowlist and the mount-table scan, the per-arch seccomp test and the `int 0x80` probe, `-A`,
+launcher identity, the reviewer mutants adopted as committed rows).
 
 Revision 2 (2026-12-08): round-2 fixes F1..F11 (measurement section, run commands with `-I -B`, mutation-runner rules,
 J17..J24, the class sweep of host-side lookups, layer isolation, roster names).

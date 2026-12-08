@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08 (round-2 fixes F1..F11: rows M9, M10; measurement integrity; bind and host-access tables; residuals; the class sweep of every host-side path lookup, rows for `_which_safe` and `walk_no_native`) |
+| Last modified | 2026-12-08 (round-3 structural fixes N1..N8: M9 per-arch and `int 0x80`; integrity rows I8..I11; residuals R10..R13. Round 2: F1..F11, rows M9, M10, bind and host-access tables, the class sweep of host-side path lookups) |
 | Status | fixed for the structural re-fix item (§11.4.276(E)); changed only by a recorded operator decision (§11.4.66) |
-| Revision note | Revision 2 adds mechanism rows (allowed by the rule under the M table) and documentation. The sections Asset, Adversary model, In scope, Out of scope and Success criterion are unchanged from revision 1. |
+| Revision note | Revisions 2 and 3 add mechanism and integrity rows and residuals (allowed by the rule under the M table) and documentation. The sections Asset, Adversary model, In scope, Out of scope and Success criterion are unchanged from revision 1. |
 | Applies to | `scripts/testing/live_claude_matrix.py`, `scripts/testing/d20_jail.py`, `scripts/testing/d20_verifier.py`, the multitrack roster module `scripts/multitrack/lib/roster.sh` |
 | Source | re-analysis dossier of `vehicle/claude-live-matrix` (stopped at R_max 5), section 0 |
 
@@ -65,7 +65,7 @@ String recognition of native names is a logged lexical pre-check, never the guar
 | M6 | inherited state: env value, cwd, `TMPDIR`, PATH entry, inherited fd | jail with `--clearenv` and an allowlisted env; `close_fds` |
 | M7 | another process's view: `/proc/<pid>/cwd`, `/proc/<pid>/root`, `/proc/<pid>/fd` | `--unshare-pid` |
 | M8 | IPC to a running native session (loopback or abstract socket) | OPEN unless the network is unshared (OD-7) |
-| M9 | a file operation submitted through io_uring (a submission queue entry is not a syscall, so strace does not see it) | seccomp filter in every jail: `io_uring_setup`, `io_uring_enter`, `io_uring_register` return EPERM (round-2 F11); `jail_selfcheck` probes `io_uring_setup` inside the jail (want EPERM); `test_d20_jail.py` probes it on the host (want allowed, the positive control that the EPERM comes from the filter) |
+| M9 | a file operation submitted through io_uring (a submission queue entry is not a syscall, so strace does not see it) | seccomp filter in every jail: `io_uring_setup`, `io_uring_enter`, `io_uring_register` return EPERM (round-2 F11) for BOTH audit arches of the machine (x86_64 with its 32-bit compat arch, aarch64 with its compat arch; the x32 bit is masked off) (round-3 N4). `jail_selfcheck` probes `io_uring_setup` inside the jail through the native syscall AND through `int 0x80` (the ia32 entry; want EPERM for both); the host `int 0x80` probe is the positive control (want allowed), recorded as `io_uring_ia32_skip` where the host has no ia32 entry. `test_d20_jail.py` runs the filter program in a cBPF interpreter over 2 machines x 3 arches x 5 syscall numbers (`seccomp_matrix`) |
 | M10 | a child undoing the jail: a nested user namespace to remount, a capability, input injected into the caller's terminal, outliving the harness | `--unshare-user --disable-userns` (probe: a nested user namespace is refused), NoNewPrivs 1 and CapEff 0 (probed), `--new-session` (probe: the session id inside is 1), `--die-with-parent` |
 
 A new finding must be placed in a row M1 to M10, or a new row is added with its own jail property.
@@ -83,6 +83,10 @@ These are not reach mechanisms: they do not reach the asset. They are the ways a
 | I5 | redirect, replace or rename the evidence | the evidence dir is opened once with O_DIRECTORY and O_NOFOLLOW; every write goes through that fd (an O_EXCL, O_NOFOLLOW temp name, then a rename in the same dir). A renamed or replaced evidence dir path is reported as `evidence_dir_moved` and the run exits 2. `index.json` carries the sha256 of every record. | J20, HM21, HM22 |
 | I6 | lose a breach | the trace files, the full verifier JSON and a hashed record are written into the evidence dir BEFORE the run halts (round-2 F6). Without an open evidence dir the trace root is kept and named in the index. | J19, HM15, HM16 |
 | I7 | replace the shims or the shim log | both are read through the scratch dir fd with O_NOFOLLOW and compared with the sha256 the harness wrote; a replaced log is counted as `shim_log_tampered` | RV1, RV1b, RV6 |
+| I8 | a jail argv that is not the jail the rules describe (an extra bind, a read-write bind of the home, a mount after `--clearenv`, a launcher that is not bwrap) | round 3 (N3, N8): `check_argv` is a WHOLE-argv allowlist with the arity of every option the builder emits: every bind before `--clearenv` must be the scratch (read-write, once), the project (once), a declared tool bind or the real claude (C1 only); after `--clearenv` only `--setenv` and one final `--chdir` inside the project or the scratch. The launcher is the real bwrap by dev+ino, in `check_argv` and again in `launch_prefix` (never by a name ending in `bwrap`). At run time `jail_selfcheck` reads `/proc/self/mountinfo` inside the jail: no mount whose root or mount point names a native dir, no mount point with the dev+ino of the home or an ancestor, and the control (`/usr`) found | `allowlist_cases` A..R, `argv_exact`, `mounts_clean`, `mounts_detect`, J28, NX1, NX2, NX8, JM33..JM40, HM34 |
+| I9 | reach a native dir through a path the verifier did not resolve (a relative path after `chdir`, a dirfd, a second path argument, a symlink target) | round 3 (N1): every path argument of every traced syscall is resolved against the tracked cwd or the dirfd's `-y` decoration; a successful call whose path cannot be resolved is BLIND. The child's start directory is the `--chdir` value of its own jail argv, fixed at launch (N2); the harness never re-resolves it on the host after the child ran | `test_d20_verifier.py` R1..R27, L8 (a live run: `chdir` into a native-named dir, then 15 relative path syscalls, every one a B3), J25, HM30 |
+| I10 | make the verifier crash or go BLIND and lose the trace that explains it | round 3 (N2, N6): any non-D20 exception while verifying is BLIND (the error is recorded in the command entry), never an untyped crash; `main()` turns any other exception into `aborted=internal_error`, writes `index.json`, cleans the scratch and exits 2. A BLIND or unverifiable trace is kept (KEEP_TRACE) and `index.json` names it in `kept_trace_root` | J26, J27, HM31, HM32, HM33, HM35 |
+| I11 | hide an event by pid reuse, by a thread exec, or by an unpaired record | round 3 (N5, N6, N7): strace runs with `-A`, so a reused pid appends to its file and events after an exit record are BLIND; an exec by a non-leader thread is paired with its `superseded` record and resume in the leader's file (strace 6.19 layout) and then judged; any unpaired `<unfinished ...>` / `<... resumed>` record is BLIND | `test_d20_verifier.py` C8..C16, NX3, NX4 rows |
 
 ## Jail bind table (what exists inside every jail)
 
@@ -136,6 +140,10 @@ dirs, the project, the scratch and the EXACT destination of each tool bind; in t
 | R7 | reads through an fd inherited from outside the jail are not seen | strace sees the read, the verifier judges execs and path syscalls | the launch closes every fd except the seccomp fd |
 | R8 | `--new-session` is checked by the session id only | this host has `legacy_tiocsti` = 0 (measured 2026-12-08), so the kernel refuses TIOCSTI anyway and a real injection test cannot tell | UNCONFIRMED on a host with `legacy_tiocsti` = 1 |
 | R9 | `CLAUDE3` (upper case) and other case variants are not D20 names | alias names are case-sensitive and the launchers are lower case | a case variant does not run a native launcher on a case-sensitive file system; UNCONFIRMED on a case-insensitive one |
+| R10 | the verifier finds a native dir by NAME: one reached under another name (a symlink or rename made outside the trace, a bind mount) is not seen | the verifier reads only the trace, never the host file system | closed by the jail (M1: the dirs are not mounted; I8: the mount table is checked at run time) |
+| R11 | `..` is normalised lexically: a symlinked component followed by `..` can name a different dir than the kernel's walk | the verifier does not resolve symlinks it cannot see | the rule judges both the raw join and its normalisation; closed by the jail (M1) |
+| R12 | the path-valued keys of `fsconfig` are not resolved (it is in `NO_PATH_ARGS`) | a new mount needs capabilities the jail drops | M10: CapEff 0 and no nested user namespace, so the mount fails |
+| R13 | the live run L8 covers 15 of the `PATH_ARGS` syscalls; the rest are covered by fixture traces only | a live probe of every syscall needs a program per syscall | the resolver is one table-driven function; the fixtures R1..R27 cover every argument position class |
 
 ## Roster names (the multitrack roster module)
 

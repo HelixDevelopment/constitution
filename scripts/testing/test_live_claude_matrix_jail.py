@@ -50,6 +50,13 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
   J24 (F2/F3 class sweep, HM29) the PATH lookups of strace (import time) and lumen never stat a candidate whose
       resolution is native: a `strace` / `lumen` symlink into a native-named dir is skipped from readlink alone;
       control: the real strace later on PATH is still found.
+  Round 3 (structural, N2/N6/N8):
+  J25 (N2, HM30) a C8 child that creates a native-named project dir: the start cwd is fixed at launch (never re-resolved
+      on the host after the run), so the mkdir is measured as a B3 breach: exit 3, index written, scratch removed;
+  J26 (N2, HM31/HM32/HM35) a verifier exception is BLIND (exit 2, record BLIND, trace kept and named in kept_trace_root);
+      J26b any other exception in the run: aborted=internal_error, exit 2, index written, scratch removed;
+  J27 (N6, HM33) a BLIND verdict keeps its trace (KEEP_TRACE) and the cleanup keeps the trace root;
+  J28 (N8, HM34) a launcher named bwrap that is not the real bwrap (dev+ino) is BLIND by the launcher check.
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
