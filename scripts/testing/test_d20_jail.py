@@ -380,16 +380,45 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         return r == "dies", f"bwrap after its parent was SIGKILLed: {r}"
 
     def home_outside(mod):
+        """Layer 1 (the builder's own HOME check) must refuse, by its reason: _plain_dir behind it also refuses, and
+        without the reason a mutant that drops layer 1 survives (reviewer mutant RX13 did, round 2)."""
         evil = s.parent / f"evilhome.{secrets.token_hex(4)}"
         try:
             Jailed(mod, s, PROJECT, jail_home=s / ".." / evil.name).close()
             res = (False, "jail HOME outside the scratch ACCEPTED")
         except mod.JailError as exc:
-            res = (True, f"refused: {str(exc)[:80]}")
+            why = str(exc)
+            res = ("jail HOME must be inside scratch" in why, f"refused: {why[:80]}")
         if evil.exists():
             res = (False, res[1] + f"; a directory was created outside the scratch: {evil.name}")
             evil.rmdir()
         return res
+
+    def home_is_scratch(mod):
+        """HOME equal to the (resolved) scratch: only layer 1 refuses it (relative_to of the base itself is empty)."""
+        try:
+            Jailed(mod, s, PROJECT, jail_home=Path(os.path.realpath(s))).close()
+            return False, "jail HOME equal to the scratch ACCEPTED"
+        except mod.JailError as exc:
+            return "jail HOME must be inside scratch" in str(exc), f"refused: {str(exc)[:80]}"
+
+    def plain_dir_outside(mod):
+        """Layer 2 (_plain_dir) alone, called directly: a path outside its base, absolute or through a `..`
+        component (relative_to is lexical, so base/../x counts as inside it), is refused and nothing is created."""
+        rs = Path(os.path.realpath(s))
+        out = []
+        for label, mk in (("absolute", lambda e: rs.parent / e), ("dotdot", lambda e: rs / ".." / e)):
+            evil = rs.parent / f"evilplain.{secrets.token_hex(4)}"
+            try:
+                mod._plain_dir(rs, mk(evil.name))
+                good, why = False, "ACCEPTED"
+            except mod.JailError as exc:
+                good, why = "not inside the scratch" in str(exc), str(exc)[:70]
+            if evil.exists():
+                good, why = False, why + f"; created outside the base: {evil.name}"
+                evil.rmdir()
+            out.append((good, f"{label}: {why}"))
+        return all(g for g, _ in out), "; ".join(d for _, d in out)
 
     def invisible_ok(mod):
         nd = base / f"outside_needle.{secrets.token_hex(4)}"
@@ -681,6 +710,8 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         "refuse: the real home as project (ancestor-or-equal of a home)": refused(
             "real home project", via(lambda m: ((s, Path(m.real_home())), {}))),
         "refuse: a jail HOME outside the scratch (and nothing created there)": home_outside,
+        "refuse: a jail HOME equal to the scratch": home_is_scratch,
+        "refuse: _plain_dir keeps every path inside its base (second containment layer)": plain_dir_outside,
     }
     return checks
 
@@ -708,9 +739,18 @@ MUTANTS = [
      "runtime: the jail dies with its parent"),
     ("JM12 (RX12) drop --unshare-ipc", '"--unshare-pid", "--unshare-ipc",', '"--unshare-pid",',
      "probe ns_ipc (--unshare-ipc)"),
-    ("JM13 (RX13) jail HOME containment dropped (both layers, see mutants())",
+    ("JM13 jail HOME containment dropped (every layer, see mutants())",
      "    if not home.is_absolute() or home == scratch_r or not home.is_relative_to(scratch_r):", "    if False:",
      "refuse: a jail HOME outside the scratch (and nothing created there)"),
+    ("JM13a (RX13) the builder's own HOME check dropped (layer 1 only)",
+     "    if not home.is_absolute() or home == scratch_r or not home.is_relative_to(scratch_r):", "    if False:",
+     "refuse: a jail HOME equal to the scratch"),
+    ("JM31 _plain_dir's relative_to layer dropped (layer 2 only)",
+     '        raise JailError(f"not inside the scratch: {d}") from None', "        rel = Path(os.path.relpath(d, base))",
+     "refuse: _plain_dir keeps every path inside its base (second containment layer)"),
+    ("JM32 _plain_dir's .. check dropped",
+     '    if ".." in d.parts:', "    if False:",
+     "refuse: _plain_dir keeps every path inside its base (second containment layer)"),
     ("JM14 (RX14) real claude bound read-write", 'argv += ["--ro-bind", str(rc), REAL_CLAUDE_IN_JAIL]',
      'argv += ["--bind", str(rc), REAL_CLAUDE_IN_JAIL]', "probe real_claude (read-only)"),
     ("JM15 (F4) breadth (ancestor) check dropped", "    why = _breadth_problem(r)\n    if why:",
@@ -767,10 +807,12 @@ def mutants(jail, checks, base) -> None:
             bad(f"mutant {name}: anchor found {src.count(old)} times (blind)")
             continue
         msrc = src.replace(old, new)
-        if name.startswith("JM13"):  # both containment layers: the caller's check and _plain_dir's relative_to
+        tag = name.split()[0]  # an exact tag: "JM3" must not also match JM30..JM32
+        if tag == "JM13":  # every containment layer: the caller's check, _plain_dir's relative_to and its .. check
             msrc = msrc.replace('        raise JailError(f"not inside the scratch: {d}") from None',
                                 '        rel = Path(os.path.relpath(d, base))', 1)
-        if name.startswith("JM3"):
+            msrc = msrc.replace('    if ".." in d.parts:', "    if False:", 1)
+        if tag == "JM3":
             msrc = msrc.replace('    argv += ["--bind" if project_rw',
                                 '    argv += ["--ro-bind", "/home", "/home"]\n    argv += ["--bind" if project_rw', 1)
         mp = mdir / f"m{i}.py"

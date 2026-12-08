@@ -65,8 +65,10 @@ Layer isolation: where two layers refuse the same thing (the harness guard and t
 layer it names by the refusal's reason (§11.4.201(5)): P5 requires the guard's `cwd` channel; the jail's native tool
 destination check requires the word `native` in the refusal; J1 requires the no-jail check's own message ("returned no
 jail"), and J1c gives that check a case only it can see (an argv that passes the structural check but is not started by
-bwrap). Without that, a mutant that removes one layer survives because the other layer still refuses (author mutants
-D-cwd and HM2, reviewer mutant RX10).
+bwrap); the HOME containment has one case per layer (a HOME outside the scratch is refused by the builder's own check
+by name, a HOME equal to the scratch only that check sees, and `_plain_dir` is called directly with an absolute outside
+path and with a `..` path). Without that, a mutant that removes one layer survives because the other layer still refuses
+(author mutants D-cwd and HM2, reviewer mutants RX10 and RX13).
 
 Exit codes of `live_claude_matrix.py`: 0 clean, 1 a FAIL, 2 BLIND or preflight failure, 3 D20 breach (run halted).
 Running the real matrix runs `claude --version` (C1) and needs the conductor or operator (OD-4); it is not part of the

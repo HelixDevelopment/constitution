@@ -309,6 +309,8 @@ def _plain_dir(base: Path, d: Path) -> None:
     """Create d (inside base, base already resolved) one component at a time WITHOUT following anything: an existing
     component must be a real directory by lstat.  A symlink (or anything else) a child planted in the scratch is
     refused, never followed, and its target is never stat-ed (F2/F3)."""
+    if ".." in d.parts:  # relative_to is lexical: base/../x would count as relative to base (round-2 sweep)
+        raise JailError(f"not inside the scratch (a .. component): {d}")
     try:
         rel = d.relative_to(base)  # second containment layer (the caller checks first)
     except ValueError:
