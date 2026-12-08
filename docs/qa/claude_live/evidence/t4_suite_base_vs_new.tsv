@@ -1,0 +1,3 @@
+suite	base_rc(HEAD eeede5ac)	new_rc
+test_multitrack_sessions_balance_autoselect.sh	rc=77	rc=77
+test_timeout_tty.sh	rc=1	rc=1

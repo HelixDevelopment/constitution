@@ -55,16 +55,20 @@
 #   Operable-set line encoding (kind-tagged, TAB-separated):
 #     native<TAB>claude2
 #     provider<TAB>opencode,big-pickle
-#   Callers that only have bare routes may use the honest KIND heuristic: a
-#   route containing a comma is a provider route, else native (documented,
-#   §11.4.6 — a determination from the encoding above, not a guess).
+#   A route containing a comma is a provider route (`<provider>,<model>`). A bare
+#   word (no kind tag, no comma) is REJECTED on stderr (finding NEW-2, 2026-12-08:
+#   it used to become a native route and let claude1..5 in without the D20
+#   opt-in). Every source passes the D20 filter of lib/roster.sh.
 #
 # Inputs (env, all optional, documented defaults — §11.4.6):
 #   MT_BALANCE_OPERABLE   — explicit operable set (wins). Newline OR '|'
-#                           separated; each entry `kind<TAB>route`, `kind:route`,
-#                           or a bare route (kind inferred by the comma
-#                           heuristic). Used by tests + by the caller after a
-#                           fresh probe. Absence => cache => config roster.
+#                           separated; each entry `kind<TAB>route`, `kind:route`
+#                           (kind native|provider) or `<provider>,<model>`; any
+#                           other entry is rejected on stderr. Used by tests + by
+#                           the caller after a fresh probe. Absence => cache =>
+#                           config roster (read through lib/roster.sh).
+#   MT_ALLOW_NATIVE_CLAUDE_ALIASES — exactly "1" lets claude1..claude5 through the
+#                           D20 filter (operator decision D20; OD-3 pending).
 #   MT_BALANCE_PRIORITY_KINDS — space list of route kinds tried FIRST, in order
 #                           (default "native"). Never a literal alias.
 #   MT_BALANCE_DROP_THRESHOLD  — consecutive_fails at which a route is DROPPED
@@ -198,52 +202,88 @@ _mt_bal_event() {
 # Emits `kind<TAB>route` lines, native routes first, then provider routes,
 # preserving each source's intra-tier order. NEVER invents a route (§11.4.6).
 # ---------------------------------------------------------------------------
+_mt_bal_reject() {
+    # $1=reason $2=entry ; named on stderr, never emitted (NEW-2: an untagged or unknown-kind route is not a guess)
+    echo "balance: rejected operable entry ($1): '$2' (use native:<alias>, provider:<provider,model> or <provider,model>)" >&2
+}
+
 _mt_bal_norm_operable() {
-    # normalise a '|'-or-newline list into `kind<TAB>route` lines.
+    # normalise a '|'-or-newline list into `kind<TAB>route` lines. Accepted: `kind<TAB>route`, `native:<alias>`,
+    # `provider:<route>`, or a comma route `<provider>,<model>` (the documented provider encoding). A bare word
+    # (no tag, no comma) and an unknown `kind:` tag are REJECTED on stderr (finding NEW-2: a bare word used to
+    # become a native route, which let `claude2` in without the D20 opt-in).
     printf '%s\n' "$1" | tr '|' '\n' | while IFS= read -r _e; do
         _e=$(printf '%s' "$_e" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
         [ -n "$_e" ] || continue
         case "$_e" in
-            *"$(printf '\t')"*) printf '%s\n' "$_e" ;;                 # already kind<TAB>route
-            native:*)    printf 'native\t%s\n'   "${_e#native:}" ;;
-            provider:*)  printf 'provider\t%s\n' "${_e#provider:}" ;;
+            native"$(printf '\t')"?*|provider"$(printf '\t')"?*) printf '%s\n' "$_e" ;;
+            *"$(printf '\t')"*) _mt_bal_reject "unknown kind" "$_e" ;;
+            native:?*)   printf 'native\t%s\n'   "${_e#native:}" ;;
+            provider:?*) printf 'provider\t%s\n' "${_e#provider:}" ;;
+            *:*)         _mt_bal_reject "unknown kind" "$_e" ;;
             *,*)         printf 'provider\t%s\n' "$_e" ;;              # comma => provider,model
-            *)           printf 'native\t%s\n'   "$_e" ;;             # bare => native alias
+            *)           _mt_bal_reject "untagged route" "$_e" ;;
         esac
     done
 }
 
+# The roster module (lib/roster.sh): the same parser and D20 rule the orchestrator and the resolver use.
+_mt_bal_roster_lib() {
+    _mbl="$MT_BAL_DIR/lib/roster.sh"
+    [ -r "$_mbl" ] || { echo "balance: roster module missing: $_mbl" >&2; return 1; }
+    MT_ROSTER_LIB_DIR="$MT_BAL_DIR/lib"
+    # shellcheck source=scripts/multitrack/lib/roster.sh
+    . "$_mbl"
+}
+
+_mt_bal_d20() {
+    # stdin/stdout `kind<TAB>route`. D20 applies to every tier: a route whose name part (before any comma) is one of
+    # claude1..claude5 is dropped unless MT_ALLOW_NATIVE_CLAUDE_ALIASES is exactly "1" (rule and message from
+    # mt_roster_d20_filter). Without the module nothing passes (fail closed, named on stderr).
+    _mt_bal_roster_lib || { cat >/dev/null; return 1; }
+    while IFS="$(printf '\t')" read -r _k _r || [ -n "$_k" ]; do
+        [ -n "$_k" ] || continue
+        if mt_roster_is_d20_name "${_r%%,*}"; then
+            printf '%s\t%s\n' "${_r%%,*}" "$_k" | mt_roster_d20_filter | grep -q . || continue
+        fi
+        printf '%s\t%s\n' "$_k" "$_r"
+    done
+}
+
 _mt_bal_operable_from_config() {
-    # emit `kind<TAB>route` from the consumer roster (native first). Best-effort:
-    # sources multitrack_config.sh if a config path is known; else nothing.
+    # emit `kind<TAB>route` from the consumer roster (native first, then provider), read through the roster module
+    # (finding NEW-1: the old call to mt_config_aliases named a function that exists nowhere, so this always failed
+    # silently). rc 1 with a stderr line when the module rejects the roster; rc 1 silently when no config is known
+    # or it has no aliases key.
     _cfg="${MT_CONFIG:-}"
     [ -n "$_cfg" ] || return 1
-    [ -r "$MT_BAL_DIR/multitrack_config.sh" ] || return 1
-    # shellcheck source=/dev/null
-    ( . "$MT_BAL_DIR/multitrack_config.sh" 2>/dev/null
-      if command -v mt_config_aliases >/dev/null 2>&1; then
-          # expect lines "<name> <kind>" ; native first then provider
-          _al=$(mt_config_aliases "$_cfg" 2>/dev/null) || exit 1
-          printf '%s\n' "$_al" | awk '$2=="native"{print "native\t" $1}'
-          printf '%s\n' "$_al" | awk '$2=="provider"{print "provider\t" $1}'
-      else exit 1; fi )
+    _mt_bal_roster_lib || return 1
+    _recs=$(mt_roster_from_config "$_cfg"); _rrc=$?
+    case "$_rrc" in
+        0) ;;
+        4) return 1 ;;
+        3) echo "balance: alias roster rejected by the roster module: $_cfg" >&2; return 1 ;;
+        *) echo "balance: alias roster unreadable (rc=$_rrc): $_cfg" >&2; return 1 ;;
+    esac
+    printf '%s\n' "$_recs" | awk -F'\t' '$2=="native"{print "native\t" $1}'
+    printf '%s\n' "$_recs" | awk -F'\t' '$2=="provider"{print "provider\t" $1}'
 }
 
 mt_balance_operable_set() {
     if [ -n "${MT_BALANCE_OPERABLE:-}" ]; then
-        _mt_bal_norm_operable "$MT_BALANCE_OPERABLE"; return 0
+        _mt_bal_norm_operable "$MT_BALANCE_OPERABLE" | _mt_bal_d20; return 0
     fi
     _cache="$(_mt_bal_state_dir)/operable.cache"
     if [ -f "$_cache" ]; then
         _cts=$(sed -n '1s/^#ts=\([0-9]*\).*/\1/p' "$_cache" 2>/dev/null); _cts=${_cts:-0}
         _age=$(( $(_mt_bal_epoch) - _cts ))
         if [ "$_age" -ge 0 ] && [ "$_age" -lt "$MT_BAL_CACHE_TTL" ]; then
-            _mt_bal_norm_operable "$(grep -v '^#' "$_cache" 2>/dev/null)"
+            _mt_bal_norm_operable "$(grep -v '^#' "$_cache" 2>/dev/null)" | _mt_bal_d20
             return 0
         fi
     fi
-    _mt_bal_operable_from_config && return 0
-    return 0   # empty set (honest) — select then returns rc 2
+    _mt_bal_cfg_out=$(_mt_bal_operable_from_config) && { printf '%s\n' "$_mt_bal_cfg_out" | _mt_bal_d20; return 0; }
+    return 0   # empty set (honest) - select then returns rc 2
 }
 
 # ordered candidate routes for a kind, in operable-set order, live only.
