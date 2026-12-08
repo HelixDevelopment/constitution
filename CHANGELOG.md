@@ -1,5 +1,16 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### §11.4.305 structural re-scope — 2026-12-08 (not a release): R_max NO-GO re-scoped with a fresh budget (vehicle anchor2)
+
+- **Compact block is canonical text (class C1, structural, §11.4.276(E)(2) / §11.4.250):** the compact §11.4.305 block in CLAUDE.md, AGENTS.md, GEMINI.md and QWEN.md is now the canonical title plus 37 verbatim canonical sentences joined by ` […] `. A new engine step (`_cpe_compact_excerpts`, data pack `scripts/gates/covenant_compact_excerpt_anchors.tsv`) checks every excerpt byte for byte, with a row floor. Paired test `covenant_compact_excerpts_mutation_test.sh` (15 cases): RED 9/6 on the 4a941797 text, GREEN 15/0.
+- **One pin set over every state (classes C2, C3):** the pin set is every carried row in any state; rows record their FIX COMMITS and carriage is computed from them (ancestor or `git cherry`). A carried `operator-replaced-dependency` row is an integrity error; a RED on a `returned-to-mainstream` row opens a recurrence item (§11.4.214); a retained row needs an operator release decision (§11.4.66). Only open rows close as `returned-to-mainstream`; terminal rows keep their state.
+- **Two machines (class C4):** the row lifecycle and the contribution state are separate machines; expiry applies to open rows only; escalating a terminal row's contribution touches the branch only; the stale and expiry triggers are separate.
+- **§11.4.288 note:** at retirement, when no fetch of the upstream succeeds, the last fetched tracking ref is used, else the recorded cut base (a too-old base only enlarges the bundle).
+- **Digest lock hardened:** the review field starts with `producer: ` or `independent-review: `; an anchor with rows must keep both block rows (row floor); `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` refuses a producer-recorded digest. The three §11.4.305 digests are recorded `producer:` and need an independent review.
+- **Pins:** 22 clause literals moved to the canonical wording, 11 rows added (61 rows, none deleted). Deferral contracts OWED-GATE-209 to 211 amended; no new CM name.
+- **Evidence:** `docs/qa/anchor_305_structural_2026-12-08/` — path model `pinset_model.py` (40,656 + 242 cases, 0 violations on the new text, every old-text and planted variant killed), RED/GREEN runs of the three paired tests, engine mutants OM1-OM9 all killed.
+- **Not fixed here, pre-existing (§11.4.302):** the full-suite manifest lacks rows for 4 census files and its guide census block is stale (the same 5 problems as at 4a941797).
+
 #### §11.4.305 review round 5 — 2026-12-08 (not a release): independent review NO-GO fixed, structural round
 
 - **One register row per fix (B2):** the fork register keeps one row per fix, not per fork; the rows of one fork pin share the dependency, the fork and the pinned commit (the PIN SET). A new fork commit carries every fix of the pin set (B)(6), and the return re-runs the reproduction and guard of EVERY row of the pin set (D)(3): RED for any row refuses the return, and the rows close together (D)(5). Before this, a return triggered by one fix could drop a second fix still missing from mainstream (4 unsafe returns in the enumeration of the round-3 text).

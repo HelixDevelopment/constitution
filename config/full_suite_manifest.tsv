@@ -498,7 +498,9 @@ scripts/gates/cm_cli_agent_plugins_wired_mutation_test.sh	sh	entry	heavy	bash	-	
 scripts/gates/cm_closure_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 798ms (2026-12-05, one direct run, rc 1); FAILING: the CM-CLOSURE gate itself returns 1 on the live tree (2 violation(s)), so the unmutated M0/M1 control cannot pass; the finding is the gate's, not the manifest's
 scripts/gates/cm_closure_vocab_type_aware_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.5s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_code_index_agent_accessible_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.8s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_code_retrieval_policy_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_single_writer_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 363ms (2026-12-05, one direct run, rc 0)
@@ -723,6 +725,7 @@ scripts/gates/cm_ledger_row_typed_from_closed_vocabulary_mutation_test.sh	sh	ent
 scripts/gates/cm_live_evidence_has_real_target_fields_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.0s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_llmctl_only_acquisition_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 575ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_llmctl_submodule_nonrecursive_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_machine_evidence_at_every_gate_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_mandatory_helixtranslate_pipeline_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 454ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_mandatory_translation_review_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.0s (2026-12-05, one direct run, rc 0)
@@ -827,7 +830,7 @@ scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
 scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/covenant_reviewed_digests_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/covenant_compact_excerpts_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -835,6 +838,7 @@ scripts/gates/covenant_propagation_suite_default_root_test.sh	sh	entry	default	b
 scripts/gates/covenant_propagation_superspec_exclusion_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_third_party_hub_exclusion_test.sh	sh	entry	default	bash	-	auto
+scripts/gates/covenant_reviewed_digests_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/fixtures/cm_git_hooks_installed/golden_false_nonhook_decoys/src_a/test_pre_commit_credscan.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/gates/gate_mutation_class_hint.py	py	excluded	-	-	-	reason: tool: the hint engine invoked by scripts/gates/cm_gate_mutation_class.sh (arguments --gate <path> --mutation <path>); a standalone run without arguments exits 2, so it is not a test
 scripts/gates/lib/covenant_propagation_mutation_engine.sh	sh	excluded	-	-	-	reason: library: mutation engine library called by the cm_covenant_*_mutation_test.sh entries
@@ -1437,6 +1441,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	sh	entry	heavy	bash	-	auto

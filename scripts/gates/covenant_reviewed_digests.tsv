@@ -15,13 +15,21 @@
 #                note             the one line, in Constitution.md and in every carrier, that starts with the locator
 #     locator  '-' for the two block kinds; the note line's leading literal for a note
 #     sha256   64 lower-case hex digits of the body (as printed by the gate on a mismatch)
-#     review   who recorded the digest and when, and which review it reflects (free text, never empty)
+#     review   the recorder role, then who recorded the digest and when, and which review it reflects. The role is
+#              one of the closed set {producer: | independent-review: } followed by non-empty free text; any other
+#              start makes the gate BLIND. A producer-recorded digest is a lock, not a review: the gate reports it
+#              as REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED, and CPE_REQUIRE_INDEPENDENT_DIGESTS=1 refuses it
+#              (REVIEWED-DIGESTS-NOT-INDEPENDENT). Only an independent review re-records with independent-review:
+#              (dossier DS-5 of the 2026-12-08 structural re-scope, §11.4.240).
 # Lines beginning with '#' and blank lines are ignored. A malformed or duplicated row of ANY anchor makes every
 # CM-COVENANT-114-<N>-PROPAGATION gate BLIND (exit 2). The lock applies only in the canon repository itself; an absent
 # pack there is BLIND, never "no lock". Changing a locked body is legal only together with a new digest recorded
 # after a new independent review (§11.4.142, §11.4.209); the review field must say which. The lock proves the text is
-# the one recorded, not that it is right (§11.4.6). Paired test: covenant_reviewed_digests_mutation_test.sh.
-11.4.305	canonical-block	-	e26c5543d46dd055048e1120d0e3923ada1d1fc1b9a8eb28ad788e66efffa372	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
-11.4.305	compact-block	-	4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
-11.4.305	note	**Amendment note (2026-12-07, §11.4.305 forks and upstream contribution branches).**	a3489ead0a8b742d45f1ca1818f632662eea9db7f9f2d1f845fb42028fd7a22f	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
-11.4.305	note	**Amendment note (2026-12-07, §11.4.305 upstream contributions).**	119ebed572885e179e1e8334ff0e30d5198b80d7a6d4db4358c3487bc7abb4cc	recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+# the one recorded, not that it is right (§11.4.6). Row floor: when an anchor's canonical block names this file, the
+# pack must hold at least one canonical-block row and one compact-block row for it, or the gate FAILs
+# (REVIEWED-DIGESTS-ROWS-MISSING), so deleting the rows cannot switch the lock off. Paired test:
+# covenant_reviewed_digests_mutation_test.sh.
+11.4.305	canonical-block	-	4acd0ef280488ce14085cd38e729e51b7ff08aca76c93556b6f08d2c010f491f	producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+11.4.305	compact-block	-	ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7	producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 forks and upstream contribution branches).**	8c86ac2a18e659beb3232f29d7bca74c24cc976b6befaf8841752054a5171ef5	producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 upstream contributions).**	119ebed572885e179e1e8334ff0e30d5198b80d7a6d4db4358c3487bc7abb4cc	producer: recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it

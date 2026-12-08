@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T01:18:43Z |
+| Last modified | 2026-12-08T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -17,6 +17,7 @@
 - [How §1.1 proves it is not decoration](#how-11-proves-it-is-not-decoration)
 - [Control-needle aspect (§11.4.201(7)(b))](#control-needle-aspect-1142017b)
 - [Internal behaviour](#internal-behaviour)
+- [Data-pack steps in the canon repository](#data-pack-steps-in-the-canon-repository)
 - [Related scripts](#related-scripts)
 - [Last verified date](#last-verified-date)
 
@@ -122,6 +123,20 @@ Overrides, both guarded: `CONSUMER_ROOT` (beaten by `--root`) and
 `COVENANT_PROPAGATION_ANCHORS` (honoured only under `HELIX_TEST_MODE=1` with a
 temp-root path, via `scripts/lib/gate_env_override.sh`).
 
+## Data-pack steps in the canon repository
+
+After the block check, three further steps run for an anchor that has rows in their data pack, and only when
+the root is the canon repository (the repository the engine copy lives in); in a consumer root each prints a
+`...-NOT-APPLICABLE` line. A malformed row in any pack makes every propagation gate BLIND (exit 2).
+
+| Step | Data pack | What it checks | Paired test |
+| --- | --- | --- | --- |
+| `_cpe_clause_assertions` | `covenant_clause_assertions.tsv` | pinned literals that must be present in, or absent from, the canonical and the compact block | `covenant_clause_assertions_mutation_test.sh` |
+| `_cpe_reviewed_digests` | `covenant_reviewed_digests.tsv` | the sha256 of each locked body equals the recorded digest; the review field starts with `producer: ` or `independent-review: `; an anchor with rows has both block rows (row floor); `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` refuses a `producer: ` row | `covenant_reviewed_digests_mutation_test.sh` |
+| `_cpe_compact_excerpts` | `covenant_compact_excerpt_anchors.tsv` | the compact block is one line: the canonical title, then whole canonical sentences joined by ` […] `, each a byte-for-byte substring of the canonical block (added 2026-12-08); an anchor whose canonical block names the pack but has no row FAILs (row floor) | `covenant_compact_excerpts_mutation_test.sh` |
+
+The order is clause assertions, then digests, then excerpts; the gate's exit code is the worst of the three.
+
 ## Related scripts
 
 - `covenant_propagation_anchors.tsv` — the gate-name → anchor data pack.
@@ -131,4 +146,4 @@ temp-root path, via `scripts/lib/gate_env_override.sh`).
 
 ## Last verified date
 
-2026-12-04 (read against `scripts/gates/lib/covenant_propagation_engine.sh`).
+2026-12-08 (read against `scripts/gates/lib/covenant_propagation_engine.sh`, structural re-scope of §11.4.305; earlier 2026-12-04).

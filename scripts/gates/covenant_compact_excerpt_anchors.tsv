@@ -1,0 +1,26 @@
+# covenant_compact_excerpt_anchors.tsv — DATA PACK: anchors whose compact carrier block is verbatim excerpts
+#
+# Why: the reviews of §11.4.305 (2026-12-07/08) kept finding the compact carrier text (CLAUDE.md, AGENTS.md,
+# GEMINI.md, QWEN.md) out of step with the canonical block in Constitution.md, because the compact block was a
+# paraphrase. Pinned literals (covenant_clause_assertions.tsv) check chosen phrases only. For an anchor listed
+# here the propagation engine (lib/covenant_propagation_engine.sh, step _cpe_compact_excerpts) requires the
+# compact block in every carrier to be ONE line of the form
+#     **§<anchor> — <canonical heading title>.** <excerpt> […] <excerpt> […] …
+# where every excerpt is a byte-for-byte substring of the canonical block, at least 40 characters long, starts
+# where a canonical sentence or clause starts (after a line break, "**", ". ", "; ", ": ", ") ", "? " or "! ")
+# with a capital, digit, "(", "*", "§" or "`", and ends with ".", ";", ":" or ")". A pointer line, a changed
+# title, a changed word, a cut sentence or a second line in the block FAILs (rc 1, COMPACT-NOT-EXCERPT).
+# The check proves every compact sentence is a canonical sentence; WHICH sentences are selected is review
+# territory (§11.4.227(C)), and the canonical block stays the authority.
+#
+# Scope: the canon repository only (the root whose engine copy lives in it); in a consumer root the engine
+# prints COMPACT-EXCERPTS-NOT-APPLICABLE. Row floor: when an anchor's canonical block names this file and the
+# anchor has no row here, the gate FAILs (COMPACT-EXCERPT-ROWS-MISSING), so deleting the row cannot switch the
+# check off silently.
+#
+# Format (tab-separated, exactly two fields): <anchor>\t<reason>
+#     anchor   e.g. 11.4.305
+#     reason   why the anchor's compact block is in excerpt form (free text, no tab, not empty)
+# Lines beginning with '#' and blank lines are ignored. A malformed row makes every propagation gate BLIND
+# (exit 2), never a silent pass. Paired test: covenant_compact_excerpts_mutation_test.sh.
+11.4.305	structural re-scope 2026-12-08 (vehicle anchor2): the compact paraphrase drifted from the canonical text over five review rounds; the compact block is now the canonical title and verbatim canonical excerpts

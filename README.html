@@ -1,442 +1,242 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.10" />
+  <meta name="generator" content="pandoc 3.11" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>README</title>
   <style>
-
-span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: 1.5em;}
-div.column{flex: auto;}
-@media screen {
-div.columns{gap: min(4vw, 1.5em);}
-div.column{overflow-x: auto;}
-}
-div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
-
-ul.task-list[class]{list-style: none;}
-ul.task-list li input[type="checkbox"] {
-font-size: inherit;
-width: 0.8em;
-margin: 0 0.8em 0.2em -1.6em;
-vertical-align: middle;
-}
-.display.math{display: block; text-align: center; margin: 0.5rem auto;}
-
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-{ counter-reset: source-line 0; }
-pre.numberSource code > span
-{ position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-{ content: counter(source-line);
-position: relative; left: -1em; text-align: right; vertical-align: baseline;
-border: none; display: inline-block;
--webkit-touch-callout: none; -webkit-user-select: none;
--khtml-user-select: none; -moz-user-select: none;
--ms-user-select: none; user-select: none;
-padding: 0 4px; width: 4em;
-color: #aaaaaa;
-}
-pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
-div.sourceCode
-{ }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-}
-code span.al { color: #ff0000; font-weight: bold; } 
-code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.at { color: #7d9029; } 
-code span.bn { color: #40a070; } 
-code span.bu { color: #008000; } 
-code span.cf { color: #007020; font-weight: bold; } 
-code span.ch { color: #4070a0; } 
-code span.cn { color: #880000; } 
-code span.co { color: #60a0b0; font-style: italic; } 
-code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.do { color: #ba2121; font-style: italic; } 
-code span.dt { color: #902000; } 
-code span.dv { color: #40a070; } 
-code span.er { color: #ff0000; font-weight: bold; } 
-code span.ex { } 
-code span.fl { color: #40a070; } 
-code span.fu { color: #06287e; } 
-code span.im { color: #008000; font-weight: bold; } 
-code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.kw { color: #007020; font-weight: bold; } 
-code span.op { color: #666666; } 
-code span.ot { color: #007020; } 
-code span.pp { color: #bc7a00; } 
-code span.sc { color: #4070a0; } 
-code span.ss { color: #bb6688; } 
-code span.st { color: #4070a0; } 
-code span.va { color: #19177c; } 
-code span.vs { color: #4070a0; } 
-code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
-</style>
-  <style type="text/css">
-
-:root {
-
---od-bg: #f5f8ff; 
---od-surface: #ffffff; 
---od-surface-warm: #eaf1ff; 
---od-surface-muted: #f4f6fb; 
-
---od-fg: #101828; 
---od-fg-2: #344054; 
---od-muted: #667085; 
-
---od-border: #d7e0ef; 
---od-border-soft: #edf2f8; 
-
---od-accent: #2563eb; 
---od-accent-on: #ffffff; 
---od-accent-hover: #205fd6; 
---od-accent-tint: #eaf1ff; 
-
---od-success: #16a34a; 
---od-warn: #f59e0b; 
---od-danger: #ef4444; 
-
-
---od-font-body: "Source Sans 3", "Source Sans Pro", "Source Sans", Inter,
--apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-"Helvetica Neue", Arial, "Noto Sans", "DejaVu Sans", sans-serif,
-"Apple Color Emoji", "Segoe UI Emoji";
---od-font-mono: "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
-SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-
---od-leading-body: 1.65;
---od-leading-tight: 1.2;
-
---od-radius-xs: 4px;
---od-radius-sm: 6px;
---od-radius: 8px;
---od-radius-lg: 12px;
---od-radius-pill: 9999px;
-
---od-elev-ring: 0 0 0 1px var(--od-border);
---od-elev-raised: 0 18px 48px rgba(16, 24, 40, 0.10);
---od-focus-ring: 0 0 0 4px rgba(37, 99, 235, 0.22);
-
---doc-fg: var(--od-fg);
---doc-fg-muted: var(--od-muted);
---doc-bg: var(--od-bg);
---doc-surface: var(--od-surface);
---doc-accent: var(--od-accent);
---doc-accent-soft: var(--od-accent-tint);
---doc-border: var(--od-border);
---doc-border-soft: var(--od-border-soft);
---doc-code-bg: #eef2fb;
---doc-code-fg: #1d2433;
---doc-quote-bar: var(--od-accent);
---doc-quote-bg: #f4f7fe;
---doc-table-stripe:#f7f9fe;
-}
-
-html {
-font-size: 16px;
-}
-body {
-font-family: var(--od-font-body);
-color: var(--doc-fg);
-background: var(--doc-bg);
-line-height: var(--od-leading-body);
-font-size: 1rem;
-max-width: 58rem;
-margin: 2.5rem auto;
-padding: 2.25rem 2.5rem 4rem;
-background-clip: padding-box;
-border-radius: var(--od-radius-lg);
--webkit-text-size-adjust: 100%;
-text-rendering: optimizeLegibility;
--webkit-font-smoothing: antialiased;
-}
-
-@media screen and (min-width: 62rem) {
-body {
-background: var(--doc-surface);
-box-shadow: var(--od-elev-raised);
-}
-html { background: var(--doc-bg); }
-}
-
-h1, h2, h3, h4, h5, h6 {
-font-family: var(--od-font-body);
-font-weight: 600;
-line-height: var(--od-leading-tight);
-letter-spacing: -0.011em;
-margin: 1.8em 0 0.6em;
-color: var(--od-fg);
-}
-h1 {
-font-size: 2.1rem;
-font-weight: 700;
-letter-spacing: -0.022em;
-border-bottom: 2px solid var(--doc-border);
-padding-bottom: 0.32em;
-margin-top: 0;
-}
-h2 {
-font-size: 1.55rem;
-border-bottom: 1px solid var(--doc-border-soft);
-padding-bottom: 0.25em;
-}
-h3 { font-size: 1.3rem; }
-h4 { font-size: 1.1rem; }
-h5 { font-size: 1.0rem; color: var(--od-fg-2); }
-h6 { font-size: 0.92rem; color: var(--doc-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-
-h3.status-group-heading {
-margin-top: 1.6em;
-padding: 0.4em 0.7em;
-background: var(--doc-accent-soft);
-color: var(--od-fg);
-border-left: 4px solid var(--doc-accent);
-border-radius: var(--od-radius-sm);
-font-size: 1.15rem;
-}
-
-p { margin: 0.75em 0; }
-a {
-color: var(--doc-accent);
-text-decoration: none;
-border-bottom: 1px solid transparent;
-transition: border-color 150ms cubic-bezier(0.2, 0, 0, 1);
-}
-a:hover { color: var(--od-accent-hover); border-bottom-color: currentColor; }
-a:focus-visible {
-outline: none;
-border-radius: var(--od-radius-xs);
-box-shadow: var(--od-focus-ring);
-}
-strong { font-weight: 600; color: var(--od-fg); }
-em { font-style: italic; }
-hr {
-border: 0;
-border-top: 1px solid var(--doc-border);
-margin: 2.25em 0;
-}
-blockquote {
-margin: 1.1em 0;
-padding: 0.6em 1.2em;
-color: var(--od-fg-2);
-border-left: 4px solid var(--doc-quote-bar);
-background: var(--doc-quote-bg);
-border-radius: 0 var(--od-radius-sm) var(--od-radius-sm) 0;
-}
-ul, ol { padding-left: 1.6em; margin: 0.75em 0; }
-li { margin: 0.3em 0; }
-li::marker { color: var(--doc-fg-muted); }
-
-code, pre, kbd, samp {
-font-family: var(--od-font-mono);
-font-size: 0.88em;
-}
-code {
-background: var(--doc-code-bg);
-color: var(--doc-code-fg);
-padding: 0.15em 0.42em;
-border-radius: var(--od-radius-xs);
-border: 1px solid var(--doc-border-soft);
-}
-pre {
-background: var(--doc-code-bg);
-color: var(--doc-code-fg);
-padding: 1em 1.2em;
-border-radius: var(--od-radius);
-overflow-x: auto;
-line-height: 1.5;
-border: 1px solid var(--doc-border);
-}
-pre code {
-background: transparent;
-padding: 0;
-border: 0;
-border-radius: 0;
-}
-kbd {
-background: var(--od-surface);
-color: var(--od-fg-2);
-padding: 0.1em 0.45em;
-border-radius: var(--od-radius-xs);
-border: 1px solid var(--doc-border);
-box-shadow: 0 1px 0 var(--doc-border);
-}
-
-table {
-border-collapse: separate;
-border-spacing: 0;
-width: 100%;
-margin: 1.3em 0;
-font-size: 0.93rem;
-display: block;
-overflow-x: auto;
-border: 1px solid var(--doc-border);
-border-radius: var(--od-radius-sm);
-}
-thead th {
-background: var(--doc-accent-soft);
-color: var(--od-fg);
-font-weight: 600;
-text-align: left;
-}
-th, td {
-border-bottom: 1px solid var(--doc-border-soft);
-border-right: 1px solid var(--doc-border-soft);
-padding: 0.55em 0.8em;
-vertical-align: top;
-
-overflow-wrap: break-word;
-word-break: normal;
-white-space: normal;
-hyphens: auto;
-}
-tr > th:last-child, tr > td:last-child { border-right: 0; }
-tbody tr:last-child > td { border-bottom: 0; }
-tbody tr:nth-child(even) { background: var(--doc-table-stripe); }
-
-
-td.cell-type-bug { background: #fdecec; } 
-td.cell-type-feature { background: #e7f6ec; } 
-td.cell-type-task { background: #eef2fb; } 
-
-td.cell-status-queued { background: #eef1f6; } 
-td.cell-status-in-progress { background: #e7eefc; } 
-td.cell-status-ready-for-testing { background: #e3eefe; } 
-td.cell-status-in-testing { background: #d8e6fd; } 
-td.cell-status-reopened { background: #fdeccd; } 
-td.cell-status-operator-blocked { background: #fdd9d9; } 
-td.cell-status-fixed { background: #d8f3e2; } 
-td.cell-status-obsolete { background: #e3e6ec; color: var(--doc-fg-muted); } 
-
-tr.row-status-fixed { background: #f1faf4; }
-tr.row-status-fixed td { border-color: #cfead8; }
-tr.row-status-operator-blocked { background: #fdf4f4; }
-tr.row-status-operator-blocked td { border-color: #f4cccc; }
-
-tr.row-status-obsolete {
-background: #e3e6ec;
-color: var(--doc-fg-muted);
-}
-tr.row-status-obsolete td {
-text-decoration: line-through;
-border-color: #d1d5dd;
-}
-
-tr.row-status-obsolete td.cell-status-obsolete {
-text-decoration: line-through;
-}
-
-.tag-done, .tag-completed, .tag-in-progress, .tag-future, .tag-planned {
-display: inline-block;
-padding: 0.12em 0.66em;
-border-radius: var(--od-radius-pill);
-font-size: 0.82em;
-font-weight: 600;
-line-height: 1.5;
-letter-spacing: 0.01em;
-white-space: nowrap;
-border: 1px solid transparent;
-vertical-align: baseline;
-}
-
-.tag-done, .tag-completed {
-background: #e7f6ec;
-color: #14773a;
-border-color: #bfe6cd;
-}
-
-.tag-in-progress {
-background: #e7eefc;
-color: #1c4fce;
-border-color: #c4d6fb;
-}
-
-.tag-future, .tag-planned {
-background: #fdf3d3;
-color: #8a6400;
-border-color: #f0dca0;
-}
-
-img {
-max-width: 100%;
-height: auto;
-border-radius: var(--od-radius-sm);
-}
-
-@media screen and (prefers-color-scheme: dark) {
-:root {
---od-bg: #0f1420;
---od-surface: #161c2b;
---od-surface-warm: #1c2740;
---od-surface-muted: #141a28;
---od-fg: #e6ebf4;
---od-fg-2: #c2cad8;
---od-muted: #8b94a7;
---od-border: #2a3346;
---od-border-soft: #1f2839;
---od-accent: #5b8def; 
---od-accent-on: #0f1420;
---od-accent-hover: #79a3f4;
---od-accent-tint: #19233a;
---od-success: #4caf72;
---od-warn: #e0a13a;
---od-danger: #e0655f;
---od-elev-ring: 0 0 0 1px var(--od-border);
---od-elev-raised: 0 18px 48px rgba(0, 0, 0, 0.5);
---od-focus-ring: 0 0 0 4px rgba(91, 141, 239, 0.32);
---doc-code-bg: #11192a;
---doc-code-fg: #d7def0;
---doc-quote-bg: #161f33;
---doc-table-stripe:#141b29;
-}
-
-td.cell-type-bug { background: #2a1110; }
-td.cell-type-feature { background: #0f2a18; }
-td.cell-type-task { background: #141f38; }
-
-td.cell-status-queued { background: #1c2330; }
-td.cell-status-in-progress { background: #14233f; }
-td.cell-status-ready-for-testing { background: #14223c; }
-td.cell-status-in-testing { background: #182a4a; }
-td.cell-status-reopened { background: #2c2008; }
-td.cell-status-operator-blocked { background: #2f0f0d; }
-td.cell-status-fixed { background: #0f2a18; }
-td.cell-status-obsolete { background: #20242e; color: var(--od-muted); }
-
-tr.row-status-fixed { background: #0d1f15; }
-tr.row-status-fixed td { border-color: #1c402a; }
-tr.row-status-operator-blocked { background: #220d0c; }
-tr.row-status-operator-blocked td { border-color: #45201e; }
-tr.row-status-obsolete { background: #20242e; color: var(--od-muted); }
-tr.row-status-obsolete td { border-color: #2c313c; }
-
-.tag-done, .tag-completed { background: #0f2a18; color: #6fd497; border-color: #1c4a2c; }
-.tag-in-progress { background: #14233f; color: #88aef7; border-color: #28406a; }
-.tag-future, .tag-planned { background: #2c2208; color: #e3bd55; border-color: #54430f; }
-
-h3.status-group-heading { background: var(--od-accent-tint); color: var(--od-fg); }
-kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
-}
-</style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
 </head>
 <body>
 <header id="title-block-header">
@@ -449,7 +249,7 @@ src="https://img.shields.io/badge/anchors-317-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
 <img src="https://img.shields.io/badge/gates-353%2F353_paired-green"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-364-green"
+src="https://img.shields.io/badge/mutation__tests-365-green"
 alt="Mutation" /> <img
 src="https://img.shields.io/badge/progressive-317_rules-green"
 alt="Progressive" /> <img
@@ -463,12 +263,11 @@ href="https://deepwiki.com/HelixDevelopment/constitution"><img
 src="https://img.shields.io/badge/Ask-DeepWiki-6E4AFF"
 alt="Ask DeepWiki" /></a></p>
 <p align="center">
-  <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
+<img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
 </p>
-
-<h2 id="install--update-with-one-command">Install / update with one
+<h2 id="install-update-with-one-command">Install / update with one
 command</h2>
-<h3 id="quick-install-with-setupsh-curl-one-liner">Quick install with
+<h3 id="quick-install-with-setup.sh-curl-one-liner">Quick install with
 setup.sh (curl one-liner)</h3>
 <p>Inside your git project (add <code>--init-git</code> to let it run
 <code>git init</code>):</p>
@@ -495,17 +294,17 @@ pass <code>--repo-url &lt;mirror&gt;</code>. Details, exit codes and
 troubleshooting: <a href="docs/guides/setup_script.md">setup script
 guide</a>.</p>
 <blockquote>
-<p><strong>Availability.</strong> The raw URLs below and the installer's
+<p><strong>Availability.</strong> The raw URLs below and the installer’s
 default <code>--ref</code> (newest <code>helixconstitution-v*</code>
 tag) work once the <code>helixconstitution-v73</code> release is pushed
 and tagged (released 2026-10-31). The minimum supported ref is the
 release-1 tag <code>helixconstitution-v73</code>: older tags such as
 <code>helixconstitution-v72.2</code> predate the installer,
-<code>latest.md</code> and the decisions wizard. The only "predates"
+<code>latest.md</code> and the decisions wizard. The only “predates”
 refusal in <code>install_constitution.sh</code> is in the agent step (a
 run with an agent on a ref without
-<code>docs/prompts/setup/latest.md</code> ends with exit 3 "this
-constitution version predates it"); a run with <code>--agent none</code>
+<code>docs/prompts/setup/latest.md</code> ends with exit 3 “this
+constitution version predates it”); a run with <code>--agent none</code>
 does not read <code>latest.md</code>, so whether it succeeds on an old
 ref beyond that is UNCONFIRMED.</p>
 </blockquote>
@@ -553,7 +352,7 @@ repository itself; a project that only USES the constitution and has its
 own <code>Constitution.md</code> passes
 <code>--not-constitution-repo</code>.</p>
 <p>Trust model: <code>curl | bash</code> runs whatever the URL serves,
-so read it first (the "inspect before you run" route above). The
+so read it first (the “inspect before you run” route above). The
 installer never pushes and never force-pushes, runs git with a sanitised
 environment (inherited <code>GIT_*</code> variables such as
 <code>GIT_SSH_COMMAND</code> are dropped; ssh is always
@@ -561,10 +360,10 @@ environment (inherited <code>GIT_*</code> variables such as
 ports belong in <code>~/.ssh/config</code>), prints URLs with
 credentials removed and every query value as <code>REDACTED</code>, and
 never uses a URL that carries a password or token. After installation,
-the git hooks that <code>setup.sh</code> installs run the constitution's
+the git hooks that <code>setup.sh</code> installs run the constitution’s
 <code>scripts/post_update_hook.sh</code> of the newly checked-out commit
 automatically (fetched code), but only when that commit is reachable
-from the submodule's upstream default branch and is not a downgrade. Opt
+from the submodule’s upstream default branch and is not a downgrade. Opt
 out with <code>git config constitution.autoPropagate false</code> or
 <code>CONSTITUTION_AUTO_PROPAGATE=off</code>; <code>setup.sh</code>
 refuses to write into a machine-wide hooks directory unless you pass
@@ -593,11 +392,11 @@ exit 3).</li>
 for this documentation). Running the setup prompt through a provider
 alias, <code>kimi</code>, <code>opencode</code> or <code>pi</code> is
 UNCONFIRMED. For <code>opencode</code> and <code>pi</code> the installer
-can only judge success by exit code (it ends with exit 6, "agent ran but
-its success is UNVERIFIED"); follow-ups need session resume, which only
+can only judge success by exit code (it ends with exit 6, “agent ran but
+its success is UNVERIFIED”); follow-ups need session resume, which only
 the Claude family supports. <code>--agent none</code> (the default) uses
 no agent.</li>
-<li>The installer and its docs were reconciled against the scripts'
+<li>The installer and its docs were reconciled against the scripts’
 <code>--help</code> output and source, not against a live end-to-end
 install on a clean project; treat the first run on a real project as
 unverified and start with <code>--dry-run</code>.</li>
@@ -610,7 +409,7 @@ href="docs/prompts/setup/latest.md"><code>docs/prompts/setup/latest.md</code></a
 block in existing agent docs; locked rules cannot be weakened).
 Extensions engine:
 <code>submodules/constitution/scripts/constitution_ext/constitution_ext.sh --help</code>
-(experimental, dormant, not independently GO'd: rounds 10 and 11 fixes
+(experimental, dormant, not independently GO’d: rounds 10 and 11 fixes
 landed, round 11 fixes and the round 12 A3 staging-pid fix (c252eed)
 pending independent re-review). The <code>/constitution</code> command
 is implemented
@@ -674,6 +473,10 @@ href="docs/guides/full_suite_runner_guide.md">full-suite runner</a> · <a
 href="docs/design/canon_self_scan_triage_2026_10_31.md">canon self-scan
 triage</a>.</p>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Field</th>
@@ -719,7 +522,7 @@ tables taken from upstream); R19 2026-10-31 (unreleased): examples use
 the release-1 tag v73, Availability note, release publishing guide
 linked; R18 2026-10-31 (unreleased): all
 installer/updater/decisions/rotate/gitea flags re-checked against the
-scripts' <code>--help</code>; design plans linked (link-reachability
+scripts’ <code>--help</code>; design plans linked (link-reachability
 check: no orphan under docs/); R17 2026-10-30 (unreleased):
 decisions-wizard docs reconciled with the landed script,
 unrestricted-agent and no-push facts added, extensions status stated
@@ -733,7 +536,7 @@ on top of the v71 merge; new anchor §11.4.290 (optimistic done with
 parallel background verification: PROVISIONAL-DONE vs VERIFIED-DONE,
 automatic non-silent reopen), renumbered from our local 11.4.287 because
 v72 owns §11.4.287 to §11.4.289; facts table and badge row re-measured;
-the carriers' Status summary cells moved to docs/amendment-log/
+the carriers’ Status summary cells moved to docs/amendment-log/
 (docs/scripts/status_summary_archive.md). Prior: R9 2026-10-27: new
 anchor §11.4.290 (optimistic done with parallel background verification:
 PROVISIONAL-DONE vs VERIFIED-DONE, automatic non-silent reopen, honest
@@ -766,7 +569,7 @@ recomputed with <code>scripts/badges/compute_badges.sh</code>. Earlier:
 Universal engineering constitution shared by every project that includes
 this repository as a Git submodule. R7 refresh (2026-10-19, release
 <code>helixconstitution-v70</code>): every figure on this page is
-computed from the repository, not typed — see "Facts at a glance" and
+computed from the repository, not typed — see “Facts at a glance” and
 <code>scripts/badges/compute_badges.sh</code>. The canon
 (<code>Constitution.md</code>, revision 76) defines anchors through
 §11.4.278; this release adds the progressive-disclosure layer
@@ -775,7 +578,7 @@ optimization packs, the §11.4.141 M2–M9 token-efficiency measures,
 §11.4.277 / §11.4.278 with the vendored <code>llmctl</code>, the
 SIGPIPE-class gate hardening and the README quality-badge computer
 (§11.4.259 applied to this repository). The authoritative per-round
-history stays in <code>Constitution.md</code>'s own header and in
+history stays in <code>Constitution.md</code>’s own header and in
 <code>CHANGELOG.md</code>; this page is a point-in-time pointer and the
 badge row says honestly when it is stale. The rendered twins of the
 governance files (<code>.html</code> / <code>.pdf</code> /
@@ -816,7 +619,7 @@ reconciled with the final scripts, snippets as
 unrestricted-agent and no-push facts added, extensions status stated as
 engine only); (R18, 2026-10-31 — every
 installer/updater/decisions/rotate/gitea flag re-checked against the
-scripts' <code>--help</code>, design plans linked); (R19, 2026-10-31 —
+scripts’ <code>--help</code>, design plans linked); (R19, 2026-10-31 —
 examples use the release-1 tag v73, Availability note, release
 publishing guide linked); (R20, 2026-10-31 — upstream v72.2 merged in,
 facts and release tables taken from upstream); (R21, 2026-11-03 —
@@ -851,7 +654,7 @@ includes this repository as a Git submodule.</p>
 <p>This repository contains the <strong>universal,
 project-agnostic</strong> rules, constraints, conventions and tooling
 that every Helix project (and any other project that opts in) inherits
-automatically. Project-specific rules live in the consuming project's
+automatically. Project-specific rules live in the consuming project’s
 own <code>Constitution.md</code> / <code>CLAUDE.md</code> /
 <code>AGENTS.md</code> / <code>QWEN.md</code> / <code>GEMINI.md</code>
 and <strong>extend</strong> what is in here.</p>
@@ -882,9 +685,14 @@ command or field that produced it, so the figure can be re-derived in
 place: the machine-derived ones come from
 <code>bash scripts/badges/compute_badges.sh --facts</code>, which prints
 one <code>KEY=VALUE</code> line per figure (the key is named in the
-row's Source column), and the rest from the command given in that same
+row’s Source column), and the rest from the command given in that same
 column.</p>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Fact</th>
@@ -924,10 +732,10 @@ bytes</td>
 <td>§11.4.305 (§11.4.305 upstream fork-fix-contribute-return: a defect
 in a third-party component is fixed in a fork the project controls
 (outside the own-org list), pinned to it only while needed, contributed
-through the upstream's official channel, and the pin returns to
+through the upstream’s official channel, and the pin returns to
 mainstream once a re-run of the original reproduction proves the defect
 gone there, every fork pin tracked with an expiry and a security fix
-kept private until its disclosure point; §11.4.304 Pi's working spinner
+kept private until its disclosure point; §11.4.304 Pi’s working spinner
 is a known CPU sink that makes long sessions appear STUCK, the remedy a
 declared Pi extension set that every host running Pi for this project
 must carry; §11.4.303 sensitive data lives only in a private nested git
@@ -1053,7 +861,7 @@ the same repository</td>
 </tr>
 <tr>
 <td>Index freshness</td>
-<td>the index and the progressive catalog both carry the canon's SHA-256
+<td>the index and the progressive catalog both carry the canon’s SHA-256
 (<code>e248e71e…</code>, <code>cm_constitution_index_fresh.sh</code>,
 <code>progressive/generate_split.py --check</code>); both are
 regenerated from the canon whenever it changes, never edited by
@@ -1069,8 +877,13 @@ hand</td>
 <code>cl100k_base</code>), so it is also published as 12 topical groups
 — one Markdown file per group under <code>groups/</code>, listed in
 <code>constitution_index.yaml</code> with an anchor count each. The
-counts below are the index's own.</p>
+counts below are the index’s own.</p>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Group</th>
@@ -1151,6 +964,10 @@ counts below are the index's own.</p>
 operator mandate in a forensic-anchor block inside
 <code>Constitution.md</code>):</p>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Clause</th>
@@ -1171,12 +988,12 @@ operation, rollback never forward</td>
 </tr>
 <tr>
 <td>§11.4.73</td>
-<td>Main-specification versioning: primary V<N> axis plus Revision
+<td>Main-specification versioning: primary V&lt;N&gt; axis plus Revision
 secondary axis</td>
 </tr>
 <tr>
 <td>§11.4.74</td>
-<td>Submodule-catalogue-first discovery, extend-don't-reimplement
+<td>Submodule-catalogue-first discovery, extend-don’t-reimplement
 (<code>submodules-catalogue.md</code>)</td>
 </tr>
 <tr>
@@ -1232,7 +1049,7 @@ round at round 3</td>
 <td>§11.4.290</td>
 <td>Optimistic done with parallel background verification:
 PROVISIONAL-DONE vs VERIFIED-DONE, automatic non-silent reopen, honest
-release labelling — see "Optimistic done with background verification"
+release labelling — see “Optimistic done with background verification”
 below</td>
 </tr>
 <tr>
@@ -1255,7 +1072,7 @@ UNREPRODUCED</td>
 <tr>
 <td>§11.4.293</td>
 <td>Scope discipline and image no-worse proof: all work serves
-main-Roadmap items inside the fixed issue's codebase context; every
+main-Roadmap items inside the fixed issue’s codebase context; every
 commit names its item (<code>Roadmap-Item:</code>) and every
 out-of-scope path carries a reason from a closed list of four; every
 flashing image is LIVE-compared test by test with the previously flashed
@@ -1271,7 +1088,7 @@ is more stable</td>
 bootstrap wizard, instance utilization, token-reduction proof,
 pre-ladder routing (amends §11.4.231), shadow-first auto-tuning,
 <code>llmctl</code> / <code>claude_toolkit</code> dependency submodules
-— see "Decision layer (Jev)" below</td>
+— see “Decision layer (Jev)” below</td>
 </tr>
 <tr>
 <td>§12 / §12.6 / §12.12</td>
@@ -1288,6 +1105,11 @@ agent loads a lean core and pulls individual rules on demand.
 <code>Constitution.md</code> itself is untouched: every existing reader
 keeps working.</p>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Piece</th>
@@ -1337,7 +1159,7 @@ accounting</td>
 <tr>
 <td>Validators</td>
 <td><code>progressive/validate_{structure,behavior,tokens,submodule,evidence}.py</code></td>
-<td>see "Verification" below</td>
+<td>see “Verification” below</td>
 </tr>
 <tr>
 <td>Mutation matrix</td>
@@ -1376,7 +1198,7 @@ rollback, no file needs reverting).
 plugin so the tools are never registered twice.</p>
 <p>Open items, recorded in <code>progressive/HANDOFF.md</code> and
 <code>progressive/evidence/DISCREPANCIES.md</code> rather than glossed
-over: the literal "catalog at most 5,000 tokens" target is not met (the
+over: the literal “catalog at most 5,000 tokens” target is not met (the
 ids plus one-line descriptions alone measure 6,034 tokens); an AOSP
 sandbox comparison needs a real build; an independent fresh-clone
 sign-off is not yet committed; twin governance files reference 20
@@ -1385,7 +1207,7 @@ anchors the canon only cites, never defines
 <h2 id="decision-layer-jev">Decision layer (Jev)</h2>
 <p>Anchors §11.4.279–§11.4.286 add a typed-decision routing stage in
 front of the model ladder. A judgment that fits a typed decision
-(yes/no, choice, score) is answered by a small decision model ("Jev":
+(yes/no, choice, score) is answered by a small decision model (“Jev”:
 hosted via TypeSafe/OpenRouter, or the local <code>llmctl</code> decide
 gateway; Kev, Laya, Verdict and Strands profiles are the other decision
 profiles) instead of a chat model, so only generative work spends
@@ -1411,6 +1233,11 @@ under <code>docs/jev/</code>.</p>
     Calibrating --&gt; Shadow: below floor
     Enforce --&gt; Calibrating: constitution update or decision-model version change</code></pre>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Concern</th>
@@ -1474,15 +1301,16 @@ submodules</td>
 these files and gates exists in a given checkout is verified with
 <code>ls scripts/jev scripts/gates | grep -i jev</code>, not by this
 table.</p>
-<h2 id="optimistic-done-with-background-verification-114290">Optimistic
+<h2
+id="optimistic-done-with-background-verification-11.4.290">Optimistic
 done with background verification (§11.4.290)</h2>
 <p>Operator rule of 2026-10-27: mark things done and release ASAP
 versions, but always validate and verify against machine evidence in
 parallel, in the background; when verification finds a problem, reopen
 the item; until it is proved not done, consider it done. §11.4.290 makes
 that rule explicit without weakening the anti-bluff covenant: it adds a
-separately named, separately labelled state, and the words "fixed",
-"verified" and "passing" stay evidence-gated exactly as before
+separately named, separately labelled state, and the words “fixed”,
+“verified” and “passing” stay evidence-gated exactly as before
 (§11.4.123 governs the words, this anchor governs the planning and
 release decisions).</p>
 <pre class="mermaid"><code>stateDiagram-v2
@@ -1494,6 +1322,12 @@ release decisions).</p>
     VerifiedDone --&gt; Reopened: later contrary evidence
     Reopened --&gt; InProgress</code></pre>
 <table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
 <thead>
 <tr>
 <th>State</th>
@@ -1524,11 +1358,11 @@ plus a <code>**Verification:** provisional</code> line</td>
 </tr>
 </tbody>
 </table>
-<p>Reports state the two populations separately ("V verified + P
-provisional (O overdue)", never a bare "N done"). A release may ship on
+<p>Reports state the two populations separately (“V verified + P
+provisional (O overdue)”, never a bare “N done”). A release may ship on
 provisional work in provisional-eligible classes (data, default dev and
 pre-release) and its changelog lists VERIFIED, PROVISIONAL (pending job,
-target, due, command), REOPENED and OVERDUE separately. The tracker's
+target, due, command), REOPENED and OVERDUE separately. The tracker’s
 Status set is a closed schema value, which is why the state rides on the
 <code>Verification:</code> line and not on a new Status word. Gate
 <code>CM-PROVISIONAL-DONE-ANCHOR-WIRED</code>
@@ -1537,10 +1371,15 @@ mutation test beside it, run on every pull by
 <code>scripts/post_update_hook.sh</code>) proves the rule is present and
 cross-referenced in the canon, the four mirrors, the lifecycle skill and
 the generated index and catalog. It does not prove that a consuming
-project's tracker carries the line, schedules the job or executes the
-reopen; that item-level seam is each consumer's own tracked work.</p>
+project’s tracker carries the line, schedules the job or executes the
+reopen; that item-level seam is each consumer’s own tracked work.</p>
 <h2 id="token-and-speed-machinery">Token and speed machinery</h2>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Piece</th>
@@ -1601,7 +1440,7 @@ and reserved-documentation-TLD false positives) and the suites
 <code>test_credential_scan_lib.sh</code>,
 <code>test_credential_scan_lib_akia_literal_free.sh</code> and
 <code>test_credential_scan_lib_subsuite_mutation_test.sh</code>. Whether
-a consumer runs the scan on every commit is the consumer's decision: the
+a consumer runs the scan on every commit is the consumer’s decision: the
 reference consumer (ATMOSphere) made it <strong>opt-in</strong> by
 operator mandate (2026-10-17) through a shared switch,
 <code>ATMOSPHERE_CREDSCAN=1</code>, which is a consumer mechanism and
@@ -1616,6 +1455,12 @@ third-party skill, tool and reference repositories pinned read-only.
 Pins below are the recorded gitlinks.</p>
 <p>Own-org (declared in <code>helix-deps.yaml</code>):</p>
 <table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
 <thead>
 <tr>
 <th>Submodule</th>
@@ -1732,7 +1577,8 @@ and <code>open_design</code> (nexu-io/open-design, Apache-2.0, the
 every owned-by-us repository under <code>vasic-digital</code> and
 <code>HelixDevelopment</code> (§11.4.74), categorised into capability
 groups.</p>
-<h3 id="dependency-manifests-11431">Dependency manifests (§11.4.31)</h3>
+<h3 id="dependency-manifests-11.4.31">Dependency manifests
+(§11.4.31)</h3>
 <p>Every own-org repository — your project root, every repository under
 <code>&lt;root&gt;/submodules/</code>, the <code>constitution</code> hub
 and every repository under
@@ -1757,7 +1603,7 @@ behind / diverged / unreachable state and the pin state of every
 submodule, and with <code>--apply</code> integrates by fast-forward only
 (never push, commit, rebase, reset or force). A fetch never deletes a
 ref or a tag, no repository hook or fsmonitor runs, and a git call that
-gives no answer is never read as "absent" or "clean": the run is
+gives no answer is never read as “absent” or “clean”: the run is
 <code>BLIND</code> (exit 6), or <code>INCONCLUSIVE</code> (exit 5) when
 a call only ran out of time, and the repository concerned is not
 written. Every write first re-reads the state it depends on, a pin you
@@ -1779,6 +1625,10 @@ href="docs/faq/sync_upstreams_faq.md">FAQ</a> · <a
 href="docs/design/sync_all_upstreams_design.md">design</a>.</p>
 <h2 id="tooling-map">Tooling map</h2>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Path</th>
@@ -1914,7 +1764,7 @@ rows) — each on its own ceiling)</td>
 </tbody>
 </table>
 <h2 id="how-to-consume">How to consume</h2>
-<h3 id="1-add-the-submodule">1. Add the submodule</h3>
+<h3 id="add-the-submodule">1. Add the submodule</h3>
 <div class="sourceCode" id="cb9"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> submodule add git@github.com:HelixDevelopment/HelixConstitution.git submodules/constitution</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1951,8 +1801,8 @@ resolves this constitution and its siblings flat via
 Measured 2026-10-22: <code>CM-HUB-ENGINE-NO-OWNORG-NESTING</code> and
 <code>CM-HELIX-DEPS-MANIFEST-PRESENT</code> both PASS for every
 engine.</p>
-<h3 id="2-wire-the-inheritance">2. Wire the inheritance</h3>
-<p>Add a clearly-marked pointer at the top of your project's root
+<h3 id="wire-the-inheritance">2. Wire the inheritance</h3>
+<p>Add a clearly-marked pointer at the top of your project’s root
 <code>CLAUDE.md</code> (standard layout: the submodule lives at
 <code>submodules/constitution</code>):</p>
 <div class="sourceCode" id="cb11"><pre
@@ -1979,8 +1829,8 @@ class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb13-1">
 <code>./constitution</code>) use the same text with
 <code>constitution/...</code> in place of
 <code>submodules/constitution/...</code>.</p>
-<h3 id="3-keep-always-loaded-context-small">3. Keep always-loaded
-context small</h3>
+<h3 id="keep-always-loaded-context-small">3. Keep always-loaded context
+small</h3>
 <p>Do not paste the canon into the files your agents load every turn —
 the measured cost of doing so is the reason the progressive layer
 exists. Keep the always-loaded files small, point at the rules, and let
@@ -1988,9 +1838,9 @@ agents pull them on demand: <code>progressive/core.md</code> plus the
 MCP server (<code>progressive/surfaces/mcp.json.template</code>), or the
 <code>helix-constitution</code> skill and plugin. §11.4.141 (M2–M9)
 states the budget rules; the consumer enforces its own byte budget.</p>
-<h3 id="4-set-up-the-multi-upstream-push">4. Set up the multi-upstream
+<h3 id="set-up-the-multi-upstream-push">4. Set up the multi-upstream
 push</h3>
-<p>From the <strong>constitution submodule's</strong> root
+<p>From the <strong>constitution submodule’s</strong> root
 directory:</p>
 <div class="sourceCode" id="cb14"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> constitution</span>
@@ -1998,25 +1848,29 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href=
 <p>This reads every <code>upstreams/*.sh</code> declaration and
 configures matching git remotes locally, so a single
 <code>git push origin</code> reaches every provider.</p>
-<h3 id="5-verify-inheritance-with-an-automated-test">5. Verify
-inheritance with an automated test</h3>
+<h3 id="verify-inheritance-with-an-automated-test">5. Verify inheritance
+with an automated test</h3>
 <p>Every consuming project should ship a test that verifies the
 constitution submodule is present, at the expected pinned revision, and
-that the project's <code>CLAUDE.md</code> / <code>AGENTS.md</code> /
+that the project’s <code>CLAUDE.md</code> / <code>AGENTS.md</code> /
 <code>QWEN.md</code> / <code>Constitution.md</code> all reference it
-(the reference implementations are the ATMOSphere project's
-<code>test_constitution_inheritance.sh</code> and the Herald project's
-<code>tests/test_constitution_inheritance.sh</code>; this repository's
+(the reference implementations are the ATMOSphere project’s
+<code>test_constitution_inheritance.sh</code> and the Herald project’s
+<code>tests/test_constitution_inheritance.sh</code>; this repository’s
 <code>meta_test_inheritance.sh</code> proves the gate catches a deletion
 of the §11.4 anchor). A consumer that records the pinned commit in a
 <code>.constitution-pin</code> file must re-record it after every bump —
 <code>progressive/validate_submodule.py</code> compares that file with
-this repository's <code>HEAD</code>.</p>
+this repository’s <code>HEAD</code>.</p>
 <h2 id="multi-upstream-topology">Multi-upstream topology</h2>
 <p>This repository is published to six remotes; <code>origin</code> is
 configured with one fetch URL (GitHub) and six push URLs, so
 <code>git push origin &lt;branch&gt;</code> fans out to all of them.</p>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Remote</th>
@@ -2085,6 +1939,11 @@ release on both GitLab repositories. Consuming projects pin a specific
 tag and upgrade deliberately. The older <code>v1.0.0</code> (2026-07-24)
 and <code>helixcode-v1.1.0</code> tags are kept for history.</p>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Tag</th>
@@ -2170,6 +2029,10 @@ major rewrites, secondary <code>Revision N</code> (in the metadata
 table) for additive changes within a primary version.</p>
 <h2 id="contents">Contents</h2>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>File or directory</th>
@@ -2286,16 +2149,16 @@ the Markdown files are generated twins, they are never hand-edited, and
 they are produced only when the <code>formats_export</code> switch
 (<code>config/formats_export.conf</code>, shipped <code>false</code>) is
 enabled (<code>DOCS_EXPORT=1</code>, or <code>enabled=1</code> in a
-consuming repository's <code>docs/context/doc_export.policy</code>), by
+consuming repository’s <code>docs/context/doc_export.policy</code>), by
 <code>scripts/render/render-governance-twins.sh</code>. With the switch
-off the <code>Twins</code> badge is gray ("markdown only") and no twin
+off the <code>Twins</code> badge is gray (“markdown only”) and no twin
 is produced, demanded or checked; with it on, a stale or missing twin
 turns the badge amber (declared pending in the
 <code>Constitution.md</code> header) or red.</p>
 <h2 id="contributing">Contributing</h2>
 <p>Universal status has to be <strong>earned</strong>, not assumed.
 Project-specific content does NOT belong here. When in doubt, classify a
-rule as project-specific and keep it in the consuming project's own
+rule as project-specific and keep it in the consuming project’s own
 Constitution.</p>
 <p>A rule is <strong>universal</strong> only if ALL are true:</p>
 <ol type="1">
@@ -2325,8 +2188,7 @@ shrink.</p>
 <h2 id="license">License</h2>
 <p>Apache License 2.0 — see <code>LICENSE</code>.</p>
 <!-- doc-link-section:begin -->
-
-<h2 id="tracked-items--status-documents">Tracked-Items + Status
+<h2 id="tracked-items-status-documents">Tracked-Items + Status
 Documents</h2>
 <p>Every tracked-items and status document, with the revision literal
 read out of its own header (§11.4.44 — never from mtime or the commit
@@ -2335,7 +2197,15 @@ log). Generated by
 not hand edit these rows. The HTML/PDF columns show <code>—</code> where
 that sibling has not been produced, rather than implying it exists
 (§11.4.60 keeps the three formats in sync when export is enabled).</p>
-<table>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+</colgroup>
 <thead>
 <tr>
 <th>Document</th>
@@ -2406,7 +2276,6 @@ that sibling has not been produced, rather than implying it exists
 </tbody>
 </table>
 <!-- doc-link-section:end -->
-
 <h2 id="documentation-map">Documentation Map</h2>
 <p>Every project document is reachable from here (§11.4.212 — no
 document may be an orphan), grouped by <strong>audience</strong> rather
@@ -2416,7 +2285,7 @@ than by file path (§11.4.59). Start with this map, not with
 <code>Tracked-Items + Status Documents</code> table above is
 <strong>generated</strong> (§11.4.57) and is the tracker ledger — one
 row per tracker and status document, with the revision literal read out
-of that document's own header — not a general index. Reachability is
+of that document’s own header — not a general index. Reachability is
 measured, never assumed:
 <code>python3 scripts/testing/doc_reachability_report.py --check</code>
 walks the links out of this file to a fixpoint and exits non-zero naming
@@ -2434,6 +2303,10 @@ only link to it, orphaning 24 documents until
 <code>cm_doc_reachability</code> caught it (§11.4.212).</p>
 <h3 id="start-here-by-audience">Start here, by audience</h3>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Audience</th>
@@ -2554,8 +2427,8 @@ href="docs/proposals/">proposals</a></td>
 </tr>
 </tbody>
 </table>
-<h3 id="per-component-documentation-114257">Per-component documentation
-(§11.4.257)</h3>
+<h3 id="per-component-documentation-11.4.257">Per-component
+documentation (§11.4.257)</h3>
 <p>Every subsystem carries the manual + guide + FAQ trio. Each class
 also has its own index: <a href="docs/manuals/README.md">manuals</a> ·
 <a href="docs/guides/README.md">guides</a> · <a
@@ -2564,6 +2437,12 @@ understand a component, the <strong>guide</strong> to perform a task
 with it, and the <strong>FAQ</strong> when it does not behave as
 documented.</p>
 <table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
 <thead>
 <tr>
 <th>Component</th>
@@ -2708,7 +2587,7 @@ href="docs/guides/agent_stack_safe_defaults_guide.md">guide</a></td>
 </tr>
 </tbody>
 </table>
-<h3 id="diagrams-114258">Diagrams (§11.4.258)</h3>
+<h3 id="diagrams-11.4.258">Diagrams (§11.4.258)</h3>
 <p>The diagram set lives in <a
 href="docs/diagrams/README.md">docs/diagrams/</a> and covers the four
 canonical classes: the <a
@@ -2730,7 +2609,7 @@ href="docs/diagrams/prompt_rotation_state.md">prompt rotation state</a>,
 <a href="docs/diagrams/layout_before_after.md">layout before/after</a>
 and the <a href="docs/diagrams/agent_selection_sequence.md">agent
 selection sequence</a>.</p>
-<h3 id="script-guides-11418">Script guides (§11.4.18)</h3>
+<h3 id="script-guides-11.4.18">Script guides (§11.4.18)</h3>
 <p><code>docs/scripts/</code> holds one companion guide per documented
 <code>scripts/**</code> tool — 285 of them at this revision — and <a
 href="docs/scripts/README.md">docs/scripts/README.md</a> is their index,
@@ -2756,6 +2635,10 @@ debt measured with
 and until those rows land this table is their only path from the entry
 point.</p>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Area</th>
@@ -2838,7 +2721,7 @@ href="docs/scripts/test_generate_summaries.md"><code>test_generate_summaries</co
 </tr>
 </tbody>
 </table>
-<h3 id="evidence-1145--114262">Evidence (§11.4.5 / §11.4.262)</h3>
+<h3 id="evidence-11.4.5-11.4.262">Evidence (§11.4.5 / §11.4.262)</h3>
 <p>Captured run artefacts live under <a
 href="docs/qa/README.md">docs/qa/</a>, one directory per cycle, each
 with its own <code>VERIFICATION.md</code>: RED on the pre-fix artefact,
@@ -2856,7 +2739,7 @@ release documents</h3>
 <p>The generated <code>Tracked-Items + Status Documents</code> table
 above is the authoritative pointer to the tracker set — Issues,
 Issues_Summary, Fixed, Fixed_Summary, CONTINUATION and every per-domain
-Status / Status_Summary pair — each row carrying the document's own
+Status / Status_Summary pair — each row carrying the document’s own
 revision literal and its <code>.md</code> / <code>.html</code> /
 <code>.pdf</code> links. The full map of the <code>docs/</code> tree is
 <a href="docs/README.md">docs/README.md</a>.</p>

@@ -46,7 +46,17 @@
 # twins of the 8 rows then in the data pack (the old verdict word); (3) round 5, measured 2026-12-08 against the text and
 # data pack of 4403d5b2 (before the round-5 pins): the seven NM cases failed (the round-4 reviewer mutations survived the
 # literal layer), every other case as expected (docs/qa/anchor_305_round5_2026-12-07/red_clause_test_nm_head.txt).
-# 144 gate cases = C0-C10 (11) + RM1-RM8 (8) + NM1-NM8 without NM4 (7) + 118 ROW cases (59 rows-by-text: 50 rows, 9 of
+# (4) structural re-scope, measured 2026-12-08 (vehicle anchor2): the compact block became verbatim canonical excerpts,
+# so the 22 compact-scope rows that pinned paraphrase wording were retargeted to the canonical phrases the excerpts
+# carry, 3 canonical rows were retargeted to the amended (D)/(E) wording, and 11 rows were added for the re-scoped
+# semantics (pin set over every state, fix commits, integrity error, recurrence item, release decision, terminal rows
+# keep their state, shared-pin decisions, branch-only escalation); no row was deleted. The reviewer mutations RM1-RM8
+# and NM1-NM8 keep their meaning and were retargeted to the same clause in the excerpt text. This test isolates the
+# literal layer: the sandbox engine copy has the digest and excerpt calls removed (their own tests cover them).
+# Measured before the retargeting: the gate on the excerpt text with the round-5 data pack failed CLAUSE-DIVERGENT for the
+# compact-scope paraphrase rows (the old literals are absent from the excerpts); after the retargeting this test is
+# GREEN, 188 of 188 gate cases (docs/qa/anchor_305_structural_2026-12-08/green_clause_test.txt).
+# 188 gate cases = C0-C10 (11) + RM1-RM8 (8) + NM1-NM8 without NM4 (7) + 162 ROW cases (81 rows-by-text: 61 rows, 20 of
 # them scope both, each with its DELETED twin); ROWS-COVERED and UNTOUCHED are checks of the test itself, not gate cases.
 #
 # Usage: covenant_clause_assertions_mutation_test.sh
@@ -68,20 +78,6 @@ TMPD="$(mktemp -d "${TMPDIR:-/tmp}/clause_assert_mut.XXXXXX")" || exit 2
 trap 'rm -rf "${TMPD:?}"' EXIT INT TERM
 SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" | sha256sum | cut -d' ' -f1)"
 
-build() { # $1 sandbox dir -> fresh copy
-    local sb="$1"
-    mkdir -p "$sb/scripts/gates/lib" "$sb/scripts/lib"
-    cp "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" "$sb/"
-    cp "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$sb/scripts/gates/lib/"
-    cp "$REPO/scripts/lib/gate_env_override.sh" "$sb/scripts/lib/"
-    cp "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_clause_assertions.tsv" \
-       "$HERE/cm_covenant_114_305_propagation.sh" "$HERE/cm_covenant_114_304_propagation.sh" "$sb/scripts/gates/"
-    # The reviewed-digest step locks the whole §11.4.305 text; this test isolates the pinned-literal layer, so the
-    # sandbox gets the digest pack without its §11.4.305 rows (covenant_reviewed_digests_mutation_test.sh tests them).
-    if [ -f "$HERE/covenant_reviewed_digests.tsv" ]; then
-        grep -v $'^11\\.4\\.305\t' "$HERE/covenant_reviewed_digests.tsv" > "$sb/scripts/gates/covenant_reviewed_digests.tsv" || true
-    fi
-}
 # replace OLD with NEW exactly once in each named file (fails the case, not silently, when OLD is absent)
 plant() { # $1 old  $2 new  files...
     local old="$1" new="$2"; shift 2
@@ -95,6 +91,23 @@ for f in files:
         print("PLANT: %r found %d times in %s (need exactly 1)" % (old, n, f)); sys.exit(3)
     open(f, "w", encoding="utf-8").write(s.replace(old, new))
 PY
+}
+build() { # $1 sandbox dir -> fresh copy
+    local sb="$1"
+    mkdir -p "$sb/scripts/gates/lib" "$sb/scripts/lib"
+    cp "$REPO/Constitution.md" "$REPO/CLAUDE.md" "$REPO/AGENTS.md" "$REPO/GEMINI.md" "$REPO/QWEN.md" "$sb/"
+    cp "$HERE/lib/covenant_propagation_engine.sh" "$HERE/lib/pointer_carrier.sh" "$sb/scripts/gates/lib/"
+    cp "$REPO/scripts/lib/gate_env_override.sh" "$sb/scripts/lib/"
+    cp "$HERE/covenant_propagation_anchors.tsv" "$HERE/covenant_clause_assertions.tsv" \
+       "$HERE/cm_covenant_114_305_propagation.sh" "$HERE/cm_covenant_114_304_propagation.sh" "$sb/scripts/gates/"
+    # This test isolates the pinned-literal layer. The reviewed-digest step (it locks the whole §11.4.305 text) and the
+    # compact-excerpt step (every compact excerpt verbatim in the canonical block) would refuse every mutation here on
+    # their own, so the sandbox ENGINE COPY has both calls removed; covenant_reviewed_digests_mutation_test.sh and
+    # covenant_compact_excerpts_mutation_test.sh test those layers. A removal that does not apply fails the run (exit 2).
+    local call
+    for call in '_cpe_digest_rc=0; _cpe_reviewed_digests || _cpe_digest_rc=$?' '_cpe_excerpt_rc=0; _cpe_compact_excerpts || _cpe_excerpt_rc=$?'; do
+        plant "$call" "${call%%;*}" "$sb/scripts/gates/lib/covenant_propagation_engine.sh" >/dev/null || { echo "ENV: could not isolate the literal layer"; exit 2; }
+    done
 }
 run_gate() { # $1 sandbox  $2 gate slug -> sets OUT, RC
     OUT="$(cd "$1" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE bash "$1/scripts/gates/cm_covenant_114_${2}_propagation.sh" --root "$1" --quiet 2>&1)"; RC=$?
@@ -195,34 +208,34 @@ rm_case() { # $1 name  $2.. plant pairs as "old|||new|||target" where target is 
 }
 echo "== RM1-RM8 (reviewer-authored, verbatim)"
 rm_case RM1-compact-A-contradiction \
-  'and a report with no fix does not stop the fork;|||and a report with no fix does not stop the fork; but while an upstream pull request for the defect is open the project waits for it and makes no fork;|||compact'
+  'a report with no fix does not stop the fork|||a report with no fix does not stop the fork, but while an upstream pull request for the defect is open the project waits for it and makes no fork|||compact'
 rm_case RM2-compact-D-contradiction \
-  '(GREEN with a failing ancestry check is `fixed-upstream-differently`, an upstream fix of its own or a backport)|||(GREEN with a failing ancestry check refuses the return until a release contains our merge commit)|||compact'
+  'it is recorded as return basis `fixed-upstream-differently` (a return basis, never a lifecycle state) and the return proceeds|||a GREEN re-run with a failing ancestry check refuses the return until a release contains our merge commit|||compact'
 rm_case RM3-compact-fork-namespace-broken \
-  'the fork lives in a declared fork namespace that is NOT on the own-org list, so own-org-classified rules keep treating its code as third-party|||the fork lives in a declared fork namespace on the own-org list, so own-org-classified rules treat its code as our own|||compact' \
-  'with `third_party: true` and the upstream licence|||with `third_party: false`|||compact'
+  "it MUST NOT be on the consumer's own-org list (§11.4.31(B), §11.4.79(6)), so every rule that classifies a repository by that list keeps treating the fork's code as third-party code|||it MUST be on the consumer's own-org list (§11.4.31(B), §11.4.79(6)), so every rule that classifies a repository by that list treats the fork's code as our own|||compact" \
+  'under the §11.4.31 schema unchanged: `third_party: true`|||under the §11.4.31 schema unchanged: `third_party: false`|||compact'
 rm_case RM4-canonical-own-org-inverted \
   "it MUST NOT be on the consumer's own-org list|||it MUST be on the consumer's own-org list|||canonical"
 rm_case RM5-compact-C1-inverted \
-  '(C) Never push to the upstream repository, except|||(C) Push to the upstream repository when convenient, including|||compact'
+  '(1) NEVER push to the upstream repository, with one exception|||(1) Push to the upstream repository when convenient, including|||compact'
 rm_case RM6-compact-I-weakened \
-  'until the disclosure point nothing about it is pushed, posted or logged anywhere public|||the fix may be pushed to the public fork at once|||compact'
+  'are never pushed, committed, posted or logged to any repository|||may be pushed to the public fork at once|||compact'
 S="$TMPD/rm7"; build "$S"; printf '11.4.999\tZ\tboth\trequire\n' >>"$S/scripts/gates/covenant_clause_assertions.tsv"; run_gate "$S" 304
 expect RM7-malformed-row-of-another-anchor-blinds 2 'BLIND' 'PASS —'
 rm_case RM8-compact-D-reversed-literals-parked \
-  '(D) The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one:|||(D) The return happens only when a mainstream release contains our merge commit and the ancestry check passes:|||compact' \
-  'Honest boundary: the project cannot make upstream merge;|||Honest boundary: the project cannot make upstream merge (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one);|||compact'
+  '(D) RETURN TO MAINSTREAM.** The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one.|||(D) RETURN TO MAINSTREAM.** The return happens only when a mainstream release contains our merge commit and the ancestry check passes.|||compact' \
+  'Classification: universal (§11.4.17) — no repository, account, provider or dependency literal|||Classification: universal (§11.4.17) — no repository, account, provider or dependency literal (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one)|||compact'
 
 # ── Reviewer-authored mutations, review round 4 (2026-12-07), adopted verbatim (§11.4.276(D)) ─────────────────
 # NM4, NM9 and NM10 edit the §11.4.288 amendment note, which lies outside the §11.4.305 block; the pinned-literal
 # layer cannot see them by design, and the reviewed-digest step catches them (covenant_reviewed_digests_mutation_test.sh).
 echo "== NM1-NM8 (reviewer-authored, round 4, verbatim; clause layer)"
 rm_case NM1-compact-E-silent-permanent-allowed \
-  'never a silent permanent fork;|||a fork may stay permanent without any decision;|||compact'
+  'A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default.|||A register row may stay past its expiry without any decision.|||compact'
 rm_case NM2-compact-C-agent-signs-CLA \
-  "a CLA is the operator's to sign (\`blocked-cla\`)|||an agent signs any CLA itself (\`blocked-cla\` is never used)|||compact"
+  "a contributor licence agreement is the operator's to sign, never an agent's|||an agent signs any contributor licence agreement itself|||compact"
 rm_case NM3-compact-D-RED-does-not-refuse \
-  '(GREEN returns, RED refuses and the pin stays on the fork)|||(GREEN or RED, the return proceeds and the fork is dropped)|||compact'
+  'RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork|||RED for any row is recorded, the return proceeds and the fork is dropped|||compact'
 rm_case NM5-canonical-F-return-basis-back-in-lifecycle-list \
   '/ `blocked-cla` / `operator-retained-fork`|||/ `blocked-cla` / `fixed-upstream-differently` / `operator-retained-fork`|||canonical'
 rm_case NM6-canonical-G-and-Terms-third-party-inverted \
@@ -231,7 +244,7 @@ rm_case NM6-canonical-G-and-Terms-third-party-inverted \
 rm_case NM7-canonical-D5-bundle-before-delete-removed \
   ', and before a fork is archived or deleted, every fix commit of ours that no other repository of the project holds (the usual case when the upstream fixed the defect differently) is preserved in a `git bundle`, checked with `git bundle verify` and recorded on the item with its sha256||||||canonical'
 rm_case NM8-compact-H-binds-302E \
-  '§11.4.302(A)-(D) for our own fix (§11.4.302(E) does not bind the fork, which is outside the own-org set)|||§11.4.302(A)-(E) for our own fix|||compact'
+  '§11.4.302(E) does not bind the fork, which is outside the own-org set|||§11.4.302(E) binds the fork as well|||compact'
 
 # ── One case per data-pack row: each row is load-bearing on its own ─────────────────────────────────────────
 # rowmut.py <sandbox> <row-index> <canonical|compact> [--delete-row] : applies the row's mutation to the sandbox text
@@ -271,7 +284,7 @@ if kind == "require":
     if chosen is None: print("ROWMUT: no isolating mutation point for: " + lit); sys.exit(4)
     new_of = lambda blk: blk.replace(lit, chosen)
 else:
-    anchor = "**Honest boundary (§11.4.6).**" if where == "canonical" else "Honest boundary: "
+    anchor = "**Honest boundary (§11.4.6).**" if where == "canonical" else "Classification: universal (§11.4.17)"
     if block.count(anchor) != 1: print("ROWMUT: insertion anchor not unique"); sys.exit(4)
     new_of = lambda blk: blk.replace(anchor, anchor + " " + lit + "; ")
     if not ok_text(new_of(block)): print("ROWMUT: planting breaks another row: " + lit); sys.exit(4)

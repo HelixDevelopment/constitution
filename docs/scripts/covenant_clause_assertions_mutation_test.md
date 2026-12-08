@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-08T05:26:55Z |
+| Last modified | 2026-12-08T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -157,4 +157,11 @@ vendor it as `constitution/`; a consumer vendoring it under another path is not 
 
 ## Last verified
 
-2026-12-08 (round 5): all 144 gate cases, ROWS-COVERED (50 of 50 rows) and the untouched check passed (exit 0) on the round-5 worktree (`docs/qa/anchor_305_round5_2026-12-07/green_clause_test.txt`).
+2026-12-08 (structural re-scope, vehicle anchor2): all 188 gate cases, ROWS-COVERED (61 of 61 rows) and the
+untouched check passed (exit 0) (`docs/qa/anchor_305_structural_2026-12-08/green_clause_test.txt`). In this
+re-scope the compact block of §11.4.305 became verbatim canonical excerpts, so 22 pinned literals were moved to the
+canonical wording (canonical rows 33, 41 and 47 to the amended clauses) and 11 rows were added (10 `both require`,
+1 `both forbid`); no row was deleted. The sandbox engine copy now removes the reviewed-digest call and the
+compact-excerpt call, and the RM/NM plants were moved to the excerpt text.
+
+Earlier: 2026-12-08 (round 5): all 144 gate cases, ROWS-COVERED (50 of 50 rows) and the untouched check passed (exit 0) on the round-5 worktree (`docs/qa/anchor_305_round5_2026-12-07/green_clause_test.txt`).

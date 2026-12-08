@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T07:00:00Z |
+| Last modified | 2026-12-08T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -56,11 +56,17 @@ file's header):
 | body | `canonical-block` (the block in `Constitution.md`), `compact-block` (the block in every carrier), `note` (one line, in `Constitution.md` and in every carrier, that starts with the locator) |
 | locator | `-` for the two block kinds; the note line's leading literal for `note` |
 | sha256 | 64 lower-case hex digits |
-| review | who recorded the digest, when, and which review it reflects (never empty) |
+| review | the recorder role, then who recorded the digest, when, and which review it reflects. It MUST start with `producer: ` (recorded by the author of the change, not yet independently reviewed) or `independent-review: ` (recorded or confirmed by an independent review); any other start is BLIND (exit 2) |
 
 The lock applies only in the canon repository (the `--root` is the repository the engine lives in). There, an
 absent pack is BLIND, never "no lock". A consumer that vendors the canon gets a `REVIEWED-DIGESTS-NOT-APPLICABLE`
 line. A malformed or duplicated row of any anchor makes every propagation gate BLIND (exit 2).
+
+Row floor (added 2026-12-08, structural re-scope): when an anchor has any row in the pack, it MUST have a
+`canonical-block` row and a `compact-block` row; deleting either FAILs (`REVIEWED-DIGESTS-ROWS-MISSING`, exit 1),
+so deleting a row cannot switch the lock off. A `producer: ` row prints `REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED`
+so a reader sees the text is not yet independently reviewed; with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` such a row
+FAILs (`REVIEWED-DIGEST-NOT-INDEPENDENT`), which is how a release seam can demand an independent record.
 
 ## The cases
 
@@ -76,7 +82,10 @@ line. A malformed or duplicated row of any anchor makes every propagation gate B
 | P2 to P5 | a four-field row, a malformed digest, a body outside the closed set, a duplicated row | exit 2 BLIND |
 | P6 ENGINE-MUTANT | the digest step's call disabled in the engine copy, then NM1 | exit 0: proves the NM1 FAIL comes from the step |
 | ROW-&lt;body&gt; | a mutation of each locked body | exit 1 |
-| ROW-&lt;body&gt;-DELETED | the same mutation with that one row deleted from the pack | exit 0: each row is load-bearing on its own |
+| ROW-&lt;body&gt;-DELETED | the same mutation with that one row deleted from the pack | note row: exit 0 (each row is load-bearing on its own); block row: exit 1 from the row floor alone, with no MISMATCH line |
+| EM1 to EM4 | the §11.4.288 note edited in the carriers only; the note duplicated; the canonical block duplicated; the root reached through a symlinked parent | exit 1, 1, 2, 1 |
+| TM1 | every row of the anchor deleted | exit 1 (row floor: the canonical block names the pack) |
+| ROLE-* | a review field outside the role set (exit 2); a `producer: ` row with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` (exit 1); a `producer: ` row without it (exit 0, PRODUCER-RECORDED); an `independent-review: ` row with it (exit 0) | as listed |
 | UNTOUCHED | sha256 of the tracked texts, engine and packs before and after | unchanged |
 
 RED first, measured on 2026-12-08 against the text and engine of commit `4403d5b2`, with no digest step and no
@@ -85,6 +94,13 @@ pack: 27 of the 30 cases failed; only G1, G3 and UNTOUCHED passed, which hold wi
 was itself broken: it appended a row with a `grep` that read and wrote the same file, which GNU grep and ugrep
 refuse, so the pack never got its duplicate row. The case now reads the row first, checks that one was found,
 and then appends it.
+
+Structural re-scope, 2026-12-08 (vehicle anchor2): the sandbox engine copy now also has the compact-excerpt
+step removed (that layer has its own test, `covenant_compact_excerpts_mutation_test.sh`), and the NM1-NM3 and NM8
+plants were moved to the same clause in the excerpt text. RED: this test against the engine and pack of commit
+`4a941797` failed 12 of 39 cases (`docs/qa/anchor_305_structural_2026-12-08/red_digest_test_on_4a941797_engine.txt`);
+EM1-EM3 pass on that engine too, so they close a test gap, not an engine defect. Engine mutants OM1-OM3 (row floor
+off, role check off, strict switch ignored) are each killed (`own_engine_mutants.txt` in the same folder).
 
 ## Prerequisites
 
@@ -141,5 +157,5 @@ not an access control (§11.4.240). The lock covers the bodies listed in the pac
 
 ## Last verified
 
-2026-12-08 (round 5): 30 of 30 cases passed (exit 0) on the round-5 worktree
-(`docs/qa/anchor_305_round5_2026-12-07/green_digest_test.txt`).
+2026-12-08 (structural re-scope): 39 of 39 cases passed (exit 0)
+(`docs/qa/anchor_305_structural_2026-12-08/green_digest_test.txt`). Earlier: round 5, 30 of 30.
