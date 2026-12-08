@@ -374,4 +374,137 @@ export const ROWS = [
     build: (B) => { repo(B); mk(`${B}/constitution`); fs.writeFileSync(`${B}/constitution/Constitution.md`, "x\n"); fs.writeFileSync(`${B}/constitution/CLAUDE.md`, "x\n"); mk(`${B}/src`); return { cwd: `${B}/src` } },
     expect: { kind: "missing", root: "." },
   },
+  // ---- review r2 class: "a binding whose ownership differs from what git itself says
+  // is wrongly reported bound" (SPEC 5.3.3 item 5). Every row is judged by git. ----
+  {
+    id: "R63", why: "nested UNREGISTERED repository named submodules/ holding a vendored constitution is not owned (r2 G1/L1)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/submodules`); writeTriad(`${B}/submodules/constitution`, { index: false }); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R64", why: "D9 transitive ownership: a constitution vendored inside a REGISTERED submodule is not owned by the anchor (default, pending operator decision)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules"); writeTriad(`${B}/submodules/constitution`, { index: false }); register(B, ["submodules"]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R65", why: "constitution/ symlink into a SUBDIRECTORY of a nested unregistered clone is not owned (r2 L2)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/clone`); writeTriad(`${B}/clone/canon`, { index: false }); fs.symlinkSync("clone/canon", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R66", why: "a bare [submodule] section (no name) registers nothing (git: key submodule.path) (r2 L3)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: "[submodule]\n\tpath = constitution\n\turl = x\n" }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R67", why: "the deprecated dotted section [submodule.constitution] registers (git accepts it) (r2 L3b)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: "[submodule.constitution]\n\tpath = constitution\n\turl = x\n" }]); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R68", why: "a syntax error anywhere in .gitmodules rejects the WHOLE file, valid registrations included (r2 L13)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[submodule "constitution"]\n\tpath = constitution\n\turl = x\n[submodule "other"]\n\tpath = "unterminated\n' }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R69", why: "a backslash-newline continuation joins the value (r2 L14)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`, { index: false }); register(B, [{ raw: '[submodule "c"]\n\tpath = submod\\\nules/constitution\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "submodule", root: "." },
+  },
+  {
+    id: "R70", why: 'quoted segments concatenate: path = "constitution"x is constitutionx (r2 quote_concat)', oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[submodule "c"]\n\tpath = "constitution"x\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R71", why: 'text after a closing quote is part of the value: path = "constitution" x (r2 quote_space_tail)', oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[submodule "c"]\n\tpath = "constitution" x\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R72", why: 'a comment after a closing quote ends the value: path = "constitution" ; c (r2 V2)', oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[submodule "c"]\n\tpath = "constitution" ; c\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R73", why: "a leading space inside the section bracket is a git syntax error: [ submodule \"c\"] registers nothing", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[ submodule "c"]\n\tpath = constitution\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R74", why: "a REGISTERED binding without its own .git that is a symlink to an OUTSIDE directory is not owned (r2 L4, V3)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}-ext3`, { index: false }); fs.symlinkSync(`${B}-ext3`, `${B}/constitution`); register(B, ["constitution"]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R75", why: "a triad member that is a DIRECTORY (CLAUDE.md/) is no triad (r2 L8, V4)", oracle: "git",
+    build: (B) => { repo(B); mk(`${B}/constitution/CLAUDE.md`); fs.writeFileSync(`${B}/constitution/Constitution.md`, "x\n"); fs.writeFileSync(`${B}/constitution/AGENTS.md`, "x\n"); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R76", why: "no anchor: submodules/constitution symlink to a directory inside the binder but outside submodules/ is vendored (r2 L11b, V1)", oracle: "git",
+    build: (B) => { writeTriad(`${B}/shared/canon`, { index: false }); mk(`${B}/submodules`); fs.symlinkSync("../shared/canon", `${B}/submodules/constitution`); return { cwd: B } },
+    expect: { kind: "submodule", root: "." },
+  },
+  {
+    id: "R77", why: "monorepo: app/constitution symlink to a directory inside the anchor's work tree but outside the binder is vendored (r2 V6)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/shared/canon`, { index: false }); mk(`${B}/app/src`); fs.symlinkSync("../shared/canon", `${B}/app/constitution`); return { cwd: `${B}/app/src` } },
+    expect: { kind: "legacy", root: "app" },
+  },
+  {
+    id: "R78", why: "a dangling .git SYMLINK is no .git entry: the anchor is the repository above (Pi 1.8.0 existsSync and git) (r2 V8/G10)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); mk(`${B}/proj`); fs.symlinkSync("/nonexistent-git-for-test", `${B}/proj/.git`); return { cwd: `${B}/proj` } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R79", why: "a ceiling between the binding and the anchor: git sees no work tree from the binding, not owned", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); return { cwd: B, env: { GIT_CEILING_DIRECTORIES: B } } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R80", why: "a binding whose real path is inside the anchor's .git directory is no work-tree content", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/.git/canon-copy`, { index: false }); fs.symlinkSync(".git/canon-copy", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R81", why: "a constitution/ symlink to a REGISTERED checkout is owned: registration is read at the PHYSICAL path", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "vendor/canon"); writeTriad(`${B}/vendor/canon`, { index: false }); register(B, ["vendor/canon"]); fs.symlinkSync("vendor/canon", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R82", why: "a REGISTERED constitution/ symlink to an UNREGISTERED nested repository is not owned (lexical registration is not git's)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "vendor/canon"); writeTriad(`${B}/vendor/canon`, { index: false }); register(B, ["constitution"]); fs.symlinkSync("vendor/canon", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R83", why: "a registered checkout inside an UNREGISTERED nested repository is not owned (its nearest holder above is not the anchor)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/submodules`); checkout(B, "submodules/constitution", "sc"); writeTriad(`${B}/submodules/constitution`, { index: false }); register(B, ["submodules/constitution"]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R84", why: "an EMPTY .git directory at an unregistered vendored binding counts as a holder (declared safe divergence: git ignores it)", oracle: "git",
+    divergence: { class: "empty-git-dir-is-a-holder", kind: "legacy", root: "." },
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); mk(`${B}/constitution/.git`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R85", why: "a dangling .git symlink inside an unregistered binding is no .git entry: vendored, owned (r2 L9, git and Pi parity)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); fs.symlinkSync("/nonexistent-git-for-test", `${B}/constitution/.git`); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R86", why: "a UTF-8 BOM and a key on the section header line are valid git config", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '﻿[submodule "c"] path = constitution\n\turl = x\n' }]); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  {
+    id: "R87", why: "an unknown escape (\\q) is a git syntax error: the whole file registers nothing", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw: '[submodule "c"]\n\tpath = constitution\n\turl = x\\q\n' }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R88", why: "a constitution/ symlink to the anchor itself (constitution -> .) is no binding: its physical path is the anchor, not below it", oracle: "git",
+    build: (B) => { repo(B); writeTriad(B, { index: false }); fs.symlinkSync(".", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
 ]

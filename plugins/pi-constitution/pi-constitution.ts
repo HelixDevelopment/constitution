@@ -109,83 +109,203 @@ function detectCeilings(raw) {
   return raw.split(":").filter((e) => e.length > 0 && e[0] === "/").map(detectNormalizePath)
 }
 
-// Root resolution contract: plugins/pi-constitution/SPEC.md section 5.3.
-// The git anchor is the nearest ancestor-or-self of `origin` holding a `.git` entry
-// (directory or file, dangling or not: Pi 1.8.0 parity). A ceiling directory that is a
-// PROPER ancestor of `origin` is never examined and ends the search (git parity).
-// No HOME bound and no depth cap: Pi has neither. Returns null when there is no anchor.
-async function detectGitAnchor(origin, io) {
-  const ceilings = detectCeilings(await io.envValue("GIT_CEILING_DIRECTORIES"))
-  for (let d = origin; ; d = detectParent(d)) {
-    if (d !== origin && ceilings.includes(d)) return null
-    if (await io.pathExists(detectJoin(d, ".git"))) return d
+// Does `dir` hold a .git entry? Pi 1.8.0 findGitRepoRoot parity (existsSync, which
+// FOLLOWS symlinks; dist/core/package-manager.js:293-305): a .git directory or file of
+// any content counts, a dangling .git symlink does not (git skips it too).
+async function detectHasGitEntry(dir, io) {
+  return (await io.realPath(detectJoin(dir, ".git"))) !== null
+}
+
+// The nearest ancestor-or-self of `start` holding a .git entry. A ceiling directory
+// that is a PROPER ancestor of `start` is never examined and ends the search (git
+// discovery). null when there is none.
+async function detectNearestHolder(start, ceilings, io) {
+  for (let d = start; ; d = detectParent(d)) {
+    if (d !== start && ceilings.includes(d)) return null
+    if (await detectHasGitEntry(d, io)) return d
     if (d === "/") return null
   }
 }
 
-// The `path` values of every [submodule ...] section of a .gitmodules text.
-// Section names and keys are case-insensitive; a value may be double-quoted
-// (escapes \" and \\); an unquoted value ends at # or ;; trailing "/" is dropped;
-// CRLF is accepted. `include` directives are out of scope (SPEC 5.3.1).
+// Root resolution contract: plugins/pi-constitution/SPEC.md section 5.3.
+// The git anchor is the nearest holder of `origin` (SPEC 5.3.3 item 2). No HOME bound
+// and no depth cap: Pi has neither. Returns null when there is no anchor.
+async function detectGitAnchor(origin, io) {
+  return detectNearestHolder(origin, detectCeilings(await io.envValue("GIT_CEILING_DIRECTORIES")), io)
+}
+
+// git's config parser, for the one question asked here: the values of every key
+// matching ^submodule\..*\.path$ in a .gitmodules text, as `git config -f <file>
+// --get-regexp` reports them. Mirrors git config.c (config_parse, get_base_var,
+// get_extended_base_var, get_value, parse_value; git 2.53.0 keeps the whitespace
+// characters inside an unquoted value verbatim and drops leading and trailing ones): a
+// UTF-8 BOM is skipped, CRLF reads as LF, isspace is space/tab/LF/CR, a section is [name] (letters, digits, '-', '.',
+// lowercased) or [name "sub"] with the ']' right after the closing quote, a key starts
+// with a letter and holds letters, digits and '-', a value mixes quoted and unquoted
+// parts, the only escapes are \n \t \b \\ \" and backslash-newline, and '#' or ';'
+// outside quotes starts a comment. ANY syntax error makes git reject the WHOLE file:
+// the result is then null (nothing is registered). `include` is not followed (git does
+// not follow it for -f either).
 function detectGitmodulesPaths(text) {
+  if (typeof text !== "string") return null
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0
+  let eof = false
+  const next = () => {
+    if (i >= text.length) {
+      eof = true
+      return "\n"
+    }
+    const c = text[i++]
+    if (c === "\r" && text[i] === "\n") return text[i++]
+    return c
+  }
+  const isSpace = (c) => c === " " || c === "\t" || c === "\n" || c === "\r"
+  const isKeyChar = (c) => /^[A-Za-z0-9-]$/.test(c)
   const paths = []
-  let inSubmodule = false
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.replace(/\r$/, "").trim()
-    if (line === "" || line[0] === "#" || line[0] === ";") continue
-    if (line[0] === "[") {
-      inSubmodule = /^\[\s*submodule(\s|\])/i.test(line)
+  let section = ""
+  let comment = false
+  for (;;) {
+    let c = next()
+    if (c === "\n") {
+      if (eof) return paths
+      comment = false
       continue
     }
-    if (!inSubmodule) continue
-    const m = /^path\s*=\s*(.*)$/i.exec(line)
-    if (!m) continue
-    let v = m[1]
-    if (v[0] === '"') {
-      let out = ""
-      for (let i = 1; i < v.length; i++) {
-        if (v[i] === "\\" && i + 1 < v.length) out += v[++i]
-        else if (v[i] === '"') break
-        else out += v[i]
-      }
-      v = out
-    } else {
-      v = v.replace(/[#;].*$/, "").trim()
+    if (comment || isSpace(c)) continue
+    if (c === "#" || c === ";") {
+      comment = true
+      continue
     }
-    paths.push(v.replace(/\/+$/, ""))
+    if (c === "[") {
+      section = ""
+      for (;;) {
+        c = next()
+        if (eof) return null
+        if (c === "]") break
+        if (isSpace(c)) {
+          do {
+            if (c === "\n") return null
+            c = next()
+          } while (isSpace(c))
+          if (c !== '"') return null
+          section += "."
+          for (;;) {
+            c = next()
+            if (c === "\n") return null
+            if (c === '"') break
+            if (c === "\\") {
+              c = next()
+              if (c === "\n") return null
+            }
+            section += c
+          }
+          if (next() !== "]") return null
+          break
+        }
+        if (!isKeyChar(c) && c !== ".") return null
+        section += c.toLowerCase()
+      }
+      if (section === "") return null
+      continue
+    }
+    if (!/^[A-Za-z]$/.test(c)) return null
+    let name = c.toLowerCase()
+    for (;;) {
+      c = next()
+      if (eof || !isKeyChar(c)) break
+      name += c.toLowerCase()
+    }
+    while (c === " " || c === "\t") c = next()
+    let value = null
+    if (c !== "\n") {
+      if (c !== "=") return null
+      value = ""
+      let quote = false
+      let inComment = false
+      let pending = ""
+      for (;;) {
+        c = next()
+        if (c === "\n") {
+          if (quote) return null
+          break
+        }
+        if (inComment) continue
+        if (isSpace(c) && !quote) {
+          if (value.length > 0) pending += c
+          continue
+        }
+        if (!quote && (c === ";" || c === "#")) {
+          inComment = true
+          continue
+        }
+        value += pending
+        pending = ""
+        if (c === "\\") {
+          c = next()
+          if (c === "\n") continue
+          if (c === "t") c = "\t"
+          else if (c === "b") c = "\b"
+          else if (c === "n") c = "\n"
+          else if (c !== "\\" && c !== '"') return null
+          value += c
+          continue
+        }
+        if (c === '"') {
+          quote = !quote
+          continue
+        }
+        value += c
+      }
+    }
+    const key = section === "" ? name : `${section}.${name}`
+    if (value !== null && /^submodule\.[\s\S]*\.path$/.test(key)) paths.push(value)
   }
-  return paths
 }
 
-// Is `rel` (relative to the anchor) registered in the anchor's .gitmodules?
-// An unreadable or absent file means "not registered" (fail toward missing).
+// Is `rel` (relative to the anchor) registered in the anchor's .gitmodules? An
+// unreadable, absent or (for git) invalid file means "not registered".
 async function detectRegistered(anchor, rel, io) {
-  const text = await io.readText(detectJoin(anchor, ".gitmodules"))
-  if (typeof text !== "string") return false
-  return detectGitmodulesPaths(text).includes(rel)
+  const paths = detectGitmodulesPaths(await io.readText(detectJoin(anchor, ".gitmodules")))
+  return paths !== null && paths.some((v) => v.replace(/\/+$/, "") === rel)
 }
 
-// A binding without its own `.git` is vendored only when it PHYSICALLY lies in the
-// work tree: its real path (symlinks resolved) is below the real path of the anchor,
-// or, with no anchor, of its binder directory. A symlink to a directory outside is not
-// owned (review r1 F1). An unresolvable path is not owned (fail toward missing).
-async function detectVendoredInside(binding, anchor, io) {
-  const rel = binding.endsWith(`/${DETECT_SUBMODULE_REL}`) ? DETECT_SUBMODULE_REL : DETECT_LEGACY_REL
-  const base = anchor === null ? binding.slice(0, binding.length - rel.length - 1) || "/" : anchor
-  const real = await io.realPath(binding)
-  const realBase = await io.realPath(base)
-  if (typeof real !== "string" || typeof realBase !== "string") return false
-  return realBase === "/" ? real !== "/" : real.indexOf(`${realBase}/`) === 0
+// `real` strictly below `base` (both physical)? The path below it, else null.
+function detectBelow(real, base) {
+  if (base === "/") return real === "/" ? null : real.slice(1)
+  return real.indexOf(`${base}/`) === 0 ? real.slice(base.length + 1) : null
 }
 
-// A binding directory is owned by the anchor repository when it has no `.git` of
-// its own and lies in the anchor's work tree (vendored), or is registered in the
-// anchor's .gitmodules. With no anchor, only a vendored binding is owned.
+// SPEC 5.3.3 item 5: ownership is decided by git's facts about the binding's PHYSICAL
+// path (symlinks resolved), never by its spelling (review r2 class: "a binding whose
+// ownership differs from what git itself says is wrongly reported bound"). Let H be the
+// nearest .git holder of that path (ceilings honoured, as git does):
+//   vendored  : H is the anchor and no directory between them is named .git (git never
+//               treats the inside of a .git directory as work-tree content);
+//   submodule : H is the binding itself, the nearest holder ABOVE it is the anchor, and
+//               the anchor's .gitmodules (git's parser) registers its physical path.
+// Anything else is not owned: another repository holds it (a nested clone, or a
+// registered submodule that vendors a copy: D9), it lies outside the work tree, or an
+// input is unresolvable (fail toward missing). With no anchor there is no work tree:
+// owned only when the binding lies inside its binder directory with no holder at all.
 async function detectOwned(binding, anchor, io) {
-  if (!(await io.pathExists(`${binding}/.git`))) return detectVendoredInside(binding, anchor, io)
-  if (anchor === null) return false
-  if (binding.indexOf(`${anchor === "/" ? "" : anchor}/`) !== 0) return false
-  return detectRegistered(anchor, binding.slice(anchor === "/" ? 1 : anchor.length + 1), io)
+  const ceilings = detectCeilings(await io.envValue("GIT_CEILING_DIRECTORIES"))
+  const real = await io.realPath(binding)
+  if (typeof real !== "string") return false
+  if (anchor === null) {
+    const rel = binding.endsWith(`/${DETECT_SUBMODULE_REL}`) ? DETECT_SUBMODULE_REL : DETECT_LEGACY_REL
+    const realBinder = await io.realPath(binding.slice(0, binding.length - rel.length - 1) || "/")
+    if (typeof realBinder !== "string" || detectBelow(real, realBinder) === null) return false
+    return (await detectNearestHolder(real, ceilings, io)) === null
+  }
+  const realAnchor = await io.realPath(anchor)
+  if (typeof realAnchor !== "string") return false
+  const below = detectBelow(real, realAnchor)
+  if (below === null || below.split("/").includes(".git")) return false
+  const holder = await detectNearestHolder(real, ceilings, io)
+  if (holder === realAnchor) return true
+  if (holder !== real) return false
+  if ((await detectNearestHolder(detectParent(real), ceilings, io)) !== realAnchor) return false
+  return detectRegistered(realAnchor, below, io)
 }
 
 // Which owned binding layout does `dir` hold? "submodule" | "legacy" | null.
@@ -207,6 +327,8 @@ async function detectOwnedBindingKind(dir, anchor, io) {
 //   D5  a non-git project with the cwd in a subdirectory reports missing (no anchor, root = cwd);
 //   D7  GIT_CEILING_DIRECTORIES is honoured;
 //   D8  at the root, an unowned binding (unregistered clone) does not count (behaviour change from 1.0.0).
+//   D9  a binding vendored inside a REGISTERED submodule is not owned by the anchor (transitive
+//       ownership: default pending operator decision; the safe side is missing).
 async function detectResolve(start, io) {
   if (typeof start !== "string" || start === "" || start[0] !== "/") return { root: start, anchor: null }
   const origin = detectNormalizePath(start)

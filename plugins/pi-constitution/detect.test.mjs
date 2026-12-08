@@ -184,7 +184,8 @@ const io = realIo()
 const tmp = TMP_BASE
 process.on("exit", () => {
   try {
-    fs.rmSync(tmp, { recursive: true, force: true })
+    // §11.4.287(C)(3): delete only the sandbox this test created (a mkdtemp child named for it)
+    if (path.basename(tmp).startsWith("pi-constitution-detect-")) fs.rmSync(tmp, { recursive: true, force: true })
   } catch {}
 })
 

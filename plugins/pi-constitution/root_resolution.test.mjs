@@ -43,7 +43,8 @@ process.on("exit", () => {
   try {
     // restore permissions of any chmod-000 fixture so the sandbox can be removed
     for (const f of chmodded) fs.chmodSync(f, 0o644)
-    fs.rmSync(TMP_BASE, { recursive: true, force: true })
+    // §11.4.287(C)(3): delete only the sandbox this test created (a mkdtemp child named for it)
+    if (path.basename(TMP_BASE).startsWith("pi-constitution-rootres-")) fs.rmSync(TMP_BASE, { recursive: true, force: true })
   } catch {}
 })
 const chmodded = []
@@ -105,81 +106,10 @@ async function withEnv(vars, fn) {
   }
 }
 
-// ---- oracle (git decides anchor, registration and whether a binding is its own repository; fs decides triad presence) ----
+// ---- oracle: root_resolution_oracle.mjs (git decides anchor, registration and ownership) ----
+const { oracle, gitEnv } = await import("./root_resolution_oracle.mjs")
 const TRIAD = ["Constitution.md", "CLAUDE.md", "AGENTS.md"]
-const hasTriad = (d) => TRIAD.every((f) => { try { return fs.statSync(path.join(d, f)).isFile() } catch { return false } })
 const exists = (p) => { try { fs.lstatSync(p); return true } catch { return false } }
-function gitEnv() { return { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } }
-function oracleAnchor(cwd) {
-  const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", env: gitEnv() })
-  if (r.status === 0) return { anchor: r.stdout.trim() }
-  if (/not a git repository \(or any/.test(r.stderr || "")) return { anchor: null }
-  return { refused: (r.stderr || "").trim() }
-}
-function oracleRegistered(G, rel) {
-  const r = spawnSync("git", ["config", "-f", path.join(G, ".gitmodules"), "--null", "--get-regexp", "^submodule\\..*\\.path$"], { encoding: "utf8", env: gitEnv() })
-  if (r.status !== 0) return false
-  for (const rec of (r.stdout || "").split("\0")) {
-    const nl = rec.indexOf("\n")
-    if (nl < 0) continue
-    if (rec.slice(nl + 1).replace(/\/+$/, "") === rel) return true
-  }
-  return false
-}
-// Ownership without re-implementing the shipped rule (F3, review r1): git itself says
-// whether a binding directory is a repository of its own. `git rev-parse
-// --show-toplevel` run INSIDE the binding (git resolves the physical cwd, so a symlink
-// is followed) answers one of:
-//   - the binding itself                      -> a nested repository: owned only when
-//                                                git config of G/.gitmodules registers it;
-//   - G                                       -> part of G's work tree: owned (vendored);
-//   - anything else, or no repository at all  -> not in G's work tree: not owned.
-// With no anchor G, a binding is owned only when git finds no repository from it.
-// Honest limits: a dangling .git FILE at the binding makes git refuse with
-// "not a git repository: <gitdir>"; that answer is read as "a nested repository" (no row
-// builds it); the `submodules` exemption and the layout order in oracleOwnedKind are
-// contract rules git does not decide and stay hand-written here.
-function gitTop(dir) {
-  const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", env: gitEnv() })
-  if (r.status === 0) return { top: r.stdout.trim() }
-  if (/not a git repository \(or any/.test(r.stderr || "")) return { top: null }
-  return { nested: true }
-}
-function oracleOwned(binding, G) {
-  const t = gitTop(binding)
-  const own = t.nested === true || t.top === fs.realpathSync(binding)
-  if (G === null) return !own && t.top === null
-  if (own) return oracleRegistered(G, path.relative(G, binding))
-  return t.top === G
-}
-
-function oracleOwnedKind(P, G) {
-  for (const [rel, kind] of [["submodules/constitution", "submodule"], ["constitution", "legacy"]]) {
-    if (kind === "legacy" && path.basename(P) === "submodules") continue
-    const b = path.join(P, rel)
-    if (hasTriad(b) && oracleOwned(b, G)) return kind
-  }
-  return null
-}
-function oracle(cwd) {
-  const a = oracleAnchor(cwd)
-  if (a.refused) return { refused: a.refused }
-  const G = a.anchor
-  if (G !== null) {
-    for (let p = cwd; ; p = path.dirname(p)) {
-      const k = oracleOwnedKind(p, G)
-      if (k) return { kind: k, root: p }
-      if (p === G) break
-    }
-  }
-  const root = G === null ? cwd : G
-  const k = oracleOwnedKind(root, G)
-  if (k) return { kind: k, root }
-  const rawBinding = hasTriad(path.join(root, "submodules/constitution")) || hasTriad(path.join(root, "constitution"))
-  const corpus = exists(path.join(root, "constitution_index.yaml"))
-  if (hasTriad(root) && G === root && corpus && !rawBinding) return { kind: "self", root }
-  return { kind: "missing", root }
-}
 
 // ---- runner -----------------------------------------------------------------------
 const results = []
@@ -228,6 +158,15 @@ for (const t of built) {
         return `git refuses (${o.refused.split("\n")[0]}); expectation from the Pi rule: ${row.refuses}`
       }
       assert.ok(!o.refused, `git refused: ${o.refused}`)
+      if (row.divergence) {
+        // A declared SAFE divergence (SPEC 5.3.3): git says bound, the contract says
+        // missing. Only that direction may ever be declared; a false bound never is.
+        assert.equal(row.expect.kind, "missing", "a declared divergence must be a false missing, never a false bound")
+        assert.ok(row.divergence.kind !== "missing", "a declared divergence must name the bound result git gives")
+        assert.equal(o.root, path.join(t.B, row.divergence.root), `oracle root ${o.root} != declared ${row.divergence.root}`)
+        assert.equal(o.kind, row.divergence.kind, `oracle kind ${o.kind} != declared ${row.divergence.kind}`)
+        return `SAFE-DIVERGENCE ${row.divergence.class}: git ${o.kind}@${path.relative(t.B, o.root) || "."}, contract missing`
+      }
       assert.equal(o.root, expRoot, `oracle root ${o.root} != table ${expRoot}`)
       assert.equal(o.kind, row.expect.kind, `oracle kind ${o.kind} != table ${row.expect.kind}`)
       return `${o.kind}@${path.relative(t.B, o.root) || "."}`
