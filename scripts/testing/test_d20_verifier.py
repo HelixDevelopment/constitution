@@ -508,6 +508,10 @@ MUTANTS = [
      'v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}")',
      'v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}") '
      'if not rest.startswith("UNPAIRED execveat") else None', "C10 "),
+    ("NX5 root_exec mismatch accepted (any first exec is the launcher; verbatim reviewer row, same property as VC7)",
+     "reviewer", "            if root_exec is not None and p0 != root_exec:", "            if False:", "C6b "),
+    ("NX7 two roots accepted (only zero roots is BLIND; verbatim reviewer row, same property as VC3)", "reviewer",
+     "    if len(roots) != 1:", "    if len(roots) < 1:", "C3 "),
     # ---- round 3 (structural, N1/N5/N6/N7): the resolver, the enumeration and the layouts, each with its killer
     ("RS1 relative paths not joined to the cwd (judged by name only)", "own",
      "            out += [os.path.join(base, p), _norm(base, p)] if p else [base]; resolved.append(out[-1])",

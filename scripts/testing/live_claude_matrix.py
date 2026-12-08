@@ -639,7 +639,7 @@ def launch_prefix(tdir: pathlib.Path, cwd: str, env: dict, binds=(), real_claude
     if not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not str(jail[0]).endswith("bwrap"):
         _close_fd(fd)
         raise D20Blind("BLIND: the jail builder returned no jail: nothing launched (m5-4)")
-    probs = J.check_argv(jail, tb, rc_src is not None)
+    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)
     if probs:
         _close_fd(fd)
         raise D20Blind("BLIND: the jail argv fails the structural check: " + "; ".join(probs)[:300])

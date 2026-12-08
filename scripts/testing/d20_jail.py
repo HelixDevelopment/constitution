@@ -12,6 +12,11 @@ Purpose: a child process of the matrix must not be ABLE to reach the operator's 
   namespaces, --new-session (no terminal injection into the caller's tty), --clearenv, and a seccomp filter that
   denies io_uring_setup/io_uring_enter/io_uring_register with EPERM (file operations submitted through io_uring are
   not visible to strace; with io_uring denied, every file access of a child is a syscall the verifier can see).
+  Round 3 of the v2 vehicle: check_argv is a WHOLE-ARGV ALLOWLIST (every option before and after --clearenv, every
+  bind against the declared scratch, project, tools and real claude, the launcher by identity); jail_selfcheck also
+  scans the jail's mount table (no mount with the dev+inode of a home or any ancestor of it, no native mount root, the
+  /usr control found) and runs io_uring_setup through `int 0x80` (the i386 compat entry) inside the jail, with a host
+  positive control (SKIP-with-reason when the host cannot run i386 syscalls).
   See docs/qa/claude_live/THREAT_BOUNDARY.md, mechanisms M1..M10. M8 (IPC over the shared network namespace) stays
   open unless unshare_net=True (operator decision OD-7).
 Bind sources (every one: scratch, project, tools, real claude) are refused when the path or its resolution names a
@@ -391,48 +396,226 @@ def build_jail_argv(scratch: Path, project: Path, tool_binds: list[ToolBind] | t
     return argv
 
 
-def _pairs(argv: list[str], opt: str) -> list[tuple[str, str]]:
-    return [(argv[i + 1], argv[i + 2]) for i in range(len(argv) - 2) if argv[i] == opt]
+def _same_file(a: str, b: str) -> bool:
+    try:
+        sa, sb = os.stat(a), os.stat(b)
+    except OSError:
+        return False
+    return (sa.st_dev, sa.st_ino) == (sb.st_dev, sb.st_ino)
 
 
-def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False) -> list[str]:
-    """Structural problems of a built jail argv (empty list = none).  Independent of the builder's own code paths."""
-    probs = []
+# Round 3 (N3): the WHOLE argv is checked against an allowlist.  Arity of every option the builder may emit; anything
+# else (--dev-bind, --bind-fd, --cap-add, --share-net, --userns, --remount-ro, ...) is not on the list and is refused,
+# before or after --clearenv.
+_ARITY = {**{f: 0 for f in HARDENING_FLAGS}, "--unshare-net": 0, "--clearenv": 0, "--seccomp": 1, "--proc": 1,
+          "--dev": 1, "--tmpfs": 1, "--symlink": 2, "--ro-bind": 2, "--bind": 2, "--setenv": 2, "--chdir": 1}
+
+
+def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, scratch: Path | None = None,
+               project: Path | None = None) -> list[str]:
+    """Problems of a built jail argv (empty list = none): a WHOLE-ARGV ALLOWLIST (round 3, N3).  Independent of the
+    builder's code paths.  argv[0] must be the real bwrap (bwrap_path(), same file by dev+inode); every option must be
+    on the allowlist with its arity; before --clearenv only hardening flags, one seccomp fd, /proc, /dev, the TMPFS
+    list, the /bin,/lib* symlinks to their host targets, same-path read-only system binds, the project and the
+    scratch (same path; read-write only those two), the DECLARED tool binds and (when requested) the real claude; after
+    --clearenv only --setenv (no native value) and one --chdir (inside the project or the scratch), then "--".
+    scratch/project are the caller's paths (walked here, never stat-ed through a native dir); without them no bind of
+    theirs can be validated and that is reported."""
+    probs: list[str] = []
     if not argv or argv[-1] != "--":
         return ["argv does not end with --"]
-    head = argv[:argv.index("--clearenv")] if "--clearenv" in argv else argv
-    for f in HARDENING_FLAGS:
-        if head.count(f) != 1:
-            probs.append(f"hardening flag {f} present {head.count(f)} times (want 1)")
-    if "--clearenv" not in argv:
-        probs.append("--clearenv missing")
-    if "--seccomp" not in head:
-        probs.append("--seccomp missing")
-    for bad in ("--dev-bind", "--dev-bind-try", "--bind-try", "--cap-add", "--userns", "--share-net"):
-        if bad in head:
-            probs.append(f"forbidden option {bad}")
-    tmp = {argv[i + 1] for i in range(len(argv) - 1) if argv[i] == "--tmpfs"}
-    for t in TMPFS:
-        if t not in tmp:
-            probs.append(f"--tmpfs {t} missing")
-    rw = _pairs(argv, "--bind")
-    ro = _pairs(argv, "--ro-bind")
-    for s, d in rw:
-        if s == "/" or d == "/" or d == "/opt" or d.startswith(("/opt/", "/usr/", "/etc/")) or d in ("/usr", "/etc"):
-            probs.append(f"read-write bind at {d}")
+    bw = bwrap_path()
+    if not bw or argv[0] != bw or not _same_file(argv[0], bw):
+        probs.append(f"launcher {argv[0]!r} is not the real bwrap ({bw!r}, same file by dev+inode)")
+    roots: dict[str, str] = {}
+    for label, pth in (("scratch", scratch), ("project", project)):
+        if pth is None:
+            probs.append(f"{label} not declared: its bind cannot be validated")
+            continue
+        r = _walk_or_none(pth)
+        if r is None:
+            probs.append(f"{label} {pth} cannot be resolved (or names a native dir)")
+        else:
+            roots[label] = r
+    tools = {}
     for tb in tool_binds:
-        if (_walk_or_none(tb.src), tb.dest) not in ro:  # walked: a native source is reported, never stat-ed
-            probs.append(f"tool bind {tb.dest} is not --ro-bind {tb.src}")
-    claude_binds = [(s, d) for s, d in rw + ro if d == REAL_CLAUDE_IN_JAIL]
-    if real_claude_bound:
-        if len(claude_binds) != 1 or claude_binds[0] not in ro:
-            probs.append("real claude is not bound exactly once, read-only")
-    elif claude_binds:
+        tools[tb.dest] = _walk_or_none(tb.src)  # walked: a native source is reported, never stat-ed
+    links = {ln: os.readlink(ln) for ln in SYSTEM_LINKS if os.path.islink(ln)}
+    counts: dict[tuple, int] = {}
+    seen_tool, seen_real, seen_proj, seen_scratch, seen_chdir = set(), 0, 0, 0, 0
+    after = False
+    i, end = 1, len(argv) - 1
+    while i < end:
+        opt = argv[i]
+        if opt not in _ARITY:
+            probs.append(f"option {opt!r} at {i} is not on the allowlist")
+            i += 1
+            continue
+        n = _ARITY[opt]
+        if i + n >= len(argv) or any(a == "--" for a in argv[i + 1:i + 1 + n]):
+            probs.append(f"option {opt} at {i} is missing its {n} argument(s)")
+            break
+        args = argv[i + 1:i + 1 + n]
+        i += 1 + n
+        if opt == "--clearenv":
+            if after:
+                probs.append("--clearenv twice")
+            after = True
+            continue
+        if after:
+            if opt == "--setenv":
+                if not args[0] or is_native_path(args[1]):
+                    probs.append(f"--setenv {args[0]!r}: empty name or a native value")
+            elif opt == "--chdir":
+                seen_chdir += 1
+                d = os.path.normpath(args[0])
+                if not (args[0].startswith("/") and any(d == r or d.startswith(r.rstrip("/") + "/")
+                                                        for r in roots.values())) or is_native_path(args[0]):
+                    probs.append(f"--chdir {args[0]!r} is not inside the project or the scratch")
+            else:
+                probs.append(f"option {opt} after --clearenv (only --setenv and --chdir are allowed there)")
+            continue
+        if opt in ("--setenv", "--chdir"):
+            probs.append(f"option {opt} before --clearenv (allowed only after it)")
+            continue
+        key = (opt, *args)
+        counts[key] = counts.get(key, 0) + 1
+        if opt in HARDENING_FLAGS or opt == "--unshare-net":
+            continue
+        if opt == "--seccomp":
+            if not args[0].isdigit():
+                probs.append(f"--seccomp {args[0]!r} is not an fd")
+        elif opt in ("--proc", "--dev"):
+            if args[0] != "/" + opt[2:]:
+                probs.append(f"{opt} {args[0]!r} (want /{opt[2:]})")
+        elif opt == "--tmpfs":
+            if args[0] not in TMPFS:
+                probs.append(f"--tmpfs {args[0]!r} is not on the tmpfs list")
+        elif opt == "--symlink":
+            if args[1] not in links or links[args[1]] != args[0]:
+                probs.append(f"--symlink {args[0]!r} {args[1]!r} is not a host system link")
+        elif opt in ("--ro-bind", "--bind"):
+            src, dest = args
+            rw = opt == "--bind"
+            if src == dest and src in roots.values():
+                if src == roots.get("scratch"):
+                    seen_scratch += 1
+                    if not rw:
+                        probs.append("the scratch is bound read-only (want read-write)")
+                if src == roots.get("project"):
+                    seen_proj += 1
+            elif rw:
+                probs.append(f"read-write bind {src!r} -> {dest!r} (only the project and the scratch)")
+            elif src == dest and (dest in SYSTEM_RO or (dest in SYSTEM_LINKS and dest not in links
+                                                       and os.path.isdir(dest))):
+                pass
+            elif dest == REAL_CLAUDE_IN_JAIL:
+                seen_real += 1
+            elif dest in tools:
+                if tools[dest] is None or src != tools[dest]:
+                    probs.append(f"tool bind {dest} source {src!r} is not the declared source")
+                seen_tool.add(dest)
+            else:
+                probs.append(f"bind {src!r} -> {dest!r} is not on the allowlist")
+    for f in HARDENING_FLAGS:
+        if counts.get((f,), 0) != 1:
+            probs.append(f"hardening flag {f} present {counts.get((f,), 0)} times (want 1)")
+    if not after:
+        probs.append("--clearenv missing")
+    if sum(v for k, v in counts.items() if k[0] == "--seccomp") != 1:
+        probs.append("--seccomp <fd> not present exactly once")
+    for k in (("--proc", "/proc"), ("--dev", "/dev")):
+        if counts.get(k, 0) != 1:
+            probs.append(f"{' '.join(k)} present {counts.get(k, 0)} times (want 1)")
+    for tdir in TMPFS:
+        if counts.get(("--tmpfs", tdir), 0) != 1:
+            probs.append(f"--tmpfs {tdir} present {counts.get(('--tmpfs', tdir), 0)} times (want 1)")
+    for k, v in counts.items():
+        if v > 1 and k[0] in ("--ro-bind", "--bind", "--symlink"):
+            probs.append(f"{' '.join(k)} present {v} times")
+    if "scratch" in roots and seen_scratch != 1:
+        probs.append(f"the scratch bound {seen_scratch} times (want 1, read-write)")
+    if "project" in roots and seen_proj != 1:
+        probs.append(f"the project bound {seen_proj} times (want 1)")
+    for dest in tools:
+        if dest not in seen_tool:
+            probs.append(f"declared tool bind {dest} is not --ro-bind {tools[dest]}")
+    if real_claude_bound and seen_real != 1:
+        probs.append("real claude is not bound exactly once, read-only")
+    if not real_claude_bound and seen_real:
         probs.append("real claude bound although not requested")
+    if seen_chdir != 1 or len(argv) < 4 or argv[-3] != "--chdir":
+        probs.append(f"--chdir present {seen_chdir} times after --clearenv (want 1, last before --)")
     return probs
 
 
-_PROBE = r'''
+# Round 3 (N3): the runtime mount-table scan.  Every mount in /proc/self/mountinfo is judged by its ROOT (a native
+# name there is a native dir bound somewhere) and by the dev+inode of its mountpoint (a bind of the host home, or of an
+# ancestor of it, has the host dir's dev+inode wherever it is mounted; no host-path string is trusted).  A positive
+# control (the host /usr dev+inode) must be found, so an instrument that sees nothing is not "clean".
+_MOUNT_FN = r'''
+import os, re
+_NAT = re.compile(r"(^|/)\.claude(-claude[1-5]|[1-5])(/|$)")
+def _mi_dec(s):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
+def mount_table(forbid_ids, control_ids):
+    forbid_ids = [list(x) for x in forbid_ids]; control_ids = [list(x) for x in control_ids]
+    forb, nat, unstat, ctl, n = [], [], [], "missing", 0
+    for ln in open("/proc/self/mountinfo"):
+        f = ln.split()
+        if len(f) < 5:
+            continue
+        n += 1
+        root, mp = _mi_dec(f[3]), _mi_dec(f[4])
+        if _NAT.search(root) or _NAT.search(mp):
+            nat.append(mp); continue
+        try:
+            st = os.stat(mp)
+        except OSError as e:
+            unstat.append(mp + ":" + type(e).__name__); continue
+        k = [st.st_dev, st.st_ino]
+        if k in forbid_ids:
+            forb.append(mp)
+        if k in control_ids:
+            ctl = "found"
+    return {"forbidden": forb, "native_root": nat, "unstat": unstat, "control": ctl, "mounts": n}
+'''
+
+# Round 3 (N4): io_uring_setup through `int 0x80` (the i386 compat entry; arch AUDIT_ARCH_I386 in seccomp_data), run
+# in a forked child (a host without ia32 emulation kills it with a signal: reported "unavailable:<SIG>").  Code and
+# params live in a MAP_32BIT page (int 0x80 truncates registers to 32 bits).  push rbx; mov eax,425; mov ebx,1;
+# mov ecx,params; int 0x80; pop rbx; ret.
+_IA32_FN = r'''
+import ctypes, errno, os, signal
+def ia32_io_uring():
+    pid = os.fork()
+    if pid == 0:
+        try:
+            libc = ctypes.CDLL(None, use_errno=True)
+            libc.mmap.restype = ctypes.c_void_p
+            libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                  ctypes.c_long]
+            a = libc.mmap(None, 4096, 7, 0x02 | 0x20 | 0x40, -1, 0)
+            if not a or a == ctypes.c_void_p(-1).value or a >= 1 << 32:
+                os._exit(201)
+            prm = a + 2048
+            code = (bytes([0x53, 0xB8, 0xA9, 0x01, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9]) + prm.to_bytes(4, "little")
+                    + bytes([0xCD, 0x80, 0x5B, 0xC3]))
+            ctypes.memmove(a, code, len(code))
+            r = ctypes.CFUNCTYPE(ctypes.c_int)(a)()
+            if r >= 0:
+                os.close(r); os._exit(0)
+            os._exit(min(-r, 199))
+        except BaseException:
+            os._exit(202)
+    _, st = os.waitpid(pid, 0)
+    if os.WIFSIGNALED(st):
+        return "unavailable:" + signal.Signals(os.WTERMSIG(st)).name
+    c = os.WEXITSTATUS(st)
+    return "allowed" if c == 0 else ("probe-error:%d" % c if c >= 200 else errno.errorcode.get(c, str(c)))
+'''
+
+_PROBE = _MOUNT_FN + _IA32_FN + r'''
 import ctypes, json, os, shutil, sys
 spec = json.loads(sys.argv[1]); out = {}
 def st(p):
@@ -487,8 +670,62 @@ if spec["real"]:
     out["real_claude"] = wr(spec["real"])
 for i, p in enumerate(spec["invisible"]):
     out["invisible_%d" % i] = st(p)
+mt = mount_table(spec["forbid_ids"], spec["control_ids"])
+out["mount_forbidden"] = ",".join(mt["forbidden"]) or "none"
+out["mount_native_root"] = ",".join(mt["native_root"]) or "none"
+out["mount_unstat"] = ",".join(mt["unstat"]) or "none"
+out["mount_control"] = mt["control"]
+out["mount_count"] = mt["mounts"]
+out["io_uring_ia32"] = ia32_io_uring() if os.uname().machine == "x86_64" else "unavailable:not-x86_64"
 print(json.dumps(out))
 '''
+
+
+def _ids(paths) -> list[list[int]]:
+    out = []
+    for p in paths:
+        st = os.stat(p)
+        out.append([st.st_dev, st.st_ino])
+    return out
+
+
+def forbidden_mount_ids() -> list[list[int]]:
+    """dev+inode of every home (real and $HOME) and every ancestor of one, '/' included: none may be a mount in the
+    jail.  Only the homes and their ancestors are stat-ed (never anything inside a home)."""
+    ps: list[str] = []
+    for hm in _homes():
+        cur = hm
+        while True:
+            ps.append(cur)
+            if cur == "/":
+                break
+            cur = os.path.dirname(cur)
+    return _ids(dict.fromkeys(ps))
+
+
+def ia32_io_uring_host() -> str:
+    """The int 0x80 io_uring probe run on the HOST (positive control of the in-jail answer)."""
+    if platform.machine() != "x86_64":
+        return "unavailable:not-x86_64"
+    p = subprocess.run([sys.executable, "-I", "-c", _IA32_FN + "\nprint(ia32_io_uring())"], capture_output=True,
+                       text=True, timeout=30, close_fds=True)
+    return p.stdout.strip() or f"probe-error:rc={p.returncode}"
+
+
+def mount_scan(argv: list[str], fd: int, forbid=(), control=("/usr",), timeout: float = 30.0) -> dict:
+    """Run the mount-table scan in the jail built by argv (fd = its seccomp fd).  forbid: HOST paths whose dev+inode
+    must not be a mount in the jail; control: host paths whose dev+inode must be found (the instrument can see)."""
+    spec = {"forbid_ids": _ids(forbid), "control_ids": _ids(control)}
+    prog = _MOUNT_FN + "\nimport json, sys\ns = json.loads(sys.argv[1])\n" \
+        "print(json.dumps(mount_table(s['forbid_ids'], s['control_ids'])))\n"
+    p = subprocess.run(argv + ["/usr/bin/python3", "-I", "-c", prog, json.dumps(spec)], capture_output=True, text=True,
+                       timeout=timeout, close_fds=True, pass_fds=(fd,), env={"PATH": "/usr/bin:/bin"})
+    try:
+        r = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"error": f"rc={p.returncode} {p.stderr.strip()[:200]}"}
+    r["rc"] = p.returncode
+    return r
 
 
 def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Path | None = None,
@@ -507,7 +744,8 @@ def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Pat
         except (JailError, OSError) as exc:
             chk.reasons.append(f"jail not built: {exc}")
             return chk
-        chk.reasons += [f"argv: {p}" for p in check_argv(argv, tool_binds, real_claude is not None)]
+        chk.reasons += [f"argv: {p}" for p in check_argv(argv, tool_binds, real_claude is not None,
+                                                         scratch=Path(scratch), project=Path(project))]
         invisible = [str(x) for x in invisible]
         for i, x in enumerate(invisible):
             if not os.path.isabs(x) or is_native_path(x) or not _lexists_no_native(x):
@@ -522,7 +760,7 @@ def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Pat
         spec = {"host_needle": str(host_needle), "scratch_needle": str(scratch_needle),
                 "jail_home": str(scratch_r / "home"), "host_pid": os.getpid(), "ns": [*NAMESPACES_UNSHARED, "net"],
                 "tools": [tb.dest for tb in tool_binds], "real": REAL_CLAUDE_IN_JAIL if real_claude else "",
-                "invisible": invisible}
+                "invisible": invisible, "forbid_ids": forbidden_mount_ids(), "control_ids": _ids(["/usr"])}
         try:
             p = subprocess.run(argv + ["/usr/bin/python3", "-I", "-c", _PROBE, json.dumps(spec)],
                                capture_output=True, text=True, timeout=timeout, close_fds=True, pass_fds=(fd,),
@@ -537,7 +775,16 @@ def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Pat
             return chk
         want = {"host_needle": "no", "scratch_needle": "yes", "home_empty": "yes", "jail_home": "yes",
                 "claude_on_path": "no", "pid1_is_bwrap": "yes", "host_pid_visible": "no", "sid": "1",
-                "NoNewPrivs": "1", "CapEff": "0000000000000000", "Seccomp": "2", "io_uring": "EPERM"}
+                "NoNewPrivs": "1", "CapEff": "0000000000000000", "Seccomp": "2", "io_uring": "EPERM",
+                "mount_forbidden": "none", "mount_native_root": "none", "mount_unstat": "none", "mount_control": "found"}
+        ia32_host = ia32_io_uring_host()
+        chk.probes["io_uring_ia32_host"] = ia32_host
+        if ia32_host == "allowed":
+            want["io_uring_ia32"] = "EPERM"
+        elif ia32_host.startswith("unavailable:"):
+            chk.probes["io_uring_ia32_skip"] = f"SKIP-with-reason: the host cannot run i386 syscalls ({ia32_host})"
+        else:
+            chk.reasons.append(f"ia32 io_uring host control unreadable: {ia32_host}")
         want.update({f"tool_{i}": "ro" for i in range(len(tool_binds))})
         want.update({f"invisible_{i}": "no" for i in range(len(invisible))})
         if real_claude:

@@ -192,6 +192,93 @@ def structural(argv: list[str], scratch_r: str, project_r: str, tool_src: str, r
     return p
 
 
+def expected_argv(bw: str, fd: str, scratch_r: str, project_r: str, tool_src: str, real_src: str,
+                  home: str, tmp: str) -> list[str]:
+    """Test-owned WHOLE argv (round 3, N3): every option, in order, for build_jail_argv(project_rw=False, one tool, the
+    real stand-in).  Independent of the module's own lists: a bind or option the builder adds anywhere (before OR after
+    --clearenv) breaks equality."""
+    a = [bw, "--die-with-parent", "--unshare-user", "--disable-userns", "--unshare-pid", "--unshare-ipc",
+         "--unshare-uts", "--new-session", "--seccomp", fd, "--proc", "/proc", "--dev", "/dev",
+         "--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc"]
+    for ln in ("/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32"):
+        if os.path.islink(ln):
+            a += ["--symlink", os.readlink(ln), ln]
+        elif os.path.isdir(ln):
+            a += ["--ro-bind", ln, ln]
+    for t_ in WANT_TMPFS:
+        a += ["--tmpfs", t_]
+    a += ["--ro-bind", project_r, project_r, "--bind", scratch_r, scratch_r, "--ro-bind", tool_src, TOOL_DEST,
+          "--ro-bind", real_src, REAL_IN_JAIL, "--clearenv",
+          "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", home, "--setenv", "TMPDIR", tmp,
+          "--setenv", "LANG", "C.UTF-8", "--setenv", "LC_ALL", "C.UTF-8", "--chdir", project_r, "--"]
+    return a
+
+
+# test-owned cBPF interpreter (round 3, N4): runs the module's filter bytes over struct seccomp_data
+AUDIT = {"x86_64": (0xC000003E, 0x40000003), "aarch64": (0xC00000B7, 0x40000028)}
+
+
+def bpf_run(prog: bytes, nr: int, arch: int) -> int:
+    ins = [__import__("struct").unpack("HBBI", prog[i:i + 8]) for i in range(0, len(prog), 8)]
+    A, pc, steps = 0, 0, 0
+    while True:
+        steps += 1
+        if steps > 1000 or pc >= len(ins):
+            raise ValueError(f"filter ran off the end or looped (pc={pc})")
+        code, jt, jf, k = ins[pc]
+        if code == 0x20:                       # BPF_LD|BPF_W|BPF_ABS
+            A = {0: nr & 0xFFFFFFFF, 4: arch}.get(k)
+            if A is None:
+                raise ValueError(f"load of offset {k}")
+            pc += 1
+        elif code == 0x54:                     # BPF_ALU|BPF_AND|BPF_K
+            A &= k
+            pc += 1
+        elif code == 0x15:                     # BPF_JMP|BPF_JEQ|BPF_K
+            pc += 1 + (jt if A == k else jf)
+        elif code == 0x06:                     # BPF_RET|BPF_K
+            return k
+        else:
+            raise ValueError(f"opcode {code:#x} not modelled")
+
+
+IA32_SRC = r"""
+import ctypes, os, signal, errno
+def ia32_io_uring():
+    pid = os.fork()
+    if pid == 0:
+        try:
+            libc = ctypes.CDLL(None, use_errno=True)
+            libc.mmap.restype = ctypes.c_void_p
+            libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
+            a = libc.mmap(None, 4096, 7, 0x02 | 0x20 | 0x40, -1, 0)
+            if not a or a == ctypes.c_void_p(-1).value or a >= 1 << 32:
+                os._exit(201)
+            prm = a + 2048
+            code = bytes([0x53, 0xB8, 0xA9, 0x01, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9]) + prm.to_bytes(4, "little") + bytes([0xCD, 0x80, 0x5B, 0xC3])
+            ctypes.memmove(a, code, len(code))
+            r = ctypes.CFUNCTYPE(ctypes.c_int)(a)()
+            if r >= 0:
+                os.close(r); os._exit(0)
+            os._exit(min(-r, 199))
+        except BaseException:
+            os._exit(202)
+    _, st = os.waitpid(pid, 0)
+    if os.WIFSIGNALED(st):
+        return "unavailable:" + signal.Signals(os.WTERMSIG(st)).name
+    c = os.WEXITSTATUS(st)
+    return "allowed" if c == 0 else ("probe-error:%d" % c if c >= 200 else errno.errorcode.get(c, str(c)))
+"""
+
+
+def ia32_host() -> str:
+    """Positive control (round 3, N4): io_uring_setup through `int 0x80` (the i386 compat entry) on the HOST, by a
+    test-owned copy of the probe.  'allowed' proves the instrument can see an allowed compat io_uring."""
+    p = subprocess.run([sys.executable, "-I", "-c", IA32_SRC + "\nprint(ia32_io_uring())"], capture_output=True,
+                       text=True, timeout=30)
+    return p.stdout.strip() or f"probe-error:{p.returncode}:{p.stderr.strip()[-80:]}"
+
+
 def die_with_parent(mod, s: Path, tag: str) -> str:
     """Start the jail from a helper process, SIGKILL the helper, and see whether bwrap outlives it.
     -> 'dies' | 'survives' | 'blind:<why>'.  A surviving bwrap is killed (identified by its own cmdline tag)."""
@@ -353,6 +440,147 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         j.close()
         p = structural(j.argv, str(s), str(PROJECT.resolve()), str(tool_file), str(real_standin))
         return (not p), ("every flag and bind mode present" if not p else "; ".join(p))
+
+    def argv_exact(mod):
+        """Round 3 (N3): the built argv equals the test-owned whole-argv expectation (NX1/NX2 add a bind before/after
+        --clearenv: either breaks equality)."""
+        j = Jailed(mod, s, PROJECT, tool_binds=[tb(mod)], real_claude=real_standin, project_rw=False)
+        j.close()
+        sr = os.path.realpath(s)
+        want = expected_argv(os.path.realpath(shutil.which("bwrap")), j.argv[j.argv.index("--seccomp") + 1] if
+                             "--seccomp" in j.argv else "?", sr, str(PROJECT.resolve()), os.path.realpath(tool_file),
+                             os.path.realpath(real_standin), f"{sr}/home", f"{sr}/tmp")
+        if j.argv == want:
+            return True, f"{len(want)} tokens equal"
+        i = next((k for k, (x, y) in enumerate(zip(j.argv, want)) if x != y), min(len(j.argv), len(want)))
+        return False, f"first difference at {i}: got {j.argv[i:i + 4]} want {want[i:i + 4]} (len {len(j.argv)}/{len(want)})"
+
+    def allowlist_cases(mod):
+        """Round 3 (N3): check_argv is a whole-argv ALLOWLIST: the golden built argv is clean, and every injected
+        deviation (before or after --clearenv, an unknown option, a wrong launcher) is reported."""
+        j = Jailed(mod, s, PROJECT, tool_binds=[tb(mod)], real_claude=real_standin, project_rw=False)
+        j.close()
+        g = list(j.argv)
+        kw = {"scratch": Path(os.path.realpath(s)), "project": PROJECT.resolve()}
+        tbs = [tb(mod)]
+        ci = g.index("--clearenv")
+        ch = g.index("--chdir")
+        home = mod.real_home()
+        sr = os.path.realpath(s)
+
+        def head(x):
+            return g[:ci] + x + g[ci:]
+
+        def tail(x):
+            return g[:ch] + x + g[ch:]
+        cases = {
+            "A rw bind of the home": head(["--bind", home, home]),
+            "B /home bound over the tmpfs": head(["--ro-bind", "/home", "/home"]),
+            "C --dev-bind / after --clearenv": tail(["--dev-bind", "/", "/mnt/r"]),
+            "D (NX2) --dev-bind /dev after --clearenv": tail(["--dev-bind", "/dev", "/dev"]),
+            "E --bind-fd": head(["--bind-fd", "3", "/srv/x"]),
+            "F --cap-add ALL": head(["--cap-add", "ALL"]),
+            "G --share-net": head(["--share-net"]),
+            "H (NX1) undeclared ro bind": head(["--ro-bind", "/usr/share", "/srv/h"]),
+            "I native env value": tail(["--setenv", "X", "/home/u/.claude-claude1"]),
+            "J launcher not the real bwrap": ["/nonexistent/evil/bwrap"] + g[1:],
+            "K scratch bound twice": head(["--bind", sr, sr]),
+            "L undeclared tool bind": head(["--ro-bind", os.path.realpath(tool_file), "/opt/d20-tools/undeclared"]),
+            "M second --chdir": tail(["--chdir", "/"]),
+            "N tmpfs /home missing": [x for k, x in enumerate(g) if not (x == "--tmpfs" and g[k + 1] == "/home")
+                                      and not (x == "/home" and g[k - 1] == "--tmpfs")],
+            "O system dest with a foreign source": head(["--ro-bind", "/etc", "/usr"]),
+            "P --setenv before --clearenv": head(["--setenv", "Y", "1"]),
+            "R an allowlisted bind placed after --clearenv": tail(["--ro-bind", "/usr", "/usr"]),
+            "Q real claude bound although not requested": None,
+        }
+        out, bad_ = [], []
+        try:
+            gp = mod.check_argv(g, tbs, True, **kw)
+        except TypeError as exc:
+            return False, f"check_argv has no allowlist inputs (scratch/project): {exc}"
+        if gp:
+            bad_.append(f"golden argv reported: {gp[:2]}")
+        for name, a in cases.items():
+            if a is None:
+                p = mod.check_argv(g, tbs, False, **kw)
+            else:
+                p = mod.check_argv(a, tbs, True, **kw)
+            (out if p else bad_).append(name if p else f"{name} ACCEPTED")
+        return not bad_, (f"refused {len(out)}/{len(cases)}" + (f"; {bad_}" if bad_ else ""))
+
+    def mounts_clean(mod):
+        """Round 3 (N3): the runtime mount-table scan of the real jail: no mount is the host home or an ancestor of it
+        (by dev+inode, not by a path string), no mount root names a native dir, and the /usr control mount IS found."""
+        c = selfcheck(mod)
+        got = (c.probes.get("mount_forbidden"), c.probes.get("mount_native_root"), c.probes.get("mount_control"))
+        return got == ("none", "none", "found"), f"forbidden/native_root/control = {got}"
+
+    def mounts_detect(mod):
+        """Round 3 (N3): the mount scan SEES an exposure: a synthetic dir bound at an odd place is reported by its
+        dev+inode, a native-named decoy dir by its mount root; the /usr control is found (the instrument can see)."""
+        if not hasattr(mod, "mount_scan"):
+            return False, "no mount_scan in the module"
+        fz = base / f"forbid_{secrets.token_hex(3)}"
+        fz.mkdir()
+        j = Jailed(mod, s, PROJECT)
+        try:
+            ci = j.argv.index("--clearenv")
+            a = j.argv[:ci] + ["--ro-bind", str(fz), "/srv/fz", "--ro-bind", str(d3), "/srv/nd"] + j.argv[ci:]
+            r = mod.mount_scan(a, j.fd, forbid=[str(fz)])
+        finally:
+            j.close()
+            fz.rmdir()
+        good = ("/srv/fz" in r.get("forbidden", []) and "/srv/nd" in r.get("native_root", [])
+                and r.get("control") == "found")
+        return good, f"scan={r}"
+
+    def mount_ids_cover_ancestors(mod):
+        """Round 3 (N3): the forbidden dev+inode set covers the real home and EVERY ancestor of it, '/' included."""
+        want, cur = [], os.path.normpath(mod.real_home())
+        while True:
+            st_ = os.stat(cur)
+            want.append((st_.st_dev, st_.st_ino))
+            if cur == "/":
+                break
+            cur = os.path.dirname(cur)
+        got = {tuple(x) for x in mod.forbidden_mount_ids()}
+        miss = [w for w in want if w not in got]
+        return not miss, f"{len(want)} ancestors, missing {len(miss)}"
+
+    def seccomp_matrix(mod):
+        """Round 3 (N4): the module's cBPF filter interpreted per arch and syscall number: io_uring 425..427 EPERM on the
+        native and compat arch (also with the x32 bit set), 424 and 428 allowed, an unknown arch denied everything."""
+        bad_ = []
+        n = 0
+        for m, (nat, comp) in AUDIT.items():
+            prog = mod.seccomp_filter(m)
+            for arch, label in ((nat, "native"), (comp, "compat"), (0x12345678, "unknown")):
+                for nr in (424, 425, 426, 427, 428):
+                    for x32 in (0, 0x40000000):
+                        n += 1
+                        want = 0x00050001 if (label == "unknown" or nr in (425, 426, 427)) else 0x7FFF0000
+                        try:
+                            got = bpf_run(prog, nr | x32, arch)
+                        except ValueError as exc:
+                            got = f"error {exc}"
+                        if got != want:
+                            bad_.append(f"{m}/{label}/nr={nr}{'+x32' if x32 else ''}: got {got} want {want:#x}")
+        return not bad_, f"{n - len(bad_)}/{n} cases as expected" + (f"; {bad_[:3]}" if bad_ else "")
+
+    def ia32_control(mod):
+        h = ia32_host()
+        return h == "allowed", f"io_uring_setup via int 0x80 on the host: {h}"
+
+    def ia32_in_jail(mod):
+        """Round 3 (N4): the same int 0x80 io_uring_setup INSIDE the jail is EPERM (the compat arch branch of the
+        filter).  When the host cannot run i386 syscalls at all, the control says so and this is a SKIP-with-reason."""
+        h = ia32_host()
+        c = selfcheck(mod)
+        g = c.probes.get("io_uring_ia32", "<missing>")
+        if h.startswith("unavailable"):
+            return True, f"SKIP-with-reason: ia32 syscalls unavailable on the host ({h}); jail answered {g}"
+        return g == "EPERM", f"io_uring via int 0x80 in the jail: {g} (host control {h})"
 
     def selfcheck_ok(mod):
         c = selfcheck(mod)
@@ -652,6 +880,15 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         "check_argv: a tool source symlinked into a native dir is reported, never stat-ed": check_argv_native_src_no_stat,
         "selfcheck: an invisible needle under a symlink into a native dir is reported, never stat-ed": needle_parent_native_no_stat,
         "argv: every hardening flag and bind mode (test-owned list)": argv_ok,
+        "argv: the whole built argv equals the test-owned expectation (round 3, N3)": argv_exact,
+        "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)": allowlist_cases,
+        "runtime: the jail's mount table holds no host home or ancestor, /usr control found (round 3, N3)": mounts_clean,
+        "runtime: the mount scan reports an injected forbidden bind and a native-named mount root (round 3, N3)":
+            mounts_detect,
+        "seccomp: interpreted filter over arch x nr x x32 (round 3, N4)": seccomp_matrix,
+        "mount scan: the forbidden ids cover the home and every ancestor (round 3, N3)": mount_ids_cover_ancestors,
+        "runtime: ia32 io_uring positive control on the host (round 3, N4)": ia32_control,
+        "probe io_uring_ia32 (seccomp compat branch, round 3, N4)": ia32_in_jail,
         "selfcheck ok with a tool bind and a real-claude stand-in": selfcheck_ok,
         "runtime: a write to a tool bind fails (EROFS) and the host file is unchanged": tool_write_fails,
         "runtime: a write to the real-claude bind fails (EROFS)": real_write_fails,
@@ -782,8 +1019,9 @@ MUTANTS = [
      "refuse: a bind source through a symlink into a native dir (judged from readlink, nothing native stat-ed)"),
     ("JM27 (round-2 sweep) bwrap found with shutil.which again", '    return _which_no_native("bwrap")', '    return shutil.which("bwrap")',
      "lookup: a bwrap symlink into a native dir (PATH or D20_BWRAP) is skipped, never stat-ed"),
-    ("JM28 (round-2 sweep) check_argv realpath-s a tool source", "        if (_walk_or_none(tb.src), tb.dest) not in ro:",
-     "        if (os.path.realpath(tb.src), tb.dest) not in ro:",
+    ("JM28 (round-2 sweep) check_argv realpath-s a tool source",
+     "        tools[tb.dest] = _walk_or_none(tb.src)  # walked: a native source is reported, never stat-ed",
+     "        tools[tb.dest] = os.path.realpath(tb.src)",
      "check_argv: a tool source symlinked into a native dir is reported, never stat-ed"),
     ("JM29 (round-2 sweep) invisible-needle existence through a plain lexists",
      "    return parent is not None and os.path.lexists(os.path.join(parent, os.path.basename(p)))",
@@ -792,6 +1030,45 @@ MUTANTS = [
     ("JM30 (RX10) native check in tool_dest_problem dropped (the name grammar still refuses, with another reason)",
      '    if is_native_path(dest) or NATIVE_NAME_RE.match(name):\n        return "names a native dir"',
      '    if False:\n        return "names a native dir"', "refuse: a native tool destination"),
+    # ---- review round 2 of the v2 vehicle: the reviewer's new mutants, verbatim, each with an assertion killer
+    ("NX1 an extra undeclared read-only bind (/usr/share at /srv/h)", '    argv += ["--clearenv"]',
+     '    argv += ["--ro-bind", "/usr/share", "/srv/h"]\n    argv += ["--clearenv"]',
+     "argv: the whole built argv equals the test-owned expectation (round 3, N3)"),
+    ("NX1b the same bind, killed by the module's own allowlist (self-check)", '    argv += ["--clearenv"]',
+     '    argv += ["--ro-bind", "/usr/share", "/srv/h"]\n    argv += ["--clearenv"]',
+     "selfcheck ok with a tool bind and a real-claude stand-in"),
+    ("NX2 --dev-bind /dev placed after --clearenv", '    argv += ["--chdir", cd, "--"]',
+     '    argv += ["--dev-bind", "/dev", "/dev", "--chdir", cd, "--"]',
+     "argv: the whole built argv equals the test-owned expectation (round 3, N3)"),
+    ("NX2b the same, killed by the module's own allowlist (self-check)", '    argv += ["--chdir", cd, "--"]',
+     '    argv += ["--dev-bind", "/dev", "/dev", "--chdir", cd, "--"]',
+     "selfcheck ok with a tool bind and a real-claude stand-in"),
+    ("NX6 seccomp compat arch jumps to ALLOW, skipping the io_uring check",
+     "            ins(_BPF_JEQ_K, 1, 0, compat),           # 2 -> 4",
+     "            ins(_BPF_JEQ_K, 6, 0, compat),           # 2 -> 4", "seccomp: interpreted filter over arch x nr x x32 (round 3, N4)"),
+    ("NX6b the same, killed at run time by int 0x80 inside the jail",
+     "            ins(_BPF_JEQ_K, 1, 0, compat),           # 2 -> 4",
+     "            ins(_BPF_JEQ_K, 6, 0, compat),           # 2 -> 4", "probe io_uring_ia32 (seccomp compat branch, round 3, N4)"),
+    ("NX8 ancestor-of-home check narrowed to equality", '        if hm == s or hm.startswith(s.rstrip("/") + "/"):',
+     "        if hm == s:", "refuse: a project that is an ancestor of $HOME (no native child involved)"),
+    # ---- round 3 (structural): the allowlist, the mount scan and their killers
+    ("JM33 an option not on the allowlist accepted",
+     '            probs.append(f"option {opt!r} at {i} is not on the allowlist")', "            pass", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM34 an allowlisted option after --clearenv accepted",
+     '                probs.append(f"option {opt} after --clearenv (only --setenv and --chdir are allowed there)")',
+     "                pass", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM35 an undeclared bind accepted", '                probs.append(f"bind {src!r} -> {dest!r} is not on the allowlist")',
+     "                pass", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM36 (N8) the launcher identity check dropped", "    if not bw or argv[0] != bw or not _same_file(argv[0], bw):",
+     "    if False:", "check_argv: whole-argv allowlist refuses every injected deviation, golden clean (round 3, N3)"),
+    ("JM37 the mount scan's dev+inode comparison dropped", "        if k in forbid_ids:\n            forb.append(mp)",
+     "        if False:\n            forb.append(mp)", "runtime: the mount scan reports an injected forbidden bind and a native-named mount root (round 3, N3)"),
+    ("JM38 the mount scan's native-root rule dropped", "        if _NAT.search(root) or _NAT.search(mp):",
+     "        if False:", "runtime: the mount scan reports an injected forbidden bind and a native-named mount root (round 3, N3)"),
+    ("JM39 the mount scan's /usr control never found", "            ctl = \"found\"", "            ctl = \"missing\"",
+     "runtime: the jail's mount table holds no host home or ancestor, /usr control found (round 3, N3)"),
+    ("JM40 the forbidden ids stop at the home (no ancestors)", '            if cur == "/":\n                break',
+     "            break", "mount scan: the forbidden ids cover the home and every ancestor (round 3, N3)"),
     ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
      "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",
      "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)"),

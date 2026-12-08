@@ -102,7 +102,7 @@ MUTS = {
     "K-nostrace2 a missing strace replaced by a PATH lookup (reviewer's variant)": ('    if not STRACE:\n        _close_fd(fd)\n        raise D20Blind("BLIND: kernel trace (strace) unavailable: nothing launched")\n    argv = [STRACE, ', '    argv = [STRACE or "strace", '),
     "HM12 the whole tool dir allowlisted (not the exact destinations)": ("    return base + ([t.dest for t in launch.tool_binds] if launch is not None else [])", "    return base + ([TOOLS_IN_JAIL] if launch is not None and launch.tool_binds else [])"),
     "HM13 (RX15) /tmp added to the exec allowlist": ('_proj_r() or str(PROJ), str(SCRATCH_REAL)]\n    return base', '_proj_r() or str(PROJ), str(SCRATCH_REAL), "/tmp"]\n    return base'),
-    "HM14 the structural jail-argv check ignored": ("    probs = J.check_argv(jail, tb, rc_src is not None)\n    if probs:", "    probs = J.check_argv(jail, tb, rc_src is not None)\n    if False:"),
+    "HM14 the structural jail-argv check ignored": ("    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)\n    if probs:", "    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)\n    if False:"),
     "HM15 (F6) breach evidence never saved": ("    if _EVID_FD[0] is None:\n        return False\n    sub", "    if True:\n        return False\n    sub"),
     "HM16 (F6) an unsaved breach trace not kept": ("            KEEP_TRACE[0] = True  # F6", "            pass  # F6"),
     "HM17 (F1) trace root inside the scratch": ('TRACE_DIR = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="cct.", dir=TMPBASE)))', 'TRACE_DIR = SCRATCH_REAL / "trace"'),
