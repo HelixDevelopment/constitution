@@ -943,9 +943,12 @@ scripts/sync/verify_constitution_latest.sh	sh	member	heavy	-	scripts/gates/cm_up
 scripts/test_portable_skill_symlink.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
 scripts/upstream_forks/tests/test_real_row_judged.sh	sh	entry	default	bash	-	auto
 scripts/upstream_forks/tests/test_real_upstream_fork_register.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/test_render_register.py	py	entry	default	python3	-	auto
 scripts/validation/enumerate_decision_mutants.py	py	entry	heavy	python3	-	override: the decision-mutant census (CON-158 / CON-147 round 6): runs every single-edit mutant of meta_test_verification.sh, host_guard.sh and host_report.py against its regression test; exit 0 only when each is KILLED or listed EQUIVALENT with a proof; takes hours, so heavy
 scripts/validation/meta_test_verification.sh	sh	entry	heavy	bash	-	auto
 scripts/validation/test_decision_mutant_census_wording_r1_regression.sh	sh	entry	default	bash	-	override: tier default: greps the census tool, the meta-test header and docs/Issues.md for the overstating wording (CON-159); runs no mutant, seconds

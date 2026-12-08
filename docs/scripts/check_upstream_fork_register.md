@@ -79,12 +79,20 @@ the current directory).
 5. TP tokens and item ids: a word starting with a `T`, `P` and a digit-like character (spacing,
    punctuation, a lower-case form, the letters O, I, l or `|` included) must be exactly `TP-<digits>`
    naming a row of `candidates.tsv`. Every other `ABC-123` token must be an item of the database or an
-   old id of `id_mapping.tsv`.
-6. Citations: outside code spans, a word holding `/`, `://` or `github.com`, or ending in a closed file
-   extension, fails. A code span holding one is a citation (a span with spaces is a list of tokens) and
-   must be a normalised repository path (tracked file, tracked directory ending `/`, or a glob; a line
-   range `1 <= a <= b <= lines`), `github.com/OWNER/REPO` naming a known repository, or a name declared in
-   `docs/third_party/external_names.tsv`. Every declared name must be used.
+   old id of `id_mapping.tsv`. A lower-case token whose upper-case form starts with one of those prefixes
+   (`tp-01`, `con-424242`) fails.
+6. Prose words (default deny): outside code spans and the generated blocks, `&` and `@` fail, and every
+   word must fully match a closed grammar: a plain or hyphenated word or a version (`round-1`, `v1.6.7`,
+   `Apache-2.0`), a range `X..Y`, `#N`, `:N` or `:N-M`, `N%`, an ISO timestamp, a section number, an
+   `--option`, a heading or list marker, or a table rule. Anything else (a path, URL, host name, file
+   name, HTML character reference, symbol) fails and belongs in a code span.
+   Citations: a code span word holding `://` or a path shape (`/`, `@`, `github.com`, a dot before a
+   letter) is a citation (a span with spaces is a list of tokens) and must be a normalised repository path
+   (tracked file, tracked directory ending `/`, or a glob; a line range `1 <= a <= b <= lines`),
+   `github.com/OWNER/REPO` naming a known repository, or a name declared in
+   `docs/third_party/external_names.tsv` (kinds `github-repo`, `npm-package`, `upstream-path`, `url`,
+   `code-term`; a code-term is a printable source expression such as `process.env`, without `/`,
+   attributed to a known upstream). Every declared name must be used.
 7. Citation manifest: the sha256 of every cited file and line range; a missing entry, a changed hash, a
    duplicate and an unused entry fail.
 8. SHA256SUMS: every tracked SHA256SUMS between a cited file and the repository root is verified by
@@ -93,13 +101,16 @@ the current directory).
    names are refused); a name is mapped by realpath, so a name resolving outside its directory (a
    symlink included) fails; a cited file below a SHA256SUMS must be listed by one of them.
 9. Bindings: each row's item description holds its rendered binding line exactly once, and no other
-   item description names a row of this register.
+   line of any description names a register row: a line reading `register`, at most five non-word
+   characters, `row`, at most eight, then `T`, `P` and a digit or look-alike (case ignored), so
+   `Register-row: TP-01` and a binding line without the file name are both caught.
 10. Fork TSV against clause (F) of §11.4.305, read from `--anchor`: every row-field phrase maps to one
     column and every vocabulary value is in its closed set.
 11. Upstreams (online only): every distinct GitHub repository is probed with an anonymous, read-only
     `git ls-remote --heads`; an empty answer is NOT-FOUND, a timeout gives BLIND.
 
-Every output line, and the traceback of an uncaught exception, goes through one sink
+Every line the checker writes, argparse usage and error messages, and the traceback of an uncaught
+exception, go through one sink
 (`render_register.redact`): the checkout root becomes `.` (a path under it becomes repository-relative),
 the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/<basename>`.
 
@@ -123,12 +134,16 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
 - The manifest is written by a person after review (`--print-manifest` output). A cited file outside
   every SHA256SUMS can be rewritten together with its manifest line; review of the manifest diff is the
   guard.
-- An external name is declared, not verified (except github-repo names online). A link fragment into
-  another file is not checked.
+- An external name (a code-term included) is declared, not verified against its upstream (except
+  github-repo names online). A link fragment into another file is not checked.
+- A binding written in another word order (`Row TP-01 of the register`) is not recognised.
+- Output written by the Python interpreter itself before the script starts (for example a syntax error
+  in the script) does not pass through the sink.
 - The redaction sink rewrites absolute paths by a character class; a path holding spaces is cut at the
   first space, and a secret placed in the last path segment (the basename) is printed. Keep secrets out
   of path names.
-- The database is opened read-only (SQLite URI `mode=ro`).
+- The database is opened read-only (SQLite URI `mode=ro`, the path percent-encoded so `#`, `?` and `%`
+  in a directory name cannot change the URI).
 
 ## Changed claims (revision 5)
 
@@ -145,7 +160,7 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
 - Renderer: `scripts/upstream_forks/render_register.py` ([guide](render_register.md))
 - Test suite: `scripts/upstream_forks/tests/test_check_upstream_fork_register.py`, run by
   `scripts/upstream_forks/tests/test_check_upstream_fork_register.sh` ([guide](test_check_upstream_fork_register.md))
-- Test entry: `scripts/upstream_forks/tests/checker_test_entry.py` ([guide](checker_test_entry.md))
+- Test entry: `scripts/upstream_forks/tests/fixtures/checker_test_entry.py` ([guide](checker_test_entry.md))
 - Real-register test: `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` ([guide](test_real_upstream_fork_register.md))
 - Row judged by the full-suite runner: `scripts/upstream_forks/tests/test_real_row_judged.sh` ([guide](test_real_row_judged.md))
 - Paired mutation evidence: `docs/qa/third_party_register_2026_12_07/runs_structural/`

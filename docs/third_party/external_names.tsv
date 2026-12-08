@@ -14,3 +14,11 @@ models.json	upstream-path	github.com/earendil-works/pi
 https://api.kimi.com/coding	url	-
 https://docs.mcp.cloudflare.com/sse	url	-
 https://api.kimi.ai	url	-
+go.mod	upstream-path	github.com/ory/lumen
+.github	upstream-path	github.com/ory/lumen
+server.Run	code-term	github.com/ory/lumen
+os.Exit	code-term	github.com/ory/lumen
+process.env	code-term	github.com/Sarrius/pi-multi-account
+tok:${hash12(entry.access)}	code-term	github.com/Sarrius/pi-multi-account
+object_members.owner	code-term	github.com/colbymchenry/codegraph
+https://api.kimi.com	url	-

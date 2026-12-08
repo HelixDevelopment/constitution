@@ -8,7 +8,8 @@ Purpose
                          that the sink hides must appear when the sink is bypassed);
     TP_TEST_FORCE_EXC=1  make render_register.collect raise RuntimeError carrying an absolute path
                          (proves the excepthook route: traceback through the sink, exit 2, BLIND).
-  The checker path is CHECKER_UNDER_TEST, else the sibling ../check_upstream_fork_register.py.
+  The checker path is CHECKER_UNDER_TEST, else ../../check_upstream_fork_register.py. It lives under
+  tests/fixtures/ because it is not a test entry point (config/full_suite_manifest.tsv class fixture).
 
 Usage
   CHECKER_UNDER_TEST=... python3 -I checker_test_entry.py <checker arguments>
@@ -27,7 +28,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-path = os.environ.get("CHECKER_UNDER_TEST") or os.path.join(HERE, "..", "check_upstream_fork_register.py")
+path = os.environ.get("CHECKER_UNDER_TEST") or os.path.join(HERE, "..", "..", "check_upstream_fork_register.py")
 spec = importlib.util.spec_from_file_location("checker_under_test", path)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)

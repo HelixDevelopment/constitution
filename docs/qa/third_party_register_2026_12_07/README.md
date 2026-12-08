@@ -83,6 +83,7 @@ scratch paths). The scripts under [`tools/`](tools/) are the probes those comman
 | `runs_round5/checker_real_register_main_anchor.txt`, `runs_round5/checker_real_register_vehicle_anchor.txt` | the checker on the real register, offline: BLIND with this repository's `Constitution.md`, PASS-OFFLINE with the anchor vehicle's |
 | `runs_round5/gate_verify_manifest.txt`, `gate_readme_doc_entrypoint.txt`, `gate_script_docs_ratchet.txt` | the same three repository gates as round 4, with the same results; see Limits |
 | `runs_structural/` | the structural replacement: renderer RED and GREEN (`t1t2_*`), the migration RED (`t15_migration_red.txt`), the suite's RED against the round-5 checker (`suite_red_vs_4b9cd97f.txt`) and against the first structural commit (`suite_red_vs_dc4904f5.txt`), the GREEN suite and judged-row runs, the reviewer's N1-N14 data mutants and P1-P14 closure mutants against the structural checker, and the paired mutation runs of the rewritten `tools/checker_mutations.py`: `checker_mutations_attempt1.txt` (suite of 99 results, 36 of 47 caught; the 11 survivors were closed by 20 new results (9 end-to-end cases and 11 unit cases), and one survivor, a case-insensitive TP pattern, was an equivalent mutant and was replaced by a non-equivalent one) and `checker_mutations.txt` (suite of 119 results, 47 of 47 caught, unmutated control 119/0); its own `SHA256SUMS` |
+| `runs_structural/r2_*.txt` | review round 2 of the structural replacement: RED of the new tests against tip `70047fb3` (`r2_red_*`), GREEN (`r2_green_*`), the reviewer code, data and P-port harnesses re-run (`r2_reviewer_*`), the three repository gates (`r2_gate_*`) and the real register check (`r2_real_checker_offline.txt`) |
 | `runs_round3/gate_account_name_free.txt`, `runs_round3/binary_account_scan.txt` | CM-PR-DELIVERY-ACCOUNT-NAME-FREE on this change: BLIND only on `README.pdf` (it holds NUL bytes); the raw scan of the binary exports finds 0 hits in `README.pdf` and the known CON-574 hit in `docs/Issues.pdf` and `docs/Issues.docx` (base content, CON-2016). That scan covers the `config/delivery.conf` accounts only: the `gh` viewer login needs the network or `~/.config`, both out of bounds for round 3 |
 
 ## Integrity
@@ -94,10 +95,14 @@ scratch paths). The scripts under [`tools/`](tools/) are the probes those comman
 - [`docs/third_party/upstream_fork_register.sha256`](../../third_party/upstream_fork_register.sha256) is the
   citation manifest: one sha256 per file or line range the register cites (Evidence items, glob members,
   licence sources, paths cited in prose, and TSV evidence paths). The checker recomputes every one,
-  refuses a cited file without an entry and an entry nothing cites, and compares each cited file with
-  every `SHA256SUMS` in its ancestor directories (names compared after removing a leading `*` and
-  normalising `./name`). A cited file that has a `SHA256SUMS` above it must be listed by at least one of
-  them.
+  refuses a cited file without an entry and an entry nothing cites. Every tracked `SHA256SUMS` in an
+  ancestor directory of a cited file is verified by running `sha256sum --check --strict --quiet` in its
+  directory (exit 0 required); each of its lines must have the form `<sha256> <space or *><name>`, and
+  each name is mapped to a file by `realpath` (as the operating system opens it), never by rewriting the
+  name; an escaped or absolute name, or one that resolves outside its directory, is refused. A cited file
+  that has a `SHA256SUMS` above it must be listed by at least one of them. The hermetic test (case T11d)
+  runs the same `SHA256SUMS` shapes through both the GNU and the uutils `sha256sum` and requires one
+  result from both.
 - What this proves, and what it does not: a cited file covered by a `SHA256SUMS` cannot be changed by
   regenerating the manifest alone, because the checker never rewrites a `SHA256SUMS`. A cited file outside
   every `SHA256SUMS` (for example under `docs/findings/` or `docs/jev/`) can be changed together with its
@@ -119,12 +124,22 @@ scratch paths). The scripts under [`tools/`](tools/) are the probes those comman
   CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot read. Its one hit in `docs/Issues.pdf` and `docs/Issues.docx`
   is the text of item CON-574, present at the base commit bdc162a4 too; it is tracked as CON-2016 and is
   not edited here.
-- The three gate outputs end in failures that exist without this change: `--verify-manifest` reports 4
-  census files without manifest rows (CON-2013); the README entry-point gate reports the same 51
-  unreachable documents as round 2 against a baseline of 18 (CON-2017), none added or changed here; the
-  script-docs ratchet reports a debt of 158 against 19 (CON-2014), none of it from this change's scripts
-  (the structural replacement adds three scripts and their three guides, so the debt stays 158).
+- The three repository gates end in failures that exist without this change (measured on the round-2
+  fix of the structural replacement, outputs in `runs_structural/`): `bash scripts/run_full_suite.sh
+  --verify-manifest` reports 4 census files without manifest rows, the same 4 as the base (CON-2013); the
+  3 test files this change adds have their own rows (`test_render_register.py` is an entry, so the
+  renderer suite runs in the full suite; `checker_test_entry.py` moved to `tests/fixtures/`). `bash
+  scripts/gates/cm_readme_doc_entrypoint_complete.sh` reports 51 unreachable documents against a
+  baseline of 18 (CON-2017), none added or changed here. `bash scripts/gates/cm_script_docs_ratchet.sh`
+  reports a debt of 158 against 19 (CON-2014); the three scripts of this change each have a guide and an
+  in-source block, so none of the 158 is theirs.
 - The tracker pdf exports (`docs/Issues.pdf`, `docs/Fixed.pdf` and their summaries) and the html and docx
   siblings are kept at the base commit's content: the pdf generator truncates text after a `$` (CON-2018),
   so a re-export would ship truncated files. They lag the md files until that is fixed.
+- Review round 2 of the structural replacement (gate-logic evidence, section 11.4.289(C)(2)): the new tests
+  fail against tip `70047fb3` (checker suite 141 passed, 50 failed; renderer test 57 passed, 5 failed) and
+  pass on the fix (191/0 and 62/0). The reviewer's round-1 harnesses, re-run unchanged on the fix: code
+  mutants MC1-MC6 and MR1-MR6 12 of 12 caught; data mutants 23 of 23 caught with the unmutated control
+  passing; P10p and P11r caught (the harness exits before P12p, which case TS10 covers). In the `r2_*`
+  files the host scratch and checkout prefixes were replaced by `<tmp>` and `<vehicle>` after capture.
 - Round-5 results (all gate-logic evidence, section 11.4.289(C)(2); the online cases of the hermetic test use a `git` double and prove the checker's decisions, never any network behaviour): the round-5 test has 147 cases (round 4: 93), 108 pass against the round-4 checker and 147 against the round-5 checker; the checker mutation run catches 117 of 117 mutants (the 15 reviewer mutants CM1-CM15 among them) with the unmutated control at 147/0; the judged-row test has 17 cases (round 4: 8) and `tools/row_mutations.py` catches 19 of 19 row mutants (10 of them survive the round-4 judged test, `runs_round5/row_mutations_vs_round4_judged_test.txt`); `tools/register_data_mutations.py` catches 21 of 21 fabricated-data mutants on the real register (P1-P14 and A1-A6), of which 17 pass the round-4 checker (an earlier version of this line said 22 and 18: the count included the file's RESULT line). In `runs_round5/red_reviewer_code_mutants_vs_round4_checker.txt` the mutant CM3 reads SURVIVED only because its case (`CM3 golden-FALSE ...`) already fails on the round-4 checker, so the tool's baseline-difference method cannot attribute it; the case fails there as the first line of the RED and passes on the round-5 checker, and the mutant itself is caught in `checker_mutations.txt` (`CM3_sums_line_by_basename`). The round-5 online cases and the round-4 RED reproduced (62 passed, 31 failed, `runs_round5/red_round4_reproduced.txt`) replace the round-4 recorded RED of 62/27, which was taken against an earlier revision of the test (reviewer finding H).

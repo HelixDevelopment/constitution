@@ -49,6 +49,8 @@ import re
 import sqlite3
 import subprocess
 import sys
+import traceback
+import urllib.parse
 
 REGISTER = "docs/third_party/upstream_fork_register.md"
 CANDIDATES = "docs/third_party/candidates.tsv"
@@ -129,6 +131,41 @@ class Refusal(Exception):
 class Unreadable(Refusal):
     """A source that could not be read at all (an OS or database error): the content is unknown, so a
     checker reports BLIND, never FAIL. Every OSError and sqlite3.Error of collect() raises this class."""
+
+
+class SinkParser(argparse.ArgumentParser):
+    """An ArgumentParser whose usage, help and error text goes through redact() before it is printed:
+    argparse prints a usage error before any of the tool's own code runs, so without this the value of a
+    mistyped option (an absolute path, for instance) would bypass the sink."""
+
+    def __init__(self, *a, sink=None, **k):
+        super().__init__(*a, **k)
+        self._sink = sink
+
+    def _print_message(self, message, file=None):
+        if not message:
+            return
+        if self._sink is not None:
+            self._sink(message)
+        else:
+            (file or sys.stderr).write(redact(message, None))
+
+
+def open_ro(path):
+    """Open the item database read-only through a file: URI whose path is percent-encoded, so a path
+    holding '#', '?' or '%' names that file (unquoted, sqlite would cut it there and create a stray file)."""
+    return sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path), safe="/"), uri=True)
+
+
+_SINK_REPO = [None]
+
+
+def excepthook(etype, value, tb):
+    """An uncaught exception of the renderer CLI: the traceback goes through redact(), exit 2."""
+    sys.stderr.write(redact("".join(traceback.format_exception(etype, value, tb)), _SINK_REPO[0]).rstrip("\n") + "\n")
+    sys.stderr.write("render_register: internal error (%s)\n" % etype.__name__)
+    sys.stderr.flush()
+    os._exit(2)
 
 
 def char_ok(c):
@@ -288,7 +325,7 @@ def collect(repo, db_path):
     data["fork_pins"] = fork_pin_rows(repo)
     if not os.path.isfile(db_path):
         raise Unreadable("database not found: %s" % db_path)
-    conn = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True)
+    conn = open_ro(db_path)
     try:
         states = {}
         for row in data["candidates"]:
@@ -422,7 +459,7 @@ def splice(doc, blocks):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = SinkParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo")
     ap.add_argument("--db", default=DATABASE)
     mode = ap.add_mutually_exclusive_group(required=True)
@@ -439,6 +476,7 @@ def main(argv=None):
             sys.stderr.write("not inside a git work tree; pass --repo\n")
             return 64
         repo = top.stdout.strip()
+    _SINK_REPO[0] = repo
     db = args.db if os.path.isabs(args.db) else os.path.join(repo, args.db)
     try:
         blocks = render(collect(repo, db))
@@ -459,4 +497,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.excepthook = excepthook
     sys.exit(main())

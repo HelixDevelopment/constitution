@@ -43,7 +43,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
 
 ## Cases
 
-About 120 results (whole-suite run), in groups:
+About 190 results (whole-suite run), in groups:
 
 - G: the golden copy is PASS-OFFLINE (exit 3, never 0); the anchor section absent, or `--anchor` naming a
   missing file, is BLIND; a new real citation passes with a regenerated manifest and fails without one.
@@ -73,7 +73,24 @@ About 120 results (whole-suite run), in groups:
   segment when the sink is bypassed; T12u unit cases of `redact`.
 - T13: bindings and database: a binding removed, duplicated, or present in an unbound item; an item state
   change; the database absent or without its table (BLIND).
-- U: an unknown option and a removed option are usage errors (64).
+- B: line-range boundaries (the last line, one past it, line 0, a one-line range) and a SHA256SUMS name
+  whose symlink resolves into a sibling directory sharing the name prefix.
+- Y: the default-deny prose word grammar: HTML character references, a host name, a dotted name, a
+  file name, `@` and `&` outside a code span fail; golden-FALSE words (`round-1`, `v1.6.7`, `Apache-2.0`,
+  a section number) and an `&` inside a code span pass; code-span citations of a file name, a dotted
+  source expression and a scoped package; lower-case TP and item ids; binding look-alikes in another
+  item's description (hyphen form, without the file name, digit look-alikes) and a golden-FALSE scope
+  line.
+- TS: fork TSV rows: a valid row (control), an enum value outside clause (F), a security-private cell,
+  an unknown item, an item that is a register row, cells or upstream not matching the register row, a
+  look-alike host, an unbindable row, evidence that does not name the repository (and two golden-FALSE
+  evidence files that do), unresolved or wrong-hash evidence, a duplicated field line.
+- T11d: the same SHA256SUMS shapes (plain, binary marker, `./`, `//`, `/./`, `zz/..`, CRLF, a trailing
+  blank line, a BSD tag, a wrong hash, an improper line) through GNU and uutils `sha256sum`: both must
+  give one result; a missing tool is counted as a skip.
+- F7: a `--db` directory name holding `#`, `?` or `%41` opens that file and creates no stray file.
+- U: an unknown option and a removed option are usage errors (64); an unknown option or a bad value
+  carrying an absolute path is printed through the sink.
 - X (whole-suite runs only): the git double saw no fetch, pull, clone or push, and was really used.
 
 ## Exit codes

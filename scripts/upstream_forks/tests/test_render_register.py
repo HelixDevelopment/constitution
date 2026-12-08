@@ -222,6 +222,11 @@ def main():
             ("refuse a wrong header", {"docs/third_party/id_mapping.tsv": "old\tnu\n"}, "header"),
             ("refuse a missing final newline", {"docs/third_party/id_mapping.tsv": "old\tnew\nFX-90\tFX-1"}, "newline"),
             ("refuse an unknown source kind", {"docs/third_party/sources.tsv": TSV["sources"] + "zz\t-\tdocs/qa/lic.tsv\n"}, "kind"),
+            # review round 1 (F11): MR5 and MR6
+            ("refuse an old id mapped twice (kills MR5)",
+             {"docs/third_party/id_mapping.tsv": "old\tnew\nFX-90\tFX-1\nFX-90\tFX-3\n"}, "one id mapped to one id"),
+            ("refuse a cell that holds security-private with more text (kills MR6)",
+             {"docs/third_party/candidates.tsv": row(disposition="security-private (embargo)")}, "security-private"),
         ]:
             got, why = refused(m, edits)
             case(name, got and needle in why, why)
@@ -259,11 +264,50 @@ def main():
                 got = None
             case("github parser %s %r -> %r" % (form, text, want), got == want, repr(got))
 
+        cli_cases(tmp)
         real_case()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("SUMMARY: %d passed, %d failed" % (PASS[0], FAIL[0]))
     return 0 if FAIL[0] == 0 else 1
+
+
+ACCT = "zzacct9q"  # fabricated account segment; never a real name
+
+
+def cli_cases(tmp):
+    """Review round 1 (F6, F7): the renderer's argparse errors and uncaught exceptions go through redact(),
+    and a database path holding URI-special characters is opened as that file."""
+    root = os.path.join(tmp, ACCT, "cli")
+    os.makedirs(root)
+    db = make_fixture(root)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TP_")}
+
+    def run(*args):
+        r = subprocess.run([sys.executable, "-I", MODULE] + list(args), capture_output=True, text=True, env=env)
+        return r.returncode, r.stdout + r.stderr
+    rc, out = run("--zz=%s/q" % root, "--print")
+    case("cli: unknown option carrying an absolute path exits 64 and is redacted", rc == 64 and ACCT not in out,
+         "exit %d: %s" % (rc, out[-300:].replace(ACCT, "<acct>")))
+    rc, out = run("--repo", root, "--db", db, "--write")  # the fixture has no register document
+    case("cli: --write with the register missing exits 2 through the sink",
+         rc == 2 and ACCT not in out and "internal error" in out,
+         "exit %d: %s" % (rc, out[-300:].replace(ACCT, "<acct>")))
+    rc, out = run("--repo", root, "--db", db, "--print")  # control: the same tree renders
+    case("cli: control, --print on the same tree exits 0", rc == 0, "exit %d: %s" % (rc, out[-200:].replace(ACCT, "<acct>")))
+    for ch, label in (("#", "hash"), ("?", "question mark"), ("%41", "percent")):
+        sub = os.path.join(root, "h%s1" % ch)
+        os.makedirs(sub)
+        shutil.copy2(db, os.path.join(sub, "workable_items.db"))
+        before = set(os.listdir(root))
+        try:
+            blocks = rr.render(rr.collect(root, os.path.join(sub, "workable_items.db")))
+            ok, why = blocks["register-table"] == GOLDEN_TABLE.encode(), "rendered other bytes"
+        except Exception as exc:  # any failure to open the copy is the defect
+            ok, why = False, "%s: %s" % (type(exc).__name__, exc)
+        stray = sorted(set(os.listdir(root)) - before)
+        case("collect: --db path with a %s opens that file (no stray file)" % label, ok and not stray,
+             "%s; stray %r" % (why, stray))
 
 
 def real_case():
@@ -282,14 +326,17 @@ def real_case():
     case("real round trip: 9 rows rendered", len(new_rows) == 9 and len(old_rows) == 9,
          "%d vs %d" % (len(new_rows), len(old_rows)))
     # T15 rewrote six cells to the closed citation grammar (owner/repo words, a '/' word, a bare URL
-    # assignment, an npm name); every other cell must still read as in round 5.
-    rewritten = {("TP-03", 4), ("TP-04", 6), ("TP-05", 6), ("TP-06", 6), ("TP-07", 4), ("TP-09", 6)}
+    # assignment, an npm name); review round 2 of the structural vehicle rewrote two more for the
+    # allow-list word grammar (TP-01: two bare host names became code-span URLs; TP-02: the duplicate-login
+    # identity is quoted in the source form of index.ts:2432). Every other cell must still read as in round 5.
+    rewritten = {("TP-01", 6), ("TP-02", 6), ("TP-03", 4), ("TP-04", 6), ("TP-05", 6), ("TP-06", 6),
+                 ("TP-07", 4), ("TP-09", 6)}
     diffs = {}
     for a, b in zip(old_rows, new_rows):
         for i, (x, y) in enumerate(zip(a, b)):
             if " ".join(x.split()) != " ".join(y.split()):
                 diffs[(a[0], i)] = "%s col %d: %r != %r" % (a[0], i, x[:60], y[:60])
-    case("real round trip: round-5 cell text == rendered text, except the six T15 rewrites",
+    case("real round trip: round-5 cell text == rendered text, except the eight recorded rewrites",
          set(diffs) == rewritten, "; ".join(diffs[k] for k in sorted(set(diffs) ^ rewritten) if k in diffs)
          or "missing rewrites: %s" % sorted(rewritten - set(diffs)))
 

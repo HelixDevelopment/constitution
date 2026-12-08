@@ -16,7 +16,7 @@
 - [Limits](#limits)
 - [Related files](#related-files)
 
-Source: `scripts/upstream_forks/tests/checker_test_entry.py`.
+Source: `scripts/upstream_forks/tests/fixtures/checker_test_entry.py`.
 
 ## Overview
 
@@ -31,7 +31,7 @@ variable is unset, so the paired mutation run can point it at a mutant copy.
 ## Usage
 
 ```bash
-TP_TEST_NO_REDACT=1 python3 -I scripts/upstream_forks/tests/checker_test_entry.py --offline --db /some/abs/zz.db
+TP_TEST_NO_REDACT=1 python3 -I scripts/upstream_forks/tests/fixtures/checker_test_entry.py --offline --db /some/abs/zz.db
 ```
 
 ## Switches

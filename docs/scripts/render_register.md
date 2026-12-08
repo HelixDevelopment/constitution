@@ -68,7 +68,8 @@ checker reports it as BLIND.
 | --- | --- |
 | 0 | rendered (and, with `--write`, written) |
 | 1 | a source was refused or could not be read; the message names the file and row |
-| 64 | usage error |
+| 2 | internal error: an uncaught exception; its traceback is printed through `redact` |
+| 64 | usage error (the argparse message is printed through `redact`) |
 
 ## Limits
 
@@ -76,6 +77,7 @@ checker reports it as BLIND.
   (citations, manifest, SHA256SUMS, bindings, online probes) do that.
 - `redact` rewrites absolute paths by a character class: a path holding spaces is cut at the first space
   and its basename is always printed.
+- The database is opened read-only through a SQLite URI whose path is percent-encoded.
 
 ## Related files
 

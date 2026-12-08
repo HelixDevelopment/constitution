@@ -48,7 +48,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECKER = os.path.abspath(os.environ.get("CHECKER_UNDER_TEST") or os.path.join(HERE, "..", "check_upstream_fork_register.py"))
-ENTRY = os.path.join(HERE, "checker_test_entry.py")
+ENTRY = os.path.join(HERE, "fixtures", "checker_test_entry.py")
 REG = "docs/third_party/upstream_fork_register.md"
 MAN = "docs/third_party/upstream_fork_register.sha256"
 CAND = "docs/third_party/candidates.tsv"
@@ -440,6 +440,8 @@ def cases(s):
     s.case("T13f database without the items table is BLIND",
            lambda d: s.db(d, "alter table items rename to zz_items"), 2, "database unreadable")
 
+    cases_r2(s, P, R)
+
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
     s.case("U2 removed option --register is a usage error", None, 64, args=("--register", REG))
@@ -451,6 +453,221 @@ def cases(s):
     s.result("X1 no git fetch/pull/clone/push was attempted",
              not any(c.split()[:1] and c.split()[0] in FORBIDDEN_GIT for c in calls))
     s.result("X2 the git double was really used (ls-remote seen online)", any(c.startswith("ls-remote") for c in calls))
+
+
+# ---- review round 1 of the structural vehicle (F1-F13): reviewer inputs adopted as killing rows -----------
+
+RENDERER = os.path.join(os.path.dirname(CHECKER), "render_register.py")
+# one fork-TSV data row the checker accepts (the reviewer's E0 control row, r1_reg2_equiv.py)
+TSV_ROW = dict(dependency="pi-multi-account", pin_mechanism="git-submodule",
+               upstream_url="https://github.com/Sarrius/pi-multi-account", upstream_base_commit="abc",
+               contribution_channel="fork-pull-request", contribution_base_commit="abc", fork_url="-",
+               pinned_fork_commit="abc", item_id="CON-2002", upstream_ref="prepared", lifecycle_state="forked",
+               contribution_state="open", contribution_state_readback_at="2026-12-08", expiry="-", return_trigger="-",
+               return_basis="-", evidence_path="-", evidence_sha256="-")
+
+
+def cases_r2(s, P, R):
+    victim = EV + "/kimi_code_upstream.txt"
+    vdata = open(os.path.join(s.golden, victim), "rb").read()
+    nlines = vdata.count(b"\n")
+
+    def range_sha(lo, hi):  # the checker's own content_sha formula, so a mutant that accepts the range passes
+        return hashlib.sha256(b"".join(vdata.splitlines(True)[lo - 1:hi])).hexdigest()
+
+    def cite_range(lo, hi):
+        def f(d):
+            s.prose(d, "See `%s:%d-%d`." % (victim, lo, hi))
+            s.append(d, MAN, "%s  %s:%d-%d\n" % (range_sha(lo, hi), victim, lo, hi))
+        return f
+
+    # F4 boundaries (MC1, MC3): last line, one past it, line 0, line 1
+    s.case("B1 range ending on the last line passes", cite_range(1, nlines), 3, "VERDICT: PASS-OFFLINE")
+    s.case("B2 range ending one past the last line fails (kills MC1)", cite_range(1, nlines + 1), 1, "beyond")
+    s.case("B3 range starting at line 0 fails (kills MC3)", cite_range(0, 2), 1, "starts before line 1")
+    s.case("B4 one-line range at line 1 passes", cite_range(1, 1), 3, "VERDICT: PASS-OFFLINE")
+
+    def sibling(d):  # F4 MC2: a symlink into a sibling directory whose name has the SUMS directory as prefix
+        sib = os.path.join(d, EV + "x")
+        os.makedirs(sib)
+        open(os.path.join(sib, "zz.txt"), "w").write("sibling\n")
+        os.symlink("../third_party_register_2026_12_07x/zz.txt", os.path.join(d, EV, "zzlink"))
+        s.append(d, EV + "/SHA256SUMS", "%s  zzlink\n" % hashlib.sha256(b"sibling\n").hexdigest())
+    s.case("B5 SUMS name resolving into a prefix-sibling directory fails (kills MC2)", sibling, 1,
+           "resolves outside")
+
+    # F1 character references and F13 lower-case ids (reviewer Y1-Y4b, Y7, Y10): '&' outside a code span fails
+    for name, text in (("Y1 '&#84;&#80;-10'", "see &#84;&#80;-10 here"),
+                       ("Y1b 'TP&#45;10'", "see TP&#45;10 here"),
+                       ("Y1c 'TP&#x2D;10'", "see TP&#x2D;10 here"),
+                       ("Y1d 'TP&minus;10'", "see TP&minus;10 here"),
+                       ("Y1e '&#1058;&#1056;-10'", "see &#1058;&#1056;-10 here"),
+                       ("Y2 'CON&#45;424242'", "Related fixed item CON&#45;424242."),
+                       ("Y3 'rerun2&#46;txt'", "see lumen_stdio_eof_repro_rerun2&#46;txt"),
+                       ("Y4 'github&#46;com&#47;zz-fab&#47;zzrepo'", "see github&#46;com&#47;zz-fab&#47;zzrepo"),
+                       ("Y4b link text with references", "[docs&#47;qa&#47;zz_fake&#46;txt](#5-recommendation)"),
+                       ("Y4c bare ampersand", "this & that")):
+        s.case(name + " is refused ('&' outside a code span)", P(text), 1, "'&' outside a code span")
+    s.case("Y10 metadata value with 'CON&#45;424242' is refused",
+           lambda d: s.edit(d, REG, "| Fixed | none |", "| Fixed | CON&#45;424242 |"), 1, "'&' outside a code span")
+    s.case("Y7 lower-case item id 'con-424242' is refused", P("Related item con-424242."), 1, "lower-case")
+    s.case("Y7b mixed-case item id 'Con-424242' is refused", P("Related item Con-424242."), 1, "lower-case")
+    s.case("Y7c lower-case TP id 'tp-01' is refused", P("see tp-01 here"), 1)
+    s.case("Y0g golden-FALSE: 'round-1', 'v1.6.7', 'Apache-2.0' and a section mark pass",
+           P("In round-1, v1.6.7 under Apache-2.0 (see §11.4.305(A)(3)) held."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("Y0h golden-FALSE: '&' inside a code span passes", P("The shell form `a&b` is not prose."), 3,
+           "VERDICT: PASS-OFFLINE")
+
+    # F2 citation, autolink and email shapes (reviewer Y5-Y6b): the prose word grammar admits none of them
+    for name, text in (("Y5 bare 'x.txt#L4'", "see lumen_stdio_eof_repro_rerun2.txt#L4 for it"),
+                       ("Y5b bare 'x.txt:L4'", "see lumen_stdio_eof_repro_rerun2.txt:L4 for it"),
+                       ("Y5c bare 'x.log'", "see lumen_stdio_eof_repro_rerun2.log for it"),
+                       ("Y5d bare 'x.txt}'", "see lumen_stdio_eof_repro_rerun2.txt} for it"),
+                       ("Y5f bare 'x.jsonl'", "see zz_run.jsonl for it"),
+                       ("Y5g bare dotted name 'e.g.x'", "see zz.example for it"),
+                       ("Y6 GFM www autolink", "see www.zz-fab.example for the fix")):
+        s.case(name + " is refused (prose word grammar)", P(text), 1, "prose word grammar")
+    s.case("Y6b GFM email autolink is refused", P("mail zz@zz-fab.example for the fix"), 1, "'@' outside a code span")
+    s.case("Y5e code span 'x.log' must resolve and does not", P("see `lumen_stdio_eof_repro_rerun2.log` for it"), 1,
+           "rerun2.log")
+    s.case("Y5h code span dotted code term must be declared", P("see `zz_obj.zz_field` for it"), 1, "zz_obj.zz_field")
+    s.case("Y5i code span '@scope/name' that is not declared", P("see `@zz-fab/zz` for it"), 1, "@zz-fab/zz")
+
+    # F10 binding recogniser: any binding-shaped line in an unbound item fails (reviewer Y8, Y8b)
+    def bind_other(line):
+        def f(d):
+            c = sqlite3.connect(os.path.join(d, DB))
+            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+                              "order by atm_id limit 1").fetchone()[0]
+            c.execute("update items set description = description || ? where atm_id=?", ("\n" + line, other))
+            c.commit()
+            c.close()
+        return f
+    s.case("Y8 'Register-row:' (hyphen) in an unbound item is refused",
+           bind_other("**Register-row:** TP-01 in `%s`" % REG), 1, "names a row of this register")
+    s.case("Y8b binding without the file name in an unbound item is refused",
+           bind_other("**Register row:** TP-01 in the third-party register"), 1, "names a row of this register")
+    s.case("Y8c 'register_row TP 01' in an unbound item is refused",
+           bind_other("register_row TP 01"), 1, "names a row of this register")
+    s.case("Y8d golden-FALSE: a file list naming the register and its rows passes",
+           bind_other("Scope: %s (rows TP-01..TP-09) and its checker." % REG), 3, "VERDICT: PASS-OFFLINE")
+
+    def bound_variant(d):  # a bound item's binding written in the hyphen form: its exact line is then absent
+        c = sqlite3.connect(os.path.join(d, DB))
+        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set description=? where atm_id='CON-2002'",
+                  (desc.replace("**Register row:**", "**Register-row:**"),))
+        c.commit()
+        c.close()
+    s.case("Y8e a bound item's binding in the hyphen form fails", bound_variant, 1, "CON-2002")
+
+    # F3 TSV-row checks: one row appended, the register re-rendered (fork-pin count), each check paired
+    def tsv(**over):
+        def f(d):
+            p = os.path.join(d, FORKS)
+            header = [l for l in open(p).read().splitlines() if l and not l.startswith("#")][0].split("\t")
+            r = dict(TSV_ROW, **over)
+            s.append(d, FORKS, "\t".join(r[c] for c in header) + "\n")
+            subprocess.run([sys.executable, "-I", RENDERER, "--repo", d, "--write"], capture_output=True,
+                           env=s.env())
+            if r["evidence_path"] != "-":
+                s.remanifest(d)
+        return f
+    pi_ev = EV + "/npm_package_meta.txt"  # it names github.com/Sarrius/pi-multi-account
+    pi_sha = hashlib.sha256(open(os.path.join(s.golden, pi_ev), "rb").read()).hexdigest()
+    s.case("TS0 golden-FALSE: one valid TSV row passes", tsv(), 3, "1 TSV rows")
+    s.case("TS1 enum value outside its clause (F) set fails (kills MC5)", tsv(contribution_channel="zz-channel"),
+           1, "contribution_channel='zz-channel' in clause (F) set")
+    s.case("TS2 empty lifecycle_state fails", tsv(lifecycle_state="-"), 1, "lifecycle_state='-' in clause (F) set")
+    s.case("TS3 security-private lifecycle fails (kills MC4)", tsv(lifecycle_state="security-private"), 1,
+           "is security-private in a public register")
+    s.case("TS3b security-private in a free cell fails (kills MC4)", tsv(upstream_ref="security-private"), 1,
+           "is security-private in a public register")
+    s.case("TS4 item not in the database fails", tsv(item_id="CON-999999"), 1, "item CON-999999 in database")
+    s.case("TS5 item that is no register row's item fails (kills MC6)", tsv(item_id="CON-2011"), 1,
+           "item CON-2011 is an item of a register row")
+    s.case("TS6 a row with a missing cell fails",
+           lambda d: (s.append(d, FORKS, "zz\tzz\n"),
+                      subprocess.run([sys.executable, "-I", RENDERER, "--repo", d, "--write"], capture_output=True,
+                                     env=s.env())), 1, "cells, header has")
+    s.case("TS7 upstream_url that differs from the register row's upstream fails",
+           tsv(upstream_url="https://github.com/MoonshotAI/kimi-cli"), 1, "== register row upstream")
+    s.case("TS8 upstream_url on a host that is not github.com fails",
+           tsv(upstream_url="https://evil-github.com/Sarrius/pi-multi-account"), 1, "is not an https://github.com")
+    s.case("TS9 fork_url with no evidence file cannot be bound",
+           tsv(fork_url="https://github.com/Sarrius/pi-multi-account"), 1, "cannot be bound")
+    s.case("TS10 fork_url not named by its evidence file fails (reviewer P12)",
+           tsv(fork_url="https://github.com/zz-fab/zz-fabricated", evidence_path=pi_ev, evidence_sha256=pi_sha), 1,
+           "not found in its evidence file")
+    s.case("TS11 golden-FALSE: fork_url named by its evidence file, matching sha256",
+           tsv(fork_url="https://github.com/Sarrius/pi-multi-account", evidence_path=pi_ev, evidence_sha256=pi_sha),
+           3, "1 TSV rows")
+    plain_ev = EV + "/checker_red_old_register_reviewer_check.txt"  # names github.com/Sarrius/pi-multi-account
+    s.case("TS11b golden-FALSE: fork_url named in the plain form by its evidence file",
+           tsv(fork_url="https://github.com/Sarrius/pi-multi-account", evidence_path=plain_ev,
+               evidence_sha256=hashlib.sha256(open(os.path.join(s.golden, plain_ev), "rb").read()).hexdigest()),
+           3, "1 TSV rows")
+    s.case("TS12 evidence glob fails", tsv(evidence_path=EV + "/*.txt"), 1, "UNRESOLVED")
+    s.case("TS13 evidence with a line range fails", tsv(evidence_path=pi_ev + ":1-2"), 1, "UNRESOLVED")
+    s.case("TS14 evidence sha256 that does not match the file fails",
+           tsv(evidence_path=pi_ev, evidence_sha256="0" * 64), 1, "evidence sha256 matches the file")
+    s.case("TS15 evidence path that is not tracked fails", tsv(evidence_path=EV + "/zz_absent_q9.txt"), 1,
+           "UNRESOLVED")
+    s.case("TS16 duplicate field line fails",
+           lambda d: s.edit(d, FORKS, "# field dependency = dependency name\n",
+                            "# field dependency = dependency name\n# field dependency = dependency name\n"), 1,
+           "TSV field line for dependency is unique")
+
+    # F6 argparse output goes through the sink; F7 a database path with URI-special characters
+    outside = os.path.join(s.work, ACCT, "outside")
+    s.case("U3 unknown option carrying an absolute path is redacted", None, 64,
+           args=("--zz=%s/q" % outside,), absent=ACCT)
+    s.case("U4 bad --timeout value carrying an absolute path is redacted", None, 64,
+           args=("--offline", "--timeout", outside), absent=ACCT)
+    for ch, label in (("#", "hash"), ("?", "question mark"), ("%41", "percent")):
+        def db_special(d, ch=ch):
+            sub = os.path.join(d, "h%s1" % ch)
+            os.makedirs(sub)
+            shutil.copy2(os.path.join(d, DB), os.path.join(sub, "workable_items.db"))
+        name = "F7 --db path with a %s is opened as that file (no stray file)" % label
+        if s.filter and s.filter not in name:
+            continue
+        d = s.copy("F7" + label.replace(" ", ""))
+        db_special(d)
+        sh("git", "add", "-A", cwd=d)
+        before = set(os.listdir(d))
+        rc, out = s.checker(d, "--offline", "--db", os.path.join(d, "h%s1" % ch, "workable_items.db"))
+        stray = sorted(set(os.listdir(d)) - before)
+        s.result(name, rc == 3 and not stray, "exit %d, stray %r\n%s" % (rc, stray, out[-600:]))
+        if not s.keep:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def sums_differential_units(s):
+    """D7: the GNU and uutils sha256sum must agree (exit 0 or not) on every SUMS shape the grammar meets."""
+    tools = [shutil.which("sha256sum"), shutil.which("gnusha256sum")]
+    if not all(tools):
+        s.skipped += 1
+        print("SKIP    T11d differential: gnusha256sum or sha256sum is not on PATH")
+        return
+    good = hashlib.sha256(b"a\n").hexdigest()
+    shapes = [("plain", "%s  a.txt\n" % good), ("binary marker", "%s *a.txt\n" % good),
+              ("./ prefix", "%s  ./a.txt\n" % good), ("// inside", "%s  d//a.txt\n" % good),
+              ("/./ inside", "%s  d/./a.txt\n" % good), ("zz/.. inside", "%s  zz/../a.txt\n" % good),
+              ("CRLF line", "%s  a.txt\r\n" % good), ("trailing blank line", "%s  a.txt\n\n" % good),
+              ("BSD tag", "SHA256 (a.txt) = %s\n" % good), ("wrong hash", "%s  a.txt\n" % ("0" * 64)),
+              ("improper line", "%s  a.txt\nzz not a line\n" % good)]
+    for label, sums in shapes:
+        d = tempfile.mkdtemp(prefix="sums_diff_", dir=s.work)
+        os.makedirs(os.path.join(d, "d"))
+        os.makedirs(os.path.join(d, "zz"))
+        for p in ("a.txt", "d/a.txt"):
+            open(os.path.join(d, p), "w").write("a\n")
+        open(os.path.join(d, "SHA256SUMS"), "w", newline="").write(sums)
+        rcs = [subprocess.run([t, "--check", "--strict", "--quiet", "SHA256SUMS"], cwd=d, capture_output=True,
+                              timeout=20).returncode for t in tools]
+        s.result("T11d differential %s: uutils exit %d, GNU exit %d" % (label, rcs[0], rcs[1]),
+                 (rcs[0] == 0) == (rcs[1] == 0))
 
 
 def charset_property(s):
@@ -558,7 +775,7 @@ def main():
         s.build()
         print("CHECKER %s" % hashlib.sha256(open(CHECKER, "rb").read()).hexdigest())
         for key, fn in (("T4p", charset_property), ("T12u", redact_units), ("T8u", github_units),
-                        ("T11u", sums_units)):
+                        ("T11u", sums_units), ("T11d", sums_differential_units)):
             if not s.filter or key in s.filter:
                 try:
                     fn(s)
