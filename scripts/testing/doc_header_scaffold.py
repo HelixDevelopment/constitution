@@ -241,6 +241,40 @@ DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HEADER_WINDOW = 40
 
 
+def _fm_end(lines):
+    """Index of the closing line of a leading YAML frontmatter block, or 0.
+
+    pi 1.8.0's extractFrontmatter rule (same as backfill_md_metadata.frontmatter_end,
+    which is the documented copy): one BOM stripped, opens when the text STARTS WITH
+    `---`, closes at the first later line that STARTS WITH `---`; unterminated = none.
+    Frontmatter lines are never H1 or header lines: a YAML `# comment` must not be taken
+    as the H1 (the header would land INSIDE the frontmatter and break the loader).
+    """
+    if not lines:
+        return 0
+    first = lines[0][1:] if lines[0].startswith("\ufeff") else lines[0]
+    if not first.startswith("---"):
+        return 0
+    for i in range(1, len(lines)):
+        if lines[i].startswith("---"):
+            return i
+    return 0
+
+
+def _head(text):
+    """The header window: HEADER_WINDOW lines BELOW any frontmatter."""
+    lines = text.splitlines()
+    fm_end = _fm_end(lines)
+    start = fm_end + 1 if fm_end else 0
+    return "\n".join(lines[start:start + HEADER_WINDOW])
+
+
+def _has_h1(text):
+    lines = text.splitlines()
+    fm_end = _fm_end(lines)
+    return any(H1.match(line) for i, line in enumerate(lines) if not (fm_end and i <= fm_end))
+
+
 def load_exemptions(path):
     """Read the no-H1 exemption list. Return (rows, errors).
 
@@ -330,10 +364,10 @@ def classify(doc):
       offset        both fields present, timestamp carries a numeric offset (fixable)
       refused-noh1  missing header AND no H1 to hang it under
     """
-    head = "\n".join(doc.text.splitlines()[:HEADER_WINDOW])
+    head = _head(doc.text)
     rev = REV_BOLD.search(head) or REV_TABLE.search(head)
     lm = LM_BOLD.search(head) or LM_TABLE.search(head)
-    has_h1 = any(H1.match(line) for line in doc.text.splitlines())
+    has_h1 = _has_h1(doc.text)
 
     if not (rev and lm):
         return ("missing", "") if has_h1 else ("refused-noh1", "")
@@ -365,7 +399,10 @@ def to_utc_z(token):
 def insert_header(doc, timestamp):
     """Return new text with a header block under the H1. Caller guarantees an H1 exists."""
     lines = doc.text.splitlines(keepends=True)
+    fm_end = _fm_end(lines)
     for i, line in enumerate(lines):
+        if fm_end and i <= fm_end:
+            continue
         if H1.match(line):
             block = ["\n", "**Revision:** 1\n", f"**Last modified:** {timestamp}\n"]
             # A blank line after the block, unless the source already supplies one, so the
@@ -379,7 +416,7 @@ def insert_header(doc, timestamp):
 
 def normalise_timestamp(doc):
     """Rewrite an offset timestamp to the equivalent Z instant, instant and revision preserved."""
-    head = "\n".join(doc.text.splitlines()[:HEADER_WINDOW])
+    head = _head(doc.text)
     lm = LM_BOLD.search(head) or LM_TABLE.search(head)
     if lm is None:
         return None

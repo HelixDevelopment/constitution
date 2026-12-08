@@ -20,15 +20,33 @@
 #     F6 FENCE-DASHES          `---` inside a body code fence is not a closer, and
 #                              a fenced `# x` is not an H1 (existing behaviour kept).
 #     F7 IDEMPOTENT            a second apply is byte-identical.
-#     F8 ALL-SKILLS-PARSE      every skills/*/SKILL.md frontmatter parses. Parser:
-#                              pi's own parseFrontmatter (read-only import from an
-#                              installed pi) when present, else PyYAML with the same
-#                              closing-line rule. The parser actually used is
-#                              printed. The pi variant SKIPs honestly (with a
-#                              reason) when pi is absent; the PyYAML variant SKIPs
-#                              when PyYAML is absent. Both absent = BLIND (fail).
-#     F9 PAIRED-MUTATION       a copy of the tool with `find_h1` reverted to the
-#                              frontmatter-blind version MUST fail F1 (§1.1).
+#     F8 ALL-SKILLS-PARSE      every skills/*/SKILL.md frontmatter parses, and (F8c)
+#                              so does every other tracked *.md that carries
+#                              frontmatter. Parser: pi's own parseFrontmatter
+#                              (read-only import from the NEWEST installed pi,
+#                              `sort -V`) and/or PyYAML with pi's closing rule. The
+#                              parser actually used is printed. Each variant SKIPs
+#                              honestly when its parser is absent; BOTH absent is
+#                              BLIND = FAIL (non-zero exit), proven by F8n below.
+#     F8n NEGATIVE-CONTROL     the test re-run with both parsers hidden MUST exit
+#                              non-zero and say BLIND (§11.4.201(6)/§11.4.273).
+#     F10..F20 PI-BOUNDARY     the tool's frontmatter boundary equals pi's
+#                              (BOM, `--- # end` and `----` closers, trailing spaces,
+#                              fence line inside frontmatter, body `---` hr with no
+#                              frontmatter) — judged by an oracle written at the TEXT
+#                              level from pi's own string operations, not by the
+#                              tool's line-based code. Pi's real parser is also run
+#                              over every fixture when present.
+#     F21..F24 LONG-FRONTMATTER header windows are offset by the frontmatter: a long
+#                              frontmatter never yields a duplicate table/row, and
+#                              doc_revision_bump.sh still finds the header (S2).
+#     F25 CORRUPT-FM           a table/ToC already inside frontmatter is reported
+#                              (skip-corrupt-frontmatter), never stacked (S3).
+#     F26 SCAFFOLD             doc_header_scaffold.py never puts its header inside
+#                              frontmatter (same class).
+#     F9 PAIRED-MUTATIONS      every mutant of the tool (and of doc_revision_bump.sh)
+#                              MUST be killed by the fixtures (§1.1); the mutants
+#                              include the independent reviewer's M2/M7/M8/M9.
 #
 # Usage
 #   bash tests/testing/test_backfill_frontmatter.sh [--quiet]
@@ -52,7 +70,10 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 TOOL="$REPO_ROOT/scripts/testing/backfill_md_metadata.py"
+BUMP="$REPO_ROOT/scripts/testing/doc_revision_bump.sh"
+SCAFFOLD="$REPO_ROOT/scripts/testing/doc_header_scaffold.py"
 SKILLS_ROOT="${SKILLS_ROOT:-$REPO_ROOT}"
+THIS="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 QUIET=0
 [[ "${1:-}" == "--quiet" ]] && QUIET=1
 PASS=0; FAIL=0; SKIP=0
@@ -69,231 +90,369 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Python helper: split a file into (frontmatter_text, body) with the pi rule
-# (opens with '---' line, closes at the next exact '---' line, CRLF tolerant).
+# ORACLE (pi's rule, written at the TEXT level from pi 1.8.0's extractFrontmatter string
+# operations: stripBom, newline normalisation, startsWith('---'), indexOf('\n---', 3),
+# slice(4, end)). Deliberately NOT the tool's line-based implementation, so the two can
+# disagree and the test can see it (§11.4.245 oracle independence).
 cat > "$SANDBOX/fm.py" <<'PY'
-import sys
+import re, sys
+
 def split(text):
-    lines = text.replace("\r\n", "\n").split("\n")
-    if not lines or lines[0].rstrip() != "---":
+    """(frontmatter, body) per pi's extractFrontmatter; (None, text) when none."""
+    if text.startswith("﻿"):
+        text = text[1:]
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if not text.startswith("---"):
         return None, text
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            return "\n".join(lines[1:i]), "\n".join(lines[i+1:])
-    return None, text
+    end = text.find("\n---", 3)
+    if end == -1:
+        return None, text
+    return text[4:end], text[end + 4:]
+
+def rd(path):
+    return open(path, encoding="utf-8", newline="").read()
+
 if __name__ == "__main__":
     mode, path = sys.argv[1], sys.argv[2]
-    t = open(path, encoding="utf-8", newline="").read()
-    fm, body = split(t)
+    fm, body = split(rd(path))
     if mode == "fm":
         sys.stdout.write(fm if fm is not None else "")
-    elif mode == "check":
-        # exit 0 only when: frontmatter has no table / TOC and the body has them
+    elif mode in ("check", "checkt"):
         if fm is None:
             sys.exit(3)
-        bad = ("| Field | Value |" in fm) or ("## Table of contents" in fm)
-        good = ("| Field | Value |" in body) and ("## Table of contents" in body)
-        sys.exit(0 if (not bad and good) else 1)
+        if "| Field | Value |" in fm or "## Table of contents" in fm:
+            sys.exit(1)
+        good = "| Field | Value |" in body
+        if mode == "check":
+            good = good and "## Table of contents" in body
+        sys.exit(0 if good else 1)
+    elif mode == "same":                      # same <orig> <after>: frontmatter text equal
+        fm2, _ = split(rd(sys.argv[3]))
+        sys.exit(0 if (fm is not None and fm == fm2) else 1)
+    elif mode == "hr":                        # no frontmatter; table + ToC with A and B
+        ok = (fm is None and "| Field | Value |" in body
+              and re.search(r"^- \[A\]\(#a\)$", body, re.M)
+              and re.search(r"^- \[B\]\(#b\)$", body, re.M))
+        sys.exit(0 if ok else 1)
+    elif mode == "count":                     # count <path> <literal>: print occurrences
+        print(rd(path).count(sys.argv[3]))
 PY
 
-make_repo() { # $1 = dir ; leaves cwd inside it
-    mkdir -p "$1" && cd "$1" || exit 1
+# Fixture writer: bytes-exact so BOM / CRLF / trailing spaces / long frontmatter are real.
+cat > "$SANDBOX/mkfix.py" <<'PY'
+import os, sys
+d = sys.argv[1]
+def w(name, text, crlf=False):
+    if crlf:
+        text = text.replace("\n", "\r\n")
+    with open(os.path.join(d, name), "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+AB = "\n## A\n\nx\n\n## B\n\ny\n"
+w("skill.md", "---\nname: demo\ndescription: a demo skill\nversion: 1.0.0\n\n"
+  "# --- superset fields (a YAML comment that looks like an H1) ---\n"
+  "# Optional consumer fields below\ntriggers:\n  - demo\n---\n# Demo skill\n\nIntro text.\n" + AB)
+w("plain.md", "# Plain doc\n\nintro\n" + AB)
+w("unterminated.md", "---\nname: broken\n# not a heading\n\n# Real H1\n" + AB)
+w("crlf.md", "---\nname: crlf\n# yaml comment\ndescription: d\n---\n# Crlf skill\n" + AB, crlf=True)
+w("fence.md", "---\nname: fence\n# yaml comment\n---\n# Fence doc\n\n```yaml\n---\n# not a heading\n---\n```\n" + AB)
+w("bom.md", "﻿---\nname: bom\n# yaml comment\n---\n# Bom skill\n" + AB)
+w("pclose.md", "---\nname: pc\n# yaml comment\n--- # end\n# Pc skill\n" + AB)
+w("dash4.md", "---\nname: d4\n# yaml comment\n----\n# D4 skill\n" + AB)
+w("dash4open.md", "----\nname: d4o\n# yaml comment\n---\n# D4o skill\n" + AB)
+w("trail.md", "--- \nname: tr\n# yaml comment\n--- \n# Trail skill\n" + AB)
+w("hr.md", "# Hr doc\n\nintro\n\n---\n\n## A\n\nx\n\n---\n\n## B\n\ny\n")
+w("fencefm.md", "---\nname: ff\nnotes: |\n  ```python\n  # yaml comment\n---\n# Ff skill\n" + AB)
+fill = "".join("# filler comment %d\n" % i for i in range(45))
+w("longfm.md", "---\nname: long\n" + fill + "---\n# Long skill\n" + AB)
+w("longpart.md", "---\nname: lp\n" + fill + "---\n# Longpart skill\n\n| Field | Value |\n|---|---|\n"
+  "| Revision | 2 |\n| Last modified | 2026-01-01T00:00:00Z |\n| Status | active |\n" + AB)
+w("corrupt.md", "---\nname: c\n| Field | Value |\n|---|---|\n| Revision | 1 |\n\n"
+  "## Table of contents\n\n- [A](#a)\n---\n# Corrupt skill\n" + AB)
+PY
+
+# fixture_run TOOL: fresh repo, write fixtures, apply TOOL, emit "PASS name"/"FAIL name".
+fixture_run() {
+    local tool="$1" d="$SANDBOX/run.$RANDOM.$RANDOM"
+    mkdir -p "$d/orig" && cd "$d" || return 1
     git init -q . && git config user.email t@example.invalid && git config user.name t
+    python3 "$SANDBOX/mkfix.py" "$d"
+    cp -- "$d"/*.md "$d/orig/" && ( cd "$d" && git add -A -- '*.md' && git reset -q orig 2>/dev/null; git commit -qm fixtures ) >/dev/null 2>&1
+    local dry; dry="$(python3 "$tool" --root "$d" --dry-run 2>&1)"
+    python3 "$tool" --root "$d" --apply --quiet >/dev/null 2>&1 || echo "FAIL F0 tool apply rc != 0"
+    local fm="$SANDBOX/fm.py" f
+    chk() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then echo "PASS $name"; else echo "FAIL $name"; fi; }
+    for f in skill bom pclose dash4 dash4open trail crlf fence fencefm longfm; do
+        chk "F10 pi-boundary $f: no table/ToC in frontmatter, both under body H1" python3 "$fm" check "$d/$f.md"
+        chk "F11 pi-boundary $f: frontmatter text unchanged" python3 "$fm" same "$d/orig/$f.md" "$d/$f.md"
+    done
+    chk "F1b table is first block under '# Demo skill'" \
+        bash -c "awk '/^# Demo skill/{f=1;next} f&&NF{print;exit}' '$d/skill.md' | grep -q '^| Field | Value |'"
+    chk "F3 no-frontmatter file gets table under its H1" \
+        bash -c "awk '/^# Plain doc/{f=1;next} f&&NF{print;exit}' '$d/plain.md' | grep -q '^| Field | Value |'"
+    chk "F4 unterminated opener = not frontmatter (as pi): handled" grep -q '^| Field | Value |' "$d/unterminated.md"
+    chk "F6 fenced --- / # x ignored" \
+        bash -c "awk '/^# Fence doc/{f=1;next} f&&NF{print;exit}' '$d/fence.md' | grep -q '^| Field | Value |'"
+    chk "F12 body --- hr with no frontmatter is not an opener (M2)" python3 "$fm" hr "$d/hr.md"
+    chk "F13 BOM kept after apply" bash -c "head -c3 '$d/bom.md' | od -An -tx1 | grep -q 'ef bb bf'"
+    chk "F25 corrupt frontmatter (table/ToC inside) left byte-identical" cmp -s "$d/orig/corrupt.md" "$d/corrupt.md"
+    chk "F25b corrupt frontmatter is REPORTED as skip-corrupt-frontmatter" \
+        bash -c "printf '%s' \"\$1\" | grep -q 'skip-corrupt-frontmatter'" _ "$(python3 "$tool" --root "$d" --dry-run 2>&1; echo "$dry")"
+    # long frontmatter: second apply must be a no-op (S2) and must not duplicate rows
+    ( cd "$d" && git add -A -- '*.md' && git reset -q orig 2>/dev/null; git commit -qm run1 ) >/dev/null 2>&1
+    python3 "$tool" --root "$d" --apply --quiet >/dev/null 2>&1
+    chk "F7 second apply is a no-op on every fixture (incl. 47-line frontmatter)" \
+        bash -c "cd '$d' && [ -z \"\$(git status --porcelain -- '*.md' ':!orig')\" ]"
+    chk "F21 long frontmatter: exactly ONE metadata table" bash -c "[ \"\$(python3 '$fm' count '$d/longfm.md' '| Field | Value |')\" = 1 ]"
+    chk "F22 long frontmatter + partial table: exactly ONE table" bash -c "[ \"\$(python3 '$fm' count '$d/longpart.md' '| Field | Value |')\" = 1 ]"
+    chk "F22b long frontmatter + partial table: exactly ONE Created row" bash -c "[ \"\$(python3 '$fm' count '$d/longpart.md' '| Created |')\" = 1 ]"
+    chk "F22c long frontmatter + partial table: exactly ONE Status row" bash -c "[ \"\$(python3 '$fm' count '$d/longpart.md' '| Status |')\" = 1 ]"
+    cd "$SANDBOX" || true
 }
 
-write_fixtures() { # in cwd
-    cat > skill.md <<'FX'
----
-name: demo
-description: a demo skill
-version: 1.0.0
-
-# --- superset fields (a YAML comment that looks like an H1) ---
-# Optional consumer fields below
-triggers:
-  - demo
----
-# Demo skill
-
-Intro text.
-
-## One
-
-Body.
-
-## Two
-
-Body.
-FX
-    printf '%s\n' '# Plain doc' '' 'intro' '' '## A' '' 'x' '' '## B' '' 'y' > plain.md
-    # unterminated opener: no closing --- line anywhere; a YAML-ish comment line
-    printf '%s\n' '---' 'name: broken' '# not a heading' '' '# Real H1' '' '## A' '' 'x' '' '## B' '' 'y' > unterminated.md
-    # CRLF frontmatter
-    printf '%s\r\n' '---' 'name: crlf' '# yaml comment' 'description: d' '---' '# Crlf skill' '' '## A' '' 'x' '' '## B' '' 'y' > crlf.md
-    # --- inside a code fence in the body, fenced '# x' before the real H1 is ignored
-    cat > fence.md <<'FX'
----
-name: fence
-# yaml comment
----
-# Fence doc
-
-```yaml
----
-# not a heading
----
-```
-
-## A
-
-x
-
-## B
-
-y
-FX
-    git add -A && git commit -qm fixtures
+# bump_run SCRIPT: doc_revision_bump.sh must find a header that sits below a LONG frontmatter,
+# and must ignore a decoy table row INSIDE frontmatter.
+bump_run() {
+    local script="$1" d="$SANDBOX/bump.$RANDOM.$RANDOM"
+    mkdir -p "$d/docs" || return 1
+    python3 - "$d/docs" <<'PY'
+import os, sys
+d = sys.argv[1]
+fill = "".join("# filler comment %d\n" % i for i in range(45))
+hdr = "\n| Field | Value |\n|---|---|\n| Revision | 3 |\n| Created | 2026-01-01 |\n| Last modified | 2026-01-01T00:00:00Z |\n| Status | active |\n"
+open(os.path.join(d, "long.md"), "w").write("---\nname: l\n" + fill + "---\n# Long\n" + hdr + "\n## A\n\nx\n\n## B\n\ny\n")
+open(os.path.join(d, "decoy.md"), "w").write("---\nname: dc\nnotes: |\n  | Revision | 9 |\n---\n# Decoy\n" + hdr + "\n## A\n\nx\n\n## B\n\ny\n")
+PY
+    bash "$script" --force --quiet "$d/docs/long.md" >/dev/null 2>&1
+    if grep -q '^| Revision | 4 |' "$d/docs/long.md"; then echo "PASS F23 bump finds header below 47-line frontmatter"; else echo "FAIL F23 bump finds header below 47-line frontmatter"; fi
+    bash "$script" --force --quiet "$d/docs/decoy.md" >/dev/null 2>&1
+    if grep -q '^| Revision | 4 |' "$d/docs/decoy.md" && grep -q '^  | Revision | 9 |' "$d/docs/decoy.md"; then
+        echo "PASS F24 bump ignores a decoy Revision row inside frontmatter"; else echo "FAIL F24 bump ignores a decoy Revision row inside frontmatter"; fi
 }
 
-# run_fixture TOOLPATH -> sets RES_* via exit codes; returns 0 iff F1 holds.
-f1_holds() {
-    local tool="$1" d="$SANDBOX/run.$RANDOM"
-    ( make_repo "$d" && write_fixtures && python3 "$tool" --root "$d" --apply --quiet >/dev/null 2>&1; \
-      python3 "$SANDBOX/fm.py" check "$d/skill.md" )
+# scaffold_run SCRIPT: the header must land under the body H1, not inside frontmatter.
+scaffold_run() {
+    local script="$1" d="$SANDBOX/scaf.$RANDOM.$RANDOM"
+    mkdir -p "$d/docs" && ( cd "$d" && git init -q . ) || return 1
+    python3 - "$d/docs" <<'PY'
+import os, sys
+open(os.path.join(sys.argv[1], "fm.md"), "w").write("---\nname: s\n# yaml comment\n---\n# Scaf doc\n\nintro\n")
+PY
+    python3 "$script" --root "$d" --exemptions /nonexistent/none.tsv --apply --quiet --timestamp 2026-12-08T00:00:00Z >/dev/null 2>&1
+    python3 - "$d/docs/fm.md" "$SANDBOX/fm.py" <<'PY' && echo "PASS F26 scaffold header under body H1, not in frontmatter" || echo "FAIL F26 scaffold header under body H1, not in frontmatter"
+import sys
+sys.path.insert(0, __import__("os").path.dirname(sys.argv[2]))
+import fm
+f, body = fm.split(fm.rd(sys.argv[1]))
+sys.exit(0 if (f is not None and "**Revision:**" not in f and "**Revision:** 1" in body) else 1)
+PY
 }
 
-# ---- F1/F2/F7 ---------------------------------------------------------------
-D="$SANDBOX/main"
-( make_repo "$D" && write_fixtures )
-BEFORE_FM="$(python3 "$SANDBOX/fm.py" fm "$D/skill.md" | sha256sum)"
-python3 "$TOOL" --root "$D" --apply --quiet >/dev/null 2>&1; RC1=$?
-[[ $RC1 -eq 0 ]] && ok "F0 tool apply rc 0" || bad "F0 tool apply rc $RC1"
-if python3 "$SANDBOX/fm.py" check "$D/skill.md"; then
-    ok "F1 YAML comment not taken as H1: table+TOC under body H1, none in frontmatter"
-else
-    bad "F1 table/TOC inside frontmatter or missing under body H1"
-fi
-AFTER_FM="$(python3 "$SANDBOX/fm.py" fm "$D/skill.md" | sha256sum)"
-[[ "$BEFORE_FM" == "$AFTER_FM" ]] && ok "F2 frontmatter byte-identical" || bad "F2 frontmatter changed"
-if python3 "$SANDBOX/fm.py" fm "$D/skill.md" | grep -q '^# --- superset'; then ok "F2b YAML comment preserved"; else bad "F2b YAML comment lost"; fi
-# table directly under real H1
-if awk '/^# Demo skill/{f=1;next} f&&NF{print;exit}' "$D/skill.md" | grep -q '^| Field | Value |'; then
-    ok "F1b metadata table is the first block under '# Demo skill'"
-else bad "F1b table not directly under real H1"; fi
+report_lines() { # stdin: PASS/FAIL lines
+    local line
+    while IFS= read -r line; do
+        case "$line" in
+            PASS\ *) ok "${line#PASS }" ;;
+            FAIL\ *) bad "${line#FAIL }" ;;
+        esac
+    done
+}
 
-# F3 plain file: gains table under its H1
-if awk '/^# Plain doc/{f=1;next} f&&NF{print;exit}' "$D/plain.md" | grep -q '^| Field | Value |'; then
-    ok "F3 no-frontmatter file still gets table under its H1"
-else bad "F3 no-frontmatter behaviour regressed"; fi
-
-# F4 unterminated: no crash, '# Real H1' gets the table? (not frontmatter => H1 is first '# ' line)
-if grep -q '^| Field | Value |' "$D/unterminated.md"; then ok "F4 unterminated opener handled (treated as non-frontmatter, like pi)"; else bad "F4 unterminated file got no table / crashed"; fi
-# F5 CRLF
-if python3 "$SANDBOX/fm.py" check "$D/crlf.md"; then ok "F5 CRLF frontmatter recognised"; else bad "F5 CRLF: table in frontmatter or absent"; fi
-# F6 fence
-if python3 "$SANDBOX/fm.py" check "$D/fence.md" && awk '/^# Fence doc/{f=1;next} f&&NF{print;exit}' "$D/fence.md" | grep -q '^| Field | Value |'; then
-    ok "F6 '---' and '# x' inside body code fence ignored"
-else bad "F6 fenced content mishandled"; fi
-
-# F7 idempotent
-( cd "$D" && git add -A && git commit -qm run1 >/dev/null 2>&1 )
-python3 "$TOOL" --root "$D" --apply --quiet >/dev/null 2>&1
-if [[ -z "$(cd "$D" && git status --porcelain)" ]]; then ok "F7 second apply is a no-op"; else bad "F7 tree still moving: $(cd "$D" && git status --porcelain | tr '\n' ' ')"; fi
-
-# ---- F8: every shipped skill parses ------------------------------------------
-shopt -s nullglob
-SKILL_FILES=("$SKILLS_ROOT"/skills/*/SKILL.md)
-if [[ ${#SKILL_FILES[@]} -eq 0 ]]; then
-    bad "F8 BLIND: no skills/*/SKILL.md found under $SKILLS_ROOT"
-else
-    PI_JS="${PI_FRONTMATTER_JS:-}"
+# ---- F8: every shipped skill (and every other tracked frontmatter doc) parses ----
+run_f8() {
+    local ran=0
+    shopt -s nullglob
+    local SKILL_FILES=("$SKILLS_ROOT"/skills/*/SKILL.md)
+    if [[ ${#SKILL_FILES[@]} -eq 0 ]]; then
+        bad "F8 BLIND: no skills/*/SKILL.md found under $SKILLS_ROOT"; return
+    fi
+    # every other tracked *.md that pi's rule treats as having frontmatter (T3)
+    local OTHER_FILES=() f
+    if git -C "$SKILLS_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        while IFS= read -r -d '' f; do
+            python3 - "$SKILLS_ROOT/$f" "$SANDBOX" <<'PY' && OTHER_FILES+=("$SKILLS_ROOT/$f")
+import sys
+sys.path.insert(0, sys.argv[2])
+import fm
+try:
+    t = fm.rd(sys.argv[1])
+except Exception:
+    sys.exit(1)
+sys.exit(0 if fm.split(t)[0] is not None else 1)
+PY
+        done < <(git -C "$SKILLS_ROOT" ls-files -z -- '*.md')
+    fi
+    local PI_JS="${PI_FRONTMATTER_JS:-}"
     if [[ -z "$PI_JS" ]]; then
-        for c in "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-works/pi-coding-agent/dist/utils/frontmatter.js; do PI_JS="$c"; done
+        PI_JS="$(printf '%s\n' "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-works/pi-coding-agent/dist/utils/frontmatter.js | sort -V | tail -1)"
     fi
     if [[ -n "$PI_JS" && -f "$PI_JS" ]] && command -v node >/dev/null 2>&1; then
         cat > "$SANDBOX/pi_check.mjs" <<'JS'
 import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 const { parseFrontmatter } = await import(pathToFileURL(process.argv[2]));
+const needName = process.argv[3] === "skill";
 let bad = 0;
-for (const f of process.argv.slice(3)) {
+for (const f of process.argv.slice(4)) {
   try { const { frontmatter } = parseFrontmatter(fs.readFileSync(f, "utf-8"));
-        if (!frontmatter.name) throw new Error("no name field");
+        if (needName && !frontmatter.name) throw new Error("no name field");
   } catch (e) { bad++; console.log("  parse-fail " + f + " :: " + String(e.message).split("\n")[0]); }
 }
 process.exit(bad ? 1 : 0);
 JS
+        ran=$((ran+1))
         echo "INFO  F8 parser: pi parseFrontmatter ($PI_JS)"
-        if OUT="$(node "$SANDBOX/pi_check.mjs" "$PI_JS" "${SKILL_FILES[@]}" 2>&1)"; then
+        local OUT
+        if OUT="$(node "$SANDBOX/pi_check.mjs" "$PI_JS" skill "${SKILL_FILES[@]}" 2>&1)"; then
             ok "F8a pi parseFrontmatter parses all ${#SKILL_FILES[@]} skills"
         else bad "F8a pi parseFrontmatter failures:"$'\n'"$OUT"; fi
+        if [[ ${#OTHER_FILES[@]} -gt 0 ]]; then
+            if OUT="$(node "$SANDBOX/pi_check.mjs" "$PI_JS" any "${OTHER_FILES[@]}" 2>&1)"; then
+                ok "F8c pi parseFrontmatter parses all ${#OTHER_FILES[@]} other tracked frontmatter docs"
+            else bad "F8c pi parseFrontmatter failures:"$'\n'"$OUT"; fi
+        else skip "F8c no other tracked frontmatter docs (or not a git tree)"; fi
     else
         skip "F8a pi parser: no installed pi frontmatter.js (or no node) — reason: pi absent"
     fi
     if python3 -c "import yaml" 2>/dev/null; then
-        echo "INFO  F8 parser: PyYAML safe_load"
-        PYOUT="$(python3 - "${SKILL_FILES[@]}" <<'PY'
+        ran=$((ran+1))
+        echo "INFO  F8 parser: PyYAML safe_load with pi's closing rule"
+        cat > "$SANDBOX/ycheck.py" <<'PY'
 import sys, yaml
-sys.path.insert(0, sys.argv[0] and ".")
-EOF_MARK = None
-def split(text):
-    lines = text.replace("\r\n", "\n").split("\n")
-    if not lines or lines[0].rstrip() != "---": return None
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---": return "\n".join(lines[1:i])
-    return None
+sys.path.insert(0, sys.argv[1])
+import fm
+need = sys.argv[2] == "skill"
 bad = 0
-for f in sys.argv[1:]:
+for f in sys.argv[3:]:
     try:
-        fm = split(open(f, encoding="utf-8").read())
-        if fm is None: raise ValueError("no frontmatter block")
-        d = yaml.safe_load(fm)
-        if not isinstance(d, dict) or not d.get("name"): raise ValueError("no name")
+        y, _ = fm.split(fm.rd(f))
+        if y is None: raise ValueError("no frontmatter block")
+        d = yaml.safe_load(y)
+        if need and (not isinstance(d, dict) or not d.get("name")): raise ValueError("no name")
     except Exception as e:
         bad += 1; print("  parse-fail", f, "::", str(e).splitlines()[0])
 sys.exit(1 if bad else 0)
 PY
-)" && ok "F8b PyYAML parses all ${#SKILL_FILES[@]} skills" || bad "F8b PyYAML failures:"$'\n'"$PYOUT"
+        local PYOUT
+        if PYOUT="$(python3 "$SANDBOX/ycheck.py" "$SANDBOX" skill "${SKILL_FILES[@]}" 2>&1)"; then
+            ok "F8b PyYAML parses all ${#SKILL_FILES[@]} skills"
+        else bad "F8b PyYAML failures:"$'\n'"$PYOUT"; fi
+        if [[ ${#OTHER_FILES[@]} -gt 0 ]]; then
+            if PYOUT="$(python3 "$SANDBOX/ycheck.py" "$SANDBOX" any "${OTHER_FILES[@]}" 2>&1)"; then
+                ok "F8d PyYAML parses all ${#OTHER_FILES[@]} other tracked frontmatter docs"
+            else bad "F8d PyYAML failures:"$'\n'"$PYOUT"; fi
+        fi
     else
         skip "F8b PyYAML parser — reason: PyYAML not installed"
     fi
+    if [[ $ran -eq 0 ]]; then
+        bad "F8 BLIND: neither pi's parser nor PyYAML is available — nothing parsed any skill; a zero-parser run is NOT a pass (§11.4.201(6))"
+    fi
+}
+
+if [[ -n "${FM_ONLY_F8:-}" ]]; then
+    run_f8
+    printf '\n--- summary ---\npassed: %d\nfailed: %d\nskipped: %d\n' "$PASS" "$FAIL" "$SKIP"
+    if [[ $FAIL -gt 0 ]]; then echo "RESULT: FAIL"; exit 1; fi
+    echo "RESULT: PASS"; exit 0
 fi
 
-# ---- F9: paired mutation — revert find_h1 to the frontmatter-blind version ----
-MUT="$SANDBOX/mutant.py"
-python3 - "$TOOL" "$MUT" <<'PY'
-import re, sys
-src = open(sys.argv[1], encoding="utf-8").read()
-blind = '''def find_h1(lines):
-    mask = fenced_mask(lines)
-    for i, line in enumerate(lines):
-        if mask[i]:
-            continue
-        m = H1_RE.match(line)
-        if m:
-            return i, m.group(1)
-    return None, None
-'''
-# replace the whole find_h1 definition; also neutralise frontmatter masking
-new, n = re.subn(r"def find_h1\(lines\):.*?\n    return None, None\n", blind, src, count=1, flags=re.S)
-assert n == 1, "find_h1 not found"
-open(sys.argv[2], "w", encoding="utf-8").write(new)
-PY
-if grep -q "frontmatter_end" "$MUT" 2>/dev/null && grep -q "def find_h1" "$MUT"; then
-    # the fix lives in fenced_mask/frontmatter_end; the mutant must also drop it
-    python3 - "$MUT" <<'PY'
-import re, sys
-p = sys.argv[1]; s = open(p, encoding="utf-8").read()
-s = re.sub(r"(def frontmatter_end\(lines\):\n).*?(\n\n\ndef )", r"\1    return 0\2", s, count=1, flags=re.S)
-open(p, "w", encoding="utf-8").write(s)
-PY
-fi
-if f1_holds "$MUT" >/dev/null 2>&1; then
-    bad "F9 mutation SURVIVED: frontmatter-blind tool still satisfies F1 (test is decorative)"
+# ---- fixtures through the real tool ------------------------------------------
+report_lines < <(fixture_run "$TOOL")
+report_lines < <(bump_run "$BUMP")
+report_lines < <(scaffold_run "$SCAFFOLD")
+
+# pi's REAL parser over every fixture, before vs after (when pi is present)
+PI_JS2="${PI_FRONTMATTER_JS:-$(printf '%s\n' "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-works/pi-coding-agent/dist/utils/frontmatter.js | sort -V | tail -1)}"
+if [[ -f "$PI_JS2" ]] && command -v node >/dev/null 2>&1; then
+    cat > "$SANDBOX/pi_cmp.mjs" <<'JS'
+import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+const { parseFrontmatter } = await import(pathToFileURL(process.argv[2]));
+let bad = 0;
+for (const n of ["skill","bom","pclose","dash4","dash4open","trail","crlf","fence","fencefm","longfm"]) {
+  try {
+    const a = parseFrontmatter(fs.readFileSync(process.argv[3] + "/" + n + ".md", "utf-8")).frontmatter;
+    const b = parseFrontmatter(fs.readFileSync(process.argv[4] + "/" + n + ".md", "utf-8")).frontmatter;
+    if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error("frontmatter changed");
+  } catch (e) { bad++; console.log("  " + n + " :: " + String(e.message).split("\n")[0]); }
+}
+process.exit(bad ? 1 : 0);
+JS
+    PIDIR="$SANDBOX/pirun"; mkdir -p "$PIDIR/orig" && ( cd "$PIDIR" && git init -q . && python3 "$SANDBOX/mkfix.py" "$PIDIR" && cp -- ./*.md orig/ && git add -A -- '*.md' >/dev/null 2>&1; git -c user.email=t@e.i -c user.name=t commit -qm f >/dev/null 2>&1 )
+    python3 "$TOOL" --root "$PIDIR" --apply --quiet >/dev/null 2>&1
+    if OUT="$(node "$SANDBOX/pi_cmp.mjs" "$PI_JS2" "$PIDIR/orig" "$PIDIR" 2>&1)"; then
+        ok "F14 pi's REAL parser: parsed frontmatter identical before/after on every fixture"
+    else bad "F14 pi's real parser disagrees:"$'\n'"$OUT"; fi
 else
-    ok "F9 mutation killed: frontmatter-blind tool violates F1"
+    skip "F14 pi real parser over fixtures — reason: pi/node absent (oracle fm.py still ran)"
 fi
-if f1_holds "$TOOL" >/dev/null 2>&1; then ok "F9b golden: real tool satisfies F1 in a fresh repo"; else bad "F9b real tool fails F1 in a fresh repo"; fi
+
+run_f8
+
+# ---- F8n: negative control of the test itself: both parsers hidden => BLIND ---
+mkdir -p "$SANDBOX/noyaml"
+printf 'raise ImportError("hidden for the F8 negative control")\n' > "$SANDBOX/noyaml/yaml.py"
+NEG_OUT="$(FM_ONLY_F8=1 PI_FRONTMATTER_JS=/nonexistent/frontmatter.js PYTHONPATH="$SANDBOX/noyaml" bash "$THIS" --quiet 2>&1)"; NEG_RC=$?
+if [[ $NEG_RC -ne 0 && "$NEG_OUT" == *BLIND* ]]; then
+    ok "F8n negative control: with both parsers hidden the test exits non-zero and says BLIND"
+else
+    bad "F8n negative control: both parsers hidden but rc=$NEG_RC and no BLIND (a zero-parser run passed)"
+fi
+
+# ---- F9: paired mutations (§1.1) ----------------------------------------------
+mutate() { # mutate SRC OUT OLD NEW [all]
+    python3 - "$@" <<'PY'
+import sys
+src, out, old, new = sys.argv[1:5]
+s = open(src, encoding="utf-8").read()
+if old not in s:
+    sys.stderr.write("MUTANT PATTERN NOT FOUND: %r\n" % old); sys.exit(3)
+s = s.replace(old, new) if len(sys.argv) > 5 else s.replace(old, new, 1)
+open(out, "w", encoding="utf-8").write(s)
+PY
+}
+kill_tool_mutant() { # name old new [all]
+    local name="$1" old="$2" new="$3" mode="${4:-}" m="$SANDBOX/mut_$RANDOM.py" out
+    if ! mutate "$TOOL" "$m" "$old" "$new" $mode 2>"$SANDBOX/mut.err"; then
+        bad "F9 $name: mutant could not be built ($(cat "$SANDBOX/mut.err"))"; return
+    fi
+    out="$(fixture_run "$m" 2>&1)"
+    if grep -q '^FAIL' <<<"$out"; then ok "F9 mutant killed: $name"; else bad "F9 mutant SURVIVED: $name (fixtures are decorative for it)"; fi
+}
+kill_tool_mutant "M2 no line-0 opener check (first --- anywhere opens)" '    if not first.startswith("---"):
+        return 0
+' '    pass
+'
+kill_tool_mutant "M6 exact opener (rstrip == ---), no pi prefix opener" 'if not first.startswith("---"):' 'if first.rstrip() != "---":'
+kill_tool_mutant "M7 exact closer (rstrip == ---), no pi prefix closer" 'if lines[i].startswith("---"):' 'if lines[i].rstrip() == "---":'
+kill_tool_mutant "M9 BOM not stripped before the opener test" 'lines[0][1:] if' 'lines[0] if'
+kill_tool_mutant "M3 unterminated opener masks the whole file" '            return i
+    return 0
+' '            return i
+    return len(lines) - 1
+'
+kill_tool_mutant "M5 frontmatter not masked at all" 'if idx <= fm_end and fm_end:' 'if False:'
+kill_tool_mutant "M8 fence lines inside frontmatter toggle the fence state" '            mask.append(True)
+            continue
+' '            mask.append(True)
+            if FENCE_RE.match(line):
+                inside = not inside
+            continue
+'
+kill_tool_mutant "S2 header window NOT offset by frontmatter" 'limit = header_limit(lines)' 'limit = min(len(lines), HEADER_WINDOW)' all
+kill_tool_mutant "S3 no detection of a table/ToC already inside frontmatter" 'if corrupt_frontmatter(lines):' 'if False:'
+
+BM="$SANDBOX/bump_mut.sh"
+if mutate "$BUMP" "$BM" '-v off="$fm_end"' '-v off=0' 2>/dev/null; then
+    if grep -q '^FAIL' <<<"$(bump_run "$BM")"; then ok "F9 mutant killed: bump window not offset by frontmatter"; else bad "F9 mutant SURVIVED: bump window not offset"; fi
+else bad "F9 bump mutant (offset) could not be built"; fi
+if mutate "$BUMP" "$BM" 'NR <= off { next }' '' 2>/dev/null; then
+    if grep -q '^FAIL' <<<"$(bump_run "$BM")"; then ok "F9 mutant killed: bump reads header rows inside frontmatter"; else bad "F9 mutant SURVIVED: bump reads frontmatter rows"; fi
+else bad "F9 bump mutant (frontmatter rows) could not be built"; fi
+SM="$SANDBOX/scaffold_mut.py"
+if mutate "$SCAFFOLD" "$SM" 'if fm_end and i <= fm_end:' 'if False:' 2>/dev/null; then
+    if grep -q '^FAIL' <<<"$(scaffold_run "$SM")"; then ok "F9 mutant killed: scaffold ignores frontmatter"; else bad "F9 mutant SURVIVED: scaffold ignores frontmatter"; fi
+else bad "F9 scaffold mutant could not be built"; fi
 
 printf '\n--- summary ---\npassed: %d\nfailed: %d\nskipped: %d\n' "$PASS" "$FAIL" "$SKIP"
 if [[ $FAIL -gt 0 ]]; then echo "RESULT: FAIL"; exit 1; fi

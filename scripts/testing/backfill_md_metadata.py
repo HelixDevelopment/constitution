@@ -64,13 +64,18 @@
 #   document still in the repository and still referenced is active. A document
 #   whose head already carries `**Status:** <value>` keeps that value.
 #
-#   DECISION — YAML FRONTMATTER IS NOT BODY (fix of 2026-12-08). A document that
-#   opens with a `---` line and has a later exact `---` line carries frontmatter
-#   (pi's parseFrontmatter rule; CRLF tolerated; an UNTERMINATED opener is not
-#   frontmatter). Its lines are masked like fenced code: no H1, table, ToC or
-#   heading is detected inside. Defect repaired: a YAML `# comment` was taken as
-#   the H1 and the table + ToC were inserted inside the frontmatter, which broke 7
-#   skills for pi (commit 318e1ec5). Test: tests/testing/test_backfill_frontmatter.sh.
+#   DECISION — YAML FRONTMATTER IS NOT BODY (fix of 2026-12-08, round 2). The
+#   boundary is EXACTLY pi 1.8.0's extractFrontmatter: one BOM stripped, the text
+#   opens when it STARTS WITH `---` (so `----` / `--- x` open), it closes at the
+#   first later line that STARTS WITH `---` (prefix match: `--- # end`, `----`), and
+#   an UNTERMINATED opener is not frontmatter. Its lines are masked like fenced
+#   code: no H1, table, ToC or heading is detected inside. The header window
+#   (HEADER_WINDOW) is counted from the first body line, not from line 0, so a long
+#   frontmatter cannot push the table out of view (duplicate table / row). A table
+#   or ToC already INSIDE frontmatter is reported as `skip-corrupt-frontmatter` and
+#   never stacked on. Defect repaired: a YAML `# comment` was taken as the H1 and
+#   the table + ToC were inserted inside the frontmatter, which broke 7 skills for
+#   pi (commit 318e1ec5). Test: tests/testing/test_backfill_frontmatter.sh.
 #
 #   DECISION — NO H1 MEANS NO TABLE, REPORTED NOT GUESSED. The canon places the
 #   table "immediately after the document's H1 title". A fragment with no H1 has
@@ -250,21 +255,55 @@ def slug(text):
 
 
 def frontmatter_end(lines):
-    """Index of the closing `---` line of a leading YAML frontmatter block, or 0.
+    """Index of the closing line of a leading YAML frontmatter block, or 0.
 
-    Same rule as pi's parseFrontmatter: line 0 is exactly `---` (CRLF tolerated)
-    and a later line is exactly `---`. Returns 0 when there is no frontmatter or
-    it is UNTERMINATED (no closing line = not frontmatter, as in pi).
-    Why this exists: a YAML `# comment` inside frontmatter matched the H1 pattern,
-    so the §11.4.61 table + ToC were inserted INSIDE the frontmatter (commit
-    318e1ec5 broke 7 skills that way); frontmatter lines are never body content.
+    EXACTLY pi 1.8.0's extractFrontmatter rule, line-wise (verified against its
+    source, dist/utils/frontmatter.js): strip one leading BOM; the text has
+    frontmatter when it STARTS WITH `---` (so `----` or `--- x` open it); the block
+    closes at the first later line that STARTS WITH `---` (`indexOf("\\n---", 3)`,
+    a prefix match: `--- # end` and `----` close it too). No closing line = not
+    frontmatter, return 0. Newlines are already normalised by the universal-newline
+    read in process(). A different rule here re-creates the defect this fixes: a YAML
+    `# comment` taken as the H1 and the table inserted INSIDE pi's frontmatter
+    (commit 318e1ec5 broke 7 skills that way). Test: test_backfill_frontmatter.sh.
     """
-    if not lines or lines[0].rstrip("\r\n").rstrip() != "---":
+    if not lines:
+        return 0
+    first = lines[0][1:] if lines[0].startswith("\ufeff") else lines[0]
+    if not first.startswith("---"):
         return 0
     for i in range(1, len(lines)):
-        if lines[i].rstrip("\r\n").rstrip() == "---":
+        if lines[i].startswith("---"):
             return i
     return 0
+
+
+def header_limit(lines):
+    """End (exclusive) of the header window: HEADER_WINDOW lines BELOW the frontmatter.
+
+    The window is relative to where the body starts, not absolute: with a 49-line
+    frontmatter an absolute window of 40 never sees the table under the body H1, so
+    the next run inserted a second table or a duplicate row.
+    """
+    fm_end = frontmatter_end(lines)
+    start = fm_end + 1 if fm_end else 0
+    return min(len(lines), start + HEADER_WINDOW)
+
+
+def corrupt_frontmatter(lines):
+    """True when a §11.4.61 table or ToC already sits INSIDE the frontmatter.
+
+    That is the damage state of commit 318e1ec5. Stacking a second table under the
+    body H1 would hide it, so such a file is reported and left alone.
+    """
+    fm_end = frontmatter_end(lines)
+    if not fm_end:
+        return False
+    for line in lines[1:fm_end]:
+        text = line.strip()
+        if text == "| Field | Value |" or text.lower() == TOC_HEADING.lower():
+            return True
+    return False
 
 
 def fenced_mask(lines):
@@ -310,7 +349,7 @@ def find_table(lines):
     complete tables was the defect this docstring records: it made the tool insert
     a duplicate, which the structural audit caught on 266 files.
     """
-    limit = min(len(lines), HEADER_WINDOW)
+    limit = header_limit(lines)
     mask = fenced_mask(lines)
     for i in range(limit - 2):
         if mask[i] or lines[i].strip() != "| Field | Value |":
@@ -435,7 +474,7 @@ def find_bold_header(lines, h1_idx, start_after=None):
     CONTENT a few lines below its own header. Absorbing beyond the document's own
     run would delete documented content.
     """
-    limit = min(len(lines), HEADER_WINDOW)
+    limit = header_limit(lines)
     begin = (h1_idx + 1) if start_after is None else max(start_after, h1_idx + 1)
     first = None
     for i in range(begin, limit):
@@ -540,6 +579,9 @@ def process(root, rel, dates):
         return "skip-unreadable", None, str(exc)
 
     lines = text.splitlines(keepends=True)
+
+    if corrupt_frontmatter(lines):
+        return "skip-corrupt-frontmatter", None, ""
 
     h1_idx, _ = find_h1(lines)
     if h1_idx is None:

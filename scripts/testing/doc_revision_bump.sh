@@ -132,7 +132,8 @@ QUIET=0
 WINDOW="${DOC_REVISION_BUMP_WINDOW:-5}"
 # The header sits immediately under (or near) the H1. A 40-line window is deliberately generous
 # — measured: the first Revision line is at line 6 at worst across all 277 documents — while
-# still refusing to bump a `**Revision:**` line quoted in the BODY of a long report.
+# still refusing to bump a `**Revision:**` line quoted in the BODY of a long report. The window
+# starts BELOW a leading YAML frontmatter block (see the fm_end scan in the bump function).
 HEADER_WINDOW=40
 
 say()   { [ "$QUIET" -eq 1 ] || printf 'doc_revision_bump: %s\n' "$*"; }
@@ -314,9 +315,21 @@ bump_one() {
     # --- pass 1: locate the two header lines inside the window -------------------------------
     # A table row is matched only when it has exactly two pipes, so a wider table whose first
     # cell happens to read "Revision" is not mistaken for the header row.
+    # The window is counted from the first BODY line: a document that opens with YAML frontmatter
+    # (pi's rule: starts with `---`, closes at the first later line starting with `---`, one BOM
+    # stripped) has its header below it, and an absolute window would never reach a header under a
+    # long frontmatter. Frontmatter lines are never header lines.
+    local fm_end
+    fm_end="$(awk '
+        NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---/) exit }
+        NR > 1 && /^---/ { print NR; found = 1; exit }
+        END { if (!found) print 0 }
+    ' "$target" 2>/dev/null)" || fm_end=0
+    case "${fm_end:-x}" in ''|*[!0-9]*) fm_end=0 ;; esac
     local scan
-    scan="$(awk -v win="$HEADER_WINDOW" '
-        NR > win { next }
+    scan="$(awk -v win="$HEADER_WINDOW" -v off="$fm_end" '
+        NR <= off { next }
+        NR > off + win { next }
         {
             line = $0
             sub(/\r$/, "", line)
