@@ -1,0 +1,4 @@
+$ RENDERER_UNDER_TEST=scripts/upstream_forks/render_register_absent.py python3 -I scripts/upstream_forks/tests/test_render_register.py
+setup: cannot load the renderer scripts/upstream_forks/render_register_absent.py: FileNotFoundError
+SUMMARY: 0 passed, 1 failed
+exit=2
