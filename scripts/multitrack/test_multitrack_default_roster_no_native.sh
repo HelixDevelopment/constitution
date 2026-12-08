@@ -60,6 +60,24 @@ if [ "$RED_MODE" = 0 ]; then
   { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - name: claude3\n    kind: native\n  - name: omega\n    kind: provider\n'; } > "$WORK/cfg_nk.yaml"
   d=$(CFG="$WORK/cfg_nk.yaml" list "$ORCH")
   [ "$d" = "claude3 omega " ] && ok "config name/kind form honoured exactly" || bad "config name/kind form gave: '$d'"
+  # m-3 (round 2): every accepted spelling parses to the same roster; an unaccepted one is rejected LOUDLY on stderr
+  list_err() {  # $1 orch, $2 cfg ; prints roster on stdout, stderr to $WORK/err.txt
+    env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$2" MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" \
+        bash "$1" aliases 2>"$WORK/err.txt" | awk 'NR>1{print $1}' | sort | tr '\n' ' '
+  }
+  for form in 'yaml mapping|  - claude2: native\n  - zeta: provider' 'quoted|  - "claude2:native"\n  - '"'"'zeta:provider'"'"'' 'upper-case kind|  - claude2:Native\n  - zeta:PROVIDER'; do
+    nm=${form%%|*}; { cat "$WORK/cfg.yaml"; printf 'aliases:\n'"${form#*|}"'\n'; } > "$WORK/cfg_form.yaml"
+    d=$(list_err "$ORCH" "$WORK/cfg_form.yaml"); [ "$d" = "claude2 zeta " ] && ok "config form '$nm' parsed exactly" || bad "config form '$nm' gave: '$d'"
+  done
+  { cat "$WORK/cfg.yaml"; printf 'aliases: [claude2:native, zeta:provider]\n'; } > "$WORK/cfg_flow.yaml"
+  d=$(list_err "$ORCH" "$WORK/cfg_flow.yaml"); [ "$d" = "claude2 zeta " ] && ok "config flow-list form parsed exactly" || bad "config flow-list gave: '$d'"
+  { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - claude2:weird\n  - zeta:provider\n'; } > "$WORK/cfg_weird.yaml"
+  d=$(list_err "$ORCH" "$WORK/cfg_weird.yaml")
+  [ "$d" = "zeta " ] && grep -q "rejected" "$WORK/err.txt" && ok "OM2: an unknown kind is REJECTED (not coerced) and reported on stderr" || bad "OM2: unknown kind gave '$d' / stderr: $(head -c 200 "$WORK/err.txt")"
+  sed 's/ || (k!="native" \&\& k!="provider")//' "$ORCH" > "$WORK/mut_om2.sh"
+  cmp -s "$ORCH" "$WORK/mut_om2.sh" && bad "OM2 mutation did not apply (blind)" || { dm=$(list_err "$WORK/mut_om2.sh" "$WORK/cfg_weird.yaml"); [ "$dm" != "zeta " ] && ok "OM2 (any kind accepted) detected" || bad "OM2 survived"; }
+  sed 's/^            if (line ~ \/\^\[ \\t\]\*-\[ \\t\]\*\/ \&\& line !~ .*$/            if (0) {/' "$ORCH" > "$WORK/mut_om3.sh"
+  cmp -s "$ORCH" "$WORK/mut_om3.sh" && bad "OM3 mutation did not apply (blind)" || { dm=$(list_err "$WORK/mut_om3.sh" "$WORK/cfg_scalar.yaml"); [ "$dm" != "claude2 zeta " ] && ok "OM3 (scalar-entry handler disabled) detected" || bad "OM3 survived"; }
   # M11: ignore the config block
   sed 's/fromcfg=$(_roster_from_config)/fromcfg=""/' "$ORCH" > "$WORK/mut_cfg.sh"
   cmp -s "$ORCH" "$WORK/mut_cfg.sh" && bad "M11 mutation did not apply (blind)" || { dm=$(CFG="$WORK/cfg_scalar.yaml" list "$WORK/mut_cfg.sh"); [ "$dm" != "claude2 zeta " ] && ok "M11 (config aliases ignored) detected" || bad "M11 survived"; }

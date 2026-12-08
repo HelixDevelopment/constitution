@@ -418,7 +418,7 @@ run_iteration() {
     bash "$ORCH" status >/dev/null 2>"$WORK/sib_status_${_iter}.err" || _sib_ok=0
     bash "$ORCH" unbind --track track-1 >/dev/null 2>"$WORK/sib_unbind_${_iter}.err" || _sib_ok=0
     bash "$ORCH" reap >/dev/null 2>"$WORK/sib_reap_${_iter}.err" || _sib_ok=0
-    unset MT_SCRIPTS_DIR MT_REPO_ROOT MT_CONFIG_DIR MT_CONFIG MT_ALIAS_DIR MT_HOST
+    unset MT_SCRIPTS_DIR MT_REPO_ROOT MT_CONFIG_DIR MT_CONFIG MT_ALIAS_DIR MT_HOST MT_ALIAS_ROSTER
     if [ "$_sib_ok" = "1" ]; then
         pass "GREEN(g): sibling subcommands (bind/heartbeat/fallback/status/unbind/reap) all still exit 0 -- no collateral regression" "$_sib/aliasdir"
         echo "GREEN_g_siblings_ok=yes" >> "$_norm"

@@ -273,21 +273,42 @@ _all_tracks() {
 # Emits "name:kind" lines. NAMES ONLY (§11.4.10). Tolerant of absence.
 _roster_from_config() {
     [ -n "${ORCH_CFG:-}" ] && [ -r "$ORCH_CFG" ] || return 1
+    # Accepted spellings of an `aliases:` entry (every other spelling is REJECTED LOUDLY on stderr, never silently ignored):
+    #   - name:kind | - name: kind | - "name:kind" | - 'name:kind'      (kind case-insensitive; native|provider only)
+    #   - name: N / kind: K  (block form, also `- name: N, kind: K`)
+    #   aliases: [name:kind, name2:kind2]                               (flow sequence)
+    # A kind other than native|provider (e.g. `claude2:weird`) is rejected, not coerced.
     awk '
-        /^[a-zA-Z0-9_]+:/ { inblk = ($1=="aliases:") ? 1 : 0 }
-        inblk==1 && /^[ \t]*-[ \t]+[A-Za-z0-9._-]+:(native|provider)[ \t]*(#.*)?$/ {
-            # scalar form `- name:kind` (the form the guide and manual show); previously silently ignored
-            t=$2; sub(/[ \t#].*$/,"",t); print t; next
+        function emit(tok,   n,k,p) {
+            gsub(/["\047 \t]/,"",tok)
+            p=index(tok,":")
+            if (p<2) { print "orchestrator: config aliases entry rejected (no name:kind): " tok > "/dev/stderr"; return }
+            n=substr(tok,1,p-1); k=tolower(substr(tok,p+1))
+            if (n !~ /^[A-Za-z0-9._-]+$/ || (k!="native" && k!="provider")) { print "orchestrator: config aliases entry rejected (name/kind not valid, kind must be native|provider): " tok > "/dev/stderr"; return }
+            print n ":" k
+        }
+        /^[a-zA-Z0-9_]+:/ {
+            inblk = ($1=="aliases:") ? 1 : 0
+            if (inblk==1 && match($0,/\[[^]]*\]/)) {   # flow sequence on the header line
+                f=substr($0,RSTART+1,RLENGTH-2); m=split(f,parts,","); for(j=1;j<=m;j++) if (parts[j] ~ /[^ \t]/) emit(parts[j])
+                inblk=0
+            }
+            next
         }
         inblk==1 {
+            line=$0; sub(/[ \t]*#.*$/,"",line)
+            if (line ~ /^[ \t]*$/) next
+            if (line ~ /^[ \t]*-[ \t]*/ && line !~ /(^|[ \t,{-])(name|kind):/) {
+                sub(/^[ \t]*-[ \t]*/,"",line); emit(line); next
+            }
             if ($1=="-" || $1=="name:") {
                 for(i=1;i<=NF;i++){ if($i=="name:"){ n=$(i+1) } if($i=="kind:"){ k=$(i+1) } }
             }
             if (match($0, /name:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); n=a[1] }
             if (match($0, /kind:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); k=a[1] }
-            if (n!="" && $0 ~ /kind:/) { print n ":" (k==""?"provider":k); n=""; k="" }
+            if (n!="" && $0 ~ /kind:/) { emit(n ":" (k==""?"provider":k)); n=""; k="" }
         }
-    ' "$ORCH_CFG" 2>/dev/null
+    ' "$ORCH_CFG"
 }
 
 # Resolve the alias roster -> ROSTER (space-separated "name:kind"). §11.4.10.

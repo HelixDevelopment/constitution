@@ -343,7 +343,7 @@ run_iteration() {
     bash "$ORCH" unbind --track track-1 >/dev/null 2>"$WORK/sib_unbind_${_iter}.err" || _sib_ok=0
     bash "$ORCH" reap >/dev/null 2>"$WORK/sib_reap_${_iter}.err" || _sib_ok=0
     _sib_bindbytes=$(wc -c < "$_sib/aliasdir/bindings.snapshot" 2>/dev/null | tr -d ' ')
-    unset MT_REPO_ROOT MT_CONFIG_DIR MT_CONFIG MT_ALIAS_DIR MT_HOST
+    unset MT_REPO_ROOT MT_CONFIG_DIR MT_CONFIG MT_ALIAS_DIR MT_HOST MT_ALIAS_ROSTER
     if [ "$_sib_ok" = "1" ] && [ "${_sib_bindbytes:-1}" = "0" ]; then
         pass "GREEN: sibling subcommands (bind/heartbeat/fallback/status/unbind/reap) all still exit 0 and correctly leave bindings empty after the unbind" "$_sib/aliasdir/bindings.snapshot"
         echo "GREEN_siblings_ok=yes" >> "$_norm"

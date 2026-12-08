@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T20:00:00Z |
+| Last modified | 2026-12-07T21:15:00Z |
 | Status | active |
 **Status summary:** Reference manual for `scripts/multitrack/`: the alias→track→worktree→device mental model, the per-host config schema, the native-alias-first priority rule with per-class cooldowns, the registry files, and the exit codes.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.181, §11.4.182, §11.4.187, §11.4.192, §11.4.196, §11.4.198, §11.4.290. The scripts govern where this manual and they disagree.
@@ -158,6 +158,8 @@ The `MT_REPO_ROOT` default is the single most common tripwire: run a script dire
 ### Native-first, by construction
 
 The roster carries a `kind` tag per alias (`native` or `provider`). Selection **partitions by kind**: every operational native alias is considered before any provider alias, regardless of the order they appear in the file. The built-in default roster contains providers only (operator decision D20: native `claude1..5` are never used by default; set `MT_ALLOW_NATIVE_CLAUDE_ALIASES=1`, exactly `1`, to add `claude1..claude4` first). With natives in the roster, the guarantee does not depend on that ordering — it depends on the partition.
+
+Accepted `aliases:` spellings (kind is case-insensitive and must be `native` or `provider`): `- name:kind`, `- name: kind`, `- "name:kind"`, the block form (`- name: N` + `kind: K`), and a flow list `aliases: [name:kind, name2:kind2]`. Any other entry (an unknown kind such as `claude2:weird`, a missing kind) is rejected on stderr with `orchestrator: config aliases entry rejected ...` and is NOT added to the roster; nothing is ignored silently.
 
 Built-in default roster (used only when neither `MT_ALIAS_ROSTER` nor a config `aliases:` block exists):
 
