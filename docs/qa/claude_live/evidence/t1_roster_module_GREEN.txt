@@ -57,6 +57,7 @@ PASS: D20 opt-in value 1\  does not enable natives
 PASS: D20 opt-in value 11 does not enable natives
 PASS: D20 opt-in value 0 does not enable natives
 PASS: D20 opt-in exactly 1 keeps every alias
+PASS: D20 filter keeps a final record without a trailing newline
 PASS: mutant OR1 header aliases : no longer recognised killed by 'Q8 OR1 header with a space before the colon' (rc=4 got='' err=)
 PASS: mutant OR2 alias-name character check dropped killed by 'Q5 OR2 invalid name characters' (rc=0 got='clau de2:native zeta:provider ' err=)
 PASS: mutant OR3 continuation key accepted at the dash indent killed by 'Q6 OR3 kind continuation at the dash indent' (rc=0 got='claude3:native ' err=)
@@ -69,10 +70,10 @@ PASS: mutant OM6 mapping entry without kind accepted killed by 'P4 block entry w
 PASS: mutant OM7 empty block accepted killed by 'empty block' (rc=0 got='' err=)
 PASS: mutant OM9 tabs accepted killed by 'P12 tab indentation' (rc=3 got='' err=roster: config aliases block rejected (line 10): not a sequence item or a name/kind continuation: - claude2:native )
 PASS: mutant OM10 nested aliases key ignored killed by 'P13 aliases nested under another key' (rc=4 got='' err=)
-PASS: mutant QK quoted or explicit-key aliases ignored killed by 'Q1 quoted key double' (rc=1 got='' err=awk: /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/rmod.WdLUcW/mut.awk:60:         \047aliases\047)[ \t]*:/|if (0 && line ~ )
+PASS: mutant QK quoted or explicit-key aliases ignored killed by 'Q1 quoted key double' (rc=1 got='' err=awk: /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/rmod.QQ2RVO/mut.awk:60:         \047aliases\047)[ \t]*:/|if (0 && line ~ )
 PASS: mutant BOM byte-order mark skipped silently killed by 'Q3 UTF-8 BOM before aliases' (rc=0 got='claude2:native zeta:provider ' err=)
 PASS: mutant NK no-key result reported as an empty roster killed by 'no aliases key at all' (rc=0 got='' err=)
 PASS: mutant EB env bare name accepted killed by 'E1 bare name' (rc=3 got='' err=roster: MT_ALIAS_ROSTER rejected (line 1): entry is not name:kind: claude2 )
 PASS: mutant EZ env blank accepted killed by 'E5 blank value' (rc=0 got='' err=)
 PASS: identity control: an unmutated copy passes all 47 cases
-RESULT: pass=77 fail=0 cases=47
+RESULT: pass=78 fail=0 cases=47

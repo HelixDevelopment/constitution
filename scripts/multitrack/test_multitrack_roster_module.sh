@@ -151,6 +151,9 @@ done
 got=$(MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 bash -c "$(declare -f d20); LIB='$LIB' WORK='$WORK' d20" | tr '\n\t' ' :')
 [ "$got" = "claude1:native claude5:provider claude6:native deepseek:provider " ] && ok "D20 opt-in exactly 1 keeps every alias" || bad "opt-in 1 gave '$got'"
 
+got=$(printf 'zeta\tprovider' | env -u MT_ALLOW_NATIVE_CLAUDE_ALIASES bash -c ". '$LIB/roster.sh'; mt_roster_d20_filter" | tr '\n\t' ' :')
+[ "$got" = "zeta:provider " ] && ok "D20 filter keeps a final record without a trailing newline" || bad "D20 filter dropped an unterminated last record: '$got'"
+
 # --- mutants: each must die by ITS pinning case (the case named in the table), measured on a mutated copy ----------------
 mutate() {  # $1 old $2 new $3 out -> rc 0 when applied exactly once
     python3 -I -c 'import sys,pathlib; s=pathlib.Path(sys.argv[1]).read_text(); o,n=sys.argv[2],sys.argv[3]

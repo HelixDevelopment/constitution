@@ -51,7 +51,7 @@ mt_roster_is_d20_name() {
 }
 
 mt_roster_d20_filter() {
-    while IFS='	' read -r _mr_n _mr_k; do
+    while IFS='	' read -r _mr_n _mr_k || [ -n "$_mr_n" ]; do
         [ -n "$_mr_n" ] || continue
         if mt_roster_is_d20_name "$_mr_n" && [ "${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" != "1" ]; then
             echo "roster: D20: alias $_mr_n dropped (operator decision D20; set MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 to use it)" >&2

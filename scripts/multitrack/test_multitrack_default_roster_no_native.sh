@@ -31,7 +31,7 @@ Y
 list() {  # $1 orch ; rest = env assignments
     _o=$1; shift
     env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES "$@" MT_SCRIPTS_DIR="$DIR" MT_CONFIG="${CFG:-$WORK/cfg.yaml}" \
-        MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" bash "$_o" aliases 2>&1 | awk 'NR>1{print $1}' | sort | tr '\n' ' '
+        MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" bash "$_o" aliases 2>/dev/null | awk 'NR>1{print $1}' | sort | tr '\n' ' '
 }
 natives_in() { for n in claude1 claude2 claude3 claude4 claude5; do case " $1" in *" $n "*) printf '%s ' "$n";; esac; done; }
 
@@ -51,20 +51,34 @@ if [ "$RED_MODE" = 0 ]; then
     d=$(list "$ORCH" "MT_ALLOW_NATIVE_CLAUDE_ALIASES=$v")
     [ -z "$(natives_in "$d")" ] && ok "opt-in value $(printf %q "$v") does NOT enable natives" || bad "opt-in value $(printf %q "$v") enabled natives"
   done
+  # D20 filter (T2, OD-3 conservative reading): an explicit roster naming claude1..5 is filtered unless the opt-in is
+  # exactly 1, and the drop is named on stderr.  (Replaces the round-4 assertion "explicit MT_ALIAS_ROSTER is operator data
+  # and honoured", which pinned the NEW-3 bypass.)
   d=$(list "$ORCH" "MT_ALIAS_ROSTER=claude2:native,deepseek:provider")
-  case " $d" in *" claude2 "*) ok "explicit MT_ALIAS_ROSTER is operator data and honoured" ;; *) bad "explicit roster not honoured: $d" ;; esac
+  [ "$d" = "deepseek " ] && ok "explicit MT_ALIAS_ROSTER naming claude2 without the opt-in: claude2 dropped, deepseek kept" || bad "explicit roster without opt-in gave: '$d'"
+  e=$(env -u MT_ALLOW_NATIVE_CLAUDE_ALIASES MT_ALIAS_ROSTER=claude2:native,deepseek:provider MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$WORK/cfg.yaml" MT_ALIAS_DIR="$WORK/ad.e" bash "$ORCH" aliases 2>&1 >/dev/null)
+  case "$e" in *"D20: alias claude2 dropped"*) ok "the D20 drop is named on stderr" ;; *) bad "D20 drop not named on stderr: '$e'" ;; esac
+  d=$(list "$ORCH" "MT_ALIAS_ROSTER=claude2:native,deepseek:provider" MT_ALLOW_NATIVE_CLAUDE_ALIASES=1)
+  [ "$d" = "claude2 deepseek " ] && ok "explicit roster with opt-in exactly 1 is honoured" || bad "explicit roster with opt-in gave: '$d'"
+  for bad_env in claude2 "claude2:weird" "claude2:native,claude2:provider" " "; do
+    env -u MT_ALLOW_NATIVE_CLAUDE_ALIASES MT_ALIAS_ROSTER="$bad_env" MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$WORK/cfg.yaml" MT_ALIAS_DIR="$WORK/ad.b" bash "$ORCH" aliases >"$WORK/o.b" 2>"$WORK/e.b"; rb=$?
+    [ "$rb" != 0 ] && [ ! -s "$WORK/o.b" ] && grep -q "MT_ALIAS_ROSTER rejected" "$WORK/e.b" && ok "m5-2: MT_ALIAS_ROSTER=$(printf %q "$bad_env") rejected, nothing listed" || bad "m5-2: MT_ALIAS_ROSTER=$(printf %q "$bad_env") gave rc=$rb out=$(cat "$WORK/o.b")"
+  done
   # config `aliases:` forms are honoured (M11: ignoring the block must be detected) - incl. the scalar form the docs show
   { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - claude2:native\n  - zeta:provider\n'; } > "$WORK/cfg_scalar.yaml"
   d=$(CFG="$WORK/cfg_scalar.yaml" list "$ORCH")
+  [ "$d" = "zeta " ] && ok "config naming claude2 without the opt-in: D20 drops claude2" || bad "config without opt-in gave: '$d'"
+  d=$(CFG="$WORK/cfg_scalar.yaml" list "$ORCH" MT_ALLOW_NATIVE_CLAUDE_ALIASES=1)
   [ "$d" = "claude2 zeta " ] && ok "config scalar form 'aliases: - claude2:native' honoured exactly" || bad "config scalar form gave: '$d'"
   { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - name: claude3\n    kind: native\n  - name: omega\n    kind: provider\n'; } > "$WORK/cfg_nk.yaml"
-  d=$(CFG="$WORK/cfg_nk.yaml" list "$ORCH")
+  d=$(CFG="$WORK/cfg_nk.yaml" list "$ORCH" MT_ALLOW_NATIVE_CLAUDE_ALIASES=1)
   [ "$d" = "claude3 omega " ] && ok "config name/kind form honoured exactly" || bad "config name/kind form gave: '$d'"
   # IR4-2 (round 4): STRICT fail-closed grammar.  Every spelling is either parsed EXACTLY or the orchestrator exits non-zero
   # naming the line ("rejected (line N)"); nothing falls back to the default roster and nothing is dropped silently.
   # Cases P1..P14 are the reviewer's round-4 probes (rv4 parserprobe), kept verbatim in their YAML body.
   run_cfg() {  # $1 orch, $2 cfg -> $WORK/out.txt (roster names), $WORK/err.txt, echo rc
-    env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$2" MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" \
+    # opt-in set: this suite checks the GRAMMAR end to end through the orchestrator, not the D20 filter
+    env -u MT_ALIAS_ROSTER MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$2" MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" \
         bash "$1" aliases >"$WORK/raw.txt" 2>"$WORK/err.txt"; _rc=$?
     awk 'NR>1{print $1}' "$WORK/raw.txt" | sort | tr '\n' ' ' > "$WORK/out.txt"; echo "$_rc"
   }
@@ -121,28 +135,38 @@ EOF
 if s.count(o)!=1: sys.exit(3)
 pathlib.Path(sys.argv[4]).write_text(s.replace(o,n))' "$ORCH" "$1" "$2" "$3"
   }
-  for mu in 'OM2 any kind accepted|(k!="native" \&\& k!="provider")|(0)' \
-            'OM4 block ends only at [A-Za-z0-9_]+: keys (P7)|if (state==1) { flush(); state=2 }|if (state==1 \&\& line ~ /^[A-Za-z0-9_]+[ \t]*:/) { flush(); state=2 }' \
-            'OM5 duplicates accepted|if (n in seen) fail(|if (0) fail(' \
-            'OM6 mapping entry without kind accepted|if (mk=="") fail(ln, "mapping entry without kind")|if (0) fail(ln, "mapping entry without kind")' \
-            'OM7 empty aliases block falls back to the default|if (seenhdr \&\& cnt==0)|if (0)' \
-            'OM8 a rejected block falls back silently|if [ "$_rc" -eq 3 ]; then|if false; then' \
-            'OM9 tabs accepted|if (line ~ /^[ ]*\t/) fail(|if (0) fail(' \
-            'OM10 nested aliases key ignored|if (line ~ /^[ \t]+aliases[ \t]*:/) fail(|if (0) fail('; do
+  # The awk-grammar mutants OM2, OM4, OM5, OM6, OM7, OM9, OM10 moved WITH the grammar to
+  # scripts/multitrack/test_multitrack_roster_module.sh (T1), where each must die by its named pinning case.
+  # OM8 stays here: it targets the orchestrator's own handling of a rejected block.
+  for mu in 'OM8 a rejected block falls back silently|            3) echo "FATAL: the aliases: block of|            3) recs=$(printf "%s\\n" $DEFAULT_ROSTER | tr ":" "\\t") ;; 33) echo "FATAL: the aliases: block of'; do
     mn=${mu%%|*}; r=${mu#*|}; mo=${r%%|*}; mw=${r#*|}
-    mo=$(printf '%s' "$mo" | sed 's/\\&/\&/g'); mw=$(printf '%s' "$mw" | sed 's/\\&/\&/g')
-    if mutate "$mo" "$mw" "$WORK/mut_g.sh"; then grammar_suite "$WORK/mut_g.sh"; [ -n "$BADS" ] && ok "$mn: detected by the grammar cases" || bad "$mn: SURVIVED"
+    mo=$(printf '%s' "$mo" | sed 's/\\|/|/g'); mw=$(printf '%s' "$mw" | sed 's/\\|/|/g')
+    if mutate "$mo" "$mw" "$WORK/mut_g.sh"; then
+      case "$mn" in
+        OM8*) grammar_suite "$WORK/mut_g.sh"; [ -n "$BADS" ] && ok "$mn: detected by the grammar cases" || bad "$mn: SURVIVED" ;;
+      esac
     else bad "$mn: mutation did not apply (blind)"; fi
   done
   # M11: ignore the config block
-  sed 's/fromcfg=$(_roster_from_config)/fromcfg=""/' "$ORCH" > "$WORK/mut_cfg.sh"
-  cmp -s "$ORCH" "$WORK/mut_cfg.sh" && bad "M11 mutation did not apply (blind)" || { dm=$(CFG="$WORK/cfg_scalar.yaml" list "$WORK/mut_cfg.sh"); [ "$dm" != "claude2 zeta " ] && ok "M11 (config aliases ignored) detected" || bad "M11 survived"; }
+  sed 's/recs=$(mt_roster_from_config "$ORCH_CFG"); _rc=$?/recs=""; _rc=4/' "$ORCH" > "$WORK/mut_cfg.sh"
+  cmp -s "$ORCH" "$WORK/mut_cfg.sh" && bad "M11 mutation did not apply (blind)" || { dm=$(CFG="$WORK/cfg_scalar.yaml" list "$WORK/mut_cfg.sh" MT_ALLOW_NATIVE_CLAUDE_ALIASES=1); [ "$dm" != "claude2 zeta " ] && ok "M11 (config aliases ignored) detected" || bad "M11 survived"; }
+  # OD20: the D20 filter removed from the orchestrator -> an explicit claude2 is listed without the opt-in
+  if mutate ' | mt_roster_d20_filter | ' ' | ' "$WORK/mut_d20.sh"; then
+    dm=$(list "$WORK/mut_d20.sh" "MT_ALIAS_ROSTER=claude2:native,deepseek:provider")
+    [ -n "$(natives_in "$dm")" ] && ok "OD20 D20 filter removed: detected (claude2 listed without the opt-in)" || bad "OD20 SURVIVED: '$dm'"
+  else bad "OD20 mutation did not apply (blind)"; fi
+  # Two layers keep natives out of the default: the DEFAULT_ROSTER opt-in and the D20 filter (T2).  A mutant of one layer
+  # is masked by the other, so the default-layer mutants below run on a copy WITHOUT the filter ($WORK/nof.sh); the
+  # control proves that copy alone still lists no natives (the default layer holds by itself).
+  sed 's/ | mt_roster_d20_filter | / | /' "$ORCH" > "$WORK/nof.sh"
+  cmp -s "$ORCH" "$WORK/nof.sh" && bad "filter-strip did not apply (blind)" || { dn=$(list "$WORK/nof.sh"); [ -z "$(natives_in "$dn")" ] && ok "control: without the D20 filter the default layer alone lists no natives" || bad "control: default layer alone lists natives: $dn"; }
+  ORCH_NOF="$WORK/nof.sh"
   # M10b: accept trailing whitespace in the opt-in value
-  sed 's/\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" = "1"/${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/;s/"\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/"${MT_ALLOW_NATIVE_CLAUDE_ALIASES%% *}" = "1"/' "$ORCH" > "$WORK/mut_ws.sh"
-  cmp -s "$ORCH" "$WORK/mut_ws.sh" && bad "M10b mutation did not apply (blind)" || { dm=$(list "$WORK/mut_ws.sh" "MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 yes"); [ -n "$(natives_in "$dm")" ] && ok "M10b (whitespace-tolerant opt-in) detected by spelling probe" || bad "M10b survived: '$dm'"; }
+  sed 's/\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" = "1"/${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/;s/"\${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-x}" = "1"/"${MT_ALLOW_NATIVE_CLAUDE_ALIASES%% *}" = "1"/' "$ORCH_NOF" > "$WORK/mut_ws.sh"
+  cmp -s "$ORCH_NOF" "$WORK/mut_ws.sh" && bad "M10b mutation did not apply (blind)" || { dm=$(list "$WORK/mut_ws.sh" "MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 yes"); [ -n "$(natives_in "$dm")" ] && ok "M10b (whitespace-tolerant opt-in) detected by spelling probe" || bad "M10b survived: '$dm'"; }
   # paired mutation: put natives back into the default -> test must detect it
-  sed 's/ALIASES:-}" = "1" \]; then/ALIASES:-}" != "zzz" ]; then/' "$ORCH" > "$WORK/mut.sh"
-  if cmp -s "$ORCH" "$WORK/mut.sh"; then bad "mutation did not apply (blind)"; else
+  sed 's/ALIASES:-}" = "1" \]; then/ALIASES:-}" != "zzz" ]; then/' "$ORCH_NOF" > "$WORK/mut.sh"
+  if cmp -s "$ORCH_NOF" "$WORK/mut.sh"; then bad "mutation did not apply (blind)"; else
     dm=$(list "$WORK/mut.sh"); [ -n "$(natives_in "$dm")" ] && ok "paired mutation (native re-added to default) is detected by the same probe" || bad "mutation survived"; fi
 fi
 echo "RESULT: pass=$PASS fail=$FAIL mode=RED_MODE=$RED_MODE"
