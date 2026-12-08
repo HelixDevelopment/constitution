@@ -26,7 +26,7 @@ for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_
 //   `git config` writes on their own).
 for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) delete process.env[_ge_k]
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFile, execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -73,7 +73,10 @@ function loadPredicate() {
     assert.ok(region.includes(needle), `control needle missing from extracted region: ${needle}`)
   }
 
-  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_ANCHOR_MIN }`)
+  // Round-4 functions are looked up with typeof, so the suite still RUNS against a region
+  // that lacks them (the RED baseline): every row that needs one then fails as ABSENT.
+  const opt = (n) => `${n}: typeof ${n} === "function" ? ${n} : null`
+  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_ANCHOR_MIN, ${["detectBoundHead", "detectGitEnv", "detectGitRepo", "detectSubmodulePathMap", "detectConfigEntries"].map(opt).join(", ")} }`)
   return factory()
 }
 
@@ -87,40 +90,23 @@ function realIo() {
         return false
       }
     },
-    // Not part of the shipped io since round 3 (no caller is left in the detection
-    // region); kept here because mutants V8 and SF1 model a regression to an lstat probe.
-    pathExists: async (p) => {
-      try {
-        fs.lstatSync(p)
-        return true
-      } catch {
-        return false
-      }
+    // The shipped adapter's contract (pi-constitution.ts constitutionIo.runGit): null when
+    // git cannot be started, { code: null } when it was killed or timed out, otherwise the
+    // exit code and output. The shipped region builds argv and env itself (detectGit /
+    // detectGitEnv); this adapter only runs it. One test seam: GIT_TEST_ASSUME_DIFFERENT_OWNER
+    // stands in for a repository owned by another user (the suite cannot chown), so it is
+    // passed through the shipped scrub. F2: GIT_CEILING_DIRECTORIES is pinned at suite
+    // level (above) and survives the scrub, so git never discovers a repository above the
+    // sandbox.
+    runGit: async (argv, env) => {
+      const e = { ...env }
+      if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
+      const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })
+      if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
+      if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
+      return { code: r.status, stdout: r.stdout, stderr: r.stderr }
     },
-    gitToplevel: async (root) => {
-      try {
-        const out = execFileSync("git", ["-C", root, "rev-parse", "--show-toplevel"], {
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "ignore"],
-          // F2: GIT_CEILING_DIRECTORIES is pinned at suite level (above), so git never
-          // discovers a repository above the sandbox.
-          env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
-        }).trim()
-        return out === "" ? null : out
-      } catch {
-        return null
-      }
-    },
-    samePath: async (a, b) => {
-      const real = (p) => {
-        try {
-          return fs.realpathSync(p)
-        } catch {
-          return p
-        }
-      }
-      return real(a) === real(b)
-    },
+    environ: async () => ({ ...process.env }),
     countMatchedLines: async (p, needle) => {
       try {
         const out = execFileSync("grep", ["-c", "-F", "--", needle, p], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
@@ -140,9 +126,12 @@ function realIo() {
         return null
       }
     },
+    // realpath(3), as the shipped adapter (k15): symlinks and `..` are taken in order, the
+    // way chdir and git resolve a cwd. fs.realpathSync collapses `..` lexically first
+    // (measured: <link>/../b names the link's own sibling, not the target's).
     realPath: async (p) => {
       try {
-        return fs.realpathSync(p)
+        return fs.realpathSync.native(p)
       } catch {
         return null
       }
@@ -181,7 +170,11 @@ function record(name, fn) {
   })()
 }
 
-const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath } = loadPredicate()
+const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, detectBoundHead, detectGitEnv, detectGitRepo, detectSubmodulePathMap } = loadPredicate()
+const need = (fn, name) => {
+  assert.equal(typeof fn, "function", `ABSENT: ${name} is not defined in the shipped detection region`)
+  return fn
+}
 const io = realIo()
 const tmp = TMP_BASE
 process.on("exit", () => {
@@ -352,8 +345,7 @@ await record("i/self-with-broken-git-probe: .git entry rescues self detection", 
   gitInit(proj)
   const brokenIo = {
     ...io,
-    gitToplevel: async () => null,   // the git subprocess fails
-    samePath: async () => false,     // and path normalisation disagrees
+    runGit: async () => null, // git cannot be started (permission gate, not installed)
   }
   const d = await detectConstitution(proj, brokenIo)
   assert.equal(d.state, "self", "self was lost when the git subprocess failed")
@@ -416,7 +408,9 @@ await record("j5/walkup-nogit: plain tmp dir without .git stays missing", async 
 await record("j22/walkup-root-boundary: an empty filesystem walks to / and falls back to the normalised START (env-independent, unit-class)", async () => {
   // Gate-logic/unit test with an EMPTY-WORLD io (§11.4.289(C)): it must not depend on
   // what sits above $TMPDIR, so it also kills the root-boundary mutant when j5 SKIPs.
-  const empty = { ...io, fileExists: async () => false, pathExists: async () => false, gitToplevel: async () => null }
+  // The empty world: every directory exists, holds nothing and is no symlink, so realPath
+  // names any directory as it is spelled (normalised) and no .git entry resolves.
+  const empty = { ...io, fileExists: async () => false, runGit: async () => null, realPath: async (p) => (p.split("/").includes(".git") ? null : detectNormalizePath(p)) }
   const d = await detectConstitution("/q/r//s/./t", empty)
   assert.equal(d.state, "missing")
   assert.equal(d.root, "/q/r/s/t", "fallback is the normalised start, never a popped ancestor")
@@ -424,7 +418,11 @@ await record("j22/walkup-root-boundary: an empty filesystem walks to / and falls
   assert.equal(r.root, "/")
 })
 
-await record("j6/walkup-symlink: symlinked subdir path resolves, never escapes to link-target parents", async () => {
+// j6 (G3 decided by the operator, 2026-12-08, SPEC 5.3.4): the walk starts at the PHYSICAL
+//     cwd. A link inside a bound project that points at another repository IS that
+//     repository: the root is the target repository, never the link spelling, never the
+//     project the link sits in and never a parent of the target.
+await record("j6/walkup-symlink: a cwd symlinked into another repository is that repository (physical cwd, G3)", async () => {
   const proj = path.join(tmp, "walk-sym")
   fs.mkdirSync(path.join(proj, "sub"), { recursive: true })
   gitInit(proj)
@@ -434,13 +432,10 @@ await record("j6/walkup-symlink: symlinked subdir path resolves, never escapes t
   gitInit(outside) // a different, unbound repo
   const link = path.join(proj, "sub", "link")
   fs.symlinkSync(outside, link)
-  // cwd via the symlink: the link target is itself a (unbound) git work tree,
-  // so root is the lexical link path; the walk must NOT hop to the target's
-  // real parents (tmp). NOTE (F9): the walk is LEXICAL by design, so for a
-  // NON-git link target it would adopt the lexical parent project (pinned by j6b).
   const d = await detectConstitution(link, io)
-  assert.equal(d.root, link, `root escaped: ${d.root}`)
-  assert.equal(d.state, "missing")
+  assert.equal(d.root, outside, `root is not the physical repository: ${d.root}`)
+  assert.equal(d.evidence.anchor, outside, `anchor: ${d.evidence.anchor}`)
+  assert.equal(d.state, "missing", "the link's own project bound through the link")
   return `root=${d.root} state=${d.state}`
 })
 
@@ -466,7 +461,9 @@ for (const [label, rel, kind] of [["submodule", "submodules/constitution", "subm
   })
 }
 
-await record("j6b/walkup-symlink-lexical: non-git link target adopts the LEXICAL parent project (pinned choice)", async () => {
+// j6b (G3): a link to a directory outside any repository adopts nothing: the physical cwd
+//     has no anchor, so nothing is bound (the old lexical walk bound the link's project).
+await record("j6b/walkup-symlink-nogit: a cwd symlinked to a non-git directory binds nothing (physical cwd, G3)", async () => {
   const proj = path.join(tmp, "walk-sym2")
   fs.mkdirSync(path.join(proj, "sub"), { recursive: true })
   gitInit(proj)
@@ -476,9 +473,33 @@ await record("j6b/walkup-symlink-lexical: non-git link target adopts the LEXICAL
   const link = path.join(proj, "sub", "link")
   fs.symlinkSync(outside, link)
   const d = await detectConstitution(link, io)
-  assert.equal(d.root, proj)
-  assert.equal(d.state, `submodule:${proj}/submodules/constitution`)
+  assert.equal(d.root, outside, `root: ${d.root}`)
+  assert.equal(d.evidence.anchor, null, `anchor: ${d.evidence.anchor}`)
+  assert.equal(d.state, "missing", "the link's own project bound through the link")
+  assert.equal((await detectConstitution(path.join(proj, "sub"), io)).state, `submodule:${proj}/submodules/constitution`, "control needle: the project itself binds")
   return `root=${d.root}`
+})
+
+// j6c (review r2 G3, decided 2026-12-08): a cwd spelled through a symlink INTO ANOTHER
+//     REPOSITORY gives the same answer as its physical spelling: repository B, which binds
+//     nothing. The old lexical walk bound the spelling's project A.
+await record("j6c/walkup-symlink-into-repo: both spellings give the physical answer (B binds nothing; G3)", async () => {
+  const A = path.join(tmp, "g3-A")
+  const B = path.join(tmp, "g3-B")
+  fs.mkdirSync(A, { recursive: true })
+  fs.mkdirSync(path.join(B, "sub", "x"), { recursive: true })
+  gitInit(A)
+  gitInit(B)
+  writeTriad(path.join(A, "constitution"))
+  fs.symlinkSync(path.join(B, "sub"), path.join(A, "link"))
+  const lexical = await detectConstitution(path.join(A, "link", "x"), io)
+  const physical = await detectConstitution(path.join(B, "sub", "x"), io)
+  assert.equal(lexical.state, "missing", `symlinked spelling: ${lexical.state}`)
+  assert.equal(physical.state, "missing", `physical cwd: ${physical.state}`)
+  assert.equal(lexical.root, B, `symlinked spelling root: ${lexical.root}`)
+  assert.equal(physical.root, B, `physical root: ${physical.root}`)
+  assert.equal((await detectConstitution(A, io)).state, `legacy:${A}/constitution`, "control needle: A itself binds")
+  return `symlinked=${lexical.state}@${lexical.root} physical=${physical.state}@${physical.root}`
 })
 
 
@@ -653,7 +674,8 @@ await record("j20/submodules-named-dir: a submodule-layout binder inside a direc
 //   dimension 3 (j25): every kind of directory NAME around `submodules`
 // Env-independent (empty-world io) wherever the filesystem above $TMPDIR could matter.
 // ============================================================================
-const emptyWorld = { ...io, fileExists: async () => false, pathExists: async () => false, gitToplevel: async () => null }
+const emptyWorld = { ...io, fileExists: async () => false, runGit: async () => null }
+void emptyWorld
 
 
 
@@ -692,6 +714,487 @@ await record("j25/submodules-names: exact `submodules` is exempt, names merely e
   return "5 names + deep"
 })
 
+// ============================================================================
+// ROUND 4 (structural, §11.4.276(E)(1)): the class "the code's idea of which repository
+// holds a path, and of what that repository registers, differs from git's facts". The
+// shipped code now ASKS git (detectGit / detectGitRepo / detectBoundHead); these rows pin
+// that seam: how git is run (environment, bare repositories), how its three answers are
+// read (a repository, "no repository", a refusal) and that the audit uses the same seam.
+// ============================================================================
+const withEnv = async (vars, fn) => {
+  const saved = {}
+  for (const k of Object.keys(vars)) {
+    saved[k] = Object.prototype.hasOwnProperty.call(process.env, k) ? process.env[k] : undefined
+    if (vars[k] === undefined) delete process.env[k]
+    else process.env[k] = vars[k]
+  }
+  try {
+    return await fn()
+  } finally {
+    for (const k of Object.keys(saved)) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
+  }
+}
+const gitOut = (dir, args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+function commitAll(dir) {
+  execFileSync("git", ["-C", dir, "add", "-A"], { stdio: "ignore" })
+  execFileSync("git", ["-C", dir, "commit", "-q", "--allow-empty", "-m", "c"], { stdio: "ignore" })
+}
+
+// k1 (review r3 F1): the audit's bound HEAD. A bare repository planted at the binding
+//     answers a plain `git -C <binding> rev-parse HEAD` with ITS commit (forged); git run
+//     with safe.bareRepository=explicit refuses it. HEAD must also name a commit.
+await record("k1/bound-head: detectBoundHead returns git's HEAD commit, never a forged or non-commit one", async () => {
+  const bound = need(detectBoundHead, "detectBoundHead")
+  const real = path.join(tmp, "k1-real")
+  writeTriad(real)
+  gitInit(real)
+  commitAll(real)
+  const head = gitOut(real, ["rev-parse", "HEAD"])
+  assert.match(head, /^[0-9a-f]{40,64}$/, "control needle: fixture HEAD")
+  assert.equal(await bound(real, io), head, "real repository")
+  // F1: a bare repository planted inside a work tree, at the binding directory.
+  const src = path.join(tmp, "k1-src")
+  fs.mkdirSync(src)
+  gitInit(src)
+  commitAll(src)
+  const forged = gitOut(src, ["rev-parse", "HEAD"])
+  execFileSync("git", ["clone", "-q", "--bare", src, path.join(tmp, "k1-bare")], { stdio: "ignore" })
+  const host = path.join(tmp, "k1-host")
+  fs.mkdirSync(host)
+  gitInit(host)
+  const b = path.join(host, "constitution")
+  writeTriad(b)
+  fs.cpSync(path.join(tmp, "k1-bare"), b, { recursive: true })
+  assert.equal(gitOut(b, ["rev-parse", "HEAD"]), forged, "control needle: plain git reports the forged commit")
+  assert.equal(await bound(b, io), null, "a planted bare repository's HEAD was reported")
+  // unborn HEAD (no commit yet): null
+  const unborn = path.join(tmp, "k1-unborn")
+  fs.mkdirSync(unborn)
+  gitInit(unborn)
+  assert.equal(await bound(unborn, io), null, "unborn HEAD")
+  // HEAD detached at a TREE object: `rev-parse HEAD` prints the tree, HEAD^{commit} fails
+  const tr = path.join(tmp, "k1-tree")
+  fs.mkdirSync(tr)
+  gitInit(tr)
+  commitAll(tr)
+  const tree = gitOut(tr, ["write-tree"])
+  fs.writeFileSync(path.join(tr, ".git", "HEAD"), `${tree}\n`)
+  assert.equal(gitOut(tr, ["rev-parse", "HEAD"]), tree, "control needle: plain HEAD names the tree")
+  assert.equal(await bound(tr, io), null, "a HEAD naming a tree was reported as a commit")
+  // the answer is read strictly: one full hexadecimal object name and one newline
+  const fake = (r) => ({ ...io, runGit: async () => r })
+  for (const [label, r] of [["git unavailable", null], ["killed", { code: null, stdout: `${head}\n`, stderr: "" }], ["exit 1", { code: 1, stdout: `${head}\n`, stderr: "" }], ["garbage", { code: 0, stdout: "not-a-sha\n", stderr: "" }], ["two lines", { code: 0, stdout: `${head}\n${head}\n`, stderr: "" }], ["no newline", { code: 0, stdout: head, stderr: "" }], ["short", { code: 0, stdout: `${head.slice(0, 12)}\n`, stderr: "" }]]) {
+    assert.equal(await bound(real, fake(r)), null, `${label}: read as a HEAD`)
+  }
+  assert.equal(await bound(real, fake({ code: 0, stdout: `${head}\n`, stderr: "" })), head, "control needle: a well-formed answer is read")
+  return `real=${head.slice(0, 12)} forged-refused unborn tree strict-read`
+})
+
+// k2: the audit reads the bound HEAD through the same git seam (no raw `rev-parse HEAD`).
+await record("k2/audit-uses-bound-head: auditConstitution reads the bound HEAD only through detectBoundHead", async () => {
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const outside = src.slice(0, src.indexOf(BEGIN)) + src.slice(src.indexOf(END))
+  assert.ok(outside.includes("async function auditConstitution"), "instrument blind: auditConstitution not seen outside the region")
+  assert.ok(/await detectBoundHead\(cPath, /.test(outside), "the audit does not call detectBoundHead(cPath, ...)")
+  assert.ok(!/"rev-parse",\s*"HEAD"/.test(outside), "a raw `git rev-parse HEAD` is still run outside the detection region")
+})
+
+// k3: the environment git is run with. Every GIT_* variable could redirect discovery
+//     (GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_*: review r3 G8); only the two discovery inputs
+//     of the contract survive. LC_ALL=C pins the messages the "no repository" test reads.
+await record("k3/git-env: detectGitEnv keeps only the two discovery GIT_* inputs, drops LANGUAGE, pins LC_ALL=C", async () => {
+  const ge = need(detectGitEnv, "detectGitEnv")
+  const input = {
+    PATH: "/bin", HOME: "/h", LANG: "fr_FR.UTF-8", LC_ALL: "fr_FR.UTF-8", LANGUAGE: "fr",
+    GIT_DIR: "/x/.git", GIT_WORK_TREE: "/x", GIT_INDEX_FILE: "/x/i", GIT_COMMON_DIR: "/x/.git",
+    GIT_CONFIG_PARAMETERS: "'core.worktree=/x'", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: "/x",
+    GIT_CONFIG_GLOBAL: "/x/g", GIT_OPTIONAL_LOCKS: "0", GIT_TEST_ASSUME_DIFFERENT_OWNER: "1",
+    GIT_CEILING_DIRECTORIES: "/c", GIT_DISCOVERY_ACROSS_FILESYSTEM: "1",
+  }
+  const out = ge(input)
+  assert.deepEqual(Object.keys(out).sort(), ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM", "HOME", "LANG", "LC_ALL", "PATH"])
+  assert.equal(out.LC_ALL, "C")
+  assert.equal(out.GIT_CEILING_DIRECTORIES, "/c")
+  assert.equal(out.PATH, "/bin")
+  assert.equal(input.GIT_DIR, "/x/.git", "the input object was modified")
+  assert.deepEqual(ge(undefined), { LC_ALL: "C" })
+  assert.deepEqual(ge(null), { LC_ALL: "C" })
+})
+
+// k4 (review r3 F6): a relative cwd is out of scope. No walk and no probe: the state is
+//     missing and the root is the start as given. The io budget runs FIRST, before any
+//     unbudgeted call: a guard that lets a relative cwd through is counted there (O16),
+//     and is caught by assertion below as well. The double mutant D-O16 (guard removed AND
+//     loops that end only at "/") dies by assertion too: the realPath of the cwd (G3)
+//     resolves a relative spelling against the process cwd, so its walk ends at "/".
+await record("k4/relative-cwd: a relative cwd is never walked or probed (missing, root unchanged)", async () => {
+  const base = path.join(tmp, "k4")
+  fs.mkdirSync(path.join(base, "rel", "app"), { recursive: true })
+  gitInit(path.join(base, "rel"))
+  writeTriad(path.join(base, "rel", "constitution"))
+  writeTriad(path.join(base, "nr", "app", "constitution"))
+  const saved = process.cwd()
+  process.chdir(base)
+  try {
+    let calls = 0
+    const budget = Object.fromEntries(Object.entries(io).map(([k, f]) => [k, async (...a) => {
+      calls += 1
+      if (calls > 400) throw new Error(`io budget exceeded at ${k}`)
+      return f(...a)
+    }]))
+    const budgeted = await detectConstitution("rel/app", budget)
+    assert.equal(calls, 0, `a relative cwd was probed ${calls} times`)
+    assert.equal(budgeted.state, "missing")
+    // control needles: spelled absolute, both layouts bind (so "missing" below is the rule)
+    assert.equal((await detectConstitution(path.join(base, "rel", "app"), io)).state, `legacy:${base}/rel/constitution`)
+    assert.equal((await detectConstitution(path.join(base, "nr", "app"), io)).state, `legacy:${base}/nr/app/constitution`)
+    assert.equal(await findDetectRoot("rel/app", io), "rel/app", "the walk ran on a relative cwd")
+    for (const cwd of ["rel/app", "nr/app", "./nr/app", "nr/app/", "nr/app/constitution/.."]) {
+      const d = await detectConstitution(cwd, io)
+      assert.equal(d.state, "missing", `${cwd}: state ${d.state}`)
+      assert.equal(d.root, cwd, `${cwd}: root changed to ${d.root}`)
+      assert.equal(d.evidence.outOfScope, true, `${cwd}: not marked out of scope`)
+    }
+    return "5 spellings, 0 io calls"
+  } finally {
+    process.chdir(saved)
+  }
+})
+
+// k5: the self check reads git's three answers. Git unavailable: the structural .git-entry
+//     fallback (case i). Git says "no repository" (an empty .git directory, which git skips)
+//     or REFUSES (dubious ownership): not self, although a .git entry is present.
+await record("k5/self-tri-state: 'no repository' and a refusal never yield self; only an unavailable git falls back", async () => {
+  const c1 = path.join(tmp, "k5-dubious")
+  writeTriad(c1)
+  gitInit(c1)
+  assert.equal((await detectConstitution(c1, io)).state, "self", "control needle: the tree is self when git answers")
+  const d1 = await withEnv({ GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" }, () => detectConstitution(c1, io))
+  assert.equal(d1.state, "missing", `dubious ownership: ${d1.state} (${d1.evidence.gitRootSource})`)
+  // since k10, git refusing the cwd itself decides first (the self check is not reached)
+  assert.equal(d1.evidence.cwdRefused, true, "the refusal was not read at the cwd")
+  assert.notEqual(d1.evidence.isGitRoot, true)
+  const c2 = path.join(tmp, "k5-emptygit")
+  writeTriad(c2)
+  fs.mkdirSync(path.join(c2, ".git"))
+  const d2 = await detectConstitution(c2, io)
+  assert.equal(d2.state, "missing", `empty .git directory: ${d2.state} (${d2.evidence.gitRootSource})`)
+  assert.equal(d2.evidence.isGitRoot, false)
+  return `dubious=${d1.state} empty-git=${d2.state}`
+})
+
+// k6 (review r3 G8): exported GIT_DIR / GIT_WORK_TREE make plain git report ANY directory
+//     as a work-tree root; the shipped git seam must not inherit them.
+await record("k6/git-env-redirect: exported GIT_DIR / GIT_WORK_TREE cannot make a plain directory self", async () => {
+  const other = path.join(tmp, "k6-other")
+  fs.mkdirSync(other)
+  gitInit(other)
+  const c = path.join(tmp, "k6-canon")
+  writeTriad(c)
+  const vars = { GIT_DIR: path.join(other, ".git"), GIT_WORK_TREE: c }
+  const top = await withEnv(vars, () => execFileSync("git", ["-C", c, "rev-parse", "--show-toplevel"], { encoding: "utf8", env: process.env }).trim())
+  assert.equal(top, c, "control needle: the exported variables do redirect plain git")
+  const d = await withEnv(vars, () => detectConstitution(c, io))
+  assert.equal(d.state, "missing", `GIT_DIR/GIT_WORK_TREE redirected detection: ${d.state}`)
+})
+
+// k7: GIT_CEILING_DIRECTORIES reaches git too. A repository above the ceiling is invisible
+//     to the walk AND to git, so the binding is the non-git containment case (owned).
+await record("k7/ceiling-reaches-git: a repository above a ceiling is invisible to git as well", async () => {
+  const o = path.join(tmp, "k7-outer")
+  const cwd = path.join(o, "a", "b")
+  fs.mkdirSync(cwd, { recursive: true })
+  gitInit(o)
+  writeTriad(path.join(cwd, "constitution"))
+  const ceiling = `${path.join(o, "a")}:${process.env.GIT_CEILING_DIRECTORIES}`
+  const plain = await withEnv({ GIT_CEILING_DIRECTORIES: ceiling }, () => spawnSync("git", ["-C", path.join(cwd, "constitution"), "rev-parse", "--show-toplevel"], { encoding: "utf8", env: process.env }))
+  assert.notEqual(plain.status, 0, "control needle: git honours the ceiling")
+  const d = await withEnv({ GIT_CEILING_DIRECTORIES: ceiling }, () => detectConstitution(cwd, io))
+  assert.equal(d.state, `legacy:${cwd}/constitution`, `got ${d.state}`)
+  assert.equal(d.evidence.anchor, null)
+})
+
+// k8: a .gitmodules text git reads as BYTES, decoded by Node as UTF-8. An invalid byte
+//     decodes to U+FFFD and could then match a path that really holds U+FFFD although git
+//     maps a different path; a text holding U+FFFD is therefore not read at all (safe side:
+//     not registered). Declared cost (SPEC 5.3.4): a path that legitimately holds U+FFFD is
+//     never registered either.
+function registeredLayout(A, dirName, pathBytes) {
+  const dir = path.join(A, dirName)
+  const b = path.join(dir, "constitution")
+  fs.mkdirSync(dir, { recursive: true })
+  gitInit(A)
+  writeTriad(b)
+  gitInit(b)
+  commitAll(b)
+  const rel = `${dirName}/constitution`
+  execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${gitOut(b, ["rev-parse", "HEAD"])},${rel}`], { stdio: "ignore" })
+  fs.writeFileSync(path.join(A, ".gitmodules"), Buffer.concat([Buffer.from('[submodule "x"]\n\tpath = '), pathBytes, Buffer.from("\n\turl = ./x\n")]))
+  const mapped = spawnSync("git", ["-C", A, "submodule--helper", "status", "--", `:(literal)${rel}`], { encoding: "utf8" }).status === 0
+  return { dir, b, mapped }
+}
+await record("k8/gitmodules-invalid-utf8: a .gitmodules holding U+FFFD after decoding registers nothing", async () => {
+  // positive control: the same construction with an ASCII name binds
+  const ok = registeredLayout(path.join(tmp, "k8-ascii"), "p", Buffer.from("p/constitution"))
+  assert.equal(ok.mapped, true, "control needle: git maps the ASCII path")
+  assert.equal((await detectConstitution(ok.dir, io)).state, `legacy:${ok.b}`, "control needle: the ASCII layout binds")
+  // an invalid byte in .gitmodules, a directory really named with U+FFFD: git maps nothing
+  const bad = registeredLayout(path.join(tmp, "k8-badbyte"), "p\uFFFD", Buffer.concat([Buffer.from("p"), Buffer.from([0xff]), Buffer.from("/constitution")]))
+  assert.equal(bad.mapped, false, "control needle: git does not map the invalid byte")
+  const d = await detectConstitution(bad.dir, io)
+  assert.equal(d.state, "missing", `an invalid byte decoded to U+FFFD registered the binding: ${d.state}`)
+  // the declared cost: a valid U+FFFD that git maps is not registered either (false missing)
+  const valid = registeredLayout(path.join(tmp, "k8-valid"), "p\uFFFD", Buffer.from("p\uFFFD/constitution", "utf8"))
+  assert.equal(valid.mapped, true, "control needle: git maps the valid U+FFFD spelling")
+  assert.equal((await detectConstitution(valid.dir, io)).state, "missing", "declared safe divergence changed")
+})
+
+// k9: asking git must not run a command the repository's config names. Measured on git
+//     2.53.0: `git ls-files` (the gitlink check) runs the core.fsmonitor hook of the anchor's
+//     config; the shipped seam passes -c core.fsmonitor=false.
+await record("k9/no-config-command: detection never runs the anchor's core.fsmonitor hook", async () => {
+  const A = path.join(tmp, "k9-anchor")
+  const b = path.join(A, "constitution")
+  fs.mkdirSync(A, { recursive: true })
+  gitInit(A)
+  writeTriad(b)
+  gitInit(b)
+  commitAll(b)
+  execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${gitOut(b, ["rev-parse", "HEAD"])},constitution`], { stdio: "ignore" })
+  fs.writeFileSync(path.join(A, ".gitmodules"), '[submodule "constitution"]\n\tpath = constitution\n\turl = ./constitution\n')
+  const mark = path.join(tmp, "k9-MARK")
+  const hook = path.join(tmp, "k9-hook.sh")
+  fs.writeFileSync(hook, `#!/bin/sh\necho ran >> "${mark}"\nexit 1\n`, { mode: 0o755 })
+  execFileSync("git", ["-C", A, "config", "core.fsmonitor", hook], { stdio: "ignore" })
+  spawnSync("git", ["-C", A, "ls-files", "--stage", "--", ":(literal)constitution"], { stdio: "ignore" })
+  assert.equal(fs.existsSync(mark), true, "control needle: plain `git ls-files` runs the hook")
+  fs.rmSync(mark)
+  const d = await detectConstitution(A, io)
+  assert.equal(d.state, `legacy:${b}`, `control needle: the registered binding binds (got ${d.state})`)
+  assert.equal(fs.existsSync(mark), false, "detection ran the repository's core.fsmonitor hook")
+})
+
+// k10 (round-4 differential B/binder-bare): git, run in the session cwd itself, may refuse
+//     although the lexical anchor is a good repository: a bare repository between the cwd
+//     and the anchor (it holds no .git entry, so the lexical walk passes it), or a cwd
+//     inside a .git directory. git then gives the cwd no work tree; nothing is bound and
+//     nothing is self. Controls: the same trees with a plain directory, or the cwd at the
+//     anchor, bind (vendored through a symlink) and are self.
+await record("k10/cwd-refused: git refusing the session cwd (bare repository on the way, inside .git) binds nothing", async () => {
+  const mk = (name, bareApp) => {
+    const P = path.join(tmp, name)
+    fs.mkdirSync(P, { recursive: true })
+    gitInit(P)
+    writeTriad(path.join(P, "shared", "canon"))
+    if (bareApp) execFileSync("git", ["init", "-q", "--bare", path.join(P, "app")], { stdio: "ignore" })
+    fs.mkdirSync(path.join(P, "app", "src"), { recursive: true })
+    fs.mkdirSync(path.join(P, "app", "submodules"), { recursive: true })
+    fs.symlinkSync(path.join(P, "shared", "canon"), path.join(P, "app", "submodules", "constitution"))
+    return P
+  }
+  const ok = mk("k10-plain", false)
+  assert.equal((await detectConstitution(path.join(ok, "app", "src"), io)).state, `submodule:${ok}/app/submodules/constitution`, "control needle: a plain binder binds")
+  const P = mk("k10-bare", true)
+  const plain = spawnSync("git", ["-C", path.join(P, "app", "src"), "rev-parse", "--show-toplevel"], { encoding: "utf8" })
+  assert.notEqual(plain.status, 0, "control needle: plain git gives the cwd no work tree (bare repository)")
+  const d = await detectConstitution(path.join(P, "app", "src"), io)
+  assert.equal(d.state, "missing", `a bare repository between the cwd and the anchor: ${d.state}`)
+  // self: a canon tree with a bare repository below it, and the inside of its .git directory
+  const C = path.join(tmp, "k10-canon")
+  writeTriad(C)
+  fs.writeFileSync(path.join(C, "constitution_index.yaml"), "x: 1\n")
+  gitInit(C)
+  execFileSync("git", ["init", "-q", "--bare", path.join(C, "app")], { stdio: "ignore" })
+  fs.mkdirSync(path.join(C, "app", "src"), { recursive: true })
+  assert.equal((await detectConstitution(C, io)).state, "self", "control needle: the canon root is self")
+  assert.equal((await detectConstitution(path.join(C, "app", "src"), io)).state, "missing", "self through a bare repository")
+  assert.equal((await detectConstitution(path.join(C, ".git", "refs"), io)).state, "missing", "self from inside .git")
+  return "bare-binder, bare-under-canon, inside-.git: missing; controls bind / self"
+})
+
+// k11: two hand rules next to git's answer, pinned where git alone would not decide.
+//  (a) no anchor: a binding whose own .git git REFUSES (dangling gitfile, invalid gitfile
+//      format, gitfile naming a non-repository; measured on git 2.53.0: rc 128 "not a git
+//      repository: <dir>" or "invalid gitfile format") is not owned. Only git's
+//      "no repository (or any of the parent directories)" is the non-git containment case.
+//  (b) a binding whose PHYSICAL path runs through a directory named .git that git does not
+//      use (a plain directory, so git names the outer repository) is not work-tree content.
+await record("k11/hand-rules: a refused .git at a no-anchor binding and a .git path component are never owned", async () => {
+  const base = path.join(tmp, "k11")
+  const ctl = path.join(base, "ctl")
+  writeTriad(path.join(ctl, "constitution"))
+  assert.equal((await detectConstitution(ctl, io)).state, `legacy:${ctl}/constitution`, "control needle: a plain no-anchor binding is owned")
+  const forms = {
+    dangling: () => "gitdir: /nonexistent-k11\n",
+    garbage: () => "garbage\n",
+    nonrepo: (d) => { fs.mkdirSync(path.join(d, "elsewhere"), { recursive: true }); return `gitdir: ${path.join(d, "elsewhere")}\n` },
+  }
+  for (const [form, content] of Object.entries(forms)) {
+    const d = path.join(base, form)
+    const b = path.join(d, "constitution")
+    writeTriad(b)
+    fs.writeFileSync(path.join(b, ".git"), content(d))
+    const plain = spawnSync("git", ["-C", b, "rev-parse", "--show-toplevel"], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } })
+    assert.equal(plain.status, 128, `control needle: git refuses the ${form} gitfile`)
+    assert.ok(!/\(or any/.test(plain.stderr), `control needle: ${form} is a refusal, not "no repository": ${plain.stderr}`)
+    const r = await detectConstitution(d, io)
+    assert.equal(r.state, "missing", `no anchor, ${form} gitfile at the binding: ${r.state}`)
+  }
+  // (b): an anchor repository; the binding symlinks below a plain directory named .git
+  const A = path.join(base, "anchor")
+  fs.mkdirSync(path.join(A, "app"), { recursive: true })
+  gitInit(A)
+  writeTriad(path.join(A, "junk", "canon"))
+  writeTriad(path.join(A, "junk", ".git", "canon"))
+  fs.symlinkSync(path.join(A, "junk", "canon"), path.join(A, "app", "constitution"))
+  assert.equal((await detectConstitution(path.join(A, "app"), io)).state, `legacy:${A}/app/constitution`, "control needle: the same shape without .git binds")
+  fs.rmSync(path.join(A, "app", "constitution"))
+  fs.symlinkSync(path.join(A, "junk", ".git", "canon"), path.join(A, "app", "constitution"))
+  assert.equal(gitOut(path.join(A, "junk", ".git", "canon"), ["rev-parse", "--show-toplevel"]), A, "control needle: git names the outer repository there")
+  const r = await detectConstitution(path.join(A, "app"), io)
+  assert.equal(r.state, "missing", `a binding below a plain .git directory: ${r.state}`)
+  return "3 refused gitfile forms + .git path component: missing; controls bind"
+})
+
+// k12: detectGitRepo reads git's answer strictly (closed set), and a canon tree whose .git
+//      git skips, inside another repository, is not self (git names the OUTER root).
+await record("k12/git-answer: detectGitRepo's closed answer set, and self needs git to name THIS root", async () => {
+  const gr = need(detectGitRepo, "detectGitRepo")
+  const fake = (r) => ({ ...io, runGit: async () => r })
+  const none = "fatal: not a git repository (or any of the parent directories): .git\n"
+  const table = [
+    ["git unavailable", null, null],
+    ["killed", { code: null, stdout: "", stderr: "" }, "refused"],
+    ["no repository", { code: 128, stdout: "", stderr: none }, "none"],
+    ["refused gitfile", { code: 128, stdout: "", stderr: "fatal: not a git repository: /x\n" }, "refused"],
+    ["bare", { code: 128, stdout: "", stderr: "fatal: cannot use bare repository '/x'\n" }, "refused"],
+    ["one line", { code: 0, stdout: "/top\n", stderr: "" }, "refused"],
+    ["no final newline", { code: 0, stdout: "/top\n/top/.git", stderr: "" }, "refused"],
+    ["empty top", { code: 0, stdout: "\n/top/.git\n", stderr: "" }, "refused"],
+    ["empty git dir", { code: 0, stdout: "/top\n\n", stderr: "" }, "refused"],
+    ["three lines", { code: 0, stdout: "/top\n/top/.git\n/x\n", stderr: "" }, "refused"],
+  ]
+  for (const [label, answer, want] of table) assert.deepEqual(await gr("/any", fake(answer)), want, label)
+  assert.deepEqual(await gr("/any", fake({ code: 0, stdout: "/top\n/top/.git\n", stderr: "" })), { top: "/top", gitDir: "/top/.git" }, "control needle: a well-formed answer is read")
+  // a canon tree with an empty .git directory (git skips it) inside another repository
+  const outer = path.join(tmp, "k12-outer")
+  const C = path.join(outer, "canon")
+  fs.mkdirSync(C, { recursive: true })
+  gitInit(outer)
+  writeTriad(C)
+  fs.writeFileSync(path.join(C, "constitution_index.yaml"), "x: 1\n")
+  fs.mkdirSync(path.join(C, ".git"))
+  assert.equal(gitOut(C, ["rev-parse", "--show-toplevel"]), outer, "control needle: git names the outer root")
+  const d = await detectConstitution(C, io)
+  assert.equal(d.state, "missing", `a canon tree git does not see as a root: ${d.state}`)
+  return `${table.length + 1} answers read; skipped .git under a repository: missing`
+})
+
+// k13 (round 4, found when the mutation harness's sandbox canon lacked scripts/; G3 since
+//     2026-12-08): a session cwd that does not resolve (absent, a dangling symlink) names
+//     no directory: nothing is walked, probed, bound or self, and the root is the spelling
+//     normalised (SPEC 5.3.3 item 1). The old lexical walk found the anchor above the
+//     absent directory and bound it. A cwd that resolves to a regular file is refused by
+//     git (it cannot change to it): missing too (item 6). Controls: the same trees from an
+//     existing cwd bind, and are self.
+await record("k13/cwd-absent: a session cwd that does not resolve binds nothing and is not self", async () => {
+  const P = path.join(tmp, "k13-project")
+  fs.mkdirSync(path.join(P, "src"), { recursive: true })
+  gitInit(P)
+  writeTriad(path.join(P, "constitution"))
+  assert.equal((await detectConstitution(path.join(P, "src"), io)).state, `legacy:${P}/constitution`, "control needle: an existing cwd binds")
+  const gone = await detectConstitution(`${P}/gone//./deeper/`, io)
+  assert.equal(gone.state, "missing", `a cwd that does not exist: ${gone.state}`)
+  assert.equal(gone.evidence.cwdUnresolved, true, "the cwd was not reported unresolved")
+  assert.equal(gone.root, `${P}/gone/deeper`, `the unresolved root is not the normalised spelling: ${gone.root}`)
+  assert.equal(gone.evidence.anchor, null, "an unresolved cwd has an anchor")
+  fs.symlinkSync("/nonexistent-k13-target", path.join(P, "dangling"))
+  const dangling = await detectConstitution(path.join(P, "dangling"), io)
+  assert.equal(dangling.state, "missing", `a dangling-symlink cwd: ${dangling.state}`)
+  assert.equal(dangling.evidence.cwdUnresolved, true, "the dangling cwd was not reported unresolved")
+  fs.writeFileSync(path.join(P, "src", "file.txt"), "x\n")
+  const file = await detectConstitution(path.join(P, "src", "file.txt"), io)
+  assert.equal(file.state, "missing", `a regular-file cwd: ${file.state}`)
+  assert.equal(file.evidence.cwdRefused, true, "git's refusal of a regular-file cwd was not read")
+  const C = path.join(tmp, "k13-canon")
+  writeTriad(C)
+  fs.writeFileSync(path.join(C, "constitution_index.yaml"), "x: 1\n")
+  gitInit(C)
+  fs.mkdirSync(path.join(C, "scripts"))
+  assert.equal((await detectConstitution(path.join(C, "scripts"), io)).state, "self", "control needle: an existing canon subdirectory is self")
+  assert.equal((await detectConstitution(path.join(C, "absent"), io)).state, "missing", "self from a cwd that does not exist")
+  return "absent, dangling and regular-file cwd: missing; controls bind / self"
+})
+
+// k14 (G3, operator decision 2026-12-08, SPEC 5.3.4): the cwd is resolved to its physical
+//     path BEFORE the walk, with symlinks and `..` taken in order, as chdir and git take
+//     them. Each case gives a different answer under the old lexical walk.
+await record("k14/cwd-physical: the walk starts at the physical cwd (symlinks and '..' resolved in order)", async () => {
+  const P = path.join(tmp, "k14-P")
+  fs.mkdirSync(path.join(P, "src", "deep"), { recursive: true })
+  gitInit(P)
+  writeTriad(path.join(P, "constitution"))
+  const want = `legacy:${P}/constitution`
+  const ctl = await detectConstitution(path.join(P, "src"), io)
+  assert.equal(ctl.state, want, "control needle: the physical spelling binds")
+  // (1) a link in a directory outside any repository, pointing into the bound project:
+  //     the lexical walk finds no anchor (missing); the physical cwd binds
+  const out = path.join(tmp, "k14-out")
+  fs.mkdirSync(out)
+  fs.symlinkSync(path.join(P, "src"), path.join(out, "in"))
+  const d1 = await detectConstitution(path.join(out, "in"), io)
+  assert.equal(d1.state, want, `a link from outside into the project: ${d1.state}`)
+  assert.equal(d1.root, P, `root: ${d1.root}`)
+  assert.equal(d1.evidence.anchor, P, `anchor: ${d1.evidence.anchor}`)
+  // (2) an alias of the project: the root and the binding are reported physically
+  const alias = path.join(tmp, "k14-alias")
+  fs.symlinkSync(P, alias)
+  const d2 = await detectConstitution(path.join(alias, "src"), io)
+  assert.equal(d2.state, want, `an alias of the project: ${d2.state}`)
+  assert.equal(d2.root, P, `root: ${d2.root}`)
+  // (3) `..` after a symlink is taken on the target (the target's parent, P/src), not on
+  //     the spelling (which would name ${out}, outside any repository)
+  fs.symlinkSync(path.join(P, "src", "deep"), path.join(out, "dl"))
+  const d3 = await detectConstitution(`${out}/dl/..`, io)
+  assert.equal(d3.state, want, `'..' after a symlink: ${d3.state} at ${d3.root}`)
+  assert.equal(d3.root, P, `root: ${d3.root}`)
+  const pwd = spawnSync("pwd", ["-P"], { cwd: `${out}/dl/..`, encoding: "utf8" })
+  assert.equal(pwd.stdout, `${path.join(P, "src")}\n`, "control needle: the operating system resolves the spelling to P/src")
+  return "link from outside, alias, '..' after a link: all physical"
+})
+
+// k15: the shipped io adapter (constitutionIo, outside the detection region) resolves a
+//      path as chdir does: `..` after a symlink is taken on the target. node's
+//      fs.realpathSync does not (it collapses `..` before resolving). The adapter is cut
+//      from the shipped source, its types are stripped by node, and it runs on the real
+//      filesystem; the test adapters above mirror it.
+await record("k15/adapter-realpath: the shipped adapter's realPath resolves '..' after a symlink as chdir does", async () => {
+  const mod = await import("node:module")
+  if (typeof mod.stripTypeScriptTypes !== "function") return "SKIP: this node has no module.stripTypeScriptTypes"
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const s = src.indexOf("function constitutionIo(): DetectionIO {")
+  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
+  const e = src.indexOf("\n}\n", s)
+  assert.ok(e > s, "end of constitutionIo not found")
+  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  const adapter = new Function("execFile", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, fs.readFileSync, fs.realpathSync, fs.statSync)
+  const base = path.join(tmp, "k15")
+  fs.mkdirSync(path.join(base, "x", "y", "target"), { recursive: true })
+  fs.mkdirSync(path.join(base, "x", "y", "b"))
+  fs.mkdirSync(path.join(base, "a", "b"), { recursive: true })
+  fs.symlinkSync(path.join(base, "x", "y", "target"), path.join(base, "a", "link"))
+  const spelled = `${base}/a/link/../b`
+  const pwd = spawnSync("pwd", ["-P"], { cwd: spelled, encoding: "utf8" })
+  assert.equal(pwd.stdout, `${path.join(base, "x", "y", "b")}\n`, "control needle: chdir resolves to x/y/b")
+  assert.equal(await adapter.realPath(path.join(base, "a", "link")), path.join(base, "x", "y", "target"), "control needle: the adapter resolves a symlink")
+  assert.equal(await adapter.realPath(spelled), path.join(base, "x", "y", "b"), "the adapter collapses '..' before resolving the symlink")
+  assert.equal(await adapter.realPath(path.join(base, "absent")), null, "an absent path resolves")
+  return "a/link/../b -> x/y/b"
+})
+
 // ---- RETIRED cases (structural re-fix, SPEC 5.3): each removed with its reason ----
 // The code they pinned (HOME bound, depth cap, binder qualification scan, HOME-shape
 // guard) no longer exists. The reasons are machine-checked: R0 asserts the register
@@ -706,7 +1209,7 @@ const RETIRED = {
   "j11a": "the fixture is a canon checkout WITHOUT its own .git inside a git tree, which the contract classifies as vendored (declared limit, SPEC 5.3.4); realistic variants with a real clone are R10-R13",
   "j13": "HOME bound removed; unnormalised spellings are out of scope (one guard, O2 and j16a)",
   "j15": "HOME bound removed (a binding at the anchor is decided by ownership, R03/R24/R25)",
-  "j16b": "unnormalised spellings are out of scope; normalisation before the walk is pinned by O2 and j16a",
+  "j16b": "unnormalised spellings: since G3 (2026-12-08) the cwd is resolved by realpath(3) before the walk (k14, k15); detectNormalizePath (j16a) remains for ceiling entries and the root of an unresolved cwd (k13)",
   "j17": "replaced by R11/R12 (dotfiles repository at the home folder, real canon clones)",
   "j18a": "the binder qualification scan is removed; ownership (vendored or registered) replaces it",
   "j18b": "same as j18a: the binder qualification scan is removed",

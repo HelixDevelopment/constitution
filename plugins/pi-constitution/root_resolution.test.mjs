@@ -68,21 +68,25 @@ function loadPredicate() {
 function realIo() {
   return {
     fileExists: async (p) => { try { return fs.statSync(p).isFile() } catch { return false } },
-    pathExists: async (p) => { try { fs.lstatSync(p); return true } catch { return false } },
-    gitToplevel: async (root) => {
-      const r = spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"], { encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } })
-      const out = (r.stdout || "").trim()
-      return r.status === 0 && out !== "" ? out : null
+    // The shipped adapter's contract (pi-constitution.ts constitutionIo.runGit): null when
+    // git cannot be started, { code: null } when it was killed or timed out. One test seam:
+    // GIT_TEST_ASSUME_DIFFERENT_OWNER stands in for a repository owned by another user (the
+    // suite cannot chown), so it is passed through the shipped scrub.
+    runGit: async (argv, env) => {
+      const e = { ...env }
+      if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
+      const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })
+      if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
+      if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
+      return { code: r.status, stdout: r.stdout, stderr: r.stderr }
     },
-    samePath: async (a, b) => {
-      const real = (p) => { try { return fs.realpathSync(p) } catch { return p } }
-      return real(a) === real(b)
-    },
+    environ: async () => ({ ...process.env }),
     countMatchedLines: async (p, needle) => {
       try { return fs.readFileSync(p, "utf8").split("\n").filter((l) => l.includes(needle)).length } catch { return 0 }
     },
     readText: async (p) => { try { return fs.readFileSync(p, "utf8") } catch { return null } },
-    realPath: async (p) => { try { return fs.realpathSync(p) } catch { return null } },
+    // realpath(3), as the shipped adapter (detect.test.mjs k15): `..` after a symlink is taken on the target
+    realPath: async (p) => { try { return fs.realpathSync.native(p) } catch { return null } },
     envValue: async (name) => process.env[name],
   }
 }
@@ -162,7 +166,9 @@ for (const t of built) {
         // A declared SAFE divergence (SPEC 5.3.3): git says bound, the contract says
         // missing. Only that direction may ever be declared; a false bound never is.
         assert.equal(row.expect.kind, "missing", "a declared divergence must be a false missing, never a false bound")
-        assert.ok(row.divergence.kind !== "missing", "a declared divergence must name the bound result git gives")
+        // git's result is either a bound one, or missing at ANOTHER root (the Pi anchor is not
+        // git's anchor: class pi-anchor-not-git-anchor). Never the same result: that is no divergence.
+        assert.ok(row.divergence.kind !== "missing" || row.divergence.root !== row.expect.root, "a declared divergence must differ from the expectation")
         assert.equal(o.root, path.join(t.B, row.divergence.root), `oracle root ${o.root} != declared ${row.divergence.root}`)
         assert.equal(o.kind, row.divergence.kind, `oracle kind ${o.kind} != declared ${row.divergence.kind}`)
         return `SAFE-DIVERGENCE ${row.divergence.class}: git ${o.kind}@${path.relative(t.B, o.root) || "."}, contract missing`
@@ -240,7 +246,9 @@ await record("O1/out-of-scope: non-string, relative and Symbol cwd return withou
   return "10 non-string kinds + 3 non-absolute strings + 3 non-strings indexing as '/'"
 })
 
-await record("O2/out-of-scope: an unnormalised absolute cwd is normalised lexically before the walk", async () => {
+// G3 (operator decision 2026-12-08): the cwd is resolved by realpath(3), which also removes //, .
+// and ..; with no symlink on the path the result equals the lexical normalisation asserted here.
+await record("O2/out-of-scope: an unnormalised absolute cwd is normalised before the walk (realpath, G3)", async () => {
   const t = built.find((x) => x.row.id === "R04")
   const messy = `${t.cwd}//./../a/`
   assert.equal(await findDetectRoot(messy, io), t.expRoot)

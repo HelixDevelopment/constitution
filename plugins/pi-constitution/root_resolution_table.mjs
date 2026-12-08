@@ -27,9 +27,16 @@ export function writeTriad(dir, { index = true } = {}) {
   if (index) fs.writeFileSync(path.join(dir, "constitution_index.yaml"), "schema_version: 1\n")
 }
 
-function git(args, opts = {}) {
-  execFileSync("git", args, { stdio: "ignore", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" }, ...opts })
+// Fixture git: the filesystem decides, never an inherited GIT_DIR (G8 rows set one per row).
+const fixtureEnv = () => {
+  const env = {}
+  for (const [k, v] of Object.entries(process.env)) if (k.indexOf("GIT_") !== 0 || k === "GIT_CEILING_DIRECTORIES") env[k] = v
+  return { ...env, GIT_CONFIG_NOSYSTEM: "1" }
 }
+function git(args, opts = {}) {
+  return execFileSync("git", args, { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8", env: fixtureEnv(), ...opts })
+}
+export const fixtureGit = git
 
 // A real repository with its own .git directory.
 export function repo(dir) {
@@ -37,12 +44,47 @@ export function repo(dir) {
   git(["init", "-q", dir])
 }
 
-// A submodule-style checkout: a .git FILE pointing into <anchor>/.git/modules/<name>.
-export function checkout(anchor, rel, name = rel.replace(/[^A-Za-z0-9]+/g, "_")) {
+// A bare repository (an ordinary directory as far as the host work tree goes).
+export function bare(dir) {
+  fs.mkdirSync(dir, { recursive: true })
+  git(["init", "-q", "--bare", dir])
+}
+
+// A submodule-style checkout: a .git FILE pointing into <anchor>/.git/modules/<name>,
+// one commit, and (unless gitlink: false) a gitlink (mode 160000) for it in the anchor's
+// index, as `git submodule add` leaves it. A registration is git's only when both the
+// gitlink and the .gitmodules mapping exist (review r3 F8).
+export function checkout(anchor, rel, name = rel.replace(/[^A-Za-z0-9]+/g, "_"), { gitlink = true } = {}) {
   const dir = path.join(anchor, rel)
   fs.mkdirSync(dir, { recursive: true })
   fs.mkdirSync(path.join(anchor, ".git", "modules"), { recursive: true })
   git(["init", "-q", "--separate-git-dir", path.join(anchor, ".git", "modules", name), dir])
+  if (!gitlink) return
+  git(["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"])
+  const sha = git(["-C", dir, "rev-parse", "HEAD"]).trim()
+  git(["-C", anchor, "update-index", "--add", "--cacheinfo", `160000,${sha},${rel}`])
+}
+
+// A gitlink (mode 160000) at `rel` in the anchor's index with no checkout behind it (the
+// parser semantics differential needs gitlinks only: git's submodule code maps a path
+// when the index holds a gitlink there and .gitmodules maps it).
+export function gitlinkOnly(anchor, rel) {
+  git(["-C", anchor, "update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},${rel}`])
+}
+
+// The .git entry forms git does not use as a repository (review r3 F2). `git` says what
+// git does on meeting one during discovery: "skips" it and goes on to the parent, or
+// "refuses" (stops with an error). make(dir, scratch) creates <dir>/.git; `scratch` is a
+// directory the form may create helper directories in.
+export const INVALID_GIT = {
+  emptyDir: { make: (d) => fs.mkdirSync(`${d}/.git`, { recursive: true }), git: "skips" },
+  noHead: { make: (d) => { fs.mkdirSync(`${d}/.git/objects`, { recursive: true }); fs.mkdirSync(`${d}/.git/refs`, { recursive: true }) }, git: "skips" },
+  symlinkToNonRepo: { make: (d, s) => { fs.mkdirSync(`${s}/plain`, { recursive: true }); fs.symlinkSync(`${s}/plain`, `${d}/.git`) }, git: "skips" },
+  danglingSymlink: { make: (d) => fs.symlinkSync("/nonexistent-r4-git-symlink", `${d}/.git`), git: "skips" },
+  danglingGitfile: { make: (d) => fs.writeFileSync(`${d}/.git`, "gitdir: /nonexistent-r4-gitdir\n"), git: "refuses" },
+  gitfileToNonRepo: { make: (d, s) => { fs.mkdirSync(`${s}/plain`, { recursive: true }); fs.writeFileSync(`${d}/.git`, `gitdir: ${s}/plain\n`) }, git: "refuses" },
+  garbageGitfile: { make: (d) => fs.writeFileSync(`${d}/.git`, "this is no gitfile\n"), git: "refuses" },
+  emptyGitfile: { make: (d) => fs.writeFileSync(`${d}/.git`, ""), git: "refuses" },
 }
 
 // Register paths in <anchor>/.gitmodules. Each entry: string, or {raw: "<verbatim text>"}.
@@ -288,9 +330,9 @@ export const ROWS = [
     expect: { kind: "submodule", root: "." },
   },
   {
-    id: "R58", why: "every trailing / of a registered path is dropped, not only one (reviewer mutant Q14)", oracle: "git",
+    id: "R58", why: "a registered path with trailing slashes maps to nothing (git keeps them; review r3 supersedes Q14)", oracle: "git",
     build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = submodules/constitution//\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
-    expect: { kind: "submodule", root: "." },
+    expect: { kind: "missing", root: "." },
   },
   // --- review r1 F1: a binding reached through a symlink ---
   {
@@ -365,9 +407,9 @@ export const ROWS = [
     expect: { kind: "missing", root: "sub" },
   },
   {
-    id: "R41", why: "trailing slash in the registered path", oracle: "git",
+    id: "R41", why: "a trailing slash in the registered path is not git's path: git maps svc/submodules/constitution/ to nothing (review r3, measured)", oracle: "git",
     build: (B) => { repo(B); checkout(B, "svc/submodules/constitution"); writeTriad(`${B}/svc/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = svc/submodules/constitution/\n\turl = x\n' }]); mk(`${B}/svc/src`); return { cwd: `${B}/svc/src` } },
-    expect: { kind: "submodule", root: "svc" },
+    expect: { kind: "missing", root: "." },
   },
   {
     id: "R42", why: "partial triad at a binding path is not a binding", oracle: "git",
@@ -482,10 +524,9 @@ export const ROWS = [
     expect: { kind: "missing", root: "." },
   },
   {
-    id: "R84", why: "an EMPTY .git directory at an unregistered vendored binding counts as a holder (declared safe divergence: git ignores it)", oracle: "git",
-    divergence: { class: "empty-git-dir-is-a-holder", kind: "legacy", root: "." },
+    id: "R84", why: "an EMPTY .git directory at a vendored binding is no repository for git: the binding is the anchor's work tree, owned (review r3 F2 retires the old divergence)", oracle: "git",
     build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); mk(`${B}/constitution/.git`); return { cwd: B } },
-    expect: { kind: "missing", root: "." },
+    expect: { kind: "legacy", root: "." },
   },
   {
     id: "R85", why: "a dangling .git symlink inside an unregistered binding is no .git entry: vendored, owned (r2 L9, git and Pi parity)", oracle: "git",
@@ -511,5 +552,190 @@ export const ROWS = [
     id: "R89", why: "self fallback: a dangling .git symlink at a non-git canon copy is no .git entry (Pi existsSync and git parity), so the root is no git root: missing, not self (round 3)", oracle: "git",
     build: (B) => { writeTriad(B); fs.symlinkSync("/nonexistent-git-for-test", `${B}/.git`); return { cwd: B } },
     expect: { kind: "missing", root: "." },
+  },
+  // ---- review r3 class (round 4, structural): "the code's idea of which repository holds a
+  // path, and of what that repository registers, differs from git's facts". Every row is
+  // judged by git; the safe direction of a declared divergence is a false missing only. ----
+  // F1 / N1: an embedded BARE repository is no work tree for git.
+  {
+    id: "N1a", why: "a constitution/ symlink into an embedded BARE repository inside the work tree is not owned (review r3 F1/N1a)", oracle: "git",
+    build: (B) => { repo(B); bare(`${B}/mirror.git`); writeTriad(`${B}/mirror.git/canon`, { index: false }); fs.symlinkSync("mirror.git/canon", `${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "N1b", why: "a binding vendored directly inside an embedded bare repository, cwd below it (review r3 N1b)", oracle: "git-refuses",
+    refuses: "git (implicit bare repositories allowed) says 'this operation must be run in a work tree'; the Pi anchor is the work tree above, and nothing inside the bare repository is owned",
+    build: (B) => { repo(B); bare(`${B}/vendor/mirror.git`); writeTriad(`${B}/vendor/mirror.git/constitution`, { index: false }); mk(`${B}/vendor/mirror.git/src`); return { cwd: `${B}/vendor/mirror.git/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "N1c", why: "submodules/ is itself an embedded bare repository holding a vendored constitution/ (review r3 N1c: it also forged the audit HEAD)", oracle: "git",
+    build: (B) => { repo(B); bare(`${B}/submodules`); writeTriad(`${B}/submodules/constitution`, { index: false }); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  // F2 / N2: a .git entry at the Pi anchor that git does not use as a repository.
+  // (danglingSymlink is no Pi anchor at all: it is the R84 / dangling-symlink rows above.)
+  ...Object.entries(INVALID_GIT).filter(([form]) => form !== "danglingSymlink").map(([form, f]) => ({
+    id: `N2-${form}`, why: `a ${form} .git at the Pi anchor sub/: its sub/.gitmodules is no repository's registration (review r3 F2/N2a, N2b)`,
+    oracle: f.git === "skips" ? "git" : "git-refuses",
+    ...(f.git === "skips"
+      ? { divergence: { class: "pi-anchor-not-git-anchor", kind: "missing", root: "." } }
+      : { refuses: "git will not use this .git ('not a git repository: <gitdir>' / 'invalid gitfile format'); the Pi anchor sub/ is no git repository root, so nothing it holds is owned" }),
+    build: (B) => { repo(B); repo(`${B}/sub/constitution`); writeTriad(`${B}/sub/constitution`, { index: false }); register(`${B}/sub`, ["constitution"]); f.make(`${B}/sub`, B); return { cwd: `${B}/sub` } },
+    expect: { kind: "missing", root: "sub" },
+  })),
+  {
+    id: "N2c", why: "no repository anywhere, an empty .git at sub/ that registers a clone: nothing is owned (review r3 N2c)", oracle: "git",
+    divergence: { class: "pi-anchor-not-git-anchor", kind: "missing", root: "sub/src" },
+    build: (B) => { repo(`${B}/sub/constitution`); writeTriad(`${B}/sub/constitution`, { index: false }); register(`${B}/sub`, ["constitution"]); mk(`${B}/sub/.git`); mk(`${B}/sub/src`); return { cwd: `${B}/sub/src` } },
+    expect: { kind: "missing", root: "sub" },
+  },
+  {
+    id: "N2d", why: "an empty .git at sub/ stops the Pi walk below a vendored binding git sees (declared safe divergence, review r3 N2d)", oracle: "git",
+    divergence: { class: "pi-anchor-not-git-anchor", kind: "legacy", root: "." },
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); mk(`${B}/sub/.git`); return { cwd: `${B}/sub` } },
+    expect: { kind: "missing", root: "sub" },
+  },
+  {
+    id: "N2e", why: "an empty .git at sub/; sub/constitution symlinks to a clone registered by its physical path in sub/.gitmodules (review r3 N2e)", oracle: "git",
+    divergence: { class: "pi-anchor-not-git-anchor", kind: "missing", root: "." },
+    build: (B) => { repo(B); repo(`${B}/sub/vend/canon`); writeTriad(`${B}/sub/vend/canon`, { index: false }); register(`${B}/sub`, ["vend/canon"]); fs.symlinkSync("vend/canon", `${B}/sub/constitution`); mk(`${B}/sub/.git`); return { cwd: `${B}/sub` } },
+    expect: { kind: "missing", root: "sub" },
+  },
+  // F8: a registration is git's only with a gitlink in the anchor's index.
+  {
+    id: "F8", why: "a .gitmodules entry for a nested clone with NO gitlink in the index registers nothing (review r3 F8)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution", "c", { gitlink: false }); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  // F3, F9 and the measured registration semantics of git 2.53.0 (submodule-config.c).
+  ...[
+    ["N3", 'a NUL in the subsection name: git truncates the key to submodule.c, no registration (review r3 F3)', '[submodule "c\0x"]\n\tpath = constitution\n\turl = x\n', "missing"],
+    ["N3t", "a NUL after a.path in the subsection: git truncates the key to submodule.a.path, so the url value maps", '[submodule "a.path\0zz"]\n\turl = constitution\n', "legacy"],
+    ["N3b", "a NUL in the value: git truncates the value at the NUL (review r3 N3b)", '[submodule "c"]\n\tpath = constitution\0junk\n\turl = x\n', "legacy"],
+    ["F9a", "a name with a .. component is ignored by git (review r3 F9)", '[submodule "../evil"]\n\tpath = constitution\n\turl = x\n', "missing"],
+    ["F9b", "a name with a .. component between backslashes is ignored by git", '[submodule "a\\\\..\\\\b"]\n\tpath = constitution\n\turl = x\n', "missing"],
+    ["F9c", "a name ending in a /.. component is ignored by git", '[submodule "a/.."]\n\tpath = constitution\n\turl = x\n', "missing"],
+    ["F9d", "a..b holds no .. component: the name is valid", '[submodule "a..b"]\n\tpath = constitution\n\turl = x\n', "legacy"],
+    ["F9e", "an empty name is ignored by git", '[submodule ""]\n\tpath = constitution\n\turl = x\n', "missing"],
+    ["DOT", "path = ./constitution maps nothing (reviewer mutant R3-DOT)", '[submodule "c"]\n\tpath = ./constitution\n\turl = x\n', "missing"],
+    ["VT", "a \\v before the value is part of the value: maps nothing (reviewer mutant R3-VT)", '[submodule "c"]\n\tpath = \vconstitution\n\turl = x\n', "missing"],
+    ["FF", "a \\f before the value is part of the value: maps nothing", '[submodule "c"]\n\tpath = \fconstitution\n\turl = x\n', "missing"],
+    ["US", "an underscore in a section name is a git syntax error: the whole file registers nothing (reviewer mutant R3-US)", '[submodule "c"]\n\tpath = constitution\n\turl = x\n[submodule.a_b]\n', "missing"],
+    ["LW1", "the last path value of a name wins", '[submodule "c"]\n\tpath = constitution\n\tpath = x\n\turl = x\n', "missing"],
+    ["LW2", "the last path value of a name wins (reversed)", '[submodule "c"]\n\tpath = x\n\tpath = constitution\n\turl = x\n', "legacy"],
+    ["QK1", "git's path cache: b's second path removes the path b took over from a", '[submodule "a"]\n\tpath = constitution\n\turl = x\n[submodule "b"]\n\tpath = constitution\n\tpath = y\n\turl = x\n', "missing"],
+    ["QK2", "git's path cache: b moves to constitution last, so it maps", '[submodule "a"]\n\tpath = constitution\n\turl = x\n[submodule "b"]\n\tpath = y\n\tpath = constitution\n\turl = x\n', "legacy"],
+    ["DASH", "a path value starting with - is ignored and does not undo the earlier one", '[submodule "c"]\n\tpath = constitution\n\tpath = -x\n\turl = x\n', "legacy"],
+    ["DIE1", "a valueless url anywhere fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n[submodule "d"]\n\turl\n', "missing"],
+    ["DIE2", "an invalid update value fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tupdate = zz\n', "missing"],
+    ["DIE3", "update values are case-sensitive: Checkout fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tupdate = Checkout\n', "missing"],
+    ["DIE4", "an invalid shallow value fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tshallow = zz\n', "missing"],
+    ["DIE5", "an invalid fetchRecurseSubmodules value fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tfetchRecurseSubmodules = zz\n', "missing"],
+    ["IGN", "an unknown ignore value is only a git warning: the path still maps", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tignore = zz\n', "legacy"],
+  ].map(([id, why, raw, kind]) => ({
+    id, why, oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw }]); return { cwd: B } },
+    expect: { kind, root: "." },
+  })),
+  {
+    id: "IDX", why: ".gitmodules only in the index (absent from the work tree): git reads it, the contract reads the work-tree file only (declared safe divergence)", oracle: "git",
+    divergence: { class: "gitmodules-not-in-work-tree", kind: "legacy", root: "." },
+    build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); git(["-C", B, "add", ".gitmodules"]); fs.unlinkSync(`${B}/.gitmodules`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  // core.worktree: the same top with another git directory is not the anchor repository.
+  {
+    id: "CW", why: "a registered checkout whose core.worktree points at the anchor is not owned: same top, another git directory", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution", "c"); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); git(["-C", `${B}/constitution`, "config", "core.worktree", B]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  // core.worktree in the binding's parent: git names the anchor's work tree from there, but
+  // through another git directory, so the anchor repository does not register the binding.
+  {
+    id: "CWP", why: "the binding's parent is a repository whose core.worktree is the anchor: same top, another git directory (round-4 survivor OW-PARENT-GITDIR)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution", "c"); writeTriad(`${B}/submodules/constitution`, { index: false }); register(B, ["submodules/constitution"]); repo(`${B}/submodules`); git(["-C", `${B}/submodules`, "config", "core.worktree", B]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  // The index entry at the binding path must be a gitlink (mode 160000): any other mode is
+  // not a submodule for git, whatever .gitmodules says.
+  ...[
+    ["GLM1", "100644", "a regular-file index entry at the registered path is not a gitlink: nothing is registered (round-4 survivor OW-GITLINK-MODE)"],
+    ["GLM2", "120000", "a symlink index entry at the registered path is not a gitlink: nothing is registered"],
+  ].map(([id, mode, why]) => ({
+    id, why, oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution", "c", { gitlink: false }); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); fs.writeFileSync(`${B}/blob`, "x\n"); const sha = git(["-C", B, "hash-object", "-w", "blob"]).trim(); fs.unlinkSync(`${B}/blob`); git(["-C", B, "update-index", "--add", "--cacheinfo", `${mode},${sha},constitution`]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  })),
+  // A mapping counts only for the exact path: a mapped path that is a string prefix of the
+  // binding path, its parent directory, or the path in another case registers nothing at the
+  // binding (case: git init leaves core.ignorecase unset, so false, on a case-sensitive file
+  // system; a case-insensitive one, where git sets it true, is not covered by this row).
+  ...[
+    ["PFX1", "submodules/c", "a mapped path that is a string prefix of the binding path registers nothing there (round-4 survivor P1')"],
+    ["PFX2", "submodules", "a mapped parent directory of the binding path registers nothing there"],
+    ["CASE1", "submodules/Constitution", "a mapped path that differs only in case registers nothing (git is case-sensitive here; round-4 survivor P2')"],
+  ].map(([id, mapped, why]) => ({
+    id, why, oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution", "c"); writeTriad(`${B}/submodules/constitution`, { index: false }); register(B, [{ raw: `[submodule "c"]\n\tpath = ${mapped}\n\turl = x\n` }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  })),
+  // Dubious ownership (stood in for by GIT_TEST_ASSUME_DIFFERENT_OWNER: the suite cannot chown).
+  {
+    id: "DUB1", why: "a repository git distrusts (dubious ownership) owns nothing", oracle: "git-refuses",
+    refuses: "git: 'detected dubious ownership in repository'; the Pi anchor is that repository and nothing it holds is owned",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); return { cwd: B, env: { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" } } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "DUB2", why: "a canon copy in a repository git distrusts is not self (git does not say it is a work-tree root)", oracle: "git-refuses",
+    refuses: "git: 'detected dubious ownership in repository'; the self test asks git and git gives no root",
+    build: (B) => { repo(B); writeTriad(B); return { cwd: B, env: { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" } } },
+    expect: { kind: "missing", root: "." },
+  },
+  // G8: an inherited GIT_DIR / GIT_WORK_TREE must not redirect the answer.
+  {
+    id: "G8a", why: "GIT_DIR/GIT_WORK_TREE naming another repository do not make a non-git canon copy self", oracle: "git",
+    build: (B) => { writeTriad(B); repo(`${B}-other`); return { cwd: B, env: { GIT_DIR: `${B}-other/.git`, GIT_WORK_TREE: B } } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "G8b", why: "GIT_DIR/GIT_WORK_TREE naming another repository do not hide a vendored binding", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); repo(`${B}-other2`); return { cwd: B, env: { GIT_DIR: `${B}-other2/.git`, GIT_WORK_TREE: `${B}-other2`, GIT_INDEX_FILE: `${B}-other2/.git/index` } } },
+    expect: { kind: "legacy", root: "." },
+  },
+  // F14: the anchor reached through a symlinked parent. Since G3 (operator decision
+  // 2026-12-08) the walk starts at the physical cwd, so the root is reported physically.
+  {
+    id: "SA1", why: "a vendored binding under an anchor reached through a symlinked parent (review r3 F14; physical root, G3)", oracle: "git",
+    build: (B) => { repo(`${B}/real/P`); writeTriad(`${B}/real/P/constitution`, { index: false }); mk(`${B}/real/P/src`); fs.symlinkSync("real", `${B}/alias`); return { cwd: `${B}/alias/P/src` } },
+    expect: { kind: "legacy", root: "real/P" },
+  },
+  {
+    id: "SA2", why: "a registered submodule under an anchor reached through a symlinked parent (review r3 F14; physical root, G3)", oracle: "git",
+    build: (B) => { repo(`${B}/real/P`); checkout(`${B}/real/P`, "submodules/constitution"); writeTriad(`${B}/real/P/submodules/constitution`, { index: false }); register(`${B}/real/P`, ["submodules/constitution"]); mk(`${B}/real/P/src`); fs.symlinkSync("real", `${B}/alias`); return { cwd: `${B}/alias/P/src` } },
+    expect: { kind: "submodule", root: "real/P" },
+  },
+  // G3 (operator decision 2026-12-08, SPEC 5.3.4): the cwd is resolved to its physical
+  // path before the walk, symlinks and `..` in order. Each row differs under a lexical walk.
+  {
+    id: "G3a", why: "a cwd reached through a link in a directory outside any repository binds the project the link points into", oracle: "git",
+    build: (B) => { repo(`${B}/P`); writeTriad(`${B}/P/constitution`, { index: false }); mk(`${B}/P/src`); mk(`${B}/out`); fs.symlinkSync(`${B}/P/src`, `${B}/out/in`); return { cwd: `${B}/out/in` } },
+    expect: { kind: "legacy", root: "P" },
+  },
+  {
+    id: "G3b", why: "'..' after a symlink in the cwd is taken on the link's target, as chdir takes it", oracle: "git",
+    build: (B) => { repo(`${B}/P`); writeTriad(`${B}/P/constitution`, { index: false }); mk(`${B}/P/src/deep`); mk(`${B}/out`); fs.symlinkSync(`${B}/P/src/deep`, `${B}/out/dl`); return { cwd: `${B}/out/dl/..` } },
+    expect: { kind: "legacy", root: "P" },
+  },
+  {
+    id: "G3c", why: "a cwd spelled through a bound project into ANOTHER repository is that repository (binds nothing)", oracle: "git",
+    build: (B) => { repo(`${B}/A`); writeTriad(`${B}/A/constitution`, { index: false }); repo(`${B}/O`); mk(`${B}/O/sub/x`); fs.symlinkSync(`${B}/O/sub`, `${B}/A/link`); return { cwd: `${B}/A/link/x` } },
+    expect: { kind: "missing", root: "O" },
+  },
+  {
+    id: "G3d", why: "a dangling-symlink cwd inside a bound project names no directory: missing, nothing walked", oracle: "git",
+    build: (B) => { repo(`${B}/P`); writeTriad(`${B}/P/constitution`, { index: false }); fs.symlinkSync("/nonexistent-g3d-target", `${B}/P/gone`); return { cwd: `${B}/P/gone` } },
+    expect: { kind: "missing", root: "P/gone" },
   },
 ]
