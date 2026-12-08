@@ -22,12 +22,24 @@
 #   `description: a<U+2028>--- b` value would look like a closer to `splitlines()` and
 #   the tools put their table inside pi's frontmatter (review round 2, finding S4).
 #
-#   Callers pass text read with Python's universal newlines (`open(path)` without
-#   `newline=`), which performs step 2 exactly as pi does. The bump tool
-#   (`doc_revision_bump.sh`) implements the same rule in awk; it cannot import this file.
-#   `tests/testing/test_backfill_frontmatter.sh` (F30) runs one seeded corpus against
-#   this module, both Python tools and the bump's awk program, with pi's real parser as
-#   the reference when pi is installed.
+#   This module does NOT perform step 2 itself: the two Python tools read their files with
+#   Python's universal newlines (`open(path)` without `newline=`), which turns `\r\n` and a
+#   bare `\r` into `\n` as pi does, and pass that text here. That read is part of the rule:
+#   the test runs the corpus through each tool's real file read (F32), so a read without
+#   universal newlines fails it.
+#
+#   The bump tool (`doc_revision_bump.sh`) cannot import this file. It carries steps 1, 3, 4
+#   and 5 in awk (the marked PI_FM_AWK block), and it does NOT implement step 2: it refuses,
+#   without writing, any file that holds a carriage return not followed by a line feed
+#   (`pi_bare_cr`, same block), because pi would read that CR as a line break and awk does
+#   not. A `\r\n` file is accepted: a `\r` at the end of a line moves no line start.
+#
+#   Pinned by `tests/testing/test_backfill_frontmatter.sh`: one seeded corpus (F30) against
+#   this module, the tools' functions and the bump's awk block; the same corpus through each
+#   tool's real read, write and command line (F32), checked with the text-level oracle and,
+#   when pi is installed, pi's real parser; the window boundary in each tool (F27 bump, F28
+#   backfill, F33 scaffold); the call sites (F31b: the bump's one `"$PI_FM_AWK"` call, every
+#   tool's HEADER_WINDOW taken unchanged from this module).
 #
 # Usage
 #   Library. Loaded with importlib from the tools' own directory. `python3
@@ -52,10 +64,11 @@
 
 import sys
 
-BOM = "﻿"
+BOM = "\ufeff"
 
 # Lines of the header window, counted from the first body line. doc_revision_bump.sh uses
-# the same number in awk (HEADER_WINDOW=40); the corpus test pins the boundary in all tools.
+# the same number in awk (HEADER_WINDOW=40). F31b checks that the bump's number equals this one
+# and that both Python tools take this value unchanged; F27, F28 and F33 pin the boundary line.
 HEADER_WINDOW = 40
 
 

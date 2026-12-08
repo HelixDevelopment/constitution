@@ -125,7 +125,7 @@
 #   --quiet). Exit 0 when the run completed with no such file, 3 when it completed
 #   but skipped at least one corrupt-frontmatter file (the listed files need a human),
 #   2 on a configuration/environment error (not a git repository, unreadable root,
-#   pi_frontmatter.py missing beside this script).
+#   pi_frontmatter.py missing, broken or incomplete beside this script's real path).
 #
 # Side-effects
 #   With `--apply` only: rewrites in-scope `*.md` files in place. Never touches
@@ -154,16 +154,30 @@ def _load_shared_rule():
     """Load pi_frontmatter.py from this script's own directory, or stop (exit 2).
 
     Loaded by path, not by sys.path, so it works under `python3 -I` and never picks
-    up another file of the same name. A missing rule is a configuration error: there
-    is no fallback copy, because a fallback copy is exactly what drifted before.
+    up another file of the same name; the directory is that of this script's REAL path,
+    so a file planted beside a symlink to it is not loaded (test F34). A missing, broken
+    or incomplete rule is a configuration error (exit 2): there is no fallback copy,
+    because a fallback copy is exactly what drifted before.
     """
     path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
     try:
         spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-    except (OSError, ImportError, AttributeError) as exc:
-        sys.stderr.write(f"ERROR: shared frontmatter rule not loadable: {path}: {exc}\n")
+    except Exception as exc:  # a present but broken file (SyntaxError, NameError, ...) too
+        sys.stderr.write(
+            f"ERROR: shared frontmatter rule not loadable: {path}: {type(exc).__name__}: {exc}\n")
+        sys.exit(2)
+    # A file that loads but lacks the interface would fail later with a traceback and exit 1,
+    # which the scaffold uses for "debt remains"; report it as a configuration error instead.
+    bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
+           if not callable(getattr(mod, n, None))]
+    window = getattr(mod, "HEADER_WINDOW", None)
+    if not (type(window) is int and window > 0):
+        bad.append("HEADER_WINDOW")
+    if bad:
+        sys.stderr.write(
+            f"ERROR: shared frontmatter rule not loadable: {path}: missing or invalid {', '.join(bad)}\n")
         sys.exit(2)
     return mod
 

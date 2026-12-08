@@ -29,12 +29,14 @@
 #     F21..F22 LONG-FRONTMATTER a 47-line frontmatter never yields a duplicate table/row.
 #     F23..F24, F27 BUMP       doc_revision_bump.sh: header below a long frontmatter,
 #                              decoy row inside frontmatter, `--- # end` closer, BOM,
-#                              window edge (body line 40 found, 41 not), bare-CR file
-#                              refused (the awk does not split on a bare CR; it fails
-#                              closed rather than guess).
-#     F25 CORRUPT-FM           a table or a ToC already inside frontmatter: file left
-#                              unchanged, its PATH printed as SKIP-CORRUPT-FRONTMATTER,
-#                              and the run exits 3 (finding S5 of review round 2).
+#                              window edge (body line 40 found, 41 not); a file with a CR
+#                              not followed by LF (bare CR, mixed line ends, CR at EOF) is
+#                              refused (pi_bare_cr), a CRLF file still bumps.
+#     F25 CORRUPT-FM           a table or a ToC (any case, also on the last frontmatter
+#                              line) already inside frontmatter: file left unchanged, its
+#                              PATH printed as SKIP-CORRUPT-FRONTMATTER (also with
+#                              --quiet), and the run exits 3 in --apply AND --dry-run
+#                              (finding S5 of review round 2; F5/F7 of round 3).
 #     F26 SCAFFOLD             doc_header_scaffold.py: header under the body H1 for a
 #                              plain, `--- # end`, BOM and U+2028 frontmatter; an existing
 #                              header under a 47-line frontmatter is found (no duplicate);
@@ -49,6 +51,21 @@
 #                              itself checked against pi's real parser on the same
 #                              corpus when pi is installed (F30pi, with a control needle).
 #     F31 ONE-IMPLEMENTATION   the two Python tools carry no own copy of the rule.
+#     F31b CALL-SITE PINS      the bump computes fm_end only through "$PI_FM_AWK" (one
+#                              call site, no second /^---/ regex) after pi_bare_cr; every
+#                              tool's HEADER_WINDOW is the module's, unchanged (review
+#                              round 3, F2/F3).
+#     F32 REAL-IO CORPUS       the F30 corpus through each tool's REAL file read, write and
+#                              command line (backfill --apply, scaffold --apply, the bump
+#                              CLI), then the oracle and pi's real parser compare every
+#                              file before and after; a tool that wrote nothing is BLIND
+#                              (review round 3, F1: step 2 of pi's rule lives in the read).
+#                              The F9 batteries use a sample (REALIO_SAMPLE=4: all hand
+#                              cases + every 4th generated case); the main run uses all.
+#     F33 SCAFFOLD-WINDOW      header on body line 40 found, 41 not (review round 3, F3).
+#     F34 LOADER               a pi_frontmatter.py planted beside a symlink to a tool is not
+#                              run (control: beside a copy it is); a broken or incomplete
+#                              module exits 2, never a traceback (review round 3, F6/F8).
 #     F9  PAIRED-MUTATIONS     every mutant of the shared rule, the backfill, the
 #                              scaffold and the bump MUST be killed (§1.1). The set
 #                              includes the independent reviewers' M2..M9 (round 1)
@@ -113,7 +130,7 @@ have_pi() { [[ -n "$PI_JS" && -f "$PI_JS" ]] && command -v node >/dev/null 2>&1;
 cat > "$SANDBOX/fm.py" <<'PY'
 import re, sys
 
-BOM = "﻿"
+BOM = "\ufeff"
 
 def norm(text):
     if text.startswith(BOM):
@@ -179,7 +196,7 @@ PY
 # Fixture writer: bytes-exact so BOM / CRLF / separators / long frontmatter are real.
 cat > "$SANDBOX/mkfix.py" <<'PY'
 import os, sys
-BOM = "﻿"
+BOM = "\ufeff"
 d = sys.argv[1]
 def w(name, text, crlf=False):
     if crlf:
@@ -212,6 +229,8 @@ w("longpart.md", "---\nname: lp\n" + fill + "---\n# Longpart skill\n\n| Field | 
 w("corrupt.md", "---\nname: c\n| Field | Value |\n|---|---|\n| Revision | 1 |\n\n"
   "## Table of contents\n\n- [A](#a)\n---\n# Corrupt skill\n" + AB)
 w("tocfm.md", "---\nname: t\n## Table of contents\n\n- [A](#a)\n---\n# Tocfm skill\n" + AB)
+w("toclast.md", "---\nname: t\n## Table of contents\n---\n# Toclast skill\n" + AB)
+w("toccase.md", "---\nname: t\n## TABLE OF CONTENTS\n\n- [A](#a)\n---\n# Toccase skill\n" + AB)
 PY
 FM_FIXTURES="skill bom pclose dash4 dash4open trail crlf fence fencefm longfm u2028 nel ff"
 
@@ -222,7 +241,9 @@ fixture_run() {
     git init -q .
     python3 "$SANDBOX/mkfix.py" "$d"
     cp -- "$d"/*.md "$d/orig/" && ( git add -A -- '*.md' && git reset -q orig 2>/dev/null; git "${GIT_ID[@]}" commit -qm fixtures ) >/dev/null 2>&1
-    dry="$(python3 "$tool" --root "$d" --dry-run 2>&1)"
+    local dry_rc dryq dryq_rc
+    dry="$(python3 "$tool" --root "$d" --dry-run 2>&1)"; dry_rc=$?
+    dryq="$(python3 "$tool" --root "$d" --dry-run --quiet 2>&1)"; dryq_rc=$?
     python3 "$tool" --root "$d" --apply --quiet >/dev/null 2>&1; rc=$?
     local fm="$SANDBOX/fm.py" f
     chk() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then echo "PASS $name"; else echo "FAIL $name"; fi; }
@@ -247,6 +268,16 @@ fixture_run() {
         bash -c 'grep -q "^SKIP-CORRUPT-FRONTMATTER corrupt\.md (" <<<"$1"' _ "$dry"
     chk "F25d tocfm.md reported by PATH as SKIP-CORRUPT-FRONTMATTER (R9)" \
         bash -c 'grep -q "^SKIP-CORRUPT-FRONTMATTER tocfm\.md (" <<<"$1"' _ "$dry"
+    chk "F25e ToC heading inside frontmatter in another case (TABLE OF CONTENTS) left byte-identical (V8)" \
+        cmp -s "$d/orig/toccase.md" "$d/toccase.md"
+    chk "F25f toccase.md reported as SKIP-CORRUPT-FRONTMATTER (V8)" \
+        bash -c 'grep -q "^SKIP-CORRUPT-FRONTMATTER toccase\.md (" <<<"$1"' _ "$dry"
+    chk "F25j a ToC heading on the last frontmatter line is detected: file left byte-identical" \
+        cmp -s "$d/orig/toclast.md" "$d/toclast.md"
+    chk "F25g dry-run exits 3 when a corrupt file is skipped (V6)" test "$dry_rc" -eq 3
+    chk "F25h dry-run --quiet exits 3 too (V6)" test "$dryq_rc" -eq 3
+    chk "F25i --quiet still prints every SKIP-CORRUPT-FRONTMATTER path (V7)" \
+        bash -c 'for f in corrupt tocfm toccase toclast; do grep -q "^SKIP-CORRUPT-FRONTMATTER $f\.md (" <<<"$1" || exit 1; done' _ "$dryq"
     # second apply must be a no-op (S2) and must not duplicate rows
     ( git add -A -- '*.md' && git reset -q orig 2>/dev/null; git "${GIT_ID[@]}" commit -qm run1 ) >/dev/null 2>&1
     python3 "$tool" --root "$d" --apply --quiet >/dev/null 2>&1
@@ -296,7 +327,7 @@ bump_run() {
     python3 - "$d/docs" <<'PY'
 import os, sys
 d = sys.argv[1]
-BOM = "﻿"
+BOM = "\ufeff"
 fill = "".join("# filler comment %d\n" % i for i in range(45))
 hdr = "\n| Field | Value |\n|---|---|\n| Revision | 3 |\n| Created | 2026-01-01 |\n| Last modified | 2026-01-01T00:00:00Z |\n| Status | active |\n"
 AB = "\n## A\n\nx\n\n## B\n\ny\n"
@@ -315,14 +346,20 @@ for fm in (False, True):
                 + "| Last modified | 2026-01-01T00:00:00Z |\n| Revision | 3 |\n")
         w("win_%s_%d.md" % ("fm" if fm else "nofm", n), head + body)
 w("barecr.md", "---\rname: c\r---\r# T\r\r| Revision | 3 |\r| Last modified | 2026-01-01T00:00:00Z |\r")
+# review round 3, F1b: pi turns the bare CR into a line break, so the two indented rows sit
+# INSIDE pi's frontmatter; the bump must refuse, not bump them
+w("mixcr.md", "---\nname: w\n  | Revision | 9 |\n  | Last modified | 2026-01-01T00:00:00Z |\n"
+  "description: d\r---\r# Title\n\nBody.\n")
+w("eofcr.md", "# T\n\n| Revision | 3 |\n| Last modified | 2026-01-01T00:00:00Z |\n\r")
+w("crlf.md", "---\r\nname: c\r\n---\r\n# T\r\n\r\n| Revision | 3 |\r\n| Last modified | 2026-01-01T00:00:00Z |\r\n")
 PY
     local f
-    for f in long:F23 pclose:F23b bom:F23c win_nofm_40:F27a win_fm_40:F27b; do
+    for f in long:F23 pclose:F23b bom:F23c win_nofm_40:F27a win_fm_40:F27b crlf:F27h; do
         bash "$script" --force --quiet "$d/docs/${f%:*}.md" >/dev/null 2>&1
         if grep -q '^| Revision | 4 |' "$d/docs/${f%:*}.md"; then echo "PASS ${f#*:} bump finds the header in ${f%:*}.md"
         else echo "FAIL ${f#*:} bump finds the header in ${f%:*}.md"; fi
     done
-    for f in win_nofm_41:F27c win_fm_41:F27d barecr:F27e; do
+    for f in win_nofm_41:F27c win_fm_41:F27d barecr:F27e mixcr:F27f eofcr:F27g; do
         cp -- "$d/docs/${f%:*}.md" "$d/${f%:*}.orig"
         if ! bash "$script" --force --quiet "$d/docs/${f%:*}.md" >/dev/null 2>&1 && cmp -s "$d/${f%:*}.orig" "$d/docs/${f%:*}.md"; then
             echo "PASS ${f#*:} bump refuses ${f%:*}.md and writes nothing"
@@ -341,7 +378,7 @@ scaffold_run() {
     python3 - "$d/docs" <<'PY'
 import os, sys
 d = sys.argv[1]
-BOM = "﻿"
+BOM = "\ufeff"
 def w(name, text):
     with open(os.path.join(d, name), "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
@@ -374,6 +411,109 @@ PY
     else echo "FAIL F26f scaffold leaves the no-H1 file unchanged"; fi
 }
 
+# scaffold_window_run DIR (F33, review round 3 F3): the scaffold's header window is pinned at its
+# boundary exactly like the bump's (F27): a Last-modified row on body line 40 is inside the window
+# (document compliant, left alone), on body line 41 it is not (MISSING), with and without
+# frontmatter.
+scaffold_window_run() {
+    local script="$1/doc_header_scaffold.py" d="$SANDBOX/scw.$RANDOM.$RANDOM" out name
+    mkdir -p "$d/docs" && ( cd "$d" && git init -q . ) || return 1
+    python3 - "$d/docs" <<'PY'
+import os, sys
+for fm in (False, True):
+    for n in (40, 41):
+        head = "---\nname: w\n# c0\n# c1\n---\n" if fm else ""
+        body = ("# T\n" + "".join("pad %d\n" % i for i in range(n - 3))
+                + "**Revision:** 3\n**Last modified:** 2026-01-01T00:00:00Z\n")
+        with open(os.path.join(sys.argv[1], "w_%s_%d.md" % ("fm" if fm else "nofm", n)), "w", encoding="utf-8", newline="") as fh:
+            fh.write(head + body)
+PY
+    cp -- "$d/docs/w_nofm_40.md" "$d/nofm40.orig"; cp -- "$d/docs/w_fm_40.md" "$d/fm40.orig"
+    out="$(python3 -I "$script" --root "$d" --exemptions /nonexistent/none.tsv --check 2>&1)"
+    for name in nofm_40 fm_40; do
+        if grep -q "MISSING.*w_$name\.md" <<<"$out"; then echo "FAIL F33 scaffold window: body line 40 is inside the window ($name)"
+        else echo "PASS F33 scaffold window: body line 40 is inside the window ($name)"; fi
+    done
+    for name in nofm_41 fm_41; do
+        if grep -q "^MISSING.*w_$name\.md" <<<"$out"; then echo "PASS F33 scaffold window: body line 41 is outside the window ($name)"
+        else echo "FAIL F33 scaffold window: body line 41 is outside the window ($name)"; fi
+    done
+    python3 -I "$script" --root "$d" --exemptions /nonexistent/none.tsv --apply --quiet --timestamp 2026-12-08T00:00:00Z >/dev/null 2>&1
+    if cmp -s "$d/nofm40.orig" "$d/docs/w_nofm_40.md" && cmp -s "$d/fm40.orig" "$d/docs/w_fm_40.md"; then
+        echo "PASS F33 scaffold --apply leaves a header on body line 40 alone (no second header)"
+    else echo "FAIL F33 scaffold --apply added a second header to a document whose header sits on body line 40"; fi
+}
+
+# loader_run DIR (F34, review round 3 F6/F8): both Python tools load pi_frontmatter.py from the
+# directory of their REAL path. A pi_frontmatter.py planted beside a symlink to a tool must not run
+# (control: beside a COPY of the tool it does run, so the plant is live). A present but broken
+# module stops the tool with exit 2 and a "not loadable" message, never a traceback with exit 1
+# (exit 1 is the scaffold's "debt remains" verdict).
+loader_run() {
+    local dir="$1" p="$SANDBOX/plant.$RANDOM.$RANDOM" t out rc args kind
+    mkdir -p "$p/link" "$p/copy" "$p/empty/docs" && ( cd "$p/empty" && git init -q . ) || return 1
+    printf 'import sys\nprint("PLANTED MODULE EXECUTED")\nsys.exit(99)\n' > "$p/planted.py"
+    for t in backfill_md_metadata.py doc_header_scaffold.py; do
+        case "$t" in
+            backfill*) args=(--root "$p/empty" --dry-run) ;;
+            *)         args=(--root "$p/empty" --exemptions /nonexistent/none.tsv --check) ;;
+        esac
+        ln -sf -- "$dir/$t" "$p/link/$t"; cp -- "$p/planted.py" "$p/link/pi_frontmatter.py"
+        out="$(python3 -I "$p/link/$t" "${args[@]}" 2>&1)"; rc=$?
+        if [[ $rc -ne 99 && $rc -ne 2 && "$out" != *PLANTED* ]]; then
+            echo "PASS F34 $t through a symlink loads the rule beside its real path, not the planted file"
+        else echo "FAIL F34 $t through a symlink ran a planted pi_frontmatter.py or failed (rc=$rc)"; fi
+        cp -- "$dir/$t" "$p/copy/$t"; cp -- "$p/planted.py" "$p/copy/pi_frontmatter.py"
+        out="$(python3 -I "$p/copy/$t" "${args[@]}" 2>&1)"; rc=$?
+        if [[ $rc -eq 99 && "$out" == *PLANTED* ]]; then echo "PASS F34 control needle: the planted file runs beside a copy of $t"
+        else echo "FAIL F34 control needle: the planted file did not run beside a copy of $t (rc=$rc): the plant test is blind"; fi
+        for kind in syntax nameerror noattr notint; do
+            mkdir -p "$p/$kind"; cp -- "$dir/$t" "$p/$kind/$t"
+            case "$kind" in
+                syntax)    printf 'def (:\n' > "$p/$kind/pi_frontmatter.py" ;;
+                nameerror) sed 's/^HEADER_WINDOW = 40$/HEADER_WINDOW = NOT_DEFINED_NAME/' "$dir/pi_frontmatter.py" > "$p/$kind/pi_frontmatter.py" ;;
+                noattr)    sed '/^HEADER_WINDOW = 40$/d' "$dir/pi_frontmatter.py" > "$p/$kind/pi_frontmatter.py" ;;
+                notint)    sed 's/^HEADER_WINDOW = 40$/HEADER_WINDOW = "40"/' "$dir/pi_frontmatter.py" > "$p/$kind/pi_frontmatter.py" ;;
+            esac
+            out="$(python3 -I "$p/$kind/$t" "${args[@]}" 2>&1)"; rc=$?
+            if [[ $rc -eq 2 && "$out" == *"not loadable"* && "$out" != *Traceback* ]]; then
+                echo "PASS F34 $t with a broken pi_frontmatter.py ($kind) exits 2 with 'not loadable'"
+            else echo "FAIL F34 $t with a broken pi_frontmatter.py ($kind): rc=$rc (want 2, 'not loadable', no traceback)"; fi
+        done
+    done
+}
+
+# pins_run DIR (F31b, review round 3 F2/F3): the places where the rule is USED, not only where it
+# is defined. The bump computes fm_end only through "$PI_FM_AWK" (one call site, no second /^---/
+# regex outside the marked block) and checks pi_bare_cr first; every tool's header window is the
+# module's HEADER_WINDOW, unmodified.
+pins_run() {
+    python3 - "$1" <<'PY'
+import importlib.util, os, re, sys
+d = sys.argv[1]
+def emit(ok, msg):
+    print(("PASS " if ok else "FAIL ") + msg)
+bump = open(os.path.join(d, "doc_revision_bump.sh"), encoding="utf-8").read()
+m = re.search(r"^# >>> PI_FM_AWK\n.*?^# <<< PI_FM_AWK\n", bump, re.S | re.M)
+emit(m is not None, "F31b bump carries one marked PI_FM_AWK block")
+outside = bump.replace(m.group(0), "") if m else bump
+call = 'fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0'
+code = "\n".join(l for l in outside.split("\n") if not l.lstrip().startswith("#"))
+emit(code.count('"$PI_FM_AWK"') == 1 and call in code, "F31b bump's fm_end comes from \"$PI_FM_AWK\" at its one call site (V3)")
+emit("^---" not in code, "F31b bump keeps no second frontmatter regex outside the marked block (V3)")
+cr = code.find('pi_bare_cr "$target"')
+emit(0 <= cr < code.find(call), "F31b bump checks pi_bare_cr before computing fm_end")
+spec = importlib.util.spec_from_file_location("pfpin", os.path.join(d, "pi_frontmatter.py"))
+mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+w = re.search(r"^HEADER_WINDOW=(\d+)$", bump, re.M)
+emit(w is not None and int(w.group(1)) == mod.HEADER_WINDOW, "F31b bump HEADER_WINDOW equals the module's (%s)" % mod.HEADER_WINDOW)
+for name in ("backfill_md_metadata.py", "doc_header_scaffold.py"):
+    src = open(os.path.join(d, name), encoding="utf-8").read()
+    vals = re.findall(r"^HEADER_WINDOW\s*=\s*([^#\n]*?)\s*(?:#.*)?$", src, re.M)
+    emit(vals == ["_pf.HEADER_WINDOW"], "F31b %s HEADER_WINDOW is exactly _pf.HEADER_WINDOW (V5), found %s" % (name, vals))
+PY
+}
+
 # Seeded corpus (deterministic): hand cases for every class the reviews named, plus 1200
 # generated inputs mixing openers, closers, BOMs and every line separator pi does or does not
 # split on. Written once per run as corpus.jsonl + one file per case.
@@ -381,12 +521,13 @@ cat > "$SANDBOX/gen.py" <<'PY'
 import json, os, random, sys
 out = sys.argv[1]
 os.makedirs(os.path.join(out, "cases"), exist_ok=True)
-BOM = "﻿"
+BOM = "\ufeff"
 rnd = random.Random(20261208)
 LINES = ["---", "----", "--- # end", "--- ", "---x", " ---", "-- -", "...", "# yaml comment",
          "# Title", "name: demo", 'description: "a --- b"', "```", "~~~", "", "  - item",
          "| Field | Value |", "key: |", "  ---", "\t---", "---\t", "x: '---'", "---: weird",
-         "---" + BOM, "## Table of contents", "body text", "a --- b", "a\x85---"]
+         "---" + BOM, "## Table of contents", "body text", "a --- b", "a\x85---",
+         BOM + "---", BOM + "--- # x", BOM + "----"]
 SEPS = (["\n"] * 60 + ["\r\n"] * 15 + ["\r"] * 7
         + [" ", " ", "\x85", "\x0c", "\x0b", "\x1c", "\x1d", "\x1e"] * 2 + ["\r\r\n", "\n\r"])
 PRE = [""] * 80 + [BOM] * 15 + [BOM + BOM] * 3 + ["\n"] * 2
@@ -414,6 +555,10 @@ HAND = {
     "h_fs_gs_rs": "---\nname: u\n# a\x1c---\x1d---\x1e---\n---\n# T\n",
     "h_leading_blank": "\n---\nname: x\n---\n# T\n",
     "h_indented_close": "---\nname: x\n ---\n# c\n---\n# T\n",
+    "h_midbom_close": "---\nname: x\n" + BOM + "---\n# c\n---\n# T\n",
+    "h_midbom_only": "---\nname: x\n" + BOM + "---\n# c\n# T\n",
+    "h_midbom_body": "# T\n" + BOM + "---\nx\n",
+    "h_mixcr": "---\nname: w\n  | Revision | 9 |\ndescription: d\r---\r# Title\n",
 }
 cases = [{"id": k, "text": v} for k, v in HAND.items()]
 for n in range(1200):
@@ -484,19 +629,23 @@ for leg, bad in fails.items():
         print("PASS F30 corpus %s: %d/%d agree with pi's rule" % (leg, n, n))
 PY
 
-# The awk leg of F30: the bump's own awk program, extracted from between its markers and run
-# exactly as the bump runs it (awk "$PI_FM_AWK" FILE). Bare-CR inputs are counted and left out:
-# awk splits on \n only, so such a file is one line to it (the bump then refuses: F27e).
+# The awk leg of F30: the bump's own boundary code, extracted from between its markers and run
+# exactly as the bump runs it: pi_bare_cr FILE first (a CR not followed by LF: the bump refuses
+# the file, because pi turns that CR into a line break and awk does not), then
+# awk "$PI_FM_AWK" FILE. Every corpus input is included; a bare-CR input must give "CR".
 corpus_awk() {
     local script="$1" cdir="$2" prog id
     prog="$(sed -n '/^# >>> PI_FM_AWK/,/^# <<< PI_FM_AWK/p' "$script")"
     if [[ -z "$prog" ]]; then echo "FAIL F30 corpus awk: no PI_FM_AWK block in $script"; return; fi
     local PI_FM_AWK=""
+    unset -f pi_bare_cr
     eval "$prog"
     if [[ -z "$PI_FM_AWK" ]]; then echo "FAIL F30 corpus awk: PI_FM_AWK block defines nothing"; return; fi
+    if ! declare -F pi_bare_cr >/dev/null; then echo "FAIL F30 corpus awk: PI_FM_AWK block defines no pi_bare_cr"; return; fi
     : > "$cdir/awk.tsv"
     while IFS= read -r id; do
-        printf '%s\t%s\n' "$id" "$(awk "$PI_FM_AWK" "$cdir/cases/$id.md" 2>/dev/null || echo ERR)" >> "$cdir/awk.tsv"
+        if pi_bare_cr "$cdir/cases/$id.md"; then printf '%s\tCR\n' "$id" >> "$cdir/awk.tsv"
+        else printf '%s\t%s\n' "$id" "$(awk "$PI_FM_AWK" "$cdir/cases/$id.md" 2>/dev/null || echo ERR)" >> "$cdir/awk.tsv"; fi
     done < <(python3 -c 'import json,sys; [print(json.loads(l)["id"]) for l in open(sys.argv[1], encoding="utf-8")]' "$cdir/corpus.jsonl")
     python3 - "$cdir" "$SANDBOX" <<'PY'
 import json, re, sys
@@ -504,21 +653,23 @@ cdir, sandbox = sys.argv[1:3]
 sys.path.insert(0, sandbox)
 import fm
 got = dict(line.rstrip("\n").split("\t", 1) for line in open(cdir + "/awk.tsv", encoding="utf-8"))
-n = excluded = 0
+n = crs = 0
 bad = []
 for raw in open(cdir + "/corpus.jsonl", encoding="utf-8"):
     c = json.loads(raw)
-    if re.search(r"\r(?!\n)", c["text"]):
-        excluded += 1
-        continue
     n += 1
-    want = fm.closer(c["text"])
-    if got.get(c["id"]) != str(want + 1 if want else 0):
-        bad.append("%s want=%s got=%s" % (c["id"], want + 1 if want else 0, got.get(c["id"])))
+    if re.search(r"\r(?!\n)", c["text"]):
+        crs += 1
+        want = "CR"
+    else:
+        w = fm.closer(c["text"])
+        want = str(w + 1 if w else 0)
+    if got.get(c["id"]) != want:
+        bad.append("%s want=%s got=%s" % (c["id"], want, got.get(c["id"])))
 if bad:
     print("FAIL F30 corpus bump-awk: %d/%d disagree with pi's rule, e.g. %s" % (len(bad), n, "; ".join(bad[:3])))
 else:
-    print("PASS F30 corpus bump-awk: %d/%d agree with pi's rule (%d bare-CR inputs left out, see F27e)" % (n, n, excluded))
+    print("PASS F30 corpus bump-awk: %d/%d agree with pi's rule (%d bare-CR inputs refused)" % (n, n, crs))
 PY
 }
 
@@ -546,6 +697,188 @@ for (const line of fs.readFileSync(ORACLE, "utf-8").split("\n").filter(Boolean))
 console.log(dis.length ? `FAIL F30pi oracle vs pi's real parser: ${dis.length}/${n} disagree, e.g. ${dis.slice(0, 5).join(" ")}`
                        : `PASS F30pi oracle equals pi's real parser on ${n}/${n} corpus inputs`);
 JS
+
+# F32: the corpus through each tool's REAL file read, write and command line (review round 3,
+# F1/F2/F4). F30 feeds pre-normalised strings to functions; that never exercises the read path
+# (universal newlines = step 2 of pi's rule) or the bump's call site. Here every corpus case is
+# written as raw bytes into a file, wrapped so the tool has something to do (a body H1 for the
+# backfill and the scaffold; a decoy Revision row on line 2 and a real header in the body for
+# the bump), the real tool runs once over all files, and every result is checked against the
+# oracle: the frontmatter text is unchanged; the bump bumps exactly when pi's body holds one
+# header, leaves the file byte-identical otherwise, and refuses every file with a bare CR.
+cat > "$SANDBOX/realio.py" <<'PY'
+import json, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fm
+
+BODY_BF = "\n# T\n\n## A\n\nx\n"
+BODY_SC = "\n# T\n\nintro\n"
+DECOY = "  | Revision | 9 |\n"
+BODY_BU = "\n# T\n\n| Revision | 3 |\n| Last modified | 2026-01-01T00:00:00Z |\n"
+REV_T = re.compile(r"^[ \t]*\|[ \t]*Revision[ \t]*\|[^|]*\|[ \t]*$")
+MOD_T = re.compile(r"^[ \t]*\|[ \t]*(Last modified|Last updated|Written)[ \t]*\|[^|]*\|[ \t]*$")
+REV_B = re.compile(r"^\*\*Revision:\*\*[ \t]*[^ \t]")
+MOD_B = re.compile(r"^\*\*Last modified:\*\*[ \t]*[^ \t]")
+
+def wb(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+
+def rd(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+def bump_variant(text):
+    i = text.find("\n")
+    if i < 0:
+        return text + "\n" + DECOY + BODY_BU
+    return text[: i + 1] + DECOY + text[i + 1:] + BODY_BU
+
+SAMPLE = int(os.environ.get("REALIO_SAMPLE", "1") or "1")
+
+def cases(cdir):
+    """Every corpus case; with REALIO_SAMPLE=k (the F9 batteries) the hand cases plus every k-th
+    generated one, so a mutant run stays affordable. The main run always uses all cases."""
+    for k, raw in enumerate(open(os.path.join(cdir, "corpus.jsonl"), encoding="utf-8")):
+        c = json.loads(raw)
+        if SAMPLE > 1 and not c["id"].startswith("h_") and k % SAMPLE:
+            continue
+        yield c["id"], c["text"]
+
+def prep(cdir, out):
+    for cid, text in cases(cdir):
+        for leg, rel, var in (("bf", "c/%s.md", text + BODY_BF),
+                              ("sc", "docs/c/%s.md", text + BODY_SC),
+                              ("bu", "docs/%s.md", bump_variant(text))):
+            wb(os.path.join(out, leg, rel % cid), var)
+            wb(os.path.join(out, "orig", leg, cid + ".md"), var)
+
+def bump_expect(text):
+    """('ERROR', None) or ('BUMP', (revln, modln)) for the bump on this variant (pi's rule)."""
+    if re.search(r"\r(?!\n)", text):
+        return "ERROR", None
+    lines = text.split("\n")
+    c = fm.closer(text)  # index in normalised text == index here (no bare CR; BOM is in line 0)
+    start = c + 1 if c else 0
+    rev, mod = [], []
+    for k in range(start, min(len(lines), start + 40)):
+        line = lines[k][:-1] if lines[k].endswith("\r") else lines[k]
+        if REV_B.match(line) or REV_T.match(line):
+            rev.append(k)
+        elif MOD_B.match(line) or MOD_T.match(line):
+            mod.append(k)
+    if len(rev) == 1 and len(mod) == 1:
+        return "BUMP", (rev[0], mod[0])
+    return "ERROR", None
+
+def check(cdir, out, legs):
+    name = {"bf": "backfill --apply", "sc": "scaffold --apply", "bu": "bump CLI"}
+    res = {leg: [] for leg in legs}
+    worked = {leg: 0 for leg in legs}
+    n = 0
+    for cid, _ in cases(cdir):
+        n += 1
+        for leg in legs:
+            rel = {"bf": "c/%s.md", "sc": "docs/c/%s.md", "bu": "docs/%s.md"}[leg] % cid
+            before = rd(os.path.join(out, "orig", leg, cid + ".md"))
+            try:
+                after = rd(os.path.join(out, leg, rel))
+            except OSError as exc:
+                res[leg].append("%s missing after run (%s)" % (cid, exc)); continue
+            if after != before:
+                worked[leg] += 1
+            if fm.split(before)[0] != fm.split(after)[0]:
+                res[leg].append("%s frontmatter text changed" % cid); continue
+            if leg == "bf" and after.count("| Field | Value |") > before.count("| Field | Value |") + 1:
+                res[leg].append("%s duplicate table" % cid); continue
+            if leg == "sc" and after.count("**Revision:**") > max(1, before.count("**Revision:**")):
+                res[leg].append("%s duplicate header" % cid); continue
+            if leg == "bu":
+                want, where = bump_expect(before)
+                if want == "ERROR":
+                    if after != before:
+                        res[leg].append("%s want refusal (file unchanged), file was written" % cid)
+                    continue
+                bl, al = before.split("\n"), after.split("\n")
+                diff = [k for k in range(max(len(bl), len(al))) if k >= len(bl) or k >= len(al) or bl[k] != al[k]]
+                rl, ml = where
+                if len(bl) != len(al) or set(diff) != {rl, ml} or "| 4 |" not in al[rl]:
+                    res[leg].append("%s want bump of lines %d/%d, changed %s" % (cid, rl + 1, ml + 1, [d + 1 for d in diff][:4]))
+    for leg in legs:
+        bad = res[leg]
+        if not worked[leg]:
+            # control needle: a tool that wrote nothing would pass every check above
+            print("FAIL F32 real-io %s: the tool changed 0/%d files (blind: nothing was exercised)" % (name[leg], n))
+            continue
+        if bad:
+            print("FAIL F32 real-io %s: %d/%d cases wrong, e.g. %s" % (name[leg], len(bad), n, "; ".join(bad[:3])))
+        else:
+            print("PASS F32 real-io %s: %d/%d cases right, %d files written (frontmatter unchanged%s)" % (
+                name[leg], n, n, worked[leg], ", bump/refuse as pi's rule says" if leg == "bu" else ", no duplicate"))
+    # control needle: the checker must see a changed frontmatter
+    probe = "---\nname: x\n---\n# T\n"
+    if fm.split(probe)[0] == fm.split(probe.replace("name: x", "name: y"))[0]:
+        print("FAIL F32 control needle: the frontmatter comparison is blind")
+
+def pilist(cdir, out, legs):
+    """Print 'before<TAB>after' path pairs for pi's real parser."""
+    for cid, _ in cases(cdir):
+        for leg in legs:
+            rel = {"bf": "c/%s.md", "sc": "docs/c/%s.md", "bu": "docs/%s.md"}[leg] % cid
+            print(os.path.join(out, "orig", leg, cid + ".md") + "\t" + os.path.join(out, leg, rel))
+
+if __name__ == "__main__":
+    mode, cdir, out = sys.argv[1:4]
+    legs = sys.argv[4].split(",") if len(sys.argv) > 4 else ["bf", "sc", "bu"]
+    {"prep": lambda: prep(cdir, out), "check": lambda: check(cdir, out, legs),
+     "pilist": lambda: pilist(cdir, out, legs)}[mode]()
+PY
+
+# pi's real parser after each --apply: the parsed frontmatter (or the parse error) is the same
+# before and after, for every file the real tools rewrote.
+cat > "$SANDBOX/pi_pairs.mjs" <<'JS'
+import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+const { parseFrontmatter } = await import(pathToFileURL(process.argv[2]));
+const res = (p) => { try { return JSON.stringify({ ok: parseFrontmatter(fs.readFileSync(p, "utf-8")).frontmatter }); }
+                     catch (e) { return JSON.stringify({ err: String(e.message).split("\n")[0] }); } };
+let n = 0; const bad = [];
+for (const line of fs.readFileSync(process.argv[3], "utf-8").split("\n").filter(Boolean)) {
+  const [a, b] = line.split("\t"); n++;
+  if (res(a) !== res(b)) bad.push(b.split("/").slice(-2).join("/"));
+}
+console.log(bad.length ? `FAIL F32pi pi's real parser after the real tools: ${bad.length}/${n} files parse differently, e.g. ${bad.slice(0, 4).join(" ")}`
+                       : `PASS F32pi pi's real parser after the real tools: ${n}/${n} files parse the same before and after`);
+JS
+
+realio_run() { # realio_run TOOLDIR BUMPSCRIPT LEGS(bf,sc,bu)
+    local tooldir="$1" script="$2" legs="$3" cdir="$SANDBOX/corpus" o="$SANDBOX/rio.$RANDOM.$RANDOM"
+    if [[ ! -f "$cdir/corpus.jsonl" ]]; then
+        mkdir -p "$cdir" && python3 "$SANDBOX/gen.py" "$cdir" >/dev/null || { echo "FAIL F32 corpus generator failed"; return; }
+    fi
+    mkdir -p "$o" && python3 "$SANDBOX/realio.py" prep "$cdir" "$o" || { echo "FAIL F32 prep failed"; return; }
+    local rc
+    if [[ ",$legs," == *,bf,* ]]; then
+        ( cd "$o/bf" && git init -q . && git add -A . && git "${GIT_ID[@]}" commit -qm c ) >/dev/null 2>&1
+        python3 "$tooldir/backfill_md_metadata.py" --root "$o/bf" --apply --quiet >/dev/null 2>&1; rc=$?
+        [[ $rc -eq 0 || $rc -eq 3 ]] || echo "FAIL F32 real-io backfill --apply exit $rc (want 0 or 3)"
+    fi
+    if [[ ",$legs," == *,sc,* ]]; then
+        ( cd "$o/sc" && git init -q . ) >/dev/null 2>&1
+        python3 -I "$tooldir/doc_header_scaffold.py" --root "$o/sc" --exemptions /nonexistent/none.tsv \
+            --apply --quiet --timestamp 2026-12-08T00:00:00Z >/dev/null 2>&1; rc=$?
+        [[ $rc -le 1 ]] || echo "FAIL F32 real-io scaffold --apply exit $rc (want 0 or 1)"
+    fi
+    if [[ ",$legs," == *,bu,* ]]; then
+        bash "$script" --force --quiet "$o"/bu/docs/*.md >/dev/null 2>&1
+    fi
+    python3 "$SANDBOX/realio.py" check "$cdir" "$o" "$legs" || echo "FAIL F32 checker crashed"
+    if have_pi; then
+        python3 "$SANDBOX/realio.py" pilist "$cdir" "$o" "$legs" > "$o/pairs.tsv"
+        node "$SANDBOX/pi_pairs.mjs" "$PI_JS" "$o/pairs.tsv" 2>&1 || true
+    fi
+}
 
 corpus_run() { # corpus_run TOOLDIR BUMPSCRIPT [python|awk|all]
     local tooldir="$1" script="$2" legs="${3:-all}" cdir="$SANDBOX/corpus"
@@ -694,7 +1027,11 @@ report_lines < <(fixture_run "$TOOLDIR")
 report_lines < <(window_run "$TOOLDIR")
 report_lines < <(bump_run "$BUMP")
 report_lines < <(scaffold_run "$TOOLDIR")
+report_lines < <(scaffold_window_run "$TOOLDIR")
 report_lines < <(corpus_run "$TOOLDIR" "$BUMP")
+report_lines < <(realio_run "$TOOLDIR" "$BUMP" bf,sc,bu)
+report_lines < <(loader_run "$TOOLDIR")
+report_lines < <(pins_run "$TOOLDIR")
 
 # F30pi: is the oracle itself pi's rule? (pi's real parser over the same corpus)
 if have_pi; then
@@ -793,14 +1130,21 @@ PY
 kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]
     local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out f
     mkdir -p "$md"
+    local REALIO_SAMPLE=4; export REALIO_SAMPLE
     for f in pi_frontmatter.py backfill_md_metadata.py doc_header_scaffold.py doc_revision_bump.sh; do cp -- "$TOOLDIR/$f" "$md/$f"; done
     if ! mutate "$TOOLDIR/$file" "$md/$file" "$old" "$new" $mode 2>"$SANDBOX/mut.err"; then
         bad "F9 $name: mutant could not be built ($(cat "$SANDBOX/mut.err"))"; return
     fi
     case "$file" in
-        doc_revision_bump.sh) out="$(bump_run "$md/$file"; corpus_run "$md" "$md/$file" awk)" ;;
-        doc_header_scaffold.py) out="$(scaffold_run "$md"; corpus_run "$md" "$BUMP" python)" ;;
-        *) out="$(fixture_run "$md"; window_run "$md"; scaffold_run "$md"; corpus_run "$md" "$BUMP" python)" ;;
+        doc_revision_bump.sh) out="$(bump_run "$md/$file"; corpus_run "$md" "$md/$file" awk
+                                     realio_run "$md" "$md/$file" bu; pins_run "$md")" ;;
+        doc_header_scaffold.py) out="$(scaffold_run "$md"; scaffold_window_run "$md"; corpus_run "$md" "$BUMP" python
+                                       realio_run "$md" "$BUMP" sc; loader_run "$md"; pins_run "$md")" ;;
+        backfill_md_metadata.py) out="$(fixture_run "$md"; window_run "$md"; corpus_run "$md" "$BUMP" python
+                                        realio_run "$md" "$BUMP" bf; loader_run "$md"; pins_run "$md")" ;;
+        *) out="$(fixture_run "$md"; window_run "$md"; scaffold_run "$md"; scaffold_window_run "$md"
+                  corpus_run "$md" "$BUMP" python; realio_run "$md" "$md/doc_revision_bump.sh" bf,sc,bu
+                  loader_run "$md"; pins_run "$md")" ;;
     esac
     if grep -q '^FAIL' <<<"$out"; then ok "F9 mutant killed: $name"; else bad "F9 mutant SURVIVED: $name (fixtures are decorative for it)"; fi
 }
@@ -849,5 +1193,44 @@ kill_mutant "R6 bump awk: exact closer" $BU "NR > 1 && /^---/ { print NR" "NR > 
 kill_mutant "R7 bump awk: BOM not stripped" $BU 'sub(/^\357\273\277/, ""); ' ''
 kill_mutant "R8 bump awk: window edge off by one (>=)" $BU 'NR > off + win { next }' 'NR >= off + win { next }'
 kill_mutant "R12 bump: fm_end failure silently becomes window 0" $BU "    case \"\${fm_end:-x}\" in ''|*[!0-9]*) fm_end=0 ;; esac" '    fm_end=0'
+
+# Review round 3 (§11.4.276(D)): the independent reviewer's surviving mutants V1..V11, adopted
+# verbatim (old and new text exactly as the reviewer defined them).
+kill_mutant "V1 backfill reads without universal newlines (step 2 of the rule dropped)" $B \
+    'with open(path, "r", encoding="utf-8") as fh:' 'with open(path, "r", encoding="utf-8", newline="") as fh:'
+kill_mutant "V2 scaffold reads without universal newlines (step 2 of the rule dropped)" $SC \
+    'with open(path, encoding="utf-8", errors="replace") as fh:' 'with open(path, encoding="utf-8", errors="replace", newline="") as fh:'
+V3_OLD='fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0'
+V3_NEW="$(cat <<'EOF'
+fm_end="$(awk 'NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---[ \t]*$/) exit }
+        NR > 1 && /^---/ { print NR; found = 1; exit }
+        END { if (!found) print 0 }' "$target" 2>/dev/null)" || fm_end=0
+EOF
+)"
+kill_mutant "V3 bump call site drifts from PI_FM_AWK (inline copy, exact opener)" $BU "$V3_OLD" "$V3_NEW"
+kill_mutant "V5 scaffold local HEADER_WINDOW drifts (40 -> 39)" $SC $'HEADER_WINDOW = _pf.HEADER_WINDOW\n' $'HEADER_WINDOW = _pf.HEADER_WINDOW - 1\n'
+kill_mutant "V5b scaffold _head slice one line short" $SC 'return "".join(lines[start:end])' 'return "".join(lines[start:end - 1])'
+kill_mutant "V6 exit 3 only in --apply (dry-run exits 0 with corrupt files)" $B '    return 3 if corrupt else 0' '    return 3 if (corrupt and apply_mode) else 0'
+kill_mutant "V7 --quiet suppresses the SKIP-CORRUPT-FRONTMATTER path lines" $B \
+    '            print(f"SKIP-CORRUPT-FRONTMATTER {rel} ({detail})")' '            if not args.quiet: print(f"SKIP-CORRUPT-FRONTMATTER {rel} ({detail})")'
+kill_mutant "V8 corrupt ToC check case-sensitive" $B 'if text.lower() == TOC_HEADING.lower():' 'if text == TOC_HEADING:'
+kill_mutant "V9 module closer accepts a BOM-prefixed --- line mid-file" $M '        if lines[i].startswith("---"):' '        if lines[i].lstrip(BOM).startswith("---"):'
+kill_mutant "V9b bump awk strips a BOM from every line (closer after mid-file BOM)" $BU \
+    '    NR > 1 && /^---/ { print NR; found = 1; exit }' $'    NR > 1 { sub(/^\\357\\273\\277/, "") }\n    NR > 1 && /^---/ { print NR; found = 1; exit }'
+kill_mutant "V11 backfill loads the rule beside abspath(__file__), not realpath (symlink plant)" $B \
+    'os.path.dirname(os.path.realpath(__file__))' 'os.path.dirname(os.path.abspath(__file__))'
+# Round 4 own mutants (beyond the reviewer's).
+kill_mutant "O1 bump skips the bare-CR refusal" $BU 'if pi_bare_cr "$target"; then' 'if false; then'
+kill_mutant "O2 bump bare-CR check misses a CR at end of file" $BU \
+    '    [ "$(LC_ALL=C tail -c 1 -- "$1" | od -An -c | tr -d '"' '"')" = '"'\\r'"' ] && return 0' '    :'
+kill_mutant "O3 bump bare-CR check also refuses CRLF (trailing CR counted)" $BU 'substr($0, 1, length($0) - 1)' '$0'
+kill_mutant "O4 backfill loader catches only OSError/ImportError/AttributeError (broken module = traceback)" $B \
+    'except Exception as exc:  # a present but broken file' 'except (OSError, ImportError, AttributeError) as exc:  # a present but broken file'
+kill_mutant "O5 scaffold loader does not validate the module's interface" $SC '    if bad:' '    if False:'
+kill_mutant "O6 scaffold _has_h1 skips the first body line" $SC 'lines[_pf.body_start(lines):])' 'lines[_pf.body_start(lines) + 1:])'
+kill_mutant "O7 module split_lines drops a last line without a line end" $M $'    if parts[-1]:\n        out.append(parts[-1])' $'    if False:\n        out.append(parts[-1])'
+kill_mutant "O8 bump header window 41" $BU 'HEADER_WINDOW=40' 'HEADER_WINDOW=41'
+kill_mutant "O9 corrupt check misses the last frontmatter line" $B 'enumerate(lines[1:fm_end], start=1)' 'enumerate(lines[1:fm_end - 1], start=1)'
+kill_mutant "O10 scaffold insert_header skips an H1 right after the closer" $SC 'if start and i < start:' 'if start and i <= start:'
 
 summary_exit

@@ -64,7 +64,10 @@
 #
 #   DECISION — FAIL CLOSED. A file with no recognisable header, a Revision that is not a
 #   positive integer, a missing last-modified line, an unreadable file or an absent path is an
-#   ERROR: non-zero exit and the file is left untouched. The script never assumes revision 1,
+#   ERROR: non-zero exit and the file is left untouched. So is a file holding a carriage return
+#   not followed by a line feed (a bare CR, or mixed line ends): pi reads that CR as a line break
+#   and this script's awk does not, so the frontmatter end could be misread (see pi_bare_cr).
+#   The script never assumes revision 1,
 #   never creates a header in a file that has none, and never guesses a timestamp shape. A wrong
 #   bump writes a lie into a document's own head, so an unresolvable header is reported, not
 #   repaired (§11.4.201(4): refuse on an unresolvable signal).
@@ -142,15 +145,25 @@ HEADER_WINDOW=40
 # extractFrontmatter): one leading BOM stripped; the file has frontmatter when its first line
 # STARTS WITH `---`; it closes at the first later line that STARTS WITH `---`; no closer means
 # no frontmatter. Prints the 1-based closing line number, or 0. awk splits on `\n` only, as pi
-# does; a `\r\n` line still starts with `---`. A file using bare `\r` line ends is one line to
-# awk, so no frontmatter is seen and no header row can match: the bump refuses it (fail
-# closed) instead of writing. tests/testing/test_backfill_frontmatter.sh (F30) runs this block
-# over the same seeded corpus as the Python module and pi's own parser.
+# does; a `\r\n` line still starts with `---`.
+# Step 2 of pi's rule (`\r\n` and a bare `\r` become `\n`) is NOT implemented here. A CR that
+# is not followed by a LF is a line break to pi and an ordinary character to awk, so the two
+# would see different lines (the frontmatter end, the header window). pi_bare_cr finds such a
+# CR anywhere in the file (also at its very end, and in a file that mixes line ends); the bump
+# then refuses the file without writing (fail closed). A trailing `\r` before a `\n` moves no
+# line start and is accepted. tests/testing/test_backfill_frontmatter.sh runs this block over
+# the seeded corpus (F30) and the whole bump over the same corpus (F32).
 PI_FM_AWK='
     NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---/) exit }
     NR > 1 && /^---/ { print NR; found = 1; exit }
     END { if (!found) print 0 }
 '
+# pi_bare_cr FILE: status 0 when FILE holds a CR not followed by a LF, or cannot be read.
+pi_bare_cr() {
+    [ "$(LC_ALL=C tail -c 1 -- "$1" | od -An -c | tr -d ' ')" = '\r' ] && return 0
+    LC_ALL=C awk 'index(substr($0, 1, length($0) - 1), "\r") { f = 1; exit } END { exit !f }' "$1"
+    [ $? -ne 1 ]
+}
 # <<< PI_FM_AWK
 
 say()   { [ "$QUIET" -eq 1 ] || printf 'doc_revision_bump: %s\n' "$*"; }
@@ -336,6 +349,10 @@ bump_one() {
     # (boundary: the PI_FM_AWK block at the top of this file) has its header below it, and an
     # absolute window would never reach a header under a long frontmatter. Frontmatter lines are
     # never header lines.
+    if pi_bare_cr "$target"; then
+        shout "ERROR $base: a carriage return not followed by a line feed (bare CR or mixed line ends) — nothing written (pi reads it as a line break, this tool's awk does not, so the frontmatter end and the header window cannot be located the way pi sees them)"
+        n_error=$((n_error+1)); return
+    fi
     local fm_end
     fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0
     case "${fm_end:-x}" in ''|*[!0-9]*) fm_end=0 ;; esac

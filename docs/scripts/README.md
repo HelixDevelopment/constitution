@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 20
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 21
+**Last modified:** 2026-12-08T08:31:23Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -160,6 +160,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | --- | --- |
 | [doc_revision_bump](doc_revision_bump.md) | The ONLY authorised way to change a document's §11.4.44 revision header. |
 | [doc_header_scaffold](doc_header_scaffold.md) | Creates the §11.4.44 header in a document that has none, and normalises an offset timestamp to the equivalent `Z` instant. |
+| [pi_frontmatter](pi_frontmatter.md) | The one Python implementation of "where does pi's YAML frontmatter start and end". |
 | [export_docs_formats](export_docs_formats.md) | The ONE exporter of the §11.4.60 documentation classes. |
 | [generate_summaries](generate_summaries.md) | Regenerates `docs/Issues_Summary.md` and `docs/Fixed_Summary.md` from the workable-items SQLite source of truth. |
 | [sync_issues_docs](sync_issues_docs.md) | The single doc-sync entry point for the workable-items document set. |

@@ -151,7 +151,8 @@
 #   shutil, importlib). Measured present on this host 2026-12-04 (CPython 3.14.4). No
 #   third-party import, so it runs on any governed consumer with a modern CPython.
 #   scripts/testing/pi_frontmatter.py beside this file (the shared frontmatter rule, loaded by
-#   path so it also works under `python3 -I`); missing => exit 2, no fallback copy.
+#   path so it also works under `python3 -I`, from beside this file's REAL path); missing,
+#   broken (it does not load) or incomplete (no HEADER_WINDOW, ...) => exit 2, no fallback copy.
 #
 # Cross-references
 #   docs/scripts/doc_header_scaffold.md   (external user guide, §11.4.18)
@@ -180,15 +181,30 @@ def _load_shared_rule():
     The frontmatter boundary is implemented ONCE there and shared with
     backfill_md_metadata.py. A private copy here drifted from it in review round 2 of the
     2026-12-08 fix (an exact `---` closer, no BOM strip) and no test noticed; loading the
-    single implementation removes that class of defect.
+    single implementation removes that class of defect. The directory is that of this
+    file's REAL path (a file planted beside a symlink is not loaded); a missing, broken or
+    incomplete module stops the tool with exit 2, never a traceback with exit 1 (which this
+    tool uses for "debt remains"). Test: F34 in tests/testing/test_backfill_frontmatter.sh.
     """
     path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
     try:
         spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-    except (OSError, ImportError, AttributeError) as exc:
-        sys.stderr.write(f"ERROR: shared frontmatter rule not loadable: {path}: {exc}\n")
+    except Exception as exc:  # a present but broken file (SyntaxError, NameError, ...) too
+        sys.stderr.write(
+            f"ERROR: shared frontmatter rule not loadable: {path}: {type(exc).__name__}: {exc}\n")
+        sys.exit(2)
+    # A file that loads but lacks the interface would fail later with a traceback and exit 1,
+    # which the scaffold uses for "debt remains"; report it as a configuration error instead.
+    bad = [n for n in ("split_lines", "frontmatter_end", "body_start", "header_window")
+           if not callable(getattr(mod, n, None))]
+    window = getattr(mod, "HEADER_WINDOW", None)
+    if not (type(window) is int and window > 0):
+        bad.append("HEADER_WINDOW")
+    if bad:
+        sys.stderr.write(
+            f"ERROR: shared frontmatter rule not loadable: {path}: missing or invalid {', '.join(bad)}\n")
         sys.exit(2)
     return mod
 
