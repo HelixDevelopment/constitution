@@ -104,7 +104,7 @@ async function withEnv(vars, fn) {
   }
 }
 
-// ---- oracle (git decides anchor and registration; fs decides triad presence) ------
+// ---- oracle (git decides anchor, registration and whether a binding is its own repository; fs decides triad presence) ----
 const TRIAD = ["Constitution.md", "CLAUDE.md", "AGENTS.md"]
 const hasTriad = (d) => TRIAD.every((f) => { try { return fs.statSync(path.join(d, f)).isFile() } catch { return false } })
 const exists = (p) => { try { fs.lstatSync(p); return true } catch { return false } }
@@ -125,11 +125,33 @@ function oracleRegistered(G, rel) {
   }
   return false
 }
-function oracleOwned(binding, G) {
-  if (!exists(path.join(binding, ".git"))) return true
-  if (G === null) return false
-  return oracleRegistered(G, path.relative(G, binding))
+// Ownership without re-implementing the shipped rule (F3, review r1): git itself says
+// whether a binding directory is a repository of its own. `git rev-parse
+// --show-toplevel` run INSIDE the binding (git resolves the physical cwd, so a symlink
+// is followed) answers one of:
+//   - the binding itself                      -> a nested repository: owned only when
+//                                                git config of G/.gitmodules registers it;
+//   - G                                       -> part of G's work tree: owned (vendored);
+//   - anything else, or no repository at all  -> not in G's work tree: not owned.
+// With no anchor G, a binding is owned only when git finds no repository from it.
+// Honest limits: a dangling .git FILE at the binding makes git refuse with
+// "not a git repository: <gitdir>"; that answer is read as "a nested repository" (no row
+// builds it); the `submodules` exemption and the layout order in oracleOwnedKind are
+// contract rules git does not decide and stay hand-written here.
+function gitTop(dir) {
+  const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", env: gitEnv() })
+  if (r.status === 0) return { top: r.stdout.trim() }
+  if (/not a git repository \(or any/.test(r.stderr || "")) return { top: null }
+  return { nested: true }
 }
+function oracleOwned(binding, G) {
+  const t = gitTop(binding)
+  const own = t.nested === true || t.top === fs.realpathSync(binding)
+  if (G === null) return !own && t.top === null
+  if (own) return oracleRegistered(G, path.relative(G, binding))
+  return t.top === G
+}
+
 function oracleOwnedKind(P, G) {
   for (const [rel, kind] of [["submodules/constitution", "submodule"], ["constitution", "legacy"]]) {
     if (kind === "legacy" && path.basename(P) === "submodules") continue
