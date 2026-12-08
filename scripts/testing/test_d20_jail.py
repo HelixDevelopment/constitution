@@ -496,8 +496,8 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             # round 4: RY21 (the --chdir containment) and F-D (the --setenv name allowlist, HOME/TMPDIR in the scratch)
             "S --chdir / (outside the project and the scratch, RY21)": g[:ch + 1] + ["/"] + g[ch + 2:],
             "T --chdir to a native-named dir inside the scratch (RY21)": g[:ch + 1] + [sr + "/.claude1"] + g[ch + 2:],
-            "U --setenv LD_PRELOAD (a name not on the allowlist, F-D)": tail(["--setenv", "LD_PRELOAD", "/x.so"]),
-            "V --setenv NODE_OPTIONS (a name not on the allowlist, F-D)": tail(["--setenv", "NODE_OPTIONS", "-r x"]),
+            "U --setenv LD_PRELOAD (a loader hook name, F-D)": tail(["--setenv", "LD_PRELOAD", "/x.so"]),
+            "V --setenv NODE_OPTIONS (an interpreter hook name, F-D)": tail(["--setenv", "NODE_OPTIONS", "-r x"]),
             "W --setenv HOME outside the scratch (F-D)": tail(["--setenv", "HOME", "/tmp"]),
             "X --setenv TMPDIR outside the scratch (F-D)": tail(["--setenv", "TMPDIR", "/var/tmp"]),
         }
@@ -540,8 +540,10 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         return good, f"unmounted control={r_miss.get('control')} /usr control={r_usr.get('control')}"
 
     def setenv_names(mod):
-        """Round 4 (F-D): every env name the harness can produce passes the jail's --setenv allowlist (read from the
-        harness source by ast, not copied), loader/interpreter hooks are refused, the builder refuses a foreign name."""
+        """Round 4 (F-D): every env name the harness can produce passes the jail's --setenv rule (the allowlist read from
+        the harness source by ast, not copied; per-call extras: the shipped MCP servers' declared env names and the
+        harness self-test's indirection variables), loader/interpreter hooks and credential-shaped names are refused,
+        and the builder refuses a hook name."""
         import ast
         tree = ast.parse((HERE / "live_claude_matrix.py").read_text())
         vals = {}
@@ -553,10 +555,11 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         exact, pref = vals.get("ENV_ALLOW_EXACT", []), vals.get("ENV_ALLOW_PREFIX", [])
         if "PATH" not in exact or not pref:
             return False, f"harness allowlists not found (control): exact={exact[:3]} prefixes={pref}"
-        names = exact + extra + [p_ + "X" for p_ in pref]
+        names = exact + extra + [p_ + "X" for p_ in pref] + ["SWQ_DB", "MEDIA_VALIDATOR_EVIDENCE_DIR", "N", "X"]
         refused_ok = [n for n in names if not mod.setenv_name_allowed(n)]
         hooks = ["LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP",
-                 "GCONV_PATH", "CLAUDE_CODE_OAUTH_TOKEN"]
+                 "GCONV_PATH", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GIT_SSH_COMMAND", "BASH_FUNC_x%%",
+                 "MY_SERVICE_TOKEN", "a-b", ""]
         accepted_bad = [n for n in hooks if mod.setenv_name_allowed(n)]
         try:
             Jailed(mod, s, PROJECT, env={"LD_PRELOAD": "/x.so"}).close()
@@ -1142,8 +1145,13 @@ MUTANTS = [
     ("JM43 (F-D) the builder accepts any env name", "        if not setenv_name_allowed(k):\n            raise",
      "        if False:\n            raise",
      "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
-    ("JM44 (F-D) the allowlist accepts every name", "    return bool(name) and (name in SETENV_ALLOW_EXACT",
-     "    return True or (name in SETENV_ALLOW_EXACT",
+    ("JM44 (F-D) the extra tier drops the hook class", " and name not in SETENV_HOOK_EXACT and not name.startswith(SETENV_HOOK_PREFIX)",
+     "",
+     "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
+    ("JM45 (F-D) the extra tier drops the credential class", "\n            and not _CRED_RE.search(name))", ")",
+     "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
+    ("JM46 (F-D) the extra tier refuses every name (the strict allowlist that broke P6/P6c)",
+     "    return (bool(_IDENT_RE.match(name))", "    return False and (bool(_IDENT_RE.match(name))",
      "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
     ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
      "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",

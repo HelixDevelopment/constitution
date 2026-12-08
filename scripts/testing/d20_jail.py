@@ -58,18 +58,41 @@ REAL_CLAUDE_IN_JAIL = "/opt/claude/claude"
 TOOL_DEST_ROOT = "/opt/d20-tools"
 TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 JAIL_PATH_ENV = "/usr/local/bin:/usr/bin:/bin"
-# Round 4 (F-D): the --setenv NAMES the jail accepts, an allowlist (the harness's child env allowlist plus the names
-# it adds: the scratch config dir, the shim log, the project dir, the lumen binary).  LD_PRELOAD, BASH_ENV, PYTHON*,
-# NODE_OPTIONS and every other loader or interpreter hook are refused by construction.  HOME and TMPDIR must name a
-# dir inside the scratch.
+# Round 4 (F-D): the --setenv NAMES the jail accepts.  Two tiers, both checked by the builder AND by check_argv:
+#  1. the harness's own allowlist (its child env allowlist plus the names it adds: the scratch config dir, the shim
+#     log, the project dir, the lumen binary) is accepted as is;
+#  2. any OTHER name is a per-call extra (a test variable, an MCP server's declared env such as SWQ_DB): accepted only
+#     when it is a plain identifier and NOT in the loader/interpreter hook class (LD_*, BASH_ENV, PYTHON*, NODE_OPTIONS,
+#     ...) and NOT credential-shaped (TOKEN, SECRET, API_KEY, ANTHROPIC_*, CLAUDE_CODE_*, ...).  Tier 2 is a DENYLIST
+#     over an enumerated class and is stated as such (THREAT_BOUNDARY.md R19): a strict allowlist refused the MCP
+#     servers' own declared env names and the harness's run-time indirection variables (measured: P6/P6c).
+# HOME and TMPDIR must name a dir inside the scratch.
 SETENV_ALLOW_EXACT = frozenset({"PATH", "HOME", "TMPDIR", "LANG", "LANGUAGE", "TERM", "USER", "LOGNAME", "SHELL", "TZ",
                                 "LC_ALL", "CLAUDE_CONFIG_DIR", "CC_SHIM_LOG", "CLAUDE_PROJECT_DIR", "LUMEN_BIN"})
 SETENV_ALLOW_PREFIX = ("LC_", "XDG_", "LUMEN_", "OLLAMA_", "CODEGRAPH_")
 SETENV_IN_SCRATCH = ("HOME", "TMPDIR")
+SETENV_HOOK_EXACT = frozenset({
+    "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "IFS", "CDPATH", "GCONV_PATH", "LOCPATH",
+    "NLSPATH", "HOSTALIASES", "RES_OPTIONS", "LOCALDOMAIN", "GLIBC_TUNABLES", "CLASSPATH", "OPENSSL_CONF",
+    "OPENSSL_MODULES", "SSLKEYLOGFILE", "CURL_HOME", "WGETRC", "EDITOR", "VISUAL", "PAGER", "BROWSER", "TERMINFO",
+    "TZDIR", "ZDOTDIR", "INPUTRC", "MAIL", "MAILPATH", "HISTFILE", "PERLLIB", "TCLLIBPATH"})
+SETENV_HOOK_PREFIX = ("LD_", "DYLD_", "BASH_FUNC_", "PYTHON", "PERL5", "RUBY", "GEM_", "BUNDLE_", "NODE_", "NPM_",
+                      "PIP_", "UV_", "JAVA_", "_JAVA", "JDK_", "LUA_", "GIT_", "SSH_", "GNUPG", "GPG_", "MALLOC_",
+                      "GODEBUG", "GOFLAGS", "CARGO_", "RUST", "DOTNET_", "COMPlus_", "CORECLR_", "PS1", "PROMPT")
+_CRED_RE = re.compile(r"TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|AUTH|PRIVATE|COOKIE|SESSION|^ANTHROPIC_|^CLAUDE_CODE_"
+                      r"|^AWS_|^GOOGLE_|^AZURE_|^OPENAI_|^GH_|^GITHUB_|^GITLAB_", re.I)
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def setenv_name_allowed(name: str) -> bool:
-    return bool(name) and (name in SETENV_ALLOW_EXACT or name.startswith(SETENV_ALLOW_PREFIX))
+    if not name:
+        return False
+    if name in SETENV_ALLOW_EXACT or name.startswith(SETENV_ALLOW_PREFIX):
+        return True
+    return (bool(_IDENT_RE.match(name)) and name not in SETENV_HOOK_EXACT and not name.startswith(SETENV_HOOK_PREFIX)
+            and not _CRED_RE.search(name))
+
+
 # native config dir names (operator decision D20): .claude-claude1..5 and the stale .claude1..5 form
 NATIVE_DIR_RE = re.compile(r"(^|/)\.claude(-claude[1-5]|[1-5])(/|$)")
 NATIVE_NAME_RE = re.compile(r"^\.claude(-claude[1-5]|[1-5])$")
