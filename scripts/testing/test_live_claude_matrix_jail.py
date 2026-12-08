@@ -227,6 +227,13 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         got = []
         e2 = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", "echo x > rw_probe"], project_rw=True)))[0]
         check("J8", "project_rw=True (C8 only, R-2) lets the suite write into the project", e2 is None and (proj / "rw_probe").exists())
+        # the MCP handshake calls launch_prefix with its default: that default itself must be read-only (HM11)
+        td = m._new_trace()
+        pre, _tb = m.launch_prefix(td, str(proj), m.child_env())
+        pj = str(m.PROJ)
+        ro = any(pre[i] == "--ro-bind" and pre[i + 1] == pj for i in range(len(pre) - 2))
+        rw = any(pre[i] == "--bind" and pre[i + 1] == pj for i in range(len(pre) - 2))
+        check("J8", "launch_prefix default (the MCP path) binds the project read-only, never read-write", ro and not rw)
         done(m)
 
 if REAL_HOME:

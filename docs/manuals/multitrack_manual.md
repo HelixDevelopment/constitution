@@ -172,6 +172,8 @@ The `aliases:` block has a strict grammar that fails closed. Once a top-level `a
 
 The kind is `native` or `provider` (case-insensitive, quotes allowed); a name is `[A-Za-z0-9._-]+`. Anything else stops the orchestrator with `orchestrator: config aliases block rejected (line N): <reason>` on stderr and a non-zero exit, and nothing falls back to the default roster. Rejected spellings include: an unknown or missing kind, a duplicate name, an unknown key in a mapping, a mapping entry without `-`, a flow list spread over two lines, `aliases: []`, an empty block, a tab in the indentation, an `aliases:` key nested under another key, and a second top-level `aliases:`. Windows line ends are accepted. The test `scripts/multitrack/test_multitrack_default_roster_no_native.sh` runs every listed spelling. The `MT_ALIAS_ROSTER` environment override is a different input and is not parsed by this grammar.
 
+Every consumer (orchestrator, worktree resolver, balancer) parses the roster through the one module `scripts/multitrack/lib/roster.sh` (`mt_roster_from_config`, `mt_roster_from_env`, `mt_roster_d20_filter`), so one config means one roster everywhere; a bare name with no kind is rejected (rc 3), never defaulted. The native `claude1..claude5` entries are dropped (named on stderr) unless `MT_ALLOW_NATIVE_CLAUDE_ALIASES` is exactly `1` (operator decision D20; whether an explicit native may bypass this is the open decision OD-3).
+
 Built-in default roster (used only when neither `MT_ALIAS_ROSTER` nor a config `aliases:` block exists):
 
 ```text
