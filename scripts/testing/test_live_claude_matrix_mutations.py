@@ -88,14 +88,14 @@ MUTS = {
     "C5-default child cwd not the project root": ("    cwd = str(cwd) if cwd is not None else str(PROJ)", "    cwd = str(cwd) if cwd is not None else None"),
     # ---- structural re-fix (T7..T11, own mutants HM*): jail + verifier wiring
     "HM1 jail dropped from the launch prefix": ('"-o", str(tdir / "t"), "--", *jail]', '"-o", str(tdir / "t"), "--"]'),
-    "HM2 m5-4 no-jail check dropped": ('    if not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not str(jail[0]).endswith("bwrap"):', "    if False:"),
+    "HM2 m5-4 no-jail check dropped": ('    if (not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not bw\n            or not J._same_file(str(jail[0]), bw)):', "    if False:"),
     "HM3 breach caught inside the loop (run goes on)": ('        except D20Blind as e:\n            verdict, why, iters = "BLIND"', '        except (D20Blind, D20Breach) as e:\n            verdict, why, iters = "BLIND"'),
     "HM4 preflight result ignored": ("    reasons = preflight()\n    if reasons:", "    reasons = preflight()\n    if False:"),
     "HM5 C1 opt-in accepted as any non-empty value": ('if os.environ.get("CC_ALLOW_REAL_CLAUDE_VERSION") != "1":', 'if not os.environ.get("CC_ALLOW_REAL_CLAUDE_VERSION"):'),
     "HM6 C1 argv extended with -p": ('sh([J.REAL_CLAUDE_IN_JAIL, "--version"], **kw)', 'sh([J.REAL_CLAUDE_IN_JAIL, "--version", "-p"], **kw)'),
     "HM7 versioned siblings of the real binary not collected": ("                    cands += [os.path.join(", "                    cands += [] and [os.path.join("),
     "HM8 jail env inherits the caller HOME/TMPDIR": ('    out = {k: v for k, v in env.items() if k not in ("HOME", "TMPDIR")}', "    out = dict(env)"),
-    "HM9 a blind verifier verdict accepted": ("    if v.blind:\n        raise D20Blind", "    if False:\n        raise D20Blind"),
+    "HM9 a blind verifier verdict accepted": ("    if v.blind:\n        KEEP_TRACE[0] = True  # N6", "    if False:\n        KEEP_TRACE[0] = True  # N6"),
     "HM10 trace dir left behind on a refused launch": ("        d.rmdir()  # nothing was launched", "        pass  # nothing was launched"),
     "HM11 project bound read-write for every child": ("                  project_rw: bool = False) -> Launch:", "                  project_rw: bool = True) -> Launch:"),
     # ---- round 2 of the v2 vehicle (F10): one mutant per new mechanism, each with an assertion killer (J9..J21)
@@ -122,6 +122,15 @@ MUTS = {
     "HM29 (round-2 sweep) strace/lumen PATH lookups follow a candidate into a native dir": (
         "        cr, cnat = d20_resolve(c)\n        if cnat or not cr:\n            continue\n        if os.path.isfile(cr) and os.access(cr, os.X_OK):\n            return c",
         "        if os.path.isfile(c) and os.access(c, os.X_OK):\n            return c"),
+    # ---- round 3 (structural, N2/N6/N8 and the reviewer's NX9), each killed by an assertion in J13/J18/J25..J28
+    "HM30 (N2) start cwd re-resolved on the host after the run": ("start_cwd=launch.start_cwd, root_exec", "start_cwd=str(J.resolve_bind_source(pathlib.Path(launch.start_cwd))), root_exec"),
+    "HM31 (N2) an untyped verifier error escapes _verify": ("    except Exception as e:  # noqa: BLE001 - every failure to verify", "    except ZeroDivisionError as e:  # noqa: BLE001 - every failure to verify"),
+    "HM32 (N2) main() lets an untyped error escape (exit 1, no index)": ("    except Exception as e:  # noqa: BLE001 - N2: an untyped error", "    except ZeroDivisionError as e:  # noqa: BLE001 - N2: an untyped error"),
+    "HM33 (N6) a BLIND trace deleted before the raise": ("        KEEP_TRACE[0] = True  # N6", "        shutil.rmtree(tdir, ignore_errors=True)  # N6"),
+    "HM34 (N8) launcher checked by name, not identity": ("            or not J._same_file(str(jail[0]), bw)):", '            or not str(jail[0]).endswith("bwrap")):'),
+    "HM35 (N6) index does not name the kept trace root": ("    if KEEP_TRACE[0]:  # N6: a BLIND", "    if False:  # N6: a BLIND"),
+    "NX9 (reviewer) _host_file accepts a walk that leaves the binds": ("    if why or not r or not any(_under(r, x) for x in roots):", "    if not r:"),
+    "RX16 (reviewer) native-valued env vars not dropped": ('if k != "PATH" and _valueish_native(v):', "if False:"),
 }
 # Round-5 mutants whose target code was REMOVED by T7 (the static model-call resolver and the harness's own trace parser):
 # recorded here, not silently dropped.  The behaviours they guarded are now owned by the jail + verifier and tested there.

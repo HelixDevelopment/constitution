@@ -643,6 +643,113 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             if saved_lb is not None:
                 os.environ["LUMEN_BIN"] = saved_lb
 
+    # ---- round 3 (structural, N2/N6/N8): every exception in _verify is typed, a BLIND keeps its trace, launcher identity
+    def _idx(ev):
+        return json.loads((ev / "index.json").read_text()) if (ev / "index.json").exists() else {}
+
+    if want("J25"):
+        # N2: a C8 child (project read-write) creates a native-named direct child of the project.  The harness used to
+        # re-resolve the cwd AFTER the run (JailError escaped: exit 1, no index, scratch and trace left behind).  Now the
+        # start cwd is fixed at launch and the verifier measures the mkdir: a B3 breach, exit 3, index written.  The name
+        # is built at run time so the lexical pre-check cannot refuse it first.
+        p25 = td / "p25"
+        p25.mkdir()
+        ev = td / "ev25"
+        os.environ["CC_EVID_DIR"] = str(ev)
+        m = load(p25, home)
+        later = []
+        m.TESTS = [("C8", lambda: m.sh(["/bin/sh", "-c", "n=claude; mkdir .${n}1"], project_rw=True) and ("PASS", {}, "x")),
+                   ("C9", lambda: later.append("C9") or ("PASS", {}, "y"))]
+        got = []
+        name, msg = exc_name(lambda: got.append(m.main()))
+        rc = got[0] if got else None
+        idx = _idx(ev)
+        check("J25", f"main() returns (no exception escapes: {name} {msg[:90]})", name is None)
+        check("J25", f"a native-named project child made by a C8 child is a breach: exit 3 (rc={rc})", rc == 3)
+        check("J25", "index.json written with aborted=d20_breach and a breach record",
+              idx.get("aborted") == "d20_breach" and len(idx.get("breach_records") or []) == 1)
+        check("J25", "the run halted (C9 never launched) and the scratch was removed", not later and not m.SCRATCH.exists())
+        os.environ.pop("CC_EVID_DIR", None)
+        done(m)
+
+    if want("J26"):
+        # N2: any non-D20 exception inside _verify is BLIND (exit 2), never exit 1; the index is written, the trace kept
+        ev = td / "ev26"
+        os.environ["CC_EVID_DIR"] = str(ev)
+        m = load(proj, home)
+
+        def boom(*a, **k):
+            raise RuntimeError("forced verifier crash")
+        m.V.parse_trace = boom
+        m.preflight = lambda: []  # the verifier self-test would also crash: the case is about _verify, after preflight
+        m.TESTS = [("C7", lambda: m.sh(["/usr/bin/true"]) and ("PASS", {}, "x"))]
+        got = []
+        name, msg = exc_name(lambda: got.append(m.main()))
+        rc = got[0] if got else None
+        idx = _idx(ev)
+        rec = json.loads((ev / "C7.json").read_text()) if (ev / "C7.json").exists() else {}
+        check("J26", f"main() returns (no exception escapes: {name} {msg[:90]})", name is None)
+        check("J26", f"a verifier exception is BLIND: exit 2 (rc={rc}), record verdict BLIND naming the error",
+              rc == 2 and rec.get("verdict") == "BLIND" and "RuntimeError" in rec.get("nondeterminism", ""))
+        check("J26", "index.json written and names the kept trace root",
+              bool(idx.get("records")) and idx.get("kept_trace_root") == str(m.TRACE_DIR))
+        check("J26", "the trace of the unverified child is kept (KEEP_TRACE) with its files; the scratch is removed",
+              m.KEEP_TRACE[0] is True and m.TRACE_DIR.exists() and any(any(d.iterdir()) for d in m.TRACE_DIR.iterdir())
+              and not m.SCRATCH.exists())
+        os.environ.pop("CC_EVID_DIR", None)
+        done(m)
+        # any other exception in the run is an internal error: index written (aborted=internal_error), exit 2, cleaned
+        ev = td / "ev26b"
+        os.environ["CC_EVID_DIR"] = str(ev)
+        m = load(proj, home)
+
+        def bad():
+            raise RuntimeError("forced test crash")
+        m.TESTS = [("C7", bad)]
+        got = []
+        name, msg = exc_name(lambda: got.append(m.main()))
+        rc = got[0] if got else None
+        idx = _idx(ev)
+        check("J26", f"J26b: an unexpected exception in the run exits 2, never 1 (got {name}, rc={rc})", name is None and rc == 2)
+        check("J26", "J26b: index.json aborted=internal_error naming the exception",
+              idx.get("aborted") == "internal_error" and "RuntimeError" in idx.get("error", ""))
+        check("J26", "J26b: the scratch was removed", not m.SCRATCH.exists())
+        os.environ.pop("CC_EVID_DIR", None)
+        done(m)
+
+    if want("J27"):
+        # N6: a BLIND verdict keeps the raw trace that explains it (the BLIND sibling of F6)
+        m = load(proj, home)
+        orig = m.V.parse_trace
+
+        def blinded(*a, **k):
+            v = orig(*a, **k)
+            v.blind.append("forced blind reason")
+            return v
+        m.V.parse_trace = blinded
+        name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
+        check("J27", f"a verifier BLIND raises D20Blind (got {name}: {msg[:80]})", name == "D20Blind" and "forced blind" in msg)
+        check("J27", "the BLIND trace dir and its files are kept, KEEP_TRACE set",
+              m.KEEP_TRACE[0] is True and any(any(d.iterdir()) for d in m.TRACE_DIR.iterdir()))
+        m._cleanup_scratch()
+        check("J27", "the cleanup keeps the trace root of a BLIND", m.TRACE_DIR.exists())
+        done(m)
+
+    if want("J28"):
+        # N8: the launcher is checked by IDENTITY against the real bwrap, never by its name ending in "bwrap"
+        fake = td / "fakeb" / "bwrap"
+        fake.parent.mkdir()
+        shutil.copy2("/usr/bin/true", fake)
+        m = load(proj, home)
+        orig = m.J.build_jail_argv
+        m.J.build_jail_argv = lambda *a, **k: [str(fake), *orig(*a, **k)[1:]]
+        name, msg = exc_name(lambda: m.sh(["/usr/bin/true"]))
+        check("J28", f"a launcher named bwrap that is not the real bwrap is BLIND by the launcher check (got {name}: {msg[:90]})",
+              name == "D20Blind" and "returned no jail" in msg)
+        check("J28", "nothing launched", not trace_dirs(m) and not any(c["rc"] is not None for c in m.CMD_LOG))
+        m.J.build_jail_argv = orig
+        done(m)
+
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME
 print(f"RESULT: pass={PASSED} fail={len(FAILED)}" + (f" failed_cases={','.join(sorted(set(FAILED)))}" if FAILED else ""))

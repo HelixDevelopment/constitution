@@ -579,11 +579,14 @@ def _same_roots() -> list[str]:
 class Launch:
     """One jailed launch: the full argv (strace ... -- bwrap ... --), the jail argv, its tool binds, the seccomp fd
     (passed to the child with pass_fds, closed by close()), the host path of the real-claude bind (C1 only) and the
-    same-path roots (the bind table the harness uses to map an in-jail exec path back to a host file)."""
+    same-path roots (the bind table the harness uses to map an in-jail exec path back to a host file).  start_cwd is the
+    child's start directory exactly as the jail argv names it (--chdir), fixed at launch: the verifier resolves relative
+    paths against it, and nothing is re-resolved on the host after the child ran (round 3, N2)."""
 
     def __init__(self, argv, jail, tool_binds, fd, real_src, same_roots):
         self.argv, self.jail, self.tool_binds, self.fd = argv, jail, tool_binds, fd
         self.real_src, self.same_roots = real_src, same_roots
+        self.start_cwd = os.path.normpath(jail[jail.index("--chdir") + 1])
 
     def close(self) -> None:
         if self.fd is not None:
@@ -636,7 +639,10 @@ def launch_prefix(tdir: pathlib.Path, cwd: str, env: dict, binds=(), real_claude
     except OSError as e:
         _close_fd(fd)
         raise D20Blind(f"BLIND: the jail could not be prepared: {type(e).__name__}: {e}") from None
-    if not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not str(jail[0]).endswith("bwrap"):
+    bw = J.bwrap_path()
+    # N8: the launcher is the real bwrap by IDENTITY (dev+ino of the resolved bwrap), never by its name
+    if (not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not bw
+            or not J._same_file(str(jail[0]), bw)):
         _close_fd(fd)
         raise D20Blind("BLIND: the jail builder returned no jail: nothing launched (m5-4)")
     probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)
@@ -730,10 +736,23 @@ def _save_breach(ent: dict, tdir: pathlib.Path, vj: dict, launch: Launch) -> boo
 
 def _verify(ent: dict, tdir: pathlib.Path, cwd: str, launch: Launch, real=None, allow: list[str] | None = None) -> None:
     """Read the child's kernel trace back.  A breach saves the evidence and raises D20Breach (halts the run); a blind
-    trace raises D20Blind.  The trace dir is removed only after it was verified (and saved, on a breach)."""
+    trace raises D20Blind.  The trace dir is removed only after it was verified CLEAN: a breach trace is removed only
+    once saved, a BLIND trace is kept (N6).  Round 3 (N2): no exception escapes untyped - any non-D20 error while
+    verifying is BLIND, with the error recorded and the trace kept."""
+    try:
+        _verify_trace(ent, tdir, launch, real, allow)
+    except D20Error:
+        raise
+    except Exception as e:  # noqa: BLE001 - every failure to verify is BLIND, never an untyped crash (exit 1)
+        KEEP_TRACE[0] = True
+        ent["verifier_error"] = f"{type(e).__name__}: {e}"[:300]
+        raise D20Blind(f"kernel verifier BLIND: the verifier failed: {type(e).__name__}: {e}"[:300]) from None
+
+
+def _verify_trace(ent: dict, tdir: pathlib.Path, launch: Launch, real, allow) -> None:
     real = real or real_ids()
     v = V.parse_trace(tdir, exec_allow=allow if allow is not None else exec_allow(launch), real=real,
-                      start_cwd=str(J.resolve_bind_source(pathlib.Path(cwd))), root_exec=launch.jail[0])
+                      start_cwd=launch.start_cwd, root_exec=launch.jail[0])
     execs, notes, copies = _hash_execs(v.execs, launch)
     for jp in copies:  # RV5-4: a byte-identical copy (or hard link) of the real binary, executed outside its bind path
         v.real_runs += 1
@@ -764,9 +783,11 @@ def _verify(ent: dict, tdir: pathlib.Path, cwd: str, launch: Launch, real=None, 
             KEEP_TRACE[0] = True  # F6: an unsaved breach trace is never deleted by the cleanup
         raise D20Breach("D20 BREACH measured by the kernel verifier: "
                         + "; ".join(f"{b.rule} {b.detail[:120]}" for b in v.breaches[:3]) + f" argv={ent['argv'][:4]}")
-    shutil.rmtree(tdir, ignore_errors=True)  # tdir is TRACE_DIR/<seq>, inside our own mkdtemp trace root
     if v.blind:
+        KEEP_TRACE[0] = True  # N6: the raw trace that explains a BLIND is evidence; the cleanup keeps the trace root
+        ent["blind_trace_dir"] = str(tdir)
         raise D20Blind("kernel verifier BLIND: " + "; ".join(v.blind)[:200])
+    shutil.rmtree(tdir, ignore_errors=True)  # tdir is TRACE_DIR/<seq>, inside our own mkdtemp trace root
 
 
 def _children_of(pid: int) -> list[int]:
@@ -1511,12 +1532,22 @@ def _main():
         index.update({"aborted": "d20_breach", "breach": str(e)[:600], "native_touch_total": touch_snapshot()})
         if KEEP_TRACE[0]:
             index["unsaved_breach_trace_root"] = str(TRACE_DIR)
+            index["kept_trace_root"] = str(TRACE_DIR)
         if _evid_moved():
             index["evidence_dir_moved"] = True
         _write_index(index)
         print(f"ABORTED: d20_breach - {str(e)[:300]}", flush=True)
         _cleanup_scratch()
         return 3
+    except Exception as e:  # noqa: BLE001 - N2: an untyped error is an internal error (2), never exit 1 without an index
+        index.update({"aborted": "internal_error", "error": f"{type(e).__name__}: {e}"[:600],
+                      "native_touch_total": touch_snapshot()})
+        if KEEP_TRACE[0]:
+            index["kept_trace_root"] = str(TRACE_DIR)
+        _write_index(index)
+        print(f"ABORTED: internal_error - {type(e).__name__}: {str(e)[:300]}", flush=True)
+        _cleanup_scratch()
+        return 2
     index["native_touch_total"] = touch_snapshot()
     index["kernel_trace"] = {"tool": STRACE, "args": [*V.STRACE_ARGS, "--kill-on-exit"],
                              "mode": "strace OUTSIDE the bwrap jail (it launches bwrap and follows every jailed process); "
@@ -1526,6 +1557,8 @@ def _main():
     if _evid_moved():  # a child renamed or replaced the evidence dir: the records are where the fd points, not at EVID
         index["evidence_dir_moved"] = True
         worst = 2
+    if KEEP_TRACE[0]:  # N6: a BLIND (or unverifiable) child's trace is kept for the reader of this index
+        index["kept_trace_root"] = str(TRACE_DIR)
     _write_index(index)
     _cleanup_scratch()
     print(f"evidence: {EVID}")
@@ -1534,7 +1567,7 @@ def _main():
 
 def _cleanup_scratch() -> None:
     """Remove the scratch (ccm.) and the trace root (cct.), each only when it is the harness's own mkdtemp under TMPBASE.
-    A trace root holding an unsaved breach trace is kept (F6)."""
+    A trace root holding an unsaved breach trace (F6) or a BLIND / unverifiable trace (N2/N6) is kept."""
     if SCRATCH.name.startswith("ccm.") and SCRATCH.parent == pathlib.Path(TMPBASE):
         shutil.rmtree(SCRATCH, ignore_errors=True)
     if not KEEP_TRACE[0] and TRACE_DIR.name.startswith("cct.") and TRACE_DIR.parent == pathlib.Path(os.path.realpath(TMPBASE)):
