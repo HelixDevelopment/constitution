@@ -507,4 +507,9 @@ export const ROWS = [
     build: (B) => { repo(B); writeTriad(B, { index: false }); fs.symlinkSync(".", `${B}/constitution`); return { cwd: B } },
     expect: { kind: "missing", root: "." },
   },
+  {
+    id: "R89", why: "self fallback: a dangling .git symlink at a non-git canon copy is no .git entry (Pi existsSync and git parity), so the root is no git root: missing, not self (round 3)", oracle: "git",
+    build: (B) => { writeTriad(B); fs.symlinkSync("/nonexistent-git-for-test", `${B}/.git`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
 ]

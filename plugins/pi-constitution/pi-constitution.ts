@@ -18,7 +18,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "@sinclair/typebox"
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent"
-import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { readFileSync, realpathSync, statSync } from "node:fs"
 
 const PLUGIN_NAME = "pi-constitution"
 const PLUGIN_VERSION = "1.1.0"
@@ -392,7 +392,9 @@ async function detectConstitution(startDir, io) {
     // without any subprocess. The triad plus a canonical corpus already
     // distinguish the canon from a consumer.
     if (!isGitRoot) {
-      const dotGit = await io.pathExists(`${root}/.git`)
+      // A .git entry as SPEC 5.3.3 item 2 defines it (Pi existsSync and git parity): a
+      // dangling .git symlink is none (round 3: it made a non-git canon copy report self).
+      const dotGit = await detectHasGitEntry(root, io)
       if (dotGit) {
         isGitRoot = true
         gitRootSource = ".git-entry"
@@ -441,7 +443,6 @@ function constitutionSummary(d) {
 
 type DetectionIO = {
   fileExists: (path: string) => Promise<boolean>
-  pathExists: (path: string) => Promise<boolean>
   gitToplevel: (root: string) => Promise<string | null>
   samePath: (a: string, b: string) => Promise<boolean>
   countMatchedLines: (path: string, needle: string) => Promise<number>
@@ -477,14 +478,6 @@ function constitutionIo(pi: ExtensionAPI): DetectionIO {
     fileExists: async (path: string) => {
       try {
         return statSync(path).isFile()
-      } catch {
-        return false
-      }
-    },
-    pathExists: async (path: string) => {
-      try {
-        lstatSync(path)
-        return true
       } catch {
         return false
       }

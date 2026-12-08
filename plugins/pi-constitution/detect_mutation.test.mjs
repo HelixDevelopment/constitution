@@ -62,6 +62,7 @@ const MUTATIONS = [
   ["O14' a HOME read reintroduced (holder search stops at HOME)", [["    if (await detectHasGitEntry(d, io)) return d\n", "    if (d === process.env.HOME) return null\n    if (await detectHasGitEntry(d, io)) return d\n"]]],
   ["Q19' ceiling exempted when it is the start's immediate parent", [["if (d !== start && ceilings.includes(d)) return null", "if (d !== start && ceilings.includes(d) && d !== detectParent(start)) return null"]]],
   ["V8 (r2, direction per Pi 1.8.0 source) the .git probe does not follow symlinks: a dangling .git symlink holds", [["  return (await io.realPath(detectJoin(dir, \".git\"))) !== null\n", "  return io.pathExists(detectJoin(dir, \".git\"))\n"]]],
+  ["SF1 (r3) the self check's .git-entry fallback probes with lstat again: a dangling .git symlink makes a git root", [["      const dotGit = await detectHasGitEntry(root, io)\n", "      const dotGit = await io.pathExists(`${root}/.git`)\n"]]],
   // --- class mutants of the git-facts ownership rule (detectOwned) ---
   ["O1' an own repository is owned without registration", [["  return detectRegistered(realAnchor, below, io)\n", "  return true\n"]]],
   ["O2' a vendored copy (holder = anchor) is not owned", [["  if (holder === realAnchor) return true\n", "  if (holder === realAnchor) return false\n"]]],

@@ -87,6 +87,8 @@ function realIo() {
         return false
       }
     },
+    // Not part of the shipped io since round 3 (no caller is left in the detection
+    // region); kept here because mutants V8 and SF1 model a regression to an lstat probe.
     pathExists: async (p) => {
       try {
         fs.lstatSync(p)
