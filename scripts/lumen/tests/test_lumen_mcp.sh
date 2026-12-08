@@ -7,8 +7,9 @@
 #   T02 resolves the project from $CLAUDE_PROJECT_DIR when it is an indexed root
 #   T03 resolves the project from the wrapper's OWN location (client-agnostic: launched from /tmp)
 #   T04 REFUSES an unindexed project instead of serving an empty index (exit 3)
-#   T05 refuses a project while a live `lumen index` writer targets the same collection — and
-#       does NOT refuse for a writer on a DIFFERENT collection (the §11.4.201(1) false-positive guard)
+#   T05 no false-positive refusal without a writer; with a live same-project `lumen index` writer it
+#       waits (bounded) and then serves with a warning — it never exits 5 (see also the hermetic
+#       scripts/lumen/tests/test_lumen_mcp_writer_wait.sh)
 #   T06 the --dry-run plan names a real lumen binary and the resolved project
 # Every case runs with an isolated XDG_DATA_HOME built by this test, so it never touches the
 # operator's real index and never needs the network or the embedder.
@@ -63,12 +64,21 @@ bash "$WRAP" --project "$BARE" --dry-run >/dev/null 2>&1; rc=$?
 # asserts the observable behaviour rather than re-implementing the lookup (§11.4.28 one mechanism).
 out="$(bash "$WRAP" --project "$PROJ" --dry-run 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] && ok 05a "no false-positive refusal without a writer" || bad 05a "unexpected refusal rc=$rc :: $(printf '%s' "$out" | head -1)"
-FAKE="$SCRATCH/lumen"; printf '#!/usr/bin/env bash\nsleep 8\n' > "$FAKE"; chmod +x "$FAKE"
-( "$FAKE" index "$PROJ" >/dev/null 2>&1 & echo $! > "$SCRATCH/writer.pid" )
+# The writer fixture must be a lumen-NAMED BINARY (exe check, §11.4.201): a copy of bash named
+# `lumen`, running the file `index` in its cwd as its script. A bash SCRIPT named lumen would have
+# exe=bash and is, correctly, not a writer.
+FAKE="$SCRATCH/wbin/lumen"; mkdir -p "$SCRATCH/wbin" "$SCRATCH/wwd"; cp "$(command -v bash)" "$FAKE"; chmod +x "$FAKE"
+printf 'sleep 8\nexit 0\n' > "$SCRATCH/wwd/index"
+( cd "$SCRATCH/wwd" && exec "$FAKE" index "$PROJ" ) >/dev/null 2>&1 &
+WRITER_PID=$!
 sleep 1
-out="$(bash "$WRAP" --project "$PROJ" --dry-run 2>&1)"; rc=$?
-[ "$rc" -eq 5 ] && ok 05b "a live same-collection writer causes a refusal (exit 5)" || bad 05b "rc=$rc :: $(printf '%s' "$out" | head -1)"
-kill "$(cat "$SCRATCH/writer.pid")" 2>/dev/null || true
+out="$(LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1 bash "$WRAP" --project "$PROJ" --dry-run 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'WARNING' && printf '%s' "$out" | grep -Fq '"writer": "alive"'; then
+    ok 05b "a live same-project writer: bounded wait, then serve with a warning (never exit 5)"
+else
+    bad 05b "rc=$rc :: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
+fi
+kill "$WRITER_PID" 2>/dev/null || true
 
 # T06 the dry-run plan names a real binary and the resolved project
 out="$(bash "$WRAP" --project "$PROJ" --dry-run 2>&1)"

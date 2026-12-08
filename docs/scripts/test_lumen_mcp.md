@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T02:20:00Z |
+| Last modified | 2026-12-08T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -32,7 +32,7 @@ the live-writer guard. The suite builds its own tiny Lumen index (one file) insi
 | T03 | the wrapper's **own location** resolves the project |
 | T04 | an **unindexed** project is refused with exit 3, never served |
 | T05a | no false-positive refusal when no writer exists |
-| T05b | a live same-collection `lumen index` writer causes a refusal (exit 5) |
+| T05b | a live same-project `lumen index` writer: bounded wait (`LUMEN_MCP_WRITER_WAIT=1`), then serve with a WARNING and `"writer": "alive"` — never exit 5 |
 | T06 | the `--dry-run` plan names the exec + the resolved project |
 
 ## Prerequisites
@@ -48,19 +48,23 @@ bash scripts/lumen/tests/test_lumen_mcp.sh
 
 ## Edge cases
 
-* The writer fixture is a **script** named `lumen`; its `#!/usr/bin/env bash` shebang means the real
-  `/proc/<pid>/cmdline` begins `env bash …/lumen index <dir>`. The wrapper therefore locates the
-  `lumen` word anywhere in argv — a detector reading only `argv[0]` misses script-wrapped writers
-  (found by this test, fixed in the wrapper).
+* The writer fixture is a **copy of bash named `lumen`** that runs the file `index` in its cwd, so
+  `/proc/<pid>/exe` is a lumen-named binary, as for the real indexer. A bash *script* named `lumen`
+  (the earlier fixture) has exe = bash and is, since 2026-12-08, correctly not a writer.
 * The refusal keys on the shared index **collection**, not a path prefix: one Lumen database can hold
   several project roots, so a prefix match produced a false refusal in the first draft.
 
 ## Related scripts
 
 * `scripts/lumen/lumen_mcp.sh` — the wrapper under test.
+* `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` — hermetic writer/wait cases (W01–W10).
 * `docs/scripts/lumen_mcp.md` — its guide.
 * `scripts/lumen/tests/test_lumen_verify.sh` — recall verification (a different concern).
 
 ## Last verified
 
 2026-12-05 — `cases=8 failed=0`.
+
+2026-12-08 — T05b rewritten for the bounded-wait behaviour; NOT re-run in this change (the suite
+builds a real index and needs the embedder). The same T05b steps were run by hand against a fixture
+index: `"writer": "alive"`, one WARNING line, rc 0.
