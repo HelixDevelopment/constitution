@@ -270,30 +270,60 @@ class K7(unittest.TestCase):
     def test_no_metadata_blind(self):
         self.assertEqual(O.k7_mcp(cfg(), "", None, self.ev("kmcanary", "jev", meta=False), "kmcanary")["verdict"], "BLIND")
 
-    def test_in_mcp_json_not_loaded_fails(self):
-        r = O.k7_mcp(cfg(mcp_servers=None), "", {"mcpServers": {"jev": {}}},
-                     self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev", "error": "boom"}], "kmcanary")
+    MJ = {"mcpServers": {"jev": {"command": "/opt/jev/jevsrv"}}}
+    GATE = dict(snapshot_status="complete", resolution=["lit"], canary_resolution=list(O.CANARY_RESOLUTION))
+
+    def not_loaded(self, **kw):
+        args = dict(self.GATE, **kw)
+        return O.k7_mcp(cfg(mcp_servers=None), "", self.MJ,
+                        self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev", "error": "boom"}],
+                        "kmcanary", **args)
+
+    def test_in_mcp_json_not_loaded_fails(self):  # every gate open: jev does not work for the user (kimi or the server; the run cannot tell which)
+        r = self.not_loaded()
         self.assertEqual(r["verdict"], "FAIL")
         self.assertNotIn("dead_key", r["reason"])
+        self.assertEqual((r["evidence"]["resolution"], r["evidence"]["server_failed_count"]), (["lit"], 1))
 
     def test_wrong_mcp_json_key_not_counted(self):  # R3-I5
         for mj in ({"servers": {"jev": {}}}, {"mcp_servers": {"jev": {}}}, {"jev": {}}, [1]):
-            r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary")
+            r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary", **self.GATE)
             self.assertEqual(r["verdict"], "FAIL")
             self.assertIn("not registered", r["reason"])
 
-    def test_server_under_hidden_account_home_blind_not_fail(self):  # F9: the sandbox hides it, not the host
-        for spec in ({"command": "/home/acct/.local/bin/jev-mcp"}, {"command": "python3", "args": ["/home/acct/x/jev_mcp.py"]}):
-            mj = {"mcpServers": {"jev": spec}}
-            r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev"}],
-                         "kmcanary", hidden_root="/home/acct")
-            self.assertEqual(r["verdict"], "BLIND", spec)
-            self.assertIn("hidden", r["reason"])
+    def test_unresolved_in_sandbox_is_blind(self):  # R2-04: decided by the in-sandbox resolver, never by host paths
+        for cls in (["no"], ["exp"], ["rel"], ["lit", "no"], ["lit", "rel"]):
+            r = self.not_loaded(resolution=cls)
+            self.assertEqual(r["verdict"], "BLIND", cls)
+            self.assertEqual(r["evidence"]["resolution"], cls)
 
-    def test_server_outside_hidden_root_still_fails(self):  # F9 negative control: /home/acctx is not under /home/acct
-        mj = {"mcpServers": {"jev": {"command": "/home/acctx/bin/jev"}}}
-        r = O.k7_mcp(cfg(mcp_servers=None), "", mj, self.ev("kmcanary"), "kmcanary", hidden_root="/home/acct")
-        self.assertEqual(r["verdict"], "FAIL")
+    def test_resolved_args_still_fail(self):  # "arg" is a plain argument: resolvable
+        self.assertEqual(self.not_loaded(resolution=["lit", "arg", "lit"])["verdict"], "FAIL")
+
+    def test_resolver_failure_is_blind(self):
+        for res in (None, [], "lit"):
+            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "BLIND", res)
+
+    def test_canary_resolution_is_the_control_needle(self):
+        for cr in (None, [], ["no", "arg", "lit"], ["lit", "arg", "no"]):
+            r = self.not_loaded(canary_resolution=cr)
+            self.assertEqual(r["verdict"], "BLIND", cr)
+            self.assertIn("canary", r["reason"])
+
+    def test_snapshot_changed_server_is_blind(self):  # R2-02: kimi saw a reduced/dropped entry, not the host's
+        for st in ("reduced", "dropped", None):
+            r = self.not_loaded(snapshot_status=st)
+            self.assertEqual(r["verdict"], "BLIND", st)
+
+    def test_no_host_path_in_k7_evidence(self):  # evidence is closed vocabulary only
+        r = self.not_loaded()
+        self.assertNotIn("/opt/jev/jevsrv", json.dumps(r))
+
+    def test_other_server_names_counted_not_copied(self):
+        r = O.k7_mcp(cfg(mcp_servers=None), "", {"mcpServers": {"jev": {}}},
+                     self.ev("kmcanary", "jev", "KIMI_EXFIL_9f3a"), "kmcanary")
+        self.assertEqual(r["evidence"]["discovered_other_count"], 1)
+        self.assertNotIn("KIMI_EXFIL", json.dumps(r))
 
     def test_dead_key_needs_doctor_word(self):
         r = O.k7_mcp(cfg(), "OK config.toml x\n", None, self.ev("kmcanary"), "kmcanary")
@@ -308,7 +338,17 @@ class K8(unittest.TestCase):
     def test_real_pass(self):
         r = O.k8_acp(0, fx("v291_acp_initialize.out"))
         self.assertEqual(r["verdict"], "PASS")
-        self.assertEqual(r["evidence"]["agent"]["version"], "2.9.1")
+        self.assertEqual((r["evidence"]["agent_version"], r["evidence"]["agent_name_present"]), ("2.9.1", True))
+
+    def test_no_config_is_blind(self):  # R2-07: kimi on built-in defaults says nothing about the account's config
+        self.assertEqual(O.k8_acp(0, fx("v291_acp_initialize.out"), config_present=False)["verdict"], "BLIND")
+
+    def test_agent_text_not_copied(self):  # closed vocabulary: an unknown version and the agent name never leak
+        out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 1,
+                          "agentInfo": {"name": "KIMI_EXFIL_name", "version": "KIMI_EXFIL_ver"}}})
+        r = O.k8_acp(0, out)
+        self.assertEqual((r["verdict"], r["evidence"]["agent_version"]), ("PASS", O.UNRECOGNISED))
+        self.assertNotIn("KIMI_EXFIL", json.dumps(r))
 
     def test_agentinfo_without_name_fails(self):  # R5-m2 / V8
         out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 1, "agentInfo": {"version": "2.9.1"}}})
@@ -496,9 +536,38 @@ class ShapeGate(unittest.TestCase):  # F6: validation is per check, never per bi
         self.assertEqual(O.SHAPES_VALIDATED["K5"], ())
         self.assertEqual(O.shape_gate("K4", O.V("PASS"), "2.9.1")["verdict"], "PROVISIONAL")
 
-    def test_non_pass_untouched(self):
-        for v in ("FAIL", "BLIND", "SKIP", "NEEDS_OPERATOR"):
+    def test_fail_on_unvalidated_version_provisional(self):  # R2-09: an unvalidated shape proves neither direction
+        r = O.shape_gate("K7", O.V("FAIL", "x"), None)
+        self.assertEqual((r["verdict"], r["evidence"]["unvalidated_verdict"], O.effective_verdict(r)), ("PROVISIONAL", "FAIL", "FAIL"))
+
+    def test_non_verdicts_untouched(self):
+        for v in ("BLIND", "SKIP", "NEEDS_OPERATOR"):
             self.assertEqual(O.shape_gate("K1", O.V(v), None)["verdict"], v)
+        self.assertEqual(O.shape_gate("K1", O.V("FAIL"), "2.9.1")["verdict"], "FAIL")
+
+    def test_effective_verdict_plain(self):
+        self.assertEqual(O.effective_verdict(O.V("BLIND")), "BLIND")
+
+
+class ClosedVocabulary(unittest.TestCase):  # kimi-supplied text is an exfiltration sink
+    def test_closed_version(self):
+        self.assertEqual(O.closed_version("2.9.1\n"), "2.9.1")
+        for t in ("KIMI_EXFIL", "2.9.1 KIMI_EXFIL", "", None, "9.9.9"):
+            self.assertEqual(O.closed_version(t), O.UNRECOGNISED, t)
+
+    def test_binary_identity_never_copies_version_text(self):
+        r = O.binary_identity("0" * 64, "KIMI_EXFIL_9f3a\n")
+        self.assertNotIn("KIMI_EXFIL", json.dumps(r))
+        self.assertEqual(r["evidence"]["version"], O.UNRECOGNISED)
+
+    def test_k2_keeps_no_first_line(self):
+        r = O.k2_providers(0, "KIMI_EXFIL_line\n")
+        self.assertNotIn("KIMI_EXFIL", json.dumps(r))
+        self.assertNotIn("first_line", r["evidence"])
+
+    def test_shaped(self):
+        self.assertEqual(O._shaped("kimi-code/k3", O.MODEL_SHAPE), "kimi-code/k3")
+        self.assertNotEqual(O._shaped("x y\nKIMI EXFIL", O.MODEL_SHAPE), "x y\nKIMI EXFIL")
 
 
 class K5(unittest.TestCase):  # V13

@@ -61,16 +61,32 @@ SHAPES_VALIDATED = {
 
 
 def shape_gate(check, rec, version):
-    """A PASS is only claimable for a kimi version this check's shapes were captured from; otherwise PROVISIONAL."""
-    if rec["verdict"] != "PASS" or check not in SHAPES_VALIDATED or version in SHAPES_VALIDATED[check]:
+    """A PASS or a FAIL is only claimable for a kimi version this check's shapes were captured from; otherwise
+    PROVISIONAL, carrying the unvalidated verdict (R2-09: an unvalidated shape proves neither direction)."""
+    if rec["verdict"] not in ("PASS", "FAIL") or check not in SHAPES_VALIDATED or version in SHAPES_VALIDATED[check]:
         return rec
     return V("PROVISIONAL", f"{check} oracle shapes not validated for kimi {version or 'of unknown version'}: "
-             "the PASS is not claimable", unvalidated_verdict="PASS", unvalidated_reason=rec["reason"], **rec["evidence"])
+             f"the {rec['verdict']} is not claimable", unvalidated_verdict=rec["verdict"],
+             unvalidated_reason=rec["reason"], **rec["evidence"])
+
+
+def effective_verdict(rec):
+    """The verdict an iteration actually measured: a shape-gated record's unvalidated verdict, else its verdict."""
+    return _dict(rec.get("evidence")).get("unvalidated_verdict") or rec["verdict"]
+
+
+UNRECOGNISED = "<unrecognised>"
+
+
+def closed_version(text):
+    """kimi-supplied version text is evidence only when it is one of the validated versions (exfiltration sink)."""
+    v = (text or "").strip()
+    return v if v in VALIDATED_BINARIES.values() else UNRECOGNISED
 
 
 def binary_identity(sha256, version_text):
     """Ground-truth gate: the oracles are only valid for a binary whose sha256 they were validated against."""
-    v = (version_text or "").strip()
+    v = closed_version(version_text)
     known = VALIDATED_BINARIES.get(sha256)
     if known is None:
         return V("BLIND", "kimi binary not in the validated set: oracle shapes unproven for it", sha256=sha256, version=v)
@@ -154,7 +170,7 @@ def k2_providers(rc, out):
     if rc != 0:
         return V("FAIL", f"provider list exited {rc}", rc=rc)
     if not _PROV_LINE.search(out or ""):
-        return V("FAIL", f"no '{MANAGED}  type=kimi' row in provider list", rc=rc, first_line=(out or "").splitlines()[:1])
+        return V("FAIL", f"no '{MANAGED}  type=kimi' row in provider list", rc=rc)
     return V("PASS", "", rc=rc)
 
 
@@ -270,44 +286,63 @@ def k6_hooks(cfg, wire_ok, canary_fired):
 
 
 # ------------------------------------------------------------------ K7 MCP (zero-call)
-def _under(path, root):
-    return isinstance(path, str) and bool(root) and (path == root or path.startswith(root.rstrip("/") + "/"))
+CANARY_RESOLUTION = ["lit", "arg", "lit"]  # /usr/bin/python3 -I <canary script>: the resolver's control needle
+UNRESOLVED = ("no", "exp", "rel")
 
 
-def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev", hidden_root=None):
-    """hidden_root: the account home the sandbox replaces by a fixture. A server whose command or args live under it
-    cannot start inside the sandbox; that says nothing about the host, so it is BLIND, never FAIL (finding F9)."""
+def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev", snapshot_status=None, resolution=None,
+           canary_resolution=None):
+    """MCP loading, zero model calls. snapshot_status: how the server's mcp.json entry reached the fixture
+    ('complete' | 'reduced' | 'dropped' | None). resolution / canary_resolution: in-sandbox classes from
+    collect.resolve_in_sandbox for the server's tokens and for the canary's (control needle). A server kimi did not
+    load counts as FAIL only when it is copied unchanged AND every token resolves literally inside the SAME sandbox;
+    anything else says nothing about the host and is BLIND (R2-04). Evidence is closed vocabulary only."""
     if cfg is None:
         return V("BLIND", "config.toml unreadable or not TOML")
     if not wire_readable(events):
         return V("BLIND", "the run's own session wire is absent or has no metadata record")
     found = discovered_servers(events)
+    ev = {"discovered_known": [x for x in found if x in (canary, server)],
+          "discovered_other_count": len([x for x in found if x not in (canary, server)])}
     if canary not in found:  # control needle: the instrument must see a server it planted itself
-        return V("BLIND", "canary MCP server not discovered: MCP loading is not observable in this run", discovered=found)
+        return V("BLIND", "canary MCP server not discovered: MCP loading is not observable in this run", **ev)
     if server in found:
         return V("PROVISIONAL", f"{server} MCP server loaded and listed its tools in this run (zero model calls); "
-                 "a tool call needs a model", discovered=found)
+                 "a tool call needs a model", **ev)
     in_mcp_json = isinstance(_dict(user_mcp).get("mcpServers"), dict) and server in user_mcp["mcpServers"]
     in_dead_key = server in _dict(_dict(cfg).get("mcp_servers"))
-    failed = [e.get("error") for e in events if e.get("type") == "mcp.server_failed" and e.get("serverName") == server]
-    ev = {"discovered": found, "in_user_mcp_json": in_mcp_json, "in_config_mcp_servers": in_dead_key}
+    failed = [e for e in events if e.get("type") == "mcp.server_failed" and e.get("serverName") == server]
+    ev.update(in_user_mcp_json=in_mcp_json, in_config_mcp_servers=in_dead_key, server_failed_count=len(failed))
     if in_dead_key and not in_mcp_json and "mcp_servers" in doctor_ignored_keys(doctor_out):
         return V("FAIL", "dead_key_mcp_servers: registered only under config.toml [mcp_servers], which the v2 engine ignores "
                  "(kimi doctor says so); kimi reads mcpServers from mcp.json only", **ev)
-    spec = _dict(user_mcp["mcpServers"][server]) if in_mcp_json else {}
-    args = spec.get("args") if isinstance(spec.get("args"), list) else []
-    if in_mcp_json and any(_under(x, hidden_root) for x in [spec.get("command")] + args):
-        return V("BLIND", f"{server}'s command lives under the account home, which is hidden inside the sandbox: whether it loads "
-                 "on the host is not observable here", **ev)
-    if in_mcp_json:
-        return V("FAIL", f"{server} is in mcp.json but kimi did not load it", server_failed=[str(x)[:160] for x in failed], **ev)
-    return V("FAIL", f"{server} MCP is not registered in any location kimi loads", **ev)
+    if not in_mcp_json:
+        return V("FAIL", f"{server} MCP is not registered in any location kimi loads", **ev)
+    ev["snapshot_status"] = snapshot_status if snapshot_status in ("complete", "reduced", "dropped") else "unknown"
+    if snapshot_status != "complete":
+        return V("BLIND", f"{server}'s mcp.json entry did not reach the sandbox unchanged ({ev['snapshot_status']}): "
+                 "kimi saw a different server, so its failure to load says nothing about the host", **ev)
+    if canary_resolution != CANARY_RESOLUTION:
+        ev["canary_resolution"] = canary_resolution if isinstance(canary_resolution, list) else None
+        return V("BLIND", "the in-sandbox resolver did not resolve the canary's own tokens: resolution not observable", **ev)
+    if not isinstance(resolution, list) or not resolution:
+        return V("BLIND", f"{server}'s tokens could not be resolved inside the sandbox (instrument failed)", **ev)
+    ev["resolution"] = list(resolution)
+    if any(c in UNRESOLVED for c in resolution):
+        return V("BLIND", f"{server}'s command or a path argument does not resolve literally inside the sandbox "
+                 "(absent there, only after ~/$HOME expansion, or relative): whether it loads on the host is not "
+                 "observable here", **ev)
+    return V("FAIL", f"{server} is in mcp.json, copied unchanged, resolves inside the sandbox, but kimi did not list it as a discovered server (not loaded, or the command does not answer as an MCP server; this run cannot tell which)", **ev)
 
 
 # ------------------------------------------------------------------ K8 ACP
-def k8_acp(rc, out):
+def k8_acp(rc, out, config_present=True):
+    """config_present: whether the fixture held a copied config.toml. Without one kimi ran on built-in defaults,
+    which says nothing about the operator's configuration (R2-07): BLIND."""
     if rc is None:
         return V("BLIND", "acp did not run")
+    if not config_present:
+        return V("BLIND", "no config.toml reached the sandbox: kimi ran on its built-in defaults", rc=rc)
     for j in stream_events(out):
         if j.get("id") != 1:
             continue
@@ -318,7 +353,9 @@ def k8_acp(rc, out):
         pv = r.get("protocolVersion")
         name = ai.get("name")
         if isinstance(pv, int) and not isinstance(pv, bool) and isinstance(name, str) and name.strip():
-            return V("PASS", "", rc=rc, protocolVersion=pv, agent={"name": name, "version": ai.get("version")})
+            ver = ai.get("version") if isinstance(ai.get("version"), str) else ""
+            return V("PASS", "", rc=rc, protocolVersion=pv if 0 <= pv < 10**6 else -1, agent_name_present=True,
+                     agent_version=closed_version(ver))
         return V("FAIL", "initialize result lacks protocolVersion or a non-empty agentInfo.name", rc=rc)
     return V("FAIL", "no JSON-RPC reply with id 1", rc=rc)
 
@@ -396,6 +433,16 @@ def stdout_session_id(stdout):
     return None
 
 
+MODEL_SHAPE = r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,95}"
+
+
+def _shaped(v, pattern):
+    """kimi-supplied text kept as evidence only when it fits a closed shape; else a fixed marker (exfiltration sink)."""
+    if v is None:
+        return None
+    return v if isinstance(v, str) and re.fullmatch(pattern, v) else UNRECOGNISED
+
+
 def k4_turn(budget, rc, stdout, events, session_dir_name):
     if budget is None:
         return V("BLIND", "call budget is not a non-negative integer")
@@ -406,8 +453,10 @@ def k4_turn(budget, rc, stdout, events, session_dir_name):
         return V("BLIND", "no turn.ended record in the run's own session wire", rc=rc)
     end = ended[-1]
     usage = [e for e in events if e.get("type") == "usage.record"]
-    ev = {"rc": rc, "reason_field": end.get("reason"), "request_id": end.get("requestId"),
-          "reply_model": _dict(end.get("replyModel")).get("model"), "usage_model": usage[-1].get("model") if usage else None}
+    ev = {"rc": rc, "reason_field": _shaped(end.get("reason"), r"[a-z_]{1,32}"),
+          "request_id": _shaped(end.get("requestId"), r"[A-Za-z0-9_-]{1,96}"),
+          "reply_model": _shaped(_dict(end.get("replyModel")).get("model"), MODEL_SHAPE),
+          "usage_model": _shaped(usage[-1].get("model"), MODEL_SHAPE) if usage else None}
     if end.get("reason") == "completed":
         said = [t.strip().strip(".") for t in assistant_text(stdout)]
         sid = stdout_session_id(stdout)
@@ -420,12 +469,14 @@ def k4_turn(budget, rc, stdout, events, session_dir_name):
     err = end.get("error")
     q = quota_verdict(err)
     e = _dict(err)
-    ev["error"] = {"code": e.get("code"), "name": e.get("name"), "status_code": _dict(e.get("details")).get("statusCode")}
+    sc = _dict(e.get("details")).get("statusCode")
+    ev["error"] = {"code": _shaped(e.get("code"), r"[a-z_.]{1,64}"), "name": _shaped(e.get("name"), r"[A-Za-z]{1,64}"),
+                   "status_code": sc if isinstance(sc, int) and not isinstance(sc, bool) and 0 < sc < 1000 else None}
     if q:
         return V(q, "provider quota refusal recorded in the run's own wire", **ev)
     if ev["error"]["status_code"] == 401 or e.get("code") == "provider.auth_error":
         return V("BLOCKED_AUTH", "provider refused the credential (not a quota message)", **ev)
-    return V("FAIL", f"turn ended with reason {end.get('reason')!r} and no quota or auth classification", **ev)
+    return V("FAIL", f"turn ended with reason {ev['reason_field']!r} and no quota or auth classification", **ev)
 
 
 def k5_quota(k4):

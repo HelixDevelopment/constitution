@@ -1,48 +1,61 @@
 """Collector: runs the kimi binary ONLY inside a bubblewrap sandbox. There is no networked plan (finding F2).
 
-Invariants (each pinned by tests/test_kimi_matrix_collect.py):
-  * MINIMAL ROOT (F7): only /usr and /etc (plus the real lib dirs, when they are not symlinks into /usr) are
-    bound, read-only; /run, /mnt, /home, /var, /sys, /opt and the host /tmp are absent, so no host pathname
-    socket (D-Bus, systemd, agent proxies, ssh agent) and no other home is reachable. The account home path
-    shows the fixture home (bind), so no real ~/.kimi*, ~/.pi, ~/.config, ~/.claude* is visible or writable;
-  * the child environment is an exact allowlist (--clearenv); ambient KIMI_*, NODE_*, proxy and TLS variables
-    never reach kimi; --unshare-net, --unshare-pid, --unshare-ipc, --new-session always;
-  * SEALED BINARY (F1): the binary is copied ONCE into a sealed memfd (no write, grow, shrink or re-seal) and
-    hashed through that memfd; every call opens a fresh fd on the memfd, re-hashes it, refuses on a mismatch,
-    and hands it to bwrap with --file, so the bytes that run are the bytes that were hashed, whatever happens
-    to the source path afterwards;
-  * the snapshot of the kimi home is written through a TOML/JSON parser that blanks every secret-named key at
-    any depth, every secret-looking value, and every mcp.json env/headers value (F8); unparseable files are not
-    copied; credentials are never copied;
+Threat boundary (structural round 3): the kimi binary is UNTRUSTED code. It may try the network, read what the
+sandbox shows it, plant files or symlinks in its writable fixture home, and print misleading text. Invariants (each
+pinned by tests/test_kimi_matrix_collect.py):
+  * MINIMAL ROOT (F7): only /usr and /etc (plus the real lib dirs, when they are not symlinks into /usr) are bound,
+    read-only; /run, /mnt, /home, /var, /sys, /opt and the host /tmp are absent. The account home path shows the
+    fixture home (bind), so no real ~/.kimi*, ~/.pi, ~/.config, ~/.claude* is visible or writable;
+  * the child environment is an exact allowlist (--clearenv); --unshare-net, --unshare-pid, --unshare-ipc,
+    --new-session always;
+  * SIDE CHANNELS (R2-05): --unshare-uts with a fixed hostname, --unshare-cgroup-try, --unshare-user with
+    --disable-userns (no nested user namespace), a seccomp filter that denies keyctl/add_key/request_key and every
+    non-native syscall ABI, and /proc/keys + /proc/key-users replaced by empty files. Each is control-needled by
+    sandbox_probe. Residuals (time namespace, /etc/passwd names) are recorded, not claimed closed;
+  * SEALED BINARY (F1): copied ONCE into a sealed memfd from a source opened O_NOFOLLOW; every call opens a fresh
+    fd on the memfd, re-hashes it, refuses on a mismatch, and hands it to bwrap with --file;
+  * HOST-SIDE READS OF SANDBOX-WRITTEN FILES (R2-01): only through read_beneath()/walk_wires(), which open every
+    path component relative to the fixture with O_NOFOLLOW (directories with O_DIRECTORY) and refuse any symlink or
+    non-regular file with Unsafe. Nothing the sandbox wrote is ever opened by path;
+  * ALLOWLIST SNAPSHOT (R2-02): the snapshot of the kimi home copies only keys of a typed schema whose values match
+    a closed shape; everything else is dropped. A post-write check on PARSED values refuses any dropped source value
+    that survives inside a kept value. Credentials are never copied;
   * a timeout or a launch failure is a capture (rc None), never a crash and never a fallback to an unsandboxed run.
 HOME is never reassigned: the child sees HOME = the account-home path, which the sandbox maps to the fixture.
 """
 from __future__ import annotations
 
 import dataclasses
+import errno
 import fcntl
 import hashlib
 import json
 import math
 import os
 import pathlib
+import platform
 import pwd
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import tomllib
 
 BIN_VIEW = "/tmp/kimi_matrix_bin/kimi"
 HOST_PATH = "/usr/local/bin:/usr/bin:/bin"
+SANDBOX_HOSTNAME = "kmsandbox"
 ALLOW_ENV = ("PATH", "HOME", "KIMI_CODE_HOME", "KIMI_CODE_NO_AUTO_UPDATE", "KIMI_DISABLE_TELEMETRY", "LANG", "TERM")
 CANARY_MCP = "kmcanary"
 CANARY_HOOK_LOG = "hook_canary.log"
-SNAPSHOT_FILES = ("config.toml", "tui.toml", "region", "mcp.json")
+SNAPSHOT_FILES = ("config.toml", "region", "mcp.json")
 NEEDLE_DIR = ".km_needle"
 NEEDLE_SOCK = "km_ctl.sock"
 NEEDLE_CRED = "needle.json"
 LIB_DIRS = ("bin", "sbin", "lib", "lib64", "lib32", "libx32")
+EMPTIED_PROC = ("/proc/keys", "/proc/key-users")
+MAX_READ = 8 << 20  # bytes; a larger sandbox-written file is refused, never read
+MAX_DIR_ENTRIES = 256
 
 
 def _root_layout():
@@ -101,6 +114,8 @@ def seal_binary(path):
     src = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     mfd = os.memfd_create("kimi_matrix_bin", os.MFD_ALLOW_SEALING | os.MFD_CLOEXEC)
     try:
+        if not stat.S_ISREG(os.fstat(src).st_mode):
+            raise OSError(errno.EINVAL, "kimi binary source is not a regular file")
         off = 0
         while True:
             b = os.pread(src, 1 << 20, off)
@@ -118,11 +133,58 @@ def seal_binary(path):
     return SealedBinary(fd=mfd, sha256=sha, size=size)
 
 
+def sha_path_nofollow(path):
+    """sha256 of a regular file opened O_NOFOLLOW (R2-11: the source hash is taken the same way the seal reads it)."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        return _sha_fd(fd)[0]
+    finally:
+        os.close(fd)
+
+
 def open_verified(binary):
     """A fresh read-only fd on the sealed memfd (offset 0) and the sha256 of the bytes behind it."""
     fd = os.open(f"/proc/self/fd/{binary.fd}", os.O_RDONLY | os.O_CLOEXEC)
     try:
         return fd, _sha_fd(fd)[0]
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+# ------------------------------------------------------------------ seccomp (R2-05)
+AUDIT_ARCH_X86_64 = 0xC000003E
+X32_SYSCALL_BIT = 0x40000000
+DENIED_SYSCALLS = {"add_key": 248, "request_key": 249, "keyctl": 250}  # x86_64 numbers
+SECCOMP_RET_ALLOW, SECCOMP_RET_ERRNO, SECCOMP_RET_KILL_PROCESS = 0x7FFF0000, 0x00050000, 0x80000000
+
+
+def seccomp_program():
+    """Classic BPF for bwrap --seccomp: kill on a non-x86_64 arch, EPERM on the x32 ABI and on the keyring
+    syscalls, allow everything else. Fails closed (ValueError) on any other host architecture."""
+    if platform.machine() != "x86_64":
+        raise ValueError(f"seccomp filter is defined for x86_64 only, host is {platform.machine()}")
+    ins = lambda code, jt, jf, k: struct.pack("<HBBI", code, jt, jf, k)  # noqa: E731
+    ld, jeq, jge, ret = 0x20, 0x15, 0x35, 0x06
+    nrs = sorted(DENIED_SYSCALLS.values())
+    prog = [ins(ld, 0, 0, 4), ins(jeq, 0, 4 + len(nrs), AUDIT_ARCH_X86_64), ins(ld, 0, 0, 0),
+            ins(jge, 1 + len(nrs), 0, X32_SYSCALL_BIT)]
+    for i, nr in enumerate(nrs):
+        prog.append(ins(jeq, len(nrs) - i, 0, nr))
+    prog += [ins(ret, 0, 0, SECCOMP_RET_ALLOW), ins(ret, 0, 0, SECCOMP_RET_ERRNO | errno.EPERM),
+             ins(ret, 0, 0, SECCOMP_RET_KILL_PROCESS)]
+    return b"".join(prog)
+
+
+def _memfd_with(data, name):
+    fd = os.memfd_create(name, os.MFD_CLOEXEC)
+    try:
+        if data:
+            os.write(fd, data)
+        os.lseek(fd, 0, os.SEEK_SET)
+        return fd
     except BaseException:
         os.close(fd)
         raise
@@ -143,20 +205,26 @@ def _check(plan):
         raise ValueError("run_name must be [A-Za-z0-9_]+")
 
 
-def bwrap_argv(plan, args, command=None, bin_fd=None):
+def bwrap_argv(plan, args, command=None, *, bin_fd, seccomp_fd, empty_fds):
     _check(plan)
+    if len(empty_fds) != len(EMPTIED_PROC):
+        raise ValueError("one empty fd per emptied /proc file")
     a = ["bwrap"]
     for p in ROOT_RO_BINDS:
         a += ["--ro-bind", p, p]
     for target, link in ROOT_SYMLINKS:
         a += ["--symlink", target, link]
-    a += ["--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
-          "--bind", plan.fixture_home, plan.account_home,
-          "--perms", "0555", "--file", str(plan.binary.fd if bin_fd is None else bin_fd), BIN_VIEW]
+    a += ["--dev", "/dev", "--proc", "/proc"]
+    for fd, dest in zip(empty_fds, EMPTIED_PROC):
+        a += ["--ro-bind-data", str(fd), dest]
+    a += ["--tmpfs", "/tmp", "--bind", plan.fixture_home, plan.account_home,
+          "--perms", "0555", "--file", str(bin_fd), BIN_VIEW]
     a.append("--unshare-net")
-    a += ["--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--clearenv"]
+    a += ["--unshare-pid", "--unshare-ipc", "--unshare-uts", "--hostname", SANDBOX_HOSTNAME, "--unshare-cgroup-try",
+          "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--clearenv"]
     for k, v in child_env(plan.account_home).items():
         a += ["--setenv", k, v]
+    a += ["--seccomp", str(seccomp_fd)]
     a += ["--chdir", f"{plan.account_home}/work/{plan.run_name}"]
     return a + (list(command) if command else [BIN_VIEW]) + list(args)
 
@@ -171,13 +239,19 @@ def run(plan, args, stdin=None, timeout_s=60, runner=subprocess.run, command=Non
         fd, sha = open_verified(plan.binary)
     except OSError as e:
         return Captured(None, "", f"binary_unreadable:{type(e).__name__}")
+    extra = []
     try:
         if sha != plan.binary.sha256:
             return Captured(None, "", "binary_sha_mismatch")
-        argv = bwrap_argv(plan, args, command, bin_fd=fd)
+        try:
+            extra.append(_memfd_with(seccomp_program(), "km_seccomp"))
+            extra += [_memfd_with(b"", "km_empty") for _ in EMPTIED_PROC]
+        except (OSError, ValueError) as e:
+            return Captured(None, "", f"hardening_unavailable:{type(e).__name__}")
+        argv = bwrap_argv(plan, args, command, bin_fd=fd, seccomp_fd=extra[0], empty_fds=tuple(extra[1:]))
         try:
             r = runner(argv, input=stdin if stdin is not None else "", capture_output=True, text=True,
-                       timeout=timeout_s, check=False, env={"PATH": HOST_PATH}, pass_fds=(fd,))
+                       timeout=timeout_s, check=False, env={"PATH": HOST_PATH}, pass_fds=(fd, *extra))
         except subprocess.TimeoutExpired:
             return Captured(None, "", "timeout", True)
         except OSError as e:
@@ -185,8 +259,11 @@ def run(plan, args, stdin=None, timeout_s=60, runner=subprocess.run, command=Non
         return Captured(r.returncode, r.stdout, r.stderr)
     finally:
         os.close(fd)
+        for x in extra:
+            os.close(x)
 
 
+# ------------------------------------------------------------------ sandbox probe (control-needled)
 _PROBE = ('printf "IFACES=%s\\n" "$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d " " | sort | tr "\\n" ,)"; '
           'printf "ENV=%s\\n" "$(env | cut -d= -f1 | sort | tr "\\n" ,)"; '
           'printf "SOCKS=%s\\n" "$(find / -path /proc -prune -o -type s -print 2>/dev/null | sort | tr "\\n" ,)"; '
@@ -194,6 +271,35 @@ _PROBE = ('printf "IFACES=%s\\n" "$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr 
           'printf "MOUNTS=%s\\n" "$(cut -d" " -f5 /proc/self/mountinfo | sort -u | tr "\\n" ,)"; '
           'printf "PIDS=%s\\n" "$(ls /proc | grep -c "^[0-9]")"; '
           'printf "SID=%s\\n" "$(cut -d" " -f6 /proc/self/stat)"')
+
+# Side-channel stage (R2-05), run by the trusted /usr/bin/python3 in the same sandbox. Each line is a needle.
+PY_PROBE = r'''
+import ctypes, errno, os, socket
+L = ctypes.CDLL(None, use_errno=True)
+def en(v):
+    return "OK" if v >= 0 else errno.errorcode.get(ctypes.get_errno(), "E?")
+print("HOST=" + socket.gethostname())
+print("GETPID=" + ("OK" if L.syscall(39) > 0 else "E"))
+print("KEYCTL=" + en(L.syscall(250, 0, -3, 0)))
+print("ADDKEY=" + en(L.syscall(248, b"user", b"km_needle", b"x", 1, -3)))
+try:
+    os.unshare(os.CLONE_NEWUSER)
+    print("USERNS=created")
+except OSError as e:
+    print("USERNS=" + errno.errorcode.get(e.errno, "E?"))
+print("CGROUP=" + open("/proc/self/cgroup").read().strip().replace("\n", ";"))
+for n in ("keys", "key-users"):
+    try:
+        print("PROC_" + n.upper().replace("-", "_") + "=" + str(len(open("/proc/" + n).read())))
+    except OSError as e:
+        print("PROC_" + n.upper().replace("-", "_") + "=" + errno.errorcode.get(e.errno, "E?"))
+try:
+    print("ABSTRACT_UNIX=" + str(sum(1 for l in open("/proc/net/unix").read().splitlines()[1:] if " @" in l)))
+except OSError as e:
+    print("ABSTRACT_UNIX=" + errno.errorcode.get(e.errno, "E?"))
+'''
+PY_PROBE_MARK = "km_sidechannel_probe"
+USERNS_DENIED = ("ENOSPC", "EPERM", "EUSERS", "EINVAL")
 
 
 def plant_needles(fixture_home):
@@ -210,21 +316,42 @@ def _csv(s):
     return [x for x in (s or "").split(",") if x]
 
 
+def _kv(out):
+    return dict(l.split("=", 1) for l in (out or "").splitlines() if "=" in l)
+
+
 def _mount_allowed(m, acct):
     if m in ("/", "/tmp", acct):
         return True
     return any(m == p or m.startswith(p + "/") for p in ("/dev", "/proc") + ROOT_RO_BINDS)
 
 
+def side_channel_verdict(kv):
+    """Each side-channel needle on its own (R2-05). Returns {name: bool}."""
+    return {
+        "uts_hostname": kv.get("HOST") == SANDBOX_HOSTNAME,
+        "syscall_path_control": kv.get("GETPID") == "OK",  # positive control: the syscall instrument works
+        "keyring_keyctl_denied": kv.get("KEYCTL") == "EPERM",
+        "keyring_add_key_denied": kv.get("ADDKEY") == "EPERM",
+        "nested_userns_denied": kv.get("USERNS") in USERNS_DENIED,
+        "cgroup_ns_private": kv.get("CGROUP") == "0::/",
+        "proc_keys_empty": kv.get("PROC_KEYS") == "0" and kv.get("PROC_KEY_USERS") == "0",
+        "abstract_unix_none": kv.get("ABSTRACT_UNIX") == "0",
+    }
+
+
 def sandbox_probe(plan, runner=subprocess.run):
-    """Control-needled check of the sandbox itself: run /bin/sh in exactly the plan's sandbox and read what it sees.
-    ok only when: no network but lo; env equals the allowlist; the ONLY pathname socket and the ONLY credentials/
-    path are the planted needles (and both are seen); every mount point is one the plan made; a private pid
-    namespace and a new session (needles for --unshare-pid and --new-session)."""
+    """Control-needled check of the sandbox itself, in exactly the plan's sandbox, before any kimi call.
+    Stage 1 (/bin/sh): no network but lo; env equals the allowlist; the ONLY pathname socket and the ONLY
+    credentials/ path are the planted needles (and both are seen); every mount point is one the plan made; a private
+    pid namespace and a new session. Stage 2 (/usr/bin/python3 -I): hostname, keyring, nested user namespace,
+    cgroup namespace, emptied /proc/keys, no abstract Unix sockets (R2-05)."""
     prepare_fixture(plan)
     plant_needles(plan.fixture_home)
     cap = run(plan, [], runner=runner, command=["/bin/sh", "-c", _PROBE], timeout_s=120)
-    kv = dict(l.split("=", 1) for l in (cap.out or "").splitlines() if "=" in l)
+    kv = _kv(cap.out)
+    cap2 = run(plan, [], runner=runner, command=["/usr/bin/python3", "-I", "-c", PY_PROBE, PY_PROBE_MARK], timeout_s=120)
+    kv2 = _kv(cap2.out)
     acct = os.path.normpath(plan.account_home)
     needle_sock = f"{acct}/{NEEDLE_DIR}/{NEEDLE_SOCK}"
     needle_cred = f"{acct}/{NEEDLE_DIR}/credentials/{NEEDLE_CRED}"
@@ -237,46 +364,412 @@ def sandbox_probe(plan, runner=subprocess.run):
     mounts_ok = bool(mounts) and all(_mount_allowed(m, acct) for m in mounts)
     pid_ns_ok = kv.get("PIDS", "").isdigit() and int(kv["PIDS"]) <= 8
     session_ok = kv.get("SID", "0").strip().isdigit() and kv.get("SID", "0").strip() != "0"
+    side = side_channel_verdict(kv2)
     ok = cap.rc == 0 and ifaces == ["lo"] and env == set(ALLOW_ENV) and kv.get("CRED") == "0"
     ok = ok and needles_seen and sockets_ok and mounts_ok and pid_ns_ok and session_ok
-    return {"ok": ok, "rc": cap.rc, "interfaces": ifaces, "env_names": sorted(env), "credentials_visible": kv.get("CRED"),
-            "sockets": socks, "credential_paths": creds, "mounts": mounts, "pids": kv.get("PIDS"), "sid": kv.get("SID"),
-            "needles_seen": needles_seen, "err": (cap.err or "")[:300]}
+    ok = ok and cap2.rc == 0 and all(side.values())
+    return {"ok": ok, "rc": cap.rc, "rc_side_channels": cap2.rc, "interfaces": ifaces, "env_names": sorted(env),
+            "credentials_visible": kv.get("CRED"), "sockets": socks, "credential_paths": creds, "mounts": mounts,
+            "pids": kv.get("PIDS"), "sid": kv.get("SID"), "needles_seen": needles_seen, "side_channels": side,
+            "residuals": {"time_namespace": "shared (bwrap 0.11.1 has no time-namespace option)",
+                          "etc_passwd_names": "readable; no exfiltration path (no network, closed-vocabulary evidence)"},
+            "err": (cap.err or "")[:300]}
 
 
-# ------------------------------------------------------------------ snapshot with parser-based redaction (F8)
-SECRET_KEY = re.compile(r"(^|[_.-])(api_?key|apikey|access_?token|refresh_?token|id_?token|auth_?token|token|secret|"
-                        r"client_?secret|password|passwd|authorization|bearer|cookie|private_?key|credentials?)($|[_.-])", re.I)
-SECRET_VALUE = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+|\bsk-[A-Za-z0-9_-]{12,}|\bBearer\s+\S{8,}", re.I)
+# ------------------------------------------------------------------ in-sandbox resolution (R2-04)
+_RESOLVE = r'''i=0
+for t in "$@"; do
+  case "$t" in
+    /*) if [ -e "$t" ]; then r=lit; else r=no; fi ;;
+    "~/"*|'$HOME/'*|'${HOME}/'*)
+      case "$t" in "~/"*) e="$HOME/${t#??}";; '$HOME/'*) e="$HOME/${t#??????}";; *) e="$HOME/${t#????????}";; esac
+      if [ -e "$e" ]; then r=exp; else r=no; fi ;;
+    */*|*=*) r=rel ;;
+    *) if [ "$i" = 0 ]; then if command -v -- "$t" >/dev/null 2>&1; then r=lit; else r=no; fi; else r=arg; fi ;;
+  esac
+  echo "R$i=$r"; i=$((i+1))
+done'''
+RESOLVE_MARK = "km_resolve"
+RESOLUTION_CLASSES = ("lit", "arg", "exp", "no", "rel")
 
 
-class Redactor:
+def resolve_in_sandbox(plan, tokens, runner=subprocess.run):
+    """Decide, INSIDE the same sandbox kimi runs in, whether a server command and its path arguments resolve.
+    Classes: lit (exists literally / found on the child PATH), arg (a non-path argument), exp (exists only after a
+    ~/ or $HOME expansion), no (does not exist there), rel (relative or key=value path: not decidable).
+    Returns the class list, or None when the instrument itself failed. Never enumerates hidden host roots."""
+    if not tokens:
+        return []
+    cap = run(plan, [], runner=runner, command=["/bin/sh", "-c", _RESOLVE, RESOLVE_MARK, *tokens], timeout_s=60)
+    kv = _kv(cap.out)
+    out = [kv.get(f"R{i}") for i in range(len(tokens))]
+    if cap.rc != 0 or any(c not in RESOLUTION_CLASSES for c in out):
+        return None
+    return out
+
+
+# ------------------------------------------------------------------ host-side reads of sandbox-written files (R2-01)
+class Unsafe(Exception):
+    """A sandbox-written path is a symlink, a non-regular file, oversized, or otherwise refused."""
+
+
+_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _parts(rel):
+    parts = rel.split("/")
+    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+        raise ValueError(f"not a plain relative path: {rel!r}")
+    return parts
+
+
+def _classify_failure(dfd, name, e):
+    try:
+        st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+    except OSError:
+        return e
+    if stat.S_ISLNK(st.st_mode):
+        return Unsafe(f"symlink:{name}")
+    return Unsafe(f"not_a_directory_or_file:{name}") if e.errno in (errno.ENOTDIR, errno.ELOOP) else e
+
+
+def _open_dir(root, parts):
+    """fd of the directory root/parts..., every component opened O_NOFOLLOW|O_DIRECTORY relative to its parent.
+    None when a component is absent."""
+    dfd = os.open(root, _DIR)
+    try:
+        for p in parts:
+            try:
+                nd = os.open(p, _DIR, dir_fd=dfd)
+            except FileNotFoundError:
+                os.close(dfd)
+                return None
+            except OSError as e:
+                raise _classify_failure(dfd, p, e) from None
+            os.close(dfd)
+            dfd = nd
+        return dfd
+    except BaseException:
+        if dfd >= 0:
+            try:
+                os.close(dfd)
+            except OSError:
+                pass
+        raise
+
+
+def read_beneath(root, rel, limit=MAX_READ):
+    """Text of root/rel, or None when absent. Equivalent to openat2(RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS): every
+    component is opened relative to its parent with O_NOFOLLOW, so no symlink anywhere on the path is followed.
+    Raises Unsafe on a symlink, a non-regular file (fifo, socket, device) or a file larger than `limit`."""
+    parts = _parts(rel)
+    dfd = _open_dir(root, parts[:-1])
+    if dfd is None:
+        return None
+    try:
+        try:
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dfd)
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            raise _classify_failure(dfd, parts[-1], e) from None
+    finally:
+        os.close(dfd)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise Unsafe(f"not_a_regular_file:{parts[-1]}")
+        if st.st_size > limit:
+            raise Unsafe(f"oversized:{parts[-1]}")
+        chunks, n = [], 0
+        while True:
+            b = os.read(fd, 1 << 16)
+            if not b:
+                break
+            n += len(b)
+            if n > limit:
+                raise Unsafe(f"oversized:{parts[-1]}")
+            chunks.append(b)
+        return b"".join(chunks).decode("utf-8", errors="replace")
+    finally:
+        os.close(fd)
+
+
+def _subdirs(root, parts):
+    """Names of the real (non-symlink) subdirectories of root/parts; Unsafe on any symlink entry."""
+    dfd = _open_dir(root, parts)
+    if dfd is None:
+        return []
+    try:
+        names = []
+        with os.scandir(dfd) as it:
+            for n, e in enumerate(it):
+                if n >= MAX_DIR_ENTRIES:
+                    raise Unsafe("too_many_entries:" + "/".join(parts))
+                if e.is_symlink():
+                    raise Unsafe(f"symlink:{e.name}")
+                if e.is_dir(follow_symlinks=False):
+                    names.append(e.name)
+        return sorted(names)
+    finally:
+        os.close(dfd)
+
+
+def walk_wires(fixture_home, kimi_rel=".kimi-code"):
+    """[(relpath under KIMI_CODE_HOME, metadata created_at)] for every sessions/*/*/agents/main/wire.jsonl, read
+    without following any symlink (R2-01). Raises Unsafe on any symlink along those paths."""
+    base = _parts(kimi_rel) + ["sessions"]
+    out = []
+    for wd in _subdirs(fixture_home, base):
+        for sess in _subdirs(fixture_home, base + [wd]):
+            rel = f"sessions/{wd}/{sess}/agents/main/wire.jsonl"
+            text = read_beneath(fixture_home, f"{kimi_rel}/{rel}")
+            if text is None:
+                continue
+            created = None
+            try:
+                first = json.loads(text.splitlines()[0])
+                if isinstance(first, dict) and first.get("type") == "metadata":
+                    created = first.get("created_at")
+            except (ValueError, IndexError):
+                pass
+            out.append((rel, created))
+    return out
+
+
+# ------------------------------------------------------------------ allowlist snapshot (R2-02)
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}")
+_URL = r"https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?(/[A-Za-z0-9._~-]{1,64}){0,8}/?"
+_PATHLIKE = r"(/|~/|\$HOME/|\$\{HOME\}/)?[A-Za-z0-9._+-]{1,64}(/[A-Za-z0-9._+-]{1,64}){0,15}"
+CMD = re.compile(_PATHLIKE)
+ARG_PATH = re.compile(r"(/|~/|\$HOME/|\$\{HOME\}/)[A-Za-z0-9._+-]{1,64}(/[A-Za-z0-9._+-]{1,64}){0,15}")
+ARG_FLAG = re.compile(r"-{1,2}[A-Za-z0-9][A-Za-z0-9_-]{0,47}")
+ARG_WORD = re.compile(r"[a-z][a-z0-9_.-]{0,31}")
+HEXRUN = re.compile(r"[0-9a-f]{12,}")
+SECRETISH_FLAG = re.compile(r"key|token|secret|pass|auth|cred|cookie|bearer", re.I)
+SECRET_PREFIXED = re.compile(r"eyJ[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_|"
+                             r"AIza[A-Za-z0-9_-]{8,}|xox[abprs]-|[Bb]earer")
+
+
+def secretish(v):
+    """A token the allowlist never keeps, whatever field it is in: a known secret prefix, a 12+ hex run, or a
+    20+ character segment mixing letters and digits (a likely random key)."""
+    if SECRET_PREFIXED.search(v) or HEXRUN.search(v.lower()):
+        return True
+    return any(len(seg) >= 20 and re.search(r"[0-9]", seg) and re.search(r"[A-Za-z]", seg)
+               for seg in re.split(r"[/.:=@]", v))
+
+# Typed schema: dict = table (keys listed; "*" = any other key matching "*key" (default NAME) that is not
+# secretish()); leaves: ("re", pattern), ("set", values), ("name", exact pattern: kept although secretish()),
+# ("int", lo, hi), ("bool",), ("list", item pattern).
+_MODEL_ID = r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,95}"
+CONFIG_SCHEMA = {
+    "default_model": ("re", _MODEL_ID),
+    "providers": {"managed:kimi-code": {
+        "type": ("set", frozenset({"kimi"})),
+        "base_url": ("re", _URL),
+        # "name": a credential-file NAME, not a secret. Shape read from the kimi 2.9.1 bundle (KIMI_CODE_OAUTH_KEY =
+        # "oauth/kimi-code"; KIMI_CODE_SCOPED_OAUTH_KEY_PREFIX + sha256(host, baseUrl)[:16]); its hex digest is why
+        # secretish() must not veto it (round 3: the veto dropped the key and kimi rejected the whole config).
+        "oauth": {"key": ("name", r"oauth/kimi-code(?:-env-[0-9a-f]{16})?"),
+                  "oauth_host": ("set", frozenset({"https://auth.kimi.ai", "https://auth.kimi.com"})),
+                  "storage": ("set", frozenset({"file", "keyring"}))}}},
+    "mcp_servers": {"*": {}},  # names only: kimi doctor reports the key as ignored (K7 dead-key proof)
+    # [models."<alias>"]: kimi refuses a run whose default_model names no entry here ("Model ... is not configured
+    # in config.toml"; round 3 real-kimi run). Fields from the kimi 2.9.1 bundle's ModelAliasBaseSchema.
+    "models": {"*key": _MODEL_ID, "*": {
+        "provider": ("re", r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}"),
+        "model": ("re", _MODEL_ID),
+        "max_context_size": ("int", 1, 100_000_000),
+        "max_input_size": ("int", 1, 100_000_000),
+        "max_output_size": ("int", 1, 100_000_000),
+        "capabilities": ("list", r"[a-z][a-z0-9_-]{0,31}"),
+        "display_name": ("re", r"[A-Za-z0-9][A-Za-z0-9 _.()/:-]{0,63}"),
+        "reasoning_key": ("re", r"[a-z][a-z0-9_]{0,31}"),
+        "protocol": ("set", frozenset({"anthropic", "openai", "openai_responses"})),
+        "adaptive_thinking": ("bool",),
+        "support_efforts": ("list", r"[a-z][a-z0-9_-]{0,31}"),
+        "default_effort": ("re", r"[a-z][a-z0-9_-]{0,31}"),
+        "off_effort": ("re", r"[a-z][a-z0-9_-]{0,31}"),
+    }},
+}
+
+
+def _name_paths(schema, path=()):
+    for k, v in schema.items():
+        if isinstance(v, dict):
+            yield from _name_paths(v, path + (k,))
+        elif isinstance(v, tuple) and v[0] == "name":
+            yield path + (k,), v[1]
+
+
+NAME_LEAVES = dict(_name_paths(CONFIG_SCHEMA))  # path -> exact pattern; the only leaves kept despite secretish()
+
+
+class _Filter:
     def __init__(self):
-        self.count = 0
-        self.removed = []
+        self.dropped = 0
 
-    def _blank(self, v):
-        self.count += 1
-        if isinstance(v, str) and v:
-            self.removed.append(v)
-        return {} if isinstance(v, dict) else [] if isinstance(v, list) else ""
+    def leaf(self, v, spec):
+        kind, x = spec[0], (spec[1] if len(spec) > 1 else None)
+        if kind == "bool":
+            return isinstance(v, bool)
+        if kind == "int":
+            return isinstance(v, int) and not isinstance(v, bool) and x <= v <= spec[2]
+        if kind == "list":
+            return (isinstance(v, list) and len(v) <= 32 and all(isinstance(e, str) and re.fullmatch(x, e)
+                                                                    and not secretish(e) for e in v))
+        if kind == "set":
+            return isinstance(v, str) and v in x
+        if kind == "name":
+            return isinstance(v, str) and re.fullmatch(x, v) is not None
+        return isinstance(v, str) and re.fullmatch(x, v) is not None and not secretish(v)
 
-    def walk(self, o, blank_all_children=False):
-        if isinstance(o, dict):
-            out = {}
-            for k, v in o.items():
-                if blank_all_children or (isinstance(k, str) and SECRET_KEY.search(k)):
-                    out[k] = self._blank(v)
-                elif isinstance(k, str) and k.lower() in ("env", "headers") and isinstance(v, dict):
-                    out[k] = self.walk(v, blank_all_children=True)
+    def table(self, src, schema):
+        out = {}
+        for k, v in src.items():
+            if not isinstance(k, str):
+                self.dropped += 1
+                continue
+            spec = schema.get(k) if k not in ("*", "*key") else None
+            if spec is None and "*" in schema and re.fullmatch(schema.get("*key", NAME.pattern), k) and not secretish(k):
+                spec = schema["*"]
+            if spec is None:
+                self.dropped += 1
+                continue
+            if isinstance(spec, dict):
+                if isinstance(v, dict):
+                    out[k] = self.table(v, spec)
                 else:
-                    out[k] = self.walk(v)
-            return out
-        if isinstance(o, list):
-            return [self.walk(x) for x in o]
-        if isinstance(o, str) and SECRET_VALUE.search(o):
-            return self._blank(o)
-        return o
+                    self.dropped += 1
+            elif self.leaf(v, spec):
+                out[k] = v
+            else:
+                self.dropped += 1
+        return out
+
+
+def mcp_server_spec(spec):
+    """(copied spec, status) for one mcp.json server. status: 'complete' (every field copied unchanged), 'reduced'
+    (some field or argument dropped: kimi sees a different server), 'dropped' (not copied at all)."""
+    if not isinstance(spec, dict):
+        return None, "dropped"
+    cmd = spec.get("command")
+    if not (isinstance(cmd, str) and CMD.fullmatch(cmd) and ".." not in cmd.split("/") and not secretish(cmd)):
+        return None, "dropped"
+    out, reduced = {"command": cmd}, False
+    for k in spec:
+        if k not in ("command", "args", "type"):
+            reduced = True
+    if "type" in spec:
+        if spec["type"] == "stdio":
+            out["type"] = "stdio"
+        else:
+            return None, "dropped"
+    args = spec.get("args", [])
+    if not isinstance(args, list):
+        return None, "dropped"
+    kept = []
+    for i, a in enumerate(args):
+        if not isinstance(a, str):
+            reduced = True
+            continue
+        if i > 0 and isinstance(args[i - 1], str) and ARG_FLAG.fullmatch(args[i - 1]) and SECRETISH_FLAG.search(args[i - 1]):
+            return None, "dropped"  # a value after a secret-named flag: never copied, the server is not copied at all
+        if secretish(a):
+            reduced = True
+        elif ARG_FLAG.fullmatch(a) or (ARG_PATH.fullmatch(a) and ".." not in a.split("/")) or ARG_WORD.fullmatch(a):
+            kept.append(a)
+        else:
+            reduced = True
+    if "args" in spec:
+        out["args"] = kept
+    return out, ("reduced" if reduced else "complete")
+
+
+def mcp_filter(src):
+    """(copied mcp.json document, {server name: status}, dropped count)."""
+    if not isinstance(src, dict) or not isinstance(src.get("mcpServers"), dict):
+        return {}, {}, 1
+    servers, status, dropped = {}, {}, sum(1 for k in src if k != "mcpServers")
+    for name, spec in src["mcpServers"].items():
+        if not (isinstance(name, str) and NAME.fullmatch(name)):
+            dropped += 1
+            continue
+        out, st = mcp_server_spec(spec)
+        status[name] = st
+        if out is not None:
+            servers[name] = out
+        else:
+            dropped += 1
+    return {"mcpServers": servers}, status, dropped
+
+
+# Second line only (the allowlist above is the guarantee): which SOURCE strings are secret-bearing.
+SECRET_KEY_ANY = re.compile(r"api.?key|apikey|(^|[^a-z])key$|token|secret|passw|passphrase|(^|[^o])auth|private.?key|"
+                            r"credential|cookie|bearer|session", re.I)
+_USERINFO = re.compile(r"://([^/@\s]+)@")
+_QUERYVAL = re.compile(r"[?&][^=&#\s]+=([^&#\s]+)")
+_INLINE = (re.compile(r"(?:^|\s)--?[A-Za-z_-]*(?:key|token|secret|pass|auth)[A-Za-z_-]*[= ](\S+)", re.I),
+           re.compile(r"[A-Za-z_]*(?:KEY|TOKEN|SECRET|PASS)[A-Za-z_]*=(\S+)"))
+
+
+def kept_leaves(o, path=()):
+    """(path, string) for every key and string value of a parsed document; list items share the list's path."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if isinstance(k, str):
+                yield path + ("<key>",), k
+                yield from kept_leaves(v, path + (k,))
+    elif isinstance(o, list):
+        for x in o:
+            yield from kept_leaves(x, path)
+    elif isinstance(o, str):
+        yield path, o
+
+
+def secret_candidates(o, path=(), secret=False):
+    """(path, string) of a PARSED source document that may carry a secret: values under a secret-named key (at any
+    depth, including inside env/headers tables), the value after a secret-named flag, URL userinfo and query values,
+    inline KEY=value / --token value, and any secretish() string."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            ks = k if isinstance(k, str) else ""
+            yield from secret_candidates(v, path + (ks,), secret or bool(SECRET_KEY_ANY.search(ks)))
+    elif isinstance(o, list):
+        for i, x in enumerate(o):
+            prev = o[i - 1] if i else None
+            after_flag = isinstance(prev, str) and prev.startswith("-") and bool(SECRET_KEY_ANY.search(prev))
+            yield from secret_candidates(x, path, secret or after_flag)
+    elif isinstance(o, str):
+        if secret or secretish(o):
+            yield path, o
+        for rx in (_USERINFO, _QUERYVAL) + _INLINE:
+            yield from ((path, m.group(1)) for m in rx.finditer(o))
+    elif isinstance(o, (int, float)) and not isinstance(o, bool) and secret:
+        yield path, str(o)
+
+
+def leak_check(sources, outputs, min_len=8):
+    """Secret-bearing source strings that survive in the output. A candidate survives when it appears inside a
+    DIFFERENT kept string, or is kept whole at a path other than its own, or is kept whole while secretish(). The
+    one legal whole match is an allowlisted leaf kept at its own path (e.g. providers...oauth.key, the credential
+    file NAME). Compares PARSED values, so quotes, backslashes and non-ASCII never hide a survivor (R2-02)."""
+    kept = set()
+    for o in outputs:
+        kept.update(kept_leaves(o))
+    kept_vals = {v for _, v in kept}
+    out = set()
+    for src in sources:
+        for path, c in secret_candidates(src):
+            if len(c) < min_len:
+                continue
+            whole_elsewhere = any(v == c and kp != path for kp, v in kept)
+            inside = any(c in v and c != v for v in kept_vals)
+            own_name = path in NAME_LEAVES and re.fullmatch(NAME_LEAVES[path], c) is not None
+            if inside or whole_elsewhere or (c in kept_vals and secretish(c) and not own_name):
+                out.add(c)
+    return sorted(out)
 
 
 def _toml_key(k):
@@ -340,37 +833,57 @@ def toml_dumps(d):
 
 
 def snapshot_kimi_home(src, dst):
-    """Copy only the configuration files kimi needs to start, through a parser that blanks secrets (never credentials).
-    A file that cannot be parsed is NOT copied. After writing, no removed value may appear in any snapshot byte."""
+    """Copy only allowlisted configuration into the fixture (R2-02): a typed schema for config.toml, command/args/type
+    for each mcp.json server, a bare word for region. Everything else is dropped; credentials are never copied. A
+    file that cannot be parsed is not copied. After writing, the files are re-parsed and must equal what was
+    filtered, and no dropped source string may survive inside a kept one (leak_check)."""
     src, dst = pathlib.Path(src), pathlib.Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
-    red = Redactor()
-    copied, skipped = [], []
+    copied, skipped, dropped, mcp_status = [], [], 0, {}
+    sources, outputs, written = [], [], {}
     for name in SNAPSHOT_FILES:
         p = src / name
         if not p.is_file():
             continue
         try:
             text = p.read_text()
-            if name.endswith(".toml"):
-                out = toml_dumps(red.walk(tomllib.loads(text)))
+            if name == "config.toml":
+                doc = tomllib.loads(text)
+                f = _Filter()
+                out_doc = f.table(doc, CONFIG_SCHEMA)
+                dropped += f.dropped
+                out = toml_dumps(out_doc)
             elif name == "mcp.json":
-                out = json.dumps(red.walk(json.loads(text)))
+                doc = json.loads(text)
+                out_doc, mcp_status, n = mcp_filter(doc)
+                dropped += n
+                out = json.dumps(out_doc)
             else:  # region: a bare marker word only
                 if not re.fullmatch(r"[A-Za-z-]{1,32}\s*", text):
                     raise ValueError("region marker is not a bare word")
-                out = text
+                doc, out_doc, out = text, text.strip(), text
         except (ValueError, UnicodeDecodeError, tomllib.TOMLDecodeError):
             skipped.append(name)
             continue
+        sources.append(doc)
+        outputs.append(out_doc)
+        written[name] = (out, out_doc)
         (dst / name).write_text(out)
         copied.append(name)
-    blob = "".join((dst / n).read_text() for n in copied)
-    if any(v in blob for v in red.removed if len(v) >= 8):  # shorter values collide with ordinary text; never a secret
+    reparsed_ok = True
+    for name, (_, out_doc) in written.items():
+        t = (dst / name).read_text()
+        back = tomllib.loads(t) if name == "config.toml" else json.loads(t) if name == "mcp.json" else t.strip()
+        reparsed_ok = reparsed_ok and back == out_doc
+    leaks = leak_check(sources, outputs)
+    if leaks or not reparsed_ok:
         for n in copied:
             (dst / n).unlink()
-        raise ValueError("redaction leak check failed: a removed value is still present")
-    return {"copied": copied, "redacted": red.count, "skipped_unparseable": skipped}
+        raise ValueError("snapshot leak check failed: a dropped value is still present" if leaks
+                         else "snapshot re-parse mismatch")
+    mcp_doc = written["mcp.json"][1] if "mcp.json" in written else {"mcpServers": {}}
+    return {"copied": copied, "dropped": dropped, "skipped_unparseable": skipped, "mcp_servers": mcp_status,
+            "config_present": "config.toml" in copied, "mcp_doc": mcp_doc}
 
 
 def add_canaries(kimi_home_dir, home_view, canary_script_view):
@@ -416,25 +929,12 @@ def read_json_readonly(path):
             os.close(fd)
 
 
-def list_wires(kimi_home_dir):
-    """[(relpath, metadata created_at)] for every main-agent wire under a FIXTURE kimi home."""
-    k = pathlib.Path(kimi_home_dir)
-    out = []
-    for f in sorted(k.glob("sessions/*/*/agents/main/wire.jsonl")):
-        created = None
-        try:
-            first = json.loads(f.read_text().splitlines()[0])
-            if isinstance(first, dict) and first.get("type") == "metadata":
-                created = first.get("created_at")
-        except (OSError, ValueError, IndexError):
-            pass
-        out.append((str(f.relative_to(k)), created))
-    return out
-
-
 def remove_tree(path, under):
-    """Delete a scratch tree only when it is strictly inside `under` (a mktemp root)."""
+    """Delete a scratch tree only when it is strictly inside `under` (a mktemp root). rmtree must be the
+    fd-based implementation that never follows a symlink the sandbox planted (R2-01 class: host-side deletes)."""
     p, u = os.path.realpath(path), os.path.realpath(under)
     if not u or u == "/" or not p.startswith(u + os.sep):
         raise ValueError("refusing to delete outside the scratch root")
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError("refusing to delete: this platform's rmtree may follow symlinks")
     shutil.rmtree(p)

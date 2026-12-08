@@ -18,7 +18,16 @@ TT="$TREE/scripts/testing"
 command -v bwrap >/dev/null || { echo "BLIND: bwrap not installed"; exit 2; }
 ACCT="$(getent passwd "$(id -u)" | cut -d: -f6)"; : "${ACCT:?}"
 T="$(mktemp -d)"; : "${T:?}"
-trap 'rm -rf -- "${T:?}"' EXIT
+TB_ROOTS=()  # R2-13: every tier-B scratch root is made here and removed here, even when a test run is killed
+cleanup() {
+  local d
+  for d in "${TB_ROOTS[@]}"; do
+    case "${d:?}" in */kmtbroot.*) rm -rf -- "${d:?}" ;; esac
+  done
+  rm -rf -- "${T:?}"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 mkdir -p "$T/home/.kimi-code/bin"
 printf '#!/bin/sh\necho "TRAP $*" >>"%s/trap.log"\nexit 97\n' "$ACCT" >"$T/home/.kimi-code/bin/kimi"
 chmod +x "$T/home/.kimi-code/bin/kimi"
@@ -51,10 +60,18 @@ echo "   trap invocations other than the needle: $TRAPS"
 if [ "${KM_SKIP_TIER_B:-0}" != 1 ]; then
   # F11: tier B runs twice, under the inherited TMPDIR and under TMPDIR=/tmp, so no test depends on where the
   # scratch lives (a fixture under /tmp must still be reachable inside the sandbox, which mounts its own /tmp).
+  # The host-socket needle needs a directory outside /tmp (the sandbox mounts its own /tmp); it is a mktemp
+  # directory under $T, never the tree under test. Under TMPDIR=/tmp that test skips honestly.
+  HOSTDIR="$(mktemp -d "$T/kmtbhost.XXXXXX")"; : "${HOSTDIR:?}"
   for TD in "${TMPDIR:-/tmp}" /tmp; do
-    echo "== tier B (real bwrap, FAKE kimi only, TMPDIR=$TD)"
-    ( cd "$TT" && TMPDIR="$TD" KM_TIER_B=1 PYTHONDONTWRITEBYTECODE=1 timeout 600 python3 -m unittest \
+    TDROOT="$(mktemp -d "$TD/kmtbroot.XXXXXX")"; : "${TDROOT:?}"
+    TB_ROOTS+=("$TDROOT")
+    echo "== tier B (real bwrap, FAKE kimi only, TMPDIR=$TD, scratch root $(basename "$TDROOT"))"
+    ( cd "$TT" && TMPDIR="$TDROOT" KM_TIER_B=1 KM_TB_HOST_DIR="$HOSTDIR" PYTHONDONTWRITEBYTECODE=1 timeout 600 python3 -m unittest \
         tests.test_kimi_matrix_collect.TierBRealSandbox tests.test_kimi_matrix_cli.TierBEndToEnd ) >"$T/tierB.out" 2>&1 || RC=1
+    LEFT=$(find "$TDROOT" -mindepth 1 -maxdepth 1 | wc -l)
+    echo "   scratch entries left by tier B: $LEFT"
+    [ "$LEFT" = 0 ] || { echo "FAIL: tier B left scratch behind"; RC=1; }
     grep -E '^(Ran|OK|FAILED)' "$T/tierB.out"
     grep -q '^Ran [1-9]' "$T/tierB.out" || { echo "BLIND: tier B ran no tests"; RC=1; }
     grep -q '^OK' "$T/tierB.out" || { RC=1; grep -E '^(FAIL|ERROR):' "$T/tierB.out" | head -20; }

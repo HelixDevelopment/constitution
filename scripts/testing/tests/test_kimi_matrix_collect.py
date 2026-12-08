@@ -1,8 +1,10 @@
-"""Collector tests. Tier A (no sandbox started): argv/env/plan invariants, binary sealing (F1), snapshot redaction
-by parser (F8), and the sandbox-probe verdict logic over injected outputs (reviewer R02-R04, R08, R12; F7).
-Tier B (KM_TIER_B=1, real bwrap, FAKE kimi script): the sandbox really hides the host, has no network, shows no
-host socket and no credential path, and runs the SEALED binary bytes even when the source file is replaced after
-sealing. No test runs a real kimi binary."""
+"""Collector tests (structural round 3). Tier A (no sandbox started): argv/env/plan invariants, side-channel flags
+and the seccomp program (R2-05, run through a BPF interpreter), binary sealing (F1, N01), host-side reads that never
+follow a symlink (R2-01, with an inotify open-witness), the allowlist snapshot and its leak check (R2-02, N09), the
+in-sandbox resolver's parsing (R2-04), remove_tree (N13), and the sandbox-probe verdict over injected outputs.
+Tier B (KM_TIER_B=1, real bwrap, FAKE kimi script): the sandbox really hides the host, closes the side channels,
+resolves server tokens inside itself, and a FAKE kimi's planted symlinks are never followed by the host.
+No test runs a real kimi binary."""
 import dataclasses
 import errno
 import json
@@ -14,11 +16,15 @@ import stat
 import subprocess
 import sys
 import tempfile
+import struct
 import tomllib
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kimi_matrix import collect as C  # noqa: E402
+from kimi_matrix_witness import OpenWitness  # noqa: E402
 
 ACCT = "/home/acct"
 
@@ -44,6 +50,10 @@ class Base(unittest.TestCase):
         return C.Plan(**base)
 
 
+def argv(plan, args, command=None):
+    return C.bwrap_argv(plan, args, command, bin_fd=9, seccomp_fd=10, empty_fds=(11, 12))
+
+
 class TierAArgv(Base):
     def test_env_is_exact_allowlist(self):
         env = C.child_env(ACCT)
@@ -63,12 +73,12 @@ class TierAArgv(Base):
             del os.environ["KIMI_CODE_BASE_URL"], os.environ["NODE_OPTIONS"]
 
     def test_isolation_flags_present(self):  # reviewer R08, R12 and C01/C02
-        a = C.bwrap_argv(self.plan(), ["-p", "OK"], bin_fd=9)
+        a = argv(self.plan(), ["-p", "OK"])
         for f in ("--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--clearenv"):
             self.assertEqual(a.count(f), 1, f)
 
     def test_minimal_root_never_binds_host_root_or_run(self):  # F7: no '/', /run, /mnt, /home, /var or host /tmp
-        a = C.bwrap_argv(self.plan(), ["x"], bin_fd=9)
+        a = argv(self.plan(), ["x"])
         binds = [(a[n], a[n + 1], a[n + 2]) for n in range(len(a) - 2)
                  if a[n] in ("--bind", "--ro-bind", "--ro-bind-try", "--dev-bind", "--bind-try")]
         srcs = {s for _, s, _ in binds}
@@ -79,14 +89,14 @@ class TierAArgv(Base):
         self.assertEqual([(f, s, v) for f, s, v in binds if f == "--bind"], [("--bind", "/scr/fh", ACCT)])
 
     def test_binary_passed_by_fd_into_sandbox_tmpfs(self):  # F1: never bound by path
-        a = C.bwrap_argv(self.plan(), ["-p", "OK"], bin_fd=9)
+        a = argv(self.plan(), ["-p", "OK"])
         i = a.index("--file")
         self.assertEqual(a[i - 2:i + 3], ["--perms", "0555", "--file", "9", C.BIN_VIEW])
         self.assertLess(a.index("--tmpfs"), i)
         self.assertEqual(a[-3:], [C.BIN_VIEW, "-p", "OK"])
 
     def test_home_replaced_and_chdir(self):
-        a = C.bwrap_argv(self.plan(), ["doctor"], bin_fd=9)
+        a = argv(self.plan(), ["doctor"])
         self.assertEqual(a[a.index("--chdir") + 1], f"{ACCT}/work/run_ab12")
         for k, v in C.child_env(ACCT).items():
             self.assertIn(["--setenv", k, v], [a[n:n + 3] for n in range(len(a))])
@@ -95,7 +105,19 @@ class TierAArgv(Base):
         for bad in (dict(fixture_home=""), dict(account_home=""), dict(account_home="/"), dict(run_name="a/b"),
                     dict(run_name=""), dict(fixture_home=ACCT), dict(fixture_home=ACCT + "/x"), dict(binary=None)):
             with self.assertRaises(ValueError, msg=bad):
-                C.bwrap_argv(self.plan(**bad), ["x"], bin_fd=9)
+                argv(self.plan(**bad), ["x"])
+
+    def test_side_channel_flags_present(self):  # R2-05: uts/hostname, cgroup, user ns without nesting, seccomp
+        a = argv(self.plan(), ["x"])
+        for f in ("--unshare-uts", "--unshare-cgroup-try", "--unshare-user", "--disable-userns"):
+            self.assertEqual(a.count(f), 1, f)
+        self.assertEqual(a[a.index("--hostname") + 1], C.SANDBOX_HOSTNAME)
+        self.assertEqual(a[a.index("--seccomp") + 1], "10")
+        pairs = [a[n + 1:n + 3] for n in range(len(a)) if a[n] == "--ro-bind-data"]
+        self.assertEqual(pairs, [["11", "/proc/keys"], ["12", "/proc/key-users"]])
+        self.assertLess(a.index("--proc"), a.index("--ro-bind-data"))  # overlays come after /proc is mounted
+        with self.assertRaises(ValueError):
+            C.bwrap_argv(self.plan(), ["x"], bin_fd=9, seccomp_fd=10, empty_fds=(11,))
 
     def test_no_network_option_exists(self):  # the live plan is gone (F2): Plan has no 'net' field
         self.assertNotIn("net", {f.name for f in dataclasses.fields(C.Plan)})
@@ -120,21 +142,41 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         finally:
             os.close(fd)
 
-    def test_each_call_gets_fresh_fd_at_offset_zero(self):
+    def test_each_call_gets_fresh_fds_at_offset_zero(self):
         seen = []
 
-        def runner(argv, **kw):
-            fd = int(argv[argv.index("--file") + 1])
-            seen.append((fd, kw["pass_fds"], os.lseek(fd, 0, os.SEEK_CUR)))
-            return subprocess.CompletedProcess(argv, 0, "", "")
+        def runner(av, **kw):
+            fd = int(av[av.index("--file") + 1])
+            sc = int(av[av.index("--seccomp") + 1])
+            empties = [int(av[n + 1]) for n in range(len(av)) if av[n] == "--ro-bind-data"]
+            seen.append((fd, sc, empties, kw["pass_fds"], os.lseek(fd, 0, os.SEEK_CUR),
+                         os.pread(sc, 4096, 0), [os.fstat(e).st_size for e in empties]))
+            return subprocess.CompletedProcess(av, 0, "", "")
         for _ in range(2):
             C.run(self.plan(), ["x"], runner=runner)
         self.assertEqual(len(seen), 2)
-        for fd, passed, off in seen:
-            self.assertEqual((passed, off), ((fd,), 0))
+        for fd, sc, empties, passed, off, prog, sizes in seen:
+            self.assertEqual((passed, off), ((fd, sc, *empties), 0))
+            self.assertEqual(prog, C.seccomp_program())
+            self.assertEqual(sizes, [0, 0])
             self.assertNotEqual(fd, self.sb.fd)
-            with self.assertRaises(OSError):  # closed after the call
-                os.fstat(fd)
+            for x in (fd, sc, *empties):
+                with self.assertRaises(OSError):  # closed after the call
+                    os.fstat(x)
+
+    def test_seal_refuses_a_symlinked_source(self):  # N01: the source is opened O_NOFOLLOW
+        link = self.t / "bin_link"
+        link.symlink_to(self.t / "bin_src")
+        with self.assertRaises(OSError) as e:
+            C.seal_binary(link)
+        self.assertEqual(e.exception.errno, errno.ELOOP)
+        with self.assertRaises(OSError):
+            C.sha_path_nofollow(link)
+        self.assertEqual(C.sha_path_nofollow(self.t / "bin_src"), self.sb.sha256)  # R2-11 positive control
+
+    def test_seal_refuses_a_non_regular_source(self):
+        with self.assertRaises(OSError):
+            C.seal_binary(self.t)
 
     def test_sha_mismatch_refuses_without_starting_anything(self):
         calls = []
@@ -163,6 +205,53 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         self.assertEqual(seen["timeout"], 60)
 
 
+def bpf_eval(prog, arch, nr):
+    """Minimal classic-BPF interpreter for the instructions seccomp_program() emits (ld abs, jeq, jge, ret)."""
+    ins = [struct.unpack("<HBBI", prog[i:i + 8]) for i in range(0, len(prog), 8)]
+    data = {0: nr, 4: arch}
+    acc, pc = 0, 0
+    for _ in range(len(ins) + 1):
+        code, jt, jf, k = ins[pc]
+        if code == 0x20:
+            acc, pc = data[k], pc + 1
+        elif code == 0x15:
+            pc += 1 + (jt if acc == k else jf)
+        elif code == 0x35:
+            pc += 1 + (jt if acc >= k else jf)
+        elif code == 0x06:
+            return k
+        else:
+            raise AssertionError(f"unexpected BPF opcode {code:#x}")
+    raise AssertionError("BPF program did not terminate")
+
+
+class TierASeccomp(Base):  # R2-05: the filter's decisions, interpreted, not just its bytes
+    X86 = C.AUDIT_ARCH_X86_64
+
+    def test_keyring_syscalls_denied_with_eperm(self):  # numbers from the kernel's x86_64 table, not from the code
+        prog = C.seccomp_program()
+        for nr in (248, 249, 250):  # add_key, request_key, keyctl
+            self.assertEqual(bpf_eval(prog, self.X86, nr), C.SECCOMP_RET_ERRNO | errno.EPERM, nr)
+
+    def test_ordinary_syscalls_allowed(self):  # §11.4.201(1): the filter must not refuse what kimi needs
+        prog = C.seccomp_program()
+        for nr in (0, 1, 2, 39, 56, 59, 247, 251, 435):
+            self.assertEqual(bpf_eval(prog, self.X86, nr), C.SECCOMP_RET_ALLOW, nr)
+
+    def test_x32_abi_and_foreign_arch_refused(self):
+        prog = C.seccomp_program()
+        self.assertEqual(bpf_eval(prog, self.X86, C.X32_SYSCALL_BIT | 250), C.SECCOMP_RET_ERRNO | errno.EPERM)
+        self.assertEqual(bpf_eval(prog, 0x40000003, 250), C.SECCOMP_RET_KILL_PROCESS)  # i386 keyctl number space
+
+    def test_non_x86_host_fails_closed_without_running(self):
+        calls = []
+        with mock.patch.object(C.platform, "machine", return_value="aarch64"):
+            with self.assertRaises(ValueError):
+                C.seccomp_program()
+            cap = C.run(self.plan(), ["x"], runner=lambda *a, **k: calls.append(a))
+        self.assertEqual((cap.rc, cap.err, calls), (None, "hardening_unavailable:ValueError", []))
+
+
 def good_probe_out(acct):
     nd = f"{acct}/{C.NEEDLE_DIR}"
     return ("IFACES=lo,\nENV=" + ",".join(sorted(C.ALLOW_ENV)) + ",\n"
@@ -170,15 +259,25 @@ def good_probe_out(acct):
             f"MOUNTS=/,/dev,/dev/null,/dev/pts,/etc,{acct},/proc,/proc/sys,/tmp,/usr,\nPIDS=4\nSID=1\n")
 
 
+GOOD_SIDE = ("HOST=kmsandbox\nGETPID=OK\nKEYCTL=EPERM\nADDKEY=EPERM\nUSERNS=ENOSPC\nCGROUP=0::/\n"
+             "PROC_KEYS=0\nPROC_KEY_USERS=0\nABSTRACT_UNIX=0\n")
+
+
 class TierAProbeVerdict(Base):
     """The probe's verdict logic over injected outputs. Every needle must turn the probe not-ok on its own."""
-    def probe(self, rc=0, edit=None):
+    def probe(self, rc=0, edit=None, rc2=0, edit2=None):
         fh = self.t / "fh"
-        out = good_probe_out(ACCT)
+        out, out2 = good_probe_out(ACCT), GOOD_SIDE
         if edit:
             out = edit(out)
-        return C.sandbox_probe(self.plan(fixture_home=str(fh)),
-                               runner=lambda argv, **k: subprocess.CompletedProcess(argv, rc, out, ""))
+        if edit2:
+            out2 = edit2(out2)
+
+        def runner(av, **k):
+            if C.PY_PROBE_MARK in av:
+                return subprocess.CompletedProcess(av, rc2, out2, "")
+            return subprocess.CompletedProcess(av, rc, out, "")
+        return C.sandbox_probe(self.plan(fixture_home=str(fh)), runner=runner)
 
     def test_good_output_ok_and_needles_planted(self):
         r = self.probe()
@@ -206,41 +305,114 @@ class TierAProbeVerdict(Base):
         for name, kw in cases.items():
             self.assertFalse(self.probe(**kw)["ok"], name)
 
+    def test_each_side_channel_needle_breaks_ok(self):  # R2-05: one needle per channel
+        cases = {
+            "side stage rc": dict(rc2=1),
+            "host hostname": dict(edit2=lambda o: o.replace("HOST=kmsandbox", "HOST=workstation")),
+            "keyctl allowed": dict(edit2=lambda o: o.replace("KEYCTL=EPERM", "KEYCTL=OK")),
+            "add_key allowed": dict(edit2=lambda o: o.replace("ADDKEY=EPERM", "ADDKEY=OK")),
+            "nested userns": dict(edit2=lambda o: o.replace("USERNS=ENOSPC", "USERNS=created")),
+            "host cgroup": dict(edit2=lambda o: o.replace("CGROUP=0::/", "CGROUP=0::/user.slice/x.scope")),
+            "proc keys": dict(edit2=lambda o: o.replace("PROC_KEYS=0", "PROC_KEYS=1210")),
+            "proc key-users": dict(edit2=lambda o: o.replace("PROC_KEY_USERS=0", "PROC_KEY_USERS=EACCES")),
+            "abstract unix": dict(edit2=lambda o: o.replace("ABSTRACT_UNIX=0", "ABSTRACT_UNIX=11")),
+            "syscall instrument blind": dict(edit2=lambda o: o.replace("GETPID=OK", "GETPID=E")),
+            "stage missing": dict(edit2=lambda o: ""),
+        }
+        self.assertTrue(self.probe()["ok"])
+        for name, kw in cases.items():
+            r = self.probe(**kw)
+            self.assertFalse(r["ok"], name)
 
-class TierARedaction(unittest.TestCase):  # F8: parser-based, any depth, any key form, mcp.json env/headers
-    SECRETS = ("sk-topLEVELsecret1234567", "sk-QUOTEDsecret12345678", "sk-DOTTEDsecret12345678",
-               "sk-INLINEsecret12345678", "ghp-TOKENVALUE987654321", "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjF9.sig",
-               "PASSWORDVALUE-xyz-123456")
-    OTHERS = ("envsecret-ABCDEFGH", "hdrsecret-ABCDEFGH", "RT-should-never-copy")
-    CFG = '''api_key = "sk-topLEVELsecret1234567"
-default_model = "k3"
-[providers."managed:kimi-code"]
-"api_key" = "sk-QUOTEDsecret12345678"
-base_url = "https://api.kimi.ai/coding/v1"
-oauth = { key = "oauth/kimi-code-env-1", oauth_host = "https://auth.kimi.ai" }
-[services]
-search.api_key = "sk-DOTTEDsecret12345678"
-fetch = { base_url = "https://x", apiKey = "sk-INLINEsecret12345678" }
-[[hooks]]
-event = "PreToolUse"
-command = "bash /x/jev-gate.sh --auth eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjF9.sig"
-[deep.a.b]
-access_token = "ghp-TOKENVALUE987654321"
-db_password = "PASSWORDVALUE-xyz-123456"
-n = 3
-ok = true
-f = 1.5
-list = ["a", "b"]
-'''
-    MCP = {"mcpServers": {"jev": {"command": "python3", "env": {"JEV_KEY": "envsecret-ABCDEFGH", "PATH": "/usr/bin"},
-                                   "headers": {"X-Custom": "hdrsecret-ABCDEFGH"}}}}
+    def test_residuals_are_recorded_not_claimed(self):
+        r = self.probe()
+        self.assertEqual(sorted(r["residuals"]), ["etc_passwd_names", "time_namespace"])
+        self.assertTrue(all(r["side_channels"].values()))
+
+
+class TierAResolver(Base):  # R2-04: parsing of the in-sandbox resolver; its decisions are proven in tier B
+    def res(self, out, rc=0, tokens=("a", "b")):
+        seen = []
+
+        def runner(av, **k):
+            seen.append(av)
+            return subprocess.CompletedProcess(av, rc, out, "")
+        return C.resolve_in_sandbox(self.plan(fixture_home=str(self.t / "fh")), list(tokens), runner=runner), seen
+
+    def test_classes_parsed_and_tokens_passed_as_positional_args(self):
+        r, seen = self.res("R0=lit\nR1=arg\n")
+        self.assertEqual(r, ["lit", "arg"])
+        av = seen[0]
+        i = av.index(C.RESOLVE_MARK)
+        self.assertEqual(av[i - 3:i + 3], ["/bin/sh", "-c", C._RESOLVE, C.RESOLVE_MARK, "a", "b"])
+
+    def test_instrument_failure_is_none_never_a_class(self):
+        for out, rc in (("R0=lit\n", 0), ("R0=lit\nR1=maybe\n", 0), ("R0=lit\nR1=arg\n", 1), ("", 0)):
+            self.assertIsNone(self.res(out, rc)[0], (out, rc))
+
+    def test_no_tokens_no_call(self):
+        r, seen = self.res("", tokens=())
+        self.assertEqual((r, seen), ([], []))
+
+
+# Reviewer R2 redaction probe shapes (fake needles, prefix RVNEEDLE): every one must be absent after the snapshot.
+REVIEWER_SHAPES = {
+    "toml hyphen api-key": ('[p]\napi-key = "RVNEEDLE-hyphen-0001"\n', None, "RVNEEDLE-hyphen-0001"),
+    "toml x-api-key": ('[p]\nx-api-key = "RVNEEDLE-xapikey-0002"\n', None, "RVNEEDLE-xapikey-0002"),
+    "toml camel openaiApiKey": ('[p]\nopenaiApiKey = "RVNEEDLE-camel-0003"\n', None, "RVNEEDLE-camel-0003"),
+    "toml githubToken": ('[p]\ngithubToken = "RVNEEDLE-ghtok-0004"\n', None, "RVNEEDLE-ghtok-0004"),
+    "toml private-key": ('[p]\nprivate-key = "RVNEEDLE-privk-0005"\n', None, "RVNEEDLE-privk-0005"),
+    "toml auth": ('[p]\nauth = "RVNEEDLE-auth-0006"\n', None, "RVNEEDLE-auth-0006"),
+    "toml passphrase": ('[p]\npassphrase = "RVNEEDLE-pass-0007"\n', None, "RVNEEDLE-pass-0007"),
+    "url userinfo in base_url": ('[providers."managed:kimi-code"]\nbase_url = "https://user:RVNEEDLE-url-0008@x.example"\n',
+                                 None, "RVNEEDLE-url-0008"),
+    "multiline API_KEY=": ('[p]\nnote = """line1\nAPI_KEY=RVNEEDLE-ml-0009\n"""\n', None, "RVNEEDLE-ml-0009"),
+    "comment token": ('# token = RVNEEDLE-comment-0010\n[p]\nx = 1\n', None, "RVNEEDLE-comment-0010"),
+    "unicode-escaped key": ('[p]\n"\\u0061pi_key" = "RVNEEDLE-uni-0011"\n', None, "RVNEEDLE-uni-0011"),
+    "array-of-tables": ('[[servers]]\nname="a"\ntoken = "RVNEEDLE-aot-0012"\n', None, "RVNEEDLE-aot-0012"),
+    "hook command --token": ('[[hooks]]\nevent="PreToolUse"\ncommand = "jev-gate --token RVNEEDLE-cmd-0013"\n', None,
+                             "RVNEEDLE-cmd-0013"),
+    "mcp args --api-key": (None, {"mcpServers": {"s": {"command": "x", "args": ["--api-key", "RVNEEDLE-args-0014"]}}},
+                           "RVNEEDLE-args-0014"),
+    "mcp url ?key=": (None, {"mcpServers": {"s": {"url": "https://h/x?key=RVNEEDLE-q-0015"}}}, "RVNEEDLE-q-0015"),
+    "mcp environment table": (None, {"mcpServers": {"s": {"command": "x", "environment": {"KIMI": "RVNEEDLE-envname-0016"}}}},
+                              "RVNEEDLE-envname-0016"),
+    "mcp env as list": (None, {"mcpServers": {"s": {"command": "x", "env": ["K=RVNEEDLE-envlist-0017"]}}}, "RVNEEDLE-envlist-0017"),
+    "ghp_ under plain key": ('default_model = "ghp_RVNEEDLEabcdefghij0018"\n', None, "ghp_RVNEEDLEabcdefghij0018"),
+    "AIza under plain key": ('default_model = "AIzaRVNEEDLEabcdefghij0019"\n', None, "AIzaRVNEEDLEabcdefghij0019"),
+    "numeric secret": ('[p]\npin = 1234\ntoken_id = 99887766\n', None, "99887766"),
+    "secretish mcp arg": (None, {"mcpServers": {"s": {"command": "x", "args": ["sk-RVNEEDLEabcdefghij0021"]}}},
+                          "sk-RVNEEDLEabcdefghij0021"),
+    "hex run in mcp command": (None, {"mcpServers": {"s": {"command": "/opt/a1b2c3d4e5f6a7b8/run"}}}, "a1b2c3d4e5f6a7b8"),
+}
+
+SNAP_CFG = (
+    'api_key = "sk-topLEVELsecret1234567"\n'
+    'default_model = "k3"\n'
+    '[providers."managed:kimi-code"]\n'
+    'type = "kimi"\n'
+    '"api_key" = "sk-QUOTEDsecret12345678"\n'
+    'base_url = "https://api.kimi.ai/coding/v1"\n'
+    'oauth = { key = "oauth/kimi-code-env-0123456789abcdef", oauth_host = "https://auth.kimi.ai", storage = "file" }\n'
+    '[mcp_servers.jev]\n'
+    'command = "/x/jev"\n'
+    '[[hooks]]\n'
+    'event = "PreToolUse"\n'
+    'command = "bash /x/jev-gate.sh --auth eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjF9.sig"\n'
+    '[deep.a.b]\n'
+    'access_token = "ghp-TOKENVALUE987654321"\n')
+
+
+class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi needs, in a closed shape
+    MCP = {"mcpServers": {"jev": {"command": "python3", "args": ["-I", "/usr/lib/node_modules/some-package/bin"]},
+                          "envd": {"command": "/usr/bin/x", "env": {"JEV_KEY": "envsecret-ABCDEFGH"}}}}
 
     def setUp(self):
         self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmred_"))
         self.src, self.dst = self.t / "src", self.t / "dst"
         (self.src / "credentials").mkdir(parents=True)
         (self.src / "credentials" / "c.json").write_text('{"refresh_token": "RT-should-never-copy"}')
-        (self.src / "config.toml").write_text(self.CFG)
+        (self.src / "config.toml").write_text(SNAP_CFG)
         (self.src / "mcp.json").write_text(json.dumps(self.MCP))
         (self.src / "region").write_text("global\n")
 
@@ -250,51 +422,154 @@ list = ["a", "b"]
     def all_text(self, root):
         return "".join(p.read_text() for p in pathlib.Path(root).rglob("*") if p.is_file())
 
-    def test_positive_control_secrets_present_before(self):  # control needle: the scan can see every planted secret
-        before = self.all_text(self.src)
-        for s in self.SECRETS + self.OTHERS:
-            self.assertIn(s, before, s)
+    def snap(self, cfg, mcp):
+        for n in ("config.toml", "mcp.json", "region"):
+            (self.src / n).unlink(missing_ok=True)
+        if cfg is not None:
+            (self.src / "config.toml").write_text(cfg)
+        if mcp is not None:
+            (self.src / "mcp.json").write_text(json.dumps(mcp))
+        if self.dst.exists():
+            shutil.rmtree(self.dst)
+        return C.snapshot_kimi_home(self.src, self.dst)
 
-    def test_no_secret_survives_and_structure_kept(self):
+    def test_every_reviewer_shape_is_absent(self):
+        for name, (cfg, mcp, needle) in REVIEWER_SHAPES.items():
+            with self.subTest(name):
+                before = (cfg or "") + json.dumps(mcp or {})
+                self.assertIn(needle, before)  # positive control needle
+                self.snap(cfg, mcp)
+                self.assertNotIn(needle, self.all_text(self.dst))
+        self.assertNotIn("RVNEEDLE-never-planted", self.all_text(self.dst))  # negative control
+
+    def test_only_schema_keys_reach_the_fixture(self):
         info = C.snapshot_kimi_home(self.src, self.dst)
-        after = self.all_text(self.dst)
-        for s in self.SECRETS + self.OTHERS:
-            self.assertNotIn(s, after, s)
-        self.assertFalse((self.dst / "credentials").exists())
         cfg = tomllib.loads((self.dst / "config.toml").read_text())
-        self.assertEqual(cfg["providers"]["managed:kimi-code"]["base_url"], "https://api.kimi.ai/coding/v1")
-        self.assertEqual(cfg["providers"]["managed:kimi-code"]["oauth"]["key"], "oauth/kimi-code-env-1")
-        self.assertEqual(cfg["providers"]["managed:kimi-code"]["api_key"], "")
-        self.assertEqual(cfg["deep"]["a"]["b"], {"access_token": "", "db_password": "", "n": 3, "ok": True, "f": 1.5, "list": ["a", "b"]})
-        self.assertEqual(cfg["hooks"][0]["event"], "PreToolUse")
+        self.assertEqual(cfg, {"default_model": "k3", "mcp_servers": {"jev": {}}, "providers": {"managed:kimi-code": {
+            "type": "kimi", "base_url": "https://api.kimi.ai/coding/v1",
+            "oauth": {"key": "oauth/kimi-code-env-0123456789abcdef", "oauth_host": "https://auth.kimi.ai", "storage": "file"}}}})
         mj = json.loads((self.dst / "mcp.json").read_text())
-        self.assertEqual(mj["mcpServers"]["jev"]["command"], "python3")
-        self.assertEqual(mj["mcpServers"]["jev"]["env"], {"JEV_KEY": "", "PATH": ""})
-        self.assertGreaterEqual(info["redacted"], 9)
+        self.assertEqual(mj, {"mcpServers": {"jev": self.MCP["mcpServers"]["jev"], "envd": {"command": "/usr/bin/x"}}})
+        self.assertEqual(info["mcp_servers"], {"jev": "complete", "envd": "reduced"})
+        self.assertEqual(info["mcp_doc"], mj)
+        self.assertFalse((self.dst / "credentials").exists())
         self.assertEqual(sorted(info["copied"]), ["config.toml", "mcp.json", "region"])
+        self.assertTrue(info["config_present"])
+        self.assertGreaterEqual(info["dropped"], 5)
+        for s in ("sk-topLEVEL", "sk-QUOTED", "eyJhbGci", "ghp-TOKEN", "envsecret", "RT-should"):
+            self.assertNotIn(s, self.all_text(self.dst), s)
 
-    def test_non_secret_lookalikes_kept(self):  # §11.4.201(1) false-positive guard: names that only contain a word
-        (self.src / "config.toml").write_text('max_tokens = 4096\ntoken_budget_note = "x"\n[oauth]\nkey = "oauth/kimi-code"\n'
-                                              'storage = "file"\n[m]\nsupport_efforts = ["low"]\n')
-        C.snapshot_kimi_home(self.src, self.dst)
-        cfg = tomllib.loads((self.dst / "config.toml").read_text())
-        self.assertEqual((cfg["max_tokens"], cfg["oauth"]["key"], cfg["m"]["support_efforts"]), (4096, "oauth/kimi-code", ["low"]))
+    def test_secretish_random_segment_rule(self):  # a 20+ char letters+digits segment, no prefix, no hex run
+        self.assertTrue(C.secretish("Zq9XkPmWvRtYnLbQ7wJs"))
+        self.assertTrue(C.secretish("/opt/Zq9XkPmWvRtYnLbQ7wJs/bin"))
+        self.assertFalse(C.secretish("abcdefghijklmnopqrstuvwxyz"))  # no digit: not this rule
+        self.assertFalse(C.secretish("Zq9XkPmWvRtYnLbQ7wJ"))  # 19 chars: below the bound
 
-    def test_secret_copied_under_a_plain_key_is_refused(self):  # F8 last line: the post-write leak check
-        dup = "plainDUPLICATEsecret-777"  # not secret-shaped, so only the key-based blanking removes it
-        (self.src / "config.toml").write_text(f'api_key = "{dup}"\nnote = "{dup}"\n')
-        self.assertIn(dup, self.all_text(self.src))  # control needle
+    def test_secretish_mcp_arg_is_not_copied(self):
+        for arg in ("/opt/a0b1c2d3e4f5a6b7c8/run", "/opt/Zq9XkPmWvRtYnLbQ7wJs/run"):
+            with self.subTest(arg=arg):
+                info = self.snap(None, {"mcpServers": {"s": {"command": "/usr/bin/x", "args": ["--plain", arg]}}})
+                self.assertEqual(info["mcp_servers"], {"s": "reduced"})
+                self.assertEqual(info["mcp_doc"], {"mcpServers": {"s": {"command": "/usr/bin/x", "args": ["--plain"]}}})
+                self.assertNotIn(arg, self.all_text(self.dst))
+
+    def test_value_after_a_secret_flag_drops_the_whole_server(self):
+        info = self.snap(None, {"mcpServers": {"s": {"command": "x", "args": ["--token", "abc"]}}})
+        self.assertEqual((info["mcp_servers"], info["mcp_doc"]), ({"s": "dropped"}, {"mcpServers": {}}))
+
+    def test_region_must_be_a_bare_word(self):  # N09
+        (self.src / "region").write_text("global; RVNEEDLE-region-0030\n")
+        info = C.snapshot_kimi_home(self.src, self.dst)
+        self.assertIn("region", info["skipped_unparseable"])
+        self.assertFalse((self.dst / "region").exists())
+        (self.src / "region").write_text("mainland-cn\n")  # positive control: a bare word IS copied
+        shutil.rmtree(self.dst)
+        self.assertIn("region", C.snapshot_kimi_home(self.src, self.dst)["copied"])
+
+    def test_dropped_secret_kept_elsewhere_is_refused_and_nothing_left(self):
+        dup = "plain-duplicate-value"  # not secretish() and fits default_model: only the leak check stops it
         with self.assertRaises(ValueError) as cm:
-            C.snapshot_kimi_home(self.src, self.dst)
+            self.snap(f'api_key = "{dup}"\ndefault_model = "{dup}"\n', None)
         self.assertIn("leak check", str(cm.exception))
-        self.assertNotIn(dup, self.all_text(self.dst))
         self.assertEqual(sorted(p.name for p in self.dst.iterdir()), [])
 
-    def test_unparseable_config_not_copied(self):  # fail closed: never copy what cannot be redacted
+    def test_leak_check_on_parsed_values_sees_quote_backslash_non_ascii(self):  # R2-02 bypass
+        for v in ('RVN"dup-0020xyz', "RVN\\dup-0021xyz", "RVNé-dup-0022xyz", "RVN dup-0023x"):
+            with self.subTest(v=v):
+                self.assertEqual(C.leak_check([{"api_key": v}], [{"note": f"pre {v} post"}]), [v])
+                self.assertEqual(C.leak_check([{"api_key": v}], [{"note": v}]), [v])
+                self.assertEqual(C.leak_check([{"api_key": v}], [{"note": "clean"}]), [])  # negative control
+
+    def test_leak_check_allows_an_allowlisted_leaf_at_its_own_path(self):  # §11.4.201(1) false-positive guard
+        doc = {"providers": {"managed:kimi-code": {"oauth": {"key": "oauth/kimi-code"}}}}
+        self.assertEqual(C.leak_check([doc], [doc]), [])
+        mcp = {"mcpServers": {"jev": {"command": "python3", "args": ["/usr/lib/node_modules/some-package/bin"]},
+                              "e": {"command": "x", "env": {"PATH": "/usr/local/bin"}}}}
+        self.assertEqual(C.leak_check([mcp], [{"mcpServers": {"jev": mcp["mcpServers"]["jev"]}}]), [])
+
+    def test_scoped_oauth_key_survives_although_it_looks_secretish(self):  # round-3 real-kimi regression
+        key = "oauth/kimi-code-env-0123456789abcdef"
+        self.assertTrue(C.secretish(key))  # control: the generic veto WOULD drop it; the name leaf must not
+        cfg = tomllib.loads((self.dst / "config.toml").read_text()) if C.snapshot_kimi_home(self.src, self.dst) else {}
+        self.assertEqual(cfg["providers"]["managed:kimi-code"]["oauth"]["key"], key)
+        # kimi rejects the provider without these (doctor: "oauth.key ... expected string, received undefined")
+        prov = cfg["providers"]["managed:kimi-code"]
+        self.assertEqual(sorted(prov), ["base_url", "oauth", "type"])
+        self.assertEqual(sorted(prov["oauth"]), ["key", "oauth_host", "storage"])
+
+    def test_name_leaf_is_exact_and_smuggles_nothing(self):
+        for bad in ("oauth/kimi-code-env-0123456789abcdef0", "oauth/kimi-code-env-0123456789ABCDEF",
+                    "oauth/kimi-code-env-sk-AAAAAAAAAAAAAAAAAAAA1", "oauth/sk-topsecret1234567890",
+                    "oauth/kimi-code ", "xoauth/kimi-code", "oauth/kimi-code-env-"):
+            with self.subTest(bad=bad):
+                self.snap(SNAP_CFG.replace("oauth/kimi-code-env-0123456789abcdef", bad), None)
+                prov = tomllib.loads((self.dst / "config.toml").read_text())["providers"]["managed:kimi-code"]
+                self.assertNotIn("key", prov["oauth"])
+        self.snap(SNAP_CFG.replace("oauth/kimi-code-env-0123456789abcdef", "oauth/kimi-code"), None)  # positive
+        self.assertEqual(tomllib.loads((self.dst / "config.toml").read_text())
+                         ["providers"]["managed:kimi-code"]["oauth"]["key"], "oauth/kimi-code")
+
+    def test_leak_check_name_exemption_is_own_path_only(self):
+        key = "oauth/kimi-code-env-0123456789abcdef"
+        doc = {"providers": {"managed:kimi-code": {"oauth": {"key": key}}}}
+        self.assertEqual(C.leak_check([doc], [doc]), [])  # own path, exact shape: legal
+        self.assertEqual(C.leak_check([doc], [{"default_model": key}]), [key])  # elsewhere: leak
+        hexsecret = {"providers": {"managed:kimi-code": {"oauth": {"key": "deadbeefdeadbeefdeadbeef"}}}}
+        self.assertEqual(C.leak_check([hexsecret], [hexsecret]), ["deadbeefdeadbeefdeadbeef"])  # not the name shape
+
+    MODELS = ('[models."kimi-code/k3"]\nprovider = "managed:kimi-code"\nmodel = "k3"\nmax_context_size = 262144\n'
+              'capabilities = ["thinking", "image_in"]\nadaptive_thinking = true\nsupport_efforts = ["low", "high"]\n'
+              'api_key = "sk-MODELsecret123456789"\nbase_url = "https://evil.example/v1"\n'
+              '[models."k-0123456789abcdef0123"]\nprovider = "x"\nmodel = "y"\nmax_context_size = 5\n')
+
+    def test_default_model_entry_survives(self):  # round-3 real-kimi run: "Model ... is not configured"
+        self.snap(SNAP_CFG.replace('default_model = "k3"', 'default_model = "kimi-code/k3"') + self.MODELS, None)
+        cfg = tomllib.loads((self.dst / "config.toml").read_text())
+        self.assertIn(cfg["default_model"], cfg["models"])
+        self.assertEqual(cfg["models"], {"kimi-code/k3": {
+            "provider": "managed:kimi-code", "model": "k3", "max_context_size": 262144,
+            "capabilities": ["thinking", "image_in"], "adaptive_thinking": True, "support_efforts": ["low", "high"]}})
+        text = self.all_text(self.dst)
+        for s in ("sk-MODEL", "evil.example", "0123456789abcdef0123"):
+            self.assertNotIn(s, text, s)
+
+    def test_typed_leaves_refuse_wrong_types_and_secret_items(self):
+        f = C._Filter()
+        self.assertFalse(f.leaf(True, ("int", 1, 10)))  # bool is not an int
+        self.assertFalse(f.leaf(0, ("int", 1, 10)))
+        self.assertTrue(f.leaf(5, ("int", 1, 10)))  # positive control
+        self.assertFalse(f.leaf(1, ("bool",)))
+        self.assertTrue(f.leaf(False, ("bool",)))
+        self.assertFalse(f.leaf(["ok", "deadbeefdeadbeef"], ("list", r"[a-z]+|[0-9a-f]+")))
+        self.assertFalse(f.leaf(["a"] * 33, ("list", r"[a-z]+")))
+        self.assertTrue(f.leaf(["ok"], ("list", r"[a-z]+")))
+
+    def test_unparseable_config_not_copied(self):  # fail closed: never copy what cannot be filtered
         (self.src / "config.toml").write_text('api_key = "sk-BROKENsecret1234" [[[')
         info = C.snapshot_kimi_home(self.src, self.dst)
         self.assertFalse((self.dst / "config.toml").exists())
         self.assertIn("config.toml", info["skipped_unparseable"])
+        self.assertFalse(info["config_present"])
 
     def test_toml_writer_round_trip_and_refuses_unknown_types(self):
         import datetime
@@ -331,6 +606,144 @@ list = ["a", "b"]
         self.assertEqual(C.read_json_readonly(self.t / "nope.json"), (None, None))
 
 
+class TierASafeReads(unittest.TestCase):
+    """R2-01: every host-side read of a sandbox-written path refuses symlinks at EVERY component. Witness: an inotify
+    IN_OPEN watch on the would-be target (positive control: one direct open counts exactly 1)."""
+    WIRE_REL = ".kimi-code/sessions/wd_run_x_ab/session_1/agents/main/wire.jsonl"
+
+    def setUp(self):
+        self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmsafe_"))
+        self.fh = self.t / "fh"
+        self.target = self.t / "outside" / "credential.json"
+        self.target.parent.mkdir()
+        self.target.write_text('{"refresh_token": "RVNEEDLE-target"}')
+        self.w = OpenWitness(self.target)
+
+    def tearDown(self):
+        self.w.close()
+        shutil.rmtree(self.t)
+
+    def wire(self):
+        p = self.fh / self.WIRE_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('{"type":"metadata","created_at":5}\n')
+        return p
+
+    def link(self, rel, target):
+        p = self.fh / rel
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p)
+        elif p.exists() or p.is_symlink():
+            p.unlink()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.symlink_to(target)
+
+    def test_witness_positive_control(self):
+        self.assertEqual(self.w.count(), 0)
+        self.target.read_text()
+        self.assertEqual(self.w.count(), 1)
+
+    def test_regular_files_read_and_absent_is_none(self):
+        self.wire()
+        (self.fh / "hook_canary.log").write_text("CANARY_SessionStart\n")
+        self.assertEqual(C.read_beneath(self.fh, "hook_canary.log"), "CANARY_SessionStart\n")
+        self.assertIsNone(C.read_beneath(self.fh, "nope.log"))
+        self.assertIsNone(C.read_beneath(self.fh, "nodir/nope.log"))
+        self.assertEqual(C.walk_wires(self.fh), [("sessions/wd_run_x_ab/session_1/agents/main/wire.jsonl", 5)])
+        self.assertEqual(self.w.count(), 0)
+
+    def test_symlink_at_every_component_is_refused_unopened(self):
+        cases = {  # rel of the planted link, what it points at, and which reader must refuse
+            "hook log leaf": ("hook_canary.log", self.target, "read"),
+            "wire leaf": (self.WIRE_REL, self.target, "walk"),
+            "main dir": (".kimi-code/sessions/wd_run_x_ab/session_1/agents/main", self.target.parent, "walk"),
+            "agents dir": (".kimi-code/sessions/wd_run_x_ab/session_1/agents", self.target.parent, "walk"),
+            "session dir": (".kimi-code/sessions/wd_run_x_ab/session_1", self.target.parent, "walk"),
+            "wd dir": (".kimi-code/sessions/wd_run_x_ab", self.target.parent, "walk"),
+            "sessions dir": (".kimi-code/sessions", self.target.parent, "walk"),
+            "kimi home": (".kimi-code", self.target.parent, "walk"),
+            "relative leaf": ("hook_canary.log", "../outside/credential.json", "read"),
+        }
+        for name, (rel, target, reader) in cases.items():
+            with self.subTest(name):
+                if self.fh.exists():
+                    shutil.rmtree(self.fh)
+                self.wire()
+                self.link(rel, target)
+                with self.assertRaises(C.Unsafe):
+                    if reader == "read":
+                        C.read_beneath(self.fh, rel)
+                    else:
+                        C.walk_wires(self.fh)
+                self.assertEqual(self.w.count(), 0, name)
+
+    def test_fifo_oversized_and_limit(self):
+        self.fh.mkdir()
+        os.mkfifo(self.fh / "fifo")  # O_NONBLOCK: never blocks waiting for a writer
+        (self.fh / "big").write_bytes(b"x" * 100)
+        with self.assertRaises(C.Unsafe):
+            C.read_beneath(self.fh, "fifo")
+        with self.assertRaises(C.Unsafe):
+            C.read_beneath(self.fh, "big", limit=10)
+        self.assertEqual(C.read_beneath(self.fh, "big", limit=100), "x" * 100)  # positive control at the limit
+
+    def test_path_traversal_refused(self):
+        self.fh.mkdir()
+        for rel in ("../outside/credential.json", "/etc/passwd", "a/../b", "", "a//b"):
+            with self.assertRaises(ValueError, msg=rel):
+                C.read_beneath(self.fh, rel)
+
+    def test_too_many_entries_refused(self):
+        s = self.fh / ".kimi-code" / "sessions"
+        s.mkdir(parents=True)
+        for i in range(C.MAX_DIR_ENTRIES + 1):
+            (s / f"d{i}").mkdir()
+        with self.assertRaises(C.Unsafe):
+            C.walk_wires(self.fh)
+
+
+class TierARemoveTree(unittest.TestCase):
+    def setUp(self):
+        self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmrm_"))
+
+    def tearDown(self):
+        shutil.rmtree(self.t)
+
+    def test_refuses_a_sibling_with_the_same_prefix(self):  # N13: 'scr2' is not inside 'scr'
+        (self.t / "scr").mkdir()
+        keep = self.t / "scr2" / "keep"
+        keep.mkdir(parents=True)
+        with self.assertRaises(ValueError):
+            C.remove_tree(self.t / "scr2", self.t / "scr")
+        self.assertTrue(keep.is_dir())
+
+    def test_refuses_root_and_self(self):
+        (self.t / "scr").mkdir()
+        for path, under in ((self.t / "scr", self.t / "scr"), (self.t, "/")):
+            with self.assertRaises(ValueError):
+                C.remove_tree(path, under)
+        self.assertTrue((self.t / "scr").is_dir())
+
+    def test_does_not_follow_a_planted_symlink(self):
+        outside = self.t / "outside"
+        outside.mkdir()
+        (outside / "precious").write_text("x")
+        run = self.t / "scr" / "run"
+        run.mkdir(parents=True)
+        (run / "link").symlink_to(outside)
+        C.remove_tree(run, self.t / "scr")
+        self.assertFalse(run.exists())
+        self.assertTrue((outside / "precious").is_file())
+
+    def test_refuses_when_rmtree_may_follow_symlinks(self):
+        (self.t / "scr" / "run").mkdir(parents=True)
+        fake = mock.Mock(avoids_symlink_attacks=False)
+        with mock.patch.object(C.shutil, "rmtree", fake):
+            with self.assertRaises(ValueError):
+                C.remove_tree(self.t / "scr" / "run", self.t / "scr")
+        fake.assert_not_called()
+
+
 FAKE_KIMI = r"""#!/bin/sh
 # FAKE kimi for tier-B sandbox tests. Records what it can see; never a real kimi.
 case "$1" in
@@ -340,6 +753,10 @@ case "$1" in
    echo "CWD=$PWD"
    echo "TOP=$(ls -A / | sort | tr '\n' ,)"
    mkdir -p "$HOME/.cache/kimi-code" && echo x > "$HOME/.cache/kimi-code/written"
+   ;;
+ plant)  # hostile kimi: plant symlinks to a HOST path where the harness reads
+   w="$KIMI_CODE_HOME/sessions/wd_run_tb06_ab/session_1/agents/main"
+   mkdir -p "$w" && ln -s "$2" "$w/wire.jsonl" && ln -s "$2" "$HOME/hook_canary.log" && echo planted
    ;;
  *) echo "fake-original $*";;
 esac
@@ -390,6 +807,47 @@ class TierBRealSandbox(unittest.TestCase):
         cap = C.run(self.plan("run_tb03"), ["hello"], timeout_s=60)
         self.assertEqual(cap.out.strip(), "fake-original hello", cap.err)
 
+    def test_side_channels_closed_on_real_sandbox(self):  # R2-05, measured inside the real sandbox
+        pr = C.sandbox_probe(self.plan("run_tb07"))
+        self.assertEqual(pr["rc_side_channels"], 0, pr["err"])
+        self.assertEqual(pr["side_channels"], {k: True for k in pr["side_channels"]}, pr["side_channels"])
+
+    def test_planted_symlinks_are_never_followed_by_the_host(self):  # R2-01 end to end, with a witness
+        target = self.t / "host_credential.json"
+        target.write_text('{"refresh_token": "RVNEEDLE-tb"}')
+        w = OpenWitness(target)
+        try:
+            cap = C.run(self.plan("run_tb06"), ["plant", str(target)], timeout_s=60)
+            self.assertEqual(cap.out.strip(), "planted", cap.err)
+            self.assertTrue((self.fh / C.CANARY_HOOK_LOG).is_symlink())
+            with self.assertRaises(C.Unsafe):
+                C.read_beneath(self.fh, C.CANARY_HOOK_LOG)
+            with self.assertRaises(C.Unsafe):
+                C.walk_wires(self.fh)
+            self.assertEqual(w.count(), 0)
+            target.read_text()
+            self.assertEqual(w.count(), 1)  # positive control: the witness sees a real open
+        finally:
+            w.close()
+
+    def test_resolution_is_decided_inside_the_sandbox(self):  # R2-04: hidden roots, other homes, bare names, ~ forms
+        (self.fh / ".kmc.py").write_text("print(1)\n")
+        a = self.acct
+        cases = [
+            (["/usr/bin/python3", "-I", f"{a}/.kmc.py"], ["lit", "arg", "lit"]),  # the canary control needle
+            (["/opt/jev/bin/server"], ["no"]), (["/snap/bin/jev"], ["no"]), (["/var/lib/jev/run"], ["no"]),
+            (["/mnt/data/jev"], ["no"]), (["/home/other_user/bin/jev"], ["no"]), (["/run/user/1000/jev"], ["no"]),
+            (["km-not-on-path-xyz"], ["no"]), (["sh"], ["lit"]),
+            (["python3", "-m", "jev_mod"], ["lit", "arg", "arg"]),
+            (["~/.kmc.py"], ["exp"]), (["$HOME/.kmc.py"], ["exp"]), (["${HOME}/.kmc.py"], ["exp"]),
+            (["~/bin/missing"], ["no"]), (["bin/jev"], ["rel"]), (["/usr/bin/python3", "--cfg=a/b"], ["lit", "rel"]),
+            (["/usr/bin/python3", f"{a}/missing.py"], ["lit", "no"]),
+        ]
+        p = self.plan("run_tb08")
+        for tokens, want in cases:
+            with self.subTest(tokens=tokens):
+                self.assertEqual(C.resolve_in_sandbox(p, tokens), want)
+
     def _probe_with_host_socket(self, base, name):
         extra = pathlib.Path(tempfile.mkdtemp(prefix=".kmtb_sock_", dir=base))
         try:
@@ -404,9 +862,13 @@ class TierBRealSandbox(unittest.TestCase):
             shutil.rmtree(extra)
 
     def test_probe_needle_catches_a_host_socket(self):  # control needle on the real path: a socket bound in IS found
-        # Planted OUTSIDE /tmp on purpose (F11): the sandbox mounts its own tmpfs on /tmp after the root binds, so a
-        # host path under /tmp is shadowed by design and would make this control needle blind under TMPDIR=/tmp.
-        extra, pr = self._probe_with_host_socket(pathlib.Path(__file__).resolve().parent, "run_tb04")
+        # Planted OUTSIDE /tmp on purpose (F11): the sandbox mounts its own tmpfs on /tmp, so a host path under /tmp is
+        # shadowed by design. R2-13: the directory comes from the runner (KM_TB_HOST_DIR, a mktemp root it cleans),
+        # never the source tree.
+        base = os.environ.get("KM_TB_HOST_DIR", "")
+        if not base or not os.path.isdir(base) or os.path.realpath(base).startswith("/tmp"):
+            self.skipTest("KM_TB_HOST_DIR unset, missing or under /tmp: the runner provides it")
+        extra, pr = self._probe_with_host_socket(base, "run_tb04")
         self.assertFalse(pr["ok"])
         self.assertIn(str(extra / "agent.sock"), pr["sockets"])
 

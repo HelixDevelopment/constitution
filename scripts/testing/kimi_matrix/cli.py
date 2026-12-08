@@ -1,9 +1,13 @@
 """Kimi Code live matrix, structural re-scope R2 (wt-kimi-matrix2).
 
-There is NO live mode. Every kimi invocation runs in collect.py's sandbox: network unshared, a minimal read-only
-root (no /run, /home, /mnt, /var), a fixture home holding no credential, and the kimi binary passed as a SEALED
-memfd copy whose sha256 is re-checked before every use (never bound by path). The harness never opens a file
-under any kimi home's credentials/ directory: login state and the tripwire use stat() only.
+Structural round 3. Threat boundary: the kimi binary is UNTRUSTED code. There is NO live mode. Every kimi
+invocation runs in collect.py's sandbox (network unshared, minimal read-only root, side channels closed, a fixture
+home holding no credential, the binary passed as a SEALED memfd copy re-hashed before every use), and ONLY after
+the control-needled sandbox probe passed: Run.kimi() raises otherwise, so a failed probe runs no kimi at all, not
+even --version (R2-03). Every host-side read of a file the sandbox wrote goes through collect.read_beneath /
+walk_wires (no symlink followed, R2-01); a refused path makes the check BLIND. kimi-supplied text reaches the
+evidence only as closed-vocabulary values or counts. The harness never opens a file under any kimi home's
+credentials/ directory: login state and the tripwire use stat() only.
 
   python3 kimi_live_matrix.py [--evid-dir DIR] [--kimi-home DIR --bin PATH --evid-dir DIR-outside-docs/qa]
   python3 kimi_live_matrix.py relabel-k4 --kimi-home DIR OLD_K4.json SESSION_ID   (offline; kimi's own wire)
@@ -14,7 +18,8 @@ ever happen is an operator decision; K4, K5 (quota) and K9 (credential expiry) a
 
 Checks: K0 binary identity; K1 doctor; K2 provider list; K3 region (PROVISIONAL: precedence read from source);
 K6 hook engine and K7 MCP loading proven with zero calls (SessionStart hook canary + MCP canary, control needles);
-K8 ACP initialize; K10 sibling kimi homes (names only). A PASS is only claimable for a kimi version the check's
+K8 ACP initialize; K10 sibling kimi homes (names only). K7 decides whether an unloaded server could have started by
+resolving its tokens INSIDE the same sandbox (canary tokens as the control needle), never by listing hidden roots. A PASS is only claimable for a kimi version the check's
 shapes were captured from (oracles.SHAPES_VALIDATED), else PROVISIONAL. Static checks and K6/K7 run 3 times on a
 fresh snapshot each time; any disagreement is FAIL. A failed sandbox probe makes everything BLIND.
 EXIT: 1 any FAIL > 2 any BLIND > 4 any BLOCKED_* > 0 all PASS > 5 otherwise; 3 refused (nothing ran).
@@ -65,6 +70,10 @@ LIVE_BLOCKED = ("live model turns are blocked by design: running kimi against th
                 "inside the sandbox, and kimi may refresh (rewrite) that credential. An operator decision is required "
                 "(see docs/qa/kimi_live/STRUCTURAL_R2.md, 'Operator decision owed'); no approval token or flag can "
                 "substitute for it")
+
+
+class IsolationNotProven(RuntimeError):
+    """kimi was about to run without a passed sandbox probe."""
 
 
 def sha_file(p):
@@ -134,7 +143,7 @@ class Run:
         self.a, self.runner, self.acct = a, runner, acct
         self.kh = pathlib.Path(a.kimi_home) if a.kimi_home else pathlib.Path(acct, ".kimi-code")
         self.bin = a.bin or str(pathlib.Path(acct, ".kimi-code", "bin", "kimi"))
-        self.source_sha = sha_file(self.bin)
+        self.source_sha = C.sha_path_nofollow(self.bin)  # R2-11: hashed the way the seal reads it (O_NOFOLLOW)
         self.sealed = C.seal_binary(self.bin)  # F1: every invocation runs THESE bytes, never the path
         try:
             self.root = pathlib.Path(tempfile.mkdtemp(prefix="kmrun_", dir=scratch_base))
@@ -143,16 +152,22 @@ class Run:
             raise
         self.invocations = []
         self.snapshot_info = None
+        self.infos = {}
+        self.isolation_proven = False
+        self.tainted = set()  # fixtures kimi has run in: never prepared or written by the host again
 
     def fixture(self, tag):
         fh = pathlib.Path(tempfile.mkdtemp(prefix=f"fh_{tag}_", dir=self.root))
         os.chmod(fh, 0o700)
         info = C.snapshot_kimi_home(self.kh, fh / ".kimi-code")
+        self.infos[str(fh)] = info
         if self.snapshot_info is None:
-            self.snapshot_info = info
+            self.snapshot_info = {k: v for k, v in info.items() if k != "mcp_doc"}
         return fh
 
     def plan(self, fh):
+        if str(fh) in self.tainted:
+            raise IsolationNotProven("refusing to prepare a fixture kimi has already run in")
         name = "run_" + pathlib.Path(fh).name.replace("-", "_").rsplit("_", 1)[-1]
         name = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in name)
         p = C.Plan(binary=self.sealed, fixture_home=str(fh), account_home=self.acct, run_name=name)
@@ -160,6 +175,9 @@ class Run:
         return p
 
     def kimi(self, p, args, purpose, stdin=None, timeout_s=60):
+        if not self.isolation_proven:
+            raise IsolationNotProven(f"kimi not run ({purpose}): the sandbox probe has not passed")
+        self.tainted.add(p.fixture_home)
         self.invocations.append({"purpose": purpose, "network": "unshared"})
         return C.run(p, args, stdin=stdin, timeout_s=timeout_s, runner=self.runner)
 
@@ -176,8 +194,25 @@ def static_iteration(r, i, version):
     doc = r.kimi(p, ["doctor"], "K1/K7 doctor")
     prov = r.kimi(p, ["provider", "list"], "K2 provider list")
     acp = r.kimi(p, ["acp"], "K8 acp initialize", stdin=ACP_REQUEST, timeout_s=30)
-    raw = {"K1": O.k1_doctor(doc.rc, doc.out), "K2": O.k2_providers(prov.rc, prov.out), "K8": O.k8_acp(acp.rc, acp.out)}
+    cfg_present = r.infos[str(fh)]["config_present"]
+    raw = {"K1": O.k1_doctor(doc.rc, doc.out), "K2": O.k2_providers(prov.rc, prov.out),
+           "K8": O.k8_acp(acp.rc, acp.out, config_present=cfg_present)}
     return {k: O.shape_gate(k, v, version) for k, v in raw.items()}, doc.out
+
+
+UNSAFE_CLASSES = ("symlink", "not_a_regular_file", "not_a_directory_or_file", "oversized", "too_many_entries")
+
+
+def unsafe_class(e):
+    c = str(e).split(":", 1)[0]
+    return c if c in UNSAFE_CLASSES else "refused"
+
+
+def server_tokens(info, server="jev"):
+    spec = O._dict(O._dict(info.get("mcp_doc")).get("mcpServers")).get(server)
+    if not isinstance(spec, dict) or not isinstance(spec.get("command"), str):
+        return []
+    return [spec["command"]] + [x for x in spec.get("args", []) if isinstance(x, str)]
 
 
 def zero_call_iteration(r, i, doctor_out, version):
@@ -186,24 +221,35 @@ def zero_call_iteration(r, i, doctor_out, version):
     home_view = r.acct
     (fh / ".kmcanary.py").write_text(CANARY_MCP_SCRIPT)
     C.add_canaries(fh / ".kimi-code", home_view, home_view + "/.kmcanary.py")
+    info = r.infos[str(fh)]
+    canary_res = C.resolve_in_sandbox(p, ["/usr/bin/python3", "-I", home_view + "/.kmcanary.py"], runner=r.runner)
+    tokens = server_tokens(info)
+    jev_res = C.resolve_in_sandbox(p, tokens, runner=r.runner) if tokens else None
     started = int(time.time() * 1000) - 1000
     r.kimi(p, ["-p", PROMPT, "--output-format", "stream-json"], "K6/K7 zero-call probe (no network, no credential)", timeout_s=60)
-    cfg = _toml(r.kh / "config.toml")
+    cfg = _toml(r.kh / "config.toml")  # the REAL home (host-written), never the fixture
     user_mcp = _json(r.kh / "mcp.json")
-    wires = O.own_wires(C.list_wires(fh / ".kimi-code"), p.run_name, started)
-    events = O.wire_events(_read_text(fh / ".kimi-code" / wires[-1])) if len(wires) == 1 else []
-    fired = "CANARY_SessionStart" in (_read_text(fh / C.CANARY_HOOK_LOG) or "")
+    try:
+        wires = O.own_wires(C.walk_wires(fh), p.run_name, started)
+        events = O.wire_events(C.read_beneath(fh, ".kimi-code/" + wires[-1])) if len(wires) == 1 else []
+        fired = "CANARY_SessionStart" in (C.read_beneath(fh, C.CANARY_HOOK_LOG) or "")
+    except C.Unsafe as e:
+        v = O.V("BLIND", "a sandbox-written path was refused (symlink, non-regular or oversized): not read",
+                refused=unsafe_class(e))
+        return {"K6": v, "K7": v}
     k6 = O.k6_hooks(cfg, O.wire_readable(events), fired)
-    k7 = O.k7_mcp(cfg, doctor_out, user_mcp, events, C.CANARY_MCP, hidden_root=r.acct)
+    k7 = O.k7_mcp(cfg, doctor_out, user_mcp, events, C.CANARY_MCP, snapshot_status=info["mcp_servers"].get("jev"),
+                  resolution=jev_res, canary_resolution=canary_res)
     if len(wires) > 1:
         k6 = k7 = O.V("BLIND", "more than one own session wire for one probe: identity ambiguous", wires=len(wires))
     return {"K6": O.shape_gate("K6", k6, version), "K7": O.shape_gate("K7", k7, version)}
 
 
 def merge_iterations(runs):
+    """Iterations must agree on what they MEASURED: a shape-gated record is compared by its unvalidated verdict."""
     out = {}
     for k in runs[0]:
-        vs = [x[k]["verdict"] for x in runs]
+        vs = [O.effective_verdict(x[k]) for x in runs]
         rec = dict(runs[0][k], iterations=vs)
         if len(set(vs)) != 1:
             rec = dict(O.V("FAIL", "non-deterministic across iterations: " + "/".join(vs)), iterations=vs)
@@ -274,13 +320,23 @@ def harness_commit(repo_root):
         return "UNKNOWN"
 
 
+SESSION_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
+
+
 def relabel_k4(old_path, sid, kh):
-    """Offline: rescore an older K4 record from kimi's own session wire under an EXPLICIT kimi home (F12)."""
+    """Offline: rescore an older K4 record from kimi's own session wire under an EXPLICIT kimi home (F12). The wire
+    is kimi-written, so it is read without following any symlink (R2-01)."""
+    if not SESSION_ID.fullmatch(sid or "") or sid in (".", ".."):
+        raise ValueError("session id is not a plain name")
     old = _json(old_path) or {}
     ev = old.get("evidence") if isinstance(old.get("evidence"), dict) else {}
     cap = ev.get("captured", "")
-    files = sorted(pathlib.Path(kh).glob(f"sessions/*/{sid}/agents/main/wire.jsonl"))
-    events = O.wire_events(_read_text(files[0])) if len(files) == 1 else []
+    files = []
+    for wd in C._subdirs(str(kh), ["sessions"]):
+        text = C.read_beneath(str(kh), f"sessions/{wd}/{sid}/agents/main/wire.jsonl")
+        if text is not None:
+            files.append(text)
+    events = O.wire_events(files[0]) if len(files) == 1 else []
     rescore = O.k4_turn(1, None, cap if isinstance(cap, str) else "", events, sid)
     return O.V("PROVISIONAL", "older K4 record relabelled from kimi's own wire (offline, no model call); not VERIFIED "
                "until K4 is re-run on a harness the operator has approved for live turns",
@@ -296,10 +352,14 @@ def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_ba
     if argv[:1] == ["relabel-k4"]:
         if len(argv) != 5 or argv[1] != "--kimi-home":
             return refuse("usage: relabel-k4 --kimi-home DIR OLD_K4.json SESSION_ID")
-        print(json.dumps(relabel_k4(argv[3], argv[4], pathlib.Path(argv[2])), indent=2, sort_keys=True))
+        try:
+            rec = relabel_k4(argv[3], argv[4], pathlib.Path(argv[2]))
+        except (ValueError, C.Unsafe) as e:
+            return refuse(f"relabel-k4: {type(e).__name__}: {unsafe_class(e) if isinstance(e, C.Unsafe) else e}")
+        print(json.dumps(rec, indent=2, sort_keys=True))
         return 0
     a = parse(argv)
-    if a.live or a.approval or a.pin_sha or a.budget > 0:
+    if a.live or a.approval is not None or a.pin_sha is not None or a.budget > 0:  # R2-10: "" is refused too
         return refuse(LIVE_BLOCKED)
     if a.budget < 0:
         return refuse("budget must be 0 (the only supported value)")
@@ -311,21 +371,36 @@ def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_ba
     if evid.exists():
         return refuse(f"evidence dir already exists: {evid}")
     try:
+        return _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid)
+    except Exception as e:  # R2-08: an unexpected error is BLINDNESS (exit 2), never a traceback read as a result
+        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)
+        return 2
+
+
+def _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid):
+    try:
         r = Run(a, runner, acct, scratch_base)
     except (OSError, ValueError) as e:
         return refuse(f"kimi binary or scratch setup failed: {type(e).__name__}")
     trip_before = tripwire(r.kh)
+    version = None
     try:
         probe_fh = r.fixture("probe")
         probe = C.sandbox_probe(r.plan(probe_fh), runner=runner)
-        r.invocations.append({"purpose": "sandbox probe (/bin/sh, no kimi)", "network": "unshared"})
-        ver = r.kimi(r.plan(probe_fh), ["--version"], "K0 version")
-        checks = {"K0": O.binary_identity(r.sealed.sha256, ver.out)}
-        version = checks["K0"]["evidence"].get("version") if checks["K0"]["verdict"] == "PASS" else None
-        if not probe["ok"]:
-            for k in ("K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"):
-                checks[k] = O.V("BLIND", "sandbox probe failed: isolation not proven, nothing else was run", probe=probe)
+        r.invocations.append({"purpose": "sandbox probe (/bin/sh + /usr/bin/python3, no kimi)", "network": "unshared"})
+        r.tainted.add(str(probe_fh))
+        r.isolation_proven = bool(probe["ok"])
+        checks = {}
+        if not r.isolation_proven:
+            for k in ("K0", "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"):
+                checks[k] = O.V("BLIND", "sandbox probe failed: isolation not proven; kimi was not run", probe=probe)
         else:
+            ver = r.kimi(r.plan(r.fixture("k0")), ["--version"], "K0 version")
+            checks["K0"] = O.binary_identity(r.sealed.sha256, ver.out)
+            if r.source_sha != r.sealed.sha256:
+                checks["K0"] = O.V("BLIND", "the binary changed between hashing and sealing: identity not stable",
+                                   sealed_sha256=r.sealed.sha256)
+            version = checks["K0"]["evidence"].get("version") if checks["K0"]["verdict"] == "PASS" else None
             stat_runs, docs = zip(*(static_iteration(r, i, version) for i in range(N)))
             checks.update(merge_iterations(list(stat_runs)))
             checks.update(merge_iterations([zero_call_iteration(r, i, docs[i], version) for i in range(N)]))
@@ -346,7 +421,7 @@ def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_ba
         "collect_sha256": sha_file(SELF.parent / "collect.py"), "harness_commit": harness_commit(repo_root),
         "target": "override" if (a.kimi_home or a.bin) else "account kimi home",
         "kimi_bin_sha256": r.sealed.sha256, "kimi_bin_source_sha256_at_seal": r.source_sha,
-        "kimi_bin_sealed": True, "kimi_version": (ver.out or "").strip(),
+        "kimi_bin_sealed": True, "kimi_version": version or O.UNRECOGNISED,
         "binary_identity_conditional": checks["K0"]["verdict"] != "PASS",
         "shapes_validated": {k: list(v) for k, v in O.SHAPES_VALIDATED.items()},
         "sandbox_probe": probe, "invocations": r.invocations,

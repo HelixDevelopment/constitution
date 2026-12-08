@@ -64,13 +64,46 @@ def probe_out(argv):
             f"MOUNTS=/,/dev,/dev/pts,/etc,{acct},/proc,/tmp,/usr,\nPIDS=4\nSID=1\n")
 
 
+GOOD_SIDE = ("HOST=kmsandbox\nGETPID=OK\nKEYCTL=EPERM\nADDKEY=EPERM\nUSERNS=ENOSPC\nCGROUP=0::/\n"
+             "PROC_KEYS=0\nPROC_KEY_USERS=0\nABSTRACT_UNIX=0\n")
+
+
+def resolve_out(argv, classes=None):
+    toks = argv[argv.index(C.RESOLVE_MARK) + 1:]
+    if classes is None:
+        classes = ["lit" if i == 0 or t.startswith("/") else "arg" for i, t in enumerate(toks)]
+    return "".join(f"R{i}={c}\n" for i, c in enumerate(classes))
+
+
+def is_kimi(argv):
+    return C.PY_PROBE_MARK not in argv and C.RESOLVE_MARK not in argv and "/bin/sh" not in argv
+
+
+def fixture_of(argv):
+    return pathlib.Path(argv[argv.index("--bind") + 1])
+
+
+def run_name_of(argv):
+    return argv[argv.index("--chdir") + 1].rsplit("/", 1)[-1]
+
+
 class Recorder:
-    """Stands in for subprocess.run: records argv and answers with real captured shapes. Starts nothing."""
-    def __init__(self):
+    """Stands in for subprocess.run: records argv and answers with real captured shapes. Starts nothing.
+    Dispatch: side-channel probe (python3 mark) -> GOOD_SIDE; resolver (km_resolve mark) -> R lines; /bin/sh probe ->
+    the stage-1 shape; anything else is a kimi call."""
+    def __init__(self, resolve=None):
         self.calls = []
+        self.resolve = resolve
+
+    def kimi_calls(self):
+        return [a for a, _ in self.calls if is_kimi(a)]
 
     def __call__(self, argv, **kw):
         self.calls.append((list(argv), kw))
+        if C.PY_PROBE_MARK in argv:
+            return subprocess.CompletedProcess(argv, 0, GOOD_SIDE, "")
+        if C.RESOLVE_MARK in argv:
+            return subprocess.CompletedProcess(argv, 0, resolve_out(argv, self.resolve(argv) if self.resolve else None), "")
         if "/bin/sh" in argv:
             return subprocess.CompletedProcess(argv, 0, probe_out(argv), "")
         args = argv[len(argv) - argv[::-1].index(C.BIN_VIEW):]  # after the LAST BIN_VIEW (the first is the --file target)
@@ -196,7 +229,12 @@ class TierADefaultRun(Env):
             self.assertIn("--unshare-net", argv)
             self.assertIn("--clearenv", argv)
             self.assertEqual(kw["env"], {"PATH": C.HOST_PATH})
-            self.assertEqual(kw["pass_fds"], (int(argv[argv.index("--file") + 1]),))
+            fds = kw["pass_fds"]
+            self.assertEqual(fds[0], int(argv[argv.index("--file") + 1]))
+            self.assertEqual(len(fds), 2 + len(C.EMPTIED_PROC))  # binary, seccomp program, emptied /proc files
+            self.assertIn(int(argv[argv.index("--seccomp") + 1]), fds)
+            for flag in ("--unshare-uts", "--unshare-cgroup-try", "--disable-userns"):
+                self.assertIn(flag, argv)
 
     def test_account_binary_never_bound_by_path(self):  # F1
         real = str(self.acct / ".kimi-code" / "bin" / "kimi")
@@ -213,7 +251,8 @@ class TierADefaultRun(Env):
         self.assertEqual(s["network"], "unshared for every kimi invocation")
         self.assertEqual(s["credentials_in_sandbox"], "never")
         self.assertNotIn("SHOULD-NEVER-LEAVE", (self.ev / "summary.json").read_text())
-        self.assertEqual(s["snapshot"]["redacted"], 1)
+        self.assertGreaterEqual(s["snapshot"]["dropped"], 2)  # api_key and the hooks table are not in the allowlist
+        self.assertNotIn("mcp_doc", s["snapshot"])
 
     def test_evidence_never_names_the_account_home(self):  # the probe records acct paths; they are masked
         acct = str(self.acct)
@@ -257,9 +296,24 @@ class TierADefaultRun(Env):
 
     def test_static_iterations_recorded(self):
         s = self.summary()
-        self.assertEqual(s["checks"]["K1"]["iterations"], ["PROVISIONAL"] * 3)
-        self.assertEqual(sum(1 for a, _ in self.rec.calls if a[-1] == "doctor"), 3)
-        self.assertEqual(sum(1 for a, _ in self.rec.calls if "-p" in a), 3)
+        self.assertEqual(s["checks"]["K1"]["iterations"], ["PASS"] * 3)  # what was MEASURED; the verdict is gated
+        self.assertEqual(sum(1 for a in self.rec.kimi_calls() if a[-1] == "doctor"), 3)
+        self.assertEqual(sum(1 for a in self.rec.kimi_calls() if "-p" in a), 3)
+
+    def test_probe_precedes_every_kimi_call(self):  # R2-03: the first two calls are the probe stages
+        self.assertIn("/bin/sh", self.rec.calls[0][0])
+        self.assertIn(C.PY_PROBE_MARK, self.rec.calls[1][0])
+        self.assertTrue(is_kimi(self.rec.calls[2][0]))
+        self.assertEqual(self.rec.calls[2][0][-1], "--version")
+
+    def test_resolution_runs_inside_the_sandbox_before_each_zero_call(self):  # R2-04
+        res = [a for a, _ in self.rec.calls if C.RESOLVE_MARK in a]
+        self.assertEqual(len(res), 3)  # the canary, once per iteration (this account has no jev in mcp.json)
+        for a in res:
+            self.assertEqual(a[a.index(C.RESOLVE_MARK) + 1:][:2], ["/usr/bin/python3", "-I"])
+        for a in res:
+            self.assertEqual(a[0], "bwrap")
+            self.assertIn("--unshare-net", a)
 
 
 class TierAValidatedShapes(Env):
@@ -305,25 +359,178 @@ class TierANondeterminism(Env):
         ev = self.t / "e"
         self.main("--evid-dir", str(ev), runner=flappy)
         k1 = json.loads((ev / "K1.json").read_text())
-        self.assertEqual((k1["verdict"], k1["iterations"]), ("FAIL", ["PROVISIONAL", "FAIL", "PROVISIONAL"]))
+        self.assertEqual((k1["verdict"], k1["iterations"]), ("FAIL", ["PASS", "FAIL", "PASS"]))
 
 
 class TierAGuards(Env):
-    def test_failed_sandbox_probe_runs_nothing_else(self):
+    def failed_probe(self, edit_sh=None, edit_py=None):
         base = Recorder()
 
         def leaky(argv, **kw):
             r = base(argv, **kw)
-            if "/bin/sh" in argv:
-                return subprocess.CompletedProcess(argv, 0, r.stdout.replace("SOCKS=", "SOCKS=/run/user/1000/bus,"), "")
+            if edit_py and C.PY_PROBE_MARK in argv:
+                return subprocess.CompletedProcess(argv, 0, edit_py(r.stdout), "")
+            if edit_sh and "/bin/sh" in argv and C.RESOLVE_MARK not in argv:
+                return subprocess.CompletedProcess(argv, 0, edit_sh(r.stdout), "")
             return r
         ev = self.t / "e"
         rc = self.main("--evid-dir", str(ev), runner=leaky)
-        s = json.loads((ev / "summary.json").read_text())
+        return rc, json.loads((ev / "summary.json").read_text()), base
+
+    def assert_nothing_ran(self, rc, s, base):  # R2-03: no kimi call at all, K0 --version included
         self.assertEqual(rc, 2)
-        for k in ("K1", "K2", "K3", "K6", "K7", "K8", "K9", "K10"):
+        for k in ("K0", "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"):
             self.assertEqual(s["checks"][k]["verdict"], "BLIND", k)
-        self.assertEqual([a[-1] for a, _ in base.calls if "/bin/sh" not in a], ["--version"])
+            self.assertIn("kimi was not run", s["checks"][k]["reason"], k)
+        self.assertEqual(base.kimi_calls(), [])
+        self.assertEqual([a for a, _ in base.calls if C.RESOLVE_MARK in a], [])
+        self.assertEqual(s["kimi_version"], O.UNRECOGNISED)
+
+    def test_failed_sandbox_probe_runs_no_kimi_call(self):
+        self.assert_nothing_ran(*self.failed_probe(edit_sh=lambda o: o.replace("SOCKS=", "SOCKS=/run/user/1000/bus,")))
+
+    def test_failed_side_channel_probe_runs_no_kimi_call(self):
+        self.assert_nothing_ran(*self.failed_probe(edit_py=lambda o: o.replace("KEYCTL=EPERM", "KEYCTL=OK")))
+
+    def test_unexpected_error_is_exit_2(self):  # R2-08
+        def boom(argv, **kw):
+            raise RuntimeError("instrument exploded")
+        err = self.t / "err"
+        with open(err, "w") as f, contextlib.redirect_stderr(f):
+            self.assertEqual(self.main("--evid-dir", str(self.t / "e"), runner=boom), 2)
+        self.assertIn("no verdict is claimed", err.read_text())
+
+    def test_empty_flag_values_refused(self):  # R2-10
+        for argv in (["--approval", ""], ["--pin-sha", ""]):
+            r = Recorder()
+            self.assertEqual(self.main(*argv, "--evid-dir", str(self.t / "e"), runner=r), 3, argv)
+            self.assertEqual(r.calls, [], argv)
+
+    def test_sealed_sha_mismatch_is_blind(self):  # R2-11
+        orig = C.sha_path_nofollow
+        C.sha_path_nofollow = lambda p: "0" * 64
+        try:
+            ev = self.t / "e"
+            self.main("--evid-dir", str(ev))
+        finally:
+            C.sha_path_nofollow = orig
+        k0 = json.loads((ev / "K0.json").read_text())
+        self.assertEqual(k0["verdict"], "BLIND")
+        self.assertIn("changed between hashing and sealing", k0["reason"])
+
+    def wire_writer(self, plant):
+        base = Recorder()
+
+        def runner(argv, **kw):
+            if is_kimi(argv) and "-p" in argv:
+                plant(fixture_of(argv) / ".kimi-code", run_name_of(argv))
+            return base(argv, **kw)
+        ev = self.t / "e"
+        self.main("--evid-dir", str(ev), runner=runner)
+        return json.loads((ev / "summary.json").read_text())
+
+    @staticmethod
+    def wire(kh, run_name, n, extra=""):
+        d = kh / "sessions" / f"wd_{run_name}_0c1e" / f"session_{n}" / "agents" / "main"
+        d.mkdir(parents=True)
+        (d / "wire.jsonl").write_text(json.dumps({"type": "metadata", "created_at": 4000000000000}) + "\n" + extra)
+        return d / "wire.jsonl"
+
+    def test_two_own_wires_are_blind(self):  # kills N11
+        s = self.wire_writer(lambda kh, rn: (self.wire(kh, rn, "a"), self.wire(kh, rn, "b")))
+        for k in ("K6", "K7"):
+            self.assertEqual(s["checks"][k]["verdict"], "BLIND", k)
+            self.assertIn("more than one own session wire", s["checks"][k]["reason"], k)
+
+    def test_planted_symlinks_never_followed(self):  # R2-01: kimi plants links at a host secret; nothing is read
+        secret = self.t / "host_secret.txt"
+        secret.write_text("KIMI_EXFIL_SECRET_NEEDLE")
+        planted = []
+
+        def plant(kh, rn):
+            d = kh / "sessions" / f"wd_{rn}_0c1e" / "session_x" / "agents" / "main"
+            d.mkdir(parents=True)
+            (d / "wire.jsonl").symlink_to(secret)
+            (kh.parent / C.CANARY_HOOK_LOG).unlink(missing_ok=True)
+            (kh.parent / C.CANARY_HOOK_LOG).symlink_to(secret)
+            planted.append(d)
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        from kimi_matrix_witness import OpenWitness
+        w = OpenWitness(str(secret))
+        try:
+            open(secret).close()  # positive control: the witness must see one open
+            self.assertEqual(w.count(), 1, "control needle: the witness must see an open")
+            s = self.wire_writer(plant)
+            opens = w.count()
+        finally:
+            w.close()
+        self.assertEqual(len(planted), 3)
+        self.assertEqual(opens, 0, "the host followed a planted symlink")
+        for k in ("K6", "K7"):
+            self.assertEqual(s["checks"][k]["verdict"], "BLIND", k)
+            self.assertEqual(s["checks"][k]["evidence"]["refused"], "symlink", k)
+
+    def k7_with_resolution(self, jev_classes):
+        (self.acct / ".kimi-code" / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": {"command": "/opt/jev/jevsrv"}}}))
+        base = Recorder(resolve=lambda a: (jev_classes if a[a.index(C.RESOLVE_MARK) + 1] == "/opt/jev/jevsrv" else None))
+
+        def runner(argv, **kw):
+            if is_kimi(argv) and "-p" in argv:
+                self.wire(fixture_of(argv) / ".kimi-code", run_name_of(argv), "a",
+                          json.dumps({"type": "mcp.tools_discovered", "serverName": C.CANARY_MCP}) + "\n")
+            return base(argv, **kw)
+        ev = self.t / "e"
+        self.main("--evid-dir", str(ev), runner=runner)
+        return json.loads((ev / "K7.json").read_text())
+
+    def test_k7_unresolved_in_sandbox_is_blind(self):  # R2-04: decided inside the sandbox, never by listing host dirs
+        k7 = self.k7_with_resolution(["no"])
+        self.assertEqual((O.effective_verdict(k7), k7["evidence"]["resolution"]), ("BLIND", ["no"]))
+
+    def test_k7_resolved_in_sandbox_but_not_loaded_is_fail(self):  # the dual: FAIL stays reachable
+        k7 = self.k7_with_resolution(["lit"])  # unvalidated binary: the FAIL is shape-gated to PROVISIONAL
+        self.assertEqual((O.effective_verdict(k7), k7["evidence"]["resolution"]), ("FAIL", ["lit"]))
+
+    def test_run_refuses_kimi_before_probe_and_tainted_fixtures(self):  # R2-03 at the API seam
+        r = cli.Run(cli.parse(["--evid-dir", str(self.t / "e")]), Recorder(), str(self.acct), str(self.t))
+        try:
+            fh = r.fixture("x")
+            p = r.plan(fh)
+            with self.assertRaises(cli.IsolationNotProven):
+                r.kimi(p, ["--version"], "test")
+            self.assertEqual(r.runner.calls, [])
+            r.isolation_proven = True
+            r.kimi(p, ["--version"], "test")
+            with self.assertRaises(cli.IsolationNotProven):
+                r.plan(fh)
+        finally:
+            r.cleanup()
+
+    def test_kimi_text_never_reaches_evidence(self):  # closed vocabulary: kimi output is never copied verbatim
+        needle = "KIMI_EXFIL_9f3a"
+        base = Recorder()
+
+        def noisy(argv, **kw):
+            r = base(argv, **kw)
+            if is_kimi(argv):
+                if argv[-1] == "--version":
+                    return subprocess.CompletedProcess(argv, 0, f"kimi {needle}\n", needle)
+                return subprocess.CompletedProcess(argv, r.returncode, r.stdout + "\n" + needle + "\n", needle)
+            return r
+
+        def plant(kh, rn):
+            self.wire(kh, rn, "a", json.dumps({"type": "mcp.tools_discovered", "serverName": needle}) + "\n"
+                      + json.dumps({"type": "error", "message": needle, "code": needle}) + "\n")
+
+        def runner(argv, **kw):
+            if is_kimi(argv) and "-p" in argv:
+                plant(fixture_of(argv) / ".kimi-code", run_name_of(argv))
+            return noisy(argv, **kw)
+        ev = self.t / "e"
+        self.main("--evid-dir", str(ev), runner=runner)
+        self.assertTrue(base.kimi_calls())
+        for f in ev.iterdir():
+            self.assertNotIn(needle, f.read_text(), f.name)
 
     def tripped(self, path, change):
         base = Recorder()
@@ -486,19 +693,19 @@ class TierBEndToEnd(unittest.TestCase):
         rc, s = self.run_cli()
         self.assertTrue(s["sandbox_probe"]["ok"], s["sandbox_probe"])
         self.assertEqual(s["checks"]["K6"]["verdict"], "PROVISIONAL")
-        self.assertEqual(s["checks"]["K7"]["verdict"], "FAIL")
-        self.assertIn("dead_key_mcp_servers", s["checks"]["K7"]["reason"])
+        self.assertEqual((s["checks"]["K7"]["verdict"], O.effective_verdict(s["checks"]["K7"])), ("PROVISIONAL", "FAIL"))
+        self.assertIn("dead_key_mcp_servers", s["checks"]["K7"]["evidence"]["unvalidated_reason"])
         self.assertEqual(s["checks"]["K10"]["evidence"]["siblings"], [".kimi-code-kimi1"])
         for k in ("K1", "K2", "K8"):
             self.assertEqual(s["checks"][k]["evidence"]["unvalidated_verdict"], "PASS", k)
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 2)  # K0 BLIND (a fake is not a validated kimi); the shape-gated K7 FAIL is not claimed
 
     def test_jev_in_mcp_json_loads(self):
         (self.kh / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": {"command": "python3"}}}))
         _, s = self.run_cli()
         self.assertEqual(s["checks"]["K7"]["verdict"], "PROVISIONAL")
 
-    def test_server_under_hidden_account_home_is_blind(self):  # F9: the sandbox hides it, so FAIL would be a lie
+    def test_server_absent_inside_sandbox_is_blind(self):  # R2-04: the real resolver says "no" inside the sandbox
         srv = self.acct / ".local" / "bin" / "jevsrv"
         srv.parent.mkdir(parents=True)
         srv.write_text("#!/bin/sh\n")
@@ -506,7 +713,13 @@ class TierBEndToEnd(unittest.TestCase):
         (self.kh / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": {"command": str(srv)}}}))
         _, s = self.run_cli()
         self.assertEqual(s["checks"]["K7"]["verdict"], "BLIND")
-        self.assertIn("hidden", s["checks"]["K7"]["reason"])
+        self.assertEqual(s["checks"]["K7"]["evidence"]["resolution"], ["no"])
+
+    def test_home_form_server_is_blind(self):  # ~/ form: exists only after expansion -> not decidable here
+        (self.kh / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": {"command": "~/.kmcanary.py"}}}))
+        _, s = self.run_cli()
+        self.assertEqual(s["checks"]["K7"]["verdict"], "BLIND")
+        self.assertIn(s["checks"]["K7"]["evidence"]["resolution"][0], ("exp", "no"))
 
     def test_canary_needle_blind(self):
         _, s = self.run_cli_dropping()  # the fake hides the canary server: the instrument must go BLIND, never FAIL/PASS

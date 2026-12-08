@@ -81,12 +81,12 @@ snippet must be flagged first.
 | P9 | IP network in an offline plan | CLOSED: probe interfaces `lo` only |
 | P10 | pathname Unix sockets | CLOSED: no `/run`, `/home`, `/mnt`, `/var`; probe requires exactly the planted socket (C13, C15, C18) |
 | P11 | ambient env | CLOSED: `--clearenv` + allowlist; probe env check (R02) |
-| P12 | `api_key` reaches the child | CLOSED: parser redaction + leak check (F8) |
+| P12 | `api_key` reaches the child | CLOSED: parser redaction + leak check (F8). **Corrected in round 3:** not closed; 16 secret shapes survived (review r2, R2-02). See STRUCTURAL_R3.md |
 | P13 | probe passes on a broken sandbox | CLOSED at test level: needles for socket, credential, mounts, pids, session (C13 to C17, R02 to R04, R08, R12) |
 | P14 | tests run the real kimi | CLOSED: tier A trap count 0; tier B fake kimi and fixture account only |
 | P15 | `relabel-k4` reaches the real home | CLOSED: explicit `--kimi-home` only (F12) |
 | P16 | auto-update over the network | CLOSED: no network; `KIMI_CODE_NO_AUTO_UPDATE=1` |
-| P17 | the harness reads a real credential | CLOSED: stat only; audit hook shows 0 opens on the real run |
+| P17 | the harness reads a real credential | CLOSED: stat only; audit hook shows 0 opens on the real run. **Corrected in round 3:** not closed. Host reads of sandbox-written files followed symlinks, so kimi could point a session wire at any file the uid can read; the real run planted no link, so its 0 opens said nothing about that path (review r2, R2-01). See STRUCTURAL_R3.md |
 | P18 | host files visible through the root | CLOSED: minimal root, mounts checked by the probe |
 | P19 | account name in evidence | CLOSED: `mask_home` (L17); leak scan of the committed evidence |
 
@@ -95,7 +95,9 @@ snippet must be flagged first.
 kimi 2.9.1 (sha256 `238682d3...6d87aee`), sealed, offline, fixture home from a redacted snapshot. Probe `ok`.
 Zero model calls. Tripwire (stat only): config, credential and credentials directory unchanged.
 `credential_open_instrument.json`: control needle seen; 0 opens under the real kimi homes; 1 open of the
-harness's own planted probe needle in its scratch fixture.
+harness's own planted probe needle in its scratch fixture. **Round 3 note (R2-12):** the command that produced
+this file is not in the repository and it has no sha256 sidecar, so its producer is UNCONFIRMED. Round 3 adds
+the producer `scripts/testing/tests/kimi_credential_open_instrument.py`, which writes the sidecar.
 
 | K0 | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
