@@ -11,14 +11,17 @@ import argparse, os, pathlib, secrets, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 H = HERE / "pi_live_matrix.py"
+# EQUIVALENT (not run, reported): dropping the explicit "home or an ancestor of it" rule cannot change a verdict,
+# because ~/.pi is always in the protected set and home, its parents and / are ancestors of ~/.pi. The rule is kept
+# as defense in depth; measured 2026-12-08: the mutant survived SX1a/b/c for exactly that reason.
+EQUIVALENT = [("A_out_home_check_dropped", "home and its ancestors are also ancestors of ~/.pi, refused by the protected-dir rule")]
 MUTATIONS = [
-    ("A_out_home_check_dropped", "    if _anc_or_eq(out, home):\n", "    if False:\n", ["SX1a_out_home", "SX1b_out_home_parent", "SX1c_out_root"]),
     ("A_protected_dirs_dropped", "    for p in protected:\n        if _anc_or_eq(out, p) or _anc_or_eq(p, out):\n",
      "    for p in []:\n        if _anc_or_eq(out, p) or _anc_or_eq(p, out):\n", ["SX1g_out_pi_and_config", "SX1i_out_agent_dir"]),
     ("A_repo_root_allowed", "    if _anc_or_eq(out, repo):\n", "    if False:\n", ["SX1h_out_repo_root"]),
     ("B_proof_always_ok", "    probs, home_mount, root_mount = [], None, None\n", "    return {\"ok\": True, \"problems\": []}\n",
      ["SX2_external_sandbox_env_fails_closed", "SX2b_exec_fake_bwrap_fails_closed"]),
-    ("B_outer_ignores_missing_proof", "or not proof_ok ", "", ["SX_ok_real_bwrap_proof", "SX2b_exec_fake_bwrap_fails_closed"]),
+    ("B_outer_ignores_missing_proof", "or not proof_ok ", "", ["SX_ok_real_bwrap_proof", "SX2c_forged_summary_without_proof_refused"]),
     ("C_configured_default_as_startup_model", '    prov, model = m["provider"], m["id"]\n', '    prov, model = (m["configured"] or "/").split("/", 1)\n',
      ["NP1_startup_model_not_configured_default_unproven_map", "NP2_fable_startup_model_behind_sonnet_default"]),
     ("C_auth_check_dropped", '    if not m["has_configured_auth"]:\n', "    if False:\n", ["NP1b_startup_model_without_configured_auth"]),
@@ -65,6 +68,8 @@ def main():
                 m.unlink()
     if H.read_text() != src:
         print("the tracked harness changed during the run"); return 2
+    for n_, why in EQUIVALENT:
+        print("EQUIVALENT %s  (%s)" % (n_, why))
     print("mutations=%d killed=%d survived=%d stale=%d" % (killed + survived + stale, killed, survived, stale))
     return 2 if stale else (1 if survived else 0)
 

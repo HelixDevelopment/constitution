@@ -172,6 +172,16 @@ def _(c):
     expect(rc == 2, "rc %s (want 2): a bwrap that builds no namespace was accepted" % rc)
 
 
+FORGING_BWRAP = ("#!/bin/sh\nwhile [ \"$#\" -gt 0 ] && [ \"$1\" != \"--out\" ]; do shift; done\n"
+                 "mkdir -p \"$2\" && printf '{\"tests\": []}' > \"$2/summary.json\"\nexit 0\n")
+
+
+@case("SX2c_forged_summary_without_proof_refused", old_safe=True)
+def _(c):
+    rc, s, out, log = c.run(["--only", "P01"], c.world(), path=str(c.bin_dir(FORGING_BWRAP)) + ":" + os.environ["PATH"])
+    expect(rc == 2, "rc %s (want 2): the outer accepted a summary that carries no inner sandbox proof" % rc)
+
+
 @case("SX3_no_bwrap", old_safe=True)
 def _(c):
     rc, s, out, log = c.run(["--only", "P01"], c.world(), path=str(c.bin_dir()))
@@ -327,12 +337,13 @@ def _(c):
 
 @case("H_no_auth_hash_evidence_in_tree")
 def _(c):
+    needle = "pi_config_" + "sha256"  # assembled so this file is not itself a carrier of the needle (§11.4.201(7)(a))
     ls = subprocess.run(["git", "-C", str(REPO), "ls-files", "--", "docs/qa/pi_live"], capture_output=True, text=True)
-    gg = subprocess.run(["git", "-C", str(REPO), "grep", "--cached", "-l", "pi_config_sha256"], capture_output=True, text=True)
-    ctl = subprocess.run(["git", "-C", str(REPO), "grep", "-l", "pi_config_sha256", "78c15b1f", "--", "docs/qa/pi_live"], capture_output=True, text=True)
+    gg = subprocess.run(["git", "-C", str(REPO), "grep", "--cached", "-l", needle], capture_output=True, text=True)
+    ctl = subprocess.run(["git", "-C", str(REPO), "grep", "-l", needle, "78c15b1f", "--", "docs/qa/pi_live"], capture_output=True, text=True)
     expect(ctl.returncode == 0 and ctl.stdout.strip(), "control needle: the old tip's auth-hash evidence not visible (instrument blind)")
     expect(not [l for l in ls.stdout.splitlines() if "20261207T205059Z" in l], "the auth-hash evidence directory is still tracked")
-    expect(gg.returncode == 1 and not gg.stdout.strip(), "pi_config_sha256 still in the index: %s" % gg.stdout.strip())
+    expect(gg.returncode == 1 and not gg.stdout.strip(), "the needle is still in the index: %s" % gg.stdout.strip())
 
 
 def rm_base(base):
