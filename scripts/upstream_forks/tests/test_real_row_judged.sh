@@ -14,6 +14,17 @@
 #     Constitution.md missing                 row exit 1,  judge FAIL
 #     anchor heading present, clause (F) renamed (checker BLIND)   row exit 1, judge FAIL
 #     a tracked file equal to the path-negative needle (control fails)   row exit 1, judge FAIL
+#     Constitution.md mentions 11.4.305 but has no heading (real checker)   row exit 77, judge SKIP
+#   and, with a checker DOUBLE in place of the checker (a fixed script that prints given lines and
+#   exits with a given code; gate-logic only, section 11.4.289(C)(2)), the row's own defensive layers:
+#     heading absent, exit 2, an anchor BLIND without "every other check passed"   FAIL
+#     heading absent, exit 3 with the anchor-absent verdict text                 FAIL
+#     heading present, PASS-OFFLINE first and FAIL last, exit 3                  FAIL
+#     heading present, a "FAIL    " line with PASS-OFFLINE, exit 3               FAIL
+#     heading present, the "FAIL    " line on stderr only, exit 3                FAIL
+#     heading present, exit 2 with a PASS-OFFLINE verdict line                   FAIL
+#     heading present, only 3 controls ok, PASS-OFFLINE exit 3                   FAIL
+#     Constitution.md missing, exit 2 with the anchor-absent verdict text        FAIL
 #   and it checks that the row's closed SKIP code set equals the set scripts/run_full_suite.sh lists.
 # Usage
 #   bash scripts/upstream_forks/tests/test_real_row_judged.sh
@@ -85,12 +96,27 @@ def git(g, *a):
         sys.exit("setup: git %s failed" % " ".join(a))
 
 
-def build(name, anchor="present"):
+def double(rc, out, err=()):
+    """A checker double: prints the given lines and exits with rc (it reads nothing)."""
+    return ("import sys\nsys.stdout.write(%r)\nsys.stderr.write(%r)\nsys.exit(%d)\n"
+            % ("".join(l + "\n" for l in out), "".join(l + "\n" for l in err), rc))
+
+
+CTRL = ["CONTROL path-positive  got=True want=True ok", "CONTROL path-negative  got=False want=False ok",
+        "CONTROL db-positive    got=True want=True ok", "CONTROL db-negative    got=False want=False ok"]
+ABSENT = ("VERDICT: BLIND (anchor unavailable: section 11.4.305 is not in Constitution.md; this register lands "
+          "after that anchor; every other check passed (offline: upstream reachability NOT checked): 1 rows)")
+PASSOFF = "VERDICT: PASS-OFFLINE (1 register rows, 0 TSV rows, 1 GitHub repositories, 0 failed checks)"
+
+
+def build(name, anchor="present", checker_double=None):
     g = os.path.join(W, name)
     head = "### §11.4.305 — fixture anchor" if anchor != "renamed-heading" else "### §11.4.399 — other anchor"
     para = F if anchor != "renamed-f" else F.replace("**(F)", "**(Z)", 1)
-    if anchor == "absent":
+    if anchor in ("absent", "mention"):
         head = "### §11.4.304 — earlier anchor"
+    if anchor == "mention":
+        para = "Section 11.4.305 is cited here: §11.4.305 lands later.\n\n" + para
     if anchor != "missing":
         w(g, "Constitution.md", "# Fixture\n\n%s\n\n**(A) Rule.** text\n\n%s\n\n### §11.4.306 — next\n" % (head, para))
     w(g, "docs/qa/x/ev.txt", "evidence\n")
@@ -118,6 +144,8 @@ def build(name, anchor="present"):
     if man.returncode != 0 or not man.stdout:
         sys.exit("setup: --print-manifest failed in %s" % name)
     w(g, "docs/third_party/upstream_fork_register.sha256", man.stdout)
+    if checker_double is not None:
+        w(g, "scripts/upstream_forks/check_upstream_fork_register.py", checker_double)
     git(g, "add", "-A")
     return g
 
@@ -159,6 +187,25 @@ g = build("needle")
 w(g, "docs/findings/zz-fabricated-needle-q9.md", "planted\n")
 git(g, "add", "-A")
 case("a tracked file equal to the path-negative needle", g, 1, "FAIL")
+case("Constitution.md mentions 11.4.305 but has no heading", build("mention", "mention"), 77, "SKIP",
+     "artifact_not_yet_built")
+# the row's defensive layers, pinned with checker doubles (reviewer round-4 RN3-RN7; RM5, RM7, RM8, RM10)
+case("double: heading absent, anchor BLIND without 'every other check passed'",
+     build("d_rn3", "absent", double(2, CTRL + ["VERDICT: BLIND (anchor unavailable: section 11.4.305 is not in "
+                                                "Constitution.md; this register lands after that anchor)"])), 1, "FAIL")
+case("double: heading absent, exit 3 with the anchor-absent verdict", build("d_rn4", "absent", double(3, CTRL + [ABSENT])),
+     1, "FAIL")
+case("double: PASS-OFFLINE first and FAIL last", build("d_rn5", "present", double(
+    3, CTRL + [PASSOFF, "VERDICT: FAIL (1 register rows, 0 TSV rows, 1 GitHub repositories, 1 failed checks)"])), 1, "FAIL")
+case("double: a FAIL line with PASS-OFFLINE", build("d_rn6", "present", double(3, CTRL + ["FAIL    x", PASSOFF])),
+     1, "FAIL")
+case("double: the FAIL line on stderr only", build("d_rn7", "present", double(3, CTRL + [PASSOFF], ["FAIL    x"])),
+     1, "FAIL")
+case("double: exit 2 with a PASS-OFFLINE verdict", build("d_rm5", "present", double(2, CTRL + [PASSOFF])), 1, "FAIL")
+case("double: only 3 controls ok", build("d_rm8", "present", double(3, CTRL[:3] + [
+    "CONTROL db-negative    got=True want=False FAILED", PASSOFF])), 1, "FAIL")
+case("double: Constitution.md missing with the anchor-absent verdict",
+     build("d_rm10", "missing", double(2, CTRL + [ABSENT])), 1, "FAIL")
 
 # the row's closed SKIP code set equals the one scripts/run_full_suite.sh lists
 row_text = open(ROW, encoding="utf-8").read()

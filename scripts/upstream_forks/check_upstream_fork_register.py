@@ -4,44 +4,71 @@
 Purpose
   Checks the human register (docs/third_party/upstream_fork_register.md, one `| TP-NN |` row per
   third-party candidate) and the machine fork-pin register (docs/dependencies/upstream_forks.tsv)
-  against their sources of truth, so neither can claim what the repository does not hold:
+  against their sources of truth, so neither can claim what the repository does not hold.
+  Recognition is fail-closed (round 5): every shape the checker reads is either recognised and
+  checked, or refused with a FAIL that names it. "Not recognised" never means "not checked".
+    * the register table: the one header line `| ID | ... |`, then its separator, then every line up
+      to the first blank line (a GitHub table continues until a blank line, with or without a
+      leading '|') must be a row whose ID cell is exactly `TP-<digits>` (ASCII). Any other line in
+      that region is a FAIL; a line anywhere else whose first table cell reads as a TP id (after
+      Unicode NFKC, emphasis and dash folding) is a FAIL; HTML table or link markup is a FAIL;
+      invisible characters and look-alike slashes anywhere, and look-alike dashes or no-break
+      spaces in table lines, are a FAIL;
     * the tracked tree: every ';'-separated item of a row's Evidence cell, as a whole, is a
-      normalised repo-relative path (or a glob matching at least one tracked file) to a tracked file;
-      free text, an empty item, a bare file name, a `.` or `..` segment, an absolute path and an
-      approximate (`~`) range are refused; a line range must satisfy 1 <= start <= end <= number of
-      lines;
-    * the register's prose (every line except the Evidence cells and the 'Licence sources' row):
-      every word that starts with a top-level tracked directory and holds a '/' is a citation and
-      must resolve the same way (a word ending in '/' must be a tracked directory); a bare word equal
+      normalised repo-relative path (or a glob matching at least one tracked file; '*' never crosses
+      a '/') to a tracked file; free text, an empty item, a bare file name, a `.` or `..` segment,
+      an absolute path, a glob with a line range and an approximate (`~`) range are refused; a line
+      range must satisfy 1 <= start <= end <= number of lines;
+    * the register's prose (every line except the Evidence cells and the 'Licence sources' and
+      'External names' rows): every word that holds a '/' (emphasis and trailing punctuation
+      removed) must be one of: a URL with a scheme; `github.com/<owner>/<repo>`; a path under a
+      tracked top-level directory, resolved like an Evidence item and hashed (a word ending in '/'
+      must be a tracked directory; a register input -- register, manifest, TSV, database, anchor,
+      this script -- is resolved but never hashed and never cited with a line range); a './' or
+      '../' path resolved from the register's directory to a tracked file or directory; or a token
+      declared in the register's 'External names' field. Anything else is a FAIL. A bare word equal
       to the name of a tracked file in the directory of a cited file is refused (the generic noun
-      SHA256SUMS excepted); every relative markdown link must reach a tracked file. The register's
-      own inputs (register, manifest, TSV, database, anchor, this script) are resolved, not hashed;
+      SHA256SUMS excepted). Every inline link (with or without a title), every reference definition
+      and every image must parse and reach a tracked file; a fragment-only link must name a heading
+      of the register; a reference label used must be defined;
+    * 'External names': each entry is a '/'-holding token outside the repository (an upstream file,
+      an owner/repo, an npm scope); it may not start with a tracked top-level directory, './' or
+      '../', may not be a URL, and must be used in the register (no dead entries);
     * the citation manifest (<register without .md>.sha256, or --manifest): it lists, for every cited
       file or cited line range (globs expanded; the declared licence sources, the prose citations and
       the TSV evidence paths included), the sha256 of the cited content. A cited token without an
       entry, an entry whose hash differs, a duplicate entry and an entry nothing cites all fail.
       Every SHA256SUMS in a directory between the cited file and the repository root that lists the
-      file (names normalised: a leading '*' and './' removed) must agree with it, and a cited file
-      with such a SHA256SUMS above it must be listed by at least one of them;
+      file must agree with it, and a cited file with such a SHA256SUMS above it must be listed by at
+      least one of them (cited as a whole or only by a range). A SHA256SUMS name is read the way
+      `sha256sum -c` reads it: a leading '*' and leading './' removed, nothing else; a name with an
+      empty, '.' or '..' segment lists nothing;
     * the workable-items database: every row names exactly one existing item, not shared with another
       row; the item's description binds it to that row ("Register row: TP-NN in <register path>"),
       and every item bound to a row of this register has that row (a deleted or swapped row fails);
       the Reproduction cell equals `<reproduction_state>` or `<reproduction_state> (surface
       <reproduction_surface>)` exactly, and the Investigation cell equals `investigation_state`;
+    * the Upstream cell: every token is `github.com/<owner>/<repo>` (optionally `https://`) with
+      github.com as the whole host; any other token is a FAIL (evil-github.com is not github.com);
     * the licence sources declared in the register's "Licence sources" field: each row's Licence cell
-      lead equals the licence a source gives for EVERY github.com upstream the row names (an SPDX id; a
+      lead equals the licence a source gives for EVERY upstream the row names (an SPDX id; a
       NOASSERTION answer is classified from the recorded first lines of the LICENSE file);
     * the register's "Fork pins" field (ASCII digits, no leading zero) equals the number of TSV data
       rows; every TSV item is an item of a register row, and the TSV upstream_url of that row is the
-      register row's first github.com upstream; a TSV evidence path names one whole file (no glob);
+      register row's first upstream; a TSV evidence path names one whole file (no glob, no range);
+      every TSV cell that holds 'github' or '://' must be an https://github.com/<owner>/<repo> URL
+      (optionally /pull/N, /issues/N or /commit/<sha>), and every such URL outside upstream_url
+      (fork_url, upstream_ref, ...) must appear, with host and name boundaries, in the row's
+      evidence file (offline binding); a row with such a URL and no valid evidence file fails;
     * the anchor text of section 11.4.305 (read at run time from --anchor): the TSV header maps every
       "Fork-register row fields, at minimum" phrase of clause (F) to exactly one column, and every
       value in a vocabulary column is a member of the clause (F) closed set that column maps to.
       The schema lives in the anchor only; this script carries no copy of the vocabularies. When the
       anchor is absent or unparseable, every other check still runs: a failure there is FAIL, and
       otherwise the verdict is BLIND (the anchor part could not be checked), never a pass.
-  Upstream repositories named as github.com/<owner>/<repo> are checked with an anonymous,
-  read-only `git ls-remote --heads` (bounded by --timeout) unless --offline is given.
+  Without --offline, every distinct GitHub repository named by the register's Upstream cells and by
+  any TSV cell is checked with an anonymous, read-only `git ls-remote --heads` (bounded by
+  --timeout); an empty answer is NOT-FOUND, a timeout is BLIND.
 
 Usage
   check_upstream_fork_register.py [--repo DIR] [--register MD] [--tsv TSV] [--db SQLITE]
@@ -69,11 +96,11 @@ Outputs
   one line per control and per checked token on stdout, then one VERDICT line.
 
 Exit
-  0 PASS                every check passed, upstream reachability included
-  1 FAIL                at least one unresolved or inconsistent token
+  0 PASS                every check passed, the GitHub probes included
+  1 FAIL                at least one unresolved, unrecognised or inconsistent token
   2 BLIND               a control failed, a source is unreadable, the anchor is absent (with every
                         other check passing), or a network probe timed out; never a pass
-  3 PASS-OFFLINE        every offline check passed and --offline skipped upstream reachability;
+  3 PASS-OFFLINE        every offline check passed and --offline skipped the GitHub probes;
                         never a pass
   64 usage error
 
@@ -81,7 +108,11 @@ Limits (stated, not closed)
   The manifest is written by --print-manifest from the current content, so a change that rewrites a
   cited file and regenerates the manifest in the same commit is detected only when a SHA256SUMS above
   that file lists it (this script never writes a SHA256SUMS). Review of the manifest diff is the
-  control for the rest. Upstream existence and the TSV fork URLs are probed only without --offline.
+  control for the rest. Offline, a TSV GitHub URL is bound only to text in its evidence file: a URL
+  fabricated together with matching evidence text is caught online (the probe) or in review. The
+  probe proves a repository answers, not that a /pull/N or /commit/<sha> exists. A fragment of a
+  link into another file is not checked. 'External names' are declared, not verified: a declared
+  upstream path is a reviewer's claim. A cited line is not proven to say what the row claims.
 
 Side-effects
   none: reads files, the database (read-only URI) and `git ls-files`; network reads only.
@@ -103,17 +134,33 @@ import re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 
 PROSE_SPLIT = re.compile(r"[\s`|(),;\[\]<>\"']+")
-LINK = re.compile(r"\]\(([^()\s]+)\)")
 RANGE_SUFFIX = re.compile(r":[0-9]+(?:-[0-9]+)?$")
 CANONICAL_COUNT = re.compile(r"^(?:0|[1-9][0-9]*)$")
 SUMS = "SHA256SUMS"
-GH_TOKEN = re.compile(r"github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+GH_OWNER = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
+GH_REPO = r"[A-Za-z0-9_.-]+?"
+UPSTREAM_TOKEN = re.compile(r"^(?:https://)?github\.com/(%s)/(%s)$" % (GH_OWNER, GH_REPO))
+PROSE_GITHUB = re.compile(r"^github\.com/(%s)/(%s)$" % (GH_OWNER, GH_REPO))
+TSV_URL = re.compile(r"^https://github\.com/(%s)/(%s)(?:\.git)?(?:/(?:pull|issues)/[0-9]+|/commit/[0-9a-f]{7,40})?/?$"
+                     % (GH_OWNER, GH_REPO))
+URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 ITEM_TOKEN = re.compile(r"\b[A-Z][A-Z0-9]+-[0-9]+\b")
 BINDING = re.compile(r"Register row:\**\s*(TP-[0-9]+)\s+in\s+`?([^\s`]+)`?")
 REPRO_CELL = re.compile(r"^(\S+)(?: \(surface (\S+)\))?$")
 TOKEN_SHAPE = re.compile(r"^([A-Za-z0-9_.*-]+(?:/[A-Za-z0-9_.*-]+)*)(?::([0-9]+)(?:-([0-9]+))?)?$")
+ROW_ID = re.compile(r"^TP-[0-9]+$")
+HEADER_LINE = re.compile(r"^\s{0,3}\|\s*ID\s*\|")
+SEPARATOR = re.compile(r"^\s{0,3}\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+LINK_START = re.compile(r"\]\(")
+LINK_INLINE = re.compile(r"\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^()\n]*\)))?\s*\)")
+REF_DEF = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^<>\n]*)>|(\S+))", re.M)
+REF_USE = re.compile(r"\[([^\]\n]+)\]\[([^\]\n]*)\]")
+HTML_MARKUP = re.compile(r"<\s*/?\s*(?:table|thead|tbody|tr|td|th|a|img)\b|\b(?:href|src)\s*=", re.I)
+INVISIBLE_OR_SLASH = {0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD, 0x2215, 0x2044, 0x29F8, 0xFF0F}
+HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
 ANCHOR_HEAD = "### §11.4.305 —"
 VOCAB_LABELS = {
     "lifecycle state": "Lifecycle state of a fork-register row:",
@@ -152,6 +199,12 @@ def read_bytes(repo, path):
         return fh.read()
 
 
+def glob_match(path, pattern):
+    """Shell-like: '*' never crosses a '/' (fnmatch alone would let it)."""
+    a, b = path.split("/"), pattern.split("/")
+    return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
 class Tree:
     """The tracked tree plus a cache of file contents."""
 
@@ -159,6 +212,10 @@ class Tree:
         self.repo = repo
         self.files = tracked_files(repo)
         self.fileset = set(self.files)
+        self.tops = {f.split("/", 1)[0] for f in self.files if "/" in f}
+
+    def is_dir(self, path):
+        return any(f.startswith(path.rstrip("/") + "/") for f in self.files)
 
     def expand(self, token):
         """Return (list of (key, path, lo, hi), reason). key is the manifest key of one cited unit."""
@@ -174,7 +231,7 @@ class Tree:
         if "*" in path:
             if lo:
                 return [], "a glob cannot carry a line range"
-            hits = sorted(f for f in self.files if fnmatch.fnmatchcase(f, path))
+            hits = sorted(f for f in self.files if glob_match(f, path))
             if not hits:
                 return [], "glob matches no tracked file"
             return [(f, f, None, None) for f in hits], ""
@@ -203,7 +260,8 @@ class Tree:
     def sums_disagreements(self, path):
         """Return (disagreeing, seen, listing): the tracked SHA256SUMS files between the file and the
         repo root whose line for the file has another hash, all of them, and those that list it.
-        Names are normalised (a leading '*' binary marker removed, then posixpath.normpath)."""
+        A name is read as `sha256sum -c` reads it: a leading '*' and leading './' removed; a name
+        with an empty, '.' or '..' segment never lists the file."""
         bad, seen, listing = [], [], []
         whole = sha256_bytes(read_bytes(self.repo, path))
         d = os.path.dirname(path)
@@ -218,7 +276,11 @@ class Tree:
                     parts = line.split()
                     if len(parts) != 2:
                         continue
-                    name = posixpath.normpath(parts[1][1:] if parts[1].startswith("*") else parts[1])
+                    name = parts[1][1:] if parts[1].startswith("*") else parts[1]
+                    while name.startswith("./"):
+                        name = name[2:]
+                    if any(s in ("", ".", "..") for s in name.split("/")):
+                        continue
                     if name == rel:
                         listing.append(sums)
                         if parts[0] != whole:
@@ -230,7 +292,7 @@ class Tree:
 
 
 def repo_exists(owner, name, timeout):
-    url = "https://github.com/%s/%s" % (owner, name.rstrip(".,);"))
+    url = "https://github.com/%s/%s" % (owner, name)
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/bin/false")
     try:
         r = subprocess.run(["git", "ls-remote", "--heads", url], capture_output=True, timeout=timeout, env=env)
@@ -294,6 +356,33 @@ def meta_field(lines, name):
     return hits[0][1]
 
 
+def looks_like_tp(cell):
+    """True when a table cell reads as a TP id once Unicode, emphasis and dashes are folded."""
+    t = unicodedata.normalize("NFKC", cell)
+    t = "".join("-" if unicodedata.category(c) == "Pd" else c for c in t)
+    t = re.sub(r"[\s*_~`]+", "", t).casefold()
+    return re.match(r"^tp-?[0-9]", t) is not None
+
+
+def heading_slugs(lines):
+    slugs, counts = set(), {}
+    for l in lines:
+        m = HEADING.match(l)
+        if not m:
+            continue
+        base = re.sub(r"[^\w\- ]", "", m.group(1).strip().lower()).replace(" ", "-")
+        n = counts.get(base, 0)
+        counts[base] = n + 1
+        slugs.add(base if n == 0 else "%s-%d" % (base, n))
+    return slugs
+
+
+def clean_word(word):
+    w = word.strip("*_~")
+    w = w.rstrip(".:,!?")
+    return w.strip("*_~")
+
+
 def licence_map(tree, sources, report):
     """Map owner/repo -> licence from the declared sources (two recorded formats)."""
     found = {}
@@ -319,14 +408,48 @@ def licence_map(tree, sources, report):
     return found
 
 
-def check_register(args, tree, conn, report, cited):
-    rel_register = os.path.relpath(args.register, args.repo)
-    lines = open(args.register, encoding="utf-8").read().split("\n")
-    headers = [l for l in lines if re.match(r"^\|\s*ID\s*\|", l)]
+def scan_table(lines, report):
+    """Recognise the register table fail-closed. Return (header index, {line index: cells} of rows)."""
+    headers = [i for i, l in enumerate(lines) if HEADER_LINE.match(l)]
     if not headers:
         raise Blind("register table header '| ID |' not found")
     report(len(headers) == 1, "register table header appears %d times (needs 1)" % len(headers))
-    cols = split_cells(headers[0])
+    h = headers[0]
+    ncols = len(split_cells(lines[h]))
+    sep = lines[h + 1] if h + 1 < len(lines) else ""
+    report(SEPARATOR.match(sep) is not None and len(split_cells(sep)) == ncols,
+           "register table separator line %d has %d cells like the header" % (h + 2, ncols))
+    rows, i = {}, h + 2
+    while i < len(lines) and lines[i].strip() != "":
+        cells = split_cells(lines[i])
+        if lines[i].lstrip().startswith("|") and ROW_ID.match(cells[0]):
+            rows[i] = cells
+        else:
+            report(False, "register table line %d is not a header, separator or recognised TP row: %r"
+                   % (i + 1, lines[i][:60]))
+        i += 1
+    region = set(range(h, i))
+    for j, l in enumerate(lines):
+        if j not in region and "|" in l and looks_like_tp(split_cells(l)[0]):
+            report(False, "line %d looks like a TP row outside the register table: %r" % (j + 1, l[:60]))
+    for j, l in enumerate(lines):
+        if HTML_MARKUP.search(l):
+            report(False, "line %d holds HTML markup (%s), which this checker does not parse"
+                   % (j + 1, HTML_MARKUP.search(l).group(0)))
+        for c in l:
+            o = ord(c)
+            table_bad = l.lstrip().startswith("|") and (
+                (unicodedata.category(c) == "Pd" and c != "-") or o in (0x00A0, 0x202F, 0x2007))
+            if o in INVISIBLE_OR_SLASH or table_bad:
+                report(False, "register holds a look-alike or invisible character U+%04X at line %d" % (o, j + 1))
+    return h, rows
+
+
+def check_register(args, tree, conn, report, cited):
+    rel_register = os.path.relpath(args.register, args.repo)
+    lines = open(args.register, encoding="utf-8").read().split("\n")
+    h, rows = scan_table(lines, report)
+    cols = split_cells(lines[h])
     need = ["ID", "Item", "Reproduction", "Investigation", "Upstream", "Evidence", "Licence"]
     missing = [n for n in need if n not in cols]
     if missing:
@@ -358,12 +481,10 @@ def check_register(args, tree, conn, report, cited):
                 sources.append(path)
     licences = licence_map(tree, sources, report)
 
-    rows = [l for l in lines if re.match(r"^\|\s*TP-[0-9]+\s*\|", l)]
     if not rows:
         raise Blind("no TP rows parsed")
     seen_tp, seen_item, gh, row_items, row_upstream = set(), set(), [], {}, {}
-    for row in rows:
-        cells = split_cells(row)
+    for cells in rows.values():
         if len(cells) != len(cols):
             report(False, "row %s has %d cells, header has %d" % (cells[0], len(cells), len(cols)))
             continue
@@ -404,7 +525,13 @@ def check_register(args, tree, conn, report, cited):
             report(bool(units), "%s evidence %s%s" % (tp, tok, "" if units else " UNRESOLVED: " + why))
             for key, path, lo, hi in units:
                 cited.setdefault(key, (path, lo, hi))
-        ups = GH_TOKEN.findall(cells[idx["Upstream"]])
+        ups = []
+        for tok in [t for t in re.split(r"[\s,;]+", cells[idx["Upstream"]].replace("`", "")) if t]:
+            m = UPSTREAM_TOKEN.match(tok)
+            if m and m.group(2) not in (".", ".."):
+                ups.append((m.group(1), m.group(2)))
+            else:
+                report(False, "%s Upstream token %r is not github.com/<owner>/<repo>" % (tp, tok))
         for owner, name in ups:
             gh.append((tp, owner, name))
         lic_cell = cells[idx["Licence"]].replace("`", "")
@@ -412,10 +539,10 @@ def check_register(args, tree, conn, report, cited):
         if not ups:
             report(False, "%s names no github.com upstream, so its licence cannot be checked" % tp)
         else:
-            row_upstream[item] = "https://github.com/%s/%s" % (ups[0][0], ups[0][1].rstrip(".,);"))
+            row_upstream[item] = "https://github.com/%s/%s" % ups[0]
             # every upstream the row names is checked, not only the first (round-4 N15)
             for owner, name in ups:
-                repo = "%s/%s" % (owner, name.rstrip(".,);"))
+                repo = "%s/%s" % (owner, name)
                 if repo not in licences:
                     report(False, "%s no licence source names %s" % (tp, repo))
                 else:
@@ -431,54 +558,127 @@ def check_register(args, tree, conn, report, cited):
     for tp, ids in sorted(bound.items()):
         report(len(ids) == 1, "%s is bound by exactly one item (%s)" % (tp, ", ".join(ids)))
         report(tp in row_items, "%s is missing from the register although %s is bound to it" % (tp, ", ".join(ids)))
-    check_prose(args, tree, lines, idx, report, cited)
+    check_prose(args, tree, lines, rows, idx, report, cited)
     return (len(rows), gh, (int(pins) if pins and CANONICAL_COUNT.match(pins) else None),
             set(row_items.values()), row_upstream)
 
 
-def check_prose(args, tree, lines, idx, report, cited):
-    """Citations outside the Evidence cells: repository paths, bare file names and relative links."""
+def external_names(tree, lines, report):
+    cell = meta_field(lines, "External names")
+    names = set()
+    if cell is None:
+        return names
+    for tok in [t.strip() for t in cell.replace("`", "").split(";")]:
+        first = tok.split("/", 1)[0]
+        if not tok:
+            report(False, "'External names' has an empty item")
+        elif "/" not in tok:
+            report(False, "external name %s holds no '/' (only path-shaped tokens are declared)" % tok)
+        elif URL_SCHEME.match(tok) or first == "github.com":
+            report(False, "external name %s is a URL or a github.com path (those need no declaration)" % tok)
+        elif first in tree.tops:
+            report(False, "external name %s starts with a tracked top-level directory (cite it instead)" % tok)
+        elif first in (".", ".."):
+            report(False, "external name %s is a relative path (cite it instead)" % tok)
+        else:
+            names.add(tok)
+    return names
+
+
+def check_prose(args, tree, lines, rows, idx, report, cited):
+    """Citations outside the Evidence cells: every '/'-holding word, every link, every bare file name."""
     rel_register = os.path.relpath(args.register, args.repo)
+    reg_dir = posixpath.dirname(rel_register)
     inputs = {os.path.relpath(getattr(args, n), args.repo) for n in ("register", "manifest", "tsv", "db", "anchor")}
     inputs.add(os.path.relpath(os.path.abspath(__file__), args.repo))
-    tops = {f.split("/", 1)[0] for f in tree.files if "/" in f}
-    text = []
-    for line in lines:
-        if re.match(r"^\|\s*Licence sources\s*\|", line):
-            continue  # checked as licence sources
-        if re.match(r"^\|\s*TP-[0-9]+\s*\|", line):
-            cells = split_cells(line)
+    external = external_names(tree, lines, report)
+    kept = []
+    for i, line in enumerate(lines):
+        if re.match(r"^\|\s*(?:Licence sources|External names)\s*\|", line):
+            kept.append("")  # checked as licence sources / external names; the line count is kept
+            continue
+        if i in rows:
+            cells = list(rows[i])
             if len(cells) > idx["Evidence"]:
                 cells[idx["Evidence"]] = ""  # checked as evidence
             line = " | ".join(cells)
-        text.append(line)
-    text = "\n".join(text)
-    for link in LINK.findall(text):
-        if re.match(r"^[a-z][a-z0-9+.-]*:", link) or link.startswith("#"):
-            continue
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(rel_register), link.split("#", 1)[0]))
+        kept.append(line)
+    text = "\n".join(kept)
+    slugs = heading_slugs(lines)
+
+    def check_target(link, where):
+        if URL_SCHEME.match(link) or link.startswith("mailto:"):
+            return
+        if link.startswith("#"):
+            report(link[1:] in slugs, "link %s %s" % (link, "names a heading" if link[1:] in slugs
+                                                      else "names no heading of the register"))
+            return
+        target = posixpath.normpath(posixpath.join(reg_dir, link.split("#", 1)[0]))
         found = target in tree.fileset
         report(found, "link %s %s" % (link, ("resolves to " + target) if found else
-                                      "does not resolve to a tracked file"))
-    words = [w.rstrip(".:") for w in PROSE_SPLIT.split(text) if w]
+                                      "does not resolve to a tracked file (%s)" % where))
+
+    for m in LINK_START.finditer(text):
+        mm = LINK_INLINE.match(text, m.start())
+        line_no = text.count("\n", 0, m.start()) + 1
+        if mm is None:
+            report(False, "link at line %d is not a parsable markdown link: %r"
+                   % (line_no, text[m.start():m.start() + 40]))
+            continue
+        check_target(mm.group(1) if mm.group(1) is not None else mm.group(2), "line %d" % line_no)
+    labels = set()
+    for m in REF_DEF.finditer(text):
+        labels.add(" ".join(m.group(1).split()).casefold())
+        check_target(m.group(2) if m.group(2) is not None else m.group(3), "reference [%s]" % m.group(1))
+    for m in REF_USE.finditer(text):
+        label = " ".join((m.group(2) or m.group(1)).split()).casefold()
+        report(label in labels, "reference link label %r %s" % (label, "is defined" if label in labels
+                                                                 else "has no definition"))
+
+    words = [clean_word(w) for w in PROSE_SPLIT.split(text) if w]
     seen = set()
     for word in words:
-        if "/" not in word or word.split("/", 1)[0] not in tops or word in seen:
+        if "/" not in word or word in seen:
             continue
         seen.add(word)
+        first = word.split("/", 1)[0]
+        if not re.search(r"[A-Za-z0-9]", word) or URL_SCHEME.match(word) or word in external:
+            continue
+        if first == "github.com":
+            ok = PROSE_GITHUB.match(word) is not None
+            report(ok, "prose GitHub path %s %s" % (word, "is github.com/<owner>/<repo>" if ok
+                                                    else "is not github.com/<owner>/<repo>"))
+            continue
+        if first in (".", ".."):
+            target = posixpath.normpath(posixpath.join(reg_dir, word.split("#", 1)[0]))
+            ok = not target.startswith("..") and (target in tree.fileset or tree.is_dir(target))
+            report(ok, "prose relative path %s %s" % (word, ("resolves to " + target) if ok else
+                                                      "does not resolve to a tracked file or directory"))
+            continue
+        if first not in tree.tops:
+            report(False, "prose token %s is not a tracked path, a URL, github.com/<owner>/<repo> or a "
+                   "declared external name" % word)
+            continue
         if word.endswith("/"):
-            ok = all(seg not in ("", ".", "..") for seg in word[:-1].split("/")) and any(
-                f.startswith(word) for f in tree.files)
+            ok = all(seg not in ("", ".", "..") for seg in word[:-1].split("/")) and tree.is_dir(word)
             report(ok, "prose directory %s %s" % (word, "is tracked" if ok else "is not a tracked directory"))
             continue
-        if RANGE_SUFFIX.sub("", word) in inputs:
-            ok = RANGE_SUFFIX.sub("", word) in tree.fileset
+        bare = RANGE_SUFFIX.sub("", word)
+        if bare in inputs:
+            if bare != word:
+                report(False, "prose input %s is cited with a line range (an input file cannot be bound "
+                       "to a range)" % word)
+                continue
+            ok = word in tree.fileset
             report(ok, "prose input %s %s" % (word, "is tracked" if ok else "UNRESOLVED: not a tracked file"))
             continue
         units, why = tree.expand(word)
         report(bool(units), "prose citation %s%s" % (word, "" if units else " UNRESOLVED: " + why))
         for key, path, lo, hi in units:
             cited.setdefault(key, (path, lo, hi))
+    for name in sorted(external):
+        report(name in seen, "external name %s is %s" % (name, "used" if name in seen
+                                                         else "not used in the register"))
     dirs = {os.path.dirname(p) for p, _, _ in cited.values()}
     names = {os.path.basename(f) for f in tree.files if os.path.dirname(f) in dirs} - {SUMS}
     for word in sorted({RANGE_SUFFIX.sub("", w) for w in words if "/" not in w}):
@@ -574,9 +774,20 @@ def check_tsv(args, tree, conn, vocab, sentence, report, register_items, row_ups
                 want_up = row_upstream[row[item_col]]
                 report(got_up == want_up, "TSV row %d upstream_url %r == register row upstream %r for %s"
                        % (n, row[up_col], want_up, row[item_col]))
-        if up_col in row:
-            for owner, name in GH_TOKEN.findall(row[up_col]):
-                gh.append(("TSV row %d" % n, owner, re.sub(r"\.git$", "", name)))
+        # every GitHub URL in every column: parsed with a host boundary, probed online, bound offline
+        to_bind = []
+        for col in header:
+            v = row[col]
+            if "github" not in v.lower() and "://" not in v:
+                continue
+            m = TSV_URL.match(v)
+            if m is None or m.group(2) in (".", ".."):
+                report(False, "TSV row %d %s=%r is not an https://github.com/<owner>/<repo> URL" % (n, col, v))
+                continue
+            gh.append(("TSV row %d %s" % (n, col), m.group(1), m.group(2)))
+            if col != up_col:
+                to_bind.append((col, m.group(1), m.group(2)))
+        evidence_text = None
         if path_col in row and row[path_col] != EMPTY:
             units, why = tree.expand(row[path_col])
             ok = bool(units) and units[0][2] is None and len(units) == 1
@@ -585,9 +796,20 @@ def check_tsv(args, tree, conn, vocab, sentence, report, register_items, row_ups
                 why or "not one whole file named without a glob")))
             if ok:
                 cited.setdefault(units[0][0], (units[0][1], None, None))
+                evidence_text = read_bytes(tree.repo, units[0][1]).decode("utf-8", "replace")
             if ok and sum_col in row:
                 got = tree.content_sha(units[0][1], None, None)
                 report(row[sum_col] == got, "TSV row %d evidence sha256 matches the file" % n)
+        for col, owner, name in to_bind:
+            if evidence_text is None:
+                report(False, "TSV row %d %s github.com/%s/%s cannot be bound (no valid evidence file)"
+                       % (n, col, owner, name))
+                continue
+            pat = re.compile(r"(?<![A-Za-z0-9.-])github\.com/%s/%s(?![A-Za-z0-9_.-])" % (
+                re.escape(owner), re.escape(name)), re.I)
+            report(pat.search(evidence_text) is not None, "TSV row %d %s github.com/%s/%s is %s %s" % (
+                n, col, owner, name, "found in its evidence file" if pat.search(evidence_text)
+                else "not found in its evidence file", row[path_col]))
     return len(body) - 1
 
 
@@ -683,24 +905,29 @@ def main():
     except Blind as exc:
         print("VERDICT: BLIND (%s)" % shown(exc))
         return 2
+    probes = {}
+    for label, owner, name in gh:  # one probe per distinct repository, every label kept
+        probes.setdefault((owner.lower(), name.lower()), [owner, name, []])[2].append(label)
     timeouts = 0
-    if args.offline:
-        for tp, owner, name in gh:
-            print("skip    %s upstream github.com/%s/%s (offline)" % (tp, owner, name))
-    else:
-        for tp, owner, name in gh:
-            ok = repo_exists(owner, name, args.timeout)
-            if ok is None:
-                timeouts += 1
-                print("BLIND   %s upstream github.com/%s/%s TIMEOUT" % (tp, owner, name))
-            else:
-                report(ok, "%s upstream github.com/%s/%s %s" % (tp, owner, name, "EXISTS" if ok else "NOT-FOUND"))
-    summary = "%d register rows, %d TSV rows, %d failed checks" % (n_rows, n_tsv, len(bad))
+    for owner, name, labels in probes.values():
+        where = ", ".join(labels)
+        if args.offline:
+            print("skip    %s github.com/%s/%s (offline)" % (where, owner, name))
+            continue
+        ok = repo_exists(owner, name, args.timeout)
+        if ok is None:
+            timeouts += 1
+            print("BLIND   %s github.com/%s/%s TIMEOUT" % (where, owner, name))
+        else:
+            report(ok, "%s github.com/%s/%s %s" % (where, owner, name, "EXISTS" if ok else "NOT-FOUND"))
+    summary = "%d register rows, %d TSV rows, %d GitHub repositories, %d failed checks" % (
+        n_rows, n_tsv, len(probes), len(bad))
     if bad:
         print("VERDICT: FAIL (%s)" % summary)
         return 1
     if anchor_blind is not None:
-        print("VERDICT: BLIND (anchor unavailable: %s; every other check passed: %s)" % (anchor_blind, summary))
+        print("VERDICT: BLIND (anchor unavailable: %s; every other check passed%s: %s)" % (
+            anchor_blind, " (offline: upstream reachability NOT checked)" if args.offline else "", summary))
         return 2
     if timeouts:
         print("VERDICT: BLIND (%d upstream probes timed out; %s)" % (timeouts, summary))

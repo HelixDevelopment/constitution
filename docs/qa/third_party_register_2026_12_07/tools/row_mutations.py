@@ -11,6 +11,8 @@ Purpose
   as EQUIVALENT in EXPECT below with the reason; any other survivor fails the run.
 Usage
   row_mutations.py            (no arguments; the repository root is found from this file's path)
+  ROW_JUDGED_TEST=<file> runs another revision of the judged-row test (used for the round-5 RED: the
+  round-4 test against the RN mutants).
 Outputs
   the row and test sha256, one line per mutant, then the control's summary line and a RESULT line.
 Exit
@@ -32,7 +34,8 @@ for _v in ("GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_O
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 ROW = os.path.join(REPO, "scripts", "upstream_forks", "tests", "test_real_upstream_fork_register.sh")
-TEST = os.path.join(REPO, "scripts", "upstream_forks", "tests", "test_real_row_judged.sh")
+TEST = os.environ.get("ROW_JUDGED_TEST") or os.path.join(REPO, "scripts", "upstream_forks", "tests",
+                                                         "test_real_row_judged.sh")
 
 MUTANTS = [
     ("RM1_heading_always_present", "then heading=present; else heading=absent; fi",
@@ -48,17 +51,19 @@ MUTANTS = [
     ("RM10_missing_constitution_ignored", '[ -f "${ANCHOR_FILE}" ] || fail_row', 'true || fail_row'),
     ("RM11_skip_reason_dropped", '  echo "SKIP reason=${SKIP_CODE}"\n', '  echo "SKIP"\n'),
     ("RM12_fail_row_exits_0", 'echo "SUMMARY: 0 passed, 1 failed"; exit 1; }', 'echo "SUMMARY: 0 passed, 1 failed"; exit 0; }'),
+    # reviewer round-4 row mutants RN1-RN7 (r4_mutants.py ROWS), verbatim
+    ("RN1_heading_grep_unanchored", "grep -q '^### §11\\.4\\.305 —'", "grep -q '§11\\.4\\.305'"),
+    ("RN2_heading_grep_prefix", "grep -q '^### §11\\.4\\.305 —'", "grep -q '^### §11\\.4\\.30'"),
+    ("RN3_absent_branch_drops_every_other_check",
+     "   && printf '%s' \"${verdict}\" | grep -q 'every other check passed'; then", "   ; then"),
+    ("RN4_absent_branch_accepts_rc_ge_2", 'if [ "${rc}" -eq 2 ] && printf', 'if [ "${rc}" -ge 2 ] && printf'),
+    ("RN5_first_verdict_line", "grep '^VERDICT: ' | tail -1", "grep '^VERDICT: ' | head -1"),
+    ("RN6_fail_pattern_never_matches", "grep -c '^FAIL    ')", "grep -c '^FAIL: ')"),
+    ("RN7_checker_stderr_dropped", "--offline 2>&1); rc=$?", "--offline 2>/dev/null); rc=$?"),
 ]
-# survivors that are equivalent: another line of the row already forces the same outcome
-EXPECT = {
-    "RM5_blind_accepted_with_heading": "the same condition also requires a 'VERDICT: PASS-OFFLINE' line, which the "
-                                       "checker prints only with exit 3",
-    "RM7_fail_lines_ignored": "a FAIL line makes the checker exit 1, and both accepted outcomes require exit 3 or 2",
-    "RM8_controls_ignored": "a failed control makes the checker exit 2 with a 'control failed' verdict, which "
-                            "neither accepted outcome matches",
-    "RM10_missing_constitution_ignored": "without the file the checker's verdict is 'anchor file not found', which "
-                                         "the absent branch does not accept",
-}
+# survivors that are equivalent: another line of the row already forces the same outcome. Round 5 pins
+# every former equivalent (RM5, RM7, RM8, RM10) and RN1, RN3-RN7 with checker-double cases, so none is left.
+EXPECT = {}
 
 
 def run_test(row_copy, env):

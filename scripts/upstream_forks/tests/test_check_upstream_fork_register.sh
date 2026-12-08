@@ -49,12 +49,12 @@ F = ("**(F) Vocabularies.** Lifecycle state of a fork-register row: `forked` / `
      "`review-ref`. Contribution state, as read back: `open` / `merged` / `unreadable` (`unreadable` is never `merged`). "
      "Return trigger: `upstream-main-contains-fix` / `mainstream-release-contains-fix`. Return basis: "
      "`our-change-merged` / `fixed-upstream-differently`. Fork-register row fields, at minimum: dependency name, "
-     "upstream URL, contribution channel, tracked item id, upstream issue, pull-request, review or patch URL "
+     "upstream URL, fork URL, contribution channel, tracked item id, upstream issue, pull-request, review or patch URL "
      "(or `prepared`), lifecycle state, contribution state with its read-back time, return trigger, return basis, "
      "and the evidence path with its sha256 for clauses (B)(7) and (D)(3).")
 w("Constitution.md", "# Fixture constitution\n\n### §11.4.304 — previous anchor\n\ntext\n\n"
   "### §11.4.305 — fixture anchor\n\n**(A) Rule.** text\n\n" + F + "\n\n**(G) Next.** text\n\n### §11.4.306 — next\n")
-ev = "evidence line one\nevidence line two\nevidence line three\n"
+ev = "evidence line one\nfork https://github.com/example/one-fork\nevidence line three\n"
 tool = "#!/bin/sh\necho tool\n"
 note = "# note\n\nline\n"
 lic = ("2026-12-07T00:00:00Z\n"
@@ -70,9 +70,11 @@ w("docs/qa/fx/SHA256SUMS", h(ev) + "  ev.txt\n" + h(tool) + "  tools/t.sh\n" + h
   + h(prose) + "  prose.md\n")
 w("docs/findings/note.md", note)
 w("docs/third_party/register.md",
-  "# Register\n\n| Field | Value |\n| --- | --- |\n| Fork pins | 1 |\n| Licence sources | docs/qa/fx/licences.tsv |\n\n"
+  "# Register\n\n| Field | Value |\n| --- | --- |\n| Fork pins | 1 |\n| Licence sources | docs/qa/fx/licences.tsv |\n"
+  "| External names | cmd/main.go:12 |\n\n"
   "Prose cites `docs/qa/fx/prose.md` in the directory `docs/qa/fx/`; this file is "
-  "`docs/third_party/register.md` (see [the note](../findings/note.md)).\n\n"
+  "`docs/third_party/register.md` (see [the note](../findings/note.md)). Upstream file cmd/main.go:12 "
+  "is outside this repository; the TSV is `docs/dependencies/forks.tsv` ([top](#register)).\n\n"
   "| ID | Item | Reproduction | Investigation | Upstream | Evidence | Licence |\n|---|---|---|---|---|---|---|\n"
   "| TP-01 | FIX-1 | reproduced-live (surface host-only) | root-cause-unconfirmed | github.com/example/one | "
   "docs/qa/fx/ev.txt; docs/findings/note.md:1-2; docs/qa/fx/tools/t.sh | MIT |\n"
@@ -84,16 +86,16 @@ w("docs/third_party/register.sha256", "".join("%s  %s\n" % kv for kv in sorted([
     (h(lic), "docs/qa/fx/licences.tsv"), (h(prose), "docs/qa/fx/prose.md")], key=lambda kv: kv[1])))
 w("docs/dependencies/forks.tsv",
   "# fixture fork register\n"
-  "# field dependency = dependency name\n# field upstream_url = upstream URL\n"
+  "# field dependency = dependency name\n# field upstream_url = upstream URL\n# field fork_url = fork URL\n"
   "# field contribution_channel = contribution channel\n# field item_id = tracked item id\n"
   "# field upstream_ref = upstream issue, pull-request, review or patch URL (or `prepared`)\n"
   "# field lifecycle_state = lifecycle state\n# field contribution_state = contribution state\n"
   "# field contribution_state_readback_at = its read-back time\n# field return_trigger = return trigger\n"
   "# field return_basis = return basis\n# field evidence_path = the evidence path\n"
   "# field evidence_sha256 = its sha256 for clauses (B)(7) and (D)(3)\n"
-  "dependency\tupstream_url\tcontribution_channel\titem_id\tupstream_ref\tlifecycle_state\tcontribution_state\t"
+  "dependency\tupstream_url\tfork_url\tcontribution_channel\titem_id\tupstream_ref\tlifecycle_state\tcontribution_state\t"
   "contribution_state_readback_at\treturn_trigger\treturn_basis\tevidence_path\tevidence_sha256\n"
-  "one\thttps://github.com/example/one\tfork-pull-request\tFIX-1\tprepared\tforked\t-\t-\t"
+  "one\thttps://github.com/example/one\thttps://github.com/example/one-fork\tfork-pull-request\tFIX-1\tprepared\tforked\t-\t-\t"
   "upstream-main-contains-fix\t-\tdocs/qa/fx/ev.txt\t" + h(ev) + "\n")
 os.makedirs(os.path.join(g, "docs"), exist_ok=True)
 c = sqlite3.connect(os.path.join(g, "docs/items.db"))
@@ -426,6 +428,160 @@ expect "R4a an empty item in 'Licence sources'" 1 "${d}" "'Licence sources' has 
 d=$(mutant r4_prose_cites_sums "$(sub "${R}" "'Prose cites'" "'Prose lists \`docs/qa/fx/SHA256SUMS\`. Prose cites'")")
 regen "${d}"
 expect "R4b a SHA256SUMS cited in prose is hashed, not checked against itself (golden-FALSE)" 3 "${d}"
+
+# ---- round 5 (structural): every table line, link, path and GitHub URL is recognised or refused ------------
+# A: a fabricated register row must never be skipped (reviewer round-4 P1-P3 plus the shapes of the same class)
+FABROW="| FAB-9 | UNSET | UNSET | github.com/zz-fab/zz-fabricated | docs/findings/note.md | GPL-3.0 |"
+d=$(mutant p1_row_id_suffix "$(sub "${R}" "'| TP-03 |'" "'| TP-10a ${FABROW}\n| TP-03 |'")")
+expect "P1 a row with id 'TP-10a' is refused, never skipped" 1 "${d}" "is not a header, separator or recognised TP row"
+d=$(mutant p2_row_id_bold "$(sub "${R}" "'| TP-03 |'" "'| **TP-10** ${FABROW}\n| TP-03 |'")")
+expect "P2 a row with id '**TP-10**' is refused" 1 "${d}" "is not a header, separator or recognised TP row"
+d=$(mutant p3_row_id_nbhyphen "$(sub "${R}" "'| TP-03 |'" "'| TP‑10 ${FABROW}\n| TP-03 |'")")
+expect "P3 a row with id 'TP' U+2011 '10' is refused" 1 "${d}" "is not a header, separator or recognised TP row"
+d=$(mutant a_row_no_pipe "$(sub "${R}" "'docs/findings/note.md | MIT |\n'" "'docs/findings/note.md | MIT |\nTP-10 ${FABROW}\n'")")
+expect "A a table continuation line without a leading pipe is refused" 1 "${d}" "is not a header, separator or recognised TP row"
+d=$(mutant a_row_after_blank "$(sub "${R}" "'docs/findings/note.md | MIT |\n'" "'docs/findings/note.md | MIT |\n\n| TP-10 ${FABROW}\n'")")
+expect "A a TP row after the table's end is refused" 1 "${d}" "outside the register table"
+d=$(mutant a_row_in_meta "$(sub "${R}" "'| Fork pins | 1 |'" "'| Fork pins | 1 |\n| TP-10 | x |'")")
+expect "A a TP row inside another table is refused" 1 "${d}" "outside the register table"
+d=$(mutant a_html_row "$(sub "${R}" "'Prose cites'" "'<table><tr><td>TP-10</td></tr></table>\n\nProse cites'")")
+expect "A HTML table markup is refused (not parsed)" 1 "${d}" "holds HTML markup"
+d=$(mutant a_zero_width "$(sub "${R}" "'Prose cites'" "'Prose​ cites'")")
+expect "A an invisible character in the register is refused" 1 "${d}" "look-alike or invisible character U+200B"
+d=$(mutant a_slash_lookalike "$(sub "${R}" "'Prose cites'" "'See docs∕qa∕zz.txt. Prose cites'")")
+expect "A a look-alike slash in the register is refused" 1 "${d}" "look-alike or invisible character U+2215"
+# D and K: prose shapes (reviewer round-4 P4-P9)
+d=$(mutant p4_bold_path "$(sub "${R}" "'Prose cites'" "'The log is **docs/qa/zz/fab4.txt**. Prose cites'")")
+expect "P4 a fabricated path in bold" 1 "${d}" "prose citation docs/qa/zz/fab4.txt UNRESOLVED"
+d=$(mutant p5_dot_slash "$(sub "${R}" "'Prose cites'" "'The log is ./docs/qa/fx/zz_fab5.txt here. Prose cites'")")
+expect "P5 a fabricated './' path" 1 "${d}" "does not resolve to a tracked file or directory"
+d=$(mutant p6_untracked_top "$(sub "${R}" "'Prose cites'" "'The log is zzevidence/third_party/zz_fab6.txt here. Prose cites'")")
+expect "P6 a path under an untracked top-level directory" 1 "${d}" "is not a tracked path, a URL"
+d=$(mutant p6b_owner_name "$(sub "${R}" "'Prose cites'" "'Upstream zz-fab/undeclared is named. Prose cites'")")
+expect "P6b an undeclared owner/name token" 1 "${d}" "is not a tracked path, a URL"
+d=$(mutant p7_input_range "$(sub "${R}" "'Prose cites'" "'The pin is at docs/dependencies/forks.tsv:900-999 here. Prose cites'")")
+expect "P7 the TSV (an input) cited with a line range" 1 "${d}" "cannot be bound to a range"
+d=$(mutant p7b_self_range "$(sub "${R}" "'Prose cites'" "'See docs/third_party/register.md:1-2 for it. Prose cites'")")
+expect "P7b the register itself cited with a line range" 1 "${d}" "cannot be bound to a range"
+d=$(mutant p8_refdef_missing "$(sub "${R}" "'Prose cites'" "'See [the log][zzlog].\n\n[zzlog]: ../qa/zz_fab8.md\n\nProse cites'")")
+expect "P8 a reference-style link to a missing file" 1 "${d}" "link ../qa/zz_fab8.md does not resolve"
+d=$(mutant p8b_ref_undefined "$(sub "${R}" "'Prose cites'" "'See [the log][zznolabel]. Prose cites'")")
+expect "P8b a reference link whose label is not defined" 1 "${d}" "has no definition"
+d=$(mutant p9_titled_link "$(sub "${R}" "'Prose cites'" "'See [the log](../qa/zz_fab9.md \"run log\"). Prose cites'")")
+expect "P9 an inline link with a title to a missing file" 1 "${d}" "link ../qa/zz_fab9.md does not resolve"
+d=$(mutant p9b_unparsed_link "$(sub "${R}" "'Prose cites'" "'See [the log](../qa/zz fab.md). Prose cites'")")
+expect "P9b a link that is not parsable" 1 "${d}" "is not a parsable markdown link"
+d=$(mutant p9c_fragment "$(sub "${R}" "'([top](#register))'" "'([top](#zz-no-such-heading))'")")
+expect "P9c a fragment link to no heading" 1 "${d}" "names no heading of the register"
+d=$(mutant e_extname_unused "$(sub "${R}" "'| External names | cmd/main.go:12 |'" "'| External names | cmd/main.go:12; zz/unused |'")")
+expect "an External names entry used nowhere" 1 "${d}" "external name zz/unused is not used"
+d=$(mutant e_extname_tracked "$(sub "${R}" "'| External names | cmd/main.go:12 |'" "'| External names | cmd/main.go:12; docs/qa/zz/fab.txt |'")$(sub "${R}" "'Prose cites'" "'See docs/qa/zz/fab.txt. Prose cites'")")
+expect "an External names entry under a tracked top-level directory" 1 "${d}" "starts with a tracked top-level directory"
+# G: GitHub URLs parsed with a host boundary (reviewer round-4 P10)
+d=$(mutant p10_evil_host "$(sub "${R}" "'| github.com/example/one | docs/findings/note.md |'" "'| evil-github.com/example/one | docs/findings/note.md |'")")
+expect "P10 an Upstream on evil-github.com is not github.com" 1 "${d}" "Upstream token 'evil-github.com/example/one' is not github.com/<owner>/<repo>"
+d=$(mutant p10b_suffix_host "$(sub "${R}" "'| github.com/example/one | docs/findings/note.md |'" "'| github.com.zz.io/example/one | docs/findings/note.md |'")")
+expect "P10b an Upstream on github.com.zz.io is not github.com" 1 "${d}" "is not github.com/<owner>/<repo>"
+d=$(mutant p10c_extra_path "$(sub "${R}" "'| github.com/example/one | docs/findings/note.md |'" "'| github.com/example/one/zz | docs/findings/note.md |'")")
+expect "P10c an Upstream with an extra path segment" 1 "${d}" "is not github.com/<owner>/<repo>"
+# C: every GitHub URL in every TSV column is bound offline and probed online (reviewer round-4 P12)
+d=$(mutant p12_fork_fab "$(sub "${T}" "'https://github.com/example/one-fork'" "'https://github.com/zz-fab/one-fork'")")
+expect "P12 a fabricated TSV fork_url is not in its evidence file (offline)" 1 "${d}" "fork_url github.com/zz-fab/one-fork is not found in its evidence file"
+d=$(mutant p12b_fork_evil "$(sub "${T}" "'https://github.com/example/one-fork'" "'https://evil-github.com/example/one-fork'")")
+expect "P12b a TSV fork_url on another host" 1 "${d}" "is not an https://github.com/<owner>/<repo> URL"
+d=$(mutant p12c_fork_noevidence "$(sub "${T}" "'\tdocs/qa/fx/ev.txt\t'" "'\t-\t'")")
+expect "P12c a TSV fork_url with no evidence file cannot be bound" 1 "${d}" "fork_url github.com/example/one-fork cannot be bound"
+# K: SHA256SUMS names are compared as sha256sum -c reads them (reviewer round-4 P13)
+d=$(mutant p13_sums_dotdot "open('docs/qa/fx/ev.txt','a').write('tampered\n');$(sub "'docs/qa/fx/SHA256SUMS'" "'  ev.txt\n'" "'  zz/../ev.txt\n'")")
+regen "${d}"
+expect "P13 a SHA256SUMS name 'zz/../ev.txt' does not list ev.txt" 1 "${d}" "docs/qa/fx/ev.txt is not listed by docs/qa/fx/SHA256SUMS"
+d=$(mutant k_offline_blind_wording "$(sub "'Constitution.md'" "'### §11.4.305 —'" "'### §11.4.399 —'")")
+expect "K offline anchor-absent BLIND says upstream reachability was not checked" 2 "${d}" "every other check passed (offline: upstream reachability NOT checked)"
+# B: one case per reviewer round-4 code mutant CM1-CM15 (CM8 and CM9 were caught in round 4)
+d=$(mutant cm1_glob_range "$(sub "${R}" "'docs/qa/fx/*.txt'" "'docs/qa/fx/*.txt:1-2'")")
+expect "CM1 an Evidence glob with a line range" 1 "${d}" "a glob cannot carry a line range"
+d=$(mutant cm2_prose_two_ranges "$(sub "${R}" "'Prose cites'" "'Prose names docs/findings/note.md:1-2 and docs/findings/note.md:1-99. Prose cites'")")
+expect "CM2 a second prose citation of a file with another range" 1 "${d}" "prose citation docs/findings/note.md:1-99 UNRESOLVED"
+d=$(mutant cm3_sums_basename "open('docs/qa/fx/tools/ev.txt','w').write('other\n');import hashlib;open('docs/qa/fx/SHA256SUMS','a').write(hashlib.sha256(b'other\n').hexdigest()+'  tools/ev.txt\n')")
+expect "CM3 golden-FALSE: a SHA256SUMS line for tools/ev.txt does not list ev.txt" 3 "${d}" "VERDICT: PASS-OFFLINE"
+d=$(mutant cm4_range_only_sums "open('docs/qa/fx/prose.md','a').write('appended after the cited range\n');$(sub "${R}" "'\`docs/qa/fx/prose.md\`'" "'\`docs/qa/fx/prose.md:1-1\`'")")
+regen "${d}"
+expect "CM4 a file cited only with a range is still checked against its SHA256SUMS" 1 "${d}" "docs/qa/fx/prose.md sha256 differs from docs/qa/fx/SHA256SUMS"
+d=$(mutant cm5_tp_row_prose "$(sub "${R}" "'| github.com/example/one | docs/findings/note.md | MIT |'" "'| github.com/example/one | docs/findings/note.md | MIT (see docs/qa/zz/fab5.txt) |'")")
+expect "CM5 a fabricated path in a TP row cell outside Evidence" 1 "${d}" "prose citation docs/qa/zz/fab5.txt UNRESOLVED"
+d=$(mutant cm6_dup_column "s=open('docs/third_party/register.md').read();s=s.replace('| Evidence | Licence |\n|---|---|---|---|---|---|---|','| Evidence | Licence | Item |\n|---|---|---|---|---|---|---|---|');s=s.replace(' | MIT |\n',' | MIT | x |\n').replace('NOASSERTION) |\n','NOASSERTION) | x |\n');open('docs/third_party/register.md','w').write(s)")
+expect "CM6 a duplicate register column" 1 "${d}" "register header columns are unique"
+d=$(mutant cm7_link_fragment "$(sub "${R}" "'(../findings/note.md)'" "'(../findings/zz_fab7.md#sec)'")")
+expect "CM7 a link with a fragment to no tracked file" 1 "${d}" "link ../findings/zz_fab7.md#sec does not resolve"
+d=$(mutant cm10_prose_range "$(sub "${R}" "'Prose cites'" "'Prose names docs/findings/note.md:1-99. Prose cites'")")
+expect "CM10 a prose citation with a range beyond the file" 1 "${d}" "beyond the file"
+# round-5 mutation-run survivors, adopted (checker_mutations.py: CM2_prose_dedupe_ignores_range,
+# R5_separator_unchecked, R5_tp_folding_off, R5_prose_github_strictness_off)
+d=$(mutant cm2c_prose_whole_then_range "$(sub "${R}" "'Prose cites'" "'Prose names docs/findings/note.md and docs/findings/note.md:1-99. Prose cites'")")
+expect "CM2c a whole-file prose citation does not hide a later range citation of the same file" 1 "${d}" "prose citation docs/findings/note.md:1-99 UNRESOLVED"
+d=$(mutant r5_separator_short "$(sub "${R}" "'|---|---|---|---|---|---|---|'" "'|---|---|---|---|---|---|'")")
+expect "R5 a register separator with fewer cells than the header" 1 "${d}" "FAIL    register table separator line"
+d=$(mutant r5_separator_not_dashes "$(sub "${R}" "'|---|---|---|---|---|---|---|'" "'|---|---|---|xx|---|---|---|'")")
+expect "R5 a register separator line that is not a separator" 1 "${d}" "FAIL    register table separator line"
+d=$(mutant r5_fullwidth_tp_row "$(sub "${R}" "'docs/findings/note.md | MIT |\n'" "'docs/findings/note.md | MIT |\n\n| ＴＰ-10 ${FABROW}\n'")")
+expect "R5 a fullwidth 'TP-10' row after the table is refused (NFKC folding)" 1 "${d}" "outside the register table"
+d=$(mutant r5_mathbold_tp_row "$(sub "${R}" "'docs/findings/note.md | MIT |\n'" "'docs/findings/note.md | MIT |\n\n| 𝐓𝐏-10 ${FABROW}\n'")")
+expect "R5 a mathematical-bold 'TP-10' row after the table is refused (NFKC folding)" 1 "${d}" "outside the register table"
+d=$(mutant r5_prose_github_owner_only "$(sub "${R}" "'Prose cites'" "'Prose names github.com/zz-fab. Prose cites'")")
+expect "R5 a prose github.com path with no repository" 1 "${d}" "prose GitHub path github.com/zz-fab is not github.com/<owner>/<repo>"
+d=$(mutant r5_prose_github_deep "$(sub "${R}" "'Prose cites'" "'Prose names github.com/zz-fab/zz-repo/blob. Prose cites'")")
+expect "R5 a prose github.com path with an extra segment" 1 "${d}" "prose GitHub path github.com/zz-fab/zz-repo/blob is not github.com/<owner>/<repo>"
+d=$(mutant cm11_tsv_range "$(sub "${T}" "'\tdocs/qa/fx/ev.txt\t'" "'\tdocs/qa/fx/ev.txt:1-2\t'")")
+expect "CM11 a TSV evidence path with a line range" 1 "${d}" "TSV row 1 evidence docs/qa/fx/ev.txt:1-2 UNRESOLVED"
+d=$(mutant cm14_prose_input_untracked "pass")
+git -C "${d}" rm -q --cached docs/dependencies/forks.tsv || exit 2
+expect "CM14 a prose-cited input that is not tracked" 1 "${d}" "prose input docs/dependencies/forks.tsv UNRESOLVED"
+# online mode (CM12, CM13, CM15, finding C): a git double answers ls-remote, never the network.
+# Gate-logic only (section 11.4.289(C)(2)): it proves the decision logic, not any network behaviour.
+REAL_GIT=$(command -v git) || exit 2
+SB="${W:?}/stub_bin"; mkdir -p "${SB}" || exit 2
+cat > "${SB}/git" <<'STUB'
+#!/usr/bin/env bash
+# git double: logs every ls-remote URL; answers from patterns; everything else goes to the real git
+if [ "${1:-}" = "ls-remote" ]; then
+  url="${@: -1}"
+  printf '%s\n' "${url}" >> "${STUB_LOG:?}"
+  if [ -n "${STUB_SLOW_RE:-}" ] && printf '%s' "${url}" | grep -Eq -- "${STUB_SLOW_RE}"; then exec sleep 8; fi
+  if printf '%s' "${url}" | grep -Eq -- "${STUB_FAIL_RE:-zz-fab}"; then echo "fatal: not found" >&2; exit 128; fi
+  if [ -n "${STUB_EMPTY_RE:-}" ] && printf '%s' "${url}" | grep -Eq -- "${STUB_EMPTY_RE}"; then exit 0; fi
+  printf '0123456789abcdef0123456789abcdef01234567\trefs/heads/main\n'; exit 0
+fi
+exec "${REAL_GIT:?}" "$@"
+STUB
+chmod +x "${SB}/git" || exit 2
+expect_online() { # expect_online <name> <want-exit> <dir> <needle> <space-separated log needles> [VAR=value ...]
+  local name="$1" want="$2" dir="$3" needle="$4" logs="$5"; shift 5
+  : > "${W:?}/stub.log"
+  env "$@" PATH="${SB}:${PATH}" REAL_GIT="${REAL_GIT}" STUB_LOG="${W:?}/stub.log" python3 -I "${CHECKER}" --repo "${dir}" \
+    --register docs/third_party/register.md --tsv docs/dependencies/forks.tsv --db docs/items.db --timeout 2 \
+    > "${W:?}/out.txt" 2>&1
+  local rc=$? missing="" l
+  for l in ${logs}; do grep -qxF -- "https://${l}" "${W:?}/stub.log" || missing="${missing} ${l}"; done
+  if [ "${rc}" -eq "${want}" ] && [ -z "${missing}" ] && grep -v '^ok      ' "${W:?}/out.txt" | grep -qF -- "${needle}"; then
+    echo "ok      ${name} (exit ${rc})"; pass=$((pass + 1))
+  else
+    echo "FAIL    ${name} (exit ${rc}, want ${want}, needle '${needle}', not probed:${missing:- none})"
+    sed 's/^/        | /' "${W:?}/out.txt"; fail=$((fail + 1))
+  fi
+}
+ALLPROBES="github.com/git/git github.com/git/zz-fabricated-needle-q9 github.com/example/one github.com/example/two github.com/example/one-fork"
+expect_online "CM12 online golden probes every GitHub URL and gives PASS (exit 0)" 0 "${G}" "VERDICT: PASS (" "${ALLPROBES}"
+expect_online "CM13 an online probe that times out gives BLIND" 2 "${G}" "upstream probes timed out" "github.com/example/two" STUB_SLOW_RE='example/two$'
+expect_online "CM15 an empty ls-remote answer reads as NOT-FOUND" 1 "${G}" "github.com/example/two NOT-FOUND" "github.com/example/two" STUB_EMPTY_RE='example/two$'
+d=$(mutant c_fork_online "$(sub "${T}" "'https://github.com/example/one-fork'" "'https://github.com/zz-fab/one-fork'")$(sub "'docs/qa/fx/ev.txt'" "'example/one-fork'" "'zz-fab/one-fork'")")
+regen "${d}"
+expect_online "C a fabricated TSV fork_url is probed online and fails" 1 "${d}" "github.com/zz-fab/one-fork NOT-FOUND" "github.com/zz-fab/one-fork"
+expect_online "online: a failed repo-positive control gives BLIND" 2 "${G}" "CONTROL repo-positive" "github.com/git/git" STUB_FAIL_RE='git/git$|zz-fab'
+d=$(mutant online_anchor_absent "$(sub "'Constitution.md'" "'### §11.4.305 —'" "'### §11.4.399 —'")")
+expect_online "online anchor-absent BLIND does not claim an offline limit" 2 "${d}" "anchor unavailable" "github.com/example/one"
+if grep -q 'offline: upstream reachability NOT checked' "${W:?}/out.txt"; then
+  echo "FAIL    online anchor-absent BLIND carries the offline wording"; fail=$((fail + 1))
+else echo "ok      online anchor-absent BLIND carries no offline wording"; pass=$((pass + 1)); fi
 
 echo "SUMMARY: ${pass} passed, ${fail} failed"
 [ "${fail}" -eq 0 ]

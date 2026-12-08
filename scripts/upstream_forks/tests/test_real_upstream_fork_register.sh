@@ -56,7 +56,7 @@ controls_ok=$(printf '%s\n' "${out}" | grep -c '^CONTROL .* ok$')
 
 if [ "${heading}" = present ]; then
   if [ "${rc}" -eq 3 ] && printf '%s' "${verdict}" | grep -q '^VERDICT: PASS-OFFLINE '; then
-    echo "ok      real register: PASS-OFFLINE with the section 11.4.305 anchor present"
+    echo "ok      real register: PASS-OFFLINE with the section 11.4.305 anchor present (upstream reachability not checked)"
     echo "SUMMARY: 1 passed, 0 failed"
     exit 0
   fi
@@ -68,7 +68,7 @@ if [ "${rc}" -eq 2 ] && printf '%s' "${verdict}" | grep -q 'anchor unavailable: 
     *" ${SKIP_CODE} "*) ;;
     *) fail_row "skip code ${SKIP_CODE} is not in the closed section 11.4.69 set" ;;
   esac
-  echo "ok      real register: every check passed except the absent section 11.4.305 anchor"
+  echo "ok      real register: every offline check passed except the absent section 11.4.305 anchor (upstream reachability not checked)"
   echo "SKIP reason=${SKIP_CODE}"
   exit 77
 fi

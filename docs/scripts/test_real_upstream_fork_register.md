@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T14:00:00Z |
+| Last modified | 2026-12-08T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -41,7 +41,8 @@ checker's words.
 - Heading absent: the checker must exit 2 with no failed check, at least four controls ok and the verdict
   `anchor unavailable: section 11.4.305 is not in ... every other check passed`. The row checks its code
   against the closed §11.4.69 set, prints `SKIP reason=artifact_not_yet_built` as its last line and exits
-  77; the runner judges it SKIP with that reason.
+  77; the runner judges it SKIP with that reason. The row's own `ok` line says that upstream
+  reachability was not checked (the row always runs `--offline`).
 
 Anything else prints `SUMMARY: 0 passed, 1 failed` and exits 1: a failed check, a failed control, any
 other BLIND, a PASS-OFFLINE while the heading is absent, or a missing `Constitution.md`.

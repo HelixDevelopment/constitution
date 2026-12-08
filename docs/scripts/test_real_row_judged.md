@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T14:00:00Z |
+| Last modified | 2026-12-08T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,6 +46,19 @@ bash scripts/upstream_forks/tests/test_real_row_judged.sh
 | `Constitution.md` missing | 1 | FAIL |
 | heading present, clause (F) renamed | 1 | FAIL |
 | a tracked file equal to the path-negative needle | 1 | FAIL |
+| `Constitution.md` mentions 11.4.305 but has no heading | 77 | SKIP `artifact_not_yet_built` |
+| double: heading absent, anchor BLIND without "every other check passed" | 1 | FAIL |
+| double: heading absent, exit 3 with the anchor-absent verdict | 1 | FAIL |
+| double: PASS-OFFLINE first and FAIL last | 1 | FAIL |
+| double: a `FAIL    ` line with PASS-OFFLINE | 1 | FAIL |
+| double: the `FAIL    ` line on stderr only | 1 | FAIL |
+| double: exit 2 with a PASS-OFFLINE verdict | 1 | FAIL |
+| double: only 3 controls ok | 1 | FAIL |
+| double: `Constitution.md` missing with the anchor-absent verdict | 1 | FAIL |
+
+A "double" case replaces the checker in the fixture with a fixed script that prints given lines and
+exits with a given code (gate-logic only, §11.4.289(C)(2)); these cases pin the row's own defensive
+layers, which the real checker never exercises (reviewer round 4, RN1 and RN3-RN7; RM5, RM7, RM8, RM10).
 
 ## Exit codes
 

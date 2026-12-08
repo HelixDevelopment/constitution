@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 9 |
 | Created | 2026-10-23 |
-| Last modified | 2026-12-08T06:50:48Z |
+| Last modified | 2026-11-17T03:25:18Z |
 | Status | active |
 | Status summary | Symptom, cause, action, and the command that shows which it is. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |
@@ -211,10 +211,7 @@ the index is fine; nothing is broken about the semantic search itself.
 
 **What this means.** It is benign-but-noisy behaviour in the upstream plugin, not a fault in this repository,
 in ory/lumen's CLI, or in the index. The fix belongs upstream (the stdio server should exit 0 on EOF and
-reserve non-zero for real errors) — tracked as item CON-2004 (row TP-03 of
-[the upstream fork register](../third_party/upstream_fork_register.md)), with the reproduction above as its
-evidence. The item's states are `reproduced-live` and `root-cause-unconfirmed`: the go-sdk line that returns
-the EOF error has not been read yet.
+reserve non-zero for real errors) — tracked as a follow-up item, with the reproduction above as its evidence.
 
 **Silencing options (operator choice, one line each):**
 - Keep the capability and accept the benign warning: leave `"lumen@claude-plugins-official": true`.
