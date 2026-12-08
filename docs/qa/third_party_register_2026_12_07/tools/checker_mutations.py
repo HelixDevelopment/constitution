@@ -35,14 +35,47 @@ SRC = os.path.join(REPO, "scripts", "upstream_forks", "check_upstream_fork_regis
 TEST = os.path.join(REPO, "scripts", "upstream_forks", "tests", "test_check_upstream_fork_register.sh")
 
 MUTANTS = [
-    ("bare_name_accepted", '    if "/" not in path:', "    if False:"),
+    # round-2 reviewer code mutants C1-C12, re-expressed on the round-3 checker
+    ("C1_shared_item", "report(item not in seen_item,", "report(True,"),
+    ("C2_duplicate_tp", "report(tp not in seen_tp,", "report(True,"),
+    ("C3_glob_always_true", "            if not hits:", "            if False:"),
+    ("C4_tsv_item_in_db", "report(hit is not None,", "report(True,"),
+    ("C5_field_line_header", 'report(col in header, "TSV field line', 'report(True, "TSV field line'),
+    ("C6_lifecycle_dash", "ok = v in members or (v == EMPTY and col != life_col)", "ok = v in members or v == EMPTY"),
+    ("C7_path_negative_blinded",
+     '("path-negative", bool(tree.expand("docs/findings/zz-fabricated-needle-q9.md")[0]), False)',
+     '("path-negative", False, False)'),
+    ("C8_db_negative_blinded", '("db-negative", fab is not None, False)', '("db-negative", False, False)'),
+    ("C9_tsv_duplicate_column", 'report(len(set(header)) == len(header), "TSV header', 'report(True, "TSV header'),
+    ("C10_cell_count", "        if len(cells) != len(cols):", "        if False:"),
+    ("C11_investigation_unchecked", "report(got_i == i_state,", "report(True,"),
+    ("C12_reproduction_unchecked", "report(got_r == want_r,", "report(True,"),
+    # round-3 classes
+    ("manifest_hash_unchecked", "report(got == entries[key],", "report(True,"),
+    ("manifest_missing_entry_ignored", "        if key not in entries:\n            report(False,",
+     "        if key not in entries:\n            report(True,"),
+    ("manifest_stale_ignored", "    for key in sorted(set(entries) - set(cited)):", "    for key in []:"),
+    ("manifest_duplicate_ignored", "        if parts[1] in entries:", "        if False:"),
+    ("ancestor_sums_unchecked", "and parts[0] != whole:", "and False:"),
+    ("binding_unchecked", "report(binds == [tp],", "report(True,"),
+    ("unbound_item_accepted", "            if not binds:\n                report(False,",
+     "            if not binds:\n                report(True,"),
+    ("deleted_row_accepted", "report(tp in row_items,", "report(True,"),
+    ("licence_unchecked", "report(got_lic == licences[repo],", "report(True,"),
+    ("fork_pin_count_unchecked", "report(pins == n_tsv,", "report(True,"),
+    ("tsv_item_not_in_register", "report(row[item_col] in register_items,", "report(True,"),
+    ("reversed_range_accepted", "            if a > b:", "            if False:"),
+    ("dotdot_accepted", 'if any(s in ("", ".", "..") for s in segs):', "if False:"),
+    ("token_grammar_unchecked", "        if m is None:  # refuses", "        if False and m is None:  # refuses"),
+    ("second_header_accepted", "report(len(headers) == 1,", "report(True,"),
+    ("anchor_blind_as_pass", "    if anchor_blind is not None:", "    if False:"),
+    # round-2 mutants kept
+    ("bare_name_accepted", "        if len(segs) < 2:", "        if False:"),
     ("security_private_unchecked", '            if v == "security-private":', "            if False:"),
     ("offline_reported_as_pass", "        return 3\n    print(\"VERDICT: PASS (%s)\" % summary)",
      "        return 0\n    print(\"VERDICT: PASS (%s)\" % summary)"),
-    ("db_state_unchecked", '                report(got == (val or ""),', "                report(True,"),
     ("unmapped_words_ignored", '    report(not left, "every', '    report(True, "every'),
     ("vocab_second_group_dropped", "        while more is not None:", "        while False:"),
-    ("sha256sums_unchecked", "                if parts[0] != sha256_of(full):", "                if False:"),
 ]
 
 

@@ -1,15 +1,16 @@
-# Evidence: third-party upstream fork register (CON-689, rounds 1 and 2)
+# Evidence: third-party upstream fork register (CON-2012, rounds 1 to 3)
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T05:53:45Z |
+| Last modified | 2026-12-08T07:25:00Z |
 | Status | active |
 
 ## Table of contents
 
 - [What this directory holds](#what-this-directory-holds)
+- [Item numbers](#item-numbers)
 - [How each file was made](#how-each-file-was-made)
 - [Files](#files)
 - [Integrity](#integrity)
@@ -19,16 +20,24 @@
 
 The captured outputs behind every claim of the candidate register
 [`docs/third_party/upstream_fork_register.md`](../../third_party/upstream_fork_register.md) (rows TP-01 to
-TP-09, items CON-679 to CON-687), the round-1 RED of the reviewer's fabricated-row check, and the round-2
-GREEN runs of `scripts/upstream_forks/check_upstream_fork_register.py` and its test. Every upstream read
-was read-only (`gh api`, `git ls-remote`, `npm view`); no fork, issue, pull request or comment was created
-on any platform. The account that ran `gh` appears only as `<viewer>`.
+TP-09, items CON-2002 to CON-2010), the round-1 RED of the reviewer's fabricated-row check, the round-2
+runs, and the round-3 RED, GREEN and mutation runs of `scripts/upstream_forks/check_upstream_fork_register.py`
+and its tests. Every upstream read was read-only (`gh api`, `git ls-remote`, `npm view`); no fork, issue,
+pull request or comment was created on any platform. The account that ran `gh` appears only as `<viewer>`.
+
+## Item numbers
+
+Round 3 re-minted the items of this work from CON-679..CON-694 to CON-2002..CON-2017 (floor CON-2001; the
+mapping table and the reason are in section 8 of the register). Files written before the re-mint
+(`commands.txt`, `runs/`, and the round-1 captures) keep the old numbers; they are history and are not
+edited. Read them with the register's table.
 
 ## How each file was made
 
-[`commands.txt`](commands.txt) holds, for each file, the shell command that last wrote it, recovered from
-the producing session's transcript and redacted (viewer login, home directory, worktree and scratch
-paths). The scripts under [`tools/`](tools/) are the probes those commands ran.
+[`commands.txt`](commands.txt) holds, for each round-1 file, the shell command that last wrote it,
+recovered from the producing session's transcript and redacted (viewer login, home directory, worktree and
+scratch paths). The scripts under [`tools/`](tools/) are the probes those commands ran. Each file in
+`runs_round3/` starts with the command that wrote it, except the copies noted in the table.
 
 ## Files
 
@@ -36,7 +45,7 @@ paths). The scripts under [`tools/`](tools/) are the probes those commands ran.
 | --- | --- |
 | `started_at.txt` | start time of the round-1 investigation |
 | `checker_red_old_register_reviewer_check.txt` | RED: the reviewer's check run on the round-1 register (VERDICT FAIL, 6 unresolved tokens) |
-| `checker_test_mutations.txt` | paired mutation run: each of 7 checker mutants caught by the test, unmutated test 21/21 |
+| `checker_test_mutations.txt` | round-3 paired mutation run of `tools/checker_mutations.py`: all 33 checker mutants caught by the test, unmutated test 52/52 |
 | `cloudflare_docs_probe.txt`, `cloudflare_docs_probe_rerun.txt` | HTTP status of the Cloudflare docs MCP endpoints (TP-06) |
 | `opencode_cloudflare_docs_entry.txt`, `opencode_mcp_list.txt`, `opencode_upstream.txt` | opencode configuration entry (keys only), MCP list from an empty directory, installed and latest release (TP-06) |
 | `codegraph_patch_probe_1.6.4.txt`, `codegraph_patch_probe_1.6.7.txt`, `codegraph_anchor_counts.txt` | per-patch applicability of the runner patches on CodeGraph 1.6.4 and 1.6.7 (TP-05) |
@@ -51,15 +60,29 @@ paths). The scripts under [`tools/`](tools/) are the probes those commands ran.
 | `kimi_code_upstream.txt` | Kimi CLI and Kimi Code repository state (TP-09) |
 | `npm_package_meta.txt` | npm version, licence and repository of four packages (TP-04, TP-07) |
 | `upstream_licences.tsv` | licences read from each upstream's LICENSE file |
-| `commands.txt` | the producing command of each file (see above) |
-| `runs/` | round-2 outputs: the checker against two anchor versions (`anchors_used.txt` names them), offline and without the anchor (BLIND), its test, the reviewer's check, the binary-export account scan, and the outputs of three repository gates (account names: BLIND on pdf/docx; `--verify-manifest`: the 4 pre-existing problems of CON-690; README entry point); with their own `SHA256SUMS` |
+| `commands.txt` | the producing command of each round-1 file (see above) |
+| `runs/` | round-2 outputs (old item numbers), with their own `SHA256SUMS`; see `runs/anchors_used.txt` |
+| `runs_round3/red_new_test_round2_checker.txt` | RED: the round-3 test (52 cases) run against the round-2 checker (commit 23bd2059): 22 cases fail. Two scratch paths the round-2 checker printed are redacted to `<scratch>` (printing them was one of the defects fixed) |
+| `runs_round3/green_test.txt` | GREEN: the same test against the round-3 checker, 52 passed |
+| `runs_round3/reviewer_data_mutants.txt` | the round-2 reviewer's data mutants D1-D12, run on a git copy of the real register with the round-3 checker: all caught. A copy of a scratch run; the copy's checker, register, manifest, TSV and database have the same sha256 as this commit's |
+| `runs_round3/checker_real_register_main_anchor.txt` | the checker on the real register with this repository's `Constitution.md`: BLIND only because section 11.4.305 is not on `main`; every other check passed |
+| `runs_round3/checker_real_register_vehicle_anchor.txt`, `runs_round3/anchors_used.txt` | the same with the anchor vehicle's text: PASS-OFFLINE; the note names the anchor's commit and sha256 (a copy of a scratch run, re-run with identical output) |
+| `runs_round3/mutations_attempt1.txt`, `runs_round3/mutations_attempt2.txt` | the two earlier round-3 mutation runs: 10 survivors (the test matched needles on `ok` lines, which print the same text), then 1 survivor (no case for a TSV item bound to no register row, case C4b added). Kept as history |
+| `runs_round3/real_register_test.txt` | `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` (a full-suite manifest row) |
+| `runs_round3/remint_plan.json`, `remint_map.tsv`, `remint_steps.jsonl`, `remint_apply.log`, `remint_verify.log` | the re-mint: plan, old-to-new map, engine calls, apply and verify logs (copies of the scratch files) |
+| `runs_round3/gate_verify_manifest.txt`, `gate_readme_doc_entrypoint.txt`, `gate_script_docs_ratchet.txt` | three repository gates; see Limits |
+| `runs_round3/gate_account_name_free.txt`, `runs_round3/binary_account_scan.txt` | CM-PR-DELIVERY-ACCOUNT-NAME-FREE on this change: BLIND only on `README.pdf` (it holds NUL bytes); the raw scan of the binary exports finds 0 hits in `README.pdf` and the known CON-574 hit in `docs/Issues.pdf` and `docs/Issues.docx` (base content, CON-2016). That scan covers the `config/delivery.conf` accounts only: the `gh` viewer login needs the network or `~/.config`, both out of bounds for round 3 |
 
 ## Integrity
 
-[`SHA256SUMS`](SHA256SUMS) lists the sha256 of every file of this directory and of `tools/`, except
-`SHA256SUMS` itself and `runs/`. `runs/SHA256SUMS` covers `runs/`. The checker compares every evidence path
-the register cites with these sums, so a changed file fails the check. Verify with
-`sha256sum -c SHA256SUMS` from this directory.
+- [`SHA256SUMS`](SHA256SUMS) lists the sha256 of every file of this directory and of `tools/`, except
+  `SHA256SUMS` itself, `runs/` and `runs_round3/`, which have their own `SHA256SUMS`. Verify with
+  `sha256sum -c SHA256SUMS` from each directory.
+- [`docs/third_party/upstream_fork_register.sha256`](../../third_party/upstream_fork_register.sha256) is the
+  citation manifest: one sha256 per evidence token the register cites (a file, a line range, a glob
+  member or a licence source). The checker recomputes every one, refuses a cited file without an entry
+  and an entry nobody cites, and also compares each cited file with every `SHA256SUMS` in its ancestor
+  directories. A changed cited file therefore fails the check wherever it lives.
 
 ## Limits
 
@@ -68,12 +91,18 @@ the register cites with these sums, so a changed file fails the check. Verify wi
 - `commands.txt` is a recovery from the transcript, not a replay; where a file was written more than once
   the last write is the one kept.
 - Evidence class: the TP-03 reproduction is a live run on this host; every other file is a read of an
-  upstream or a local configuration, not a test of a fix.
+  upstream or a local configuration, not a test of a fix. The checker and mutation runs are gate-logic
+  evidence (section 11.4.289): they prove the checker's own decisions, not the upstream facts.
+- The citation manifest proves a cited file has not changed since the manifest was written; it does not
+  prove the file's content is true.
 - `runs/binary_account_scan.txt` is an independent raw scan of the pdf and docx exports, which
-  CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot read (it ends BLIND on files holding NUL bytes). Its one hit
-  in `docs/Issues.pdf` and `docs/Issues.docx` is the text of item CON-574, present at the base commit
-  bdc162a4 too; it is tracked as CON-693 and was not edited by this change.
-- `runs/gate_verify_manifest.txt` and `runs/gate_readme_doc_entrypoint.txt` end in a failure that exists
-  without this change: the 4 census files without manifest rows (CON-690) and 51 documents not reachable
-  from `README.md` against an accepted baseline of 18 (CON-694). None of the 51 is added or changed here;
-  this change's own documents are reachable (the register from `README.md`, this file from the register).
+  CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot read. Its one hit in `docs/Issues.pdf` and `docs/Issues.docx`
+  is the text of item CON-574, present at the base commit bdc162a4 too; it is tracked as CON-2016 and is
+  not edited here.
+- The three gate outputs end in failures that exist without this change: `--verify-manifest` reports 4
+  census files without manifest rows (CON-2013); the README entry-point gate reports the same 51
+  unreachable documents as round 2 against a baseline of 18 (CON-2017), none added or changed here; the
+  script-docs ratchet reports a debt of 158 against 19 (CON-2014), none of it from this change's scripts.
+- The tracker pdf exports (`docs/Issues.pdf`, `docs/Fixed.pdf` and their summaries) and the html and docx
+  siblings are kept at the base commit's content: the pdf generator truncates text after a `$` (CON-2018),
+  so a re-export would ship truncated files. They lag the md files until that is fixed.

@@ -1,32 +1,50 @@
 #!/usr/bin/env python3
-"""check_upstream_fork_register.py -- fabrication and schema check for the third-party upstream register.
+"""check_upstream_fork_register.py -- fabrication, integrity and schema check for the third-party upstream register.
 
 Purpose
   Checks the human register (docs/third_party/upstream_fork_register.md, one `| TP-NN |` row per
   third-party candidate) and the machine fork-pin register (docs/dependencies/upstream_forks.tsv)
-  against three sources of truth, so neither can claim what the repository does not hold:
-    * the tracked tree: every evidence path in a register row resolves to a file tracked by git
-      (repo-relative path, or a glob that matches one); a bare file name is not accepted; a line
-      range must lie inside the file; a file listed in a SHA256SUMS next to it must match its hash;
-    * the workable-items database: every row names exactly one existing item, and the row's
-      Reproduction and Investigation cells quote that item's reproduction_state and
-      investigation_state verbatim (the item is the source, the register quotes it);
+  against their sources of truth, so neither can claim what the repository does not hold:
+    * the tracked tree: every evidence token in a register row is a normalised repo-relative path
+      (or a glob matching at least one tracked file) to a tracked file; a bare file name, a `.` or
+      `..` segment, an absolute path and an approximate (`~`) range are refused; a line range must
+      satisfy 1 <= start <= end <= number of lines;
+    * the citation manifest (<register without .md>.sha256, or --manifest): it lists, for every cited
+      file or cited line range (globs expanded; the declared licence sources included), the sha256 of
+      the cited content. A cited token without an entry, an entry whose hash differs, a duplicate
+      entry and an entry no row cites all fail. Every SHA256SUMS in a directory between the cited file
+      and the repository root that lists the file must agree with it too;
+    * the workable-items database: every row names exactly one existing item, not shared with another
+      row; the item's description binds it to that row ("Register row: TP-NN in <register path>"),
+      and every item bound to a row of this register has that row (a deleted or swapped row fails);
+      the Reproduction cell equals `<reproduction_state>` or `<reproduction_state> (surface
+      <reproduction_surface>)` exactly, and the Investigation cell equals `investigation_state`;
+    * the licence sources declared in the register's "Licence sources" field: each row's Licence cell
+      starts with the licence a source gives for the row's first upstream repository (an SPDX id; a
+      NOASSERTION answer is classified from the recorded first lines of the LICENSE file);
+    * the register's "Fork pins" field equals the number of TSV data rows, and every TSV item is an
+      item of a register row;
     * the anchor text of section 11.4.305 (read at run time from --anchor): the TSV header maps every
       "Fork-register row fields, at minimum" phrase of clause (F) to exactly one column, and every
       value in a vocabulary column is a member of the clause (F) closed set that column maps to.
-      The schema lives in the anchor only; this script carries no copy of the vocabularies.
+      The schema lives in the anchor only; this script carries no copy of the vocabularies. When the
+      anchor is absent or unparseable, every other check still runs: a failure there is FAIL, and
+      otherwise the verdict is BLIND (the anchor part could not be checked), never a pass.
   Upstream repositories named as github.com/<owner>/<repo> are checked with an anonymous,
   read-only `git ls-remote --heads` (bounded by --timeout) unless --offline is given.
-  Adopted from the round-1 reviewer's check (fabricated-row detection) and extended.
 
 Usage
   check_upstream_fork_register.py [--repo DIR] [--register MD] [--tsv TSV] [--db SQLITE]
-                                  [--anchor CONSTITUTION_MD] [--offline] [--timeout SECONDS]
+                                  [--manifest SHA256] [--anchor CONSTITUTION_MD] [--offline]
+                                  [--timeout SECONDS] [--print-manifest]
   Defaults (relative to --repo, default: the git top level of the current directory):
     --register docs/third_party/upstream_fork_register.md
+    --manifest the register path with .md replaced by .sha256
     --tsv      docs/dependencies/upstream_forks.tsv
     --db       docs/workable_items.db
     --anchor   Constitution.md
+  --print-manifest prints the manifest the current cited content would need (for review and for
+  writing the manifest after a deliberate evidence change) and exits 0; it writes nothing.
 
 Controls (run first; any failure makes the verdict BLIND, never a pass)
   path-positive   the register's own path with a line range resolves
@@ -34,6 +52,7 @@ Controls (run first; any failure makes the verdict BLIND, never a pass)
   db-positive     the database answers and holds at least one item
   db-negative     a fabricated item id is not in the database
   anchor          the section 11.4.305 block, its clause (F) and all five vocabularies parse
+                  (when it fails, the other checks still run; see Purpose)
   repo-positive / repo-negative (network mode only)  git/git answers, a fabricated repo does not
 
 Outputs
@@ -42,8 +61,8 @@ Outputs
 Exit
   0 PASS                every check passed, upstream reachability included
   1 FAIL                at least one unresolved or inconsistent token
-  2 BLIND               a control failed, a source is unreadable, the anchor is absent, or a
-                        network probe timed out; never a pass
+  2 BLIND               a control failed, a source is unreadable, the anchor is absent (with every
+                        other check passing), or a network probe timed out; never a pass
   3 PASS-OFFLINE        every offline check passed and --offline skipped upstream reachability;
                         never a pass
   64 usage error
@@ -56,6 +75,7 @@ Dependencies
 
 Cross-references
   docs/scripts/check_upstream_fork_register.md, scripts/upstream_forks/tests/test_check_upstream_fork_register.sh,
+  scripts/upstream_forks/tests/test_real_upstream_fork_register.sh,
   section 11.4.305 (F), 11.4.294 (H), 11.4.273 (control needles), 11.4.201 (BLIND is never a pass).
 """
 import argparse
@@ -68,9 +88,12 @@ import subprocess
 import sys
 
 PATH_TOKEN = re.compile(
-    r"[A-Za-z0-9_./*~-]+\.(?:md|tsv|py|err|json|sh|txt|go|ts|js|toml|yaml|yml)(?::~?[0-9]+(?:-[0-9]+)?)?")
+    r"[A-Za-z0-9_./*~-]+\.(?:md|tsv|py|err|json|sh|txt|go|ts|js|toml|yaml|yml)(?::~?[0-9]+(?:-~?[0-9]+)?)?")
 GH_TOKEN = re.compile(r"github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
 ITEM_TOKEN = re.compile(r"\b[A-Z][A-Z0-9]+-[0-9]+\b")
+BINDING = re.compile(r"Register row:\**\s*(TP-[0-9]+)\s+in\s+`?([^\s`]+)`?")
+REPRO_CELL = re.compile(r"^(\S+)(?: \(surface (\S+)\))?$")
+TOKEN_SHAPE = re.compile(r"^([A-Za-z0-9_.*-]+(?:/[A-Za-z0-9_.*-]+)*)(?::([0-9]+)(?:-([0-9]+))?)?$")
 ANCHOR_HEAD = "### §11.4.305 —"
 VOCAB_LABELS = {
     "lifecycle state": "Lifecycle state of a fork-register row:",
@@ -85,6 +108,8 @@ VRUN = re.compile(r"\s*`[a-z][a-z0-9-]*`(?:\s*/\s*`[a-z][a-z0-9-]*`)*")
 VMORE = re.compile(r"\s*;\s*and\b[^;:`]*:((?:\s*(?:/|,|and)?\s*`[a-z][a-z0-9-]*`)+)\s*(?=;|$)")
 FIELD_LINE = re.compile(r"^#\s*field\s+([a-z0-9_]+)\s*=\s*(.+?)\s*$")
 EMPTY = "-"
+NO_ASSERTION = ("NOASSERTION", "")
+LICENCE_TEXT = (("Apache License", "Version 2.0", "Apache-2.0"), ("MIT License", "", "MIT"))
 
 
 class Blind(Exception):
@@ -98,40 +123,79 @@ def tracked_files(repo):
     return [p for p in out.stdout.decode("utf-8", "replace").split("\0") if p]
 
 
-def sha256_of(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
 
 
-def resolve_path(token, repo, files, fileset):
-    """Return (ok, reason)."""
-    m = re.match(r"^(.*?)(?::~?([0-9]+)(?:-([0-9]+))?)?$", token)
-    path, lo, hi = m.group(1), m.group(2), m.group(3)
-    if "/" not in path:
-        return False, "bare file name (cite the repo-relative path)"
-    if "*" in path:
-        return (any(fnmatch.fnmatch(f, path) for f in files), "glob matches no tracked file")
-    if path not in fileset:
-        return False, "not a tracked file"
-    full = os.path.join(repo, path)
-    if lo:
-        last = int(hi or lo)
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            n = sum(1 for _ in fh)
-        if last > n:
-            return False, "line %d is beyond the file's %d lines" % (last, n)
-    sums = os.path.join(os.path.dirname(full), "SHA256SUMS")
-    if os.path.isfile(sums):
-        rel = os.path.relpath(full, os.path.dirname(full))
-        for line in open(sums, encoding="utf-8"):
-            parts = line.split()
-            if len(parts) == 2 and parts[1].lstrip("*") == rel:
-                if parts[0] != sha256_of(full):
-                    return False, "sha256 differs from SHA256SUMS"
-    return True, ""
+def read_bytes(repo, path):
+    with open(os.path.join(repo, path), "rb") as fh:
+        return fh.read()
+
+
+class Tree:
+    """The tracked tree plus a cache of file contents."""
+
+    def __init__(self, repo):
+        self.repo = repo
+        self.files = tracked_files(repo)
+        self.fileset = set(self.files)
+
+    def expand(self, token):
+        """Return (list of (key, path, lo, hi), reason). key is the manifest key of one cited unit."""
+        m = TOKEN_SHAPE.match(token)
+        if m is None:  # refuses an approximate range ("~"), an absolute path and stray characters
+            return [], "not a normalised path"
+        path, lo, hi = m.group(1), m.group(2), m.group(3)
+        segs = path.split("/")
+        if len(segs) < 2:
+            return [], "bare file name (cite the repo-relative path)"
+        if any(s in ("", ".", "..") for s in segs):
+            return [], "not a normalised path (empty, '.' or '..' segment)"
+        if "*" in path:
+            if lo:
+                return [], "a glob cannot carry a line range"
+            hits = sorted(f for f in self.files if fnmatch.fnmatchcase(f, path))
+            if not hits:
+                return [], "glob matches no tracked file"
+            return [(f, f, None, None) for f in hits], ""
+        if path not in self.fileset:
+            return [], "not a tracked file"
+        if not os.path.isfile(os.path.join(self.repo, path)):
+            return [], "tracked but missing from the work tree"
+        if lo:
+            a, b = int(lo), int(hi or lo)
+            n = read_bytes(self.repo, path).count(b"\n")
+            if a < 1:
+                return [], "line range starts before line 1"
+            if a > b:
+                return [], "line range has its start after end (%d > %d)" % (a, b)
+            if b > n:
+                return [], "line %d is beyond the file's %d lines" % (b, n)
+            return [(token, path, a, b)], ""
+        return [(path, path, None, None)], ""
+
+    def content_sha(self, path, lo, hi):
+        data = read_bytes(self.repo, path)
+        if lo is None:
+            return sha256_bytes(data)
+        return sha256_bytes(b"".join(data.splitlines(True)[lo - 1:hi]))
+
+    def sums_disagreements(self, path):
+        """Every SHA256SUMS between the file and the repo root that lists it must match it."""
+        bad = []
+        whole = sha256_bytes(read_bytes(self.repo, path))
+        d = os.path.dirname(path)
+        while True:
+            sums = os.path.join(d, "SHA256SUMS") if d else "SHA256SUMS"
+            if sums in self.fileset and os.path.isfile(os.path.join(self.repo, sums)):
+                rel = os.path.relpath(path, d) if d else path
+                for line in open(os.path.join(self.repo, sums), encoding="utf-8", errors="replace"):
+                    parts = line.split()
+                    if len(parts) == 2 and parts[1].lstrip("*") == rel and parts[0] != whole:
+                        bad.append(sums)
+            if not d:
+                return bad
+            d = os.path.dirname(d)
 
 
 def repo_exists(owner, name, timeout):
@@ -187,23 +251,80 @@ def read_anchor(path):
     return vocab, sentence
 
 
-def check_register(args, files, fileset, conn, report):
+def split_cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def meta_field(lines, name):
+    """Value of a `| <name> | <value> |` row of the register's metadata table, or None."""
+    hits = [split_cells(l) for l in lines if re.match(r"^\|\s*%s\s*\|" % re.escape(name), l)]
+    if len(hits) != 1 or len(hits[0]) != 2:
+        return None
+    return hits[0][1]
+
+
+def licence_map(tree, sources, report):
+    """Map owner/repo -> licence from the declared sources (two recorded formats)."""
+    found = {}
+    for src in sources:
+        for raw in read_bytes(tree.repo, src).decode("utf-8", "replace").splitlines():
+            cols = raw.split("\t")
+            repo = lic = None
+            if len(cols) >= 5 and re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", cols[0]):
+                repo, lic = cols[0], cols[4].strip()
+                if lic in NO_ASSERTION:
+                    first = next((c for c in cols if c.startswith("first_lines=")), "")
+                    text = " ".join(first.split())
+                    lic = next((spdx for a, b, spdx in LICENCE_TEXT if a in text and b in text), "UNKNOWN")
+            else:
+                m = re.match(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+) .*\blicense=(\S+)", raw)
+                if m:
+                    repo, lic = m.group(1), m.group(2)
+            if repo is None:
+                continue
+            if repo in found and found[repo] != lic:
+                report(False, "licence sources disagree on %s: %r vs %r" % (repo, found[repo], lic))
+            found[repo] = lic
+    return found
+
+
+def check_register(args, tree, conn, report, cited):
+    rel_register = os.path.relpath(args.register, args.repo)
     lines = open(args.register, encoding="utf-8").read().split("\n")
-    header = next((l for l in lines if re.match(r"^\|\s*ID\s*\|", l)), None)
-    if header is None:
+    headers = [l for l in lines if re.match(r"^\|\s*ID\s*\|", l)]
+    if not headers:
         raise Blind("register table header '| ID |' not found")
-    cols = [c.strip() for c in header.strip().strip("|").split("|")]
-    need = ["ID", "Item", "Reproduction", "Investigation", "Upstream", "Evidence"]
+    report(len(headers) == 1, "register table header appears %d times (needs 1)" % len(headers))
+    cols = split_cells(headers[0])
+    need = ["ID", "Item", "Reproduction", "Investigation", "Upstream", "Evidence", "Licence"]
     missing = [n for n in need if n not in cols]
     if missing:
         raise Blind("register header lacks columns: %s" % ", ".join(missing))
+    report(len(set(cols)) == len(cols), "register header columns are unique")
     idx = {n: cols.index(n) for n in need}
+
+    pins = meta_field(lines, "Fork pins")
+    report(pins is not None and pins.isdigit(), "register declares 'Fork pins' as a number (got %r)" % pins
+           if pins is not None else "register does not declare 'Fork pins'")
+    sources_cell = meta_field(lines, "Licence sources")
+    sources = []
+    if sources_cell is None:
+        report(False, "register does not declare 'Licence sources'")
+    else:
+        for tok in [t.strip() for t in sources_cell.replace("`", "").split(";") if t.strip()]:
+            units, why = tree.expand(tok)
+            report(bool(units) and units[0][2] is None, "licence source %s%s" % (tok, "" if units else " UNRESOLVED: " + why))
+            for key, path, lo, hi in units:
+                cited.setdefault(key, (path, lo, hi))
+                sources.append(path)
+    licences = licence_map(tree, sources, report)
+
     rows = [l for l in lines if re.match(r"^\|\s*TP-[0-9]+\s*\|", l)]
     if not rows:
         raise Blind("no TP rows parsed")
-    seen_tp, seen_item, gh = set(), set(), []
+    seen_tp, seen_item, gh, row_items = set(), set(), [], {}
     for row in rows:
-        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        cells = split_cells(row)
         if len(cells) != len(cols):
             report(False, "row %s has %d cells, header has %d" % (cells[0], len(cells), len(cols)))
             continue
@@ -217,22 +338,86 @@ def check_register(args, files, fileset, conn, report):
         item = items[0]
         report(item not in seen_item, "%s item %s not shared with another row" % (tp, item))
         seen_item.add(item)
-        db = conn.execute("select reproduction_state, investigation_state from items where atm_id=?", (item,)).fetchone()
+        row_items[tp] = item
+        db = conn.execute("select reproduction_state, reproduction_surface, investigation_state, description "
+                          "from items where atm_id=?", (item,)).fetchone()
         if db is None:
             report(False, "%s item %s NOT IN DATABASE" % (tp, item))
         else:
-            for col, val in (("Reproduction", db[0]), ("Investigation", db[1])):
-                got = (cells[idx[col]].replace("`", " ").split() or [""])[0]
-                report(got == (val or ""), "%s %s cell %r == database %r" % (tp, col, got, val))
+            r_state, r_surface, i_state, desc = (v or "" for v in db)
+            want_r = r_state + (" (surface %s)" % r_surface if r_surface else "")
+            got_r = cells[idx["Reproduction"]].replace("`", "")
+            report(got_r == want_r, "%s Reproduction cell %r == database %r" % (tp, got_r, want_r))
+            got_i = cells[idx["Investigation"]].replace("`", "")
+            report(got_i == i_state, "%s Investigation cell %r == database %r" % (tp, got_i, i_state))
+            binds = [b for b, path in BINDING.findall(desc) if path == rel_register]
+            if not binds:
+                report(False, "%s item %s names no register row (its description has no 'Register row: %s in %s')"
+                       % (tp, item, tp, rel_register))
+            else:
+                report(binds == [tp], "%s item %s is bound to %s" % (tp, item, ", ".join(binds)))
         for tok in PATH_TOKEN.findall(cells[idx["Evidence"]]):
-            ok, why = resolve_path(tok, args.repo, files, fileset)
-            report(ok, "%s evidence %s%s" % (tp, tok, "" if ok else " UNRESOLVED: " + why))
-        for owner, name in GH_TOKEN.findall(cells[idx["Upstream"]]):
+            units, why = tree.expand(tok)
+            report(bool(units), "%s evidence %s%s" % (tp, tok, "" if units else " UNRESOLVED: " + why))
+            for key, path, lo, hi in units:
+                cited.setdefault(key, (path, lo, hi))
+        ups = GH_TOKEN.findall(cells[idx["Upstream"]])
+        for owner, name in ups:
             gh.append((tp, owner, name))
-    return len(rows), gh
+        lic_cell = cells[idx["Licence"]].replace("`", "")
+        got_lic = (re.split(r"[\s;(]+", lic_cell) + [""])[0]
+        if not ups:
+            report(False, "%s names no github.com upstream, so its licence cannot be checked" % tp)
+        else:
+            repo = "%s/%s" % (ups[0][0], ups[0][1].rstrip(".,);"))
+            if repo not in licences:
+                report(False, "%s no licence source names %s" % (tp, repo))
+            else:
+                report(got_lic == licences[repo], "%s licence %r == licence source %r for %s"
+                       % (tp, got_lic, licences[repo], repo))
+
+    # completeness: every item bound to a row of this register has that row, with that item
+    bound = {}
+    for atm_id, desc in conn.execute("select atm_id, description from items where description like '%Register row:%'"):
+        for tp, path in BINDING.findall(desc or ""):
+            if path == rel_register:
+                bound.setdefault(tp, []).append(atm_id)
+    for tp, ids in sorted(bound.items()):
+        report(len(ids) == 1, "%s is bound by exactly one item (%s)" % (tp, ", ".join(ids)))
+        report(tp in row_items, "%s is missing from the register although %s is bound to it" % (tp, ", ".join(ids)))
+    return len(rows), gh, (int(pins) if pins and pins.isdigit() else None), set(row_items.values())
 
 
-def check_tsv(args, files, fileset, conn, vocab, sentence, report):
+def check_manifest(args, tree, cited, report):
+    if not os.path.isfile(args.manifest):
+        report(False, "citation manifest not found: %s" % os.path.relpath(args.manifest, args.repo))
+        return
+    rel_manifest = os.path.relpath(args.manifest, args.repo)
+    report(rel_manifest in tree.fileset, "citation manifest %s is tracked" % rel_manifest)
+    entries = {}
+    for n, line in enumerate(open(args.manifest, encoding="utf-8").read().splitlines(), start=1):
+        parts = line.split("  ", 1)
+        if len(parts) != 2 or not re.match(r"^[0-9a-f]{64}$", parts[0]):
+            report(False, "citation manifest line %d is not '<sha256>  <token>'" % n)
+            continue
+        if parts[1] in entries:
+            report(False, "citation manifest: %s is listed more than once" % parts[1])
+        entries[parts[1]] = parts[0]
+    for key, (path, lo, hi) in sorted(cited.items()):
+        if key not in entries:
+            report(False, "%s has no citation manifest entry" % key)
+            continue
+        got = tree.content_sha(path, lo, hi)
+        report(got == entries[key], "%s sha256 %s the citation manifest" % (
+            key, "matches" if got == entries[key] else "differs from"))
+    for key in sorted(set(entries) - set(cited)):
+        report(False, "citation manifest entry %s is not cited by the register" % key)
+    for path in sorted({p for p, _, _ in cited.values()}):
+        for sums in tree.sums_disagreements(path):
+            report(False, "%s sha256 differs from %s" % (path, sums))
+
+
+def check_tsv(args, tree, conn, vocab, sentence, report, register_items):
     raw = open(args.tsv, encoding="utf-8").read().split("\n")
     fieldmap = {}
     for l in raw:
@@ -249,15 +434,22 @@ def check_tsv(args, files, fileset, conn, vocab, sentence, report):
         report(col in fieldmap, "TSV column %s has a field line" % col)
     for col in fieldmap:
         report(col in header, "TSV field line %s names a header column" % col)
-    rest = sentence
-    for col, phrase in sorted(fieldmap.items(), key=lambda kv: -len(kv[1])):
-        found = phrase in rest
-        report(found, "TSV column %s maps to clause (F) phrase %r" % (col, phrase))
-        if found:
-            rest = rest.replace(phrase, " ", 1)
-    left = [w for w in re.findall(r"[A-Za-z0-9`]+", rest) if w not in ("and", "with")]
-    report(not left, "every clause (F) row field is mapped (unmapped words: %s)" % (" ".join(left) or "none"))
-    enum_cols = {col: vocab[ph] for col, ph in fieldmap.items() if ph in vocab}
+    if vocab is not None:
+        rest = sentence
+        for col, phrase in sorted(fieldmap.items(), key=lambda kv: -len(kv[1])):
+            found = phrase in rest
+            report(found, "TSV column %s maps to clause (F) phrase %r" % (col, phrase))
+            if found:
+                rest = rest.replace(phrase, " ", 1)
+        left = [w for w in re.findall(r"[A-Za-z0-9`]+", rest) if w not in ("and", "with")]
+        report(not left, "every clause (F) row field is mapped (unmapped words: %s)" % (" ".join(left) or "none"))
+        enum_cols = {col: vocab[ph] for col, ph in fieldmap.items() if ph in vocab}
+    else:
+        enum_cols = {}
+    item_col = next((c for c, p in fieldmap.items() if p == "tracked item id"), None)
+    path_col = next((c for c, p in fieldmap.items() if p == "the evidence path"), None)
+    sum_col = next((c for c, p in fieldmap.items() if p.startswith("its sha256")), None)
+    life_col = next((c for c, p in fieldmap.items() if p == "lifecycle state"), None)
     for n, l in enumerate(body[1:], start=1):
         cells = l.split("\t")
         if len(cells) != len(header):
@@ -266,21 +458,21 @@ def check_tsv(args, files, fileset, conn, vocab, sentence, report):
         row = dict(zip(header, cells))
         for col, members in enum_cols.items():
             v = row[col]
-            ok = v in members or (v == EMPTY and fieldmap[col] != "lifecycle state")
+            ok = v in members or (v == EMPTY and col != life_col)
             report(ok, "TSV row %d %s=%r in clause (F) set" % (n, col, v))
+        for col, v in row.items():
             if v == "security-private":
                 report(False, "TSV row %d is security-private in a public register (clause (F), (I)(4))" % n)
-        item_col = next((c for c, p in fieldmap.items() if p == "tracked item id"), None)
-        if item_col:
+        if item_col in row:
             hit = conn.execute("select 1 from items where atm_id=?", (row[item_col],)).fetchone()
             report(hit is not None, "TSV row %d item %s in database" % (n, row[item_col]))
-        path_col = next((c for c, p in fieldmap.items() if p == "the evidence path"), None)
-        sum_col = next((c for c, p in fieldmap.items() if p.startswith("its sha256")), None)
-        if path_col and row[path_col] != EMPTY:
-            ok, why = resolve_path(row[path_col], args.repo, files, fileset)
-            report(ok, "TSV row %d evidence %s%s" % (n, row[path_col], "" if ok else " UNRESOLVED: " + why))
-            if ok and sum_col:
-                got = sha256_of(os.path.join(args.repo, row[path_col]))
+            report(row[item_col] in register_items, "TSV row %d item %s is an item of a register row" % (n, row[item_col]))
+        if path_col in row and row[path_col] != EMPTY:
+            units, why = tree.expand(row[path_col])
+            ok = bool(units) and units[0][2] is None and len(units) == 1
+            report(ok, "TSV row %d evidence %s%s" % (n, row[path_col], "" if ok else " UNRESOLVED: " + (why or "not one whole file")))
+            if ok and sum_col in row:
+                got = tree.content_sha(units[0][1], None, None)
                 report(row[sum_col] == got, "TSV row %d evidence sha256 matches the file" % n)
     return len(body) - 1
 
@@ -289,11 +481,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo")
     ap.add_argument("--register", default="docs/third_party/upstream_fork_register.md")
+    ap.add_argument("--manifest")
     ap.add_argument("--tsv", default="docs/dependencies/upstream_forks.tsv")
     ap.add_argument("--db", default="docs/workable_items.db")
     ap.add_argument("--anchor", default="Constitution.md")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--timeout", type=int, default=30)
+    ap.add_argument("--print-manifest", action="store_true")
     try:
         args = ap.parse_args()
     except SystemExit as exc:
@@ -305,20 +499,26 @@ def main():
             return 2
         args.repo = top.stdout.strip()
     args.repo = os.path.abspath(args.repo)
-    for name in ("register", "tsv", "db", "anchor"):
+    if not args.manifest:
+        args.manifest = re.sub(r"\.md$", "", args.register) + ".sha256"
+    for name in ("register", "manifest", "tsv", "db", "anchor"):
         val = getattr(args, name)
         setattr(args, name, val if os.path.isabs(val) else os.path.join(args.repo, val))
 
     bad = []
 
+    def shown(text):  # never print the absolute checkout path (it can carry an account name)
+        return str(text).replace(args.repo + os.sep, "")
+
     def report(ok, text):
-        print(("ok      " if ok else "FAIL    ") + text)
+        if not args.print_manifest:
+            print(("ok      " if ok else "FAIL    ") + text)
         if not ok:
             bad.append(text)
 
+    anchor_blind = None
     try:
-        files = tracked_files(args.repo)
-        fileset = set(files)
+        tree = Tree(args.repo)
         rel_register = os.path.relpath(args.register, args.repo)
         if not os.path.isfile(args.db):
             raise Blind("database not found: %s" % args.db)
@@ -326,32 +526,48 @@ def main():
         try:
             n_items = conn.execute("select count(*) from items").fetchone()[0]
             fab = conn.execute("select 1 from items where atm_id='ZZQ-999999'").fetchone()
+            conn.execute("select reproduction_state, reproduction_surface, investigation_state, description "
+                         "from items limit 1").fetchall()
         except sqlite3.Error as exc:
             raise Blind("database unreadable: %s" % exc)
-        vocab, sentence = read_anchor(args.anchor)
+        try:
+            vocab, sentence = read_anchor(args.anchor)
+        except Blind as exc:
+            vocab, sentence, anchor_blind = None, None, shown(exc)
         controls = [
-            ("path-positive", resolve_path(rel_register + ":1-2", args.repo, files, fileset)[0], True),
-            ("path-negative", resolve_path("docs/findings/zz-fabricated-needle-q9.md", args.repo, files, fileset)[0], False),
+            ("path-positive", bool(tree.expand(rel_register + ":1-2")[0]), True),
+            ("path-negative", bool(tree.expand("docs/findings/zz-fabricated-needle-q9.md")[0]), False),
             ("db-positive", n_items > 0, True),
             ("db-negative", fab is not None, False),
-            ("anchor", all(vocab.values()) and bool(sentence), True),
         ]
-        if not args.offline:
+        if not args.offline and not args.print_manifest:
             controls += [("repo-positive", repo_exists("git", "git", args.timeout), True),
                          ("repo-negative", repo_exists("git", "zz-fabricated-needle-q9", args.timeout), False)]
         blind = False
         for name, got, want in controls:
             ok = got is want
-            print("CONTROL %-14s got=%s want=%s %s" % (name, got, want, "ok" if ok else "FAILED"))
+            if not args.print_manifest:
+                print("CONTROL %-14s got=%s want=%s %s" % (name, got, want, "ok" if ok else "FAILED"))
             blind = blind or not ok
+        if not args.print_manifest:
+            print("CONTROL %-14s %s" % ("anchor", "ok" if anchor_blind is None else "UNAVAILABLE: " + anchor_blind))
         if blind:
             print("VERDICT: BLIND (a control failed; no finding is reported)")
             return 2
-        print("ANCHOR  vocabularies: " + "; ".join("%s=%d" % (k, len(v)) for k, v in sorted(vocab.items())))
-        n_rows, gh = check_register(args, files, fileset, conn, report)
-        n_tsv = check_tsv(args, files, fileset, conn, vocab, sentence, report)
+        if vocab is not None and not args.print_manifest:
+            print("ANCHOR  vocabularies: " + "; ".join("%s=%d" % (k, len(v)) for k, v in sorted(vocab.items())))
+        cited = {}
+        n_rows, gh, pins, register_items = check_register(args, tree, conn, report, cited)
+        if args.print_manifest:
+            for key, (path, lo, hi) in sorted(cited.items()):
+                print("%s  %s" % (tree.content_sha(path, lo, hi), key))
+            return 0
+        check_manifest(args, tree, cited, report)
+        n_tsv = check_tsv(args, tree, conn, vocab, sentence, report, register_items)
+        if pins is not None:
+            report(pins == n_tsv, "register declares %d fork pins, the TSV has %d" % (pins, n_tsv))
     except Blind as exc:
-        print("VERDICT: BLIND (%s)" % exc)
+        print("VERDICT: BLIND (%s)" % shown(exc))
         return 2
     timeouts = 0
     if args.offline:
@@ -369,6 +585,9 @@ def main():
     if bad:
         print("VERDICT: FAIL (%s)" % summary)
         return 1
+    if anchor_blind is not None:
+        print("VERDICT: BLIND (anchor unavailable: %s; every other check passed: %s)" % (anchor_blind, summary))
+        return 2
     if timeouts:
         print("VERDICT: BLIND (%d upstream probes timed out; %s)" % (timeouts, summary))
         return 2

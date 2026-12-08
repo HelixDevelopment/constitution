@@ -1855,7 +1855,7 @@ What: four negative checks in tests/security (test_github_actions_inventory_disa
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
 
-## CON-686 — Candidate refuted: Pi does not default to a Fable model; the fable ids are only entries of Pi's built-in model catalog
+## CON-2009 — Candidate refuted: Pi does not default to a Fable model; the fable ids are only entries of Pi's built-in model catalog
 
 **Status:** Obsolete (→ Fixed.md)
 **Type:** Bug
@@ -1869,4 +1869,6 @@ The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/
 
 **Affected scope / file-scope manifest:**
 host Pi 1.8.0 configuration
+
+**Register row:** TP-08 in `docs/third_party/upstream_fork_register.md`
 

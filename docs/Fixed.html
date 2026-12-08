@@ -174,6 +174,9 @@
   </style>
 </head>
 <body>
+<header id="title-block-header">
+<h1 class="title">Fixed</h1>
+</header>
 <h1 id="fixed">Fixed</h1>
 <table>
 <thead>
@@ -268,7 +271,7 @@ updated 2026-11-05T18:46:04Z — by
 <p>RED measured 2026-11-05 on main 7f723954 in a fresh standalone clone:
 test_capture_fc_timer_triplet.sh check (H15) NOT ok rc=2: FATAL:
 pre-build script not found:
-<parent>/device/rockchip/rk3588/tests/pre_build_verification.sh. Root
+&lt;parent&gt;/device/rockchip/rk3588/tests/pre_build_verification.sh. Root
 cause: the tool’s existence check of the consumer pre-build file ran
 before the CAPTURE_TRIPLET_TREE_ROOT refusal, though the mode is decided
 from paths alone. Vehicle commit 322c25ef moves the refusal first; same
@@ -1237,7 +1240,7 @@ threads: with FC_GUARD_THREADS unset and a PATH shim ps that exits 3 the
 real function returned (1000, 0) and probe_thread_headroom went on with
 thread_headroom=1000 (the whole soft limit), exactly the behaviour of
 reviewer mutant RD. ps now runs directly (ps -L –no-headers -U
-<real uid>) and its lines are counted in Python, so a failed or
+&lt;real uid&gt;) and its lines are counted in Python, so a failed or
 unrunnable ps leaves the count None and the probe reports
 reason=unmeasured. Note: the count no longer includes the sh and wc
 processes of the old pipeline. Test:
@@ -1655,7 +1658,7 @@ root-cause
 <p>scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh
 probed systemctl –user without XDG_RUNTIME_DIR. The full-suite runner
 gives each unit a clean environment with no XDG_RUNTIME_DIR, so the
-probe failed although /run/user/<uid>/bus was live, and the test printed
+probe failed although /run/user/&lt;uid&gt;/bus was live, and the test printed
 SKIP but exited 2 (a FAIL to the runner). Control needle: env -i
 systemctl –user rc 1, the same with XDG_RUNTIME_DIR=/run/user/1000 rc 0.
 The test now derives XDG_RUNTIME_DIR from a bus socket we own; a present
@@ -1762,16 +1765,16 @@ uncovered=1 and tests/gates/test_gate_env_census_closure.sh failed its
 control. Read of the eval: it reads only DG and BLK, both set by the
 gate itself; no environment variable is read through it. A row with the
 same class and wording as the siblings is added.</p>
-<p>fixu round 2 (2026-11-06), review F113-1 (class recurrence: <eval>
+<p>fixu round 2 (2026-11-06), review F113-1 (class recurrence: &lt;eval&gt;
 rows were file-scoped, so a later env-reading eval in the same file was
 hidden): the census now emits one pseudo-variable per eval statement,
-<eval>#&lt;first 12 hex of sha256 of the stripped source line&gt;, and
+&lt;eval&gt;#&lt;first 12 hex of sha256 of the stripped source line&gt;, and
 the 8 eval rows of config/gate_env_allowlist.tsv are pinned to their own
 statements (5 *_anchor_wired.sh gates bea59a1ee0f8,
 shell_mutation_engine 44edb45288f3, constitution_layout 33c450208749,
 safe_rm fa157096b76d). RED: a second eval appended to the github gate
 gave VERDICT PASS; GREEN: real tree PASS (allowlisted=117), the second
-eval is UNCOVERED <eval>#b1e750228c4a (rc 1). The meta-test has two new
+eval is UNCOVERED &lt;eval&gt;#b1e750228c4a (rc 1). The meta-test has two new
 discriminators (pinned row covers its own eval rc 0; second eval
 uncovered rc 1, its hash computed independently with sha256sum) and
 mutant M13 (hash the path instead of the statement) is killed. Evidence
@@ -1811,7 +1814,7 @@ root-cause-found-with-evidence — root-cause
 — updated 2026-11-06T08:58:01Z — by <code>AI</code></p>
 <p>scripts/skill_activation/skill_activation_lib.sh runs under set -uo
 pipefail. sa_session_alive matched CLAUDE_CONFIG_DIR with tr ‘\0’ ‘’
-&lt; /proc/<pid>/environ | grep -qx …; grep -q exits on the first match,
+&lt; /proc/&lt;pid&gt;/environ | grep -qx …; grep -q exits on the first match,
 tr then dies of SIGPIPE (141) and pipefail makes the match a failure. A
 live session therefore read as dead whenever the environment took more
 than one write: 72 of 200 probes on a 14 KB environment, every probe at
@@ -1870,11 +1873,11 @@ manifest-triage; split out per CON-106). Source: full-suite root-cause
 report of 2026-11-05 (root cause proven there, reproduced again in the
 fix vehicle). What: scripts/fastcycle/orchestration/custody_sweep.py
 derived the stash patch (inventory hash and verify-proposal live hash)
-with git stash show -p <CANONICAL_PATCH_OPTS>. On git 2.53.0 that
+with git stash show -p &lt;CANONICAL_PATCH_OPTS&gt;. On git 2.53.0 that
 command ignores –src-prefix/–dst-prefix and prints headers that change
 on every run (diff –git f sf, diff –git f |f), so no backup can ever
 match and every stash land is REFUSED (fails closed, no data loss). Fix:
-derive with git diff <CANONICAL_PATCH_OPTS> <ref>^1 <ref>; self-check
+derive with git diff &lt;CANONICAL_PATCH_OPTS&gt; &lt;ref&gt;^1 &lt;ref&gt;; self-check
 every diff –git header carries a/ b/ prefixes, else UNMEASURED (never
 hashed); tests r11, r13, r15 build their backups the same way; new guard
 scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh
@@ -2121,7 +2124,7 @@ updated 2026-11-11T10:51:47Z — by
 <p>Found at the fixu landing (2026-11-10). On a clean worktree of main
 90efceb8, bash scripts/gates/cm_gate_env_reads_allowlisted.sh exits 1
 with uncovered=3:
-scripts/gates/cm_github_issues_source_anchor_wired.sh:334 <eval> (fixed
+scripts/gates/cm_github_issues_source_anchor_wired.sh:334 &lt;eval&gt; (fixed
 by the fixu vehicle, CON-121),
 scripts/gates/cm_pr_delivery_anchor_wired.sh:130 BLK
 (read-before-assign) and
@@ -3176,7 +3179,7 @@ this note is the correction (history is append-only).</p>
 docs/qa/con071_reproduction_2026_11_05.txt: RED ‘sh
 scripts/multitrack/multitrack_sessions.sh’ rc=2 with 0 stderr bytes, 3
 of 3 runs; control under bash rc=2 with 490 stderr bytes starting
-‘usage: multitrack_sessions.sh <command> [args]’. Decisive experiment in
+‘usage: multitrack_sessions.sh &lt;command&gt; [args]’. Decisive experiment in
 the same record: sh -c ‘shift 2&gt;/dev/null || true; echo survived’
 prints nothing (rc 2); sh -c ‘[ $# -gt 0 ] &amp;&amp; shift; echo
 survived’ prints survived (rc 0); bash prints survived for both.</p>
@@ -3904,7 +3907,7 @@ root-cause
 <code>tests/security/test_history_secret_scan_ref_collision.sh</code> —
 updated 2026-12-06T15:37:04Z — by <code>AI</code></p>
 <p>What: review F2 (pre-existing, important): the multi-remote fetch
-into refs/fetched/r<N>/… can collide; a forced fetch from remote #2
+into refs/fetched/r&lt;N&gt;/… can collide; a forced fetch from remote #2
 overwrites a ref written by remote #1, so a commit only reachable from
 the first copy is no longer scanned and the verdict can be clean.
 Related: CON-425. Scope: scripts/security/history_secret_scan.sh fetch
@@ -4003,7 +4006,7 @@ e446e8235d28b5ddeb814bfa9d30082795ec1905bb00ab299313032646ffaf7b),
 gate-logic class (section 11.4.289).</p>
 <h2
 id="con-171-fk_index_patch.py-reused-path-removes-.partial-without-a-lock-a-concurrent-force-build-of-the-same-key-could-lose-its-.partial-review-i1-3">CON-171
-— fk_index_patch.py REUSED path removes <dst>.partial without a lock; a
+— fk_index_patch.py REUSED path removes &lt;dst&gt;.partial without a lock; a
 concurrent –force build of the same key could lose its .partial (review
 I1-3)</h2>
 <p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
@@ -4439,7 +4442,7 @@ this vehicle. Q8 answered: the extra keys stay; the gate test pins that
 they parse. Answered conservatively by the agent and still UNCONFIRMED
 (operator may narrow or change): Q2 GO record = a pull-request comment
 naming the reviewed head, never committed into the task branch (whether
-a committed copy under docs/qa/<id>/ is also wanted is open); Q9
+a committed copy under docs/qa/&lt;id&gt;/ is also wanted is open); Q9
 shared_single_files widened to the tracker and its rendered docs, canon
 and four mirrors, index, rule catalogue, deferral ledger, README; Q10
 direct_push_guard stays off (no guard exists; installing one needs
@@ -5041,8 +5044,8 @@ root-cause
 <code>docs/qa/secscan_replace_2026_11_16/toggle_minus_export.txt</code>
 — updated 2026-11-16T15:54:50Z — by <code>AI</code></p>
 <p>What: scripts/security/history_secret_scan.sh honours replace refs,
-so a repository that carries refs/replace/<secret-blob> -&gt;
-<clean-blob> is scanned through the replacement. Measured by the CON-423
+so a repository that carries refs/replace/&lt;secret-blob&gt; -&gt;
+&lt;clean-blob&gt; is scanned through the replacement. Measured by the CON-423
 review round 2 (rev2_secscan_dl_ev, SHA256SUMS verified):
 replace_probe.txt, –exact-only, mode=plain rc=1 MYKEY=1, mode=replaced
 rc=0 MYKEY=0 (secret not found, clean verdict); replace_log_probe.txt:
@@ -5173,7 +5176,7 @@ valid retest” true is fixed. run_full_suite.py wrote its
 mutation-rotation cursor into the tree before taking the tree snapshot,
 and its own comment at scripts/full_suite/run_full_suite.py:3711 records
 the consequence (RESULT: PARTIAL-DIRTY-TREE, exit 10). The cursor now
-lives at ~/.cache/helix/full_suite/mutation_cursor-<key>.json
+lives at ~/.cache/helix/full_suite/mutation_cursor-&lt;key&gt;.json
 (run_full_suite.py:3715-3723); one such file exists there and git
 ls-files – ‘<em>mutation_cursor</em>’ returns 0 tracked
 cursors.</p></li>
@@ -5412,137 +5415,5 @@ the shapes or declare them as honest limits with tests. PROVISIONAL
 finding. Source: lander follow-ups of the 2026-11-17 merge-all landing
 (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the
 unresolved findings).</p>
-<h2
-id="con-539-testssecurity-grep--v-grep--q-.-under-pipefail-false-passes-on-sigpipe-so-gh-hostname-checks-pass-intermittently-with-the-forbidden-line-present-mutant-r3g1-survives-found-while-landing-con-453">CON-539
-— tests/security: ‘! grep -v … | grep -q .’ under pipefail false-passes
-on SIGPIPE, so gh –hostname checks pass intermittently with the
-forbidden line present (mutant R3G1 survives; found while landing
-CON-453)</h2>
-<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
-Bug <strong>Evidence:</strong>
-docs/mission/v78/evidence/CON-539-sigpipe-grep-false-pass.txt
-<strong>Severity:</strong> High <strong>Created-By:</strong> AI
-<strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
-host-only — evidence
-<code>docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt</code>
-— red-command
-<code>env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (false PASS &gt; 0 of 300)</code>
-— green-command
-<code>env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_fixed.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (0 of 300)</code>
-— env
-<code>host, GNU grep 3.12, bash with set -o pipefail and default SIGPIPE, git clone of origin main 3e5e7e7d</code>
-— signature
-<code>check '! grep -v ^api --hostname github.com LOG | grep -q .' PASSes with a log that has lines without --hostname; PIPESTATUS 141 0 on the large log</code>
-— updated 2026-11-17T00:10:23Z — by <code>AI</code>
-<strong>Investigation:</strong> root-cause-found-with-evidence —
-root-cause
-<code>SIGPIPE of grep -v after grep -q exits early, turned into a non-zero pipeline by pipefail and into a PASS by the leading !; toggling to the single-command form '! grep -qv' removes every false pass (0/300) and keeps the clean-log PASS (300/300)</code>
-— evidence
-<code>docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt</code>
-— updated 2026-11-17T00:10:23Z — by <code>AI</code></p>
-<p>What: four negative checks in tests/security
-(test_github_actions_inventory_disable.sh lines 195-196,
-test_forge_branch_protect.sh lines 424-425) have the shape ‘! grep -v
-PATTERN LOG | grep -q .’ under set -o pipefail. When grep -q matches on
-the first chunk and exits, grep -v can die of SIGPIPE on a later write
-(exit 141); pipefail makes the pipeline non-zero and the leading ! turns
-that into a PASS. The check then passes while the forbidden line is
-present: a false PASS, and an intermittent one. Measured 2026-11-17 with
-GNU grep 3.12
-(docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt):
-a mutant-shaped gh argv log of 5.7 KB (two writes, 4096 + 415 bytes,
-docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/grep_v_writes_strace.txt)
-false-passes the check 30 and 50 of 300 times; a 135 KB log false-passes
-300 of 300 times with grep -v exit 141; the clean log passes 300 of 300
-(negative control). Toggle: the single-command form ‘! grep -qv PATTERN
-LOG’ false-passes 0 of 300 on both mutant logs and still passes the
-clean log 300 of 300. Effect seen live: mutant R3G1 of
-tests/security/test_security_scripts_mutations.sh (gh api without
-–hostname github.com) survived the suite run and two of three direct
-runs of the real test, and was killed in the others
-(docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/).
-The files are byte-identical to origin main 3e5e7e7d; found while
-landing CON-453, not caused by it. Affected scope: the four sites listed
-in
-docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/class_sites.txt;
-the wider shape (a negated pipeline ending in grep -q under pipefail) in
-other test trees is not yet censused. Acceptance: each site uses a form
-that cannot be flipped by SIGPIPE; R3G1 (and the forge sibling mutants)
-killed in at least 10 of 10 runs under load; the race harness shows 0
-false passes on the mutant logs and the clean log still passing; a
-census of the wider shape with a control needle. Id: placeholder
-CON-539, to be re-minted at landing (section 11.4.214).</p>
-<h2
-id="con-674-destructive-path-guard-class-h-does-not-fire-on-the-2026-10-23-incident-shape-when-the-delete-uses-home">CON-674
-— Destructive-path guard: class H does not fire on the 2026-10-23
-incident shape when the delete uses ${HOME:?}</h2>
-<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
-Bug <strong>Evidence:</strong>
-docs/mission/v78/evidence/CON-674-class-H-HOME-guarded-STALE.txt
-<strong>Severity:</strong> critical <strong>Reproduction:</strong>
-reproduced-host-fixture — REPRODUCED — surface host-only — evidence
-<code>docs/mission/v78/evidence/CON-674-class-H-HOME-guarded-STALE.txt</code>
-— red-command
-<code>git show a1c141c5:scripts/hooks/guard-destructive-paths.py &gt; /tmp/g.py &amp;&amp; python3 /tmp/g.py &lt; docs/mission/v78/evidence/payload-674-home-question.json</code>
-— green-command
-<code>python3 scripts/hooks/guard-destructive-paths.py &lt; docs/mission/v78/evidence/payload-674-home-question.json</code>
-— env
-<code>host Linux 7.0.0-44-generic x86_64; Python 3.14.4; payload cwd /home/u/proj</code>
-— signature
-<code>rc=0 ALLOW at a1c141c5 -&gt; rc=2 BLOCK at HEAD for the same payload</code>
-— updated 2026-12-07T18:28:38Z — by <code>AI</code>
-<strong>Investigation:</strong> root-cause-found-with-evidence —
-root-cause
-<code>class H was decided on the expansion at the delete site, so ${HOME:?} laundered a tainted HOME assignment; fixed in 1aabae51 by deciding class H on the assignment</code>
-— evidence
-<code>docs/mission/v78/evidence/CON-674-class-H-HOME-guarded-STALE.txt</code>
-— updated 2026-12-07T18:28:30Z — by <code>AI</code></p>
-<p>The class-H exemption is decided by the guard on the expansion AT the
-delete site, so ${HOME:?} clears a finding that the tainted assignment
-created: ${VAR:?} proves the value is non-empty, never that it is safe.
-Measured at HEAD with the pristine guard: W=“<span
-class="math inline">$2"; export HOME="$</span>W/home”; rm -rf “<span
-class="math inline">${HOME:?}" returns rc=0 ALLOW while the same payload
-with rm -rf "$</span>HOME” returns rc=2 BLOCK.
-test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61
-fail=4: incident replay bash, incident replay Write, incident via
-heredoc, taint layer H+V neutered). Evidence:
-docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt</p>
-<h2
-id="con-686-candidate-refuted-pi-does-not-default-to-a-fable-model-the-fable-ids-are-only-entries-of-pis-built-in-model-catalog">CON-686
-— Candidate refuted: Pi does not default to a Fable model; the fable ids
-are only entries of Pi’s built-in model catalog</h2>
-<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
-Bug <strong>Evidence:</strong>
-docs/qa/third_party_register_2026_12_07/pi_default_model.txt
-<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
-not-reproducible-with-evidence — UNREPRODUCED — surface host-only —
-evidence
-<code>docs/qa/third_party_register_2026_12_07/pi_default_model.txt</code>
-— red-command
-<code>read defaultModel from ~/.pi/agent/settings.json and count 'fable' in settings.json and models.json; pi --list-models fable</code>
-— signature <code>Pi's configured default model is a fable id</code> —
-updated 2026-12-08T05:10:36Z — by
-<code>subagent tp-register round 2 (claude-opus-5-5)</code>
-<strong>Investigation:</strong> closed-no-defect — root-cause
-<code>No defect: the default is fcm-openrouter / nvidia/nemotron-3.5-super-vl:free and neither settings.json nor models.json names fable (positive control defaultModel 1 hit, fabricated needle 0); the fable ids are Pi built-in catalog entries</code>
-— evidence
-<code>docs/qa/third_party_register_2026_12_07/pi_default_model.txt</code>
-— updated 2026-12-08T05:10:36Z — by
-<code>subagent tp-register round 2 (claude-opus-5-5)</code>
-<strong>Obsolete-Details:</strong> Since: 2026-12-08; Reason:
-not-reproducible; Superseding-item: none; Triple-check evidence:
-docs/qa/third_party_register_2026_12_07/pi_default_model.txt</p>
-<p>The candidate said Pi 1.8.0 used or defaulted to a Fable model.
-Measured: ~/.pi/agent/settings.json sets defaultProvider fcm-openrouter
-and defaultModel nvidia/nemotron-3.5-super-vl:free and has 0 ‘fable’
-hits (positive control defaultModel 1 hit, fabricated needle 0);
-~/.pi/agent/models.json has 0 ‘fable’ hits;
-<code>pi --list-models fable</code> lists catalog entries (anthropic
-claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data,
-not a selection. No defect. Candidate TP-08 of
-docs/third_party/upstream_fork_register.md.</p>
-<p><strong>Affected scope / file-scope manifest:</strong> host Pi 1.8.0
-configuration</p>
 </body>
 </html>

@@ -1,14 +1,40 @@
-2026-12-08T05:37:03Z
-command: TMPDIR=<scratch> python3 -I docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py
-checker sha256=6e52851c2b75e79de213038e210ec09d732152db8d3e788632b4e9eeded9aec5
-test sha256=72d4abf445232837eb26053b6566c51c818f226c8ee45e978429d8229c869f8a
+command: python3 -u docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py
+run finished: 2026-12-08 (round 3, after the C4b case was added)
+checker sha256=452d410d89cd37b5a9f241e09e23c49774c7b4683493f3f4000e00d5d6cfae32
+test sha256=1417557ee513b619f2c993adfd8f0b93626763698d2fce66aadc0794f4f0739f
+mutant C1_shared_item: test exit=1 CAUGHT; failing cases: C1 two rows share one item
+mutant C2_duplicate_tp: test exit=1 CAUGHT; failing cases: C2 a duplicate row id
+mutant C3_glob_always_true: test exit=1 CAUGHT; failing cases: D11 a glob that matches no file (C3)
+mutant C4_tsv_item_in_db: test exit=1 CAUGHT; failing cases: C4 a TSV item that is not in the database
+mutant C5_field_line_header: test exit=1 CAUGHT; failing cases: C5 a field line naming no header column
+mutant C6_lifecycle_dash: test exit=1 CAUGHT; failing cases: C6 an empty lifecycle state
+mutant C7_path_negative_blinded: test exit=1 CAUGHT; failing cases: C7 path-negative control sees a planted needle: BLIND
+mutant C8_db_negative_blinded: test exit=1 CAUGHT; failing cases: C8 db-negative control sees a planted needle: BLIND
+mutant C9_tsv_duplicate_column: test exit=1 CAUGHT; failing cases: C9 a duplicate TSV header column
+mutant C10_cell_count: test exit=1 CAUGHT; failing cases: C10 a register row with an extra cell
+mutant C11_investigation_unchecked: test exit=1 CAUGHT; failing cases: C11 Investigation cell differs from the database
+mutant C12_reproduction_unchecked: test exit=1 CAUGHT; failing cases: C12 Reproduction cell differs from the database; D3 Reproduction surface differs from the database
+mutant manifest_hash_unchecked: test exit=1 CAUGHT; failing cases: D4 a cited file in a subdirectory changed; D5 file tampered and its SHA256SUMS line dropped
+mutant manifest_missing_entry_ignored: test exit=1 CAUGHT; failing cases: D8 a cited line range moved
+mutant manifest_stale_ignored: test exit=1 CAUGHT; failing cases: a manifest entry no row cites
+mutant manifest_duplicate_ignored: test exit=1 CAUGHT; failing cases: a duplicate manifest entry
+mutant ancestor_sums_unchecked: test exit=1 CAUGHT; failing cases: evidence differs from its SHA256SUMS
+mutant binding_unchecked: test exit=1 CAUGHT; failing cases: D1 two rows swap their items
+mutant unbound_item_accepted: test exit=1 CAUGHT; failing cases: D2 a row names an item bound to no row
+mutant deleted_row_accepted: test exit=1 CAUGHT; failing cases: D7 a register row deleted
+mutant licence_unchecked: test exit=1 CAUGHT; failing cases: D9 licence cell differs from the licence source
+mutant fork_pin_count_unchecked: test exit=1 CAUGHT; failing cases: D6 a TSV row the register does not declare
+mutant tsv_item_not_in_register: test exit=1 CAUGHT; failing cases: C4b a TSV item in the database but bound to no register row
+mutant reversed_range_accepted: test exit=1 CAUGHT; failing cases: D10 a reversed line range
+mutant dotdot_accepted: test exit=1 CAUGHT; failing cases: D12 a path with a dot-dot segment
+mutant token_grammar_unchecked: test exit=1 CAUGHT; failing cases: an approximate line range
+mutant second_header_accepted: test exit=1 CAUGHT; failing cases: a second register table header
+mutant anchor_blind_as_pass: test exit=1 CAUGHT; failing cases: anchor absent, everything else clean: BLIND; anchor vocabulary in an unknown grammar gives BLIND
 mutant bare_name_accepted: test exit=1 CAUGHT; failing cases: bare file name is not accepted
 mutant security_private_unchecked: test exit=1 CAUGHT; failing cases: security-private row in a public register
 mutant offline_reported_as_pass: test exit=1 CAUGHT; failing cases: golden fixture passes offline (3, never 0); golden: path control ran; golden: anchor control ran; second state group and labelled field list (round-5 shape) accepted
-mutant db_state_unchecked: test exit=1 CAUGHT; failing cases: register state differs from the database
 mutant unmapped_words_ignored: test exit=1 CAUGHT; failing cases: anchor field not mapped by the TSV
 mutant vocab_second_group_dropped: test exit=1 CAUGHT; failing cases: second state group and labelled field list (round-5 shape) accepted
-mutant sha256sums_unchecked: test exit=1 CAUGHT; failing cases: evidence differs from SHA256SUMS
-unmutated: test exit=0 SUMMARY: 21 passed, 0 failed
+unmutated: test exit=0 SUMMARY: 52 passed, 0 failed
 RESULT: PASS (every mutant caught, control passed)
 exit=0

@@ -3,11 +3,13 @@
 #
 # Purpose
 #   Builds a throw-away git repository with a fixture anchor (a §11.4.305 block whose clause (F) has the
-#   same grammar as the real one), a fixture item database, a fixture register and a fixture TSV, then
-#   runs the checker with --offline on the golden fixture and on one mutant per defect class. Every
-#   mutant must be caught with the right exit code; the golden fixture must give PASS-OFFLINE (exit 3,
-#   never 0, because upstream reachability is not checked offline). Includes the round-1 reviewer's
-#   fabricated-row mutant and the round-5 anchor shape (a second contribution-state group).
+#   same grammar as the real one), a fixture item database, a fixture register with its citation
+#   manifest, a licence source and a fixture TSV, then runs the checker with --offline on the golden
+#   fixture and on one mutant per defect class. Every mutant must be caught with the right exit code;
+#   the golden fixture must give PASS-OFFLINE (exit 3, never 0, because upstream reachability is not
+#   checked offline). The cases include the round-1 reviewer's fabricated-row mutant, the round-5 anchor
+#   shape, and the round-2 reviewer's data mutants D1-D12 and code-mutant targets C1-C12 (one case per
+#   behaviour each code mutant removes; see the C-numbered case names).
 # Usage
 #   bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 # Outputs
@@ -20,7 +22,7 @@
 #   bash, git, python3 (standard library, sqlite3 module)
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
-CHECKER="${HERE}/../check_upstream_fork_register.py"
+CHECKER="${CHECKER_UNDER_TEST:-${HERE}/../check_upstream_fork_register.py}"
 [ -f "${CHECKER}" ] || { echo "checker not found: ${CHECKER}" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/tp_register_test_XXXXXX") || exit 2
 trap 'rm -rf -- "${W:?}"' EXIT
@@ -36,6 +38,8 @@ def w(rel, text):
     p = os.path.join(g, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "w").write(text)
+def h(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 F = ("**(F) Vocabularies.** Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-open` "
      "/ `returned-to-mainstream` / `security-private`; every state is reachable; the terminal state is "
      "`returned-to-mainstream` (an `operator-*` note). Contribution channel: `fork-pull-request` (a pull request) / "
@@ -48,14 +52,28 @@ F = ("**(F) Vocabularies.** Lifecycle state of a fork-register row: `forked` / `
 w("Constitution.md", "# Fixture constitution\n\n### §11.4.304 — previous anchor\n\ntext\n\n"
   "### §11.4.305 — fixture anchor\n\n**(A) Rule.** text\n\n" + F + "\n\n**(G) Next.** text\n\n### §11.4.306 — next\n")
 ev = "evidence line one\nevidence line two\nevidence line three\n"
+tool = "#!/bin/sh\necho tool\n"
+note = "# note\n\nline\n"
+lic = ("2026-12-07T00:00:00Z\n"
+       "example/one\tmeta=false\tfalse\tmain\tMIT\tlicense_file=LICENSE\tabc\tMIT\tfirst_lines=MIT License\n"
+       "example/two\tmeta=false\tfalse\tmain\tNOASSERTION\tlicense_file=LICENSE\tdef\tNOASSERTION\t"
+       "first_lines=    Apache License   Version 2.0, January 2004\n")
 w("docs/qa/fx/ev.txt", ev)
-w("docs/qa/fx/SHA256SUMS", hashlib.sha256(ev.encode()).hexdigest() + "  ev.txt\n")
-w("docs/findings/note.md", "# note\n\nline\n")
+w("docs/qa/fx/tools/t.sh", tool)
+w("docs/qa/fx/licences.tsv", lic)
+w("docs/qa/fx/SHA256SUMS", h(ev) + "  ev.txt\n" + h(tool) + "  tools/t.sh\n")
+w("docs/findings/note.md", note)
 w("docs/third_party/register.md",
-  "# Register\n\n| ID | Item | Reproduction | Investigation | Upstream | Evidence |\n|---|---|---|---|---|---|\n"
-  "| TP-01 | FIX-1 | reproduced-live (host-only) | root-cause-unconfirmed | github.com/example/one | docs/qa/fx/ev.txt; docs/findings/note.md:1-2 |\n"
-  "| TP-02 | FIX-2 | UNSET | UNSET | github.com/example/two | docs/qa/fx/*.txt |\n")
-evsum = hashlib.sha256(ev.encode()).hexdigest()
+  "# Register\n\n| Field | Value |\n| --- | --- |\n| Fork pins | 1 |\n| Licence sources | docs/qa/fx/licences.tsv |\n\n"
+  "| ID | Item | Reproduction | Investigation | Upstream | Evidence | Licence |\n|---|---|---|---|---|---|---|\n"
+  "| TP-01 | FIX-1 | reproduced-live (surface host-only) | root-cause-unconfirmed | github.com/example/one | "
+  "docs/qa/fx/ev.txt; docs/findings/note.md:1-2; docs/qa/fx/tools/t.sh | MIT |\n"
+  "| TP-02 | FIX-2 | UNSET | UNSET | github.com/example/two | docs/qa/fx/*.txt | Apache-2.0 (API reports NOASSERTION) |\n"
+  "| TP-03 | FIX-3 | UNSET | UNSET | github.com/example/one | docs/findings/note.md | MIT |\n")
+w("docs/third_party/register.sha256", "".join("%s  %s\n" % kv for kv in sorted([
+    (h(ev), "docs/qa/fx/ev.txt"), (h("# note\n\n"), "docs/findings/note.md:1-2"),
+    (h(tool), "docs/qa/fx/tools/t.sh"), (h(note), "docs/findings/note.md"),
+    (h(lic), "docs/qa/fx/licences.tsv")], key=lambda kv: kv[1])))
 w("docs/dependencies/forks.tsv",
   "# fixture fork register\n"
   "# field dependency = dependency name\n# field upstream_url = upstream URL\n"
@@ -68,12 +86,17 @@ w("docs/dependencies/forks.tsv",
   "dependency\tupstream_url\tcontribution_channel\titem_id\tupstream_ref\tlifecycle_state\tcontribution_state\t"
   "contribution_state_readback_at\treturn_trigger\treturn_basis\tevidence_path\tevidence_sha256\n"
   "one\thttps://github.com/example/one\tfork-pull-request\tFIX-1\tprepared\tforked\t-\t-\t"
-  "upstream-main-contains-fix\t-\tdocs/qa/fx/ev.txt\t" + evsum + "\n")
+  "upstream-main-contains-fix\t-\tdocs/qa/fx/ev.txt\t" + h(ev) + "\n")
 os.makedirs(os.path.join(g, "docs"), exist_ok=True)
 c = sqlite3.connect(os.path.join(g, "docs/items.db"))
-c.execute("create table items (atm_id text primary key, reproduction_state text, investigation_state text)")
-c.executemany("insert into items values (?,?,?)", [("FIX-1", "reproduced-live", "root-cause-unconfirmed"),
-                                                    ("FIX-2", "UNSET", "UNSET"), ("FIX-3", "UNSET", "UNSET")])
+c.execute("create table items (atm_id text primary key, reproduction_state text, reproduction_surface text, "
+          "investigation_state text, description text)")
+b = "\n**Register row:** %s in `docs/third_party/register.md`\n"
+c.executemany("insert into items values (?,?,?,?,?)", [
+    ("FIX-1", "reproduced-live", "host-only", "root-cause-unconfirmed", "one" + b % "TP-01"),
+    ("FIX-2", "UNSET", "", "UNSET", "two" + b % "TP-02"),
+    ("FIX-3", "UNSET", "", "UNSET", "three" + b % "TP-03"),
+    ("FIX-4", "UNSET", "", "UNSET", "four, bound to no row")])
 c.commit()
 PY
 git -C "${G}" init -q && git -C "${G}" add -A || exit 2
@@ -84,8 +107,12 @@ run() { # run <dir> -> prints checker output to $W/out.txt, returns its exit cod
     --db docs/items.db --offline > "${W:?}/out.txt" 2>&1
 }
 expect() { # expect <name> <want-exit> <dir> [needle]
+  if [ -z "$3" ] || [ ! -d "$3/.git" ]; then # a mutant whose setup failed must never run against another tree
+    echo "FAIL    $1 (mutant setup failed: no fixture directory)"; fail=$((fail + 1)); return
+  fi
   run "$3"; local rc=$?
-  if [ "${rc}" -eq "$2" ] && { [ -z "${4:-}" ] || grep -qF -- "$4" "${W:?}/out.txt"; }; then
+  # the needle counts only on a line that is not an "ok" line: a passing check prints the same text
+  if [ "${rc}" -eq "$2" ] && { [ -z "${4:-}" ] || grep -v '^ok      ' "${W:?}/out.txt" | grep -qF -- "$4"; }; then
     echo "ok      $1 (exit ${rc})"; pass=$((pass + 1))
   else
     echo "FAIL    $1 (exit ${rc}, want $2${4:+, needle '$4'})"; sed 's/^/        | /' "${W:?}/out.txt"; fail=$((fail + 1))
@@ -98,65 +125,164 @@ mutant() { # mutant <name> <python statements on files in cwd> ; copies golden, 
   git -C "${d}" add -A || exit 2
   echo "${d}"
 }
-sub() { printf 'p=%s;s=open(p).read();assert s.count(%s)>=1,"needle";open(p,"w").write(s.replace(%s,%s,1))' "$1" "$2" "$2" "$3"; }
+sub() { printf 'p=%s;s=open(p).read();assert s.count(%s)>=1,"needle";open(p,"w").write(s.replace(%s,%s,1));' "$1" "$2" "$2" "$3"; }
+R="'docs/third_party/register.md'"
+T="'docs/dependencies/forks.tsv'"
+sql() { printf 'import sqlite3;c=sqlite3.connect("docs/items.db");c.execute(%s);c.commit();' "$1"; }
 
 # ---- cases ----------------------------------------------------------------------------------------
 expect "golden fixture passes offline (3, never 0)" 3 "${G}" "VERDICT: PASS-OFFLINE"
 expect "golden: path control ran" 3 "${G}" "CONTROL path-positive  got=True want=True ok"
 expect "golden: anchor control ran" 3 "${G}" "CONTROL anchor"
 
-d=$(mutant fabricated_row "$(sub "'docs/third_party/register.md'" "'| TP-02 |'" "'| TP-99 | FAB-9 | UNSET | UNSET | github.com/zz-fab/zz-fabricated-needle-q9 | docs/qa/zz/fabricated.txt |\n| TP-02 |'")")
-expect "reviewer mutant: fabricated row (item and evidence)" 1 "${d}" "FAB-9 NOT IN DATABASE"
+d=$(mutant fabricated_row "$(sub "${R}" "'| TP-02 |'" "'| TP-99 | FAB-9 | UNSET | UNSET | github.com/zz-fab/zz-fabricated-needle-q9 | docs/qa/zz/fabricated.txt | MIT |\n| TP-02 |'")")
+expect "reviewer mutant: fabricated row (item)" 1 "${d}" "FAB-9 NOT IN DATABASE"
 expect "reviewer mutant: fabricated evidence path" 1 "${d}" "docs/qa/zz/fabricated.txt UNRESOLVED"
 
-d=$(mutant bare_name "$(sub "'docs/third_party/register.md'" "'docs/findings/note.md:1-2'" "'note.md'")")
+d=$(mutant bare_name "$(sub "${R}" "'docs/findings/note.md:1-2'" "'note.md'")")
 expect "bare file name is not accepted" 1 "${d}" "bare file name"
 
-d=$(mutant line_range "$(sub "'docs/third_party/register.md'" "'note.md:1-2'" "'note.md:1-99'")")
+d=$(mutant line_range "$(sub "${R}" "'note.md:1-2'" "'note.md:1-99'")")
 expect "line range beyond the file" 1 "${d}" "beyond the file"
 
 d=$(mutant sha_mismatch "open('docs/qa/fx/ev.txt','a').write('tampered\n')")
-expect "evidence differs from SHA256SUMS" 1 "${d}" "sha256 differs from SHA256SUMS"
+expect "evidence differs from its SHA256SUMS" 1 "${d}" "differs from docs/qa/fx/SHA256SUMS"
 
 d=$(mutant untracked "pass")
 git -C "${d}" rm -q --cached docs/findings/note.md || exit 2
 expect "evidence file present but not tracked" 1 "${d}" "not a tracked file"
 
-d=$(mutant state_mismatch "$(sub "'docs/third_party/register.md'" "'| root-cause-unconfirmed |'" "'| root-cause-found-with-evidence |'")")
-expect "register state differs from the database" 1 "${d}" "Investigation cell"
+d=$(mutant state_mismatch "$(sub "${R}" "'| root-cause-unconfirmed |'" "'| root-cause-found-with-evidence |'")")
+expect "C11 Investigation cell differs from the database" 1 "${d}" "Investigation cell"
 
-d=$(mutant two_items "$(sub "'docs/third_party/register.md'" "'| FIX-2 |'" "'| FIX-2 FIX-3 |'")")
+d=$(mutant repro_mismatch "$(sub "${R}" "'| FIX-2 | UNSET |'" "'| FIX-2 | UNREPRODUCED |'")")
+expect "C12 Reproduction cell differs from the database" 1 "${d}" "Reproduction cell"
+
+d=$(mutant two_items "$(sub "${R}" "'| FIX-2 |'" "'| FIX-2 FIX-3 |'")")
 expect "a row naming two items" 1 "${d}" "needs exactly 1"
 
-d=$(mutant missing_field "$(sub "'docs/dependencies/forks.tsv'" "'# field return_basis = return basis\n'" "''")")
+d=$(mutant missing_field "$(sub "${T}" "'# field return_basis = return basis\n'" "''")")
 expect "TSV column without a field line" 1 "${d}" "return_basis has a field line"
 
 d=$(mutant unmapped_field "$(sub "'Constitution.md'" "'return basis, and'" "'return basis, licence, and'")")
 expect "anchor field not mapped by the TSV" 1 "${d}" "unmapped words: licence"
 
-d=$(mutant bad_vocab "$(sub "'docs/dependencies/forks.tsv'" "'\tforked\t'" "'\tdetected\t'")")
+d=$(mutant bad_vocab "$(sub "${T}" "'\tforked\t'" "'\tdetected\t'")")
 expect "lifecycle value outside the anchor set" 1 "${d}" "lifecycle_state='detected'"
 
-d=$(mutant security_private "$(sub "'docs/dependencies/forks.tsv'" "'\tforked\t'" "'\tsecurity-private\t'")")
+d=$(mutant security_private "$(sub "${T}" "'\tforked\t'" "'\tsecurity-private\t'")")
 expect "security-private row in a public register" 1 "${d}" "security-private in a public register"
 
-d=$(mutant tsv_sha "$(sub "'docs/dependencies/forks.tsv'" "'\tdocs/qa/fx/ev.txt\t'" "'\tdocs/qa/fx/ev.txt\t0'")")
+d=$(mutant tsv_sha "$(sub "${T}" "'\tdocs/qa/fx/ev.txt\t'" "'\tdocs/qa/fx/ev.txt\t0'")")
 expect "TSV evidence sha256 wrong" 1 "${d}" "evidence sha256 matches the file"
 
 d=$(mutant anchor_absent "$(sub "'Constitution.md'" "'### §11.4.305 —'" "'### §11.4.399 —'")")
-expect "anchor absent gives BLIND" 2 "${d}" "lands after that anchor"
+expect "anchor absent, everything else clean: BLIND" 2 "${d}" "every other check passed"
+
+d=$(mutant anchor_absent_fail "$(sub "'Constitution.md'" "'### §11.4.305 —'" "'### §11.4.399 —'")$(sub "${R}" "'note.md:1-2'" "'note.md:1-99'")")
+expect "anchor absent and a local defect: FAIL, not BLIND" 1 "${d}" "beyond the file"
 
 d=$(mutant vocab_grammar "$(sub "'Constitution.md'" "'\`open\` / \`merged\` / \`unreadable\`'" "'open, merged or unreadable'")")
 expect "anchor vocabulary in an unknown grammar gives BLIND" 2 "${d}" "does not start with a \`token\` list"
 
-d=$(mutant abandoned_r3 "$(sub "'docs/dependencies/forks.tsv'" "'\tforked\t-\t'" "'\tforked\tabandoned-unreadable\t'")")
+d=$(mutant abandoned_r3 "$(sub "${T}" "'\tforked\t-\t'" "'\tforked\tabandoned-unreadable\t'")")
 expect "value of a later anchor version refused by this anchor" 1 "${d}" "abandoned-unreadable"
 
-d=$(mutant abandoned_r5 "$(sub "'docs/dependencies/forks.tsv'" "'\tforked\t-\t'" "'\tforked\tabandoned-unreadable\t'");$(sub "'Constitution.md'" "'\`unreadable\` (\`unreadable\`'" "'\`unreadable\`; and as recorded by the project, never read back: \`superseded\` (a new one) and \`abandoned-unreadable\` (\`unreadable\`'");$(sub "'Constitution.md'" "'at minimum:'" "'at minimum (one row per fix; the rows share the dependency name):'")")
+d=$(mutant abandoned_r5 "$(sub "${T}" "'\tforked\t-\t'" "'\tforked\tabandoned-unreadable\t'")$(sub "'Constitution.md'" "'\`unreadable\` (\`unreadable\`'" "'\`unreadable\`; and as recorded by the project, never read back: \`superseded\` (a new one) and \`abandoned-unreadable\` (\`unreadable\`'")$(sub "'Constitution.md'" "'at minimum:'" "'at minimum (one row per fix; the rows share the dependency name):'")")
 expect "second state group and labelled field list (round-5 shape) accepted" 3 "${d}" "contribution state=5"
 
 d=$(mutant no_db "import os;os.remove('docs/items.db')")
 expect "missing database gives BLIND" 2 "${d}" "database not found"
+
+# ---- round-2 reviewer data mutants D1-D12 ----------------------------------------------------------
+d=$(mutant d1_swap "$(sub "${R}" "'| TP-02 | FIX-2 |'" "'| TP-02 | FIX-3 |'")$(sub "${R}" "'| TP-03 | FIX-3 |'" "'| TP-03 | FIX-2 |'")")
+expect "D1 two rows swap their items" 1 "${d}" "is bound to TP-03"
+
+d=$(mutant d2_other_item "$(sub "${R}" "'| TP-03 | FIX-3 |'" "'| TP-03 | FIX-4 |'")")
+expect "D2 a row names an item bound to no row" 1 "${d}" "FIX-4 names no register row"
+
+d=$(mutant d3_surface "$(sub "${R}" "'(surface host-only)'" "'(surface live-target)'")")
+expect "D3 Reproduction surface differs from the database" 1 "${d}" "Reproduction cell"
+
+d=$(mutant d4_tool "open('docs/qa/fx/tools/t.sh','a').write('echo extra\n')")
+expect "D4 a cited file in a subdirectory changed" 1 "${d}" "docs/qa/fx/tools/t.sh sha256 differs from the citation manifest"
+
+d=$(mutant d5_tamper_drop "open('docs/qa/fx/ev.txt','a').write('tampered\n');$(sub "'docs/qa/fx/SHA256SUMS'" "'  ev.txt\n'" "'  ev.old\n'")")
+expect "D5 file tampered and its SHA256SUMS line dropped" 1 "${d}" "docs/qa/fx/ev.txt sha256 differs from the citation manifest"
+
+d=$(mutant d6_tsv_row "s=open('docs/dependencies/forks.tsv').read();l=s.rstrip('\n').split('\n')[-1];open('docs/dependencies/forks.tsv','a').write(l.replace('\tFIX-1\t','\tFIX-2\t').replace('\tforked\t','\tfork-pinned\t')+'\n')")
+expect "D6 a TSV row the register does not declare" 1 "${d}" "declares 1 fork pins, the TSV has 2"
+
+d=$(mutant d7_row_deleted "s=open('docs/third_party/register.md').read();open('docs/third_party/register.md','w').write(''.join(x for x in s.splitlines(True) if not x.startswith('| TP-03 |')))")
+expect "D7 a register row deleted" 1 "${d}" "TP-03 is missing"
+
+d=$(mutant d8_range_moved "$(sub "${R}" "'note.md:1-2'" "'note.md:1-1'")")
+expect "D8 a cited line range moved" 1 "${d}" "docs/findings/note.md:1-1 has no citation manifest entry"
+
+d=$(mutant d9_licence "$(sub "${R}" "'| Apache-2.0 (API reports NOASSERTION) |'" "'| GPL-3.0 |'")")
+expect "D9 licence cell differs from the licence source" 1 "${d}" "licence 'GPL-3.0'"
+
+d=$(mutant d10_reversed "$(sub "${R}" "'note.md:1-2'" "'note.md:2-1'")")
+expect "D10 a reversed line range" 1 "${d}" "start after end"
+
+d=$(mutant d11_glob_none "$(sub "${R}" "'docs/qa/fx/*.txt'" "'docs/qa/fx/zz_fab*.txt'")")
+expect "D11 a glob that matches no file (C3)" 1 "${d}" "glob matches no tracked file"
+
+d=$(mutant d12_dotdot "$(sub "${R}" "'docs/qa/fx/ev.txt;'" "'docs/qa/zz_fab/../fx/ev.txt;'")")
+expect "D12 a path with a dot-dot segment" 1 "${d}" "not a normalised path"
+
+# ---- round-2 reviewer code-mutant targets C1-C10 ----------------------------------------------------
+d=$(mutant c1_shared "$(sub "${R}" "'| TP-03 | FIX-3 |'" "'| TP-03 | FIX-1 |'")")
+expect "C1 two rows share one item" 1 "${d}" "not shared with another row"
+
+d=$(mutant c2_dup_tp "$(sub "${R}" "'| TP-03 |'" "'| TP-02 |'")")
+expect "C2 a duplicate row id" 1 "${d}" "TP-02 id unique"
+
+d=$(mutant c4_tsv_item "$(sub "${T}" "'\tFIX-1\t'" "'\tFIX-9\t'")")
+expect "C4 a TSV item that is not in the database" 1 "${d}" "item FIX-9 in database"
+
+d=$(mutant c4b_tsv_unbound_item "$(sub "${T}" "'\tFIX-1\t'" "'\tFIX-4\t'")")
+expect "C4b a TSV item in the database but bound to no register row" 1 "${d}" "item FIX-4 is an item of a register row"
+
+d=$(mutant c5_ghost_field "$(sub "${T}" "'# field dependency = dependency name\n'" "'# field dependency = dependency name\n# field ghost = upstream URL\n'")")
+expect "C5 a field line naming no header column" 1 "${d}" "field line ghost names a header column"
+
+d=$(mutant c6_lifecycle_dash "$(sub "${T}" "'\tforked\t'" "'\t-\t'")")
+expect "C6 an empty lifecycle state" 1 "${d}" "lifecycle_state='-'"
+
+d=$(mutant c7_path_needle "import os;os.makedirs('docs/findings',exist_ok=True);open('docs/findings/zz-fabricated-needle-q9.md','w').write('x\n')")
+expect "C7 path-negative control sees a planted needle: BLIND" 2 "${d}" "CONTROL path-negative"
+
+d=$(mutant c8_db_needle "$(sql "\"insert into items values ('ZZQ-999999','UNSET','','UNSET','x')\"")")
+expect "C8 db-negative control sees a planted needle: BLIND" 2 "${d}" "CONTROL db-negative"
+
+d=$(mutant c9_tsv_dup_col "$(sub "${T}" "'dependency\tupstream_url\t'" "'dependency\tdependency\t'")")
+expect "C9 a duplicate TSV header column" 1 "${d}" "TSV header columns are unique"
+
+d=$(mutant c10_cells "$(sub "${R}" "'| github.com/example/one | docs/findings/note.md | MIT |'" "'| github.com/example/one | docs/findings/note.md | MIT | extra |'")")
+expect "C10 a register row with an extra cell" 1 "${d}" "has 8 cells, header has 7"
+
+# ---- further classes -------------------------------------------------------------------------------
+d=$(mutant manifest_stale "open('docs/third_party/register.sha256','a').write('0'*64+'  docs/qa/fx/old.txt\n')")
+expect "a manifest entry no row cites" 1 "${d}" "docs/qa/fx/old.txt is not cited"
+
+d=$(mutant manifest_dup "s=open('docs/third_party/register.sha256').read();open('docs/third_party/register.sha256','a').write(s.splitlines(True)[0])")
+expect "a duplicate manifest entry" 1 "${d}" "listed more than once"
+
+d=$(mutant manifest_absent "import os;os.remove('docs/third_party/register.sha256')")
+expect "no citation manifest" 1 "${d}" "citation manifest not found"
+
+d=$(mutant licence_unknown_repo "$(sub "${R}" "'github.com/example/one | docs/findings/note.md |'" "'github.com/example/three | docs/findings/note.md |'")")
+expect "a row whose upstream has no licence source" 1 "${d}" "no licence source names example/three"
+
+d=$(mutant fork_pins_undeclared "$(sub "${R}" "'| Fork pins | 1 |\n'" "''")")
+expect "register does not declare its fork-pin count" 1 "${d}" "does not declare 'Fork pins'"
+
+d=$(mutant dup_header "$(sub "${R}" "'| TP-03 |'" "'| ID | Item |\n| TP-03 |'")")
+expect "a second register table header" 1 "${d}" "register table header appears 2 times"
+
+d=$(mutant approx_range "$(sub "${R}" "'note.md:1-2'" "'note.md:~1-2'")")
+expect "an approximate line range" 1 "${d}" "not a normalised path"
 
 echo "SUMMARY: ${pass} passed, ${fail} failed"
 [ "${fail}" -eq 0 ]
