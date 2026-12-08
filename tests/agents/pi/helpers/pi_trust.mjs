@@ -1,6 +1,8 @@
 // Shared: pi's OWN project-trust decision (resolveProjectTrusted, incl. the default-trusted branch and
-// settings.defaultProjectTrust), print mode. ProjectTrustStore.get takes a lock file, so the store runs on a
-// SCRATCH COPY of <agentDir>/trust.json in a private mkdtemp dir; the agent dir is never written.
+// settings.defaultProjectTrust), print mode. ProjectTrustStore takes a proper-lockfile lock DIRECTORY (mkdir of <trust.json>.lock, trust-manager.js), so the store runs on a
+// SCRATCH COPY of <agentDir>/trust.json in a private mkdtemp dir. SettingsManager still takes settings.json.lock (a lock
+// directory, created and removed) in the agent dir while it reads settings.json (settings-manager.js withLock), so callers
+// run this inside the harness sandbox (bwrap overlay of the home directory), where that lock lands in the upper dir.
 import { existsSync, copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,0 +1,4 @@
+{
+  "_doc": "Operator-declared mapping: pi provider id -> provider field of a scripts/testing/live_model_matrix.py record. P07 (tests/agents/pi/pi_live_matrix.py) accepts a matrix PASS for pi's default only when the record provider equals this mapping of pi's provider, besides the api and full URL. Empty until the operator declares the provider that carries a validated default (a provider with no entry makes P07 FAIL).",
+  "map": {}
+}
