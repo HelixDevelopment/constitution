@@ -1,0 +1,81 @@
+# upstream_fork_transitions.tsv — DATA PACK: the rules of §11.4.305 (Terms and clauses (B) to (I)), one row per rule,
+# each QUOTING the canonical words it records. Added 2026-12-08 (second structural round of §11.4.305, finding F4).
+#
+# Checked by upstream_fork_transitions_check.py (paired test upstream_fork_transitions_mutation_test.sh):
+#   - a row whose quotation is not, byte for byte, in the canonical §11.4.305 block of Constitution.md is NOT IN FORCE
+#     and FAILs (TEXT); so the rule set the invariants see is always the one the given text states;
+#   - every lifecycle state a transition row records in `from` or `to` must be named, in backticks, in its quotation;
+#   - every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state must contain one row's quotation
+#     (COVERAGE), so a new or changed sentence about states cannot pass unrecorded;
+#   - the fixed invariants (code, not data) are listed in the checker's header.
+# The table is a reading aid held to the text; the canonical block stays the authority (§11.4.227(C)).
+#
+# Format: six tab-separated, non-empty fields:  id  kind  from  event  to  quotation
+#   kind   vocab | terminal | entry | row | return | red | green | escalate | decide | carriage | integrity |
+#          justify | pin | prose
+#   from   a lifecycle state, a comma list, `*` (every state), `*open`, `*terminal`, or a kind-specific word
+#          (`pin`, `unjustified`, `decision-3`, `decision-4`); `-` where the kind has none
+#   event  the trigger (`rerun`, `expiry`, `closed-unmerged`, `rejected`, `stale-N`, `unreadable-U`, `gone`,
+#          `fixed-differently`, `decision-1` .. `decision-4`, `revert`, `definition`, ...)
+#   to     a lifecycle state or comma list; `refuse` / `refuse+<states>` (the return is refused, the row moves);
+#          `proceed`; `ask-release`; `decide`; `clause-D`; `branch-only`; `uncarried`; `computed`;
+#          `refuse-resolve:<how>`; `return`; `-`
+V1	vocab	-	-	-	Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-prepared` / `upstream-pr-open` / `upstream-merged` / `returned-to-mainstream` / `security-private` / `blocked-cla` / `operator-retained-fork` / `operator-replaced-dependency` / `operator-workaround`;
+V2	terminal	-	-	-	the terminal states are `returned-to-mainstream` and the three `operator-*` states, and the other seven are the open lifecycle states
+C1	carriage	*	definition	computed	A fork pin CARRIES a row when every fix commit of the row is an ancestor of the pinned fork commit or is patch-equivalent to one (`git cherry` marks it `-`), and no revert commit recorded on the row is an ancestor of the pinned fork commit; carriage is computed from commits, never typed.
+J1	justify	pin	definition	*open,operator-retained-fork	A fork pin is JUSTIFIED while its pin set holds at least one row in an open lifecycle state or in state `operator-retained-fork`
+P1	pin	unjustified	definition	return	a fork pin that is not justified is UNJUSTIFIED and returns to mainstream under clause (D)(6)
+E1	entry	-	fork	forked	a row is written in state `forked` at clause (B)(4)
+E2	entry	-	security-report	security-private	or in state `security-private` at clause (I)(4)
+E3	entry	-	fork	forked	in the same change the fork-register row is written in state `forked` with its expiry
+E4	entry	-	security-report	security-private	(4) The item and its register row carry state `security-private`, the row being written in that state instead of `forked`
+T1	row	forked	pin	fork-pinned	`forked` becomes `fork-pinned` at the pin of clause (B)(6)
+T2	row	fork-pinned	opened	upstream-pr-open	`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back
+T3	row	fork-pinned	prepared	upstream-pr-prepared	`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back, `upstream-pr-prepared` when it is prepared without a declared account (clause (C)(2))
+T4	row	fork-pinned	cla-required	blocked-cla	`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back, `upstream-pr-prepared` when it is prepared without a declared account (clause (C)(2)), or `blocked-cla` when the upstream requires a contributor licence agreement the operator has not signed (clause (C)(3))
+T5	row	upstream-pr-prepared	opened	upstream-pr-open	`upstream-pr-prepared` becomes `upstream-pr-open` when the contribution is opened and read back
+T6	row	blocked-cla	signed-and-opened	upstream-pr-open	`blocked-cla` becomes `upstream-pr-open` when the operator has signed the agreement and the contribution is opened and read back
+T7	row	upstream-pr-open	merged	upstream-merged	`upstream-pr-open` becomes `upstream-merged` when the contribution is read back `merged`
+T8	row	upstream-merged	rerun-red	upstream-pr-prepared,upstream-pr-open	`upstream-merged` becomes `upstream-pr-prepared` or `upstream-pr-open` on a RED re-run under clause (D)(3)
+T9	row	security-private	disclosure	fork-pinned	`security-private` becomes `fork-pinned` at the disclosure point of clause (I)(5)
+T10	return	*open	return	returned-to-mainstream	every open lifecycle state becomes `returned-to-mainstream` at clause (D)(5)
+T11	prose	*open	decision	-	or a terminal `operator-*` state by a clause (E) decision
+T12	row	returned-to-mainstream	rerun-red	fork-pinned	`returned-to-mainstream` becomes `fork-pinned` on a RED re-run under clause (D)(3)
+T13	return	operator-retained-fork	release	returned-to-mainstream	`operator-retained-fork` becomes `returned-to-mainstream` when the operator releases it under clause (D)(3)
+T14	decide	operator-retained-fork	decision-3-retained	operator-replaced-dependency	`operator-retained-fork` becomes `returned-to-mainstream` when the operator releases it under clause (D)(3), or `operator-replaced-dependency` by decision (3)
+S1	prose	-	sync	-	The row state follows the contribution state only through these transitions: a contribution read back `closed-unmerged`, `stale` for N days or `unreadable` for U days, or an upstream read back as gone, leaves the row's state unchanged and escalates it under clause (E)
+S2	prose	-	security	-	A row in state `security-private` is never written to a register that is public or whose visibility is not read back `PRIVATE`
+B6	prose	-	pin	-	and the register row moves to `fork-pinned`
+C2	prose	-	prepared	-	and the state is `upstream-pr-prepared`
+C3	prose	-	cla	-	and its absence is state `blocked-cla`
+R0	prose	-	rerun	-	the return moves the whole fork pin, so it is decided for every fix the pin carries, not only for the fix that triggered it, whatever the lifecycle state of its row
+I1	integrity	operator-replaced-dependency,operator-workaround	pin-carries	refuse-resolve:move-pin-to-revert	A fork pin whose pin set holds a row in state `operator-replaced-dependency` or `operator-workaround` is an integrity defect, because that row's fix was taken out of the component by clause (E) and the pin still ships it: the return is refused
+R1	red	*	rerun	refuse	RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork and every open row of the pin set stays open
+R2	red	returned-to-mainstream	rerun	refuse+fork-pinned	A RED re-run of a row in state `returned-to-mainstream` is an upstream regression of a fix mainstream once held: the row is reopened in state `fork-pinned`
+R3	red	upstream-merged	rerun	refuse+upstream-pr-prepared,upstream-pr-open	A RED re-run of a row in state `upstream-merged` whose merged change is incomplete or was reverted upstream opens a follow-up contribution recorded on the same row: the row moves back to `upstream-pr-prepared` or `upstream-pr-open`
+G1	green	*	rerun	proceed	GREEN for every row, with no row of the pin set in state `operator-retained-fork`, means each defect is gone from mainstream and the return proceeds
+G2	green	operator-retained-fork	rerun	ask-release	GREEN for every row, with a row of the pin set in state `operator-retained-fork`, does not return automatically: the operator is asked at once for a release decision
+F1	prose	-	fixed-differently	-	it is recorded as return basis `fixed-upstream-differently` (a return basis, never a lifecycle state) and the return proceeds to `returned-to-mainstream`
+RT1	return	*open	close	returned-to-mainstream	Then every row of the pin set in an open lifecycle state, and an `operator-retained-fork` row the operator released under (3), is closed in state `returned-to-mainstream`
+RT2	return	operator-retained-fork	release	returned-to-mainstream	and an `operator-retained-fork` row the operator released under (3), is closed in state `returned-to-mainstream`
+P2	pin	unjustified	becomes	return	(6) UNJUSTIFIED PIN — a fork pin that becomes unjustified (every row of its pin set is in a terminal state other than `operator-retained-fork`, or it carries no row) returns at once
+P3	pin	unjustified	definition	return	and a fork pin with no open row and no `operator-retained-fork` row is unjustified and returns under clause (D)(6)
+X1	escalate	*open	expiry	decide	When the expiry passes
+X2	escalate	*open	closed-unmerged	decide	or the upstream contribution is closed unmerged
+X3	escalate	*open	rejected	decide	closed unmerged, rejected,
+X4	escalate	*open	stale-N	decide	shows no upstream activity for N days
+X5	escalate	*open	unreadable-U	decide	has been read back `unreadable` for U days
+X6	escalate	*open	gone	decide	or its upstream repository, review server or list archive is read back as gone
+X7	escalate	*open	fixed-differently	clause-D	A contribution closed, or still open, because the upstream fixed the defect another way is not escalated: it goes to clause (D)
+D1	decide	*open	decision-1	keep-open	(1) extend, through a §11.4.271 waiver with a new expiry
+D2	decide	*open	decision-2	operator-retained-fork	(2) keep the fork as a maintained component (state `operator-retained-fork`)
+D3	decide	*open	decision-3	operator-replaced-dependency	(3) replace the dependency (§11.4.270), state `operator-replaced-dependency`
+D3b	decide	*open,operator-retained-fork	decision-3-dependency	operator-replaced-dependency	Decision (3) is taken for the dependency, never for one row: every row of every fork pin of that dependency that is in an open lifecycle state or in state `operator-retained-fork` closes `operator-replaced-dependency`
+D4	decide	*open	decision-4	operator-workaround	(4) carry the change as a project-side workaround outside the component, state `operator-workaround`
+C3r	carriage	decision-3	pins-removed	uncarried	the replacement removes every pin of the dependency
+C4r	carriage	decision-4	revert	uncarried	a revert commit of the row lands on the fork's `main` and is recorded on the row, and in the same change every fork pin that carries the row moves to a fork commit that contains that revert
+X8	escalate	*terminal	stale-N	branch-only	An escalation that concerns only the upstream contribution of a row already in a terminal state (stale for N days
+X9	escalate	*terminal	unreadable-U	branch-only	read back `unreadable` for U days, or its upstream read back as gone) is a decision about that contribution and its branch only
+X10	escalate	*terminal	gone	branch-only	or its upstream read back as gone) is a decision about that contribution and its branch only
+E5	prose	-	retire	-	A fork that a decision retires before any pin (a row still `forked`)
+E6	prose	-	expiry	-	Every register row in an open lifecycle state carries an expiry date from the moment it is written in state `forked`

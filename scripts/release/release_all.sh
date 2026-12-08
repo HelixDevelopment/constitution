@@ -1545,6 +1545,16 @@ else
             bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --verify-manifest >"$RUN_TMP"/val_manifest.log 2>&1 \
                 && say "suite manifest: ok" || { say "suite manifest: FAILED"; tail -3 "$RUN_TMP"/val_manifest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
         fi
+        # Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): every locked governance body must carry a digest
+        # recorded by an independent review and bound to a tracked review file; a producer-recorded digest refuses the tag.
+        if [ -f "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ]; then
+            if [ -x "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" ]; then
+                bash "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" --root "$PROJECT_ROOT" >"$RUN_TMP"/val_digests.log 2>&1 \
+                    && say "independent-review digests: ok" || { say "independent-review digests: FAILED"; tail -8 "$RUN_TMP"/val_digests.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
+            else
+                say "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing)"; validate_fail=1
+            fi
+        fi
         if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
             say "heavy retest (§11.4.40) — this takes hours"
             if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1; then
@@ -1561,7 +1571,7 @@ else
             require_full_release_evidence
         fi
     else
-        say "[dry-run] badge --check, manifest --verify$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
+        say "[dry-run] badge --check, manifest --verify, independent-review digests$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
     fi
 
     log "5/8 COMMIT + PUSH the prepared release"

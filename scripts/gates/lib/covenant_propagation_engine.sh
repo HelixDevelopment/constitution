@@ -75,8 +75,14 @@
 #     _cpe_reviewed_digests, added 2026-12-08): the sha256 of every locked body
 #     (canonical block, compact block, named amendment-note lines) must equal
 #     the recorded digest, in the canon repository only; a changed body FAILs
-#     until a new digest is recorded after a new independent review.
-# Either step FAILs the gate (exit 1) on a violation and makes it BLIND (exit 2)
+#     until a new digest is recorded after a new independent review; a row
+#     labelled independent-review: must name a tracked review file holding a
+#     GO line for that digest, or the gate is BLIND;
+#   * compact-excerpt check (covenant_compact_excerpt_anchors.tsv, function
+#     _cpe_compact_excerpts, rebuilt 2026-12-08): every compact carrier block
+#     must equal, byte for byte, the line rebuilt from the selected whole
+#     sentences of the canonical block (lib/compact_excerpts.awk).
+# Each step FAILs the gate (exit 1) on a violation and makes it BLIND (exit 2)
 # on an unreadable or malformed data pack.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
@@ -333,29 +339,34 @@ _cpe_clause_assertions() {
 }
 
 # _cpe_compact_excerpts — compact-excerpt check, added 2026-12-08 (structural re-scope of §11.4.305 after its round-5
-# review). Measured root cause of five rounds of compact-vs-canonical drift (re-analysis dossier, experiment E1): the
-# compact carrier block was an independent paraphrase (4 of 55 fragments of six or more words verbatim in the
-# canonical block), so every fix edited two texts by hand and their meaning drifted. Pinned phrases (clause
-# assertions) and the digest lock were layered on top and each had survivors (§11.4.250). This step removes the
-# paraphrase instead: for an anchor listed in the data pack covenant_compact_excerpt_anchors.tsv, the compact block in
-# every carrier MUST be one line of the form
-#     **§<anchor> — <canonical heading title>.** <excerpt> […] <excerpt> […] … <excerpt>
-# followed only by blank lines, where every excerpt (1) occurs byte-for-byte in the canonical block, (2) is at least
-# 40 characters long, (3) starts where a canonical sentence starts (at a line start, after "**" at a line start, or
-# after ". ", "; ", ": ", ") ", "? " or "! ") with an upper-case letter, a digit, "(", "*", "§" or a backtick, and
-# (4) ends with ".", ";", ":" or ")". The title must equal the canonical heading after "### §<anchor> — ".
-# Data pack format (tab-separated, exactly two fields): <anchor> <reason>. Scope: the canon repository only (the
-# --root IS the repository this engine lives in); elsewhere a NOT-APPLICABLE line and no verdict. In the canon
-# repository an anchor whose canonical block names this data pack must be listed in it (row floor).
-# Returns 0 every excerpt verbatim, or no row for this anchor (prints nothing then) · 1 an excerpt or title not
-# verbatim, a block not in the excerpt form, or the row floor broken · 2 BLIND (unreadable or malformed pack, the
-# canonical block absent or duplicated, or the control needle failed).
-# Honest boundary (§11.4.6): the check proves every compact sentence is a canonical sentence. It does not prove the
-# selection is fair: dropping a qualifying canonical sentence from the compact still changes what a reader takes
-# away; the canonical block stays the authority (each carrier says so), and the selection is review territory
-# (§11.4.227(C)). Tests: ../covenant_compact_excerpts_mutation_test.sh.
+# review) and rebuilt the same day (second structural round, review findings F6 and F7). Measured root cause of five
+# rounds of compact-vs-canonical drift (re-analysis dossier, experiment E1): the compact carrier block was an
+# independent paraphrase, so every fix edited two texts by hand and their meaning drifted. The first version of this
+# step checked that each excerpt occurs in the canonical block; the round-1 review of the re-scope showed it accepted a
+# reordered, dropped, duplicated, cut or out-of-context excerpt, a pointer line, and could be switched off by deleting
+# the data-pack row together with the canonical words that named the pack (mutants M1-M10). This version makes the
+# compact block a FUNCTION of the canonical block and of the selection rows, and compares byte for byte:
+#   * lib/compact_excerpts.awk splits the canonical block into sentences by one fixed rule (stated in the §11.4.305
+#     gate paragraph) and rebuilds the expected line
+#         **§<anchor> — <canonical heading title>.** <run> […] <run> … <run>
+#     where each run is `count` consecutive whole sentences of one canonical paragraph, in canonical order, chosen by
+#     the selection rows; runs adjacent in one paragraph must be merged, so «[…]» always marks an omission or a
+#     paragraph break; a run with unbalanced «**», backticks or parentheses is refused;
+#   * every carrier block must be exactly that line (blank lines may follow it).
+# Data pack covenant_compact_excerpt_anchors.tsv, tab-separated, exactly four fields per row:
+#     <anchor> <place 1,2,3…> <sentence count> <lead: the first words of the run's first sentence>
+# Static floor: an anchor in _CPE_EXCERPT_FLOOR must have selection rows; the floor lives here, in the engine, so an
+# edit to the canonical text cannot switch the check off (M10). Scope: the canon repository only (the --root IS the
+# repository this engine lives in); elsewhere a NOT-APPLICABLE line and no verdict.
+# Returns 0 every carrier block equals the rebuilt line, or the anchor has no rows and is not in the floor (prints
+# nothing then) · 1 a carrier block differs, the selection is invalid, or the floor is broken · 2 BLIND (unreadable or
+# malformed pack, canonical block absent or duplicated, or the control needles failed).
+# Honest boundary (§11.4.6): the check proves the compact block is exactly the selected whole sentences in canonical
+# order. Whether the selection represents the anchor fairly stays review territory (§11.4.227(C)); the canonical block
+# stays the authority. Tests: ../covenant_compact_excerpts_mutation_test.sh.
+_CPE_EXCERPT_FLOOR=" 11.4.305 "
 _cpe_compact_excerpts() {
-    local xpack="${_cpe_lib_dir}/../covenant_compact_excerpt_anchors.tsv"
+    local xpack="${_cpe_lib_dir}/../covenant_compact_excerpt_anchors.tsv" xawk="${_cpe_lib_dir}/compact_excerpts.awk"
     local engine_repo root_p
     engine_repo="$(cd "${_cpe_lib_dir}/../../.." 2>/dev/null && pwd -P)" || engine_repo=""
     root_p="$(cd "$root" 2>/dev/null && pwd -P)" || root_p=""
@@ -363,30 +374,45 @@ _cpe_compact_excerpts() {
         echo "${GATE}: BLIND — compact excerpts could not resolve the engine repository or the root" >&2
         return 2
     fi
-    local listed=0 tab=$'\t' line ln=0 tabs f1
+    local in_floor=0
+    case "$_CPE_EXCERPT_FLOOR" in *" ${ANCHOR} "*) in_floor=1 ;; esac
+    local nrows=0 sel="" tab=$'\t' line ln=0 tabs f1 f2 f3 f4 rest
     if [ -e "$xpack" ]; then
         if [ ! -r "$xpack" ]; then echo "${GATE}: BLIND — compact-excerpt data pack not readable: $xpack" >&2; return 2; fi
         while IFS= read -r line || [ -n "$line" ]; do
             ln=$((ln + 1))
             case "$line" in ''|'#'*) continue ;; esac
             tabs="${line//[!$tab]/}"
-            f1="${line%%"$tab"*}"
-            if [ "${#tabs}" -ne 1 ] || ! [[ "$f1" =~ ^11\.4\.[0-9]+$ ]] || [ -z "${line#*"$tab"}" ]; then
-                echo "${GATE}: BLIND — ${xpack}:${ln}: malformed row (expected <anchor> TAB <reason>)" >&2
+            f1="${line%%"$tab"*}"; rest="${line#*"$tab"}"
+            f2="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
+            f3="${rest%%"$tab"*}"; f4="${rest#*"$tab"}"
+            if [ "${#tabs}" -ne 3 ] || ! [[ "$f1" =~ ^11\.4\.[0-9]+$ ]] || ! [[ "$f2" =~ ^[1-9][0-9]*$ ]] \
+               || ! [[ "$f3" =~ ^[1-9][0-9]*$ ]] || [ -z "$f4" ]; then
+                echo "${GATE}: BLIND — ${xpack}:${ln}: malformed row (expected <anchor> TAB <place> TAB <count> TAB <lead>)" >&2
                 return 2
             fi
-            [ "$f1" = "$ANCHOR" ] && listed=1
+            if [ "$f1" = "$ANCHOR" ]; then nrows=$((nrows + 1)); sel+="${f2}${tab}${f3}${tab}${f4}"$'\n'; fi
         done < "$xpack"
+    elif [ "$in_floor" -eq 1 ]; then
+        echo "${GATE}: BLIND — compact-excerpt data pack absent: $xpack (§${ANCHOR} is in the engine's excerpt floor)" >&2
+        return 2
     fi
-    local canon="${engine_repo}/Constitution.md" ccount cstart cnext cend ctext
     if [ "$root_p" != "$engine_repo" ]; then
-        [ "$listed" -eq 1 ] && echo "⏭ COMPACT-EXCERPTS-NOT-APPLICABLE §${ANCHOR} — ${root} is not the canon repository (${engine_repo}); the excerpt check governs the canon's own carriers"
+        [ "$nrows" -gt 0 ] || [ "$in_floor" -eq 1 ] && echo "⏭ COMPACT-EXCERPTS-NOT-APPLICABLE §${ANCHOR} — ${root} is not the canon repository (${engine_repo}); the excerpt check governs the canon's own carriers"
         return 0
     fi
-    [ -r "$canon" ] || { [ "$listed" -eq 1 ] && { echo "${GATE}: BLIND — canonical file not readable for the excerpt check: ${canon}" >&2; return 2; }; return 0; }
+    if [ "$nrows" -eq 0 ]; then
+        if [ "$in_floor" -eq 1 ]; then
+            echo "❌ COMPACT-EXCERPT-ROWS-MISSING §${ANCHOR} — the anchor is in the engine's excerpt floor, but covenant_compact_excerpt_anchors.tsv has no selection row for it"
+            return 1
+        fi
+        return 0
+    fi
+    if [ ! -r "$xawk" ]; then echo "${GATE}: BLIND — compact-excerpt program not readable: $xawk" >&2; return 2; fi
+    local canon="${engine_repo}/Constitution.md" ccount cstart cnext cend ctext
+    [ -r "$canon" ] || { echo "${GATE}: BLIND — canonical file not readable for the excerpt check: ${canon}" >&2; return 2; }
     ccount="$(grep -cE "$BLOCK_RE" "$canon" || true)"
     if [ "${ccount:-0}" -ne 1 ]; then
-        [ "$listed" -eq 1 ] || return 0
         echo "${GATE}: BLIND — canonical ${ANCHOR} block-starts in Constitution.md: ${ccount:-0} (exactly one needed for the excerpt check)" >&2
         return 2
     fi
@@ -394,65 +420,54 @@ _cpe_compact_excerpts() {
     cnext="$(awk -v s="$cstart" 'NR>s && /'"${GENERIC_BLOCK_RE}"'/{print NR; exit}' "$canon")"
     if [ -n "$cnext" ]; then cend=$((cnext - 1)); else cend="$(wc -l < "$canon")"; fi
     ctext="$(sed -n "${cstart},${cend}p" "$canon")"
-    if [ "$listed" -eq 0 ]; then
-        if _cpe_has_literal "$ctext" "covenant_compact_excerpt_anchors.tsv"; then
-            echo "❌ COMPACT-EXCERPT-ROWS-MISSING §${ANCHOR} — the canonical block names covenant_compact_excerpt_anchors.tsv, but the anchor is not listed there"
-            return 1
-        fi
-        return 0
-    fi
-    local nl=$'\n' chead title ctitle
-    IFS= read -r chead <<< "$ctext" || true
-    ctitle="${chead#"### §${ANCHOR} — "}"
-    # Control needle (§11.4.201(7)(b)): the containment instrument must find a known canonical sentence start and must
-    # not find a fabricated one; otherwise a "not an excerpt" verdict could come from a blind instrument.
-    if [ "$ctitle" = "$chead" ] || ! _cpe_has_literal "$ctext" "${chead:0:40}" || _cpe_has_literal "$ctext" "§${ANCHOR}-excerpt-needle-absent-$$"; then
-        echo "${GATE}: BLIND — compact-excerpt control needle failed on the canonical block" >&2
+    # Rebuild the expected line. An invalid selection is a FAIL (the selection is reviewed data), not BLIND.
+    local expected vline
+    expected="$(LC_ALL=C awk -v mode=print -v anchor="$ANCHOR" -f "$xawk" <(printf '%s\n' "$ctext") <(printf '%s' "$sel") 2>/dev/null)"
+    case "$expected" in
+        "**§${ANCHOR} — "*".** "?*) ;;
+        *"RESULT FAIL"*)
+            while IFS= read -r vline; do
+                case "$vline" in "VIOL "*) echo "❌ COMPACT-SELECTION-INVALID §${ANCHOR} — ${vline#VIOL }" ;; esac
+            done <<< "$expected"
+            echo "❌ ${GATE}: the compact-excerpt selection for §${ANCHOR} is invalid; fix covenant_compact_excerpt_anchors.tsv"
+            return 1 ;;
+        *) echo "${GATE}: BLIND — the compact-excerpt program produced no line for §${ANCHOR}" >&2; return 2 ;;
+    esac
+    # Control needles (§11.4.201(7)(b), §11.4.273): the comparison must accept the rebuilt line itself and must refuse a
+    # line that differs from it in one byte; otherwise a verdict could come from a blind instrument.
+    local pos neg
+    pos="$(LC_ALL=C awk -v mode=check -v anchor="$ANCHOR" -f "$xawk" <(printf '%s\n' "$ctext") <(printf '%s' "$sel") <(printf '%s\n' "$expected") 2>/dev/null | tail -1)"
+    neg="$(LC_ALL=C awk -v mode=check -v anchor="$ANCHOR" -f "$xawk" <(printf '%s\n' "$ctext") <(printf '%s' "$sel") <(printf '%s\n' "${expected}x") 2>/dev/null | tail -1)"
+    if [ "$pos" != "RESULT OK ${nrows}" ] || [ "${neg%% *}" != "RESULT" ] || [ "${neg#RESULT }" = "OK ${nrows}" ]; then
+        echo "${GATE}: BLIND — compact-excerpt control needles failed (accept «${pos}», refuse «${neg}»)" >&2
         return 2
     fi
-    local raw j=0 owner first rest body seg pre viol=0 nseg=0 total=0
+    local raw j=0 owner first after out res viol=0
     for raw in ${block_raw[@]+"${block_raw[@]}"}; do
         owner="${hash_owners[$j]}"; j=$((j + 1))
         IFS= read -r first <<< "$raw" || true
-        rest="${raw#"$first"}"
-        if [ -n "${rest//[[:space:]]/}" ]; then
-            viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — the block has text after its first line; only one excerpt line is allowed"
+        after="${raw#"$first"}"
+        if [ -n "${after//[[:space:]]/}" ]; then
+            viol=$((viol + 1)); echo "❌ COMPACT-NOT-SELECTION §${ANCHOR} ${owner} — the block has text after its first line; only the excerpt line is allowed"
             continue
         fi
-        case "$first" in "**§${ANCHOR} — "*".** "?*) ;; *)
-            viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — the block is not of the form «**§${ANCHOR} — <title>.** <excerpt> […] …»"
-            continue ;; esac
-        title="${first#"**§${ANCHOR} — "}"; title="${title%%".** "*}"
-        body="${first#*".** "}"
-        if [ "$title" != "$ctitle" ]; then
-            viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — the bold title differs from the canonical heading"
-        fi
-        while :; do
-            seg="${body%%" […] "*}"
-            nseg=$((nseg + 1)); total=$((total + 1))
-            if [ "${#seg}" -lt 40 ]; then
-                viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — excerpt ${nseg} is shorter than 40 characters: «${seg}»"
-            elif ! _cpe_has_literal "$ctext" "$seg"; then
-                viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — excerpt ${nseg} is not in the canonical block: «${seg:0:90}…»"
-            else
-                pre="${ctext%%"$seg"*}"
-                case "$seg" in [A-Z]*|[0-9]*|'('*|'*'*|'§'*|'`'*) ;; *)
-                    viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — excerpt ${nseg} does not start like a sentence: «${seg:0:60}…»" ;; esac
-                case "$pre" in ''|*"$nl"|*"$nl**"|*". "|*"; "|*": "|*") "|*"? "|*"! ") ;; *)
-                    viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — excerpt ${nseg} starts inside a canonical sentence: «${seg:0:60}…»" ;; esac
-                case "$seg" in *.|*';'|*:|*')') ;; *)
-                    viol=$((viol + 1)); echo "❌ COMPACT-NOT-EXCERPT §${ANCHOR} ${owner} — excerpt ${nseg} stops inside a sentence: «…${seg: -60}»" ;; esac
-            fi
-            [ "$seg" = "$body" ] && break
-            body="${body#*" […] "}"
-        done
-        nseg=0
+        out="$(LC_ALL=C awk -v mode=check -v anchor="$ANCHOR" -f "$xawk" <(printf '%s\n' "$ctext") <(printf '%s' "$sel") <(printf '%s\n' "$first") 2>/dev/null)"
+        res="$(printf '%s\n' "$out" | tail -1)"
+        case "$res" in
+            "RESULT OK "*) ;;
+            "RESULT FAIL "*)
+                viol=$((viol + 1))
+                while IFS= read -r vline; do
+                    case "$vline" in "VIOL "*) echo "❌ COMPACT-NOT-SELECTION §${ANCHOR} ${owner} — ${vline#VIOL }" ;; esac
+                done <<< "$out" ;;
+            *) echo "${GATE}: BLIND — the compact-excerpt program gave no verdict for ${owner}" >&2; return 2 ;;
+        esac
     done
     if [ "$viol" -gt 0 ]; then
-        echo "❌ ${GATE}: ${viol} compact-excerpt violation(s) for §${ANCHOR}; the compact block must be verbatim excerpts of the canonical block"
+        echo "❌ ${GATE}: ${viol} carrier block(s) differ from the compact line rebuilt from the selection for §${ANCHOR}"
         return 1
     fi
-    echo "✅ COMPACT-EXCERPTS-VERBATIM §${ANCHOR} — ${#block_raw[@]} carrier block(s), ${total} excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))"
+    echo "✅ COMPACT-EXCERPTS-MATCH-SELECTION §${ANCHOR} — ${#block_raw[@]} carrier block(s) equal the line rebuilt from ${nrows} selected run(s) of whole canonical sentences (selection fairness is review territory, §11.4.227(C))"
     return 0
 }
 
@@ -471,7 +486,18 @@ _cpe_compact_excerpts() {
 #   note             one line, in Constitution.md AND in every carrier that holds the anchor's block, whose text
 #                    starts with the literal of field 3 (used for amendment notes that live in another anchor's block)
 # Format (tab-separated, exactly five fields): <anchor> <body> <locator: '-' for the two block kinds, the line's
-# leading literal for note> <sha256: 64 lower-case hex> <review: free text naming who recorded the digest and when>.
+# leading literal for note> <sha256: 64 lower-case hex> <review>. The review field starts with its recorder role:
+#   producer: <free text>                                   a lock recorded by the producer of the text, never a review;
+#   independent-review: <review-file> <sha256>[ <free text>] the review file is a repository-relative path of a TRACKED
+#       file whose sha256 is the second word and which holds the whole line
+#       REVIEWED-DIGEST <anchor> <body> <digest> GO
+#       for this row (second structural round 2026-12-08, review finding F5 / mutants M9b, M9c: a bare label was
+#       accepted, so a producer could defeat CPE_REQUIRE_INDEPENDENT_DIGESTS=1 by typing it). A missing, untracked or
+#       changed review file, or one without the GO line, makes the gate BLIND: the label alone proves nothing. The file
+#       binds the label to a file a reviewer wrote, not to a verified identity (§11.4.240(F): instance tier at best).
+# Static floor: an anchor in _CPE_DIGEST_FLOOR keeps at least one canonical-block row and one compact-block row in the
+# canon repository, whatever its canonical text says (mutant M10 of the same review switched a text-dependent floor
+# off by editing the text it guarded); an anchor whose canonical block names the pack is held to the same floor.
 # Scope: only the canon repository itself (the --root IS the repository this engine lives in). A consumer vendoring
 # the canon, or any other tree, gets a NOT-APPLICABLE line and no verdict from this step: its carriers are its own,
 # and the clause assertions still compare them with the canon.
@@ -481,6 +507,7 @@ _cpe_compact_excerpts() {
 # Honest boundary (§11.4.6): the lock proves a locked body is byte-for-byte the text that was recorded; whether that
 # text is RIGHT is the review's job, and the review field says what kind of record it is. Tests:
 # ../covenant_reviewed_digests_mutation_test.sh.
+_CPE_DIGEST_FLOOR=" 11.4.305 "
 _cpe_reviewed_digests() {
     local dpack="${_cpe_lib_dir}/../covenant_reviewed_digests.tsv"
     local engine_repo root_p
@@ -503,8 +530,8 @@ _cpe_reviewed_digests() {
         echo "${GATE}: BLIND — reviewed-digest data pack not readable: $dpack" >&2
         return 2
     fi
-    local tab=$'\t' line ln=0 tabs f1 f2 f3 f4 f5 rest seen=$'\n'
-    local -a d_body=() d_loc=() d_sha=() d_rev=()
+    local tab=$'\t' line ln=0 tabs f1 f2 f3 f4 f5 rest seen=$'\n' irp irs
+    local -a d_body=() d_loc=() d_sha=() d_rev=() d_irp=() d_irs=()
     while IFS= read -r line || [ -n "$line" ]; do
         ln=$((ln + 1))
         case "$line" in ''|'#'*) continue ;; esac
@@ -521,9 +548,20 @@ _cpe_reviewed_digests() {
             echo "${GATE}: BLIND — ${dpack}:${ln}: malformed row (anchor '${f1}', sha256 not 64 lower-case hex, or empty review field)" >&2
             return 2
         fi
-        case "$f5" in "producer: "?*|"independent-review: "?*) ;; *)
-            echo "${GATE}: BLIND — ${dpack}:${ln}: the review field must start with a recorder role from the closed set {producer: | independent-review: } followed by text" >&2
-            return 2 ;; esac
+        irp="-"; irs="-"
+        case "$f5" in
+            "producer: "?*) ;;
+            "independent-review: "*)
+                if [[ "${f5#independent-review: }" =~ ^([^[:space:]]+)\ ([0-9a-f]{64})($|\ ) ]]; then
+                    irp="${BASH_REMATCH[1]}"; irs="${BASH_REMATCH[2]}"
+                else
+                    echo "${GATE}: BLIND — ${dpack}:${ln}: an independent-review: field must name <review-file> <sha256> (a bare label proves nothing)" >&2
+                    return 2
+                fi ;;
+            *)
+                echo "${GATE}: BLIND — ${dpack}:${ln}: the review field must start with a recorder role from the closed set {producer: | independent-review: } followed by text" >&2
+                return 2 ;;
+        esac
         case "$f2" in
             canonical-block|compact-block)
                 if [ "$f3" != "-" ]; then echo "${GATE}: BLIND — ${dpack}:${ln}: locator of a ${f2} row must be '-'" >&2; return 2; fi ;;
@@ -538,20 +576,25 @@ _cpe_reviewed_digests() {
             return 2 ;; esac
         seen="${seen}${f1}${tab}${f2}${tab}${f3}"$'\n'
         [ "$f1" = "$ANCHOR" ] || continue
-        d_body+=("$f2"); d_loc+=("$f3"); d_sha+=("$f4"); d_rev+=("$f5")
+        d_body+=("$f2"); d_loc+=("$f3"); d_sha+=("$f4"); d_rev+=("$f5"); d_irp+=("$irp"); d_irs+=("$irs")
     done < "$dpack"
-    # Row floor (structural re-scope 2026-12-08, round-5 finding R5-6 / mutant TM1): in the canon repository, an
-    # anchor whose canonical block names this data pack declares itself locked, so it must keep at least one
-    # canonical-block row and one compact-block row; deleting every row of the anchor is a FAIL, never "no lock".
-    local _fl_c=0 _fl_k=0 _fl_b _fl_canon="${engine_repo}/Constitution.md" _fl_text=""
-    if [ "$root_p" = "$engine_repo" ] && [ -r "$_fl_canon" ]; then
-        _fl_text="$(_CPE_RE="$BLOCK_RE" _CPE_GRE="$GENERIC_BLOCK_RE" awk 'on && $0 ~ ENVIRON["_CPE_GRE"] {exit} $0 ~ ENVIRON["_CPE_RE"] {on=1} on {print}' "$_fl_canon")"
-        if _cpe_has_literal "$_fl_text" "covenant_reviewed_digests.tsv"; then
+    # Row floor (structural re-scope 2026-12-08, round-5 finding R5-6 / mutant TM1; second structural round, mutant
+    # M10): in the canon repository, an anchor in the static floor _CPE_DIGEST_FLOOR, or whose canonical block names
+    # this data pack, must keep at least one canonical-block row and one compact-block row; deleting every row of the
+    # anchor is a FAIL, never "no lock". The static floor does not depend on the text it guards.
+    local _fl_c=0 _fl_k=0 _fl_b _fl_canon="${engine_repo}/Constitution.md" _fl_text="" _fl_why=""
+    if [ "$root_p" = "$engine_repo" ]; then
+        case "$_CPE_DIGEST_FLOOR" in *" ${ANCHOR} "*) _fl_why="§${ANCHOR} is in the engine's static digest floor" ;; esac
+        if [ -z "$_fl_why" ] && [ -r "$_fl_canon" ]; then
+            _fl_text="$(_CPE_RE="$BLOCK_RE" _CPE_GRE="$GENERIC_BLOCK_RE" awk 'on && $0 ~ ENVIRON["_CPE_GRE"] {exit} $0 ~ ENVIRON["_CPE_RE"] {on=1} on {print}' "$_fl_canon")"
+            _cpe_has_literal "$_fl_text" "covenant_reviewed_digests.tsv" && _fl_why="the canonical block names ${dpack##*/}"
+        fi
+        if [ -n "$_fl_why" ]; then
             for _fl_b in ${d_body[@]+"${d_body[@]}"}; do
                 case "$_fl_b" in canonical-block) _fl_c=$((_fl_c + 1)) ;; compact-block) _fl_k=$((_fl_k + 1)) ;; esac
             done
             if [ "$_fl_c" -lt 1 ] || [ "$_fl_k" -lt 1 ]; then
-                echo "❌ REVIEWED-DIGESTS-ROWS-MISSING §${ANCHOR} — the canonical block names ${dpack##*/}, but the pack holds ${_fl_c} canonical-block and ${_fl_k} compact-block row(s) for it (at least one of each needed)"
+                echo "❌ REVIEWED-DIGESTS-ROWS-MISSING §${ANCHOR} — ${_fl_why}, but the pack holds ${_fl_c} canonical-block and ${_fl_k} compact-block row(s) for it (at least one of each needed)"
                 return 1
             fi
         fi
@@ -617,9 +660,34 @@ _cpe_reviewed_digests() {
         echo "❌ ${GATE}: ${viol} locked-body change(s) for §${ANCHOR}; record a new digest in ${dpack##*/} only after a new independent review (§11.4.142, §11.4.209)"
         return 1
     fi
+    # Review artifacts (finding F5): every independent-review row must point at a tracked review file, unchanged since
+    # it was recorded, that holds the GO line for this row's digest. Anything less is BLIND: the label is not evidence.
+    local nind=0 rp rf rh gl
+    for i in "${!d_rev[@]}"; do
+        case "${d_rev[$i]}" in "independent-review: "*) ;; *) continue ;; esac
+        rp="${d_irp[$i]}"; rf="${engine_repo}/${rp}"
+        case "/${rp}/" in *"/../"*|*"/./"*|"//"*)
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» must be a plain repository-relative path" >&2; return 2 ;; esac
+        if [ ! -f "$rf" ] || [ ! -r "$rf" ]; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: the row is labelled independent-review: but its review file «${rp}» does not exist" >&2; return 2
+        fi
+        if ! git -C "$engine_repo" ls-files --error-unmatch -- "$rp" >/dev/null 2>&1; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is not tracked in the canon repository (or git is unavailable)" >&2; return 2
+        fi
+        rh="$(_cpe_sha256 < "$rf")"
+        if [ "$rh" != "${d_irs[$i]}" ]; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» has sha256 ${rh}, the row records ${d_irs[$i]}" >&2; return 2
+        fi
+        gl="REVIEWED-DIGEST ${ANCHOR} ${d_body[$i]} ${d_sha[$i]} GO"
+        if ! grep -Fxq -- "$gl" "$rf"; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» holds no line «${gl}»" >&2; return 2
+        fi
+        nind=$((nind + 1))
+    done
     # Recorder role (dossier DS-5, §11.4.240): a digest recorded by the producer of the text is a lock, not a review.
-    # The success line says which; CPE_REQUIRE_INDEPENDENT_DIGESTS=1 (a stricter mode for a release seam; it can only
-    # refuse more, never less) refuses any producer-recorded row.
+    # The success line says which; CPE_REQUIRE_INDEPENDENT_DIGESTS=1 (set by the release step VALIDATE through
+    # scripts/release/lib/require_independent_digests.sh; it can only refuse more, never less) refuses any
+    # producer-recorded row.
     local nprod=0
     for i in "${!d_rev[@]}"; do case "${d_rev[$i]}" in "producer: "*) nprod=$((nprod + 1)) ;; esac; done
     if [ "$nprod" -gt 0 ]; then
@@ -630,7 +698,7 @@ _cpe_reviewed_digests() {
         echo "✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §${ANCHOR} — ${#d_body[@]} locked bod(ies), ${n_files} file check(s); ${nprod} digest(s) recorded by the producer, NOT yet by an independent review; record: ${d_rev[0]}"
         return 0
     fi
-    echo "✅ REVIEWED-DIGESTS-MATCH §${ANCHOR} — ${#d_body[@]} locked bod(ies), ${n_files} file check(s); record: ${d_rev[0]}"
+    echo "✅ REVIEWED-DIGESTS-MATCH §${ANCHOR} — ${#d_body[@]} locked bod(ies), ${n_files} file check(s); ${nind} digest(s) bound to a tracked review file holding a GO line (instance-tier separation at best, §11.4.240(F)); record: ${d_rev[0]}"
     return 0
 }
 
@@ -1000,9 +1068,9 @@ covenant_propagation_main() {
         elif [ "$_cpe_clause_rc" -eq 1 ]; then
             echo "❌ ${GATE}: FAIL — compact-vs-canonical clause assertions violated for §${ANCHOR} (the blocks themselves are intact)"
         elif [ "$_cpe_excerpt_rc" -eq 1 ]; then
-            echo "❌ ${GATE}: FAIL — the compact block of §${ANCHOR} is not verbatim excerpts of the canonical block"
+            echo "❌ ${GATE}: FAIL — the compact block of §${ANCHOR} is not the line rebuilt from its selection of whole canonical sentences, or the selection is invalid"
         else
-            echo "❌ ${GATE}: FAIL — reviewed-digest lock violated for §${ANCHOR} (a locked body changed after its recorded review)"
+            echo "❌ ${GATE}: FAIL — reviewed-digest lock violated for §${ANCHOR} (a locked body changed after its recorded digest, a block row is missing, or CPE_REQUIRE_INDEPENDENT_DIGESTS=1 found a producer-recorded digest; the line above names which)"
         fi
         return 1
     fi

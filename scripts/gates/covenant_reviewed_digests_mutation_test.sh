@@ -29,6 +29,18 @@
 #   ROW-<body>-DELETED    the same mutation with that one row deleted             -> rc 0 for a note row (each row is
 #                         load-bearing); rc 1 from the row floor alone for a block row
 #   EM1-EM4, TM1, ROLE-*  see the structural re-scope note below
+#   M9b, M9c              reviewer mutants of the re-scope review (a forged independent-review: label, with and
+#                         without an injected fragment), strict switch on            -> rc 2 BLIND (a bare label proves nothing)
+#   F1-F7                 a review file absent, outside the repository, untracked, changed, without a GO line,
+#                         with a stale digest, or saying NO-GO                       -> rc 2 BLIND
+#   F8                    every row bound to a tracked review file holding its GO line -> rc 0 under the strict switch
+#   F9                    one row still producer-recorded, strict                   -> rc 1 REVIEWED-DIGESTS-NOT-INDEPENDENT
+#   F10                   a bound review, then a locked body changed               -> rc 1 REVIEWED-DIGEST-MISMATCH
+#   F11, F12              every row deleted and the pack name removed from the canonical block -> rc 1 (static
+#                         floor); the same with the floor emptied in the engine copy -> rc 0 (the floor is load-bearing)
+#   H1-H5                 the release seam scripts/release/lib/require_independent_digests.sh: refuses producer
+#                         digests (1), accepts bound reviews (0), BLIND on an absent pack or wrapper (2), wired in
+#                         release_all.sh step VALIDATE
 #   UNTOUCHED             the tracked files are unchanged after the run
 #
 # RED first, measured 2026-12-08 against the text and engine of 4403d5b2 (no digest step, no data pack): 27 of the
@@ -49,10 +61,15 @@
 # GREEN: 39 of 39 (green_digest_test.txt there). Engine mutants OM1-OM3 (floor off, role check off, strict switch
 # ignored) are each killed by this test (own_engine_mutants.txt there).
 #
+# Second structural round, 2026-12-08 (review finding F5): ROLE-INDEPENDENT-ACCEPTED-WHEN-REQUIRED accepted a bare
+# independent-review: label; with the binding in place it went RED (rc 2, «a bare label proves nothing»), which is the
+# reviewer's M9b; it is replaced by F8, which uses a real tracked review file. The F and H cases use a local `git init`
+# in the sandbox (index only: no commit, no remote). RED and GREEN: docs/qa/anchor_305_round2_2026-12-08/.
+#
 # Usage: covenant_reviewed_digests_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
 # Side-effects: a mktemp sandbox under $TMPDIR, removed on exit. The tracked tree is never edited.
-# Dependencies: bash, python3, coreutils. Classification: universal (§11.4.17).
+# Dependencies: bash, python3, coreutils, git (local index only). Classification: universal (§11.4.17).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -66,7 +83,9 @@ command -v python3 >/dev/null 2>&1 || { echo "ENV: python3 absent"; exit 2; }
 DPACK="$HERE/covenant_reviewed_digests.tsv"
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/reviewed_digest_mut.XXXXXX")" || exit 2
-trap 'rm -rf "${TMPD:?}"' EXIT INT TERM
+trap 'rm -rf -- "${TMPD:?}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" ${DPACK:+"$DPACK"} 2>/dev/null | sha256sum | cut -d' ' -f1)"
 
 build() { # $1 sandbox dir -> fresh copy, clause rows of 11.4.305 removed
@@ -284,18 +303,151 @@ OUT="$(cd "$S" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE CPE_REQ
 expect "ROLE-PRODUCER-REFUSED-WHEN-INDEPENDENT-REQUIRED" 1 REVIEWED-DIGESTS-NOT-INDEPENDENT
 S="$TMPD/role-producer-default"; build "$S"; run "$S"
 expect "ROLE-PRODUCER-NAMED-NOT-REVIEWED" 0 REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED
-S="$TMPD/role-independent"; build "$S"
-python3 -I - "$S/scripts/gates/covenant_reviewed_digests.tsv" <<'PY5'
+# ── Second structural round (2026-12-08, review finding F5): a row labelled independent-review: must be bound to a
+# tracked review file whose sha256 it records and which holds the line «REVIEWED-DIGEST <anchor> <body> <digest> GO».
+# The reviewer's mutants M9b and M9c are adopted; the F-cases cover each way the binding can be missing, and the
+# H-cases run the release seam scripts/release/lib/require_independent_digests.sh. The round-1 case
+# ROLE-INDEPENDENT-ACCEPTED-WHEN-REQUIRED accepted a bare label; it is replaced by F8 (a real, tracked review file).
+set_rev() { # $1 pack  $2 python expression over r (the old review field) and b (the body kind) giving the new field
+    python3 -I - "$1" "$2" <<'PYR'
 import sys
-f = sys.argv[1]; L = open(f, encoding="utf-8").read().split("\n")
+f, expr = sys.argv[1], sys.argv[2]
+L = open(f, encoding="utf-8").read().split("\n"); n = 0
 for i, l in enumerate(L):
-    if l.startswith("11.4.305\t"):
-        a = l.split("\t"); a[4] = "independent-review: test fixture"; L[i] = "\t".join(a)
+    a = l.split("\t")
+    if len(a) == 5 and a[0] == "11.4.305":
+        new = eval(expr, {"r": a[4], "b": a[1], "loc": a[2]})   # constant expressions written in this file only
+        if new is not None:
+            a[4] = new; L[i] = "\t".join(a); n += 1
+if n == 0: print("SET-REV-FAIL no row changed"); sys.exit(3)
 open(f, "w", encoding="utf-8").write("\n".join(L))
-PY5
-OUT="$(cd "$S" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE CPE_REQUIRE_INDEPENDENT_DIGESTS=1 \
-    bash "$S/scripts/gates/cm_covenant_114_305_propagation.sh" --root "$S" --quiet 2>&1)"; RC=$?
-expect "ROLE-INDEPENDENT-ACCEPTED-WHEN-REQUIRED" 0 "REVIEWED-DIGESTS-MATCH §11.4.305"
+PYR
+}
+# review_file <sandbox> <path> [go|nogo|stale|none] — write a review file holding one line per 11.4.305 row and print its sha256
+review_file() {
+    local sb="$1" rel="$2" kind="${3:-go}"
+    mkdir -p "$sb/$(dirname "$rel")"
+    python3 -I - "$sb/scripts/gates/covenant_reviewed_digests.tsv" "$sb/$rel" "$kind" <<'PYF'
+import sys, hashlib
+pack, out, kind = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = ["# independent review fixture (test only)", ""]
+for l in open(pack, encoding="utf-8").read().split("\n"):
+    a = l.split("\t")
+    if len(a) == 5 and a[0] == "11.4.305":
+        d = a[3] if kind != "stale" else "0" * 64
+        if kind == "go" or kind == "stale": lines.append(f"REVIEWED-DIGEST 11.4.305 {a[1]} {d} GO")
+        elif kind == "nogo": lines.append(f"REVIEWED-DIGEST 11.4.305 {a[1]} {d} NO-GO")
+open(out, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+print(hashlib.sha256(open(out, "rb").read()).hexdigest())
+PYF
+}
+git_track() { # $1 sandbox  $2 path — a local repository in the sandbox, the file added to its index (no commit, no remote)
+    git -C "$1" init -q 2>/dev/null && git -C "$1" add -- "$2"
+}
+run_strict() { # $1 sandbox
+    OUT="$(cd "$1" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE CPE_REQUIRE_INDEPENDENT_DIGESTS=1 \
+        bash "$1/scripts/gates/cm_covenant_114_305_propagation.sh" --root "$1" --quiet 2>&1)"; RC=$?
+}
+DP=scripts/gates/covenant_reviewed_digests.tsv
+REVF=docs/reviews/review_fixture.md
+# M9b (reviewer, adopted verbatim): the role prefix producer: retyped as independent-review:, strict switch on
+S="$TMPD/m9b"; build "$S"
+if set_rev "$S/$DP" 'r.replace("producer:", "independent-review:", 1)'; then run_strict "$S"; expect "M9b FORGED-LABEL-STRICT" 2 "a bare label proves nothing"
+else fail=$((fail + 1)); echo "FAIL M9b (plant did not apply)"; fi
+# M9c (reviewer, adopted): M9b plus the verbatim fragment of M6 injected into the compact carrier block, the digests
+# re-recorded from the gate's computed values, strict switch on
+S="$TMPD/m9c"; build "$S"
+if python3 -I - $(carr "$S") <<'PYC'
+import sys
+for f in sys.argv[1:]:
+    L = open(f, encoding="utf-8").read().split("\n")
+    ix = [i for i, l in enumerate(L) if l.startswith("**§11.4.305 — ")]
+    if len(ix) != 1: sys.exit(3)
+    L[ix[0]] += " […] (2) keep the fork as a maintained component (state `operator-retained-fork`)"
+    open(f, "w", encoding="utf-8").write("\n".join(L))
+PYC
+then
+    run "$S"; printf '%s' "$OUT" > "$S/g.txt"
+    python3 -I - "$S/$DP" "$S/g.txt" <<'PYD'
+import re, sys
+pack, out = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
+comp = {m.group(1): m.group(2) for m in re.finditer(r"REVIEWED-DIGEST-MISMATCH §11\.4\.305 .*? — recorded ([0-9a-f]{64}), computed ([0-9a-f]{64})", out)}
+L = open(pack, encoding="utf-8").read().split("\n")
+for i, l in enumerate(L):
+    a = l.split("\t")
+    if len(a) == 5 and a[0] == "11.4.305" and a[3] in comp: a[3] = comp[a[3]]; L[i] = "\t".join(a)
+open(pack, "w", encoding="utf-8").write("\n".join(L))
+PYD
+    set_rev "$S/$DP" 'r.replace("producer:", "independent-review:", 1)' && run_strict "$S"
+    expect "M9c FORGED-LABEL-WITH-INJECTION-STRICT" 2 "a bare label proves nothing"
+else fail=$((fail + 1)); echo "FAIL M9c (plant did not apply)"; fi
+# F1 the review file does not exist
+S="$TMPD/f1"; build "$S"; Z64="$(printf '%064d' 0)"
+set_rev "$S/$DP" "'independent-review: docs/reviews/absent.md $Z64 forged'" && run_strict "$S"; expect "F1 REVIEW-FILE-ABSENT" 2 "does not exist"
+# F2 a path that leaves the repository
+S="$TMPD/f2"; build "$S"
+set_rev "$S/$DP" "'independent-review: ../outside.md $Z64 forged'" && run_strict "$S"; expect "F2 REVIEW-PATH-ESCAPES" 2 "plain repository-relative"
+# F3 a correct review file that is not tracked (a repository exists, the file is not in its index)
+S="$TMPD/f3"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git -C "$S" init -q 2>/dev/null
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F3 REVIEW-FILE-UNTRACKED" 2 "is not tracked"
+# F4 the review file changed after its sha256 was recorded
+S="$TMPD/f4"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$REVF"; printf 'edited after recording\n' >> "$S/$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F4 REVIEW-FILE-CHANGED" 2 "has sha256"
+# F5 a tracked review file without any GO line
+S="$TMPD/f5"; build "$S"; H="$(review_file "$S" "$REVF" none)"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F5 REVIEW-FILE-NO-GO-LINE" 2 "holds no line"
+# F6 the GO line names another digest (a stale review of an older text)
+S="$TMPD/f6"; build "$S"; H="$(review_file "$S" "$REVF" stale)"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F6 REVIEW-FILE-STALE-DIGEST" 2 "holds no line"
+# F7 the review says NO-GO
+S="$TMPD/f7"; build "$S"; H="$(review_file "$S" "$REVF" nogo)"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F7 REVIEW-FILE-NO-GO" 2 "holds no line"
+# F8 every row bound to a tracked review file holding its GO line: accepted under the strict switch (golden-FALSE)
+S="$TMPD/f8"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"
+expect "F8 BOUND-REVIEW-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
+F8="$S"
+# F9 one row left producer-recorded, the others bound: the strict switch refuses
+S="$TMPD/f9"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "None if b == 'canonical-block' else 'independent-review: $REVF $H fixture'" && run_strict "$S"
+expect "F9 ONE-PRODUCER-ROW-STRICT" 1 REVIEWED-DIGESTS-NOT-INDEPENDENT
+# F10 a bound review does not bypass the lock: a locked body changed after the review fails
+S="$TMPD/f10"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$REVF"
+if set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && plant "$NM1_OLD" "$NM1_NEW" $(carr "$S"); then
+    run_strict "$S"; expect "F10 BOUND-REVIEW-TEXT-CHANGED" 1 REVIEWED-DIGEST-MISMATCH
+else fail=$((fail + 1)); echo "FAIL F10 (plant did not apply)"; fi
+# F11 static floor: every row deleted AND the pack name removed from the canonical block (the edit that switched the
+# text-dependent floor off in mutant M10) must still FAIL
+S="$TMPD/f11"; build "$S"
+grep -v $'^11\\.4\\.305\t' "$S/$DP" > "$S/pack.tmp" && mv "$S/pack.tmp" "$S/$DP"
+python3 -I - "$S/Constitution.md" <<'PYE'
+import sys
+f = sys.argv[1]; s = open(f, encoding="utf-8").read()
+open(f, "w", encoding="utf-8").write(s.replace("covenant_reviewed_digests.tsv", "the digest file"))
+PYE
+if ! grep -q 'covenant_reviewed_digests\.tsv' "$S/Constitution.md"; then run "$S"; expect "F11 STATIC-FLOOR" 1 "static digest floor"
+else fail=$((fail + 1)); echo "FAIL F11 (pack name still present)"; fi
+# F12 engine mutant: the static floor emptied; F11 must then pass (so the F11 FAIL comes from the floor)
+S2="$TMPD/f12"; cp -a "$S" "$S2"
+if plant '_CPE_DIGEST_FLOOR=" 11.4.305 "' '_CPE_DIGEST_FLOOR=" "' "$S2/scripts/gates/lib/covenant_propagation_engine.sh"; then
+    run "$S2"; expect "F12 ENGINE-FLOOR-REMOVED" 0
+else fail=$((fail + 1)); echo "FAIL F12 (plant did not apply)"; fi
+# H1-H4: the release seam (scripts/release/lib/require_independent_digests.sh), run with --root on sandboxes
+SEAM="$REPO/scripts/release/lib/require_independent_digests.sh"
+if [ -f "$SEAM" ]; then
+    S="$TMPD/h1"; build "$S"; OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?
+    expect "H1 SEAM-REFUSES-PRODUCER-DIGESTS" 1 "REQUIRE-INDEPENDENT-DIGESTS: refused"
+    OUT="$(bash "$SEAM" --root "$F8" 2>&1)"; RC=$?
+    expect "H2 SEAM-ACCEPTS-BOUND-REVIEWS" 0 "REQUIRE-INDEPENDENT-DIGESTS: 1 gate(s) passed"
+    S="$TMPD/h3"; build "$S"; rm -f -- "${S:?}/$DP"; OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?
+    expect "H3 SEAM-PACK-ABSENT" 2 "digest pack not readable"
+    S="$TMPD/h4"; build "$S"; rm -f -- "${S:?}/scripts/gates/cm_covenant_114_305_propagation.sh"; OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?
+    expect "H4 SEAM-WRAPPER-MISSING" 2 "gate wrapper missing"
+    # H5: the release step wires the seam (a reading of release_all.sh, backed by H1/H2 above for the behaviour)
+    if grep -q 'require_independent_digests.sh' "$REPO/scripts/release/release_all.sh"; then ok_h5=1; else ok_h5=0; fi
+    if [ "$ok_h5" -eq 1 ]; then pass=$((pass + 1)); echo "PASS H5 SEAM-WIRED-IN-RELEASE-VALIDATE"
+    else fail=$((fail + 1)); echo "FAIL H5 SEAM-WIRED-IN-RELEASE-VALIDATE (release_all.sh does not call the seam)"; fi
+else fail=$((fail + 1)); echo "FAIL H1-H5 (the release seam script is missing: $SEAM)"; fi
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" ${DPACK:+"$DPACK"} 2>/dev/null | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then pass=$((pass + 1)); echo "PASS UNTOUCHED (tracked files unchanged)"

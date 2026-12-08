@@ -849,6 +849,7 @@ scripts/gates/scanner_gate_false_positive_repairs_test.sh	sh	entry	default	bash	
 scripts/gates/suite_verdict_set_check_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/test_289_clause_d_not_overbroad.sh	sh	entry	default	bash	-	auto
 scripts/gates/test_wiring_sweep_precondition.sh	sh	entry	default	sh	-	auto
+scripts/gates/upstream_fork_transitions_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 2464ms/3113ms/3402ms over three runs on 2026-12-08 (a python checker over mktemp copies of the canonical text and its rule table, no gate wrapper, no repository copy)
 scripts/hooks/test_credential_scan_lib.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_credential_scan_lib_akia_literal_free.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_credential_scan_lib_subsuite_mutation_test.sh	sh	entry	heavy	bash	-	auto

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T18:00:00Z |
+| Last modified | 2026-12-08T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -56,17 +56,22 @@ file's header):
 | body | `canonical-block` (the block in `Constitution.md`), `compact-block` (the block in every carrier), `note` (one line, in `Constitution.md` and in every carrier, that starts with the locator) |
 | locator | `-` for the two block kinds; the note line's leading literal for `note` |
 | sha256 | 64 lower-case hex digits |
-| review | the recorder role, then who recorded the digest, when, and which review it reflects. It MUST start with `producer: ` (recorded by the author of the change, not yet independently reviewed) or `independent-review: ` (recorded or confirmed by an independent review); any other start is BLIND (exit 2) |
+| review | the recorder role. `producer: <text>`: recorded by the author of the change, not yet independently reviewed. `independent-review: <review-file> <sha256>[ <text>]`: the review file is a repository-relative path of a file tracked in git, whose sha256 is the one given and which holds the exact line `REVIEWED-DIGEST <anchor> <body> <digest> GO`. Any other start, a bare `independent-review:` label, or a review file that is absent, outside the repository, untracked, changed, without that GO line or naming another digest is BLIND (exit 2) |
 
 The lock applies only in the canon repository (the `--root` is the repository the engine lives in). There, an
 absent pack is BLIND, never "no lock". A consumer that vendors the canon gets a `REVIEWED-DIGESTS-NOT-APPLICABLE`
 line. A malformed or duplicated row of any anchor makes every propagation gate BLIND (exit 2).
 
-Row floor (added 2026-12-08, structural re-scope): when an anchor has any row in the pack, it MUST have a
-`canonical-block` row and a `compact-block` row; deleting either FAILs (`REVIEWED-DIGESTS-ROWS-MISSING`, exit 1),
-so deleting a row cannot switch the lock off. A `producer: ` row prints `REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED`
+Row floor (added 2026-12-08, structural re-scope; extended in the second structural round): when an anchor is in
+the engine's static list `_CPE_DIGEST_FLOOR` (today `11.4.305`) or its canonical block names the pack, it MUST have a
+`canonical-block` row and a `compact-block` row; deleting either FAILs (`REVIEWED-DIGESTS-ROWS-MISSING`, exit 1).
+The static list exists because the round-1 review of the re-scope switched the text-based floor off by deleting the
+rows and the pack name from the canonical text in one edit (mutant M10). A `producer: ` row prints `REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED`
 so a reader sees the text is not yet independently reviewed; with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` such a row
-FAILs (`REVIEWED-DIGEST-NOT-INDEPENDENT`), which is how a release seam can demand an independent record.
+FAILs (`REVIEWED-DIGESTS-NOT-INDEPENDENT`). The release seam `scripts/release/lib/require_independent_digests.sh`
+runs every gate with rows under that switch and is wired into `scripts/release/release_all.sh` step VALIDATE, so a
+release refuses while any locked digest is producer-recorded (review finding F5: before the seam, nothing set the
+switch).
 
 ## The cases
 
@@ -85,7 +90,14 @@ FAILs (`REVIEWED-DIGEST-NOT-INDEPENDENT`), which is how a release seam can deman
 | ROW-&lt;body&gt;-DELETED | the same mutation with that one row deleted from the pack | note row: exit 0 (each row is load-bearing on its own); block row: exit 1 from the row floor alone, with no MISMATCH line |
 | EM1 to EM4 | the §11.4.288 note edited in the carriers only; the note duplicated; the canonical block duplicated; the root reached through a symlinked parent | exit 1, 1, 2, 1 |
 | TM1 | every row of the anchor deleted | exit 1 (row floor: the canonical block names the pack) |
-| ROLE-* | a review field outside the role set (exit 2); a `producer: ` row with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` (exit 1); a `producer: ` row without it (exit 0, PRODUCER-RECORDED); an `independent-review: ` row with it (exit 0) | as listed |
+| ROLE-* | a review field outside the role set (exit 2); a `producer: ` row with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` (exit 1); a `producer: ` row without it (exit 0, PRODUCER-RECORDED) | as listed |
+| M9b, M9c | the re-scope reviewer's mutants: a forged bare `independent-review:` label under the strict switch, alone and after an injected fragment with re-recorded digests | exit 2 BLIND (a bare label proves nothing) |
+| F1 to F7 | the review file absent, a `../` path outside the repository, untracked, changed after it was named, without a GO line, naming a stale digest, saying NO-GO | exit 2 BLIND |
+| F8 | every row bound to a tracked review file holding its GO line, strict switch | exit 0, bound to a tracked review file |
+| F9 | one row still producer-recorded, strict switch | exit 1 NOT-INDEPENDENT |
+| F10 | rows bound, then a locked body changed (NM1) | exit 1 MISMATCH |
+| F11, F12 | every row deleted and the pack name removed from the canonical text; the same with `_CPE_DIGEST_FLOOR` emptied in the engine copy | exit 1 (static floor); exit 0 (proves the floor is load-bearing) |
+| H1 to H5 | the release seam: refuses producer digests; accepts the F8 sandbox; BLIND with the pack absent or a gate wrapper missing; `release_all.sh` calls it | exit 1, 0, 2, 2, wired |
 | UNTOUCHED | sha256 of the tracked texts, engine and packs before and after | unchanged |
 
 RED first, measured on 2026-12-08 against the text and engine of commit `4403d5b2`, with no digest step and no
@@ -102,9 +114,17 @@ plants were moved to the same clause in the excerpt text. RED: this test against
 EM1-EM3 pass on that engine too, so they close a test gap, not an engine defect. Engine mutants OM1-OM3 (row floor
 off, role check off, strict switch ignored) are each killed (`own_engine_mutants.txt` in the same folder).
 
+Second structural round, 2026-12-08 (review finding F5): the old ROLE-INDEPENDENT case accepted a bare
+`independent-review:` label; with the review-file binding in place it went RED (exit 2), which is the reviewer's
+M9b, and F8 replaces it with a real tracked review file. The F and H cases use a local `git init` in the sandbox
+(index only, no commit, no remote). RED: this test against the engine of `45550003` failed 13 of 53 cases (the
+binding, the static floor and the seam did not exist); GREEN: 57 of 57
+(`docs/qa/anchor_305_round2_2026-12-08/`).
+
 ## Prerequisites
 
-`bash`, `python3` (used only to plant texts and drop rows), coreutils, and in the repository: `Constitution.md`,
+`bash`, `python3` (used only to plant texts and drop rows), coreutils, `git` (local index only), and in the
+repository: `Constitution.md`,
 the four carriers, `scripts/gates/lib/covenant_propagation_engine.sh`, `scripts/gates/lib/pointer_carrier.sh`,
 `scripts/lib/gate_env_override.sh`, the anchors and clause-assertion packs, and the §11.4.305 and §11.4.304
 wrappers. Without the digest pack the test still runs and reports RED.
@@ -137,16 +157,20 @@ TMPDIR=/path/to/scratch bash scripts/gates/covenant_reviewed_digests_mutation_te
 
 1. Make the change and run the propagation gate: it prints the computed digest of every changed body.
 2. Have the change independently reviewed (§11.4.142, §11.4.209).
-3. Record the new digest in `covenant_reviewed_digests.tsv`, with a review field that names the review. A digest
-   recorded by the author before any review must say so in its review field.
+3. The independent reviewer writes a review file, has it tracked in the repository, with one line
+   `REVIEWED-DIGEST <anchor> <body> <digest> GO` per locked body, and records each row as
+   `independent-review: <review-file> <its sha256> <text>`. A digest recorded by the author before any review is
+   recorded as `producer: <text>`; the author never writes an `independent-review:` row.
 4. Re-anchor any plant of this test and of `covenant_clause_assertions_mutation_test.sh` that the change broke.
 
 ## Honest boundary
 
 The lock proves that a locked body is byte-for-byte the text that was recorded. It does not prove that the text
 is right; that stays the review's job, and the review field says what kind of record it is. Whoever can edit the
-pack can re-record a digest: the lock makes a change visible and forces the pack edit into the same commit, it is
-not an access control (§11.4.240). The lock covers the bodies listed in the pack and nothing else.
+pack, or create and track a review file, can bind a digest: the binding proves that a tracked file with a GO line
+exists and has not changed, not who wrote it, so on a single-uid host it is instance-tier separation at best
+(§11.4.240(F)). The static floor is engine code that a producer could also edit; tests and review cover it. The lock
+covers the bodies listed in the pack and nothing else.
 
 ## Related scripts
 
@@ -154,8 +178,9 @@ not an access control (§11.4.240). The lock covers the bodies listed in the pac
 - `scripts/gates/covenant_reviewed_digests.tsv` — the recorded digests.
 - `scripts/gates/covenant_clause_assertions_mutation_test.sh` — the paired test of the pinned-literal layer.
 - `scripts/gates/cm_covenant_114_305_propagation.sh` — the gate with rows today.
+- `scripts/release/lib/require_independent_digests.sh` — the release seam that runs it under the strict switch.
 
 ## Last verified
 
-2026-12-08 (structural re-scope): 39 of 39 cases passed (exit 0)
-(`docs/qa/anchor_305_structural_2026-12-08/green_digest_test.txt`). Earlier: round 5, 30 of 30.
+2026-12-08 (second structural round): 57 of 57 cases passed (exit 0), three runs
+(`docs/qa/anchor_305_round2_2026-12-08/`). Earlier: structural re-scope, 39 of 39; round 5, 30 of 30.

@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# upstream_fork_transitions_mutation_test.sh — §1.1 paired-mutation test for upstream_fork_transitions_check.py and its
+# data pack upstream_fork_transitions.tsv (§11.4.305, second structural round of 2026-12-08, review finding F4).
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# The checker holds every row of the rule table to the canonical §11.4.305 text by quotation and checks fixed
+# invariants over the rows in force. This test proves each part is load-bearing: every mutation below must make the
+# checker refuse with the named check, and the baseline must pass. Copies are made in a mktemp sandbox; the tracked
+# tree is never edited (checked by a checksum before and after).
+#
+#   T0   BASELINE            the real text and table                          -> rc 0
+#   T1   RED-ON-45550003     the canonical text of the reviewed tip 45550003  -> rc 1 (TEXT, COVERAGE, NO-SILENT, ...);
+#                            the refusal comes from the checker reading that text, not from rules typed into the test
+#                            (SKIP, never a pass, when the commit is not in this clone)
+#   RM1-RM4                  the reviewer-authored model mutants of the round-1 review of the structural re-scope
+#                            (2026-12-08), adopted in meaning: the dossier's mutants were Python edits of pinset_model.py
+#                            rules; here each is the same rule change written as a table edit:
+#     RM1  a RED re-run of an `operator-workaround` row is ignored (proceeds)          -> rc 1, RED-ANY
+#     RM2  a RED re-run of an `operator-retained-fork` row asks for a release instead  -> rc 1, RED-ANY
+#     RM3  the closed-unmerged trigger of clause (E) is dropped for open rows          -> rc 1, ESCALATE
+#     RM4  the branch-only escalation of an `unreadable` contribution of a terminal row is dropped -> rc 1, BRANCH
+#   O1-O22                   own mutants (one invariant or one text check each; listed in the case table below)
+#   UNTOUCHED                the tracked tree is byte-identical after the run
+#
+# RED first: T1 is the RED. Measured 2026-12-08 on the vehicle: the checker on the text of 45550003 exits 1 with 65
+# failures (docs/qa/anchor_305_round2_2026-12-08/red_transitions_45550003.txt).
+#
+# Usage: upstream_fork_transitions_mutation_test.sh
+# Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
+# Side-effects: a mktemp sandbox under $TMPDIR, removed on exit. Dependencies: bash, python3, git (for T1), coreutils.
+# Classification: universal (§11.4.17).
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+CHK="$HERE/upstream_fork_transitions_check.py"
+TAB="$HERE/upstream_fork_transitions.tsv"
+for f in "$REPO/Constitution.md" "$CHK" "$TAB"; do [ -f "$f" ] || { echo "ENV: missing $f"; exit 2; }; done
+command -v python3 >/dev/null 2>&1 || { echo "ENV: python3 absent"; exit 2; }
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/fork_transitions_mut.XXXXXX")" || exit 2
+trap 'rm -rf -- "${TMPD:?}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+SUM_BEFORE="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' -f1)"
+
+# mutate.py <in-canon> <in-table> <out-canon> <out-table> <op>...
+#   ops: del:<id>  set:<id>:<field>:<value>  add:<id>|<kind>|<from>|<event>|<to>|<quote>
+#        canon:<old>=><new>  canondup  canonappend:<after>=><text>
+cat > "$TMPD/mutate.py" <<'PY'
+import sys
+ci, ti, co, to = sys.argv[1:5]
+canon = open(ci, encoding="utf-8").read()
+lines = open(ti, encoding="utf-8").read().split("\n")
+FIELDS = ["id", "kind", "frm", "event", "to", "text"]
+for op in sys.argv[5:]:
+    kind, _, arg = op.partition(":")
+    if kind == "del":
+        n = len(lines)
+        lines = [l for l in lines if not l.startswith(arg + "\t")]
+        assert len(lines) == n - 1, "del: no row " + arg
+    elif kind == "set":
+        rid, field, value = arg.split(":", 2)
+        hit = 0
+        for i, l in enumerate(lines):
+            if l.startswith(rid + "\t"):
+                f = l.split("\t"); f[FIELDS.index(field)] = value; lines[i] = "\t".join(f); hit += 1
+        assert hit == 1, "set: no row " + rid
+    elif kind == "add":
+        f = arg.split("|"); assert len(f) == 6, "add: six fields"
+        lines.append("\t".join(f))
+    elif kind == "addraw":
+        lines.append(arg)
+    elif kind == "canon":
+        old, new = arg.split("=>", 1)
+        assert canon.count(old) >= 1, "canon: text not found: " + old[:60]
+        canon = canon.replace(old, new)
+    elif kind == "canondup":
+        h = [l for l in canon.split("\n") if l.startswith("### §11.4.305 — ")][0]
+        canon = canon + "\n" + h + "\n"
+    else:
+        raise SystemExit("bad op " + op)
+open(co, "w", encoding="utf-8").write(canon)
+open(to, "w", encoding="utf-8").write("\n".join(lines))
+PY
+
+pass=0; fail=0; skip=0
+quote() { python3 -c 'import sys; [print(l.split("\t")[5]) for l in open(sys.argv[1], encoding="utf-8") if l.startswith(sys.argv[2] + "\t")]' "$TAB" "$1"; }
+# run_case <name> <expected-rc> <expected-code-or-empty> [--checker FILE] -- <mutate ops...>
+run_case() {
+    local name="$1" want="$2" code="$3"; shift 3
+    local checker="$CHK"
+    if [ "${1:-}" = "--checker" ]; then checker="$2"; shift 2; fi
+    [ "${1:-}" = "--" ] && shift
+    local d="$TMPD/$name"; mkdir -p "$d"
+    if ! python3 "$TMPD/mutate.py" "$REPO/Constitution.md" "$TAB" "$d/canon.md" "$d/table.tsv" "$@" > "$d/mutate.log" 2>&1; then
+        echo "❌ $name: mutation could not be applied: $(tail -n1 "$d/mutate.log")"; fail=$((fail+1)); return
+    fi
+    python3 "$checker" --canon "$d/canon.md" --table "$d/table.tsv" > "$d/out.txt" 2>&1
+    local rc=$?
+    if [ "$rc" != "$want" ]; then
+        echo "❌ $name: rc $rc, expected $want"; sed 's/^/      /' "$d/out.txt" | head -n 8; fail=$((fail+1)); return
+    fi
+    if [ -n "$code" ] && ! grep -q "^❌ $code: " "$d/out.txt"; then
+        echo "❌ $name: rc $rc as expected, but no $code failure in the output"; head -n 5 "$d/out.txt" | sed 's/^/      /'; fail=$((fail+1)); return
+    fi
+    if [ "$want" = 2 ] && ! grep -q "^BLIND: " "$d/out.txt"; then
+        echo "❌ $name: rc 2 without a BLIND reason"; fail=$((fail+1)); return
+    fi
+    echo "✅ $name: rc $rc${code:+ ($code)}"; pass=$((pass+1))
+}
+
+# ── baseline and RED on the reviewed tip ─────────────────────────────────────
+run_case T0-BASELINE 0 "" --
+if git -C "$REPO" cat-file -e 45550003:Constitution.md 2>/dev/null; then
+    git -C "$REPO" show 45550003:Constitution.md > "$TMPD/canon_45550003.md"
+    python3 "$CHK" --canon "$TMPD/canon_45550003.md" --table "$TAB" > "$TMPD/red_tip.txt" 2>&1; rc=$?
+    if [ "$rc" = 1 ] && grep -q '^❌ NO-SILENT: ' "$TMPD/red_tip.txt" && grep -q '^❌ CARRIED-OUT: ' "$TMPD/red_tip.txt"; then
+        echo "✅ T1-RED-ON-45550003: rc 1, $(grep '^❌ [A-Z-]*: ' "$TMPD/red_tip.txt" | grep -vc '^❌ UPSTREAM-FORK-TRANSITIONS: ') failure(s) incl. NO-SILENT and CARRIED-OUT"; pass=$((pass+1))
+    else
+        echo "❌ T1-RED-ON-45550003: rc $rc, expected 1 with NO-SILENT and CARRIED-OUT"; fail=$((fail+1))
+    fi
+else
+    echo "⏭  T1-RED-ON-45550003: SKIP (commit 45550003 not in this clone; never counted as a pass)"; skip=$((skip+1))
+fi
+
+# ── reviewer mutants (round-1 review of the structural re-scope) ─────────────
+run_case RM1-WORKAROUND-RED-IGNORED 1 RED-ANY -- "add:RM1|red|operator-workaround|rerun|proceed|$(quote I1)"
+run_case RM2-RETAINED-RED-ASKS 1 RED-ANY -- "add:RM2|red|operator-retained-fork|rerun|ask-release|$(quote G2)"
+run_case RM3-NO-CLOSED-UNMERGED-ESCALATION 1 ESCALATE -- del:X2
+run_case RM4-NO-UNREADABLE-BRANCH-ESCALATION 1 BRANCH -- del:X9
+
+# ── own mutants ──────────────────────────────────────────────────────────────
+run_case O1-NO-JUSTIFY-DEFINITION 1 JUSTIFY -- del:J1
+run_case O2-NO-DECISION4-REVERT 1 CARRIED-OUT -- del:C4r
+run_case O3-INTEGRITY-WITHOUT-RESOLVE 1 CARRIED-OUT -- set:I1:to:refuse
+run_case O4-NO-REOPEN-OF-RETURNED-ROW 1 RE-OPEN -- del:R2
+run_case O5-NO-PR-OPEN-TO-MERGED 1 PROGRESS -- del:T7
+run_case O6-NO-BLOCKED-CLA-EXIT 1 PROGRESS -- del:T6
+run_case O7-UNRECORDED-STATE-SENTENCE 1 COVERAGE -- del:B6
+run_case O8-CANON-SENTENCE-REMOVED 1 TEXT -- "canon:(6) UNJUSTIFIED PIN — a fork pin that becomes unjustified=>(6) A fork pin that becomes unjustified"
+run_case O9-CANON-WORD-CHANGED 1 TEXT -- "canon:or it carries no row) returns at once=>or it carries no row) returns later"
+run_case O10-FABRICATED-QUOTATION 1 TEXT -- "add:O10|pin|unjustified|definition|return|a fork pin may stay on the fork without an expiry"
+run_case O11-NEW-STATE-SENTENCE 1 COVERAGE -- "canon:A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default.=>A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default. A row in state \`forked\` may also stay without an expiry."
+run_case O12-MISTRANSCRIBED-STATE 1 TEXT-STATES -- set:T1:to:upstream-merged
+run_case O13-OPEN-COUNT-WRONG 1 VOCAB -- "canon:and the other seven are the open lifecycle states=>and the other six are the open lifecycle states" "set:V2:text:the terminal states are \`returned-to-mainstream\` and the three \`operator-*\` states, and the other six are the open lifecycle states"
+run_case O14-NO-FIXED-DIFFERENTLY 1 ESCALATE -- del:X7
+run_case O15-GREEN-ASKS 1 GREEN -- set:G1:to:ask-release
+run_case O16-NO-PIN-RULE 1 NO-SILENT -- del:P1 del:P2 del:P3
+run_case O17-NO-DECISION-2 1 DECISIONS -- del:D2
+run_case O18-MALFORMED-ROW 2 "" -- "addraw:"$'BAD\trow\tforked\tpin\tfork-pinned'
+run_case O19-CANON-DUPLICATED 2 "" -- canondup
+sed 's/if para\[i\] in "\.?!":/if para[i] in "?!":/' "$CHK" > "$TMPD/checker_splitter_mutant.py"
+if cmp -s "$CHK" "$TMPD/checker_splitter_mutant.py"; then echo "❌ O20: splitter mutation did not apply"; fail=$((fail+1));
+else run_case O20-SPLITTER-NEEDLES 2 "" --checker "$TMPD/checker_splitter_mutant.py" --; fi
+run_case O21-NO-EXPIRY-TRIGGER 1 ESCALATE -- del:X1
+run_case O22-TERMS-HEADING-LOST 1 COVERAGE -- "canon:**Terms (named once).**=>**Terms.**"
+
+SUM_AFTER="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' -f1)"
+if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then echo "✅ UNTOUCHED: tracked inputs byte-identical"; pass=$((pass+1));
+else echo "❌ UNTOUCHED: tracked inputs changed during the run"; fail=$((fail+1)); fi
+echo "── upstream_fork_transitions_mutation_test: $pass passed, $fail failed, $skip skipped"
+[ "$fail" -eq 0 ] || exit 1
+exit 0

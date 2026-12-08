@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 20
-**Last modified:** 2026-12-08T18:00:00Z
+**Revision:** 21
+**Last modified:** 2026-12-09T00:30:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,11 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**363 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 121 are such README.md
-files, leaving 242 content documents. 2026-12-08: +1 for `anchor_305_structural_2026-12-08/README.md`. Re-measured 2026-12-08 with the `anchor_305_round5_2026-12-07/`
+**364 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 122 are such README.md
+files, leaving 242 content documents. 2026-12-09: +1 for `anchor_305_round2_2026-12-08/README.md` (the tree of
+commit `45550003` held 363 `.md` files and 121 README.md files, measured with the rule above; control needles: the
+structural-round README counted 1, a fabricated name counted 0). 2026-12-08: +1 for `anchor_305_structural_2026-12-08/README.md`. Re-measured 2026-12-08 with the `anchor_305_round5_2026-12-07/`
 addition (one `README.md`): the tree of commit `4403d5b2` already held 361 `.md` files and 119 README.md
 files, so the 332 / 104 previously stated here were stale by 29 / 15 before this change; control needles of the
 measurement: a known file counted 1, a fabricated name counted 0.)
@@ -42,6 +44,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_structural_2026-12-08/`
 
 - [§11.4.305 structural re-scope — compact block as canonical excerpts, one pin set over every state, two machines](anchor_305_structural_2026-12-08/README.md)
+
+## `anchor_305_round2_2026-12-08/`
+
+- [§11.4.305 second structural round — review findings F1-F14 fixed: fork-pin justification, revert commits, a machine-read transition table, review-bound digests and whole-sentence excerpts](anchor_305_round2_2026-12-08/README.md)
 
 ## `bug-audit-2026-12-03/`
 

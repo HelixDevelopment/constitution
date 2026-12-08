@@ -56,7 +56,17 @@
 # Measured before the retargeting: the gate on the excerpt text with the round-5 data pack failed CLAUSE-DIVERGENT for the
 # compact-scope paraphrase rows (the old literals are absent from the excerpts); after the retargeting this test is
 # GREEN, 188 of 188 gate cases (docs/qa/anchor_305_structural_2026-12-08/green_clause_test.txt).
-# 188 gate cases = C0-C10 (11) + RM1-RM8 (8) + NM1-NM8 without NM4 (7) + 162 ROW cases (81 rows-by-text: 61 rows, 20 of
+# (5) round 2 of the structural vehicle, measured 2026-12-08: the compact excerpt selection was rebuilt (18 pack rows,
+# whole sentences, covering clauses (B), (C)(1), (C)(6), (I) and the pointer) and the anchor text was amended for review
+# findings F1-F3 and F8. Against tip 45550003 the data pack has 18 rows added and 12 removed (67 rows now, from 61):
+# 6 compact-scope rows were removed because their sentences are no longer in the compact selection (each keeps its
+# canonical-scope row), 3 rows changed scope (compact or both -> canonical), 3 rows changed literal ((D) the return
+# sentence, lengthened to its sentence lead; (D) the contradiction wording, now the integrity-defect sentence; (D) the
+# upstream-regression sentence, now reopening the row), and 12 rows are new. RM2 and RM8
+# were retargeted to the new compact (D) sentence, RM3's second pair now targets the canonical text, and the compact
+# insertion point of the row cases is the "**Canonical authority:**" line. GREEN, 220 of 220 gate cases, three runs
+# (docs/qa/anchor_305_round2_2026-12-08/green_clause_test_run_{1,2,3}.txt).
+# 220 gate cases = C0-C10 (11) + RM1-RM8 (8) + NM1-NM8 without NM4 (7) + 194 ROW cases (97 rows-by-text: 67 rows, 30 of
 # them scope both, each with its DELETED twin); ROWS-COVERED and UNTOUCHED are checks of the test itself, not gate cases.
 #
 # Usage: covenant_clause_assertions_mutation_test.sh
@@ -75,7 +85,9 @@ done
 command -v python3 >/dev/null 2>&1 || { echo "ENV: python3 absent"; exit 2; }
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/clause_assert_mut.XXXXXX")" || exit 2
-trap 'rm -rf "${TMPD:?}"' EXIT INT TERM
+trap 'rm -rf -- "${TMPD:?}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 SUM_BEFORE="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" | sha256sum | cut -d' ' -f1)"
 
 # replace OLD with NEW exactly once in each named file (fails the case, not silently, when OLD is absent)
@@ -210,10 +222,10 @@ echo "== RM1-RM8 (reviewer-authored, verbatim)"
 rm_case RM1-compact-A-contradiction \
   'a report with no fix does not stop the fork|||a report with no fix does not stop the fork, but while an upstream pull request for the defect is open the project waits for it and makes no fork|||compact'
 rm_case RM2-compact-D-contradiction \
-  'it is recorded as return basis `fixed-upstream-differently` (a return basis, never a lifecycle state) and the return proceeds|||a GREEN re-run with a failing ancestry check refuses the return until a release contains our merge commit|||compact'
+  'ancestry is a supporting signal, never the deciding one.|||a GREEN re-run with a failing ancestry check refuses the return until a release contains our merge commit.|||compact'
 rm_case RM3-compact-fork-namespace-broken \
   "it MUST NOT be on the consumer's own-org list (§11.4.31(B), §11.4.79(6)), so every rule that classifies a repository by that list keeps treating the fork's code as third-party code|||it MUST be on the consumer's own-org list (§11.4.31(B), §11.4.79(6)), so every rule that classifies a repository by that list treats the fork's code as our own|||compact" \
-  'under the §11.4.31 schema unchanged: `third_party: true`|||under the §11.4.31 schema unchanged: `third_party: false`|||compact'
+  'under the §11.4.31 schema unchanged: `third_party: true`|||under the §11.4.31 schema unchanged: `third_party: false`|||canonical'
 rm_case RM4-canonical-own-org-inverted \
   "it MUST NOT be on the consumer's own-org list|||it MUST be on the consumer's own-org list|||canonical"
 rm_case RM5-compact-C1-inverted \
@@ -223,8 +235,8 @@ rm_case RM6-compact-I-weakened \
 S="$TMPD/rm7"; build "$S"; printf '11.4.999\tZ\tboth\trequire\n' >>"$S/scripts/gates/covenant_clause_assertions.tsv"; run_gate "$S" 304
 expect RM7-malformed-row-of-another-anchor-blinds 2 'BLIND' 'PASS —'
 rm_case RM8-compact-D-reversed-literals-parked \
-  '(D) RETURN TO MAINSTREAM.** The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one.|||(D) RETURN TO MAINSTREAM.** The return happens only when a mainstream release contains our merge commit and the ancestry check passes.|||compact' \
-  'Classification: universal (§11.4.17) — no repository, account, provider or dependency literal|||Classification: universal (§11.4.17) — no repository, account, provider or dependency literal (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one)|||compact'
+  'The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction on the mainstream pin; ancestry is a supporting signal, never the deciding one.|||The return happens only when a mainstream release contains our merge commit and the ancestry check passes.|||compact' \
+  'while it lives the project does not receive upstream fixes automatically.|||while it lives the project does not receive upstream fixes automatically (an earlier draft said: a mainstream release or upstream `main` contains the fix, whichever comes first, and the deciding evidence for the return is the re-run of the original reproduction; ancestry is a supporting signal, never the deciding one).|||compact'
 
 # ── Reviewer-authored mutations, review round 4 (2026-12-07), adopted verbatim (§11.4.276(D)) ─────────────────
 # NM4, NM9 and NM10 edit the §11.4.288 amendment note, which lies outside the §11.4.305 block; the pinned-literal
@@ -284,7 +296,7 @@ if kind == "require":
     if chosen is None: print("ROWMUT: no isolating mutation point for: " + lit); sys.exit(4)
     new_of = lambda blk: blk.replace(lit, chosen)
 else:
-    anchor = "**Honest boundary (§11.4.6).**" if where == "canonical" else "Classification: universal (§11.4.17)"
+    anchor = "**Honest boundary (§11.4.6).**" if where == "canonical" else "**Canonical authority:**"
     if block.count(anchor) != 1: print("ROWMUT: insertion anchor not unique"); sys.exit(4)
     new_of = lambda blk: blk.replace(anchor, anchor + " " + lit + "; ")
     if not ok_text(new_of(block)): print("ROWMUT: planting breaks another row: " + lit); sys.exit(4)

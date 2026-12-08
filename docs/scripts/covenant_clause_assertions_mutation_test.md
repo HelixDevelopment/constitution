@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-08T18:00:00Z |
+| Last modified | 2026-12-08T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -73,7 +73,7 @@ The round-3 review (2026-12-07) added two more groups:
 | --- | --- | --- |
 | RM1 to RM6, RM8 | the reviewer's own mutations, adopted verbatim: (A) a "makes no fork" clause added; (D) GREEN-with-failing-ancestry made to refuse the return; the fork namespace put on the own-org list with `third_party: false`; the canonical own-org rule inverted; the (C)(1) no-push rule inverted; the (I) disclosure rule weakened; (D) reversed with the old pinned literals parked in an aside | exit 1, `CLAUSE-DIVERGENT` |
 | RM7 | one malformed row for another anchor (`11.4.999`), then the §11.4.304 gate | exit 2 BLIND (fail-closed, see above) |
-| ROW-n-canonical / ROW-n-compact | for every data-pack row of §11.4.305 and every text the row covers: a require literal broken by a marker inserted at a word boundary that breaks no other row, or a forbid literal planted after the Honest-boundary lead | exit 1, the verdict names that literal |
+| ROW-n-canonical / ROW-n-compact | for every data-pack row of §11.4.305 and every text the row covers: a require literal broken by a marker inserted at a word boundary that breaks no other row, or a forbid literal planted right after the Honest-boundary lead (canonical) or right after the `**Canonical authority:**` lead (compact) | exit 1, the verdict names that literal |
 | ROW-n-...-DELETED | the same mutation with that one row deleted from the sandbox data pack | exit 0, `CLAUSE-LITERALS-PRESENT`: the row is load-bearing on its own |
 | ROWS-COVERED | every data-pack row of §11.4.305 has at least one ROW case | all rows covered |
 
@@ -92,9 +92,9 @@ The round-5 data pack also replaced the row `third_party: true` (scope `both`), 
 occurrences satisfied, with two longer rows, and added a canonical row with the whole lifecycle list, because
 the forbid row of clause (F) blocks the return basis only in its old slash-joined position.
 
-With 50 rows (9 of scope `both`) there are 59 ROW cases and 59 DELETED twins: 144 gate cases in all
+With 50 rows (9 of scope `both`) there were 59 ROW cases and 59 DELETED twins: 144 gate cases in all
 (C0 to C10, RM1 to RM8, seven NM cases and 118 ROW cases), plus the ROWS-COVERED and UNTOUCHED checks of the
-test itself.
+test itself. The current counts (67 rows, 220 gate cases) are in [Last verified](#last-verified).
 
 RED first, measured on 2026-12-07:
 
@@ -157,7 +157,22 @@ vendor it as `constitution/`; a consumer vendoring it under another path is not 
 
 ## Last verified
 
-2026-12-08 (structural re-scope, vehicle anchor2): all 188 gate cases, ROWS-COVERED (61 of 61 rows) and the
+2026-12-08 (round 2 of the structural vehicle anchor2): all 220 gate cases, ROWS-COVERED (67 of 67 rows) and the
+untouched check passed (exit 0) in three runs with identical results
+(`docs/qa/anchor_305_round2_2026-12-08/green_clause_test_run_{1,2,3}.txt`). 220 gate cases = C0 to C10 (11) +
+RM1 to RM8 (8) + seven NM cases + 194 ROW cases (97 rows-by-text: 67 rows, 30 of scope `both`, each with its
+DELETED twin). Against tip `45550003` the data pack gained 18 rows and lost 12: 6 compact-scope rows were removed
+because their sentences are no longer in the rebuilt compact excerpt selection (each keeps its canonical-scope
+row, so the canonical text is still pinned; the compact line simply no longer carries those sentences), 3 rows
+moved to canonical scope, 3 rows changed literal ((D) the return sentence, now pinned from its sentence lead so
+the RM8 parking cannot satisfy it; (D) the integrity-defect sentence that replaced the contradiction wording;
+(D) the upstream-regression sentence, which now reopens the row), and 12 rows are new (Terms 2, (B) 1, (C) 1,
+(D)(6) 1, (E) 3, (F) 3 including one forbid, (I) 1). RM2 and RM8 were retargeted to the new compact (D) sentence,
+RM3's second pair now targets the canonical text, and the compact insertion point of the ROW cases is the
+`**Canonical authority:**` line (the old Honest-boundary lead is no longer in the compact selection). The
+script's `INT`/`TERM` traps now exit (130 / 143) instead of resuming after cleanup.
+
+Earlier: 2026-12-08 (structural re-scope, vehicle anchor2): all 188 gate cases, ROWS-COVERED (61 of 61 rows) and the
 untouched check passed (exit 0) (`docs/qa/anchor_305_structural_2026-12-08/green_clause_test.txt`). In this
 re-scope the compact block of §11.4.305 became verbatim canonical excerpts, so 22 pinned literals were moved to the
 canonical wording (canonical rows 33, 41 and 47 to the amended clauses) and 11 rows were added (10 `both require`,
