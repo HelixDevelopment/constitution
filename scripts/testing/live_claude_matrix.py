@@ -7,9 +7,20 @@ C6) are SKIP(needs_operator_approval).  What runs for real: version, hook guard 
 start + MCP initialize handshake (no model), agent-label generator dry run, the guard test suites.
 
 Isolation (measured, not asserted): every child runs with CLAUDE_CONFIG_DIR set to a scratch dir (the ambient
-value is never inherited, never printed), ANTHROPIC_API_KEY removed, and PATH prefixed with a shim dir whose
-`claude` / `claude1..5` stubs only LOG the attempt and exit - so a suite that tries to start claude cannot reach a
-model, and the attempts are counted in each record's `native_touch_measured`.
+value is never inherited, never printed), an allowlisted env, cwd = the project root, and PATH prefixed with a shim dir
+whose `claude` / `claude1..5` stubs only LOG the attempt and exit.  D20 is enforced in two layers (see the comment above
+NATIVE_PAT): a static refusal that resolves every path (symlinks, relative paths, cwd, PATH entries, env values) without
+ever stat-ing a component inside a native alias dir, and a KERNEL measurement: every child runs under `strace -ff -y`
+(execve, execveat and every file syscall of every descendant); a native path or a real-claude exec beyond --version is a
+BREACH that stops the test.  Without strace nothing is run (BLIND).  The harness also refuses to start (at import) when
+its cwd, HOME, TMPDIR, CC_PROJECT_ROOT or CC_EVID_DIR resolves into a native alias dir.
+
+Honest boundary: the kernel record covers file syscalls that carry a path; a relative path without a decoded dirfd is
+judged lexically, and an access by an already-open fd inherited from outside the harness is not attributed to a path.
+The static layer cannot see paths built at run time; the kernel layer catches those after the fact (the test stops,
+the touch has happened).  A native dir reached through a hardlinked FILE (not a dir) is not detectable by path.
+Evidence status: docs/qa/claude_live/live3 was produced by the round-3 harness, before this design; regenerating it
+runs the real `claude --version` and is owed to the conductor (the round-5 fixer was not permitted to run it).
 
 Verdicts: PASS | FAIL | SKIP(reason) | BLIND (BLOCKED_QUOTA exists in the contract but cannot occur: no model call).
 Each test runs N times (default 3); PASS needs identical normalised hashes (§11.4.50).  Null outcomes carry control
@@ -24,35 +35,149 @@ Exit: 0 no FAIL/BLIND; 1 any FAIL; 2 any BLIND.  SKIPs are listed, never counted
 from __future__ import annotations
 import collections, datetime, hashlib, json, os, pathlib, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, time
 
+# D20 class-exhaustive native-reach model (§11.4.276(C), round 5).  A native alias dir is reached when a path RESOLVES
+# (after symlinks, `..`, relative-to-cwd) into ~/.claude-claudeN / ~/.claudeN, or a command RESOLVES to the real `claude`
+# binary (or a claudeN alias).  Two layers:
+#   1. static refusal before exec (guard): every argv token, every `sh -c` sub-token, every KEY=VALUE value, every env
+#      key/value, the child cwd and every child PATH entry are checked LEXICALLY and by RESOLVED path (d20_resolve), and
+#      every token that resolves to the real `claude` (same inode, versioned names, wrappers env/timeout/sh -c) is a
+#      model_call unless it is argv[0] with an allowed --version argv.
+#   2. kernel measurement after exec (strace -ff -y on every child): every execve and every file syscall path of every
+#      descendant is read back; a native path or a real-claude exec beyond --version is a BREACH that stops the run.
+#      real_claude_runs is counted from the kernel's execve records, never from argv[0] names.
+# Channels: argv | env_key | env_value | cfg_dir | cwd | path | model_call (static) ; BREACH (kernel).
+NATIVE_PAT = re.compile(r"\.claude(?:-claude)?[1-5](?![0-9])|(?:^|[/\s=:~])claude[1-5](?![0-9A-Za-z_-])")
+SHIM_NAMES = ("claude", "claude1", "claude2", "claude3", "claude4", "claude5")
+ALLOWED_REAL_CLAUDE_ARGV = ({"--version"}, {"--version-nonexistent-flag"})
+
+
+def _d20_walk(p: str) -> tuple[str | None, bool]:
+    queue = p.split("/")
+    cur, hops = "/", 0
+    while queue:
+        c = queue.pop(0)
+        if c in ("", "."):
+            continue
+        if c == "..":
+            cur = os.path.dirname(cur) or "/"
+            continue
+        nxt = os.path.join(cur, c)
+        if NATIVE_PAT.search(nxt):
+            return os.path.join(nxt, *queue), True
+        try:
+            st = os.lstat(nxt)  # never applied to a native-named path (checked above)
+        except OSError:
+            rest = os.path.join(nxt, *queue)
+            return rest, bool(NATIVE_PAT.search(rest))
+        if stat.S_ISLNK(st.st_mode):
+            hops += 1
+            if hops > 40:
+                return None, True  # symlink loop: fail closed
+            try:
+                tgt = os.readlink(nxt)
+            except OSError:
+                return None, True
+            if NATIVE_PAT.search(tgt):
+                return tgt, True
+            if tgt.startswith("/"):
+                cur = "/"
+            queue = tgt.split("/") + queue
+        else:
+            cur = nxt
+    return cur, False
+
+
+def d20_resolve(p, base: str | None = None) -> tuple[str | None, bool]:
+    """Resolve `p` component by component WITHOUT ever lstat-ing a component whose path names a native alias dir.
+    -> (resolved_path_or_None, native).  A symlink pointing into a native dir is detected from readlink alone; a path
+    that does not exist is judged lexically from the first missing component on; a symlink loop is native (fail closed)."""
+    p = str(p)
+    if not p:
+        return None, False
+    if p.startswith("~"):
+        p = os.path.expanduser(p)
+    if not p.startswith("/"):
+        b = base if base is not None else _getcwd_lexical()
+        if b is None:
+            return None, True
+        p = os.path.join(b, p)
+    if NATIVE_PAT.search(p):
+        return p, True
+    return _d20_walk(p)  # never cached: fixtures and children change the tree between calls
+
+
+def _getcwd_lexical() -> str | None:
+    try:
+        return os.getcwd()
+    except OSError:
+        return None
+
+
+def is_native(p, base: str | None = None) -> bool:
+    return d20_resolve(p, base)[1]
+
+
+def _refuse_at_import(what: str, p) -> None:
+    raise SystemExit(f"D20 refused at import: {what} {str(p)[:80]!r} resolves into a native alias dir")
+
+
 HARNESS = pathlib.Path(__file__).resolve()
 ROOT = HARNESS.parents[2]
-PROJ = pathlib.Path(os.environ.get("CC_PROJECT_ROOT", ROOT)).resolve()
+_cwd = _getcwd_lexical()
+if _cwd is None or is_native(_cwd, "/"):
+    _refuse_at_import("cwd", _cwd)
+if is_native(os.environ.get("HOME", "")):
+    _refuse_at_import("home", os.environ.get("HOME"))
+_proj_raw = os.environ.get("CC_PROJECT_ROOT", str(ROOT))
+_proj_res, _proj_nat = d20_resolve(_proj_raw)
+if _proj_nat or not _proj_res:
+    _refuse_at_import("project root (CC_PROJECT_ROOT)", _proj_raw)
+PROJ = pathlib.Path(_proj_res)
 N = int(os.environ.get("CC_N_ITER", "3"))
 UTC = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
 EVID = pathlib.Path(os.environ.get("CC_EVID_DIR", ROOT / "docs/qa/claude_live" / UTC))
-# D20 class-exhaustive native-reach scan (§11.4.276(C)).  Channels by which a native alias can reach a child:
-#   argv      - any argv token naming ~/.claude-claudeN, ~/.claudeN (stale) or a claudeN command (incl. `--settings <dir>/..`)
-#   env_key   - an env KEY naming one
-#   env_value - any env VALUE naming one (not only CLAUDE_CONFIG_DIR)
-#   cfg_dir   - the effective CLAUDE_CONFIG_DIR classifies as native
-#   path      - PATH lookup of claude/claude1..5 does not resolve to the harness shim FIRST
-#   model_call- the real `claude` with any argv beyond --version (a model call)
-# One needle per channel lives in test_live_claude_matrix.py; every channel is refused regardless of the ambient value.
-NATIVE_PAT = re.compile(r"\.claude(?:-claude)?[1-5](?![0-9])|(?:^|[/\s=:~])claude[1-5](?![0-9A-Za-z_-])")
-SHIM_NAMES = ("claude", "claude1", "claude2", "claude3", "claude4", "claude5")
-REAL_CLAUDE = shutil.which("claude")  # resolved BEFORE the shim dir is put on PATH
+if is_native(EVID):
+    _refuse_at_import("evidence dir (CC_EVID_DIR)", EVID)
 TMPBASE = os.environ.get("TMPDIR", "/tmp")
+if is_native(TMPBASE):
+    _refuse_at_import("tmpdir (TMPDIR)", TMPBASE)
+
+
+def _parent_path_scan() -> tuple[str | None, list[str]]:
+    """First `claude` on the PARENT PATH, never stat-ing a native PATH entry.  -> (path, native_entries_before_it).
+    A native entry ahead of the first hit makes the claude a shell would run UNKNOWN (C1 then reports BLIND)."""
+    pre = []
+    for d in os.environ.get("PATH", "").split(":"):
+        if not d:
+            continue
+        r, nat = d20_resolve(d)
+        if nat or not r:
+            pre.append(d)
+            continue
+        c = os.path.join(r, "claude")
+        if os.path.isfile(c) and os.access(c, os.X_OK):
+            return c, pre
+    return None, pre
+
+
+REAL_CLAUDE, PARENT_PATH_NATIVE_BEFORE_CLAUDE = _parent_path_scan()  # resolved BEFORE the shim dir is put on PATH
+STRACE = shutil.which("strace", path=":".join(d for d in os.environ.get("PATH", "").split(":") if d and not is_native(d)))
 SCRATCH = pathlib.Path(tempfile.mkdtemp(prefix="ccm.", dir=TMPBASE))
 SHIM_DIR = SCRATCH / "shim"
 SHIM_LOG = SCRATCH / "shim.log"
 CFG_SCRATCH = SCRATCH / "cfg"
+TRACE_DIR = SCRATCH / "trace"
+SHIM_SHA: dict[str, str] = {}
 CMD_LOG: list[dict] = []
 FILES: dict[str, str] = {}
-ALLOWED_REAL_CLAUDE_ARGV = ({"--version"}, {"--version-nonexistent-flag"})
+KERNEL: collections.Counter = collections.Counter()
+NEG_CONTROL_SPEC = {"command": sys.executable, "args": ["-I", "-c", "print('this is not an MCP server')"], "env": {}}
+LUMEN_PROVENANCE: dict = {}
 # child env is an ALLOWLIST (m-6): nothing else (CLAUDE_CODE_*, ANTHROPIC_*, tokens) reaches a child.
 ENV_ALLOW_EXACT = frozenset({"PATH", "HOME", "LANG", "LANGUAGE", "TERM", "TMPDIR", "USER", "LOGNAME", "SHELL", "TZ"})
 ENV_ALLOW_PREFIX = ("LC_", "XDG_", "LUMEN_", "OLLAMA_", "CODEGRAPH_")
 ENV_DROPPED_NATIVE_VALUED: set[str] = set()
+_SEQ = [0]
 
 
 def h(s: str) -> str:
@@ -67,12 +192,12 @@ def fsha(p) -> str | None:
 
 
 def inspect(p) -> str | None:
-    """Record sha256 of every file a verdict depends on.  Never reads a path naming a native alias dir (D20)."""
-    p = pathlib.Path(p)
-    if NATIVE_PAT.search(str(p)):
+    """Record sha256 of every file a verdict depends on.  Never reads a path that RESOLVES into a native alias dir (D20)."""
+    r, nat = d20_resolve(p)
+    if nat or not r:
         FILES[str(p)] = "NOT-READ(D20)"
         return None
-    d = fsha(p)
+    d = fsha(r)
     FILES[str(p)] = d if d else "ABSENT"
     return d
 
@@ -80,18 +205,25 @@ def inspect(p) -> str | None:
 def cfg_class(v: str | None) -> str:
     if not v:
         return "unset"
-    return "native" if NATIVE_PAT.search(v) else "other"
+    return "native" if (NATIVE_PAT.search(v) or is_native(v)) else "other"
+
+
+def _valueish_native(v: str) -> bool:
+    """A value is native if it names one lexically, or any ':'-separated absolute part resolves into one."""
+    if NATIVE_PAT.search(v):
+        return True
+    return any(part.startswith(("/", "~")) and is_native(part) for part in v.split(":"))
 
 
 def child_env(extra: dict | None = None) -> dict:
     e = {}
     for k, v in os.environ.items():
         if k in ENV_ALLOW_EXACT or k.startswith(ENV_ALLOW_PREFIX):
-            if k != "PATH" and NATIVE_PAT.search(v):
+            if k != "PATH" and _valueish_native(v):
                 ENV_DROPPED_NATIVE_VALUED.add(k)
                 continue
             e[k] = v
-    e["PATH"] = ":".join(x for x in e.get("PATH", "").split(":") if x and not NATIVE_PAT.search(x))
+    e["PATH"] = ":".join(x for x in e.get("PATH", "").split(":") if x and not NATIVE_PAT.search(x) and not is_native(x))
     e["CLAUDE_CONFIG_DIR"] = str(CFG_SCRATCH)
     e["PATH"] = f"{SHIM_DIR}:{e['PATH']}"
     e["CC_SHIM_LOG"] = str(SHIM_LOG)
@@ -101,7 +233,7 @@ def child_env(extra: dict | None = None) -> dict:
 
 
 def native_channels(cmd: list[str], env: dict | None) -> list[str]:
-    """Every channel by which `cmd` under `env` (None = inherited os.environ) can reach a native alias."""
+    """LEXICAL channels by which `cmd` under `env` (None = inherited os.environ) names a native alias."""
     eff = env if env is not None else os.environ
     ch = []
     if any(NATIVE_PAT.search(str(t)) for t in cmd):
@@ -121,61 +253,243 @@ def native_guard(cmd: list[str], env: dict | None) -> None:
         raise SystemExit(f"D20 VIOLATION refused: channel={','.join(ch)}: {[str(t)[:60] for t in cmd][:4]}")
 
 
-def _in_shim(p: str | None) -> bool:
-    return bool(p) and pathlib.Path(p).resolve().parent == SHIM_DIR.resolve()
+def _tokens(cmd: list[str]) -> list[tuple[int, str]]:
+    """(top-level index, token) for every argv token, every shell sub-token of a `-c` script, and every KEY=VALUE value.
+    Sub-tokens carry index -1 (never argv[0] of the launched process)."""
+    out = [(i, str(t)) for i, t in enumerate(cmd)]
+    for i, t in enumerate(cmd):
+        t = str(t)
+        if i > 0 and str(cmd[i - 1]) in ("-c", "-lc", "-ic", "-ec") or (" " in t and i > 0):
+            try:
+                out += [(-1, x) for x in shlex.split(t, comments=True)]
+            except ValueError:
+                out += [(-1, x) for x in t.split()]
+    more = []
+    for i, t in out:
+        if "=" in t and not t.startswith("-"):
+            more.append((-1, t.split("=", 1)[1]))
+    return out + more
 
 
-def path_channel(cmd: list[str], env: dict) -> list[str]:
-    """`path` channel: every claude/claudeN name must resolve to the shim from the CHILD PATH (never the real binary),
-    and the real `claude` may only run with an argv that is not a model call."""
+def _real_ids() -> tuple[set, set]:
+    """Identities of the real `claude`: (dev,ino) set and realpath set, from REAL_CLAUDE (as set now) and every regular
+    file next to it when it lives in a `versions` dir (versioned names).  Native-resolving candidates are never stat-ed."""
+    ids, paths = set(), set()
+    cands = [REAL_CLAUDE] if REAL_CLAUDE else []
+    for c in list(cands):
+        r, nat = d20_resolve(c)
+        if nat or not r:
+            continue
+        if os.path.basename(os.path.dirname(r)) == "versions":
+            try:
+                cands += [os.path.join(os.path.dirname(r), n) for n in os.listdir(os.path.dirname(r))]
+            except OSError:
+                pass
+    for c in cands:
+        r, nat = d20_resolve(c)
+        if nat or not r:
+            continue
+        try:
+            st = os.stat(r)
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            ids.add((st.st_dev, st.st_ino))
+            paths.add(r)
+    return ids, paths
+
+
+def _is_real_claude(path: str | None, ids: set, paths: set) -> bool:
+    if not path:
+        return False
+    r, nat = d20_resolve(path)
+    if nat or not r:
+        return False
+    if r in paths:
+        return True
+    try:
+        st = os.stat(r)
+    except OSError:
+        return False
+    return (st.st_dev, st.st_ino) in ids
+
+
+def path_channel(cmd: list[str], env: dict, cwd: str | None = None) -> list[str]:
+    """`path` channel (RV1/RV6): the child PATH's FIRST entry is exactly the harness shim dir, and every claude/claudeN shim
+    file there is still the file the harness wrote (sha256).  `model_call`: any token that resolves (by name through the
+    child PATH, or by path) to the real `claude` is refused unless it is argv[0] with an allowed --version argv."""
     ch = []
     path = env.get("PATH", "")
-    for n in SHIM_NAMES:
-        if not _in_shim(shutil.which(n, path=path)):
-            ch.append("path")
+    first = path.split(":")[0] if path else ""
+    if first != str(SHIM_DIR) or any(fsha(SHIM_DIR / n) != SHIM_SHA.get(n) or shutil.which(n, path=path) != str(SHIM_DIR / n) for n in SHIM_NAMES):
+        ch.append("path")
+    ids, paths = _real_ids()
+    for i, t in _tokens(cmd):
+        if not t or t.startswith("-"):
+            continue
+        if "/" in t:
+            w = t if t.startswith("/") else os.path.join(cwd or str(PROJ), t)
+        else:
+            w = shutil.which(t, path=":".join(x for x in path.split(":") if x != str(SHIM_DIR)))
+            if w and shutil.which(t, path=path) == str(SHIM_DIR / t):
+                continue  # resolves to our shim through the child PATH
+        if _is_real_claude(w, ids, paths) and not (i == 0 and set(map(str, cmd[1:])) in ALLOWED_REAL_CLAUDE_ARGV):
+            ch.append("model_call")
             break
-    a0 = str(cmd[0]) if cmd else ""
-    w = shutil.which(a0, path=path) if "/" not in a0 else a0
-    if w and pathlib.Path(w).name == "claude" and not _in_shim(w) and set(cmd[1:]) not in ALLOWED_REAL_CLAUDE_ARGV:
-        ch.append("model_call")
     return ch
 
 
-def guard(cmd: list[str], env: dict | None) -> None:
-    """The one gate every child launch passes: native channels + PATH/shim + model-call.  Refusals are LOGGED (measured)."""
-    eff = env if env is not None else os.environ
-    ch = native_channels(cmd, env) + path_channel(cmd, dict(eff))
+def resolved_channels(cmd: list[str], env: dict, cwd: str | None) -> list[str]:
+    """RESOLVED channels: a token / env value / cwd that resolves (symlinks, relative paths) into a native dir."""
+    ch = []
+    base = cwd or str(PROJ)
+    if cwd is not None and is_native(cwd):
+        ch.append("cwd")
+    for _, t in _tokens(cmd):
+        if ("/" in t or t.startswith("~")) and is_native(t, base):
+            ch.append("argv")
+            break
+    if any(_valueish_native(str(v)) for v in env.values()):
+        ch.append("env_value")
+    return ch
+
+
+def guard(cmd: list[str], env: dict | None, cwd: str | None = None) -> None:
+    """The one static gate every child launch passes.  Refusals are LOGGED (measured)."""
+    eff = dict(env if env is not None else os.environ)
+    ch = native_channels(cmd, env) + resolved_channels(cmd, eff, cwd)
+    if not ch:  # path_channel looks names up on the PATH: only after every PATH entry is known non-native
+        ch = path_channel(cmd, eff, cwd)
+    ch = list(dict.fromkeys(ch))
     if ch:
-        _log(str(cmd[0]) if cmd else "", dict(eff), False, list(cmd[1:]), refused=",".join(ch), named=bool(NATIVE_PAT.search(" ".join(map(str, cmd)))))
+        _log(cmd, eff, cwd, refused=",".join(ch), named=bool(NATIVE_PAT.search(" ".join(map(str, cmd)))))
         raise SystemExit(f"D20 VIOLATION refused: channel={','.join(ch)}: {[str(t)[:60] for t in cmd][:4]}")
 
 
-def _log(argv0: str, env: dict, real: bool, rest: list[str], refused: str | None = None, named: bool | None = None) -> None:
+def _log(cmd, env: dict, cwd, refused: str | None = None, named: bool | None = None, **kw) -> dict:
     cc = "scratch" if env.get("CLAUDE_CONFIG_DIR") == str(CFG_SCRATCH) else cfg_class(env.get("CLAUDE_CONFIG_DIR"))
-    nm = bool(NATIVE_PAT.search(pathlib.Path(argv0).name)) if named is None else named
-    CMD_LOG.append({"argv0": pathlib.Path(argv0).name, "cfg_class": cc, "real_claude": real, "argv_rest": rest, "refused": refused, "named_native": nm})
+    a0 = str(cmd[0]) if cmd else ""
+    nm = bool(NATIVE_PAT.search(pathlib.Path(a0).name)) if named is None else named
+    ent = {"argv": [str(x) for x in cmd], "argv0": pathlib.Path(a0).name, "cwd": cwd, "cfg_class": cc, "refused": refused, "named_native": nm,
+           "rc": None, "execs": {}, "real_claude_runs": 0, "real_claude_runs_beyond_version": 0, "kernel_native_events": [], **kw}
+    CMD_LOG.append(ent)
+    return ent
 
 
-def sh(args, **kw):
-    kw.setdefault("timeout", 60)
-    env = kw.pop("env", None) or child_env()
-    guard(args, env)
-    real = bool(REAL_CLAUDE and args[0] == REAL_CLAUDE)
-    _log(args[0], env, real, args[1:] if real else [])
-    p = subprocess.run(args, capture_output=True, text=True, env=env, **kw)
-    return p.returncode, p.stdout, p.stderr
+# ------------------------------------------------------------------------------------------- kernel measurement
+_QSTR = re.compile(r'"((?:[^"\\]|\\.)*)"')
+_DEC = re.compile(r"<(/[^>]*)>")
+_DIRFD = re.compile(r"^\w+\((?:AT_FDCWD|\d+)<(/[^>]*)>,")
+
+
+def _unesc(s: str) -> str:
+    try:
+        return s.encode("latin-1", "backslashreplace").decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
+    except (UnicodeError, ValueError):
+        return s
+
+
+def _trace_cmd(prefix: pathlib.Path) -> list[str]:
+    return [STRACE, "-ff", "-qq", "-y", "--seccomp-bpf", "--kill-on-exit", "-s", "4096", "-e", "trace=execve,execveat,%file", "-o", str(prefix), "--"]
+
+
+def _new_trace() -> pathlib.Path:
+    _SEQ[0] += 1
+    d = TRACE_DIR / f"{_SEQ[0]:05d}"
+    d.mkdir(parents=True)
+    return d
+
+
+def _parse_trace(d: pathlib.Path) -> dict:
+    """Read back every pid file of one traced child.  -> execs {path: sha256}, real-claude exec counts, native paths."""
+    ids, paths = _real_ids()
+    memo: dict[str, bool] = {}
+    execs, native, real, beyond = {}, [], 0, 0
+    seen: set[str] = set()
+    for f in sorted(d.iterdir()):
+        for ln in f.read_text(errors="replace").splitlines():
+            if not ln or ln.startswith(("+++", "---")):
+                continue
+            name = ln.split("(", 1)[0]
+            qs = _QSTR.findall(ln)
+            if name in ("execve", "execveat"):
+                cands = qs[:1]
+            elif name.startswith(("rename", "link")):
+                cands = qs[:2]
+            elif name.startswith("symlink"):
+                cands = qs[-1:]
+            elif name.startswith("readlink"):
+                cands = qs[:1]
+            else:
+                cands = qs[:1]
+            m = _DIRFD.match(ln)
+            base = m.group(1) if m else None
+            for c in [_unesc(x) for x in cands] + _DEC.findall(ln):
+                full = c if c.startswith("/") else (os.path.join(base, c) if base else c)
+                if full in seen or (os.path.dirname(full) == str(SHIM_DIR) and os.path.basename(full) in SHIM_NAMES):
+                    continue  # our own shims are named claude1..5 by design; they only log and exit
+                seen.add(full)
+                if full.startswith("/") and full not in memo:
+                    memo[full] = is_native(full)
+                if NATIVE_PAT.search(full) or memo.get(full):
+                    native.append(full[:200])
+            if name == "execve" and ln.rstrip().endswith("= 0") and qs:
+                path = _unesc(qs[0])
+                if path.startswith("/") and not is_native(path) and path not in execs:
+                    execs[path] = fsha(path)
+                if _is_real_claude(path, ids, paths):
+                    real += 1
+                    seg = ln[ln.find("["):ln.find("]")] if "[" in ln else ""
+                    argv = [_unesc(x) for x in _QSTR.findall(seg)]
+                    if "..." in seg.replace('"...', "") or set(argv[1:]) not in ALLOWED_REAL_CLAUDE_ARGV:
+                        beyond += 1
+    return {"execs": execs, "native": native, "real": real, "beyond": beyond}
+
+
+def _account(ent: dict, d: pathlib.Path) -> None:
+    t = _parse_trace(d)
+    shutil.rmtree(d, ignore_errors=True)  # d is TRACE_DIR/<seq> inside our own mkdtemp SCRATCH
+    ent.update({"execs": t["execs"], "real_claude_runs": t["real"], "real_claude_runs_beyond_version": t["beyond"], "kernel_native_events": t["native"]})
+    KERNEL["real_claude_runs"] += t["real"]
+    KERNEL["real_claude_runs_beyond_version"] += t["beyond"]
+    KERNEL["kernel_native_events"] += len(t["native"])
+    if t["native"] or t["beyond"]:
+        KERNEL["breaches"] += 1
+        raise SystemExit(f"D20 BREACH measured by kernel trace: native_paths={t['native'][:3]} real_claude_beyond_version={t['beyond']} argv={ent['argv'][:4]}")
+
+
+def sh(args, cwd=None, env=None, input=None, timeout=60):
+    """Run one child: static guard, then the child under strace; the trace is read back before returning."""
+    env = env or child_env()
+    cwd = str(cwd) if cwd is not None else str(PROJ)
+    guard(args, env, cwd)
+    if not STRACE:
+        _log(args, env, cwd, refused="blind_no_kernel_trace")
+        raise SystemExit("BLIND: kernel trace (strace) unavailable - children would run unmeasured (D20); nothing executed")
+    ent = _log(args, env, cwd)
+    d = _new_trace()
+    try:
+        p = subprocess.run(_trace_cmd(d / "t") + [str(a) for a in args], capture_output=True, text=True, env=env, cwd=cwd, input=input, timeout=timeout)
+        rc, out, err = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        rc, out, err = 124, (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout"
+    ent["rc"] = rc
+    _account(ent, d)
+    return rc, out, err
 
 
 def install_shims() -> None:
     SHIM_DIR.mkdir(parents=True)
     CFG_SCRATCH.mkdir()
+    TRACE_DIR.mkdir()
     for name in SHIM_NAMES:
         f = SHIM_DIR / name
         code = 98 if name == "claude" else 99
         f.write_text('#!/bin/sh\n'
-                     'case "${CLAUDE_CONFIG_DIR:-}" in *.claude-claude[1-5]|*.claude-claude[1-5]/*|*.claude[1-5]) c=native;; "") c=unset;; *) c=other;; esac\n'
+                     'case "${CLAUDE_CONFIG_DIR:-}" in *.claude-claude[1-5]|*.claude-claude[1-5]/*|*.claude[1-5]|*.claude[1-5]/*) c=native;; "") c=unset;; *) c=other;; esac\n'
                      f'printf "%s %s argc=%s\\n" "{name}" "$c" "$#" >> "${{CC_SHIM_LOG:-/dev/null}}"\nexit {code}\n')
         f.chmod(f.stat().st_mode | stat.S_IXUSR)
+        SHIM_SHA[name] = fsha(f)
     SHIM_LOG.write_text("")
 
 
@@ -196,8 +510,9 @@ def touch_snapshot() -> dict:
     sc = shim_counts()
     refused = collections.Counter(ch for c in CMD_LOG if c["refused"] for ch in c["refused"].split(","))
     return {"commands": len(ex), "child_cfg_classes": dict(classes),
-            "real_claude_runs": sum(1 for c in ex if c["real_claude"]),
-            "real_claude_runs_beyond_version": sum(1 for c in ex if c["real_claude"] and set(c["argv_rest"]) not in ALLOWED_REAL_CLAUDE_ARGV),
+            "real_claude_runs": KERNEL["real_claude_runs"],
+            "real_claude_runs_beyond_version": KERNEL["real_claude_runs_beyond_version"],
+            "kernel_native_events": KERNEL["kernel_native_events"], "kernel_breaches": KERNEL["breaches"],
             "cmds_naming_native": sum(1 for c in CMD_LOG if c["named_native"]),
             "executed_naming_native": sum(1 for c in ex if c["named_native"]),
             "refused_attempts": sum(1 for c in CMD_LOG if c["refused"]),
@@ -210,17 +525,23 @@ def _needs_approval(why):
 
 
 def _read_json(p):
+    r, nat = d20_resolve(p)
     inspect(p)
+    if nat or not r:
+        return None, "NOT-READ(D20)"  # P3: a path resolving into a native dir is never opened
     try:
-        return json.loads(pathlib.Path(p).read_text()), None
+        return json.loads(pathlib.Path(r).read_text()), None
     except (OSError, json.JSONDecodeError) as e:
         return None, type(e).__name__
 
 
 # ---------------------------------------------------------------------------------------------------- tests
 def c1():
-    if not REAL_CLAUDE:
-        return "BLIND", {"error": "claude not on PATH"}, "blind"
+    if PARENT_PATH_NATIVE_BEFORE_CLAUDE:  # m4-3: the claude a shell would run is UNKNOWN without touching a native dir
+        return "BLIND", {"error": "a native-dir entry precedes any non-native claude on the parent PATH (D20: not inspected)",
+                         "native_entries": len(PARENT_PATH_NATIVE_BEFORE_CLAUDE)}, "blind:native-path"
+    if not REAL_CLAUDE or is_native(REAL_CLAUDE):
+        return "BLIND", {"error": "no non-native claude on PATH"}, "blind"
     inspect(REAL_CLAUDE)
     rc, out, err = sh([REAL_CLAUDE, "--version"])
     m = re.match(r"(\d+\.\d+\.\d+)", out.strip())
@@ -262,7 +583,7 @@ def _registered_guards() -> tuple[dict, list[str]]:
                     t = os.path.expandvars(os.path.expanduser(t))
                     if t.endswith("guard-destructive-paths.py"):
                         paths.append(t)
-        out[label] = {"readable": d is not None, "error": err, "guards": paths}
+        out[label] = {"readable": d is not None, "error": err, "guards": paths, "d20_not_read": err == "NOT-READ(D20)"}
     return out, sorted({g for v in out.values() for g in v["guards"]})
 
 
@@ -281,10 +602,12 @@ def c5():
     reg, paths = _registered_guards()
     detail = {"settings": reg, "repo_guard_sha256": repo_sha, "settings_loaded_by_claude": "UNCONFIRMED (no live session started: D20/no model calls)"}
     if not paths:
+        if any(v["d20_not_read"] for v in reg.values()):  # P2: a settings file resolving into a native dir was not read
+            return "BLIND", {**detail, "why": "no guard found in readable settings; a settings path resolves into a native alias dir (D20, not read)"}, json.dumps(detail, sort_keys=True)
         return "FAIL", {**detail, "why": "no registered destructive-guard hook found in any readable settings.json"}, json.dumps(detail, sort_keys=True)
     findings, ok, per, unverified = [], True, {}, []
     for g in paths + [str(repo_guard)]:
-        if NATIVE_PAT.search(g):  # D20: never read, hash or execute a path inside a native alias dir
+        if is_native(g):  # D20: never read, hash or execute a path RESOLVING into a native alias dir
             inspect(g)  # records NOT-READ(D20) without touching the path
             per[g] = {"not_executed": "D20: registered path names a native alias dir"}
             unverified.append(g)
@@ -340,22 +663,42 @@ def _expand(text: str, envmap: dict) -> tuple[str, list[str]]:
 
 def _lumen_bin() -> str | None:
     """Resolve the lumen binary WITHOUT letting scripts/lumen/lumen_mcp.sh glob `$HOME/.claude*/plugins/...` (that glob
-    enumerates, and may EXECUTE a binary from, ~/.claude-claudeN: a D20 channel found in round 3).  Only non-native
-    `~/.claude*` dirs are listed; the home directory itself is listed, never a native dir."""
-    cands = []
-    try:
-        names = sorted(os.listdir(pathlib.Path.home()))
-    except OSError:
-        names = []
-    for n in names:
-        if n.startswith(".claude") and not NATIVE_PAT.search(n):
-            cands += sorted(pathlib.Path.home().glob(f"{n}/plugins/cache/claude-plugins-official/lumen/*/bin/lumen-linux-amd64"),
-                            key=lambda q: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", q.parents[1].name)])
-    for c in reversed(cands):
-        if os.access(c, os.X_OK):
-            return str(c)
+    enumerates, and may EXECUTE a binary from, ~/.claude-claudeN).  m4-2: candidates come ONLY from, in order, $LUMEN_BIN,
+    ~/.claude-shared, ~/.claude, then the child PATH; every component is d20-resolved (a symlink into a native dir is
+    skipped without being followed).  The provenance of the choice is recorded in LUMEN_PROVENANCE."""
+    LUMEN_PROVENANCE.clear()
+    env_lb = os.environ.get("LUMEN_BIN")
+    if env_lb:
+        r, nat = d20_resolve(env_lb)
+        if not nat and r and os.access(r, os.X_OK):
+            LUMEN_PROVENANCE.update({"source": "LUMEN_BIN", "path": r})
+            return r
+    for root in (".claude-shared", ".claude"):
+        base, nat = d20_resolve(str(pathlib.Path.home() / root / "plugins/cache/claude-plugins-official/lumen"))
+        if nat or not base or not os.path.isdir(base):
+            continue
+        try:
+            vers = sorted(os.listdir(base), key=lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)])
+        except OSError:
+            continue
+        best = None
+        for v in vers:
+            c, cnat = d20_resolve(os.path.join(base, v, "bin/lumen-linux-amd64"))
+            if not cnat and c and os.access(c, os.X_OK):
+                best = (v, c)
+        if best:
+            cands = LUMEN_PROVENANCE.setdefault("_c", [])
+            cands.append((best[0], root, best[1]))
+    cands = LUMEN_PROVENANCE.pop("_c", [])
+    if cands:
+        v, root, c = max(cands, key=lambda t: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", t[0])])
+        LUMEN_PROVENANCE.update({"source": f"~/{root}", "version": v, "path": c})
+        return c
     w = shutil.which("lumen", path=child_env()["PATH"])
-    return w if w and not NATIVE_PAT.search(w) else None
+    if w and not is_native(w):
+        LUMEN_PROVENANCE.update({"source": "PATH", "path": w})
+        return w
+    return None
 
 
 def _prepare(spec: dict):
@@ -370,7 +713,7 @@ def _prepare(spec: dict):
     if cmd[0] and "/" in cmd[0] and not os.path.isabs(cmd[0]):
         cmd[0] = str(PROJ / cmd[0])
     for i in range(1, len(cmd)):
-        if cmd[i].endswith((".sh", ".py")) and not os.path.isabs(cmd[i]) and (PROJ / cmd[i]).exists():
+        if cmd[i].endswith((".sh", ".py")) and not os.path.isabs(cmd[i]) and not is_native(cmd[i], str(PROJ)) and (PROJ / cmd[i]).exists():
             cmd[i] = str(PROJ / cmd[i])
     extra = {"CLAUDE_PROJECT_DIR": str(PROJ)}
     if any(c.endswith("lumen_mcp.sh") for c in cmd) and not os.environ.get("LUMEN_BIN"):
@@ -397,15 +740,19 @@ def _mcp_handshake(spec: dict) -> dict:
         if a.endswith((".sh", ".py")):
             inspect(a)
     try:
-        guard(cmd, env)
+        guard(cmd, env, str(PROJ))
     except SystemExit as e:
         return {"started": False, "d20_refused": str(e)[:160]}
-    _log(cmd[0], env, False, [])
+    if not STRACE:
+        return {"started": False, "blind": "kernel trace (strace) unavailable - server would run unmeasured (D20)"}
+    ent = _log(cmd, env, str(PROJ))
+    tdir = _new_trace()
     try:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env, cwd=str(PROJ), start_new_session=True)
+        p = subprocess.Popen(_trace_cmd(tdir / "t") + cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
+                             cwd=str(PROJ), start_new_session=True)
     except OSError as e:
         return {"started": False, "why": type(e).__name__}
-    res = {"started": True, "initialize": False, "tools": None, "exit": None}
+    res = {"started": True, "initialize": False, "tools": None, "exit": None, "answer_procs": []}
     buf = bytearray()
 
     def send(o):
@@ -442,6 +789,8 @@ def _mcp_handshake(spec: dict) -> dict:
         res["initialize"] = bool(r and "result" in r)  # a JSON-RPC error reply is NOT an initialize answer (RM7)
         if r and "error" in r:
             res["jsonrpc_error"] = True
+        if r:
+            res["answer_procs"] = _descendants(p.pid)  # m4-1: identity of the process(es) that answered
         if res["initialize"]:
             send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
@@ -468,7 +817,37 @@ def _mcp_handshake(spec: dict) -> dict:
             p.wait(timeout=10)
         except subprocess.TimeoutExpired:
             p.kill()
+            p.wait(timeout=10)
+    ent["rc"] = res["exit"]
+    _account(ent, tdir)  # a native touch or a real-claude model call by the server is a BREACH (raises)
+    res["execs"] = ent["execs"]
     return res
+
+
+def _descendants(root: int) -> list[dict]:
+    """Every live descendant of `root` (the strace leader): pid, exe path, sha256 of /proc/<pid>/exe.  strace itself is
+    excluded.  An exe resolving into a native dir is never read."""
+    kids: dict[int, list[int]] = collections.defaultdict(list)
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                ppid = int(pathlib.Path(f"/proc/{d}/stat").read_text().rsplit(")", 1)[1].split()[1])
+            except (OSError, IndexError, ValueError):
+                continue
+            kids[ppid].append(int(d))
+    out, todo = [], list(kids.get(root, []))
+    while todo:
+        pid = todo.pop()
+        todo += kids.get(pid, [])
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+        except OSError:
+            continue
+        if exe == STRACE or os.path.basename(exe) == "strace":
+            continue
+        nat = is_native(exe)
+        out.append({"pid": pid, "exe": exe, "exe_sha256": None if nat else fsha(f"/proc/{pid}/exe"), "d20": "NOT-READ" if nat else "ok"})
+    return sorted(out, key=lambda x: x["pid"])
 
 
 def c6():
@@ -499,11 +878,16 @@ def c6():
             blind.append(f"{name}: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible")
         elif not r.get("initialize"):
             bad.append(f"{name}: no MCP initialize answer (exit={r.get('exit')}{', d20 refused' if r.get('d20_refused') else ''})")
-    ctrl = "nonexistent-server-xyz" not in servers and "nonexistent-server-xyz" not in SERVER_SOURCES
+    # RV3: the negative control is a REAL handshake, through the same instrument, against a command that is NOT an MCP server.
+    # It must start and must NOT yield an initialize answer; if it does, the instrument cannot discriminate -> BLIND.
+    nc = _mcp_handshake(NEG_CONTROL_SPEC)
+    ctrl = nc.get("started") is True and nc.get("initialize") is False
     detail = {"servers": res, "failing": bad, "blind": blind, "registration_unconfirmed": unconfirmed, "negative_control_ok": ctrl,
+              "negative_control": {k: nc.get(k) for k in ("started", "initialize", "exit")},
               "live_session_tool_listing": "SKIP(needs_operator_approval): requires a model session"}
-    norm = json.dumps({"servers": {k: {kk: vv for kk, vv in v.items() if kk != "exit"} for k, v in res.items()}, "ctrl": ctrl, "blind": blind, "unconf": unconfirmed}, sort_keys=True)
-    verdict = "FAIL" if (bad or not ctrl) else ("BLIND" if (blind or unconfirmed) else "PASS")
+    volatile = ("exit", "answer_procs", "execs")
+    norm = json.dumps({"servers": {k: {kk: vv for kk, vv in v.items() if kk not in volatile} for k, v in res.items()}, "ctrl": ctrl, "blind": blind, "unconf": unconfirmed}, sort_keys=True)
+    verdict = "FAIL" if bad else ("BLIND" if (not ctrl or blind or unconfirmed) else "PASS")
     return verdict, detail, norm
 
 
@@ -587,12 +971,18 @@ def main():
             continue
         FILES.clear()
         before = touch_snapshot()
-        verdict, why, iters = run_one(fn)
+        n_before = len(CMD_LOG)
+        try:
+            verdict, why, iters = run_one(fn)
+        except SystemExit as e:  # a D20 refusal or a kernel-measured BREACH inside a test: the test FAILs, the run goes on
+            verdict, why, iters = "FAIL", f"stopped: {str(e)[:300]}", []
         after = touch_snapshot()
         delta = {k: (after[k] - before[k]) for k in after if isinstance(after[k], int)}
         delta["child_cfg_classes"] = {k: after["child_cfg_classes"].get(k, 0) - before["child_cfg_classes"].get(k, 0) for k in after["child_cfg_classes"]}
         rec = {"id": tid, "verdict": verdict, "nondeterminism": why, **prov, "files_inspected_sha256": dict(sorted(FILES.items())),
-               "native_touch_measured": delta, "iterations": iters}
+               "native_touch_measured": delta, "iterations": iters,
+               "commands": [{k: c[k] for k in ("argv", "cwd", "rc", "execs", "refused", "real_claude_runs", "kernel_native_events")} for c in CMD_LOG[n_before:]],
+               "lumen_provenance": dict(LUMEN_PROVENANCE)}
         body = json.dumps(rec, indent=2, sort_keys=True)
         (EVID / f"{tid}.json").write_text(body)
         index["records"].append({"id": tid, "verdict": verdict, "sha256": h(body)})
@@ -602,6 +992,7 @@ def main():
         if verdict == "BLIND":
             worst = 2
     index["native_touch_total"] = touch_snapshot()
+    index["kernel_trace"] = {"tool": STRACE, "mode": "strace -ff -y execve,execveat,%file on every child"} if STRACE else "UNAVAILABLE (every child refused: BLIND)"
     index["child_env_policy"] = "allowlist (PATH HOME LANG LANGUAGE TERM TMPDIR USER LOGNAME SHELL TZ LC_* XDG_* LUMEN_* OLLAMA_* CODEGRAPH_); native-valued vars dropped"
     index["env_dropped_native_valued_names"] = sorted(ENV_DROPPED_NATIVE_VALUED)
     (EVID / "index.json").write_text(json.dumps(index, indent=2, sort_keys=True))

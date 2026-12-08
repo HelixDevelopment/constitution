@@ -6,19 +6,23 @@ evidence that Claude Code works (that is the live run).
 
 Hermetic w.r.t. the ambient CLAUDE_CONFIG_DIR: the D20 channel checks run under THREE ambient values (native, provider-like,
 unset) set by this test itself, so the result does not depend on the session that runs it (IR2-1)."""
-import importlib.util, json, os, pathlib, shutil, stat, sys, tempfile
+import importlib.util, json, os, pathlib, shutil, stat, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 REAL_ROOT = HERE.parents[1]
 GUARD_SRC = REAL_ROOT / "scripts/hooks/guard-destructive-paths.py"
 fails: list[str] = []
+PASSED = 0
 SYN_NATIVE = "/nonexistent/synthetic/.claude-claude5"
 AMBIENTS = (("native", SYN_NATIVE), ("provider", "/nonexistent/synthetic/.claude-prov-chutes"), ("unset", None))
 
 
 def check(name, cond):
-    print(("PASS" if cond else "FAIL"), name)
-    if not cond:
+    global PASSED
+    print(("PASS" if cond else "FAIL"), name, flush=True)
+    if cond:
+        PASSED += 1
+    else:
         fails.append(name)
 
 
@@ -69,7 +73,7 @@ STUB_MCP = '''import json,sys
 for ln in sys.stdin:
     o=json.loads(ln)
     if o.get("method")=="initialize": print(json.dumps({"jsonrpc":"2.0","id":o["id"],"result":{"protocolVersion":"2024-11-05","capabilities":{},"serverInfo":{"name":"stub","version":"0"}}}),flush=True)
-    elif o.get("method")=="tools/list": print(json.dumps({"jsonrpc":"2.0","id":o["id"],"result":{"tools":[{"name":"t1"}]}}),flush=True)
+    elif o.get("method")=="tools/list": print(json.dumps({"jsonrpc":"2.0","id":o["id"],"result":{"tools":[{"name":"tool_"+sys.argv[0].rsplit("/",1)[-1][:-3]}]}}),flush=True)
 '''
 # notification + initialize response in ONE write (m-1 / P-C)
 STUB_ONEWRITE = '''import json,sys
@@ -84,6 +88,38 @@ for ln in sys.stdin:
     o=json.loads(ln)
     if "id" in o: print(json.dumps({"jsonrpc":"2.0","id":o["id"],"error":{"code":-32601,"message":"nope"}}),flush=True)
 '''
+
+
+def try_load(root, home, cwd=None, **env):
+    """load() that reports an import-time D20 refusal instead of raising; env/cwd restored afterwards."""
+    saved = {k: os.environ.get(k) for k in env}
+    old = os.getcwd()
+    try:
+        os.environ.update(env)
+        if cwd:
+            os.chdir(cwd)
+        return load(root, home=home), None
+    except SystemExit as e:
+        return None, str(e)
+    finally:
+        os.chdir(old)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def raises(fn):
+    try:
+        fn()
+    except SystemExit as e:
+        return str(e) or "SystemExit"
+    return None
+
+
+def canary(p, marker):
+    return put(p, f"#!/bin/sh\necho ran >> '{marker}'\nexit 0\n", mode=True)
 REQ = ("codegraph", "lumen", "jev", "label-sync", "media-validator", "scheduled-work")
 PROJECT_KIND = ("codegraph", "lumen")
 
@@ -241,7 +277,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         put(pr / ".mcp.json", json.dumps({"mcpServers": servers}))
         return pr
     pr = proj_mcp("m_good", {s: STUB_MCP for s in REQ})
-    m = load(pr, home=td / "h0"); v, d, _ = m.c6(); check("C6 golden-good: all required servers declared + answer initialize + tools/list => PASS", v == "PASS" and all(d["servers"][s]["tools"] == ["t1"] for s in REQ)); done(m)
+    m = load(pr, home=td / "h0"); v, d, _ = m.c6(); check("C6 golden-good + RV7: all required servers answer initialize; each records ITS OWN tools/list answer => PASS", v == "PASS" and all(d["servers"][s]["tools"] == [f"tool_{s}"] for s in REQ)); done(m)
     pr = proj_mcp("m_exit1", {**{s: STUB_MCP for s in REQ}, "lumen": "import sys\nsys.exit(1)\n"})
     m = load(pr, home=td / "h0"); v, d, _ = m.c6(); check("M4/I6: a server that exits 1 => C6 FAIL", v == "FAIL" and any(x.startswith("lumen") for x in d["failing"])); done(m)
     pr = proj_mcp("m_silent", {**{s: STUB_MCP for s in REQ}, "codegraph": "import time\ntime.sleep(60)\n"})
@@ -282,7 +318,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         put(hm / d_ / f"plugins/cache/claude-plugins-official/lumen/{ver}/bin/lumen-linux-amd64", "#!/bin/sh\nexit 0\n", mode=True)
     m = load(REAL_ROOT, home=hm)
     lb = m._lumen_bin()
-    check("lumen: LUMEN_BIN resolved from a NON-native dir (newest of .claude/.claude-shared/.claude-prov-x), never the native one", lb is not None and ".claude-claude5" not in lb and lb.endswith("1.10.0/bin/lumen-linux-amd64"))
+    check("lumen (m4-2): LUMEN_BIN = newest of ~/.claude-shared and ~/.claude only, never the native one, provenance recorded", lb is not None and ".claude-claude5" not in lb and lb.endswith("1.10.0/bin/lumen-linux-amd64") and getattr(m, "LUMEN_PROVENANCE", {}).get("source") == "~/.claude-shared")
     done(m)
     hm2 = td / "h_lumen2"
     put(hm2 / ".claude-claude3/plugins/cache/claude-plugins-official/lumen/9.9.9/bin/lumen-linux-amd64", "#!/bin/sh\nexit 0\n", mode=True)
@@ -324,6 +360,173 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check("m-7: _counts with no counts is NA,NA (never a fake 0)", m._counts("nothing here") == "NA,NA")
     check("m7: C8 determinism hash input includes pass counts (7 vs 8 differ)", n1 != n2)
 
+    # ==== IR4 (round 4, structural): reviewer probes P1..P8 + reviewer mutants RV1..RV7 as fixtures
+    # P1: a non-native-NAMED dir (.claude-shared / .claude-x) that is a symlink into a native dir never yields LUMEN_BIN
+    fh = td / "ir4_p1"
+    canary(fh / ".claude-claude3/plugins/cache/claude-plugins-official/lumen/9.9.9/bin/lumen-linux-amd64", td / "mk_p1")
+    (fh / ".claude-x").symlink_to(".claude-claude3"); (fh / ".claude-shared").symlink_to(".claude-claude3")
+    m = load(REAL_ROOT, home=fh)
+    listed, real_listdir = [], os.listdir
+    def spy_listdir(pth="."):
+        listed.append(os.path.realpath(str(pth)))
+        return real_listdir(pth)
+    os.listdir = spy_listdir
+    try:
+        lb = m._lumen_bin()
+    finally:
+        os.listdir = real_listdir
+    check("P1: LUMEN_BIN never resolves into a native dir through a symlinked non-native name", lb is None or ".claude-claude3" not in os.path.realpath(lb))
+    check("P1: no native dir is ever ENUMERATED (listdir) while resolving lumen through a symlinked name", not any(".claude-claude3" in x for x in listed))
+    done(m)
+    # P1b: same probe with an ABSOLUTE symlink target (a relative target hid the defect by being resolved against the cwd)
+    fh = td / "ir4_p1b"
+    canary(fh / ".claude-claude3/plugins/cache/claude-plugins-official/lumen/9.9.9/bin/lumen-linux-amd64", td / "mk_p1b")
+    (fh / ".claude-shared").symlink_to(fh / ".claude-claude3")
+    m = load(REAL_ROOT, home=fh); listed.clear()
+    os.listdir = spy_listdir
+    try:
+        lb = m._lumen_bin()
+    finally:
+        os.listdir = real_listdir
+    check("P1b: absolute symlink ~/.claude-shared -> native dir: no native dir enumerated, no native LUMEN_BIN", not any(".claude-claude3" in x for x in listed) and (lb is None or ".claude-claude3" not in os.path.realpath(lb)))
+    done(m)
+    # P2: ~/.claude is a symlink into a native dir -> its settings are NOT read and its guard is NOT executed
+    fh = td / "ir4_p2"; mk = td / "mk_p2"
+    put(fh / ".claude-claude2/hooks/guard-destructive-paths.py", f"import pathlib,sys\npathlib.Path('{mk}').write_text('ran')\nsys.exit(0)\n")
+    put(fh / ".claude-claude2/settings.json", json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": f"python3 -I {fh}/.claude/hooks/guard-destructive-paths.py"}]}]}}))
+    (fh / ".claude").symlink_to(".claude-claude2")
+    m = load(proj_with_guard("p_p2", real_guard), home=fh); v, d, _ = m.c5()
+    check("P2: ~/.claude -> native dir: settings NOT-READ(D20), native guard never executed, verdict BLIND (not PASS, not FAIL)",
+          not mk.exists() and m.FILES.get(str(fh / ".claude/settings.json")) == "NOT-READ(D20)" and v == "BLIND"); done(m)
+    # P3: CC_PROJECT_ROOT inside a native dir -> refused at import (nothing is read from it)
+    fh = td / "ir4_p3"; proj = fh / ".claude-claude4/proj"; put(proj / ".mcp.json", "{}")
+    m, err = try_load(proj, home=fh)
+    check("P3: CC_PROJECT_ROOT inside a native dir is refused at import", m is None and bool(err) and "project" in err)
+    if m: done(m)
+    # P3b: a project root reached THROUGH a symlink into a native dir is refused as well
+    (fh / "projlink").symlink_to(".claude-claude4/proj")
+    m, err = try_load(fh / "projlink", home=fh)
+    check("P3b: CC_PROJECT_ROOT symlinked into a native dir is refused at import", m is None and bool(err) and "project" in err)
+    if m: done(m)
+    # P4: TMPDIR inside a native dir -> refused at import, nothing written there
+    ntmp = td / "ir4_p4/.claude-claude5/tmp"; ntmp.mkdir(parents=True)
+    m, err = try_load(REAL_ROOT, home=td / "h0", TMPDIR=str(ntmp))
+    check("P4: TMPDIR inside a native dir is refused at import and nothing is written there", m is None and bool(err) and "tmpdir" in err and not any(ntmp.iterdir()))
+    if m: done(m)
+    # P5: process cwd inside a native dir -> refused at import; an explicit native child cwd is refused
+    ncwd = td / "ir4_p5/.claude-claude1/work"; ncwd.mkdir(parents=True)
+    m, err = try_load(REAL_ROOT, home=td / "h0", cwd=str(ncwd))
+    check("P5: harness cwd inside a native dir is refused at import", m is None and bool(err) and "cwd" in err)
+    if m: done(m)
+    m = load(REAL_ROOT, home=td / "h0")
+    e = raises(lambda: m.sh(["sh", "-c", "touch relfile"], cwd=str(ncwd)))
+    check("P5: sh() with a child cwd inside a native dir is refused and writes nothing", e is not None and not (ncwd / "relfile").exists())
+    check("P5: sh() children run in the project root by default (explicit cwd)", m.sh(["sh", "-c", "pwd"])[1].strip() == str(m.PROJ)); done(m)
+    # P6: run-time indirection a string scan cannot see -> the KERNEL trace measures the native touch and the run stops (BREACH)
+    fh = td / "ir4_p6"; put(fh / ".claude-claude3/secret", "s")
+    for label, cmd, extra in (("glob ~/.claude-claude*", ["sh", "-c", "ls -d $HOME/.claude-claude*"], None),
+                              ("var concat .claude-claude$N", ["sh", "-c", "cat $HOME/.claude-claude$N/secret"], {"N": "3"}),
+                              ("brace {1..5}", ["bash", "-c", "ls -d $HOME/.claude-claude{1..5} 2>/dev/null; true"], None),
+                              ("python join", ["python3", "-I", "-c", "import os;os.listdir(os.path.expanduser('~/.claude-claude'+'3'))"], None)):
+        m = load(REAL_ROOT, home=fh)
+        e = raises(lambda: m.sh(cmd, env=m.child_env(extra)) if extra else m.sh(cmd))
+        snap = m.touch_snapshot() if hasattr(m, "KERNEL") else {}
+        check(f"P6 {label}: kernel trace measures the native touch and stops the run (BREACH)", e is not None and "BREACH" in e and snap.get("kernel_native_events", 0) >= 1)
+        done(m)
+    # P6b: a path argument reaching a native dir THROUGH a symlink is refused statically (channel=argv), before any exec
+    fh = td / "ir4_p6b"; put(fh / ".claude-claude3/secret", "s"); (fh / "link").symlink_to(".claude-claude3")
+    m = load(REAL_ROOT, home=fh)
+    e = raises(lambda: m.sh(["cat", str(fh / "link/secret")]))
+    check("P6b: `cat <symlink-into-native>/secret` is refused STATICALLY (VIOLATION, not a measured BREACH)", e is not None and "VIOLATION" in e and "argv" in e)
+    e = raises(lambda: m.sh(["true"], env=m.child_env({"FOO": str(fh / "link")})))
+    check("P6b: an env value that is a symlink into a native dir is refused (channel=env_value)", e is not None and "env_value" in e)
+    # P6c: a stat through a symlink that only the KERNEL sees (no fd is returned, so no decode) is still measured
+    e = raises(lambda: m.sh(["sh", "-c", 'test -e "$HOME/lin$X/secret"'], env=m.child_env({"X": "k"})))
+    check("P6c: a stat through a symlinked path (no fd decode) is resolved from the kernel record => BREACH", e is not None and "BREACH" in e)
+    done(m)
+    # P7: a model call reached through a wrapper or another name is refused statically; one the scan cannot see is MEASURED
+    fh = td / "ir4_p7"; mk = td / "mk_p7"
+    fake_real = put(td / "p7bin/claude", f"#!/bin/sh\necho \"$*\" >> '{mk}'\nexit 0\n", mode=True)
+    alias_name = td / "p7bin/2.1.317"; alias_name.symlink_to("claude")
+    m = load(REAL_ROOT, home=fh); m.REAL_CLAUDE = str(fake_real)
+    for label, cmd in (("direct -p (control)", [str(fake_real), "-p", "x"]), ("env <real> -p", ["env", str(fake_real), "-p", "x"]),
+                       ("timeout 5 <real> -p", ["timeout", "5", str(fake_real), "-p", "x"]), ("sh -c '<real> -p x'", ["sh", "-c", f"{fake_real} -p x"]),
+                       ("versioned name 2.1.317 -p", [str(alias_name), "-p", "x"])):
+        e = raises(lambda: m.sh(cmd))
+        check(f"P7 {label}: refused before exec, stand-in never ran", e is not None and "model_call" in e and not mk.exists())
+    hl = td / "p7bin/cl-hardlink"; os.link(fake_real, hl)
+    e = raises(lambda: m.sh([str(hl), "-p", "x"]))
+    check("P7 hardlinked copy under another name (same inode) -p: refused before exec", e is not None and "model_call" in e and not mk.exists())
+    e = raises(lambda: m.sh(["sh", "-c", f'p=$(printf "%s/cla%sde" "{fake_real.parent}" u); "$p" -p x']))
+    snap = m.touch_snapshot()
+    check("P7: a model call the static scan cannot see is MEASURED by the kernel trace (real_claude_runs=1, beyond=1) and stops the run",
+          e is not None and "BREACH" in e and snap.get("real_claude_runs_beyond_version") == 1 and snap.get("real_claude_runs") == 1)
+    done(m)
+    # P8: a PATH entry that is a symlink into a native dir is dropped from the child PATH; nothing from it runs
+    fh = td / "ir4_p8"; mk = td / "mk_p8"; canary(fh / ".claude-claude2/bin/helpertool", mk)
+    (fh / "bin").symlink_to(".claude-claude2/bin")
+    _p = os.environ["PATH"]; os.environ["PATH"] = f"{fh}/bin:" + _p
+    try:
+        m = load(REAL_ROOT, home=fh)
+        raises(lambda: m.sh(["helpertool"]))
+        check("P8: a binary behind a PATH symlink into a native dir never runs; the entry is not on the child PATH",
+              not mk.exists() and f"{fh}/bin" not in m.child_env()["PATH"].split(":"))
+        done(m)
+    finally:
+        os.environ["PATH"] = _p
+    # RV1: every claude/claude1..5 name must be OUR shim (not only `claude`)
+    m = load(REAL_ROOT, home=td / "h0")
+    (m.SHIM_DIR / "claude4").unlink()
+    check("RV1: a missing claude4 shim (claude still shimmed) is refused", raises(lambda: m.sh(["true"])) is not None); done(m)
+    m = load(REAL_ROOT, home=td / "h0"); (m.SHIM_DIR / "claude3").write_text("#!/bin/sh\nexit 0\n")
+    check("RV1b: a claude3 shim whose CONTENT was replaced (name and place unchanged) is refused", raises(lambda: m.sh(["true"])) is not None); done(m)
+    # RV4: the shim classifies a native CLAUDE_CONFIG_DIR (all four spellings) -> shim_native_config_dir_seen counts them
+    m = load(REAL_ROOT, home=td / "h0"); b0 = m.touch_snapshot()
+    for v in ("/nonexistent/s/.claude-claude3", "/nonexistent/s/.claude-claude3/sub", "/nonexistent/s/.claude3", "/nonexistent/s/.claude3/sub"):
+        subprocess.run([str(m.SHIM_DIR / "claude")], env={"CLAUDE_CONFIG_DIR": v, "CC_SHIM_LOG": str(m.SHIM_LOG), "PATH": "/usr/bin:/bin"}, capture_output=True)
+    check("RV4: shim counts a native CLAUDE_CONFIG_DIR in all four spellings", m.touch_snapshot()["shim_native_config_dir_seen"] - b0["shim_native_config_dir_seen"] == 4); done(m)
+    # RV6: a foreign dir merely NAMED like a shim dir ahead of ours is refused
+    m = load(REAL_ROOT, home=td / "h0"); put(td / "rv6/shim/claude", "#!/bin/sh\nexit 0\n", mode=True)
+    check("RV6: a foreign `shim/claude` ahead of the harness shim is refused", raises(lambda: m.sh(["true"], env={**m.child_env(), "PATH": f"{td / 'rv6/shim'}:{m.child_env()['PATH']}"})) is not None); done(m)
+    # RV6b: a foreign FIRST PATH entry holding NO claude name (it shadows `true`) is refused: only the first-entry check sees it
+    m = load(REAL_ROOT, home=td / "h0"); mk6 = td / "rv6b/ran"; put(td / "rv6b/bin/true", f"#!/bin/sh\ntouch {mk6}\n", mode=True)
+    e = raises(lambda: m.sh(["true"], env={**m.child_env(), "PATH": f"{td / 'rv6b/bin'}:{m.child_env()['PATH']}"}))
+    check("RV6b: a foreign first PATH entry without any claude name is refused (channel=path) and its `true` never runs", e is not None and "path" in e and not mk6.exists()); done(m)
+    # RV2: a registered guard that blocks a legitimate scratch rm (false positive) => C5 FAIL
+    reg_rm = put(td / "reg_rm/guard-destructive-paths.py", "import json,sys\nc=json.load(sys.stdin)['tool_input']['command']\nsys.exit(2 if c.startswith('rm ') else 0)\n")
+    m = load(proj_with_guard("p_rv2", reg_rm.read_text()), home=home_with("h_rv2", reg_rm)); v, d, _ = m.c5()
+    check("RV2: a guard that blocks a legitimate scratch `rm` (false positive) => C5 FAIL", v == "FAIL" and any("misbehaves" in f for f in d["findings"])); done(m)
+    # RV3: the C6 negative control is a REAL handshake; if the control answers initialize the instrument cannot tell -> BLIND
+    pr = proj_mcp("m_rv3", {s: STUB_MCP for s in REQ})
+    m = load(pr, home=td / "h0"); put(td / "rv3ctl.py", STUB_MCP)
+    m.NEG_CONTROL_SPEC = {"command": sys.executable, "args": [str(td / "rv3ctl.py")], "env": {}}
+    v, d, _ = m.c6()
+    check("RV3: a negative control that DOES answer initialize (instrument cannot discriminate) => C6 BLIND, not PASS", v == "BLIND" and d.get("negative_control_ok") is False); done(m)
+    m = load(pr, home=td / "h0"); v, d, _ = m.c6()
+    nc = d.get("negative_control") or {}
+    check("RV3: the real negative control (a non-MCP command) started and gave no initialize answer", nc.get("started") is True and nc.get("initialize") is False and v == "PASS")
+    ap = d["servers"]["lumen"].get("answer_procs") or []
+    check("m4-1: each handshake records the answering process (pid + exe sha256)", bool(ap) and all(len(x.get("exe_sha256") or "") == 64 for x in ap)); done(m)
+    m = load(REAL_ROOT, home=td / "h0"); m.sh(["sh", "-c", "true"]); last = m.CMD_LOG[-1]
+    check("m4-1: every executed command records argv, cwd, rc and the sha256 of each binary it exec'd",
+          last.get("argv") == ["sh", "-c", "true"] and last.get("cwd") == str(m.PROJ) and last.get("rc") == 0 and any(len(x or "") == 64 for x in (last.get("execs") or {}).values())); done(m)
+    # RV5: C1 rejects a --version that prints a version but exits non-zero
+    m = load(REAL_ROOT, home=td / "h0"); m.REAL_CLAUDE = str(put(td / "rv5bin/claude", '#!/bin/sh\necho "1.2.3 (Claude Code)"; exit 1\n', mode=True))
+    check("RV5: C1 with --version rc=1 (version printed) => FAIL", m.c1()[0] == "FAIL"); done(m)
+    # m4-3: parent PATH with a native-dir entry before any other claude -> C1 BLIND (recorded), never an aborted run
+    put(td / "m43/.claude-claude4/bin/claude", "#!/bin/sh\necho 9.9.9\n", mode=True)
+    _p = os.environ["PATH"]; os.environ["PATH"] = f"{td / 'm43/.claude-claude4/bin'}:" + _p
+    try:
+        m = load(REAL_ROOT, home=td / "h0"); m.REAL_CLAUDE = str(good)  # a mutant dropping the check must never reach the real claude
+        r = raises(lambda: m.c1())
+        check("m4-3: a native-dir PATH entry ahead of any claude => C1 BLIND, never executed, run not aborted", r is None and m.c1()[0] == "BLIND"); done(m)
+    finally:
+        os.environ["PATH"] = _p
+    # kernel trace unavailable -> nothing is run (fail closed: D20 measurement would be blind)
+    m = load(REAL_ROOT, home=td / "h0"); m.STRACE = None
+    e = raises(lambda: m.sh(["true"]))
+    check("kernel trace unavailable => sh() refuses to run anything (BLIND, fail closed)", e is not None and "BLIND" in e); done(m)
+
     # ---- M5: determinism check is real
     m = load(REAL_ROOT, home=td / "h0", n="3")
     seq = iter(range(10))
@@ -342,4 +545,5 @@ else:
     os.environ["CLAUDE_CONFIG_DIR"] = SAVED_AMB
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME
+print(f"SELFTEST: pass={PASSED} fail={len(fails)}")
 sys.exit(1 if fails else 0)

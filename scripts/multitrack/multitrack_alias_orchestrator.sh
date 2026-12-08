@@ -269,44 +269,90 @@ _all_tracks() {
     done
 }
 
-# Parse an optional `aliases:` YAML block (name/kind pairs) from the config.
-# Emits "name:kind" lines. NAMES ONLY (§11.4.10). Tolerant of absence.
+# Parse an optional top-level `aliases:` block from the config.  Emits "name:kind" lines.  NAMES ONLY (§11.4.10).
+# STRICT, FAIL-CLOSED grammar (IR4-2, §11.4.276(C)): once a top-level `aliases:` header is seen, EVERY non-blank,
+# non-comment line until the next top-level key must be one of the accepted spellings below; anything else makes awk exit 3
+# with "orchestrator: config aliases block rejected (line N): <why>" on stderr, and _load_roster then exits non-zero.
+# Nothing is dropped silently and nothing falls back to the default roster once a header was seen.
+#   header : `aliases:` (any spacing before `:`), alone (block follows) or with a one-line flow list `[a:k, b:k]`
+#   item   : `- name:kind` | `- name: kind` | `- "name:kind"` | `- 'name:kind'` | `- {name: N, kind: K}` | `- name: N, kind: K`
+#            | `- name: N` / `- kind: K` followed by the other key on a deeper-indented line (either order)
+#   kind   : native|provider (case-insensitive, quotes allowed); name: [A-Za-z0-9._-]+; duplicate names are rejected
+#   rejected (examples): a mapping without `-`, a flow list over two lines, `aliases: []`, an empty block, tabs in the
+#            indentation, an `aliases:` key nested under another key, a second top-level `aliases:`, unknown keys, a
+#            mapping entry missing its name or kind.  CRLF line ends are accepted.  Top-level keys: [A-Za-z0-9_][A-Za-z0-9_-]*.
 _roster_from_config() {
     [ -n "${ORCH_CFG:-}" ] && [ -r "$ORCH_CFG" ] || return 1
-    # Accepted spellings of an `aliases:` entry (every other spelling is REJECTED LOUDLY on stderr, never silently ignored):
-    #   - name:kind | - name: kind | - "name:kind" | - 'name:kind'      (kind case-insensitive; native|provider only)
-    #   - name: N / kind: K  (block form, also `- name: N, kind: K`)
-    #   aliases: [name:kind, name2:kind2]                               (flow sequence)
-    # A kind other than native|provider (e.g. `claude2:weird`) is rejected, not coerced.
     awk '
-        function emit(tok,   n,k,p) {
-            gsub(/["\047 \t]/,"",tok)
-            p=index(tok,":")
-            if (p<2) { print "orchestrator: config aliases entry rejected (no name:kind): " tok > "/dev/stderr"; return }
-            n=substr(tok,1,p-1); k=tolower(substr(tok,p+1))
-            if (n !~ /^[A-Za-z0-9._-]+$/ || (k!="native" && k!="provider")) { print "orchestrator: config aliases entry rejected (name/kind not valid, kind must be native|provider): " tok > "/dev/stderr"; return }
-            print n ":" k
+        function fail(ln, msg) { if (!bad) printf "orchestrator: config aliases block rejected (line %d): %s\n", ln, msg > "/dev/stderr"; bad=1; exit 3 }
+        function trim(x) { sub(/^[ \t]+/,"",x); sub(/[ \t]+$/,"",x); return x }
+        function unq(x) { x=trim(x); if (x ~ /^".*"$/ || x ~ /^\047.*\047$/) x=substr(x,2,length(x)-2); return trim(x) }
+        function add(ln, n, k) {
+            n=unq(n); k=tolower(unq(k))
+            if (n !~ /^[A-Za-z0-9._-]+$/) fail(ln, "alias name not valid: " n)
+            if ((k!="native" && k!="provider")) fail(ln, "kind must be native or provider, got: " k)
+            if (n in seen) fail(ln, "duplicate alias name: " n)
+            seen[n]=1; outv[++cnt]=n ":" k
         }
-        /^[a-zA-Z0-9_]+:/ {
-            inblk = ($1=="aliases:") ? 1 : 0
-            if (inblk==1 && match($0,/\[[^]]*\]/)) {   # flow sequence on the header line
-                f=substr($0,RSTART+1,RLENGTH-2); m=split(f,parts,","); for(j=1;j<=m;j++) if (parts[j] ~ /[^ \t]/) emit(parts[j])
-                inblk=0
-            }
-            next
+        function scalar(ln, x,   p) { x=unq(x); p=index(x,":"); if (p<2) fail(ln, "entry is not name:kind: " x); add(ln, substr(x,1,p-1), substr(x,p+1)) }
+        function setkv(ln, key, val) {
+            key=trim(key); val=unq(val)
+            if (val=="") fail(ln, "empty value for " key)
+            if (key=="name") { if (mn!="") fail(ln, "name given twice"); mn=val }
+            else if (key=="kind") { if (mk!="") fail(ln, "kind given twice"); mk=val }
+            else fail(ln, "unknown key in an aliases entry: " key)
         }
-        inblk==1 {
-            line=$0; sub(/[ \t]*#.*$/,"",line)
-            if (line ~ /^[ \t]*$/) next
-            if (line ~ /^[ \t]*-[ \t]*/ && line !~ /(^|[ \t,{-])(name|kind):/) {
-                sub(/^[ \t]*-[ \t]*/,"",line); emit(line); next
+        function pairs(ln, x,   m, j, p, prt) {
+            m=split(x, prt, ","); for (j=1; j<=m; j++) { p=index(prt[j],":"); if (p<2) fail(ln, "pair without a key: " prt[j]); setkv(ln, substr(prt[j],1,p-1), substr(prt[j],p+1)) }
+        }
+        function flush() {
+            if (!inmap) return
+            ln=mline; inmap=0
+            if (mn=="") fail(ln, "mapping entry without name")
+            if (mk=="") fail(ln, "mapping entry without kind")
+            add(ln, mn, mk); mn=""; mk=""
+        }
+        function item(ln, x) {
+            x=trim(x)
+            if (x=="") fail(ln, "empty sequence item")
+            if (x ~ /^\{/) { if (x !~ /\}$/) fail(ln, "flow mapping must open and close on one line"); inmap=1; mline=ln; mn=""; mk=""; pairs(ln, substr(x,2,length(x)-2)); flush(); return }
+            if (x ~ /^(name|kind)[ \t]*:/) { inmap=1; mline=ln; mn=""; mk=""; pairs(ln, x); return }
+            scalar(ln, x)
+        }
+        {
+            line=$0; sub(/\r$/,"",line)
+            if (line ~ /^[ \t]*#/ || line ~ /^[ \t]*$/) next
+            sub(/[ \t]+#.*$/,"",line)
+            if (line ~ /^[^ \t]/) {                                   # column 0
+                if (state==1 && line ~ /^-([ \t]|$)/) { flush(); itemind=0; x=line; sub(/^-/,"",x); item(NR, x); next }
+                if (state==1) { flush(); state=2 }   # ANY column-0 line (a key such as excluded-list:, ---, ...) ends the block
+                if (line ~ /^aliases[ \t]*:/) {
+                    if (seenhdr) fail(NR, "a second top-level aliases: key")
+                    seenhdr=1; hdrline=NR; rest=line; sub(/^aliases[ \t]*:/,"",rest); rest=trim(rest)
+                    if (rest=="") { state=1; next }
+                    if (rest ~ /^\[.*\]$/) {
+                        inner=substr(rest,2,length(rest)-2); if (trim(inner)=="") fail(NR, "empty aliases list")
+                        m=split(inner, parts, ","); for (j=1; j<=m; j++) { if (trim(parts[j])=="") fail(NR, "empty flow-list entry"); scalar(NR, parts[j]) }
+                        state=2; next
+                    }
+                    if (rest ~ /^\[/) fail(NR, "flow list must open and close on the header line")
+                    fail(NR, "aliases: must be followed by a block sequence or a one-line flow list")
+                }
+                next
             }
-            if ($1=="-" || $1=="name:") {
-                for(i=1;i<=NF;i++){ if($i=="name:"){ n=$(i+1) } if($i=="kind:"){ k=$(i+1) } }
-            }
-            if (match($0, /name:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); n=a[1] }
-            if (match($0, /kind:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); k=a[1] }
-            if (n!="" && $0 ~ /kind:/) { emit(n ":" (k==""?"provider":k)); n=""; k="" }
+            if (state!=1) { if (line ~ /^[ \t]+aliases[ \t]*:/) fail(NR, "aliases: is only valid as a top-level key"); next }
+            if (line ~ /^[ ]*\t/) fail(NR, "tab in indentation (YAML forbids tabs)")
+            ind=match(line, /[^ ]/)-1; body=substr(line, ind+1)
+            if (body ~ /^-([ \t]|$)/) { flush(); itemind=ind; x=body; sub(/^-/,"",x); item(NR, x); next }
+            if (inmap && ind>itemind && body ~ /^[A-Za-z0-9_-]+[ \t]*:/) { p=index(body,":"); setkv(NR, substr(body,1,p-1), substr(body,p+1)); next }
+            fail(NR, "not a sequence item or a name/kind continuation: " trim(body))
+        }
+        END {
+            if (bad) exit 3
+            if (state==1) flush()
+            if (bad) exit 3
+            if (seenhdr && cnt==0) { printf "orchestrator: config aliases block rejected (line %d): aliases block has no entries\n", hdrline > "/dev/stderr"; exit 3 }
+            for (i=1; i<=cnt; i++) print outv[i]
         }
     ' "$ORCH_CFG"
 }
@@ -317,7 +363,12 @@ _load_roster() {
     if [ -n "${MT_ALIAS_ROSTER:-}" ]; then
         ROSTER=$(printf '%s' "$MT_ALIAS_ROSTER" | tr ',' ' ')
     else
-        local fromcfg; fromcfg=$(_roster_from_config)
+        local fromcfg _rc
+        fromcfg=$(_roster_from_config); _rc=$?
+        if [ "$_rc" -eq 3 ]; then
+            echo "FATAL: the aliases: block of $ORCH_CFG was rejected (line named above); no roster was loaded" >&2
+            exit 1
+        fi
         if [ -n "$fromcfg" ]; then ROSTER=$(printf '%s' "$fromcfg" | tr '\n' ' ')
         else ROSTER=$DEFAULT_ROSTER; fi
     fi

@@ -60,24 +60,80 @@ if [ "$RED_MODE" = 0 ]; then
   { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - name: claude3\n    kind: native\n  - name: omega\n    kind: provider\n'; } > "$WORK/cfg_nk.yaml"
   d=$(CFG="$WORK/cfg_nk.yaml" list "$ORCH")
   [ "$d" = "claude3 omega " ] && ok "config name/kind form honoured exactly" || bad "config name/kind form gave: '$d'"
-  # m-3 (round 2): every accepted spelling parses to the same roster; an unaccepted one is rejected LOUDLY on stderr
-  list_err() {  # $1 orch, $2 cfg ; prints roster on stdout, stderr to $WORK/err.txt
+  # IR4-2 (round 4): STRICT fail-closed grammar.  Every spelling is either parsed EXACTLY or the orchestrator exits non-zero
+  # naming the line ("rejected (line N)"); nothing falls back to the default roster and nothing is dropped silently.
+  # Cases P1..P14 are the reviewer's round-4 probes (rv4 parserprobe), kept verbatim in their YAML body.
+  run_cfg() {  # $1 orch, $2 cfg -> $WORK/out.txt (roster names), $WORK/err.txt, echo rc
     env -u MT_ALIAS_ROSTER -u MT_ALLOW_NATIVE_CLAUDE_ALIASES MT_SCRIPTS_DIR="$DIR" MT_CONFIG="$2" MT_ALIAS_DIR="$WORK/ad.$$.$RANDOM" \
-        bash "$1" aliases 2>"$WORK/err.txt" | awk 'NR>1{print $1}' | sort | tr '\n' ' '
+        bash "$1" aliases >"$WORK/raw.txt" 2>"$WORK/err.txt"; _rc=$?
+    awk 'NR>1{print $1}' "$WORK/raw.txt" | sort | tr '\n' ' ' > "$WORK/out.txt"; echo "$_rc"
   }
-  for form in 'yaml mapping|  - claude2: native\n  - zeta: provider' 'quoted|  - "claude2:native"\n  - '"'"'zeta:provider'"'"'' 'upper-case kind|  - claude2:Native\n  - zeta:PROVIDER'; do
-    nm=${form%%|*}; { cat "$WORK/cfg.yaml"; printf 'aliases:\n'"${form#*|}"'\n'; } > "$WORK/cfg_form.yaml"
-    d=$(list_err "$ORCH" "$WORK/cfg_form.yaml"); [ "$d" = "claude2 zeta " ] && ok "config form '$nm' parsed exactly" || bad "config form '$nm' gave: '$d'"
+  CASES='scalar|aliases:\n  - claude2:native\n  - zeta:provider|ok:claude2 zeta
+yaml mapping item|aliases:\n  - claude2: native\n  - zeta: provider|ok:claude2 zeta
+quoted|aliases:\n  - "claude2:native"\n  - '"'"'zeta:provider'"'"'|ok:claude2 zeta
+upper-case kind|aliases:\n  - claude2:Native\n  - zeta:PROVIDER|ok:claude2 zeta
+flow list|aliases: [claude2:native, zeta:provider]|ok:claude2 zeta
+P2 flow list without a space|aliases:[claude2:native, zeta:provider]|ok:claude2 zeta
+column-0 sequence|aliases:\n- claude2:native\n- zeta:provider|ok:claude2 zeta
+P5 kind before name|aliases:\n  - kind: native\n    name: claude3\n  - kind: provider\n    name: zeta|ok:claude3 zeta
+P6 flow mapping|aliases:\n  - {name: claude3, kind: native}\n  - zeta:provider|ok:claude3 zeta
+P7 hyphenated key ends the block|aliases:\n  - zeta:provider\nexcluded-list:\n  - claude2:native|ok:zeta
+P9 CRLF line ends|aliases:\r\n  - claude2:native\r\n  - zeta:provider\r|ok:claude2 zeta
+P10 inline name, kind|aliases:\n  - name: claude3, kind: native\n  - zeta:provider|ok:claude3 zeta
+P14 quoted kind|aliases:\n  - name: "claude3"\n    kind: "Native"|ok:claude3
+comments and blank lines|aliases:\n  # note\n\n  - claude2:native  # x\n  - zeta:provider|ok:claude2 zeta
+P1 mapping without a list|aliases:\n  claude2: native\n  zeta: provider|rej:10:not a sequence item
+P3 flow list over two lines|aliases: [claude2:native,\n  zeta:provider]|rej:9:flow list must open
+P4 block entry without kind|aliases:\n  - name: claude3\n  - name: zeta\n    kind: provider|rej:10:without kind
+P8 empty flow list|aliases: []|rej:9:empty aliases list
+P11 duplicate alias|aliases:\n  - claude2:native\n  - claude2:provider|rej:11:duplicate
+P12 tab indentation|aliases:\n\t- claude2:native\n\t- zeta:provider|rej:10:tab
+P13 aliases nested under another key|multitrack:\n  aliases:\n    - claude2:native|rej:10:top-level
+unknown kind|aliases:\n  - claude2:weird\n  - zeta:provider|rej:10:kind must be
+scalar without kind|aliases:\n  - zeta:provider\n  - claude2|rej:11:
+scalar value|aliases: foo|rej:9:must be followed
+second aliases key|aliases:\n  - zeta:provider\naliases:\n  - claude2:native|rej:11:second
+empty block|aliases:\nexcluded_aliases: []|rej:9:no entries
+unterminated flow mapping|aliases:\n  - {name: claude3, kind: native|rej:10:flow mapping
+unknown mapping key|aliases:\n  - name: claude3\n    kinds: native|rej:11:unknown key
+mapping without name|aliases:\n  - kind: native|rej:10:without name'
+  grammar_suite() {  # $1 orch ; echoes "<good> <badcase-names...>" via globals GOOD/BADS
+    GOOD=0; BADS=""
+    while IFS= read -r c; do
+      nm=${c%%|*}; rest=${c#*|}; body=${rest%|*}; want=${rest##*|}
+      { cat "$WORK/cfg.yaml"; printf "$body"'\n'; } > "$WORK/cfg_case.yaml"
+      rc=$(run_cfg "$1" "$WORK/cfg_case.yaml"); got=$(cat "$WORK/out.txt")
+      case "$want" in
+        ok:*) if [ "$rc" = 0 ] && [ "$got" = "${want#ok:} " ] && ! grep -q rejected "$WORK/err.txt"; then GOOD=$((GOOD+1)); else BADS="$BADS [$nm rc=$rc got='$got']"; fi ;;
+        rej:*) w=${want#rej:}; wl=${w%%:*}; wm=${w#*:}; [ "$wm" = "$w" ] && wm=""
+               if [ "$rc" != 0 ] && [ -z "$got" ] && grep -q "rejected (line $wl): .*$wm" "$WORK/err.txt"; then GOOD=$((GOOD+1)); else BADS="$BADS [$nm rc=$rc got='$got' err=$(head -c 120 "$WORK/err.txt" | tr '\n' ' ')]"; fi ;;
+      esac
+    done <<EOF
+$CASES
+EOF
+  }
+  NCASES=$(printf '%s\n' "$CASES" | wc -l)
+  grammar_suite "$ORCH"
+  [ -z "$BADS" ] && ok "IR4-2: all $NCASES config spellings parsed exactly or rejected with their line number ($GOOD/$NCASES)" || bad "IR4-2 grammar: $GOOD/$NCASES; wrong:$BADS"
+  # paired mutations of the grammar: each MUST break at least one case (exact fixed-string replacement, count==1 enforced)
+  mutate() {  # $1 old $2 new $3 out -> 0 applied once
+    python3 -I -c 'import sys,pathlib; s=pathlib.Path(sys.argv[1]).read_text(); o,n=sys.argv[2],sys.argv[3]
+if s.count(o)!=1: sys.exit(3)
+pathlib.Path(sys.argv[4]).write_text(s.replace(o,n))' "$ORCH" "$1" "$2" "$3"
+  }
+  for mu in 'OM2 any kind accepted|(k!="native" \&\& k!="provider")|(0)' \
+            'OM4 block ends only at [A-Za-z0-9_]+: keys (P7)|if (state==1) { flush(); state=2 }|if (state==1 \&\& line ~ /^[A-Za-z0-9_]+[ \t]*:/) { flush(); state=2 }' \
+            'OM5 duplicates accepted|if (n in seen) fail(|if (0) fail(' \
+            'OM6 mapping entry without kind accepted|if (mk=="") fail(ln, "mapping entry without kind")|if (0) fail(ln, "mapping entry without kind")' \
+            'OM7 empty aliases block falls back to the default|if (seenhdr \&\& cnt==0)|if (0)' \
+            'OM8 a rejected block falls back silently|if [ "$_rc" -eq 3 ]; then|if false; then' \
+            'OM9 tabs accepted|if (line ~ /^[ ]*\t/) fail(|if (0) fail(' \
+            'OM10 nested aliases key ignored|if (line ~ /^[ \t]+aliases[ \t]*:/) fail(|if (0) fail('; do
+    mn=${mu%%|*}; r=${mu#*|}; mo=${r%%|*}; mw=${r#*|}
+    mo=$(printf '%s' "$mo" | sed 's/\\&/\&/g'); mw=$(printf '%s' "$mw" | sed 's/\\&/\&/g')
+    if mutate "$mo" "$mw" "$WORK/mut_g.sh"; then grammar_suite "$WORK/mut_g.sh"; [ -n "$BADS" ] && ok "$mn: detected by the grammar cases" || bad "$mn: SURVIVED"
+    else bad "$mn: mutation did not apply (blind)"; fi
   done
-  { cat "$WORK/cfg.yaml"; printf 'aliases: [claude2:native, zeta:provider]\n'; } > "$WORK/cfg_flow.yaml"
-  d=$(list_err "$ORCH" "$WORK/cfg_flow.yaml"); [ "$d" = "claude2 zeta " ] && ok "config flow-list form parsed exactly" || bad "config flow-list gave: '$d'"
-  { cat "$WORK/cfg.yaml"; printf 'aliases:\n  - claude2:weird\n  - zeta:provider\n'; } > "$WORK/cfg_weird.yaml"
-  d=$(list_err "$ORCH" "$WORK/cfg_weird.yaml")
-  [ "$d" = "zeta " ] && grep -q "rejected" "$WORK/err.txt" && ok "OM2: an unknown kind is REJECTED (not coerced) and reported on stderr" || bad "OM2: unknown kind gave '$d' / stderr: $(head -c 200 "$WORK/err.txt")"
-  sed 's/ || (k!="native" \&\& k!="provider")//' "$ORCH" > "$WORK/mut_om2.sh"
-  cmp -s "$ORCH" "$WORK/mut_om2.sh" && bad "OM2 mutation did not apply (blind)" || { dm=$(list_err "$WORK/mut_om2.sh" "$WORK/cfg_weird.yaml"); [ "$dm" != "zeta " ] && ok "OM2 (any kind accepted) detected" || bad "OM2 survived"; }
-  sed 's/^            if (line ~ \/\^\[ \\t\]\*-\[ \\t\]\*\/ \&\& line !~ .*$/            if (0) {/' "$ORCH" > "$WORK/mut_om3.sh"
-  cmp -s "$ORCH" "$WORK/mut_om3.sh" && bad "OM3 mutation did not apply (blind)" || { dm=$(list_err "$WORK/mut_om3.sh" "$WORK/cfg_scalar.yaml"); [ "$dm" != "claude2 zeta " ] && ok "OM3 (scalar-entry handler disabled) detected" || bad "OM3 survived"; }
   # M11: ignore the config block
   sed 's/fromcfg=$(_roster_from_config)/fromcfg=""/' "$ORCH" > "$WORK/mut_cfg.sh"
   cmp -s "$ORCH" "$WORK/mut_cfg.sh" && bad "M11 mutation did not apply (blind)" || { dm=$(CFG="$WORK/cfg_scalar.yaml" list "$WORK/mut_cfg.sh"); [ "$dm" != "claude2 zeta " ] && ok "M11 (config aliases ignored) detected" || bad "M11 survived"; }
