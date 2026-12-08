@@ -5,17 +5,21 @@ Purpose: after a jailed child ran (scripts/testing/d20_jail.py), read the kernel
   prove that no process DID reach the asset (docs/qa/claude_live/THREAT_BOUNDARY.md). The rules are an allowlist over
   the exec'd PATH STRINGS the kernel recorded; they are LEXICAL over those strings (see "Limits" below):
   - every SUCCESSFUL execve AND execveat (incl. AT_EMPTY_PATH through the `-y` fd decoration) is resolved to an
-    absolute path (relative paths against a per-pid cwd tracked from chdir/fchdir and the clone parent, CLONE_FS shared);
+    absolute path (relative paths against a per-pid cwd tracked from chdir/fchdir and the clone parent; the cwd is
+    SHARED only on CLONE_FS - a thread without CLONE_FS has its own, round 4 F-H);
   - B1 exec of a path outside the declared exec-allowed prefixes is a breach;
   - B2 exec of the real claude (its IN-JAIL bind path, RealIds.paths) whose argv is not exactly [<any>, "--version"]
     (or another declared allowed argv) is a breach; a truncated argv ("...") counts as beyond;
-  - B3 exec or successful path access of a native config dir (.claude-claude1..5, .claude1..5) is a breach; a FAILED
-    access (ENOENT etc.) is counted as a native probe, not a breach (inside the jail those paths do not exist).
-    Round 3 (N1): EVERY path argument of EVERY traced syscall (PATH_ARGS) is resolved first - a relative path against
-    the tracked cwd, a dirfd path against the dirfd's -y decoration (AT_FDCWD = the cwd), a symlink target against the
-    link's dir - and the rule judges the raw join AND its lexical normalisation, plus the line text (fd decorations);
-    a successful call whose path cannot be resolved (unknown cwd, undecorated dirfd, unreadable or truncated string)
-    is BLIND, never clean;
+  - B3 ONE native-name rule (round 4, F-B) for EVERY traced call, exec included, applied BEFORE any other rule: the
+    resolved name arguments (PATH_ARGS: a relative path against the tracked cwd, a dirfd path against the dirfd's -y
+    decoration, a symlink target against the link's dir; judged raw AND lexically normalised), every -y fd decoration
+    of the line OUTSIDE quoted strings (dirfds, fds, the returned fd), every AF_UNIX sun_path (SOCKADDR_ARGS) and the
+    getcwd output.  A native name on a successful call is a breach, on a failed call a native probe (inside the jail
+    those paths do not exist), on a call whose outcome is unknown ("= ?", F-C) BLIND.  Quoted data that is not a name
+    (argv, xattr values, buffers) is never judged.  A successful call whose name cannot be resolved (unknown cwd,
+    undecorated dirfd, unreadable or truncated string, an undecoded socket address, an indirect carrier - INDIRECT) is
+    BLIND, never clean; so is an exec, or a call with an unresolvable name, whose outcome is "= ?".
+    The traced set is derived from the kernel's syscall table by scripts/testing/d20_syscall_inventory.py (F-A);
   - B4 a relative exec whose cwd cannot be resolved is a breach (fail closed); an fchdir to an undecorated fd, or a
     relative chdir from an unknown cwd, makes the cwd unknown from then on;
   - B5 when the real binary is bound (C1 leg): exec through /proc/*/exe, /dev/fd/*, a memfd, or an argv naming the real
@@ -32,8 +36,10 @@ Purpose: after a jailed child ran (scripts/testing/d20_jail.py), read the kernel
   loader, not of <file> (case E8). Both are closed by the jail (M1, M5 in THREAT_BOUNDARY.md), not by this verifier.
   Native detection is by NAME: a native dir reached under another name (a symlink or rename made outside the trace, a
   bind mount) is not seen by name; `..` is normalised lexically (a symlinked component followed by `..` can differ
-  from the kernel's walk); fsconfig's path-valued keys are not resolved (fsconfig is in NO_PATH_ARGS; the jail's
-  seccomp/no-caps setup makes a new mount fail). These are jail-closed, not verifier-closed.
+  from the kernel's walk); indirect carriers (bpf pathname, perf uprobe path, fsconfig values, io_uring rings) are not
+  resolved - a successful one is BLIND; a walk the KERNEL derives from file content (a shebang interpreter, the
+  ELF PT_INTERP loader, a binfmt_misc handler) prints no syscall of its own. These are jail-closed, not
+  verifier-closed (THREAT_BOUNDARY.md R14..R18).
   The verifier never touches the host file system for a path a child named: it reads only the trace files.
 Usage (library): v = parse_trace(trace_dir, exec_allow=[...prefixes], real=RealIds(...), start_cwd="/x",
                                  root_exec="/usr/bin/bwrap")
@@ -55,14 +61,22 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERIFIER_VERSION = "d20-verifier/2"
+VERIFIER_VERSION = "d20-verifier/3"
 # -q (not -qq): keeps the "+++ exited with N +++" / "+++ killed by SIG +++" records the completeness rule needs.
 # --pidns-translation: strace runs outside the jail's pid namespace; a clone return inside it is printed as
 #   "= 2 /* 4095159 in strace's PID NS */" and the trace FILE is named by the second number.
 # -A (round 3, N7): append, so a REUSED pid appends to its file and the verifier sees events after the exit record
 #   (BLIND) instead of strace silently truncating the earlier process's trace.
+# trace= (round 4, F-A): strace's %file class PLUS every name of the inventory that %file does not carry - the exec,
+#   cwd and process calls, the AF_UNIX socket-address calls and the indirect carriers.  The set is DERIVED, not chosen:
+#   scripts/testing/d20_syscall_inventory.py classifies every kernel syscall with a string or socket-address parameter,
+#   and test_d20_verifier.py (I1..I6) proves, live and in both directions, that the names strace prints under this
+#   expression are exactly the keys of the verifier's tables.
+TRACE_EXTRA = ("bind", "bpf", "chdir", "clone", "clone3", "connect", "execve", "execveat", "fchdir", "fork",
+               "io_uring_enter", "io_uring_register", "io_uring_setup", "perf_event_open", "sendmmsg", "sendmsg",
+               "sendto", "vfork")
 STRACE_ARGS = ["-ff", "-A", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
-               "-e", "trace=execve,execveat,chdir,fchdir,clone,clone3,fork,vfork,%file"]
+               "-e", "trace=%file," + ",".join(TRACE_EXTRA)]
 EXIT_RE = re.compile(r"^\+\+\+ (exited with -?\d+|killed by SIG[A-Z0-9]+( \(core dumped\))?|superseded by execve in pid \d+) \+\+\+$")
 PIDNS_RE = re.compile(r"/\* (\d+) in strace's PID NS \*/")
 # The name ends at "/", end of text, or a trace delimiter: a quote (a quoted path argument), ">" (the end of a -y fd
@@ -76,18 +90,18 @@ FD_DECOR_RE = re.compile(r"^(-?\d+|AT_FDCWD)<(.*)>$")
 PIDCHANGE_RE = re.compile(r"^(?P<head>(execve|execveat)\(.*?)\s*<pid changed to (?P<leader>\d+) \.\.\.>$")
 SUPERSEDED_RE = re.compile(r"^\+\+\+ superseded by execve in pid (\d+) \+\+\+$")
 
-# PATH TABLE (review round 2 of the v2 vehicle, N1): every syscall strace can print under the traced set
-# (STRACE_ARGS: %file plus exec, chdir, fchdir and the process calls), with the position of each PATH argument.
+# PATH TABLE (review round 2 of the v2 vehicle, N1; re-derived in round 4 from the kernel table, F-A): every traced
+# syscall with a FILE SYSTEM path argument, with the position of each.
 #   (None, i)    argument i is a path relative to the cwd;
 #   (d, i)       argument i is a path relative to the dirfd in argument d (AT_FDCWD = the cwd);
 #   ("sym", i, j) argument i is a symlink TARGET, resolved relative to the dir of the link path resolved by spec j of
 #                 the same tuple (an EARLIER spec).
 #   A NULL path names nothing (mount's source, for example) unless it has a dirfd: then the dirfd itself is the target.
 # A traced syscall whose name is in neither table is BLIND (an unenumerated syscall is never "nothing to check").
-# Enumerated from the x86_64 and i386 unistd tables and strace's %file class (TRACE_FILE). Control needles in
-# test_d20_verifier.py: L8 (live: 15 path syscalls after a chdir into a native-named dir must all be B3, checked
-# against an independent census of the raw lines) and R17 (an unknown name is BLIND). Entries NOT exercised live by L8
-# are covered only by fixtures (stated, not hidden).
+# The keys equal the "path" kind of d20_syscall_inventory.CLASSIFY (test I2) and the argument positions agree with
+# the strings strace prints for every name (test I3, live).  Control needles in test_d20_verifier.py: L8 (live: path
+# syscalls after a chdir into a native-named dir must all be B3, checked against an independent census of the raw
+# lines) and R17 (an unknown name is BLIND).  Entries NOT exercised live by L8 are covered by fixtures (stated).
 _CWD = (None, 0)
 PATH_ARGS: dict[str, tuple] = {
     **{n: (_CWD,) for n in (
@@ -108,9 +122,32 @@ PATH_ARGS: dict[str, tuple] = {
     "renameat": ((0, 1), (2, 3)), "renameat2": ((0, 1), (2, 3)), "linkat": ((0, 1), (2, 3)),
     "move_mount": ((0, 1), (2, 3)), "symlinkat": ((1, 2), ("sym", 0, 0)), "fanotify_mark": ((3, 4),),
 }
-# Traced syscalls with no path argument (their fd decorations and returned fd are still checked as text).
-NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork", "getcwd", "fsconfig", "fsopen", "fsmount",
-                          "quotactl_fd", "open_by_handle_at"})
+# Top-level string arguments of PATH_ARGS calls that are NOT paths (xattr names, a mount's type and data).  The live
+# inventory test (I3) checks that every string strace prints for a traced call is at a PATH_ARGS position or here.
+STRING_NOT_PATH: dict[str, tuple[int, ...]] = {
+    **{n: (1, 2) for n in ("getxattr", "lgetxattr", "setxattr", "lsetxattr", "removexattr", "lremovexattr")},
+    **{n: (3, 4) for n in ("getxattrat", "setxattrat", "removexattrat")},
+    "mount": (2, 4),
+}
+# AF_UNIX socket addresses (round 4, F-A): the argument holding the sockaddr (bind, connect, sendto) or the msghdr /
+# mmsghdr array whose msg_name is one (sendmsg, sendmmsg).  A sun_path names a FILE SYSTEM path (bind creates it,
+# connect and sendto open it) and is judged by the native rule like any path; an abstract name (@"...") is not in the
+# file system.  An address strace could not decode (a bare pointer) on a successful call is BLIND.
+SOCKADDR_ARGS: dict[str, int] = {"bind": 1, "connect": 1, "sendto": 4, "sendmsg": 1, "sendmmsg": 1}
+# Indirect carriers (round 4, F-A): a path reached through a structure or a ring strace does not decode.  A SUCCESSFUL
+# call is BLIND unless the decoded form shows no path (bpf without pathname=, perf_event_open of a builtin PMU type,
+# fsconfig with a command that takes no path or string value).  Inside the jail io_uring is denied by seccomp.
+INDIRECT = frozenset({"bpf", "perf_event_open", "fsconfig", "io_uring_setup", "io_uring_enter", "io_uring_register"})
+PERF_BUILTIN_RE = re.compile(r"\btype=PERF_TYPE_(HARDWARE|SOFTWARE|TRACEPOINT|HW_CACHE|RAW|BREAKPOINT)\b")
+# Strings the KERNEL writes back: judged as output (a native cwd reported by getcwd is a breach on success).
+OUTPUT_ARGS: dict[str, int] = {"getcwd": 0}
+# Traced syscalls with no name argument at all (their fd decorations and returned fd are still judged).
+NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork"})
+
+
+def table_names() -> frozenset[str]:
+    """Every name the verifier judges: the live trace set must equal this (test I1)."""
+    return frozenset(PATH_ARGS) | frozenset(SOCKADDR_ARGS) | INDIRECT | frozenset(OUTPUT_ARGS) | NO_PATH_ARGS
 
 
 @dataclass
@@ -217,6 +254,69 @@ def parse_argv(tok: str) -> tuple[list[str], bool]:
 def fd_path(tok: str) -> str | None:
     m = FD_DECOR_RE.match(tok.strip())
     return m.group(2) if m else None
+
+
+def _skip_string(s: str, i: int) -> int:
+    """i is at an opening quote: -> the index just past the closing quote (backslash escapes honoured)."""
+    j, n = i + 1, len(s)
+    while j < n and s[j] != '"':
+        j += 2 if s[j] == "\\" else 1
+    return j + 1
+
+
+_DECOR_START_RE = re.compile(r"(?<![\w])(-?\d+|AT_FDCWD)<")
+
+
+def decorations(rest: str) -> list[str]:
+    """Every -y fd decoration N<...> / AT_FDCWD<...> in a trace line, OUTSIDE quoted strings (argv, xattr values and
+    data buffers are never scanned): the dirfd and fd arguments and the returned fd.  Nested <> are balanced."""
+    out, i, n = [], 0, len(rest)
+    while i < n:
+        c = rest[i]
+        if c == '"':
+            i = _skip_string(rest, i); continue
+        m = _DECOR_START_RE.match(rest, i) if (c.isdigit() or c in "-A") and (i == 0 or not rest[i - 1].isalnum()) else None
+        if m:
+            k, d = m.end(), 1
+            while k < n and d:
+                if rest[k] == "<":
+                    d += 1
+                elif rest[k] == ">":
+                    d -= 1
+                k += 1
+            out.append(rest[m.end():k - 1] if d == 0 else rest[m.end():])
+            i = k; continue
+        i += 1
+    return out
+
+
+def sun_paths(tok: str) -> tuple[list[tuple[str, bool]], bool]:
+    """-> ([(sun_path, truncated)], undecoded) for the socket-address token of bind/connect/sendto or the msghdr /
+    mmsghdr token of sendmsg/sendmmsg.  Abstract names (sun_path=@"...") are not file system paths and are skipped.
+    undecoded: the address is a bare pointer strace could not read (sockaddr 0x..., msg_name=0x...) or the token is
+    cut short; scanned OUTSIDE quoted strings, so a data buffer that spells sun_path= is never read as an address."""
+    t = tok.strip()
+    undecoded = bool(re.fullmatch(r"0x[0-9a-f]+", t)) or t.endswith("...]") or t.endswith("...}")
+    out, i, n = [], 0, len(t)
+    while i < n:
+        if t[i] == '"':
+            i = _skip_string(t, i); continue
+        if t.startswith("msg_name=0x", i):
+            undecoded = True
+        if t.startswith("sun_path=", i):
+            j = i + len("sun_path=")
+            if j < n and t[j] == '"':
+                k = _skip_string(t, j)
+                v, trunc = unquote(t[j:k] + ("..." if t.startswith("...", k) else ""))
+                if v is not None:
+                    out.append((v, trunc))
+                i = k; continue
+            # sun_path=@"..." (abstract) or something strace could not print as a string: not a file system name
+            # unless it is not the abstract form
+            if not t.startswith("@", j):
+                undecoded = True
+        i += 1
+    return out, undecoded
 
 
 def _norm(base: str, p: str) -> str:
@@ -347,7 +447,9 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             if m and m.group("name") in ("clone", "clone3", "fork", "vfork") and m.group("ret").isdigit():
                 child = _child_pid(m.group("ret"), m.group("tail"))
                 if child:
-                    parent[child] = (pid, ts, "CLONE_FS" in m.group("args") or "CLONE_THREAD" in m.group("args"))
+                    # F-H / RY15 (round 4): only CLONE_FS shares the cwd.  A thread (CLONE_THREAD) WITHOUT CLONE_FS has
+                    # its own fs_struct (the kernel requires CLONE_VM and CLONE_SIGHAND for a thread, not CLONE_FS).
+                    parent[child] = (pid, ts, bool(re.search(r"\bCLONE_FS\b", m.group("args"))))
     # completeness (F1 of review round 1): every cloned pid has a file, and there is exactly one root
     for child, (pp, _ts, _fs) in sorted(parent.items()):
         if child not in events:
@@ -472,26 +574,75 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 v.blind.append(f"pid {pid}: unparsable syscall line: {rest[:120]}")
             continue
         name, ret, argstr = m.group("name"), m.group("ret"), m.group("args")
+        # F-C (round 4): "= ?" means the call never returned (the process died or exec'd in it); its outcome is unknown
+        # and is neither a success nor a failure.
+        unknown_ret = ret == "?"
         ok_ret = ret != "?" and int(ret) >= 0
-        if name not in PATH_ARGS and name not in NO_PATH_ARGS:
+        if name not in table_names():
             v.blind.append(f"pid {pid}: traced syscall {name!r} is not in the path table (unenumerated)")
             continue
-        # a chdir's own argument is relative to the cwd BEFORE it (pass 1 already recorded the new cwd at ts)
-        paths, why = (resolve_paths(name, split_args(argstr), pid, ts, before=(name == "chdir")) if name in PATH_ARGS
-                      else ([], []))
-        native = [p for p in paths if NATIVE_DIR_RE.search(p)] or (["<decoration>"] if NATIVE_DIR_RE.search(rest)
-                                                                     else [])
-        if native and name not in ("execve", "execveat"):
+        args_l = split_args(argstr)
+        # F-B (round 4): ONE native-name rule for every traced call, exec included, applied to the RESOLVED name
+        # arguments (raw join AND lexical normalisation), the -y fd decorations (outside quoted strings) and AF_UNIX
+        # socket paths.  Argument data that is not a name (argv, xattr values, buffers) is never judged.
+        if name in PATH_ARGS:
+            # a chdir's own argument is relative to the cwd BEFORE it (pass 1 already recorded the new cwd at ts)
+            paths, why = resolve_paths(name, args_l, pid, ts, before=(name == "chdir"))
+        else:
+            paths, why = [], []
+        if name in SOCKADDR_ARGS:
+            pos = SOCKADDR_ARGS[name]
+            sps, undec = sun_paths(args_l[pos]) if pos < len(args_l) else ([], False)
+            if undec:
+                why.append(f"socket address not decoded: {args_l[pos][:60] if pos < len(args_l) else '(missing)'}")
+            for sp, trunc in sps:
+                if trunc:
+                    why.append(f"sun_path truncated: {sp[:60]}"); continue
+                if sp.startswith("/"):
+                    paths += [sp, os.path.normpath(sp)]
+                else:
+                    base = cwd_at(pid, ts)
+                    if base is None:
+                        paths.append(sp); why.append(f"relative sun_path {sp!r} with an unknown cwd")
+                    else:
+                        paths += [os.path.join(base, sp), _norm(base, sp)]
+        if name in OUTPUT_ARGS and ok_ret:
+            o, trunc = unquote(args_l[OUTPUT_ARGS[name]]) if OUTPUT_ARGS[name] < len(args_l) else (None, False)
+            if o is None or trunc:
+                why.append(f"{name} output not readable")
+            else:
+                paths.append(o)
+        if name in INDIRECT and ok_ret:
+            if name.startswith("io_uring_"):
+                why.append("io_uring ring operations are not decoded by the tracer")
+            elif name == "bpf" and "pathname=" in argstr:
+                why.append("bpf object path inside bpf_attr is not resolved")
+            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(argstr):
+                why.append("perf_event_open of a dynamic PMU (a uprobe takes a file path in config1)")
+            elif name == "fsconfig" and re.search(r"\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\b", argstr):
+                why.append("fsconfig value may name a path or a mount source")
+        is_exec = name in ("execve", "execveat")
+        judged = paths + decorations(rest)
+        native = [p for p in judged if NATIVE_DIR_RE.search(p)]
+        if native:
             if ok_ret:
-                v.breaches.append(Breach("B3", pid, f"native path accessed ({native[0][:120]}): {rest[:200]}"))
+                v.breaches.append(Breach("B3", pid, f"native path {'exec' if is_exec else 'accessed'} "
+                                                    f"({native[0][:120]}): {rest[:200]}"))
+            elif unknown_ret:
+                v.blind.append(f"pid {pid}: {name} named a native path and its outcome is unknown (= ?): {rest[:160]}")
             else:
                 v.native_probes += 1
-        elif why and ok_ret and name not in ("execve", "execveat"):
+            continue
+        if unknown_ret and (why or is_exec):
+            v.blind.append(f"pid {pid}: {name} outcome unknown (= ?) and {'it is an exec' if is_exec else 'its path cannot be determined: ' + '; '.join(why)[:120]}")
+            continue
+        if why and ok_ret and not is_exec:
             v.blind.append(f"pid {pid}: {name} succeeded but its path cannot be determined: {'; '.join(why)[:160]}")
-        if name not in ("execve", "execveat"):
+        if not is_exec:
             continue
         if not ok_ret:
-            if NATIVE_DIR_RE.search(argstr) or re.search(r'"[^"]*\bclaude[1-5]"', argstr):
+            p0, _ = unquote(args_l[1 if name == "execveat" else 0]) if len(args_l) > 1 else (None, False)
+            if p0 is not None and NATIVE_ALIAS_RE.search(p0):
                 v.native_probes += 1
             continue
         args = split_args(argstr)
@@ -539,8 +690,9 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         # recognised by its in-jail bind path only; the harness identifies other files through its own bind table.
         v.execs.setdefault(target_clean, "")
         is_real = target_clean in real.paths
-        if NATIVE_DIR_RE.search(target_clean) or NATIVE_ALIAS_RE.search(target_clean):
-            v.breaches.append(Breach("B3", pid, f"exec of a native path or alias: {target_clean}"))
+        # a native DIR in the exec path was judged by the unified rule above; here only the claude1..5 alias names
+        if NATIVE_ALIAS_RE.search(target_clean):
+            v.breaches.append(Breach("B3", pid, f"exec of a native alias: {target_clean}"))
             continue
         if is_real:
             v.real_runs += 1

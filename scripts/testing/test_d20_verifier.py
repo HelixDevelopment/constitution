@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,6 +54,20 @@ os.listxattr("g"); os.mkdir("d"); os.rmdir("d"); os.unlink("h"); os.unlink("l")
 dfd = os.open(".", os.O_RDONLY); os.stat("g", dir_fd=dfd); os.unlink("g", dir_fd=dfd); os.close(dfd)
 """
 
+# L9 program (round 4, F-A): AF_UNIX socket paths, RELATIVE inside a native-named cwd, through bind, connect, sendto and
+# sendmsg (the socket-address syscalls the round-3 trace set did not carry).
+L9_PY = r"""
+import os, socket
+os.mkdir("{s}/.claude2"); os.chdir("{s}/.claude2")
+srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); srv.bind("ss"); srv.listen(1)
+cli = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); cli.connect("ss")
+dg = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); dg.bind("ds")
+tx = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+tx.sendto(b"x", "ds"); tx.sendmsg([b"y"], [], 0, "ds")
+for k in (srv, cli, dg, tx): k.close()
+os.unlink("ss"); os.unlink("ds"); os.chdir(".."); os.rmdir(".claude2")   # the jail refuses a native-named scratch child
+"""
+L9_CALLS = frozenset({"bind", "connect", "sendto", "sendmsg"})
 
 # Syscalls with no path argument that python may make after the chdir (excluded from the census by name; any OTHER
 # successful syscall after the chdir is counted, so a path syscall missing from the verifier's table is caught).
@@ -66,7 +81,7 @@ def l8_census(files, V) -> set[str]:
     for f in files:
         after = False
         for line in f.read_text(errors="replace").splitlines():
-            if 'chdir("' in line and line.rstrip().endswith("= 0") and ".claude1" in line:
+            if 'chdir("' in line and line.rstrip().endswith("= 0") and re.search(r"\.claude[12]\"", line):
                 after = True
                 continue
             m = re.match(r"^\d+\.\d+ ([a-z_0-9]+)\(.*\) += (\d+)", line)
@@ -316,6 +331,81 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
          {100: sh + fork + '1.000030 clone(child_stack=NULL, flags=CLONE_CHILD_SETTID|SIGCHLD) = 101\n',
           101: X("/usr/bin/true", '["true"]', ts="1.000004") + '1.000005 +++ exited with 0 +++\n'
           + X("/usr/bin/true", '["true"]', ts="1.000031")}, {}, "blind"),
+        # ---- round 4 (structural, F-A/F-B/F-C/F-H): one native rule for every call incl. exec, socket paths,
+        #      indirect carriers, "= ?" outcomes and the CLONE_FS-only cwd rule; each with its own mutant below
+        ("X1 a relative exec into a native dir is B3 by the unified rule (not B1)", {100: sh + hcd + X(
+            ".claude-claude1/bin/x", '["x"]', ts="1.000009")}, {"allow": ["/usr/", H + "/"]}, "B3"),
+        ("X2 an exec whose ARGV names a native dir is judged by its path only (argv is data): clean",
+         {100: sh + X("/usr/bin/true", f'["true", "{H}/.claude1"]', ts="1.000009")}, {}, "clean"),
+        ("X3 a failed exec of a native path is a probe, not a breach", {100: sh + X(
+            f"{H}/.claude2/bin/x", '["x"]', ret="-1 ENOENT (No such file or directory)", ts="1.000009")}, {},
+         "clean+probe"),
+        ("X4 execveat relative to a native dirfd is B3", {100: sh + f'1.000009 execveat(5<{H}/.claude2>, "x", ["x"], '
+            '0x1 /* 3 vars */, 0) = 0\n'}, {"allow": ["/usr/", H + "/"]}, "B3"),
+        ("X5 an exec whose outcome is unknown (= ?) is BLIND", {100: sh + X("/usr/bin/true", '["true"]', ret="?",
+                                                                            ts="1.000009")}, {}, "blind"),
+        ("Q1 a native path whose call outcome is unknown (= ?) is BLIND, never a probe or a breach (RY14)",
+         {100: sh + f'1.000003 newfstatat(AT_FDCWD, "{H}/.claude1/x", <unfinished ...>) = ?\n'}, {}, "blind"),
+        ("Q2 a resolvable non-native path with outcome = ? is clean (no BLIND without cause)",
+         {100: sh + '1.000003 openat(AT_FDCWD, "/usr/lib/x", O_RDONLY) = ?\n'}, {}, "clean"),
+        ("Q3 an unresolvable path with outcome = ? is BLIND", {100: sh + unk + '1.000003 mkdir("x", 0700) = ?\n'}, {},
+         "blind"),
+        ("T1 a THREAD without CLONE_FS has its own cwd: the thread's chdir does not move the leader (F-H, RY15)",
+         {100: sh + '1.000003 clone3({flags=CLONE_VM|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM, '
+               'exit_signal=0}, 88) = 101\n1.000004 chdir("/tmp") = 0\n' + X("./x", '["./x"]', ts="1.000009"),
+          101: '1.000005 chdir("/proj") = 0\n'}, {"allow": ["/usr/", "/proj/"]}, "B1"),
+        ("C17 a pid-changed execveat head paired with an execve resume is BLIND (RY10)",
+         {100: sh + thr + '1.000020 +++ superseded by execve in pid 101 +++\n1.000021 <... execve resumed>) = 0\n',
+          101: '1.000019 execveat(AT_FDCWD, "/usr/bin/true", ["true"], 0x1 /* 3 vars */, 0 <pid changed to 100 ...>\n'},
+         {"noexit": {101}}, "blind"),
+        ("P1 an absolute path is judged raw AND normalised: a lookup through .claude1/.. touches it (RY2)",
+         {100: sh + '1.000003 newfstatat(AT_FDCWD, "/tmp/.claude1/../x", {st_mode=S_IFREG|0644, ...}, 0) = 0\n'},
+         {}, "B3"),
+        ("F24b a deleted native dir named by an fd decoration (name followed by a space) is B3 (VM9)",
+         {100: sh + f'1.000003 fchdir(4<{H}/.claude-claude3 (deleted)>) = 0\n'}, {}, "B3"),
+        ("S1 bind of an AF_UNIX socket at a native path is B3", {100: sh + f'1.000003 bind(3<socket:[9]>, '
+            f'{{sa_family=AF_UNIX, sun_path="{H}/.claude1/s"}}, 110) = 0\n'}, {}, "B3"),
+        ("S2 connect to a RELATIVE sun_path is resolved against the cwd (a native cwd: B3)",
+         {100: sh + '1.000003 connect(3<socket:[9]>, {sa_family=AF_UNIX, sun_path="s"}, 110) = 0\n'},
+         {"start": f"{H}/.claude1"}, "B3"),
+        ("S3 a failed sendto to a native socket path is a probe", {100: sh + '1.000003 sendto(3<socket:[9]>, "x", 1, '
+            f'0, {{sa_family=AF_UNIX, sun_path="{H}/.claude2/s"}}, 110) = -1 ENOENT (No such file or directory)\n'},
+         {}, "clean+probe"),
+        ("S4 sendmsg whose msg_name is a native socket path is B3", {100: sh + '1.000003 sendmsg(3<socket:[9]>, '
+            f'{{msg_name={{sa_family=AF_UNIX, sun_path="{H}/.claude3/s"}}, msg_namelen=110, msg_iov=[{{iov_base="x", '
+            'iov_len=1}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, 0) = 1\n'}, {}, "B3"),
+        ("S5 sendmmsg whose msg_hdr.msg_name is a native socket path is B3", {100: sh + '1.000003 sendmmsg('
+            f'3<socket:[9]>, [{{msg_hdr={{msg_name={{sa_family=AF_UNIX, sun_path="{H}/.claude4/s"}}, msg_namelen=110, '
+            'msg_iov=[{iov_base="x", iov_len=1}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, msg_len=1}], 1, 0) = 1\n'},
+         {}, "B3"),
+        ("S6 an abstract AF_UNIX name (@) is not a file system path: clean", {100: sh + '1.000003 connect('
+            '3<socket:[9]>, {sa_family=AF_UNIX, sun_path=@".claude1"}, 12) = 0\n'}, {}, "clean"),
+        ("S7 a successful connect whose address strace could not decode is BLIND", {100: sh + '1.000003 connect('
+            '3<socket:[9]>, 0x7ffd1234, 110) = 0\n'}, {}, "blind"),
+        ("S8 message DATA that spells a native sun_path is not an address (quote-aware scan): clean",
+         {100: sh + '1.000003 sendmsg(3<socket:[9]>, {msg_name=NULL, msg_namelen=0, msg_iov=[{iov_base="sun_path=\\"'
+               + H + '/.claude1\\"", iov_len=30}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, 0) = 30\n'},
+         {}, "clean"),
+        ("S9 getcwd reporting a native cwd is B3 (output judged)", {100: sh + f'1.000003 getcwd("{H}/.claude2", '
+            '4096) = 22\n'}, {}, "B3"),
+        ("D1 an xattr VALUE that spells a native path or an fd decoration is data, not a name: clean",
+         {100: sh + f'1.000003 setxattr("/tmp/f", "user.x", "3<{H}/.claude1> {H}/.claude1", 40, 0) = 0\n'}, {},
+         "clean"),
+        ("N1 a successful io_uring call is BLIND (ring operations are not decoded)", {100: sh + '1.000003 '
+            'io_uring_setup(8, {flags=0, sq_thread_cpu=0, sq_thread_idle=0}) = 3<anon_inode:[io_uring]>\n'}, {},
+         "blind"),
+        ("N2 a successful bpf object pin (pathname inside bpf_attr) is BLIND", {100: sh + '1.000003 bpf(BPF_OBJ_PIN, '
+            '{pathname="/sys/fs/bpf/x", bpf_fd=3, file_flags=0}, 16) = 0\n'}, {}, "blind"),
+        ("N3 a successful perf_event_open of a dynamic PMU type is BLIND (a uprobe takes a path)",
+         {100: sh + '1.000003 perf_event_open({type=0x9 /* PERF_TYPE_??? */, size=0x88, config=0, ...}, 0, -1, -1, '
+               '0) = 3<anon_inode:[perf_event]>\n'}, {}, "blind"),
+        ("N4 perf_event_open of a builtin PMU type is clean", {100: sh + '1.000003 perf_event_open({'
+            'type=PERF_TYPE_SOFTWARE, size=0x88, config=PERF_COUNT_SW_CPU_CLOCK, ...}, 0, -1, -1, 0) = '
+            '3<anon_inode:[perf_event]>\n'}, {}, "clean"),
+        ("N5 a successful fsconfig SET_PATH is BLIND", {100: sh + '1.000003 fsconfig(3<anon_inode:[fscontext]>, '
+            'FSCONFIG_SET_PATH, "source", "/x", AT_FDCWD) = 0\n'}, {}, "blind"),
+        ("U1 a syscall strace does not know (syscall_0x...) is BLIND", {100: sh + '1.000003 syscall_0x1d7(0x1, 0x2, '
+            '0x3, 0x4, 0x5, 0x6) = 0\n'}, {}, "blind"),
     ]
 
 
@@ -408,6 +498,106 @@ def evaluate(V, fx, td: Path) -> dict[str, bool]:
     return res
 
 
+# ---- round 4 (F-A): structural checks, run on the unmutated verifier AND on every mutant (ids I1..I3, A1).
+STRUCT_IDS = ("I1", "I2", "I3", "A1")
+
+
+def _probe(inv, expr: str, cache: dict) -> dict:
+    if expr not in cache:
+        cache[expr] = inv.strace_probe(expr)
+    return cache[expr]
+
+
+def attach_append(V, base: Path) -> tuple[bool, str]:
+    """A1 (RY12): strace with V.STRACE_ARGS ATTACHED (-p) to a process whose trace file already exists must APPEND to
+    it (-A), never truncate it: a reused pid's earlier lifetime survives, so the verifier sees two lifetimes (C16)."""
+    strace = shutil.which("strace")
+    if not strace:
+        return False, "strace missing (BLIND)"
+    d = base / f"a1.{os.getpid()}.{len(list(base.iterdir()))}"
+    d.mkdir()
+    child = subprocess.Popen([sys.executable, "-I", "-c",
+                              "import ctypes,os,sys; ctypes.CDLL(None).prctl(0x59616d61, ctypes.c_ulong((1 << 64) - 1), 0, 0, 0); "
+                              "print('R', flush=True); sys.stdin.readline(); os.stat('/'); sys.exit(0)"],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    tr = None
+    try:
+        child.stdout.readline()
+        f = d / f"t.{child.pid}"
+        f.write_text("0.000001 SENTINEL-EARLIER-LIFETIME\n")
+        tr = subprocess.Popen([strace, *V.STRACE_ARGS, "-o", str(d / "t"), "-p", str(child.pid)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        for _ in range(200):
+            st = Path(f"/proc/{child.pid}/status").read_text()
+            if re.search(r"^TracerPid:\s*[1-9]", st, re.M):
+                break
+            time.sleep(0.02)
+        else:
+            return False, "strace never attached (BLIND)"
+        child.stdin.write("go\n"); child.stdin.flush()
+        child.wait(timeout=30)
+        tr.wait(timeout=30)
+        txt = f.read_text(errors="replace")
+        traced = "+++ exited with 0 +++" in txt
+        kept = txt.startswith("0.000001 SENTINEL-EARLIER-LIFETIME")
+        return (traced and kept), f"traced={traced} sentinel_kept={kept}"
+    finally:
+        for pr in (child, tr):
+            if pr is not None and pr.poll() is None and pr.pid > 1:
+                pr.kill(); pr.wait()
+
+
+def structural(V, inv, cache: dict, base: Path) -> dict:
+    """-> {id: (passed, detail)}.  I1: the names strace prints under V's trace expression equal V.table_names(), both
+    directions, with control needles.  I2: the kernel inventory classifies every candidate and its kinds equal V's
+    tables.  I3: every string strace prints for a path call is at a PATH_ARGS position or a declared not-a-path
+    position, every PATH_ARGS position is printed, and every other string-printing name is classified non-path."""
+    out = {}
+    try:
+        ex = V.STRACE_ARGS[V.STRACE_ARGS.index("-e") + 1]
+        T = {n for n in _probe(inv, ex.split("=", 1)[1], cache) if not n.startswith("syscall_0x")}
+        tn = set(V.table_names())
+        ctl = "openat" in T and "bind" in T and "read" not in T and "getpid" not in T
+        out["I1"] = (T == tn and ctl, f"trace-only={sorted(T - tn)} table-only={sorted(tn - T)} controls={ctl}")
+    except Exception as exc:  # noqa: BLE001 - an instrument that cannot run is never a pass
+        out["I1"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    try:
+        rep = inv.report()
+        kinds = {k: {n for n, (kk, _w) in inv.CLASSIFY.items() if kk == k} for k in ("path", "sockaddr", "indirect")}
+        cand = set(rep["candidates"])
+        ctl = {"openat", "bind", "connect"} <= cand and "getpid" not in cand
+        good = (not rep["unclassified"] and not rep["classified_not_candidate"] and kinds["path"] == set(V.PATH_ARGS)
+                and kinds["sockaddr"] == set(V.SOCKADDR_ARGS) and kinds["indirect"] == set(V.INDIRECT) and ctl)
+        out["I2"] = (good, f"unclassified={rep['unclassified']} extra={rep['classified_not_candidate']} "
+                           f"path-diff={sorted(kinds['path'] ^ set(V.PATH_ARGS))} "
+                           f"sock-diff={sorted(kinds['sockaddr'] ^ set(V.SOCKADDR_ARGS))} "
+                           f"ind-diff={sorted(kinds['indirect'] ^ set(V.INDIRECT))} controls={ctl}")
+    except Exception as exc:  # noqa: BLE001
+        out["I2"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    try:
+        P = _probe(inv, "all", cache)
+        probs = []
+        for n, specs in V.PATH_ARGS.items():
+            pos = {sp[1] for sp in specs}
+            got = P.get(n)
+            if got is None:
+                probs.append(f"{n}: never printed")
+            elif not pos <= got or not got <= pos | set(V.STRING_NOT_PATH.get(n, ())):
+                probs.append(f"{n}: printed {sorted(got)} path {sorted(pos)}")
+        for n, got in P.items():
+            if got and n not in V.PATH_ARGS and inv.CLASSIFY.get(n, ("?",))[0] not in ("name", "data", "out"):
+                probs.append(f"{n}: prints a string at {sorted(got)} but is not classified")
+        ctl = P.get("openat") == {1} and not P.get("getpid")
+        out["I3"] = (not probs and ctl, f"problems={probs[:6]} controls={ctl}")
+    except Exception as exc:  # noqa: BLE001
+        out["I3"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    try:
+        out["A1"] = attach_append(V, base)
+    except Exception as exc:  # noqa: BLE001
+        out["A1"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    return out
+
+
 class NullVerifier:
     """RED polarity stand-in: a verifier that reports every trace clean (the pre-T6 state: no verifier at all)."""
     RealIds = None
@@ -424,13 +614,13 @@ class NullVerifier:
 
 MUTANTS = [
     # (id, origin, old, new, killer fixture-id prefix)
-    ("RV5-1 the filter drops execveat", "RV5", 'if name not in ("execve", "execveat"):\n            continue',
-     'if name != "execve":\n            continue', "F2 "),
+    ("RV5-1 the filter drops execveat", "RV5", 'is_exec = name in ("execve", "execveat")',
+     'is_exec = name == "execve"', "F2 "),
     ("RV5-2 AT_FDCWD ignored", "RV5", 'elif dfd.strip() == "AT_FDCWD":', 'elif False:', "F3 "),
     ("RV5-3 fd decorations ignored", "RV5", "    return m.group(2) if m else None", "    return None", "F2 "),
     ("RV5-5 symlink/file syscalls not checked for native paths", "RV5",
-     'if native and name not in ("execve", "execveat"):',
-     'if native and name not in ("execve", "execveat", "symlinkat", "symlink"):', "F10 "),
+     'native = [p for p in judged if NATIVE_DIR_RE.search(p)]',
+     'native = [p for p in judged if NATIVE_DIR_RE.search(p) and name not in ("symlinkat", "symlink")]', "F10 "),
     ("RV5-8 unresolvable cwd fails open", "RV5",
      'v.breaches.append(Breach("B4", pid, f"relative exec with unknown cwd: {p}")); continue',
      'continue', "F6 "),
@@ -447,16 +637,16 @@ MUTANTS = [
     ("VM2 unpaired record not BLIND", "own",
      'v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}")', "pass", "F16b "),
     ("VM3 CLONE_FS ignored: every child shares the parent's cwd", "own",
-     '"CLONE_FS" in m.group("args") or "CLONE_THREAD" in m.group("args")', "True", "F20 "),
+     'bool(re.search(r"\\bCLONE_FS\\b", m.group("args")))', "True", "F20 "),
     ("VM5 exec of a claude1..5 alias path not checked", "own",
-     "if NATIVE_DIR_RE.search(target_clean) or NATIVE_ALIAS_RE.search(target_clean):",
-     "if NATIVE_DIR_RE.search(target_clean):", "F19 "),
+     "if NATIVE_ALIAS_RE.search(target_clean):", "if False:", "F19 "),
     ("VM6 memfd exec allowed", "own", 'if target_clean.startswith("memfd:") or target_clean.startswith("/memfd:"):',
      "if False:", "F13 "),
     ("VM7 /proc/*/exe allowed while the real binary is bound", "own",
      'if real.bound and (re.match(r"^/proc/[^/]+/exe$", target_clean) or', 'if real.bound and (False or', "F14a "),
     ("VM9 native-dir name must end in '/' or end of text (the measured 2026-12-08 defect; with every path argument "
-     "resolved, the decoration-only fd case F24 is the killer)", "own", "(?=[/\\\"'>\\s]|$)", "(/|$)", "F24 "),
+     "resolved, a decoration of a DELETED native dir (name followed by a space) is the killer, F24b)", "own",
+     "(?=[/\\\"'>\\s]|$)", "(/|$)", "F24b "),
     ("VM8 unparsable exec line ignored", "own",
      'v.blind.append(f"pid {pid}: unparsable exec line: {rest[:120]}")', "pass", "F15 "),
     # ---- review round 1 of the v2 vehicle: completeness (F1), no host touch (F2/F3), the reviewer's survivors
@@ -517,9 +707,9 @@ MUTANTS = [
      "            out += [os.path.join(base, p), _norm(base, p)] if p else [base]; resolved.append(out[-1])",
      "            out += [p]; resolved.append(out[-1])", "R24 "),
     ("RS2 an unknown traced syscall name skipped", "own",
-     "        if name not in PATH_ARGS and name not in NO_PATH_ARGS:", "        if False:", "R17 "),
+     "        if name not in table_names():", "        if False:", "R17 "),
     ("RS3 a successful path syscall with an undeterminable path not BLIND", "own",
-     '        elif why and ok_ret and name not in ("execve", "execveat"):', "        elif False:", "R12 "),
+     "        if why and ok_ret and not is_exec:", "        if False:", "R12 "),
     ("RS4 a dirfd argument resolved as the cwd", "own",
      "            base = (cwd_at(pid, ts, before=before) if dpos is None",
      "            base = (cwd_at(pid, ts, before=before) if True", "R25 "),
@@ -527,8 +717,7 @@ MUTANTS = [
      '                why.append(f"argument {ppos + 1} {\'truncated\' if trunc else \'not readable\'}: {tok[:60]}")',
      "                pass", "R15 "),
     ("RS6 the native rule judges only the returned fd text (pre-round-3 behaviour)", "own",
-     "        native = [p for p in paths if NATIVE_DIR_RE.search(p)] or",
-     "        native = [] or", "R1 "),
+     "        judged = paths + decorations(rest)", "        judged = decorations(rest)", "R1 "),
     ("RS7 fanotify_mark's path read from the wrong argument", "own", '"fanotify_mark": ((3, 4),)',
      '"fanotify_mark": ((0, 1),)', "R18 "),
     ("RS8 the thread-exec pairing dropped (a pid-changed exec stays unjudged)", "own",
@@ -543,6 +732,60 @@ MUTANTS = [
      "C12 "),
     ("RS12 a chdir's own argument resolved against the NEW cwd", "own",
      'pid, ts, before=(name == "chdir"))', 'pid, ts, before=False)', "R27 "),
+    # ---- review round 3 survivors, adopted VERBATIM (RY14's and RX2's anchor is kept as written for that reason).
+    #      RY15 is now the RULE (only CLONE_FS shares the cwd); its row is the inverse mutation (a thread shares too).
+    ("RY10 a pid-changed exec head of another name paired with the leader's resume", "reviewer",
+     '        if not mres or not head.startswith(mres.group(1) + "("):', "        if not mres:", "C17 "),
+    ("RY12 strace without -A (a reused pid truncates its file)", "reviewer",
+     'STRACE_ARGS = ["-ff", "-A", "-q",', 'STRACE_ARGS = ["-ff", "-q",', "A1 "),
+    ("RY14 an unknown outcome (= ?) counted as a success", "reviewer",
+     'ok_ret = ret != "?" and int(ret) >= 0', 'ok_ret = ret == "?" or int(ret) >= 0', "Q1 "),
+    ("RY15i (inverse of the adopted RY15) a thread without CLONE_FS shares the cwd", "reviewer",
+     'bool(re.search(r"\\bCLONE_FS\\b", m.group("args")))',
+     'bool(re.search(r"\\bCLONE_(FS|THREAD)\\b", m.group("args")))', "T1 "),
+    ("RY2 an absolute path judged only normalised", "reviewer",
+     "                out += [p, os.path.normpath(p)]; resolved.append(out[-1]); continue",
+     "                out += [os.path.normpath(p)]; resolved.append(out[-1]); continue", "P1 "),
+    ("RY4 symlinkat's target dropped from the path table", "reviewer",
+     '"symlinkat": ((1, 2), ("sym", 0, 0))', '"symlinkat": ((1, 2),)', "F10 "),
+    # ---- round 4 own mechanisms (F-A/F-B/F-C), one row each
+    ("RW1 socket addresses not judged", "own", "        if name in SOCKADDR_ARGS:\n            pos",
+     "        if False:\n            pos", "S1 "),
+    ("RW2 a relative sun_path judged by name only", "own",
+     "                        paths += [os.path.join(base, sp), _norm(base, sp)]",
+     "                        paths += [sp]", "S2 "),
+    ("RW3 an undecoded socket address accepted", "own",
+     '    undecoded = bool(re.fullmatch(r"0x[0-9a-f]+", t)) or t.endswith("...]") or t.endswith("...}")',
+     "    undecoded = False", "S7 "),
+    ("RW4 the sun_path scan reads inside quoted data", "own",
+     "        if t[i] == '\"':\n            i = _skip_string(t, i); continue\n        if t.startswith(\"msg_name=0x\", i):",
+     "        if t.startswith(\"msg_name=0x\", i):", "S8 "),
+    ("RW5 the decoration scan reads inside quoted data", "own",
+     "        if c == '\"':\n            i = _skip_string(rest, i); continue\n        m = _DECOR_START_RE",
+     "        m = _DECOR_START_RE", "D1 "),
+    ("RW6 getcwd's output not judged", "own", "        if name in OUTPUT_ARGS and ok_ret:", "        if False:", "S9 "),
+    ("RW7 a successful indirect carrier not BLIND", "own", "        if name in INDIRECT and ok_ret:",
+     "        if False:", "N1 "),
+    ("RW8 a bpf pathname not BLIND", "own", '            elif name == "bpf" and "pathname=" in argstr:',
+     "            elif False:", "N2 "),
+    ("RW9 a dynamic perf PMU not BLIND", "own",
+     '            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(argstr):', "            elif False:",
+     "N3 "),
+    ("RW10 fsconfig SET_PATH not BLIND", "own",
+     '            elif name == "fsconfig" and re.search(r"\\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\\b", argstr):',
+     "            elif False:", "N5 "),
+    ("RW11 an exec with an unknown outcome not BLIND", "own", "        if unknown_ret and (why or is_exec):",
+     "        if unknown_ret and why:", "X5 "),
+    ("RW12 the unified native rule skips exec (the pre-round-4 split)", "own",
+     "native = [p for p in judged if NATIVE_DIR_RE.search(p)]",
+     "native = [p for p in judged if NATIVE_DIR_RE.search(p) and not is_exec]", "X1 "),
+    ("RW13 the trace set loses bind (an inventory name)", "own", 'TRACE_EXTRA = ("bind", ', "TRACE_EXTRA = (", "I1 "),
+    ("RW14 the path table loses uselib (an inventory name)", "own",
+     '"swapon", "swapoff", "uselib",', '"swapon", "swapoff",', "I1 "),
+    ("RW15 mount's data string not declared as not-a-path", "own", '    "mount": (2, 4),', '    "mount": (2,),',
+     "I3 "),
+    ("RW16 an unresolvable path with an unknown outcome not BLIND", "own", "        if unknown_ret and (why or is_exec):",
+     "        if unknown_ret and is_exec:", "Q3 "),
 ]
 NOT_APPLICABLE = [
     ("VM4 real binary recognised by path only (no sha)", "retired by review round 1 of the v2 vehicle (F2/F3): the "
@@ -600,6 +843,8 @@ def live(V, J, base: Path) -> None:
         # L8 (round 3, N1 control needle): after a chdir INTO a native-named scratch dir every path syscall names only
         # a RELATIVE path (no native text in the line). Every successful path syscall after the chdir must be a B3,
         # cross-checked against an independent census of the raw lines (l8_census).
+        ("L9 AF_UNIX socket paths (relative, inside a native-named cwd) through bind/connect/sendto/sendmsg are B3",
+         ["python3", "-I", "-c", L9_PY.replace("{s}", "__S__")], "l9"),
         ("L8 relative path syscalls inside a native-named cwd are all B3 (live census of the path table)",
          ["python3", "-I", "-c", L8_PY.replace("{s}", "__S__")], "l8"),
     ]
@@ -646,6 +891,14 @@ def live(V, J, base: Path) -> None:
             (ok if good else bad)(f"{lid}: census={sorted(census)} missing={sorted(census - seen)} "
                                   f"blind={v.blind[:1]} rc={p.returncode} err={p.stderr[-200:]!r}")
             continue
+        elif want == "l9":
+            census = {n for n in l8_census(files, V) if n in L9_CALLS}
+            seen = {m.group(1) for b in v.breaches if b.rule == "B3"
+                    for m in [re.search(r"\): ([a-z_0-9]+)\(", b.detail)] if m}
+            good = census == set(L9_CALLS) and census <= seen and not v.blind
+            (ok if good else bad)(f"{lid}: census={sorted(census)} missing={sorted(census - seen)} "
+                                  f"blind={v.blind[:1]} rc={p.returncode} err={p.stderr[-200:]!r}")
+            continue
         else:
             good = want in rules
         (ok if good else bad)(f"{lid}: want {want}; got rules={sorted(rules)} execs={v.exec_count} files={len(files)} "
@@ -669,6 +922,12 @@ def main() -> int:
         if RED:
             print(f"RESULT: pass={PASS} fail={FAIL} mode=RED")
             return 0 if FAIL == 0 else 1
+        sys.path.insert(0, str(HERE))
+        inv = load(HERE / "d20_syscall_inventory.py", "d20_inv_vt")
+        pcache: dict = {}
+        sres = structural(V, inv, pcache, base)
+        for sid in STRUCT_IDS:
+            (ok if sres[sid][0] else bad)(f"{sid} structural ({sres[sid][1]})")
         ok_self, reasons = V.selftest()
         (ok if ok_self else bad)(f"verifier selftest ({'; '.join(reasons) or 'golden good/bad/empty as expected'})")
         src = (HERE / "d20_verifier.py").read_text()
@@ -683,6 +942,8 @@ def main() -> int:
             mod = load(mp, f"vm{n}")
             r = evaluate(mod, fx, base / f"fxm{n}")
             failed = [fid for fid, *_ in fx if not r[fid]]
+            sm = structural(mod, inv, pcache, base)
+            failed += [f"{sid} " for sid in STRUCT_IDS if not sm[sid][0]]
             killed = any(f.startswith(killer) for f in failed)
             (ok if killed else bad)(f"mutant {mid} [{origin}] {'killed by' if killed else 'SURVIVED'} {killer.strip()}"
                                     f" (failing fixtures: {[f.split(' ')[0] for f in failed]})")
