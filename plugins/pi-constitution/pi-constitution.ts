@@ -69,7 +69,7 @@ const DETECT_LEGACY_REL = "constitution"
 const DETECT_ANCHOR_NEEDLE = "§11.4."
 const DETECT_ANCHOR_MIN = 500
 
-const DETECT_WALKUP_MAX_DEPTH = 16
+const DETECT_SUBMODULES_DIR = "submodules"
 
 // Does `base` hold the full canonical triad?
 async function detectHasTriadAt(base, io) {
@@ -92,68 +92,128 @@ function detectNormalizePath(p) {
   return "/" + out.join("/")
 }
 
-// Resolve the project root from an arbitrary cwd (BUG 1, 2026-12-07). Walking up
-// from cwd (after lexical normalisation), the walk stops at the FIRST directory
-// (self included) that is any of: a project root holding a `.git` entry (file or
-// directory); a directory holding the canonical triad itself; or a directory
-// that BINDS the constitution (`submodules/constitution`, or `constitution/`
-// holding the triad). A binder counts only when it is the start dir, holds its
-// own `.git`, or has a `.git` in an ancestor strictly below $HOME within the
-// 16-level cap: this keeps a monorepo package that binds its own constitution
-// (found before the outer `.git`) while a plain parent folder that merely holds
-// a canon checkout (e.g. ~/Projects) is NOT adopted as this project's binding.
-// A `submodules/` directory is never itself a binder via its `constitution/`
-// child (that child is the submodule of the project above it). The order of the
-// three stop rules within ONE directory cannot change the result (all return
-// that directory); across directories the nearest one wins. Lexical walk only
-// (no symlink resolution), so a symlinked path never escapes to its link
-// target's parents. Bounded by depth (the start dir plus 15 ancestors), never
-// checks or crosses $HOME (compared lexically AND by real path) or "/", and
-// falls back to the (normalised) START dir when nothing is found. A non-string or empty
-// start is returned unchanged. With no usable $HOME (unset, empty, "/", relative) there
-// is NO walk-up at all: the start dir is the root.
-async function findDetectRoot(start, io) {
-  if (typeof start !== "string" || start === "") return start
-  const home = typeof process !== "undefined" && process.env && process.env.HOME ? detectNormalizePath(process.env.HOME) : null
-  // `origin` is the normalised start; every fallback returns it (never the raw
-  // string), so a trailing "/" or "//" never leaks into the reported root.
-  let p = start.length > 1 ? detectNormalizePath(start) : start
-  const origin = p
-  // R4-1: without a usable HOME (unset, empty, "/", relative, or one that
-  // normalises to "/") the HOME bound cannot be enforced, so a dotfiles .git at the
-  // real home would make ~/Projects look like a binder. No walk-up then: the start
-  // directory is the root (conservative-safe; missing unless it holds the layout itself).
-  if (!home || home === "/" || home[0] !== "/") return origin
-  const isHome = async (d) => d === home || (await io.samePath(d, home))
-  for (let i = 0; i < DETECT_WALKUP_MAX_DEPTH; i++) {
-    if (p === "" || p === "/") return origin
-    if (await isHome(p)) return origin
-    const ownGit = await io.pathExists(`${p}/.git`)
-    const underSubmodulesDir = /\/submodules$/.test(p)
-    const binds =
-      (await detectHasTriadAt(`${p}/${DETECT_SUBMODULE_REL}`, io)) ||
-      (!underSubmodulesDir && (await detectHasTriadAt(`${p}/${DETECT_LEGACY_REL}`, io)))
-    if (binds) {
-      if (i === 0 || ownGit) return p
-      // A binder without its own .git counts only inside a git work tree.
-      let q = p.replace(/\/[^/]*$/, "")
-      for (let k = i + 1; k < DETECT_WALKUP_MAX_DEPTH && q !== "" && q !== "/"; k++) {
-        if (await isHome(q)) break
-        if (await io.pathExists(`${q}/.git`)) return p
-        q = q.replace(/\/[^/]*$/, "")
-      }
-    }
-    if (ownGit) return p
-    if (await detectHasTriadAt(p, io)) return p
-    const up = p.replace(/\/[^/]*$/, "")
-    if (up === p) return origin
-    p = up
+function detectParent(p) {
+  const up = p.replace(/\/[^/]*$/, "")
+  return up === "" ? "/" : up
+}
+
+function detectJoin(dir, rel) {
+  return dir === "/" ? `/${rel}` : `${dir}/${rel}`
+}
+
+// GIT_CEILING_DIRECTORIES as git reads it: colon-separated; only absolute entries
+// count (normalised lexically; git also resolves symlinks of entries, which is
+// declared out of scope in SPEC 5.3.1).
+function detectCeilings(raw) {
+  if (typeof raw !== "string" || raw === "") return []
+  return raw.split(":").filter((e) => e.length > 0 && e[0] === "/").map(detectNormalizePath)
+}
+
+// Root resolution contract: plugins/pi-constitution/SPEC.md section 5.3.
+// The git anchor is the nearest ancestor-or-self of `origin` holding a `.git` entry
+// (directory or file, dangling or not: Pi 1.8.0 parity). A ceiling directory that is a
+// PROPER ancestor of `origin` is never examined and ends the search (git parity).
+// No HOME bound and no depth cap: Pi has neither. Returns null when there is no anchor.
+async function detectGitAnchor(origin, io) {
+  const ceilings = detectCeilings(await io.envValue("GIT_CEILING_DIRECTORIES"))
+  for (let d = origin; ; d = detectParent(d)) {
+    if (d !== origin && ceilings.includes(d)) return null
+    if (await io.pathExists(detectJoin(d, ".git"))) return d
+    if (d === "/") return null
   }
-  return origin
+}
+
+// The `path` values of every [submodule ...] section of a .gitmodules text.
+// Section names and keys are case-insensitive; a value may be double-quoted
+// (escapes \" and \\); an unquoted value ends at # or ;; trailing "/" is dropped;
+// CRLF is accepted. `include` directives are out of scope (SPEC 5.3.1).
+function detectGitmodulesPaths(text) {
+  const paths = []
+  let inSubmodule = false
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\r$/, "").trim()
+    if (line === "" || line[0] === "#" || line[0] === ";") continue
+    if (line[0] === "[") {
+      inSubmodule = /^\[\s*submodule(\s|\])/i.test(line)
+      continue
+    }
+    if (!inSubmodule) continue
+    const m = /^path\s*=\s*(.*)$/i.exec(line)
+    if (!m) continue
+    let v = m[1]
+    if (v[0] === '"') {
+      let out = ""
+      for (let i = 1; i < v.length; i++) {
+        if (v[i] === "\\" && i + 1 < v.length) out += v[++i]
+        else if (v[i] === '"') break
+        else out += v[i]
+      }
+      v = out
+    } else {
+      v = v.replace(/[#;].*$/, "").trim()
+    }
+    paths.push(v.replace(/\/+$/, ""))
+  }
+  return paths
+}
+
+// Is `rel` (relative to the anchor) registered in the anchor's .gitmodules?
+// An unreadable or absent file means "not registered" (fail toward missing).
+async function detectRegistered(anchor, rel, io) {
+  const text = await io.readText(detectJoin(anchor, ".gitmodules"))
+  if (typeof text !== "string") return false
+  return detectGitmodulesPaths(text).includes(rel)
+}
+
+// A binding directory is owned by the anchor repository when it has no `.git` of
+// its own (vendored in the anchor's work tree) or is registered in the anchor's
+// .gitmodules. With no anchor, only a binding without its own `.git` is owned.
+async function detectOwned(binding, anchor, io) {
+  if (!(await io.pathExists(`${binding}/.git`))) return true
+  if (anchor === null) return false
+  if (binding.indexOf(`${anchor === "/" ? "" : anchor}/`) !== 0) return false
+  return detectRegistered(anchor, binding.slice(anchor === "/" ? 1 : anchor.length + 1), io)
+}
+
+// Which owned binding layout does `dir` hold? "submodule" | "legacy" | null.
+// A directory named exactly `submodules` is never a LEGACY binder:
+// X/submodules/constitution is the submodule-layout binding of X.
+async function detectOwnedBindingKind(dir, anchor, io) {
+  if ((await detectHasTriadAt(detectJoin(dir, DETECT_SUBMODULE_REL), io)) && (await detectOwned(detectJoin(dir, DETECT_SUBMODULE_REL), anchor, io))) return "submodule"
+  if (dir.replace(/^.*\//, "") === DETECT_SUBMODULES_DIR) return null
+  if ((await detectHasTriadAt(detectJoin(dir, DETECT_LEGACY_REL), io)) && (await detectOwned(detectJoin(dir, DETECT_LEGACY_REL), anchor, io))) return "legacy"
+  return null
+}
+
+// { root, anchor }: SPEC 5.3.3. A non-string or non-absolute start is returned
+// unchanged with no walk (out of scope, one defensive guard).
+// Decisions (SPEC 5.3.4), each DEFAULT, adjustable:
+//   D2  a directory holding its own triad does not stop the walk (only an owned binding does);
+//   D3  when nothing binds, the root is the git anchor;
+//   D4  superproject hop (continue above a submodule checkout's anchor): NOT implemented, owed, UNCONFIRMED;
+//   D5  a non-git project with the cwd in a subdirectory reports missing (no anchor, root = cwd);
+//   D7  GIT_CEILING_DIRECTORIES is honoured;
+//   D8  at the root, an unowned binding (unregistered clone) does not count (behaviour change from 1.0.0).
+async function detectResolve(start, io) {
+  if (typeof start !== "string" || start === "" || start[0] !== "/") return { root: start, anchor: null }
+  const origin = detectNormalizePath(start)
+  const anchor = await detectGitAnchor(origin, io)
+  if (anchor === null) return { root: origin, anchor }
+  for (let p = origin; ; p = detectParent(p)) {
+    if ((await detectOwnedBindingKind(p, anchor, io)) !== null) return { root: p, anchor }
+    if (p === anchor || p === "/") return { root: anchor, anchor }
+  }
+}
+
+async function findDetectRoot(start, io) {
+  return (await detectResolve(start, io)).root
 }
 
 async function detectConstitution(startDir, io) {
-  const root = await findDetectRoot(startDir, io)
+  // Out of scope (SPEC 5.3.1): a non-string cwd never throws; String() also
+  // converts a Symbol, which a template literal would not.
+  const resolved = await detectResolve(typeof startDir === "string" ? startDir : String(startDir), io)
+  const root = resolved.root
   const submodulePath = `${root}/${DETECT_SUBMODULE_REL}`
   const legacyPath = `${root}/${DETECT_LEGACY_REL}`
   const hasTriad = (base) => detectHasTriadAt(base, io)
@@ -161,7 +221,8 @@ async function detectConstitution(startDir, io) {
   const rootTriad = await hasTriad(root)
   const submoduleTriad = await hasTriad(submodulePath)
   const legacyTriad = await hasTriad(legacyPath)
-  const evidence = { rootTriad, submoduleTriad, legacyTriad }
+  const ownedKind = await detectOwnedBindingKind(root, resolved.anchor, io)
+  const evidence = { rootTriad, submoduleTriad, legacyTriad, anchor: resolved.anchor, ownedKind }
 
   const result = {
     root,
@@ -213,12 +274,13 @@ async function detectConstitution(startDir, io) {
     }
   }
 
-  if (submoduleTriad) {
+  // A binding counts only when the anchor repository owns it (SPEC 5.3.3 item 5).
+  if (ownedKind === "submodule") {
     result.state = `submodule:${submodulePath}`
     result.path = submodulePath
     return result
   }
-  if (legacyTriad) {
+  if (ownedKind === "legacy") {
     result.state = `legacy:${legacyPath}`
     result.path = legacyPath
     return result
@@ -248,6 +310,8 @@ type DetectionIO = {
   gitToplevel: (root: string) => Promise<string | null>
   samePath: (a: string, b: string) => Promise<boolean>
   countMatchedLines: (path: string, needle: string) => Promise<number>
+  readText: (path: string) => Promise<string | null>
+  envValue: (name: string) => Promise<string | undefined>
 }
 
 type ConstitutionDetection = {
@@ -306,6 +370,15 @@ function constitutionIo(pi: ExtensionAPI): DetectionIO {
       for (const line of text.split("\n")) if (line.includes(needle)) n += 1
       return n
     },
+    readText: async (path: string) => {
+      try {
+        return readFileSync(path, "utf8")
+      } catch {
+        return null
+      }
+    },
+    // Root resolution reads GIT_CEILING_DIRECTORIES only (SPEC 5.3.1).
+    envValue: async (name: string) => process.env[name],
   }
 }
 

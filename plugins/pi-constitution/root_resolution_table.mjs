@@ -1,3 +1,6 @@
+for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(" ")) delete process.env[_ge_v];
+// ^ canonical scrub line (list = CL_GIT_SCRUB_VARS; checked by scripts/validation/git_env_class_census.py): this module runs git init and must not be redirected by an inherited GIT_DIR etc.
+for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) delete process.env[_ge_k]
 // Decision table for the root resolution contract (SPEC.md section 5.3).
 //
 // Each row builds a REAL filesystem layout with REAL git repositories (git init,
@@ -206,6 +209,52 @@ export const ROWS = [
     id: "R30", why: "directory named exactly submodules is never a legacy binder", oracle: "git",
     build: (B) => { repo(B); writeTriad(`${B}/submodules/constitution`); mk(`${B}/submodules/x`); return { cwd: `${B}/submodules/x` } },
     expect: { kind: "submodule", root: "." },
+  },
+  {
+    id: "R43", why: "a submodule-layout binding inside a directory named submodules still counts", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/submodules/submodules/constitution`); return { cwd: `${B}/submodules` } },
+    expect: { kind: "submodule", root: "submodules" },
+  },
+  {
+    id: "R44", why: "a directory named submodules holding constitution/ is not a legacy binder; walk goes on to the anchor", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/submodules/constitution`); writeTriad(`${B}/x/submodules/constitution`); repo(`${B}/x`); mk(`${B}/x/submodules/q`); return { cwd: `${B}/x/submodules/q` } },
+    expect: { kind: "submodule", root: "x" },
+  },
+  // --- rows adopted from surviving own mutants of round 1 (P1, P2, P7, P8, P9, P10, P12) ---
+  {
+    id: "R45", why: "a registered path that is only a string PREFIX of the binding path does not own it (mutant P1)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = const\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R46", why: "registration is case-sensitive: path = Constitution does not own constitution/ (mutant P2)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = Constitution\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R47", why: "a quoted path with an escaped quote is decoded before matching (mutant P7)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, 'a"b/constitution', "ab"); writeTriad(`${B}/a"b/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = "a\\"b/constitution"\n\turl = x\n' }]); mk(`${B}/a"b/src`); return { cwd: `${B}/a"b/src` } },
+    expect: { kind: "legacy", root: 'a"b' },
+  },
+  {
+    id: "R48", why: "a GIT_CEILING_DIRECTORIES entry with a trailing / still applies (mutant P8)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`); mk(`${B}/a/b`); return { cwd: `${B}/a/b`, env: { GIT_CEILING_DIRECTORIES: `${B}/` } } },
+    expect: { kind: "missing", root: "a/b" },
+  },
+  {
+    id: "R49", why: "a section named [submodulefoo] is not a submodule section (mutant P9)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); register(B, [{ raw: '[submodulefoo]\n\tpath = constitution\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R50", why: "no git anchor: a nested clone with its own .git is not owned (mutant P10)", oracle: "git",
+    build: (B) => { repo(`${B}/constitution`); writeTriad(`${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R51", why: "only the key path counts, not a key that ends in path such as xpath (mutant P12)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); register(B, [{ raw: '[submodule "c"]\n\txpath = constitution\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
   },
   {
     id: "R31", why: ".gitmodules with a quoted path value", oracle: "git",

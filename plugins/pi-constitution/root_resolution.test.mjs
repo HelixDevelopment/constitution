@@ -131,8 +131,8 @@ function oracleOwned(binding, G) {
   return oracleRegistered(G, path.relative(G, binding))
 }
 function oracleOwnedKind(P, G) {
-  if (path.basename(P) === "submodules") return null
   for (const [rel, kind] of [["submodules/constitution", "submodule"], ["constitution", "legacy"]]) {
+    if (kind === "legacy" && path.basename(P) === "submodules") continue
     const b = path.join(P, rel)
     if (hasTriad(b) && oracleOwned(b, G)) return kind
   }
@@ -250,7 +250,12 @@ await record("O1/out-of-scope: non-string, relative and Symbol cwd return withou
     assert.equal(await findDetectRoot(v, io), v)
     assert.equal((await detectConstitution(v, io)).state, "missing")
   }
-  return "10 non-string kinds + 3 non-absolute strings"
+  // Non-strings whose [0] IS "/" (own mutant C14 survived without these): the typeof guard, not
+  // the leading-slash check, must reject them; findDetectRoot returns them unchanged, never walks.
+  for (const v of [["/"], { 0: "/", length: 1 }, new String("/")]) {
+    assert.equal(await findDetectRoot(v, io), v, "non-string with [0] === '/' must be returned unchanged")
+  }
+  return "10 non-string kinds + 3 non-absolute strings + 3 non-strings indexing as '/'"
 })
 
 await record("O2/out-of-scope: an unnormalised absolute cwd is normalised lexically before the walk", async () => {
