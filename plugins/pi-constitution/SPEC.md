@@ -291,7 +291,7 @@ independent oracle (git itself) and against the shipped predicate.
 | Kind | Members |
 | --- | --- |
 | In scope | `ctx.cwd` as Pi 1.8.0 produces it: an absolute, normalised, existing directory (the physical `process.cwd()`, or a resumed session's header path after `path.resolve`); any real filesystem layout under that path's ancestors; a `.git` entry (directory or file); the `.gitmodules` file of the anchor repository; the environment variable `GIT_CEILING_DIRECTORIES` |
-| Out of scope (one defensive guard, no class table) | a non-string cwd, a relative cwd, an unnormalised spelling (`..`, `//`, trailing `/`), Windows paths, `$HOME` of any kind (HOME is not an input), a filesystem that changes during the call, `include` directives in `.gitmodules`, symlinked entries of `GIT_CEILING_DIRECTORIES` (compared lexically, git compares them after resolving symlinks) |
+| Out of scope (one defensive guard, no class table) | a non-string cwd, a relative cwd, an unnormalised spelling (`..`, `//`, trailing `/`), Windows paths, `$HOME` of any kind (HOME is not an input), a filesystem that changes during the call, `include` directives in `.gitmodules`, symlinked entries of `GIT_CEILING_DIRECTORIES` (compared lexically, git compares them after resolving symlinks), a cwd spelled through a symlink (Pi passes the physical cwd; a symlinked spelling is used lexically, which can only give a false `missing`), a `.gitmodules` `path` value with `./` or other non-canonical segments (compared exactly with the binding path, which can only give a false `missing`) |
 | Safety property | the walk never adopts a binding the anchor repository does not own, and a binding at the resolved root counts only when it is owned. A false bound is worse than a false `missing` |
 
 #### 5.3.2 Ground truth: Pi 1.8.0 (read-only source facts)
@@ -327,6 +327,14 @@ Paths are relative to `node_modules/@earendil-works/pi-coding-agent/dist/` of Pi
 
 Known limit: a vendored `constitution/` copy that is not really a binding (for
 example a documentation snapshot) inside a repository still counts as owned.
+
+Known limit (pre-existing, not introduced by 1.1.0): the `self` check's git probe
+(`git -C <root> rev-parse --show-toplevel`, run through `pi.exec`) inherits the
+session's environment, so an exported `GIT_DIR` or `GIT_WORK_TREE` can change its
+answer. Root resolution itself never runs git. When the probe disagrees, the
+`.git`-entry fallback still marks a root holding a `.git` entry as a git root.
+Whether a Pi session ever exports these variables is UNCONFIRMED; scrubbing them in
+the probe is an owed follow-up.
 
 ---
 
