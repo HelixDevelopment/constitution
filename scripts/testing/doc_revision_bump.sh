@@ -136,6 +136,23 @@ WINDOW="${DOC_REVISION_BUMP_WINDOW:-5}"
 # starts BELOW a leading YAML frontmatter block (see the fm_end scan in the bump function).
 HEADER_WINDOW=40
 
+# >>> PI_FM_AWK
+# The frontmatter boundary, in awk because this tool has no Python dependency. It is the rule
+# implemented once for the Python tools in scripts/testing/pi_frontmatter.py (pi 1.8.0's
+# extractFrontmatter): one leading BOM stripped; the file has frontmatter when its first line
+# STARTS WITH `---`; it closes at the first later line that STARTS WITH `---`; no closer means
+# no frontmatter. Prints the 1-based closing line number, or 0. awk splits on `\n` only, as pi
+# does; a `\r\n` line still starts with `---`. A file using bare `\r` line ends is one line to
+# awk, so no frontmatter is seen and no header row can match: the bump refuses it (fail
+# closed) instead of writing. tests/testing/test_backfill_frontmatter.sh (F30) runs this block
+# over the same seeded corpus as the Python module and pi's own parser.
+PI_FM_AWK='
+    NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---/) exit }
+    NR > 1 && /^---/ { print NR; found = 1; exit }
+    END { if (!found) print 0 }
+'
+# <<< PI_FM_AWK
+
 say()   { [ "$QUIET" -eq 1 ] || printf 'doc_revision_bump: %s\n' "$*"; }
 shout() { printf 'doc_revision_bump: %s\n' "$*" >&2; }
 
@@ -316,15 +333,11 @@ bump_one() {
     # A table row is matched only when it has exactly two pipes, so a wider table whose first
     # cell happens to read "Revision" is not mistaken for the header row.
     # The window is counted from the first BODY line: a document that opens with YAML frontmatter
-    # (pi's rule: starts with `---`, closes at the first later line starting with `---`, one BOM
-    # stripped) has its header below it, and an absolute window would never reach a header under a
-    # long frontmatter. Frontmatter lines are never header lines.
+    # (boundary: the PI_FM_AWK block at the top of this file) has its header below it, and an
+    # absolute window would never reach a header under a long frontmatter. Frontmatter lines are
+    # never header lines.
     local fm_end
-    fm_end="$(awk '
-        NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---/) exit }
-        NR > 1 && /^---/ { print NR; found = 1; exit }
-        END { if (!found) print 0 }
-    ' "$target" 2>/dev/null)" || fm_end=0
+    fm_end="$(awk "$PI_FM_AWK" "$target" 2>/dev/null)" || fm_end=0
     case "${fm_end:-x}" in ''|*[!0-9]*) fm_end=0 ;; esac
     local scan
     scan="$(awk -v win="$HEADER_WINDOW" -v off="$fm_end" '

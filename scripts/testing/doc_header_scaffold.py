@@ -148,8 +148,10 @@
 #
 # Dependencies
 #   python3 >= 3.11 (stdlib only: argparse, datetime — `datetime.UTC`, os, re, sys, tempfile,
-#   shutil). Measured present on this host 2026-12-04 (CPython 3.14.4). No third-party import,
-#   so it runs on any governed consumer with a modern CPython.
+#   shutil, importlib). Measured present on this host 2026-12-04 (CPython 3.14.4). No
+#   third-party import, so it runs on any governed consumer with a modern CPython.
+#   scripts/testing/pi_frontmatter.py beside this file (the shared frontmatter rule, loaded by
+#   path so it also works under `python3 -I`); missing => exit 2, no fallback copy.
 #
 # Cross-references
 #   docs/scripts/doc_header_scaffold.md   (external user guide, §11.4.18)
@@ -164,11 +166,34 @@
 
 import argparse
 import datetime as _dt
+import importlib.util
 import os
 import re
 import shutil
 import sys
 import tempfile
+
+
+def _load_shared_rule():
+    """Load pi_frontmatter.py from this script's own directory, or stop (exit 2).
+
+    The frontmatter boundary is implemented ONCE there and shared with
+    backfill_md_metadata.py. A private copy here drifted from it in review round 2 of the
+    2026-12-08 fix (an exact `---` closer, no BOM strip) and no test noticed; loading the
+    single implementation removes that class of defect.
+    """
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
+    try:
+        spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except (OSError, ImportError, AttributeError) as exc:
+        sys.stderr.write(f"ERROR: shared frontmatter rule not loadable: {path}: {exc}\n")
+        sys.exit(2)
+    return mod
+
+
+_pf = _load_shared_rule()
 
 # --- the canon's scope, restated as data ----------------------------------------------------
 # §11.4.44 OUT scope, "standard metadata" + the two every-layer agent files. Rendered HTML/PDF
@@ -238,41 +263,29 @@ DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # The header is read from the head of the document, never from a `**Revision:**` line quoted in
 # the body of a long report. 40 lines is the window `doc_revision_bump.sh` uses and documents
 # (measured there: the first Revision line is at line 6 at worst across 277 documents).
-HEADER_WINDOW = 40
+HEADER_WINDOW = _pf.HEADER_WINDOW
+
+# The frontmatter boundary is pi 1.8.0's extractFrontmatter rule, implemented once in
+# pi_frontmatter.py. Frontmatter lines are never H1 or header lines: a YAML `# comment` must
+# not be taken as the H1 (the header would land INSIDE the frontmatter and break the loader).
+_fm_end = _pf.frontmatter_end
 
 
-def _fm_end(lines):
-    """Index of the closing line of a leading YAML frontmatter block, or 0.
-
-    pi 1.8.0's extractFrontmatter rule (same as backfill_md_metadata.frontmatter_end,
-    which is the documented copy): one BOM stripped, opens when the text STARTS WITH
-    `---`, closes at the first later line that STARTS WITH `---`; unterminated = none.
-    Frontmatter lines are never H1 or header lines: a YAML `# comment` must not be taken
-    as the H1 (the header would land INSIDE the frontmatter and break the loader).
-    """
-    if not lines:
-        return 0
-    first = lines[0][1:] if lines[0].startswith("\ufeff") else lines[0]
-    if not first.startswith("---"):
-        return 0
-    for i in range(1, len(lines)):
-        if lines[i].startswith("---"):
-            return i
-    return 0
+def _lines(text):
+    """Lines split on `\\n` only, ends kept (pi's line model; see pi_frontmatter.py)."""
+    return _pf.split_lines(text)
 
 
 def _head(text):
     """The header window: HEADER_WINDOW lines BELOW any frontmatter."""
-    lines = text.splitlines()
-    fm_end = _fm_end(lines)
-    start = fm_end + 1 if fm_end else 0
-    return "\n".join(lines[start:start + HEADER_WINDOW])
+    lines = _lines(text)
+    start, end = _pf.header_window(lines, HEADER_WINDOW)
+    return "".join(lines[start:end])
 
 
 def _has_h1(text):
-    lines = text.splitlines()
-    fm_end = _fm_end(lines)
-    return any(H1.match(line) for i, line in enumerate(lines) if not (fm_end and i <= fm_end))
+    lines = _lines(text)
+    return any(H1.match(line) for line in lines[_pf.body_start(lines):])
 
 
 def load_exemptions(path):
@@ -398,10 +411,10 @@ def to_utc_z(token):
 
 def insert_header(doc, timestamp):
     """Return new text with a header block under the H1. Caller guarantees an H1 exists."""
-    lines = doc.text.splitlines(keepends=True)
-    fm_end = _fm_end(lines)
+    lines = _lines(doc.text)
+    start = _pf.body_start(lines)
     for i, line in enumerate(lines):
-        if fm_end and i <= fm_end:
+        if start and i < start:
             continue
         if H1.match(line):
             block = ["\n", "**Revision:** 1\n", f"**Last modified:** {timestamp}\n"]

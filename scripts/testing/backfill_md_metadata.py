@@ -64,16 +64,18 @@
 #   document still in the repository and still referenced is active. A document
 #   whose head already carries `**Status:** <value>` keeps that value.
 #
-#   DECISION — YAML FRONTMATTER IS NOT BODY (fix of 2026-12-08, round 2). The
-#   boundary is EXACTLY pi 1.8.0's extractFrontmatter: one BOM stripped, the text
-#   opens when it STARTS WITH `---` (so `----` / `--- x` open), it closes at the
-#   first later line that STARTS WITH `---` (prefix match: `--- # end`, `----`), and
-#   an UNTERMINATED opener is not frontmatter. Its lines are masked like fenced
-#   code: no H1, table, ToC or heading is detected inside. The header window
-#   (HEADER_WINDOW) is counted from the first body line, not from line 0, so a long
-#   frontmatter cannot push the table out of view (duplicate table / row). A table
-#   or ToC already INSIDE frontmatter is reported as `skip-corrupt-frontmatter` and
-#   never stacked on. Defect repaired: a YAML `# comment` was taken as the H1 and
+#   DECISION — YAML FRONTMATTER IS NOT BODY (fix of 2026-12-08, rounds 1-3). The
+#   boundary is pi 1.8.0's extractFrontmatter rule, implemented ONCE in
+#   `pi_frontmatter.py` beside this script and loaded from there (the scaffold loads
+#   the same file; there is no copy to drift). The text is split into lines on `\n`
+#   only, as pi does: `str.splitlines()` also splits on U+2028, NEL, form feed and
+#   others, which made a `--- ` after such a character look like a closer (review
+#   round 2, S4). Frontmatter lines are masked like fenced code: no H1, table, ToC
+#   or heading is detected inside. The header window (HEADER_WINDOW) is counted from
+#   the first body line, so a long frontmatter cannot push the table out of view
+#   (duplicate table / row). A table or ToC already INSIDE frontmatter is not stacked
+#   on: the file is left alone, its path is printed as `SKIP-CORRUPT-FRONTMATTER`
+#   and the run exits 3. Defect repaired: a YAML `# comment` was taken as the H1 and
 #   the table + ToC were inserted inside the frontmatter, which broke 7 skills for
 #   pi (commit 318e1ec5). Test: tests/testing/test_backfill_frontmatter.sh.
 #
@@ -117,16 +119,20 @@
 #   the excluded set below; and `git log` for each in-scope file's dates.
 #
 # Outputs
-#   stdout: one line per file with its action, then a summary block. Exit 0 when
-#   the run completed (whether or not there was work), 2 on a configuration/
-#   environment error (not a git repository, unreadable root).
+#   stdout: one line per file with its action, then a summary block, plus one
+#   `SKIP-CORRUPT-FRONTMATTER <path> (<reason>)` line per file left alone because a
+#   metadata table or ToC already sits inside its frontmatter (printed even with
+#   --quiet). Exit 0 when the run completed with no such file, 3 when it completed
+#   but skipped at least one corrupt-frontmatter file (the listed files need a human),
+#   2 on a configuration/environment error (not a git repository, unreadable root,
+#   pi_frontmatter.py missing beside this script).
 #
 # Side-effects
 #   With `--apply` only: rewrites in-scope `*.md` files in place. Never touches
 #   git state, never commits, never stages.
 #
 # Dependencies
-#   python3 (stdlib only), git.
+#   python3 (stdlib only), git, scripts/testing/pi_frontmatter.py (loaded by path).
 #
 # Cross-references
 #   §11.4.61 (the mandate), §11.4.44 (revision header — superseded FORMAT),
@@ -137,10 +143,32 @@
 
 import argparse
 import datetime
+import importlib.util
 import os
 import re
 import subprocess
 import sys
+
+
+def _load_shared_rule():
+    """Load pi_frontmatter.py from this script's own directory, or stop (exit 2).
+
+    Loaded by path, not by sys.path, so it works under `python3 -I` and never picks
+    up another file of the same name. A missing rule is a configuration error: there
+    is no fallback copy, because a fallback copy is exactly what drifted before.
+    """
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "pi_frontmatter.py")
+    try:
+        spec = importlib.util.spec_from_file_location("pi_frontmatter", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except (OSError, ImportError, AttributeError) as exc:
+        sys.stderr.write(f"ERROR: shared frontmatter rule not loadable: {path}: {exc}\n")
+        sys.exit(2)
+    return mod
+
+
+_pf = _load_shared_rule()
 
 TABLE_HEADER = "| Field | Value |\n|---|---|\n"
 MANDATORY_ROWS = ("Revision", "Created", "Last modified", "Status")
@@ -160,7 +188,7 @@ EXCLUDE_PATTERNS = (
 )
 EXCLUDE_RE = re.compile("|".join(EXCLUDE_PATTERNS))
 
-HEADER_WINDOW = 40  # matches doc_revision_bump.sh's window
+HEADER_WINDOW = _pf.HEADER_WINDOW  # 40, the same window doc_revision_bump.sh uses
 
 BOLD_REV = re.compile(r"^\*\*Revision:\*\*\s*(\S.*?)\s*$")
 BOLD_LAST = re.compile(r"^\*\*Last modified:\*\*\s*(\S.*?)\s*$")
@@ -254,28 +282,24 @@ def slug(text):
     return s
 
 
+def read_lines(text):
+    """The document's lines, split on `\\n` only (pi's line model, see pi_frontmatter.py).
+
+    `text` is read with universal newlines, which already turns `\\r\\n` and bare `\\r`
+    into `\\n` the way pi does.
+    """
+    return _pf.split_lines(text)
+
+
 def frontmatter_end(lines):
     """Index of the closing line of a leading YAML frontmatter block, or 0.
 
-    EXACTLY pi 1.8.0's extractFrontmatter rule, line-wise (verified against its
-    source, dist/utils/frontmatter.js): strip one leading BOM; the text has
-    frontmatter when it STARTS WITH `---` (so `----` or `--- x` open it); the block
-    closes at the first later line that STARTS WITH `---` (`indexOf("\\n---", 3)`,
-    a prefix match: `--- # end` and `----` close it too). No closing line = not
-    frontmatter, return 0. Newlines are already normalised by the universal-newline
-    read in process(). A different rule here re-creates the defect this fixes: a YAML
-    `# comment` taken as the H1 and the table inserted INSIDE pi's frontmatter
-    (commit 318e1ec5 broke 7 skills that way). Test: test_backfill_frontmatter.sh.
+    The shared rule in pi_frontmatter.py (pi 1.8.0's extractFrontmatter). A different
+    rule here re-creates the defect this fixes: a YAML `# comment` taken as the H1 and
+    the table inserted INSIDE pi's frontmatter (commit 318e1ec5 broke 7 skills that
+    way). Test: tests/testing/test_backfill_frontmatter.sh.
     """
-    if not lines:
-        return 0
-    first = lines[0][1:] if lines[0].startswith("\ufeff") else lines[0]
-    if not first.startswith("---"):
-        return 0
-    for i in range(1, len(lines)):
-        if lines[i].startswith("---"):
-            return i
-    return 0
+    return _pf.frontmatter_end(lines)
 
 
 def header_limit(lines):
@@ -285,25 +309,26 @@ def header_limit(lines):
     frontmatter an absolute window of 40 never sees the table under the body H1, so
     the next run inserted a second table or a duplicate row.
     """
-    fm_end = frontmatter_end(lines)
-    start = fm_end + 1 if fm_end else 0
-    return min(len(lines), start + HEADER_WINDOW)
+    return _pf.header_window(lines, HEADER_WINDOW)[1]
 
 
 def corrupt_frontmatter(lines):
-    """True when a §11.4.61 table or ToC already sits INSIDE the frontmatter.
+    """A reason string when a §11.4.61 table or ToC already sits INSIDE the frontmatter.
 
     That is the damage state of commit 318e1ec5. Stacking a second table under the
-    body H1 would hide it, so such a file is reported and left alone.
+    body H1 would hide it, so such a file is reported by path and left alone. None
+    when the frontmatter (or its absence) is clean.
     """
     fm_end = frontmatter_end(lines)
     if not fm_end:
-        return False
-    for line in lines[1:fm_end]:
+        return None
+    for idx, line in enumerate(lines[1:fm_end], start=1):
         text = line.strip()
-        if text == "| Field | Value |" or text.lower() == TOC_HEADING.lower():
-            return True
-    return False
+        if text == "| Field | Value |":
+            return f"metadata table inside frontmatter, line {idx + 1}"
+        if text.lower() == TOC_HEADING.lower():
+            return f"table of contents inside frontmatter, line {idx + 1}"
+    return None
 
 
 def fenced_mask(lines):
@@ -578,10 +603,11 @@ def process(root, rel, dates):
     except (OSError, UnicodeDecodeError) as exc:
         return "skip-unreadable", None, str(exc)
 
-    lines = text.splitlines(keepends=True)
+    lines = read_lines(text)
 
-    if corrupt_frontmatter(lines):
-        return "skip-corrupt-frontmatter", None, ""
+    reason = corrupt_frontmatter(lines)
+    if reason:
+        return "skip-corrupt-frontmatter", None, reason
 
     h1_idx, _ = find_h1(lines)
     if h1_idx is None:
@@ -812,9 +838,13 @@ def main(argv):
     counts = {}
     skipped_by_dir = {}
     changed = 0
+    corrupt = 0
     for rel in files:
-        action, new_text, _detail = process(root, rel, dates)
+        action, new_text, detail = process(root, rel, dates)
         counts[action] = counts.get(action, 0) + 1
+        if action == "skip-corrupt-frontmatter":
+            corrupt += 1
+            print(f"SKIP-CORRUPT-FRONTMATTER {rel} ({detail})")
         if action == "skip-no-h1":
             top = rel.split("/")[0] if "/" in rel else "(root)"
             skipped_by_dir[top] = skipped_by_dir.get(top, 0) + 1
@@ -846,7 +876,9 @@ def main(argv):
         for name, n in sorted(skipped_by_dir.items(), key=lambda kv: -kv[1])[:10]:
             print(f"  {name:<18} {n}")
     print(f"files changed:         {changed}")
-    return 0
+    if corrupt:
+        print(f"corrupt frontmatter:   {corrupt} file(s) left alone, listed above (exit 3)")
+    return 3 if corrupt else 0
 
 
 if __name__ == "__main__":
