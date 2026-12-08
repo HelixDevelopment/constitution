@@ -71,6 +71,14 @@ const MUTATIONS = [
   ["P10 no anchor: a nested clone is owned", [["  if (anchor === null) return false\n", "  if (anchor === null) return true\n"]]],
   ["P11 binding walk skips the cwd itself", [["  for (let p = origin; ; p = detectParent(p)) {\n    if ((await detectOwnedBindingKind", "  for (let p = detectParent(origin); ; p = detectParent(p)) {\n    if ((await detectOwnedBindingKind"]]],
   ["P12 key match accepts any key ending in path (e.g. 'xpath')", [["/^path\\s*=\\s*(.*)$/i", "/^\\w*path\\s*=\\s*(.*)$/i"]]],
+  // --- reviewer mutants of review r1 that survived (adopted verbatim; killing rows R52..R58) ---
+  ["Q2 registered by suffix (endsWith)", [["  return detectGitmodulesPaths(text).includes(rel)\n", "  return detectGitmodulesPaths(text).some((x) => x !== \"\" && rel.endsWith(x))\n"]]],
+  ["Q3 section header does not reset inSubmodule", [["      inSubmodule = /^\\[\\s*submodule(\\s|\\])/i.test(line)\n", "      inSubmodule = inSubmodule || /^\\[\\s*submodule(\\s|\\])/i.test(line)\n"]]],
+  ["Q4 unquoted value: only # starts a comment", [['v.replace(/[#;].*$/, "")', 'v.replace(/#.*$/, "")']]],
+  ["Q11 self veto uses ownedKind not raw triads", [["const bindsElsewhere = submoduleTriad || legacyTriad", "const bindsElsewhere = ownedKind !== null"]]],
+  ["Q13b .git of a binding probed as ${binding}/.git/ (a .git FILE reads as absent: unregistered checkout adopted)", [["if (!(await io.pathExists(`${binding}/.git`))) return true", "if (!(await io.pathExists(`${binding}/.git/`))) return true"]]],
+  ["Q14 trailing-slash strip removes one / only", [['paths.push(v.replace(/\\/+$/, ""))', 'paths.push(v.replace(/\\/$/, ""))']]],
+  ["Q19 ceiling exempted when it is the cwd's immediate parent", [["if (d !== origin && ceilings.includes(d)) return null", "if (d !== origin && ceilings.includes(d) && d !== detectParent(origin)) return null"]]],
 ]
 
 // Retired mutants: their edit target was removed by the ownership-anchored rewrite (SPEC 5.3);
@@ -93,6 +101,8 @@ const EQUIVALENT = {
   "drop the CRLF strip in the .gitmodules parser": "String.prototype.trim() already removes a trailing CR",
   "drop the anchor-prefix check in detectOwned": "every probed binding lies under the anchor: the walk stops at the anchor and the root is the anchor or below it",
   "drop the comment-line skip in the .gitmodules parser": "a line starting with # or ; can never match /^path\\s*=/",
+  "reviewer Q13 as written (`!pathExists(b/.git) && !pathExists(b/.git/)`)": "lstat of b/.git/ succeeds only when b/.git exists (as a directory), so the second test can never change the result; the intended defect (probe via b/.git/ alone) is run as Q13b and killed by R52 (and R34..R36)",
+  "reviewer Q6/Q8/Q16 (anchor '/' prefix, root never probed, detectParent of a top-level path)": "differ only for a .git entry at the filesystem root, which no sandboxed row can create (reviewer classification, not re-measured here)",
 }
 
 function runOne(testPath, srcPath) {

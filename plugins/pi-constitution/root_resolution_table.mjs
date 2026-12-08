@@ -256,6 +256,42 @@ export const ROWS = [
     build: (B) => { repo(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); register(B, [{ raw: '[submodule "c"]\n\txpath = constitution\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
     expect: { kind: "missing", root: "." },
   },
+  // --- rows adopted from the surviving reviewer mutants of review r1 (Q13, Q2, Q11, Q19, Q3, Q4, Q14) ---
+  {
+    id: "R52", why: "an UNREGISTERED submodule-style checkout (its .git is a FILE) is not owned (reviewer mutant Q13)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R53", why: "a registered path that is only a string SUFFIX of the binding path does not own it (reviewer mutant Q2)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/submodules/constitution`); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = constitution\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R54", why: "a canon-like root holding an UNOWNED constitution/ clone is not self: the self veto reads the raw triad, not ownership (reviewer mutant Q11)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(B); repo(`${B}/constitution`); writeTriad(`${B}/constitution`); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R55", why: "a ceiling that is the cwd's immediate parent ends the search even with an anchor above it (reviewer mutant Q19)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); register(B, ["submodules/constitution"]); mk(`${B}/src/a`); return { cwd: `${B}/src/a`, env: { GIT_CEILING_DIRECTORIES: `${B}/src` } } },
+    expect: { kind: "missing", root: "src/a" },
+  },
+  {
+    id: "R56", why: "a path key in a non-submodule section AFTER a submodule section does not register (reviewer mutant Q3)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/submodules/constitution`); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "a"]\n\tpath = a\n\turl = x\n[foo]\n\tpath = submodules/constitution\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "R57", why: "a ; inline comment ends an unquoted path value (reviewer mutant Q4)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = submodules/constitution;note\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "submodule", root: "." },
+  },
+  {
+    id: "R58", why: "every trailing / of a registered path is dropped, not only one (reviewer mutant Q14)", oracle: "git",
+    build: (B) => { repo(B); checkout(B, "submodules/constitution"); writeTriad(`${B}/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = submodules/constitution//\n\turl = x\n' }]); mk(`${B}/src`); return { cwd: `${B}/src` } },
+    expect: { kind: "submodule", root: "." },
+  },
   {
     id: "R31", why: ".gitmodules with a quoted path value", oracle: "git",
     build: (B) => { repo(B); checkout(B, "svc/submodules/constitution"); writeTriad(`${B}/svc/submodules/constitution`); register(B, [{ raw: '[submodule "c"]\n\tpath = "svc/submodules/constitution"\n\turl = x\n' }]); mk(`${B}/svc/src`); return { cwd: `${B}/svc/src` } },
