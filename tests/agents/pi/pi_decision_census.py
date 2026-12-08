@@ -13,6 +13,9 @@ A member is a line that decides a verdict input from something other than pi's o
   no-extensions       a pi loader run with noExtensions: true (extension-contributed resources missed)
   in-memory-auth      AuthStorage.inMemory(): pi's real credential presence is not consulted
   stderr-load-text    an extension load decided from stderr text, not pi's load result
+  second-trust-source a project-trust decision computed outside pi's startup evaluation (helpers/pi_startup.mjs), or one
+                      computed without the extension set (extensionsResult: undefined skips extension project_trust
+                      handlers); every verdict must read the ONE trust pi's startup resolved (review pi2 r1 finding RC8)
 A line carrying the word MIRROR (a documented mirror of a non-exported pi branch) is reported as documented, not counted.
 Control needles (§11.4.273): every marker is run against a built-in positive sample that MUST match, look-alike carriers
 (pathlib .resolve(), prose) that MUST NOT match, and a fabricated
@@ -27,7 +30,10 @@ MARKERS = {
     "no-extensions": re.compile(r"noExtensions\s*:\s*true"),
     "in-memory-auth": re.compile(r"AuthStorage\.inMemory\("),
     "stderr-load-text": re.compile(r"re\.search\([^)]*Failed to load"),
+    "second-trust-source": re.compile(r"resolveProjectTrusted\s*\(|extensionsResult\s*:\s*undefined"),
 }
+# a marker that is legal in exactly one file (the one startup evaluation): counted everywhere else
+ONLY_IN = {"second-trust-source": "helpers/pi_startup.mjs"}
 POSITIVE = {  # one sample per marker that the regex must match (control needle)
     "configured-default": "const p = sm.getDefaultModel();",
     "resolved-not-loaded": "const r = await pm.resolve();",
@@ -35,11 +41,13 @@ POSITIVE = {  # one sample per marker that the regex must match (control needle)
     "no-extensions": "noExtensions: true,",
     "in-memory-auth": "credentials: AuthStorage.inMemory(),",
     "stderr-load-text": 're.search(r"Failed to load|error", r["err"])',
+    "second-trust-source": "const t = await resolveProjectTrusted({ cwd, extensionsResult: undefined });",
 }
 NEGATIVE = {  # carriers that look alike and MUST NOT match (a census that counts them is a carrier-matching instrument)
     "resolved-not-loaded": "out = pathlib.Path(a.out).resolve()",
     "configured-default": "# the configured default (settings defaultModel) is reported only",
     "stderr-load-text": 'print("Failed to load")',
+    "second-trust-source": "const { resolveProjectTrusted } = await import(d + \"/core/project-trust.js\");",
 }
 FABRICATED = re.compile(r"__pi_census_fabricated_marker_9f3c__")
 
@@ -56,7 +64,7 @@ def scan(root):
             if FABRICATED.search(line):
                 fabricated_hits += 1
             for name, rx in MARKERS.items():
-                if rx.search(line):
+                if rx.search(line) and str(f.relative_to(root)) != ONLY_IN.get(name):
                     row = {"marker": name, "where": "%s:%d" % (f.relative_to(root), i), "text": line.strip()[:140]}
                     (documented if "MIRROR" in line else members).append(row)
     return files, members, documented, lines_seen, fabricated_hits

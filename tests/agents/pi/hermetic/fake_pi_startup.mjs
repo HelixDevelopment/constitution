@@ -16,12 +16,13 @@ const base = { mode: "print", trusted: true, trust_resolved_via: "pre-value", de
   builtins: W.builtins ?? ["mcp"], extensions_loaded: [], extension_errors: [], skills: 0, skill_diagnostics: [],
   model: { configured: null, via: "findInitialModel:fallback", provider: null, id: null, baseUrl: null, api: null, has_configured_auth: false, enabled_models: [] },
   scope_diagnostics: [], services_diagnostics: [], mcp_enabled_flag: "mcp_flag" in W ? W.mcp_flag : true };
-if (W.real_agent && realpathSync(agentDir) === realpathSync(W.real_agent) && W.real) {
+const rp = (x) => { try { return realpathSync(x); } catch { return x; } };  // an agent dir that does not exist is still compared
+if (W.real_agent && rp(agentDir) === rp(W.real_agent) && W.real) {
   const o = { ...base, ...W.real, model: { ...base.model, ...(W.real.model ?? {}) } };
   console.log(JSON.stringify(o)); process.exit(0);
 }
 const S = rj(join(agentDir, "settings.json"), {}), T = rj(join(agentDir, "trust.json"), {}), M = rj(join(agentDir, "models.json"), { providers: {} });
-const cr = realpathSync(cwd);
+const cr = rp(cwd);
 const hasTR = existsSync(join(cwd, ".pi/skills")) || existsSync(join(cwd, ".pi/mcp.json"));
 const trusted = cr in T ? T[cr] === true : S.defaultProjectTrust === "always" ? true : S.defaultProjectTrust === "never" ? false : !hasTR;
 const diags = []; let nskills = 0;

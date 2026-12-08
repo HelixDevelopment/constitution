@@ -1,3 +1,11 @@
+// STATUS: PROVISIONAL (§11.4.290). This helper has never been executed against the real pi: the hermetic suite runs a
+// test double (hermetic/fake_pi_startup.mjs) in its place, and pi exists on this host only under ~/.pi, which the harness
+// author may not touch. The round-5 closures that rest on it (C: startup model, D: loaded not resolved, F: the MCP flag)
+// are PROVISIONAL until an operator-approved live window runs it and its needles pass. Known differences from pi's
+// main.js, carried as open items, not fixed here: (1) MIRROR 2 below matches the saved default in scope by provider + id,
+// while pi's modelsAreEqual also compares the model type; (2) main.js runMigrations(cwd) is not modelled, so a pending
+// migration can change what the real pi starts with.
+//
 // pi 1.8.0's OWN startup path, evaluated once, read-only, print mode, no model call, no session.
 // It replaces the per-decision helpers (resolve / default / skill_diag): every verdict that depends on what pi does at
 // startup reads the SAME object that pi's own startup code builds.
