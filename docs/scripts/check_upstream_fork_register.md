@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:00:00Z |
+| Last modified | 2026-12-08T22:37:00Z |
 | Status | active |
 
 ## Table of contents
@@ -15,6 +15,7 @@
 - [What is checked](#what-is-checked)
 - [Exit codes](#exit-codes)
 - [Edge cases and limits](#edge-cases-and-limits)
+- [Changed claims (revision 6)](#changed-claims-revision-6)
 - [Changed claims (revision 5)](#changed-claims-revision-5)
 - [Related files](#related-files)
 
@@ -36,7 +37,7 @@ script carries no copy of the clause (F) vocabularies or row-field list.
   coreutils, or uutils coreutils as on the host where the evidence was recorded).
 - The register, its citation manifest (`docs/third_party/upstream_fork_register.sha256`), the data files
   under `docs/third_party/` (`candidates.tsv`, `external_names.tsv`, `id_mapping.tsv`,
-  `codegraph_patches.tsv`, `sources.tsv`), the item database `docs/workable_items.db` and a
+  `codegraph_patches.tsv`, `sources.tsv`, `tp_mentions.tsv`), the item database `docs/workable_items.db` and a
   `Constitution.md`. Until §11.4.305 lands on `main` the anchor part is BLIND; pass `--anchor` with a
   copy that has it to check that part too.
 - Network access to github.com for the upstream probes, or `--offline`.
@@ -76,23 +77,42 @@ the current directory).
    whose keys are a closed ordered list, each once. A `|` outside a code span, and `<` or `\` anywhere,
    fail outside the eight marker lines. Only inline links `[text](target)` are allowed; the target is a
    `#heading` of the register, a relative path to a tracked file, or a declared https URL.
-5. TP tokens and item ids: a word starting with a `T`, `P` and a digit-like character (spacing,
-   punctuation, a lower-case form, the letters O, I, l or `|` included) must be exactly `TP-<digits>`
-   naming a row of `candidates.tsv`. Every other `ABC-123` token must be an item of the database or an
-   old id of `id_mapping.tsv`. A lower-case token whose upper-case form starts with one of those prefixes
-   (`tp-01`, `con-424242`) fails.
-6. Prose words (default deny): outside code spans and the generated blocks, `&` and `@` fail, and every
-   word must fully match a closed grammar: a plain or hyphenated word or a version (`round-1`, `v1.6.7`,
-   `Apache-2.0`), a range `X..Y`, `#N`, `:N` or `:N-M`, `N%`, an ISO timestamp, a section number, an
-   `--option`, a heading or list marker, or a table rule. Anything else (a path, URL, host name, file
-   name, HTML character reference, symbol) fails and belongs in a code span.
+5. TP tokens and item ids: in prose, a word starting with a `T`, `P` and a digit-like character
+   (spacing, punctuation, a lower-case form, the letters O, I, l or `|` included) must be exactly
+   `TP-<digits>` naming a row of `candidates.tsv`. In a code span the same holds for an upper-case `T`
+   and `P`, and for a `t` or `p` of any case followed by `-` and a digit; code identifiers such as `tp1`,
+   `tp.x1` and `tpl.Execute` are legal there. Every other `ABC-123` token, in prose and in code spans,
+   must be an item of the database or an old id of `id_mapping.tsv`. A lower-case token with one of those
+   prefixes (`tp-01`, `con-424242`) fails in prose and in a code span, and an id look-alike of a known
+   prefix (`CON-424242a`, `CON_424242`, `CON 424242`, `tp_01`, any case) fails.
+6. Prose words (default deny): on every line outside code spans and link targets, the lines of the
+   generated blocks included, `&` and `@` fail, and every word must fully match a closed grammar: a plain
+   or hyphenated word or a version of at most three parts (`round-1`, `v1.6.7`, `Apache-2.0`,
+   `v1.6.7-rc1`), an id range `X..Y`, `#N`, `:N` or `:N-M`, `~N%`, an ISO timestamp, a clock time, a
+   section number, an `--option`, a heading or list marker, a table rule, a number with thousands commas
+   or a factor (`1,231`, `3.5x`), a fraction (`1/2`), `HTTP/<digit>`, an abbreviation of single letters
+   (`e.g.`, `i.e.`), or one of `and/or`, `Node.js`, `ASP.NET`, `C++`. Anything else (a path, URL, host
+   name, IPv4 address, file name, HTML character reference, symbol, a `~` word) fails and belongs in a
+   code span. A prose word with `.` or `/` that names a tracked file or a path segment of this repository
+   fails: cite it in a code span.
+   Free-text claims (closed grammar): an id range names two ids of one prefix, ascending, at most 200
+   apart, every one existing; a detached `:N` or `:N-M` must follow, on the same line, a citation of one
+   repository file and lie within its lines (after an upstream file it is accepted and not checked); a
+   `#N` must be quoted (not followed by a digit) in a file the register cites; a section number must
+   name a heading of the anchor file (§11.4.305 itself excepted: its absence is the anchor BLIND).
    Citations: a code span word holding `://` or a path shape (`/`, `@`, `github.com`, a dot before a
-   letter) is a citation (a span with spaces is a list of tokens) and must be a normalised repository path
-   (tracked file, tracked directory ending `/`, or a glob; a line range `1 <= a <= b <= lines`),
-   `github.com/OWNER/REPO` naming a known repository, or a name declared in
-   `docs/third_party/external_names.tsv` (kinds `github-repo`, `npm-package`, `upstream-path`, `url`,
-   `code-term`; a code-term is a printable source expression such as `process.env`, without `/`,
-   attributed to a known upstream). Every declared name must be used.
+   letter) is a citation (a span with spaces is a list of tokens). A name that is a path of this
+   repository once any `:N`, `:N-M` or `#...` part is removed is always judged as that path: a tracked
+   file, a tracked directory ending `/`, or a glob, with a line range `1 <= a <= b <= lines`, no range on a
+   directory or an input file, and no `#` part. Otherwise it must be a declared code-term, a declared
+   url, `github.com/OWNER/REPO` naming a known repository, `github.com/OWNER/REPO/<upstream-path>` for an
+   upstream-path declared for that repository (the way to cite an upstream file named like a file of this
+   repository), or a declared upstream-path or npm-package of `docs/third_party/external_names.tsv`. A
+   code-term must match an allow-list grammar (identifiers joined by dots, an optional `()`, or the
+   `tok:${hash12(entry.access)}` template form; never `/`, `:N`, `@` or `://`), must not be a tracked file
+   or a path segment of this repository, and must name a known upstream. Every declared name must be used,
+   and every npm-package, upstream-path, url and code-term must be quoted, with identifier boundaries, in
+   a file the register cites.
 7. Citation manifest: the sha256 of every cited file and line range; a missing entry, a changed hash, a
    duplicate and an unused entry fail.
 8. SHA256SUMS: every tracked SHA256SUMS between a cited file and the repository root is verified by
@@ -100,10 +120,12 @@ the current directory).
    printed). Its lines must be `<64 hex> <space or *><name>` (CRLF allowed; BSD tag lines and escaped
    names are refused); a name is mapped by realpath, so a name resolving outside its directory (a
    symlink included) fails; a cited file below a SHA256SUMS must be listed by one of them.
-9. Bindings: each row's item description holds its rendered binding line exactly once, and no other
-   line of any description names a register row: a line reading `register`, at most five non-word
-   characters, `row`, at most eight, then `T`, `P` and a digit or look-alike (case ignored), so
-   `Register-row: TP-01` and a binding line without the file name are both caught.
+9. Bindings (default deny, whatever the word order): a TP token may appear in an item description
+   only in the item of that row, which also holds its rendered binding line exactly once and names no
+   other row, or in an item listed in `docs/third_party/tp_mentions.tsv` (tracked; columns `item` and
+   `reason`; each item once, existing and not a row's item), which names existing rows as exactly
+   `TP-<digits>` and holds no binding line. Every other item naming a row fails; today the list holds
+   CON-2012, the register's delivery item.
 10. Fork TSV against clause (F) of §11.4.305, read from `--anchor`: every row-field phrase maps to one
     column and every vocabulary value is in its closed set.
 11. Upstreams (online only): every distinct GitHub repository is probed with an anonymous, read-only
@@ -135,8 +157,14 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   every SHA256SUMS can be rewritten together with its manifest line; review of the manifest diff is the
   guard.
 - An external name (a code-term included) is declared, not verified against its upstream (except
-  github-repo names online). A link fragment into another file is not checked.
-- A binding written in another word order (`Row TP-01 of the register`) is not recognised.
+  github-repo names online); that it is quoted in a cited file proves only that the name occurs there. A
+  link fragment into another file is not checked. A code span word without a path shape (`runStdio`,
+  `EOF`) is not a citation and is not checked.
+- Named limits, each pinned by a test (L1-L5b): an upstream-path's line range and a detached `:N` after
+  an upstream-path are not checked (L1, L1b); an id with an unknown lower-case prefix (`zzq-424242`)
+  passes (L2); a row number spelled out in words passes (L3). By design, a TP look-alike inside a code
+  span is refused (L4), and `e.g.` and `HTTP/2` written inside a code span are refused (L5, L5b): write
+  them in prose, where they are legal.
 - Output written by the Python interpreter itself before the script starts (for example a syntax error
   in the script) does not pass through the sink.
 - The redaction sink rewrites absolute paths by a character class; a path holding spaces is cut at the
@@ -144,6 +172,23 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   of path names.
 - The database is opened read-only (SQLite URI `mode=ro`, the path percent-encoded so `#`, `?` and `%`
   in a directory name cannot change the URI).
+
+## Changed claims (revision 6)
+
+- A code-term is no longer any printable expression: it must match the identifier allow-list, and one
+  equal to a tracked file or a path segment of this repository is refused. A citation that is a path of
+  this repository (after removing `:N`, `:N-M` or `#...`) is always judged as that path, even when the
+  same name is declared as an external name; a `#` part on such a path fails.
+- An upstream-path may now equal a file of this repository; it is cited as
+  `github.com/OWNER/REPO/<path>`, and its bare form keeps meaning the repository file.
+- The binding check is a default deny over every item description, read through
+  `docs/third_party/tp_mentions.tsv`, instead of a recogniser of one word order.
+- New checks: TP and item ids in code spans, id look-alikes, id ranges, detached `:N`, `#N`, section
+  numbers, prose words naming repository files, and the quoting of every declared npm-package,
+  upstream-path, url and code-term in a cited file.
+- New legal prose spellings: `e.g.`, `i.e.`, `and/or`, `1,231`, `Node.js`, `v1.6.7-rc1`, `12:30`,
+  `v1.6.7's`, `C++`, `3.5x`, `1/2`, `ASP.NET`, `HTTP/2`; a version has at most three parts, so an IPv4
+  address is refused; `~` is no longer stripped from a word.
 
 ## Changed claims (revision 5)
 

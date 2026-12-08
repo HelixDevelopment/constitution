@@ -18,24 +18,44 @@ Purpose
       [text](target) are allowed (no image, reference definition or reference use); a target is a
       '#heading' of the register, a relative path to a tracked file, or a declared https URL;
     * code spans: one line each, closed by a backtick run of the same length; an unmatched run FAILs;
-    * TP tokens: every 'T', optional non-alphanumerics, 'P', optional non-alphanumerics, then a digit
-      or one of O o I l | (at a word start) must be exactly TP-<two or more digits>, the id of a row of
-      candidates.tsv;
-    * item ids: every [A-Z][A-Z0-9]+-<digits> token is a TP id, an item of the database, or an old id
-      in id_mapping.tsv; a lower-case token whose upper-case form starts with one of those prefixes
-      (tp-01, con-424242) FAILs;
-    * prose words (default deny): outside code spans and the generated blocks, '&' and '@' FAIL, and
-      every word must fully match the closed prose word grammar: a plain or hyphenated word or a version
-      (round-1, v1.6.7, Apache-2.0), a range X..Y, #N, :N or :N-M, N%, an ISO timestamp, a section number
-      (section-sign form), an --option, a heading or list marker, or a table rule. Anything else (a
-      path, URL, host name, file name, character reference, symbol) FAILs and belongs in a code span;
+    * TP tokens: in prose, every 'T', optional non-alphanumerics, 'P', optional non-alphanumerics, then
+      a digit or one of O o I l | (at a word start, any case) must be exactly TP-<two or more digits>,
+      the id of a row of candidates.tsv; in a code span the same holds for an upper-case T and P, and for
+      a 't' or 'p' of any case followed by '-' and a digit, so code identifiers such as tp1, tp.x1 and
+      tpl.Execute stay legal there;
+    * item ids: every [A-Z][A-Z0-9]+-<digits> token, in prose and in code spans, is a TP id, an item of
+      the database, or an old id in id_mapping.tsv; a lower-case token whose upper-case prefix is one of
+      those prefixes (tp-01, con-424242) FAILs in prose and in a code span; an id look-alike of a known
+      prefix (CON-424242a, CON_424242, CON 424242, tp_01; any case) FAILs;
+    * prose words (default deny): on every line outside code spans and link targets, the lines of the
+      generated blocks included, '&' and '@' FAIL, and every word must fully match the closed prose word
+      grammar: a plain or hyphenated word or a version of at most three parts (round-1, v1.6.7,
+      Apache-2.0, v1.6.7-rc1), an id range X..Y, #N, :N or :N-M, ~N%, an ISO timestamp, a clock time, a
+      section number (section-sign form), an --option, a heading or list marker, a table rule, a number
+      with thousands commas or a factor (1,231, 3.5x), a fraction (1/2), HTTP/<digit>, an abbreviation of
+      single letters (e.g, i.e) or one of and/or, Node.js, ASP.NET, C++. Anything else (a path, URL, host
+      name, IPv4 address, file name, character reference, symbol, '~' word) FAILs and belongs in a code
+      span. A prose word with '.' or '/' that names a tracked file or a path segment of this repository
+      FAILs (cite it in a code span);
+    * free-text claims (closed grammar): an id range names two ids of one prefix, ascending, at most 200
+      apart, every id existing; a detached :N or :N-M names a line range 1 <= a <= b <= lines of the
+      nearest citation earlier on the same line, which must be one repository file (no citation, or any
+      other citation there, FAILs; a declared upstream file there is accepted, its lines unchecked); a #N
+      is quoted, as #N not followed by a digit, in a file the register cites; a section number names a
+      heading of the anchor file (section 11.4.305 itself excepted: its absence is the anchor BLIND);
     * citations: a code span word holding '://' or a path shape ('/', '@', 'github.com', a dot before a
-      letter) is a citation and must be exactly one of: a repository path (tracked file, tracked
-      directory ending '/', or glob; a line range 1 <= a <= b <= lines; no range on a directory or an
-      input file), github.com/OWNER/REPO naming a known repository, or a name in
-      docs/third_party/external_names.tsv (kinds github-repo, npm-package, upstream-path, url, code-term,
-      each with its own grammar; a code-term is a printable source expression such as process.env,
-      without '/', attributed to a known upstream). Every external name must be used;
+      letter) is a citation. A name that is a path of this repository once any :N, :N-M or #... part is
+      removed is always judged as that path: a tracked file, a tracked directory ending '/', or a glob,
+      with a line range 1 <= a <= b <= lines, no range on a directory or an input file, and no '#' part.
+      Otherwise it must be exactly one of: a declared code-term, a declared url, github.com/OWNER/REPO
+      naming a known repository, github.com/OWNER/REPO/<an upstream-path declared for OWNER/REPO>, or a
+      declared upstream-path or npm-package of docs/third_party/external_names.tsv (kinds github-repo,
+      npm-package, upstream-path, url, code-term, each with its own grammar). A code-term is an
+      identifier path from an allow-list grammar (identifiers joined by dots, optional '()', or the
+      tok:${hash12(entry.access)} template form; no '/', ':N', '@' or '://'), is not a tracked file or a
+      path segment of this repository, and has a known upstream. Every external name must be used, and
+      every npm-package, upstream-path, url and code-term must be quoted, with identifier boundaries, in
+      a file the register cites;
     * citation manifest (docs/third_party/upstream_fork_register.sha256): the sha256 of every cited file
       and line range; a missing entry, a changed hash, a duplicate and an unused entry FAIL;
     * SHA256SUMS: every tracked SHA256SUMS between a cited file and the root is verified by running
@@ -44,10 +64,12 @@ Purpose
       '<64 hex> <space or *><name>' (CRLF allowed); a name is mapped by realpath, as the OS opens it;
       an absolute name or one resolving outside the SUMS directory FAILs; a cited file below a
       SHA256SUMS must be listed by one of them;
-    * bindings: each row's item description holds its rendered binding line exactly once, and no
-      other line of any description names a register row: a line that reads 'register', at most five
-      non-word characters, 'row', at most eight, then T, P and a digit or digit look-alike (case
-      ignored, so 'Register-row: TP-01' and a line without the file name are caught);
+    * bindings (default deny, whatever the word order): a TP token (the prose rule above) may appear
+      in an item description only (1) in the item of that TP row, which also holds its rendered binding
+      line exactly once and names no other row, or (2) in an item listed in
+      docs/third_party/tp_mentions.tsv (tracked; columns item, reason; each item once, existing, not a
+      row's item), which names existing rows as exactly TP-<digits> and holds no binding line. Every
+      other item naming a row FAILs;
     * the fork TSV against clause (F) of section 11.4.305, read at run time from --anchor: every row
       field phrase maps to one column, every vocabulary value is in its closed set; the anchor absent
       makes the verdict BLIND when everything else passed.
@@ -76,13 +98,17 @@ Exit
   other check passing, a probe or the SUMS tool timed out, or an internal error); 3 PASS-OFFLINE (never
   a pass); 64 usage error.
 
-Limits (stated, not closed)
+Limits (stated, not closed; each pinned by a test of the suite)
   The manifest is written by --print-manifest, so a cited file outside every SHA256SUMS can be
   rewritten together with its manifest line; review of the manifest diff is the control. A cited line
-  is not proven to say what the prose claims. An external name is declared, not verified (except
-  github-repo names online). A link fragment into another file is not checked. A binding written
-  in another word order ("Row TP-01 of the register") is not recognised. A code-term is declared, not
-  checked against the upstream source.
+  is not proven to say what the prose claims, and a code span without a path shape (runStdio, EOF) is
+  not a citation and is not checked. An external name is declared, not verified (except github-repo
+  names online); its quoting in a cited file proves only that the name occurs there. A link fragment
+  into another file is not checked. L1: an upstream-path's line range, and a detached :N after an
+  upstream-path, are not checked (its lines are not in this repository). L2: an id with an unknown
+  lower-case prefix (zzq-424242) passes. L3: a row number spelled out in words passes. By design
+  (refusals, not limits): L4 a TP look-alike inside a code span is refused, and L5 'e.g.' and 'HTTP/2'
+  written inside a code span are refused (write them in prose).
 
 Side-effects
   none: reads files, the database (read-only URI), `git ls-files`, runs sha256sum in a temporary
@@ -133,7 +159,19 @@ NPM_NAME = re.compile(r"^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$")
 UPSTREAM_PATH = re.compile(r"^[A-Za-z0-9_.@-]+(?:/[A-Za-z0-9_.@-]+)*$")
 URL_NAME = re.compile(r"^https://((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(/[A-Za-z0-9_.~%/-]*)?$")
 KINDS = ("github-repo", "npm-package", "upstream-path", "url", "code-term")
-CODE_TERM = re.compile(r"^[!-~]+$")  # printable ASCII, no space; quoted verbatim from its upstream
+# a code-term is an identifier path (two or more identifiers joined by '.', optionally '()'), or the one
+# template form IDENT:${IDENT(IDENT.IDENT...)}; it never holds '/', ':N', '#', '-' or a space, so it can
+# never be read as a path, a line citation or a host name (an allow-list, not a recogniser)
+IDENT = r"[A-Za-z_$][A-Za-z0-9_$]*"
+CODE_TERM = re.compile(r"^(?:{i}(?:\.{i})+(?:\(\))?|{i}:\$\{{{i}\({i}(?:\.{i})+\)\}})$".format(i=IDENT))
+# a declared external name (npm-package, upstream-path, url, code-term) must be quoted, at token
+# boundaries, in a file the register cites: its provenance is the evidence, not the declaration
+QUOTE_EDGE = (r"(?<![A-Za-z0-9_$])", r"(?![A-Za-z0-9_$]|\.[A-Za-z0-9])")
+TP_MENTIONS = "docs/third_party/tp_mentions.tsv"
+TP_MENTIONS_COLUMNS = ["item", "reason"]
+SECTION_HEAD = re.compile(r"^#{2,4} §([0-9]+(?:\.[0-9]+)*) —", re.M)
+SECTION_SELF = "11.4.305"  # read and checked by read_anchor(); its absence is the anchor BLIND
+RANGE_MAX = 200
 ANCHOR_HEAD = "### §11.4.305 —"
 ANCHOR_DEFAULT = "Constitution.md"
 VOCAB_LABELS = {
@@ -148,22 +186,30 @@ VTOK = re.compile(r"`([a-z][a-z0-9-]*)`")
 VRUN = re.compile(r"\s*`[a-z][a-z0-9-]*`(?:\s*/\s*`[a-z][a-z0-9-]*`)*")
 VMORE = re.compile(r"\s*;\s*and\b[^;:`]*:((?:\s*(?:/|,|and)?\s*`[a-z][a-z0-9-]*`)+)\s*(?=;|$)")
 FIELD_LINE = re.compile(r"^#\s*field\s+([a-z0-9_]+)\s*=\s*(.+?)\s*$")
-# a line is binding-shaped when 'register' and 'row' (any case, at most five separators between them) are
-# followed by a TP-like token (at most eight separators): the exact binding form and its near variants
-# (hyphen, underscore, no file name) all match; a file list naming the register file does not
-BINDING_LIKE = re.compile(r"register[\W_]{0,5}row[\W_]{0,8}t[\W_]{0,3}p[\W_]{0,3}[0-9OoIl|]", re.I)
+# inside a code span only an upper-case T..P..digit, or T..P followed by '-' and a digit in any case, is a
+# TP token: 'tp1', 'tp.x1' and 'tpl.Execute' are code identifiers (prose keeps the any-case TP_TRIGGER)
+TP_SPAN = re.compile(r"(?<![A-Za-z0-9_$])(?:T[^A-Za-z0-9\n]*P[^A-Za-z0-9\n]*[0-9OoIl|]"
+                     r"|[Tt][^A-Za-z0-9\s]*[Pp][^A-Za-z0-9\s]*-[^A-Za-z0-9\s]*[0-9OoIl|])")
 # the prose word grammar (default-deny): outside code spans and link targets every word, after removing
-# ( ) [ ] " * ~ and stripping a leading ' _ and trailing . , ; : ! ? ' _, must be one of these shapes
+# ( ) [ ] " * and stripping a leading ' _ and trailing . , ; : ! ? ' _, must be one of these shapes
 PROSE_WORD = re.compile(
-    r"(?:[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*(?:\.[0-9]+)*"  # word, hyphenated word, version 'v1.6.7', 'Apache-2.0'
-    r"|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\.\.[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"  # range 'TP-01..TP-09'
-    r"|#[0-9]+|:[0-9]+(?:-[0-9]+)?|[0-9]+%"  # '#1567', ':2459', '40%'
+    r"(?:[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*(?:\.[0-9]+){0,2}(?:'s)?"  # word, hyphenated word, version
+    # 'v1.6.7', 'Apache-2.0', possessive 'v1.6.7's'; at most three numeric parts, so '10.9.8.7' is refused
+    r"|[A-Z][A-Z0-9]+-[0-9]+\.\.[A-Z][A-Z0-9]+-[0-9]+"  # id range 'TP-01..TP-09' (every id must exist)
+    r"|#[0-9]+|:[0-9]+(?:-[0-9]+)?|~?[0-9]+(?:\.[0-9]+)?%"  # '#1567' (quoted in a cited file), ':2459'
+    # (after a file citation on the same line), '40%', '~40%'
     r"|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"  # timestamp
-    r"|\u00a7[0-9]+(?:\.[0-9]+)*[A-Z0-9]*"  # section mark '§11.4.305(A)(3)' (parentheses removed)
-    r"|--[a-z][a-z0-9-]*|#{1,6}|[-+]|[|:-]+)")  # option '--mcp', heading marks, list marks, table rules
+    r"|§[0-9]+(?:\.[0-9]+)*[A-Z0-9]*"  # section mark '§11.4.305(A)(3)' (parentheses removed), resolved
+    r"|--[a-z][a-z0-9-]*|#{1,6}|[-+]|[|:-]+"  # option '--mcp', heading marks, list marks, table rules
+    r"|[a-z](?:\.[a-z])+|[0-9]+/[0-9]+|HTTP/[0-9](?:\.[0-9])?|[0-9]{1,3}(?:,[0-9]{3})+"  # 'e.g', '1/2', 'HTTP/2', '1,231'
+    r"|[0-9]+(?:\.[0-9]+)?x|(?:[01]?[0-9]|2[0-3]):[0-5][0-9]"  # '3.5x', '12:30'
+    r"|v[0-9]+(?:\.[0-9]+){1,2}-(?:rc|alpha|beta|pre)[0-9]*"  # 'v1.6.7-rc1'
+    r"|and/or|Node\.js|ASP\.NET|C\+\+)")  # the closed list of plain words with '/', '.' or '+'
 # a code-span token is path-shaped (so it must resolve) when it holds '/', '@', 'github.com' or a dotted name
 PATH_SHAPED = re.compile(r"/|@|github\.com|(?:^|[^A-Za-z0-9])\.[A-Za-z]|[A-Za-z0-9_)\]}]\.[A-Za-z]", re.I)
 ID_SHAPE = re.compile(r"^([A-Za-z][A-Za-z0-9]*)-[0-9]+$")
+ID_RANGE = re.compile(r"^([A-Z][A-Z0-9]+)-([0-9]+)\.\.([A-Z][A-Z0-9]+)-([0-9]+)$")
+DETACHED_LINE = re.compile(r"(?<![A-Za-z0-9_`])(:([0-9]+)(?:-([0-9]+))?)(?![0-9])")
 EMPTY = "-"
 SUMS_RIGHT = "abc\n"
 
@@ -222,6 +268,7 @@ class Tree:
         self.files = tracked_files(repo)
         self.fileset = set(self.files)
         self.tops = {f.split("/", 1)[0] for f in self.files if "/" in f}
+        self.segments = {seg for f in self.files for seg in f.split("/")}
 
     def is_dir(self, path):
         return any(f.startswith(path.rstrip("/") + "/") for f in self.files)
@@ -464,13 +511,13 @@ def blank(s, a, b):
 # ---- external names ---------------------------------------------------------------------------------
 
 def external_names(repo, tree, known_repos, report):
-    """Read external_names.tsv; return {name: kind} of the valid entries."""
+    """Read external_names.tsv; return ({name: kind}, github repos, {name: upstream}) of the valid entries."""
     try:
         rows = rr.read_tsv(repo, rr.EXTERNAL_NAMES, rr.COLUMNS[rr.EXTERNAL_NAMES])
     except rr.Refusal as exc:
         report(False, "external names: %s" % exc)
-        return {}, set()
-    names, github = {}, set()
+        return {}, set(), {}
+    names, github, upstreams = {}, set(), {}
     for r in rows:  # github-repo names first, so an upstream-path may name one declared below it
         if r["kind"] == "github-repo":
             try:
@@ -495,14 +542,14 @@ def external_names(repo, tree, known_repos, report):
             if NPM_NAME.match(name) is None or len(name) > 214:
                 why = "not an npm package name"
         elif kind in ("upstream-path", "code-term"):
-            segs = name.split("/")
-            if kind == "upstream-path" and (UPSTREAM_PATH.match(name) is None or any(s in (".", "..") for s in segs)):
+            if kind == "upstream-path" and (UPSTREAM_PATH.match(name) is None or
+                                            any(s in (".", "..") for s in name.split("/"))):
                 why = "not a normalised relative path"
-            elif kind == "code-term" and (CODE_TERM.match(name) is None or "/" in name or
-                                          PATH_SHAPED.search(name) is None):
-                why = "not a code term (printable ASCII, no space, no '/', holding a dotted name)"
-            elif segs[0] in tree.tops or name in tree.fileset:
-                why = "names a path of this repository (cite it instead)"
+            elif kind == "code-term" and CODE_TERM.match(name) is None:
+                why = ("not a code term (an identifier path such as process.env or os.Exit(), or "
+                       "IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '#', '-' or space)")
+            elif kind == "code-term" and (name in tree.segments or name in tree.fileset):
+                why = "names a file or directory of this repository (cite it as a path instead)"
             else:
                 try:
                     if rr.parse_github_repo(up, "bare") not in known_repos | github:
@@ -519,12 +566,15 @@ def external_names(repo, tree, known_repos, report):
             report(False, "external name %s (%s): %s" % (name, kind, why))
             continue
         names[name] = kind
-    return names, github
+        upstreams[name] = up
+    return names, github, upstreams
 
 
 # ---- the register document --------------------------------------------------------------------------
 
-def check_document(args, tree, data, conn, report, cited):
+def check_document(args, tree, data, conn, report, cited, post):
+    """Check the register; fill post with the claims judged after every citation is known (external names
+    and their upstreams, '#N' and section numbers)."""
     rel = rr.REGISTER
     text = read_bytes(args.repo, rel).decode("utf-8", "replace")
     check_charset(text, report)
@@ -539,39 +589,82 @@ def check_document(args, tree, data, conn, report, cited):
     for r in data["candidates"]:
         for u in r["upstreams"].split(";"):
             known.add(rr.parse_github_repo(u.strip(), "bare"))
-    names, github = external_names(args.repo, tree, known, report)
+    names, github, upstreams = external_names(args.repo, tree, known, report)
     known_l = {(o.lower(), n.lower()) for o, n in known | github}
     used = set()
     slugs = heading_slugs(lines)
     inputs = {rr.REGISTER, MANIFEST, rr.CANDIDATES, rr.EXTERNAL_NAMES, rr.ID_MAPPING, rr.TP05_PATCHES, rr.SOURCES,
-              rr.FORK_TSV, rr.RENDERER, CHECKER, rr.DATABASE, ANCHOR_DEFAULT, os.path.relpath(args.db, args.repo),
-              os.path.relpath(args.anchor, args.repo)}
+              rr.FORK_TSV, rr.RENDERER, CHECKER, rr.DATABASE, TP_MENTIONS, ANCHOR_DEFAULT,
+              os.path.relpath(args.db, args.repo), os.path.relpath(args.anchor, args.repo)}
     items_cache = {}
     prefixes = {"TP"} | {r[0].split("-", 1)[0] for r in conn.execute("select atm_id from items") if r[0]} | \
         {o.split("-", 1)[0] for o in olds}
+    lookalike = re.compile(r"(?<![A-Za-z0-9_$])(?:%s)(?:[_ ]+[0-9]+|-[0-9]+[A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9])"
+                           % "|".join(re.escape(p) for p in sorted(prefixes)), re.I)
+    post.update(names=names, upstreams=upstreams, hashes=[], sections=[])
 
     def item_exists(i):
         if i not in items_cache:
             items_cache[i] = conn.execute("select 1 from items where atm_id=?", (i,)).fetchone() is not None
         return items_cache[i]
 
+    def id_exists(i):
+        return i in tps if i.startswith("TP-") else (item_exists(i) or i in olds)
+
+    def repo_path(c, path, lo, where):
+        """Judge a citation whose name (any :N, :N-M or #... removed) is a path of this repository."""
+        if "#" in c:
+            report(False, "%s %s names this repository's %s with a '#' part, which is not a citation "
+                   "(write path:N or path:N-M)" % (where, c, path))
+            return None
+        if path.endswith("/"):
+            ok = lo is None and all(s not in ("", ".", "..") for s in path[:-1].split("/")) and tree.is_dir(path)
+            report(ok, "%s directory %s %s" % (where, c, "is tracked" if ok else
+                                               "is not a tracked directory (or carries a range)"))
+            return None
+        if path in inputs:
+            ok = lo is None and path in tree.fileset
+            report(ok, "%s input %s %s" % (where, c, "is tracked" if ok else "is not tracked or carries a range"))
+            return ("file", path) if ok else None
+        units, why = tree.expand(c)
+        report(bool(units), "%s citation %s%s" % (where, c, "" if units else " UNRESOLVED: " + why))
+        for key, p, a, b in units:
+            cited.setdefault(key, (p, a, b))
+        return ("file", units[0][1]) if len(units) == 1 else None
+
     def cite(c, where):
+        """Judge one code-span citation. Returns ("file", path), ("upstream-path", name) or None: what a
+        detached ':N' after it on the same line refers to. Precedence: a name that is a path of this
+        repository (after removing any :N, :N-M or #... part) is always judged as that path."""
+        base = re.sub(r"(?::[0-9]+(?:-[0-9]+)?|#.*)$", "", c)
+        m = CITATION.match(c)
+        if base.split("/", 1)[0] in tree.tops or base in tree.fileset or base.rstrip("/") in tree.fileset:
+            return repo_path(c, m.group(1) if m else base, m.group(2) if m else None, where)
         if names.get(c) == "code-term":
             used.add(c)
             report(True, "%s %s is a declared code-term" % (where, c))
-            return
+            return None
         if "://" in c:
             ok = names.get(c) == "url"
             if ok:
                 used.add(c)
             report(ok, "%s URL %s %s" % (where, c, "is a declared url" if ok else "is not a declared url"))
-            return
-        m = CITATION.match(c)
+            return None
         if m is None:
             report(False, "%s citation %r is not a path, github.com/OWNER/REPO or a declared name" % (where, c))
-            return
+            return None
         path, lo = m.group(1), m.group(2)
         if path.startswith("github.com/"):
+            segs = path.split("/")
+            rest = "/".join(segs[3:])
+            if rest:  # github.com/OWNER/REPO/<declared upstream-path>[:N-M], the qualified form
+                ok = names.get(rest) == "upstream-path" and \
+                    upstreams.get(rest, "").lower() == "/".join(segs[:3]).lower()
+                if ok:
+                    used.add(rest)
+                report(ok, "%s %s %s" % (where, c, "is a declared upstream-path of its repository" if ok else
+                                         "is not github.com/OWNER/REPO/<an upstream-path declared for OWNER/REPO>"))
+                return ("upstream-path", rest) if ok else None
             try:
                 o, n = rr.parse_github_repo(path, "bare")
                 ok = lo is None and (o.lower(), n.lower()) in known_l
@@ -581,31 +674,14 @@ def check_document(args, tree, data, conn, report, cited):
                 used.add(path)
             report(ok, "%s %s %s" % (where, c, "is a known repository" if ok else
                                      "is not a known github.com/OWNER/REPO"))
-            return
-        first = path.split("/", 1)[0]
-        if first in tree.tops or path in tree.fileset:
-            if path.endswith("/"):
-                ok = lo is None and all(s not in ("", ".", "..") for s in path[:-1].split("/")) \
-                    and tree.is_dir(path)
-                report(ok, "%s directory %s %s" % (where, c, "is tracked" if ok else
-                                                   "is not a tracked directory (or carries a range)"))
-                return
-            if path in inputs:
-                ok = lo is None and path in tree.fileset
-                report(ok, "%s input %s %s" % (where, c, "is tracked" if ok else
-                                               "is not tracked or carries a range"))
-                return
-            units, why = tree.expand(c)
-            report(bool(units), "%s citation %s%s" % (where, c, "" if units else " UNRESOLVED: " + why))
-            for key, p, a, b in units:
-                cited.setdefault(key, (p, a, b))
-            return
+            return None
         if path in names and names[path] in ("upstream-path", "npm-package") and \
                 (lo is None or names[path] == "upstream-path"):
             used.add(path)
             report(True, "%s %s is a declared %s" % (where, c, names[path]))
-            return
+            return ("upstream-path", path) if names[path] == "upstream-path" else None
         report(False, "%s %s is not a tracked path, a known repository or a declared external name" % (where, c))
+        return None
 
     for i, line in enumerate(lines):
         if i in marker_lines:
@@ -658,31 +734,78 @@ def check_document(args, tree, data, conn, report, cited):
             mm = META_ROW.match(line)
             if mm and "|" in mm.group(2):
                 report(False, "%s metadata value holds '|'" % where)
-        # prose (default-deny): outside code spans and link targets, '&' (a character reference renders
-        # as any character) and '@' (an email autolink) are refused, and every word must match PROSE_WORD
+        # prose (default-deny), on every line outside code spans and link targets, generated block lines
+        # included: '&' (a character reference renders as any character) and '@' (an email autolink) are
+        # refused, and every word must match PROSE_WORD
         for ch in "&@":
             if ch in masked:
                 report(False, "%s holds %r outside a code span" % (where, ch))
         for w in re.split(r"[\s|]+", masked):
-            w = re.sub(r"[()\[\]\"*~]", "", w).lstrip("'_").rstrip(".,;:!?'_")
+            w = re.sub(r"[()\[\]\"*]", "", w).lstrip("'_").rstrip(".,;:!?'_")
             if not w or "&" in w or "@" in w:
                 continue
             if PROSE_WORD.fullmatch(w) is None:
                 report(False, "%s word %r is outside the prose word grammar (a path, URL, file name or "
                        "other non-word belongs in a code span, where it must resolve)" % (where, w))
                 continue
+            if ("." in w or "/" in w) and (w in tree.segments or w in tree.fileset):
+                report(False, "%s word %r names a file or directory of this repository (cite it in a code "
+                       "span)" % (where, w))
             idm = ID_SHAPE.match(w)
             if idm and idm.group(1) != idm.group(1).upper() and idm.group(1).upper() in prefixes:
                 report(False, "%s word %r is a lower-case item or TP id (ids are written in upper case)" % (where, w))
+            rng = ID_RANGE.match(w)
+            if rng:
+                p1, a1, p2, b1 = rng.groups()
+                lo, hi = int(a1), int(b1)
+                ids = ["%s-%0*d" % (p1, len(a1), n) for n in range(lo, hi + 1)] if hi - lo <= RANGE_MAX else []
+                missing = [x for x in ids if not id_exists(x)]
+                ok = p1 == p2 and lo < hi and len(b1) >= len(a1) and ids and not missing
+                report(ok, "%s range %s %s" % (where, w, "names existing ids only" if ok else
+                                               "is not two ids of one prefix, ascending, at most %d apart, every id "
+                                               "existing (missing: %s)" % (RANGE_MAX, " ".join(missing[:5]) or "-")))
+            if w.startswith("#") and w[1:].isdigit():
+                post["hashes"].append((where, w))
+            if w.startswith("§"):
+                post["sections"].append((where, re.match(r"§([0-9]+(?:\.[0-9]+)*)", w).group(1)))
+        for m in lookalike.finditer(scan):
+            report(False, "%s %r looks like an item or TP id but is not one (write PREFIX-<digits>)"
+                   % (where, m.group(0)))
+        refs = []  # (end column, what the citation names) for the detached ':N' rule
         for a, b, c in spans:
             for tok in c.split():  # a span with spaces is a list of tokens; each is judged alone
                 tok = tok.strip("`*_~").rstrip(".,;:!?").strip("`*_~") if len(c.split()) > 1 else tok
                 if "://" in tok or PATH_SHAPED.search(tok):
-                    cite(tok, where)
-        for m in TP_TRIGGER.finditer(scan):
-            canon = TP_CANON.match(scan, m.start())
+                    refs.append((b, cite(tok, where) or ("other", tok)))
+                lid = ID_SHAPE.match(tok)  # a lower-case id is refused in a code span too (it renders the same)
+                if lid and not lid.group(1).isupper() and lid.group(1).upper() in prefixes:
+                    report(False, "%s code span %r is a lower-case item or TP id (ids are written in upper "
+                           "case)" % (where, tok))
+            for m in TP_SPAN.finditer(c):
+                canon = TP_CANON.match(c, m.start())
+                ok = canon is not None and canon.group(0) in tps
+                report(ok, "%s TP token %r in a code span %s" % (where, c[m.start():m.end() + 2], "is a register row"
+                                                                 if ok else "is not exactly TP-<digits> naming a row"))
+        for m in DETACHED_LINE.finditer(masked):
+            before = [r for end, r in refs if end <= m.start()]
+            ref = before[-1] if before else None
+            if ref is None or ref[0] == "other":
+                report(False, "%s detached %s does not follow a file citation on the same line" % (where, m.group(1)))
+            elif ref[0] == "file":
+                a, b = int(m.group(2)), int(m.group(3) or m.group(2))
+                n = read_bytes(args.repo, ref[1]).count(b"\n")
+                ok = 1 <= a <= b <= n
+                report(ok, "%s detached %s on %s %s" % (where, m.group(1), ref[1], "is within its %d lines" % n
+                                                        if ok else "is not a range 1 <= a <= b <= %d" % n))
+            else:  # an upstream file: its lines are not in this repository (a stated limit)
+                report(True, "%s detached %s refers to upstream %s (line not checked)" % (where, m.group(1), ref[1]))
+        prose_scan = scan
+        for a, b, _ in spans:
+            prose_scan = blank(prose_scan, a, b)
+        for m in TP_TRIGGER.finditer(prose_scan):
+            canon = TP_CANON.match(prose_scan, m.start())
             ok = canon is not None and canon.group(0) in tps
-            report(ok, "%s TP token %r %s" % (where, scan[m.start():m.end() + 2],
+            report(ok, "%s TP token %r %s" % (where, prose_scan[m.start():m.end() + 2],
                                                "is a register row" if ok else
                                                "is not exactly TP-<digits> naming a row of candidates.tsv"))
         for m in ITEM_TOKEN.finditer(scan):
@@ -693,26 +816,104 @@ def check_document(args, tree, data, conn, report, cited):
             if not ok:
                 report(False, "%s item id %s is not in the database or id_mapping.tsv" % (where, tok))
     for n in sorted(names):
-        report(n in used, "external name %s is %s" % (n, "used" if n in used else "not used in the register"))
+        shadow = n.split("/", 1)[0] in tree.tops or n in tree.fileset
+        report(n in used, "external name %s is %s" % (n, "used" if n in used else "not used in the register" + (
+            " (it is also a path of this repository: cite it as github.com/OWNER/REPO/%s)" % n if shadow else "")))
     return known | github
+
+
+def check_quoted(args, tree, cited, post, anchor_text, report):
+    """The claims that need every cited file: each declared npm-package, upstream-path, url and code-term is
+    quoted in a cited file; each '#N' is quoted in a cited file; each section number names a heading of the
+    anchor file (skipped when the anchor file cannot be read: the verdict is then BLIND)."""
+    texts = {}
+    for p in sorted({p for p, _, _ in cited.values()}):
+        texts[p] = read_bytes(args.repo, p).decode("utf-8", "replace")
+    def quoted(needle):
+        pat = re.compile(QUOTE_EDGE[0] + re.escape(needle) + QUOTE_EDGE[1])
+        return next((p for p, t in sorted(texts.items()) if pat.search(t)), None)
+    for n, kind in sorted(post["names"].items()):
+        if kind == "github-repo":
+            continue  # probed online
+        hit = quoted(n)
+        report(hit is not None, "external name %s (%s) is %s" % (n, kind, ("quoted in " + hit) if hit else
+                                                                "not quoted in any file the register cites"))
+    for where, w in post["hashes"]:
+        pat = re.compile(r"(?<![A-Za-z0-9&])" + re.escape(w) + r"(?![0-9])")
+        hit = next((p for p, t in sorted(texts.items()) if pat.search(t)), None)
+        report(hit is not None, "%s %s is %s" % (where, w, ("quoted in " + hit) if hit else
+                                                 "not quoted in any file the register cites"))
+    if anchor_text is None:
+        return
+    heads = set(SECTION_HEAD.findall(anchor_text))
+    for where, n in post["sections"]:
+        if n == SECTION_SELF:
+            continue
+        report(n in heads, "%s section %s %s" % (where, n, "names a heading of the anchor file" if n in heads
+                                                 else "names no heading of the anchor file"))
 
 
 # ---- bindings ---------------------------------------------------------------------------------------
 
-def check_bindings(data, conn, report):
-    want = {r["item"]: rr.binding_line(r["id"], rr.REGISTER) for r in data["candidates"]}
-    found = {}
-    for atm_id, desc in conn.execute("select atm_id, description from items"):
-        for l in (desc or "").split("\n"):
-            if BINDING_LIKE.search(l):
-                found.setdefault(atm_id, []).append(l.strip())
-    for item, line in sorted(want.items()):
-        got = found.get(item, [])
-        ok = got == [line]
-        report(ok, "item %s description holds its binding line exactly once%s" % (
-            item, "" if ok else " (found %r)" % got))
-    for item in sorted(set(found) - set(want)):
-        report(False, "item %s names a row of this register but is not a register row's item" % item)
+def check_bindings(args, tree, data, conn, report):
+    """Default deny: a TP token (TP_TRIGGER: T, P and a digit or look-alike, any case, any separators) may
+    appear in an item description only (1) in the item of that TP row, which also holds its rendered binding
+    line exactly once, or (2) in an item listed in docs/third_party/tp_mentions.tsv, which names existing
+    rows in the canonical form and holds no binding line. Every other item naming a row FAILs, whatever the
+    word order or the line it is on."""
+    rows_by_tp = {r["id"]: r["item"] for r in data["candidates"]}
+    bound = {r["item"]: r["id"] for r in data["candidates"]}
+    try:
+        listed_rows = rr.read_tsv(args.repo, TP_MENTIONS, TP_MENTIONS_COLUMNS)
+    except rr.Unreadable as exc:
+        raise Blind("%s" % exc)
+    except rr.Refusal as exc:
+        report(False, "tp mentions: %s" % exc)
+        listed_rows = []
+    report(TP_MENTIONS in tree.fileset, "%s is tracked" % TP_MENTIONS)
+    listed = {}
+    for r in listed_rows:
+        i = r["item"]
+        why = None
+        if i in listed:
+            why = "listed twice"
+        elif conn.execute("select 1 from items where atm_id=?", (i,)).fetchone() is None:
+            why = "is not an item of the database"
+        elif i in bound:
+            why = "is a register row's item (its mentions are judged by its binding)"
+        report(why is None, "tp mentions: item %s %s" % (i, "is listed with a reason" if why is None else why))
+        listed[i] = r["reason"]
+    binding_lines = {rr.binding_line(t, rr.REGISTER) for t in rows_by_tp}
+    seen = set()
+    for atm_id, desc in conn.execute("select atm_id, description from items order by atm_id"):
+        lines = (desc or "").split("\n")
+        hits = [(n, l[m.start():m.end() + 2], TP_CANON.match(l, m.start()))
+                for n, l in enumerate(lines) for m in TP_TRIGGER.finditer(l)]
+        if atm_id in bound:
+            seen.add(atm_id)
+            own = bound[atm_id]
+            want = rr.binding_line(own, rr.REGISTER)
+            got = sum(1 for l in lines if l.strip() == want)
+            report(got == 1, "item %s description holds its binding line exactly once%s" % (
+                atm_id, "" if got == 1 else " (found it %d times)" % got))
+            for n, tok, canon in hits:
+                ok = canon is not None and canon.group(0) == own
+                report(ok, "item %s description line %d: %r %s" % (
+                    atm_id, n + 1, tok, "names its own row" if ok else
+                    "names a row of this register other than its own (%s), or is not exactly TP-<digits>" % own))
+        elif atm_id in listed:
+            for n, tok, canon in hits:
+                ok = canon is not None and canon.group(0) in rows_by_tp
+                report(ok, "item %s (tp_mentions.tsv) line %d: %r %s" % (
+                    atm_id, n + 1, tok, "names an existing row" if ok else "is not exactly TP-<digits> naming a row"))
+            for n, l in enumerate(lines):
+                if l.strip() in binding_lines:
+                    report(False, "item %s (tp_mentions.tsv) line %d holds a binding line" % (atm_id, n + 1))
+        elif hits:
+            report(False, "item %s names a row of this register (%s) but is neither that row's item nor listed "
+                   "in %s" % (atm_id, ", ".join(repr(t) for _, t, _ in hits[:3]), TP_MENTIONS))
+    for item in sorted(set(bound) - seen):
+        report(False, "item %s of a register row is not in the database" % item)
 
 
 # ---- SHA256SUMS -------------------------------------------------------------------------------------
@@ -1017,10 +1218,16 @@ def main(argv=None):
             report(ok, "source %s %s%s" % (s["kind"], s["path"], "" if ok else " UNRESOLVED: " + (why or "not one file")))
             if ok:
                 cited.setdefault(s["path"], (s["path"], None, None))
-        known = check_document(args, tree, data, conn, report, cited)
-        check_bindings(data, conn, report)
+        post = {}
+        known = check_document(args, tree, data, conn, report, cited, post)
+        check_bindings(args, tree, data, conn, report)
         gh = set(known)
         n_tsv = check_tsv(args, tree, conn, vocab, sentence, report, data, cited, gh)
+        try:
+            anchor_text = open(args.anchor, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError):
+            anchor_text = None  # the anchor control is already UNAVAILABLE, so the verdict is at best BLIND
+        check_quoted(args, tree, cited, post, anchor_text, report)
         if quiet:
             for key, (p, lo, hi) in sorted(cited.items()):
                 OUT.line("%s  %s" % (tree.content_sha(p, lo, hi), key))

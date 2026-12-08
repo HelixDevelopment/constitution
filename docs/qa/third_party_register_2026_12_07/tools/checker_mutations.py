@@ -2,26 +2,42 @@
 """checker_mutations.py -- paired mutation run (section 1.1) for the structural register checker and its suite.
 
 Purpose
-  For each mutant: copies check_upstream_fork_register.py, render_register.py and the suite's test entry
-  point into a fresh directory, applies one source mutation to the checker or the renderer copy, and
-  runs the hermetic suite (scripts/upstream_forks/tests/test_check_upstream_fork_register.py) against
-  the copy (CHECKER_UNDER_TEST). The suite catches a mutant when it exits non-zero. The unmutated copy
-  is run last as the control and must pass. A mutation whose text does not occur exactly once is STALE
-  and fails the run. The files in the repository are never written; their sha256 is compared before and
-  after the run.
-  The mutant list follows section 10.2 of the structural design (comparison, character set, tables, TP
-  rule, citations, SHA256SUMS, sink, GitHub parser) plus bindings, manifest, verdict and read-error
-  mutants. It was written by the author of the code and the suite, after both: it is the author's set,
-  NECESSARY but not sufficient (section 11.4.194(6)(d)); the independent reviewer adds its own.
+  For each mutant: copies check_upstream_fork_register.py and render_register.py into a fresh directory,
+  applies one source mutation to the checker or the renderer copy, and runs the hermetic suite
+  (scripts/upstream_forks/tests/test_check_upstream_fork_register.py) against the copy
+  (CHECKER_UNDER_TEST; the copied checker imports the copied renderer). A renderer mutant the checker
+  suite does not catch is also run through scripts/upstream_forks/tests/test_render_register.py
+  (RENDERER_UNDER_TEST). A mutant is CAUGHT when a suite exits non-zero. The unmutated copy is run last
+  as the control and must pass the whole suite. The files in the repository are never written; their
+  sha256 is compared before and after the run.
+  Targeted first run: a mutant may name one case (its HINT); the suite is first run with -k HINT and the
+  mutant is CAUGHT when that case fails. That is sound because the control passes every case of the
+  whole suite, so a case that fails on the mutant fails because of the mutation. When the targeted run
+  does not fail, the whole suite is run. The output says which run caught the mutant.
+  Four mutant sets, each named in the output:
+    author    the structural round's set (comparison, character set, tables, TP rule, citations,
+              SHA256SUMS, sink, GitHub parser, bindings, manifest, verdicts, read errors); four needles
+              were rewritten in round 3 because the code they named was replaced
+              (tp_no_existence, spans_are_literals, word_outside_span_ok, binding_not_once);
+    reviewer  the round-2 reviewer's mutants MD1-MD13 and MR7-MR11, copied verbatim from its harness;
+              a needle that no longer occurs is reported NEEDLE-ABSENT (the code it named was replaced
+              in round 3) and must have a port;
+    port      one semantic port per NEEDLE-ABSENT reviewer mutant: the same defect, written against
+              the replacing code;
+    author-r3 round 3's own set, written by the author after the code and the suite.
+  These are the author's sets plus the reviewer's: NECESSARY but not sufficient (section
+  11.4.194(6)(d)); the next independent reviewer adds its own.
 Usage
-  checker_mutations.py [-j JOBS] [-k SUBSTRING]
+  checker_mutations.py [-j JOBS] [-k SUBSTRING] [--no-hints]
 Outputs
-  the file sha256s, one line per mutant (CAUGHT with the failing cases, SURVIVED or STALE), the
-  control's summary line, then "RESULT: caught N of M".
+  the file sha256s, one line per mutant (set, name, CAUGHT with the run that caught it and its failing
+  cases, SURVIVED, NEEDLE-ABSENT or STALE), the control's summary line, then
+  "RESULT: caught N of M applied; needle-absent A (every one ported: yes|no); stale S".
 Exit
-  0 every mutant was caught and the control passed; 1 otherwise; 64 usage error.
+  0 every applied mutant was caught, every NEEDLE-ABSENT reviewer mutant has a caught port, no author
+  mutant is STALE and the control passed; 1 otherwise; 64 usage error.
 Side-effects
-  one temporary directory, removed on exit; the suite's own scratch directories are made inside it.
+  one temporary directory, removed on exit; the suites' own scratch directories are made inside it.
 Evidence class
   gate-logic only (section 11.4.289(C)(2)): it proves the suite detects these defects of the checker.
 """
@@ -43,9 +59,10 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 SD = os.path.join(REPO, "scripts", "upstream_forks")
 FILES = {"C": os.path.join(SD, "check_upstream_fork_register.py"), "R": os.path.join(SD, "render_register.py")}
 SUITE = os.path.join(SD, "tests", "test_check_upstream_fork_register.py")
-ENTRY = os.path.join(SD, "tests", "checker_test_entry.py")
+RSUITE = os.path.join(SD, "tests", "test_render_register.py")
 
-MUTANTS = [
+# (name, file, needle, replacement)
+AUTHOR = [
     # comparison of the generated blocks
     ("cmp_skip", "C", "        if got == want:", "        if True:"),
     ("cmp_whitespace_blind", "C", "        got, want = content[b], rendered[b]",
@@ -76,19 +93,19 @@ MUTANTS = [
      'TP_CANON = re.compile(r"TP-[0-9]{2,}")'),
     # (an earlier mutant made TP_CANON case-insensitive; it is equivalent, because the matched text is
     # then compared case-sensitively with the ids of candidates.tsv, so it was replaced by this one)
-    ("tp_no_existence", "C", "            ok = canon is not None and canon.group(0) in tps",
-     "            ok = canon is not None"),
+    ("tp_no_existence", "C", "\n            ok = canon is not None and canon.group(0) in tps",
+     "\n            ok = canon is not None"),
     ("tp_trigger_digits_only", "C", "[^A-Za-z0-9\\n]*[0-9OoIl|]\")", "[^A-Za-z0-9\\n]*[0-9]\")"),
     ("item_no_existence", "C", "            ok = item_exists(tok) or tok in olds", "            ok = True"),
     # citations
     ("unresolved_path_ok", "C", 'report(bool(units), "%s citation %s%s"', 'report(True, "%s citation %s%s"'),
     ("spans_are_literals", "C",
-     '                if "/" in tok or "://" in tok or "github.com" in tok.lower() or EXT.search(base):\n'
-     "                    cite(tok, where)", "                if False:\n                    cite(tok, where)"),
+     '                if "://" in tok or PATH_SHAPED.search(tok):\n'
+     "                    refs.append(", "                if False:\n                    refs.append("),
     ("undeclared_url_ok", "C", '            ok = names.get(c) == "url"\n            if ok:', "            ok = True\n            if ok:"),
     ("unused_external_name_ok", "C", 'report(n in used, "external name %s is %s"', 'report(True, "external name %s is %s"'),
-    ("word_outside_span_ok", "C", '                report(False, "%s word %s is a citation outside a code span" % (where, w))',
-     "                pass"),
+    ("word_outside_span_ok", "C", "            if PROSE_WORD.fullmatch(w) is None:\n                report(False,",
+     "            if False:\n                report(False,"),
     ("dotdot_segment_ok", "C", '        if any(s in ("", ".", "..") for s in segs):', "        if False:"),
     # SHA256SUMS
     ("sums_lax", "C", '[exe, "--check", "--strict", "--quiet", SUMS]', '[exe, "--check", "--quiet", SUMS]'),
@@ -109,7 +126,8 @@ MUTANTS = [
      '    if repo.endswith(".git"):'),
     ("gh_host_suffix_ok", "R", 'GH_BARE = re.compile(r"^github\\.com/', 'GH_BARE = re.compile(r"^[\\w.-]*github\\.com/'),
     # bindings, manifest, verdicts, read errors
-    ("binding_not_once", "C", "        ok = got == [line]", "        ok = line in got"),
+    ("binding_not_once", "C", "            report(got == 1, \"item %s description holds",
+     "            report(got >= 1, \"item %s description holds"),
     ("unbound_item_ok", "C", '        report(False, "item %s names a row of this register', '        report(True, "item %s names a row of this register'),
     ("manifest_hash_ignored", "C", 'report(got == entries[key], "%s sha256 %s the citation manifest"',
      'report(True, "%s sha256 %s the citation manifest"'),
@@ -122,72 +140,291 @@ MUTANTS = [
     ("controls_ignored", "C", "            blind = blind or not ok", "            blind = False"),
 ]
 
+# the round-2 reviewer's mutants, verbatim (CHK and REN name the checker and the renderer)
+CHK, REN = "C", "R"
+REVIEWER = [
+    ("MD1_amp_at_ok", CHK, '        for ch in "&@":\n', '        for ch in "":\n'),
+    ("MD2_lower_id_ok", CHK,
+     "if idm and idm.group(1) != idm.group(1).upper() and idm.group(1).upper() in prefixes:", "if False:"),
+    ("MD3_binding_no_underscore", CHK, r"register[\W_]{0,5}row", r"register[\W]{0,5}row"),
+    ("MD4_binding_match_at_start", CHK, "if BINDING_LIKE.search(l):", "if BINDING_LIKE.match(l):"),
+    ("MD5_prose_grammar_off", CHK, "if PROSE_WORD.fullmatch(w) is None:", "if False:"),
+    ("MD6_codeterm_dotless_ok", CHK, "PATH_SHAPED.search(name) is None):", "False):"),
+    ("MD7_codeterm_slash_ok", CHK, 'CODE_TERM.match(name) is None or "/" in name or', "CODE_TERM.match(name) is None or"),
+    ("MD8_item_ids_not_in_code_spans", CHK, "for m in ITEM_TOKEN.finditer(scan):", "for m in ITEM_TOKEN.finditer(masked):"),
+    ("MD9_tp_not_in_code_spans", CHK, "for m in TP_TRIGGER.finditer(scan):", "for m in TP_TRIGGER.finditer(masked):"),
+    ("MD10_codeterm_may_name_repo_top", CHK, "elif segs[0] in tree.tops or name in tree.fileset:",
+     "elif name in tree.fileset:"),
+    ("MD11_version_tail_any_word", CHK, r'r"(?:[A-Za-z0-9]+(?:[-' + "'" + r'_][A-Za-z0-9]+)*(?:\.[0-9]+)*"',
+     r'r"(?:[A-Za-z0-9]+(?:[-' + "'" + r'_][A-Za-z0-9]+)*(?:\.[0-9A-Za-z]+)*"'),
+    ("MD12_dotted_words_skipped", CHK, 'if not w or "&" in w or "@" in w:', 'if not w or "&" in w or "@" in w or "." in w:'),
+    ("MD13_checker_excepthook_bypasses_sink", CHK,
+     '    OUT.line("".join(traceback.format_exception(etype, value, tb)), err=True)\n',
+     '    sys.stderr.write("".join(traceback.format_exception(etype, value, tb)))\n'),
+    ("MR7_open_ro_unquoted", REN, 'urllib.parse.quote(os.path.abspath(path), safe="/")', "os.path.abspath(path)"),
+    ("MR8_sink_ignored", REN, "            self._sink(message)\n", "            (file or sys.stderr).write(message)\n"),
+    ("MR9_parser_no_redact", REN, "(file or sys.stderr).write(redact(message, None))", "(file or sys.stderr).write(message)"),
+    ("MR10_excepthook_no_redact", REN,
+     'sys.stderr.write(redact("".join(traceback.format_exception(etype, value, tb)), _SINK_REPO[0]).rstrip("\\n") + "\\n")',
+     'sys.stderr.write("".join(traceback.format_exception(etype, value, tb)))'),
+    ("MR11_excepthook_exit0", REN, "    os._exit(2)\n", "    os._exit(0)\n"),
+]
+
+# semantic ports: each reviewer mutant whose needle the round-3 replacement removed, written against the
+# code that replaced it (the name keeps the reviewer's id)
+PORTS = [
+    # MD3 narrowed the binding recogniser's separators; port: the item scan sees canonical TP-NN only
+    ("MD3p_binding_scan_canonical_only", CHK, "for n, l in enumerate(lines) for m in TP_TRIGGER.finditer(l)]",
+     "for n, l in enumerate(lines) for m in TP_CANON.finditer(l)]"),
+    # MD4 matched the binding recogniser at the line start only; port: the item scan looks at line starts only
+    ("MD4p_binding_scan_line_start_only", CHK, "for n, l in enumerate(lines) for m in TP_TRIGGER.finditer(l)]",
+     "for n, l in enumerate(lines) for m in [TP_TRIGGER.match(l)] if m]"),
+    # MD6 let a code-term without a dot pass; port: the identifier allow-list accepts one identifier
+    ("MD6p_codeterm_dotless_ok", CHK, "^(?:{i}(?:\\.{i})+(?:\\(\\))?|", "^(?:{i}(?:\\.{i})*(?:\\(\\))?|"),
+    # MD7 let a code-term hold '/'; port: '/' is read as '.' before the allow-list
+    ("MD7p_codeterm_slash_ok", CHK, 'elif kind == "code-term" and CODE_TERM.match(name) is None:',
+     'elif kind == "code-term" and CODE_TERM.match(name.replace("/", ".")) is None:'),
+    # MD9 did not look for TP ids in code spans; port: the code-span TP scan sees nothing
+    ("MD9p_tp_not_in_code_spans", CHK, "for m in TP_SPAN.finditer(c):", "for m in TP_SPAN.finditer(\"\"):"),
+    # MD10 let a code-term name a directory of this repository; port: only whole paths are refused
+    ("MD10p_codeterm_may_name_repo_dir", CHK, '(name in tree.segments or name in tree.fileset):',
+     '(name in tree.fileset):'),
+    # MD11 let a version tail hold letters; port: the same on the replacing version part
+    ("MD11p_version_tail_any_word", CHK, "(?:\\.[0-9]+){0,2}(?:'s)?\"", "(?:\\.[0-9A-Za-z]+){0,2}(?:'s)?\""),
+]
+PORT_OF = {"MD3": "MD3p", "MD4": "MD4p", "MD6": "MD6p", "MD7": "MD7p", "MD9": "MD9p", "MD10": "MD10p",
+           "MD11": "MD11p"}
+
+# round 3's own mutants, written after the code and the suite
+AUTHOR_R3 = [
+    ("r3_quoted_check_off", "C", 'report(hit is not None, "external name %s (%s) is %s"',
+     'report(True, "external name %s (%s) is %s"'),
+    ("r3_quote_edges_off", "C", 'QUOTE_EDGE = (r"(?<![A-Za-z0-9_$])", r"(?![A-Za-z0-9_$]|\\.[A-Za-z0-9])")',
+     'QUOTE_EDGE = (r"", r"")'),
+    ("r3_prose_repo_name_ok", "C", 'if ("." in w or "/" in w) and (w in tree.segments or w in tree.fileset):',
+     "if False:"),
+    ("r3_section_check_off", "C", 'report(n in heads, "%s section %s %s"', 'report(True, "%s section %s %s"'),
+    ("r3_hash_check_off", "C", 'report(hit is not None, "%s %s is %s" % (where, w,',
+     'report(True, "%s %s is %s" % (where, w,'),
+    ("r3_hash_prefix_ok", "C", 'pat = re.compile(r"(?<![A-Za-z0-9&])" + re.escape(w) + r"(?![0-9])")',
+     'pat = re.compile(r"(?<![A-Za-z0-9&])" + re.escape(w))'),
+    ("r3_range_existence_off", "C", "ok = p1 == p2 and lo < hi and len(b1) >= len(a1) and ids and not missing",
+     "ok = p1 == p2 and lo < hi"),
+    ("r3_range_unbounded", "C", "RANGE_MAX = 200\n", "RANGE_MAX = 10 ** 6\n"),
+    ("r3_lookalike_off", "C", "for m in lookalike.finditer(scan):", "for m in lookalike.finditer(\"\"):"),
+    ("r3_lookalike_case_sensitive", "C", '% "|".join(re.escape(p) for p in sorted(prefixes)), re.I)',
+     '% "|".join(re.escape(p) for p in sorted(prefixes)), 0)'),
+    ("r3_detached_off", "C", "for m in DETACHED_LINE.finditer(masked):", "for m in DETACHED_LINE.finditer(\"\"):"),
+    ("r3_detached_lines_unchecked", "C", "                ok = 1 <= a <= b <= n\n", "                ok = True\n"),
+    ("r3_hash_part_ok", "C", '        if "#" in c:\n            report(False,', '        if False:\n            report(False,'),
+    ("r3_qualified_owner_unchecked", "C", 'upstreams.get(rest, "").lower() == "/".join(segs[:3]).lower()', "True"),
+    ("r3_span_lower_id_ok", "C", "if lid and not lid.group(1).isupper() and lid.group(1).upper() in prefixes:",
+     "if False:"),
+    ("r3_span_tp_existence_off", "C", "                ok = canon is not None and canon.group(0) in tps\n",
+     "                ok = canon is not None\n"),
+    ("r3_mentions_entry_unchecked", "C", 'report(why is None, "tp mentions: item %s %s"',
+     'report(True, "tp mentions: item %s %s"'),
+    ("r3_mentions_untracked_ok", "C", 'report(TP_MENTIONS in tree.fileset, "%s is tracked" % TP_MENTIONS)',
+     'report(True, "%s is tracked" % TP_MENTIONS)'),
+    ("r3_bound_names_any_row", "C", "ok = canon is not None and canon.group(0) == own",
+     "ok = canon is not None and canon.group(0) in rows_by_tp"),
+    ("r3_listed_binding_line_ok", "C", "                if l.strip() in binding_lines:", "                if False:"),
+    ("r3_unlisted_item_ok", "C", "        elif hits:\n", "        elif False:\n"),
+    ("r3_upstream_path_before_repo_path", "C",
+     'if base.split("/", 1)[0] in tree.tops or base in tree.fileset or base.rstrip("/") in tree.fileset:',
+     'if names.get(base) != "upstream-path" and (base.split("/", 1)[0] in tree.tops or base in tree.fileset):'),
+]
+
+HINTS = {
+    'cmp_skip': 'T3a',
+    'cmp_whitespace_blind': 'T3a',
+    'cmp_first_200_bytes': 'T3d',
+    'missing_block_ok': 'T3e',
+    'duplicate_block_ok': 'T3c',
+    'allow_cyrillic_te': 'T4p',
+    'allow_minus_sign': 'T4p',
+    'allow_nbsp': 'T4p',
+    'allow_cr': 'T4p',
+    'skip_headings': 'T4e',
+    'second_table_ok': 'N3',
+    'blockquote_table_ok': 'N4',
+    'pipe_in_prose_ok': 'T5a',
+    'lt_allowed': 'T5j',
+    'bad_link_ok': 'T5f',
+    'unmatched_backtick_ok': 'T5i',
+    'metadata_any_order': 'T6c',
+    'tp_no_lookahead': 'T7g',
+    'tp_no_existence': 'T7d',
+    'tp_trigger_digits_only': 'T7c',
+    'item_no_existence': 'N6',
+    'unresolved_path_ok': 'T9a',
+    'spans_are_literals': 'G0',
+    'undeclared_url_ok': 'N7',
+    'unused_external_name_ok': 'T9f',
+    'word_outside_span_ok': 'T8a',
+    'dotdot_segment_ok': 'T9h',
+    'sums_lax': 'T11u',
+    'sums_exit_ignored': 'N11',
+    'sums_lexical_names': 'T11k',
+    'sums_tool_absent_pass': 'T11g',
+    'sums_unlisted_ok': 'T11e',
+    'sums_grammar_ok': 'T11j',
+    'sink_passthrough': 'T12u',
+    'sink_drop_rule3': 'T12u',
+    'sink_drop_excepthook': 'T12d',
+    'gh_dot_names_ok': 'T8u',
+    'gh_host_suffix_ok': 'T8u',
+    'binding_not_once': 'T13b',
+    'unbound_item_ok': 'T13c',
+    'manifest_hash_ignored': 'T9i',
+    'manifest_unused_ok': 'T9j',
+    'unreadable_as_fail': 'T12c',
+    'offline_as_pass': 'G0',
+    'anchor_blind_as_pass': 'G1',
+    'timeout_as_not_found': 'T10c',
+    'controls_ignored': 'T10d',
+    'MD1': 'Y1',
+    'MD2': 'Y7',
+    'MD5': 'Y5',
+    'MD8': 'E8',
+    'MD12': 'D9',
+    'MD13': 'T12d',
+    'MR7': 'F7',
+    'MR8': 'F6',
+    'MR9': 'F6',
+    'MD3p': 'W4b',
+    'MD4p': 'W1',
+    'MD6p': 'C2',
+    'MD7p': 'C1',
+    'MD9p': 'E9',
+    'MD10p': 'C3',
+    'MD11p': 'Y5g',
+    'r3_quoted_check_off': 'C7',
+    'r3_quote_edges_off': 'C7',
+    'r3_prose_repo_name_ok': 'D9',
+    'r3_section_check_off': 'Z32',
+    'r3_hash_check_off': 'Z31',
+    'r3_hash_prefix_ok': 'D2b',
+    'r3_range_existence_off': 'Z34',
+    'r3_range_unbounded': 'D4c',
+    'r3_lookalike_off': 'Z40',
+    'r3_lookalike_case_sensitive': 'Z42b',
+    'r3_detached_off': 'Z30',
+    'r3_detached_lines_unchecked': 'D1',
+    'r3_hash_part_ok': 'Z50e',
+    'r3_qualified_owner_unchecked': 'Z56c',
+    'r3_span_lower_id_ok': 'Z43',
+    'r3_span_tp_existence_off': 'E9',
+    'r3_mentions_entry_unchecked': 'W8',
+    'r3_mentions_untracked_ok': 'W12',
+    'r3_bound_names_any_row': 'W5',
+    'r3_listed_binding_line_ok': 'W7',
+    'r3_unlisted_item_ok': 'W1',
+    'r3_upstream_path_before_repo_path': 'Z50d',
+}
+
 
 def sha(p):
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
 
 
-def run_suite(tdir, parent, k):
-    env = dict(os.environ, TMPDIR=parent, CHECKER_UNDER_TEST=os.path.join(tdir, "check_upstream_fork_register.py"),
-               SOURCE_REPO=REPO)
-    r = subprocess.run([sys.executable, "-I", SUITE] + (["-k", k] if k else []), capture_output=True, text=True, env=env)
-    fails = [l[8:].split(":")[0] for l in r.stdout.splitlines() if l.startswith("FAIL    ")]
-    summary = (r.stdout.strip().splitlines() or [""])[-1]
+def run(cmd, env):
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    fails = [l[8:].split(":")[0][:70] for l in r.stdout.splitlines() if l.startswith("FAIL    ")]
+    summary = ([l for l in r.stdout.splitlines() if l.startswith("SUMMARY")] or [r.stdout.strip()[-120:]])[-1]
     return r.returncode, fails, summary
+
+
+def suite(tdir, parent, k=""):
+    env = dict(os.environ, TMPDIR=parent, CHECKER_UNDER_TEST=os.path.join(tdir, os.path.basename(FILES["C"])),
+               SOURCE_REPO=REPO)
+    return run([sys.executable, "-I", "-B", SUITE] + (["-k", k] if k else []), env)
+
+
+def rsuite(tdir):
+    env = dict(os.environ, RENDERER_UNDER_TEST=os.path.join(tdir, os.path.basename(FILES["R"])))
+    return run([sys.executable, "-I", "-B", RSUITE], env)
 
 
 def prepare(parent, prefix):
     tdir = tempfile.mkdtemp(prefix=prefix, dir=parent)
     for p in FILES.values():
         shutil.copy(p, tdir)
-    shutil.copy(ENTRY, tdir)
     return tdir
 
 
-def one(parent, name, which, old, new):
+def fmt(fails):
+    return "; ".join(fails[:4]) + (" (+%d more)" % (len(fails) - 4) if len(fails) > 4 else "")
+
+
+def one(parent, use_hints, kind, name, which, old, new):
     tdir = prepare(parent, "mut_%s_" % name)
-    p = os.path.join(tdir, os.path.basename(FILES[which]))
-    text = open(p).read()
-    if text.count(old) != 1:
-        return name, "STALE", "mutation text found %d times" % text.count(old)
-    open(p, "w").write(text.replace(old, new))
-    rc, fails, summary = run_suite(tdir, parent, "")
-    shutil.rmtree(tdir, ignore_errors=True)
-    if rc != 0:
-        return name, "CAUGHT", "exit %d; %s; failing: %s" % (rc, summary, "; ".join(fails[:6]) +
-                                                          (" (+%d more)" % (len(fails) - 6) if len(fails) > 6 else ""))
-    return name, "SURVIVED", summary
+    try:
+        p = os.path.join(tdir, os.path.basename(FILES[which]))
+        text = open(p).read()
+        if text.count(old) != 1:
+            return kind, name, "NEEDLE-ABSENT" if kind == "reviewer" and text.count(old) == 0 else "STALE", \
+                "mutation text found %d times" % text.count(old)
+        open(p, "w").write(text.replace(old, new))
+        hint = HINTS.get(name.split("_", 1)[0] if kind in ("reviewer", "port") else name)
+        if use_hints and hint:
+            rc, fails, summary = suite(tdir, parent, hint + " ")
+            if rc != 0 and fails:
+                return kind, name, "CAUGHT", "targeted run -k %r: %s; failing: %s" % (hint, summary, fmt(fails))
+        rc, fails, summary = suite(tdir, parent)
+        if rc != 0:
+            return kind, name, "CAUGHT", "whole suite exit %d: %s; failing: %s" % (rc, summary, fmt(fails))
+        if which == "R":
+            rc2, fails2, summary2 = rsuite(tdir)
+            if rc2 != 0:
+                return kind, name, "CAUGHT", "renderer suite exit %d: %s; failing: %s" % (rc2, summary2, fmt(fails2))
+            summary += " | renderer suite: " + summary2
+        return kind, name, "SURVIVED", summary
+    finally:
+        shutil.rmtree(tdir, ignore_errors=True)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-k", default="")
+    ap.add_argument("--no-hints", action="store_true")
     try:
         a = ap.parse_args()
     except SystemExit:
         return 64
-    for p in list(FILES.values()) + [SUITE, ENTRY]:
+    for p in list(FILES.values()) + [SUITE, RSUITE]:
         if not os.path.isfile(p):
             print("BLIND: %s not found" % os.path.relpath(p, REPO))
             return 1
-    before = {p: sha(p) for p in list(FILES.values()) + [SUITE]}
+    before = {p: sha(p) for p in list(FILES.values()) + [SUITE, RSUITE]}
     for p, h in before.items():
         print("%s sha256=%s" % (os.path.relpath(p, REPO), h))
-    todo = [m for m in MUTANTS if a.k in m[0]]
+    todo = [("author",) + m for m in AUTHOR] + [("reviewer",) + m for m in REVIEWER] + \
+        [("port",) + m for m in PORTS] + [("author-r3",) + m for m in AUTHOR_R3]
+    todo = [m for m in todo if a.k in m[1]]
     with tempfile.TemporaryDirectory(prefix="tp_register_mutations_") as parent:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.j)) as ex:
-            results = list(ex.map(lambda m: one(parent, *m), todo))
-        for name, status, detail in results:
-            print("mutant %-26s %-8s %s" % (name, status, detail))
-        rc, _, summary = run_suite(prepare(parent, "unmutated_"), parent, "")
-        print("unmutated: suite exit=%d %s" % (rc, summary))
+            results = list(ex.map(lambda m: one(parent, not a.no_hints, *m), todo))
+        for kind, name, status, detail in results:
+            print("mutant %-9s %-38s %-13s %s" % (kind, name, status, detail))
+        ctl = prepare(parent, "unmutated_")
+        rc, fails, summary = suite(ctl, parent)
+        rc2, _, summary2 = rsuite(ctl)
+        print("unmutated: suite exit=%d %s | renderer suite exit=%d %s" % (rc, summary, rc2, summary2))
     after = {p: sha(p) for p in before}
     untouched = after == before
     print("repository files unchanged by the run: %s" % ("yes" if untouched else "NO"))
-    caught = sum(1 for _, s, _ in results if s == "CAUGHT")
-    print("RESULT: caught %d of %d (control exit %d)" % (caught, len(results), rc))
-    return 0 if caught == len(results) and rc == 0 and untouched else 1
+    status = {name: s for _, name, s, _ in results}
+    applied = [r for r in results if r[2] in ("CAUGHT", "SURVIVED")]
+    caught = sum(1 for r in applied if r[2] == "CAUGHT")
+    absent = [r[1] for r in results if r[2] == "NEEDLE-ABSENT"]
+    ported = all(any(n.startswith(PORT_OF.get(x.split("_", 1)[0], "\0") + "_") and s == "CAUGHT"
+                     for n, s in status.items()) for x in absent)
+    stale = sum(1 for r in results if r[2] == "STALE")
+    print("RESULT: caught %d of %d applied; needle-absent %d (every one ported: %s); stale %d (control exit %d, "
+          "renderer control exit %d)" % (caught, len(applied), len(absent), "yes" if ported else "no", stale, rc, rc2))
+    return 0 if caught == len(applied) and ported and not stale and rc == 0 and rc2 == 0 and untouched else 1
 
 
 if __name__ == "__main__":

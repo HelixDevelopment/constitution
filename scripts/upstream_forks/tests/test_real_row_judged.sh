@@ -108,13 +108,19 @@ def build(name, anchor="present", checker_double=None):
     g = os.path.join(W, name)
     head = "### §11.4.305 — fixture anchor" if anchor != "renamed-heading" else "### §11.4.399 — other anchor"
     para = F if anchor != "renamed-f" else F.replace("**(F)", "**(Z)", 1)
+    # the register names other sections and the checker resolves every section number it reads, so the
+    # fixture carries their headings (suite.OTHER_HEADS) and a heading for 11.4.304 (the absent and mention
+    # cases already have one as their own head)
+    others = suite.OTHER_HEADS + "### §11.4.304 — previous anchor\n\ntext\n\n"
     if anchor in ("absent", "mention"):
         head = "### §11.4.304 — earlier anchor"
+        others = suite.OTHER_HEADS
     if anchor == "mention":
         para = "Section 11.4.305 is cited here: §11.4.305 lands later.\n\n" + para
     suite.copy_slice(SOURCE, g)
     if anchor != "missing":
-        w(g, "Constitution.md", "# Fixture\n\n%s\n\n**(A) Rule.** text\n\n%s\n\n### §11.4.306 — next\n" % (head, para))
+        w(g, "Constitution.md", "# Fixture\n\n%s%s\n\n**(A) Rule.** text\n\n%s\n\n### §11.4.306 — next\n"
+          % (others, head, para))
     os.makedirs(os.path.join(g, "scripts/upstream_forks/tests"), exist_ok=True)
     shutil.copy2(CHECKER, os.path.join(g, "scripts/upstream_forks/check_upstream_fork_register.py"))
     shutil.copy2(os.path.join(os.path.dirname(os.path.abspath(CHECKER)), "render_register.py"),

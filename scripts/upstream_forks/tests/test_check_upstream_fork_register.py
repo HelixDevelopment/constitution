@@ -17,7 +17,13 @@ Purpose
   Cases are grouped by design task: T3 blocks, T4 charset, T5 tables and markup, T6 metadata, T7 TP
   tokens and item ids, T8 GitHub names, T9 citations, T10 online, T11 SHA256SUMS, T12 output sink,
   T13 bindings and database, plus usage. N1-N14 are the round-5 reviewer's data mutants, rebuilt
-  from their recorded descriptions.
+  from their recorded descriptions. Round 2 added the B, Y, TS, U and F7 groups; round 3 (cases_r3)
+  added: C code-terms (allow-list, repository names, quoting), Z50-Z58 code-term and citation attacks,
+  E item and TP ids in code spans, W bindings through docs/third_party/tp_mentions.tsv, D and Z30-Z42b
+  free-text claims (detached :N, #N, section numbers, id ranges, IPv4, id look-alikes), F01-F19 the
+  false refusals measured by the round-2 reviewer (each a golden-FALSE), and L1-L5b the named limits.
+  T11d identifies each sha256sum on PATH as GNU or uutils by behaviour (an unknown option's message),
+  never by name, and runs the differential only when both implementations are present.
 
 Usage
   python3 -I scripts/upstream_forks/tests/test_check_upstream_fork_register.py [--keep] [-k SUBSTRING]
@@ -71,7 +77,10 @@ ANCHOR_F = (
     "pinned fork commit, tracked item id, upstream issue, pull-request, review or patch URL "
     "(or `prepared`), lifecycle state, contribution state with its read-back time, expiry, return trigger, return basis, "
     "and the evidence path with its sha256 for clauses (B)(7) and (D)(3).")
-ANCHOR = ("# Fixture constitution\n\n### §11.4.304 — previous anchor\n\ntext\n\n### §11.4.305 — fixture anchor\n\n"
+# headings of the other sections the register names (the checker resolves every section number it reads)
+OTHER_HEADS = "".join("### §11.4.%s — fixture heading\n\ntext\n\n" % n for n in ("35", "66", "270", "292", "294", "302"))
+ANCHOR = ("# Fixture constitution\n\n" + OTHER_HEADS + "### §11.4.304 — previous anchor\n\ntext\n\n"
+          "### §11.4.305 — fixture anchor\n\n"
           "**(A) Rule.** text\n\n" + ANCHOR_F + "\n\n**(G) Next.** text\n\n### §11.4.306 — next\n")
 FORBIDDEN_GIT = ("fetch", "pull", "clone", "push")
 
@@ -175,6 +184,12 @@ class Suite:
             raise AssertionError("--print-manifest failed (%d): %s" % r)
         open(os.path.join(d, MAN), "w").write(r[1] if r[1].endswith("\n") else r[1] + "\n")
 
+    def rerender(self, d):
+        r = subprocess.run([sys.executable, "-I", RENDERER, "--repo", d, "--write"], capture_output=True, text=True,
+                           env=self.env())
+        if r.returncode != 0:
+            raise AssertionError("render --write failed (%d): %s" % (r.returncode, (r.stdout + r.stderr)[-300:]))
+
     def db(self, d, sql, *params):
         c = sqlite3.connect(os.path.join(d, DB))
         c.execute(sql, params)
@@ -232,7 +247,8 @@ def cases(s):
     # golden
     s.case("G0 golden offline is PASS-OFFLINE", None, 3, "VERDICT: PASS-OFFLINE")
     s.case("G1 anchor section absent (the real pre-landing state) is BLIND, never a pass",
-           lambda d: open(os.path.join(d, "Constitution.md"), "w").write("# Fixture constitution\n\nno anchor\n"), 2,
+           lambda d: open(os.path.join(d, "Constitution.md"), "w").write("# Fixture constitution\n\n" + OTHER_HEADS +
+                                                                          "### §11.4.304 — previous\n\nno anchor\n"), 2,
            "anchor unavailable")
     s.case("G1b --anchor naming a missing file is BLIND", None, 2, "anchor unavailable",
            args=("--offline", "--anchor", "zz_missing_anchor.md"))
@@ -286,7 +302,8 @@ def cases(s):
     s.case("T5f reference use", P("[x][y]"), 1)
     s.case("T5g link to an absent heading", P("[x](#zz-no-such-heading)"), 1)
     s.case("T5h link to an untracked path", P("[x](../zz_absent_q9.md)"), 1)
-    s.case("T5i unmatched backtick run", P("a `b"), 1)
+    # the prose word grammar refuses the stray backtick too, so the case pins the unmatched-run report itself
+    s.case("T5i unmatched backtick run", P("a `b"), 1, "unmatched backtick run")
     s.case("T5j '<' with no '/' on the line", P("a < b"), 1, "holds '<'")
 
     # T6 metadata
@@ -331,7 +348,7 @@ def cases(s):
     s.case("T9g external name with a bad kind", lambda d: s.append(d, EXTN, "x.go\tzz-kind\t-\n"), 1)
     s.case("T9h '..' segment in a citation", P("`docs/../README.md`"), 1, "segment")
     s.case("T9l '.' segment in a citation", P("`docs/./README.md`"), 1, "segment")
-    s.case("T9m empty segment in a citation", P("`docs//README.md`"), 1, "is not a path")
+    s.case("T9m empty segment in a citation", P("`docs//README.md`"), 1, "not a normalised path")
     s.case("T9i manifest hash changed",
            lambda d: s.edit(d, MAN, open(os.path.join(d, MAN)).read()[:8], "00000000"), 1, "differs")
     s.case("T9j manifest entry not cited", lambda d: s.append(d, MAN, "0" * 64 + "  docs/zz.md\n"), 1, "not cited")
@@ -441,6 +458,7 @@ def cases(s):
            lambda d: s.db(d, "alter table items rename to zz_items"), 2, "database unreadable")
 
     cases_r2(s, P, R)
+    cases_r3(s, P)
 
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
@@ -549,8 +567,10 @@ def cases_r2(s, P, R):
            bind_other("**Register row:** TP-01 in the third-party register"), 1, "names a row of this register")
     s.case("Y8c 'register_row TP 01' in an unbound item is refused",
            bind_other("register_row TP 01"), 1, "names a row of this register")
-    s.case("Y8d golden-FALSE: a file list naming the register and its rows passes",
-           bind_other("Scope: %s (rows TP-01..TP-09) and its checker." % REG), 3, "VERDICT: PASS-OFFLINE")
+    # R2-3 replaced the binding recogniser by default deny: a file list naming the rows is now refused in an
+    # item that is not listed in tp_mentions.tsv (the golden-FALSE of this shape is B9 in cases_r3)
+    s.case("Y8d a file list naming the register's rows in an unlisted item is refused (R2-3)",
+           bind_other("Scope: %s (rows TP-01..TP-09) and its checker." % REG), 1, "names a row of this register")
 
     def bound_variant(d):  # a bound item's binding written in the hyphen form: its exact line is then absent
         c = sqlite3.connect(os.path.join(d, DB))
@@ -643,13 +663,302 @@ def cases_r2(s, P, R):
             shutil.rmtree(d, ignore_errors=True)
 
 
+# ---- review round 2 of the structural vehicle (R2-1..R2-6): reviewer inputs adopted as killing rows ---------
+
+MENTIONS = "docs/third_party/tp_mentions.tsv"
+PROBE = "docs/third_party/zz_probe.txt"
+LUMEN = "github.com/ory/lumen"
+
+
+def cases_r3(s, P):
+    def declare(*rows):
+        return lambda d: s.append(d, EXTN, "".join("\t".join(r) + "\n" for r in rows))
+
+    def both(*fs):
+        def f(d):
+            for g in fs:
+                g(d)
+        return f
+
+    def probe(text):  # a cited evidence file quoting the given names; tracked and in the manifest
+        def f(d):
+            open(os.path.join(d, PROBE), "w").write(text)
+            s.prose(d, "Probe evidence: `%s`." % PROBE)
+            sh("git", "add", "-A", cwd=d)
+            s.remanifest(d)
+        return f
+
+    def track(rel, text="zz\n"):
+        def f(d):
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            open(os.path.join(d, rel), "w").write(text)
+        return f
+
+    def cand(old, new):
+        def f(d):
+            s.edit(d, CAND, old, new)
+            s.rerender(d)
+        return f
+
+    def desc_add(item, line):
+        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+
+    def unbound_add(line):  # the first item that is neither bound nor listed in tp_mentions.tsv
+        def f(d):
+            c = sqlite3.connect(os.path.join(d, DB))
+            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+                              "order by atm_id limit 1").fetchone()[0]
+            c.close()
+            desc_add(other, line)(d)
+        return f
+
+    # R2-1: a code-term is an identifier path (allow-list), never a name of this repository (MD6, MD7, MD10)
+    s.case("C1 code-term holding '/' is refused (kills MD7 and its port)", declare(("zz/obj.field", "code-term", LUMEN)),
+           1, "not a code term")
+    s.case("C2 code-term without a dot is refused (Z55, kills MD6 and its port)",
+           declare(("zzNoDot", "code-term", LUMEN)), 1, "not a code term")
+    s.case("C3 code-term equal to a nested tracked directory name is refused (kills MD10 and its port)",
+           both(track("docs/zz.dir/a.txt"), declare(("zz.dir", "code-term", LUMEN)), P("It reads `zz.dir`.")), 1,
+           "names a file or directory of this repository")
+    s.case("C4 code-term equal to a tracked file base name is refused",
+           both(declare(("candidates.tsv", "code-term", LUMEN)), P("It reads `candidates.tsv`.")), 1,
+           "names a file or directory of this repository")
+    s.case("C5 code-term whose upstream is not a known repository is refused",
+           declare(("zz.obj", "code-term", "github.com/zz-fab/zz")), 1, "is not a known repository")
+    s.case("Z50 code-term `Constitution.md:99999` (a root file with a range) is refused",
+           both(declare(("Constitution.md:99999", "code-term", LUMEN)), P("See `Constitution.md:99999`.")), 1,
+           "not a code term")
+    s.case("Z50c the citation `Constitution.md:99999` is judged as the repository file",
+           P("See `Constitution.md:99999`."), 1, "carries a range")
+    s.case("Z50d a declared upstream-path never hides a repository file with a range",
+           both(declare(("Constitution.md", "upstream-path", LUMEN)), P("See `Constitution.md:99999`.")), 1,
+           "carries a range")
+    s.case("Z50e the citation `Constitution.md#L5` (a '#' part on a repository file) is refused",
+           P("See `Constitution.md#L5`."), 1, "with a '#' part")
+    s.case("Z51 code-term shaped as a fabricated evidence file name is refused (not quoted in any cited file)",
+           both(declare(("lumen_stdio_eof_repro_rerun2.txt", "code-term", LUMEN)),
+                P("See `lumen_stdio_eof_repro_rerun2.txt`.")), 1, "not quoted in any file the register cites")
+    s.case("Z52 code-term shaped as a host name is refused",
+           both(declare(("api.zz-fab.example", "code-term", LUMEN)), P("It calls `api.zz-fab.example`.")), 1,
+           "not a code term")
+    s.case("Z53 code-term holding a TP id `TP-99.x` is refused",
+           both(declare(("TP-99.x", "code-term", LUMEN)), P("It reads `TP-99.x`.")), 1, "not a code term")
+    s.case("Z54 code-term holding '://' is refused", declare(("zz://a.b", "code-term", LUMEN)), 1, "not a code term")
+    s.case("Z58 code-term with a range-shaped suffix `os.Exit:99` is refused",
+           both(declare(("os.Exit:99", "code-term", LUMEN)), P("See `os.Exit:99`.")), 1, "not a code term")
+    s.case("Z56 an upstream-path equal to a root file, used bare, is unused (the bare name is the repository file)",
+           both(declare(("Constitution.md", "upstream-path", LUMEN)), P("Upstream `Constitution.md` says so.")), 1,
+           "cite it as github.com/OWNER/REPO/Constitution.md")
+    s.case("Z56b golden-FALSE: the qualified form github.com/OWNER/REPO/<upstream-path> passes (R2-6)",
+           both(declare(("Constitution.md", "upstream-path", LUMEN)),
+                P("Upstream `github.com/ory/lumen/Constitution.md` says so."),
+                probe("ory/lumen file Constitution.md\n")), 3, "VERDICT: PASS-OFFLINE")
+    s.case("Z56c the qualified form under another repository fails",
+           both(declare(("Constitution.md", "upstream-path", LUMEN)),
+                P("Upstream `github.com/Sarrius/pi-multi-account/Constitution.md` says so.")), 1,
+           "an upstream-path declared for OWNER/REPO")
+    s.case("Z56d the qualified form of an undeclared upstream file fails",
+           P("Upstream `github.com/ory/lumen/zz_absent.go` says so."), 1, "an upstream-path declared for OWNER/REPO")
+    s.case("C6 golden-FALSE: declared code-terms `tp.x1` and `tpl.Execute`, quoted in a cited file, pass (R2-6)",
+           both(declare(("tp.x1", "code-term", LUMEN), ("tpl.Execute", "code-term", LUMEN)),
+                P("The fields `tp.x1` and `tpl.Execute` are code."), probe("tp.x1 and tpl.Execute\n")), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("C7 a declared code-term quoted only inside a longer name is not quoted (token boundaries)",
+           both(declare(("tpl.Exec", "code-term", LUMEN)), P("It calls `tpl.Exec`."), probe("tpl.Execute\n")), 1,
+           "not quoted in any file the register cites")
+    s.case("C8 a declared npm-package not quoted in any cited file fails",
+           both(declare(("@zz-fab/zzpkg", "npm-package", "-")), P("The package `@zz-fab/zzpkg` is unrelated.")), 1,
+           "not quoted in any file the register cites")
+    s.case("C8b golden-FALSE: the same npm-package quoted in a cited file passes",
+           both(declare(("@zz-fab/zzpkg", "npm-package", "-")), P("The package `@zz-fab/zzpkg` is unrelated."),
+                probe("npm view @zz-fab/zzpkg\n")), 3, "VERDICT: PASS-OFFLINE")
+    s.case("C9 a declared url not quoted in any cited file fails",
+           both(declare(("https://zz-fab.example/a", "url", "-")), P("See `https://zz-fab.example/a`.")), 1,
+           "not quoted in any file the register cites")
+
+    # R2-2: item ids and TP ids in code spans are checked (MD8, MD9)
+    s.case("E8 item id in a code span `CON-424242` fails (kills MD8)", P("Related item `CON-424242`."), 1,
+           "item id CON-424242 is not in the database")
+    s.case("E9 TP id in a code span `TP-10` fails (kills MD9 and its port)", P("see `TP-10` here"), 1, "TP token")
+    s.case("E9b TP look-alike in a code span `TP.10` fails", P("see `TP.10` here"), 1, "TP token")
+    s.case("E9c lower-case TP id with '-' in a code span `tp-10` fails", P("see `tp-10` here"), 1, "TP token")
+    s.case("Z43 lower-case item id in a code span `con-424242` fails", P("Related item `con-424242`."), 1, "lower-case")
+    s.case("Z62 lower-case item id in a code span in a generated block fails",
+           cand("measured byte-identical HTTP 429 bodies", "measured byte-identical HTTP 429 bodies (`con-424242`)"),
+           1, "lower-case")
+    s.case("F19 golden-FALSE: `tp1` in a code span passes (R2-6)", P("The field `tp1` is unrelated."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("E10 golden-FALSE: an existing item id in a code span passes", P("Related item `CON-2011`."), 3,
+           "VERDICT: PASS-OFFLINE")
+
+    # R2-3: default deny for TP ids in item descriptions (replaces the order-dependent binding recogniser)
+    for name, line in (("W1 Z70 'Row TP-01 of the register'", "Row TP-01 of the register."),
+                       ("W2 Z71 \"the register's row TP-01\"", "Bound to the register's row TP-01."),
+                       ("W3 Z72 'Register entry: TP-01'", "**Register entry:** TP-01 in `%s`" % REG),
+                       ("W4 Z73 'register row number TP-01'", "register row number TP-01"),
+                       ("W4b Z74 'REGISTER ROW: tp-01'", "REGISTER ROW: tp-01"),
+                       ("W4c a bare 'see TP-01'", "see TP-01")):
+        s.case(name + " in an unlisted item fails", unbound_add(line), 1, "names a row of this register")
+    s.case("W5 a bound item naming another row fails", desc_add("CON-2002", "See also TP-02."), 1,
+           "other than its own")
+    s.case("W5b a bound item naming its own row in a non-canonical form fails", desc_add("CON-2002", "Candidate TP 01."),
+           1, "other than its own")
+    s.case("W5c golden-FALSE: a bound item naming its own row again passes", desc_add("CON-2002", "Again TP-01."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("W6 a listed item naming a row in a non-canonical form fails", desc_add("CON-2012", "row TP 05"), 1,
+           "is not exactly TP-<digits> naming a row")
+    s.case("W6b a listed item naming a row that does not exist fails", desc_add("CON-2012", "row TP-10"), 1,
+           "is not exactly TP-<digits> naming a row")
+    s.case("W7 a listed item holding a binding line fails",
+           desc_add("CON-2012", "**Register row:** TP-01 in `%s`" % REG), 1, "holds a binding line")
+    s.case("W8 a tp_mentions.tsv entry for a missing item fails", lambda d: s.append(d, MENTIONS, "CON-999999\tzz\n"),
+           1, "is not an item of the database")
+    s.case("W8b a tp_mentions.tsv entry for a register row's item fails",
+           lambda d: s.append(d, MENTIONS, "CON-2002\tzz\n"), 1, "is a register row's item")
+    s.case("W8c a tp_mentions.tsv entry listed twice fails", lambda d: s.append(d, MENTIONS, "CON-2012\tzz\n"), 1,
+           "listed twice")
+    s.case("W9 golden-FALSE: a listed item naming rows in the canonical form passes",
+           desc_add("CON-2012", "Scope: rows TP-01..TP-09."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("W10 CON-2012 removed from tp_mentions.tsv: its row mentions fail",
+           lambda d: open(os.path.join(d, MENTIONS), "w").write("item\treason\n"), 1, "CON-2012 names a row")
+    s.case("W11 tp_mentions.tsv absent is BLIND", lambda d: os.remove(os.path.join(d, MENTIONS)), 2,
+           "tp_mentions.tsv cannot be read")
+    s.case("W11b tp_mentions.tsv with a wrong header fails",
+           lambda d: s.edit(d, MENTIONS, "item\treason\n", "item\twhy\n"), 1, "tp mentions:")
+
+    def untrack(d):
+        sh("git", "add", "-A", cwd=d)
+        sh("git", "rm", "-q", "--cached", MENTIONS, cwd=d)
+    s.case("W12 tp_mentions.tsv untracked fails", untrack, 1, "tp_mentions.tsv is tracked", git_add=False)
+
+    # R2-4/R2-5: free-text numbers, ranges and look-alikes in a closed grammar
+    victim = EV + "/kimi_code_upstream.txt"  # cited as a whole file by the register; 7 lines
+    s.case("Z30 detached ':99999' with no citation before it on the line fails", P("Also used at :99999 in the file."),
+           1, "detached :99999 does not follow a file citation")
+    s.case("D1 detached ':99999' after a repository file citation fails (beyond its lines)",
+           P("See `%s` (also :99999)." % victim), 1, "is not a range 1 <= a <= b")
+    s.case("D1b detached ':3-2' after a repository file citation fails", P("See `%s` (also :3-2)." % victim), 1,
+           "is not a range 1 <= a <= b")
+    s.case("D1c golden-FALSE: detached ':2' after a repository file citation passes",
+           P("See `%s` (also :2)." % victim), 3, "VERDICT: PASS-OFFLINE")
+    s.case("D1d detached ':3' after a URL fails", P("See `https://api.kimi.ai` and :3."), 1,
+           "detached :3 does not follow a file citation")
+    s.case("D1e detached ':3' after a code-term fails", P("See `os.Exit` and :3."), 1,
+           "detached :3 does not follow a file citation")
+    s.case("Z31 issue number '#999999' not quoted in any cited file fails", P("Fixed upstream by #999999."), 1,
+           "#999999 is not quoted")
+    s.case("D2 golden-FALSE: issue number '#1567', quoted in a cited file, passes", P("Upstream issue #1567 is related."),
+           3, "VERDICT: PASS-OFFLINE")
+    s.case("D2b '#15' (a prefix of a quoted '#1567') fails", P("Upstream issue #15 is related."), 1, "#15 is not quoted")
+    s.case("Z32 section number with no heading in the anchor file fails", P("This is required by §11.4.999."), 1,
+           "section 11.4.999 names no heading")
+    s.case("D3 golden-FALSE: a section number with a heading passes", P("See §11.4.35 for this."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("D3b a section number with a heading only as a prefix fails", P("See §11.4.3 for this."), 1,
+           "section 11.4.3 names no heading")
+    s.case("Z33 range whose second half is bare 'TP-01..99' fails", P("Rows TP-01..99 are open."), 1,
+           "prose word grammar")
+    s.case("Z34 range 'TP-01..TP-99' naming rows that do not exist fails", P("Rows TP-01..TP-99 are open."), 1,
+           "range TP-01..TP-99")
+    s.case("D4 range across two prefixes fails", P("Rows TP-01..CON-2002 are open."), 1, "range TP-01..CON-2002")
+    s.case("D4b descending range fails", P("Items CON-2010..CON-2002 are open."), 1, "range CON-2010..CON-2002")
+    s.case("D4c range of more than 200 ids fails", P("Items CON-290..CON-491 exist."), 1, "range CON-290..CON-491")
+    s.case("D4d golden-FALSE: a range of exactly 200 existing ids passes", P("Items CON-290..CON-490 exist."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("D5 golden-FALSE: ranges of existing ids pass", P("Rows TP-02..TP-04 and CON-2003..CON-2005 hold."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("Z22 IPv4 address '10.9.8.7' fails", P("The host 10.9.8.7 answered."), 1, "prose word grammar")
+    s.case("D6 golden-FALSE: a three-part version '1.29.0' passes", P("Version 1.29.0 was installed."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("Z25 tilde word '~zz' fails ('~' is no longer stripped)", P("see ~zz for it"), 1, "prose word grammar")
+    s.case("D7 golden-FALSE: '~40%' passes", P("It cost ~40% of a core."), 3, "VERDICT: PASS-OFFLINE")
+    for name, text in (("Z40 'CON-424242a'", "Related item CON-424242a."),
+                       ("Z41 'CON_424242'", "Related item CON_424242."),
+                       ("Z42 'CON 424242'", "Related item CON 424242."),
+                       ("Z42b 'tp_01'", "Related row tp_01.")):
+        s.case(name + " (an id look-alike) fails", P(text), 1, "looks like an item or TP id")
+    s.case("D8 golden-FALSE: possessive 'CON-2002's' passes (F12)", P("The CON-2002's binding is exact."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("D9 a prose word that names a tracked file fails", both(track("docs/zz.1"), P("see zz.1 here")), 1,
+           "names a file or directory of this repository")
+
+    # R2-6: false refusals measured by the reviewer (r2_falserefuse.py F01-F18), each a golden-FALSE
+    for name, text in (("F01 'e.g.'", "Several runs, e.g. the second, failed."),
+                       ("F02 'i.e.'", "The base, i.e. the merge base, is unchanged."),
+                       ("F03 'and/or'", "Archive and/or delete the fork."),
+                       ("F04 '1,231'", "The fork is 1,231 commits behind."),
+                       ("F05 'Node.js'", "The extension runs on Node.js only."),
+                       ("F06 'v1.6.7-rc1'", "The candidate v1.6.7-rc1 was not tested."),
+                       ("F07 '12:30'", "The run started at 12:30 UTC."),
+                       ("F08 'v1.6.7's'", "The v1.6.7's notes are silent."),
+                       ("F09 'C++'", "The parser is written in C++ upstream."),
+                       ("F10 '3.5x'", "It was 3.5x slower."),
+                       ("F11 'a -- b'", "The probe -- a read-only one -- passed."),
+                       ("F13 '1/2'", "Half (1/2) of the runs failed."),
+                       ("F14 'ASP.NET'", "Unrelated to ASP.NET entirely."),
+                       ("F14b 'HTTP/2'", "The probe used HTTP/2 only."),
+                       ("F17 'TCP 1'", "The TCP 1 connection was reused."),
+                       ("F18 'top 3'", "The top 3 hits were read.")):
+        s.case(name + " golden-FALSE passes in prose", P(text), 3, "VERDICT: PASS-OFFLINE")
+
+    # named limits, each pinned by a test so a change of behaviour is seen
+    s.case("L1 named limit: an upstream-path line range is not checked (Z57)", P("See `cmd/root.go:99999`."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("L1b named limit: a detached ':N' after an upstream-path is not checked",
+           P("See `cmd/root.go` and :99999."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("L2 named limit: an id with an unknown lower-case prefix passes (Z45b)", P("Related item zzq-424242."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("L3 named limit: a row number spelled out passes (Z4b)", P("See row ten of the register."), 3,
+           "VERDICT: PASS-OFFLINE")
+    s.case("L4 by design: a TP look-alike inside a code span is refused (Z17)",
+           P("The text `TP&#45;10x` is literal."), 1, "TP token")
+    s.case("L5 by design: 'e.g.' in a code span must resolve (F15; the prose spelling passes)",
+           P("Several runs (`e.g.` the second) failed."), 1, "e.g.")
+    s.case("L5b by design: 'HTTP/2' in a code span must resolve (F16; the prose spelling passes)",
+           P("The probe used `HTTP/2` only."), 1, "HTTP/2")
+
+
+def sums_impl(tool):
+    """Identify a sha256sum implementation by behaviour, not by name: an unknown option is reported by GNU
+    getopt as "unrecognized option '--zz-badflag'" and by uutils (clap) as "unexpected argument '--zz-badflag'"."""
+    try:
+        r = subprocess.run([tool, "--zz-badflag"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    if r.returncode == 0:
+        return "unknown"
+    if "unrecognized option" in r.stderr:
+        return "GNU"
+    if "unexpected argument" in r.stderr:
+        return "uutils"
+    return "unknown"
+
+
 def sums_differential_units(s):
-    """D7: the GNU and uutils sha256sum must agree (exit 0 or not) on every SUMS shape the grammar meets."""
-    tools = [shutil.which("sha256sum"), shutil.which("gnusha256sum")]
-    if not all(tools):
+    """D7: two sha256sum implementations must agree (exit 0 or not) on every SUMS shape the grammar meets. The
+    implementations are identified by behaviour (sums_impl); the same implementation twice is no differential."""
+    fakes = os.path.join(s.work, "sums_impl_fakes")
+    os.makedirs(fakes, exist_ok=True)
+    for name, body in (("getopt", "echo \"$0: unrecognized option '$1'\" >&2; exit 1"),
+                       ("clap", "echo \"error: unexpected argument '$1' found\" >&2; exit 2"),
+                       ("silent", "exit 0")):
+        open(os.path.join(fakes, name), "w").write("#!/bin/sh\n%s\n" % body)
+        os.chmod(os.path.join(fakes, name), 0o755)
+    got = [sums_impl(os.path.join(fakes, n)) for n in ("getopt", "clap", "silent")]
+    s.result("T11d behaviour probe classifies getopt, clap and a silent tool as GNU, uutils, unknown (%s)"
+             % ", ".join(got), got == ["GNU", "uutils", "unknown"])
+    found = [t for t in (shutil.which("sha256sum"), shutil.which("gnusha256sum")) if t]
+    impls = {}
+    for t in found:
+        impls.setdefault(sums_impl(t), t)
+    for t in found:
+        print("INFO    T11d %s is %s by behaviour" % (os.path.basename(t), sums_impl(t)))
+    if "GNU" not in impls or "uutils" not in impls:
         s.skipped += 1
-        print("SKIP    T11d differential: gnusha256sum or sha256sum is not on PATH")
+        print("SKIP    T11d differential: GNU and uutils sha256sum are not both present (by behaviour: %s)"
+              % (", ".join(sorted(impls)) or "none"))
         return
+    tools = [impls["uutils"], impls["GNU"]]
     good = hashlib.sha256(b"a\n").hexdigest()
     shapes = [("plain", "%s  a.txt\n" % good), ("binary marker", "%s *a.txt\n" % good),
               ("./ prefix", "%s  ./a.txt\n" % good), ("// inside", "%s  d//a.txt\n" % good),

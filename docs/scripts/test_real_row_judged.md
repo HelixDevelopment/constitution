@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T16:00:00Z |
+| Last modified | 2026-12-08T22:37:00Z |
 | Status | active |
 
 ## Table of contents
@@ -25,6 +25,12 @@ repositories in the row's default layout, runs the row in each, and passes the r
 to `judge()` loaded from `scripts/full_suite/run_full_suite.py`. It also checks that the row's closed
 SKIP code set equals the set `scripts/run_full_suite.sh` lists. It uses no network and removes its
 scratch directory on exit.
+
+Each fixture `Constitution.md` carries a heading for every other section the register names (the
+`OTHER_HEADS` list of the hermetic test, plus 11.4.304), because the checker resolves every section number
+it reads. Revision 3: before this, the clean fixtures failed with 11 or 12 "names no heading of the anchor
+file" checks once the checker gained that check (round 3); the failing run is kept as
+`docs/qa/third_party_register_2026_12_07/runs_structural/r3_judged_row_red_before_fix.txt`.
 
 ## Usage
 

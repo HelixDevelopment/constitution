@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:00:00Z |
+| Last modified | 2026-12-08T22:37:00Z |
 | Status | active |
 
 ## Table of contents
@@ -21,7 +21,7 @@ Source: `scripts/upstream_forks/tests/test_check_upstream_fork_register.sh` (wra
 ## Overview
 
 Hermetic test of `scripts/upstream_forks/check_upstream_fork_register.py` after the structural
-replacement (revision 6 of this guide). The shell file only runs the Python suite with the same
+replacement (revision 7 of this guide). The shell file only runs the Python suite with the same
 arguments. The suite copies the real tracked inputs (register, data files under `docs/third_party/`,
 evidence directory, cited files, item database, checker and renderer) into a throw-away git repository,
 adds a fixture §11.4.305 anchor, and runs the real checker against copies changed one defect at a time
@@ -43,7 +43,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
 
 ## Cases
 
-About 190 results (whole-suite run), in groups:
+About 295 results (whole-suite run), in groups:
 
 - G: the golden copy is PASS-OFFLINE (exit 3, never 0); the anchor section absent, or `--anchor` naming a
   missing file, is BLIND; a new real citation passes with a regenerated manifest and fails without one.
@@ -53,7 +53,8 @@ About 190 results (whole-suite run), in groups:
   minus-sign look-alikes of a TP id; T4p is a property test of the character rule over U+0000 to U+FFFF.
 - T5: tables and markup: a second table, a blockquoted table, a row after the table, `|`, an HTML tag, a
   `<` alone, a backslash, an image, reference links, links to an absent heading or untracked path, an
-  unmatched backtick.
+  unmatched backtick (T5i requires the unmatched-run report itself, because the prose word grammar also
+  refuses the stray backtick; without that, the round-3 mutation run's `unmatched_backtick_ok` survived).
 - T6: metadata: an unknown key, a removed key, two rows swapped.
 - T7: TP tokens and item ids: spaced, lower-case, letter O, trailing letter, unknown id; a fabricated item
   id; golden-FALSE controls with a real TP id and a real item id.
@@ -80,14 +81,47 @@ About 190 results (whole-suite run), in groups:
   a section number) and an `&` inside a code span pass; code-span citations of a file name, a dotted
   source expression and a scoped package; lower-case TP and item ids; binding look-alikes in another
   item's description (hyphen form, without the file name, digit look-alikes) and a golden-FALSE scope
-  line.
+  line; Y8d a file list naming the register's rows in an item not listed in `tp_mentions.tsv` fails.
 - TS: fork TSV rows: a valid row (control), an enum value outside clause (F), a security-private cell,
   an unknown item, an item that is a register row, cells or upstream not matching the register row, a
   look-alike host, an unbindable row, evidence that does not name the repository (and two golden-FALSE
   evidence files that do), unresolved or wrong-hash evidence, a duplicated field line.
 - T11d: the same SHA256SUMS shapes (plain, binary marker, `./`, `//`, `/./`, `zz/..`, CRLF, a trailing
   blank line, a BSD tag, a wrong hash, an improper line) through GNU and uutils `sha256sum`: both must
-  give one result; a missing tool is counted as a skip.
+  give one result. Each `sha256sum` and `gnusha256sum` on PATH is identified by behaviour (the message
+  for an unknown option: GNU getopt prints `unrecognized option`, uutils prints `unexpected argument`),
+  never by its name; a self-check with three fake tools (getopt-like, clap-like, silent) must classify
+  them as GNU, uutils and unknown. When the two implementations are not both present the differential is
+  a skip.
+- C (round 3): code-terms: `/`, no dot, a nested tracked directory name, a tracked file base name, an
+  unknown upstream are refused; golden-FALSE `tp.x1` and `tpl.Execute` quoted in a cited file pass; a
+  code-term quoted only inside a longer name, an npm-package and a url not quoted in a cited file fail.
+- Z50-Z58 (round 3, the reviewer's attacks): a code-term `Constitution.md:99999`, the citation of it as a
+  repository file with a range, a declared upstream-path never hiding a repository file, a `#` part on a
+  repository file, a fabricated evidence-file-shaped code-term, host-name, TP-id, `://` and `:N` shaped
+  code-terms; an upstream-path named like a root file used bare is unused, its qualified form passes, the
+  qualified form under another repository or for an undeclared file fails.
+- E (round 3): item ids and TP ids in code spans (`CON-424242`, `TP-10`, `TP.10`, `tp-10`, a lower-case
+  `con-424242`, also inside a generated block); golden-FALSE `tp1` and an existing item id in a code span.
+- W (round 3): the binding default deny: five word orders of a row mention (W1-W4b) and a bare
+  `see TP-01` (W4c) in an unlisted item fail; a bound item naming another row or its own in a non-canonical form fails, naming its
+  own row again passes; a listed item naming a row non-canonically, a row that does not exist, or holding
+  a binding line fails; `tp_mentions.tsv` entries for a missing item, a row's item or listed twice fail;
+  CON-2012 removed from the list fails; the list absent is BLIND, with a wrong header or untracked fails.
+- D, Z30-Z42b (round 3): free-text claims: detached `:N` with no citation, beyond the file, descending,
+  after a URL or a code-term fail (golden-FALSE within the file); `#N` not quoted, or quoted only as a
+  prefix, fails (golden-FALSE quoted); a section number with no heading, or a heading only as a prefix,
+  fails (golden-FALSE with a heading); id ranges with a bare second half, missing ids, two prefixes,
+  descending, more than 200 ids fail (golden-FALSE 200 ids and existing ranges); an IPv4 address and a
+  `~` word fail (golden-FALSE `1.29.0`, `~40%`); id look-alikes fail; a prose word naming a tracked file
+  fails; golden-FALSE possessive `CON-2002's`.
+- F01-F19 (round 3): the round-2 reviewer's false refusals, each a golden-FALSE that must pass (`e.g.`,
+  `i.e.`, `and/or`, `1,231`, `Node.js`, `v1.6.7-rc1`, `12:30`, `v1.6.7's`, `C++`, `3.5x`, `a -- b`,
+  `1/2`, `ASP.NET`, `HTTP/2`, `TCP 1`, `top 3`, `tp1`).
+- L1-L5b (round 3): the named limits, each pinned so a change of behaviour is seen: an upstream-path
+  line range and a detached `:N` after an upstream-path pass unchecked; an unknown lower-case prefix
+  passes; a row number in words passes; by design a TP look-alike, `e.g.` and `HTTP/2` inside a code span
+  are refused.
 - F7: a `--db` directory name holding `#`, `?` or `%41` opens that file and creates no stray file.
 - U: an unknown option and a removed option are usage errors (64); an unknown option or a bad value
   carrying an absolute path is printed through the sink.
@@ -102,6 +136,8 @@ About 190 results (whole-suite run), in groups:
 - Checker guide: [check_upstream_fork_register.md](check_upstream_fork_register.md)
 - Test entry: [checker_test_entry.md](checker_test_entry.md)
 - Paired mutation run: `docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py` (each checker
-  or renderer mutant must make this suite fail; an equivalent mutant is replaced, never counted).
+  or renderer mutant must make this suite fail; an equivalent mutant is replaced, never counted; it holds
+  the author's sets, the round-2 reviewer's MD1-MD13 and MR7-MR11 verbatim, and a port for every reviewer
+  needle the round-3 replacement removed).
 - RED and GREEN records: `docs/qa/third_party_register_2026_12_07/runs_structural/` (each names the suite
   and checker sha256 it was taken with).
