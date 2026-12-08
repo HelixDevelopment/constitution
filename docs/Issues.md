@@ -7355,3 +7355,229 @@ SCOPE: tests/bench/test_retrieval_benchmark.sh (the control's index dependency a
 
 WHAT: the full-suite self-test now reports 5 FAIL assertions, all in the SNAPSHOT block, and all from ONE test-instrument defect: the section 12.9 floor case at tests/test_run_full_suite.sh:2513 exports FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 and never restores the block's own documented precondition (1 MiB, set at line 2461), so the two CONCURRENT WRITERS cases (s2 at 2527, s3 at 2549) inherit an impossible floor and are refused with exit 2 instead of completing with exit 0. The two exit-code assertions fail directly and three further assertions then fail as consequences because no freeze root exists to inspect. SCOPE: tests/test_run_full_suite.sh only; the runner scripts/run_full_suite.sh is NOT implicated - the same s2 fixture reproduced standalone in a scratch tree exits 0 with 'SNAPSHOT ... files=12' and a correct commit-only freeze, which is the measured control that isolates the cause to the test's own environment handling. REPRODUCTION (measured 2026-12-07): bash tests/test_run_full_suite.sh -> exit 1, 'passed=1259 failed=5'; the five FAIL lines are 'a concurrent writer that only STAGES a file does not refuse the freeze (want 0 got 2)', 'the staged file is not in the freeze (want commit-only got index-frozen)', 'a commit landing mid-freeze does not change the run outcome (want 0 got 2)', 'the run labels the freeze with the head it CAPTURED (no SNAPSHOT source_head=a6fb0a8b97c9 snapshot_head= ...)', 'the freeze holds the CAPTURED commit (want captured got moved-head)'. ACCEPTANCE: restore the 1 MiB precondition after the floor case (one line, or a scoped subshell/env-prefix for the floor case) so the floor case still asserts its refusal AND the two concurrent-writer cases run under the documented precondition; RED observed before, GREEN after; §11.4.50 determinism over 3 runs; the five assertions must PASS on their own merit, never by weakening the concurrent-writer checks or by deleting the floor case. Owed by CON-668 clause (a) ('give each its own tracker item'). Same defect SHAPE as CON-655 (stale/drifted runner anchors) but a DIFFERENT instrument: distinct, linked, not a duplicate.
 
+## CON-679 — pi-multi-account hardcodes the Kimi base URL https://api.kimi.com/coding with no override (enhancement; no failure observed)
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** Low
+**Created-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-08T05:09:14Z
+**Reported-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**What (the report, verbatim):**
+Sarrius/pi-multi-account v1.29.0 sets KIMI_BASE_URL to https://api.kimi.com/coding (index.ts:3102 on main 2f2c2c69, used at :3120 and :4160) and reads no environment or config override for it (0 hits for PI_MULTI_ACCOUNT_KIMI; the file has 5 process.env reads, none for the base URL). This is a configurability enhancement, not a reproduced defect: docs/findings/kimi-quota-exhausted-not-region.md measured byte-identical HTTP 429 replies from api.kimi.com and api.kimi.ai with one fresh token, so the hardcoded host serves the subscription; the earlier 401 was an expired token. No upstream duplicate was found (issue and pull-request searches for region, kimi, baseUrl). Candidate TP-01 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+Sarrius/pi-multi-account (MIT), Pi extension; project side: the kimi-coding-global provider in ~/.pi models.json
+
+**Reproduction / context:**
+None: no failure is attributed to the hardcoded host. Source evidence: docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+
+**Acceptance criteria:**
+An operator decision is recorded: either an upstream offer of an env/config override with the default unchanged and a test (only from a declared contribution account), or this item closed as not pursued with the reason.
+
+## CON-680 — pi-multi-account rejectDuplicateLogin keys Anthropic and Kimi logins by a hash of the access token, so one subscription logged in twice is not detected
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Sarrius/pi-multi-account v1.29.0 builds the duplicate-login identity as tok:hash12(entry.access) (index.ts:2432, used by rejectDuplicateLogin at index.ts:2459), so two logins of one subscription with different tokens pass as two accounts, and the identity is derived from a secret. Source-cited only, not reproduced against upstream (docs/findings/msub-identity-defect.md, docs/findings/anthropic-identity-impossible.md). The project is not exposed: its own extension pi-msub uses a stable claim (the Kimi user_id) and an operator-declared label for Anthropic. Candidate TP-02 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+Sarrius/pi-multi-account (MIT); project side: the pi-msub extension
+
+## CON-681 — ory/lumen `lumen stdio` exits 1 with 'server is closing: EOF' when stdin reaches EOF before the initialize reply, so Claude Code shows 'lumen exited with status 1'
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt` — red-command `bash docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh` — env `Lumen Claude Code plugin 0.0.42, launcher scripts/run sha256 362563799d15bc0edd8b5efd80f500f82cd9daadfca2ca8c30c78658c8efca41, this host` — signature `eof_run_N exit=1 stdout_bytes=0 with stderr 'Error: server is closing: EOF', while open_then_close exits 0 with a reply` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Investigation:** root-cause-unconfirmed — root-cause `UNCONFIRMED: stdin EOF that arrives while initialize is in flight makes server.Run return 'server is closing: EOF' and cmd/root.go Execute calls os.Exit(1) on any returned error; holding stdin open 3 s toggles the signature off; the go-sdk line that raises the EOF error is not read` — evidence `docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+
+The Lumen MCP server (plugin 0.0.42, ory/lumen v0.0.42) exits 1 with stderr 'Error: server is closing: EOF' and no reply when stdin reaches EOF right after an initialize request; with stdin held open 3 s it replies (248 bytes) and exits 0. Source: cmd/stdio.go runStdio returns server.Run(...) and Execute() calls os.Exit(1) on any returned error (cmd/root.go:31-33); which go-sdk line raises the EOF error is not read (UNCONFIRMED). Claude Code closes the server's stdin at session end, restart and compaction, so the warning is intermittent (docs/jev/troubleshooting.md). Upstream: 19 open pull requests, last commit 2026-08-11, issue #189 'Is this project still maintained?' unanswered; no duplicate report found. A project-side wrapper exists on branch vehicle/lumen-stdio-eof-wrapper (68819405). Candidate TP-03 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+ory/lumen (Apache-2.0) cmd/stdio.go, cmd/root.go; the Claude Code Lumen plugin 0.0.42
+
+## CON-682 — lumen-pi-extension spawns `lumen diff`, but `lumen` on PATH is ory/lumen (no diff subcommand); extension removed on this host, upstream enhancement optional
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-08T05:09:16Z
+**Reported-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**What (the report, verbatim):**
+lumen-pi-extension 0.3.0 (npm; repository jnsahaj/lumen) runs `lumen diff` and warns 'lumen exited with status 1'. On this host `lumen` is ory/lumen, the semantic index, which has no diff subcommand (measured 2026-12-03, docs/jev/troubleshooting.md section on the two tools named lumen). This is a host name collision, not a defect in the extension's code; the extension was removed from ~/.pi/agent/settings.json. An optional upstream enhancement would check the binary's identity before spawning it. Licence note: the npm field says 'MIT OR Apache-2.0', the jnsahaj/lumen LICENSE file is MIT. Candidate TP-04 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+lumen-pi-extension 0.3.0, jnsahaj/lumen; host Pi settings
+
+**Reproduction / context:**
+docs/jev/troubleshooting.md (measured 2026-12-03): `lumen diff` -> 'unknown command "diff" for "lumen"'
+
+**Acceptance criteria:**
+An operator decision: offer the identity-check enhancement upstream, or close as not pursued.
+
+## CON-683 — CodeGraph runner-patch hazards against mainstream v1.6.7: decide upstream contribution or move per patch; a pre-existing public fork of colbymchenry/codegraph needs an operator disposition
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-08T05:09:16Z
+**Reported-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**What (the report, verbatim):**
+The project carries six version-keyed runner patches for CodeGraph (scripts/codegraph/runner_patches: fkidx1, lockfix1, datafrag1, resolve1, resolve2, mcpro1). Read-only probe of each patch's plan() against the installed 1.6.4 and mainstream v1.6.7 (2026-11-30): lockfix1 NOT-NEEDED on both (fixed upstream; no fork); datafrag1, resolve1 and mcpro1 APPLY on 1.6.7 (hazard still present); fkidx1 and resolve2 REFUSE on 1.6.7 because the upstream shape changed (status UNCONFIRMED). Prior contribution found (search for earlier reports): a public fork of colbymchenry/codegraph owned by the operator's GitHub account (created 2026-08-18, 0 ahead / 1231 behind, outside any declared fork namespace) was the head of upstream PR #1568 (closed unmerged 2026-10-28) for issue #1567 (closed not_planned 2026-10-22 after the owner's retest did not reproduce it). That is a different defect from the six patches; the fork's disposition (keep, archive, delete) is an operator question. Related: CON-637 (mcpro1 receipt stale). Candidate TP-05 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+colbymchenry/codegraph (MIT) v1.6.4 installed, v1.6.7 mainstream; scripts/codegraph/runner_patches/*.py
+
+**Reproduction / context:**
+python3 docs/qa/third_party_register_2026_12_07/tools/probe_patches.py <repo> <codegraph package dir> -> docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt and codegraph_patch_probe_1.6.7.txt
+
+**Acceptance criteria:**
+Per patch: a recorded move (fixed in mainstream), an upstream report or contribution from a declared account, or a recorded operator decision; plus a recorded operator decision on the pre-existing fork.
+
+## CON-684 — opencode user config points the MCP server `cloudflare-docs` at https://docs.mcp.cloudflare.com/sse, which answers HTTP 410 Gone
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Reproduction:** none — UNREPRODUCED — updated 2026-12-08T05:10:43Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Investigation:** in-progress — evidence `docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt` — updated 2026-12-08T05:10:43Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+
+~/.config/opencode/opencode.json declares the remote MCP server cloudflare-docs with url https://docs.mcp.cloudflare.com/sse. A live GET returns 410 (Gone); /mcp returns 405 to a GET (the path exists); a fabricated path returns 404 (control). The URL is in this host's opencode configuration, not an opencode default, so this is a project-side configuration defect, not an opencode defect. How the entry got into the file is UNCONFIRMED (the only other hits on the host are a plugin event log). Installed opencode v2.3.2; mainstream v2.4.5. Candidate TP-06 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+host opencode user configuration (~/.config/opencode/opencode.json); whatever generator wrote it (UNCONFIRMED)
+
+**Update 2026-12-08 (round-2 fixer):** the opencode-level failure was NOT observed in this pass: `opencode mcp list` (v2.3.2, run in an empty directory) printed 'No MCP servers configured' although ~/.config/opencode/opencode.json holds 21 `mcp` entries including cloudflare-docs (docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt). Whether opencode 2.3.2 loads this entry at all is UNCONFIRMED, so the item stays UNREPRODUCED; the 410 itself is reproduced (cloudflare_docs_probe_rerun.txt).
+
+## CON-685 — Pi 1.8.0 working spinner redraws the whole transcript 12 times a second (upstream plugin's measurement); mitigated by the declared no-spinner extension
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Pi (earendil-works/pi, @earendil-works/pi-coding-agent 1.8.0) redraws the entire transcript once per spinner frame, about 40% of a core in fullscreen mode per the @pi-plugins/no-spinner 0.1.0 description; the operator observed 33-40% falling to 4-6% with the extension (scripts/agent_extensions/pi_required_packages.tsv). Not re-measured in this pass (UNREPRODUCED). The project-side mitigation is the declared no-spinner extension. The claim that upstream prefers extensions over core changes has no cited source (UNCONFIRMED). Candidate TP-07 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+earendil-works/pi (MIT) 1.8.0; project side: scripts/agent_extensions/pi_required_packages.tsv
+
+## CON-687 — Kimi Code CLI 2.9.0: region file says mainland-cn while config.toml base_url is https://api.kimi.ai; effect unknown; upstream is MoonshotAI/kimi-code, not the archived kimi-cli
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-08T05:09:17Z
+**Reported-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**What (the report, verbatim):**
+The installed CLI is Kimi Code CLI 2.9.0 (~/.kimi-code/bin/kimi). ~/.kimi-code/region contains mainland-cn while ~/.kimi-code/config.toml sets base_url https://api.kimi.ai. Whether the mismatch changes behaviour is UNKNOWN: no failure is attributed to it (docs/findings/kimi-quota-exhausted-not-region.md). The earlier register named the archived MoonshotAI/kimi-cli as upstream; that repository is the legacy Python CLI and points to MoonshotAI/kimi-code (MIT, active). Candidate TP-09 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+host Kimi Code CLI configuration; MoonshotAI/kimi-code
+
+**Reproduction / context:**
+None. Facts: docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+
+**Acceptance criteria:**
+A test of the CLI with region set to match the base URL and without, recorded; then fix the host config or close.
+
+## CON-688 — Revision timestamps written before the time they state: two Kimi findings and pi_required_packages.tsv:101 carry 2026-12-08 in commits of 2026-12-07
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+docs/findings/kimi-region-hardcoded-wrong.md (commit ddc4c20b, 2026-12-07T18:37:34Z) and docs/findings/kimi-quota-exhausted-not-region.md (commit 5fb6b843, 2026-12-07T18:40:38Z) each carry two revision headers that disagree: a bold 'Last modified' of 2026-12-07T18:37:33Z / 18:40:37Z and a table 'Last modified' 2026-12-08T00:00:00Z, later than the commit. scripts/agent_extensions/pi_required_packages.tsv:101 says 'registered and live on this host 2026-12-08' in commit 1aabae51 (2026-12-07T15:22:59Z). These dates were not measured (§11.4.6, §11.4.44). Spotted by the round-1 review of the third-party register.
+
+**Affected scope / file-scope manifest:**
+docs/findings/kimi-region-hardcoded-wrong.md, docs/findings/kimi-quota-exhausted-not-region.md, scripts/agent_extensions/pi_required_packages.tsv
+
+## CON-689 — Land the third-party upstream fork register and its checker after the §11.4.305 anchor lands
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-08T05:18:02Z
+**Reported-By:** subagent tp-register round 2 (claude-opus-5-5)
+
+**What (the report, verbatim):**
+The project keeps a register of third-party defect candidates (docs/third_party/upstream_fork_register.md, rows TP-01..TP-09, one tracked item each: CON-679..CON-687) and a header-only machine fork register (docs/dependencies/upstream_forks.tsv), checked by scripts/upstream_forks/check_upstream_fork_register.py with its hermetic test scripts/upstream_forks/tests/test_check_upstream_fork_register.sh. Both documents cite §11.4.305, which is not on main yet: it lives on an unlanded anchor vehicle (fork-fix-contribute-return, operator mandate 2026-12-07; its round-5 review fix was in progress on 2026-12-08). DEPENDENCY: this register work lands on main only after §11.4.305 has landed, otherwise its citations dangle; until then the checker run against this repository's Constitution.md reports BLIND (exit 2, anchor absent), by design. The checker reads the clause (F) vocabularies and row-field list from the anchor at run time, so a schema change in the anchor needs no edit here unless the TSV columns must follow it.
+
+**Affected scope / file-scope manifest:**
+docs/third_party/upstream_fork_register.md; docs/dependencies/upstream_forks.tsv; docs/qa/third_party_register_2026_12_07/; scripts/upstream_forks/check_upstream_fork_register.py; scripts/upstream_forks/tests/test_check_upstream_fork_register.sh; docs/scripts/check_upstream_fork_register.md; docs/scripts/test_check_upstream_fork_register.md; config/full_suite_manifest.tsv (two rows: the test and the paired mutation run); README.md (documentation-map link); docs/jev/troubleshooting.md (item reference for TP-03); items CON-679..CON-694 in docs/workable_items.db
+
+**Reproduction / context:**
+python3 -I scripts/upstream_forks/check_upstream_fork_register.py --anchor <Constitution.md that contains §11.4.305>
+
+**Acceptance criteria:**
+§11.4.305 is on main; this work is merged after it; the checker run against main's own Constitution.md exits 0 (PASS) with upstream probes; the hermetic test passes; the register is reachable from README.md.
+
+## CON-690 — Full-suite manifest lacks rows for 4 census files on main bdc162a4 (verify-manifest MANIFEST-MISMATCH)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-08 in a worktree of main bdc162a4 with: bash scripts/run_full_suite.sh --verify-manifest. Census files without a row in config/full_suite_manifest.tsv: scripts/agent_extensions/pi-msub/msub_mutation_test.sh (added 9591781d), scripts/gates/cm_extension_declaration_complete_mutation_test.sh (added 1aabae51), tests/security/test_no_sigpipe_grep_check.sh (added f2255467), tests/security/test_secret_scanner_fix_reverts.sh (added 49afa888). The guide census block of docs/guides/full_suite_runner_guide.md reads total=1419 while the census of bdc162a4 is 1423 (derived: 1425 measured in the CON-689 worktree minus the 2 census files that change adds). While the rows are missing, --verify-manifest ends MANIFEST-MISMATCH and the full-suite retest runs nothing, so CM-FULL-SUITE-MANIFEST-COMPLETE should fail on main. Candidate duplicate-class links (same defect class, different files): CON-086, CON-411. Spotted during the CON-689 round-2 fix; not fixed there because the files are outside that change's scope (section 11.4.293).
+
+**Affected scope / file-scope manifest:**
+config/full_suite_manifest.tsv; docs/guides/full_suite_runner_guide.md (census block)
+
+## CON-691 — CM-SCRIPT-DOCS-RATCHET fails with 10 classes over their ceilings (TOTAL live=158 > 19) in a worktree of main bdc162a4
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-08 with bash scripts/gates/cm_script_docs_ratchet.sh in the CON-689 worktree (base bdc162a4 plus the CON-689 change): SUMMARY current=158 baseline=19 delta=139 failures=10; failing classes TOTAL, missing_insource (110>19), missing_guide (70>0), missing_both (22>0), dir:agent_extensions (2>0), dir:audit (1>0), dir:custody (11>0), dir:full_suite (1>0), dir:gates (141>5), dir:testing (2>0). The CON-689 change adds no class of its own to the output (no dir:upstream_forks line); the run on bdc162a4 alone was not made, so the exact base figure is UNCONFIRMED. Spotted during the CON-689 round-2 fix; outside that change's scope (section 11.4.293).
+
+**Affected scope / file-scope manifest:**
+scripts/** in-source doc blocks; docs/scripts/*.md guides; docs/findings/script_docs_ratchet.tsv
+
+## CON-692 — gen_scripts_docs_index.py writes '|---|---|' table separators, undoing the c67a0d89 normalisation on every --write
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-08: python3 -I scripts/testing/gen_scripts_docs_index.py --write in the CON-689 worktree (base bdc162a4) changed the generated table separator in docs/scripts/README.md from '| --- | --- |' (normalised by commit c67a0d89 'normalise 2454 markdown table separators') back to '|---|---|' (the literal at scripts/testing/gen_scripts_docs_index.py:254). Every regeneration therefore reverts the normalisation or must be hand-patched; the CON-689 fixer hand-restored the normalised separator. The same --write also added 7 rows for guides of other changes that were never indexed (cm_code_index_complete_before_ready, cm_codegraph_bulk_by_backlog, cm_extension_declaration_complete, cm_extension_declaration_complete_mutation_test, cm_lumen_scoped_fresh, msub, msub_mutation_test). Outside the CON-689 scope (section 11.4.293).
+
+**Affected scope / file-scope manifest:**
+scripts/testing/gen_scripts_docs_index.py; docs/scripts/README.md
+
+## CON-693 — Item CON-574's text holds a GitHub account name, so every re-export of docs/Issues.md (md, html, pdf, docx) carries it and CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot pass on a change that touches the tracker
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-08 in the CON-689 worktree: a raw whole-word, case-insensitive scan for the gh viewer login (the name is not written here) finds 1 hit in docs/Issues.md at bdc162a4 and 1 in the worktree export, both inside the section of item CON-574; the same hit is in docs/Issues.pdf and docs/Issues.docx (runs/binary_account_scan.txt of docs/qa/third_party_register_2026_12_07). The gate itself ends BLIND on such a change because 9 changed export files hold NUL bytes (pdf, docx) and it does not read them, so the hit is not reported by the gate today. Section 11.4.297(D) keeps account names out of the constitution corpus. Outside the CON-689 scope (section 11.4.293): CON-574's text was not edited.
+
+**Affected scope / file-scope manifest:**
+docs/workable_items.db (item CON-574 text); docs/Issues.md and its html/pdf/docx siblings; scripts/gates/cm_pr_delivery_account_name_free.sh (binary corpus files)
+
+## CON-694 — CM-README-DOC-ENTRYPOINT-COMPLETE fails: 51 in-scope documents are not reachable from README.md, 33 over the accepted baseline of 18
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-08 in the CON-689 worktree on top of bdc162a4: bash scripts/gates/cm_readme_doc_entrypoint_complete.sh ends 'ENTRY-VERDICT FAIL 51 18' (rc=1), listing 51 ENTRY-ORPHAN documents (docs/findings/*, docs/mission/v74 and v77/*, docs/multi_subscription/*, docs/manuals/{audit,custody,fastcycle,label_sync,msub}_manual.md, docs/guides/msub_user_guide.md, docs/faq/msub_faq.md, five docs/qa/*/README.md or MEASUREMENTS.md, and others). Output stored as docs/qa/third_party_register_2026_12_07/runs/gate_readme_doc_entrypoint.txt. Every one of the 51 files exists at bdc162a4 and none is added or changed by CON-689 (comm of the orphan list with the staged file list: 0 common, positive controls found on both sides). No open item covers the set: CON-269/CON-270 are closed and CON-366 names one installer evidence directory only. Section 11.4.212 requires a link path from README.md to every in-scope document. Outside the CON-689 scope (section 11.4.293).
+
+**Affected scope / file-scope manifest:**
+README.md and the index documents that should link the 51 orphans; the orphan list in the stored gate output; scripts/gates/cm_readme_doc_entrypoint_complete.sh (baseline 18)
+

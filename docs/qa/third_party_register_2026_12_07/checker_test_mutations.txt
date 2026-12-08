@@ -1,0 +1,14 @@
+2026-12-08T05:37:03Z
+command: TMPDIR=<scratch> python3 -I docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py
+checker sha256=6e52851c2b75e79de213038e210ec09d732152db8d3e788632b4e9eeded9aec5
+test sha256=72d4abf445232837eb26053b6566c51c818f226c8ee45e978429d8229c869f8a
+mutant bare_name_accepted: test exit=1 CAUGHT; failing cases: bare file name is not accepted
+mutant security_private_unchecked: test exit=1 CAUGHT; failing cases: security-private row in a public register
+mutant offline_reported_as_pass: test exit=1 CAUGHT; failing cases: golden fixture passes offline (3, never 0); golden: path control ran; golden: anchor control ran; second state group and labelled field list (round-5 shape) accepted
+mutant db_state_unchecked: test exit=1 CAUGHT; failing cases: register state differs from the database
+mutant unmapped_words_ignored: test exit=1 CAUGHT; failing cases: anchor field not mapped by the TSV
+mutant vocab_second_group_dropped: test exit=1 CAUGHT; failing cases: second state group and labelled field list (round-5 shape) accepted
+mutant sha256sums_unchecked: test exit=1 CAUGHT; failing cases: evidence differs from SHA256SUMS
+unmutated: test exit=0 SUMMARY: 21 passed, 0 failed
+RESULT: PASS (every mutant caught, control passed)
+exit=0

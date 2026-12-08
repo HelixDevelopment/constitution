@@ -2,71 +2,106 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T19:30:00Z |
+| Last modified | 2026-12-08T05:53:38Z |
 | Status | active |
-| Status summary | Candidate third-party defects TP-01..TP-09 from read-only research, plus read-only upstream verification of TP-01 (pi-multi-account) and TP-03 (ory/lumen). No fork exists, no upstream issue or PR has been posted. |
-| Authority | Constitution §11.4.305 (fork-fix-contribute-return), §11.4.302(A), §11.4.270 (existence verdicts), §11.4.288(A). Where this document and the constitution differ, the constitution wins. |
-| Scope | Project-local DATA (§11.4.35). The machine-readable fork-pin register is `docs/dependencies/upstream_forks.tsv` (header-only today). |
-| Issues | none |
-| Issues summary | no fork pin exists, so no register row is owed yet |
+| Status summary | Nine third-party candidates (TP-01..TP-09), each a tracked item (CON-679..CON-687), with captured upstream evidence. No fork, issue, comment or pull request was created by this work. One pre-existing public fork of a TP-05 upstream exists (operator account, 2026-08-18) and needs an operator disposition. No candidate has started a §11.4.305 lifecycle. |
+| Authority | Constitution §11.4.305 (fork-fix-contribute-return), §11.4.302(B), §11.4.294 (item states), §11.4.270 (existence verdicts). Where this document and the constitution differ, the constitution wins. |
+| Landing order | This document lands on `main` AFTER §11.4.305. Until then its §11.4.305 citations point at an anchor that is not on `main`, and `scripts/upstream_forks/check_upstream_fork_register.py` run against this repository's `Constitution.md` reports BLIND (anchor absent). The dependency is recorded on item CON-689. |
+| Scope | Project-local DATA (§11.4.35). The machine fork register is `docs/dependencies/upstream_forks.tsv` (no rows: no fork pin exists). |
+| Issues | CON-679..CON-687 (one per candidate); CON-688 (outside-scope finding, round 1); CON-689 (landing after §11.4.305); CON-690..CON-694 (outside-scope findings, round 2) |
+| Issues summary | see section 1; every row quotes its item's states from `docs/workable_items.db` |
 | Fixed | none |
 | Fixed summary | n/a |
-| Continuation | Next step: operator decision on the first real fork-fix (see Recommendation). All upstream facts below were read 2026-12-07 with read-only `gh` calls (token unset in the environment of every call, never printed). |
+| Continuation | Next step: the operator declares a contribution account and fork namespace (§11.4.305 Terms, (C)(2)) and decides the pre-existing fork's disposition; then TP-03 (CON-681) is the first candidate (section 5). |
 
 ## Table of contents
 
 - [1. Candidate register TP-01..TP-09](#1-candidate-register-tp-01tp-09)
-- [2. Upstream verification: TP-01 pi-multi-account](#2-upstream-verification-tp-01-pi-multi-account)
+- [2. Upstream verification: TP-01 and TP-02 pi-multi-account](#2-upstream-verification-tp-01-and-tp-02-pi-multi-account)
 - [3. Upstream verification: TP-03 ory/lumen](#3-upstream-verification-tp-03-orylumen)
-- [4. Honest gaps (UNKNOWN / UNCONFIRMED)](#4-honest-gaps-unknown--unconfirmed)
-- [5. Recommendation: first fork-fix PR](#5-recommendation-first-fork-fix-pr)
+- [4. TP-05 CodeGraph: per-patch status, mainstream check, prior contribution](#4-tp-05-codegraph-per-patch-status-mainstream-check-prior-contribution)
+- [5. Recommendation](#5-recommendation)
+- [6. Honest gaps (UNKNOWN / UNCONFIRMED)](#6-honest-gaps-unknown--unconfirmed)
+- [7. How this register is checked](#7-how-this-register-is-checked)
 
 ## 1. Candidate register TP-01..TP-09
 
-Lifecycle state is the §11.4.305(F) vocabulary; every row below is `detected` (none is forked). Licence column is from the upstream LICENSE file or npm field where read; otherwise UNKNOWN. Excluded as not third-party defects: the Pi phantom model `claude-sonnet-4-5` in models.json, and Kimi/Claude 429s (account quota, not code defects). Third-party submodules (`third_party: true`, e.g. nexu-io/open-design, WangX0111/superspec, ArcBlock/agent-skills): no defect recorded in scanned sources; ownership of any defect found there is UNKNOWN until surveyed.
+The Reproduction and Investigation columns quote the item's §11.4.294 `reproduction_state` and `investigation_state` from `docs/workable_items.db` (the item is the source; `UNSET` means never assessed, and for a defect it reads `UNREPRODUCED` per §11.4.292(B)). These are item states, not fork-register states: no candidate has a §11.4.305(F) lifecycle state, because none is forked. Licences are read from each repository's LICENSE file (`docs/qa/third_party_register_2026_12_07/upstream_licences.tsv`) or npm metadata (`npm_package_meta.txt` in the same directory). Every evidence path below is repository-relative; the evidence directory `docs/qa/third_party_register_2026_12_07/` ([README](../qa/third_party_register_2026_12_07/README.md)) records how each file was made and carries a `SHA256SUMS`.
 
-| ID | Component / version | Upstream | Defect | Evidence (our side) | Our workaround | Licence / contribution | Fix sketch | Prio | State |
+| ID | Item | Reproduction | Investigation | Component | Upstream | Finding | Evidence | Disposition | Licence |
 |---|---|---|---|---|---|---|---|---|---|
-| TP-01 | pi-multi-account 1.29.0 | github.com/Sarrius/pi-multi-account (main) | `KIMI_BASE_URL` hardcoded to `https://api.kimi.com/coding`; no env or config override; a wrong-region 401 is indistinguishable from an expired token | docs/findings/kimi-region-hardcoded-wrong.md; matrix_kimi.md | provider `kimi-coding-global` in `~/.pi` models.json (api.kimi.ai). Later finding: region was NOT the cause of the current 429 (weekly quota); the hardcode is still a real defect | MIT (verified, section 2) | add `PI_MULTI_ACCOUNT_KIMI_BASE_URL` env and config key, default unchanged | P2 | detected |
-| TP-02 | pi-multi-account 1.29.0 | same | `rejectDuplicateLogin` uses `tok:hash(access)` for Anthropic/Kimi, so the same subscription logged in twice passes; identity derived from a secret | docs/findings/msub-identity-defect.md; anthropic-identity-impossible.md | own extension pi-msub uses a stable claim (Kimi user_id); Anthropic = operator-declared label | same | Kimi: derive identity from the user_id claim; Anthropic: document impossibility, add a declared label | P3 | detected |
-| TP-03 | ory/lumen plugin 0.0.42 (binary `dev`; 1.x unknown) | github.com/ory/lumen (main) | `lumen stdio` exits 1 ("server is closing: EOF") when stdin reaches EOF, so Claude shows "lumen exited with status 1"; MCP CONNECTION_CLOSED also seen this session (cause UNCONFIRMED) | docs/jev/troubleshooting.md:~185-211; scratchpad lumen_eof.err; startup_bugs.md | none in code (docs only); proposal: constitution-owned wrapper mapping exit 1 to 0 on EOF | Apache-2.0 (verified, section 3) | treat stdin EOF in the stdio server as clean shutdown, exit 0, with a test | P2 | detected |
-| TP-04 | lumen-pi-extension 0.3.0 | github.com/jnsahaj/lumen (npm repo field) | spawns `lumen diff`; collides with the ory/lumen binary name (no `diff`) | docs/jev/troubleshooting.md:151-170 | extension removed from `~/.pi` settings.json | MIT OR Apache-2.0 | low value; optional upstream issue: verify binary identity before spawning | P4 | detected |
-| TP-05 | CodeGraph (colbymchenry/codegraph) 1.6.4 installed; our patches target 1.6.0/1.6.2 | github.com/colbymchenry/codegraph (main) | (a) bulk index drops FK child indexes; (b) FileLock stale by mtime>2min regardless of live PID; (c) data-fragment .h / binary .ts parsed with 20 s timeouts; (d) resolve getAllFiles ~350 ms/call, 93% of resolve time; (e) swift-objc getNodesByKind materialises 3.4M nodes, heap OOM; (f) `serve --mcp` is not read-only | scripts/codegraph/runner_patches/*.py; docs/scripts/codegraph_guard.md | version-keyed runner patcher (fkidx1, resolve1, resolve2 default; lockfix1, datafrag1 untested opt-in; mcpro1 opt-in) | licence UNKNOWN; CONTRIBUTING: small focused PRs, issue with version and repro | one upstream PR per patch (6), each with minimal repro and test; first re-verify against 1.6.4 (applicability UNCONFIRMED) | P2 (a,b,d,e,f) / P3 (c) | detected |
-| TP-06 | opencode v2.3.2 | github.com/anomalyco/opencode (branch dev) | MCP `cloudflare-docs` fails 410 on a stale /sse URL | agent_opencode.md; docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md:321 | none | licence UNKNOWN | UNKNOWN whether the URL is in our config (likely) or an upstream default; fix locally first | P4 | detected (likely OUR config) |
-| TP-07 | Pi 1.8.0 (@earendil-works/pi-coding-agent) | github.com/earendil-works/pi | working spinner redraws the whole transcript 12x/s (~40% of a core) | §11.4.304; pi_required_packages.tsv:103 | npm:@pi-plugins/no-spinner (MIT) | upstream says core stays minimal, extension route, discuss first | upstream issue to throttle or diff-render (needs discussion) | P3 | detected |
-| TP-08 | Pi 1.8.0 default model / fable-5 listed | earendil-works/pi | our config, not upstream | agent_pi.md | n/a | n/a | n/a | n/a | not third-party |
-| TP-09 | Kimi CLI (MoonshotAI/kimi-cli) | github.com/MoonshotAI/kimi-cli (ARCHIVED) | region file "mainland-cn" vs base_url kimi.ai mismatch | agent_kimi.md | region set global by operator | archived: cannot PR | likely our config; if the CLI default is the cause, a fork is the only route | P4 | detected |
+| TP-01 | CON-679 | UNSET | UNSET | pi-multi-account 1.29.0 (Pi extension) | github.com/Sarrius/pi-multi-account | Enhancement, not a defect: `KIMI_BASE_URL` is hardcoded to `https://api.kimi.com/coding` (index.ts:3102 on main 2f2c2c69) with no env or config override. No failure is attributed to it: the decisive finding measured byte-identical HTTP 429 bodies from api.kimi.com and api.kimi.ai with one fresh token. | docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt; docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt; docs/findings/kimi-quota-exhausted-not-region.md:22-29 | Operator decision; an upstream offer only from a declared contribution account. | MIT |
+| TP-02 | CON-680 | UNSET | UNSET | pi-multi-account 1.29.0 | github.com/Sarrius/pi-multi-account | Source-cited, not reproduced: the duplicate-login identity is `tok:hash12(entry.access)` (index.ts:2432, used by `rejectDuplicateLogin` at :2459), so one subscription logged in twice with different tokens is not detected. The project is not exposed (its own pi-msub uses a stable claim). | docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt; docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt; docs/findings/msub-identity-defect.md; docs/findings/anthropic-identity-impossible.md | Reproduce against upstream first (§11.4.292). | MIT |
+| TP-03 | CON-681 | reproduced-live (surface host-only) | root-cause-unconfirmed | ory/lumen v0.0.42 via the Claude Code Lumen plugin 0.0.42 | github.com/ory/lumen | `lumen stdio` exits 1 with `Error: server is closing: EOF` and no reply when stdin reaches EOF right after `initialize` (3 of 3 runs, twice); with stdin held open 3 s it replies (248 bytes) and exits 0. Which go-sdk line returns the EOF error is not read yet. | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt; docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt; docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh; docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt; docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt; docs/jev/troubleshooting.md:198-217 | First candidate (section 5). | Apache-2.0 (API reports NOASSERTION) |
+| TP-04 | CON-682 | UNSET | UNSET | lumen-pi-extension 0.3.0 | github.com/jnsahaj/lumen | The extension spawns `lumen diff` and expects jnsahaj/lumen; `lumen` on PATH here is ory/lumen (no `diff`). Name collision between two upstreams, not a defect of either; extension removed from the Pi settings. | docs/jev/troubleshooting.md:151-180; docs/qa/third_party_register_2026_12_07/npm_package_meta.txt | Close or an optional upstream note (check the binary before spawning). | repo LICENSE MIT; npm field `MIT OR Apache-2.0` (mismatch noted) |
+| TP-05 | CON-683 | UNSET | UNSET | CodeGraph 1.6.4 installed; mainstream v1.6.7 (2026-11-30) | github.com/colbymchenry/codegraph | Six version-keyed runner patches; per-patch status against 1.6.4 and 1.6.7 in section 4. A public fork owned by the operator account exists (2026-08-18, 0 ahead / 1231 behind), head of closed-unmerged PR #1568 for issue #1567. Related fixed item: CON-637. | docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt; docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt; docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt; docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt; scripts/codegraph/runner_patches/*.py | Per patch (section 4); operator question on the fork. | MIT |
+| TP-06 | CON-684 | UNREPRODUCED | in-progress | opencode v2.3.2 (mainstream v2.4.5, 2026-12-04) | github.com/anomalyco/opencode | Not an opencode defect: this host's opencode user config sets MCP `cloudflare-docs` to `https://docs.mcp.cloudflare.com/sse`, which answers 410 (control: fabricated path 404, `/mcp` 405). The opencode-level failure was not observed: `opencode mcp list` prints `No MCP servers configured` although the config holds 21 `mcp` entries. | docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt; docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt; docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt; docs/qa/third_party_register_2026_12_07/opencode_upstream.txt | Host configuration fix; no upstream action. | MIT |
+| TP-07 | CON-685 | UNSET | UNSET | Pi 1.8.0 (@earendil-works/pi-coding-agent) | github.com/earendil-works/pi | The working spinner redraws the whole transcript 12 times a second (~40% of a core fullscreen) per the @pi-plugins/no-spinner 0.1.0 description; not re-measured here. Mitigated by the declared no-spinner extension (§11.4.304). The upstream position ("core stays minimal, extension route") is UNCONFIRMED: no source was read. | scripts/agent_extensions/pi_required_packages.tsv:103; docs/qa/third_party_register_2026_12_07/npm_package_meta.txt | Keep the extension; an upstream issue only after reading upstream's contribution policy. | MIT |
+| TP-08 | CON-686 | not-reproducible-with-evidence | closed-no-defect | Pi 1.8.0 default model | github.com/earendil-works/pi | Refuted: Pi does not default to a Fable model (settings `defaultModel` is an OpenRouter model, 0 fable hits with positive and negative controls); the fable ids are only built-in catalog entries. Item closed Obsolete (not-reproducible). | docs/qa/third_party_register_2026_12_07/pi_default_model.txt | None. | MIT |
+| TP-09 | CON-687 | UNSET | UNSET | Kimi Code CLI 2.9.0 | github.com/MoonshotAI/kimi-code | The region file says `mainland-cn` while `config.toml` sets `base_url = https://api.kimi.ai`; effect UNKNOWN, no failure attributed. Upstream is MoonshotAI/kimi-code (MIT, active); the round-1 register named the archived MoonshotAI/kimi-cli. | docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt; docs/findings/kimi-quota-exhausted-not-region.md | Test the CLI with a matching region first; host config, not upstream. | MIT (kimi-code, from the GitHub API, LICENSE not read); archived kimi-cli Apache-2.0 |
 
-## 2. Upstream verification: TP-01 pi-multi-account
+Excluded as not third-party defects: the Pi phantom model `claude-sonnet-4-5` in models.json, and Kimi or Claude HTTP 429 replies (account quota, not code). Third-party submodules (`third_party: true`, for example nexu-io/open-design, WangX0111/superspec, ArcBlock/agent-skills) were not surveyed; any defect there is unrecorded, not absent.
 
-- §11.4.270 existence verdict: **VERIFIED.** Evidence: `gh repo view Sarrius/pi-multi-account` returns the repo (not archived, not a fork, issues enabled, security policy enabled); the npm-named code matches (`const VERSION = "1.29.0"`).
-- Default branch `main`; latest release `v1.29.0` (2026-11-24); last push 2026-12-07 (active).
-- Licence: MIT (GitHub licence API `mit`).
-- Defect re-confirmed on current `main`: `const KIMI_BASE_URL = "https://api.kimi.com/coding"` at index.ts:3102 (register had 3099; the line moved), used at :3120 and :4160; the strings `PI_MULTI_ACCOUNT_KIMI` and any env override are absent. Instrument check: the same grep finds the known-present `const VERSION` (1 hit) and a fabricated needle returns 0.
-- Duplicate check (issues and PRs, all states): searches for "region" return nothing; "kimi" and "baseUrl" return only closed, unrelated issues (#123, #68) and merged PR #124 ("Fix Kimi alias catalogs ..."), none about a configurable base URL. Control: unfiltered listing returns known PRs #129-131. No duplicate found. UNCONFIRMED: a duplicate worded without these terms.
-- Contribution guide (CONTRIBUTING.md): issues and PRs welcome, maintainer reviews every PR, one concern per PR, discuss large changes in an issue first, never include secrets, Node >= 22, run `npm run check` and `npm run pack:check`, update CHANGELOG.md, match the single-file `index.ts` style. No CLA mentioned in the text read.
-- Maintainer responsiveness: recent issues are closed quickly and a Kimi-related PR (#124) merged, so a focused upstream PR looks viable.
+## 2. Upstream verification: TP-01 and TP-02 pi-multi-account
+
+Captured in `docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt` (main `2f2c2c69`, index.ts sha256 recorded) and `upstream_licences.tsv`.
+
+- §11.4.270 existence verdict: VERIFIED (repository readable, not archived, not a fork; `const VERSION = "1.29.0"` at index.ts:1097 matches the installed npm version).
+- Latest release `v1.29.0` (2026-11-24). Licence: MIT (LICENSE file).
+- TP-01: `KIMI_BASE_URL` at index.ts:3102, used at :3120 and :4160; `PI_MULTI_ACCOUNT_KIMI` 0 hits; 5 `process.env` reads, none for the base URL; fabricated needle 0 hits.
+- TP-02: `tok:${hash12(entry.access)}` at index.ts:2432; `rejectDuplicateLogin` at :2459.
+- Duplicate search (`upstream_dup_search_and_contributing.txt`, issues and pull requests, all states, first 5 hits): "region", "duplicate login" and "rejectDuplicateLogin" find nothing; "kimi", "baseUrl" and "base url" find only closed or merged items about other things (#123, #122, #124, #68, #91, #128, #69, #83, #111). The fabricated-needle control finds nothing. A duplicate worded without these terms is not excluded.
+- CONTRIBUTING.md (same file, sha256 recorded): discuss large or breaking changes in an issue first (line 14), run `npm run check` and `npm run pack:check` (lines 29-30), update `CHANGELOG.md` (line 40). No line matches "CLA" or "contributor license".
 
 ## 3. Upstream verification: TP-03 ory/lumen
 
-- §11.4.270 existence verdict: **VERIFIED.** Evidence: `gh repo view ory/lumen` (not archived, not a fork, issues enabled); `cmd/stdio.go` present.
-- Default branch `main`; latest release `v0.0.42` (2026-08-11).
-- Licence: Apache-2.0. GitHub's API reports `other/NOASSERTION`, but the LICENSE file (179 lines) is the Apache License 2.0 text with the standard appendix and source headers say Apache 2.0; the register's earlier "licence UNKNOWN" is resolved.
-- Defect, source-level: `runStdio` ends with `return server.Run(context.Background(), &mcp.StdioTransport{})` (cmd/stdio.go:1561) and `Execute()` calls `os.Exit(1)` on any returned error (cmd/root.go:31-33); no `EOF` string occurs in stdio.go (positive control: 41 `func` hits; negative control: 0). So any error from `Run`, including a stdin-EOF close, yields exit 1. That `Run` returns an error specifically on EOF with go-sdk v1.3.1 is NOT read from source here; it rests on our captured stderr ("server is closing: EOF") and is UNCONFIRMED at source level.
-- Duplicate check: issues for "EOF", "exited with status 1", "CONNECTION_CLOSED", "server is closing" return none; "stdio"/"exit" return only #125 (closed, first-install download race) and unrelated ones; open #136 "Lumen MCP does not connect" (no comments) is possibly related, cause unknown. Open PRs touching stdio (#199, #202, etc.) address other things. No duplicate found.
-- Contribution guide: no CONTRIBUTING.md in the repo and no ory-org `.github` CONTRIBUTING found (404). AGENTS.md lists build/test/lint commands (`make build-local`, `make test`, `make lint`). Issue templates: none found. CLA: none seen, UNCONFIRMED.
-- **Maintenance risk:** last commit and last merged PR 2026-08-11 (about 4 months ago); open issue #189 "Is this project still maintained?" (2026-10-08, no replies); about 10 open PRs unmerged (#199-#202, #190, #188, #171, ...). An upstream PR may sit unmerged; §11.4.305(E) stale-PR escalation to an operator decision is likely to apply.
+Captured in `docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt` and `upstream_licences.tsv`.
 
-## 4. Honest gaps (UNKNOWN / UNCONFIRMED)
+- §11.4.270 existence verdict: VERIFIED. Main `f60f9ece` (2026-08-11); latest release `v0.0.42` (2026-08-11).
+- Licence: the LICENSE file is the Apache License 2.0 text; the GitHub API reports `NOASSERTION`.
+- Source (`ory_lumen_source_lines.txt`, files read at main `f60f9ece`, sha256 of each recorded): `runStdio` ends with `return server.Run(context.Background(), &mcp.StdioTransport{})` (cmd/stdio.go:1561) and `Execute()` calls `os.Exit(1)` on any returned error (cmd/root.go:31-33); go-sdk is `v1.3.1` (go.mod:53). The pattern `EOF` matches 0 lines of stdio.go; positive control: the pattern `^func ` matches 41 lines (a plain `func` matches 61); a fabricated needle matches 0. Any error from `Run` therefore exits 1. That `Run` returns an error on stdin EOF is shown by the live reproduction, not by a source line (root cause UNCONFIRMED at source level).
+- Duplicate search: issue search "EOF" 2 hits, "server is closing" 0, control "stdio" 52; open #136 "Lumen MCP does not connect" (0 comments) is possibly related, cause unknown; #125 is closed and unrelated.
+- Maintenance: 19 open pull requests; open #189 "Is this project still maintained?" (2026-10-08, 0 comments); no commit since 2026-08-11. A contribution may sit unmerged, so the §11.4.305(E) stale-contribution rule is likely to apply.
+- Contribution guide: `CONTRIBUTING.md` and `.github/CONTRIBUTING.md` both return 404 (`upstream_dup_search_and_contributing.txt`; control: the same call on pi-multi-account returns the file). Whether a CLA applies is UNKNOWN.
 
-- Licences for CodeGraph, opencode, Pi: UNKNOWN (not read in this pass). CLA text for any upstream: not read in full; none seen for TP-01 and TP-03.
-- Whether `Run` returns an error on EOF in go-sdk v1.3.1: UNCONFIRMED at source level (see section 3).
-- Whether CodeGraph 1.6.4 still needs the patches written for 1.6.0/1.6.2: UNCONFIRMED.
-- Contribution account, fork organisation, expiry window, stale-PR window N and read-back cadence are not declared as project DATA; per §11.4.305(C)(2) and (E) no PR can be opened and no fork pin created until they are. The TSV register stays header-only until then.
-- TP-06, TP-08 and TP-09 are probably our own configuration, not upstream defects.
+## 4. TP-05 CodeGraph: per-patch status, mainstream check, prior contribution
 
-## 5. Recommendation: first fork-fix PR
+Each patch's own `plan()` was run read-only against the installed 1.6.4 package and the mainstream v1.6.7 package (`docs/qa/third_party_register_2026_12_07/tools/probe_patches.py`; outputs `codegraph_patch_probe_1.6.4.txt`, `codegraph_patch_probe_1.6.7.txt`). APPLIES means the defective upstream code the patch targets is still present; NOT-NEEDED means the patch's own check proves the hazard absent; REFUSE means the upstream shape changed and the patch cannot tell.
 
-**TP-01 (pi-multi-account, Kimi base-URL override) first.** It is VERIFIED upstream, still present on `main`, small and testable (one constant, env plus config key, default unchanged), has a clear contribution guide, no duplicate, an active responsive maintainer, and MIT licence. It is not urgent for us (workaround in place), so no fork pin is needed: open the PR from a fork contribution branch and keep using the workaround until it ships, avoiding an expiring pin. TP-03 (lumen EOF) is the higher-value fix but upstream looks unmaintained, so expect clause (E) escalation; prepare it second, and first confirm at source or by a live repro that `Run` errors on EOF. Before either, the operator must declare the contribution account and fork organisation (§11.4.305(C)(2)).
+| Patch | Hazard | 1.6.4 | 1.6.7 | §11.4.305(A)(2) outcome |
+|---|---|---|---|---|
+| lockfix1 | lock taken over by age, regardless of a live holder | NOT-NEEDED | NOT-NEEDED | fixed in mainstream (at least since 1.6.4): no fork, no contribution |
+| datafrag1 | data-fragment and binary files parsed to timeout | APPLIES | APPLIES | still present; candidate for an upstream report |
+| resolve1 | resolve context rebuilds the file list per call | APPLIES | APPLIES | still present; candidate |
+| mcpro1 | `serve --mcp` is not read-only | APPLIES | APPLIES | still present; candidate |
+| fkidx1 | bulk index drops FK child indexes | APPLIES | REFUSE (FK child `object_members.owner` has no index candidate) | UNCONFIRMED on 1.6.7: re-derive the patch before deciding |
+| resolve2 | Swift/ObjC map materialises every method node | APPLIES | REFUSE (`iterateNodesByKind` shape changed) | UNCONFIRMED on 1.6.7: re-derive the patch before deciding |
+
+Prior reports (§11.4.305(A)(3)), captured in `codegraph_prior_report_search.txt` (titles only; relation to our patches UNCONFIRMED unless stated): "stale lock" and "FileLock" find merged #3056 "only one process takes over a stale write lock" and closed #2979/#2983 (lock races); "parse timeout" finds merged #3374 and #1242 (parse cancellation, false parse timeouts); "getNodesByKind" finds closed #900 (large-repo OOMs); "getAllFiles" finds open #3598 (Map maximum size exceeded while resolving refs); "foreign key index" and "serve --mcp read-only" find nothing; the fabricated-needle control finds nothing.
+
+Prior contribution from the operator account: issue #1567 (nested `.gitignore` walk, filed 2026-08-18, closed `not_planned` 2026-10-22 after the owner's retest on main did not reproduce it) and pull request #1568 (diagnostic log on the git-to-filesystem fallback, head on the fork, closed unmerged 2026-10-28). Merged #1750 "diagnose git→FS scan fallback + lock nested .gitignore (#1567)" appears to have taken the same idea upstream (title only, UNCONFIRMED). The fork (`fork_codegraph.json`, `fork_codegraph_compare.txt`: public, created 2026-08-18, 0 commits ahead, 1231 behind) lies outside any declared fork namespace. **Operator question (§11.4.66):** keep, archive or delete the fork.
+
+The installed 1.6.4 is three patch releases behind v1.6.7. Upgrading is a separate decision (it changes which patches apply) and is not made here.
+
+## 5. Recommendation
+
+No §11.4.305 lifecycle can start yet: the operator has declared neither a contribution account nor a fork namespace (Terms, (C)(2)), nor the expiry window, stale-contribution window N and read-back cadence (§11.4.35). Once declared:
+
+1. **TP-03 (CON-681) first.** It is the only candidate reproduced live and deterministically (3 of 3, twice, with a control that toggles the signature: stdin held open 3 s after `initialize`, then closed, exits 0). The measured trigger is stdin EOF before the `initialize` reply. `docs/jev/troubleshooting.md` attributes the intermittent Claude Code warning `lumen exited with status 1` to this server; that the warning comes from this exact trigger is UNCONFIRMED. The fix looks small (treat stdin EOF as a clean shutdown) and upstream is Apache-2.0. Before a contribution, read the go-sdk line that returns the EOF error (to move the item to `root-cause-found-with-evidence`) and record the RED-to-GREEN pair (§11.4.305(B)(2), (B)(7)). Upstream maintenance is the risk (section 3).
+2. **TP-05 next, per patch:** report datafrag1, resolve1 and mcpro1 upstream after reproducing each on v1.6.7; re-derive fkidx1 and resolve2 for 1.6.7 first; lockfix1 needs nothing.
+3. TP-01 is an enhancement with no reproduced failure; TP-02 needs a live reproduction; TP-04, TP-06, TP-08 and TP-09 need no upstream action; TP-07 needs upstream's policy read first.
+
+## 6. Honest gaps (UNKNOWN / UNCONFIRMED)
+
+- Whether go-sdk's `Run` returns the EOF error itself: UNCONFIRMED at source level.
+- fkidx1 and resolve2 on v1.6.7: UNCONFIRMED (REFUSE).
+- TP-06: whether opencode 2.3.2 loads the configured `cloudflare-docs` entry at all, and how the URL got into the host config: UNCONFIRMED.
+- TP-07: upstream's stated position on core changes: UNCONFIRMED.
+- kimi-code licence: from the GitHub API only; its LICENSE file was not read.
+- Third-party submodules: not surveyed.
+
+## 7. How this register is checked
+
+`scripts/upstream_forks/check_upstream_fork_register.py` checks this table and `docs/dependencies/upstream_forks.tsv` against the tracked tree (every evidence path resolves, line ranges fit, `SHA256SUMS` hashes match), the item database (every row names one existing item and quotes its states), the §11.4.305(F) text (every TSV column maps to one row field; every vocabulary value is in the anchor's set) and the upstream repositories (read-only `git ls-remote`). Controls run first; a failed control or a missing anchor gives BLIND, never a pass. Usage and exit codes: [docs/scripts/check_upstream_fork_register.md](../scripts/check_upstream_fork_register.md).

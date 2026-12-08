@@ -1855,3 +1855,18 @@ What: four negative checks in tests/security (test_github_actions_inventory_disa
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
 
+## CON-686 — Candidate refuted: Pi does not default to a Fable model; the fable ids are only entries of Pi's built-in model catalog
+
+**Status:** Obsolete (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+**Severity:** Medium
+**Reproduction:** not-reproducible-with-evidence — UNREPRODUCED — surface host-only — evidence `docs/qa/third_party_register_2026_12_07/pi_default_model.txt` — red-command `read defaultModel from ~/.pi/agent/settings.json and count 'fable' in settings.json and models.json; pi --list-models fable` — signature `Pi's configured default model is a fable id` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Investigation:** closed-no-defect — root-cause `No defect: the default is fcm-openrouter / nvidia/nemotron-3.5-super-vl:free and neither settings.json nor models.json names fable (positive control defaultModel 1 hit, fabricated needle 0); the fable ids are Pi built-in catalog entries` — evidence `docs/qa/third_party_register_2026_12_07/pi_default_model.txt` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Obsolete-Details:** Since: 2026-12-08; Reason: not-reproducible; Superseding-item: none; Triple-check evidence: docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+
+The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/agent/settings.json sets defaultProvider fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and has 0 'fable' hits (positive control defaultModel 1 hit, fabricated needle 0); ~/.pi/agent/models.json has 0 'fable' hits; `pi --list-models fable` lists catalog entries (anthropic claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data, not a selection. No defect. Candidate TP-08 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+host Pi 1.8.0 configuration
+

@@ -174,12 +174,7 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Fixed_Summary</h1>
-</header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 1 <strong>Last modified:</strong>
-2026-12-07T18:21:49Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,12 +190,12 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>57</td>
+<td>59</td>
 </tr>
 <tr>
 <td>Bug</td>
 <td>Obsolete (→ Fixed.md)</td>
-<td>1</td>
+<td>2</td>
 </tr>
 <tr>
 <td>Feature</td>
@@ -220,7 +215,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>113</strong></td>
+<td><strong>116</strong></td>
 </tr>
 </tbody>
 </table>
@@ -756,7 +751,7 @@ openers: a commented opener before the real list merges into one match
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-171 — fk_index_patch.py REUSED path removes &lt;dst&gt;.partial
+<td>CON-171 — fk_index_patch.py REUSED path removes <dst>.partial
 without a lock; a concurrent –force build of the same key could lose its
 .partial (review I1-3)</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
@@ -1266,6 +1261,19 @@ state the limit and consider running the base tree’s copy</td>
 </tr>
 <tr>
 <td>90</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-539 — tests/security: ‘! grep -v … | grep -q .’ under pipefail
+false-passes on SIGPIPE, so gh –hostname checks pass intermittently with
+the forbidden line present (mutant R3G1 survives; found while landing
+CON-453)</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>91</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1276,7 +1284,7 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>91</td>
+<td>92</td>
 <td>Low</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1288,7 +1296,7 @@ joined by a space) and V3 (blank lines dropped) survive</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>92</td>
+<td>93</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1299,7 +1307,7 @@ unlisted tail word (PR #21 review finding 1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>93</td>
+<td>94</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1311,7 +1319,7 @@ heredoc values and leet or rot13 key names (PR #21 review finding
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>94</td>
+<td>95</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1324,7 +1332,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>95</td>
+<td>96</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1336,7 +1344,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>96</td>
+<td>97</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1347,7 +1355,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>97</td>
+<td>98</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1358,7 +1366,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>98</td>
+<td>99</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1370,7 +1378,7 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>99</td>
+<td>100</td>
 <td>High</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1382,7 +1390,7 @@ merged</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>100</td>
+<td>101</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1393,7 +1401,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>101</td>
+<td>102</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1404,7 +1412,7 @@ was fixed</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>102</td>
+<td>103</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1415,7 +1423,7 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>103</td>
+<td>104</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1426,7 +1434,7 @@ copy because they need a prepared DB/index (must SKIP-with-reason)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>104</td>
+<td>105</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1437,7 +1445,7 @@ exists in the codegraph upstream</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>105</td>
+<td>106</td>
 <td>high</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -1448,7 +1456,7 @@ Constitution consumer, only when the repo is verified indexed</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>106</td>
+<td>107</td>
 <td>High</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1459,7 +1467,7 @@ gate reports which capabilities that removes</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>107</td>
+<td>108</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -1471,7 +1479,7 @@ x invariant ledger</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>108</td>
+<td>109</td>
 <td>High</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1483,7 +1491,7 @@ or request ledger was invisible</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>109</td>
+<td>110</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1494,7 +1502,7 @@ from the generated summaries</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>110</td>
+<td>111</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1507,7 +1515,7 @@ never a 11.4.40 retest)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>111</td>
+<td>112</td>
 <td>high</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Task</td>
@@ -1520,7 +1528,7 @@ premise refuted, residual re-attributed to CON-642</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>112</td>
+<td>113</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1531,7 +1539,18 @@ cm_gate_env_set (gate was BLIND 2026-12-05..07)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>113</td>
+<td>114</td>
+<td>critical</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-674 — Destructive-path guard: class H does not fire on the
+2026-10-23 incident shape when the delete uses ${HOME:?}</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>115</td>
 <td>high</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -1540,6 +1559,25 @@ cm_gate_env_set (gate was BLIND 2026-12-05..07)</td>
 names the stdin stream (sh /dev/stdin, P08)</td>
 <td>reproduced-live — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>116</td>
+<td>Medium</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-686 — The candidate said Pi 1.8.0 used or defaulted to a Fable
+model. Measured: ~/.pi/agent/settings.json sets defaultProvider
+fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and
+has 0 ‘fable’ hits (positive control defaultModel 1 hit, fabricated
+needle 0); ~/.pi/agent/models.json has 0 ‘fable’ hits;
+<code>pi --list-models fable</code> lists catalog entries (anthropic
+claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data,
+not a selection. No defect. Candidate TP-08 of
+docs/third_party/upstream_fork_register.md. <strong>Affected scope /
+file-scope manifest:</strong> host Pi 1.8.0 configuration</td>
+<td>not-reproducible-with-evidence — UNREPRODUCED</td>
+<td>closed-no-defect</td>
 </tr>
 </tbody>
 </table>

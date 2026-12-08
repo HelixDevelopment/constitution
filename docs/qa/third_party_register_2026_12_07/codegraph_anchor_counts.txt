@@ -1,0 +1,12 @@
+1.6.4 BULK_EDGE_INDEX_NAMES 4
+1.6.4 BULK_REF_INDEX_NAMES 4
+1.6.4 object_members 0
+1.6.4 getNodesByKind 9
+1.6.4 iterateNodesByKind 12
+1.6.4 zz_fabricated_needle_q9 0
+1.6.7 BULK_EDGE_INDEX_NAMES 4
+1.6.7 BULK_REF_INDEX_NAMES 4
+1.6.7 object_members 24
+1.6.7 getNodesByKind 9
+1.6.7 iterateNodesByKind 13
+1.6.7 zz_fabricated_needle_q9 0

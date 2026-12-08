@@ -1,8 +1,5 @@
 # Fixed_Summary
 
-**Revision:** 2
-**Last modified:** 2026-12-07T18:30:10Z
-
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
 ## Counts by Type × Status
@@ -10,11 +7,11 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | Type | Status | Count |
 |---|---|---|
 | Bug | Fixed (→ Fixed.md) | 59 |
-| Bug | Obsolete (→ Fixed.md) | 1 |
+| Bug | Obsolete (→ Fixed.md) | 2 |
 | Feature | Implemented (→ Fixed.md) | 4 |
 | Task | Completed (→ Fixed.md) | 44 |
 | Task | Obsolete (→ Fixed.md) | 7 |
-| **TOTAL** | | **115** |
+| **TOTAL** | | **116** |
 
 ## Items
 
@@ -135,3 +132,4 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 113 | — | Fixed (→ Fixed.md) | Bug | — | CON-673 — Route verdict-steering ambient env reads through cm_gate_env_set (gate was BLIND 2026-12-05..07) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
 | 114 | critical | Fixed (→ Fixed.md) | Bug | — | CON-674 — Destructive-path guard: class H does not fire on the 2026-10-23 incident shape when the delete uses ${HOME:?} | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | 115 | high | Fixed (→ Fixed.md) | Bug | — | CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 116 | Medium | Obsolete (→ Fixed.md) | Bug | — | CON-686 — The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/agent/settings.json sets defaultProvider fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and has 0 'fable' hits (positive control defaultModel 1 hit, fabricated needle 0); ~/.pi/agent/models.json has 0 'fable' hits; `pi --list-models fable` lists catalog entries (anthropic claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data, not a selection. No defect. Candidate TP-08 of docs/third_party/upstream_fork_register.md.  **Affected scope / file-scope manifest:** host Pi 1.8.0 configuration | not-reproducible-with-evidence — UNREPRODUCED | closed-no-defect |

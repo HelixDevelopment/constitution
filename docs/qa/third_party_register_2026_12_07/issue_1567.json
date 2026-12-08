@@ -1,0 +1,1 @@
+{"closed_at":"2026-10-22T01:18:09Z","comments":3,"created_at":"2026-08-18T19:14:58Z","number":1567,"state":"closed","state_reason":"not_planned","title":"codegraph init walks into node_modules correctly excluded by a NESTED (non-root) .gitignore — ~63x file blowup (509 -\u003e 32,260 files) on v1.5.0","user":"<viewer>"}
