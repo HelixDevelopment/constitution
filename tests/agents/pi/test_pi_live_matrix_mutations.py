@@ -26,7 +26,7 @@ F = "    if False:\n"
 # was removed (review finding P4, §11.4.215), so there is no code left to mutate. Re-adding it needs a tracked policy.
 RETIRED = [("R13_free_model_allowed", "rule removed with finding P4: it cited an untracked plan (§11.4.215)")]
 MUTATIONS = [
-    # ---- reviewer, round 1 (review_pi2_r1), anchors ported
+    # ---- reviewer, round-1 independent review, anchors ported
     ("R1_net_check_dropped", '        if ifs != ["lo"]:\n', '        if False:\n'),
     ("R2_root_ro_check_dropped", '    if not root_row or "ro" not in root_row["mopts"]:\n', F),
     ("R3_nonce_check_dropped", '            if pathlib.Path(where, nname).read_text() != nonce:\n', '            if False:\n'),
