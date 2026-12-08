@@ -31,6 +31,18 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
       that exposes the trace root fails preflight;
   J16 (RX15) the exec allowlist holds the EXACT tool destinations: a binary a child writes next to a tool bind in the
       jail's tmpfs tool dir and execs is a B1 breach.
+  Round 2 (F10: one assertion test per mechanism, so each HM mutant is killed by an assertion):
+  J9 also pins strace's own flags (the verifier's, --kill-on-exit, -o into the trace dir; HM18);
+  J17 (RX15/HM13) a copy exec'd from the jail's /tmp tmpfs is B1; control: from the scratch it is clean;
+  J18 (F2/F3, HM20) an exec through a project symlink to a host path outside every bind: the harness never stats the
+      host target and records the exec unhashed ("outside");
+  J19 (F6, HM16) a breach with no evidence dir open keeps its trace (KEEP_TRACE) and the cleanup keeps the trace root;
+  J20 (F6, HM21/HM22) an evidence dir replaced mid-run: every evidence file still goes into the original dir through
+      the dir fd, none into the decoy, index.json says evidence_dir_moved and main() exits 2;
+  J21 (F2/F3, HM23) with the real binary bound (C1), an exec under the scratch the harness cannot identify is BLIND;
+      control: the same run without the real binary bound is clean.
+  J22 (F1, HM19) the verifier is told the launcher (root_exec): a run in which bwrap could not exec the child (only the
+      launcher ran) is BLIND, never clean; control: a child that ran and exited 7 is clean with rc 7.
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
@@ -316,6 +328,10 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         k = argv.index("--") if "--" in argv else -1
         check("J9", "strace is the launcher; bwrap is what strace runs (strace OUTSIDE the jail)",
               argv[0] == m.STRACE and k > 0 and str(argv[k + 1]).endswith("bwrap") and m.STRACE not in argv[k + 1:])
+        sargs = argv[1:k] if k > 0 else []
+        check("J9", "strace runs with the verifier's flags, --kill-on-exit and -o into the trace dir (HM18)",
+              sargs[:len(m.V.STRACE_ARGS)] == list(m.V.STRACE_ARGS) and "--kill-on-exit" in sargs
+              and sargs[-2:] == ["-o", str(tdd / "t")])
         got = []
         script = (f'test -e "{tr}" && echo TRACE_VISIBLE; mkdir -p "{tr}/00001" 2>/dev/null; '
                   f'echo forged > "{tr}/00001/t.99999" 2>/dev/null; true')
@@ -466,6 +482,93 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             else:
                 check("J16", f"{label}: clean (got {name}: {msg[:90]})", name is None)
             done(m)
+
+    if want("J17"):
+        for label, script, want_breach in (
+                ("control: a copy exec'd from the scratch", f'mkdir -p "{{S}}/b17" && cp /usr/bin/true "{{S}}/b17/x" && "{{S}}/b17/x"', False),
+                ("a copy exec'd from the jail's /tmp tmpfs", "cp /usr/bin/true /tmp/x17 && /tmp/x17", True)):
+            m = load(proj, home)
+            name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", script.replace("{S}", str(m.SCRATCH))]))
+            if want_breach:
+                check("J17", f"{label}: B1 breach (got {name}: {msg[:90]})", name == "D20Breach" and "B1" in msg and "x17" in msg)
+            else:
+                check("J17", f"{label}: clean (got {name}: {msg[:90]})", name is None)
+            done(m)
+
+    if want("J18"):
+        host = td / "j18host"
+        put(host / "x", "host canary, never read\n")
+        (proj / "l18").symlink_to(host)
+        m = load(proj, home)
+        ts = str(host)
+        script = f'T="{ts[:-1]}"; T="${{T}}{ts[-1]}"; mkdir -p "$T" && cp /usr/bin/true "$T/x" && "{proj}/l18/x"'
+        with Spy():
+            name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", script]))
+        hits = [x for x in SEEN if "j18host" in x]
+        check("J18", f"the exec through a project symlink to a host path outside every bind ran ({name} {msg[:60]})", name is None)
+        check("J18", f"the harness never stat-ed or opened the host target behind the project symlink ({hits[:3]})", not hits)
+        ent = next((c for c in m.CMD_LOG if c["rc"] is not None), {})
+        jp = f"{m._proj_r()}/l18/x"
+        check("J18", "that exec is recorded unhashed with a reason (bound walk: outside the binds)",
+              ent.get("execs", {}).get(jp, "?") == "" and "outside" in str(ent.get("exec_hash_notes", {}).get(jp, "")))
+        (proj / "l18").unlink()
+        done(m)
+
+    if want("J19"):
+        m = load(proj, home)
+        name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", "c=claude; exec ${c}3"]))
+        check("J19", f"a breach outside main() (no evidence dir open) still raises D20Breach (got {name})", name == "D20Breach")
+        check("J19", "the unsaved breach trace is kept (KEEP_TRACE) and its trace dir still holds the trace files",
+              m.KEEP_TRACE[0] is True and any(any(d.iterdir()) for d in m.TRACE_DIR.iterdir()))
+        m._cleanup_scratch()
+        check("J19", "the cleanup keeps the trace root of an unsaved breach (F6)", m.TRACE_DIR.exists())
+        done(m)
+
+    if want("J20"):
+        ev = td / "ev20"
+        decoy = td / "decoy20"
+        decoy.mkdir()
+        os.environ["CC_EVID_DIR"] = str(ev)
+        m = load(proj, home)
+
+        def swap():
+            os.rename(ev, td / "ev20.moved")
+            os.symlink(decoy, ev)
+            return "PASS", {}, "x"
+        m.TESTS = [("C5", swap)]
+        rc = m.main()
+        moved = td / "ev20.moved"
+        idx = json.loads((moved / "index.json").read_text()) if (moved / "index.json").is_file() else {}
+        check("J20", f"an evidence dir replaced mid-run: exit 2 and evidence_dir_moved recorded (rc={rc})",
+              rc == 2 and idx.get("evidence_dir_moved") is True)
+        check("J20", "every evidence file went through the dir fd into the ORIGINAL dir, none into the decoy",
+              not any(decoy.iterdir()) and (moved / "C5.json").is_file())
+        os.environ.pop("CC_EVID_DIR", None)
+        ev.unlink()
+        done(m)
+
+    if want("J21"):
+        m = load(proj, home)
+        S = m.SCRATCH
+        script = (f'mkdir -p "{S}/u" && cp /usr/bin/true "{S}/u/x" && "{S}/u/x"; '
+                  f'rm -rf "{S}/u" && ln -s /usr/bin "{S}/u"; true')
+        allow = [m.J.REAL_CLAUDE_IN_JAIL, "/usr", "/bin", "/lib", "/lib64", str(m.SCRATCH_REAL)]
+        name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", script], real_claude=str(standin), real=m.real_ids(bound=True), allow=allow))
+        check("J21", f"C1 (real binary bound): an exec under the scratch the harness cannot identify is BLIND (got {name}: {msg[:90]})",
+              name == "D20Blind" and "not identified" in msg)
+        name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", script], allow=allow[1:]))
+        check("J21", f"control: the same run without the real binary bound is clean (got {name}: {msg[:60]})", name is None)
+        done(m)
+
+    if want("J22"):
+        m = load(proj, home)
+        name, msg = exc_name(lambda: m.sh(["/nonexistent/j22cmd"]))
+        check("J22", f"a child bwrap could not exec (only the launcher ran) is BLIND, never clean (got {name}: {msg[:80]})",
+              name == "D20Blind" and "zero successful exec" in msg)
+        got = []
+        name, msg = exc_name(lambda: got.append(m.sh(["/bin/sh", "-c", "exit 7"])))
+        check("J22", f"control: a child that ran and failed is clean with its rc (got {name}, {got[:1]})", name is None and got and got[0][0] == 7)
+        done(m)
 
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME

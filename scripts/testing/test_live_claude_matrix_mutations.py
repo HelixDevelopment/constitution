@@ -7,18 +7,24 @@ Baseline rule (IR2-1 / m-11): the UNMUTATED self-test must PASS under THREE ambi
 (synthetic native, provider-like, unset).  If it does not, no mutant is run and the result is BASELINE-FAIL (exit 1):
 a mutant can never be reported KILLED against a baseline that already fails.
 
-Each mutant runs under the OUTER ambient of this process (synthetic, never a real alias dir).  For every KILLED mutant the
+Each mutant runs under the fixed synthetic ambient MUTANT_AMBIENT, never the outer value of this process (F9 of the v2
+review round 1); the runner refuses to start (exit 2) when the outer CLAUDE_CONFIG_DIR is native-classed.  `--selftest`
+checks those two rules without running any suite.  For every KILLED mutant the
 first FAIL line of the self-test is recorded; a mutant whose self-test exits non-zero WITHOUT any FAIL line is reported
 KILLED-BY-CRASH, so a kill by an exception is never presented as a kill by an assertion (m4-4).  All counts printed at
 the end are computed from the results, never typed by hand (n4-1 / n4-3).
 
 M* = author mutants; RM* / R* = earlier review rounds; RV* = reviewer round-4 mutants; K* / I* / D* = round-5 mechanisms
-(kernel trace, import-time refusal, d20_resolve)."""
-import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
+(kernel trace, import-time refusal, d20_resolve); HM* = the jail + verifier wiring (HM12..HM27: round 2 of the v2 vehicle,
+one per new mechanism; each is killed by an assertion of test_live_claude_matrix_jail.py J1..J21)."""
+import concurrent.futures, os, pathlib, re, shutil, stat, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 AMBIENTS = {"native": "/nonexistent/synthetic/.claude-claude5", "provider": "/nonexistent/synthetic/.claude-prov-chutes", "unset": None}
+MUTANT_AMBIENT = "/nonexistent/synthetic/.claude-prov-mutants"  # F9: every mutant run gets this, never the outer value
+_NATIVE_CFG_RE = re.compile(r"^\.claude(-claude[1-5]|[1-5])?$")  # ~/.claude (claude) and the claude1..claude5 dirs
+PY = [sys.executable, "-I", "-B"]  # isolated, no bytecode written into the trees
 MUTS = {
     "M1 sh() without the static guard": ("    guard(args, env, cwd)\n    d = _new_trace()", "    d = _new_trace()"),
     "M2 C5 accepts no registered guard": ("    if not paths:\n", "    if False:\n"),
@@ -36,7 +42,7 @@ MUTS = {
     "RM2 shim logs to /dev/null": ('>> "${{CC_SHIM_LOG:-/dev/null}}"', ">> /dev/null"),
     "RM3 shim dir not on the child PATH": ("    e[\"PATH\"] = f\"{SHIM_DIR}:{e['PATH']}\"", "    pass"),
     "RM4 counts parser keeps the FIRST summary": ("last[kind] = int(m.group(2) or m.group(3))", "last.setdefault(kind, int(m.group(2) or m.group(3)))"),
-    "RM5 C6 handshake without the guard": ("        guard(cmd, env, str(PROJ))\n        prefix, tb = launch_prefix", "        prefix, tb = launch_prefix"),
+    "RM5 C6 handshake without the guard": ("        guard(cmd, env, str(PROJ))\n        L = launch_prefix(tdir, str(PROJ), env, binds)", "        L = launch_prefix(tdir, str(PROJ), env, binds)"),
     "RM7 JSON-RPC error counted as initialize": ('res["initialize"] = bool(r and "result" in r)', 'res["initialize"] = bool(r)'),
     "RM9 ~/.claudeN form dropped": (r"\.claude(?:-claude)?[1-5](?![0-9])|(?:^|", r"\.claude-claude[1-5](?![0-9])|(?:^|"),
     "RM11 real-claude counter hard-wired 0": ('"real_claude_runs": KERNEL["real_claude_runs"],', '"real_claude_runs": 0,'),
@@ -50,13 +56,13 @@ MUTS = {
     "R-exit3b documented exit 3 rule dropped": ('elif not r.get("initialize") and kind == "project" and r.get("exit") == 3:', 'elif False:'),
     "R-oneline C6 reader drops the rest of a chunk after the first line": ("                del buf[:i + 1]", "                del buf[:]"),
     # ---- reviewer round-4 mutants (RV1..RV7)
-    "RV1 path channel checks only `claude`": (" for n in SHIM_NAMES):\n        return [\"path\"]", " for n in SHIM_NAMES[:1]):\n        return [\"path\"]"),
-    "RV1b shim content (sha256) not checked": ("fsha(SHIM_DIR / n) != SHIM_SHA.get(n) or ", ""),
+    "RV1 path channel checks only `claude`": ("            for n in SHIM_NAMES:\n                data, st, why = _read_nofollow(n, dir_fd=dfd)", "            for n in SHIM_NAMES[:1]:\n                data, st, why = _read_nofollow(n, dir_fd=dfd)"),
+    "RV1b shim content (sha256) not checked": (" or hashlib.sha256(data).hexdigest() != SHIM_SHA.get(n):", ":"),
     "RV2 C5 scratch_rm false-positive control dropped": ('if not (ex["rm_rf_home"] == 2 and ex["echo"] == 0 and ex["scratch_rm"] == 0):', 'if not (ex["rm_rf_home"] == 2 and ex["echo"] == 0):'),
     "RV3 C6 negative control vacuous": ('ctrl = nc.get("started") is True and nc.get("initialize") is False', "ctrl = True"),
     "RV4 shim misses the ~/.claudeN spellings": ('|*.claude[1-5]|*.claude[1-5]/*) c=native', ') c=native'),
     "RV5 C1 ignores a non-zero --version exit": ("    if rc != 0 or not m:\n", "    if not m:\n"),
-    "RV6 shim-first check accepts any dir named like ours": ("if first != str(SHIM_DIR) or any(", "if any("),
+    "RV6 shim-first check accepts any dir named like ours": ("    if first != str(SHIM_DIR) or not _shims_intact():", "    if not _shims_intact():"),
     "RV7 C6 records a fixed tool list": ('res["tools"] = sorted(x["name"] for x in t["result"]["tools"]) if t and "result" in t else None', 'res["tools"] = ["tool_codegraph"] if t and "result" in t else None'),
     # ---- round 5: static resolution, model-call identity
     "D-symlink d20_resolve does not follow symlinks": ("        if stat.S_ISLNK(st.st_mode):\n            hops += 1", "        if False:\n            hops += 1"),
@@ -70,8 +76,8 @@ MUTS = {
     "C1-m43 native PATH entry before claude ignored": ("    if PARENT_PATH_NATIVE_BEFORE_CLAUDE:", "    if False:"),
     # ---- round 5: kernel measurement
     "K-breach a measured breach does not stop the run": ("    if v.breaches:\n        KERNEL[\"breaches\"] += 1", "    if False:\n        KERNEL[\"breaches\"] += 1"),
-    "K-nostrace children run unmeasured when strace is absent": ('    if not STRACE:\n        raise D20Blind("BLIND: kernel trace', '    if False:\n        raise D20Blind("BLIND: kernel trace'),
-    "K-execsha exec'd binaries not hashed": ('    execs = {k: (fsha(k) or "") if', '    execs = {k: "" if'),
+    "K-nostrace children run unmeasured when strace is absent": ('    if not STRACE:\n        _close_fd(fd)\n        raise D20Blind("BLIND: kernel trace', '    if False:\n        _close_fd(fd)\n        raise D20Blind("BLIND: kernel trace'),
+    "K-execsha exec'd binaries not hashed": ("        sha, st, why = _hash_nofollow(host)\n", '        sha, st, why = "", None, "mutant: not hashed"\n'),
     "K-procs answering process not recorded": ('            res["answer_procs"] = _descendants(p.pid)', "            pass"),
     # ---- round 5: import-time refusal
     "I-tmpdir TMPDIR in a native dir accepted": ("if is_native(TMPBASE):", "if False:"),
@@ -80,7 +86,7 @@ MUTS = {
     "C5-blind settings NOT-READ(D20) reported as plain FAIL": ('        if any(v["d20_not_read"] for v in reg.values()):', "        if False:"),
     "C5-default child cwd not the project root": ("    cwd = str(cwd) if cwd is not None else str(PROJ)", "    cwd = str(cwd) if cwd is not None else None"),
     # ---- structural re-fix (T7..T11, own mutants HM*): jail + verifier wiring
-    "HM1 jail dropped from the launch prefix": ("    return jail + [STRACE, *V.STRACE_ARGS", "    return [STRACE, *V.STRACE_ARGS"),
+    "HM1 jail dropped from the launch prefix": ('"-o", str(tdir / "t"), "--", *jail]', '"-o", str(tdir / "t"), "--"]'),
     "HM2 m5-4 no-jail check dropped": ('    if not isinstance(jail, list) or len(jail) < 2 or jail[-1] != "--" or not str(jail[0]).endswith("bwrap"):', "    if False:"),
     "HM3 breach caught inside the loop (run goes on)": ('        except D20Blind as e:\n            verdict, why, iters = "BLIND"', '        except (D20Blind, D20Breach) as e:\n            verdict, why, iters = "BLIND"'),
     "HM4 preflight result ignored": ("    reasons = preflight()\n    if reasons:", "    reasons = preflight()\n    if False:"),
@@ -90,7 +96,25 @@ MUTS = {
     "HM8 jail env inherits the caller HOME/TMPDIR": ('    out = {k: v for k, v in env.items() if k not in ("HOME", "TMPDIR")}', "    out = dict(env)"),
     "HM9 a blind verifier verdict accepted": ("    if v.blind:\n        raise D20Blind", "    if False:\n        raise D20Blind"),
     "HM10 trace dir left behind on a refused launch": ("        d.rmdir()  # nothing was launched", "        pass  # nothing was launched"),
-    "HM11 project bound read-write for every child": ("                  project_rw: bool = False) -> tuple", "                  project_rw: bool = True) -> tuple"),
+    "HM11 project bound read-write for every child": ("                  project_rw: bool = False) -> Launch:", "                  project_rw: bool = True) -> Launch:"),
+    # ---- round 2 of the v2 vehicle (F10): one mutant per new mechanism, each with an assertion killer (J9..J21)
+    "K-nostrace2 a missing strace replaced by a PATH lookup (reviewer's variant)": ('    if not STRACE:\n        _close_fd(fd)\n        raise D20Blind("BLIND: kernel trace (strace) unavailable: nothing launched")\n    argv = [STRACE, ', '    argv = [STRACE or "strace", '),
+    "HM12 the whole tool dir allowlisted (not the exact destinations)": ("    return base + ([t.dest for t in launch.tool_binds] if launch is not None else [])", "    return base + ([TOOLS_IN_JAIL] if launch is not None and launch.tool_binds else [])"),
+    "HM13 (RX15) /tmp added to the exec allowlist": ('_proj_r() or str(PROJ), str(SCRATCH_REAL)]\n    return base', '_proj_r() or str(PROJ), str(SCRATCH_REAL), "/tmp"]\n    return base'),
+    "HM14 the structural jail-argv check ignored": ("    probs = J.check_argv(jail, tb, rc_src is not None)\n    if probs:", "    probs = J.check_argv(jail, tb, rc_src is not None)\n    if False:"),
+    "HM15 (F6) breach evidence never saved": ("    if _EVID_FD[0] is None:\n        return False\n    sub", "    if True:\n        return False\n    sub"),
+    "HM16 (F6) an unsaved breach trace not kept": ("            KEEP_TRACE[0] = True  # F6", "            pass  # F6"),
+    "HM17 (F1) trace root inside the scratch": ('TRACE_DIR = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="cct.", dir=TMPBASE)))', 'TRACE_DIR = SCRATCH_REAL / "trace"'),
+    "HM18 strace --kill-on-exit dropped": ('"--kill-on-exit", "-o", str(tdir / "t")', '"-o", str(tdir / "t")'),
+    "HM19 (F1) the verifier not told the launcher (root_exec)": ("root_exec=launch.jail[0])", "root_exec=None)"),
+    "HM20 (F2/F3) exec hashing walk not bounded by the binds": ("    r, why = _walk(jpath, bound=lambda q: _near(q, roots))", "    r, why = _walk(jpath, cw=tuple(_CW))"),
+    "HM21 (F6) evidence-dir replacement not detected": ("    return (st.st_dev, st.st_ino) != (_EVID_FD[1].st_dev, _EVID_FD[1].st_ino)", "    return False"),
+    "HM22 (F6) index written by path (follows a replaced evidence dir)": ('    _evid_write("index.json", json.dumps(index, indent=2, sort_keys=True).encode())', '    (EVID / "index.json").write_bytes(json.dumps(index, indent=2, sort_keys=True).encode())'),
+    "HM23 (F2/F3) C1 unidentified execs not BLIND": ("    if launch.real_src:  # C1: every exec must be identified", "    if False:  # C1: every exec must be identified"),
+    "HM24 (RV5-4) B2-copy breach not added": ("    for jp in copies:  # RV5-4", "    for jp in []:  # RV5-4"),
+    "HM25 (F2/F3) shim log read through a planted symlink": ("            data, _st, why = _read_nofollow(SHIM_LOG.name, dir_fd=sfd)", '            data, _st, why = SHIM_LOG.read_bytes(), None, ""'),
+    "HM26 (F8) preflight self-check without the trace-root needle": ("tool_binds=tb, invisible=[str(needle)])", "tool_binds=tb, invisible=[])"),
+    "HM27 (F8) preflight self-check without a tool bind": ("tool_binds=tb, invisible=[str(needle)])", "tool_binds=(), invisible=[str(needle)])"),
 }
 # Round-5 mutants whose target code was REMOVED by T7 (the static model-call resolver and the harness's own trace parser):
 # recorded here, not silently dropped.  The behaviours they guarded are now owned by the jail + verifier and tested there.
@@ -98,7 +122,7 @@ NOT_APPLICABLE = {
     "R-modelcall real claude -p allowed": "static model_call channel removed (T7); outside C1 the binary is not mounted: P7 + J7 test it",
     "R-wrapper model-call check only on argv[0]": "_tokens removed (T7); wrapper shapes are P7 cases (never ran: not mounted)",
     "R-shc sh -c sub-tokens not scanned": "_tokens removed (T7); the verifier reads execs from the kernel (test_d20_verifier.py RP1 shapes)",
-    "R-inode real-claude identity by path only (no inode)": "identity is now sha256 + size in real_ids() (J7, HM7); hardlinks never run (not mounted)",
+    "R-inode real-claude identity by path only (no inode)": "the verifier knows the real binary only by its in-jail bind path (F2/F3); copies and hard links are found by the harness (_is_real_copy: inode, or size + sha256): J7, HM7, HM24",
     "K-native kernel native paths not counted": "moved to d20_verifier.py B3; mutants VM9 / RV5-* in test_d20_verifier.py",
     "K-resolve kernel paths judged lexically only": "moved to d20_verifier.py; F9/F10 and the cwd-tracking fixtures",
     "K-beyond kernel model calls not counted": "moved to d20_verifier.py B2; RV5-1/RV5-2 in test_d20_verifier.py",
@@ -123,8 +147,8 @@ def run(item):
         r = None
         for suite in ("test_live_claude_matrix_jail.py", "test_live_claude_matrix.py"):  # the fast jail suite first
             try:
-                r = subprocess.run([sys.executable, str(td / "scripts/testing" / suite)], capture_output=True, text=True, timeout=900,
-                                   env=_env(os.environ.get("CLAUDE_CONFIG_DIR")), cwd=str(td))
+                r = subprocess.run([*PY, str(td / "scripts/testing" / suite)], capture_output=True, text=True, timeout=900,
+                                   env=_mutant_env(), cwd=str(td))
             except subprocess.TimeoutExpired:
                 return name, "KILLED-BY-TIMEOUT", suite
             if r.returncode != 0:
@@ -145,13 +169,101 @@ def _env(amb):
     return e
 
 
+def _mutant_env():
+    """The environment of every mutant run (F9 of review round 1): a fixed synthetic CLAUDE_CONFIG_DIR, never the outer
+    value of this process."""
+    return _env(MUTANT_AMBIENT)
+
+
+def _resolves_native(p: str) -> bool:
+    """Walk p component by component; a component NAMED like a native dir is never lstat-ed (D20), a symlink's target is
+    followed from readlink alone, and the components after a missing one are judged lexically."""
+    queue, cur, hops = p.split("/"), "/", 0
+    while queue:
+        c = queue.pop(0)
+        if c in ("", "."):
+            continue
+        if c == "..":
+            cur = os.path.dirname(cur) or "/"
+            continue
+        if _NATIVE_CFG_RE.match(c):
+            return True
+        nxt = os.path.join(cur, c)
+        try:
+            st = os.lstat(nxt)
+        except OSError:  # missing: the rest is judged lexically
+            return any(_NATIVE_CFG_RE.match(x) for x in queue)
+        if stat.S_ISLNK(st.st_mode):
+            hops += 1
+            if hops > 40:
+                return True  # a loop: fail closed
+            try:
+                tgt = os.readlink(nxt)
+            except OSError:
+                return True
+            if tgt.startswith("/"):
+                cur = "/"
+            queue = tgt.split("/") + queue
+        else:
+            cur = nxt
+    return False
+
+
+def outer_refusal(v):
+    """-> a reason when the OUTER CLAUDE_CONFIG_DIR is native-classed (F9), else None.  Native-classed: any path
+    component named .claude (the `claude` alias) or .claude1..5 / .claude-claude1..5, before or after `~` expansion and
+    normalisation, or a path that resolves into one through symlinks.  Never stats a native-named path."""
+    if not v or not str(v).strip():
+        return None
+    raw = os.path.expanduser(str(v).strip())
+    if any(_NATIVE_CFG_RE.match(c) for c in raw.split("/")):  # normalising never creates a component name: raw suffices
+        return f"the outer CLAUDE_CONFIG_DIR {str(v)[:80]!r} names a native alias config dir"
+    if raw.startswith("/") and _resolves_native(raw):
+        return f"the outer CLAUDE_CONFIG_DIR {str(v)[:80]!r} resolves into a native alias config dir"
+    return None
+
+
+def selftest():
+    """F9: the runner's own environment rules.  Pure: no suite, no mutant, no child process."""
+    res = []
+
+    def chk(what, ok):
+        res.append(ok)
+        print(f"{'PASS' if ok else 'FAIL'} {what}")
+    home = os.path.expanduser("~")
+    for v in ("/nonexistent/synthetic/.claude-claude5", f"{home}/.claude-claude3", "~/.claude3", "/x/.claude", "~/.claude",
+              "/x/.claude-claude1/sub", " /x/.claude-claude2", "/x/./.claude4/", "/x/y/../.claude-claude5"):
+        chk(f"outer {v!r} is refused (native-classed)", outer_refusal(v) is not None)
+    for v in (None, "", "/nonexistent/synthetic/.claude-prov-review", "/x/.claude-prov-chutes", "/x/claude6", "/x/.claude10"):
+        chk(f"outer {v!r} is accepted", outer_refusal(v) is None)
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:  # symlinks to nonexistent synthetic targets only
+        os.symlink("/nonexistent/synthetic/.claude-claude5", os.path.join(td, "cfg"))
+        os.symlink("/nonexistent/synthetic/.claude-prov-x", os.path.join(td, "prov"))
+        chk("an outer value that is a symlink into a native-named dir is refused", outer_refusal(os.path.join(td, "cfg")) is not None)
+        chk("an outer value that is a symlink into a provider dir is accepted", outer_refusal(os.path.join(td, "prov")) is None)
+    saved = os.environ.get("CLAUDE_CONFIG_DIR")
+    try:
+        os.environ["CLAUDE_CONFIG_DIR"] = "/nonexistent/synthetic/.claude-claude5"
+        e = _mutant_env()
+        chk("a mutant run never inherits the outer value", e.get("CLAUDE_CONFIG_DIR") != os.environ["CLAUDE_CONFIG_DIR"])
+        chk("a mutant run gets a synthetic, non-native value", str(e.get("CLAUDE_CONFIG_DIR", "")).startswith("/nonexistent/synthetic/")
+            and outer_refusal(e.get("CLAUDE_CONFIG_DIR")) is None)
+    finally:
+        if saved is None:
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        else:
+            os.environ["CLAUDE_CONFIG_DIR"] = saved
+    print(f"RESULT: pass={sum(res)} fail={len(res) - sum(res)}")
+    return 0 if all(res) else 1
+
+
 def baseline():
     ok = True
-    r = subprocess.run([sys.executable, str(HERE / "test_live_claude_matrix_jail.py")], capture_output=True, text=True, timeout=900, env=_env(None))
+    r = subprocess.run([*PY, str(HERE / "test_live_claude_matrix_jail.py")], capture_output=True, text=True, timeout=900, env=_env(None))
     print(f"baseline (unmutated) jail suite: {'PASS' if r.returncode == 0 else 'FAIL'} {r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''}", flush=True)
     ok = ok and r.returncode == 0
     for nm, amb in AMBIENTS.items():
-        r = subprocess.run([sys.executable, str(HERE / "test_live_claude_matrix.py")], capture_output=True, text=True, timeout=900, env=_env(amb))
+        r = subprocess.run([*PY, str(HERE / "test_live_claude_matrix.py")], capture_output=True, text=True, timeout=900, env=_env(amb))
         summ = [ln for ln in r.stdout.splitlines() if ln.startswith("SELFTEST:")]
         print(f"baseline (unmutated) self-test, ambient={nm}: {'PASS' if r.returncode == 0 else 'FAIL'} {summ[-1] if summ else '(no summary)'}", flush=True)
         if r.returncode != 0:
@@ -161,6 +273,13 @@ def baseline():
 
 
 def main():
+    if selftest() != 0:  # the runner's own F9 rules are checked on every run (the full-suite manifest runs main())
+        print("RUNNER-SELFTEST-FAIL: mutants NOT run")
+        return 1
+    why = outer_refusal(os.environ.get("CLAUDE_CONFIG_DIR"))
+    if why:
+        print(f"REFUSED (F9): {why}; run with a synthetic value, e.g. CLAUDE_CONFIG_DIR=/nonexistent/synthetic/.claude-prov-review")
+        return 2
     if not baseline():
         print("BASELINE-FAIL: mutants NOT run (no mutant may be reported KILLED against a failing baseline)")
         return 1
@@ -178,4 +297,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(selftest() if sys.argv[1:] == ["--selftest"] else main())
