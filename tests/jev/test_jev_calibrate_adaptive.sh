@@ -214,6 +214,7 @@ PY
     if [ "$killed" -gt 0 ]; then ok "mutant $1 KILLED ($killed assertion(s) failed)"; else fail "mutant $1 SURVIVED"; fi
   }
   mutant invalid-as-disagreement jev-calibrate.sh 'class=invalid_label' 'class=ok' calibrator
+  mutant yes-no-refused         jev-calibrate.sh '($l == "yes" or $l == "no")' 'false' calibrator
   mutant no-fail-fast            jev-calibrate.sh '[ "$consec_failed" -ge "$FAIL_FAST" ]' 'false' calibrator
   mutant fixed-timeout-literal   jev-calibrate.sh 'TO="$(timeout_from_p90 "$prev_p90")"' 'TO=120' calibrator
   mutant no-in-run-growth        jev-calibrate.sh 'TO="$(next_timeout "$TO")"' ':' calibrator
