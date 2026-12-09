@@ -180,6 +180,45 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h2
+id="unreleased-2026-12-09-development-after-helixconstitution-v74-pre-1">Unreleased
+— 2026-12-09 — development after helixconstitution-v74-pre-1</h2>
+<h4
+id="codeberg-removed-from-the-constitutions-own-mirror-set-operator-decision-2026-12-09">Codeberg
+removed from the Constitution’s OWN mirror set (operator decision
+2026-12-09)</h4>
+<p><strong>Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290),
+not VERIFIED-DONE; evidence class gate-logic and host-only
+(§11.4.289(C)(2)); not yet independently reviewed
+(§11.4.142).</strong></p>
+<ul>
+<li>The Constitution project itself has NO Codeberg mirror; Codeberg
+support remains for projects that incorporate the Constitution. See
+<code>docs/forges_and_mirrors.md</code>.</li>
+<li>Own set: <code>upstreams/codeberg.sh</code> removed (seven declared
+upstreams remain); <code>config/release.conf</code> drops
+<code>codeberg</code> from <code>PUSH_REMOTES</code> and its
+<code>TARGET</code> row (seven targets);
+<code>scripts/security/forge_branch_protect.sh</code> drops the built-in
+<code>codeberg</code> target and its apply-allowlist entry.</li>
+<li>Kept for consumers: the recipe moved to the opt-in template
+<code>templates/upstreams/codeberg.sh.example</code>; the release
+engine’s <code>codeberg</code> platform, the Gitea/Forgejo forge
+adapter, the Gitea release publisher, the issue-sync Gitea adapter,
+<code>config/forge/hosts.tsv</code> and their tests are unchanged.</li>
+<li>New DATA <code>config/own_mirror_policy.conf</code> and gate
+<code>CM-OWN-MIRROR-SET-EXCLUDES</code>
+(<code>scripts/gates/cm_own_mirror_set_excludes.sh</code>, exit 0/1/2/3)
+with the paired test
+<code>cm_own_mirror_set_excludes_mutation_test.sh</code> (15 cases,
+including the consumer recipe through the real
+<code>install_upstreams.sh</code>). RED before the change:
+<code>docs/qa/no_codeberg_own_mirror_2026-12-09/red_gate_before_fix.txt</code>.</li>
+<li>A checkout configured before this change still carries a
+<code>codeberg</code> remote; remove it with
+<code>git remote remove codeberg</code> (the existing repository on
+codeberg.org is not touched by this change).</li>
+</ul>
+<h2
 id="helixconstitution-v74-pre-1-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-1
 — 2026-12-09 — PROVISIONAL pre-release</h2>
 <p><strong>Status of this entry: PROVISIONAL pre-release (§11.4.290(G)),

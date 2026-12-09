@@ -1,0 +1,8 @@
+❌ FAIL C1 upstream recipe codeberg.sh declares excluded host codeberg.org
+❌ FAIL C2 release.conf PUSH_REMOTES names excluded remote codeberg
+❌ FAIL C2 release.conf TARGET codeberg on excluded host codeberg.org
+❌ FAIL C3 forge_branch_protect built-in target codeberg on excluded host codeberg.org
+❌ FAIL C3 forge_branch_protect built-in target named codeberg
+❌ FAIL C4 docs/forges_and_mirrors.md is missing
+RESULT: FAIL (6)
+rc=1 head=247e567bf99ed1a8ed5c061098e4220aa829bd7a date=2026-12-09T12:08:43+01:00

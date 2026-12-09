@@ -45,7 +45,7 @@ progressive/gen_evidence.py	no-git-execution	`.git` appears only as a directory 
 skills/multitrack/register.sh	no-git-execution	`git` appears only in a comment naming the pull command that triggers it; the script runs no git
 skills/session-sync/session-sync.sh	no-git-execution	`git` appears only in comments and in printed text; the script runs no git
 skills/skill-catalog/register.sh	no-git-execution	`git` appears only in a comment naming the pull command that triggers it; the script runs no git
-upstreams/codeberg.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
+templates/upstreams/codeberg.sh.example	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/gitflic.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/github.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/gitlab.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments

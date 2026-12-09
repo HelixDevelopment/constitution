@@ -1785,6 +1785,8 @@ it to a curated section — never edit this block.
 | [`cm_idempotency_db_level_unique_guard`](cm_idempotency_db_level_unique_guard.md) | `CM-IDEMPOTENCY-DB-LEVEL-UNIQUE-GUARD` — §11.4.253. §11.4.253 requires the dedup of a retryable write at the lowest durable layer — a DATABASE uniqueness … |
 | [`cm_install_upstreams_on_clone`](cm_install_upstreams_on_clone.md) | The `CM-INSTALL-UPSTREAMS-ON-CLONE` gate for **§11.4.36**. |
 | [`cm_install_upstreams_on_clone_mutation_test`](cm_install_upstreams_on_clone_mutation_test.md) | The paired §1.1 meta-test for `cm_install_upstreams_on_clone.sh` (`CM-INSTALL-UPSTREAMS-ON-CLONE`, §11.4.36). |
+| [`cm_own_mirror_set_excludes`](cm_own_mirror_set_excludes.md) | The `CM-OWN-MIRROR-SET-EXCLUDES` gate: the Constitution's own mirror set has no Codeberg (operator decision 2026-12-09). |
+| [`cm_own_mirror_set_excludes_mutation_test`](cm_own_mirror_set_excludes_mutation_test.md) | The paired §1.1 meta-test for `cm_own_mirror_set_excludes.sh` (`CM-OWN-MIRROR-SET-EXCLUDES`), including the consumer Codeberg recipe through the real installer. |
 | [`cm_issues_summary_sync`](cm_issues_summary_sync.md) | §11.4.12 makes `Issues_Summary.md` an always-sync companion of `Issues.md` with its HTML and PDF exports travelling alongside it. |
 | [`cm_item_integrity_status_type_id`](cm_item_integrity_status_type_id.md) | Implements **CM-ITEM-INTEGRITY-STATUS-TYPE-ID** (§11.4.15, §11.4.16, §11.4.33, §11.4.54): every row of the workable-items store carries a well-formed unique … |
 | [`cm_item_obsolete_details`](cm_item_obsolete_details.md) | §11.4.90 closes the tracker vocabulary with `Obsolete (→ Fixed.md)` and names this gate verbatim: *"`CM-ITEM-OBsolete-DETAILS` (every `Obsolete` heading … |
