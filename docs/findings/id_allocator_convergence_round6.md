@@ -106,7 +106,7 @@ Evidence: `/mnt/DATA7TB/claude-tmp/r6-idalloc/out/` (not in the repository), sha
 
 ## RED and GREEN
 
-GREEN: the whole suite (132 tests) at commit f64a7f13, from a `git archive` copy, under
+GREEN: the whole suite (132 tests) at commits f64a7f13 and e8d0dbe0 (same outcome hash both times), from a `git archive` copy, under
 `bwrap --unshare-net --clearenv` (HOME unset, no network), `nice -n 10`, run twice: 132 ok,
 0 failed, both runs; outcome hash (sorted test name and result) identical,
 14e2a08a...5a6f. The first two runs at c6b05dab failed one test twice with an identical hash
@@ -131,8 +131,48 @@ Evidence: `/mnt/DATA7TB/claude-tmp/r6-idalloc/out/` (`suite_run1.log`, `suite_ru
 
 ## Mutants
 
-PENDING: not yet run or not yet recorded for this commit (UNCONFIRMED).
+Named mode (`test_id_allocator_mutation.sh`, each mutant against its named tests), at commit
+e8d0dbe0, from a `git archive` copy under `bwrap --unshare-net --clearenv`: baseline green;
+**154 killed, 0 survived** (`final_mutation_named.log`). The list holds the 123 mutants of
+revision 5 (18 of them PORTED to the new code; RZ-era finds that still occur kept as they are),
+the seven review-round-5 reviewer mutants (RZ6 and RZ9 as written, RZ2, RZ4, RZ5, RZ8, RZ13
+PORTED) and 24 R6-* mutants. The first named run, at f64a7f13, left three survivors; each was
+investigated, not tuned away (`mutation_named_f64a7f13.log`):
+
+| Survivor | Cause | Fate |
+| --- | --- | --- |
+| RZ2-no-utf32-alignment-2-PORTED | for ASCII-only text the UTF-32BE projection at offset 3 reads the same low bytes as UTF-32LE at offset 2 | witness now has U+0131 after the id, which the BE view reads as the digit 1; killed |
+| R5-no-pdf-PORTED | its only named test used a Flate stream, which the bare-zlib candidate path also reads | also names the ASCIIHex and LZW PDF tests, which only the PDF parser reads; killed |
+| R6-endstream-read-as-stream | EQUIVALENT: the dictionary-adjacency check subsumes the lookbehind | removed from the list, recorded in `id_allocator_mutants.py` |
+
+Verbatim review-round-5 mutants (`tests/id_allocator_rz_verbatim.py`): each find text applied
+exactly once to revision 5 (`git show 25a3ad53`), the revision-6 test run against the unmutated
+revision 5 and against the mutant: **7 of 7 killed on behaviour** (baseline PASS, mutant FAIL) for
+RZ2, RZ4, RZ5, RZ6, RZ8, RZ9 and RZ13 (`rz_verbatim.log`).
+
+Full mode (the WHOLE suite against every mutant) was NOT run: one suite run takes about 5 to 6
+minutes on this host under load, so 154 mutants is about 13 to 15 hours. It is owed (below).
 
 ## Owed and UNCONFIRMED
 
-PENDING: not yet run or not yet recorded for this commit (UNCONFIRMED).
+- Independent review of revision 6 (round 1 of the fresh budget); revision 6 is PROVISIONAL.
+- The full-mode mutation run (the whole suite against all 154 mutants).
+- A valid negative needle over the real tree: 987654 was invalid (tracked files mention it).
+- Peak memory of revision 6 on 16 MiB and 64 MiB blobs (the reviewer's round-5 probe) was not
+  re-measured; measured only: tracemalloc 2.6x the blob for the wide views of a 4 MiB blob with no
+  transform, and 80 MiB peak RSS over the whole tip tree. A random blob on which the
+  quoted-printable and markup transforms fire peaked at 3.7x (15686204 bytes traced for a 4 MiB
+  blob, measured twice by the first form of `test_r6_views_are_lazy` at c6b05dab; those run logs
+  were overwritten by the later runs, the figure is from this record only). The
+  budget bounds what is charged, not every transient: UNCONFIRMED that peak RSS stays within the
+  budget for every input shape.
+- `MEMORY_DIVISOR` (16) is a chosen value, not derived from a measurement.
+- zstd is not reached by any census on this host (Python below 3.14); its branch is covered only
+  by the revision-5 zstd test, which skips without a reader.
+- The residue of shapes still not read is listed in the guide's Limits; base64 with a line break
+  inside the encoded prefix was measured missing at 3 of 103 positions of one run.
+- The whole-tool run over every tip of the real repository (it opens other worktrees' WAL
+  databases) was not run; its time is UNCONFIRMED.
+- Earlier commits of the vehicle keep `Roadmap-Item: UNFILED - owed` (history is not rewritten).
+- Everything owed in the round-5 record that revision 6 did not touch (wiring into `add --prefix`,
+  `report_item.sh` and `remint_ids.py`, shared reservations, the audit gate) stays owed.
