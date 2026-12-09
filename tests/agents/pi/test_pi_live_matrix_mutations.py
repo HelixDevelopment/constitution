@@ -39,6 +39,13 @@ SUITE = HERE / "test_pi_live_matrix_logic.py"
 # in a mutant run it would "kill" every lifecycle mutant by text, not by behaviour. It is skipped here (and in the control run);
 # the plain suite runs it. A mutant must be killed by a case that exercises the code path.
 SKIP_CASES = ["H_no_auth_hash_evidence_in_branch", "U_lifecycle_census_clean"]
+# --skip-env-cases: cases that need a real bwrap sandbox whose inner proof passes. On a host with an unresolvable read-write
+# mount they fail WITHOUT any mutation. Skipping them gives a PARTIAL run: mutants only those cases could kill stay unproven.
+ENV_CASES = ["SX_ok_real_bwrap_proof", "PR_exit_status_bound_to_bundle", "OS_real_config_changed", "OS_failover_log_shrunk",
+             "OS_pi_wrote_config_own_overlay", "OS_pi_wrote_config_home_layout", "OS_post_write_change_refused",
+             "OS_published_booleans_only", "CH_stdout_injection_blocked", "CH_out_not_writable_in_namespace",
+             "CH_symlink_in_upper_not_followed", "LC_timeout_kills_the_sandbox_then_cleans",
+             "LC_sigterm_kills_the_sandbox_then_cleans", "LC_sighup_kills_the_sandbox_then_cleans"]
 F = "    if False:\n"
 # RETIRED (not run, reported), each with the reason its anchor is gone and, where the property remains, its successor:
 # R13 mutated the ':free'/nemotron startup-model rule; that rule cited an untracked plan file and was removed (§11.4.215), so there
@@ -324,7 +331,12 @@ def main():
     ap.add_argument("--batch", type=int, default=60, help="mutants per batch; the CONTROL runs before and after every batch")
     ap.add_argument("--evidence", help="write one JSON line per mutant (case, message, window) and per control to this file")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--skip-env-cases", action="store_true", help="PARTIAL run: skip the real-sandbox cases (host precondition)")
     a = ap.parse_args()
+    global SKIP_CASES
+    if a.skip_env_cases:
+        SKIP_CASES = SKIP_CASES + ENV_CASES
+        print("PARTIAL RUN: %d real-sandbox cases skipped (host precondition); mutants only they could kill are UNPROVEN" % len(ENV_CASES), flush=True)
     src = H.read_text()
     try:
         derived = pi_lifecycle_census.derived_mutants(src)
