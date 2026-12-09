@@ -375,6 +375,8 @@ bulk launch (line 657). Also created: `<P>/.codegraph/.helix_index.flock`
 
 ## Tests
 
+The tracked consumer file `config/index/writer_limits.yaml` (`min_mem_avail_gib: 20`, operator-approved 2026-12-09; the 32 GiB default can never pass on a ~30 GiB host) is covered by case U66 (19 GiB refused, 20 GiB PASS, a 15 GiB file still refused by the 16 GiB lower bound).
+
 `tests/test_unit_safe.sh` cases U47-U63 cover the memory floor (limits file, convention path, env raise-only knob, lower bound,
 strict grammar, symlinks, size boundary, sanitised echo, real live-writer refusal, symlinked database size). Paired mutations:
 `tests/test_memfloor_mutations.sh` applies the single-edit mutants of `tests/test_memfloor_mutate.py` (MF1-MF8, R01-R35 and the

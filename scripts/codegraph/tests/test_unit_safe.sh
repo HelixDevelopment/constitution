@@ -971,4 +971,19 @@ if t_want U65; then setup u65; rich_setup
         "df_paths=$(tr '\n' ' ' < "$W/df.log") want=$want free_bytes=$(pf_val free_bytes) rc=$RC"
 fi
 
+if t_want U66; then setup u66; rich_setup
+    # operator-approved 2026-12-09: the TRACKED config/index/writer_limits.yaml (min_mem_avail_gib: 20) must be accepted by the real
+    # resolver (19 GiB refused with the exact line, 20 GiB PASS) while the hard lower bound (16 GiB) still refuses a 15 GiB file.
+    tf="$CG_DIR/../../config/index/writer_limits.yaml"
+    [ -f "$tf" ] && [ "$(grep -c '^min_mem_avail_gib: 20$' "$tf")" = 1 ]; r0=$?
+    rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$tf"
+    has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r1=$?
+    rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$tf"
+    [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS'; r2=$?
+    f="$(lim low.yaml $'min_mem_avail_gib: 15\n')"
+    rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    refused && has_txt 'lower bound'; r3=$?
+    t_check U66 "tracked writer_limits.yaml (20 GiB) lowers the floor: 19 refused, 20 PASS; a 15 GiB file is still refused (lower bound 16)" $((r0 + r1 + r2 + r3)) "r=$r0$r1$r2$r3 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-250)"
+fi
+
 t_finish
