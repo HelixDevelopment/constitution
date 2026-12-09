@@ -82,14 +82,18 @@ the current directory).
    `TP-<digits>` naming a row of `candidates.tsv`. In a code span the same holds for an upper-case `T`
    and `P`, and for a `t` or `p` of any case followed by `-` and a digit; code identifiers such as `tp1`,
    `tp.x1` and `tpl.Execute` are legal there. Every other `ABC-123` token, in prose and in code spans,
-   must be an item of the database or an old id of `id_mapping.tsv`. A lower-case token with one of those
-   prefixes (`tp-01`, `con-424242`) fails in prose and in a code span, and an id look-alike of a known
-   prefix fails in prose and in a code span: any case, a separator that is any run of characters other
-   than letters, digits and a line break (so a repeated mark, `CON__424242`, `CON--424242`, `CON:424242`,
-   `CON#424242`, `CON, 424242`, fails as well as a single mark or spaces), and an optional suffix of `.`
-   or `_` and word characters, of letters, or of `-` and a number (`CON-424242a`, `CON_424242`,
-   `CON 424242`, `CON.424242`, `CON - 424242`, `CON-2002.1`, `CON-2002_x`, `CON-2002-1`, `TP-01-5`,
-   `tp_01`).
+   must be an item of the database or an old id of `id_mapping.tsv`. An id look-alike is a known prefix,
+   a separator and digits. With an upper-case prefix, any separator but `-` (any run of characters other
+   than letters, digits and a line break, so `CON__424242`, `CON--424242`, `CON:424242`, `CON#424242`,
+   `CON, 424242`, `CON_424242`, `CON 424242`, `CON.424242` and `CON - 424242`) fails in prose and in a
+   code span. A lower-case or mixed-case prefix is a look-alike only when its separator holds no blank:
+   in prose any such separator fails (`tp-01`, `con-424242`, `con.2`, `con:2`; `con: 2` is words); in a
+   code span only `-` and `_` fail (`con-424242`, `tp_01`), and `con.424242`, `con:424242`,
+   `con#424242`, `tp(1)` and `tp[0]` are code and pass (class A21). What follows the digits up to the
+   next blank must be `'s` and closing marks, else the id is a look-alike (`CON-424242a`, `CON-2002.1`,
+   `CON-2002_x`, `CON-2002-1`, `CON-2002:1`, `TP-01-5`). By design, a bare number joined to a canonical id
+   by a connector (`CON-2002, 3 findings`, `CON-2002 and 2 others`) is read as a continued id and fails
+   (L18).
    One claim tokenizer reads every free-text claim: section numbers with their clauses, id ranges, IPv4
    addresses, `#N`, detached `:N` and id look-alikes are one regular expression, applied identically to
    the prose of a line and to the content of each code span, after folding (NFKC one character at a time,
@@ -182,12 +186,37 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   (`CON424242`) passes (L6); a clause is checked by the literal presence of `(X)` in its section's text,
   so `(A)(2)` is not proven to be clause (2) of clause (A) (L7); only the listed confusables are folded
   (L8). By design, a TP look-alike inside a code span is refused (L4), and `e.g.` and `HTTP/2` written
-  inside a code span are refused (L5, L5b): write them in prose, where they are legal. Round 6 adds two:
-  in a list continuation such as `§11.4.66(B) and (Z)`, the clause after "and" is not read (L9); a
-  detached number written as `.:N` or `::N` is not read, so `::1` stays a literal (L10).
-- Section numbers (round 6): `section N.N` (any case) is read and checked like `§N.N`; a section sign
-  not followed directly by a number fails; a section number running into a letter or digit
-  (`§11.4.66Z`) fails; a clause written apart from its number (`§11.4.66 (Z)`) fails: write `§N(X)`.
+  inside a code span are refused (L5, L5b): write them in prose, where they are legal. A detached number
+  written as `.:N` or `::N` is not read, so `::1` stays a literal (L10). L11: a line number written in
+  words after a citation (`line 5`) is not read. L12: an id whose prefix is spelled with separators
+  inside it (`C-O-N-5`) is not read. L13: a section or id list continued across a line break after its
+  connector is not read; a section word (`section`, `sec.`, `§§`) or an upper-case id prefix that ends
+  one line is joined to a number that starts the next (not when that line is a list item, `- 3`). L14 (by
+  design): a bare dotted number of three or more parts of one of the anchor's heading families
+  (`11.4.N`) is a section claim; write a version of that shape with `v`; a two-part number (`12.5 GB`,
+  `12.30`, `node>=12.22`) is an ordinary number. L15 (by design): an upper-case id prefix followed by
+  punctuation and digits (`TP: 9`) is a look-alike. L16: a gap of two or more words (`§N(B) and then
+  (Z)`) or of one word with a capital (`§11.4.305 Terms, (C)(2)`, a heading's name) ends a clause run, and so does a sentence end in prose (`(B). (Z)`, `(B)! (Z)`: the mark glued to the
+  run, then a blank); the group after it is not read. L17: an abbreviated
+  section number (`§11.4.107(10)/.112`) is not read. L18 (by design): see the id rule above.
+- Clause lists (L9, closed in round 3 of the structural item): every clause run after a section number,
+  and every section number of a list, is read with ONE connector set, `LIST_CONNECTORS` (`,` `-` `;` `:`
+  `/` `|` `&` `+` `..` and the words `and`, `or`, `to`, `through`, `plus`), the same in prose and in code
+  spans, inside one parenthesis (`(B, C)`), between parentheses (`(B) to (F)`) and between numbers
+  (`§11.4.66; 11.4.67`). A clause label may be dotted (`§11.4.230(E.4)`). A run that cannot be read
+  fails, and so does a label-like group reached through any other mark (`§N(B) ~ (Z)`, `§N: (Z)`, a stray
+  bracket `§N(B) ( (Z)`, and in a code span also `.`, `!` and `?`) or through one lower-case word
+  (`§N(B) versus (Z)`, `§N until (Z)`); connector words are read in any case (`AND`, `To`); a group written
+  apart (`§N (Z)`, `§N, clause (Z1Z9)`) fails; a glued mark that is no connector, then a digit, runs into
+  the number (`§11.4.66'11.4.999`). The connector set is the class inventory of
+  `docs/qa/third_party_register_2026_12_07/tools/connector_inventory.py` run on the real anchor and the
+  register; the class probes (every printable ASCII mark, glued and spaced, and a word list, in prose and in
+  code spans) are in `docs/qa/third_party_register_2026_12_07/runs_structural4/`.
+- Section numbers (round 6, round 3 of the structural item): `section N.N` (any case, joined to its number
+  by blanks or by `-`, `:` or `_`: `section-11.4.999`, `section:11.4.999`) is read and checked like `§N.N`
+  (not after a hyphen: `cross-section 4.9` is a word); a section sign
+  not followed directly by a number fails; a section number running into a letter, a digit, `_` or `%`
+  (`§11.4.66Z`, `11.4.999b`, `11.4.999%`) is read as a claim and fails; a clause written apart from its number (`§11.4.66 (Z)`) fails: write `§N(X)`.
 - A tracked file without a dot in its name (`LICENSE`, `NOTICE`) is a citation when written in a code
   span, so `LICENSE:99999` is checked against its line count.
 - The fork TSV maps `fix_commits` to the anchor phrase "fix commits"; an anchor text without that phrase

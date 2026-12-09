@@ -22,6 +22,14 @@ Purpose
   E item and TP ids in code spans, W bindings through docs/third_party/tp_mentions.tsv, D and Z30-Z42b
   free-text claims (detached :N, #N, section numbers, id ranges, IPv4, id look-alikes), F01-F19 the
   false refusals measured by the round-2 reviewer (each a golden-FALSE), and L1-L5b the named limits.
+  Round 3 of the structural replacement (cases_r8, r8_units) adds R8c (every list connector between
+  clause groups, inside a group and between section numbers, in prose and in code spans, plus the
+  fail-closed marks), R8d (dotted clause labels), R8r (positive controls on the REAL anchor of the
+  source checkout), R8f (glued and runs-into numbers), R8a (labels written apart), R8b (by-design id
+  continuations), R8m (the review-round-2 mutants RV2, RV3, RV4, RV5 and RV11, one witness each) and
+  R8s1-R8s15 (the members of the class inventory that still passed: a one-word gap, upper-case connector
+  words, sentence marks in code spans and after a blank, stray brackets, a glued mark before digits) and
+  R8g1-R8g27 (golden-FALSE: plain-English numbers, titles, dotted labels, list items, sentence ends).
   T11d identifies each sha256sum on PATH as GNU or uutils by behaviour (an unknown option's message),
   never by name, and runs the differential only when both implementations are present.
 
@@ -467,6 +475,7 @@ def cases(s):
     cases_r5(s, P)
     cases_r6(s, P)
     cases_r7(s, P)
+    cases_r8(s, P)
 
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
@@ -1398,8 +1407,8 @@ def cases_r7(s, P):
         ("R7w4b prose 'sec. 4.9'", P("Required by sec. 4.9 here."), "section 4.9 names no"),
         ("R7w5 prose '§§ 11.4.999' (plural sign)", P("Required by §§ 11.4.999 here."), nohead),
         ("R7w6 prose '§§11.4.999'", P("Required by §§11.4.999 here."), nohead),
-        ("R7w7 prose '§11.4.66(B/Z)'", P("Required by §11.4.66(B/Z) here."), "cannot be read"),
-        ("R7w8 prose '§11.4.66(B;Z)'", P("Required by §11.4.66(B;Z) here."), "cannot be read"),
+        ("R7w7 prose '§11.4.66(B/Z)'", P("Required by §11.4.66(B/Z) here."), "clause (Z) does not occur"),
+        ("R7w8 prose '§11.4.66(B;Z)'", P("Required by §11.4.66(B;Z) here."), "clause (Z) does not occur"),
         ("R7w9 prose '§11.4.66(B-Z)'", P("Required by §11.4.66(B-Z) here."), "clause (Z) does not occur"),
         ("R7w10 prose '§11.4.66((Z))'", P("Required by §11.4.66((Z)) here."), "cannot be read"),
         ("R7w11 prose '§11.4.66[Z]'", P("Required by §11.4.66[Z] here."), "clause (Z) does not occur"),
@@ -1513,6 +1522,180 @@ def cases_r7(s, P):
            P("Related item `C-O-N-424242` here."), 3, "VERDICT: PASS-OFFLINE")
 
 
+# round 3 of the structural replacement (review round 2 of that item, NO-GO): the anchor extended with a dotted
+# clause label (F2) and the 12.N heading family, and the real anchor (F3)
+FAMILY_HEADS = "### §11.4.230 — fixture heading\n\ntext (E) (E.4) (4)\n\n### §12.11 — fixture heading\n\ntext (B)\n\n"
+ANCHOR_305 = ("### §11.4.305 — fixture anchor\n\n" + RULE_A + "\n\n" + ANCHOR_F + "\n\n**(G) Next.** text\n\n"
+              "### §11.4.306 — next\n")
+
+
+def cases_r8(s, P):
+    """R8: one connector set for every clause list (F1), dotted clause labels (F2), two-part numbers are no bare
+    section claim (F3), glued family numbers are read (F4), a clause written apart holding a digit (F5), plain
+    English around section numbers and line carries (F6), and the reviewer's surviving mutants RV2-RV5 and RV11
+    (F7), each witness verbatim from review_tp_register_r2.md."""
+    clause_z = "clause (Z) does not occur"
+    nohead = "names no heading"
+    look = "looks like an item or TP id"
+    unread = "cannot be read"
+
+    def FAM(text):  # the fixture anchor plus §11.4.230 (with (E.4)) and §12.11
+        def f(d):
+            s.append(d, "Constitution.md", "\n" + FAMILY_HEADS)
+            s.prose(d, text)
+        return f
+
+    def REAL(text):  # the real anchor of this checkout; §11.4.305 appended when the checkout's text lacks it
+        def f(d):
+            real = open(os.path.join(s.source, "Constitution.md"), encoding="utf-8").read()
+            if "\n### §11.4.305 —" not in real:
+                real += "\n" + ANCHOR_305
+            open(os.path.join(d, "Constitution.md"), "w", encoding="utf-8").write(real)
+            if text is not None:
+                s.prose(d, text)
+        return f
+
+    fail = [
+        # F1: a clause after every connector of the set is read, in prose and in code spans (reviewer probes)
+        ("R8c1 prose '(B) to (Z)'", P("Required by §11.4.66(B) to (Z) here."), clause_z),
+        ("R8c2 prose '(B) through (Z)'", P("Required by §11.4.66(B) through (Z) here."), clause_z),
+        ("R8c3 prose '(B) plus (Z)'", P("Required by §11.4.66(B) plus (Z) here."), clause_z),
+        ("R8c4 prose '(B); (Z)'", P("Required by §11.4.66(B); (Z) here."), clause_z),
+        ("R8c5 prose '§11.4.66: (Z)' (no attached group, a connector then a clause)", P("Required by §11.4.66: (Z) here."),
+         unread),
+        ("R8c6 prose '(B) and(Z)' (a word connector glued to the group)", P("Required by §11.4.66(B) and(Z) here."),
+         clause_z),
+        ("R8c7 span `(B)|(Z)`", P("Required by `§11.4.66(B)|(Z)` here."), clause_z),
+        ("R8c8 span `(B)..(Z)`", P("Required by `§11.4.66(B)..(Z)` here."), clause_z),
+        ("R8c9 span `(B)&(Z)`", P("Required by `§11.4.66(B)&(Z)` here."), clause_z),
+        ("R8c10 span `(B):(Z)`", P("Required by `§11.4.66(B):(Z)` here."), clause_z),
+        ("R8c11 span `(B)/(Z)`", P("Required by `§11.4.66(B)/(Z)` here."), clause_z),
+        ("R8c12 span `(B)+(Z)`", P("Required by `§11.4.66(B)+(Z)` here."), clause_z),
+        ("R8c13 span `(B)...(Z)`", P("Required by `§11.4.66(B)...(Z)` here."), clause_z),
+        ("R8c14 prose '(B) to [Z]'", P("Required by §11.4.66(B) to [Z] here."), clause_z),
+        ("R8c15 prose '(B to Z)' inside one group", P("Required by §11.4.66(B to Z) here."), clause_z),
+        ("R8c16 prose '(B through Z)' inside one group", P("Required by §11.4.66(B through Z) here."), clause_z),
+        ("R8c17 prose '(B plus Z)' inside one group", P("Required by §11.4.66(B plus Z) here."), clause_z),
+        ("R8c18 prose '(B; Z)' inside one group", P("Required by §11.4.66(B; Z) here."), clause_z),
+        ("R8c19 prose '(B/Z)' inside one group", P("Required by §11.4.66(B/Z) here."), clause_z),
+        ("R8c20 span `(B|Z)` inside one group", P("Required by `§11.4.66(B|Z)` here."), clause_z),
+        ("R8c21 span `(B..Z)` inside one group", P("Required by `§11.4.66(B..Z)` here."), clause_z),
+        ("R8c22 span `(B&Z)` inside one group", P("Required by `§11.4.66(B&Z)` here."), clause_z),
+        ("R8c23 span `(B:Z)` inside one group", P("Required by `§11.4.66(B:Z)` here."), clause_z),
+        ("R8c24 span `(B+Z)` inside one group", P("Required by `§11.4.66(B+Z)` here."), clause_z),
+        ("R8c25 prose '(B) or (Z)' with two blanks", P("Required by §11.4.66(B)  or  (Z) here."), clause_z),
+        # F1, fail closed: a clause group behind a mark that is no connector is not read and fails
+        ("R8c26 span `(B)~(Z)` (no connector)", P("Required by `§11.4.66(B)~(Z)` here."), unread),
+        ("R8c27 span `(B)=(Z)` (no connector)", P("Required by `§11.4.66(B)=(Z)` here."), unread),
+        ("R8c28 span `(B).(Z)` (a glued dot)", P("Required by `§11.4.66(B).(Z)` here."), unread),
+        ("R8c29 prose '(B) to (Z ~ Y)' (a clause list after a connector that cannot be read)",
+         P("Required by §11.4.66(B) to (Z ~ Y) here."), unread),
+        ("R8c30 prose '§11.4.66 and (Z)' (a connector, then a clause)", P("Required by §11.4.66 and (Z) here."), unread),
+        # F1: section lists with the same connectors
+        ("R8c31 prose '§11.4.66; 11.4.999'", P("Required by §11.4.66; 11.4.999 here."), nohead),
+        ("R8c32 prose '§11.4.66 plus 11.4.999'", P("Required by §11.4.66 plus 11.4.999 here."), nohead),
+        ("R8c33 span `§11.4.66|11.4.999`", P("Required by `§11.4.66|11.4.999` here."), nohead),
+        ("R8c34 span `§11.4.66..11.4.999`", P("Required by `§11.4.66..11.4.999` here."), nohead),
+        # F2: a dotted clause label is one label and must occur
+        ("R8d1 '§11.4.230(E.9)' (dotted label absent)", FAM("Required by §11.4.230(E.9) here."),
+         "clause (E.9) does not occur"),
+        ("R8d2 span `§11.4.230(E.4, E.9)`", FAM("Required by `§11.4.230(E.4, E.9)` here."), "clause (E.9) does not"),
+        ("R8d3 '§11.4.230(E.4) to (E.9)'", FAM("Required by §11.4.230(E.4) to (E.9) here."), "clause (E.9) does not"),
+        # F3 positive controls under the real anchor: the 12.N family is live where a section word or sign says so
+        ("R8r1 real anchor '§12.99' (sign form)", REAL("Required by §12.99 here."), "section 12.99 names no heading"),
+        ("R8r2 real anchor 'section 12.99' (word form)", REAL("Required by section 12.99 here."),
+         "section 12.99 names no heading"),
+        ("R8r3 real anchor bare '11.4.999' (three-part family number)", REAL("Required by 11.4.999 here."), nohead),
+        # F4: a family number glued to text is read and fails
+        ("R8f1 prose 'section-11.4.999'", P("Required by section-11.4.999 here."), nohead),
+        ("R8f2 span `section:11.4.999`", P("Required by `section:11.4.999` here."), nohead),
+        ("R8f3 span `11.4.999b` (runs into a letter)", P("Required by `11.4.999b` here."), "runs into"),
+        ("R8f4 span `11.4.999%` (runs into '%')", P("Required by `11.4.999%` here."), "runs into"),
+        ("R8f5 span `11.4.999_x` (runs into '_')", P("Required by `11.4.999_x` here."), "runs into"),
+        ("R8f6 span `§11.4.66 and 11.4.999x` (a continued number running into a letter)",
+         P("Required by `§11.4.66 and 11.4.999x` here."), "runs into"),
+        # F5: a clause written apart that holds a digit is a clause, whatever its length
+        ("R8a1 '§11.4.66 (Z1Z9)' written apart", P("Required by §11.4.66 (Z1Z9) here."), "apart from its section"),
+        ("R8a2 '§11.4.66 (2026)' written apart", P("Required by §11.4.66 (2026) here."), "apart from its section"),
+        ("R8a3 '§11.4.230 (E.4)' written apart (dotted)", FAM("Required by §11.4.230 (E.4) here."),
+         "apart from its section"),
+        # F6: by-design refusals pinned (a bare number joined to an id by a connector); write 'CON-2002; 3 findings'
+        ("R8b1 'CON-2002, 3 findings remain' (by design)", P("Tracked as CON-2002, 3 findings remain here."),
+         "a bare number continues"),
+        ("R8b2 'CON-2002 and 2 others' (by design)", P("Items CON-2002 and 2 others remain."), "a bare number continues"),
+        # F7: the reviewer's surviving mutants RV3, RV4 and RV5, witnesses verbatim, and RV2 and RV11 pinned
+        ("R8m3 RV3 'CON:' then '424242' on the next line", P("See item CON:\n424242 here."), look),
+        ("R8m4 RV4 'CON' then '(424242)' on the next line", P("See item CON\n(424242) here."), look),
+        ("R8m5 RV5 '§11.4.66[Z here' (an unclosed bracket)", P("Required by §11.4.66[Z here."), unread),
+        ("R8m2 RV2 'section' then '> 9.9' on the next line", P("Required by section\n> 9.9 here."),
+         "section 9.9 names no heading"),
+        ("R8m11 RV11 '§§' then '9.9' on the next line", P("Required by §§\n9.9 here."), "section 9.9 names no heading"),
+        # round 3 class inventory (every printable ASCII mark and a word list between two groups, prose and span,
+        # docs/qa/third_party_register_2026_12_07/runs_structural4/r8_class_probes_*.txt): the members that still
+        # passed before this fix, one case each
+        ("R8s1 prose '(B) thru (Z)' (one word that is no connector)", P("Required by §11.4.66(B) thru (Z) here."), unread),
+        ("R8s2 prose '(B) versus (Z)'", P("Required by §11.4.66(B) versus (Z) here."), unread),
+        ("R8s3 prose '(B) AND (Z)' (a connector word in upper case)", P("Required by §11.4.66(B) AND (Z) here."), clause_z),
+        ("R8s4 prose '(B) To (Z)'", P("Required by §11.4.66(B) To (Z) here."), clause_z),
+        ("R8s5 span `(B)!(Z)` (no sentence end in a code span)", P("Required by `§11.4.66(B)!(Z)` here."), unread),
+        ("R8s6 span `(B)?(Z)`", P("Required by `§11.4.66(B)?(Z)` here."), unread),
+        ("R8s7 prose '(B) ! (Z)' (a mark after a blank is no sentence end)", P("Required by §11.4.66(B) ! (Z) here."),
+         unread),
+        ("R8s8 prose '(B) . (Z)'", P("Required by §11.4.66(B) . (Z) here."), unread),
+        ("R8s9 prose '(B) ( (Z)' (a stray bracket)", P("Required by §11.4.66(B) ( (Z) here."), unread),
+        ("R8s10 prose '(B) [ (Z)'", P("Required by §11.4.66(B) [ (Z) here."), unread),
+        ("R8s11 span `(B) . (Z)`", P("Required by `§11.4.66(B) . (Z)` here."), unread),
+        ("R8s12 prose '§11.4.66'11.4.999' (a glued mark, then digits)", P("Required by §11.4.66'11.4.999 here."),
+         "runs into"),
+        ("R8s13 prose '§11.4.66 until (Z)'", P("Required by §11.4.66 until (Z) here."), unread),
+        ("R8s14 span `(B)! (Z)` (a code span has no sentence end)", P("Required by `§11.4.66(B)! (Z)` here."), unread),
+        ("R8s15 span `(B). (Z)`", P("Required by `§11.4.66(B). (Z)` here."), unread),
+    ]
+    for name, mut, needle in fail:
+        s.case(name + " fails", mut, 1, needle)
+    passing = [
+        ("R8g1 '§11.4.66(B) to (B)' (a range, both clauses present)", P("Required by §11.4.66(B) to (B) here.")),
+        ("R8g2 span `§11.4.66(B)|(B)`", P("Required by `§11.4.66(B)|(B)` here.")),
+        ("R8g3 '§11.4.66(B). (Z) is the next point' (a sentence boundary ends the run)",
+         P("Required by §11.4.66(B). (Z) is the next point.")),
+        ("R8g4 '§11.4.66(B), (see above)' (a title after a connector)", P("Required by §11.4.66(B), (see above) here.")),
+        ("R8g5 '§11.4.66 and (as stated) more' (a title after a word connector)",
+         P("Required by §11.4.66 and (as stated) more here.")),
+        ("R8g6 '§11.4.230(E.4)' (dotted label present)", FAM("Required by §11.4.230(E.4) here.")),
+        ("R8g7 span `§11.4.230(E.4)` (dotted label present)", FAM("Required by `§11.4.230(E.4)` here.")),
+        ("R8g8 '§11.4.230(E)(4)'", FAM("Required by §11.4.230(E)(4) here.")),
+        ("R8g9 real anchor: golden register", REAL(None)),
+        ("R8g10 real anchor '12.5 GB'", REAL("It used 12.5 GB here.")),
+        ("R8g11 real anchor 'At 12.30'", REAL("At 12.30 the run started.")),
+        ("R8g12 real anchor span `node>=12.22`", REAL("It needs `node>=12.22` here.")),
+        ("R8g13 real anchor R7g24 '12.5%' and '3.5x'", REAL("It grew 12.5% and 3.5x here.")),
+        ("R8g14 real anchor '§12.11' (sign form, a real heading)", REAL("Required by §12.11 here.")),
+        ("R8g15 '§11.4.66 and 3.5x more' (a factor is no continued section)", P("Required by §11.4.66 and 3.5x more.")),
+        ("R8g16 'A cross-section 4.9 here.'", P("A cross-section 4.9 here.")),
+        ("R8g17 a list item '- 3' after a line ending with TP", P("The rows of TP\n- 3 more rows follow.")),
+        ("R8g18 '§11.4.66 (Zzzz)' a long letters-only parenthesis is a title (stated limit)",
+         P("Required by §11.4.66 (Zzzz) here.")),
+        ("R8g19 '§11.4.66(B), and more (Z1) later' (two words end the run, stated limit L16)",
+         P("Required by §11.4.66(B), and more (Z1) later.")),
+        ("R8g20 prose '§11.4.66(B)! (Z) is next' (a sentence end)", P("Required by §11.4.66(B)! (Z) is next.")),
+        ("R8g21 prose '§11.4.66(B)? (Z) is next' (a sentence end)", P("Required by §11.4.66(B)? (Z) is next.")),
+        ("R8g22 prose '§11.4.66(B) and then (Z) later' (two words, stated limit L16)",
+         P("Required by §11.4.66(B) and then (Z) later.")),
+        ("R8g23 prose 'the rule of §11.4.66's text' (a possessive is no glued number)",
+         P("It is the rule of §11.4.66's text here.")),
+        ("R8g24 prose '§11.4.66(B) AND (B)' (an upper-case connector, both clauses present)",
+         P("Required by §11.4.66(B) AND (B) here.")),
+        ("R8g25 prose '§11.4.66 versus (the old text)' (one word, then a title)",
+         P("Required by §11.4.66 versus (the old text) here.")),
+        ("R8g26 prose '§11.4.66 Terms, (B)' (a heading's name with a capital ends the run, as in the real register)",
+         P("Required by §11.4.66 Terms, (B) here.")),
+        ("R8g27 prose '§11.4.66 Terms (Z)' (a capitalised word ends the run: stated limit L16)",
+         P("Required by §11.4.66 Terms (Z) here.")),
+    ]
+    for name, mut in passing:
+        s.case(name + " passes (golden-FALSE)", mut, 3, "VERDICT: PASS-OFFLINE")
+
+
 def r7_units(s):
     """R7u boundary cases on the tokenizer pieces, one per quantifier and character class of the round-2 rules:
     shape_regex (section sign, word form, bare family number, look-alike separator), read_section (clause run,
@@ -1548,7 +1731,9 @@ def r7_units(s):
         ("1.2.", ("section_bare", "1.2")), ("1.2(B)", ("section_bare", "1.2")),
         ("v11.4.66", (None, None)), ("-2.0", (None, None)), ("_1.6.4", (None, None)), ("@1.2.3", (None, None)),
         ("/1.2", (None, None)), (":1.2", ("line", None)), ("'1.2", (None, None)), ("#1.2", ("hash", None)),
-        ("12.5%", (None, None)), ("3.5x", (None, None)), ("1.2_", (None, None)), ("1.2a", (None, None)),
+        # round 3 of the structural item (F4): the bare number is read and read_section judges what it runs into
+        ("12.5%", ("section_bare", "12.5")), ("3.5x", ("section_bare", "3.5")), ("1.2_", ("section_bare", "1.2")),
+        ("1.2a", ("section_bare", "1.2")),
         ("x1.2", (None, None)), ("$1.2", (None, None)),
         ("clause (Z)", ("clause_word", None)), ("clauses (Z)", ("clause_word", None)),
         ("Clause(Z)", ("clause_word", None)), ("clause [Z]", ("clause_word", None)),
@@ -1578,9 +1763,9 @@ def r7_units(s):
         ("§1(B) or (C)", [("1", ["B", "C"])], None), ("§1(Bc9)", [("1", ["Bc9"])], None),
         ("§1(b)", [("1", ["b"])], None), ("§1(9)", [("1", ["9"])], None), ("§1(B)(C)(D)", [("1", ["B", "C", "D"])], None),
         ("§1(B), and more", [("1", ["B"])], None), ("§1 (the x)", [("1", [])], None),
-        ("§1(B/C)", [("1", [])], "unparsable"), ("§1((B))", [("1", [])], "unparsable"),
-        ("§1(B;C)", [("1", [])], "unparsable"), ("§1( B)", [("1", [])], "unparsable"),
-        ("§1(B andC)", [("1", [])], "unparsable"), ("§1(B)(C/D)", [("1", ["B"])], "unparsable"),
+        ("§1(B/C)", [("1", ["B", "C"])], None), ("§1((B))", [("1", [])], "unparsable"),
+        ("§1(B;C)", [("1", ["B", "C"])], None), ("§1( B)", [("1", [])], "unparsable"),
+        ("§1(B andC)", [("1", [])], "unparsable"), ("§1(B)(C/D)", [("1", ["B", "C", "D"])], None),
         ("§1Z", [("1", [])], "runs-into"), ("§1(B)9", [("1", ["B"])], "runs-into"), ("§1(B)z", [("1", ["B"])], "runs-into"),
         ("§1 (Z)", [("1", [])], "apart"), ("§1  (Z)", [("1", [])], "apart"), ("§1\t(Z)", [("1", [])], "apart"),
         ("§1, (Z)", [("1", [])], "apart"), ("§1,(Z)", [("1", [])], "apart"), ("§1 clause (Z)", [("1", [])], "apart"),
@@ -1596,7 +1781,7 @@ def r7_units(s):
         ("§1 to 2.3", [("1", []), ("2.3", [])], None), ("§1 through 2.3", [("1", []), ("2.3", [])], None),
         ("§1  and  2.3", [("1", []), ("2.3", [])], None), ("§1(B) and 2.3(C)", [("1", ["B"]), ("2.3", ["C"])], None),
         ("§1 and 2.3 and 4.5", [("1", []), ("2.3", []), ("4.5", [])], None),
-        ("§1 and 2", [("1", [])], None), ("§1 and 2.3x", [("1", []), ("2.3", [])], "runs-into"),
+        ("§1 and 2", [("1", [])], None), ("§1 and 2.3x", [("1", [])], None),
     ]
     for text, want_claims, want_problem in sec_table:
         got = rs(text)
@@ -1632,6 +1817,100 @@ def r7_units(s):
         s.result("R7u tracked_prefix %r -> %r" % (tok, want), got == want, "got %r" % (got,))
 
 
+def r8_units(s):
+    """R8u boundary cases of round 3 of the structural replacement: the one connector set (each entry between
+    groups and inside a group), the fail-closed gap, dotted labels, the strict test after a connector, the
+    continued number's end and the glued family number."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cut8", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    def rs(text):
+        m = re.match(r"§?([0-9]+(?:\.[0-9]+)*)", text)
+        claims, stop, problem = mod.read_section(text, m.end(), m.group(1))
+        return claims, problem
+
+    bc = [("1", ["B", "C"])]
+    table = [("§1(B) to (C)", bc, None), ("§1(B) through (C)", bc, None), ("§1(B) plus (C)", bc, None),
+             ("§1(B); (C)", bc, None), ("§1(B);(C)", bc, None), ("§1(B): (C)", bc, None), ("§1(B)|(C)", bc, None),
+             ("§1(B) | (C)", bc, None), ("§1(B)..(C)", bc, None), ("§1(B)...(C)", bc, None), ("§1(B)&(C)", bc, None),
+             ("§1(B)+(C)", bc, None), ("§1(B)/(C)", bc, None), ("§1(B) and(C)", bc, None), ("§1(B)and(C)", bc, None),
+             ("§1(B)to(C)", bc, None), ("§1(B) to [C]", bc, None),
+             ("§1(B to C)", bc, None), ("§1(B through C)", bc, None), ("§1(B plus C)", bc, None),
+             ("§1(B;C)", bc, None), ("§1(B: C)", bc, None), ("§1(B|C)", bc, None), ("§1(B..C)", bc, None),
+             ("§1(B&C)", bc, None), ("§1(B+C)", bc, None), ("§1(B/C)", bc, None),
+             ("§1(E.4)", [("1", ["E.4"])], None), ("§1(E.4, F.2)", [("1", ["E.4", "F.2"])], None),
+             ("§1(E.4)(b)", [("1", ["E.4", "b"])], None), ("§1(E.)", [("1", [])], "unparsable"),
+             ("§1(B)~(C)", [("1", ["B"])], "unparsable"), ("§1(B)=(C)", [("1", ["B"])], "unparsable"),
+             ("§1(B).(C)", [("1", ["B"])], "unparsable"), ("§1(B)) (C)", [("1", ["B"])], "unparsable"),
+             ("§1(B) to (C ~ D)", [("1", ["B"])], "unparsable"), ("§1: (Z)", [("1", [])], "unparsable"),
+             ("§1 and (Z)", [("1", [])], "unparsable"), ("§1 ~ (Z)", [("1", [])], "unparsable"),
+             ("§1 (Z1Z9)", [("1", [])], "apart"), ("§1 (2026)", [("1", [])], "apart"), ("§1 (E.4)", [("1", [])], "apart"),
+             ("§1(B). (C)", [("1", ["B"])], None), ("§1(B)! (C)", [("1", ["B"])], None),
+             ("§1(B), (see above)", [("1", ["B"])], None), ("§1 and (as stated) more", [("1", [])], None),
+             ("§1(B) to (the x)", [("1", ["B"])], None), ("§1(B), and more (Z1)", [("1", ["B"])], None),
+             ("§1(B) versus (C)", [("1", ["B"])], "unparsable"), ("§1(B) andC", [("1", ["B"])], None),
+             ("§1(B) thru (C)", [("1", ["B"])], "unparsable"), ("§1(B) AND (C)", bc, None), ("§1(B) To [C]", bc, None),
+             ("§1(B) OR (C)", bc, None), ("§1 Through 2.3", [("1", []), ("2.3", [])], None),
+             ("§1(B) ! (C)", [("1", ["B"])], "unparsable"), ("§1(B)! (C)", [("1", ["B"])], None),
+             ("§1(B)!(C)", [("1", ["B"])], "unparsable"), ("§1(B) ? (C)", [("1", ["B"])], "unparsable"),
+             ("§1(B) . (C)", [("1", ["B"])], "unparsable"), ("§1(B) ( (C)", [("1", ["B"])], "unparsable"),
+             ("§1(B) [ (C)", [("1", ["B"])], "unparsable"), ("§1(B) ( see", [("1", ["B"])], None),
+             ("§1(B) and then (C)", [("1", ["B"])], None), ("§1 versus (the x)", [("1", [])], None),
+             ("§1'2.3", [("1", [])], "runs-into"), ("§1's", [("1", [])], None), ("§1#2", [("1", [])], "runs-into"),
+             ("§1, 2", [("1", [])], None), ("§1,2", [("1", [])], None), ("§1-2", [("1", [])], None),
+             ("§1:5", [("1", [])], None), ("§1(B) and clause (C)", [("1", ["B"])], "unparsable"),
+             ("§11.4.305 Terms, (C)(2)", [("11.4.305", [])], None), ("§1 Terms (Z)", [("1", [])], None),
+             ("§1(B) Versus (C)", [("1", ["B"])], None), ("§1 until (Z)", [("1", [])], "unparsable"),
+             ("§1; 2.3", [("1", []), ("2.3", [])], None), ("§1 plus 2.3", [("1", []), ("2.3", [])], None),
+             ("§1|2.3", [("1", []), ("2.3", [])], None), ("§1..2.3", [("1", []), ("2.3", [])], None),
+             ("§1 and 3.5x", [("1", [])], None), ("§1 and 2.3%", [("1", [])], None), ("§1 and 2.3_", [("1", [])], None),
+             ("§1 and 2.3.4x", [("1", [])], None), ("§1%", [("1", [])], "runs-into"), ("§1_x", [("1", [])], "runs-into")]
+    for text, want_claims, want_problem in table:
+        got = rs(text)
+        s.result("R8u read_section %r -> %r %r" % (text, want_claims, want_problem), got == (want_claims, want_problem),
+                 "got %r" % (got,))
+
+    def rs_span(text):  # a code span has no sentence end: '.', '!' and '?' are marks there
+        m = re.match(r"§?([0-9]+(?:\.[0-9]+)*)", text)
+        claims, stop, problem = mod.read_section(text, m.end(), m.group(1), span=True)
+        return claims, problem
+
+    for text, want_claims, want_problem in (("§1(B)! (C)", [("1", ["B"])], "unparsable"),
+                                            ("§1(B)? (C)", [("1", ["B"])], "unparsable"),
+                                            ("§1(B). (C)", [("1", ["B"])], "unparsable"),
+                                            ("§1(B) to (C)", bc, None), ("§1(B)", [("1", ["B"])], None)):
+        got = rs_span(text)
+        s.result("R8u read_section span %r -> %r %r" % (text, want_claims, want_problem),
+                 got == (want_claims, want_problem), "got %r" % (got,))
+    shapes = mod.shape_regex({"TP", "CON"})
+
+    def first(text):
+        for m in shapes.finditer(text):
+            k = next(g[2:] for g, v in m.groupdict().items() if g.startswith("k_") and v is not None)
+            num = next((m.group(g) for g in ("sec", "swn", "sbn") if m.groupdict().get(g)), None)
+            return k, num
+        return None, None
+
+    shape_table = [("section-11.4.999", ("section_word", "11.4.999")), ("section:11.4.999", ("section_word", "11.4.999")),
+                   ("section_4.9", ("section_word", "4.9")), ("section - 4.9", ("section_word", "4.9")),
+                   ("cross-section 4.9", ("section_bare", "4.9")), ("11.4.999b", ("section_bare", "11.4.999")),
+                   ("11.4.999%", ("section_bare", "11.4.999")), ("11.4.999_", ("section_bare", "11.4.999")),
+                   ("sectionx-4.9", (None, None))]
+    for text, want in shape_table:
+        got = first(mod.fold(text))
+        s.result("R8u shape %r -> %r" % (text, want), got == want, "got %r" % (got,))
+    conn = re.compile(mod.CONN)
+    for text, want in ((",", True), (" - ", True), (";", True), (":", True), ("/", True), ("|", True), ("&", True),
+                       ("+", True), ("..", True), ("...", True), (" and ", True), ("or", True), (" to", True),
+                       (" through ", True), (" plus ", True), (" AND ", True), (" To ", True), (" OR ", True),
+                       ("~", False), ("=", False), (".", False), (" ", False),
+                       (" versus ", False), ("andx", False)):
+        got = conn.fullmatch(text) is not None
+        s.result("R8u connector %r -> %r" % (text, want), got == want, "got %r" % (got,))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true")
@@ -1648,7 +1927,7 @@ def main():
         s.build()
         print("CHECKER %s" % hashlib.sha256(open(CHECKER, "rb").read()).hexdigest())
         for key, fn in (("T4p", charset_property), ("T12u", redact_units), ("T8u", github_units),
-                        ("T11u", sums_units), ("T11d", sums_differential_units), ("R7u", r7_units)):
+                        ("T11u", sums_units), ("T11d", sums_differential_units), ("R7u", r7_units), ("R8u", r8_units)):
             if not s.filter or key in s.filter:
                 try:
                     fn(s)

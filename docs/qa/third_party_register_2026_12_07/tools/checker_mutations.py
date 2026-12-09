@@ -14,7 +14,7 @@ Purpose
   mutant is CAUGHT when that case fails. That is sound because the control passes every case of the
   whole suite, so a case that fails on the mutant fails because of the mutation. When the targeted run
   does not fail, the whole suite is run. The output says which run caught the mutant.
-  Ten mutant sets, each named in the output:
+  Thirteen mutant sets, each named in the output:
     author    the structural round's set (comparison, character set, tables, TP rule, citations,
               SHA256SUMS, sink, GitHub parser, bindings, manifest, verdicts, read errors); four needles
               were rewritten in round 3 because the code they named was replaced
@@ -40,8 +40,18 @@ Purpose
     reviewer-r6 the round-6 reviewer's mutants M1-M11, copied verbatim from its harness r6_codemut.py;
               M1-M7, M10 and M11 are NEEDLE-ABSENT, each with a port (M<n>p) whose witness is a suite case
               (R7m<n>, R7p<n>, R7g11); the round-5 mutants CM1, CM4, CM5, CM8 and CM12 likewise have ports;
+              round 3 of the structural item rewrote the needles of CM1p, CM4p, M1p, M3p, M5p, M6p, M11p,
+              r5_clauses_not_read, r6_runs_into_off, r6_spaced_clause_off and r6_section_word_case (the
+              clause-list scanner replaced the code they named);
+    author-r8 round 3 of the structural item: the connector set, dotted labels, the clause gap, the
+              runs-into class, the bare-number depth rule, the list-item carry and the section-word joins;
+    reviewer-r7 the review-round-2 mutants RV2, RV3, RV4, RV5 and RV11 of the structural item, copied
+              verbatim (they survived the whole suite there; R8m2, R8m3, R8m4, R8m5, R8m11 now kill them);
+    author-r9 round 3 resumed: the gap reader (one word, sentence ends, code-span marks, stray brackets,
+              connector case, a glued mark before digits), killed by R8s1-R8s15, R8g22, R8g26 and R8u;
     generated one mutant per entry of each closed list the grammar and the tokenizer are built from
-              (prose alternatives, closed words, confusables, shape alternatives, separators, id trailers):
+              (prose alternatives, closed words, confusables, shape alternatives, separators, id trailers,
+              list connectors):
               the entry is removed and a named suite case must fail.
   These are the author's sets plus the reviewer's: NECESSARY but not sufficient (section
   11.4.194(6)(d)); the next independent reviewer adds its own.
@@ -225,24 +235,26 @@ PORTS = [
     ("RM14p_lookalike_no_underscore_suffix", CHK, "    if ID_TRAILER.fullmatch(run):",
      '    if ID_TRAILER.fullmatch(run) or run.startswith("_"):'),
     # the round-5 reviewer's mutants whose code round 2 replaced (the clause run, the section number, suffixes)
-    ("CM1p_clauses_at_most_one", CHK, 'CLAUSE_RUN = re.compile(r"{g}(?:{s}?{g})*"',
-     'CLAUSE_RUN = re.compile(r"{g}(?:{s}?{g}){{0}}"'),
-    ("CM4p_clause_upper_only", CHK, 'CLAUSE_TOK = r"[A-Za-z0-9]+"', 'CLAUSE_TOK = r"[A-Z0-9]+"'),
+    ("CM1p_clauses_at_most_one", CHK, 'CLAUSE_RUN = re.compile(r"{g}(?:{c}?{g})*"',
+     'CLAUSE_RUN = re.compile(r"{g}(?:{c}?{g}){{0}}"'),
+    ("CM4p_clause_upper_only", CHK, r'CLAUSE_TOK = r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*"',
+     r'CLAUSE_TOK = r"[A-Z0-9]+(?:\.[A-Z0-9]+)*"'),
     ("CM12p_clause_list_first_only", CHK, r'for g in re.findall(r"[(\[]([^()\[\]]*)[)\]]", r.group(0)):',
      r'for g in re.findall(r"[(\[]([^()\[\]]*)[)\]]", r.group(0))[:1]:'),
     ("CM5p_suffix_letters_lower_only", CHK, "    if ID_TRAILER.fullmatch(run):",
      '    if ID_TRAILER.fullmatch(run) or re.fullmatch(r"[A-Z][A-Za-z0-9_]*", run):'),
     ("CM8p_section_needs_dot", CHK, r'(?P<sec>[0-9]+(?:\.[0-9]+)*)"),', r'(?P<sec>[0-9]+(?:\.[0-9]+)+)"),'),
     # the round-6 reviewer's M1-M7, M10, M11 against the replacing code (witnesses R7m*, R7p*, R7g11)
-    ("M1p_section_word_one_blank", CHK, r"(?i:(?:sub)?sections?[ \t]+|", r"(?i:(?:sub)?sections?[ \t]|"),
+    ("M1p_section_word_one_blank", CHK, r"(?i:(?:sub)?sections?(?:[ \t]+|", r"(?i:(?:sub)?sections?(?:[ \t]|"),
     ("M2p_section_word_exactly_two_dots", CHK, r"(?P<swn>[0-9]+(?:\.[0-9]+)+)", r"(?P<swn>[0-9]+(?:\.[0-9]+){2})"),
-    ("M3p_section_word_no_lookbehind", CHK, r'r"(?<![A-Za-z0-9_$])(?i:(?:sub)?sections?', r'r"(?i:(?:sub)?sections?'),
+    ("M3p_section_word_no_lookbehind", CHK, r'r"(?<![A-Za-z0-9_$-])(?i:(?:sub)?sections?', r'r"(?i:(?:sub)?sections?'),
     ("M4p_section_word_no_trailing_dot", CHK, r"(?P<swn>[0-9]+(?:\.[0-9]+)+)(?![0-9])",
      r"(?P<swn>[0-9]+(?:\.[0-9]+)+)(?![0-9.])"),
-    ("M5p_clause_apart_single_space", CHK, r'CLAUSE_APART = re.compile(r"[ \t]*,?[ \t]*(?i:',
-     r'CLAUSE_APART = re.compile(r" ?,?(?i:'),
-    ("M6p_runs_into_letters_only", CHK, '    if re.match(r"[A-Za-z0-9]", after):', '    if re.match(r"[A-Za-z]", after):'),
-    ("M11p_clause_apart_upper_only", CHK, 'CLAUSE_APART_TOK = r"[A-Za-z0-9]{1,3}"', 'CLAUSE_APART_TOK = r"[A-Z0-9]{1,3}"'),
+    ("M5p_clause_apart_single_space", CHK, r'PLAIN_GAP = re.compile(r"[ \t]*,?[ \t]*(?:',
+     r'PLAIN_GAP = re.compile(r" ?,?(?:'),
+    ("M6p_runs_into_letters_only", CHK, '    if re.match(r"[A-Za-z0-9_%]", after) or', '    if re.match(r"[A-Za-z]", after) or'),
+    ("M11p_clause_apart_upper_only", CHK, 'CLAUSE_APART_TOK = r"(?:[A-Za-z0-9]{1,3}|[A-Za-z0-9]*[0-9][A-Za-z0-9]*)',
+     'CLAUSE_APART_TOK = r"(?:[A-Z0-9]{1,3}|[A-Z0-9]*[0-9][A-Z0-9]*)'),
     ("M7p_bare_drops_range", CHK, "        if tok[:k] in fileset and (k == len(tok)",
      '        if tok[:k] in fileset and "-" not in tok[k:] and (k == len(tok)'),
     ("M10p_hyphen_number_digits_only", CHK, "    if ID_TRAILER.fullmatch(run):",
@@ -318,11 +330,11 @@ AUTHOR_R5 = [
     ("r5_fold_nfkc_off", "C", '        n = unicodedata.normalize("NFKC", c)\n', "        n = c\n"),
     ("r5_fold_map_off", "C", "        out.append(CONFUSABLES.get(n, n))", "        out.append(n)"),
     ("r5_bindings_unfolded", "C", '        lines = fold(desc or "").split("\\n")', '        lines = (desc or "").split("\\n")'),
-    ("r5_spans_not_tokenized", "C", '[(a + 1, fold(c), "span", scan_claims(fold(c), shapes)) for a, b, c in spans]',
+    ("r5_spans_not_tokenized", "C", '[(a + 1, fold(c), "span", scan_claims(fold(c), shapes, span=True)) for a, b, c in spans]',
      "[]"),
     ("r5_clause_check_off", "C", '            ok = "(%s)" % p in bodies[n]', "            ok = True"),
     ("r5_clauses_not_read", "C",
-     '                clauses += [c for c in re.findall(CLAUSE_TOK, g) if c not in ("and", "or")]', "                pass"),
+     '                clauses += [c for c in re.split(CONN, g) if c]', "                pass"),
     ("r5_self_clauses_skipped", "C", "            if not anchor_ok:\n", "            if True:\n"),
     ("r5_ipv4_ok", "C", '                    report(False, "%s %r is an IPv4 address', '                    report(True, "%s %r is an IPv4 address'),
     ("r5_bare_half_ok", "C", '                        report(False, "%s range %r has a bare second half',
@@ -382,12 +394,12 @@ REVIEWER_R5 = [
 
 # the structural replacement item's own mutants, written after the code and the suite
 AUTHOR_R6 = [
-    ("r6_runs_into_off", "C", '    if re.match(r"[A-Za-z0-9]", after):\n        return claims, end, "runs-into"',
-     '    if False:\n        return claims, end, "runs-into"'),
-    ("r6_spaced_clause_off", "C", "    if CLAUSE_APART.match(after):", "    if False:"),
+    ("r6_runs_into_off", "C", '    if re.match(r"[A-Za-z0-9_%]", after) or (re.match(',
+     '    if False and (re.match('),
+    ("r6_spaced_clause_off", "C", "    return claims, end, clause_gap(after, span)", "    return claims, end, None"),
     ("r6_section_word_unchecked", "C", "                    for j, (n, clauses) in enumerate(claims):",
      '                    for j, (n, clauses) in enumerate(claims if k != "section_word" else []):'),
-    ("r6_section_word_case", "C", r"(?i:(?:sub)?sections?[ \t]+|", r"(?:(?:sub)?sections?[ \t]+|"),
+    ("r6_section_word_case", "C", r"(?i:(?:sub)?sections?(?:[ \t]+|", r"(?:(?:sub)?sections?(?:[ \t]+|"),
     ("r6_sign_bare_ok", "C", '                    report(False, "%s a section sign must',
      '                    report(True, "%s a section sign must'),
     ("r6_dotless_not_cited", "C", " or PATH_SHAPED.search(tok) or bare in tree.fileset:",
@@ -454,6 +466,63 @@ REVIEWER_R6 = [
 ]
 
 
+# the round-2 reviewer's mutants of the structural item that survived the whole suite (review F7, its table
+# rows RV2, RV3, RV4, RV5, RV11), copied verbatim; round 3 adds a case for each (R8m2, R8m3, R8m4, R8m5, R8m11)
+REVIEWER_R7 = [
+    ("RV2_carried_number_no_gt", CHK, r'CARRIED_NUMBER = re.compile(r"[ \t>]*(?P<n>',
+     r'CARRIED_NUMBER = re.compile(r"[ \t]*(?P<n>'),
+    ("RV3_carried_id_no_tail", CHK, r'(?:%s)[^A-Za-z0-9]*$" % upper)', r'(?:%s)$" % upper)'),
+    ("RV4_carry_digit_only", CHK, '        if ci and re.match(r"[^A-Za-z0-9\\n]*[0-9]", prose_text):',
+     '        if ci and re.match(r"[0-9]", prose_text):'),
+    ("RV5_unparsable_paren_only", CHK, '    if after[:1] in ("(", "["):', '    if after[:1] == "(":'),
+    ("RV11_carried_section_no_double_sign", CHK, r'secs?\.?)|§§)[ \t]*$")', r'secs?\.?))[ \t]*$")'),
+]
+
+# round 3 (structural): one mutant per new piece of the clause-list scanner
+AUTHOR_R8 = [
+    ("r8_conn_word_glued", "C", r'"[ \t]*(?<![A-Za-z0-9])(?i:%s)(?![A-Za-z0-9])[ \t]*"',
+     r'"[ \t]*(?i:%s)[ \t]*"'),
+    ("r8_dotted_label_off", "C", r'CLAUSE_TOK = r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*"', r'CLAUSE_TOK = r"[A-Za-z0-9]+"'),
+    ("r8_apart_digit_label_off", "C",
+     'CLAUSE_APART_TOK = r"(?:[A-Za-z0-9]{1,3}|[A-Za-z0-9]*[0-9][A-Za-z0-9]*)',
+     'CLAUSE_APART_TOK = r"(?:[A-Za-z0-9]{1,3})'),
+    ("r8_plain_gap_any", "C", "    if PLAIN_GAP.fullmatch(after[:pos]):", "    if True:"),
+    ("r8_strict_gap_off", "C", '        return "unparsable"\n    return None', "        return None\n    return None"),
+    ("r8_strict_blank_sep", "C", " and all(x.strip() for x in seps):", ":"),
+    ("r8_gap_mark_off", "C", r'|[(\[](?=[ \t]*[(\[])|[^A-Za-z0-9\s(\[]")', r'|[(\[](?=[ \t]*[(\[])")'),
+    ("r8_gap_glued_dot_off", "C", r'|[(\[](?=[ \t]*[(\[])|[^A-Za-z0-9\s(\[]")', r'|[(\[](?=[ \t]*[(\[])|[^A-Za-z0-9\s.(\[]")'),
+    ("r8_cont_runs_into_digits_only", "C", r'(?P<n>(?>[0-9]+(?:\.[0-9]+)+))(?![0-9A-Za-z_%])")',
+     r'(?P<n>(?>[0-9]+(?:\.[0-9]+)+))(?![0-9])")'),
+    ("r8_runs_into_no_percent", "C", '    if re.match(r"[A-Za-z0-9_%]", after) or', '    if re.match(r"[A-Za-z0-9_]", after) or'),
+    ("r8_bare_depth_one", "C", '            if n.count(".") < 2 or', '            if "." not in n or'),
+    ("r8_list_item_off", "C", "        if ci and LIST_ITEM.match(prose_text):", "        if False:"),
+    ("r8_section_word_sep_blank_only", "C", r"sections?(?:[ \t]+|[ \t]*[-:_][ \t]*)|", r"sections?(?:[ \t]+)|"),
+    ("r8_section_word_after_hyphen", "C", r'r"(?<![A-Za-z0-9_$-])(?i:(?:sub)?sections?', r'r"(?<![A-Za-z0-9_$])(?i:(?:sub)?sections?'),
+    ("r8_clauses_keep_connectors", "C", "                clauses += [c for c in re.split(CONN, g) if c]",
+     "                clauses += [c for c in re.findall(CLAUSE_TOK, g)]"),
+]
+
+# round 3 (structural), resumed after a host reset: the class inventory's surviving members (R8s1-R8s13), one
+# mutant per new piece of the gap reader
+AUTHOR_R9 = [
+    ("r9_conn_words_case_sensitive", "C", r'"[ \t]*(?<![A-Za-z0-9])(?i:%s)(?![A-Za-z0-9])[ \t]*"',
+     r'"[ \t]*(?<![A-Za-z0-9])(?:%s)(?![A-Za-z0-9])[ \t]*"'),
+    ("r9_span_sentence_end", "C", "        if not span and (pos == 0 or not after[pos - 1].isspace())",
+     "        if (pos == 0 or not after[pos - 1].isspace())"),
+    ("r9_sentence_end_after_blank", "C", "        if not span and (pos == 0 or not after[pos - 1].isspace())",
+     "        if not span"),
+    ("r9_stray_bracket_off", "C", r'|[(\[](?=[ \t]*[(\[])|', r'|'),
+    ("r9_one_word_gap_off", "C", "        w = GAP_WORD.match(after, pos)", "        w = None"),
+    ("r9_two_words_read", "C", '    if words > 1 or pos == 0 or', '    if words > 2 or pos == 0 or'),
+    ("r9_glued_mark_digit_off", "C", r'or (re.match(r"[^A-Za-z0-9\s(\[]+[0-9]", after)', 'or (False'),
+    ("r9_glued_connector_digit_runs_into", "C", '                                             and not re.match(CONN + r"[0-9]", after)):',
+     '                                             ):'),
+    ("r9_span_flag_dropped", "C", 'scan_claims(fold(c), shapes, span=True)', 'scan_claims(fold(c), shapes)'),
+    ("r9_clause_word_counted", "C", 'if w.lower() not in ("clause", "clauses")])', '])'),
+    ("r9_gap_word_any_case", "C", 'GAP_WORD = re.compile(r"[a-z]+', 'GAP_WORD = re.compile(r"[A-Za-z]+'),
+]
+
+
 def generated():
     """One mutant per line of each closed list the checker builds its grammar and tokenizer from: the entry is
     removed, so the suite must hold a case that only that alternative, word or confusable admits or refuses.
@@ -462,7 +531,7 @@ def generated():
     out = []
     for block, opener in (("prose", "PROSE_ALTS = ["), ("closed", "PROSE_CLOSED_WORDS = ["),
                           ("conf", "CONFUSABLES = {"), ("shape", "SHAPE_ALTS = ["), ("sep", "LOOKALIKE_SEPS = ["),
-                          ("trail", "ID_TRAILERS = [")):
+                          ("trail", "ID_TRAILERS = ["), ("conn", "LIST_CONNECTORS = [")):
         start = text.index(opener) + len(opener) + 1
         end = text.index("\n]" if opener.endswith("[") else "\n}", start)
         entries, entry = [], []
@@ -484,7 +553,7 @@ def generated():
     return out
 
 
-GEN_HINTS = {"prose": "GA", "closed": "GA", "conf": "H", "shape": "A", "sep": "A", "trail": "A",
+GEN_HINTS = {"prose": "GA", "closed": "GA", "conf": "H", "shape": "A", "sep": "A", "trail": "A", "conn": "R8u",
              ("shape", "section"): "A3", ("shape", "range"): "A10", ("shape", "ipv4"): "A5", ("shape", "hash"): "A4",
              ("shape", "line"): "A6", ("shape", "idlike"): "A1",
              ("sep", "non-alnum-run"): "A1", ("trail", "possessive"): "R7g26", ("trail", "closing"): "R7g20",
@@ -493,6 +562,16 @@ GEN_HINTS = {"prose": "GA", "closed": "GA", "conf": "H", "shape": "A", "sep": "A
 GENERATED = generated()
 
 HINTS = {
+    'RV2': 'R8m2', 'RV3': 'R8m3', 'RV4': 'R8m4', 'RV5': 'R8m5', 'RV11': 'R8m11',
+    'r9_conn_words_case_sensitive': 'R8s3', 'r9_span_sentence_end': 'R8s14', 'r9_sentence_end_after_blank': 'R8s7',
+    'r9_stray_bracket_off': 'R8s9', 'r9_one_word_gap_off': 'R8s1', 'r9_two_words_read': 'R8g22',
+    'r9_glued_mark_digit_off': 'R8s12', 'r9_glued_connector_digit_runs_into': 'R8u',
+    'r9_span_flag_dropped': 'R8s14', 'r9_clause_word_counted': 'R8u', 'r9_gap_word_any_case': 'R8g26',
+    'r8_conn_word_glued': 'R8u', 'r8_dotted_label_off': 'R8u', 'r8_apart_digit_label_off': 'R8u',
+    'r8_plain_gap_any': 'R8u', 'r8_strict_gap_off': 'R8u', 'r8_strict_blank_sep': 'R8u', 'r8_gap_mark_off': 'R8u',
+    'r8_gap_glued_dot_off': 'R8u', 'r8_cont_runs_into_digits_only': 'R8u', 'r8_runs_into_no_percent': 'R8u',
+    'r8_bare_depth_one': 'R8g1', 'r8_list_item_off': 'R8g17', 'r8_section_word_sep_blank_only': 'R8u',
+    'r8_section_word_after_hyphen': 'R8u', 'r8_clauses_keep_connectors': 'R8u',
     'RM2': 'RM2',
     'RM3': 'RM3',
     'RM4': 'RM4',
@@ -739,6 +818,8 @@ def main():
         [("reviewer-r4",) + m for m in REVIEWER_R4] + [("author-r5",) + m for m in AUTHOR_R5] + \
         [("reviewer-r5",) + m for m in REVIEWER_R5] + [("author-r6",) + m for m in AUTHOR_R6] + \
         [("author-r7",) + m for m in AUTHOR_R7] + [("reviewer-r6",) + m for m in REVIEWER_R6] + \
+        [("author-r8",) + m for m in AUTHOR_R8] + [("reviewer-r7",) + m for m in REVIEWER_R7] + \
+        [("author-r9",) + m for m in AUTHOR_R9] + \
         [("generated",) + m for m, _ in GENERATED]
     todo = [m for m in todo if a.k in m[1]]
     with tempfile.TemporaryDirectory(prefix="tp_register_mutations_") as parent:
