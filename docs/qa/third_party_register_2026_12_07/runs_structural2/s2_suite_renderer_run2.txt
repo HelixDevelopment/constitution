@@ -1,0 +1,70 @@
+UTC start: 2026-12-09T10:11:25Z
+tree: 8e09c468414818eb5fbbcf5abedf81e89fa777cc + working tree
+checker sha256: f7edcf6baeaef47556518419f13d381f3e1c152afce6732ea229ed3b6f11ce3e
+suite sha256: fc7824b639c14b1fa9f87fd7a576b3656ea0c852d8b82b2580e7837ad61b4974
+command: python3 -I scripts/upstream_forks/tests/test_render_register.py
+ok      golden register-table bytes
+ok      golden bindings bytes
+ok      golden tp05-patches bytes
+ok      golden id-mapping bytes
+ok      parse oracle: two rows, numeric order TP-02 before TP-10
+ok      parse oracle: Evidence cell text equals the TSV value
+ok      parse oracle: Finding cell text keeps the code span text
+ok      render is pure: a second call gives the same bytes
+ok      refuse a tab inside a cell (extra column)
+ok      refuse a CR inside a cell
+ok      refuse a backslash
+ok      refuse a pipe
+ok      refuse U+2011 (non-breaking hyphen)
+ok      refuse U+00A0
+ok      refuse a Cyrillic letter
+ok      refuse U+2192 (the arrow D4 rewrites)
+ok      refuse an empty cell
+ok      refuse a leading space
+ok      refuse an item not in the database
+ok      refuse a bad upstream host
+ok      refuse an upstream named ..
+ok      refuse a security-private row
+ok      refuse an upstream with no licence source
+ok      refuse upstreams with different licences
+ok      refuse a non-numeric TP id
+ok      refuse a one-digit TP id
+ok      refuse a repeated TP id
+ok      refuse a probe-status mismatch
+ok      refuse a probed patch with no row
+ok      refuse a wrong header
+ok      refuse a missing final newline
+ok      refuse an unknown source kind
+ok      refuse an old id mapped twice (kills MR5)
+ok      refuse a cell that holds security-private with more text (kills MR6)
+ok      splice keeps every byte outside the blocks
+ok      splice puts the block bytes between the markers
+ok      splice refuses a missing END
+ok      splice refuses a duplicate block
+ok      splice refuses a missing block
+ok      github parser bare 'github.com/acme/one' -> ('acme', 'one')
+ok      github parser tsv 'https://github.com/acme/one.git' -> ('acme', 'one')
+ok      github parser tsv 'https://github.com/acme/one/pull/7' -> ('acme', 'one')
+ok      github parser bare 'github.com/acme/.' -> None
+ok      github parser bare 'github.com/acme/..' -> None
+ok      github parser bare 'github.com//one' -> None
+ok      github parser bare 'evil-github.com/a/b' -> None
+ok      github parser bare 'github.com.evil/a/b' -> None
+ok      github parser bare 'github.com/a/b/c' -> None
+ok      github parser bare 'github.com/a/b.git' -> None
+ok      github parser tsv 'https://github.com/a/..' -> None
+ok      github parser tsv 'https://github.com/a/b.git/pull/1' -> None
+ok      github parser bare 'github.com/-a/b' -> None
+ok      github parser tsv 'https://evil-github.com/a/b' -> None
+ok      github parser tsv 'http://github.com/a/b' -> None
+ok      cli: unknown option carrying an absolute path exits 64 and is redacted
+ok      cli: --write with the register missing exits 2 through the sink
+ok      cli: control, --print on the same tree exits 0
+ok      collect: --db path with a hash opens that file (no stray file)
+ok      collect: --db path with a question mark opens that file (no stray file)
+ok      collect: --db path with a percent opens that file (no stray file)
+ok      real round trip: 9 rows rendered
+ok      real round trip: round-5 cell text == rendered text, except the eight recorded rewrites
+SUMMARY: 62 passed, 0 failed, 0 skipped
+exit 0
+UTC end: 2026-12-09T10:12:52Z

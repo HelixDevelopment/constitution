@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T03:00:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,7 +43,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
 
 ## Cases
 
-352 results (whole-suite run, round 5), in groups:
+393 results (whole-suite run, round 6), in groups:
 
 - G: the golden copy is PASS-OFFLINE (exit 3, never 0); the anchor section absent, or `--anchor` naming a
   missing file, is BLIND; a new real citation passes with a regenerated manifest and fails without one.
@@ -131,6 +131,12 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
   Y20 a slash pair outside the closed word list fails. The anchor fixture's rule paragraph carries the
   clauses (A)(2), (A)(3), (B) and (E) the clause check reads, and the fork TSV fixture carries the
   `fix_commits` column.
+- Q (round 6, fix of review round 5): Q1-Q11, Q15 and Q16 one witness case per round-5 reviewer
+  code mutant CM1-CM12, CM15 and CM16; Q20-Q27 the look-alike and section classes (a repeated mark
+  `CON__424242`, nine other mark runs, a `-N` suffix, `§11.4.66Z`, `§ 11.4.999`, `§11.4.66 (Z)`,
+  `section 11.4.999`, a dotless tracked file `ZZNOTICE:99999`); golden-FALSE Q27b, Q30-Q35 (`F#`, `.NET`
+  and closed words in spans, an id list, `12:30`, `v1.2.3.4` in spans); Q40 and Q41 pin the limits L9
+  and L10. GA now also holds `F#` and `.NET`.
 - F7: a `--db` directory name holding `#`, `?` or `%41` opens that file and creates no stray file.
 - U: an unknown option and a removed option are usage errors (64); an unknown option or a bad value
   carrying an absolute path is printed through the sink.
@@ -149,6 +155,8 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
   the author's sets, the round-2 reviewer's MD1-MD13 and MR7-MR11 verbatim, and a port for every reviewer
   needle the round-3 replacement removed; round 5 adds the round-4 reviewer's RM2-RM5, RM7, RM9, RM10,
   RM12-RM14 verbatim with ports for the absent needles, the author's round-5 set and one generated
-  mutant per entry of each closed list the tokenizer and the prose grammar are built from).
-- RED and GREEN records: `docs/qa/third_party_register_2026_12_07/runs_structural/` (each names the suite
-  and checker sha256 it was taken with).
+  mutant per entry of each closed list the tokenizer and the prose grammar are built from; round 6 adds
+  the round-5 reviewer's CM1-CM12, CM15 and CM16 verbatim and the author's round-6 set, and drops the
+  author mutant `r3_span_lower_id_ok`, a duplicate of MD2p).
+- RED and GREEN records: `docs/qa/third_party_register_2026_12_07/runs_structural/` and, for round 6,
+  `runs_structural2/` (each names the suite and checker sha256 it was taken with).

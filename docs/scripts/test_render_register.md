@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:00:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -48,7 +48,9 @@ RENDERER_UNDER_TEST=/path/to/render_register.py python3 scripts/upstream_forks/t
 - Real: `render()` of this repository's data, parsed by markdown-it-py, equals the cell text of the
   round-5 register table read with `git show 4b9cd97f:<register>`, except eight recorded cell rewrites
   (six for the citation grammar of T15, two for the prose word grammar of review round 2). Skipped, with
-  a printed reason, when that commit is not in the object store.
+  a printed reason, when that commit is not in the object store; the skipped case count (2) is then
+  counted and shown in the SUMMARY line `N passed, M failed, S skipped`, so a run that skipped the
+  real comparison is told apart from one that ran it.
 
 ## Exit codes
 

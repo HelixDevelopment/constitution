@@ -28,6 +28,11 @@ Purpose
     reviewer-r4 the round-4 reviewer's mutants RM2-RM5, RM7, RM9, RM10, RM12-RM14, copied verbatim
               (NEEDLE-ABSENT ones have a port, as for the round-2 set);
     author-r5 round 5's own set (fold, tokenizer, clause and shape branches);
+    reviewer-r5 the round-5 reviewer's surviving code mutants CM1-CM12, CM15 and CM16, copied verbatim from
+              its harness r5_codemut.py (review_register2_r5.md, section 6); each names the suite case Q<n>
+              built from its non-equivalence witness;
+    author-r6 the structural replacement item's own set (section-sign rule, section word form, dotless
+              tracked files, closed words in code spans);
     generated one mutant per entry of each closed list the grammar and the tokenizer are built from
               (prose alternatives, closed words, confusables, shape alternatives, separators, suffixes):
               the entry is removed and a named suite case must fail.
@@ -107,7 +112,8 @@ AUTHOR = [
     # citations
     ("unresolved_path_ok", "C", 'report(bool(units), "%s citation %s%s"', 'report(True, "%s citation %s%s"'),
     ("spans_are_literals", "C",
-     '                if "://" in tok or PATH_SHAPED.search(tok):\n'
+     # round 6: re-pointed at the span citation test after it gained the dotless-file member
+     '                if "://" in tok or PATH_SHAPED.search(tok) or bare in tree.fileset:\n'
      "                    refs.append(", "                if False:\n                    refs.append("),
     ("undeclared_url_ok", "C", '            ok = names.get(c) == "url"\n            if ok:', "            ok = True\n            if ok:"),
     ("unused_external_name_ok", "C", 'report(n in used, "external name %s is %s"', 'report(True, "external name %s is %s"'),
@@ -200,8 +206,10 @@ PORTS = [
     ("MD11p_version_tail_any_word", CHK, "(?:\\.[0-9]+){0,2}(?:'s)?\"", "(?:\\.[0-9A-Za-z]+){0,2}(?:'s)?\""),
     # round 5: MD2 refused lower-case ids in prose words; port: the tokenizer's lower-case branch is off
     ("MD2p_lower_id_ok", CHK, "                    if p != p.upper():", "                    if False:"),
-    # RM5 let a single separator character through; port: the look-alike space separator takes one space
-    ("RM5p_lookalike_single_space", CHK, '    ("space", r"[ \\t]+"),', '    ("space", r"[ \\t]"),'),
+    # RM5 let a single separator character through; port: the one separator class takes one character only
+    # (witness Q20, the repeated mark `CON__424242` the round-5 reviewer found accepted, R5-2)
+    ("RM5p_lookalike_single_sep_char", CHK, '    ("non-alnum-run", r"[^A-Za-z0-9\\n]+"),',
+     '    ("non-alnum-run", r"[^A-Za-z0-9\\n]"),'),
     # RM12 scanned prose only; port: the tokenizer's look-alike branch reads prose units only
     ("RM12p_lookalike_prose_only", CHK, '                elif k == "idlike":',
      '                elif k == "idlike" and unit == "prose":'),
@@ -234,7 +242,7 @@ AUTHOR_R3 = [
     ("r3_detached_lines_unchecked", "C", "                ok = 1 <= a <= b <= n\n", "                ok = True\n"),
     ("r3_hash_part_ok", "C", '        if "#" in c:\n            report(False,', '        if False:\n            report(False,'),
     ("r3_qualified_owner_unchecked", "C", 'upstreams.get(rest, "").lower() == "/".join(segs[:3]).lower()', "True"),
-    ("r3_span_lower_id_ok", "C", "                    if p != p.upper():", "                    if False:"),
+    # r3_span_lower_id_ok was the same edit as the port MD2p (review round 5, R5-7): kept once, as MD2p
     ("r3_span_tp_existence_off", "C", "                ok = canon is not None and canon.group(0) in tps\n",
      "                ok = canon is not None\n"),
     ("r3_mentions_entry_unchecked", "C", 'report(why is None, "tp mentions: item %s %s"',
@@ -290,6 +298,71 @@ AUTHOR_R5 = [
      "                    pass  # an id range is a claim"),
 ]
 
+# the round-5 reviewer's code mutants that SURVIVED its run, copied verbatim from its harness r5_codemut.py
+REVIEWER_R5 = [
+    ("CM1_clauses_at_most_one", CHK,
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))*)"),',
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))?)"),'),
+    ("CM2_clause_in_whole_anchor", CHK,
+     '            ok = "(%s)" % p in bodies[n]',
+     '            ok = "(%s)" % p in anchor_text'),
+    ("CM3_clause_without_parentheses", CHK,
+     '            ok = "(%s)" % p in bodies[n]',
+     '            ok = p in bodies[n]'),
+    ("CM4_clause_upper_only", CHK,
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))*)"),',
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Z0-9]+\))*)"),'),
+    ("CM12_clause_list_first_only", CHK,
+     '                                                                               m.group("clauses"))))',
+     '                                                                               m.group("clauses"))[:1]))'),
+    ("CM5_suffix_letters_lower_only", CHK,
+     '    ("letters", r"[A-Za-z][A-Za-z0-9_]*"),',
+     '    ("letters", r"[a-z][A-Za-z0-9_]*"),'),
+    ("CM6_line_lookbehind_paren", CHK,
+     r'("line", r"(?<![A-Za-z0-9_$.:])(?P<line>',
+     r'("line", r"(?<![A-Za-z0-9_$.:(])(?P<line>'),
+    ("CM7_idlike_lookbehind_hyphen", CHK,
+     r'("idlike", r"(?<![A-Za-z0-9_$])(?P<ip>',
+     r'("idlike", r"(?<![A-Za-z0-9_$-])(?P<ip>'),
+    ("CM8_section_needs_dot", CHK,
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>',
+     r'("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)+)(?P<clauses>'),
+    ("CM9_lookalike_of_existing_id_ok", CHK,
+     '                    elif sep != "-" or suf is not None:',
+     '                    elif (sep != "-" and not id_exists("%s-%s" % (p, m.group("inum")))) or suf is not None:'),
+    ("CM11_ipv4_trailing_dot_blocks", CHK,
+     r'(?![A-Za-z0-9_$]|\.[0-9])"),',
+     r'(?![A-Za-z0-9_$.])"),'),
+    ("CM10_ref_column_span_start", CHK,
+     '                    refs.append((a + 1 + tm.start(), cite(tok, where) or ("other", tok)))',
+     '                    refs.append((a + 1, cite(tok, where) or ("other", tok)))'),
+    ("CM15_confusable_on_raw_char", CHK,
+     '        out.append(CONFUSABLES.get(n, n))',
+     '        out.append(CONFUSABLES.get(c, n))'),
+    ("CM16_tsv_phrase_not_consumed", CHK,
+     '            found = phrase in rest',
+     '            found = phrase in sentence'),
+]
+
+# the structural replacement item's own mutants, written after the code and the suite
+AUTHOR_R6 = [
+    ("r6_runs_into_off", "C", '                    if re.match(r"[A-Za-z0-9]", after):',
+     "                    if False:"),
+    ("r6_spaced_clause_off", "C", '                    elif re.match(r"[ \\t]+\\([A-Za-z0-9]+\\)", after):',
+     "                    elif False:"),
+    ("r6_section_word_unchecked", "C", '                    post["sections"].append((where, m.group("swn"), []))',
+     "                    pass"),
+    ("r6_section_word_case", "C", "(?i:section)", "(?:section)"),
+    ("r6_sign_bare_ok", "C", '                    report(False, "%s a section sign must',
+     '                    report(True, "%s a section sign must'),
+    ("r6_dotless_not_cited", "C", " or PATH_SHAPED.search(tok) or bare in tree.fileset:",
+     " or PATH_SHAPED.search(tok):"),
+    ("r6_bare_keeps_range", "C", '                bare = re.sub(r":[0-9]+(?:-[0-9]+)?$", "", tok)',
+     "                bare = tok"),
+    ("r6_closed_words_cited_in_spans", "C", "                if tok in PROSE_CLOSED_WORDS:\n                    continue",
+     "                if False:\n                    continue"),
+]
+
 
 def generated():
     """One mutant per line of each closed list the checker builds its grammar and tokenizer from: the entry is
@@ -323,8 +396,9 @@ def generated():
 
 GEN_HINTS = {"prose": "GA", "closed": "GA", "conf": "H", "shape": "A", "sep": "A", "suf": "A",
              ("shape", "section"): "A3", ("shape", "range"): "A10", ("shape", "ipv4"): "A5", ("shape", "hash"): "A4",
-             ("shape", "line"): "A6", ("shape", "idlike"): "A1", ("sep", "mark"): "A1", ("sep", "space"): "RM5",
-             ("suf", "dot-or-underscore"): "A11", ("suf", "letters"): "A26"}
+             ("shape", "line"): "A6", ("shape", "idlike"): "A1",
+             ("suf", "dot-or-underscore"): "A11", ("suf", "letters"): "A26", ("sep", "non-alnum-run"): "A1",
+             ("suf", "hyphen-number"): "Q22a", ("shape", "section-sign-bare"): "Q24", ("shape", "section-word"): "Q26"}
 GENERATED = generated()
 
 HINTS = {
@@ -339,9 +413,31 @@ HINTS = {
     'RM13': 'RM13',
     'RM14': 'RM14',
     'MD2p': 'Y7',
-    'RM5p': 'RM5',
+    'RM5p': 'Q20',
     'RM12p': 'RM12',
     'RM14p': 'RM14',
+    'CM1': 'Q1',
+    'CM2': 'Q2',
+    'CM3': 'Q3',
+    'CM4': 'Q4',
+    'CM12': 'Q1',
+    'CM5': 'Q5',
+    'CM6': 'Q6',
+    'CM7': 'Q7',
+    'CM8': 'Q8',
+    'CM9': 'Q9',
+    'CM11': 'Q11',
+    'CM10': 'Q10',
+    'CM15': 'Q15',
+    'CM16': 'Q16',
+    'r6_runs_into_off': 'Q23',
+    'r6_spaced_clause_off': 'Q25',
+    'r6_section_word_unchecked': 'Q26',
+    'r6_section_word_case': 'Q26b',
+    'r6_sign_bare_ok': 'Q24',
+    'r6_dotless_not_cited': 'Q27',
+    'r6_bare_keeps_range': 'Q27',
+    'r6_closed_words_cited_in_spans': 'Q31',
     'r5_fold_nfkc_off': 'A15',
     'r5_fold_map_off': 'H0422',
     'r5_bindings_unfolded': 'A14',
@@ -431,7 +527,6 @@ HINTS = {
     'r3_detached_lines_unchecked': 'D1',
     'r3_hash_part_ok': 'Z50e',
     'r3_qualified_owner_unchecked': 'Z56c',
-    'r3_span_lower_id_ok': 'Z43',
     'r3_span_tp_existence_off': 'E9',
     'r3_mentions_entry_unchecked': 'W8',
     'r3_mentions_untracked_ok': 'W12',
@@ -523,6 +618,7 @@ def main():
     todo = [("author",) + m for m in AUTHOR] + [("reviewer",) + m for m in REVIEWER] + \
         [("port",) + m for m in PORTS] + [("author-r3",) + m for m in AUTHOR_R3] + \
         [("reviewer-r4",) + m for m in REVIEWER_R4] + [("author-r5",) + m for m in AUTHOR_R5] + \
+        [("reviewer-r5",) + m for m in REVIEWER_R5] + [("author-r6",) + m for m in AUTHOR_R6] + \
         [("generated",) + m for m, _ in GENERATED]
     todo = [m for m in todo if a.k in m[1]]
     with tempfile.TemporaryDirectory(prefix="tp_register_mutations_") as parent:

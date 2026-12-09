@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T00:30:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -84,10 +84,12 @@ the current directory).
    `tp.x1` and `tpl.Execute` are legal there. Every other `ABC-123` token, in prose and in code spans,
    must be an item of the database or an old id of `id_mapping.tsv`. A lower-case token with one of those
    prefixes (`tp-01`, `con-424242`) fails in prose and in a code span, and an id look-alike of a known
-   prefix fails in prose and in a code span: any case, a separator of `-`, `_`, `.` or `'` with optional
-   spaces around it or spaces alone, and an optional suffix of `.` or `_` and word characters or of
-   letters (`CON-424242a`, `CON_424242`, `CON 424242`, `CON.424242`, `CON - 424242`, `CON-2002.1`,
-   `CON-2002_x`, `tp_01`).
+   prefix fails in prose and in a code span: any case, a separator that is any run of characters other
+   than letters, digits and a line break (so a repeated mark, `CON__424242`, `CON--424242`, `CON:424242`,
+   `CON#424242`, `CON, 424242`, fails as well as a single mark or spaces), and an optional suffix of `.`
+   or `_` and word characters, of letters, or of `-` and a number (`CON-424242a`, `CON_424242`,
+   `CON 424242`, `CON.424242`, `CON - 424242`, `CON-2002.1`, `CON-2002_x`, `CON-2002-1`, `TP-01-5`,
+   `tp_01`).
    One claim tokenizer reads every free-text claim: section numbers with their clauses, id ranges, IPv4
    addresses, `#N`, detached `:N` and id look-alikes are one regular expression, applied identically to
    the prose of a line and to the content of each code span, after folding (NFKC one character at a time,
@@ -100,7 +102,8 @@ the current directory).
    section number, an `--option`, a heading or list marker, a table rule, a number with thousands commas
    or a factor (`1,231`, `3.5x`), a fraction (`1/2`), `HTTP/<digit>`, an abbreviation of single letters
    (`e.g.`, `i.e.`), or one of the closed words `and/or`, `TCP/IP`, `I/O`, `read/write`, `input/output`,
-   `client/server`, `Node.js`, `ASP.NET`, `C++`, `C#`. Each alternative and each closed word is one source
+   `client/server`, `Node.js`, `ASP.NET`, `C++`, `C#`, `F#`, `.NET`. A closed word written in a code span
+   names no file and is not a citation. Each alternative and each closed word is one source
    line, proven by a generated mutant. Anything else (a path, URL, host
    name, IPv4 address, file name, HTML character reference, symbol, a `~` word) fails and belongs in a
    code span. A prose word with `.` or `/` that names a tracked file or a path segment of this repository
@@ -179,7 +182,14 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   (`CON424242`) passes (L6); a clause is checked by the literal presence of `(X)` in its section's text,
   so `(A)(2)` is not proven to be clause (2) of clause (A) (L7); only the listed confusables are folded
   (L8). By design, a TP look-alike inside a code span is refused (L4), and `e.g.` and `HTTP/2` written
-  inside a code span are refused (L5, L5b): write them in prose, where they are legal.
+  inside a code span are refused (L5, L5b): write them in prose, where they are legal. Round 6 adds two:
+  in a list continuation such as `§11.4.66(B) and (Z)`, the clause after "and" is not read (L9); a
+  detached number written as `.:N` or `::N` is not read, so `::1` stays a literal (L10).
+- Section numbers (round 6): `section N.N` (any case) is read and checked like `§N.N`; a section sign
+  not followed directly by a number fails; a section number running into a letter or digit
+  (`§11.4.66Z`) fails; a clause written apart from its number (`§11.4.66 (Z)`) fails: write `§N(X)`.
+- A tracked file without a dot in its name (`LICENSE`, `NOTICE`) is a citation when written in a code
+  span, so `LICENSE:99999` is checked against its line count.
 - The fork TSV maps `fix_commits` to the anchor phrase "fix commits"; an anchor text without that phrase
   (an earlier §11.4.305 draft) fails the mapping. The TSV follows the anchor it lands with.
 - Output written by the Python interpreter itself before the script starts (for example a syntax error
@@ -189,6 +199,17 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   of path names.
 - The database is opened read-only (SQLite URI `mode=ro`, the path percent-encoded so `#`, `?` and `%`
   in a directory name cannot change the URI).
+
+## Changed claims (revision 8)
+
+- The look-alike separator is one class, any run of non-alphanumeric characters other than a line
+  break, so a repeated or unusual mark (`CON__424242`, `CON::424242`, `CON,424242`) fails; a suffix of
+  `-` and a number (`CON-2002-1`) fails.
+- `section N.N` is read as a section number; a bare section sign, a number running into a letter and a
+  clause written apart from its number fail.
+- A tracked dotless file in a code span is a citation (`LICENSE:99999` fails).
+- New legal prose words: `F#`, `.NET`; closed words are legal in code spans.
+- Named limits L9 and L10 added (see Limits).
 
 ## Changed claims (revision 7)
 

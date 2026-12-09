@@ -1,0 +1,625 @@
+UTC start: 2026-12-09T09:46:04Z
+tree: 8e09c468414818eb5fbbcf5abedf81e89fa777cc + working tree
+checker sha256: f7edcf6baeaef47556518419f13d381f3e1c152afce6732ea229ed3b6f11ce3e
+suite sha256: fc7824b639c14b1fa9f87fd7a576b3656ea0c852d8b82b2580e7837ad61b4974
+command: env CHECKER_UNDER_TEST=/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/base/check_upstream_fork_register.py python3 -I scripts/upstream_forks/tests/test_check_upstream_fork_register.py -k Q
+CHECKER 9fdc8becf9af330a06ec7a7ec3f0e1d56fa21cd3de6d3449338103c90a1b5154
+ok      Q1 CM1/CM12 second clause '§11.4.305(A)(9)' fails
+ok      Q2 CM2 clause of another section '§11.4.66(E)' fails
+ok      Q3 CM3 clause letter present only bare '§11.4.305(R)' fails
+ok      Q4 CM4 lower-case clause `§11.4.305(zz)` fails
+ok      Q5 CM5 upper-case letter suffix 'CON-2002X' fails
+ok      Q6 CM6 detached '(:99999)' in parentheses fails
+ok      Q7 CM7 look-alike after '-' `-CON.424242` fails
+ok      Q8 CM8 dotless section '§12' fails
+ok      Q9 CM9 look-alike of an existing id 'CON.2002' fails
+ok      Q10 CM10 ':5' before the citation in one span fails
+ok      Q11 CM11 IPv4 with a trailing dot `10.9.8.7.` fails
+FAIL    Q20 R5-2 repeated mark `CON__424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21a `CON--424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21b `CON..424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21c `CON:424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21d `CON#424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21e `CON+424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21f `CON~424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21g `CON,424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21h `CON=424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q21i mixed marks `CON_-424242` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q22a '-' sub-id `CON-2002-1` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q22b '-' sub-id 'TP-01-5' in prose fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q22c hyphen range `CON-2002-2099` fails: exit 3 want 1, needle 'looks like an item or TP id'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q23 section running into a letter '§11.4.66Z' fails: exit 3 want 1, needle 'runs into'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q24 section sign apart from its number `§ 11.4.999` fails: exit 3 want 1, needle 'section sign'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q25 clause apart from its section '§11.4.66 (Z)' fails: exit 3 want 1, needle 'apart from its section number'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q26 'section 11.4.999' without the sign fails: exit 3 want 1, needle 'section 11.4.999 names no heading'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+FAIL    Q26b 'Section 11.4.999' without the sign fails: exit 3 want 1, needle 'section 11.4.999 names no heading'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+ok      Q15 CM15 two-step homoglyph (NFKC then confusable) in an unlisted item fails
+ok      Q16 CM16 a second TSV column mapped to an already consumed phrase fails
+FAIL    Q27 R5-4 `ZZNOTICE:99999` (a tracked dotless file) fails: exit 3 want 1, needle "is beyond the file's 2 lines"
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+ok      Q27b golden-FALSE: `ZZNOTICE:2` with its manifest line passes
+FAIL    Q30 '.NET' in prose passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+FAIL    Q31 `.NET` in a code span passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+FAIL    Q32 'F#' in prose passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+FAIL    Q33 closed words in code spans passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+        | ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+        | ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+        | ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+        | skip    github.com/ArcBlock/agent-skills (offline)
+        | skip    github.com/MoonshotAI/kimi-cli (offline)
+        | skip    github.com/MoonshotAI/kimi-code (offline)
+        | skip    github.com/Sarrius/pi-multi-account (offline)
+        | skip    github.com/WangX0111/superspec (offline)
+        | skip    github.com/anomalyco/opencode (offline)
+        | skip    github.com/colbymchenry/codegraph (offline)
+        | skip    github.com/earendil-works/pi (offline)
+        | skip    github.com/jnsahaj/lumen (offline)
+        | skip    github.com/nexu-io/open-design (offline)
+        | skip    github.com/ory/lumen (offline)
+        | VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 2 failed checks)
+ok      Q34 separator class leaves canonical lists alone passes (golden-FALSE)
+ok      Q35 a clock and a dotted version in spans passes (golden-FALSE)
+ok      Q40 limit L9: a clause written as a list continuation '§11.4.66(B) and (Z)' is not read
+ok      Q41 limit L10: a detached ':N' glued to '.' or ':' is not read
+SUMMARY: passed 18 failed 23 skipped 0
+exit 1
+UTC end: 2026-12-09T09:46:54Z

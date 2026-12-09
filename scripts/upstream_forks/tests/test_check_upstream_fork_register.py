@@ -464,6 +464,7 @@ def cases(s):
     cases_r2(s, P, R)
     cases_r3(s, P)
     cases_r5(s, P)
+    cases_r6(s, P)
 
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
@@ -1184,7 +1185,7 @@ def cases_r5(s, P):
            P("Words v1.6.7's, ## --, ranges TP-02..TP-04, issue #1567, after `%s` at :2, ~40%%, 12.5%%, "
              "2026-12-08T22:30:00Z, §11.4.35, --offline, 2 + 2 - 1, e.g. this, 1/2, HTTP/2, 1,231, 3.5x, 12:30, "
              "v1.6.7-rc1, and/or, TCP/IP, I/O, read/write, input/output, client/server, Node.js, ASP.NET, "
-             "C++ and C# all pass." % big), 3, "VERDICT: PASS-OFFLINE")
+             "C++, F#, .NET and C# all pass." % big), 3, "VERDICT: PASS-OFFLINE")
     s.case("G5 golden-FALSE: 'C#' in prose passes", P("The C# client is unrelated."), 3, "VERDICT: PASS-OFFLINE")
     s.case("G8 golden-FALSE: 'TCP/IP' in prose passes", P("The TCP/IP stack is fine."), 3, "VERDICT: PASS-OFFLINE")
     s.case("G9 golden-FALSE: clauses §11.4.305(A)(3) and §11.4.66(B) that exist pass",
@@ -1195,6 +1196,104 @@ def cases_r5(s, P):
            P("The `CON-2002` item is CON-2002."), 3, "VERDICT: PASS-OFFLINE")
     s.case("Y20 a slash pair outside the closed list fails ('docs/zz' in prose)", P("See docs/zz here."), 1,
            "prose word grammar")
+
+
+# ---- the structural replacement item (review round 5 of the first vehicle, R5-1 to R5-5) --------------------
+# Q1-Q16: the round-5 reviewer's surviving code mutants CM1-CM12, CM15 and CM16, each killed by the witness
+# input of its r5_equiv.py (tip FAIL, mutant PASS-OFFLINE), adopted verbatim. Q20-Q27: the members of the
+# look-alike and free-text-claim classes R5-2 to R5-4 still accepted at 8e09c468, now refused by one
+# separator class (any run of non-alphanumeric characters), a '-' sub-id suffix, a section-sign rule, the
+# 'section N.N' word form and dotless tracked files. Q30-Q33: R5-5 false refusals (golden-FALSE). Q40-Q41:
+# the limits L9 and L10, pinned in the direction the docstring states.
+def cases_r6(s, P):
+    big = EV + "/pi_multi_account_upstream.txt"
+
+    def desc_add(item, line):
+        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+
+    def tsv_double_map(d):  # CM16 witness: a second column mapped to the phrase 'fix commits'
+        p = os.path.join(d, FORKS)
+        out = []
+        for l in open(p, encoding="utf-8").read().split("\n"):
+            out.append(l)
+            if l == "# field fix_commits = fix commits":
+                out.append("# field fix_commits2 = fix commits")
+        for i, l in enumerate(out):
+            if l and not l.startswith("#"):
+                out[i] = l + "\tfix_commits2"
+                break
+        open(p, "w", encoding="utf-8").write("\n".join(out))
+
+    def dotless(text, cite, remanifest=False):  # a tracked file whose name has no '.' or '/'
+        def f(d):
+            open(os.path.join(d, "ZZNOTICE"), "w").write(text)
+            s.prose(d, cite)
+            if remanifest:
+                sh("git", "add", "-A", cwd=d)
+                s.remanifest(d)
+        return f
+
+    look = "looks like an item or TP id"
+    for name, text, needle in (
+            ("Q1 CM1/CM12 second clause '§11.4.305(A)(9)'", "Required by §11.4.305(A)(9) here.", "clause (9)"),
+            ("Q2 CM2 clause of another section '§11.4.66(E)'", "Required by §11.4.66(E) here.", "clause (E)"),
+            ("Q3 CM3 clause letter present only bare '§11.4.305(R)'", "Required by §11.4.305(R) here.", "clause (R)"),
+            ("Q4 CM4 lower-case clause `§11.4.305(zz)`", "Required by `§11.4.305(zz)` here.", "clause (zz)"),
+            ("Q5 CM5 upper-case letter suffix 'CON-2002X'", "See item CON-2002X here.", look),
+            ("Q6 CM6 detached '(:99999)' in parentheses", "See `%s` (:99999) here." % big,
+             "is not a range 1 <= a <= b"),
+            ("Q7 CM7 look-alike after '-' `-CON.424242`", "Related item `-CON.424242` here.", look),
+            ("Q8 CM8 dotless section '§12'", "Required by §12 here.", "section 12 names no heading"),
+            ("Q9 CM9 look-alike of an existing id 'CON.2002'", "See item CON.2002 here.", look),
+            ("Q10 CM10 ':5' before the citation in one span", "See `:5 %s` here." % big,
+             "does not follow a file citation"),
+            ("Q11 CM11 IPv4 with a trailing dot `10.9.8.7.`", "The host `10.9.8.7.` answered.", "is an IPv4 address"),
+            # R5-2 and R5-3: one separator class, repeated and mixed marks included
+            ("Q20 R5-2 repeated mark `CON__424242`", "Related item `CON__424242` here.", look),
+            ("Q21a `CON--424242`", "Related item `CON--424242` here.", look),
+            ("Q21b `CON..424242`", "Related item `CON..424242` here.", look),
+            ("Q21c `CON:424242`", "Related item `CON:424242` here.", look),
+            ("Q21d `CON#424242`", "Related item `CON#424242` here.", look),
+            ("Q21e `CON+424242`", "Related item `CON+424242` here.", look),
+            ("Q21f `CON~424242`", "Related item `CON~424242` here.", look),
+            ("Q21g `CON,424242`", "Related item `CON,424242` here.", look),
+            ("Q21h `CON=424242`", "Related item `CON=424242` here.", look),
+            ("Q21i mixed marks `CON_-424242`", "Related item `CON_-424242` here.", look),
+            ("Q22a '-' sub-id `CON-2002-1`", "See item `CON-2002-1` here.", look),
+            ("Q22b '-' sub-id 'TP-01-5' in prose", "See row TP-01-5 here.", look),
+            ("Q22c hyphen range `CON-2002-2099`", "Items `CON-2002-2099` are open.", look),
+            ("Q23 section running into a letter '§11.4.66Z'", "Required by §11.4.66Z here.", "runs into"),
+            ("Q24 section sign apart from its number `§ 11.4.999`", "Required by `§ 11.4.999` here.",
+             "section sign"),
+            ("Q25 clause apart from its section '§11.4.66 (Z)'", "Required by §11.4.66 (Z) here.",
+             "apart from its section number"),
+            ("Q26 'section 11.4.999' without the sign", "Required by section 11.4.999 here.",
+             "section 11.4.999 names no heading"),
+            ("Q26b 'Section 11.4.999' without the sign", "Section 11.4.999 says so.",
+             "section 11.4.999 names no heading")):
+        s.case(name + " fails", P(text), 1, needle)
+    s.case("Q15 CM15 two-step homoglyph (NFKC then confusable) in an unlisted item fails",
+           desc_add("CON-2013", "Row \U0001D6BBP-01 of the register."), 1, "names a row of this register")
+    s.case("Q16 CM16 a second TSV column mapped to an already consumed phrase fails", tsv_double_map, 1,
+           "TSV column fix_commits2 maps to clause (F) phrase 'fix commits'")
+    # R5-4: a tracked dotless file is judged as that path, with or without a line range
+    s.case("Q27 R5-4 `ZZNOTICE:99999` (a tracked dotless file) fails", dotless("a\nb\n", "See `ZZNOTICE:99999` here."),
+           1, "is beyond the file's 2 lines")
+    s.case("Q27b golden-FALSE: `ZZNOTICE:2` with its manifest line passes",
+           dotless("a\nb\n", "See `ZZNOTICE:2` here.", remanifest=True), 3, "VERDICT: PASS-OFFLINE")
+    # R5-5: false refusals measured by the round-5 reviewer (each a golden-FALSE)
+    for name, text in (("Q30 '.NET' in prose", "The .NET client is unrelated."),
+                       ("Q31 `.NET` in a code span", "The `.NET` client is unrelated."),
+                       ("Q32 'F#' in prose", "The F# client is unrelated."),
+                       ("Q33 closed words in code spans", "The `Node.js`, `TCP/IP` and `F#` names are unrelated."),
+                       ("Q34 separator class leaves canonical lists alone", "Items CON-2002, CON-2003, TP-01 and TP-02."),
+                       ("Q35 a clock and a dotted version in spans", "At `12:30` with `v1.2.3.4` it ran.")):
+        s.case(name + " passes (golden-FALSE)", P(text), 3, "VERDICT: PASS-OFFLINE")
+    # declared limits, pinned in the stated direction (accepted, so a change of behaviour is seen)
+    s.case("Q40 limit L9: a clause written as a list continuation '§11.4.66(B) and (Z)' is not read",
+           P("Required by §11.4.66(B) and (Z) here."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("Q41 limit L10: a detached ':N' glued to '.' or ':' is not read",
+           P("See `%s` and `.:99999` or `::99999` here." % big), 3, "VERDICT: PASS-OFFLINE")
 
 
 def main():

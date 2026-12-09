@@ -26,12 +26,14 @@ Purpose
     * item ids: every [A-Z][A-Z0-9]+-<digits> token, in prose and in code spans, is a TP id, an item of
       the database, or an old id in id_mapping.tsv; a lower-case token whose upper-case prefix is one of
       those prefixes (tp-01, con-424242) FAILs in prose and in a code span; an id look-alike of a known
-      prefix (any case; a separator of '-', '_', '.', "'" with optional spaces around it, or spaces
-      alone; an optional suffix of '.' or '_' and word characters, or of letters), such as CON-424242a,
-      CON_424242, CON 424242, CON.424242, CON - 424242, CON-2002.1, CON-2002_x and tp_01, FAILs in
-      prose and in a code span;
-    * one claim tokenizer: the shapes below (SHAPE_ALTS: section number with its clauses, id range,
-      IPv4 address, #N, detached :N, id look-alike) are read by ONE regular expression, applied
+      prefix (any case; a separator that is ANY run of characters other than letters, digits and line
+      ends, so repeated and mixed marks are one class; an optional suffix of '.' or '_' and word
+      characters, of letters, or of '-' and a digit), such as CON-424242a, CON_424242, CON 424242,
+      CON.424242, CON - 424242, CON__424242, CON#424242, CON_-424242, CON-2002.1, CON-2002_x, CON-2002-1
+      and tp_01, FAILs in prose and in a code span; only PREFIX-<digits> is not a look-alike;
+    * one claim tokenizer: the shapes below (SHAPE_ALTS: section number with its clauses, a section sign
+      not followed by a number, 'section N.N' written without the sign, id range, IPv4 address, #N,
+      detached :N, id look-alike) are read by ONE regular expression, applied
       identically to the prose of a line (code spans and link targets blanked) and to the content of each
       code span, after fold(): NFKC one character at a time, then a map of the Cyrillic and Greek
       look-alikes of T, P, O, I and l (CONFUSABLES). Item descriptions are folded the same way before
@@ -43,7 +45,8 @@ Purpose
       section number (section-sign form), an --option, a heading or list marker, a table rule, a number
       with thousands commas or a factor (1,231, 3.5x), a fraction (1/2), HTTP/<digit>, an abbreviation of
       single letters (e.g, i.e) or one of the closed words and/or, TCP/IP, I/O, read/write,
-      input/output, client/server, Node.js, ASP.NET, C++, C#. Each alternative (PROSE_ALTS) and each closed
+      input/output, client/server, Node.js, ASP.NET, C++, C#, F#, .NET (a closed word is also legal as
+      a code-span token and is never a citation there). Each alternative (PROSE_ALTS) and each closed
       word is one line of the source, proven by a generated mutant. Anything else (a path, URL, host
       name, IPv4 address, file name, character reference, symbol, '~' word) FAILs and belongs in a code
       span. A prose word with '.' or '/' that names a tracked file or a path segment of this repository
@@ -53,12 +56,16 @@ Purpose
       nearest citation earlier on the same line, which must be one repository file (no citation, or any
       other citation there, FAILs; a declared upstream file there is accepted, its lines unchecked); a #N
       is quoted, as #N not followed by a digit and not preceded by a letter, digit or '&', in a file the
-      register cites; a section number names a heading of the anchor file (section 11.4.305 itself
+      register cites; a section number, written §N or 'section N.N' (any case, at least one dot), names a
+      heading of the anchor file; a section sign must be followed directly by its number, a section
+      number must not run into a letter or digit (§11.4.66Z), and a clause must be attached to it
+      (§11.4.66 (Z) FAILs; write §11.4.66(Z)) (section 11.4.305 itself
       excepted: its absence is the anchor BLIND), and each clause written after it, (A)(2) and the like,
       occurs as '(A)' and '(2)' in the text of that section (for 11.4.305 only when its clause (F) was
       read); an id range in which the second id has no prefix (TP-01..99) and an IPv4 address FAIL;
     * citations: a code span word holding '://' or a path shape ('/', '@', 'github.com', a dot before a
-      letter) is a citation. A name that is a path of this repository once any :N, :N-M or #... part is
+      letter), and a token that is a tracked file once any :N or :N-M is removed (a dotless name such as
+      LICENSE:5), is a citation. A name that is a path of this repository once any :N, :N-M or #... part is
       removed is always judged as that path: a tracked file, a tracked directory ending '/', or a glob,
       with a line range 1 <= a <= b <= lines, no range on a directory or an input file, and no '#' part.
       Otherwise it must be exactly one of: a declared code-term, a declared url, github.com/OWNER/REPO
@@ -123,7 +130,9 @@ Limits (stated, not closed; each pinned by a test of the suite)
   lower-case prefix (zzq-424242) passes. L3: a row number spelled out in words passes. L6: an id
   look-alike with no separator at all (CON424242) passes. L7: a clause is checked by the literal
   presence of '(X)' anywhere in the text of its section, so a nested clause ((A)(2)) is not proven to be
-  clause (2) of clause (A). L8: fold() maps only the listed confusables; another script's look-alike of
+  clause (2) of clause (A). L9: a clause written as a list continuation after other words
+  (§11.4.66(B) and (Z)) is not read. L10: a detached :N glued to a '.' or ':' (.:5, ::5) is not read, so
+  an address such as ::1 stays literal. L8: fold() maps only the listed confusables; another script's look-alike of
   T or P (and every look-alike of other letters) is not folded. By design (refusals, not limits): L4 a
   TP look-alike inside a code span is refused, L5 'e.g.' written inside a code span is refused and L5b
   'HTTP/2' written inside a code span is refused (write them in prose).
@@ -227,6 +236,8 @@ PROSE_CLOSED_WORDS = [
     "ASP.NET",
     "C++",
     "C#",
+    "F#",
+    ".NET",
 ]
 PROSE_ALTS = [
     ("word", r"[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*(?:\.[0-9]+){0,2}(?:'s)?"),  # word, version 'v1.6.7', "v1.6.7's"
@@ -300,6 +311,8 @@ def fold(text):
 # its shape wherever it is written; each alternative is on its own line and proven by a mutant.
 SHAPE_ALTS = [
     ("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))*)"),
+    ("section-sign-bare", r"§(?![0-9])"),
+    ("section-word", r"(?<![A-Za-z0-9_$])(?i:section)[ \t]+(?P<swn>[0-9]+(?:\.[0-9]+)+)(?![0-9])"),
     ("range", r"(?<![A-Za-z0-9_$])(?P<rp>[A-Za-z][A-Za-z0-9]*)-(?P<ra>[0-9]+)\.\.(?:(?P<rq>[A-Za-z][A-Za-z0-9]*)-)?"
               r"(?P<rb>[0-9]+)(?![A-Za-z0-9])"),
     ("ipv4", r"(?<![A-Za-z0-9_$.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![A-Za-z0-9_$]|\.[0-9])"),
@@ -310,12 +323,12 @@ SHAPE_ALTS = [
 # an id look-alike is a known prefix (any case), a separator, digits and an optional suffix; the canonical
 # form (upper-case prefix, '-', digits, no suffix) is the only one that is not a look-alike
 LOOKALIKE_SEPS = [
-    ("mark", r"[ \t]*[-_.'][ \t]*"),
-    ("space", r"[ \t]+"),
+    ("non-alnum-run", r"[^A-Za-z0-9\n]+"),
 ]
 LOOKALIKE_SUFFIXES = [
     ("dot-or-underscore", r"[._][A-Za-z0-9_]+"),
     ("letters", r"[A-Za-z][A-Za-z0-9_]*"),
+    ("hyphen-number", r"-[0-9][A-Za-z0-9_]*"),
 ]
 
 
@@ -879,7 +892,10 @@ def check_document(args, tree, data, conn, report, cited, post):
                 fm = shapes.fullmatch(fold(tok))
                 if fm is not None and fm.group("k_range") is not None:
                     continue  # an id range is a claim the tokenizer below judges, not a path citation
-                if "://" in tok or PATH_SHAPED.search(tok):
+                if tok in PROSE_CLOSED_WORDS:
+                    continue  # a closed word (.NET, Node.js, TCP/IP) names no file, in a span as in prose
+                bare = re.sub(r":[0-9]+(?:-[0-9]+)?$", "", tok)
+                if "://" in tok or PATH_SHAPED.search(tok) or bare in tree.fileset:
                     refs.append((a + 1 + tm.start(), cite(tok, where) or ("other", tok)))
             for m in TP_SPAN.finditer(c):
                 canon = TP_CANON.match(c, m.start())
@@ -895,6 +911,16 @@ def check_document(args, tree, data, conn, report, cited, post):
                 if k == "section":
                     post["sections"].append((where, m.group("sec"), re.findall(r"\(([A-Za-z0-9]+)\)",
                                                                                m.group("clauses"))))
+                    after = text[m.end():]
+                    if re.match(r"[A-Za-z0-9]", after):
+                        report(False, "%s section number %r runs into %r (write §N or §N(X))" % (where, w, after[:1]))
+                    elif re.match(r"[ \t]+\([A-Za-z0-9]+\)", after):
+                        report(False, "%s %r has a clause written apart from its section number (write §N(X))"
+                               % (where, w + after[:after.index(")") + 1]))
+                elif k == "section_word":
+                    post["sections"].append((where, m.group("swn"), []))
+                elif k == "section_sign_bare":
+                    report(False, "%s a section sign must be followed directly by a section number" % where)
                 elif k == "hash":
                     post["hashes"].append((where, "#" + m.group("hn")))
                 elif k == "ipv4":

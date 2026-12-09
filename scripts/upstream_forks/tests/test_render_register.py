@@ -17,7 +17,8 @@ Usage
   python3 scripts/upstream_forks/tests/test_render_register.py
   RENDERER_UNDER_TEST=<path> overrides the module under test (used by the mutation tool).
 Outputs
-  one ok/FAIL line per case, then "SUMMARY: N passed, M failed".
+  one ok/FAIL/skip line per case, then "SUMMARY: N passed, M failed, S skipped" (a skipped case is never
+  counted as passed; review round 5, R5-8).
 Exit
   0 every case passed; 1 at least one failed; 2 setup failed (module or markdown-it-py missing).
 Side-effects
@@ -42,7 +43,7 @@ try:
     spec.loader.exec_module(rr)
 except (OSError, ImportError, SyntaxError, AttributeError) as exc:
     print("setup: cannot load the renderer %s: %s" % (MODULE, exc.__class__.__name__))
-    print("SUMMARY: 0 passed, 1 failed")
+    print("SUMMARY: 0 passed, 1 failed, 0 skipped")
     sys.exit(2)
 try:
     from markdown_it import MarkdownIt
@@ -50,7 +51,8 @@ except ImportError:
     print("setup: markdown-it-py is not importable (the parse oracle needs it)")
     sys.exit(2)
 
-PASS, FAIL = [0], [0]
+PASS, FAIL, SKIP = [0], [0], [0]
+REAL_CASES = 2  # the case() calls of real_case(): skipped together when commit 4b9cd97f is absent
 
 
 def case(name, ok, detail=""):
@@ -268,7 +270,7 @@ def main():
         real_case()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("SUMMARY: %d passed, %d failed" % (PASS[0], FAIL[0]))
+    print("SUMMARY: %d passed, %d failed, %d skipped" % (PASS[0], FAIL[0], SKIP[0]))
     return 0 if FAIL[0] == 0 else 1
 
 
@@ -313,7 +315,8 @@ def cli_cases(tmp):
 def real_case():
     old = subprocess.run(["git", "-C", REPO, "show", "4b9cd97f:" + rr.REGISTER], capture_output=True)
     if old.returncode != 0:
-        print("skip    real round trip: commit 4b9cd97f is not in the object store")
+        print("skip    real round trip (%d cases): commit 4b9cd97f is not in the object store" % REAL_CASES)
+        SKIP[0] += REAL_CASES
         return
     old_rows = table_cells(old.stdout.decode("utf-8"))
     old_rows = [r for r in old_rows if r and r[0].startswith("TP-")]

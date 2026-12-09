@@ -1,0 +1,15 @@
+UTC start: 2026-12-09T10:53:38Z
+tree: 8e09c468414818eb5fbbcf5abedf81e89fa777cc + working tree
+checker sha256: f7edcf6baeaef47556518419f13d381f3e1c152afce6732ea229ed3b6f11ce3e
+suite sha256: fc7824b639c14b1fa9f87fd7a576b3656ea0c852d8b82b2580e7837ad61b4974
+command: python3 -I docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py -j 4 -k spans_are_literals
+scripts/upstream_forks/check_upstream_fork_register.py sha256=f7edcf6baeaef47556518419f13d381f3e1c152afce6732ea229ed3b6f11ce3e
+scripts/upstream_forks/render_register.py sha256=97da9454a7e3ba366b02dfaf8ff9e7b4f06ac592937b307b2dea2541ad39fc48
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py sha256=fc7824b639c14b1fa9f87fd7a576b3656ea0c852d8b82b2580e7837ad61b4974
+scripts/upstream_forks/tests/test_render_register.py sha256=7f100c4e1cd7dfc3052d283f223a2a1c583d1f72888cd14d89e4612b46635a72
+mutant author    spans_are_literals                     CAUGHT        targeted run -k 'G0': SUMMARY: passed 0 failed 1 skipped 0; failing: G0 golden offline is PASS-OFFLINE
+unmutated: suite exit=0 SUMMARY: passed 393 failed 0 skipped 0 | renderer suite exit=0 SUMMARY: 62 passed, 0 failed, 0 skipped
+repository files unchanged by the run: yes
+RESULT: caught 1 of 1 applied; needle-absent 0 (every one ported: yes); stale 0 (control exit 0, renderer control exit 0)
+exit 0
+UTC end: 2026-12-09T11:02:33Z

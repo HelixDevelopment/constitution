@@ -1,0 +1,503 @@
+UTC start: 2026-12-09T10:22:58Z
+tree: 8e09c468414818eb5fbbcf5abedf81e89fa777cc + working tree
+checker sha256: f7edcf6baeaef47556518419f13d381f3e1c152afce6732ea229ed3b6f11ce3e
+suite sha256: fc7824b639c14b1fa9f87fd7a576b3656ea0c852d8b82b2580e7837ad61b4974
+command: python3 -I -B scripts/upstream_forks/check_upstream_fork_register.py --offline --anchor /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/anchor_45550003.md
+INPUT   db=docs/workable_items.db anchor=<abs>/anchor_45550003.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL sums-right     got=True want=True ok
+CONTROL sums-wrong     got=True want=True ok
+CONTROL anchor         ok
+TOOL    sha256sum sha256sum (uutils coreutils) 0.10.0 (<abs>/sha256sum)
+ok      source licence docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      source licence docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+ok      source patch-probe-a docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      source patch-probe-b docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+ok      metadata keys are the closed ordered list, each once
+ok      block register-table equals its rendering (6972 bytes)
+ok      block bindings equals its rendering (1197 bytes)
+ok      block tp05-patches equals its rendering (955 bytes)
+ok      block id-mapping equals its rendering (392 bytes)
+ok      line 9: range TP-01..TP-09 names existing ids only
+ok      line 9: range CON-2002..CON-2010 names existing ids only
+ok      line 9: TP token 'TP-01.' is a register row
+ok      line 9: TP token 'TP-09)' is a register row
+ok      line 9: TP token 'TP-05 ' is a register row
+ok      line 11: input scripts/upstream_forks/check_upstream_fork_register.py is tracked
+ok      line 11: input Constitution.md is tracked
+ok      line 12: input docs/dependencies/upstream_forks.tsv is tracked
+ok      line 12: directory docs/third_party/ is tracked
+ok      line 12: input docs/third_party/candidates.tsv is tracked
+ok      line 12: input docs/third_party/external_names.tsv is tracked
+ok      line 12: input docs/third_party/id_mapping.tsv is tracked
+ok      line 12: input docs/third_party/codegraph_patches.tsv is tracked
+ok      line 12: input docs/third_party/sources.tsv is tracked
+ok      line 12: input scripts/upstream_forks/render_register.py is tracked
+ok      line 13: range CON-2002..CON-2010 names existing ids only
+ok      line 13: range CON-2013..CON-2017 names existing ids only
+ok      line 15: input docs/workable_items.db is tracked
+ok      line 18: TP token 'TP-03 ' is a register row
+ok      line 22: link #1-candidate-register-tp-01tp-09 names a heading
+ok      line 22: range TP-01..TP-09 names existing ids only
+ok      line 22: TP token 'TP-01.' is a register row
+ok      line 22: TP token 'TP-09]' is a register row
+ok      line 23: link #2-upstream-verification-tp-01-and-tp-02-pi-multi-account names a heading
+ok      line 23: TP token 'TP-01 ' is a register row
+ok      line 23: TP token 'TP-02 ' is a register row
+ok      line 24: link #3-upstream-verification-tp-03-lumen-ory names a heading
+ok      line 24: TP token 'TP-03 ' is a register row
+ok      line 25: link #4-tp-05-codegraph-per-patch-status-mainstream-check-prior-contribution names a heading
+ok      line 25: TP token 'TP-05 ' is a register row
+ok      line 26: link #5-recommendation names a heading
+ok      line 27: link #6-honest-gaps-unknown-and-unconfirmed names a heading
+ok      line 28: link #7-how-this-register-is-checked names a heading
+ok      line 29: link #8-item-id-mapping-round-3 names a heading
+ok      line 31: range TP-01..TP-09 names existing ids only
+ok      line 31: TP token 'TP-01.' is a register row
+ok      line 31: TP token 'TP-09' is a register row
+ok      line 33: link ../qa/third_party_register_2026_12_07/README.md resolves to docs/qa/third_party_register_2026_12_07/README.md
+ok      line 33: input docs/workable_items.db is tracked
+ok      line 33: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      line 33: citation docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      line 33: directory docs/qa/third_party_register_2026_12_07/ is tracked
+ok      line 33: input docs/third_party/candidates.tsv is tracked
+ok      line 33: input docs/dependencies/upstream_forks.tsv is tracked
+ok      line 33: input scripts/upstream_forks/render_register.py is tracked
+ok      line 38: github.com/Sarrius/pi-multi-account is a known repository
+ok      line 38: URL https://api.kimi.com/coding is a declared url
+ok      line 38: index.ts:3102 is a declared upstream-path
+ok      line 38: process.env is a declared code-term
+ok      line 38: URL https://api.kimi.com is a declared url
+ok      line 38: URL https://api.kimi.ai is a declared url
+ok      line 38: citation docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      line 38: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 38: citation docs/findings/kimi-quota-exhausted-not-region.md:22-29
+ok      line 38: TP token 'TP-01 ' is a register row
+ok      line 39: github.com/Sarrius/pi-multi-account is a known repository
+ok      line 39: tok:${hash12(entry.access)} is a declared code-term
+ok      line 39: index.ts:2432 is a declared upstream-path
+ok      line 39: citation docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      line 39: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 39: citation docs/findings/msub-identity-defect.md
+ok      line 39: citation docs/findings/anthropic-identity-impossible.md
+ok      line 39: detached :2459 refers to upstream index.ts (line not checked)
+ok      line 39: TP token 'TP-02 ' is a register row
+ok      line 40: github.com/ory/lumen is a known repository
+ok      line 40: citation docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt
+ok      line 40: citation docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt
+ok      line 40: citation docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh
+ok      line 40: citation docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      line 40: citation docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 40: citation docs/jev/troubleshooting.md:198-213
+ok      line 40: TP token 'TP-03 ' is a register row
+ok      line 41: github.com/jnsahaj/lumen is a known repository
+ok      line 41: github.com/jnsahaj/lumen is a known repository
+ok      line 41: github.com/ory/lumen is a known repository
+ok      line 41: citation docs/jev/troubleshooting.md:151-180
+ok      line 41: citation docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      line 41: TP token 'TP-04 ' is a register row
+ok      line 42: github.com/colbymchenry/codegraph is a known repository
+ok      line 42: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      line 42: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+ok      line 42: citation docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 42: citation docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+ok      line 42: citation scripts/codegraph/runner_patches/datafrag1.py
+ok      line 42: citation scripts/codegraph/runner_patches/fkidx1.py
+ok      line 42: citation scripts/codegraph/runner_patches/lockfix1.py
+ok      line 42: citation scripts/codegraph/runner_patches/mcpro1.py
+ok      line 42: citation scripts/codegraph/runner_patches/resolve1.py
+ok      line 42: citation scripts/codegraph/runner_patches/resolve2.py
+ok      line 42: TP token 'TP-05 ' is a register row
+ok      line 43: github.com/anomalyco/opencode is a known repository
+ok      line 43: URL https://docs.mcp.cloudflare.com/sse is a declared url
+ok      line 43: citation docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt
+ok      line 43: citation docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt
+ok      line 43: citation docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt
+ok      line 43: citation docs/qa/third_party_register_2026_12_07/opencode_upstream.txt
+ok      line 43: TP token 'TP-06 ' is a register row
+ok      line 44: @earendil-works/pi-coding-agent is a declared npm-package
+ok      line 44: github.com/earendil-works/pi is a known repository
+ok      line 44: @pi-plugins/no-spinner is a declared npm-package
+ok      line 44: citation scripts/agent_extensions/pi_required_packages.tsv:103
+ok      line 44: citation docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      line 44: TP token 'TP-07 ' is a register row
+ok      line 45: github.com/earendil-works/pi is a known repository
+ok      line 45: citation docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+ok      line 45: TP token 'TP-08 ' is a register row
+ok      line 46: github.com/MoonshotAI/kimi-code is a known repository
+ok      line 46: config.toml is a declared upstream-path
+ok      line 46: URL https://api.kimi.ai is a declared url
+ok      line 46: github.com/MoonshotAI/kimi-code is a known repository
+ok      line 46: github.com/MoonshotAI/kimi-cli is a known repository
+ok      line 46: citation docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+ok      line 46: citation docs/findings/kimi-quota-exhausted-not-region.md
+ok      line 46: TP token 'TP-09 ' is a register row
+ok      line 48: input docs/dependencies/upstream_forks.tsv is tracked
+ok      line 54: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 54: TP token 'TP-01 ' in a code span is a register row
+ok      line 54: TP token 'TP-01:' is a register row
+ok      line 55: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 55: TP token 'TP-02 ' in a code span is a register row
+ok      line 55: TP token 'TP-02:' is a register row
+ok      line 56: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 56: TP token 'TP-03 ' in a code span is a register row
+ok      line 56: TP token 'TP-03:' is a register row
+ok      line 57: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 57: TP token 'TP-04 ' in a code span is a register row
+ok      line 57: TP token 'TP-04:' is a register row
+ok      line 58: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 58: TP token 'TP-05 ' in a code span is a register row
+ok      line 58: TP token 'TP-05:' is a register row
+ok      line 59: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 59: TP token 'TP-06 ' in a code span is a register row
+ok      line 59: TP token 'TP-06:' is a register row
+ok      line 60: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 60: TP token 'TP-07 ' in a code span is a register row
+ok      line 60: TP token 'TP-07:' is a register row
+ok      line 61: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 61: TP token 'TP-08 ' in a code span is a register row
+ok      line 61: TP token 'TP-08:' is a register row
+ok      line 62: input docs/third_party/upstream_fork_register.md is tracked
+ok      line 62: TP token 'TP-09 ' in a code span is a register row
+ok      line 62: TP token 'TP-09:' is a register row
+ok      line 65: models.json is a declared upstream-path
+ok      line 65: github.com/nexu-io/open-design is a known repository
+ok      line 65: github.com/WangX0111/superspec is a known repository
+ok      line 65: github.com/ArcBlock/agent-skills is a known repository
+ok      line 67: TP token 'TP-01 ' is a register row
+ok      line 67: TP token 'TP-02 ' is a register row
+ok      line 69: citation docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      line 69: index.ts is a declared upstream-path
+ok      line 69: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      line 71: index.ts:1097 is a declared upstream-path
+ok      line 73: index.ts:3102 is a declared upstream-path
+ok      line 73: process.env is a declared code-term
+ok      line 73: detached :3120 refers to upstream index.ts (line not checked)
+ok      line 73: detached :4160 refers to upstream index.ts (line not checked)
+ok      line 73: TP token 'TP-01:' is a register row
+ok      line 74: tok:${hash12(entry.access)} is a declared code-term
+ok      line 74: index.ts:2432 is a declared upstream-path
+ok      line 74: detached :2459 refers to upstream index.ts (line not checked)
+ok      line 74: TP token 'TP-02:' is a register row
+ok      line 75: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 76: CONTRIBUTING.md is a declared upstream-path
+ok      line 78: TP token 'TP-03 ' is a register row
+ok      line 80: citation docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 80: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      line 84: citation docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      line 84: cmd/stdio.go is a declared upstream-path
+ok      line 84: server.Run is a declared code-term
+ok      line 84: cmd/stdio.go:1561 is a declared upstream-path
+ok      line 84: os.Exit is a declared code-term
+ok      line 84: cmd/root.go:31-33 is a declared upstream-path
+ok      line 84: go.mod is a declared upstream-path
+ok      line 84: cmd/stdio.go is a declared upstream-path
+ok      line 87: .github is a declared upstream-path
+ok      line 87: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 89: TP token 'TP-05 ' is a register row
+ok      line 91: citation docs/qa/third_party_register_2026_12_07/tools/probe_patches.py
+ok      line 91: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      line 91: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+ok      line 91: input docs/third_party/codegraph_patches.tsv is tracked
+ok      line 100: object_members.owner is a declared code-term
+ok      line 104: citation docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 106: citation docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt:43
+ok      line 106: citation docs/qa/third_party_register_2026_12_07/fork_codegraph.json
+ok      line 106: citation docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+ok      line 114: citation docs/jev/troubleshooting.md
+ok      line 114: TP token 'TP-03 ' is a register row
+ok      line 115: TP token 'TP-05 ' is a register row
+ok      line 116: TP token 'TP-01 ' is a register row
+ok      line 116: TP token 'TP-02 ' is a register row
+ok      line 116: TP token 'TP-04,' is a register row
+ok      line 116: TP token 'TP-06,' is a register row
+ok      line 116: TP token 'TP-08 ' is a register row
+ok      line 116: TP token 'TP-09 ' is a register row
+ok      line 116: TP token 'TP-07 ' is a register row
+ok      line 122: TP token 'TP-06:' is a register row
+ok      line 123: TP token 'TP-07:' is a register row
+ok      line 129: input scripts/upstream_forks/check_upstream_fork_register.py is tracked
+ok      line 129: input docs/dependencies/upstream_forks.tsv is tracked
+ok      line 135: input docs/third_party/external_names.tsv is tracked
+ok      line 137: input docs/third_party/upstream_fork_register.sha256 is tracked
+ok      line 138: input docs/third_party/tp_mentions.tsv is tracked
+ok      line 142: link ../scripts/check_upstream_fork_register.md resolves to docs/scripts/check_upstream_fork_register.md
+ok      line 146: link ../qa/third_party_register_2026_12_07/README.md resolves to docs/qa/third_party_register_2026_12_07/README.md
+ok      line 146: range CON-679..CON-694 names existing ids only
+ok      line 146: range CON-2002..CON-2017 names existing ids only
+ok      external name .github is used
+ok      external name @earendil-works/pi-coding-agent is used
+ok      external name @pi-plugins/no-spinner is used
+ok      external name CONTRIBUTING.md is used
+ok      external name cmd/root.go is used
+ok      external name cmd/stdio.go is used
+ok      external name config.toml is used
+ok      external name github.com/ArcBlock/agent-skills is used
+ok      external name github.com/MoonshotAI/kimi-cli is used
+ok      external name github.com/WangX0111/superspec is used
+ok      external name github.com/nexu-io/open-design is used
+ok      external name go.mod is used
+ok      external name https://api.kimi.ai is used
+ok      external name https://api.kimi.com is used
+ok      external name https://api.kimi.com/coding is used
+ok      external name https://docs.mcp.cloudflare.com/sse is used
+ok      external name index.ts is used
+ok      external name models.json is used
+ok      external name object_members.owner is used
+ok      external name os.Exit is used
+ok      external name process.env is used
+ok      external name server.Run is used
+ok      external name tok:${hash12(entry.access)} is used
+ok      docs/third_party/tp_mentions.tsv is tracked
+ok      tp mentions: item CON-2012 is listed with a reason
+ok      item CON-2002 description holds its binding line exactly once
+ok      item CON-2002 description line 5: 'TP-01 ' names its own row
+ok      item CON-2002 description line 16: 'TP-01 ' names its own row
+ok      item CON-2003 description holds its binding line exactly once
+ok      item CON-2003 description line 1: 'TP-02 ' names its own row
+ok      item CON-2003 description line 6: 'TP-02 ' names its own row
+ok      item CON-2004 description holds its binding line exactly once
+ok      item CON-2004 description line 1: 'TP-03 ' names its own row
+ok      item CON-2004 description line 6: 'TP-03 ' names its own row
+ok      item CON-2005 description holds its binding line exactly once
+ok      item CON-2005 description line 5: 'TP-04 ' names its own row
+ok      item CON-2005 description line 16: 'TP-04 ' names its own row
+ok      item CON-2006 description holds its binding line exactly once
+ok      item CON-2006 description line 5: 'TP-05 ' names its own row
+ok      item CON-2006 description line 16: 'TP-05 ' names its own row
+ok      item CON-2007 description holds its binding line exactly once
+ok      item CON-2007 description line 1: 'TP-06 ' names its own row
+ok      item CON-2007 description line 8: 'TP-06 ' names its own row
+ok      item CON-2008 description holds its binding line exactly once
+ok      item CON-2008 description line 1: 'TP-07 ' names its own row
+ok      item CON-2008 description line 6: 'TP-07 ' names its own row
+ok      item CON-2009 description holds its binding line exactly once
+ok      item CON-2009 description line 1: 'TP-08 ' names its own row
+ok      item CON-2009 description line 6: 'TP-08 ' names its own row
+ok      item CON-2010 description holds its binding line exactly once
+ok      item CON-2010 description line 5: 'TP-09 ' names its own row
+ok      item CON-2010 description line 16: 'TP-09 ' names its own row
+ok      item CON-2012 (tp_mentions.tsv) line 5: 'TP-01.' names an existing row
+ok      item CON-2012 (tp_mentions.tsv) line 5: 'TP-09,' names an existing row
+ok      item CON-2012 (tp_mentions.tsv) line 8: 'TP-03)' names an existing row
+ok      TSV field line for dependency is unique
+ok      TSV field line for pin_mechanism is unique
+ok      TSV field line for upstream_url is unique
+ok      TSV field line for upstream_base_commit is unique
+ok      TSV field line for contribution_channel is unique
+ok      TSV field line for contribution_base_commit is unique
+ok      TSV field line for fork_url is unique
+ok      TSV field line for pinned_fork_commit is unique
+ok      TSV field line for fix_commits is unique
+ok      TSV field line for item_id is unique
+ok      TSV field line for upstream_ref is unique
+ok      TSV field line for lifecycle_state is unique
+ok      TSV field line for contribution_state is unique
+ok      TSV field line for contribution_state_readback_at is unique
+ok      TSV field line for expiry is unique
+ok      TSV field line for return_trigger is unique
+ok      TSV field line for return_basis is unique
+ok      TSV field line for evidence_path is unique
+ok      TSV field line for evidence_sha256 is unique
+ok      TSV header columns are unique
+ok      TSV column dependency has a field line
+ok      TSV column pin_mechanism has a field line
+ok      TSV column upstream_url has a field line
+ok      TSV column upstream_base_commit has a field line
+ok      TSV column contribution_channel has a field line
+ok      TSV column contribution_base_commit has a field line
+ok      TSV column fork_url has a field line
+ok      TSV column pinned_fork_commit has a field line
+ok      TSV column fix_commits has a field line
+ok      TSV column item_id has a field line
+ok      TSV column upstream_ref has a field line
+ok      TSV column lifecycle_state has a field line
+ok      TSV column contribution_state has a field line
+ok      TSV column contribution_state_readback_at has a field line
+ok      TSV column expiry has a field line
+ok      TSV column return_trigger has a field line
+ok      TSV column return_basis has a field line
+ok      TSV column evidence_path has a field line
+ok      TSV column evidence_sha256 has a field line
+ok      TSV field line dependency names a header column
+ok      TSV field line pin_mechanism names a header column
+ok      TSV field line upstream_url names a header column
+ok      TSV field line upstream_base_commit names a header column
+ok      TSV field line contribution_channel names a header column
+ok      TSV field line contribution_base_commit names a header column
+ok      TSV field line fork_url names a header column
+ok      TSV field line pinned_fork_commit names a header column
+ok      TSV field line fix_commits names a header column
+ok      TSV field line item_id names a header column
+ok      TSV field line upstream_ref names a header column
+ok      TSV field line lifecycle_state names a header column
+ok      TSV field line contribution_state names a header column
+ok      TSV field line contribution_state_readback_at names a header column
+ok      TSV field line expiry names a header column
+ok      TSV field line return_trigger names a header column
+ok      TSV field line return_basis names a header column
+ok      TSV field line evidence_path names a header column
+ok      TSV field line evidence_sha256 names a header column
+ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+ok      TSV column contribution_base_commit maps to clause (F) phrase 'contribution base commit'
+ok      TSV column upstream_base_commit maps to clause (F) phrase 'upstream base commit'
+ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+ok      TSV column pinned_fork_commit maps to clause (F) phrase 'pinned fork commit'
+ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+ok      TSV column pin_mechanism maps to clause (F) phrase 'pin mechanism'
+ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+ok      TSV column fix_commits maps to clause (F) phrase 'fix commits'
+ok      TSV column fork_url maps to clause (F) phrase 'fork URL'
+ok      TSV column expiry maps to clause (F) phrase 'expiry'
+ok      every clause (F) row field is mapped (unmapped words: none)
+ok      external name .github (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      external name @earendil-works/pi-coding-agent (npm-package) is quoted in docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      external name @pi-plugins/no-spinner (npm-package) is quoted in docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      external name CONTRIBUTING.md (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      external name cmd/root.go (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      external name cmd/stdio.go (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      external name config.toml (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+ok      external name go.mod (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      external name https://api.kimi.ai (url) is quoted in docs/findings/kimi-quota-exhausted-not-region.md
+ok      external name https://api.kimi.com (url) is quoted in docs/findings/kimi-quota-exhausted-not-region.md
+ok      external name https://api.kimi.com/coding (url) is quoted in docs/findings/kimi-quota-exhausted-not-region.md
+ok      external name https://docs.mcp.cloudflare.com/sse (url) is quoted in docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt
+ok      external name index.ts (upstream-path) is quoted in docs/findings/kimi-quota-exhausted-not-region.md
+ok      external name models.json (upstream-path) is quoted in docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+ok      external name object_members.owner (code-term) is quoted in docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+ok      external name os.Exit (code-term) is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      external name process.env (code-term) is quoted in docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      external name server.Run (code-term) is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      external name tok:${hash12(entry.access)} (code-term) is quoted in docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      line 42: #1568 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 42: #1567 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 75: #123 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #122 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #124 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #68 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #91 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #128 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #69 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #83 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 75: #111 is quoted in docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 85: #136 is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 85: #125 is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 86: #189 is quoted in docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 104: #3056 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #2979 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #2983 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #3374 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #1242 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #900 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 104: #3598 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 106: #1567 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 106: #1568 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 106: #1750 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 106: #1567 is quoted in docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 10: section 11.4.302 names a heading of the anchor file
+ok      line 10: section 11.4.302 clause (B) occurs in that section of the anchor file
+ok      line 10: section 11.4.294 names a heading of the anchor file
+ok      line 10: section 11.4.270 names a heading of the anchor file
+ok      line 12: section 11.4.35 names a heading of the anchor file
+ok      line 33: section 11.4.294 names a heading of the anchor file
+ok      line 33: section 11.4.292 names a heading of the anchor file
+ok      line 33: section 11.4.292 clause (B) occurs in that section of the anchor file
+ok      line 33: section 11.4.305 clause (F) occurs in that section of the anchor file
+ok      line 39: section 11.4.292 names a heading of the anchor file
+ok      line 44: section 11.4.304 names a heading of the anchor file
+ok      line 71: section 11.4.270 names a heading of the anchor file
+ok      line 82: section 11.4.270 names a heading of the anchor file
+ok      line 86: section 11.4.305 clause (E) occurs in that section of the anchor file
+ok      line 94: section 11.4.305 clause (A) occurs in that section of the anchor file
+ok      line 94: section 11.4.305 clause (2) occurs in that section of the anchor file
+ok      line 104: section 11.4.305 clause (A) occurs in that section of the anchor file
+ok      line 104: section 11.4.305 clause (3) occurs in that section of the anchor file
+ok      line 106: section 11.4.66 names a heading of the anchor file
+ok      line 112: section 11.4.35 names a heading of the anchor file
+ok      line 114: section 11.4.305 clause (B) occurs in that section of the anchor file
+ok      line 114: section 11.4.305 clause (2) occurs in that section of the anchor file
+ok      line 139: section 11.4.305 clause (F) occurs in that section of the anchor file
+ok      docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 0)
+ok      docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph.json is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/npm_package_meta.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/opencode_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+ok      docs/findings/anthropic-identity-impossible.md sha256 matches the citation manifest
+ok      docs/findings/kimi-quota-exhausted-not-region.md sha256 matches the citation manifest
+ok      docs/findings/kimi-quota-exhausted-not-region.md:22-29 sha256 matches the citation manifest
+ok      docs/findings/msub-identity-defect.md sha256 matches the citation manifest
+ok      docs/jev/troubleshooting.md sha256 matches the citation manifest
+ok      docs/jev/troubleshooting.md:151-180 sha256 matches the citation manifest
+ok      docs/jev/troubleshooting.md:198-213 sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt:43 sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph.json sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/npm_package_meta.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/opencode_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+skip    github.com/ArcBlock/agent-skills (offline)
+skip    github.com/MoonshotAI/kimi-cli (offline)
+skip    github.com/MoonshotAI/kimi-code (offline)
+skip    github.com/Sarrius/pi-multi-account (offline)
+skip    github.com/WangX0111/superspec (offline)
+skip    github.com/anomalyco/opencode (offline)
+skip    github.com/colbymchenry/codegraph (offline)
+skip    github.com/earendil-works/pi (offline)
+skip    github.com/jnsahaj/lumen (offline)
+skip    github.com/nexu-io/open-design (offline)
+skip    github.com/ory/lumen (offline)
+VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+exit 3
+UTC end: 2026-12-09T10:22:59Z
