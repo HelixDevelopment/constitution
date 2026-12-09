@@ -231,6 +231,24 @@ class Round3Tests(LMCase):
         rec = self.doc()["records"][0]
         self.assertEqual((rec["verdict"], rec["n"]), ("PASS", 3))
 
+    def test_curl_changed_during_probe_is_never_pass(self):  # R5/RV07: P5 for the matrix's executed curl
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
+        r = self.run_lm(FAKE_TOUCH_SELF="1")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        rec = self.doc()["records"][0]
+        self.assertTrue(all(i.get("curl_changed") for i in rec["iterations"]), rec)
+        self.assertFalse(rec["identity_ok"])
+        self.assertEqual((rec["verdict"], rec["n"]), ("PROVISIONAL", 3))
+
+    def test_number_equal_to_a_credential_value_survives_in_matrix_json(self):  # R5/Q3 (round-4 incident shape)
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
+        r = self.run_lm(FAKE_IN_TOK_COUNT="123456", FAKE_AUTH_NUMBER="123456", FAKE_SESSION_TEXT=TOKEN[:12])
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        doc = self.doc()
+        it = doc["records"][0]["iterations"][0]
+        self.assertEqual(it["usage"]["input_tokens"], 123456, it)  # a number is never rewritten
+        self.assertNotIn(TOKEN, json.dumps(doc))
+
     def test_two_iterations_are_provisional(self):  # N10: PASS needs N >= 3
         self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 2})
         r = self.run_lm()

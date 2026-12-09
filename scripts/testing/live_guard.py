@@ -62,6 +62,7 @@ import pwd
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import threading
 import time
@@ -92,6 +93,18 @@ ANCHOR_GENESIS = "live-anchor-genesis:v1"
 ANCHOR_STRENGTH = "policy"  # P6: same-uid append-only file; no mechanism prevents a rewrite (§11.4.268(C))
 # P1: an executable whose basename matches this runs a SCRIPT; the script, not only the interpreter, is pinned
 INTERPRETER_RX = re.compile(r"^(node|nodejs|python[0-9.]*|bash|sh|dash|zsh|perl|ruby|deno|bun)$")
+# R5 (class-wide, fail closed): the ONLY interpreter options skipped while looking for the script. Each takes no
+# argument and cannot change WHICH file runs. Any other option before the script (it may take an argument that
+# is a file, preload a module, or change the program) makes the script unidentifiable: the holder is refused.
+SAFE_INTERPRETER_FLAGS = frozenset({"-I", "-B", "-s", "-S", "-u", "-q", "-O", "-OO", "--no-warnings",
+                                    "--no-deprecation", "--enable-source-maps"})
+# Operator decision (option A, round 5): PASS only when the process holding the provider socket is the agent's
+# OWN pinned binary. An interpreter-held agent (pi runs under node) is capped at PROVISIONAL until a release-tree
+# manifest pin exists (owed): an attested interpreter running a pinned entry script does not prove the modules it
+# loads.
+NATIVE_HOLDER_REASON = ("executed-program identity: the socket holder is not the agent's own pinned binary "
+                        "(interpreter-held agents are capped at PROVISIONAL until a release-tree manifest pin "
+                        "exists; operator decision option A)")
 # N1/N5: the ONLY LH_/LM_/LIVE_ variables a LIVE run honours. Every other one (binary overrides, config/home
 # overrides, fake clocks, the hermetic window config) is a refusal in live mode, checked FIRST by both tools.
 LIVE_ALLOWED = frozenset({"LH_CALL_TIMEOUT", "LH_CLAUDE_ALIAS", "LH_CLAUDE_ALIAS_SCOPE", "LH_MODEL_PI",
@@ -350,6 +363,9 @@ class WindowConfig:
                     raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x}")
                 if a != "claude" and (x.startswith("ANTHROPIC_") or x.startswith("CLAUDE")):
                     raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x} (Claude route)")
+                if not _CRED_NAME.search(x):  # R5: an allowlist of CREDENTIAL names, never a general env pass-through
+                    raise GuardRefused(f"window config: child_credential_env.{a} entry {x} is not a credential-"
+                                       "shaped name (KEY/TOKEN/SECRET/PASSWORD/CREDENTIAL/AUTH/...)")
             self.child_credential_env[a] = list(names)
         ad = d.get("anchor_dir")
         if hermetic:
@@ -491,7 +507,12 @@ def read_chain(path, genesis_prev: str, what: str) -> tuple[list, list]:
     p = pathlib.Path(path)
     if not p.exists():
         return [], []
-    raw = p.read_text()
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except UnicodeError as e:
+        raise GuardRefused(f"{what}: not valid UTF-8 ({type(e).__name__}): tampered or corrupt (BLIND)") from e
+    except OSError as e:
+        raise GuardRefused(f"{what}: unreadable ({type(e).__name__}) (BLIND)") from e
     if raw and not raw.endswith("\n"):
         raise GuardRefused(f"{what}: last line is incomplete (torn write or tamper)")
     lines = raw.splitlines()
@@ -1016,26 +1037,37 @@ def endpoint_ip(remote: str) -> str:
     return str(ip)
 
 
-def holder_script(e):
-    """P1: for a holder whose executable is an interpreter, the script it runs: the first argument after the
-    interpreter that is not an option, resolved against the holder's cwd. None when it cannot be identified
-    (no cmdline, an inline program such as `-c`/`-e`/`-m`/`--eval`, or no file argument)."""
+def holder_script_detail(e) -> tuple:
+    """P1 / R5: for a holder whose executable is an interpreter, the script it runs: the first argument after the
+    interpreter that is not an option, resolved against the holder's cwd. -> (script or None, why). None when it
+    cannot be identified: no cmdline, an inline program (`-c`/`-e`/`-m`/`--eval`/`-p`/`--print`/`-E`), an option
+    that is not a known no-argument flag (fail closed), or no file argument."""
     argv = e.get("cmdline") or []
     for x in argv[1:]:
         if x in ("-c", "-e", "-m", "--eval", "-p", "--print", "-E"):
-            return None
-        if x.startswith("-"):
+            return None, f"runs an inline program ({x})"
+        if x == "--":
             continue
+        if x.startswith("-"):
+            if x in SAFE_INTERPRETER_FLAGS:
+                continue
+            return None, f"has the unrecognised interpreter option {x} before its script (fail closed)"
         base = e.get("cwd") or "/"
-        return os.path.realpath(os.path.join(base, x))
-    return None
+        return os.path.realpath(os.path.join(base, x)), "script identified"
+    return None, "has no script argument" if argv else "has no readable command line"
 
 
-def attest_holder(e, attested: dict, scripts=None) -> tuple[bool, str]:
+def holder_script(e):
+    return holder_script_detail(e)[0]
+
+
+def attest_holder(e, attested: dict, scripts=None, native=None) -> tuple[bool, str]:
     """N1: the process that HELD the provider socket must be an attested executable: its exe realpath is a key of
-    `attested` and the file's sha256 (read now) equals the pinned value. P1: when that executable is an
-    interpreter, the SCRIPT it runs must be a key of `scripts` with a matching sha256 too (an attested node running
-    an unpinned cli.js is not attested). -> (ok, why)."""
+    `attested` and the file's sha256 (read now) equals the pinned value. When that executable is the agent's OWN
+    pinned binary (a key of `native`) it is attested as such. P1: when it is an interpreter, the SCRIPT it runs must
+    be a key of `scripts` with a matching sha256 too (an attested node running an unpinned cli.js is not attested).
+    R5 (fail closed): an attested executable that is neither the agent's pinned binary nor a recognised interpreter
+    is refused (an unknown runtime may run anything). -> (ok, why)."""
     exe = e.get("exe")
     if not exe:
         return False, f"holder of {e.get('remote')} not readable"
@@ -1048,11 +1080,16 @@ def attest_holder(e, attested: dict, scripts=None) -> tuple[bool, str]:
         return False, f"socket holder {real} unreadable"
     if got != attested[real]:
         return False, f"socket holder {real} sha256 {got[:12]} differs from the pinned {attested[real][:12]}"
+    if native and real in native:
+        if native[real] != got:
+            return False, f"socket holder {real} sha256 {got[:12]} differs from the agent pin {native[real][:12]}"
+        return True, f"socket holder {real} attested: the agent's own pinned binary"
     if not INTERPRETER_RX.match(os.path.basename(real)):
-        return True, f"socket holder {real} attested"
-    script = holder_script(e)
+        return False, (f"socket holder {real} is attested but is neither the agent's pinned binary nor a recognised "
+                       "interpreter (fail closed)")
+    script, swhy = holder_script_detail(e)
     if script is None:
-        return False, f"socket holder {real} is an interpreter running no identifiable script file"
+        return False, f"socket holder {real} is an interpreter that {swhy}: no identifiable script file"
     if not scripts or script not in scripts:
         return False, f"socket holder {real} runs {script}, which is not a pinned script"
     try:
@@ -1064,8 +1101,26 @@ def attest_holder(e, attested: dict, scripts=None) -> tuple[bool, str]:
     return True, f"socket holder {real} attested, running pinned script {script}"
 
 
+def native_holder(endpoints, expected_ips: set, native) -> tuple[bool, str]:
+    """Option A (round 5): True only when an endpoint inside the declared provider set is held by the agent's OWN
+    pinned binary (exe realpath a key of `native`, sha256 read now equal to the pin). A registered loopback proxy, an
+    interpreter running a pinned script, or no pin at all is never native."""
+    for e in endpoints:
+        if endpoint_ip(e["remote"]) not in expected_ips or not e.get("exe") or not native:
+            continue
+        real = os.path.realpath(e["exe"])
+        if real not in native:
+            continue
+        try:
+            if sha256_file(real) == native[real]:
+                return True, f"socket holder {real} is the agent's own pinned binary"
+        except OSError:
+            continue
+    return False, NATIVE_HOLDER_REASON
+
+
 def identity_match(endpoints, expected_ips: set, registered_proxies: set, attested=None,
-                   scripts=None) -> tuple[bool, str]:
+                   scripts=None, native=None) -> tuple[bool, str]:
     """True when at least one observed endpoint is a declared provider IP held by an attested executable, or a
     loopback endpoint whose listener executable hash is a registered real proxy (§11.4.289(D)). attested=None
     (no attestation possible) never yields True for a provider address."""
@@ -1076,7 +1131,7 @@ def identity_match(endpoints, expected_ips: set, registered_proxies: set, attest
             if attested is None:
                 why_last = f"endpoint {e['remote']} is a provider address but no executable is attested"
                 continue
-            ok, why = attest_holder(e, attested, scripts)
+            ok, why = attest_holder(e, attested, scripts, native)
             if ok:
                 return True, f"endpoint {e['remote']} is a declared provider address; {why}"
             why_last = why
@@ -1135,12 +1190,31 @@ def register_secret(value):
         _REGISTERED.add(value)
 
 
+def _secret_values(env=None) -> set:
+    """The credential VALUES to remove: env values of credential-named variables, plus registered file secrets."""
+    env = os.environ if env is None else env
+    return {v for k, v in env.items() if _CRED_NAME.search(k) and v and len(v) >= 6} | _REGISTERED
+
+
+def _secret_forms(vals) -> list:
+    """Each secret in every spelling it can take in our evidence: raw, and JSON-escaped with and without
+    ensure_ascii (a quote, backslash or non-ASCII character is escaped by json.dumps, so the raw form is absent
+    from serialised text while the secret is fully recoverable from it). Longest first."""
+    forms = set()
+    for v in vals:
+        forms.add(v)
+        forms.add(json.dumps(v)[1:-1])
+        forms.add(json.dumps(v, ensure_ascii=False)[1:-1])
+    return sorted(forms, key=len, reverse=True)
+
+
 def redact(text: str, env=None) -> str:
+    """Redacts FREE TEXT (logs, stderr, a TSV cell). Structured data goes through redact_obj / dumps_redacted and
+    NEVER through this function after serialisation: a substitution in serialised text can hit a number, a key,
+    a boolean or a list (R5/Q3: the round-4 FAKE_IN_TOKENS=2000000000 defect rewrote a number in matrix.json)."""
     if not text:
         return text
-    env = os.environ if env is None else env
-    vals = {v for k, v in env.items() if _CRED_NAME.search(k) and v and len(v) >= 6} | _REGISTERED
-    for v in sorted(vals, key=len, reverse=True):
+    for v in _secret_forms(_secret_values(env)):
         text = text.replace(v, "<REDACTED:value>")
     for rx in _SHAPES:
         if rx.groups >= 2:
@@ -1150,14 +1224,88 @@ def redact(text: str, env=None) -> str:
     return text
 
 
+def redact_obj(obj, env=None):
+    """R5/Q3 structure-aware redaction: only str leaves are redacted; numbers, booleans, None and the shape of the
+    document are never touched. A dict KEY that contains a secret is a refusal, not a rewrite (rewriting keys can
+    merge two keys into one and silently drop data)."""
+    vals = _secret_values(env)
+
+    def walk(o):
+        if isinstance(o, str):
+            return redact(o, env)
+        if isinstance(o, dict):
+            out = {}
+            for k, v in o.items():
+                if isinstance(k, str) and any(x in k for x in vals):
+                    raise GuardRefused("a JSON key contains a credential value; refusing to write the document")
+                out[k] = walk(v)
+            return out
+        if isinstance(o, (list, tuple)):
+            return [walk(x) for x in o]
+        return o
+    return walk(obj)
+
+
+def _string_leaves(o):
+    if isinstance(o, str):
+        yield o
+    elif isinstance(o, dict):
+        for k, v in o.items():
+            yield str(k)
+            yield from _string_leaves(v)
+    elif isinstance(o, list):
+        for x in o:
+            yield from _string_leaves(x)
+
+
+def dumps_redacted(obj, env=None, **kw) -> str:
+    """R5/Q3: redact the OBJECT, serialise it, then prove the result: it parses back to the redacted object, and no
+    secret appears in any DECODED string leaf or key (an escaped secret is still found; a number that merely equals
+    a credential-named value is not a leak). Any failure raises (fail closed, §11.4.252): a document is never
+    written half-safe."""
+    red = redact_obj(obj, env)
+    txt = json.dumps(red, **kw)
+    back = json.loads(txt)
+    if back != json.loads(json.dumps(red)):
+        raise GuardRefused("redacted document does not round-trip")
+    vals = _secret_values(env)
+    if any(v in leaf for leaf in _string_leaves(back) for v in vals):
+        raise GuardRefused("a credential value survived redaction; refusing to write the document")
+    return txt
+
+
+def redact_ndjson(text: str, env=None) -> str:
+    """Agent stdout is often a JSON-per-line stream: a line that parses to an object or list is redacted as a
+    structure (so it still parses afterwards); any other line is redacted as free text."""
+    out = []
+    for line in (text or "").split("\n"):
+        try:
+            obj = json.loads(line) if line.strip() else None
+        except ValueError:
+            obj = None
+        if isinstance(obj, (dict, list)):
+            out.append(dumps_redacted(obj, env))
+        else:
+            out.append(redact(line, env))
+    return "\n".join(out)
+
+
 def redaction_self_check():
-    env = {"X_API_KEY": "needleSecretValue123", "PATH": "/usr/bin"}
+    env = {"X_API_KEY": "needleSecretValue123", "FAKE_IN_TOKENS": "2000000000", "PATH": "/usr/bin"}
     s = ("a needleSecretValue123 b sk-ant-needle00000 c Bearer abc.def+/= d access=QWxhZGRpbjpvcGVu e "
          "answer 42 /usr/bin")
     out = redact(s, env)
     ok = ("needleSecretValue123" not in out and "sk-ant-needle00000" not in out and "abc.def" not in out
           and "QWxhZGRpbjpvcGVu" not in out and "answer 42" in out and "/usr/bin" in out)
-    return ok, {"output": out}
+    # R5/Q3 structured control needles: a number equal to a credential-named value is untouched, a secret in a
+    # string leaf is removed, and the result still parses to the same shape
+    doc = {"tokens": 2000000000, "stderr": "key=needleSecretValue123", "ok": True}
+    try:
+        back = json.loads(dumps_redacted(doc, env))
+        sok = (back["tokens"] == 2000000000 and back["ok"] is True and "needleSecretValue123" not in back["stderr"])
+    except (GuardRefused, KeyError, ValueError):
+        sok = False
+    return ok and sok, {"output": out, "structured_ok": sok}
 
 
 # ---------------------------------------------------------------- paths / files
@@ -1214,8 +1362,9 @@ def assert_trusted_tool(path, root_uid: int = 0) -> str:
     not group- or other-writable, as must its realpath; else refused. `root_uid` exists for tests run inside a user
     namespace, where root shows as the overflow uid; live callers never pass it."""
     for q in {str(path), os.path.realpath(path)}:
-        st = os.stat(q)
-        if st.st_uid != root_uid or st.st_mode & 0o022:
+        st = os.lstat(q)  # R5: the link itself AND its target; a symlink's own mode bits are meaningless (0777)
+        bad_mode = (st.st_mode & 0o022) and not stat.S_ISLNK(st.st_mode)
+        if st.st_uid != root_uid or bad_mode:
             raise GuardRefused(f"system tool {q} is not root-owned or is group/other-writable: refused")
     return str(path)
 
@@ -1234,6 +1383,10 @@ def settle_usage(ledger, prices, call_id: str, model: str, usage) -> dict:
         return out
     except GuardRefused as e:
         out["cost_error"] = str(e)
+    except UnicodeError as e:  # R5/Q2: before ValueError (UnicodeDecodeError is one): a ledger fault, not the usage
+        out["cost_error"] = f"ledger could not be decoded ({type(e).__name__})"
+    except OSError as e:  # R5/Q2: lock, open, write or fsync of the ledger failed
+        out["cost_error"] = f"ledger I/O failed ({type(e).__name__})"
     except (TypeError, ValueError, IndexError) as e:
         out["cost_error"] = f"usage report malformed ({type(e).__name__})"
     out["basis"] = "usage_unparseable_projection_charged"
@@ -1242,6 +1395,8 @@ def settle_usage(ledger, prices, call_id: str, model: str, usage) -> dict:
         out["settled"] = True
     except GuardRefused as e:
         out["cost_error"] += f"; settle failed: {e}"
+    except (OSError, UnicodeError) as e:  # R5/Q2: never raises; the reservation stays charged at its projection
+        out["cost_error"] += f"; settle failed ({type(e).__name__})"
     return out
 
 
@@ -1283,8 +1438,8 @@ def _children_map():
         if not d.name.isdigit():
             continue
         try:
-            stat = (d / "stat").read_text()
-            ppid = int(stat[stat.rindex(")") + 2:].split()[1])
+            pstat = (d / "stat").read_text()
+            ppid = int(pstat[pstat.rindex(")") + 2:].split()[1])
         except (OSError, ValueError, IndexError):
             continue
         kids.setdefault(ppid, []).append(int(d.name))

@@ -272,7 +272,7 @@ def extract(events: list, id_keys: list):
                 else:
                     anon.append(o[uk])
             if isinstance(o.get("error"), (dict, str)):
-                errors.append(json.dumps(o["error"])[:400])
+                errors.append(G.dumps_redacted(o["error"])[:400])  # R5/Q3: redact BEFORE truncating
     answer = results[-1] if results else (texts[-1] if texts else None)
     return {"answer": answer, "models": models, "ids": ids, "usage_tokens": sum_usage(per_msg, anon, totals),
             "usage_records": len(per_msg) + len(anon) + len(totals), "errors": errors, "is_error": is_error}
@@ -412,8 +412,11 @@ class Run:
 
     def write(self, name: str, obj):
         p = self.run_dir / name
-        txt = obj if isinstance(obj, str) else json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n"
-        G.write_private(p, G.redact(txt))
+        if isinstance(obj, str):
+            G.write_private(p, G.redact(obj))
+        else:  # R5/Q3: redact the object, never its serialised text (default=str applied once, before redaction)
+            safe = json.loads(json.dumps(obj, default=str))
+            G.write_private(p, G.dumps_redacted(safe, indent=2, sort_keys=True) + "\n")
         return p
 
     def resolve_bin(self, name, spec):
@@ -458,16 +461,19 @@ class Run:
         return real
 
     def attested(self, name):
-        """-> (executables, scripts) allowed to HOLD the provider socket: the declared attested interpreters (e.g.
-        node for pi) and the declared attested scripts, plus the pinned binary itself (as an executable AND, for a
-        script run through its shebang, as the script). An unpinned binary is never attested (P1)."""
+        """-> (executables, scripts, native) allowed to HOLD the provider socket: the declared attested interpreters
+        (e.g. node for pi) and the declared attested scripts, plus the pinned binary itself (as an executable AND,
+        for a script run through its shebang, as the script). `native` is the pinned binary alone: option A, only a
+        socket held by it can PASS. An unpinned binary is never attested (P1)."""
         pin = self.pins.get(name) or {}
         att = dict(self.cfg.binaries[name]["attested"])
         scr = dict(self.cfg.binaries[name]["attested_scripts"])
+        native = {}
         if pin.get("pin_status") == "MATCH":
             att[pin["realpath"]] = pin["sha256"]
             scr[pin["realpath"]] = pin["sha256"]
-        return att, scr
+            native[pin["realpath"]] = pin["sha256"]
+        return att, scr, native
 
     def help_tokens(self, b, spec):
         argv = [x.replace("{bin}", b) for x in spec["help_argv"]]
@@ -598,7 +604,7 @@ class Run:
                     if ev.get("role") == "assistant":
                         ident["answer"] = _text_of(ev.get("content"))
         rec["identity"] = ident
-        G.write_private(self.run_dir / f"{name}_call_{i}.stdout.txt", G.redact(out or ""))
+        G.write_private(self.run_dir / f"{name}_call_{i}.stdout.txt", G.redact_ndjson(out or ""))
         G.write_private(self.run_dir / f"{name}_call_{i}.stderr.txt", G.redact(err or ""))
         rec["stderr_excerpt"] = G.redact(err or "")[-600:]
         return rec, err or ""
@@ -628,10 +634,12 @@ class Run:
             return "FAIL", f"answer correct but agent reported an error (rc={rec['rc']}, is_error={ident['is_error']})"
         if rec.get("binary_changed"):
             return "BLIND", rec["binary_changed"]
-        att, scr = self.attested(name)
-        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies, att, scr)
+        att, scr, native = self.attested(name)
+        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies, att, scr, native)
+        nat, nwhy = G.native_holder(rec["endpoints"], expected_ips, native)
         rec["identity_match"] = {"ok": ok, "reason": why, "expected_ips": sorted(expected_ips),
-                                 "attested_exes": sorted(att), "attested_scripts": sorted(scr)}
+                                 "attested_exes": sorted(att), "attested_scripts": sorted(scr),
+                                 "native_holder": nat, "native_reason": nwhy}
         missing = []
         if (self.pins.get(name) or {}).get("pin_status") != "MATCH":
             missing.append("binary sha256 pin (agent_binaries." + name + ".sha256 is null)")
@@ -643,6 +651,8 @@ class Run:
             missing.append("provider response/request id")
         if not ok:
             missing.append("provider endpoint identity (" + why + ")")
+        elif not nat:  # option A: an attested interpreter running a pinned script is never PASS
+            missing.append(nwhy)
         if missing:
             return "PROVISIONAL", f"answer correct but {'; '.join(missing)} absent: not proven live (§11.4.289(D))"
         return "PASS", ""

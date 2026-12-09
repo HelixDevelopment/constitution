@@ -326,7 +326,7 @@ def run() -> int:
                "proxy_listener": proxy_ident if agent == "claude" else None}
         records.append(rec)
         rows.append((agent, model, verdict, "/".join(codes), str(deterministic), iters[0]["error_type"] or "-",
-                     (iters[0]["text"] or "")[:24]))
+                     G.redact(iters[0]["text"] or "")[:24]))  # R5/Q3: redact BEFORE truncating
         print(f"  {agent:8s} {model:30s} {verdict:14s} codes={'/'.join(codes):12s} remote={iters[0].get('remote')}")
     for r in refused:
         print(f"  {r['provider']:8s} {r.get('model', '-'):30s} {r['verdict']:17s} {r['reason']}")
@@ -336,7 +336,7 @@ def run() -> int:
            "curl": {"path": s["curl"], "sha256": s["curl_sha256"]}, "child_env_names": sorted(s["env"]), "ledger": str(cfg.ledger_path),
            "cancelled_by": STATE["cancelled"], "cumulative_usd": round(ledger.cumulative(), 6),
            "harness_sha256": G.sha256_file(__file__), "guard_sha256": G.sha256_file(G.__file__)}
-    G.write_private(evid / "matrix.json", G.redact(json.dumps(doc, indent=2)) + "\n")
+    G.write_private(evid / "matrix.json", G.dumps_redacted(doc, indent=2) + "\n")  # R5/Q3: object, not text
     G.write_private(evid / "matrix.tsv", G.redact(
         "provider\tmodel\tverdict\tcodes\tdeterministic\terror_type\ttext\n" + "\n".join("\t".join(r) for r in rows) + "\n"))
     digest = G.sha256_file(evid / "matrix.json")

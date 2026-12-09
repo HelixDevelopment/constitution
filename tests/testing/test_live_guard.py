@@ -811,20 +811,22 @@ class PriceTests(unittest.TestCase):
 
 class IdentityTests(unittest.TestCase):
     def test_declared_ip_matches_and_loopback_needs_registration(self):  # F11
-        exe = NON_INTERPRETER  # a holder that runs no script
+        exe = NON_INTERPRETER  # a holder that runs no script: attested only as the agent's own pinned binary
         att = {exe: G.sha256_file(exe)}
         eps = [{"remote": "127.0.0.1:4000", "local_listener": {"exe_sha256": "a" * 64}}]
-        self.assertFalse(G.identity_match(eps, {"192.0.2.10"}, set(), att)[0])
-        self.assertTrue(G.identity_match(eps, {"192.0.2.10"}, {"a" * 64}, att)[0])
-        self.assertTrue(G.identity_match([{"remote": "192.0.2.10:443", "exe": exe}], {"192.0.2.10"}, set(), att)[0])
+        self.assertFalse(G.identity_match(eps, {"192.0.2.10"}, set(), att, None, att)[0])
+        self.assertTrue(G.identity_match(eps, {"192.0.2.10"}, {"a" * 64}, att, None, att)[0])
+        self.assertTrue(G.identity_match([{"remote": "192.0.2.10:443", "exe": exe}], {"192.0.2.10"}, set(), att,
+                                         None, att)[0])
         self.assertTrue(G.identity_match([{"remote": "[::ffff:192.0.2.10]:443", "exe": exe}], {"192.0.2.10"}, set(),
-                                         att)[0])
-        self.assertFalse(G.identity_match([], {"192.0.2.10"}, set(), att)[0])
+                                         att, None, att)[0])
+        self.assertFalse(G.identity_match([], {"192.0.2.10"}, set(), att, None, att)[0])
 
     def test_holder_must_be_attested(self):  # N1: the process holding the provider socket is proven
         exe = NON_INTERPRETER  # a holder that runs no script
+        nat = {exe: G.sha256_file(exe)}
         ep = [{"remote": "192.0.2.10:443", "exe": exe}]
-        self.assertTrue(G.identity_match(ep, {"192.0.2.10"}, set(), {exe: G.sha256_file(exe)})[0])  # control
+        self.assertTrue(G.identity_match(ep, {"192.0.2.10"}, set(), nat, None, nat)[0])  # control
         ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), None)
         self.assertFalse(ok)
         self.assertIn("no executable is attested", why)
@@ -835,7 +837,7 @@ class IdentityTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("differs from the pinned", why)
         self.assertFalse(G.identity_match([{"remote": "192.0.2.10:443", "exe": None}], {"192.0.2.10"}, set(),
-                                          {exe: G.sha256_file(exe)})[0])
+                                          nat, None, nat)[0])
 
     def test_interpreter_holder_needs_its_pinned_script(self):  # P1: an attested node running an unpinned cli.js
         py = os.path.realpath(sys.executable)

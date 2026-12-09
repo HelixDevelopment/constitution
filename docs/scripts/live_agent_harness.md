@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T12:00:00Z |
-| Status | active (PROVISIONAL: round 4, structural, after review NO-GO rounds 1 to 3; not yet re-reviewed) |
+| Last modified | 2026-12-09T18:00:00Z |
+| Status | active (PROVISIONAL: round 5, structural, after review NO-GO rounds 1 to 4; not yet re-reviewed) |
 
 ## Table of contents
 
@@ -17,6 +17,7 @@
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
 - [Retiring the unguarded matrix](#retiring-the-unguarded-matrix)
+- [Guard-to-test inventory](#guard-to-test-inventory)
 - [Owed items](#owed-items)
 - [Related scripts](#related-scripts)
 - [Last verified](#last-verified)
@@ -42,7 +43,9 @@ preflight. The guard library is `scripts/testing/live_guard.py`; the same librar
   paths are UNCONFIRMED and every `sha256` is `null` (UNPINNED): an unpinned binary is at most `PROVISIONAL`.
   To pin, record `sha256sum <path>` in `agent_binaries.<agent>.sha256` through a reviewed change. Pi is a shell
   wrapper that execs `node`; the socket is then held by node, so node's realpath and sha256 must be listed in
-  `agent_binaries.pi.attested_exes`, otherwise the identity check fails and the verdict is `PROVISIONAL`.
+  `agent_binaries.pi.attested_exes`, otherwise the identity check fails and the verdict is `PROVISIONAL`. Even
+  with every pin and attestation in place, pi is capped at `PROVISIONAL` (operator decision option A, round 5;
+  see Edge cases).
 - The evidence base declared in `live_window.json` must be outside every repository (refused otherwise).
 - In live mode every `LH_*` / `LM_*` / `LIVE_*` variable outside the live set (`LH_CALL_TIMEOUT`,
   `LH_CLAUDE_ALIAS`, `LH_CLAUDE_ALIAS_SCOPE`, `LH_MODEL_PI`, `LH_MODEL_OPENCODE`, `LH_MODEL_CLAUDE`, `LM_N_ITER`,
@@ -107,8 +110,15 @@ a startup refusal `3`.
   is an interpreter (`node`, `python*`, `bash`, `sh`, `perl`, `ruby`, `deno`, `bun`, ...), the SCRIPT it runs (first
   non-option argument, resolved against the holder's cwd) must also be pinned: the pinned agent binary itself, or an
   `agent_binaries.<agent>.attested_scripts` entry `{path, sha256}`. An inline program (`-c`, `-e`, `--eval`, ...) or
-  an unpinned script is not attested. Honest boundary: only the entry script is pinned; the modules it loads (for
-  pi, its `node_modules` tree) are NOT pinned, and only the socket holder is checked, not its ancestors.
+  an unpinned script is not attested. Only a fixed list of argument-free flags (`-I`, `-B`, `-s`, `-S`, `-u`, `-q`,
+  `-O`, `-OO`, `--no-warnings`, `--no-deprecation`, `--enable-source-maps`) and `--` may precede the script; any
+  other option (`--require=...`, `-r`, `--import`, a glued `-cCODE`) makes the holder unattested (fail closed). An
+  attested executable that is neither the agent's own pinned binary nor a recognised interpreter is not attested.
+- Option A (operator decision, round 5): `PASS` needs the process holding the provider socket to BE the agent's own
+  pinned binary (same realpath, sha256 read after the call equal to the pin). A socket held by an attested
+  interpreter running a pinned entry script (pi under node), or by a registered loopback proxy, satisfies the
+  identity check but caps the verdict at `PROVISIONAL`, because the modules the interpreter loads (for pi, its
+  `node_modules` tree) are not pinned. This holds until a release-tree manifest pin exists (owed).
 - A responder that reports an unapproved or non-cheap model ends the agent with `FAIL_COST_TIER`; quota and auth
   refusals end it with `BLOCKED_QUOTA` / `BLOCKED_AUTH`; nothing is retried.
 - Every call charges max(reported usage cost summed over all usage records, projection); usage that is absent or
@@ -126,8 +136,20 @@ a startup refusal `3`.
   `<ledger>.STOP` refuses every further call of both tools.
 - One settle path for both tools (P2): an unpriceable usage report (for example more than 1e9 tokens) never raises;
   the reservation is settled at its projection, the call records `cost_error`, and the call (harness) or the model row
-  (matrix, whose `matrix.json` is still written) is `FAIL`.
+  (matrix, whose `matrix.json` is still written) is `FAIL`. Round 5 (Q2): an `OSError` (read-only ledger, full disk,
+  I/O error) or a `UnicodeError` (a ledger byte that is not UTF-8) in either settle attempt is also caught and
+  recorded with its real reason; the call is then `FAIL` and the run continues. The chained reader turns an
+  undecodable or unreadable ledger into a refusal.
 - Live mode refuses a `timeout`, `git`, `curl` or `timedatectl` that is not root-owned or is group/other-writable (P9).
+  Both the given path (the link itself, by `lstat`) and its realpath are checked.
+- Redaction (round 5, Q3): JSON evidence is redacted as an OBJECT: every string value is redacted, numbers,
+  booleans and keys are never rewritten, a key that contains a credential value refuses the write. The redacted object
+  is then serialised, parsed back and re-checked: if any decoded string still contains a credential value the write is
+  refused (fail closed). Agent stdout is redacted line by line, structurally for a line that parses as JSON. Free text
+  is redacted in every spelling a secret can take in JSON (raw, and escaped with and without `ensure_ascii`).
+- `child_credential_env.<agent>` accepts only credential-shaped names (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`,
+  `PASSWD`, `CREDENTIAL`, `AUTH`, `COOKIE`, `SESSION`); `NODE_OPTIONS`, `PYTHONPATH`, `HTTPS_PROXY` and similar are
+  refused.
 - Pi / OpenCode may only use an allowed provider (deepseek); any Anthropic / Claude route is refused there. The
   child environment is built from an allowlist (passwd HOME/USER/LOGNAME, `LANG`/`LC_ALL` `C.UTF-8`, `TERM=dumb`,
   `PATH` from `child_path`, and only the credential names in `child_credential_env.<agent>`, all empty in the
@@ -156,6 +178,158 @@ argv. It is not touched by this vehicle. Proposal: when this vehicle lands, the 
 the main checkout's uncommitted edits are backed up (§9.2) and their owner decides keep or drop (§11.4.122).
 Until then the matrix must be run only from this vehicle.
 
+## Guard-to-test inventory
+
+One row per guard that has a paired mutant: the mutant removes or weakens the guard, and the named test is the
+first test that failed against it (machine-generated from the mutation runner's result,
+`tests/testing/run_live_harness_mutants.py`; ids and descriptions are the runner's own). R01..R20, X.. and RV.. are
+independent reviewers' mutants; A.., B.., C.., D.. and V.. are the author's (V.. re-express round-2 reviewer
+survivors). RV12..RV14 are the round-4 reviewer's controls. V06b is no longer listed as equivalent: it is killed by
+`test_untrusted_timedatectl_is_never_run`. Two mutants are recorded EQUIVALENT with their argument in the runner
+(R14, B24; both accepted by the round-4 review).
+
+Not in this table (honest gaps, minor-class follow-ups): guards that have no paired mutant. The round-4 review's
+reachability census found 52 guard statements no test reached; round 5 added tests that reach the live-only safety
+gates, the ledger/anchor refusals and the classifier BLIND path (`tests/testing/test_live_round5.py`,
+`LiveInitTests`, `LedgerGuardTests`), but most of those tests have no paired mutant yet, and the window-config /
+price-schema / "other" census groups (about 30 sites) are still unreached. The census was not re-run in round 5.
+
+| Mutant | File | Guard (its negation) | Killed by (first test) | Status |
+| --- | --- | --- | --- | --- |
+| R01 | guard | window: drop the start-of-window check | `test_before_start_refused` | KILLED |
+| R02 | harness | harness: drop the PER-CALL window re-check | `test_window_rechecked_before_every_call` | KILLED |
+| R03 | guard | ledger: settle accepts negative/NaN | `test_settle_negative_or_nan_refused_and_none_keeps_projection` | KILLED |
+| R04 | guard | ledger: lock is a no-op | `test_concurrent_reservations_never_exceed_the_cap` | KILLED |
+| R05 | harness | harness: per-agent maximum call count ignored | `test_dry_run_kimi_repeats_three_still_plans_one` | KILLED |
+| R06 | harness | harness: timeout/cancel does not kill the process group | `test_sigterm_kills_child_group_and_records_cancelled` | KILLED |
+| R07 | guard | config: evidence base (and ledger) may live inside the repo | `test_evidence_base_inside_repo_refused` | KILLED |
+| R08 | matrix | matrix: drop the per-probe window check | `test_outside_window_sends_nothing` | KILLED |
+| R09 | matrix | matrix: drop the responder tier check | `test_responder_expensive_model_fails_and_stops` | KILLED |
+| R10 | harness | harness: drop the responder tier check | `test_responder_reporting_expensive_model_stops_agent` | KILLED |
+| R11 | harness | harness: hermetic mode no longer confines binaries (F2) | `test_non_fixture_binary_refused` | KILLED |
+| R12 | guard | tier: drop the explicit fable refusal | `test_fable_refused_even_when_listed_and_classified_cheap` | KILLED |
+| R13 | guard | settle: every call settled at 0 USD (round 4: the one settle_usage path) | `test_settle_usage_never_raises` | KILLED |
+| R14 | harness | harness: fake clock honoured in live mode | `none (recorded equivalent in the runner)` | EQUIVALENT |
+| R15 | harness | harness: scratch inside a git work tree allowed | `test_scratch_inside_git_tree_is_blind_before_reserving` | KILLED |
+| R16 | matrix | matrix: dead proxy listener probed anyway | `test_proxy_not_listening_is_blind_and_not_probed` | KILLED |
+| R17 | guard | window: may be EXTENDED | `test_window_cannot_be_extended` | KILLED |
+| R18 | guard | ledger: --agent-cap may RAISE a sub-cap | `test_lower_caps_only_lower` | KILLED |
+| R19 | guard | tier: unknown ids accepted | `test_expensive_unknown_and_fable_refused_even_when_listed` | KILLED |
+| R20 | harness | harness: Claude PASS no longer capped at PROVISIONAL | `test_claude_passes_are_provisional_without_d20` | KILLED |
+| A01 | guard | numbers: NaN/Infinity accepted (F3) | `test_lower_caps_only_lower` | KILLED |
+| A02 | guard | numbers: zero/negative accepted (F1/F3) | `test_corrupt_nan_and_negative_rows_fail_closed` | KILLED |
+| A03 | guard | usage: only the first record counted (F4) | `test_usage_extraction_variants` | KILLED |
+| A04 | guard | ledger: usage absent charges 0 (F4) | `test_tamper_truncation_edit_reorder_and_deletion_refused` | KILLED |
+| A05 | guard | tier: classifier inherits the caller environment (F5) | `test_environment_cannot_subvert_the_classifier` | KILLED |
+| A06 | guard | tier: control needles ignored (F5) | `test_control_needles_detect_a_broken_classifier` | KILLED |
+| A07 | guard | provider: Anthropic route allowed via Pi/OpenCode (F6) | `test_allowlist_and_anthropic_refusal` | KILLED |
+| A08 | guard | provider: allowlist ignored (F6) | `test_allowlist_and_anthropic_refusal` | KILLED |
+| A09 | guard | env: the caller's environment reaches the child (F6/N5: allowlist replaced by pass-through) | `test_child_env_is_an_allowlist` | KILLED |
+| A10 | matrix | matrix: secrets in curl argv (F8) | `test_gate_open_probes_only_approved_claude_and_unregistered_proxy_is_provisional` | KILLED |
+| A11 | guard | ledger: STOP file ignored | `test_stop_file_refuses` | KILLED |
+| A12 | guard | ledger: deleted ledger silently reset (F9) | `test_ledger_and_anchor_both_lost_still_refused_by_genesis` | KILLED |
+| A13 | guard | identity: any loopback endpoint accepted (F11) | `test_declared_ip_matches_and_loopback_needs_registration` | KILLED |
+| A14 | guard | confine: binary outside the fixture root accepted (F2) | `test_hermetic_only_fixture_root` | KILLED |
+| A15 | matrix | matrix: hermetic curl not confined (F2) | `test_hermetic_curl_outside_fixtures_refused` | KILLED |
+| A16 | matrix | matrix: signal ignored (F10) | `test_sigterm_kills_curl_and_records_cancelled` | KILLED |
+| A17 | harness | harness: cancel does not kill the child (F10) | `test_sigterm_kills_child_group_and_records_cancelled` | KILLED |
+| V03 | guard | ledger load: a settle below its reservation accepted | `test_charge_below_reservation_row_refused` | KILLED |
+| V04a | guard | ledger load: a second reservation row for one call id accepted | `test_duplicate_reservation_row_refused` | KILLED |
+| V04b | guard | ledger reserve: duplicate call id accepted | `test_duplicate_reserve_call_refused_by_reserve` | KILLED |
+| V06a | guard | clock: NTP check always passes | `test_only_exact_yes_with_rc0_counts` | KILLED |
+| V06b | guard | clock: timedatectl found on the caller's PATH | `test_trusted_timedatectl_is_run` | KILLED |
+| V06c | guard | clock: timedatectl inherits the caller environment | `test_clean_env_for_timedatectl` | KILLED |
+| V11 | harness | harness: no cancel re-check after Popen (signal race) | `test_cancel_after_popen_kills_at_once` | KILLED |
+| V13 | harness | harness: PASS without a reported model id | `test_reported_model_absent_is_provisional` | KILLED |
+| V17 | harness | harness planning: window budget 5 s instead of timeout + kill grace | `test_planning_window_budget_includes_timeout_and_grace` | KILLED |
+| V18 | harness | harness per call: window budget 5 s instead of timeout + kill grace | `test_window_rechecked_before_every_call` | KILLED |
+| V21 | matrix | matrix: LM_CURL_BIN etc. honoured in live mode | `test_live_mode_refuses_curl_override_before_anything` | KILLED |
+| V24 | guard | config: a private / link-local endpoint literal accepted | `test_live_dns_answers_must_be_global` | KILLED |
+| B01 | guard | chain: seq/prev not verified (N4) | `test_tamper_truncation_edit_reorder_and_deletion_refused` | KILLED |
+| B02 | guard | anchor: truncation below the anchor accepted (N4) | `test_tamper_truncation_edit_reorder_and_deletion_refused` | KILLED |
+| B03 | guard | anchor: rewritten anchored head accepted (N4) | `test_tamper_truncation_edit_reorder_and_deletion_refused` | KILLED |
+| B04 | guard | anchor: deleted ledger silently reset (N4) | `test_tamper_truncation_edit_reorder_and_deletion_refused` | KILLED |
+| B05 | guard | anchor: rows appended outside the guard accepted (N4) | `test_crash_between_append_and_anchor_is_recovered` | KILLED |
+| B06 | guard | anchor: unanchored ledger accepted (N4) | `test_unanchored_ledger_refused` | KILLED |
+| B07 | guard | anchor: evidence_base edit resets the cap (N4) | `test_editing_evidence_base_cannot_reset_the_cap` | KILLED |
+| B08 | guard | anchor: new window id over the same range restarts spend (N4) | `test_editing_evidence_base_cannot_reset_the_cap` | KILLED |
+| B09 | guard | dns: non-global answers accepted (N1) | `test_live_dns_answers_must_be_global` | KILLED |
+| B10 | guard | identity: socket holder not attested (N1) | `test_holder_must_be_attested` | KILLED |
+| B11 | guard | live env: redirect variables honoured (N1) | `test_every_env_read_is_classified` | KILLED |
+| B12 | guard | repo check: dangling symlink into the repo accepted (N3) | `test_dangling_symlink_into_repo_refused` | KILLED |
+| B13 | matrix | matrix: curl reads ~/.curlrc (N9) | `test_curl_q_is_the_first_argument` | KILLED |
+| B14 | matrix | matrix: PASS on N < 3 (N10) | `test_defaults_send_one_kimi_call_and_no_claude` | KILLED |
+| B15 | guard | prices: zero price accepted (N11) | `test_known_unknown_and_bad_prices` | KILLED |
+| B16 | guard | numbers: no finite ceiling (N11) | `test_corrupt_nan_and_negative_rows_fail_closed` | KILLED |
+| B17 | harness | binary: sha256 pin mismatch runs (N1) | `test_pin_mismatch_is_blind_before_any_invocation` | KILLED |
+| B18 | harness | binary: unpinned binary may PASS (N1) | `test_unpinned_binary_is_at_most_provisional` | KILLED |
+| B19 | harness | harness: no kernel-held kill bound (N8) | `test_cancel_after_popen_kills_at_once` | KILLED |
+| B20 | harness | harness: window budget ignores the kill grace (N8) | `test_window_rechecked_before_every_call` | KILLED |
+| B21 | guard | settle: an unpriceable usage raises out of settle_usage (N8 / P2) | `test_settle_usage_never_raises` | KILLED |
+| B22 | harness | harness: dry-run with a BLIND row exits 0 (N12) | `test_dry_run_with_a_blind_row_exits_two` | KILLED |
+| B23 | guard | files: evidence directories world-readable (N12) | `test_evidence_ledger_and_anchor_files_are_private` | KILLED |
+| B24 | guard | files: evidence files world-readable (N12) | `none (recorded equivalent in the runner)` | EQUIVALENT |
+| B25 | guard | env: every *_API_KEY reaches the child (N5) | `test_child_env_is_an_allowlist` | KILLED |
+| X1 | harness | live binary inside the repository accepted | `test_live_binary_inside_the_repository_is_blind` | KILLED |
+| X2 | harness | unpinned binary attested | `test_unpinned_binary_is_at_most_provisional` | KILLED |
+| X3 | guard | Claude credential passed to a non-Claude agent | `test_child_credential_env_validated` | KILLED |
+| X5 | guard | only an identical range counts as overlap | `test_partially_overlapping_new_window_id_refused` | KILLED |
+| X6 | guard | two unanchored rows accepted | `test_crash_between_append_and_anchor_is_recovered` | KILLED |
+| X7 | harness | N=2 reaches PASS | `test_two_passes_are_provisional` | KILLED |
+| X9 | harness | no kernel-held SIGKILL bound | `test_cancel_after_popen_kills_at_once` | KILLED |
+| X10 | guard | socket holder hash mismatch accepted | `test_holder_must_be_attested` | KILLED |
+| X11 | guard | evidence-base change under the same window id accepted | `test_editing_evidence_base_cannot_reset_the_cap` | KILLED |
+| X15 | guard | pre-existing loose file never tightened | `test_private_modes` | KILLED |
+| X21 | guard | anchor dir nested in the evidence base accepted | `test_live_config_may_not_name_an_anchor_dir_and_hermetic_must` | KILLED |
+| C01 | guard | P1: an interpreter holder needs no pinned script | `test_interpreter_holder_needs_its_pinned_script` | KILLED |
+| C02 | guard | P1: swapped script accepted | `test_interpreter_holder_needs_its_pinned_script` | KILLED |
+| C03 | guard | P1: an inline program's argument taken as a script | `test_inline_programs_are_named` | KILLED |
+| C04 | guard | P5: a file changed during the call passes as unchanged | `test_pin_file_and_unchanged` | KILLED |
+| C05 | harness | P5: a changed binary is not BLIND | `test_binary_changed_during_the_call_is_blind` | KILLED |
+| C06 | harness | P5: the declared name is executed instead of the hashed realpath | `test_symlinked_binary_is_executed_by_its_hashed_realpath` | KILLED |
+| C07 | harness | P8: a stop before Popen still starts | `test_cancel_before_popen_starts_nothing` | KILLED |
+| C08 | guard | P10: the fake clock ignores its advance file | `test_fake_clock_is_deterministic_and_moves_only_by_the_advance_file` | KILLED |
+| C09 | guard | P2: an unpriceable usage leaves the call unsettled | `test_unpriceable_usage_fails_and_charges_projection_without_crashing` | KILLED |
+| C10 | matrix | P2: an unpriceable usage is not a FAIL in the matrix | `test_unpriceable_usage_is_fail_with_matrix_json_not_a_traceback` | KILLED |
+| C11 | guard | P9: a non-root-owned system tool is trusted | `test_harness_live_refuses_an_untrusted_timeout` | KILLED |
+| C12 | guard | P6: anchor strength not declared | `test_anchor_rows_declare_policy_strength` | KILLED |
+| C13 | harness | P1: the pinned binary is not accepted as the script it is | `test_kimi_pass_is_provisional_because_n_is_one` | KILLED |
+| C14 | guard | P1: an interpreter option before the script hides the script | `test_interpreter_holder_needs_its_pinned_script` | KILLED |
+| RV01 | guard | P5: pin ignores mtime/ctime (in-place swap-and-restore) | `test_curl_changed_during_probe_is_never_pass` | KILLED |
+| RV02 | guard | P5: pin hashes the declared name, follows symlinks | `test_the_realpath_is_what_is_hashed` | KILLED |
+| RV03 | guard | P9: a root-owned symlink to a user-writable tool is trusted | `test_dangling_or_foreign_link_refused` | KILLED |
+| RV04 | harness | P9: harness live mode never checks timeout/git ownership | `test_harness_live_refuses_an_untrusted_timeout` | KILLED |
+| RV05 | matrix | P9: matrix live curl not checked | `test_matrix_live_refuses_an_untrusted_curl` | KILLED |
+| RV06 | harness | harness live mode skips the NTP gate | `test_harness_live_refuses_an_unsynchronised_clock` | KILLED |
+| RV07 | matrix | P5: matrix ignores a curl changed during the probe | `test_curl_changed_during_probe_is_never_pass` | KILLED |
+| RV08 | guard | redaction: only *KEY* env names redacted | `test_credential_names_accepted` | KILLED |
+| RV09 | guard | P1: only -c recognised as an inline program | `test_inline_programs_are_named` | KILLED |
+| RV10 | guard | P1: node/bash/sh... not treated as interpreters | `test_every_interpreter_name_needs_its_pinned_script` | KILLED |
+| RV11 | guard | X5 boundary: touching windows refused (false-positive direction) | `test_adjacent_windows_are_accepted` | KILLED |
+| RV12 | harness | control: pin_unchanged never consulted after the call | `test_binary_changed_during_the_call_is_blind` | KILLED |
+| RV13 | guard | control: LM_* no longer refused in live mode | `test_every_env_read_is_classified` | KILLED |
+| RV14 | guard | control: a vanished pinned file is unchanged | `test_pin_file_and_unchanged` | KILLED |
+| D01 | harness | Q1 option A: an interpreter-held agent reaches PASS | `test_claude_enabled_runs_but_is_provisional_without_d20_go` | KILLED |
+| D02 | guard | Q1: a native holder swapped after the pin counts as native | `test_native_holder_function` | KILLED |
+| D03 | guard | Q1: a native-pin mismatch accepted | `test_native_pin_mismatch_is_refused` | KILLED |
+| D04 | guard | Q1(b): an unknown interpreter option before the script fails open | `test_unknown_option_before_the_script_fails_closed` | KILLED |
+| D05 | guard | Q1(c): an attested non-interpreter non-native exe accepted on its hash alone | `test_attested_non_interpreter_non_native_fails_closed` | KILLED |
+| D06 | guard | Q1(e): a non-credential name (NODE_OPTIONS) passes as a credential | `test_non_credential_name_refused` | KILLED |
+| D07 | harness | Q1: the pinned binary is never native (option A never PASS) | `test_attested_returns_native_only_for_a_matching_pin` | KILLED |
+| D08 | guard | Q2: OSError in the first settle attempt raises | `test_first_attempt_fails_second_settles_projection` | KILLED |
+| D09 | guard | Q2: OSError/UnicodeError in the second attempt raises | `test_oserror_in_both_attempts` | KILLED |
+| D10 | guard | Q2: a ledger decode fault reported as a malformed usage | `test_unicode_error_is_a_ledger_fault_not_a_usage_fault` | KILLED |
+| D11 | guard | Q2: the chained reader lets a decode fault escape | `test_real_ledger_with_a_non_utf8_byte` | KILLED |
+| D12 | guard | Q3: the post-serialisation re-check is skipped | `test_a_secret_surviving_serialisation_fails_closed` | KILLED |
+| D13 | guard | Q3: string leaves not redacted | `test_deleted_ledger_with_genesis_refused` | KILLED |
+| D14 | harness | Q3: harness evidence redacted as serialised text | `test_harness_write_redacts_the_object` | KILLED |
+| D15 | matrix | Q3: matrix.json redacted as serialised text | `test_number_equal_to_a_credential_value_survives_in_matrix_json` | KILLED |
+| D16 | guard | Q3: the JSON-escaped spelling of a secret not redacted | `test_free_text_escaped_form_redacted` | KILLED |
+| D17 | guard | Q3: self-check ignores the structured path | `test_self_check_covers_the_structured_path` | KILLED |
+| D18 | harness | Q3: wire error truncated before redaction | `test_wire_error_is_redacted_before_truncation` | KILLED |
+| D19 | guard | Q3: NDJSON stdout redacted as text | `test_ndjson_stays_parseable` | KILLED |
+| D20 | guard | RV03 fix: a symlink's own 0777 mode refuses a safe tool (false refusal) | `test_trusted_tool_must_be_root_owned_and_not_writable` | KILLED |
+
 ## Owed items
 
 - Turn bound for OpenCode and Kimi: no confirmed turn-limit flag; an operator decision is owed.
@@ -167,8 +341,9 @@ Until then the matrix must be run only from this vehicle.
   `attested_scripts` entry for the JavaScript entry file node runs; without it pi is at most `PROVISIONAL`. What the
   real pi actually executes was NOT re-derived in round 4 (agent homes were not read); it rests on the reviewer's
   round-3 observation, UNCONFIRMED by the author.
-- Module-tree pinning (the files an interpreter loads after the entry script) and checking the holder's ancestors are
-  not done; both are owed.
+- Release-tree manifest pinning (a hash over every file an interpreter can load from the release directory, checked
+  with stat after the call) and checking the holder's ancestors are not done; both are owed. Until the manifest pin
+  exists, pi (and any interpreter-held agent) is at most `PROVISIONAL` (option A).
 - P4: `assert_outside_repo` refuses only this repository, not every git work tree; the scratch directory is checked
   for any work tree separately. Widening the evidence-base check is owed.
 - N14 / F15: the main checkout's unguarded `scripts/testing/live_model_matrix.py` (uncommitted edits there) is not
@@ -176,10 +351,11 @@ Until then the matrix must be run only from this vehicle.
 - Auxiliary model calls an agent makes on its own (title generation, summaries) are not counted by the ledger
   unless the agent reports them in its usage records.
 - The policy library is trusted as shipped; the control needles detect a broken classifier, not a subtly edited one.
-- Redaction substitutes text in the serialised JSON. A credential-named environment value that equals a bare JSON
-  number (found in round 4: a fixture variable `FAKE_IN_TOKENS=2000000000` matched the `TOKEN` name rule) is
-  replaced by an unquoted placeholder and `matrix.json` no longer parses. The fixture variable was renamed; making
-  redaction JSON-safe (redact string values only, or re-validate the document after redaction) is owed.
+- Minor-class follow-ups of review round 4 (not fixed here, to be filed as tracked items): Q6 (P4 above), Q7 (a
+  pre-`Popen` cancel keeps the reservation charged; conservative direction), Q8 (the quarantine README does not
+  record that a test run wrote the real ledger header and anchor row), the window-config / price-schema / "other"
+  guard groups of the round-4 census that no test reaches, N7 (Kimi `default_model` key UNCONFIRMED), N13, and the
+  enumerated (not whole-home) masks of `hermetic_sandbox.sh`.
 - The Claude leg waits for the D20 GO.
 
 ## Related scripts
@@ -188,17 +364,20 @@ Until then the matrix must be run only from this vehicle.
 - `scripts/testing/live_model_matrix.py` — HTTP-level availability matrix (default: the single Kimi call, no Claude).
 - Tests (hermetic, fake CLIs and a fake curl only, PATH-jail canary; §11.4.289(C)(2)):
   `tests/testing/test_live_guard.py`, `tests/testing/test_live_agent_harness.py`,
-  `tests/testing/test_live_model_matrix_guarded.py`; mutation runner `tests/testing/run_live_harness_mutants.py`
+  `tests/testing/test_live_model_matrix_guarded.py`, `tests/testing/test_live_round5.py`; mutation runner `tests/testing/run_live_harness_mutants.py`
   (refuses to run without `--sandbox`); sandbox `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`, tmpfs
   over the real evidence base, the anchor registry directory and every agent home, canaries over curl, ssh and the
   agent binaries, `env -i`; it self-checks the masks before running anything).
 
 ## Last verified
 
-2026-12-09 (round 4): hermetic suites only, run inside `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`,
-tmpfs over the real evidence base, the anchor registry and the agent homes, canary binaries): 178 tests, three GREEN
-runs with TMPDIR on disk and three with TMPDIR on tmpfs, 0 canary hits. Mutation runner: baselines GREEN before and
-after, 99 mutants, 96 killed, 3 recorded EQUIVALENT with their reason in the runner (R14, V06b, B24), 0 survivors;
-the reviewer's round-3 mutants X1, X2, X3, X5, X6, X7, X9, X10, X11, X15 and X21 are in the runner and killed. The
-real ledger, genesis and anchor files were hashed before and after and are unchanged. No live run has been made
-with this harness, and nothing here proves a live call works.
+2026-12-09 (round 5): hermetic suites only (`test_live_guard`, `test_live_agent_harness`,
+`test_live_model_matrix_guarded`, `test_live_round5`), run inside `tests/testing/hermetic_sandbox.sh`: 244 tests,
+GREEN in every full run, 0 canary hits. RED-first: the new and changed round-5 tests run against tip 8f533277 gave
+29 failures and errors of 89 (among them the option-A test: a pi whose socket is held by the attested interpreter
+running a pinned entry script was PASS there). Mutation runner: 133 mutants (99 of round 4, RV01..RV14 verbatim,
+D01..D20 new), baselines GREEN before and after; 130 killed, 2 recorded EQUIVALENT (R14, B24), 1 survivor (D18) in
+the first run. D18 exposed a test whose secret lay wholly past the 400-character cut; the test was fixed and D18
+re-run alone between two GREEN baselines: KILLED. The test fix landed while the first run was still going (after
+about 120 mutants), so the last mutants of that run saw the fixed test. No live run, network or model call was made,
+and nothing here proves a live call works.

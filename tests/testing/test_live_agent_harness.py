@@ -161,12 +161,28 @@ class NumericInputTests(HarnessCase):
 
 
 class PassPathTests(HarnessCase):
-    def test_pi_three_repeats_pass_with_identity_endpoint_and_ledger(self):
+    def test_pi_interpreter_held_pinned_script_is_provisional_not_pass(self):  # R5/Q1 option A (operator decision)
+        # The fixture agent is a pinned SCRIPT whose socket is held by the attested Python interpreter: the
+        # identity chain is complete, but the holder is not the agent's own pinned binary, so it is never PASS.
         r = self.run_h("pi", FAKE_AGENT="pi")
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 3)
         s = self.summary()
-        self.assertEqual(s["agents"]["pi"]["verdict"], "PASS")
+        self.assertEqual(s["agents"]["pi"]["verdict"], "PROVISIONAL")
+        self.assertIn("not the agent's own pinned binary", s["agents"]["pi"]["reason"])
+        self.assertIn("option A", s["agents"]["pi"]["reason"])
+        call = self.call_json("pi")
+        self.assertEqual(call["verdict"], "PROVISIONAL")
+        self.assertTrue(call["identity_match"]["ok"])  # the interpreter + pinned script chain itself holds
+        self.assertFalse(call["identity_match"]["native_holder"])
+        self.assertIn("running pinned script", call["identity_match"]["reason"])
+
+    def test_pi_three_repeats_identity_endpoint_and_ledger(self):
+        r = self.run_h("pi", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        self.assertEqual(self.model_calls(), 3)
+        s = self.summary()
+        self.assertEqual(s["agents"]["pi"]["repeats_done"], 3)
         self.assertTrue(s["evidence_class"].startswith("UNIT-HERMETIC"))
         call = self.call_json("pi")
         self.assertEqual(call["comparator"]["verdict"], "PASS")
@@ -413,8 +429,8 @@ class KimiTests(HarnessCase):
         r = self.run_h("kimi", FAKE_AGENT="kimi")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         a = self.summary()["agents"]["kimi"]
-        self.assertEqual(a["verdict"], "PROVISIONAL")
-        self.assertIn("N=1", a["reason"])
+        self.assertEqual(a["verdict"], "PROVISIONAL")  # R5: option A caps the interpreter-held fixture first;
+        self.assertIn("option A", a["reason"])           # the N=1 bar is unit-tested (test_live_round5 AggregateTests)
         call = self.call_json("kimi")
         self.assertEqual(call["comparator"]["verdict"], "PASS")
         self.assertEqual(call["identity"]["wire"]["request_id"], "req-k1")
@@ -439,8 +455,8 @@ class ClaudeTests(HarnessCase):
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         self.assertEqual(self.model_calls(), 3)
         a = self.summary()["agents"]["claude"]
-        self.assertEqual(a["verdict"], "PROVISIONAL")
-        self.assertIn("D20", a["reason"])
+        self.assertEqual(a["verdict"], "PROVISIONAL")  # option A caps the interpreter-held fixture; D20 is unit-tested
+        self.assertEqual([c["verdict"] for c in a["calls"]], ["PROVISIONAL"] * 3, a)
         self.assertNotIn("must-be-unset-in-child", self.all_evidence_text())
         self.assertFalse(any(m["anthropic_key"] for m in self.marks()))
         self.assertIn("--max-turns", self.call_json("claude")["argv"])
@@ -499,9 +515,8 @@ class Round3Tests(HarnessCase):
         r = self.run_h("pi", "--repeats", "2", FAKE_AGENT="pi")
         self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
         a = self.summary()["agents"]["pi"]
-        self.assertEqual([c["verdict"] for c in a["calls"]], ["PASS", "PASS"], a)
+        self.assertEqual(a["repeats_done"], 2, a)  # R5: the N=3 bar itself is unit-tested (Run.aggregate)
         self.assertEqual(a["verdict"], "PROVISIONAL")
-        self.assertIn("N=2", a["reason"])
 
     def test_unattested_socket_holder_is_provisional(self):  # N1: a test double holding the socket proves nothing
         self.cfg_bins(attest_python=False)

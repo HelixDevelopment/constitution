@@ -15,7 +15,8 @@ EXIT      0 all KILLED · 1 a SURVIVED or INVALID mutant · 2 a baseline RED · 
 ORIGIN    R01..R20 are the independent reviewer's mutants of round 1 (needles re-targeted to the round-2 code where the
           code under them changed; the original needle is kept in `orig`). A01.. are the author's own mutants of round
           2; V.. are the reviewer's round-2 survivors (N6); B.. are the author's mutants of the round-3 guards; X.. are
-          the round-3 reviewer's mutants (verbatim); C.. are the author's mutants of the round-4 structural guards.
+          the round-3 reviewer's mutants (verbatim); C.. are the author's mutants of the round-4 structural guards;
+          RV.. are the round-4 reviewer's mutants (verbatim, RV12..RV14 controls); D.. are the author's round-5 mutants.
 """
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ G, H, M = "scripts/testing/live_guard.py", "scripts/testing/live_agent_harness.p
 COPY = ["scripts/testing", "scripts/lib", "tests/testing"]  # the code under test, its policy lib and the suites
 COPY_FILES = ["docs/scripts/live_agent_harness.md"]  # N2: the docs the suites may read
 SUITES = ["tests.testing.test_live_guard", "tests.testing.test_live_agent_harness",
-          "tests.testing.test_live_model_matrix_guarded"]
+          "tests.testing.test_live_model_matrix_guarded", "tests.testing.test_live_round5"]
 
 # (id, file, needle, replacement, description, original round-1 needle or "")
 MUT = [
@@ -157,8 +158,8 @@ MUT = [
     ("B08", G, "        elif overlap:\n", "        elif False:\n", "anchor: new window id over the same range restarts spend (N4)", ""),
     ("B09", G, "            if _is_local_literal(a):\n                raise GuardRefused(f\"DNS answer",
      "            if False:\n                raise GuardRefused(f\"DNS answer", "dns: non-global answers accepted (N1)", ""),
-    ("B10", G, "            ok, why = attest_holder(e, attested, scripts)\n", "            ok, why = True, \"mutant\"\n",
-     "identity: socket holder not attested (N1)", "            ok, why = attest_holder(e, attested)\n"),
+    ("B10", G, "            ok, why = attest_holder(e, attested, scripts, native)\n", "            ok, why = True, \"mutant\"\n",
+     "identity: socket holder not attested (N1)", "            ok, why = attest_holder(e, attested, scripts)\n"),
     ("B11", G, "    bad = sorted(k for k in env if k.startswith((\"LH_\", \"LM_\", \"LIVE_\")) and k not in LIVE_ALLOWED)\n",
      "    bad = []\n", "live env: redirect variables honoured (N1)", ""),
     ("B12", G, "    real = pathlib.Path(os.path.realpath(str(path)))\n", "    real = pathlib.Path(os.path.abspath(str(path)))\n",
@@ -206,8 +207,9 @@ MUT = [
     ("X21", G, "        if an_s == eb_s or an_s.startswith(eb_s + os.sep) or eb_s.startswith(an_s + os.sep):\n",
      "        if an_s == eb_s:\n", "anchor dir nested in the evidence base accepted", ""),
     # ---- round 4: the author's mutants of the structural guards (C01..)
-    ("C01", G, "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return True",
-     "    if True:\n        return True", "P1: an interpreter holder needs no pinned script", ""),
+    ("C01", G, "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return False, (",
+     "    if True:\n        return True, (", "P1: an interpreter holder needs no pinned script",
+     "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return True"),
     ("C02", G, "    if sgot != scripts[script]:\n", "    if False:\n", "P1: swapped script accepted", ""),
     ("C03", G, "        if x in (\"-c\", \"-e\", \"-m\", \"--eval\", \"-p\", \"--print\", \"-E\"):\n",
      "        if False:\n", "P1: an inline program's argument taken as a script", ""),
@@ -225,14 +227,90 @@ MUT = [
      "        out[\"settled\"] = False\n", "P2: an unpriceable usage leaves the call unsettled", ""),
     ("C10", M, "        elif any(i.get(\"cost_error\") for i in iters):\n", "        elif False:\n",
      "P2: an unpriceable usage is not a FAIL in the matrix", ""),
-    ("C11", G, "        if st.st_uid != root_uid or st.st_mode & 0o022:\n", "        if st.st_mode & 0o022:\n",
-     "P9: a non-root-owned system tool is trusted", ""),
+    ("C11", G, "        if st.st_uid != root_uid or bad_mode:\n", "        if bad_mode:\n",
+     "P9: a non-root-owned system tool is trusted", "        if st.st_uid != root_uid or st.st_mode & 0o022:\n"),
     ("C12", G, "\"strength\": ANCHOR_STRENGTH},", "\"strength_absent\": 1},", "P6: anchor strength not declared", ""),
     ("C13", H, "            scr[pin[\"realpath\"]] = pin[\"sha256\"]\n", "            pass\n",
      "P1: the pinned binary is not accepted as the script it is", ""),
-    ("C14", G, "            return None\n        if x.startswith(\"-\"):\n            continue\n",
-     "            return None\n        if x.startswith(\"-\"):\n            return None\n",
-     "P1: an interpreter option before the script hides the script", ""),
+    ("C14", G, "            if x in SAFE_INTERPRETER_FLAGS:\n                continue\n",
+     "            if False:\n                continue\n",
+     "P1: an interpreter option before the script hides the script",
+     "            return None\n        if x.startswith(\"-\"):\n            continue\n"),
+    # ---- round 4: the independent reviewer's mutants RV01..RV14, adopted VERBATIM (review_harness_r4.md section 5;
+    # RV12..RV14 are its controls). Each needle is the reviewer's own and still occurs exactly once.
+    ("RV01", G, '"stat": [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]}',
+     '"stat": [st.st_dev, st.st_ino, st.st_size]}', "P5: pin ignores mtime/ctime (in-place swap-and-restore)", ""),
+    ("RV02", G, "    fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)\n",
+     "    fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)\n", "P5: pin hashes the declared name, follows symlinks", ""),
+    ("RV03", G, "    for q in {str(path), os.path.realpath(path)}:\n", "    for q in {str(path)}:\n",
+     "P9: a root-owned symlink to a user-writable tool is trusted", ""),
+    ("RV04", H, "            if not self.hermetic:  # P9\n", "            if False:  # P9\n",
+     "P9: harness live mode never checks timeout/git ownership", ""),
+    ("RV05", M, 's["curl"] = os.path.realpath(G.assert_trusted_tool(G.tool_path("curl")))  # P9',
+     's["curl"] = os.path.realpath(G.tool_path("curl"))  # P9', "P9: matrix live curl not checked", ""),
+    ("RV06", H, "        if not self.hermetic:\n            ok, why = G.clock_synchronised()\n",
+     "        if False:\n            ok, why = G.clock_synchronised()\n", "harness live mode skips the NTP gate", ""),
+    ("RV07", M, '            if ip is None or it.get("curl_changed"):\n', "            if ip is None:\n",
+     "P5: matrix ignores a curl changed during the probe", ""),
+    ("RV08", G, '_CRED_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION)", re.IGNORECASE)',
+     '_CRED_NAME = re.compile(r"(KEY)", re.IGNORECASE)', "redaction: only *KEY* env names redacted", ""),
+    ("RV09", G, '        if x in ("-c", "-e", "-m", "--eval", "-p", "--print", "-E"):\n', '        if x in ("-c",):\n',
+     "P1: only -c recognised as an inline program", ""),
+    ("RV10", G, 'INTERPRETER_RX = re.compile(r"^(node|nodejs|python[0-9.]*|bash|sh|dash|zsh|perl|ruby|deno|bun)$")',
+     'INTERPRETER_RX = re.compile(r"^(python[0-9.]*)$")', "P1: node/bash/sh... not treated as interpreters", ""),
+    ("RV11", G, "overlap = rs < cfg.end and cfg.start < re_", "overlap = rs <= cfg.end and cfg.start <= re_",
+     "X5 boundary: touching windows refused (false-positive direction)", ""),
+    ("RV12", H, "        if fpin is not None and not G.pin_unchanged(fpin):", "        if fpin is None:",
+     "control: pin_unchanged never consulted after the call", ""),
+    ("RV13", G, '    bad = sorted(k for k in env if k.startswith(("LH_", "LM_", "LIVE_")) and k not in LIVE_ALLOWED)',
+     '    bad = sorted(k for k in env if k.startswith(("LH_", "LIVE_")) and k not in LIVE_ALLOWED)',
+     "control: LM_* no longer refused in live mode", ""),
+    ("RV14", G, "    except OSError:\n        return False\n\n\ndef assert_trusted_tool",
+     "    except OSError:\n        return True\n\n\ndef assert_trusted_tool", "control: a vanished pinned file is unchanged", ""),
+    # ---- round 5: the author's mutants of the round-5 structural guards (D01..)
+    ("D01", H, "        elif not nat:  # option A", "        elif False:  # option A",
+     "Q1 option A: an interpreter-held agent reaches PASS", ""),
+    ("D02", G, "            if sha256_file(real) == native[real]:\n", "            if True:\n",
+     "Q1: a native holder swapped after the pin counts as native", ""),
+    ("D03", G, "        if native[real] != got:\n", "        if False:\n", "Q1: a native-pin mismatch accepted", ""),
+    ("D04", G, '            return None, f"has the unrecognised interpreter option {x} before its script (fail closed)"\n',
+     "            continue\n", "Q1(b): an unknown interpreter option before the script fails open", ""),
+    ("D05", G, "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return False, (",
+     "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return True, (",
+     "Q1(c): an attested non-interpreter non-native exe accepted on its hash alone", ""),
+    ("D06", G, "                if not _CRED_NAME.search(x):  # R5", "                if False:  # R5",
+     "Q1(e): a non-credential name (NODE_OPTIONS) passes as a credential", ""),
+    ("D07", H, '            native[pin["realpath"]] = pin["sha256"]\n', "            pass\n",
+     "Q1: the pinned binary is never native (option A never PASS)", ""),
+    ("D08", G, ('    except OSError as e:  # R5/Q2: lock, open, write or fsync of the ledger failed\n'
+                '        out["cost_error"] = f"ledger I/O failed ({type(e).__name__})"\n'), "",
+     "Q2: OSError in the first settle attempt raises", ""),
+    ("D09", G, "    except (OSError, UnicodeError) as e:  # R5/Q2: never raises",
+     "    except (KeyError,) as e:  # R5/Q2: never raises", "Q2: OSError/UnicodeError in the second attempt raises", ""),
+    ("D10", G, ('    except UnicodeError as e:  # R5/Q2: before ValueError (UnicodeDecodeError is one): a ledger fault, not the usage\n'
+                '        out["cost_error"] = f"ledger could not be decoded ({type(e).__name__})"\n'), "",
+     "Q2: a ledger decode fault reported as a malformed usage", ""),
+    ("D11", G, "    except UnicodeError as e:\n        raise GuardRefused(f\"{what}: not valid UTF-8",
+     "    except KeyError as e:\n        raise GuardRefused(f\"{what}: not valid UTF-8",
+     "Q2: the chained reader lets a decode fault escape", ""),
+    ("D12", G, "    if any(v in leaf for leaf in _string_leaves(back) for v in vals):\n", "    if False:\n",
+     "Q3: the post-serialisation re-check is skipped", ""),
+    ("D13", G, "        if isinstance(o, str):\n            return redact(o, env)\n",
+     "        if isinstance(o, str):\n            return o\n", "Q3: string leaves not redacted", ""),
+    ("D14", H, '            G.write_private(p, G.dumps_redacted(safe, indent=2, sort_keys=True) + "\\n")\n',
+     '            G.write_private(p, G.redact(json.dumps(safe, indent=2, sort_keys=True)) + "\\n")\n',
+     "Q3: harness evidence redacted as serialised text", ""),
+    ("D15", M, 'G.write_private(evid / "matrix.json", G.dumps_redacted(doc, indent=2) + "\\n")',
+     'G.write_private(evid / "matrix.json", G.redact(json.dumps(doc, indent=2)) + "\\n")',
+     "Q3: matrix.json redacted as serialised text", ""),
+    ("D16", G, "        forms.add(json.dumps(v)[1:-1])\n", "", "Q3: the JSON-escaped spelling of a secret not redacted", ""),
+    ("D17", G, "    return ok and sok, {", "    return ok, {", "Q3: self-check ignores the structured path", ""),
+    ("D18", H, '                errors.append(G.dumps_redacted(o["error"])[:400])', '                errors.append(json.dumps(o["error"])[:400])',
+     "Q3: wire error truncated before redaction", ""),
+    ("D19", G, "            out.append(dumps_redacted(obj, env))\n", "            out.append(redact(json.dumps(obj), env))\n",
+     "Q3: NDJSON stdout redacted as text", ""),
+    ("D20", G, "        bad_mode = (st.st_mode & 0o022) and not stat.S_ISLNK(st.st_mode)\n",
+     "        bad_mode = st.st_mode & 0o022\n", "RV03 fix: a symlink's own 0777 mode refuses a safe tool (false refusal)", ""),
 ]
 
 def _copy_tree(d: pathlib.Path) -> None:
@@ -274,9 +352,6 @@ def baseline(workdir: pathlib.Path, sandbox: list[str], tag: str) -> dict:
 EQUIVALENT = {
     "R14": ("live_env_refusals() refuses LH_FAKE_NOW_UTC in live mode before the `fake and not hermetic` branch "
             "can be reached, so the inner check is unreachable in live mode; the outer layer is mutant B11 (killed)"),
-    "V06b": ("subprocess.run resolves a bare executable name against the PATH of the env it is given "
-             "(os.get_exec_path(env)), and that env is {'PATH': CLEAN_PATH}; the caller's PATH cannot answer; "
-             "removing that env is mutant V06c"),
     "B24": ("_private_fd() fchmods any group/other bits away right after os.open and before anything is written, so "
             "the creation mode never reaches a file holding data; for an existing file the mode argument is ignored "
             "by open(2); the observable mode after every write is 0600 either way. PREMISE (P7): every evidence, "
