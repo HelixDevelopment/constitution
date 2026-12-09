@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-09T00:20:26.465977+00:00'
+generated_at: '2026-12-09T13:26:23.079857+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 48a65047f8eeffa073f161b382fe3106e91e3f8f
-  source_sha256: 8ed59d04f0163a011934ce30472d5b6a90798fed0c4a793f997ea2789f23ab69
+  commit: 7714275e8c2c91b205c30811b80760f9bc7ca5db
+  source_sha256: 777b629b4ca61099b6fc866d91b92f544543193adfba2e0fa0be4be7ac095623
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md

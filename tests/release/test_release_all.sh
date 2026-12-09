@@ -21,7 +21,8 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC="$REPO/scripts/release/release_all.sh"
+SRC="${RELEASE_ALL_SRC:-$REPO/scripts/release/release_all.sh}"   # override: run the cases against another copy (RED runs)
+HLIB="${SEAM_ON_COMMIT_LIB:-$REPO/scripts/release/lib}"           # seam_on_commit.sh + commit_export.py copied into each fixture
 [ -f "$SRC" ] || { printf 'FATAL: release_all.sh not found at %s\n' "$SRC"; exit 1; }
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/release-all-test.XXXXXX")" || exit 1
@@ -68,12 +69,18 @@ mkfix() { # dir [tag]
     # The fixture carries no digest pack, so the real seam would refuse BLIND; this stub is an honest no-op that
     # says so. The seam itself is tested by covenant_reviewed_digests_mutation_test.sh; the refusal paths of the
     # step (seam missing, seam exits 1) are tested below (section "reviewed-digest seam").
-    # The stub refuses unless it receives exactly "--root <this fixture's physical path>" (round-4 review finding
-    # R4-4). In these self-contained fixtures the Constitution root IS the project root, so a seam run on the
-    # Constitution root (reviewer mutant RV9) is equivalent here; case FS3 (a linked consumer) is what kills RV9.
+    # The stub refuses unless it receives exactly "--root <the root it lives in>" (round-4 review finding R4-4): step
+    # 4/8 runs it in the working tree with --root <fixture>, and step 5/8 and tag_and_release.sh run the COMMITTED stub
+    # on an export of the release commit with --root <export> (scripts/release/lib/seam_on_commit.sh), so the root is
+    # derived from the stub's own location rather than baked. In these self-contained fixtures the Constitution root IS
+    # the project root, so a seam run on the Constitution root (reviewer mutant RV9) is equivalent here; case FS3 (a
+    # linked consumer) is what kills RV9. It also refuses when the root's rule.md holds "unreviewed" (cases BIND*).
     mkdir -p "$d/scripts/release/lib"
-    { printf '#!/usr/bin/env bash\nwant=%q\n' "$(cd -P "$d" && pwd)"
-      printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "fixture stub: wrong root: $*"; exit 1; }\n'
+    cp "$HLIB/seam_on_commit.sh" "$HLIB/commit_export.py" "$d/scripts/release/lib/"
+    { printf '#!/usr/bin/env bash\n'
+      printf 'self="$(cd -P "$(dirname "$0")/../../.." && pwd)"\n'
+      printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$(cd -P "$2" 2>/dev/null && pwd)" = "$self" ] || { echo "fixture stub: wrong root: $*"; exit 1; }\n'
+      printf 'grep -q unreviewed "$self/rule.md" 2>/dev/null && { echo "fixture stub: rule.md is unreviewed"; exit 1; }\n'
       printf 'echo "fixture stub: reviewed-digest seam is a no-op here"\nexit 0\n'; } \
         >"$d/scripts/release/lib/require_independent_digests.sh"
     chmod +x "$d/scripts/release/lib/require_independent_digests.sh"
@@ -946,6 +953,126 @@ if printf '%s\n' "$outs3" | grep -Fxq -- '  independent-review digests: ok'; the
     ok "FS3: step 4/8 ran the seam on the consumer's root ('ok')"
 else bad "FS3: step 4/8 did not report 'ok' for the consumer's root (seam run on another root?)"; fi
 
+
+# ---- binding seam on the release commit (§11.4.305 gate paragraph; structural replacement of R5-2) -------------------
+# Step 4/8 runs the seam on the working tree, BEFORE step 5/8 builds the release commit with `git add -A` and amends it
+# in the badge settle. `git add -A` cannot carry the working-tree text of a file flagged assume-unchanged or
+# skip-worktree, so the release commit can hold text the step-4 run never read, while `git status` is empty. Step 5/8
+# therefore runs the seam on an export of the FINAL release commit (scripts/release/lib/seam_on_commit.sh) before the
+# push, and the push and the tag use that recorded commit id. Each case builds a fixture whose HEAD holds rule.md
+# "rule v2 unreviewed" (the stub refuses it) while the working tree shows "rule v1" with `git status` empty.
+#   BIND1 assume-unchanged, fallback tagger (no tag_and_release.sh)  -> refused, no tag, no push
+#   BIND2 skip-worktree, fallback tagger                              -> refused, no tag, no push
+#   BIND3 assume-unchanged, tag_and_release.sh present                -> refused at step 5/8, before the push
+#   BIND4 the seam is absent from the commit but present (ignored) in the working tree, fallback -> refused, no tag
+#   BIND5 positive control: reviewed rule.md, fallback                -> released; the tag names the checked commit
+#   BIND6 HEAD moves after the check (the push stub commits an unreviewed rule.md), fallback -> the tag names the
+#         checked commit, not the moved HEAD
+#   BIND7 the same move as an empty commit, tag_and_release.sh present -> the binding seam of step 5/8 recorded the
+#         release commit and the tagger tags it or refuses with "ABORT HEAD <stub commit> != <checked>"; never a tag
+#         on any commit the push stub made (the 7714275e script pushes twice and tagged the first stub commit; only
+#         the binding line of release_all.sh counts as the record, not the similar line the tagger prints)
+#   BIND8 dry run names the binding check
+# The replace-ref member is not a separate case here: when step 5/8 makes the release commit, its tree comes from the
+# index, so what is committed is what is tagged; when it makes none, the export reads the real objects of HEAD
+# (replace refs off). It is tested by tests/release/test_seam_on_commit.sh H3 and by
+# tests/release/test_release_tag_digest_seam.sh T9c / test_tag_and_release.sh C68, which tag a given commit.
+mkbind() { # dir mode(assume|skip|clean|seamless|moved|moved-empty) keep-tagger(0|1)
+    local d="$1" m="$2" keep="$3" s
+    mkfix "$d" "helixconstitution-v73.5"
+    [ "$keep" = 1 ] || rm -f "${d:?}/scripts/release/tag_and_release.sh"
+    case "$m" in
+        moved)       printf '#!/usr/bin/env bash\ntouch %q\nprintf "rule v2 unreviewed\\n" >%q\ngit -C %q -c user.email=t@t -c user.name=t commit -qam moved >/dev/null 2>&1\nexit 0\n' "$d.pushed" "$d/rule.md" "$d" ;;
+        moved-empty) printf '#!/usr/bin/env bash\ntouch %q\ngit -C %q -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved >/dev/null 2>&1\nexit 0\n' "$d.pushed" "$d" ;;
+        *)           printf '#!/usr/bin/env bash\ntouch %q\nexit 0\n' "$d.pushed" ;;
+    esac >"$d/scripts/sync/push_all_upstreams.sh"
+    printf 'rule v1\n' >"$d/rule.md"
+    ( cd "$d" && git add -A && git commit -qm "reviewed rule + recording push stub" ) >/dev/null 2>&1
+    case "$m" in
+        assume|skip)
+            printf 'rule v2 unreviewed\n' >"$d/rule.md"; ( cd "$d" && git commit -qam "unreviewed rule" ) >/dev/null 2>&1
+            git -C "$d" show HEAD~1:rule.md >"$d/rule.md"
+            if [ "$m" = assume ]; then git -C "$d" update-index --assume-unchanged rule.md
+            else git -C "$d" update-index --skip-worktree rule.md; fi ;;
+        seamless)
+            ( cd "$d" && git rm -q --cached scripts/release/lib/require_independent_digests.sh \
+                && printf 'scripts/release/lib/require_independent_digests.sh\n' >>.git/info/exclude \
+                && git commit -qm "seam not committed" ) >/dev/null 2>&1 ;;
+    esac
+}
+bind_run() { # dir -> BOUT BRC BTAG (commit the tag names, or NONE) BPUSHED (1/0)
+    BOUT="$(cd "$1" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; BRC=$?
+    BTAG="$(git -C "$1" --no-replace-objects rev-parse -q --verify 'refs/tags/helixconstitution-v73.6^{commit}' 2>/dev/null || echo NONE)"
+    BPUSHED=0; [ -e "$1.pushed" ] && BPUSHED=1
+}
+# the id release_all.sh's own binding seam (step 5/8) recorded; the tagger prints a similar line of its own, which is
+# deliberately NOT matched (round-1 RED of the structural replacement: matching it let the old script pass BIND7)
+bind_checked() { printf '%s\n' "$BOUT" | sed -n 's/.*independent-review digests on the release commit: ok (the seam passed on an export of \([0-9a-f]*\)).*/\1/p' | head -1; }
+bind_cases() { # tag -> V_BIND1..V_BIND8 (0 = expected behaviour)
+    local t="$1" d status
+    for v in assume:1 skip:2; do
+        d="$W/$t.bind${v#*:}"; mkbind "$d" "${v%%:*}" 0; status="$(git -C "$d" status --porcelain)"; bind_run "$d"
+        eval "V_BIND${v#*:}=1"
+        [ -z "$status" ] && [ "$BRC" -ne 0 ] && [ "$BTAG" = NONE ] && [ "$BPUSHED" = 0 ] \
+            && grep -q 'FAILED (the seam refused on an export of the release commit' <<<"$BOUT" && eval "V_BIND${v#*:}=0"
+    done
+    d="$W/$t.bind3"; mkbind "$d" assume 1; status="$(git -C "$d" status --porcelain)"; bind_run "$d"
+    V_BIND3=1; [ -z "$status" ] && [ "$BRC" -ne 0 ] && [ "$BTAG" = NONE ] && [ "$BPUSHED" = 0 ] \
+        && grep -q 'FAILED (the seam refused on an export of the release commit' <<<"$BOUT" && V_BIND3=0
+    d="$W/$t.bind4"; mkbind "$d" seamless 0; status="$(git -C "$d" status --porcelain)"; bind_run "$d"
+    V_BIND4=1; [ -z "$status" ] && [ -x "$d/scripts/release/lib/require_independent_digests.sh" ] && [ "$BRC" -ne 0 ] \
+        && [ "$BTAG" = NONE ] && [ "$BPUSHED" = 0 ] && grep -q 'missing from the release commit' <<<"$BOUT" && V_BIND4=0
+    d="$W/$t.bind5"; mkbind "$d" clean 0; bind_run "$d"
+    V_BIND5=1; [ "$BRC" -eq 0 ] && [ "$BTAG" != NONE ] && [ "$BTAG" = "$(bind_checked)" ] && [ "$BPUSHED" = 1 ] && V_BIND5=0
+    d="$W/$t.bind6"; mkbind "$d" moved 0; bind_run "$d"
+    V_BIND6=1; [ "$BTAG" != NONE ] && [ "$BTAG" = "$(bind_checked)" ] \
+        && [ "$(git -C "$d" show "$BTAG:rule.md" 2>/dev/null)" = "rule v1" ] && V_BIND6=0
+    d="$W/$t.bind7"; mkbind "$d" moved-empty 1; bind_run "$d"
+    # every commit the push stub made (the old flow pushes twice, so there can be two); none of them may be tagged
+    local moved ab; moved="$(git -C "$d" log --all --format=%H --grep='^moved$')"
+    # the binding seam must have run and recorded the release commit, and the tagger must either tag exactly that
+    # commit or refuse because HEAD moved away from it to a stub commit; a run that dies for another reason before
+    # tagging is not this behaviour (with the 7714275e script it also left no tag, so "no tag" alone could not tell the
+    # two apart), and a tag on a stub commit is the defect (the 7714275e script tagged the first stub commit)
+    local ck; ck="$(bind_checked)"
+    ab="$(sed -n "s/.*ABORT HEAD \([0-9a-f]*\) != $ck.*/\1/p" <<<"$BOUT" | head -1)"
+    V_BIND7=1; [ -n "$moved" ] && [ -n "$ck" ] && ! grep -qx "$BTAG" <<<"$moved" \
+        && { [ "$BTAG" = "$ck" ] || { [ "$BTAG" = NONE ] && [ -n "$ab" ] && grep -qx "$ab" <<<"$moved"; }; } && V_BIND7=0
+    d="$W/$t.bind8"; mkbind "$d" clean 0
+    BOUT="$(cd "$d" && bash scripts/release/release_all.sh --release --dry-run --no-publish 2>&1)"
+    V_BIND8=1; grep -q 'dry-run\] independent-review digests on an export of the release commit' <<<"$BOUT" && V_BIND8=0
+}
+bind_cases base
+for b in 1 2 3 4 5 6 7 8; do
+    eval "v=\$V_BIND$b"; [ "$v" -eq 0 ] && ok "BIND$b" || bad "BIND$b"
+done
+# mutants of release_all.sh's binding seam; each must change at least one BIND verdict
+bind_mutant() { # name case-var old new
+    local name="$1" cv="$2" ms="$W/release_all.$1.sh"
+    python3 -I - "$SRC" "$ms" "$3" "$4" <<'PY' || { bad "$name (plant did not apply)"; return; }
+import sys
+s, d, old, new = sys.argv[1:5]
+t = open(s, encoding="utf-8").read()
+if t.count(old) != 1:
+    sys.exit(1)
+open(d, "w", encoding="utf-8").write(t.replace(old, new))
+PY
+    local keep="$SRC"; SRC="$ms"; bind_cases "m.$name"; SRC="$keep"
+    local v; eval "v=\$$cv"
+    if [ "$v" -ne 0 ]; then ok "$name (killed by ${cv#V_})"; else bad "$name (survived: ${cv#V_} still passes)"; fi
+}
+if [ -z "${RELEASE_ALL_SKIP_BIND_MUTANTS:-}" ]; then
+    bind_mutant MB1-BINDING-STATUS-IGNORED V_BIND1 '--canon "$CONSTITUTION_ROOT" \
+            >"$RUN_TMP"/bind_digests.log 2>&1 || _rel_src=$?' '--canon "$CONSTITUTION_ROOT" \
+            >"$RUN_TMP"/bind_digests.log 2>&1 || true'
+    bind_mutant MB2-BINDING-ON-WORKING-TREE V_BIND1 'bash "$_rel_seam" --repo "$PROJECT_ROOT" --commit "$_rel_checked" --canon "$CONSTITUTION_ROOT"' \
+        'bash "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" --root "$PROJECT_ROOT"'
+    bind_mutant MB3-FALLBACK-TAGS-HEAD V_BIND6 'git tag -a "$TAG" -m "$TAG" "$_rel_checked"' 'git tag -a "$TAG" -m "$TAG"'
+    bind_mutant MB4-TAGGER-GETS-HEAD V_BIND7 '--tag "$TAG" --sha "$_rel_checked"' '--tag "$TAG" --sha "$(git rev-parse HEAD)"'
+    bind_mutant MB5-CANON-NEVER-MATCHES V_BIND1 '--commit "$_rel_checked" --canon "$CONSTITUTION_ROOT"' '--commit "$_rel_checked" --canon /'
+    bind_mutant MB6-MISSING-SEAM-ACCEPTED V_BIND4 '            4) die 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the release commit' \
+        '            4) say "x"; : 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the release commit'
+fi
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------
 # M8 + I3: a configured base is honoured (pointed at a closed local port, so no network is touched) and the

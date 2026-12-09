@@ -1,0 +1,4 @@
+481c481
+<   rc_net git tag -a "$TAG" -m "$MESSAGE" "$SHA" || abort "git tag failed"
+---
+>   rc_net git tag -a "$TAG" -m "$MESSAGE" HEAD || abort "git tag failed"

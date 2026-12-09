@@ -392,8 +392,15 @@ ALLOW_EXEC = {
     (
         "tag_and_release.sh",
         "rc_net",
-        ("bash", "scripts/release/lib/require_independent_digests.sh", "--root", '"$_tar_proot"'),
-    ),  # §11.4.305 round-4 R3-6: the reviewed-digest seam, a repository-relative path run from the top level
+        ("bash", '"$_tar_lib/seam_on_commit.sh"', "--probe", "--repo", '"$_tar_proot"', "--commit", '"$SHA"', "--canon",
+         '"$_tar_canon"'),
+    ),  # §11.4.305 structural replacement of R5-2: applicability of the reviewed-digest seam, read from the commit
+    (
+        "tag_and_release.sh",
+        "rc_net",
+        ("bash", '"$_tar_lib/seam_on_commit.sh"', "--repo", '"$_tar_proot"', "--commit", '"$SHA"', "--canon",
+         '"$_tar_canon"'),
+    ),  # §11.4.305 structural replacement of R5-2: the reviewed-digest seam, run on an export of the tagged commit
     (
         "tag_and_release.sh",
         "",

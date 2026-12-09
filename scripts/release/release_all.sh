@@ -1552,6 +1552,8 @@ else
         # skipping the step (round-2 review of the §11.4.305 second structural round, finding R2-1). Only a consumer root
         # that has neither a pack nor the engine prints "not applicable"; that line is never silent.
         # Tested by running this region of the file: covenant_reviewed_digests_mutation_test.sh, cases V1-V7 and VM1-VM4.
+        # This run reads the WORKING TREE and is an early warning only: the run that binds the release is the one on
+        # an export of the final release commit, after the commit and the badge settle of step 5/8 (see there).
         if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
             && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
             say "independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)"
@@ -1616,11 +1618,38 @@ else
             fi
             say "badge row settled against the release commit"
         fi
+        # THE BINDING SEAM: the reviewed-digest seam on the FINAL release commit (§11.4.305 gate paragraph; structural
+        # replacement of the round-5 review finding R5-2). Step 4/8 ran the seam on the working tree BEFORE this commit
+        # existed; that run is an early warning only, for three measured reasons: the commit above is `git add -A`,
+        # which cannot carry the working-tree text of a file flagged assume-unchanged or skip-worktree, so the commit
+        # can hold text the step-4 run never read; the badge settle amends the commit after step 4; and a replace ref
+        # or a checkout filter makes the working tree differ from the commit while `git status` stays empty. So the
+        # release commit's id is recorded once, scripts/release/lib/seam_on_commit.sh decides applicability from that
+        # commit's tree and runs that commit's seam on a hash-checked export of it with a cleared environment, and the
+        # push and the tag below both use the recorded id. Tested by tests/release/test_release_all.sh (BIND1-BIND5).
+        _rel_checked="$(git rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" || die 1 "cannot read the release commit"
+        _rel_seam="$SCRIPT_DIR/lib/seam_on_commit.sh"
+        [ -f "$_rel_seam" ] \
+            || die 1 "independent-review digests: FAILED (scripts/release/lib/seam_on_commit.sh missing beside this script) — refusing to push or tag"
+        _rel_src=0
+        bash "$_rel_seam" --repo "$PROJECT_ROOT" --commit "$_rel_checked" --canon "$CONSTITUTION_ROOT" \
+            >"$RUN_TMP"/bind_digests.log 2>&1 || _rel_src=$?
+        case "$_rel_src" in
+            0) say "independent-review digests on the release commit: ok (the seam passed on an export of $_rel_checked)" ;;
+            3) say "independent-review digests on the release commit: not applicable (a consumer commit with no digest pack and no propagation engine)" ;;
+            1) tail -8 "$RUN_TMP"/bind_digests.log 2>/dev/null | sed 's/^/      /'
+               die 1 "independent-review digests: FAILED (the seam refused on an export of the release commit $_rel_checked) — refusing to push or tag" ;;
+            4) die 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the release commit $_rel_checked) — refusing to push or tag" ;;
+            *) tail -4 "$RUN_TMP"/bind_digests.log 2>/dev/null | sed 's/^/      /'
+               die 1 "independent-review digests: FAILED (the seam could not run on an export of the release commit $_rel_checked, exit $_rel_src) — refusing to push or tag" ;;
+        esac
+    else
+        say "[dry-run] independent-review digests on an export of the release commit (the commit that is pushed and tagged)"
     fi
     if [ -x "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" ]; then
         if [ "$DO_IT" -eq 1 ]; then
             bash "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" --repo "$PROJECT_ROOT" \
-                --sha "$(git rev-parse HEAD)" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
+                --sha "$_rel_checked" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
                 >"$RUN_TMP"/push1.log 2>&1 && say "pushed to every upstream" \
                 || die 1 "push failed — see "$RUN_TMP"/push1.log (a release whose commits are not on every upstream is not released, §11.4.299)"
         else
@@ -1639,6 +1668,8 @@ else
     if [ "$DO_IT" -eq 1 ]; then
         [ "$ALLOW_DIRTY" -eq 1 ] || [ -z "$(git status --porcelain)" ] \
             || die 1 "tree is dirty at tag time — commit or pass --allow-dirty"
+        # The tag goes on the commit step 5/8 checked ($_rel_checked), never on whatever HEAD is now; tag_and_release.sh
+        # additionally refuses when HEAD is not that commit.
         if [ -x "$PROJECT_ROOT/scripts/release/tag_and_release.sh" ]; then
             # One remote NAME per distinct push URL: several names can point at the same repository, and the
             # tagger would otherwise push the same atomic pair twice for no benefit.
@@ -1657,10 +1688,10 @@ else
             fi
             _cls=""; [ "$CLASS" = prerelease ] && _cls="--prerelease"
             bash "$PROJECT_ROOT/scripts/release/tag_and_release.sh" \
-                --tag "$TAG" --sha "$(git rev-parse HEAD)" --remotes "$_remotes" $_cls --message "$TAG" \
+                --tag "$TAG" --sha "$_rel_checked" --remotes "$_remotes" $_cls --message "$TAG" \
                 || die 1 "tagging failed — see the tagger output above"
         else
-            git tag -a "$TAG" -m "$TAG" || die 1 "git tag failed"
+            git tag -a "$TAG" -m "$TAG" "$_rel_checked" || die 1 "git tag failed"
             git push origin "refs/tags/$TAG" \
                 || { git push --tags >/dev/null 2>&1 || { say "FAILED: the tag was created but NOT pushed"; PUSH_INCOMPLETE=1; }; }
         fi

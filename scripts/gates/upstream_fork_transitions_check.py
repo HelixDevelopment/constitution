@@ -37,7 +37,7 @@ Checks (exit 1 on any failure):
               row's own quotation (so a row cannot attach a quotation to states the quotation does not mention);
   SENTENCES   the `sentence` rows, in table order, are exactly the sentences of the WHOLE canonical block (by the fixed
               sentence rule), in order and with multiplicity, each row's `from` holding its paragraph's clause key
-              (`heading`, a clause letter, or the paragraph's first word);
+              (`heading`, a clause letter, or the paragraph's first word; a one-letter first word is `word-<letter>`);
   SENTENCE-CLASS a `sentence` row is `modelled` exactly when a rule row (not prose, not sentence) quotes inside it;
   ANCHORED    every row that is not a `sentence` row quotes words inside one sentence of the block;
   COVERAGE    every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state in backticks contains
@@ -111,14 +111,14 @@ def blind(msg):
 def canonical_block(text):
     head = "### §" + ANCHOR + " — "
     lines = text.split("\n")
-    starts = [i for i, l in enumerate(lines) if l.startswith(head)]
+    starts = [i for i, line in enumerate(lines) if line.startswith(head)]
     if len(starts) != 1:
         blind("expected exactly one canonical block for §%s, found %d" % (ANCHOR, len(starts)))
     out = [lines[starts[0]]]
-    for l in lines[starts[0] + 1:]:
-        if l.startswith("### §") or l.startswith("## "):
+    for line in lines[starts[0] + 1:]:
+        if line.startswith(("### §", "## ")):
             break
-        out.append(l)
+        out.append(line)
     return "\n".join(out)
 
 
@@ -145,19 +145,24 @@ def sentences(para):
 def clause_key(line):
     """The paragraph a line of the block belongs to, as the key a `sentence` row records in its `from` field: the
     letter of a lettered clause (`**(D) …` -> `D`), `heading` for the anchor heading, otherwise the paragraph's first
-    word (`Terms`, `Honest`, `Composes`, `Propagation`, ...)."""
+    word (`Terms`, `Honest`, `Composes`, `Propagation`, ...). A first word of ONE letter is keyed `word-<letter>`, so a
+    derived key never equals a clause letter: without it, splitting clause (A) before its sentence "A defect whose fix
+    closes a security vulnerability …" gave the new paragraph the key `A` of its parent, and the split was invisible
+    to SENTENCES (round-5 review nit R5-5)."""
     if line.startswith("### "):
         return "heading"
     m = re.match(r"\*\*\(([A-Z])\) ", line)
     if m:
         return m.group(1)
     m = re.match(r"[*_`]*([A-Za-z][A-Za-z-]*)", line)
-    return m.group(1) if m else "untitled"
+    if not m:
+        return "untitled"
+    return m.group(1) if len(m.group(1)) > 1 else "word-" + m.group(1)
 
 
 def block_sentences(block):
     """Every sentence of the canonical block, in order and with multiplicity, each with the key of its paragraph."""
-    return [(clause_key(l), s) for l in block.split("\n") if l.strip() for s in sentences(l)]
+    return [(clause_key(para), s) for para in block.split("\n") if para.strip() for s in sentences(para)]
 
 
 def sentence_diff(expected, recorded, srows):
@@ -184,10 +189,10 @@ def load_table(path):
         data = open(path, encoding="utf-8").read().split("\n")
     except OSError as e:
         blind("table unreadable: %s" % e)
-    for ln, l in enumerate(data, 1):
-        if not l.strip() or l.startswith("#"):
+    for ln, row in enumerate(data, 1):
+        if not row.strip() or row.startswith("#"):
             continue
-        f = l.split("\t")
+        f = row.split("\t")
         if len(f) != 6 or not all(f) or f[1] not in KINDS or f[0] in ids:
             blind("%s:%d: malformed row (6 non-empty tab-separated fields, a known kind, a unique id)" % (path, ln))
         if f[1] == "sentence" and (not re.fullmatch(r"[A-Za-z][A-Za-z-]*", f[2]) or f[3] not in SENTENCE_CLASSES
@@ -379,18 +384,18 @@ def main(argv):
 
     # COVERAGE
     in_scope, scope_lines = False, []
-    for l in block.split("\n"):
-        if l.startswith("**Terms (named once).**"):
+    for para in block.split("\n"):
+        if para.startswith("**Terms (named once).**"):
             in_scope = True
-        if l.startswith("**Honest boundary"):
+        if para.startswith("**Honest boundary"):
             in_scope = False
-        if in_scope and l.strip():
-            scope_lines.append(l)
+        if in_scope and para.strip():
+            scope_lines.append(para)
     if not scope_lines:
         fail("COVERAGE", "no Terms paragraph found, so no sentence could be checked")
     quotes = [r["text"] for r in live if r["kind"] != "sentence"]   # a sentence row quotes everything; not a rule
-    for l in scope_lines:
-        for s in sentences(l):
+    for para in scope_lines:
+        for s in sentences(para):
             named = sorted({x for x in re.findall(r"`([a-z-]+)`", s) if x in stateset})
             if named and not any(q in s for q in quotes):
                 fail("COVERAGE", "a sentence names %s but no row quotes it: «%s…»"

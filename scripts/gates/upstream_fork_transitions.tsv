@@ -8,9 +8,10 @@
 #     one, by a line end or by the block end), and holds the words of its consequence from a fixed vocabulary in the
 #     checker's code (CONSEQUENCE); a row failing either is NOT IN FORCE. So a change to a quoted trigger or a quoted
 #     consequence, or a disjunct added to a quoted clause, takes the row out of force and the invariants then see the
-#     rule missing. A change to text no row quotes, and a wrong `from` or `to` attached to correct words, are NOT seen:
-#     the table stays review territory for those (finding R2-2 of the round-2 review, 2026-12-09, corrected the claim
-#     that "the rule set the invariants see is always the one the given text states");
+#     rule missing. A change to text no rule row quotes is seen only through the ordered sentence record below (its
+#     meaning is not modelled), and a wrong `from` or `to` attached to correct words is NOT seen: the table stays
+#     review territory for that (finding R2-2 of the round-2 review, 2026-12-09, corrected the claim that "the rule
+#     set the invariants see is always the one the given text states");
 #   - every lifecycle state a transition row records in `from` or `to` must be named, in backticks, in its quotation;
 #   - every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state must contain one row's quotation
 #     (COVERAGE), so a new or changed sentence about states cannot pass unrecorded;
@@ -20,7 +21,7 @@
 #     sentences of the WHOLE canonical block (heading line through the last paragraph, split by the gate paragraph's
 #     sentence rule), in order and with multiplicity, each row's `from` field holding the key of the paragraph the
 #     sentence belongs to (the clause letter, `heading`, or the paragraph's first word such as `Terms`, `Honest`,
-#     `Propagation`) (SENTENCES). So a sentence added, removed, changed, moved to another paragraph, reordered or
+#     `Propagation`; a one-letter first word is `word-<letter>`, round-5 review finding R5-5) (SENTENCES). So a sentence added, removed, changed, moved to another paragraph, reordered or
 #     duplicated anywhere in the block, preamble and gate paragraph included, FAILs. A sentence row is `modelled`
 #     exactly when a rule row (any kind but `prose` and `sentence`) quotes inside it, `unmodelled` otherwise
 #     (SENTENCE-CLASS); every non-sentence row quotes inside one sentence of the block (ANCHORED). `unmodelled` means
@@ -237,8 +238,8 @@ SP05	sentence	Propagation	unmodelled	-	Since 2026-12-07 the shared propagation e
 SP06	sentence	Propagation	unmodelled	-	Since 2026-12-08 the engine also locks the whole canonical block, the compact carrier block and the two amendment notes of 2026-12-07 (§11.4.288, §11.4.302) by reviewed digest, recorded in `scripts/gates/covenant_reviewed_digests.tsv` with its paired test `scripts/gates/covenant_reviewed_digests_mutation_test.sh`: any change to a locked body FAILs until a new digest is recorded after a new independent review (§11.4.142, §11.4.209); the lock proves the text is the one recorded, not that it is right.
 SP07	sentence	Propagation	unmodelled	-	Each digest row names its recorder role, `producer:` or `independent-review:`, and a producer-recorded digest is reported as such and never as reviewed.
 SP08	sentence	Propagation	unmodelled	-	An `independent-review:` row must name a tracked review file by repository path and sha256, and that file must hold the line `REVIEWED-DIGEST <anchor> <body> <sha256> GO` for the row; a label without such a file is BLIND, so the label alone proves nothing.
-SP09	sentence	Propagation	unmodelled	-	`CPE_REQUIRE_INDEPENDENT_DIGESTS=1` refuses every producer-recorded row, and every release script that tags sets it: `scripts/release/release_all.sh` (step VALIDATE), `scripts/release/tag_and_release.sh` and `scripts/release_tag.sh` run the propagation gate of every anchor that has digest rows, or is in the engine's static digest floor, under that switch through `scripts/release/lib/require_independent_digests.sh` and refuse to tag on a failure.
-SP10	sentence	Propagation	unmodelled	-	`scripts/release_tag.sh` also refuses a working tree that differs from HEAD and tags exactly the commit it checked, so the text the seam read is the text the tag names.
+SP09	sentence	Propagation	unmodelled	-	`CPE_REQUIRE_INDEPENDENT_DIGESTS=1` refuses every producer-recorded row, and every release script that tags sets it: `scripts/release/release_all.sh` (on the release commit it then pushes and tags; its earlier step VALIDATE run reads the working tree and is an early warning only), `scripts/release/tag_and_release.sh` and `scripts/release_tag.sh` run the propagation gate of every anchor that has digest rows, or is in the engine's static digest floor, under that switch through `scripts/release/lib/require_independent_digests.sh` and refuse to tag on a failure.
+SP10	sentence	Propagation	unmodelled	-	Each of the three runs that seam through `scripts/release/lib/seam_on_commit.sh` on an export of the exact commit it then tags, built from that commit's own objects with replace refs ignored, without reading the working tree or the index, and with only `PATH`, `TMPDIR` and `HOME` passed on from the caller's environment, and tags that commit by its id, so the text the seam read is the text the tag names; the export does not cover a submodule that has no local object store (it is exported empty, with a note), the release scripts and the helper themselves (they run from the working tree) or the programs found on `PATH`.
 SP11	sentence	Propagation	unmodelled	-	The review file binds the label to a file a reviewer wrote, not to a verified reviewer identity: on a single-uid host the separation it records is the `instance` tier at best (§11.4.240(F)), and a forged review file is possible but is itself a tracked change that review sees.
 SP12	sentence	Propagation	unmodelled	-	An anchor in the engine's static digest floor (§11.4.305 today) keeps at least one canonical-block row and one compact-block row there, whatever its canonical text says.
 SP13	sentence	Propagation	unmodelled	-	The lock does not see a new override written outside every locked body, for example a new note in another anchor's block.

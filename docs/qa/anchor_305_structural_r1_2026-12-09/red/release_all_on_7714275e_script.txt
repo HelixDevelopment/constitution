@@ -1,0 +1,152 @@
+PASS dry run exits 0
+PASS dry run left HEAD unchanged
+PASS dry run created no tag
+PASS dry run says it is a dry run and how to proceed
+PASS next version from helixconstitution-v73.5 is helixconstitution-v73.6
+PASS next version from helixconstitution-v73.9 is helixconstitution-v74.0
+PASS next version from helixconstitution-v9.9.9 is helixconstitution-v10.0.0
+PASS next version from helixconstitution-v0.0.8 is helixconstitution-v0.0.9
+PASS refuses a tag that already exists
+PASS refusal names the rule
+PASS --help exits 0 by printing usage
+PASS usage documents --yes
+PASS usage documents --with-retest
+PASS refuses when no helixconstitution-v* tag exists
+PASS refusal explains why
+PASS derivation keeps codeberg (not swallowed by the GitHub path)
+PASS derivation dedupes one repo reached under two remote names
+PASS derivation parses an ssh URL with a port (m3w on :2222)
+PASS mutant killed: without the carry the version becomes v9.9.10, which the test rejects
+PASS --platforms rejects an unknown platform (exit 2)
+PASS --platforms names the offending value
+PASS --platforms reports the active filter
+PASS --platforms github suppresses the non-selected platform calls
+PASS --publish-only defaults to the EXISTING tag, not the next one
+PASS --publish-only skips commit/prepare/tag/handover
+PASS --publish-only skips the handover explicitly (not silently)
+PASS --publish-only refuses a tag that does not exist
+PASS --publish-only says why it refused
+PASS mutant killed: with the guard neutered, --platforms github leaks the other platforms
+PASS gitflic plan targets api.gitflic.ru (the real API host), not gitflic.ru
+PASS gitflic publish is wired, not a SKIP stub
+PASS gitflic uses the 'token' auth scheme with the RESOLVED token (a custom TOKEN_VAR works)
+PASS gitflic honours the configured api-base (self-hosted GitFlic works)
+PASS gitflic payload uses the tag as title (the service caps title length: 422 at 48 chars)
+PASS gitverse plan targets api.gitverse.ru/repos/.../releases (its documented contract)
+PASS gitverse uses Bearer with the resolved token variable
+PASS gitverse sends the REQUIRED Accept media type (its absence is what produced 415)
+PASS gitverse probes the tag before creating (GitVerse answers 422 'must not be empty' for a duplicate)
+PASS gitverse reports a 415 as a media-type failure, naming the header it needs
+PASS github: a matching read-back is what earns PASS (and the detail names what was read)
+PASS github: a DRAFT is caught and refused (it is invisible to users)
+PASS github: a release at the WRONG tag is caught and refused
+PASS github: an EMPTY body on an accepted create is caught and refused
+PASS github: a body far shorter than what was sent is caught and refused
+PASS github: an unperformable read-back reports UNCONFIRMED, not PASS
+PASS the run summary counts UNCONFIRMED separately from published
+PASS the summary NAMES the unconfirmed platform instead of implying it was published
+PASS github: a create whose release is ABSENT on read-back is a FAIL, not a PASS
+PASS github: a DRAFT hidden from the by-tag read is still found (via the release list) and refused
+PASS github/gh: a successful gh create is PASSED only after a read-back
+PASS github/gh: gh exiting 0 on a DRAFT is refused (exit status alone is no longer a PASS)
+PASS gitlab: an empty description on an accepted create is caught and refused
+PASS gitlab: an absent release after a successful create is a FAIL
+PASS gitlab: a matching read-back is PASSED (no pre-release claim is made or checked)
+PASS codeberg: a DRAFT is caught and refused
+PASS codeberg: releases disabled is UNCONFIRMED, never a proven absence and never a PASS
+PASS codeberg: with releases enabled, an absent release after a create is a FAIL
+PASS gitverse: the measured ambiguity is UNCONFIRMED, not PASS and not a guessed absence
+PASS gitverse: a release whose pre-release flag contradicts the class is refused
+PASS gitverse: a matching read-back is PASSED (the pre-create probe 404 is not mistaken for the read-back)
+PASS gitee: an unmeasured read endpoint is reported UNCONFIRMED, naming the reason
+PASS gitee: an empty body on an accepted create is caught and refused
+PASS gitflic: the paged list finds the release and the by-id read verifies the body
+PASS gitflic: an unreadable description is UNCONFIRMED (existence/tag/flag verified, body stated unverified)
+PASS gitflic: a create whose release is absent from the paged list is a FAIL
+PASS gitflic: hitting the page cap is UNCONFIRMED, not a claimed absence
+tests/release/test_release_all.sh: line 678: F7: unbound variable
+PASS a dry run performs no read-back (every write and every confirmation stays gated on --yes)
+PASS mutant killed: with the read-back removed the DRAFT reports PASS again, which the case above rejects
+PASS github: a 301 on the read-back is FOLLOWED and the release is verified (before the fix this was UNCONFIRMED for ever)
+PASS github: an unfollowed 3xx is a NAMED failure that says it is not a verdict on the release AND names the redirect target
+PASS mutant killed: with -L removed a 301 no longer reaches PASS (the case above rejects it)
+PASS the named 3xx failure holds without -L too (the two halves of the fix are independent)
+PASS the scripts/release.sh shim runs the engine (dry run exits 0)
+PASS the shim forwards to the engine and reaches preflight
+PASS the shim forwards ARGUMENTS, not just the call
+PASS a self-contained root reports that it is its own Constitution
+PASS a linked consumer project is not mistaken for the Constitution (self-resolution followed the symlink)
+PASS a linked consumer project uses ITS OWN config, not the Constitution's
+PASS a linked consumer project releases its OWN versioning
+PASS a real release with no terminal and no --yes refuses
+PASS the refusal names the fix (--yes)
+PASS no unreachable prompt is printed when there is no terminal
+PASS the confirmation lists the platforms it would publish to
+PASS a dry run does not prompt
+PASS answering 'n' changed nothing (no commit, no tag)
+FAIL no prompt was shown even with a terminal
+PASS answering 'n' exits non-zero (an aborted release is not a success)
+PASS a real (no-publish) release completes in the fixture
+PASS a successful release reports RELEASE COMPLETE
+PASS the release created the derived tag
+PASS the CHANGELOG entry was promoted to the released tag
+PASS the handover opens the cycle AFTER the release (v73.7, not v73.6)
+PASS the handover is committed (not left dirty)
+PASS the tree is clean after a completed release
+PASS seam missing: the release refuses (non-zero exit)
+PASS seam missing: step 4/8 itself names the missing seam
+PASS seam missing: no tag was created
+PASS seam exits 1: the release refuses (non-zero exit)
+PASS seam exits 1: step 4/8 itself reports the digest refusal
+PASS seam exits 1: no tag was created
+PASS RV6 (late IS_CONSTITUTION=0) killed: step 4/8 no longer names the missing seam
+PASS FS3: the linked consumer is not the Constitution
+PASS FS3: step 4/8 ran the seam on the consumer's root ('ok')
+FAIL BIND1
+FAIL BIND2
+FAIL BIND3
+FAIL BIND4
+FAIL BIND5
+FAIL BIND6
+FAIL BIND7
+FAIL BIND8
+PASS release notes are generated exhaustively when the generator is present
+PASS the published body is the generated log (1052 bytes), not the shorter fallback
+PASS without a generator, a tag with no changelog section is refused (blank-release guard)
+PASS the blank-release refusal says exactly what it refused
+PASS --publish-only requires consent when there is no terminal
+PASS --publish-only names the consent requirement
+PASS a failed upstream push does not complete the release
+PASS a failed push is never reported as RELEASE COMPLETE
+PASS no tag is created when the upstream push fails
+PASS no payload generator emits a trailing newline (GitVerse rejects one with a misleading 422)
+PASS an invalid token variable name is reported as such
+PASS FULL label is REFUSED when neither half of the evidence exists
+PASS the refusal names the claim it will not make
+PASS the refusal names the missing retest half
+PASS the refusal names the missing manual-QA half
+PASS the refusal created no NEW tag
+PASS FULL label is REFUSED with the retest recorded but no human QA
+PASS with retest present the refusal points at the QA half
+PASS the gate does not complain about a retest that is recorded
+PASS with both halves recorded the release completes (rc)
+PASS evidence is refused as STALE after a CODE change
+PASS the stale retest is named as stale, not merely absent
+PASS the refusal names the code file that invalidated the evidence
+PASS a generated-doc-only change keeps the evidence valid (rc)
+PASS --prerelease completes without FULL evidence
+PASS record mode refuses a missing log
+PASS record mode refuses a log with no RESULT line
+PASS the no-verdict refusal says why the log is worthless
+PASS record mode refuses a FAIL log
+PASS record mode refuses a PASS log from a different commit
+PASS the cross-commit refusal names both commits
+PASS record mode refuses a dirty working tree
+PASS record mode accepts a real PASS log for the current clean commit
+PASS the recorded evidence file exists
+PASS the evidence names the retested commit
+PASS the evidence records rc 0
+
+total: PASS=138 FAIL=9
+RESULT: FAIL
+rc=1

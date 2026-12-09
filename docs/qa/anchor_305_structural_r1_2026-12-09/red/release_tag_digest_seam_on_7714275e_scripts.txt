@@ -1,0 +1,24 @@
+PASS T1 canonical repository, seam passes: tag created, 'ok' printed
+PASS T2 canonical repository, seam missing: refused, no tag
+PASS T3 canonical repository, seam refuses: refused, no tag
+PASS T4 consumer root without pack or engine: 'not applicable', tag created
+PASS T5 consumer root with a pack and no seam: refused, no tag
+PASS T6 committed change reverted in the working tree only: refused before the seam, no tag
+PASS T7 untracked file in the working tree: refused, no tag
+PASS T8 consumer root with a pack and a seam: the seam got the consumer's root, tag created
+FAIL T9 the seam moved HEAD
+FAIL T9a assume-unchanged bypass
+FAIL T9b skip-worktree bypass
+FAIL T9c replace-ref bypass
+FAIL T10 working tree written during the seam
+FAIL T12 pack hidden in the working tree
+FAIL T13 caller exclusions file
+FAIL T13b caller carrier list
+FAIL M1-CANON-ARGUMENT-REPLACED (plant did not apply)
+FAIL M2-SEAM-REFUSAL-IGNORED (plant did not apply)
+PASS M3-CLEAN-TREE-CHECK-REMOVED (killed by T6)
+FAIL M4-SEAM-ON-WORKING-TREE (plant did not apply)
+PASS M5-TAG-ON-HEAD (killed by T9)
+FAIL M6-APPLICABILITY-FROM-WORKING-TREE (plant did not apply)
+FAIL M7-HELPER-REFUSAL-READ-AS-PASS (plant did not apply)
+test_release_tag_digest_seam: 10 pass, 13 fail

@@ -32,7 +32,10 @@
 #                            (2026-12-09), adopted verbatim: a sentence moved, duplicated or reordered, a sentence added
 #                            before the Terms or after the Honest boundary (all passed the round-4 checker, rc 0;
 #                            finding R4-1), a fragment sentence row, and the ANCHORED weakening (killed by O30)
-#   O1-O38                   own mutants (one invariant or one text check each; listed in the case table below)
+#   O1-O39                   own mutants (one invariant or one text check each; listed in the case table below)
+#   TXD, TX2                 the reviewer's text demonstrations of the round-5 review (2026-12-09), adopted verbatim:
+#                            a sentence of clause (D) written twice, and an override appended at the end of the block
+#                            (the round-5 reviewer mutants RX1 and RX2 of the checker survived the suite without them)
 #   UNTOUCHED                the tracked tree is byte-identical after the run
 #
 # RED first: T1 is the RED. Measured 2026-12-08 on the vehicle: the checker on the text of 45550003 exits 1 with 65
@@ -54,7 +57,8 @@
 # O37 rc 0 on the round-4 checker and table (docs/qa/anchor_305_round5_2026-12-09/red_transitions_round4_checker.txt).
 #
 # Usage: upstream_fork_transitions_mutation_test.sh
-# Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
+# Exit:  0 every case as expected · 1 a case not as expected · 2 environment error, or a case BLIND (its mutation
+#        could not be applied, so it tested nothing; reported apart and never counted as a kill).
 # Side-effects: a mktemp sandbox under $TMPDIR, removed on exit. Dependencies: bash, python3, git (for T1), coreutils.
 # Classification: universal (§11.4.17).
 set -uo pipefail
@@ -73,6 +77,7 @@ SUM_BEFORE="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' 
 # mutate.py <in-canon> <in-table> <out-canon> <out-table> <op>...
 #   ops: del:<id>  set:<id>:<field>:<value>  add:<id>|<kind>|<from>|<event>|<to>|<quote>  addraw:<line>
 #        canon:<old>=><new>  canon1:<old>=><new> (old must occur exactly once)  swap:<line prefix>|<i>|<j>  canondup
+#        dupsent:<line prefix>|<i>  split:<line prefix>|<i>  append:<text>
 cat > "$TMPD/mutate.py" <<'PY'
 import sys
 ci, ti, co, to = sys.argv[1:5]
@@ -125,6 +130,27 @@ for op in sys.argv[5:]:
         iy = [k for k, l in enumerate(lines) if l.startswith(y + "\t")]
         assert len(ix) == 1 and len(iy) == 1, "swaprows: rows not found"
         lines[ix[0]], lines[iy[0]] = lines[iy[0]], lines[ix[0]]
+    elif kind in ("dupsent", "split"):
+        # dupsent:<line prefix>|<i>  sentence i of that line written twice in a row (same paragraph, same key)
+        # split:<line prefix>|<i>    the line split into two paragraphs before sentence i
+        import importlib.util, os
+        spec = importlib.util.spec_from_file_location("chk", os.environ["FT_CHECKER"])
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        pre, i = arg.split("|"); i = int(i)
+        head = canon.index("### §11.4.305 — ")
+        L = [l for l in canon[head:].split("\n") if l.startswith(pre)]
+        assert len(L) == 1 and canon.count(L[0]) == 1, kind + ": the line is not unique"
+        line = L[0]; ss = m.sentences(line); s = ss[i]
+        assert line.count(s) == 1, kind + ": the sentence is not unique in its line"
+        if kind == "dupsent":
+            new = line.replace(s, s + " " + s)
+        else:
+            k = line.index(s)
+            new = line[:k].rstrip() + "\n\n" + line[k:]
+        canon = canon.replace(line, new)
+    elif kind == "append":
+        # append:<text>  a new paragraph after the last line of Constitution.md (the §11.4.305 block runs to the end)
+        canon = canon.rstrip("\n") + "\n\n" + arg + "\n"
     elif kind == "canondup":
         h = [l for l in canon.split("\n") if l.startswith("### §11.4.305 — ")][0]
         canon = canon + "\n" + h + "\n"
@@ -134,7 +160,11 @@ open(co, "w", encoding="utf-8").write(canon)
 open(to, "w", encoding="utf-8").write("\n".join(lines))
 PY
 
-pass=0; fail=0; skip=0
+pass=0; fail=0; skip=0; blind=0
+# A case whose mutation could not be applied tested nothing: it is BLIND (counted apart, exit 2 when nothing failed on
+# behaviour), never a pass and never a kill. Before the round-5 review it counted as a failure, so a checker mutant that
+# merely moved a `sed` target "failed" the suite without changing any verdict (finding R5-3: O32 and O38 under RX2).
+blindcase() { echo "⚠️  BLIND $1"; blind=$((blind+1)); }
 quote() { python3 -c 'import sys; [print(l.split("\t")[5]) for l in open(sys.argv[1], encoding="utf-8") if l.startswith(sys.argv[2] + "\t")]' "$TAB" "$1"; }
 # run_case <name> <expected-rc> <expected-code-or-empty> [--checker FILE] -- <mutate ops...>
 run_case() {
@@ -144,7 +174,7 @@ run_case() {
     [ "${1:-}" = "--" ] && shift
     local d="$TMPD/$name"; mkdir -p "$d"
     if ! FT_CHECKER="$CHK" python3 "$TMPD/mutate.py" "$REPO/Constitution.md" "$TAB" "$d/canon.md" "$d/table.tsv" "$@" > "$d/mutate.log" 2>&1; then
-        echo "❌ $name: mutation could not be applied: $(tail -n1 "$d/mutate.log")"; fail=$((fail+1)); return
+        blindcase "$name: mutation could not be applied: $(tail -n1 "$d/mutate.log")"; return
     fi
     python3 "$checker" --canon "$d/canon.md" --table "$d/table.tsv" > "$d/out.txt" 2>&1
     local rc=$?
@@ -209,7 +239,7 @@ run_case O17-NO-DECISION-2 1 DECISIONS -- del:D2
 run_case O18-MALFORMED-ROW 2 "" -- "addraw:"$'BAD\trow\tforked\tpin\tfork-pinned'
 run_case O19-CANON-DUPLICATED 2 "" -- canondup
 sed 's/if para\[i\] in "\.?!":/if para[i] in "?!":/' "$CHK" > "$TMPD/checker_splitter_mutant.py"
-if cmp -s "$CHK" "$TMPD/checker_splitter_mutant.py"; then echo "❌ O20: splitter mutation did not apply"; fail=$((fail+1));
+if cmp -s "$CHK" "$TMPD/checker_splitter_mutant.py"; then blindcase "O20: splitter mutation did not apply";
 else run_case O20-SPLITTER-NEEDLES 2 "" --checker "$TMPD/checker_splitter_mutant.py" --; fi
 run_case O21-NO-EXPIRY-TRIGGER 1 ESCALATE -- del:X1
 run_case O22-TERMS-HEADING-LOST 1 COVERAGE -- "canon:**Terms (named once).**=>**Terms.**"
@@ -256,7 +286,7 @@ run_case RV-REORDER-IN-D 1 SENTENCES -- "swap:**(D) RETURN TO MAINSTREAM.**|1|2"
 run_case RV10-FRAGMENT-SENTENCE-ROW 1 SENTENCES -- "addraw:S999"$'\t'"sentence"$'\t'"Terms"$'\t'"unmodelled"$'\t'"-"$'\t'"A THIRD-PARTY COMPONENT is any dependency the project does not own"
 # RV11 verbatim: ANCHORED weakened to "anywhere in the block"; with it the rebuilt O30 passes (rc 0), so O30 kills it.
 sed 's/if q\["kind"\] != "sentence" and not any(q\["text"\] in s for s in sset):/if q["kind"] != "sentence" and q["text"] not in block:/' "$CHK" > "$TMPD/checker_rv11.py"
-if cmp -s "$CHK" "$TMPD/checker_rv11.py"; then echo "❌ RV11: mutation did not apply"; fail=$((fail+1));
+if cmp -s "$CHK" "$TMPD/checker_rv11.py"; then blindcase "RV11: mutation did not apply";
 else run_case RV11-ANCHORED-IN-BLOCK-MUTANT 0 "" --checker "$TMPD/checker_rv11.py" -- "add:O30|prose|-|x|-|$O30Q"; fi
 
 # ── own mutants of the ordered sentence record (fifth round) ──────────────────
@@ -267,17 +297,34 @@ run_case O37-SENTENCE-ROWS-REORDERED 1 SENTENCES -- "swaprows:S050|S051"
 # O32 (rebuilt): the ORDER of the comparison is load-bearing: with the ordered list compared as a set (the round-4
 # shape) the checker lets the reviewer's reorder through, rc 0. The mutant must apply and must pass.
 sed 's/    if recorded != expected:/    if set(recorded) != set(expected):/' "$CHK" > "$TMPD/checker_set_mutant.py"
-if cmp -s "$CHK" "$TMPD/checker_set_mutant.py"; then echo "❌ O32: set-comparison mutation did not apply"; fail=$((fail+1));
+if cmp -s "$CHK" "$TMPD/checker_set_mutant.py"; then blindcase "O32: set-comparison mutation did not apply";
 else run_case O32-CHECKER-ORDER-IGNORED 0 "" --checker "$TMPD/checker_set_mutant.py" -- "swap:**(D) RETURN TO MAINSTREAM.**|1|2"; fi
 # O38: the comparison itself is load-bearing: with it disabled (the round-5 analogue of the reviewer's RV10, whose
 # target line no longer exists) the RV10 fixture passes, rc 0.
 sed 's/    if recorded != expected:/    if False:/' "$CHK" > "$TMPD/checker_nocmp_mutant.py"
-if cmp -s "$CHK" "$TMPD/checker_nocmp_mutant.py"; then echo "❌ O38: comparison mutation did not apply"; fail=$((fail+1));
+if cmp -s "$CHK" "$TMPD/checker_nocmp_mutant.py"; then blindcase "O38: comparison mutation did not apply";
 else run_case O38-CHECKER-NO-SENTENCE-COMPARISON 0 "" --checker "$TMPD/checker_nocmp_mutant.py" -- "addraw:S999"$'\t'"sentence"$'\t'"Terms"$'\t'"unmodelled"$'\t'"-"$'\t'"A THIRD-PARTY COMPONENT is any dependency the project does not own"; fi
+
+# ── reviewer text demonstrations of the round-5 review (2026-12-09), adopted verbatim (finding R5-3) ──────────
+# TXD: the checker compares the sentences WITH multiplicity (killed by it: the reviewer's RX1, which de-duplicated the
+# expected list). TX2: a sentence after the last recorded one is a difference (killed by it: RX2, which compared only a
+# prefix of the expected list). The §11.4.305 block runs to the end of Constitution.md, so TX2 appends there.
+run_case TXD-DUPLICATE-SENTENCE-SAME-PARAGRAPH 1 SENTENCES -- "dupsent:**(D) RETURN TO MAINSTREAM.**|0"
+run_case TX2-OVERRIDE-APPENDED-AT-BLOCK-END 1 SENTENCES -- "append:**(J) RELEASE OVERRIDE.** The operator may waive a RED refusal of clause (D)(3) for a release; the return then proceeds."
+# O39 (round-5 nit R5-5): clause (A) split before "A defect whose fix closes a security vulnerability"; the new
+# paragraph's first word is one letter, so it is keyed `word-A`, not the clause letter `A`, and the split is seen.
+run_case O39-CLAUSE-A-SPLIT-ON-ONE-LETTER-WORD 1 SENTENCES -- "split:**(A) |$(python3 -I -c '
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("c", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+b = m.canonical_block(open(sys.argv[2], encoding="utf-8").read())
+l = [x for x in b.split("\n") if x.startswith("**(A) ")][0]
+print([i for i, x in enumerate(m.sentences(l)) if x.startswith("A defect whose fix closes a security vulnerability")][0])
+' "$CHK" "$REPO/Constitution.md" 2>/dev/null || echo 999)"
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then echo "✅ UNTOUCHED: tracked inputs byte-identical"; pass=$((pass+1));
 else echo "❌ UNTOUCHED: tracked inputs changed during the run"; fail=$((fail+1)); fi
-echo "── upstream_fork_transitions_mutation_test: $pass passed, $fail failed, $skip skipped"
+echo "── upstream_fork_transitions_mutation_test: $pass passed, $fail failed, $skip skipped, $blind blind"
 [ "$fail" -eq 0 ] || exit 1
+[ "$blind" -eq 0 ] || exit 2
 exit 0

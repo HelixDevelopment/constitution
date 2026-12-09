@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T18:00:00Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -113,25 +113,32 @@ $ echo $?
 - **Reviewed-digest seam (since 2026-12-09, §11.4.305 fourth structural round, review finding R3-6).** In the
   repository this script lives in, and in any repository holding a digest pack
   (`scripts/gates/covenant_reviewed_digests.tsv`) or the propagation engine, the script runs
-  `scripts/release/lib/require_independent_digests.sh --root <top level>` before `git tag`; a refusal or a missing
+  `scripts/release/lib/require_independent_digests.sh` before `git tag` (since the structural replacement of R5-2, the
+  copy of that seam in the checked commit, on an export of that commit; see the next bullet); a refusal or a missing
   seam exits `1` with no tag. A consumer repository with neither prints "not applicable" and tags as before. This is
-  the same decision as step 4/8 VALIDATE of `release_all.sh`. Tested by `tests/release/test_release_tag_digest_seam.sh`
+  the same decision as the binding seam of `release_all.sh` (step 5, on the release commit). Tested by `tests/release/test_release_tag_digest_seam.sh`
   (T1 seam passes; T2 seam missing; T3 seam refuses; T4 consumer, not applicable; T5 consumer with a pack and no seam;
   mutants M1, the canonical condition replaced by `true`, and M2, the refusal ignored, both killed). RED: the same
   test against the round-3 script, 0 pass, 7 fail (`docs/qa/anchor_305_round4_2026-12-09/red_release_tag_seam_round3.txt`).
-- **Checked text = tagged text (since 2026-12-09, §11.4.305 fifth structural round, review finding R4-2).** The seam
-  reads the working tree, and a tag names a commit. Where the seam runs, the script refuses (exit `1`, no tag, before
-  the seam) a working tree that differs from HEAD in any way: staged, unstaged or untracked
-  (`git status --porcelain --untracked-files=all` non-empty; ignored files are not seen). It records HEAD as the
-  checked commit, checks after the seam that HEAD is still that commit and the tree still clean (else exit `1`, no
-  tag), and tags exactly the checked commit (`git tag -a "$tag" -m … "$checked"`). Before this, a committed rule change
-  reverted in the working tree only passed the seam and was tagged (the reviewer's `revert_tag2.sh`). The "not
-  applicable" path of a consumer root without a pack or engine does not check the tree; it tags HEAD as before. Tested
-  by T6 (committed change reverted in the working tree, staged), T7 (untracked file), T8 (consumer root with a pack and
-  a seam: the stub seam refuses unless it receives the consumer's root), T9 (the seam moves HEAD), and mutants M3 (the
-  clean-tree check removed), M4 (the reviewer's RV8, the seam given `--root "$canon"`) and M5 (the HEAD re-check
-  removed), each killed. RED: the round-5 test against the round-4 script, 9 pass, 5 fail
-  (`docs/qa/anchor_305_round5_2026-12-09/red_release_tag_round4_script.txt`).
+- **Checked text = tagged text, by export (since 2026-12-09, structural replacement of the round-5 review finding
+  R5-2).** The fifth-round design ran the seam on the working tree and relied on `git status` to prove the tree equal
+  to HEAD. `git status` does not see a file marked assume-unchanged or skip-worktree, and a replace ref changes what
+  every command shows for a commit, so an unreviewed commit could be tagged behind a clean status (the reviewer's
+  `bypass.sh`). The script now records the commit id once and hands it to `scripts/release/lib/seam_on_commit.sh`
+  (`docs/scripts/seam_on_commit.md`), which decides applicability from that commit's tree, writes that commit's own
+  objects (read with `git --no-replace-objects cat-file`, each hash checked) into a temporary directory, and runs that
+  commit's seam there under `env -i` with only `PATH`, `TMPDIR`, `HOME` and three fixed git variables. The tag is
+  created on the recorded id. The working tree, its index flags, replace refs and the caller's other environment
+  variables are never read by the seam. A tree that `git status` shows as dirty is still refused before the seam
+  (exit `1`), as a message for the operator only: the guarantee is the export, not that check. Not covered: a
+  submodule with no local object store is exported empty (with a `NOTE SUBMODULE-NOT-EXPORTED` line); this script and
+  the helper themselves run from the working tree; the programs on `PATH` are trusted. Tested by T9 (the seam moves
+  HEAD: the tag names the checked commit), T9a/T9b/T9c (an unreviewed commit hidden by assume-unchanged,
+  skip-worktree or a replace ref: refused), T10 (the seam writes the working tree: the tag names reviewed text), T12
+  (a pack hidden in the working tree: applicability read from the commit), T13/T13b (the engine variables
+  `COVENANT_PROPAGATION_EXCLUSIONS` and `COVENANT_PROPAGATION_CARRIERS` set by the caller have no effect), and mutants
+  M1, M1b and M2 to M7, each killed (24 pass, 0 fail). The previous HEAD re-check after the seam is gone: the seam no longer reads HEAD or the tree, and
+  the tag names the recorded id.
 
 ## Internal behaviour
 
@@ -142,8 +149,10 @@ $ echo $?
 5. `prefix="$("$here/release_prefix.sh")"` — the only source of the prefix.
 6. `tag="${prefix}-${version}"`.
 7. `cd` to the top level and record HEAD as the checked commit.
-8. The reviewed-digest seam decision (see Edge cases): where it applies, refuse a dirty tree, run the seam, refuse
-   when it refuses, and refuse when HEAD or the tree changed while it ran; each refusal exits `1`.
+8. The reviewed-digest seam decision (see Edge cases): refuse when `scripts/release/lib/seam_on_commit.sh` is missing;
+   probe the checked commit (`3` not applicable, `4` the seam is missing from the commit, `0` applicable); where it
+   applies, refuse a tree `git status` shows as dirty, run the helper on the checked commit and refuse unless it
+   exits `0`; each refusal exits `1`.
 9. `git tag -a "$tag" -m "Release $tag" "$checked"`.
 10. Print the created tag and the `git push origin` fan-out hint.
 
@@ -158,6 +167,13 @@ $ echo $?
 - `docs/guides/update_script.md` — the update path, which is where a local tag is treated as "not pushed".
 
 ## Last verified
+
+2026-12-09 (§11.4.305 structural replacement, round 1) — `tests/release/test_release_tag_digest_seam.sh`, 24 pass,
+0 fail, run from an archive copy of the vehicle with the network unshared; the export seam was also run live in
+throwaway clones of `7714275e` (`docs/qa/anchor_305_structural_r1_2026-12-09/live_repro_release_tag.txt`): the
+old script tagged the unreviewed commit behind assume-unchanged, skip-worktree and a replace ref, the new script
+refuses all three plus staged and unstaged changes and tags HEAD in the clean case. Those tags exist only in the
+throwaway clones; no tag was created in this repository.
 
 2026-12-04 — `bash -n` clean, and the no-argument path executed for real (it exits before any `git tag`, so nothing
 was created):

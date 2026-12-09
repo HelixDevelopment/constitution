@@ -1001,24 +1001,28 @@ mkdir -p "$c56t/config/forge"; cp -- "$ROOT/config/forge/hosts.tsv" "$c56t/confi
 mk56 c56j; run --release "$GSPEC" --dry-run
 chk "C56 control: the copy with the real host table, dry run: no usage error (landing merge: the CON-423 dry-run gitea probe now sets 1 or 5 by token shape)" "$([ "$RC" -ne 2 ] && echo not-usage || echo "usage $RC")" not-usage
 S="$S56"
-# C60-C64 (round-3 review of the §11.4.305 third structural round, finding R3-6): the reviewed-digest seam step, the
+# C60-C70 (round-3 review of the §11.4.305 third structural round, finding R3-6): the reviewed-digest seam step, the
 # same decision as step 4/8 VALIDATE of release_all.sh. A consumer root (the script lives elsewhere, no pack, no
 # engine) prints "not applicable"; in the repository the script lives in, the seam runs and a missing or refusing seam
 # aborts before any write. The seams are STUBS (an honest no-op or an honest refusal); the real seam is tested by
 # scripts/gates/covenant_reviewed_digests_mutation_test.sh.
 S60="$S"
-# A passing stub refuses unless it receives exactly "--root <the work repository's physical path>" (round-4 review
-# finding R4-4), so a seam run on the wrong root (reviewer mutant RV7) fails C61 or C65 by behaviour.
-stub60() { # file expected-root
-  { printf '#!/usr/bin/env bash\nwant=%q\n' "$2"
-    printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "stub seam: wrong root: $*"; exit 1; }\n'
+# A passing stub refuses unless it receives exactly "--root <the tree it lives in>" (round-4 review finding R4-4; the
+# structural replacement of R5-2 runs the seam of the tagged commit on an export of that commit, so the tree it lives
+# in is the export), so a seam run on the wrong root (reviewer mutant RV7) fails C61 or C65 by behaviour. It also
+# refuses a rule.md holding "unreviewed", so it reads text the way the real seam does (C66-C68).
+stub60() { # file [unused: the expected root is the tree the stub lives in]
+  { printf '#!/usr/bin/env bash\nself="$(cd -P "$(dirname "$0")/../../.." && pwd)"\n'
+    printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$(cd -P "$2" 2>/dev/null && pwd)" = "$self" ] || { echo "stub seam: wrong root: $*"; exit 1; }\n'
+    printf 'if [ -f "$self/rule.md" ] && grep -q unreviewed "$self/rule.md"; then echo "stub seam: refuses unreviewed text"; exit 1; fi\n'
     printf 'echo "stub seam: pass"\nexit 0\n'; } >"$1"
 }
 canon60() { # $1 case  $2 seam: pass|refuse|none — the script and its library copied into the work repository
   mk "$1"; mkdir -p "$D/w/scripts/release/lib"
   cp -- "$S60" "$D/w/scripts/release/tag_and_release.sh"; cp -- "$(dirname "$S60")/redact_cut.sh" "$D/w/scripts/release/redact_cut.sh"
+  cp -- "$(dirname "$S60")/lib/seam_on_commit.sh" "$(dirname "$S60")/lib/commit_export.py" "$D/w/scripts/release/lib/"
   case "$2" in
-    pass)   stub60 "$D/w/scripts/release/lib/require_independent_digests.sh" "$(cd -P "$D/w" && pwd)" ;;
+    pass)   stub60 "$D/w/scripts/release/lib/require_independent_digests.sh" ;;
     refuse) printf '#!/usr/bin/env bash\necho "stub seam: refuse"\nexit 1\n' >"$D/w/scripts/release/lib/require_independent_digests.sh" ;;
   esac
   chmod +x "$D"/w/scripts/release/*.sh "$D"/w/scripts/release/lib/*.sh 2>/dev/null
@@ -1045,11 +1049,57 @@ chk "C64 consumer root with a digest pack and no seam: exit 1" "$RC" 1; chk "C64
 # C65 (finding R4-4): consumer root with a digest pack and a passing seam; the seam must receive the consumer's root,
 # not the root of the repository the script lives in.
 mk c65; mkdir -p "$D/w/scripts/gates" "$D/w/scripts/release/lib"; printf '# pack\n' >"$D/w/scripts/gates/covenant_reviewed_digests.tsv"
-stub60 "$D/w/scripts/release/lib/require_independent_digests.sh" "$(cd -P "$D/w" && pwd)"; chmod +x "$D/w/scripts/release/lib/require_independent_digests.sh"
+stub60 "$D/w/scripts/release/lib/require_independent_digests.sh"; chmod +x "$D/w/scripts/release/lib/require_independent_digests.sh"
 ( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m "pack and seam" ); REL="$(git -C "$D/w" rev-parse HEAD)"; run
 chk "C65 consumer root with a digest pack and a seam: exit 0" "$RC" 0; chk "C65 r1 tag peels to release" "$(rtag r1)" "$REL"
 case "$OUT" in *"INFO independent-review digests: ok"*) ok "C65 the seam got the consumer's root: 'ok'" ;; *) bad "C65 no 'ok' line" ;; esac
 S="$S60"
+# C66-C68 (structural replacement of the round-5 review finding R5-2, the reviewer's bypass.sh in shape): the release
+# commit carries unreviewed text in rule.md, and the reviewed text is put back in the working tree so that `git
+# status` is empty: assume-unchanged (C66), skip-worktree (C67), a replace ref (C68). The seam must check the commit
+# that is tagged, so the stub refuses and nothing is tagged or pushed.
+# (the loop variable is cv, not v: mk() runs its own loop over v and would overwrite the case name)
+for cv in assume:C66 skip:C67 replace:C68; do
+  canon60 "${cv#*:}" pass
+  ( cd "$D/w" && printf 'rule v1\n' >rule.md && "${G[@]}" add rule.md && "${G[@]}" commit -q -m v1 \
+      && printf 'rule v2 (unreviewed)\n' >rule.md && "${G[@]}" commit -q -am v2 ) ; REL="$(git -C "$D/w" rev-parse HEAD)"
+  case "${cv%%:*}" in
+    assume)  ( cd "$D/w" && git show HEAD~1:rule.md >rule.md && git update-index --assume-unchanged rule.md ) ;;
+    skip)    ( cd "$D/w" && git show HEAD~1:rule.md >rule.md && git update-index --skip-worktree rule.md ) ;;
+    replace) ( cd "$D/w" && r="$("${G[@]}" commit-tree "$(git rev-parse HEAD~1^{tree})" -p HEAD~1 -m replacement)" \
+                 && git replace HEAD "$r" && git reset -q --hard ) ;;
+  esac
+  chk "${cv#*:} ${cv%%:*}: git status is empty (the bypass precondition)" "$(git -C "$D/w" status --porcelain | wc -l)" 0
+  run; S="$S60"
+  chk "${cv#*:} ${cv%%:*}: unreviewed commit behind a clean status: exit 1" "$RC" 1
+  chk "${cv#*:} r1 has no tag" "$(rtag r1)" -; chk "${cv#*:} r1 main not pushed" "$(rmain r1)" "$BASE"
+  case "$OUT" in *"ABORT independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh refused on an export of $REL)"*)
+    ok "${cv#*:} the abort names the refusal on the export of the release commit" ;; *) bad "${cv#*:} no refusal on the export" ;; esac
+done
+# C69: a consumer root whose release commit holds a digest pack but no seam, the pack hidden in the working tree
+# (skip-worktree, file removed): applicability is read from the commit, so the missing seam aborts.
+mk c69; mkdir -p "$D/w/scripts/gates"; printf '# pack\n' >"$D/w/scripts/gates/covenant_reviewed_digests.tsv"
+( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m pack && git update-index --skip-worktree scripts/gates/covenant_reviewed_digests.tsv \
+    && rm -f scripts/gates/covenant_reviewed_digests.tsv ); REL="$(git -C "$D/w" rev-parse HEAD)"; run
+chk "C69 consumer root, pack committed but hidden in the working tree: exit 1" "$RC" 1; chk "C69 r1 has no tag" "$(rtag r1)" -
+case "$OUT" in *"ABORT independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from $REL)"*)
+  ok "C69 the abort names the seam missing from the release commit" ;; *) bad "C69 the abort does not name the missing seam" ;; esac
+# C70 (structural replacement of R5-2, the coordinator's re-audit of this script: "does not re-check HEAD after the
+# seam"): the seam passes and, while it runs, commits unreviewed text in the real work repository, so HEAD moves after
+# the check (the shape of test_release_tag_digest_seam.sh T9). The script tags and pushes the commit it checked
+# (--sha), never HEAD, so the tag and every pushed main name the release commit and never the moved one. The work
+# repository's path is baked into the committed stub, because the seam runs on an export with a cleared environment.
+canon60 c70 pass
+{ printf '#!/usr/bin/env bash\n'
+  printf 'printf %s >%q/rule.md && git -C %q add rule.md && git -C %q commit -q -m moved >/dev/null 2>&1\n' \
+    "'rule v2 (unreviewed)\\n'" "$D/w" "$D/w" "$D/w"
+  printf 'echo "stub seam: pass (HEAD moved)"\nexit 0\n'; } >"$D/w/scripts/release/lib/require_independent_digests.sh"
+( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m "moving seam" ); REL="$(git -C "$D/w" rev-parse HEAD)"; run; S="$S60"
+MOVED="$(git -C "$D/w" rev-parse HEAD)"
+chk "C70 the seam moved HEAD (precondition)" "$([ "$MOVED" != "$REL" ] && git -C "$D/w" show HEAD:rule.md)" "rule v2 (unreviewed)"
+chk "C70 HEAD moved after the seam: exit 0" "$RC" 0
+chk "C70 r1 tag peels to the checked commit" "$(rtag r1)" "$REL"; chk "C70 r2 tag peels to the checked commit" "$(rtag r2)" "$REL"
+chk "C70 r1 main is the checked commit" "$(rmain r1)" "$REL"; chk "C70 r2 main is the checked commit" "$(rmain r2)" "$REL"
 # C53 (round 12, F1 of the round-11 review): the network-spawn gate (tests/release/channel_census.py netgate) over
 # this copy of the script and the helper library it loads: every network child goes through rc_net and every command
 # is classified by its syntax alone (an unclassified command word is a finding; round 13: not a proof of default

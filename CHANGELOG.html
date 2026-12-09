@@ -180,6 +180,157 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="structural-replacement-round-1-2026-12-09-not-a-release-round-5-review-no-go-r5-1-to-r5-5-fixed-vehicle-anchor-structural-v2">§11.4.305
+structural replacement, round 1 — 2026-12-09 (not a release): round-5
+review NO-GO (R5-1 to R5-5) fixed (vehicle anchor-structural-v2)</h4>
+<ul>
+<li><strong>The release seam reads the commit that is tagged
+(R5-2):</strong> <code>scripts/release/lib/seam_on_commit.sh</code> with
+<code>scripts/release/lib/commit_export.py</code> exports a commit from
+its own objects (replace refs ignored, the working tree and the index
+not read, every object hash-checked) and runs the reviewed-digest seam
+on that export with only <code>PATH</code>, <code>TMPDIR</code> and
+<code>HOME</code> kept from the caller’s environment.
+<code>scripts/release_tag.sh</code> and
+<code>scripts/release/tag_and_release.sh</code> run it on the commit
+they tag and tag that id; <code>scripts/release/release_all.sh</code>
+runs it at step 5/8 on the release commit before the push, then pushes
+and tags the recorded id; its step 4/8 run reads the working tree and is
+an early warning only. Members of the class “the seam checks something
+other than what is tagged” covered by tests: assume-unchanged,
+skip-worktree, replace refs, clean and smudge filters and export
+attributes, a submodule ignore setting, the engine’s environment
+variables (<code>COVENANT_PROPAGATION_EXCLUSIONS</code>,
+<code>COVENANT_PROPAGATION_CARRIERS</code>, <code>CONSUMER_ROOT</code>),
+applicability read from the working tree, a seam missing from the
+commit, and HEAD moving or the working tree being written while the seam
+runs. A <code>.gitmodules</code> in the commit that git cannot read now
+stops the export (exit 2) instead of exporting a submodule whose only
+store is <code>.git/modules/&lt;name&gt;</code> as an empty directory
+(case H18, mutant MH12).</li>
+<li><strong>Text (R5-2):</strong> sentences SP09 and SP10 of the
+canonical gate paragraph, <code>docs/scripts/release_tag.md</code> and
+the <code>release_tag.sh</code> comment now state what the scripts do
+and what the export does not cover; the canonical digest is re-recorded
+<code>producer:</code> only, so the strict release seam refuses it until
+an independent review binds it.</li>
+<li><strong>Mutants are killed on behaviour (R5-3):</strong> a mutation
+in <code>scripts/gates/upstream_fork_transitions_mutation_test.sh</code>
+that cannot be applied is BLIND (exit 2), never a kill; the reviewer’s
+text demonstrations TXD and TX2 kill the checker mutants RX1 and RX2;
+case T10 of <code>tests/release/test_release_tag_digest_seam.sh</code>
+covers the RY5 scenario (the seam writes the working tree while it
+runs).</li>
+<li><strong>Derived files (R5-1), docs (R5-4) and the one-letter key
+(R5-5):</strong> <code>constitution_index.yaml</code>,
+<code>groups/git-and-data-safety.md</code> and the
+<code>progressive/</code> files are regenerated from the new text; the
+stale script guides are updated and two guides are added
+(<code>docs/scripts/seam_on_commit.md</code>,
+<code>docs/scripts/commit_export.md</code>); a paragraph whose first
+word is one letter is keyed <code>word-&lt;letter&gt;</code> (case O39).
+The pre-existing lint findings E741 and PIE810 in
+<code>scripts/gates/upstream_fork_transitions_check.py</code> (they made
+<code>cm_python_lint_ratchet.sh</code> fail at the base commit) are
+removed by renaming the one-letter loop variables.</li>
+<li><strong>Not fixed here (owed, listed for the operator):</strong>
+<code>tag_and_release.sh</code> reads <code>CHANGELOG.md</code> with
+<code>git show &lt;sha&gt;:</code>, which follows replace refs, and
+<code>compute_badges.sh --check</code> reads the working tree; the
+release scripts and the helper themselves run from the working tree;
+R3-4 (item id collisions) stays an operator question.</li>
+</ul>
+<h4
+id="fifth-structural-round-2026-12-09-not-a-release-round-4-review-no-go-r4-1-to-r4-6-fixed-vehicle-anchor2">§11.4.305
+fifth structural round — 2026-12-09 (not a release): round-4 review
+NO-GO (R4-1 to R4-6) fixed (vehicle anchor2)</h4>
+<ul>
+<li><strong>The rule table records every sentence of the block, in order
+(R4-1):</strong> SENTENCES in
+<code>scripts/gates/upstream_fork_transitions_check.py</code> now
+compares the <code>sentence</code> rows of
+<code>scripts/gates/upstream_fork_transitions.tsv</code>, in table
+order, with the ordered list of every sentence of the whole canonical
+block, with multiplicity, each row keyed by its paragraph in
+<code>from</code>. A sentence moved to another clause, duplicated,
+reordered, or added before the Terms or after the Honest boundary now
+fails. The table has 215 rows (154 sentence rows). The round-4 reviewer
+mutants RV1 to RV5, the reorder demonstration, RV10 and RV11 are cases
+of the paired test; own mutants O34 to O38 added, O30 and O32
+rebuilt.</li>
+<li><strong><code>release_tag.sh</code> tags the commit it checked
+(R4-2):</strong> it refuses a working tree that differs from HEAD
+(tracked or untracked), runs the seam with <code>--root</code> of the
+project, re-checks HEAD and the tree after the seam, and tags exactly
+the checked commit. Cases T6 to T9 and mutants M3 to M5 in
+<code>tests/release/test_release_tag_digest_seam.sh</code>.</li>
+<li><strong>Stub seams check the root they receive (R4-4):</strong> the
+stubs in the three release tests refuse unless called with
+<code>--root &lt;the real root&gt;</code>; FS1 and FS2 match the step-4
+line exactly; consumer-root cases T8, C65 and FS3 (a linked consumer of
+<code>release_all.sh</code>) added; the reviewer’s RV6 is a case of
+<code>tests/release/test_release_all.sh</code> and RV9 is killed by
+FS3.</li>
+<li><strong>Text (R4-5):</strong> the canonical gate paragraph names the
+three tagging scripts and the ordered sentence record; the canonical
+digest is re-recorded <code>producer:</code> only.</li>
+<li><strong>Not done (R3-4):</strong> item ids not re-minted; the
+collisions are listed in
+<code>docs/qa/anchor_305_round5_2026-12-09/README.md</code>.</li>
+</ul>
+<h4
+id="fourth-structural-round-2026-12-09-not-a-release-round-3-review-no-go-r3-1-to-r3-6-fixed-vehicle-anchor2">§11.4.305
+fourth structural round — 2026-12-09 (not a release): round-3 review
+NO-GO (R3-1 to R3-6) fixed (vehicle anchor2)</h4>
+<ul>
+<li><strong>The rule table binds every sentence (R3-1):</strong> the
+checker <code>scripts/gates/upstream_fork_transitions_check.py</code>
+gained SENTENCES (every distinct sentence from the Terms paragraph
+through the Honest boundary paragraph is quoted whole by exactly one
+<code>sentence</code> row of
+<code>scripts/gates/upstream_fork_transitions.tsv</code>, and every
+sentence row is a whole sentence), SENTENCE-CLASS (a sentence row is
+<code>modelled</code> exactly when a rule row quotes inside it) and
+ANCHORED (every other row lies inside one sentence). The table has 174
+rows (113 sentence rows, 20 of them <code>modelled</code>). The round-3
+reviewer mutants N1, N2b, N3, N4, N5, N6b and N8, which added a
+condition before a quoted clause or a sentence beside it, are adopted
+verbatim in the paired test and killed (SENTENCES); O27 to O33 added.
+What stays review territory: a co-edit of the text and the table, and
+whether an <code>unmodelled</code> sentence carries no rule.</li>
+<li><strong>The release tests run the seam again (R3-2):</strong>
+<code>tests/release/test_release_all.sh</code> installs a no-op
+reviewed-digest seam in its fixtures (the round-3 fixtures had none, 115
+pass, 15 fail) and adds FS1 (seam missing: no tag) and FS2 (seam
+refuses: no tag).</li>
+<li><strong>The derivation of <code>IS_CONSTITUTION</code> is tested
+(R3-3):</strong> cases IC1 to IC4 of
+<code>scripts/gates/covenant_reviewed_digests_mutation_test.sh</code>
+run the two lines of <code>release_all.sh</code> that derive it; the
+round-3 reviewer’s RN11 is killed (ICM1).</li>
+<li><strong>The compact excerpt no longer dangles (R3-5):</strong> the
+clause (D) excerpt runs from its heading through (6) UNJUSTIFIED PIN, so
+“where (1) allows it” and “steps (2) to (5)” resolve; the excerpt that
+began “Decisions (2) to (4) close … whichever of these is chosen” now
+begins at the sentence it refers to. The compact block is 27,060 bytes
+per carrier (was 23,217); its digest is re-recorded
+<code>producer:</code> only.</li>
+<li><strong>Both tag scripts run the seam (R3-6):</strong>
+<code>scripts/release/tag_and_release.sh</code> and
+<code>scripts/release_tag.sh</code> run
+<code>scripts/release/lib/require_independent_digests.sh</code> before
+they tag, with the decision of step 4/8 VALIDATE (canonical repository,
+or a digest pack or engine present: a refusal or a missing seam stops
+the tag; a bare consumer root is “not applicable”). Cases C60 to C64 and
+the new <code>tests/release/test_release_tag_digest_seam.sh</code> (T1
+to T5, mutants M1 and M2). The netgate pin is regenerated (net +1 git
+through <code>rc_net</code>, +1 allow-listed <code>bash</code> site) and
+<code>tests/release/channels.tsv</code> has the two rows.</li>
+<li><strong>Not done (R3-4):</strong> the item ids are not re-minted;
+the collisions are listed for the operator in
+<code>docs/qa/anchor_305_round4_2026-12-09/README.md</code>.</li>
+</ul>
+<h4
 id="third-structural-round-2026-12-09-not-a-release-round-2-review-no-go-r2-1-to-r2-9-fixed-vehicle-anchor2">§11.4.305
 third structural round — 2026-12-09 (not a release): round-2 review
 NO-GO (R2-1 to R2-9) fixed (vehicle anchor2)</h4>

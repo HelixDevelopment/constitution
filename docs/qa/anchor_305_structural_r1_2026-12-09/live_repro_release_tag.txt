@@ -1,0 +1,34 @@
+== control needle: the real seam on a clean 7714275e clone's working tree
+rc=0 (9s)
+✅ §11.4.305: propagation gate passed with CPE_REQUIRE_INDEPENDENT_DIGESTS=1
+✅ REQUIRE-INDEPENDENT-DIGESTS: 1 gate(s) passed under the independent-review switch
+== control needle: the real seam on the same clone after the unreviewed commit (working tree = commit)
+rc=1
+❌ §11.4.305: propagation gate rc 1 with CPE_REQUIRE_INDEPENDENT_DIGESTS=1
+❌ REQUIRE-INDEPENDENT-DIGESTS: refused — at least one of 1 gate(s) failed under the independent-review switch
+== RED: 7714275e release_tag.sh (seam on the working tree)
+RED assume: status_lines=0 rc=0 tag=red_assume-9.9.9-live-assume tag_on_unreviewed_commit=YES
+independent-review digests: ok
+RED skip: status_lines=0 rc=0 tag=red_skip-9.9.9-live-skip tag_on_unreviewed_commit=YES
+independent-review digests: ok
+RED replace: status_lines=0 rc=0 tag=red_replace-9.9.9-live-replace tag_on_unreviewed_commit=YES
+independent-review digests: ok
+== GREEN: the new release_tag.sh + helpers committed into the clone
+GREEN clean: rc=0 (13s) tag=green_clean-9.9.9-live-clean on_head=YES
+independent-review digests: ok (the seam passed on an export of 426199a377acfa031f1e0fe68041de27826e64c0)
+GREEN assume: status_lines=0 rc=1 tag=NONE
+independent-review digests: FAILED (the seam refused on an export of 3095e0a4e4edf12766ad6ca437eabf5d14e271d3; no tag created)
+GREEN skip: status_lines=0 rc=1 tag=NONE
+independent-review digests: FAILED (the seam refused on an export of 633b3814f8f90f038963ff2a10bbc674978d7677; no tag created)
+GREEN replace: status_lines=0 rc=1 tag=NONE
+independent-review digests: FAILED (the seam refused on an export of 4105cb45c2c75bcdb1b54bfbdc3a82ce31821ffb; no tag created)
+GREEN staged: status_lines=1 rc=1 tag=NONE
+independent-review digests: FAILED (the working tree differs from HEAD; commit or remove the changes; no tag created)
+GREEN unstaged: status_lines=1 rc=1 tag=NONE
+independent-review digests: FAILED (the working tree differs from HEAD; commit or remove the changes; no tag created)
+== the helper directly on an unreviewed commit whose working tree is clean (exit and the seam's own refusal)
+helper direct: rc=1
+seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED submodules/MVT 2e62cca0fb399e2aeef67fcfac19e98d9a05f953
+seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED submodules/agentic-validation 8258f13f4dcde7c7f86ccc886b42d472c5b681d1
+seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED submodules/anti_bluff d060d08b9bbc284b20e19db1363146879286774d
+seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED submodules/challenges 2cea0bf49e2f3e6ef92f3d67ee4dd013d75610b7

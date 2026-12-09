@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 21 |
+| Revision | 22 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T15:46:35Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -73,9 +73,9 @@ stopped.
 | 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` summary, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
 | 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`) and appends a fresh `## Unreleased … development toward <next>` heading; bumps the revision header of every `docs/scripts/*.md` via `scripts/doc_revision_bump.sh`; then runs whichever of the project's tooling exists — `scripts/testing/sync_issues_docs.sh --skip-formats`, `scripts/testing/update_readme_doc_links.sh`, `scripts/run_full_suite.sh --generate-manifest --write`, `scripts/run_full_suite.sh --sync-guide`, one `scripts/testing/export_docs_formats.sh --root` pass (falling back to `sync_issues_docs.sh --skip-trackers`) — **then writes the release log document** `docs/changelogs/<tag>.md` (§11.4.41) from git history via `release_changelog.py --out-dir`, and finally `scripts/testing/update_readme_badges.sh`. The order is deliberate: every step that mutates a §11.4.60 document runs before the export pass, and the badge writer runs last because the twins badge counts fresh `.html`/`.pdf` siblings | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues (the release-log step included) |
-| 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite), which on success **records** `docs/qa/release-evidence/retest-latest.json` naming the retested commit. A `--production` run then additionally requires **both** evidence halves (see the `--production` row below) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log`; so does absent or stale FULL-release evidence |
-| 5 | `COMMIT + PUSH the prepared release` | commits the prepared work, then pushes through `scripts/sync/push_all_upstreams.sh --apply` (falling back to `git push --all`) | a failing release commit (1); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
-| 6 | `TAG <tag>` | delegates to `scripts/release/tag_and_release.sh --tag <tag> --yes` when present, else `git tag -a` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
+| 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite), which on success **records** `docs/qa/release-evidence/retest-latest.json` naming the retested commit. It also runs the reviewed-digest seam (`scripts/release/lib/require_independent_digests.sh`) on the **working tree**, as an early warning only: the run that binds the release is the one in phase 5. A `--production` run then additionally requires **both** evidence halves (see the `--production` row below) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log`; so does absent or stale FULL-release evidence |
+| 5 | `COMMIT + PUSH the prepared release` | commits the prepared work (and settles the badge row against it), records the release commit's id once, runs the reviewed-digest seam on an **export of that commit** through `scripts/release/lib/seam_on_commit.sh` ([guide](seam_on_commit.md); the working tree, its index flags, replace refs and the caller's environment are not read), then pushes that recorded id through `scripts/sync/push_all_upstreams.sh --apply --sha <id>` (falling back to `git push --all`) | a failing release commit (1); the helper missing beside this script, the seam missing from the release commit, refusing or unable to run (1, before any push or tag); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
+| 6 | `TAG <tag>` | tags the commit id recorded in phase 5, never whatever HEAD is now: delegates to `scripts/release/tag_and_release.sh --tag <tag> --sha <id>` when present (which also refuses when HEAD is not that commit), else `git tag -a <tag> <id>` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
 | 7 | `PUBLISH platform releases` | one `PASS`/`SKIP`/`UNCONFIRMED`/`FAIL` line per target, in config/remote order, filtered by `--platforms`. Every successful create is **read back** before it may be called `PASS` (see "Publish read-back" below) | nothing — a platform `FAIL` is recorded and the run continues, because the tag is already public |
 | 8 | `HANDOVER — open the next development cycle` | ensures the `## Unreleased … development toward <next>` heading exists, commits it, pushes it again | nothing — a failed handover push prints `WARNING` |
 
@@ -835,6 +835,15 @@ the release object exists on the service.
   (shim helper).
 
 ## Last verified
+
+2026-12-09 (§11.4.305 structural replacement, round 1) — `bash tests/release/test_release_all.sh` from an archive
+copy of the vehicle with the network unshared → `total: PASS=152 FAIL=1`. The new cases BIND1 to BIND8 (the
+step-5/8 seam runs on an export of the release commit; assume-unchanged, skip-worktree, a seam missing from the
+commit, HEAD moving after the seam, a positive control that is released and tagged on the checked commit, and the
+dry-run line) and the mutants MB1 to MB6 pass. The one failure, "no prompt was shown even with
+a terminal", also fails at `7714275e` with the test and the script of that commit (`total: PASS=138 FAIL=1`,
+`docs/qa/anchor_305_structural_r1_2026-12-09/red/release_all_7714275e_test_and_script.txt`); it is not part of this
+change and is not fixed here.
 
 2026-12-04 — `bash tests/release/test_release_all.sh` → `total: PASS=126 FAIL=0` (it was `97` before the
 publish read-back landed; the 29 new assertions are the read-back cases). Covering: the eight-phase

@@ -90,7 +90,8 @@ tag_and_release.sh	git	76a0dfb5	validated-data	net-allowlist	none	none	local
 tag_and_release.sh	awk	76a0dfb5	validated-data	allowlist	pipe-local	none	local	
 tag_and_release.sh	bash	01d2a3c2	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	0a9f8a40	fixed	net-allowlist	none	none	local	§11.4.305 round 4 (R3-6): the repository top level for the reviewed-digest seam
-tag_and_release.sh	bash	2f2329eb	validated-data	net-allowlist	none	none	local	§11.4.305 round 4 (R3-6): the reviewed-digest seam, repository-relative, run from the top level
+tag_and_release.sh	bash	ceef5556	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper beside this script, --probe on $SHA (applicability read from the tree of $SHA; the helper writes and removes its own temporary export)
+tag_and_release.sh	bash	74840959	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper runs the reviewed-digest seam of $SHA on a hash-checked export of $SHA with a cleared environment (the helper writes and removes its own temporary export)
 tag_and_release.sh	git	1ded4509	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	3f0691b3	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	29c24c71	validated-data	net-allowlist	none	none	local	

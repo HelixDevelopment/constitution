@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T18:00:00Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -47,7 +47,9 @@ and no longer run.
 A `prose` row records a sentence that names a lifecycle state but carries no transition, so that the coverage check
 can tell "covered" from "forgotten". A `sentence` row quotes one whole sentence of the canonical block, with `from`
 set to the key of the paragraph it belongs to (the clause letter, `heading`, or the paragraph's first word such as
-`Terms`, `Honest`, `Propagation`), `to` set to `-` and `event` set to `modelled` when a rule row quotes inside that
+`Terms`, `Honest`, `Propagation`; since the structural replacement of round 5, finding R5-5, a one-letter first
+word is keyed `word-<letter>`, so a paragraph that starts with a word like `A` never takes a clause letter's key),
+`to` set to `-` and `event` set to `modelled` when a rule row quotes inside that
 sentence or `unmodelled` when none does. Since round 5 (finding R4-1) the sentence rows, read in file order, are an
 ORDERED RECORD of the WHOLE block: one row per sentence, in order and with multiplicity (154 rows, 20 of them
 `modelled`: S001 to S113 from round 4, SH01 to SH15 for the heading and the two preamble paragraphs, SP01 to SP26 for
@@ -116,10 +118,11 @@ python3 scripts/gates/upstream_fork_transitions_check.py --canon /path/to/old.md
 The checker proves that the table quotes the text, that each non-prose quotation runs from its trigger through its
 consequence to the end of its clause (BOUND, CONSEQUENCE), and that the quoted rules satisfy the listed invariants.
 So an edit that changes a quoted trigger or consequence, or adds a disjunct after a quoted clause, takes the row out of
-force and an invariant then fails (the round-2 review's mutants MR2-1, MR2-2 and MR2-5 are killed this way). It does
-not see a change to canonical text that no row quotes, and it does not prove that a row reads its quotation correctly:
-a row could attach a wrong `from` or `to` to correct words, which TEXT-STATES narrows for lifecycle states only, so the
-table stays review territory for both. BOUND checks where a quotation ends, not where it starts; the round-3 review
+force and an invariant then fails (the round-2 review's mutants MR2-1, MR2-2 and MR2-5 are killed this way). A change to
+canonical text that no rule row quotes is seen since round 5 only as a change to the ordered sentence record
+(SENTENCES fails until the sentence row is edited); its meaning is not modelled. The checker does not prove that a row
+reads its quotation correctly: a row could attach a wrong `from` or `to` to correct words, which TEXT-STATES narrows
+for lifecycle states only, so that stays review territory. BOUND checks where a quotation ends, not where it starts; the round-3 review
 (finding R3-1) showed that a condition added before a quoted clause, or a new sentence beside it, passed (reviewer
 mutants N1, N2b, N3, N4, N5, N6b, N8). Round 4 bound every sentence of the Terms-to-Honest-boundary scope whole, but
 as a SET: the round-4 review (finding R4-1) showed that a sentence moved to another clause, a duplicated sentence, a
@@ -140,6 +143,9 @@ The invariants are the ones listed; a property not listed is not checked.
 
 ## Last verified
 
+2026-12-09 (§11.4.305 structural replacement, round 1): exit 0 on the vehicle text, 215 table rows (61 rule and prose
+rows, 154 sentence rows; SP09 and SP10 quote the new text); the paired test 65 passed, 0 failed, 1 skipped (T1, which needs commit `45550003`
+and ran on an archive copy with no history), 0 blind (`docs/qa/anchor_305_structural_r1_2026-12-09/`).
 2026-12-09 (fifth structural round): exit 0 on the vehicle text, 215 table rows (61 rule and prose rows, 154 sentence
 rows); the paired test 63 passed, 0 failed, 0 skipped (`docs/qa/anchor_305_round5_2026-12-09/runs/`).
 2026-12-09 (fourth structural round): exit 0 on the vehicle text, 174 table rows (61 rule and prose rows, 113

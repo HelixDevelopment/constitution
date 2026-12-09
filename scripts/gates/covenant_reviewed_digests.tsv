@@ -27,8 +27,10 @@
 #                  whose line names another digest makes the gate BLIND (second structural round 2026-12-08, review
 #                  finding F5). Only an independent review writes such a file and such a row (§11.4.209, §11.4.240);
 #                  the binding is instance-tier at best on a single-uid host (§11.4.240(F)).
-#              The release seam scripts/release/lib/require_independent_digests.sh (run by release_all.sh step
-#              VALIDATE) runs every gate that has rows here with CPE_REQUIRE_INDEPENDENT_DIGESTS=1.
+#              The release seam scripts/release/lib/require_independent_digests.sh runs every gate that has rows
+#              here with CPE_REQUIRE_INDEPENDENT_DIGESTS=1. release_all.sh step 5/8, tag_and_release.sh and
+#              release_tag.sh run it through scripts/release/lib/seam_on_commit.sh on an export of the commit they
+#              then tag; the step 4/8 VALIDATE run of release_all.sh reads the working tree and is an early warning.
 # Lines beginning with '#' and blank lines are ignored. A malformed or duplicated row of ANY anchor makes every
 # CM-COVENANT-114-<N>-PROPAGATION gate BLIND (exit 2). The lock applies only in the canon repository itself; an absent
 # pack there is BLIND, never "no lock". Changing a locked body is legal only together with a new digest recorded
@@ -38,7 +40,7 @@
 # row and one compact-block row for it, or the gate FAILs (REVIEWED-DIGESTS-ROWS-MISSING), so neither deleting the rows
 # nor deleting them together with the file name from the canonical text switches the lock off. Paired test:
 # covenant_reviewed_digests_mutation_test.sh.
-11.4.305	canonical-block	-	7a35fff088866b91b3d2817a074feb2b74b2a6cc937e1ab29d487bc28aae26dc	producer: recorded by the round-5 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-5 text (vehicle anchor2, fifth structural round: gate paragraph updated for findings R4-2 and R4-5), with the value the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: bound to its tracked review file
+11.4.305	canonical-block	-	9b8dee5568122994087658e2a160f00b465c02c21ff0f0d4fc367bc6db29760f	producer: recorded by the structural-replacement round-1 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-1 text (vehicle anchor-structural-v2: gate paragraph sentences SP09 and SP10 of upstream_fork_transitions.tsv rewritten for finding R5-2: the release seam runs on an export of the commit each tagging script tags), with the value the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, so CPE_REQUIRE_INDEPENDENT_DIGESTS=1 refuses this row until one binds it
 11.4.305	compact-block	-	ae148e72b0b586b19bbfe59661a193a33322282b19c1acfe12efc212b5847a5e	producer: recorded by the round-4 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-4 compact selection (vehicle anchor2, fourth structural round, finding R3-5), with the value the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: bound to its tracked review file
 11.4.305	note	**Amendment note (2026-12-07, §11.4.305 forks and upstream contribution branches).**	6d21d715174b7128b1247cebae0b3fd94f5b488f6b4207ce5c0ee16cf3fadaca	producer: recorded by the round-2 fixer subagent (Claude Opus 5.5) on 2026-12-08 from the round-2 text (vehicle anchor2), with the values the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: <tracked review file> <its sha256>
 11.4.305	note	**Amendment note (2026-12-07, §11.4.305 upstream contributions).**	119ebed572885e179e1e8334ff0e30d5198b80d7a6d4db4358c3487bc7abb4cc	producer: recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the note is unchanged since, and its round-5 review was superseded by the structural re-scope of 2026-12-08 and its second and third rounds, none of which has reviewed it to GO; the next independent review (§11.4.209) must re-record or confirm it

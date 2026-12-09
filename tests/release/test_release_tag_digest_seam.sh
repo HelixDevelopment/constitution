@@ -15,14 +15,30 @@
 #      the reviewer's repro revert_tag2.sh in shape)                                  -> exit 1, no tag, seam not run
 #   T7 canonical repository, an untracked file in the working tree                   -> exit 1, no tag
 #   T8 consumer root WITH a digest pack and a seam: the stub seam refuses unless the --root it receives is the
-#      consumer's project root (finding R4-4)                                         -> tag created, "ok"
-#   T9 canonical repository, the seam moves HEAD while it runs                       -> exit 1, no tag
-#   Every stub seam that passes checks the --root it receives (finding R4-4), so a seam run on the wrong root refuses.
-#   M1 mutant: the canonical-repository condition always false (reviewer mutant RN11's shape) -> T2 must change
+#      directory it lives in (finding R4-4)                                          -> tag created, "ok"
+#   T9 canonical repository, the seam moves HEAD while it runs (structural round, R5-2): the tag names the CHECKED
+#      commit, not the new HEAD                                                       -> tag on the checked commit
+#   T9a/T9b/T9c canonical repository, an unreviewed commit whose reviewed text is put back in the working tree and
+#      hidden from `git status` by assume-unchanged (T9a), skip-worktree (T9b) or a replace ref (T9c) (round-5 review
+#      finding R5-2, the reviewer's bypass.sh in shape; T9c is a further member of the same class) -> exit 1, no tag,
+#      the seam refused
+#   T10 the seam writes unreviewed text into the working tree while it runs, HEAD unchanged (the RY5 scenario): the
+#      seam read the commit, so the tag names reviewed text                          -> tag on the checked commit
+#   T12 consumer root whose digest pack is committed but hidden in the working tree (skip-worktree, file removed):
+#      applicability is read from the commit, so the missing seam refuses             -> exit 1, no tag
+#   T13/T13b a caller variable of the real engine that narrows what it reads: COVENANT_PROPAGATION_EXCLUSIONS (a TSV
+#      file of excluded globs) naming the unreviewed file (T13), COVENANT_PROPAGATION_CARRIERS (a file listing the
+#      carriers to audit) listing only a clean file (T13b): the seam runs with a cleared environment -> exit 1, no tag
+#   Every passing stub seam checks that --root is the tree it lives in and refuses a rule.md holding "unreviewed",
+#   honouring the two engine variables in the engine's own file shapes, so it reads text the way the real seam does.
+#   M1 mutant: a canonical-repository argument that never matches (reviewer mutant RN11's shape) -> T2 must change
+#   M1b mutant: a canonical-repository argument that always matches (every root canonical)   -> T4 must change
 #   M2 mutant: the seam's refusal ignored (reviewer mutant RN10's shape)                     -> T3 must change
 #   M3 mutant: the clean-tree check removed (finding R4-2)                                     -> T6 must change
-#   M4 mutant: the reviewer's RV8 verbatim (the seam gets --root "$canon")                     -> T8 must change
-#   M5 mutant: the HEAD re-check after the seam removed                                       -> T9 must change
+#   M4 mutant: the seam run on the working tree again (the round-5 design, R5-2)              -> T9a must change
+#   M5 mutant: the tag created on HEAD instead of the checked commit                          -> T9 must change
+#   M6 mutant: applicability read from the working tree again (the round-5 condition)        -> T12 must change
+#   M7 mutant: the helper's refusal (exit 1) read as a pass                                   -> T9b must change
 # Usage: bash tests/release/test_release_tag_digest_seam.sh      Exit: 0 all pass, 1 any failure.
 set -u
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -34,23 +50,35 @@ ok() { pass=$((pass + 1)); echo "PASS $1"; }
 bad() { fail=$((fail + 1)); echo "FAIL $1"; }
 export HELIX_RELEASE_PREFIX=fixture GIT_CONFIG_NOSYSTEM=1
 
-# A passing stub seam checks that it was given exactly "--root <the real project root>" (finding R4-4); "move" also
-# makes a commit while it runs (T9). The expected root is the physical path of the repository, as git reports it.
-stub_pass() { # file expected-root [move]
+# A passing stub seam reads text the way the real seam does: it refuses unless "--root" is the tree it lives in
+# (finding R4-4: a seam pointed at another tree refuses), and it refuses a rule.md holding "unreviewed". Like the real
+# engine (scripts/gates/lib/covenant_propagation_engine.sh) it skips rule.md when the TSV file named by
+# COVENANT_PROPAGATION_EXCLUSIONS has a row whose first field is rule.md (T13), and audits only the files listed in the
+# file named by COVENANT_PROPAGATION_CARRIERS when that is set (T13b). "move" also makes a commit in the real
+# repository while it runs (T9); "edit" writes unreviewed text into the real working tree (T10).
+stub_pass() { # file real-root [move|edit]
     { printf '#!/usr/bin/env bash\n'
-      printf 'want=%q\n' "$2"
-      printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "stub seam: wrong root: $*"; exit 1; }\n'
-      [ "${3:-}" = move ] && printf 'git -C "$want" commit -q --allow-empty -m moved-by-seam || exit 1\n'
+      printf 'self="$(cd -P "$(dirname "$0")/../../.." && pwd)"\n'
+      printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$(cd -P "$2" 2>/dev/null && pwd)" = "$self" ] || { echo "stub seam: wrong root: $*"; exit 1; }\n'
+      printf 'audit="$self/rule.md"\n'
+      printf '[ -r "${COVENANT_PROPAGATION_EXCLUSIONS:-}" ] && cut -f1 "$COVENANT_PROPAGATION_EXCLUSIONS" | grep -qx rule.md && audit=""\n'
+      printf '[ -n "${COVENANT_PROPAGATION_CARRIERS:-}" ] && audit="$(cat "$COVENANT_PROPAGATION_CARRIERS")"\n'
+      printf 'for f in $audit; do if [ -f "$f" ] && grep -q unreviewed "$f"; then echo "stub seam: refuses unreviewed text in $f"; exit 1; fi; done\n'
+      [ "${3:-}" = move ] && printf 'git -C %q commit -q --allow-empty -m moved-by-seam || exit 1\n' "$2"
+      [ "${3:-}" = edit ] && printf 'printf "rule v3 (unreviewed, written during the seam)\\n" >%q/rule.md || exit 1\n' "$2"
       printf 'echo "stub seam: pass"\nexit 0\n'; } >"$1"
 }
-mkrepo() { # dir  seam(pass|refuse|none|move)  [script_src]
+HLIB="${SEAM_ON_COMMIT_LIB:-$REPO/scripts/release/lib}"   # the helper under test (seam_on_commit.sh, commit_export.py)
+mkrepo() { # dir  seam(pass|refuse|none|move|edit)  [script_src]
     local d="$1" seam="$2" src="${3:-$SRC}"
     mkdir -p "$d/scripts/release/lib"
     cp "$src" "$d/scripts/release_tag.sh"; cp "$REPO/scripts/release_prefix.sh" "$d/scripts/"
-    local real; real="$(cd -P "$d" && pwd)"
+    cp "$HLIB/seam_on_commit.sh" "$HLIB/commit_export.py" "$d/scripts/release/lib/"
+    local real; real="$(mkdir -p "$d" && cd -P "$d" && pwd)"
     case "$seam" in
         pass)   stub_pass "$d/scripts/release/lib/require_independent_digests.sh" "$real" ;;
         move)   stub_pass "$d/scripts/release/lib/require_independent_digests.sh" "$real" move ;;
+        edit)   stub_pass "$d/scripts/release/lib/require_independent_digests.sh" "$real" edit ;;
         refuse) printf '#!/usr/bin/env bash\necho "stub seam: refuse"\nexit 1\n' >"$d/scripts/release/lib/require_independent_digests.sh" ;;
         none)   : ;;
     esac
@@ -58,6 +86,19 @@ mkrepo() { # dir  seam(pass|refuse|none|move)  [script_src]
     ( cd "$d" && git init -q -b main . && git config user.email t@t && git config user.name t && git add -A && git commit -qm init )
 }
 hastag() { ( cd "$1" && git rev-parse -q --verify "refs/tags/fixture-1.0.0" >/dev/null ); }
+tagpeel() { ( cd "$1" && git --no-replace-objects rev-parse -q --verify "refs/tags/fixture-1.0.0^{commit}" 2>/dev/null ) || echo -; }
+# an unreviewed commit on top of a reviewed rule.md; $2 = how the reviewed text is put back without git status seeing it
+hidden_revert() { # dir assume|skip|replace
+    local d="$1"
+    printf 'rule v1\n' >"$d/rule.md"; ( cd "$d" && git add rule.md && git commit -qm v1 )
+    printf 'rule v2 (unreviewed)\n' >"$d/rule.md"; ( cd "$d" && git commit -qam v2 )
+    case "$2" in
+        assume)  ( cd "$d" && git show HEAD~1:rule.md >rule.md && git update-index --assume-unchanged rule.md ) ;;
+        skip)    ( cd "$d" && git show HEAD~1:rule.md >rule.md && git update-index --skip-worktree rule.md ) ;;
+        replace) ( cd "$d" && r="$(git commit-tree "$(git rev-parse HEAD~1^{tree})" -p HEAD~1 -m "replacement")" \
+                     && git replace HEAD "$r" && git reset -q --hard ) ;;
+    esac
+}
 run_in() { # dir script -> OUT RC (run from dir)
     OUT="$(cd "$1" && bash "$2" 1.0.0 2>&1)"; RC=$?
 }
@@ -70,7 +111,8 @@ cases() { # script-source -> sets T1..T5 verdicts in V_* (0 = expected behaviour
     d="$W/t3.$2"; mkrepo "$d" refuse "$src"; run_in "$d" "$d/scripts/release_tag.sh"
     V_T3=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam refused" <<<"$OUT" && V_T3=0
     # T4: the script lives in a separate "constitution" directory; the project root has no pack and no engine
-    local c="$W/canon4.$2"; mkdir -p "$c/scripts"; cp "$src" "$c/scripts/release_tag.sh"; cp "$REPO/scripts/release_prefix.sh" "$c/scripts/"
+    local c="$W/canon4.$2"; mkdir -p "$c/scripts/release/lib"; cp "$src" "$c/scripts/release_tag.sh"; cp "$REPO/scripts/release_prefix.sh" "$c/scripts/"
+    cp "$HLIB/seam_on_commit.sh" "$HLIB/commit_export.py" "$c/scripts/release/lib/"
     d="$W/t4.$2"; mkrepo "$d" none "$src"; run_in "$d" "$c/scripts/release_tag.sh"
     V_T4=1; [ "$RC" -eq 0 ] && hastag "$d" && grep -q "independent-review digests: not applicable" <<<"$OUT" && V_T4=0
     # T5: same consumer layout, but the project root carries a digest pack and no seam
@@ -92,9 +134,36 @@ cases() { # script-source -> sets T1..T5 verdicts in V_* (0 = expected behaviour
     ( cd "$d" && git add -A && git commit -qm pack )
     run_in "$d" "$c/scripts/release_tag.sh"
     V_T8=1; [ "$RC" -eq 0 ] && hastag "$d" && grep -q "independent-review digests: ok" <<<"$OUT" && V_T8=0
-    # T9: the seam moves HEAD while it runs; the checked commit is no longer HEAD
-    d="$W/t9.$2"; mkrepo "$d" move "$src"; run_in "$d" "$d/scripts/release_tag.sh"
-    V_T9=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "HEAD or the working tree changed while the seam ran" <<<"$OUT" && V_T9=0
+    # T9: the seam moves HEAD while it runs; the tag must name the checked commit, not the new HEAD
+    d="$W/t9.$2"; mkrepo "$d" move "$src"; local c9; c9="$(cd "$d" && git rev-parse HEAD)"; run_in "$d" "$d/scripts/release_tag.sh"
+    V_T9=1; [ "$RC" -eq 0 ] && [ "$(tagpeel "$d")" = "$c9" ] && [ "$(cd "$d" && git rev-parse HEAD)" != "$c9" ] && V_T9=0
+    # T9a/T9b/T9c: the reviewed text put back in the working tree, hidden from git status
+    local v
+    for v in assume:V_T9A skip:V_T9B replace:V_T9C; do
+        d="$W/t9${v%%:*}.$2"; mkrepo "$d" pass "$src"; hidden_revert "$d" "${v%%:*}"; run_in "$d" "$d/scripts/release_tag.sh"
+        eval "${v#*:}=1"; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam refused" <<<"$OUT" && eval "${v#*:}=0"
+    done
+    # T10: the seam writes unreviewed text into the working tree while it runs (HEAD unchanged)
+    d="$W/t10.$2"; mkrepo "$d" edit "$src"; printf 'rule v1\n' >"$d/rule.md"; ( cd "$d" && git add rule.md && git commit -qm v1 )
+    local c10; c10="$(cd "$d" && git rev-parse HEAD)"; run_in "$d" "$d/scripts/release_tag.sh"
+    V_T10=1; [ "$RC" -eq 0 ] && [ "$(tagpeel "$d")" = "$c10" ] \
+        && [ "$(cd "$d" && git show refs/tags/fixture-1.0.0:rule.md)" = "rule v1" ] && V_T10=0
+    # T12: consumer root, digest pack committed but hidden in the working tree (skip-worktree, file removed), no seam
+    d="$W/t12.$2"; mkrepo "$d" none "$src"; mkdir -p "$d/scripts/gates"; printf '# pack\n' >"$d/scripts/gates/covenant_reviewed_digests.tsv"
+    ( cd "$d" && git add -A && git commit -qm pack && git update-index --skip-worktree scripts/gates/covenant_reviewed_digests.tsv \
+        && rm -f scripts/gates/covenant_reviewed_digests.tsv )
+    run_in "$d" "$c/scripts/release_tag.sh"
+    V_T12=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "require_independent_digests.sh missing" <<<"$OUT" && V_T12=0
+    # T13: an unreviewed commit, and an exclusions file (the engine's TSV shape) that would skip rule.md
+    d="$W/t13.$2"; mkrepo "$d" pass "$src"; printf 'rule v2 (unreviewed)\n' >"$d/rule.md"; ( cd "$d" && git add rule.md && git commit -qm v2 )
+    printf 'rule.md\tgenerated-code\tfixture\n' >"$W/excl.$2.tsv"
+    OUT="$(cd "$d" && COVENANT_PROPAGATION_EXCLUSIONS="$W/excl.$2.tsv" bash "$d/scripts/release_tag.sh" 1.0.0 2>&1)"; RC=$?
+    V_T13=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam refused" <<<"$OUT" && V_T13=0
+    # T13b: an unreviewed commit, and a carrier list naming only a clean file
+    d="$W/t13b.$2"; mkrepo "$d" pass "$src"; printf 'clean\n' >"$d/clean.md"; printf 'rule v2 (unreviewed)\n' >"$d/rule.md"
+    ( cd "$d" && git add -A && git commit -qm v2 ); printf '%s\n' "$(cd -P "$d" && pwd)/clean.md" >"$W/carriers.$2"
+    OUT="$(cd "$d" && COVENANT_PROPAGATION_CARRIERS="$W/carriers.$2" bash "$d/scripts/release_tag.sh" 1.0.0 2>&1)"; RC=$?
+    V_T13B=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam refused" <<<"$OUT" && V_T13B=0
 }
 
 [ -f "$SRC" ] || { echo "FAIL the script under test is missing: $SRC"; exit 1; }
@@ -107,7 +176,14 @@ cases "$SRC" base
 [ "$V_T6" -eq 0 ] && ok "T6 committed change reverted in the working tree only: refused before the seam, no tag" || bad "T6 committed change reverted in the working tree only"
 [ "$V_T7" -eq 0 ] && ok "T7 untracked file in the working tree: refused, no tag" || bad "T7 untracked file in the working tree"
 [ "$V_T8" -eq 0 ] && ok "T8 consumer root with a pack and a seam: the seam got the consumer's root, tag created" || bad "T8 consumer root with a pack and a seam"
-[ "$V_T9" -eq 0 ] && ok "T9 the seam moved HEAD: refused, no tag" || bad "T9 the seam moved HEAD"
+[ "$V_T9" -eq 0 ] && ok "T9 the seam moved HEAD: the tag names the checked commit" || bad "T9 the seam moved HEAD"
+[ "$V_T9A" -eq 0 ] && ok "T9a reviewed text hidden by assume-unchanged: the seam refused the commit, no tag" || bad "T9a assume-unchanged bypass"
+[ "$V_T9B" -eq 0 ] && ok "T9b reviewed text hidden by skip-worktree: the seam refused the commit, no tag" || bad "T9b skip-worktree bypass"
+[ "$V_T9C" -eq 0 ] && ok "T9c reviewed text behind a replace ref: the seam refused the commit, no tag" || bad "T9c replace-ref bypass"
+[ "$V_T10" -eq 0 ] && ok "T10 the seam wrote the working tree: the tag names the checked, reviewed commit" || bad "T10 working tree written during the seam"
+[ "$V_T12" -eq 0 ] && ok "T12 pack hidden in the working tree: applicability read from the commit, refused" || bad "T12 pack hidden in the working tree"
+[ "$V_T13" -eq 0 ] && ok "T13 caller exclusions file: the seam ran with a cleared environment, refused" || bad "T13 caller exclusions file"
+[ "$V_T13B" -eq 0 ] && ok "T13b caller carrier list: the seam ran with a cleared environment, refused" || bad "T13b caller carrier list"
 
 mutant() { # name old new case-var
     local m="$W/release_tag.$1.sh"
@@ -123,13 +199,17 @@ PY
     local v; eval "v=\$$4"
     if [ "$v" -ne 0 ]; then ok "$1 (killed by ${4#V_})"; else bad "$1 (survived: ${4#V_} still passes)"; fi
 }
-mutant M1-CANON-CONDITION-NEVER 'if [ "$proot" != "$canon" ] &&' 'if true &&' V_T2
-mutant M2-SEAM-REFUSAL-IGNORED '>/dev/null 2>&1 \
-    || {' '>/dev/null 2>&1 || true \
-    || {' V_T3
+mutant M1-CANON-NEVER-MATCHES '--canon "$canon" >/dev/null 2>&1 || prc=$?' '--canon / >/dev/null 2>&1 || prc=$?' V_T2
+mutant M1b-CANON-ALWAYS-MATCHES '--canon "$canon" >/dev/null 2>&1 || prc=$?' '--canon "$proot" >/dev/null 2>&1 || prc=$?' V_T4
+mutant M2-SEAM-REFUSAL-IGNORED '|| src=$?' '|| true' V_T3
 mutant M3-CLEAN-TREE-CHECK-REMOVED 'if [ -n "$(git status --porcelain --untracked-files=all)" ]; then' 'if false; then' V_T6
-mutant M4-RV8-SEAM-ROOT-CANON 'bash "$seam" --root "$proot"' 'bash "$seam" --root "$canon"' V_T8
-mutant M5-HEAD-RECHECK-REMOVED 'if [ "$(git rev-parse HEAD)" != "$checked" ] || [ -n "$(git status --porcelain --untracked-files=all)" ]; then' 'if false; then' V_T9
+mutant M4-SEAM-ON-WORKING-TREE 'src=0; bash "$helper" --repo "$proot" --commit "$checked" --canon "$canon" >/dev/null 2>&1 || src=$?' \
+    'src=0; bash "$proot/scripts/release/lib/require_independent_digests.sh" --root "$proot" >/dev/null 2>&1 || src=$?' V_T9A
+mutant M5-TAG-ON-HEAD 'git tag -a "$tag" -m "Release $tag" "$checked"' 'git tag -a "$tag" -m "Release $tag" HEAD' V_T9
+mutant M6-APPLICABILITY-FROM-WORKING-TREE 'case "$prc" in' \
+    '[ -e "$proot/scripts/gates/covenant_reviewed_digests.tsv" ] || [ "$proot" = "$canon" ] || prc=3
+case "$prc" in' V_T12
+mutant M7-HELPER-REFUSAL-READ-AS-PASS '       0) printf '"'"'independent-review digests: ok' '       0|1) printf '"'"'independent-review digests: ok' V_T9B
 
 echo "test_release_tag_digest_seam: ${pass} pass, ${fail} fail"
 [ "$fail" -eq 0 ]

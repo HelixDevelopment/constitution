@@ -19,34 +19,41 @@ tag="${prefix}-${version}"
 # repository this script lives in, and wherever a digest pack or the propagation engine exists, the seam runs and a
 # refusal or a missing seam stops before the tag; only a consumer root with neither prints "not applicable".
 # Tested by tests/release/test_release_tag_digest_seam.sh.
-# The seam reads the WORKING TREE and the tag names a COMMIT, so the two must be the same text (round-4 review of the
-# §11.4.305 fourth structural round, finding R4-2): where the seam runs, a working tree that differs from HEAD in any
-# way (staged, unstaged or untracked) is refused before the seam, the checked commit is recorded, HEAD and the tree
-# are checked again after the seam, and the tag is created on exactly the checked commit.
+# The tag names a COMMIT, so the seam checks that commit and nothing else (structural replacement of the round-5
+# review finding R5-2): the commit id is recorded once, scripts/release/lib/seam_on_commit.sh decides applicability
+# from that commit's tree, writes that commit's hash-checked content into a temporary directory and runs that
+# commit's seam there with a cleared environment, and the tag is created on the recorded id. The working tree, its
+# index flags (assume-unchanged, skip-worktree), replace refs and the caller's environment are never read by the seam.
+# A working tree that differs from HEAD in a way `git status` shows is still refused before the seam, as a message for
+# the operator only; the guarantee is the export, not that check.
 canon="$(cd -P "$here/.." && pwd)"
 proot="$(git rev-parse --show-toplevel)"; proot="$(cd -P "$proot" && pwd)"
-seam="$proot/scripts/release/lib/require_independent_digests.sh"
+helper="$here/release/lib/seam_on_commit.sh"
 cd "$proot"
 checked="$(git rev-parse --verify HEAD^{commit})"
-if [ "$proot" != "$canon" ] && [ ! -e "$proot/scripts/gates/covenant_reviewed_digests.tsv" ] \
-    && [ ! -e "$proot/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
-  printf 'independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)\n'
-elif [ -x "$seam" ]; then
-  if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-    printf 'independent-review digests: FAILED (the working tree differs from HEAD, so the checked text would not be the tagged text; commit or remove the changes; no tag created)\n' >&2
-    exit 1
-  fi
-  bash "$seam" --root "$proot" >/dev/null 2>&1 \
-    || { printf 'independent-review digests: FAILED (the seam refused; no tag created)\n' >&2; exit 1; }
-  if [ "$(git rev-parse HEAD)" != "$checked" ] || [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-    printf 'independent-review digests: FAILED (HEAD or the working tree changed while the seam ran; no tag created)\n' >&2
-    exit 1
-  fi
-  printf 'independent-review digests: ok\n'
-else
-  printf 'independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing or not executable; no tag created)\n' >&2
-  exit 1
-fi
+[ -f "$helper" ] || {
+  printf 'independent-review digests: FAILED (scripts/release/lib/seam_on_commit.sh missing beside this script; no tag created)\n' >&2
+  exit 1; }
+prc=0; bash "$helper" --probe --repo "$proot" --commit "$checked" --canon "$canon" >/dev/null 2>&1 || prc=$?
+case "$prc" in
+  3) printf 'independent-review digests: not applicable (a consumer commit with no digest pack and no propagation engine)\n' ;;
+  4) printf 'independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the checked commit %s; no tag created)\n' "$checked" >&2
+     exit 1 ;;
+  0) if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+       printf 'independent-review digests: FAILED (the working tree differs from HEAD; commit or remove the changes; no tag created)\n' >&2
+       exit 1
+     fi
+     src=0; bash "$helper" --repo "$proot" --commit "$checked" --canon "$canon" >/dev/null 2>&1 || src=$?
+     case "$src" in
+       0) printf 'independent-review digests: ok (the seam passed on an export of %s)\n' "$checked" ;;
+       1) printf 'independent-review digests: FAILED (the seam refused on an export of %s; no tag created)\n' "$checked" >&2
+          exit 1 ;;
+       *) printf 'independent-review digests: FAILED (the seam could not run on an export of %s, exit %s; no tag created)\n' "$checked" "$src" >&2
+          exit 1 ;;
+     esac ;;
+  *) printf 'independent-review digests: FAILED (could not read the checked commit %s, exit %s; no tag created)\n' "$checked" "$prc" >&2
+     exit 1 ;;
+esac
 git tag -a "$tag" -m "Release $tag" "$checked"
 printf 'created tag: %s\n' "$tag"
 printf 'fan-out (§2.1): git push origin "%s"   # origin pushes to every upstream\n' "$tag"

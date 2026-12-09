@@ -120,6 +120,7 @@ RELEASES=()
 _rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
 . "$(cd "$_rc_d" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
 _tar_canon="$(cd -P "$_rc_d/../.." 2>/dev/null && pwd)"   # the repository this script lives in (builtins only)
+_tar_lib="$(cd -P "$_rc_d" 2>/dev/null && pwd)/lib"      # seam_on_commit.sh and commit_export.py (builtins only)
 # B-M2: the token variables named by the gitea specs (fifth field) are carried over (as shell variables no child
 # receives); the arguments are read the way the loop below reads them. A name that is not an upper-case variable
 # name, or that bash gives a meaning of its own, is not carried and is refused by the spec check below.
@@ -363,21 +364,29 @@ fi
 # Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): the same decision as step 4/8 VALIDATE of
 # release_all.sh (round-3 review of the §11.4.305 third structural round, finding R3-6). In the repository this script
 # lives in (the canonical one), and wherever a digest pack or the propagation engine exists, the seam runs and a
-# refusal, or a missing seam, aborts before any write; only a consumer root with neither prints "not applicable".
-# Tested by tests/release/test_tag_and_release.sh, cases C60-C64.
+# refusal, or a missing seam, aborts before any write; only a consumer commit with neither prints "not applicable".
+# The tag below names $SHA, so the seam checks $SHA and nothing else (structural replacement of the round-5 review
+# finding R5-2): scripts/release/lib/seam_on_commit.sh decides applicability from the tree of $SHA, writes the
+# hash-checked content of $SHA into a temporary directory and runs the seam of $SHA there with a cleared
+# environment. The working tree, its index flags (assume-unchanged, skip-worktree) and replace refs are not read.
+# Tested by tests/release/test_tag_and_release.sh, cases C60-C70.
 _tar_proot="$(rc_net git rev-parse --show-toplevel 2>/dev/null)" || abort "cannot read the repository top level"
 _tar_proot="$(cd -P "$_tar_proot" 2>/dev/null && pwd)" || abort "cannot resolve the repository top level"
-if [ "$_tar_proot" != "$_tar_canon" ] && [ ! -e "$_tar_proot/scripts/gates/covenant_reviewed_digests.tsv" ] \
-    && [ ! -e "$_tar_proot/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
-  printf 'INFO independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)\n'
-elif [ -f "$_tar_proot/scripts/release/lib/require_independent_digests.sh" ]; then
-  [ "$(pwd -P)" = "$_tar_proot" ] || abort "independent-review digests: run this script from the repository top level ($_tar_proot)"
-  rc_net bash scripts/release/lib/require_independent_digests.sh --root "$_tar_proot" >/dev/null 2>&1 \
-    || abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh refused at $SHA)"
-  printf 'INFO independent-review digests: ok\n'
-else
-  abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing)"
-fi
+[ -f "$_tar_lib/seam_on_commit.sh" ] || abort "independent-review digests: FAILED (scripts/release/lib/seam_on_commit.sh missing beside this script)"
+_tar_prc=0
+rc_net bash "$_tar_lib/seam_on_commit.sh" --probe --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" >/dev/null 2>&1 || _tar_prc=$?
+case "$_tar_prc" in
+  3) printf 'INFO independent-review digests: not applicable (a consumer commit with no digest pack and no propagation engine)\n' ;;
+  4) abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from $SHA)" ;;
+  0) _tar_src=0
+     rc_net bash "$_tar_lib/seam_on_commit.sh" --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" >/dev/null 2>&1 || _tar_src=$?
+     case "$_tar_src" in
+       0) printf 'INFO independent-review digests: ok (the seam passed on an export of %s)\n' "$SHA" ;;
+       1) abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh refused on an export of $SHA)" ;;
+       *) abort "independent-review digests: FAILED (the seam could not run on an export of $SHA, exit $_tar_src)" ;;
+     esac ;;
+  *) abort "independent-review digests: FAILED (cannot read commit $SHA, exit $_tar_prc)" ;;
+esac
 
 # Local tag: reuse when it peels to SHA (resume), stop when it points elsewhere.
 LOCAL_TAG_EXISTS=0

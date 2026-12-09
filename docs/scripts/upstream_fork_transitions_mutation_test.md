@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T18:00:00Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -49,6 +49,9 @@ requires the named check to refuse. The tracked inputs are never edited; a sha25
 | O34 to O37 | a sentence row recorded under the wrong clause key; a sentence added to the gate paragraph; a sentence added to the heading; two adjacent sentence rows swapped | exit 1, SENTENCES |
 | O32 | a checker mutant: the ordered comparison replaced by a set comparison (the round-4 shape), run on the reviewer's reorder | exit 0 (the mutant lets the reorder through, so the order is load-bearing) |
 | O38 | a checker mutant: the sentence comparison disabled (the round-5 analogue of the reviewer's RV10, whose target line no longer exists), run on the RV10 fixture | exit 0 (so the comparison is load-bearing) |
+| TXD-DUPLICATE-SENTENCE-SAME-PARAGRAPH | the first sentence of clause (D) duplicated in place, inside the same paragraph (the round-5 reviewer's RX1 shape: a SENTENCES weakened to a per-paragraph set lets it through) | exit 1, SENTENCES |
+| TX2-OVERRIDE-APPENDED-AT-BLOCK-END | a clause (J) RELEASE OVERRIDE paragraph appended after the last paragraph of the block (the round-5 reviewer's RX2 shape: a comparison that stops at the last recorded row lets it through) | exit 1, SENTENCES |
+| O39-CLAUSE-A-SPLIT-ON-ONE-LETTER-WORD | clause (A) split before its sentence that starts with the one-letter word `A`, so the new paragraph's first word is `A` (finding R5-5: its key must not equal the clause letter `A`) | exit 1, SENTENCES |
 | UNTOUCHED | sha256 of the tracked inputs before and after | unchanged |
 
 The reviewer mutants RM1 to RM4 were Python edits of the hand-written model `pinset_model.py` in the round-1 review
@@ -73,14 +76,16 @@ TMPDIR=/path/to/scratch bash scripts/gates/upstream_fork_transitions_mutation_te
 | --- | --- |
 | `0` | every case as expected (a SKIP is reported and never counted as a pass) |
 | `1` | at least one case not as expected |
-| `2` | environment error: a prerequisite missing, or no sandbox could be made |
+| `2` | environment error (a prerequisite missing, or no sandbox could be made), or, with no case failed, at least one case BLIND: its mutation could not be applied, so it proved nothing and is never counted as a kill (structural replacement of the round-5 review finding R5-3) |
 
 ## What a FAIL means, and the top three causes
 
 1. T0 fails: the canonical text changed and a table row no longer quotes it, or a new state sentence has no row.
    Run the checker on its own to see which check fails, and update the table in the same change.
-2. A case reports that its edit did not apply: the row id or the canonical sentence the case edits was renamed.
-   Point the case at the current id or sentence.
+2. A case reports BLIND ("mutation could not be applied" or "did not apply"): the row id, the canonical sentence or
+   the checker line the case edits was renamed. Point the case at the current id, sentence or line. A BLIND case is
+   never a kill: before round 5 such a miss was counted as a failure, and the round-5 review (finding R5-3) found reviewer
+   mutants that looked killed only that way, with no behaviour tested.
 3. T1 no longer fails with NO-SILENT and CARRIED-OUT: the checker lost an invariant. That is a regression of the
    checker, not of the old text.
 
@@ -97,6 +102,13 @@ checker's guide).
 
 ## Last verified
 
+2026-12-09 (§11.4.305 structural replacement, round 1): 65 passed, 0 failed, 1 skipped, 0 blind, run from an archive
+copy of the vehicle with the network unshared (the skip is T1-RED-ON-45550003: the archive copy has no git history,
+so commit `45550003` is absent; a skip is never counted as a pass; T1's check was run by hand against that text and
+exits 1 with 144 failures, NO-SILENT and CARRIED-OUT among them); RED: O39 fails against the checker of `7714275e` and against the
+vehicle checker with the R5-5 fix reverted; the reviewer's checker mutants RX1 and RX2 are each killed on behaviour
+(TXD and TX2 fail; O32 and O38 report BLIND under RX2, never counted as a kill)
+(`docs/qa/anchor_305_structural_r1_2026-12-09/red/`).
 2026-12-09 (fourth structural round): 50 passed, 0 failed, 0 skipped; RED of the round-4 test against the round-3
 checker and table: every N mutant exit 0, 35 passed, 14 failed, 1 skipped
 (`docs/qa/anchor_305_round4_2026-12-09/red_transitions_round3_checker.txt`); three-run evidence in the same folder.
