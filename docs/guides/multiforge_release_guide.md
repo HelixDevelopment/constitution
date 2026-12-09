@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-11-12 |
-| Last modified | 2026-11-16T19:30:00Z |
+| Last modified | 2026-12-09T12:41:10Z |
 | Status | active, PROVISIONAL: the read paths are LIVE-proven on all six forges (evidence below); every WRITE path (create, update, `--enable-releases`) is proven on the loopback fixture only and is LIVE-UNPROVEN until the first real cut |
 | Status summary | How to check and create the platform release of a tag on GitHub, GitLab, Codeberg (Forgejo), git.m3w.org (Gitea), GitFlic and GitVerse with one tool, API keys only. |
 | Authority | Tool documentation; no new anchor and no new CM-* token. §11.4.10 (credentials), §11.4.113 (never force), §11.4.201 / §11.4.273 (instrument honesty), §11.4.289 (test classes), §11.4.18 / §11.4.257 govern. |
 | Scope | Operators and agents who publish a `helixconstitution-vN` release, and any consumer project that pushes to the same forges. |
-| Issues | Codeberg repository has its Releases unit off; GitVerse release API answers 404 for an existing repository (see "Forge notes"). |
+| Issues | A Codeberg repository ships with its Releases unit off (this concerns consuming projects: the Constitution itself has no Codeberg mirror since 2026-12-09); GitVerse release API answers 404 for an existing repository (see "Forge notes"). |
 
 ## Table of contents
 
@@ -50,7 +50,7 @@ removed, and the run ends at once with `REASON: interrupted` and `RESULT: INTERR
 scripts/forge/forge.sh detect --remote github
 
 # read-only: is the tag there, and what is its release state?
-scripts/forge/forge.sh tag-get     --remote codeberg --tag helixconstitution-v73.3
+scripts/forge/forge.sh tag-get     --remote gitlab   --tag helixconstitution-v73.3
 scripts/forge/forge.sh release-get --remote m3w      --tag helixconstitution-v73.3
 
 # a dry run of the write: GETs only, prints the ACTION it would take
@@ -208,7 +208,7 @@ complete. A 422 on create counts as "exists" only when the answer says `already_
 | --- | --- |
 | GitHub | `HelixDevelopment/HelixConstitution` answers 301 to `HelixDevelopment/constitution`; the tool follows that ONE same-origin hop itself and prints `NOTE: repo_moved canonical=...`. |
 | GitLab | A release is addressed by its tag (dots included); no pre-release flag. |
-| Codeberg | The repository's Releases unit is OFF (`has_releases: false`), so every release URL answers 404: `GAP releases_disabled`. `--enable-releases` makes the one reversible settings change `PATCH /repos/{o}/{r} {"has_releases":true}`, logs `NOTICE: enabling the Releases unit`, reads it back (`FAIL enable_releases_not_confirmed` if it did not take), then continues. Undo: repository Settings, Units, Releases. |
+| Codeberg | For consuming projects (the Constitution itself has no Codeberg mirror since 2026-12-09). The Releases unit of the repository measured here was OFF (`has_releases: false`), so every release URL answers 404: `GAP releases_disabled`. `--enable-releases` makes the one reversible settings change `PATCH /repos/{o}/{r} {"has_releases":true}`, logs `NOTICE: enabling the Releases unit`, reads it back (`FAIL enable_releases_not_confirmed` if it did not take), then continues. Undo: repository Settings, Units, Releases. |
 | git.m3w.org | Gitea; full read path proven (release, tag, target commit). |
 | GitFlic | No get-by-tag: release and tag lookups page through the lists (50 per page, at most `FORGE_GITFLIC_MAX_PAGES`, default 20; reaching the cap is `GAP readback_page_cap`, never "absent"). gitflic.ru allows about 500 requests per hour. |
 | GitVerse | `GET .../releases` answers 404 `REPO_NOT_FOUND` for a repository that answers 200: indistinguishable from "no release" or "unsupported", so it is `GAP releases_unsupported_or_empty`, never "absent" and never success. `--try-create-on-ambiguous` attempts the create, and only the read-back decides. `git/tags/{sha}` and `/tags` answer 400; the commit of an annotated tag is read from `GET .../commits/{tag-object-sha}` (the `object.url` of the matching-refs answer; live 2026-11-16, CON-479), which the forge peels server-side. Only a 200 whose `sha` is a full commit id other than the tag-object id counts; otherwise `TAG: present sha=unknown`. |
@@ -244,7 +244,7 @@ complete. A 422 on create counts as "exists" only when the answer says `already_
 - Release assets (`--asset`) are not implemented (usage error).
 - The tool is not yet wired into `scripts/release/tag_and_release.sh`; the proposal is
   [docs/release/multiforge_p4_patch_proposal.md](../release/multiforge_p4_patch_proposal.md).
-- GitVerse release support is unknown (see the table); Codeberg needs the Releases unit switched on.
+- GitVerse release support is unknown (see the table); a consuming project's Codeberg repository needs the Releases unit switched on.
 - The leaf-certificate fields (`cert_sha256`, `subject`) are parsed from curl's `%{certs}` text. The
   parser is unit-tested with a real self-signed test certificate made by `openssl` in a crafted file of
   the same layout (test G16), because the loopback fixture has no TLS; that the real curl output has

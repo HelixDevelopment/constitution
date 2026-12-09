@@ -193,9 +193,16 @@ RUN_ENV=(); run "{$(gt_base),\"GET $T/branch_protections\":[200,[$GT_RB_OK]]}" p
 check "gitea compliant rule present -> ALREADY PRESENT, rc 0" '[ $RC -eq 0 ] && grep -q "ALREADY PRESENT" "$tmp/out"'
 C=/cb/api/v1/repos/HelixDevelopment/constitution
 cb_base(){ printf '"GET /cb/swagger.v1.json":[200,{"definitions":{"CreateBranchProtectionOption":{"properties":{"enable_push":{}}}}}],"GET %s":[200,{}],"GET /cb/api/v1/version":[200,{"version":"17.0.0+gitea-1.22.0"}]' "$C"; }
-RUN_ENV=("${APPLY[@]}"); run "{$(cb_base),\"GET $C/branch_protections\":[200,[]],\"POST $C/branch_protections\":[201,{}],\"GET $C/branch_protections/main\":[200,{\"rule_name\":\"main\",\"enable_push\":true,\"enable_push_whitelist\":false}]}" apply --target codeberg --apply-confirm codeberg
-check "codeberg (no field) -> force-push UNCONFIRMED printed, rc 6" '[ $RC -eq 6 ] && grep -q "force-push blocking: UNCONFIRMED" "$tmp/out"'
-check "codeberg POST body has no enable_force_push" 'reqbody "POST $C/branch_protections" | jq -e "has(\"enable_force_push\")|not" >/dev/null'
+# Codeberg is NOT a built-in target since 2026-12-09 (the constitution has no Codeberg mirror,
+# docs/forges_and_mirrors.md): apply to it is refused before anything is sent.
+RUN_ENV=("${APPLY[@]}"); run "{$(cb_base),\"GET $C/branch_protections\":[200,[]],\"POST $C/branch_protections\":[201,{}]}" apply --target codeberg --apply-confirm codeberg
+check "codeberg apply -> refused 3 (not an own forge since 2026-12-09), nothing sent" '[ $RC -eq 3 ] && [ "$(nreq "")" = 0 ]'
+# The Forgejo no-field path (formerly exercised through the codeberg target) on the built-in m3w
+# target with an instance whose swagger has no enable_force_push field.
+fj_base(){ printf '"GET /gt/swagger.v1.json":[200,{"definitions":{"CreateBranchProtectionOption":{"properties":{"enable_push":{}}}}}],"GET %s":[200,{"full_name":"Helix/constitution"}],"GET /gt/api/v1/version":[200,{"version":"17.0.0+gitea-1.22.0"}]' "$T"; }
+RUN_ENV=("${APPLY[@]}"); run "{$(fj_base),\"GET $T/branch_protections\":[200,[]],\"POST $T/branch_protections\":[201,{}],\"GET $T/branch_protections/main\":[200,{\"rule_name\":\"main\",\"enable_push\":true,\"enable_push_whitelist\":false}]}" apply --target m3w --apply-confirm m3w
+check "forgejo instance (no field) -> force-push UNCONFIRMED printed, rc 6" '[ $RC -eq 6 ] && grep -q "force-push blocking: UNCONFIRMED" "$tmp/out"'
+check "forgejo instance POST body has no enable_force_push" 'reqbody "POST $T/branch_protections" | jq -e "has(\"enable_force_push\")|not" >/dev/null'
 RUN_ENV=(); run "{\"GET $C\":[200,{}],\"GET /cb/api/v1/version\":[200,{}],\"GET $C/branch_protections\":[200,[]]}" plan --target codeberg
 check "swagger unreadable -> WARNING printed" 'grep -q "WARNING: swagger unreadable" "$tmp/out"'
 

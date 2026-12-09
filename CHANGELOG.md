@@ -1,5 +1,17 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+## Unreleased — 2026-12-09 — development after helixconstitution-v74-pre-1
+
+#### Codeberg removed from the Constitution's OWN mirror set (operator decision 2026-12-09)
+
+**Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only (§11.4.289(C)(2)); not yet independently reviewed (§11.4.142).**
+
+- The Constitution project itself has NO Codeberg mirror; Codeberg support remains for projects that incorporate the Constitution. See `docs/forges_and_mirrors.md`.
+- Own set: `upstreams/codeberg.sh` removed (seven declared upstreams remain); `config/release.conf` drops `codeberg` from `PUSH_REMOTES` and its `TARGET` row (seven targets); `scripts/security/forge_branch_protect.sh` drops the built-in `codeberg` target and its apply-allowlist entry.
+- Kept for consumers: the recipe moved to the opt-in template `templates/upstreams/codeberg.sh.example`; the release engine's `codeberg` platform, the Gitea/Forgejo forge adapter, the Gitea release publisher, the issue-sync Gitea adapter, `config/forge/hosts.tsv` and their tests are unchanged.
+- New DATA `config/own_mirror_policy.conf` and gate `CM-OWN-MIRROR-SET-EXCLUDES` (`scripts/gates/cm_own_mirror_set_excludes.sh`, exit 0/1/2/3) with the paired test `cm_own_mirror_set_excludes_mutation_test.sh` (25 cases, including the consumer recipe through the real `install_upstreams.sh`). After review r1 the gate reads the own set the way its consumers do: each recipe is sourced as `install_upstreams.sh` sources it (a second assignment or a computed host counts), `config/release.conf` is parsed with the release engine's rules (leading blanks, `KEY = value`, an empty api-base resolved to the platform default), and a missing `config/release.conf` or `PUSH_REMOTES` fails (the engine would then use every git remote); a gate mutant whose anchor text is missing now fails the paired test instead of counting as caught. RED before the change: `docs/qa/no_codeberg_own_mirror_2026-12-09/red_gate_before_fix.txt`.
+- A checkout configured before this change still carries a `codeberg` remote and a Codeberg push URL on `origin`; remove both with `git remote remove codeberg` and `git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'` (the existing repository on codeberg.org is not touched by this change).
+
 ## helixconstitution-v74-pre-1 — 2026-12-09 — PROVISIONAL pre-release
 
 **Status of this entry: PROVISIONAL pre-release (§11.4.290(G)), cut under the operator order of 2026-12-09. Nothing in it is VERIFIED-DONE. No vehicle merged for this release holds an independent Opus review GO (§11.4.209): the last independent verdict of every vehicle was NO-GO, or the review was still being written, and the open findings are listed below. Evidence class: gate-logic and host-only (§11.4.289(C)(2)). The integration made no live model call and ran no agent CLI.**

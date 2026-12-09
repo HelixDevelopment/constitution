@@ -243,13 +243,14 @@
 <h1 class="title">README</h1>
 </header>
 <h1 id="helix-constitution">Helix Constitution</h1>
-<p><img src="https://img.shields.io/badge/version-v73.8-green"
+<p><img
+src="https://img.shields.io/badge/version-Unreleased-amber?color=ffbf00"
 alt="Version" /> <img
 src="https://img.shields.io/badge/anchors-317-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
-<img src="https://img.shields.io/badge/gates-353%2F353_paired-green"
+<img src="https://img.shields.io/badge/gates-354%2F354_paired-green"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-366-green"
+src="https://img.shields.io/badge/mutation__tests-367-green"
 alt="Mutation" /> <img
 src="https://img.shields.io/badge/progressive-317_rules-green"
 alt="Progressive" /> <img
@@ -486,7 +487,7 @@ triage</a>.</p>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>26</td>
+<td>27</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -494,7 +495,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-08T06:50:48Z</td>
+<td>2026-12-09T12:42:11Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -502,8 +503,14 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Status summary</td>
-<td>R26 2026-12-08 (unreleased): the Decisions, findings, research row
-links the third-party <a
+<td>R27 2026-12-09 (unreleased): Codeberg removed from the
+Constitution’s OWN mirror set (operator decision 2026-12-09; Remotes
+row, Multi-upstream topology and <a
+href="docs/forges_and_mirrors.md">forges and mirrors</a>); Codeberg
+support for consuming projects kept; the <code>origin</code> fan-out
+sentences now say they hold after <code>install_upstreams.sh</code>
+(review r1 F-9); R26 2026-12-08 (unreleased): the Decisions, findings,
+research row links the third-party <a
 href="docs/third_party/upstream_fork_register.md">upstream fork
 register</a> (CON-2012; it lands after §11.4.305); R25 2026-11-25
 (unreleased): the highest anchor, indexed-anchor, per-group and
@@ -858,11 +865,17 @@ from <code>compute_badges.sh --facts</code>;
 </tr>
 <tr>
 <td>Remotes</td>
-<td>10 push endpoints over 6 hosting services (GitHub ×4, GitLab ×2,
-GitFlic, GitVerse, Codeberg, m3w); 9 distinct URLs, because
+<td>9 push endpoints over 5 hosting services (GitHub ×4, GitLab ×2,
+GitFlic, GitVerse, m3w); 8 distinct URLs, because
 <code>github_helixdevelopment</code> and <code>upstream</code> point at
-the same repository</td>
-<td><code>git remote -v</code> (push rows)</td>
+the same repository. No Codeberg: the Constitution project itself has NO
+Codeberg mirror (operator decision 2026-12-09, <a
+href="docs/forges_and_mirrors.md">forges and mirrors</a>); Codeberg
+support remains for projects that incorporate the Constitution</td>
+<td><code>git remote -v</code> (push rows) after
+<code>git remote remove codeberg</code> in a checkout made before
+2026-12-09; <code>upstreams/*.sh</code>;
+<code>scripts/gates/cm_own_mirror_set_excludes.sh</code></td>
 </tr>
 <tr>
 <td>Index freshness</td>
@@ -1851,7 +1864,7 @@ directory:</p>
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> constitution</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> install_upstreams.sh</span></code></pre></div>
 <p>This reads every <code>upstreams/*.sh</code> declaration and
-configures matching git remotes locally, so a single
+configures matching git remotes locally; after it, a single
 <code>git push origin</code> reaches every provider.</p>
 <h3 id="verify-inheritance-with-an-automated-test">5. Verify inheritance
 with an automated test</h3>
@@ -1868,9 +1881,19 @@ of the §11.4 anchor). A consumer that records the pinned commit in a
 <code>progressive/validate_submodule.py</code> compares that file with
 this repository’s <code>HEAD</code>.</p>
 <h2 id="multi-upstream-topology">Multi-upstream topology</h2>
-<p>This repository is published to six remotes; <code>origin</code> is
-configured with one fetch URL (GitHub) and six push URLs, so
-<code>git push origin &lt;branch&gt;</code> fans out to all of them.</p>
+<p>This repository declares seven upstreams in
+<code>upstreams/*.sh</code> (the file is the source of truth;
+<code>bash install_upstreams.sh</code> turns it into remotes). After
+<code>bash install_upstreams.sh</code>, <code>origin</code> has one
+fetch URL (GitHub) and one push URL per declared upstream, so
+<code>git push origin &lt;branch&gt;</code> fans out to all of them. A
+checkout whose remotes were set up another way (for example one named
+remote per upstream and no <code>origin</code>) does not fan out through
+<code>origin</code>; push it with
+<code>scripts/sync/push_all_upstreams.sh --repo . --sha &lt;sha&gt; --apply</code>,
+which fast-forward pushes the commit to every push URL of every remote
+and of every <code>upstreams/*.sh</code> recipe that lacks it (dry run
+without <code>--apply</code>).</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -1878,39 +1901,50 @@ configured with one fetch URL (GitHub) and six push URLs, so
 </colgroup>
 <thead>
 <tr>
-<th>Remote</th>
+<th>Recipe</th>
 <th>URL</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>github</code> (primary, <code>origin</code> fetch)</td>
+<td><code>github.sh</code> (primary, <code>origin</code> fetch)</td>
 <td><code>git@github.com:HelixDevelopment/HelixConstitution.git</code></td>
 </tr>
 <tr>
-<td><code>vasicdigitalgithub</code></td>
+<td><code>vasic_digital_github.sh</code></td>
 <td><code>git@github.com:vasic-digital/HelixConstitution.git</code></td>
 </tr>
 <tr>
-<td><code>gitlab</code></td>
+<td><code>gitlab.sh</code></td>
 <td><code>git@gitlab.com:helixdevelopment1/helixconstitution.git</code></td>
 </tr>
 <tr>
-<td><code>vasicdigitalgitlab</code></td>
+<td><code>vasic_digital_gitlab.sh</code></td>
 <td><code>git@gitlab.com:vasic-digital/HelixConstitution.git</code></td>
 </tr>
 <tr>
-<td><code>gitflic</code> (also <code>upstream</code>)</td>
+<td><code>gitflic.sh</code></td>
 <td><code>git@gitflic.ru:helixdevelopment/helixconstitution.git</code></td>
 </tr>
 <tr>
-<td><code>gitverse</code></td>
+<td><code>gitverse.sh</code></td>
 <td><code>git@gitverse.ru:helixdevelopment/HelixConstitution.git</code></td>
+</tr>
+<tr>
+<td><code>m3w.sh</code></td>
+<td><code>ssh://git@git.m3w.org:2222/Helix/constitution.git</code></td>
 </tr>
 </tbody>
 </table>
-<p>Every commit and every tag MUST reach all six; never force-push
-(§11.4.113).</p>
+<p><strong>The Constitution project itself has NO Codeberg mirror
+(operator decision 2026-12-09); Codeberg support remains for projects
+that incorporate the Constitution</strong> (opt-in recipe
+<code>templates/upstreams/codeberg.sh.example</code>, the release
+engine’s <code>codeberg</code> platform, the Gitea/Forgejo forge and
+issue-sync adapters). Details: <a
+href="docs/forges_and_mirrors.md">forges and mirrors</a>.</p>
+<p>Every commit and every tag MUST reach every declared upstream; never
+force-push (§11.4.113).</p>
 <h2 id="verification">Verification</h2>
 <div class="sourceCode" id="cb15"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Machine-derived facts and badge row (this page)</span></span>
@@ -2112,7 +2146,9 @@ files and <code>helix-deps.yaml.template</code> (§11.4.31).</td>
 <tr>
 <td><code>upstreams/</code>, <code>install_upstreams.sh</code></td>
 <td>One <code>.sh</code> declaration per upstream remote and the
-installer.</td>
+installer (no Codeberg for this repository: <a
+href="docs/forges_and_mirrors.md">forges and mirrors</a>; consumer
+opt-in recipe in <code>templates/upstreams/</code>).</td>
 </tr>
 <tr>
 <td><code>find_constitution.sh</code>,
